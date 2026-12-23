@@ -36,9 +36,10 @@
   import MacroFigure from "$lib/intro/MacroFigure.svelte";
   import SquareFigure from "$lib/intro/SquareFigure.svelte";
 
-  // The one macro the page shows, whole, with the construct it is attached
-  // to. Its own comments say what each part does; the page's texts do not.
-  const counted = highlightPiece("counted");
+  // The one macro the page shows, whole, with the enum it is attached to and
+  // a loop over what it gives. Its own comments say what it does; the page's
+  // texts do not.
+  const caseIterable = highlightPiece("caseIterable");
 
   // The members figure: "pentacle" (a pentagon of five kinds of member,
   // with case) or "square" (the earlier four). One line switches both
@@ -281,8 +282,8 @@
     </Text>
 
     <Point layer={3} spaceAbove={1}>
-      <div class="macroExample counted" id="counted" {@attach places.at("requirement")} {@attach places.at("macroExample")}>
-        <CodePiece lines={counted} label="The counted macro reads a construct's members and adds a function that gives their number" />
+      <div class="macroExample caseIterable" id="caseIterable" {@attach places.at("requirement")} {@attach places.at("macroExample")}>
+        <CodePiece lines={caseIterable} label="The caseIterable macro reads an enum's cases and gives it a list of them, and a loop prints each one" />
       </div>
     </Point>
 
@@ -439,9 +440,10 @@
     line-height: 1.32;
   }
 
-  /* Twenty-two lines: all of it fits one window. */
-  .macroExample.counted :global(.codeDeclaration) {
-    font-size: clamp(11px, min(3.2vw, 2.7svh), 26px);
+  /* Twenty-one lines: all of it fits one window. The longest is 29.1em wide,
+     and at this size it stays one line on a phone too. */
+  .macroExample.caseIterable :global(.codeDeclaration) {
+    font-size: clamp(10px, min(3.1vw, 2.7svh), 26px);
   }
 
   .macroExample :global(.codeLine:empty) {

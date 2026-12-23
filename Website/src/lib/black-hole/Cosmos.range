@@ -71,14 +71,14 @@ Field {
 @gpu
 natural {
     let of: Float<bits: 32>
-    return power(of: Float<bits: 32>(2.7182817), exponent: of)
+    return power(Float<bits: 32>(2.7182817), exponent: of)
 }
 
 // Smooth step from 0 to 1.
 @gpu
 smoothly {
     let x: Float<bits: 32>
-    let t: saturate<Float<bits: 32>>(value: x)
+    let t: saturate<Float<bits: 32>>(x)
     return t * t * (Float<bits: 32>(3.0) - Float<bits: 32>(2.0) * t)
 }
 
@@ -87,8 +87,8 @@ smoothly {
 twinkleOf {
     let seed: Float<bits: 32>
     let field: Field
-    let wave: sine(of: Float<bits: 32>(6.2831855) * (field.seconds / (field.twinklePeriod * (Float<bits: 32>(0.7) + Float<bits: 32>(0.6) * seed)) + seed))
-    return power(of: larger(a: wave, b: Float<bits: 32>(0.0)), exponent: field.twinkleSharpness)
+    let wave: sine(Float<bits: 32>(6.2831855) * (field.seconds / (field.twinklePeriod * (Float<bits: 32>(0.7) + Float<bits: 32>(0.6) * seed)) + seed))
+    return power(larger(wave, Float<bits: 32>(0.0)), exponent: field.twinkleSharpness)
 }
 
 // One corner of one character. Instance i is character i % 1024 drawn of
@@ -122,7 +122,7 @@ lexedVertex {
     let tokenX: (field.flow + tokenStart + gaps) * field.advance
     let travelled: tokenX - field.lexerX
     // Falling: slowing until it almost stands still, drifting its own way.
-    let fall: larger(a: travelled - field.fallAfter, b: Float<bits: 32>(0.0))
+    let fall: larger(travelled - field.fallAfter, Float<bits: 32>(0.0))
     let slowed: Float<bits: 32>(1.0) - natural(of: Float<bits: 32>(0.0) - fall / field.fallLength)
     let drifted: Float<bits: 32>(1.0) - natural(of: Float<bits: 32>(0.0) - fall / (field.fallLength * Float<bits: 32>(1.6)))
     let falling: travelled >= field.fallAfter
@@ -134,18 +134,18 @@ lexedVertex {
     let fade: natural(of: Float<bits: 32>(0.0) - fall / field.fadeLength)
     // This character: where, how large, how turned, what colour.
     let along: glyph.offset * field.advance * breath
-    let x: { raw -> rawX;  originX + cosine(of: turn) * along }
-    let y: { raw -> field.pointY + (line.y - field.pointY) * grown;  originY + sine(of: turn) * along }
+    let x: { raw -> rawX;  originX + cosine(turn) * along }
+    let y: { raw -> field.pointY + (line.y - field.pointY) * grown;  originY + sine(turn) * along }
     // Atlas px to screen px: the atlas cell is 1.3 font sizes tall.
     let grow: { raw -> grown;  breath }
     let scale: grow * field.size * Float<bits: 32>(1.3) / field.cellHeight
-    let axis: Vector(x: cosine(of: turn) * scale, y: sine(of: turn) * scale)
+    let axis: Vector(x: cosine(turn) * scale, y: sine(turn) * scale)
     let up: Vector(x: Float<bits: 32>(0.0) - axis.y, y: axis.x)
     let unit: Vector(x: Float<bits: 32>(corner % 2), y: Float<bits: 32>(corner / 2))
     let local: Vector(x: (unit.x - Float<bits: 32>(0.12)) * field.cellWidth, y: (unit.y - Float<bits: 32>(0.72)) * field.cellHeight)
     let point: Vector(x: x + axis.x * local.x + up.x * local.y, y: y + axis.y * local.x + up.y * local.y)
     let clip: Vector(x: point.x / field.viewportWidth * Float<bits: 32>(2.0) - Float<bits: 32>(1.0), y: Float<bits: 32>(1.0) - point.y / field.viewportHeight * Float<bits: 32>(2.0))
-    let alpha: { raw -> grown * Float<bits: 32>(0.85);  past & falling -> smaller(a: Float<bits: 32>(1.0), b: fade * (Float<bits: 32>(0.7) + Float<bits: 32>(0.3) * twinkle));  past -> Float<bits: 32>(1.0);  Float<bits: 32>(0.0) }
+    let alpha: { raw -> grown * Float<bits: 32>(0.85);  past & falling -> smaller(Float<bits: 32>(1.0), fade * (Float<bits: 32>(0.7) + Float<bits: 32>(0.3) * twinkle));  past -> Float<bits: 32>(1.0);  Float<bits: 32>(0.0) }
     let shown: { alpha < Float<bits: 32>(0.03) | glyph.column < Float<bits: 32>(0.0) -> Float<bits: 32>(0.0);  Float<bits: 32>(1.0) }
     let red: { raw -> field.rawRed;  glyph.red }
     let green: { raw -> field.rawGreen;  glyph.green }

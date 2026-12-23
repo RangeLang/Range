@@ -110,7 +110,7 @@ export function thingProgram(source: string) {
 
 @main {
     let thing: Thing()
-${says.map((path) => `    print(message: "${path} \\(thing.${path})")`).join("\n")}
+${says.map((path) => `    print("${path} \\(thing.${path})")`).join("\n")}
 }`;
 }
 

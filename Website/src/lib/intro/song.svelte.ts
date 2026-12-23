@@ -159,7 +159,7 @@ export function createSong({ places, members }: { places: Places; members: Membe
   // call's first beat; the result rolls in at the end when the return runs.
   let functionShownResult = $state(10);
   const functionCallTokens = $derived<CodeToken[]>([
-    { text: "clamp<T: Int>(value: ", kind: "plain" },
+    { text: "clamp<T: Int>(", kind: "plain" },
     { text: "", kind: "number", value: functionView.example.value },
     { text: ", low: ", kind: "plain" },
     { text: "", kind: "number", value: functionView.example.low },

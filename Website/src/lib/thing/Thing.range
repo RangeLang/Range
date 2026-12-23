@@ -62,12 +62,12 @@ eased {
     let value: Float<bits: 32>
     let from: Float<bits: 32>
     let to: Float<bits: 32>
-    let part: saturate<Float<bits: 32>>(value: (value - from) / (to - from))
+    let part: saturate<Float<bits: 32>>((value - from) / (to - from))
     return part * part * (3.0 - 2.0 * part)
 }
 
 @gpu
-falling { let by: Float<bits: 32>;  return power(of: 2.718282, exponent: 0.0 - by) }
+falling { let by: Float<bits: 32>;  return power(2.718282, exponent: 0.0 - by) }
 
 // What is left of a number past the last whole one. Range has not decided
 // how a fraction becomes an integer, so this asks a circle.
@@ -75,12 +75,12 @@ falling { let by: Float<bits: 32>;  return power(of: 2.718282, exponent: 0.0 - b
 fraction {
     let of: Float<bits: 32>
     let turn: of * 6.2831853 - 3.1415927
-    return arcTangent(y: sine(of: turn), x: cosine(of: turn)) / 6.2831853 + 0.5
+    return arcTangent(y: sine(turn), x: cosine(turn)) / 6.2831853 + 0.5
 }
 
 // A number between 0 and 1 that looks like chance.
 @gpu
-chance { let seed: Float<bits: 32>;  return fraction(of: sine(of: seed * 12.9898 + 4.1414) * 43.8545) }
+chance { let seed: Float<bits: 32>;  return fraction(of: sine(seed * 12.9898 + 4.1414) * 43.8545) }
 
 // ---------------------------------------------------------------------
 // The instrument: the objective.
@@ -88,7 +88,7 @@ chance { let seed: Float<bits: 32>;  return fraction(of: sine(of: seed * 12.9898
 
 // How many px of the picture a µm is: the window is the field.
 @gpu
-magnified { let scene: Scene;  return scene.radius * 2.0 / larger<Float<bits: 32>>(a: scene.field, b: 1.0) }
+magnified { let scene: Scene;  return scene.radius * 2.0 / larger<Float<bits: 32>>(scene.field, 1.0) }
 
 // THE OBJECTIVE. How wide (µm; the half-width of its bell) a point at a
 // height is imaged. In focus 0.13, which is 0.3 µm across; away from the
@@ -99,7 +99,7 @@ magnified { let scene: Scene;  return scene.radius * 2.0 / larger<Float<bits: 32
 spread {
     let height: Float<bits: 32>
     let scene: Scene
-    return 0.13 + 0.13 * absolute<Float<bits: 32>>(of: height - scene.focus) / larger<Float<bits: 32>>(a: scene.depthOfField, b: 0.01)
+    return 0.13 + 0.13 * absolute<Float<bits: 32>>(height - scene.focus) / larger<Float<bits: 32>>(scene.depthOfField, 0.01)
 }
 
 // How much of a pixel is in the window: all of it within, none beyond the
@@ -109,8 +109,8 @@ covered {
     let x: Float<bits: 32>
     let y: Float<bits: 32>
     let scene: Scene
-    let away: squareRoot(of: x * x + y * y) * magnified(scene: scene)
-    return 1.0 - saturate<Float<bits: 32>>(value: away - scene.radius + 1.0)
+    let away: squareRoot(x * x + y * y) * magnified(scene: scene)
+    return 1.0 - saturate<Float<bits: 32>>(away - scene.radius + 1.0)
 }
 
 // A place of the field (µm from its middle) in clip space.
@@ -184,18 +184,18 @@ threadCorner {
     let hereZ: { end = 1 -> to.z;  from.z }
     let wayX: { end = 1 -> after.x - from.x;  to.x - before.x }
     let wayY: { end = 1 -> after.y - from.y;  to.y - before.y }
-    let way: larger<Float<bits: 32>>(a: squareRoot(of: wayX * wayX + wayY * wayY), b: 0.000001)
+    let way: larger<Float<bits: 32>>(squareRoot(wayX * wayX + wayY * wayY), 0.000001)
     let thick: { end = 1 -> to.thick;  from.thick }
     let given: { end = 1 -> to.light;  from.light }
     let size: magnified(scene: scene)
     // A line cannot be drawn thinner than half a px: it is then fainter.
     let blur: spread(height: hereZ, scene: scene)
-    let wide: larger<Float<bits: 32>>(a: squareRoot(of: thick * thick * 0.084 + blur * blur), b: 0.55 / size)
+    let wide: larger<Float<bits: 32>>(squareRoot(thick * thick * 0.084 + blur * blur), 0.55 / size)
     let reach: wide * 2.5
-    let there: saturate<Float<bits: 32>>(value: scene.neurons - from.neuron)
+    let there: saturate<Float<bits: 32>>(scene.neurons - from.neuron)
     let same: { from.neuron = to.neuron & from.along >= -0.001 & to.along >= -0.001 & there > 0.0 -> Float<bits: 32>(1.0);  Float<bits: 32>(0.0) }
     // What is wholly outside the field is not drawn.
-    let shown: { squareRoot(of: from.x * from.x + from.y * from.y) < scene.field * 0.55 + reach + 3.0 -> same;  Float<bits: 32>(0.0) }
+    let shown: { squareRoot(from.x * from.x + from.y * from.y) < scene.field * 0.55 + reach + 3.0 -> same;  Float<bits: 32>(0.0) }
     let x: hereX - wayY / way * side * reach * shown
     let y: hereY + wayX / way * side * reach * shown
     return Thread(
@@ -266,11 +266,11 @@ dotCorner {
     let size: magnified(scene: scene)
     let own: blob.across * 0.29 * (1.0 - blob.shell) + blob.smear
     let blur: spread(height: blob.z, scene: scene)
-    let wide: larger<Float<bits: 32>>(a: squareRoot(of: own * own + blur * blur), b: 0.6 / size)
+    let wide: larger<Float<bits: 32>>(squareRoot(own * own + blur * blur), 0.6 / size)
     let radius: blob.across * 0.5 * blob.shell
-    let there: saturate<Float<bits: 32>>(value: scene.neurons - blob.neuron)
+    let there: saturate<Float<bits: 32>>(scene.neurons - blob.neuron)
     let reach: radius + wide * 2.6
-    let shown: { there > 0.0 & squareRoot(of: blob.x * blob.x + blob.y * blob.y) < scene.field * 0.5 + reach -> Float<bits: 32>(1.0);  Float<bits: 32>(0.0) }
+    let shown: { there > 0.0 & squareRoot(blob.x * blob.x + blob.y * blob.y) < scene.field * 0.5 + reach -> Float<bits: 32>(1.0);  Float<bits: 32>(0.0) }
     return Dot(
         place: imaged(x: blob.x + right * reach * shown, y: blob.y + up * reach * shown, scene: scene),
         x: right * reach,
@@ -298,10 +298,10 @@ dotVertex {
 dotPixel {
     let dot: Dot
     let scene: Scene
-    let away: squareRoot(of: dot.x * dot.x + dot.y * dot.y)
+    let away: squareRoot(dot.x * dot.x + dot.y * dot.y)
     let point: falling(by: away * away / (2.0 * dot.wide * dot.wide)) / (6.2832 * dot.wide * dot.wide)
     let off: away - dot.radius
-    let skin: falling(by: off * off / (2.0 * dot.wide * dot.wide)) / (15.75 * dot.wide * larger<Float<bits: 32>>(a: dot.radius, b: dot.wide))
+    let skin: falling(by: off * off / (2.0 * dot.wide * dot.wide)) / (15.75 * dot.wide * larger<Float<bits: 32>>(dot.radius, dot.wide))
     let light: dot.light * { dot.shell > 0.5 -> skin;  point } * covered(x: dot.fieldX, y: dot.fieldY, scene: scene)
     return Vector<dimensions: 4>(x: light, y: 0.0, z: 0.0, w: 0.0)
 }
@@ -363,22 +363,22 @@ flashCorner {
     let right: Float<bits: 32>(corner % 2) * 2.0 - 1.0
     let up: Float<bits: 32>(corner / 2) * 2.0 - 1.0
     let often: chance(seed: spark.seed * 91.0 + 3.0)
-    let period: (0.22 + 2.34 * often * often) / larger<Float<bits: 32>>(a: scene.rate, b: 0.0001)
+    let period: (0.22 + 2.34 * often * often) / larger<Float<bits: 32>>(scene.rate, 0.0001)
     let turns: scene.seconds / period + spark.other * 17.0
     let part: fraction(of: turns)
     let since: part * period
     let place: chance(seed: spark.seed * 57.0 + 8.0)
     let time: chance(seed: (turns - part) * 7.31 + spark.seed * 40.0)
-    let strength: saturate<Float<bits: 32>>(value: place * place * 0.85 + time * time * time * 0.6)
-    let after: larger<Float<bits: 32>>(a: since - 0.010, b: 0.0)
-    let course: saturate<Float<bits: 32>>(value: since / 0.010) * (0.86 * falling(by: after / 0.012) + 0.14 * falling(by: after / 0.060))
-    let there: saturate<Float<bits: 32>>(value: scene.sparks - index) * larger<Float<bits: 32>>(a: saturate<Float<bits: 32>>(value: scene.neurons - spark.neuron), b: 1.0 - saturate<Float<bits: 32>>(value: scene.neurons)) * saturate<Float<bits: 32>>(value: scene.rate * 1000.0)
+    let strength: saturate<Float<bits: 32>>(place * place * 0.85 + time * time * time * 0.6)
+    let after: larger<Float<bits: 32>>(since - 0.010, 0.0)
+    let course: saturate<Float<bits: 32>>(since / 0.010) * (0.86 * falling(by: after / 0.012) + 0.14 * falling(by: after / 0.060))
+    let there: saturate<Float<bits: 32>>(scene.sparks - index) * larger<Float<bits: 32>>(saturate<Float<bits: 32>>(scene.neurons - spark.neuron), 1.0 - saturate<Float<bits: 32>>(scene.neurons)) * saturate<Float<bits: 32>>(scene.rate * 1000.0)
     let wide: spread(height: spark.z, scene: scene)
     let sharp: 0.07 + 0.29 * strength
     let heart: sharp + wide
     let glow: 1.13 + wide
     let level: (0.26 + 0.86 * strength) * course * there * (sharp + 0.13) * (sharp + 0.13) / (heart * heart)
-    let reach: { level > 0.01 -> larger<Float<bits: 32>>(a: glow, b: 1.0 / magnified(scene: scene)) * 3.4;  Float<bits: 32>(0.0) }
+    let reach: { level > 0.01 -> larger<Float<bits: 32>>(glow, 1.0 / magnified(scene: scene)) * 3.4;  Float<bits: 32>(0.0) }
     return Flash(
         place: imaged(x: spark.x + right * reach, y: spark.y + up * reach, scene: scene),
         x: right * reach,
@@ -403,9 +403,9 @@ flashVertex {
 flashPixel {
     let flash: Flash
     let scene: Scene
-    let away: squareRoot(of: flash.x * flash.x + flash.y * flash.y)
+    let away: squareRoot(flash.x * flash.x + flash.y * flash.y)
     let near: away / flash.heart
-    let light: flash.level * larger<Float<bits: 32>>(a: 0.55 * falling(by: near * near * 0.5) + 0.45 * falling(by: away / flash.glow) - 0.015, b: 0.0) * covered(x: flash.fieldX, y: flash.fieldY, scene: scene)
+    let light: flash.level * larger<Float<bits: 32>>(0.55 * falling(by: near * near * 0.5) + 0.45 * falling(by: away / flash.glow) - 0.015, 0.0) * covered(x: flash.fieldX, y: flash.fieldY, scene: scene)
     return Vector<dimensions: 4>(x: 0.0, y: light, z: 0.0, w: 0.0)
 }
 
@@ -505,9 +505,9 @@ lit { let light: Float<bits: 32>;  return Vector<dimensions: 3>(x: 0.008 + 0.92 
 @gpu
 shade {
     let level: Float<bits: 32>
-    let red: 0.725 * power(of: level, exponent: 1.6)
+    let red: 0.725 * power(level, exponent: 1.6)
     let green: 0.75 * level
-    let blue: 0.118 * saturate<Float<bits: 32>>(value: level / 0.19) + 0.22 * saturate<Float<bits: 32>>(value: (level - 0.5) / 0.5)
+    let blue: 0.118 * saturate<Float<bits: 32>>(level / 0.19) + 0.22 * saturate<Float<bits: 32>>((level - 0.5) / 0.5)
     return Vector<dimensions: 3>(x: red, y: green, z: blue)
 }
 
@@ -517,7 +517,7 @@ speck {
     let x: Float<bits: 32>
     let y: Float<bits: 32>
     let salt: Float<bits: 32>
-    return fraction(of: sine(of: x * 12.9898 + y * 78.233 + salt * 37.719) * 43758.5453)
+    return fraction(of: sine(x * 12.9898 + y * 78.233 + salt * 37.719) * 43758.5453)
 }
 
 // THE CAMERA. It counts the light that reached each pixel, all that the
@@ -543,11 +543,11 @@ cameraPixel {
     let one: speck(x: layer.x - fraction(of: layer.x), y: layer.y - fraction(of: layer.y), salt: picture)
     let other: speck(x: layer.y - fraction(of: layer.y) + 31.0, y: layer.x - fraction(of: layer.x) + 17.0, salt: picture + 0.5)
     let counted: (0.066 + stays + flashes) * layer.exposure
-    let jump: (one + other - 1.0) / 0.408 * layer.grain * squareRoot(of: counted * 0.157)
-    let seen: larger<Float<bits: 32>>(a: stays * layer.exposure + jump, b: -0.04)
-    let color: lit(light: seen) + shade(level: smaller<Float<bits: 32>>(a: flashes * layer.exposure, b: 1.0))
-    let away: squareRoot(of: layer.x * layer.x + layer.y * layer.y)
-    let cover: (1.0 - saturate<Float<bits: 32>>(value: away - layer.radius + 1.0)) * saturate<Float<bits: 32>>(value: layer.exposure * 1000.0)
+    let jump: (one + other - 1.0) / 0.408 * layer.grain * squareRoot(counted * 0.157)
+    let seen: larger<Float<bits: 32>>(stays * layer.exposure + jump, -0.04)
+    let color: lit(light: seen) + shade(level: smaller<Float<bits: 32>>(flashes * layer.exposure, 1.0))
+    let away: squareRoot(layer.x * layer.x + layer.y * layer.y)
+    let cover: (1.0 - saturate<Float<bits: 32>>(away - layer.radius + 1.0)) * saturate<Float<bits: 32>>(layer.exposure * 1000.0)
     return Vector<dimensions: 4>(x: color.x * cover, y: color.y * cover, z: color.z * cover, w: cover)
 }
 

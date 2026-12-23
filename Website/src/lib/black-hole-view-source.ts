@@ -11,9 +11,9 @@ function uniform {
 }
 macro space: Construct {
     let dimensions: String
-    dimensions.count < 1 -> diagnostic(message: "a @space has at least one dimension")
+    dimensions.count < 1 -> diagnostic("a @space has at least one dimension")
     let code: "derived dimensions: \\"" + dimensions + "\\"\\nderived dimensionCount: \\(dimensions.count)"
-    #graph { extension #target.name { #code } }
+    #graph { extension #Construct.name { #code } }
 }
 @space(dimensions: "xy")
 construct Plane {}
@@ -40,7 +40,7 @@ function keeping {
     let look: Look
     let looks: Array<Look>
     state result: Array<Look>()
-    for each in looks { each.id != look.id -> result.append(value: each) }
-    result.append(value: look)
+    for each in looks { each.id != look.id -> result.append(each) }
+    result.append(look)
     return result
 }`;

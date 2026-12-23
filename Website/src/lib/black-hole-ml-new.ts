@@ -13,7 +13,7 @@ function dot {
 }
 function relu {
     let of: Float<bits: 32>
-    return Math.larger(a: of, b: 0.0)
+    return Math.larger(of, 0.0)
 }
 function fire {
     let neuron: Neuron
@@ -25,6 +25,6 @@ function step {
     let gradient: Array<Float<bits: 32>>
     let rate: Float<bits: 32>
     state next: Array<Float<bits: 32>>()
-    for index in 0..<weights.count { next.append(value: weights.read(at: index) - rate * gradient.read(at: index)) }
+    for index in 0..<weights.count { next.append(weights.read(at: index) - rate * gradient.read(at: index)) }
     return next
 }`;

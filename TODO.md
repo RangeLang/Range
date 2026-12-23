@@ -444,14 +444,6 @@ of date; which is George's to say.
   colours, one of 50,000 more than 30. Which folders make up Range's own sources
   is written in build-range and again in
   LanguageServer/OpenProgram.range.
-- The programs the website shows still write the labels of print and
-  append, `message` and `value`: src/lib/try/Mandelbrot.range, black-hole-ml-new.ts,
-  black-hole-view-source.ts and thing/source.ts. They change with a release: the
-  Range that is downloaded today wants them, and their colours lie by
-  column in src/lib/generated/code-roles.json.
-- Two samples in the website's `code-pieces.ts`, lines 69 and 90, still say
-  `Float<bits: 32>(value: 1.0)`: write `Float<bits: 32>(1.0)`, the value has
-  no label.
 - Website samples still show `macro name()`, `<let …>`, bare-name
   declarations and "RangeView".
 - The introduction shows `@cyclic` as plain Range (`macro cyclic: State`

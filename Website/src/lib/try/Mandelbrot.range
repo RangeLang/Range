@@ -126,9 +126,9 @@ function focus {
 @main {
     let live: isatty(file: 1) != 0
     state control: Array<Byte>()
-    control.append(value: 27)
+    control.append(27)
     let escape: byteStorage(bytes: control, length: 1)
-    live -> print(message: escape + "[2J")
+    live -> print(escape + "[2J")
     let picture: Picture()
     state centerX: picture.centerX
     state centerY: picture.centerY
@@ -162,7 +162,7 @@ function focus {
             for column in 0..<picture.width {
                 let x: centerX + (Float(column) / Float(picture.width) - 0.5) * wide
                 let steps: flight(x: x, y: y, most: fewest + picture.detail)
-                grid.append(value: steps)
+                grid.append(steps)
                 line: line + shade(steps: steps - fewest, of: picture.detail)
             }
             // Leave room for the heading and final newline in 80x24.
@@ -170,9 +170,9 @@ function focus {
             row > 0 & (!live | row > 3) -> image: image + "\n"
             image: image + line
         }
-        print(message: image)
+        print(image)
         live -> usleep(microseconds: 50000)
-        !live -> print(message: "")
+        !live -> print("")
         let target: focus(steps: grid, width: picture.width, height: picture.height,
             fewest: fewest, detail: picture.detail, biasX: biasX, biasY: biasY)
         // Before adjacent pixels round to the same Float, widen the view

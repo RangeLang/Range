@@ -45,31 +45,30 @@ function label {
     return pitch + 1
 }`,
   },
-  // Compiles and runs today: Color(...).size() prints 4.
-  counted: {
+  // Compiles and runs today: prints the four cases, one to a line.
+  caseIterable: {
     compiled: true,
-    source: `// A macro named counted, for constructs.
-macro counted: Construct {
-    // Ask the construct what it holds.
-    let count: #Construct.members.count
-
-    // Add a function to it in the graph.
+    source: `// Reads an enum's cases and gives it a list of them.
+macro caseIterable: Enum {
     #graph {
-        extension #Construct.name {
-            function size { return #count }
-        }
+        extension #Enum.name { derived cases: #Enum.cases }
     }
 }
 
-@counted
-construct Color {
-    let red: Float<bits: 32>
-    let green: Float<bits: 32>
-    let blue: Float<bits: 32>
-    let alpha: Float<bits: 32>(value: 1.0)
+@caseIterable
+enum Direction {
+    case north
+    case east
+    case south
+    case west
 }
 
-// Every Color now answers size() with 4.`,
+// Prints north, east, south and west.
+@main {
+    for way in Direction.cases {
+        print("\\(way)")
+    }
+}`,
   },
   // The animated declarations show the same source.
   directionToday: {
@@ -87,45 +86,45 @@ construct Color {
     let red: Float<bits: 32>
     let green: Float<bits: 32>
     let blue: Float<bits: 32>
-    let alpha: Float<bits: 32>(value: 1.0)
+    let alpha: Float<bits: 32>(1.0)
 }`,
   },
-  // Excerpts from Language/Core/Math.range and Language/Types/Interval.range.
+  // Excerpts from Core/Math.range and Language/Types/Interval.range.
   holeMath: {
     compiled: true,
     source: `construct Math {
     function add<T: @integer | @float> {
-        let a: T
-        let b: T
+        let _ a: T
+        let _ b: T
         return a + b
     }
     @metal(name: "clamp")
     function clamp<T: @integer | @float> {
-        let value: T
+        let _ value: T
         let low: T
         let high: T
-        low > high -> diagnostic(message: "clamp: low is above high")
+        low > high -> diagnostic("clamp: low is above high")
         value < low -> return low
         value > high -> return high
         return value
     }
     @metal(name: "abs")
     function absolute<T: @integer | @float> {
-        let of: T
+        let _ of: T
         of < -of -> return -of
         return of
     }
     @metal(name: "min")
     function smaller<T: @integer | @float> {
-        let a: T
-        let b: T
+        let _ a: T
+        let _ b: T
         b < a -> return b
         return a
     }
     @metal(name: "max")
     function larger<T: @integer | @float> {
-        let a: T
-        let b: T
+        let _ a: T
+        let _ b: T
         b > a -> return b
         return a
     }
@@ -159,10 +158,10 @@ construct Interval {
   clampOld: {
     compiled: true,
     source: `function clamp {
-    let value: Int
+    let _ value: Int
     let low: Int
     let high: Int
-    low > high -> diagnostic(message: "clamp: low is above high")
+    low > high -> diagnostic("clamp: low is above high")
     value < low -> return low
     value > high -> return high
     return value
@@ -175,15 +174,15 @@ construct Interval {
     ...
 }`,
   },
-  // Proposed constraint spelling for the introduction. --roles can color
-  // this example, but the compiler currently requires @integer | @float.
+  // The introduction calls it. Range's own, in Core/Math.range, asks for
+  // @integer | @float, which takes every size of them.
   clampToday: {
     compiled: true,
     source: `function clamp<T: Int | Float> {
-    let value: T
+    let _ value: T
     let low: T
     let high: T
-    low > high -> diagnostic(message: "clamp: low is above high")
+    low > high -> diagnostic("clamp: low is above high")
     value < low -> return low
     value > high -> return high
     return value

@@ -1,7 +1,7 @@
 import { returningLine } from "./line";
 
 // Follow Math.clamp in Range/Core/Math.range:
-//   low > high -> diagnostic(message: "clamp: low is above high")
+//   low > high -> diagnostic("clamp: low is above high")
 //   value < low -> return low
 //   value > high -> return high
 //   return value

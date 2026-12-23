@@ -97,7 +97,7 @@ Space {
 depthAt {
     let angle: Float<bits: 32>
     let space: Space
-    return cosine(of: angle * space.sway)
+    return cosine(angle * space.sway)
 }
 
 // The perspective's scale there: above 1 near, below 1 far.
@@ -127,7 +127,7 @@ pathPoint {
     let space: Space
     let turn: start + space.spin * angle
     let r: radius * liftAt(angle: angle, space: space)
-    return Vector(x: r * cosine(of: turn), y: r * sine(of: turn))
+    return Vector(x: r * cosine(turn), y: r * sine(turn))
 }
 
 // A plane point to the screen, in px, with the perspective's scale in z.
@@ -164,8 +164,8 @@ glyphVertex {
     let arm: arms.read(at: Int(instance / 2048))
     let slot: Int<bits: 32>(instance % 2048)
     let last: slot + 1 >= space.slots
-    let current: steps.read(at: Int(smaller(a: slot, b: space.slots - 1)))
-    let following: steps.read(at: Int(smaller(a: slot + 1, b: space.slots - 1)))
+    let current: steps.read(at: Int(smaller(slot, space.slots - 1)))
+    let following: steps.read(at: Int(smaller(slot + 1, space.slots - 1)))
     // Where along the arm, and which glyph of the strip.
     let angle: current.angle + (following.angle - current.angle) * space.fraction
     let radius: current.radius + (following.radius - current.radius) * space.fraction
@@ -178,7 +178,7 @@ glyphVertex {
     let here: pathPoint(angle: angle, radius: radius, start: arm.angle, space: space)
     let ahead: pathPoint(angle: angle + Float<bits: 32>(0.001), radius: radius * (Float<bits: 32>(1.0) - space.pitch * Float<bits: 32>(0.001)), start: arm.angle, space: space)
     let toward: Vector(x: ahead.x - here.x, y: ahead.y - here.y)
-    let distance: larger(a: toward.length(), b: Float<bits: 32>(0.000001))
+    let distance: larger(toward.length(), Float<bits: 32>(0.000001))
     let reading: Vector(x: Float<bits: 32>(0.0) - toward.x / distance, y: Float<bits: 32>(0.0) - toward.y / distance)
     let across: Vector(x: Float<bits: 32>(0.0) - reading.y, y: reading.x)
     let screen: project(point: here, space: space)
@@ -198,10 +198,10 @@ glyphVertex {
     let seen: size * screen.z
     let shown: { last | seen < Float<bits: 32>(0.3) | glyph.column < Float<bits: 32>(0.0) -> Float<bits: 32>(0.0);  Float<bits: 32>(1.0) }
     let away: Vector(x: screen.x - space.centreX, y: screen.y - space.centreY).length()
-    let far: saturate<Float<bits: 32>>(value: Float<bits: 32>(1.0) - (away - space.farStart) / space.farLength)
+    let far: saturate<Float<bits: 32>>(Float<bits: 32>(1.0) - (away - space.farStart) / space.farLength)
     let sounding: { glyph.side >= Float<bits: 32>(0.0) & glyph.side != space.sounding & space.sounding >= Float<bits: 32>(0.0) -> space.quiet;  Float<bits: 32>(1.0) }
     let haze: Float<bits: 32>(1.0) - space.haze * (Float<bits: 32>(0.5) + Float<bits: 32>(0.5) * depthAt(angle: angle, space: space))
-    let fade: far * saturate<Float<bits: 32>>(value: seen / space.fade) * sounding * haze
+    let fade: far * saturate<Float<bits: 32>>(seen / space.fade) * sounding * haze
     return Corner(
         place: Vector<dimensions: 4>(x: clip.x * shown, y: clip.y * shown, z: Float<bits: 32>(0.0), w: Float<bits: 32>(1.0)),
         atlas: Vector(x: (glyph.column + unit.x) / space.gridColumns, y: (glyph.row + unit.y) / space.gridRows),
