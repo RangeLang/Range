@@ -285,6 +285,8 @@ construct Lander {
     state began: Array<Began>()
     // What cannot land where a macro gives it.
     state refused: Array<Problem>()
+    // What stands before states, for those that two stand before.
+    state layers: Array<Layer>()
     // The lines that gave a name until something was stood before them, each
     // with that name (Stands.range).
     state renamed: Array<Int>()

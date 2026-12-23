@@ -43,7 +43,10 @@ before that date is in git history.
   kept as 370 and read as 10, and equals a hue of 10. Missing: `$color.hue`,
   which is refused; a binding handed on should read 10 and write as given. So
   is a function that changes what it is called on, `color.hue.grow()`. No
-  macro is run for a line of a function, which is refused too.
+  macro is run for a line of a function, which is refused too. The order in
+  which macros are written says nothing, except for two that stand before one
+  state: the nearest works first, so `@cyclic(period: 360) @doubled` is cyclic
+  of doubled.
 - A person has a friend by a normal `binding` (George, 2026-12-23), no type of
   its own for it. Not built; it waits until C's typing and code are gone:
 

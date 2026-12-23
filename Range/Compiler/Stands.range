@@ -11,6 +11,10 @@
 // and read as 10. So the binding lands as a derived value beside the state,
 // and the state is called something no source can write. A call fills it by
 // the name it had.
+//
+// Of two before one state the one nearest to it works first, as the words
+// read: `@cyclic(period: 360) @doubled state hue: Int` is cyclic of doubled,
+// and 200 is read as 40.
 
 extension Lander {
     // Whether `line`, that a macro gave, is a binding with a value of its own
@@ -22,20 +26,45 @@ extension Lander {
         graph.held(holder: line, fact: .value) < 0 -> return false
         !graph.ledBy(thing: graph.holders.read(at: target), word: .construct) -> return false
         graph.word(of: target) != .state -> return false
-        // Of two, the second stands before what the first gave.
+        // Of two, the first of them gives the name.
         state shown: target
         for one in graph.stood { one.state_ = target -> shown: one.derived_ }
         return graph.gives.read(at: line) = graph.gives.read(at: shown)
     }
 
     // Has `line` stand before the state `target`, for all but the names at
-    // `lives`: those are what stood there until now.
+    // `lives`: those are the state, or what a macro nearer to it gave.
     function stand {
         let line: Int
         let target: Int
         let application: Int
         let lives: Array<Int>
         let holder: graph.holders.read(at: target)
+        state outer: -1
+        state inner_: -1
+        for at in 0..<layers.count {
+            let one: layers.read(at: at)
+            one.state_ != target -> continue
+            one.application > application -> { inner_ < 0 -> inner_: at;  layers.read(at: inner_).application > one.application -> inner_: at }
+            one.application < application -> { outer < 0 -> outer: at;  layers.read(at: outer).application < one.application -> outer: at }
+        }
+        turns(thing: line, spells: graph.index.spelling(of: .derived), word: .derived)
+        append(holder: holder, thing: line)
+        outer >= 0 -> {
+            // The one before it reads this one now, and this one what that read.
+            let one: layers.read(at: outer)
+            let named: graph.held(holder: line, fact: .name)
+            let own: graph.index.apart(text: graph.text(of: named))
+            graph.spellings()
+            turns(thing: named, spells: own, word: .name)
+            graph.gives.write(at: line, value: own)
+            let within: { inner_ >= 0 -> layers.read(at: inner_).line;  target }
+            for live in lives { turns(thing: live, spells: graph.gives.read(at: within), word: .name) }
+            for live in one.lives { turns(thing: live, spells: own, word: .name) }
+            layers.append(Layer(state_: target, line: line, application: application, lives: lives))
+            return
+        }
+        layers.append(Layer(state_: target, line: line, application: application, lives: lives))
         state place: -1
         for at in 0..<graph.stood.count { graph.stood.read(at: at).state_ = target -> place: at }
         let before: { place >= 0 -> graph.stood.read(at: place).derived_;  target }
@@ -49,8 +78,6 @@ extension Lander {
         turns(thing: name, spells: hidden, word: .name)
         graph.gives.write(at: before, value: hidden)
         for live in lives { turns(thing: live, spells: hidden, word: .name) }
-        turns(thing: line, spells: graph.index.spelling(of: .derived), word: .derived)
-        append(holder: holder, thing: line)
         let one: Stood(state_: target, derived_: line)
         place < 0 -> graph.stood.append(one)
         place >= 0 -> graph.stood.write(at: place, value: one)
@@ -160,6 +187,14 @@ extension Lander {
         }
         renamed: Array<Int>()
     }
+}
+
+// What a macro stands before a state, and where in it that reads the state.
+construct Layer {
+    let state_: Int
+    let line: Int
+    let application: Int
+    let lives: Array<Int>
 }
 
 // A state and the derived value that is read in its place.
