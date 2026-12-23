@@ -108,7 +108,12 @@ before that date is in git history.
 - Folders by subject in `Range/Compiler`, where 69 files stand side by side.
   Proposed by Claude.
 - How UI is written: a discussion of its own, says George (2026-12-22). Until
-  then View and the app change only where the language does.
+  then View and the app change only where the language does. What he has said
+  of it (2026-12-23): View is too big and says the same thing in many ways, and
+  corners and color are modifiers of any view, not inputs of `Stack`:
+  `Stack { … }.corners(12.0).color(blue)`. Both ways stand side by side today,
+  `boundary:` and `color:` on `Stack`, `.shape(as:)` and `.fill(color:)` on any
+  view. How modifiers work is to be talked about first.
 Decided by George on 2026-12-23, being built:
 - A program's `@vertex` or `@fragment` named as one of View's is not told apart
   from it: such an entry keeps its plain name in the text for the GPU.
