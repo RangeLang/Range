@@ -149,6 +149,7 @@ extension Plan {
     function act {
         let line: Int
         let word: Word
+        graph.isAside(line: line) -> { step(does: Does.expects, a: value(of: line), thing: line);  return }
         word = .string -> { refuse(at: line, what: "a string as a line");  return }
         word = .derived | word = .function | word = .construct | word = .enum -> return
         word = .colon -> {

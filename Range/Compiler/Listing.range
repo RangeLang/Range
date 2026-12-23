@@ -101,7 +101,7 @@ extension Plan {
         !alone -> moment: after(place: step.a, moment: moment)
         two -> moment: after(place: step.b, moment: moment)
         // What ends the stretch happens when the rest of it has.
-        let ends: does = .goes | does = .unless | does = .whenever | does = .leaves | does = .refuses | does = .yields | does = .stores | does = .restores | does = .borrows | does = .follows | gives | done & does != .slotReads & does != .byteAt
+        let ends: does = .goes | does = .unless | does = .whenever | does = .leaves | does = .refuses | does = .expects | does = .yields | does = .stores | does = .restores | does = .borrows | does = .follows | gives | done & does != .slotReads & does != .byteAt
         ends & latest + 1 > moment -> moment: latest + 1
         let writes: { does = .changes | does = .puts | does = .slotWrites | does = .resizes | does = .inserts -> step.a;  step.makes }
         writes >= 0 -> {
@@ -163,6 +163,7 @@ extension Plan {
             does = .asks | bits -> "\(calledBy(call: step.thing)) of \(one)(\(all))"
             does = .prints -> "print \(one)"
             does = .leaves | does = .yields -> "gives \(one)"
+            does = .expects -> "\(one) is expected"
             does = .refuses -> "not run yet: \(refusals.read(at: step.a))"
             does = .negates -> "-\(one)"
             does = .turns -> "!\(one)"

@@ -1,0 +1,31 @@
+// A test is a function with @test. `range test` runs it, and no program that
+// is built has it:
+//
+//     @test
+//     function clampHoldsTheEnds {
+//         @expect clamp(12, low: 0, high: 10) = 10
+//         @expect clamp(-3, low: 0, high: 10) = 0
+//     }
+//
+// One in a construct runs on a value made for it alone, so that no test
+// finds what another left there:
+//
+//     construct CartTests {
+//         state cart: Cart(items: ["apple", "pear"])
+//         @test function adds { cart.add("fig");  @expect cart.count = 3 }
+//         @test function countsItsItems { @expect cart.count = 2 }
+//     }
+@builtin
+macro test: Function
+
+// `@expect` stands before what has to hold. Where it does not, `range test`
+// says so, with the two values it compares, and the test goes on:
+//
+//     Clamp.range:3:13: clamp(12, low: 0, high: 10) = 11
+//         left:  10
+//         right: 11
+//
+// It is about all of the expression after it. It stands in a test, or in a
+// function that tests call; a program that comes to one is refused.
+@builtin
+macro expect: Expression

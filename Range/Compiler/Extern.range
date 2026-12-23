@@ -132,3 +132,17 @@ function writeBytes { let descriptor: Int<bits: 32>;  let text: String;  let cou
 @extern(symbol: "ilogb") function doublings { let x: Float;  return Int<bits: 32> }
 @extern(symbol: "scalbn") function doubled { let x: Float;  let times: Int<bits: 32>;  return Float }
 @extern(symbol: "llrint") function nearest { let x: Float;  return Int }
+
+// libSystem, for the tests (Tests.range): a process of their own, which says
+// how each ended through a pipe, how much memory it has, and the time.
+@extern(symbol: "fork") function testFork { return Int<bits: 32> }
+@extern(symbol: "_exit") function testEnds { let status: Int<bits: 32> }
+@extern(symbol: "pipe") function testPipe { let into: Array<Int<bits: 32>>;  return Int<bits: 32> }
+@extern(symbol: "write") function testTells { let file: Int<bits: 32>;  let text: String;  let count: Int;  return Int }
+@extern(symbol: "read") function testHears { let file: Int<bits: 32>;  let into: Array<Byte>;  let count: Int;  return Int }
+@extern(symbol: "close") function testClose { let file: Int<bits: 32>;  return Int<bits: 32> }
+@extern(symbol: "waitpid") function testWaits { let child: Int<bits: 32>;  let status: Array<Int<bits: 32>>;  let options: Int<bits: 32>;  return Int<bits: 32> }
+@extern(symbol: "fflush") function testFlush { let file: Address;  return Int<bits: 32> }
+@extern(symbol: "getpid") function testProcess { return Int<bits: 32> }
+@extern(symbol: "proc_pid_rusage") function testMemory { let child: Int<bits: 32>;  let kind: Int<bits: 32>;  let into: Array<Int>;  return Int<bits: 32> }
+@extern(symbol: "clock_gettime_nsec_np") function testClock { let clock: Int<bits: 32>;  return Int }

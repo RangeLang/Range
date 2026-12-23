@@ -2,6 +2,7 @@
 //
 //     range build <file-or-folder> [-o program]
 //     range run [--now] <file-or-folder> [words for the program...]
+//     range test [file, folder or name]
 //     range version
 //     range doctor
 //     range install app
@@ -16,6 +17,7 @@
 function usage {
     print("usage: range build <file-or-folder> [-o program]")
     print("       range run [--now] <file-or-folder> [words for the program...]")
+    print("       range test [file, folder or name]")
     print("       range version")
     print("       range doctor")
     print("       range install app")
@@ -31,6 +33,7 @@ function usage {
     let command: arguments.read(at: 1)
     command = "build" -> return build(arguments: arguments)
     command = "run" -> return run(arguments: arguments)
+    command = "test" -> return test(arguments: arguments)
     command = "version" | command = "--version" -> return version(arguments: arguments)
     command = "doctor" -> return doctor(arguments: arguments)
     command = "install" -> return install(arguments: arguments)

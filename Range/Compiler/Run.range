@@ -86,6 +86,9 @@ construct Runner {
     // For the bodies of macros: whether one runs, and where it is applied; the
     // blocks it came to, what it says, and the list it walks over.
     let quiet: false
+    // Whether tests run (Tests.range), of whose text a step may make much.
+    let testing: false
+    state heavy: false
     state applied: -1
     // How many things there are without the file that is written in, or 0, and
     // which source that is; whether the body asked for something of it, and
@@ -176,6 +179,7 @@ construct Runner {
     // numbers it looks at.
     function saidAt {
         let thing: Int
+        testing -> return calledAt(thing: thing)
         checks -> return applied
         rule.type >= 0 -> return calledAt(thing: thing)
         let target: plan.graph.holders.read(at: applied)
@@ -691,6 +695,10 @@ construct Runner {
             return at + 1
         }
         a = .text(let x) & b = .text(let y) & step.does = .adds -> {
+            testing & x.count + y.count > 1000000 -> {
+                heavy: true
+                x.count + y.count > 250000000 -> { trap(at: step.thing, what: "it makes a text of more than 250 MB");  return at }
+            }
             now.write(at: at(of: step.makes), value: Held.text(x + y))
             return at + 1
         }
@@ -746,7 +754,7 @@ construct Runner {
         let at: Int
         let laid: plan.laid.read(at: to)
         // As deep as a macro's body goes where C runs it.
-        quiet & depth > 64 -> {
+        quiet & !testing & depth > 64 -> {
             trap(at: at, what: "compile-time call depth exceeded")
             return true
         }
@@ -1175,7 +1183,7 @@ construct Runner {
             does = .stops -> { trap(at: { quiet -> saidAt(thing: thing);  calledAt(thing: thing) }, what: text);  return Held.nothing }
             quiet -> {
                 does = .prints -> problems.append(plan.graph.problem(at: plan.graph.things.read(at: thing).token, severity: .printed, application: applied, message: text))
-                does = .warns -> problems.append(plan.graph.problem(at: plan.graph.sign(application: applied), severity: .warning, application: applied, category: "macro", message: text))
+                does = .warns -> problems.append(plan.graph.problem(at: { testing -> plan.graph.things.read(at: thing).token;  plan.graph.sign(application: applied) }, severity: .warning, application: applied, category: "macro", message: text))
                 return Held.nothing
             }
             does = .prints -> {

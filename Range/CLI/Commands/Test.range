@@ -1,0 +1,115 @@
+// `range test` runs the tests of a program, its functions with @test
+// (Language/Macros/Test.range), and says which do not hold:
+//
+//     range test                    those in the folder one stands in
+//     range test Cart.range         those in a file, or in a folder
+//     range test CartTests          those in a construct
+//     range test countsItsItems     one of them
+//
+// Its status is 0 when all hold, 1 when one does not, and 65 when a program
+// itself is wrong.
+//
+// A project is tested as `range build` builds it, wherever in it one stands.
+// What lies in a folder without one is one program too, unless several of
+// its files say @main: then each folder that holds tests is.
+function test {
+    let arguments: Array<String>
+    arguments.count > 3 -> { usage();  return 64 }
+    let began: testClock(clock: 8)
+    let given: { arguments.count = 3 -> arguments.read(at: 2);  "." }
+    given.count > 0 & given.byte(at: 0) = "-" -> { usage();  return 64 }
+    let there: isThere(path: given)
+    let looks: FileSystem.resolved(at: { there -> given;  "." })
+    looks = .failed(let why) -> { reportError(message: "cannot load \(given): \(why.message())");  return 66 }
+    let place: { looks = .done(let real) -> real;  "" }
+    let name: { there -> "";  given }
+    state found: Sources()
+    found.collect(path: place) = .failed(let why) -> { reportError(message: why);  return 66 }
+    // The programs that the sources with a test in them are of.
+    state programs: Array<Made>()
+    state tested: Array<String>()
+    state mains: 0
+    for path in found.ordered() {
+        found.read(path: path) = .done(let source) -> {
+            writes(macro_: "@test", in_: source.text) -> tested.append(path)
+            writes(macro_: "@main", in_: source.text) -> mains: mains + 1
+        }
+    }
+    for path in tested {
+        state made: Made()
+        made.findTested(path: path, asked: { mains > 1 & path != place -> folderOf(path: path);  place }, sources: found)
+        !programs.contains { one in one.roots = made.roots } -> programs.append(made)
+    }
+    state ends: Ends()
+    state status: 0
+    for one in programs {
+        state sources: Sources()
+        for root in one.roots {
+            sources.collect(path: root) = .failed(let why) -> { reportError(message: why);  return 66 }
+        }
+        // What is in a project below is a program of its own.
+        let paths: sources.ordered().filter { path in !one.leaves(path: path, sources: found) }
+        let ended: testProgram(paths: paths, beside: one.beside, asked: Asked(paths: [place], name: name, from: { FileSystem.resolved(at: ".") = .done(let here) -> here;  "" }), ends: $ends)
+        ended > status -> status: ended
+    }
+    ends.count() = 0 -> {
+        status != 0 -> return status
+        name != "" -> print("there is no file and no folder '\(name)' here, and no test or construct with tests is called so")
+        name = "" -> print("no function with @test is in \({ given = "." -> "this folder";  given })")
+        return 1
+    }
+    let hundredths: (testClock(clock: 8) - began) / 10000000
+    let time: "\(hundredths / 100).\({ hundredths % 100 < 10 -> "0";  "" })\(hundredths % 100) s"
+    let count: ends.count()
+    let notRun: { ends.notRun > 0 -> ", \(ends.notRun) not run";  "" }
+    ends.failed > 0 -> print("\(tests(count: count)), \(ends.failed) failed\(notRun)")
+    ends.failed = 0 -> print("\(tests(count: ends.held)) \({ ends.held = 1 -> "holds";  "hold" })\(notRun), \(time)")
+    status = 0 & ends.failed > 0 -> return 1
+    return status
+}
+
+function tests { let count: Int;  count = 1 -> return "1 test";  return "\(count) tests" }
+
+// Whether a source applies the macro, in the words of its text: the rest is
+// asked of its graph. A comment that names it does not count.
+function writes {
+    let macro_: String
+    let in_ text: String
+    state comment: false
+    for at in 0..<text.count {
+        let byte: text.byte(at: at)
+        byte = "\n" -> comment: false
+        comment | byte != "@" & byte != "/" -> continue
+        byte = "/" -> { at + 1 < text.count -> { text.byte(at: at + 1) = "/" -> comment: true };  continue }
+        at + macro_.count <= text.count -> { byteRegion(text: text, from: at, to: at + macro_.count) = macro_ -> return true }
+    }
+    return false
+}
+
+extension Made {
+    // The program of the tests in `path`: the project it is in, and else the
+    // file or the folder that was asked for.
+    function findTested {
+        let path: String
+        let asked: String
+        let sources: Sources
+        find(path: path, sources: sources)
+        roots.contains { one in one = folder } | isThere(path: "\(folder)/Language/Grammar") -> return
+        add(root: asked)
+        folder: asked
+    }
+
+    // Whether `path` stands in a project below the folder this is.
+    function leaves {
+        let path: String
+        let sources: Sources
+        path.count <= folder.count -> return false
+        byteRegion(text: path, from: 0, to: folder.count + 1) != "\(folder)/" -> return false
+        state at: folderOf(path: path)
+        at.count > folder.count {
+            projectName(folder: at, sources: sources) != .absent -> return true
+            at: folderOf(path: at)
+        }
+        return false
+    }
+}

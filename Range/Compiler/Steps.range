@@ -103,6 +103,8 @@ enum Does {
     // that taken out of there; `b` put there, or moved back.
     case refers, narrows, follows, borrows, stores, restores
     case leaves, refuses
+    // For a test (Tests.range): says so where `a` does not hold.
+    case expects
     // What the language declares @builtin, on `a`, given the places from `b`.
     case prints, warns, stops, counts, tellsWord
     case resizes, slotReads, slotWrites

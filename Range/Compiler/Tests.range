@@ -1,0 +1,609 @@
+// Runs the tests of a program, its functions with @test, and says which do
+// not hold (Language/Macros/Test.range). Range's own runner does what they
+// say (Run.range), so nothing is compiled:
+//
+//     fails CartTests.adds
+//         Cart.range:12:13: cart.count = 4
+//             left:  3
+//             right: 4
+//     4 tests, 1 failed
+//
+// One in a construct runs on a value made for it alone. A test ends where it
+// goes wrong itself, where it does not end, and where it takes too much
+// memory; the others go on. They run in a process beside the command's, so
+// that they go on even where a test ends that process.
+
+// What of a program is run.
+construct Asked {
+    // The files and folders its tests stand in; all of them for none.
+    let paths: Array<String>()
+    // What a test or its construct is called, or "".
+    let name: ""
+    // The folder that places are said from.
+    let from: ""
+
+    function isIn {
+        let path: String
+        paths.count = 0 -> return true
+        for one in paths {
+            path = one -> return true
+            path.count > one.count -> { byteRegion(text: path, from: 0, to: one.count + 1) = "\(one)/" -> return true }
+        }
+        return false
+    }
+
+    // `Cart.range` of a file in the folder one stands in.
+    function shown {
+        let path: String
+        let start: "\(from)/"
+        from != "" & path.count > start.count -> { byteRegion(text: path, from: 0, to: start.count) = start -> return byteRegion(text: path, from: start.count, to: path.count) }
+        return path
+    }
+}
+
+// How the tests ended, of all the programs.
+construct Ends {
+    state held: 0
+    state failed: 0
+    state notRun: 0
+
+    function count { return held + failed + notRun }
+}
+
+// Something that does not hold in a test, and how often it did not.
+construct Miss {
+    let thing: Int
+    let said: Array<String>
+    state times: 1
+}
+
+construct Testing {
+    state runner: Runner
+    // The texts of the sources, by their place.
+    let sources: Array<Source>
+    let asked: Asked
+    state misses: Array<Miss>()
+    // The values of the comparison that a @expect came to last, whether it
+    // held, and where that is said, once its next step runs.
+    state left: ""
+    state right: ""
+    state holds: false
+    state pending: -1
+    state pendingIn: 0
+    // How much memory there was when the tests began.
+    state before: 0
+
+    // Of a program that nothing is wrong with.
+    function tests {
+        state all: Array<Int>()
+        for whole in runner.plan.graph.wholes {
+            asked.isIn(path: path(of: whole)) -> collect(of: whole, tests: $all)
+        }
+        return all
+    }
+
+    function collect {
+        let of: Int
+        binding tests: Array<Int>
+        let plan: runner.plan
+        state line: plan.graph.firsts.read(at: of)
+        line >= 0 {
+            let word: plan.word(of: line)
+            word = .function & plan.graph.facts.read(at: line) = .line & plan.applies(declaration: line, name: "test") -> {
+                asked.name = "" | asked.name = called(test: line) | asked.name = plan.nameOf(declaration: line) | asked.name = home(test: line) -> tests.append(line)
+            }
+            word = .construct | word = .extension -> collect(of: line, tests: $tests)
+            line: plan.next(of: line)
+        }
+    }
+
+    function path { let of: Int;  return runner.plan.graph.paths.read(at: runner.plan.graph.occurrence(of: of).source) }
+
+    // The construct a test stands in, or "".
+    function home {
+        let test: Int
+        let owner: runner.plan.ownerOf(function_: test)
+        owner < 0 -> return ""
+        return runner.plan.nameOf(declaration: owner)
+    }
+
+    function called {
+        let test: Int
+        let home: home(test: test)
+        let name: runner.plan.nameOf(declaration: test)
+        home = "" -> return name
+        return "\(home).\(name)"
+    }
+
+    // Runs `tests` one after another, and adds to `ends` how each ended.
+    function runAll {
+        let tests: Array<Int>
+        binding ends: Ends
+        state next: 0
+        next < tests.count {
+            state pipe: [Int<bits: 32>(0), Int<bits: 32>(0)]
+            testPipe(into: pipe) != 0 -> { reportError(message: "range test cannot start its tests");  return false }
+            testFlush(file: Address(value: 0))
+            let child: testFork()
+            Int(child) < 0 -> { reportError(message: "range test cannot start its tests");  return false }
+            child = 0 -> {
+                for at in next..<tests.count {
+                    let how: run(test: tests.read(at: at))
+                    testFlush(file: Address(value: 0))
+                    testTells(file: pipe.read(at: 1), text: how, count: 1)
+                }
+                testEnds(status: 0)
+            }
+            testClose(file: pipe.read(at: 1))
+            state heard: Array<Byte>()
+            for _ in 0..<1024 { heard.append(Byte(0)) }
+            state came: testHears(file: pipe.read(at: 0), into: heard, count: heard.count)
+            came > 0 {
+                for at in 0..<came {
+                    let how: heard.read(at: at)
+                    how = "h" -> ends.held: ends.held + 1
+                    how = "f" -> ends.failed: ends.failed + 1
+                    how = "n" -> ends.notRun: ends.notRun + 1
+                    next: next + 1
+                }
+                came: testHears(file: pipe.read(at: 0), into: heard, count: heard.count)
+            }
+            testClose(file: pipe.read(at: 0))
+            state status: [Int<bits: 32>(0)]
+            testWaits(child: child, status: status, options: 0)
+            // The one that ran then ended the process.
+            next < tests.count -> {
+                print("fails \(called(test: tests.read(at: next)))")
+                print("    \(place(of: tests.read(at: next))): it ended Range's runner, with signal \(status.read(at: 0).and(127))")
+                ends.failed: ends.failed + 1
+                next: next + 1
+            }
+        }
+        return true
+    }
+
+    // Runs one, prints what is to be said of it, and gives "h" where it
+    // holds, "f" where it fails and "n" where it cannot run yet.
+    function run {
+        let test: Int
+        misses: Array<Miss>()
+        runner.problems: Array<Problem>()
+        let ended: goes(test: test)
+        let lacks: !ended & runner.lacks
+        lacks & misses.count = 0 -> {
+            print("not run \(called(test: test))")
+            print("    \(place(of: near(thing: runner.failed))): \(whyNot())")
+            return "n"
+        }
+        !ended & !lacks -> misses.append(Miss(thing: near(thing: runner.failed), said: [runner.reason]))
+        misses.count = 0 -> return "h"
+        print("fails \(called(test: test))")
+        for one in misses {
+            print("    \(place(of: one.thing)): \(one.said.read(at: 0))\({ one.times > 1 -> ", \(one.times) times";  "" })")
+            for at in 1..<one.said.count { print("        \(one.said.read(at: at))") }
+        }
+        lacks -> print("    \(place(of: near(thing: runner.failed))): the rest is not run: \(whyNot())")
+        for one in runner.problems { print("    it says: \(cut(text: one.message, to: 200))") }
+        return "f"
+    }
+
+    // What the runner stopped at: it has no way yet to what C or the system
+    // answers, a file or the time.
+    function whyNot {
+        let why: runner.reason
+        let end: ", which C does"
+        let cut: why.count - end.count
+        cut > 0 -> { byteRegion(text: why, from: cut, to: why.count) = end -> return "this asks the system, by \(byteRegion(text: why, from: 0, to: cut)), which tests cannot do yet" }
+        return "tests cannot do this yet: \(why)"
+    }
+
+    function place {
+        let of: Int
+        of < 0 -> return "the program"
+        let graph: runner.plan.graph
+        let line: { graph.isAside(line: of) -> graph.things.read(at: of).from;  graph.things.read(at: of).token }
+        let one: graph.occurrences.read(at: line)
+        return "\(asked.shown(path: graph.paths.read(at: one.source))):\(one.line):\(one.column)"
+    }
+
+    // Where in the program's own sources that is, for what went wrong in a
+    // library: at the call that led there.
+    function near {
+        let thing: Int
+        isOwn(thing: thing) -> return thing
+        state at: runner.depth - 1
+        at > 0 {
+            let call: runner.plan.steps.read(at: { runner.calls.read(at: at).at > 0 -> runner.calls.read(at: at).at - 1;  0 }).thing
+            isOwn(thing: call) -> return call
+            at: at - 1
+        }
+        return thing
+    }
+
+    function isOwn {
+        let thing: Int
+        thing < 0 -> return false
+        return runner.plan.graph.unitAt(source: runner.plan.graph.occurrence(of: thing).source) = 1
+    }
+
+    // Runs `test` to its end, and says whether it came there.
+    function goes {
+        let test: Int
+        let owner: runner.plan.ownerOf(function_: test)
+        owner < 0 -> return steps(of: runner.lay(function_: test, given: Array<Int>(), declaration: -1), on: Held.nothing)
+        !steps(of: runner.plan.layFresh(declaration: owner, test: test), on: Held.nothing) -> return false
+        let value: runner.now.read(at: 0)
+        return steps(of: runner.lay(function_: test, given: Array<Int>(), declaration: owner), on: value)
+    }
+
+    // Runs a layout from its beginning, on the value `on`.
+    function steps {
+        let of: Int
+        let on: Held
+        runner.begins()
+        pending: -1
+        left: ""
+        runner.enter(to: of, from: 1, next: -1, into: 0, owner: -1)
+        let laid: runner.plan.laid.read(at: of)
+        laid.fields > 0 -> runner.fillFrom(held: on, at: runner.own, count: laid.fields)
+        before = 0 -> before: memoryUsed()
+        state at: laid.first
+        state turns: 0
+        at >= 0 & !runner.stopped {
+            let step: runner.plan.steps.read(at: at)
+            pending >= 0 & runner.depth <= pendingIn -> {
+                runner.now.read(at: pending) = .choice(let case_, _) -> holds: case_ = runner.plan.true_
+                pending: -1
+            }
+            step.does = .expects -> {
+                !runner.holds(held: runner.read(place: step.a), at: step.thing) & !runner.stopped -> missed(line: step.thing)
+                left: ""
+                at: at + 1
+                continue
+            }
+            step.does = .isSame | step.does = .isThat | step.does = .asks | runner.isCompared(does: step.does) -> compared(step: step)
+            at: runner.step(at: at)
+            turns: turns + 1
+            turns % 512 = 0 | runner.heavy -> {
+                runner.heavy: false
+                turns >= 20000000 -> runner.trap(at: runner.plan.steps.read(at: { at >= 0 -> at;  0 }).thing, what: "it does not end: stopped after 20,000,000 steps")
+                memoryUsed() - before > 1000000000 -> runner.trap(at: step.thing, what: "it takes more than 1 GB of memory")
+            }
+        }
+        return !runner.stopped
+    }
+
+    // Keeps the two values of a comparison that says whether a @expect
+    // holds: it is all of it, or a side of its `&` or `|`.
+    function compared {
+        let step: Step
+        let plan: runner.plan
+        step.thing < 0 -> return
+        // What is on the right says some, and the comparison others.
+        let test: { isComparison(thing: step.thing) -> step.thing;  plan.graph.holders.read(at: step.thing) }
+        !isComparison(thing: test) | !leads(thing: test) -> return
+        left: written(place: step.a)
+        right: { step.does = .isThat -> text(of: plan.held(holder: test, fact: .right));  written(place: step.b) }
+        holds: false
+        pending: runner.at(of: step.makes)
+        pendingIn: runner.depth
+    }
+
+    function isComparison {
+        let thing: Int
+        thing < 0 -> return false
+        let word: runner.plan.word(of: thing)
+        return word = .equal | word = .unequal | word = .less | word = .more | word = .atMost | word = .atLeast
+    }
+
+    // Whether what `thing` says is what a @expect holds by.
+    function leads {
+        let thing: Int
+        let graph: runner.plan.graph
+        state at: thing
+        at >= 0 {
+            graph.facts.read(at: at) = .line -> return graph.isAside(line: at)
+            let around: graph.holders.read(at: at)
+            around < 0 -> return false
+            let word: graph.word(of: around)
+            word != .and & word != .or & word != .not -> return false
+            at: around
+        }
+        return false
+    }
+
+    // A @expect that did not hold.
+    function missed {
+        let line: Int
+        for at in 0..<misses.count {
+            misses.read(at: at).thing = line -> {
+                state one: misses.read(at: at)
+                one.times: one.times + 1
+                misses.write(at: at, value: one)
+                return
+            }
+        }
+        state said: [oneLine(text: text(of: line))]
+        let whole: isComparison(thing: line) | runner.plan.word(of: line) = .not
+        left != "" & (whole | !holds) -> {
+            // Two long ones are shown from where they part.
+            let from: parts(a: left, b: right)
+            said.append("left:  \(cut(text: left, from: from, to: 160))")
+            said.append("right: \(cut(text: right, from: from, to: 160))")
+        }
+        misses.append(Miss(thing: line, said: said))
+    }
+
+    // What is written at `of` in its source, or "" in what a macro gave.
+    function text {
+        let of: Int
+        let graph: runner.plan.graph
+        state from: graph.things.read(at: of).from
+        state until: graph.things.read(at: of).until
+        // A line is as long as it is written, and a value holds what it is
+        // made of.
+        !graph.isAside(line: of) -> reaches(of: of, from: $from, until: $until)
+        let first: graph.occurrences.read(at: from)
+        let last: graph.occurrences.read(at: until - 1)
+        first.source >= sources.count | last.offset + last.length <= first.offset -> return ""
+        return byteRegion(text: sources.read(at: first.source).text, from: first.offset, to: last.offset + last.length)
+    }
+
+    function reaches {
+        let of: Int
+        binding from: Int
+        binding until: Int
+        let graph: runner.plan.graph
+        let one: graph.things.read(at: of)
+        one.token < from -> from: one.token
+        one.from < from -> from: one.from
+        one.until > until -> until: one.until
+        let closer: graph.closers.read(at: one.token)
+        closer >= until -> until: closer + 1
+        // A string is one token, and its texts stand after the source's.
+        graph.word(of: of) = .string -> return
+        state inner: one.first
+        inner >= 0 {
+            reaches(of: inner, from: $from, until: $until)
+            inner: graph.nexts.read(at: inner)
+        }
+    }
+
+    function written { let place: Int;  return runner.plan.asWritten(held: runner.read(place: place), room: 4000) }
+}
+
+// `text` on one line: a line's end and the space around it are one space.
+function oneLine {
+    let text: String
+    state all: ""
+    state from: 0
+    for at in 0..<text.count {
+        text.byte(at: at) != "\n" -> continue
+        state end: at
+        end > from & text.byte(at: end - 1) = " " { end: end - 1 }
+        all: all + byteRegion(text: text, from: from, to: end) + " "
+        from: at + 1
+        from < text.count & text.byte(at: { from < text.count -> from;  0 }) = " " { from: from + 1 }
+    }
+    from > text.count -> return all
+    return cut(text: all + byteRegion(text: text, from: from, to: text.count), to: 200)
+}
+
+// Where two long texts part, a little before it, or 0 for short ones.
+function parts {
+    let a: String
+    let b: String
+    a.count <= 160 & b.count <= 160 -> return 0
+    state at: 0
+    at < a.count & at < b.count { a.byte(at: at) != b.byte(at: at) -> break;  at: at + 1 }
+    at < 100 -> return 0
+    return at - 40
+}
+
+// The `to` bytes of `text` from `from` on, `…` for what is left out. A letter
+// of several bytes stays whole.
+function cut {
+    let text: String
+    let from: 0
+    let to: Int
+    state start: { from < text.count -> from;  0 }
+    state end: { start + to < text.count -> start + to;  text.count }
+    start > 0 & start < text.count { Int(text.byte(at: start)).and(192) != 128 -> break;  start: start + 1 }
+    end > start & end < text.count { Int(text.byte(at: end)).and(192) != 128 -> break;  end: end - 1 }
+    return { start > 0 -> "…";  "" } + byteRegion(text: text, from: start, to: end) + { end < text.count -> "…";  "" }
+}
+
+extension Runner {
+    // As it is before anything ran.
+    function begins {
+        now: [Held.nothing]
+        stopped: false
+        failed: -1
+        reason: ""
+        lacks: false
+        heavy: false
+        pointed: -1
+        depth: 0
+        base: 0
+        own: 0
+        end: 1
+        layout: 0
+        left: -1
+        inClosure: false
+    }
+}
+
+extension Plan {
+    // The layout that makes a value of `declaration` and gives it: what the
+    // functions with @test in it run on.
+    function layFresh {
+        let declaration: Int
+        let test: Int
+        owns: -1
+        standsOn: -1
+        laying: want(function_: test, given: Array<Int>(), of: -1)
+        fields: 0
+        top: 0
+        most: 0
+        inClosure: false
+        gives_: -1
+        loops: 0
+        here: Array<KeptHere>()
+        let start: steps.count
+        let value: made(declaration: declaration, call: -1, at: held(holder: declaration, fact: .name), into: -1, kind: kindPlain(of: declaration))
+        leave(from: value, thing: declaration)
+        laid.append(Laid(function_: test, given: Array<Int>(), of: -1, on: -1, fields: 0, first: start, places: most, writes: false, gives: -1, kinds: Array<Int>()))
+        return laid.count - 1
+    }
+
+    // A value as it is written in Range, about `room` bytes of it at most:
+    //
+    //     "fig"    [1, 2]    .present(3)    0..<4    Cart(items: ["apple"])
+    function asWritten {
+        let held: Held
+        let room: Int
+        room <= 0 -> return "…"
+        held = .text(let text) -> return quoted(text: text, room: room)
+        held = .slots(_, let all) -> return "[\(allWritten(all: all, of: -1, names: Array<Int>(), room: room))]"
+        held = .thing(let thing) -> return graph.nameOf(thing: thing)
+        held = .choice(let case_, let all) -> {
+            // `true` is a word of its own.
+            graph.words.read(at: graph.gives.read(at: case_)) = case_ -> return nameOf(declaration: case_)
+            all.count = 0 -> return ".\(nameOf(declaration: case_))"
+            let slots: held(holder: case_, fact: .value)
+            return ".\(nameOf(declaration: case_))(\(allWritten(all: all, of: -1, names: namesIn(slots: slots), room: room)))"
+        }
+        held = .made(let declaration, let all) -> {
+            let shape: shape(of: declaration)
+            shape.many >= 0 & all.count > 0 -> {
+                all.read(at: { shape.many >= 0 -> shape.many;  0 }) = .slots(_, let some) -> {
+                    // What is past its count was let go.
+                    let filled: { shape.filled >= 0 -> { all.read(at: shape.filled) = .number(let n) -> n;  some.count };  some.count }
+                    state inside: Array<Held>()
+                    for at in 0..<some.count { at < filled -> inside.append(some.read(at: at)) }
+                    return "[\(allWritten(all: inside, of: -1, names: Array<Int>(), room: room))]"
+                }
+            }
+            declaration = interval & all.count = 2 -> return "\(asWritten(held: all.read(at: 0), room: room))..<\(asWritten(held: all.read(at: 1), room: room))"
+            state names: Array<Int>()
+            for at in 0..<shape.stored { names.append(shape.lines.read(at: at)) }
+            return "\(graph.nameOf(thing: declaration))(\(allWritten(all: all, of: declaration, names: names, room: room)))"
+        }
+        return written(held: held)
+    }
+
+    // The slots with a name of a case, `.sized(width: 3, height: 4)`.
+    function namesIn {
+        let slots: Int
+        state all: Array<Int>()
+        slots < 0 -> return all
+        word(of: slots) != .openBrace -> return all
+        state line: graph.firsts.read(at: slots)
+        line >= 0 {
+            held(holder: line, fact: .name) >= 0 -> all.append(line)
+            line: next(of: line)
+        }
+        return all
+    }
+
+    function allWritten {
+        let all: Array<Held>
+        let of: Int
+        let names: Array<Int>
+        let room: Int
+        state so: ""
+        let count: { of >= 0 -> names.count;  all.count }
+        for at in 0..<count {
+            at > 0 -> so: so + ", "
+            so.count > room -> return so + "…"
+            names.count = count -> so: so + nameOf(declaration: names.read(at: at)) + ": "
+            at < all.count -> so: so + asWritten(held: all.read(at: at), room: room - so.count)
+        }
+        return so
+    }
+
+    // `"two \"words\"\n"`, as a source writes it.
+    function quoted {
+        let text: String
+        let room: Int
+        let end: { text.count > room -> room;  text.count }
+        state so: "\""
+        state from: 0
+        for at in 0..<end {
+            let byte: text.byte(at: at)
+            let written: { byte = "\n" -> "\\n";  byte = "\t" -> "\\t";  byte = "\"" -> "\\\"";  byte = "\\" -> "\\\\";  "" }
+            written = "" -> continue
+            so: so + byteRegion(text: text, from: from, to: at) + written
+            from: at + 1
+        }
+        return so + byteRegion(text: text, from: from, to: end) + { end < text.count -> "…";  "\"" }
+    }
+}
+
+// How much memory this process has, in bytes, as the system counts it: the
+// tenth word of what it says.
+function memoryUsed {
+    state facts: Array<Int>()
+    for _ in 0..<40 { facts.append(0) }
+    testMemory(child: testProcess(), kind: 0, into: facts) != 0 -> return 0
+    return facts.read(at: 9)
+}
+
+// Reads the program that the sources at `paths` make with what they import,
+// and runs the tests of it that are asked for. The status is 65 where the
+// program itself is wrong, 66 where a source cannot be read, and 0 where the
+// tests ran, however they ended.
+function testProgram {
+    let paths: Array<String>
+    let beside: String
+    let asked: Asked
+    binding ends: Ends
+    state graph: Graph()
+    graph.beside: beside
+    graph.index.holdReserved()
+    state sources: Array<Source>()
+    state problems: Array<Problem>()
+    state imports: Imports(beside: beside, sources: paths)
+    state next: 0
+    next < imports.sources.count | problems.count = 0 & imports.more(graph: $graph) {
+        let path: imports.sources.read(at: next)
+        next: next + 1
+        let read: Sources().read(path: path)
+        read = .failed(let problem) -> { reportError(message: "cannot read \(path): \(problem.message())");  return 66 }
+        read = .done(let source) -> {
+            sources.append(source)
+            for one in readSource(graph: $graph, source: source) { problems.append(one) }
+        }
+    }
+    imports.failure = .present(let why) -> { reportError(message: why);  return 66 }
+    for one in imports.problems { problems.append(one) }
+    problems.count > 0 -> return refused(problems: problems, graph: graph, asked: asked)
+    graph.separate(roots: imports.roots(graph: $graph), imported: imports.imported)
+    state none: Bodies()
+    let macros: landMacros(graph: $graph, kept: $none)
+    let wrong: refused(problems: macros.problems, graph: graph, asked: asked)
+    !macros.settled -> return 65
+    state errors: Errors(graph: $graph)
+    refused(problems: errors.ask(), graph: graph, asked: asked) + wrong > 0 -> return 65
+    // The macros that ask for what is not run yet.
+    macros.problems.contains { one in one.severity = .notRun } -> return 65
+    state testing: Testing(runner: Runner(plan: Plan(graph: graph, records: false, listed: false), quiet: true, testing: true), sources: sources, asked: asked)
+    graph: Graph()
+    !testing.runner.readies() -> { reportError(message: "the language's own sources are not all there");  return 65 }
+    testing.runAll(tests: testing.tests(), ends: $ends) -> return 0
+    return 70
+}
+
+// Says what is wrong with the program, and gives 65 where that is an error.
+function refused {
+    let problems: Array<Problem>
+    let graph: Graph
+    let asked: Asked
+    for one in problems {
+        one.severity = .printed | one.severity = .notRun -> { print(one.message);  continue }
+        let kind: { one.category = "" -> "";  "\(one.severity.word())[\(one.category)]: " }
+        reportError(message: "\(asked.shown(path: graph.paths.read(at: one.source))):\(one.line):\(one.column): \(kind)\(one.message)")
+    }
+    hasErrors(problems: problems) -> return 65
+    return 0
+}
