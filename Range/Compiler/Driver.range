@@ -194,7 +194,7 @@ function compilePaths {
     // What is wrong with a program is said before any of it runs or is
     // compiled: C says what does not fit its type where nothing is wrong here.
     runs | mode = .means | compiles -> {
-        state errors: Errors(graph: $graph)
+        state errors: Errors(graph: $graph, tests: mode = .means)
         let problems: errors.ask()
         say(problems: problems, paths: graph.paths)
         let fails: problems.count > 0 | hasErrors(problems: macros.problems)

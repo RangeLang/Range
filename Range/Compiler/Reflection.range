@@ -62,6 +62,8 @@ enum Described {
     case construct, enum, enumCase, function, macro, block
     case let, state, derived, binding
     case typeParameter, parameter
+    // A line that is a value, `a = b`, with a macro before it.
+    case expression
     case none
 
     function name {
@@ -77,13 +79,14 @@ enum Described {
         Described = .binding -> return "Binding"
         Described = .typeParameter -> return "TypeParameter"
         Described = .parameter -> return "Parameter"
+        Described = .expression -> return "Expression"
         return ""
     }
 }
 
 function describedAll {
     return [Described.construct, Described.enum, Described.enumCase, Described.function, Described.macro, Described.block,
-        Described.let, Described.state, Described.derived, Described.binding, Described.typeParameter, Described.parameter]
+        Described.let, Described.state, Described.derived, Described.binding, Described.typeParameter, Described.parameter, Described.expression]
 }
 
 extension Graph {
@@ -115,12 +118,13 @@ extension Graph {
         word = .case -> return Described.enumCase
         word = .function -> return Described.function
         word = .macro -> return Described.macro
-        word = .openBrace -> return Described.block
+        word = .openBrace & held(holder: thing, fact: .of) < 0 -> return Described.block
         // `@environment spacing: Spacing` has no word of its own.
         word = .let | word = .colon -> return Described.let
         word = .state -> return Described.state
         word = .derived -> return Described.derived
         word = .binding -> return Described.binding
+        isAside(line: thing) -> return Described.expression
         return Described.none
     }
 

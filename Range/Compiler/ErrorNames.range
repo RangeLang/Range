@@ -90,8 +90,9 @@ extension Errors {
         let by: Int
         // One applied again stands nowhere.
         by < 0 -> return -1
-        // What stands before a line that only runs is not asked for.
-        word(of: by).holdsValue() & owner(line: by) < 0 & !isSlot(thing: by) -> return -1
+        // What stands before a line that only runs is not asked for, but for
+        // `@expect` over a `let`, with the expression still to be written.
+        text(of: held(holder: macro_, fact: .target)) != Described.expression.name() & word(of: by).holdsValue() & owner(line: by) < 0 & !isSlot(thing: by) -> return -1
         let kind: graph.describing(thing: by)
         kind < 0 | isFor(macro_: macro_, kind: kind) -> return -1
         for whole in graph.wholes {

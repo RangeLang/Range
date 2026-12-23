@@ -193,9 +193,18 @@ construct Outliner {
             p: p + 2
             literal & word(at: p) = .openBrace -> { p: graph.past(at: p); continue }
             word(at: p) = .less -> p: graph.pastAngles(at: p)
-            word(at: p) = .openParen -> p: graph.past(at: p)
+            // What a macro is given touches its name: `@expect (a + b) * 2 = 6`
+            // is about all of `(a + b) * 2 = 6`.
+            word(at: p) = .openParen & touches(at: p) -> p: graph.past(at: p)
         }
         return p
+    }
+
+    // Whether nothing stands between the token at `at` and the one before.
+    function touches {
+        let at: Int
+        let before: graph.occurrences.read(at: at - 1)
+        return before.offset + before.length = graph.occurrences.read(at: at).offset
     }
 
     // The token past `let name: Type( … )` at `from`, which takes no other
@@ -323,6 +332,26 @@ construct Outliner {
         }
         whole.last: held
         graph.puts(at: holder, thing: whole)
+    }
+
+    // `@expect all.contains(3)`: the macros that `line` holds after `last`
+    // come first there, for what a call is given is the rest of what it holds.
+    function leads {
+        let line: Int
+        let after: Int
+        after < 0 -> return
+        state whole: graph.things.read(at: line)
+        state last: graph.things.read(at: after)
+        last.next < 0 -> return
+        state macros: graph.things.read(at: whole.last)
+        let first: last.next
+        macros.next: whole.first
+        last.next: -1
+        graph.puts(at: whole.last, thing: macros)
+        graph.puts(at: after, thing: last)
+        whole.first: first
+        whole.last: after
+        graph.puts(at: line, thing: whole)
     }
 
     // The thing at the token being read, past it.
@@ -821,7 +850,9 @@ construct Outliner {
             applied < start & whole >= 0 -> {
                 at: applied
                 to: start
+                let last: graph.things.read(at: whole).last
                 at < to { hold(holder: whole, fact: .applies, held: followed(value: first())) }
+                graph.isAside(line: whole) -> leads(line: whole, after: last)
             }
             // `let` or `a +`, being typed, goes on with the line after it,
             // and cannot be read so: that one starts a line of its own.
@@ -868,7 +899,12 @@ construct Outliner {
         let holder: Int
         let macro_: Int
         graph.spelling(at: macro_ + 1) = "syntax" -> return stop(message: syntaxMessage(), place: macro_ + 2)
-        within = .statements -> return stop(message: "'@\(graph.spelling(at: macro_ + 1))' applies to the declaration written after it, and none follows", place: macro_)
+        within = .statements -> {
+            let name: graph.spelling(at: macro_ + 1)
+            // `@expect(a = b)`, as a function is called.
+            let given: { word(at: macro_ + 2) = .openParen & touches(at: macro_ + 2) -> "; '( )' right after its name is what the macro is given, so leave a space: '@\(name) (…)'";  "" }
+            return stop(message: "'@\(name)' applies to the declaration or the expression written after it, and none follows\(given)", place: macro_)
+        }
         return stop(message: undeclared(holder: holder, at: at))
     }
 

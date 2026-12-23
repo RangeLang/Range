@@ -159,7 +159,7 @@ extension Plan {
         }
         // One expression is what it gives.
         let word: word(of: only)
-        lines_ = 1 & word != .arrow & givesValue(thing: only) & (word != .openBrace | held(holder: only, fact: .of) >= 0 | givesLast(block: only)) ->
+        lines_ = 1 & word != .arrow & !graph.isAside(line: only) & givesValue(thing: only) & (word != .openBrace | held(holder: only, fact: .of) >= 0 | givesLast(block: only)) ->
             leave(from: value(of: only), thing: only)
         steps.count = past + 1 -> {
             lines(of: of)

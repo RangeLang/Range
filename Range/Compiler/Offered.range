@@ -321,7 +321,7 @@ construct Offers {
         let kinds: {
             word = .end -> [Described.construct, Described.enum, Described.function, Described.macro, Described.block]
             word.holdsMembers() -> [Described.let, Described.state, Described.function, Described.construct, Described.enum]
-            [Described.parameter, Described.let, Described.state, Described.block]
+            [Described.parameter, Described.let, Described.state, Described.block, Described.expression]
         }
         for whole in nearest() {
             state line: errors.graph.firsts.read(at: whole)

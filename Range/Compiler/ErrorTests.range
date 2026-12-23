@@ -1,0 +1,188 @@
+// What is wrong with a test: something is to be given to it that nobody
+// gives, or the program itself calls it.
+//
+//     @test function adds { let by: Int }         a test is given nothing, so 'by' needs a value
+//     construct CartTests { let cart: Cart;  @test function adds { } }
+//         the test 'adds' runs on a CartTests, and nothing gives that its 'cart'
+//
+// And with `@expect`: what stands after it is no Bool, or the program itself
+// comes to it, where nobody would hear what it says.
+//
+//     @main { @expect 1 = 2 }                    '@expect' is for tests, and @main comes to it
+//     function check { @expect 1 = 2 }
+//     @main { check() }                          '@expect' is for tests, and @main comes to it through 'check'
+
+extension Errors {
+    function asksTests {
+        state all: Array<Int>()
+        for thing in first()..<graph.things.count {
+            word(of: thing) = .function & fact(of: thing) = .line -> { isTest(function_: thing) -> { all.append(thing);  isAlone(test: thing) } }
+        }
+        all.count = 0 -> return
+        for thing in first()..<graph.things.count {
+            let to: reachedBy(thing: thing)
+            to >= 0 & all.contains { one in one = to } -> say(at: thing, category: "", message: "'\(name(of: to))' is a test, which only range test runs")
+        }
+    }
+
+    // Asks whether all that `test` runs on is there without a call.
+    function isAlone {
+        let test: Int
+        let own: open(in_: test)
+        own >= 0 -> say(at: own, category: "", message: "a test is given nothing, so '\(name(of: own))' needs a value")
+        let around: holder(of: test)
+        isWhole(thing: around) -> return
+        let type: { word(of: around) = .extension -> extended(extension_: around);  around }
+        type < 0 -> return
+        word(of: type) != .construct | !isWhole(thing: holder(of: type)) -> {
+            say(at: test, category: "", message: "a test stands at the top of a source, or in a construct there")
+            return
+        }
+        held(holder: type, fact: .takes) >= 0 -> {
+            say(at: test, category: "", message: "the test '\(name(of: test))' runs on a \(name(of: type)), and nothing says its '\(name(of: held(holder: type, fact: .takes)))'")
+            return
+        }
+        for line in members(of: type) {
+            isOpen(line: line) -> {
+                say(at: test, category: "", message: "the test '\(name(of: test))' runs on a \(name(of: type)), and nothing gives that its '\(name(of: line))': write a value there")
+                return
+            }
+        }
+    }
+
+    // The first line in `in_` that waits for a call to fill it, or -1.
+    function open {
+        let in_: Int
+        state line: held(holder: in_, fact: .line)
+        line >= 0 {
+            isOpen(line: line) -> return line
+            line: next(of: line)
+        }
+        return -1
+    }
+
+    function isOpen {
+        let line: Int
+        let word: word(of: line)
+        word != .let & word != .state & word != .binding -> return false
+        graph.applies(declaration: line, name: "builtin") | graph.applies(declaration: line, name: "many") -> return false
+        let value: held(holder: line, fact: .value)
+        // A `state found: Int?` is absent until it is written.
+        word = .state & held(holder: value, fact: .optional) >= 0 -> return false
+        return word = .binding | word(of: value) = .arrow | statesType(value: value)
+    }
+
+    function standsInTest {
+        let thing: Int
+        state at: thing
+        at >= 0 {
+            word(of: at) = .function -> { isTest(function_: at) -> return true }
+            at: holder(of: at)
+        }
+        return false
+    }
+
+    // Asks each `@expect` of the program, once all else is.
+    function expected {
+        state found: Array<Int>()
+        // The functions that come to one, and by which.
+        state through: Array<Int>()
+        state by: Array<Int>()
+        for thing in 0..<graph.things.count {
+            graph.word(of: thing) != .at | fact(of: thing) != .applies -> continue
+            let line: holder(of: thing)
+            !graph.isAside(line: line) -> continue
+            !graph.applies(declaration: line, name: "expect") -> continue
+            thing >= first() -> { needsTruth(line: line);  isAlone(line: line) }
+            let around: runs(around: line)
+            around < 0 -> continue
+            comes(from: around, to: line, by: -1)
+            !isTest(function_: around) -> { through.append(around);  by.append(line) }
+        }
+        through.count = 0 -> return
+        state next: 0
+        state asked: 0
+        // Until no more of them is found: each may be called by others.
+        asked < through.count {
+            next: through.count
+            for thing in 0..<graph.things.count {
+                let to: reachedBy(thing: thing)
+                to < 0 -> continue
+                for at in asked..<next {
+                    through.read(at: at) != to -> continue
+                    let around: runs(around: thing)
+                    around < 0 -> continue
+                    comes(from: around, to: by.read(at: at), by: to)
+                    isTest(function_: around) | through.contains { one in one = around } -> continue
+                    through.append(around)
+                    by.append(by.read(at: at))
+                }
+            }
+            asked: next
+        }
+    }
+
+    function isTest { let function_: Int;  return graph.applies(declaration: function_, name: "test") }
+
+    // The function, the derived line or the block at a source's top that
+    // `thing` is run by, or -1.
+    function runs {
+        let around thing: Int
+        state at: holder(of: thing)
+        at >= 0 {
+            word(of: at) = .function | word(of: at) = .derived -> return at
+            word(of: at) = .openBrace & fact(of: at) = .line & isWhole(thing: holder(of: at)) -> return at
+            at: holder(of: at)
+        }
+        return -1
+    }
+
+    // What `thing` runs: the function it calls, or the derived it reads.
+    function reachedBy {
+        let thing: Int
+        let word: word(of: thing)
+        word = .openParen | word = .openBrace -> {
+            held(holder: thing, fact: .of) < 0 -> return -1
+            return graph.called(call: thing)
+        }
+        !word.isName() | fact(of: thing) = .name & word(of: holder(of: thing)) != .dot -> return -1
+        let meant: graph.means(thing: thing)
+        meant < 0 -> return -1
+        word(of: meant) = .derived -> return meant
+        return -1
+    }
+
+    // Says of the `@expect` at `to` that the block at `from`, which a program
+    // runs, comes to it.
+    function comes {
+        let from: Int
+        let to: Int
+        let by: Int
+        word(of: from) != .openBrace | to < first() -> return
+        let way: { by < 0 -> "";  " through '\(name(of: by))'" }
+        let applied: graph.applying(macro_: "expect", to: to)
+        sayAt(token: mark(of: applied), thing: applied, category: "", message: "'@expect' is for tests, and @main comes to it\(way)")
+    }
+
+    // `list.filter { n in @expect n > 1 }`: the closure has to give a value,
+    // and its one line gives none.
+    function isAlone {
+        let line: Int
+        let around: holder(of: line)
+        held(holder: around, fact: .takes) < 0 | held(holder: around, fact: .line) != line | next(of: line) >= 0 -> return
+        let wanted: graph.wantedOf(return_: line)
+        wanted < 0 -> return
+        !graph.isNothing(reach: wanted) -> say(at: line, message: "'@expect' gives nothing, and this closure gives \(typeText(reach: wanted)): write that on a line after it")
+    }
+
+    function needsTruth {
+        let line: Int
+        let truth: graph.words.read(at: graph.index.spelling(text: Word.true.value()))
+        let is_: typeOf(value: line)
+        truth < 0 | is_ < 0 -> return
+        let type: graph.reaches.read(at: is_).thing
+        type = holder(of: truth) | !isType(thing: type) -> return
+        let found: typeText(reach: is_)
+        found != "" -> say(at: line, message: "'@expect' is about a \(name(of: holder(of: truth))), as a = b is; found \(found)")
+    }
+}

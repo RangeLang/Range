@@ -17,6 +17,9 @@ construct Errors {
     // -1, and the folders whose files are named from there.
     let opened: -1
     let folders: Array<String>()
+    // Whether what is wrong in a test is said: a program that is built has
+    // none (Aside.range).
+    let tests: true
     // What is wrong in what macros gave, by their applications, for an editor
     // (ErrorGiven.range).
     state given: Array<GivenWrong>()
@@ -106,6 +109,7 @@ construct Errors {
         let one: graph.occurrences.read(at: token)
         opened >= 0 -> keepGiven(thing: thing, one: one, category: category, message: message)
         let whole: { types -> message + emitted(at: thing);  message }
+        !tests & standsInTest(thing: thing) -> return
         // What a macro gives is written once, wherever it lands.
         for before in problems {
             before.line = one.line & before.column = one.column & before.message = whole -> {
@@ -349,6 +353,8 @@ construct Errors {
             sameSignatures(functions: all)
         }
         opened >= 0 -> givenElsewhere()
+        asksTests()
+        expected()
         entries > 1 -> say(at: entry, category: "entry", message: "@main is applied to \(entries) blocks; a program has one")
     }
 
@@ -1154,9 +1160,9 @@ construct Errors {
                 before != at {
                     fact(of: before) = .applies & graph.spells(of: graph.applied(at: before)) = graph.spells(of: name)
                         & text(of: name) != "builtin" & text(of: name) != "extern" -> {
-                        let of: { graph.gives.read(at: to) < 0 -> "main";  name(of: to) }
+                        let of: { graph.isAside(line: to) -> "this expression";  graph.gives.read(at: to) < 0 -> "'main'";  "'\(name(of: to))'" }
                         sayAt(token: mark(of: at), thing: at, category: "resolution",
-                            message: "@\(text(of: name)) is already applied to '\(of)' at \(graph.place(at: mark(of: before))); a macro applies once per declaration")
+                            message: "@\(text(of: name)) is already applied to \(of) at \(graph.place(at: mark(of: before))); a macro applies once per declaration")
                         return
                     }
                     before: next(of: before)

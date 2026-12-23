@@ -712,6 +712,7 @@ construct Forms {
     function compared {
         let line: Int
         let word: word(at: line)
+        graph.isAside(line: line) -> return
         let compares: word = .equal | word = .unequal | word = .less | word = .more | word = .atMost | word = .atLeast
         compares & held(by: line, fact: .left) >= 0 ->
             refuse(position: thing(at: line).token, message: "the result of this comparison is unused; related: assigning a value is written name: value")
@@ -751,6 +752,7 @@ construct Forms {
         at < 0 -> return
         state item: held(by: at, fact: .applies)
         item >= 0 & item != last {
+            thing(at: item).fact != .applies -> return
             macro(at: item, applied: true)
             item: thing(at: item).next
         }
@@ -762,6 +764,7 @@ construct Forms {
         at < 0 -> return false
         state item: held(by: at, fact: .applies)
         item >= 0 {
+            thing(at: item).fact != .applies -> return false
             let called: held(by: item, fact: .of)
             text(at: held(by: { called < 0 -> item;  called }, fact: .name)) = name -> return true
             item: thing(at: item).next
@@ -956,7 +959,7 @@ construct Forms {
                 continue
             }
             // `@name { … }`: a block macros are applied to.
-            macro >= 0 & word = .openBrace & held(by: at, fact: .condition) < 0 & held(by: at, fact: .takes) < 0 -> {
+            macro >= 0 & word = .openBrace & held(by: at, fact: .condition) < 0 & held(by: at, fact: .takes) < 0 & held(by: at, fact: .of) < 0 -> {
                 applied(at: at)
                 block(at: at)
                 continue
@@ -965,13 +968,26 @@ construct Forms {
                 let called: held(by: macro, fact: .of)
                 let head: { called < 0 -> macro;  called }
                 applied(at: at)
-                refuse(position: thing(at: head).token, message: "'@\(text(at: held(by: head, fact: .name)))' applies to the declaration written after it, and none follows")
+                // `@expect a = b`: one that a line gives, beside the macro.
+                isExpression(at: at) & graph.occurrences.read(at: one.from).line = graph.occurrences.read(at: one.from - 1).line -> {
+                    statement(at: at, outcome: true)
+                    continue
+                }
+                refuse(position: thing(at: head).token, message: "'@\(text(at: held(by: head, fact: .name)))' applies to the declaration or the expression written after it, and none follows")
                 return
             }
             // A name with a block and `< >` is no condition.
             graph.word(at: one.from + 1) = .less & graph.wordless(at: one.from, operators: false) -> { refuse(position: one.from, message: wordlessMessage());  return }
             statement(at: at, outcome: closure)
         }
+    }
+
+    // Whether the line `at` is a value alone, not one that turns or leaves.
+    function isExpression {
+        let at: Int
+        let word: word(at: at)
+        word = .colon | word = .arrow | word = .for | word = .return | word = .break | word = .continue | word = .import | word = .extension | word = .case -> return false
+        return (word != .openBrace | held(by: at, fact: .of) >= 0) & !graph.declares(at: thing(at: at).token)
     }
 
     function constraint {

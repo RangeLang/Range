@@ -152,6 +152,7 @@ extension Graph {
         let outcome: Int
         let word: word(of: outcome)
         word = .return | word = .break | word = .continue | word = .colon | word = .for | outcome < 0 -> return false
+        isAside(line: outcome) -> return false
         return word != .openBrace | held(holder: outcome, fact: .of) >= 0
     }
 

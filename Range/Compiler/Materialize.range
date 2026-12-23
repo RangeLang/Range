@@ -1019,10 +1019,12 @@ construct NodeWriter {
                 continue
             }
             // `@name { … }`: a block macros are applied to.
-            applied >= 0 & word = .openBrace & held(by: at, fact: .condition) < 0 & held(by: at, fact: .takes) < 0 -> {
+            applied >= 0 & word = .openBrace & held(by: at, fact: .condition) < 0 & held(by: at, fact: .takes) < 0 & held(by: at, fact: .of) < 0 -> {
                 append(to: body, item: main(at: at, attrs: attributes(at: at)))
                 continue
             }
+            // What a macro before an expression does, Range alone does.
+            landed & graph.isAside(line: at) -> continue
             append(to: body, item: statement(at: at, implicit: implicit))
         }
     }
@@ -1224,6 +1226,7 @@ construct NodeWriter {
                 compilerFixedValues(reader: reader, node: owner)
             }
             gives(thing: at)
+            landed & graph.isForTests(line: at) -> continue
             let word: word(at: at)
             let from: thing(at: at).from
             word = .import & (kind = "unit" | kind = "construct") & held(by: at, fact: .applies) < 0 & graph.isName(at: from + 1)

@@ -1287,7 +1287,7 @@ run warning-run 0 "warning-run.range:3:15: warning: 3 is low" "$(case_file warni
 @main { print("ran"); return check(n: 3) - 3 }')"
 [[ "$(cat "$work_root/stdout")" == "ran" && "$(wc -l < "$work_root/stderr")" -eq 1 ]] \
     || fail "warning at run wrote: $(cat "$work_root/stdout") / $(cat "$work_root/stderr")"
-reject effect-attribute "'@print' applies to the declaration written after it, and none follows" '@main { @print("hi") return 0 }'
+reject effect-attribute "'@print' applies to the declaration or the expression written after it, and none follows" '@main { @print("hi") return 0 }'
 reject binding-in-other-branch "no declaration for 'v' in the loaded sources" \
     'function f { let o: Int?;  let w: { o = .present(let v) -> v;  -> return v }; return w }
 @main { return f(o: Int?.absent) }'

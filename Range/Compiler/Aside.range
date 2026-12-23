@@ -1,0 +1,30 @@
+// What stands in a source for its tests alone, and in no program:
+//
+//     @test
+//     function clampHoldsTheEnds {
+//         @expect clamp(12, low: 0, high: 10) = 10
+//     }
+
+extension Graph {
+    // Whether `line` is a value with a macro before it, `@expect a = b`. It
+    // gives nothing to what is around it, wherever it stands.
+    function isAside {
+        let line: Int
+        line < 0 -> return false
+        facts.read(at: line) != .line -> return false
+        let word: word(of: line)
+        word = .openBrace & held(holder: line, fact: .of) < 0 | word = .hash | word = .colon | word = .arrow | word = .extension -> return false
+        word.holdsValue() | word.holdsMembers() | word = .function | word = .macro | word = .case | word = .import -> return false
+        return held(holder: line, fact: .applies) >= 0
+    }
+
+    // Whether `line` is left out of a program that is built: a function with
+    // @test, that macro, and one for an expression.
+    function isForTests {
+        let line: Int
+        ledBy(thing: line, word: .function) -> return applies(declaration: line, name: "test")
+        !ledBy(thing: line, word: .macro) -> return false
+        text(of: held(holder: line, fact: .target)) = Described.expression.name() -> return true
+        return nameOf(thing: line) = "test" & applies(declaration: line, name: "builtin")
+    }
+}
