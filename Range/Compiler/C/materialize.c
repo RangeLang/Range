@@ -63,6 +63,7 @@ void compilerMark(RangeNode *node, const char *mark)
     else if (!strcmp(mark, "provided")) node->environment = node->name;
     else if (!strcmp(mark, "extern")) node->flags |= RangeFlagExtern;
     else if (!strcmp(mark, "builtin")) node->flags |= RangeFlagBuiltin;
+    else if (!strcmp(mark, "asking")) node->flags |= RangeFlagAsking;
     else if (!strcmp(mark, "implicit")) node->flags |= RangeFlagImplicit;
     else if (!strcmp(mark, "default")) node->flags |= RangeFlagLiteral;
     else if (!strcmp(mark, "value")) node->flags |= RangeFlagValue;

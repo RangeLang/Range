@@ -83,8 +83,11 @@ enum {
                                     * list: a trailing block, argument: a trailing list or closure;
                                     * state: the collection a list of values is built in;
                                     * name: the receiver a case test reads */
-    RangeFlagEarlier = 1 << 16     /* name: read to the left of the case test that binds the same name
+    RangeFlagEarlier = 1 << 16,    /* name: read to the left of the case test that binds the same name
                                     * in its condition, so it names what it names outside the condition */
+    RangeFlagAsking = 1 << 17      /* function: asks more of a type parameter than to be given one, so it is
+                                    * typed for each type it is used with and not once for all; its calls
+                                    * are asked for that in Range */
 };
 
 /* What the compiler finds about a node, the bits of its `found`. */

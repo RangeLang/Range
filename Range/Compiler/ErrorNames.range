@@ -394,7 +394,7 @@ extension Errors {
         statesType(value: of) & !(graph.isParameter(thing: thing) & (called | found_ < 0)) -> { ofType(dot: dot, name: name, type: thing, reach: left, called: called, whole: whole);  return }
         let spelled: graph.spells(of: name)
         graph.isParameter(thing: thing) -> {
-            offers(limit: held(holder: thing, fact: .value), spelled: spelled) = Going.leaves ->
+            !isAsked(of: thing, at: dot) & offers(limit: held(holder: thing, fact: .value), spelled: spelled) = Going.leaves ->
                 say(at: dot, message: "\(name(of: thing)) has no \({ called -> "function";  "member" }) '\(text(of: name))'\(limits(parameter: thing))")
             return
         }
@@ -920,7 +920,7 @@ extension Errors {
         let thing: graph.reaches.read(at: of).thing
         let spelled: graph.spells(of: at)
         graph.isParameter(thing: thing) -> {
-            offers(limit: held(holder: thing, fact: .value), spelled: spelled) = Going.leaves ->
+            !isAsked(of: thing, at: at) & offers(limit: held(holder: thing, fact: .value), spelled: spelled) = Going.leaves ->
                 say(at: at, message: "'\(text(of: at))' is not declared on \(name(of: thing))\(limits(parameter: thing))")
             return
         }

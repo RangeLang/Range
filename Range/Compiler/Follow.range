@@ -490,6 +490,8 @@ extension Graph {
             // `member.name`, in a macro.
             let of: follow(thing: held(holder: dot, fact: .of))
             of < 0 -> return -1
+            // `a.x` of a T that nothing limits: what the T fills it with.
+            isFreeReach(of: of) -> return reach(thing: dot, written: -1)
             word(of: reaches.read(at: of).thing) != .macro -> return -1
             return faced(face: reaches.read(at: of).thing, spelled: spells(of: name), call: -1, by: of)
         }
@@ -499,6 +501,7 @@ extension Graph {
         // `Light.red` is a Light, `Int?.absent` an Int?.
         word = .case -> return placed(type: left, at: valueOf(case_: dot))
         left < 0 -> return -1
+        isFreeReach(of: left) -> return reach(thing: dot, written: -1)
         isFaced(reach: left) -> return facedOrLeft(at: dot, spelled: spells(of: name), call: -1, by: left)
         let own: follow(thing: line)
         return seen(one: own, outer: left)
@@ -555,6 +558,7 @@ extension Graph {
         run < 0 -> {
             // `weight.value()`, of an enum whose cases have fixed values.
             word(of: of) != .dot -> return -1
+            isFreeReach(of: follow(thing: held(holder: of, fact: .of))) -> return reach(thing: call, written: -1)
             return fixed(enum_: fixedEnum(left: held(holder: of, fact: .of), name: held(holder: of, fact: .name)))
         }
         // The `T(0)` of `function sum<T: @integer>` is a T.
@@ -566,6 +570,7 @@ extension Graph {
             seek(call: call, run: run)
             let from: asking(function_: run, call: call)
             let on: reaches.read(at: from).asked
+            isFreeReach(of: on) -> return reach(thing: call, written: -1)
             on >= 0 -> { isFaced(reach: on) -> return facedOrLeft(at: call, spelled: gives.read(at: run), call: call, by: on) }
             let own: follow(thing: run)
             own < 0 -> return -1
@@ -573,6 +578,15 @@ extension Graph {
         }
         // A name that holds a closure: `transform(element)`.
         return givenBack(by: run)
+    }
+
+    // Whether a T that nothing limits was reached, or the `a + b` of two.
+    function isFreeReach {
+        let of: Int
+        of < 0 -> return false
+        let thing: reaches.read(at: of).thing
+        !isParameter(thing: thing) -> return isLeft(thing: thing)
+        return isFree(parameter: thing)
     }
 
     // `Opt.some(3)` and `.some(3)`, without < >, are the Opt<Byte> that is
@@ -777,6 +791,24 @@ extension Graph {
         return slot(item: item)
     }
 
+    // Whether an operator says how two stand to each other: `a < b`.
+    function compares {
+        let operator: Int
+        let word: word(of: operator)
+        return word = .less | word = .atMost | word = .more | word = .atLeast
+    }
+
+    // The side of `a + b` whose type says what that is; of `2 * width` it is
+    // what a width is.
+    function operand {
+        let of: Int
+        let left: held(holder: of, fact: .left)
+        let right: held(holder: of, fact: .right)
+        left < 0 -> return right
+        right >= 0 & isWritten(value: left) & { right >= 0 -> !isWritten(value: right);  false } -> return right
+        return left
+    }
+
     // What `a + b` is: what the function `+` that a has gives.
     function operated {
         let at: Int
@@ -789,16 +821,11 @@ extension Graph {
         // Every two things of one kind can be compared, whether or not
         // they declare `=`: what that gives is what `true` is.
         word = .equal | word = .unequal -> return follow(thing: words.read(at: index.spelling(text: Word.true.value())))
-        let left: held(holder: at, fact: .left)
-        let right: held(holder: at, fact: .right)
-        right < 0 -> return -1
-        let first: { left < 0 -> right;  left }
-        let other: { left < 0 -> -1;  right }
-        // `2 * width` is what a width is.
-        let asked: { other >= 0 -> isWritten(value: first) & !isWritten(value: other);  false }
-        let of: follow(thing: { asked -> other;  first })
+        held(holder: at, fact: .right) < 0 -> return -1
+        let of: follow(thing: operand(of: at))
         of < 0 -> return -1
         let thing: reaches.read(at: of).thing
+        isFreeReach(of: of) -> return reach(thing: at, written: -1)
         isFaced(reach: of) -> return facedOrLeft(at: at, spelled: spells(of: at), call: at, by: of)
         word(of: thing) != .construct & word(of: thing) != .enum -> return -1
         let does: functionFor(declaration: thing, spelled: spells(of: at), call: at)

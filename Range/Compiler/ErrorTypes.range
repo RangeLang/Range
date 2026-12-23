@@ -428,6 +428,7 @@ extension Errors {
         let is_: typeOf(value: value)
         is_ < 0 -> return
         let thing: graph.reaches.read(at: is_).thing
+        isAsked(of: thing, at: value) -> return
         let free: graph.isParameter(thing: thing) & held(holder: thing, fact: .value) < 0
         !free -> {
             !isType(thing: thing) | lacks(type: thing) | isLiteralType(declaration: thing) -> return

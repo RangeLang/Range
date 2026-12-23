@@ -2831,7 +2831,7 @@ static int genericBody(const RangeNode *function)
 static int checkOnce(Typer *typer, RangeNode *function)
 {
     RangeNode *owner = function->owner;
-    if (!genericBody(function)) return 1;
+    if (!genericBody(function) || (function->flags & RangeFlagAsking)) return 1;
     TyperContext outer = typerTop(typer);
     size_t errors = typer->report->errors;
     RangeNode *receiver = !owner ? NULL : owner->generics && owner->generics->itemCount
@@ -7769,8 +7769,12 @@ RangeNode *typeOnDemand(Typer *typer, RangeNode *function, RangeNode *receiver)
         size_t errors = typer->report->errors;
         TyperContext outer = typerTop(typer);
         typer->key = key;
+        // What a function asks of a T is asked where the T is a type.
+        int asks = abstractType(receiver) && (function->flags & RangeFlagAsking);
+        typer->report->muted += asks;
         typeFunction(typer,enclosingScope(typer,function,scopes),function,
                      key ? receiver : function->owner ? ownSpecialization(typer,function->owner) : NULL);
+        typer->report->muted -= asks;
         if (typer->report->errors != errors) finding(typer,function)->found |= RangeFlagInvalid;
         typerRestore(typer,outer);
     }

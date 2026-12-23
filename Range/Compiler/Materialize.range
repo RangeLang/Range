@@ -1120,6 +1120,7 @@ construct NodeWriter {
         let external: !macro & has(list: attrs, name: "extern")
         builtin -> compilerMark(node: result, mark: "builtin")
         external -> compilerMark(node: result, mark: "extern")
+        landed & !macro -> { graph.asksOfElements(function_: at) -> compilerMark(node: result, mark: "asking") }
         receiver != "" -> compilerType(reader: reader, node: result, name: receiver)
         one.body >= 0 -> {
             let body: block(at: at)

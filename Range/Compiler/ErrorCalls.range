@@ -13,6 +13,7 @@ extension Errors {
         let call: Int
         word(of: call) = .at -> return
         makesAny(call: call)
+        unmet(call: call)
         let run: graph.called(call: call)
         run < 0 -> { undecided(call: call);  return }
         let word: word(of: run)

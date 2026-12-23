@@ -149,6 +149,9 @@ extension Graph {
         maybe: Array<Bool>()
         calleesAt: Array<Int>()
         calleesKept: Array<Callees>()
+        needed: Array<FunctionNeeds>()
+        neededAt: Array<Int>()
+        needsOpen: 1000000
     }
 
     // The same, and keeps what is asked from now on.

@@ -254,7 +254,7 @@ extension Plan {
         let by: Int
         let word: word(of: thing)
         let calls: word = .openParen | word = .openBrace
-        let of: { calls | word = .dot -> held(holder: thing, fact: .of);  held(holder: thing, fact: .left) }
+        let of: { calls | word = .dot -> held(holder: thing, fact: .of);  graph.operand(of: thing) }
         let dot: { word = .dot -> thing;  calls & word(of: of) = .dot -> of;  -1 }
         let from: { dot >= 0 -> held(holder: dot, fact: .of);  of }
         let own: kindReached(reach: graph.follow(thing: { from >= 0 -> from;  held(holder: thing, fact: .right) }))
@@ -268,8 +268,12 @@ extension Plan {
             line < 0 -> return -1
             return kindOfLine(line: { calls -> graph.chosen(first: line, call: thing);  line }, of: is_)
         }
-        isPlainKind(kind: is_) -> return is_
-        let function_: operatorFor(declaration: declaration, word: word, at: thing, count: { from >= 0 -> 1;  0 })
+        // `one < other` of two numbers is a Bool.
+        isPlainKind(kind: is_) -> {
+            graph.compares(operator: thing) -> return kindOfTruths()
+            return is_
+        }
+        let function_: operatorFor(declaration: declaration, word: word, at: thing, count: { held(holder: thing, fact: .left) >= 0 -> 1;  0 })
         function_ < 0 -> return -1
         return kindOfLine(line: function_, of: is_)
     }

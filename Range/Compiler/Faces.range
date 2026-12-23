@@ -122,7 +122,7 @@ extension Graph {
         let word: word(of: at)
         let call: { word = .dot -> -1;  at }
         let dot: { word = .openParen | word = .openBrace -> held(holder: at, fact: .of);  word = .dot -> at;  -1 }
-        let on: { dot >= 0 -> held(holder: dot, fact: .of);  held(holder: at, fact: .left) }
+        let on: { dot >= 0 -> held(holder: dot, fact: .of);  operand(of: at) }
         let from: { on >= 0 -> on;  held(holder: at, fact: .right) }
         let spelled: { dot >= 0 -> spells(of: held(holder: dot, fact: .name));  spells(of: at) }
         let own: follow(thing: from)

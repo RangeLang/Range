@@ -11,6 +11,7 @@ extension Graph {
         let values: Array<Int>
         state found: -1
         state nothing: -1
+        state asked: -1
         state waits: false
         for value in values {
             isLight(value: value) | casesName(value: value) >= 0 -> continue
@@ -23,11 +24,15 @@ extension Graph {
             open -> continue
             one < 0 -> return unsaid()
             isNothing(reach: one) -> { nothing: one;  continue }
+            // `return a` beside `return doubled(a + a)`: what the `+` of a T
+            // gives is known by the T alone, and the a says it before.
+            isLeft(thing: reaches.read(at: one).thing) -> { asked: one;  continue }
             found < 0 -> found: one
             let both: joined(a: found, b: one)
             both < 0 -> return unsaid()
             found: both
         }
+        found < 0 -> found: asked
         waits & !late & found < 0 -> { waiting: true;  return -1 }
         let typed: found >= 0 & !late
         for value in values {

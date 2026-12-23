@@ -2346,30 +2346,68 @@ done
     || fail "Custom's ordinary equals method was not compiled as written"
 [[ "$(text_size "$work_root/demand-loose")" == "$(text_size "$work_root/demand-ignored")" ]] \
     || fail "Custom's equals method was compiled though nothing calls it"
-# A generic body is checked once, against its constraints, which the error
-# names; a type parameter without one has only the built-in '='.
-reject generic-operation "'+' is not declared on T: T has no constraint, so it has only the built-in '='; in sum<T>" \
-    'function sum<T> { let a: T;  let b: T;  return a + b }
-@main { return sum(a: 1, b: 2) }'
-reject generic-unused "generic-unused.range:1:68: error[type]: '+' is not declared on T: T has no constraint, so it has only the built-in '='; in Unused<T>" \
-    'construct Unused<T> { let item: T;  function doubled { return item + item } }
-@main { return 0 }'
+# What a function does with a value of a T that nothing limits is read from its
+# body, and asked where it is called with a type: of each function it calls too.
+point='construct Point { let x: Int }'
+larger='function larger<T> { let _ a: T;  let _ b: T;  a < b -> return b;  return a }
+function largest<T> { let _ a: T;  let _ b: T;  let _ c: T;  return larger(larger(a, b), c) }
+function added<T> { let _ a: T;  let times: Int;  times = 0 -> return a;  return added(a + a, times: times - 1) }
+function told<T> { let _ a: T;  return "it is \(a)" }
+function more<T> { let _ a: T;  return a + T(2) }
+function x<T> { let _ a: T;  return a.x }
+construct Pair<Side> {
+    let a: Side
+    let b: Side
+    function total { return a + b }
+    function twice { return total() + total() }
+}
+'
+run generic-asks 42 "" "$(case_file generic-asks "$point
+$larger
+@main {
+    largest(3, 9, 5) = 9 & largest(1.5, 0.5, 2.5) = 2.5 & added(3, times: 2) = 12 & more(1.5) = 3.5 -> {
+        told(4) = \"it is 4\" & x(Point(x: 5)) = 5 -> return Pair(a: 10, b: 11).twice()
+    }
+    return 1
+}")"
+asks() { reject "$1" "$2" "$point
+$larger
+@main { $3
+return 0 }"; }
+asks generic-operation "'larger' needs the '<' of its T, and Point has none" 'larger(Point(x: 1), Point(x: 2))'
+asks generic-through "'largest' needs the '<' of its T, and Point has none" 'largest(Point(x: 1), Point(x: 2), Point(x: 3))'
+asks generic-again "'added' needs the '+' of its T, and Point has none" 'added(Point(x: 1), times: 2)'
+asks generic-text "'told' writes its T in a text, and how a Point is written in one is not said" 'told(Point(x: 1))'
+asks generic-construction "'more' needs the '+' of its T, and Point has none" 'more(Point(x: 1))'
+asks generic-member "'x' needs the 'x' of its T, and Int" 'x(3)'
+asks generic-construct-operation "'twice' needs the '+' of each Side, and Point has none" 'Pair(a: Point(x: 1), b: Point(x: 2)).twice()'
+# What the '*' or the '<' of a T gives is what the type's own gives: a Float here.
+run generic-gives 42 "" "$(case_file generic-gives 'construct Vector {
+    let x: Float
+    let y: Float
+    function * { let other: Vector;  return x * other.x + y * other.y }
+    function + { let other: Vector;  return Vector(x: x + other.x, y: y + other.y) }
+}
+function dot<T> { let _ a: T;  let _ b: T;  return a * b }
+function near<T> { let _ a: T;  let _ b: T;  return a * b < 100.0 }
+function thrice<T> { let _ a: T;  return a + a + a }
+@main {
+    let v: Vector(x: 1.0, y: 2.0)
+    dot(v, v) = 5.0 & near(v, v) & thrice(v).y = 6.0 & thrice(4) + 1 = 13 & dot(1.5, 2.0) = 3.0 -> return 42
+    return 1
+}')"
+# A type may hold what it has no '+' for, as long as nobody adds it.
+run generic-unasked 42 "" "$(case_file generic-unasked "$point
+$larger
+@main { return Pair(a: Point(x: 42), b: Point(x: 2)).a.x }")"
+# A body whose T is limited is checked once, by what limits it.
 reject generic-face "'&' is not declared on T: its constraint @integer does not give it; in both<T>" \
     'function both<T: @integer> { let a: T;  let b: T;  return a & b }
 @main { return both(a: 1, b: 2) }'
-reject generic-construction "T cannot be constructed: a type parameter stands for any type its constraint admits, and their members differ; in Box<T>" \
-    'construct Box<T> { let a: T;  function made { return T(a) } }
-@main { return 0 }'
 reject generic-equality "'=' cannot compare Bag: field 'items' is Raw, and field 'slots' of Raw is @many storage, which the structural '=' does not compare; in same<T: Bag>" \
     "$raw
 function same<T> { let a: T;  let b: T;  return a = b }
 @main { let b: Bag(items: Raw()); same(a: b, b: b) -> return 1; return 0 }"
-# A generic construct's method is checked once too, and not again per use.
-reject generic-construct-operation "generic-construct-operation.range:1:68: error[type]: '+' is not declared on T: T has no constraint, so it has only the built-in '='; in Box<T>" \
-    'construct Box<T> { let a: T;  let b: T;  function total { return a + b } }
-@main { return Box<Int>(a: 1, b: 2).total() }'
-! grep -Fq "specialized at" "$work_root/log" || fail "a body that failed its check once was checked again per use"
-
 reject generic-uninferred "cannot infer type parameter Value of 'nothing'; write it, as in nothing<…>(…)" \
     'function nothing<Value> { return Value?.absent }
 @main { let x: nothing(); return 0 }'
