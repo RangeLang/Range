@@ -559,7 +559,9 @@ extension Plan {
             question = .value -> kindOfWritten(line: line)
             -> kindOfLine(line: line, of: kindOf(place: of))
         }
-        kind < 0 | question = .none -> { refuse(at: name, what: "'\(text(of: name))' of this value");  return }
+        // Another Array than the language's holds nothing it names.
+        let lists: { kind >= 0 & question.isList() -> kinds.read(at: kind).given.count > 0;  true }
+        kind < 0 | question = .none | !lists -> { refuse(at: name, what: "'\(text(of: name))' of this value");  return }
         !question.isList() -> { step(does: Does.reflects, a: of, makes: makes, thing: name, kind: kind, to: line);  return }
         let mark: top
         let all: take(count: 1)

@@ -701,6 +701,10 @@ reject() {
     done
     rejections=$((rejections + 1))
 }
+# A type of the program that takes the name of the language's list is said,
+# though the lists of the language are read as it.
+reject array-of-its-own "'Array' is declared more than once in the program" 'construct Array { let size: Int }
+@main { return Array(size: 42).size }'
 # The bit functions belong to integers, and combine two of one type.
 reject assigned-early "'n' is assigned before its declaration" '@main { n: 1; state n: 0;  return n }'
 reject assigned-within "'n' is assigned before its declaration" \

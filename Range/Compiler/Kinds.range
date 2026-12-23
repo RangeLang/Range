@@ -55,7 +55,11 @@ extension Plan {
     function kindPlain { let of: Int;  return kindMade(of: of, size: -1, given: Array<Int>()) }
 
     // The kind of the numbers of `size`.
-    function kindSized { let size: Int;  return kindMade(of: sizes.read(at: size).of, size: size, given: Array<Int>()) }
+    function kindSized {
+        let size: Int
+        size < 0 -> return -1
+        return kindMade(of: sizes.read(at: size).of, size: size, given: Array<Int>())
+    }
 
     // The kind of `kind?`.
     function kindOptional {
