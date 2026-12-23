@@ -50,6 +50,9 @@ construct Laws {
     // Of each spelling, the declaration it was last written for, where nothing
     // was wrong with it.
     state fitting: Array<Int>()
+    // Which of `ruled` a type is, by its place in graph.reaches: -2 before it
+    // is asked.
+    state places: Array<Int>()
     state problems: Array<Problem>()
     state open: Array<OpenLiteral>()
 
@@ -226,6 +229,16 @@ construct Laws {
     // Which of `ruled` the type at `reach` is, its macros run where it is new;
     // -1 for one that is not known here, the T of a function.
     function ruledBy {
+        let reach: Int
+        places.count <= reach { places.append(value: -2) }
+        let known: places.read(at: reach)
+        known != -2 -> return known
+        let found: ruledAt(reach: reach)
+        places.write(at: reach, value: found)
+        return found
+    }
+
+    function ruledAt {
         let reach: Int
         let exact: runner.plan.graph.described(reach: reach, exact: true, within: 0)
         exact = "" -> return -1

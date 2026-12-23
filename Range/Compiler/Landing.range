@@ -173,7 +173,8 @@ extension Graph {
     function filling {
         let declaration: Int
         let by: Int
-        fillings.count = 0 -> return declaration
+        // One the sources write with nothing between < > is there once.
+        fillings.count = 0 | isWritten(thing: declaration) & held(holder: declaration, fact: .takes) < 0 -> return declaration
         let fills: held(holder: by, fact: .fills)
         state of: -1
         for one in fillings {

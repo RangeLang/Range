@@ -87,7 +87,11 @@ extension Graph {
         followed: Array<Int>()
         applications: Array<Int>()
         meant: Array<Int>()
+        names: Array<Int>()
+        calls: Array<Int>()
         wished: Array<Int>()
+        unlabelledAt: Array<Int>()
+        unlabelledKept: Array<Array<Int>>()
         unfinished: Array<Int>()
         maybes: Array<Int>()
         maybe: Array<Bool>()
@@ -488,6 +492,18 @@ extension Graph {
     // it holds, the `String` of `case failed: String` or a `let _: Int`.
     function unlabelled {
         let declaration: Int
+        !still | declaration < 0 -> return unlabelledThere(declaration: declaration)
+        unlabelledAt.count < things.count { unlabelledAt.append(value: -1) }
+        let known: unlabelledAt.read(at: declaration)
+        known >= 0 -> return unlabelledKept.read(at: known)
+        let found: unlabelledThere(declaration: declaration)
+        unlabelledAt.write(at: declaration, value: unlabelledKept.count)
+        unlabelledKept.append(value: found)
+        return found
+    }
+
+    function unlabelledThere {
+        let declaration: Int
         state lines: Array<Int>()
         ledBy(thing: declaration, word: .case) -> {
             let holds: held(holder: declaration, fact: .value)
@@ -848,8 +864,22 @@ extension Graph {
         return pair.fact = .with | pair.fact = .fills
     }
 
-    // What `call` runs or makes, or -1.
+    // What `call` runs or makes, or -1. It is kept as what a name means is.
     function called {
+        let call: Int
+        !still | call < 0 -> return calledThere(call: call)
+        calls.count < things.count { calls.append(value: -2) }
+        let known: calls.read(at: call)
+        known != -2 -> return known
+        let before: leaned
+        leaned: notLeaned
+        let found: calledThere(call: call)
+        leaned = notLeaned -> calls.write(at: call, value: found)
+        before < leaned -> leaned: before
+        return found
+    }
+
+    function calledThere {
         let call: Int
         word(of: call) = .at -> return means(thing: held(holder: call, fact: .name))
         let of: held(holder: call, fact: .of)
@@ -996,6 +1026,20 @@ extension Graph {
         let thing: Int
         // `let pressed: @`, half written, holds no name.
         thing < 0 -> return -1
+        !still -> return namedThere(thing: thing)
+        names.count < things.count { names.append(value: -2) }
+        let known: names.read(at: thing)
+        known != -2 -> return known
+        let before: leaned
+        leaned: notLeaned
+        let found: namedThere(thing: thing)
+        leaned = notLeaned -> names.write(at: thing, value: found)
+        before < leaned -> leaned: before
+        return found
+    }
+
+    function namedThere {
+        let thing: Int
         let holder: holders.read(at: thing)
         facts.read(at: thing) != .name -> {
             let word: words.read(at: spells(of: thing))

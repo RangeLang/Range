@@ -125,12 +125,18 @@ construct Graph {
     state alike: Array<Int>()
     // Whether nothing changes any more: not while a source's names are
     // indexed, nor while macros land. What is asked then is kept by its
-    // thing: what a name means, and what is asked for where a value stands;
-    // before it is asked -2, and for the second, which has more to say, -3. So is whether a macro of a declaration has code
-    // that did not land.
+    // thing: what a name means and which it names, and what a call runs;
+    // before it is asked -2.
+    // What is asked for where a value stands, which has more to say, is -3
+    // then. So is whether a macro of a declaration has code that did not
+    // land, and where in `unlabelledKept` its lines without a label stand.
     state still: false
     state meant: Array<Int>()
+    state names: Array<Int>()
+    state calls: Array<Int>()
     state wished: Array<Int>()
+    state unlabelledAt: Array<Int>()
+    state unlabelledKept: Array<Array<Int>>()
     state unfinished: Array<Int>()
     // The lines macros write in a #graph that lands on a condition, and
     // whether one gives a spelling, by the spelling.

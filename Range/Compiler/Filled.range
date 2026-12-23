@@ -416,8 +416,8 @@ extension Graph {
     function called {
         let declaration: Int
         let exact: Bool
-        for one in fillings {
-            one.thing = declaration -> return called(declaration: one.of, exact: exact) + valuesWritten(of: one)
+        !isWritten(thing: declaration) -> {
+            for one in fillings { one.thing = declaration -> return called(declaration: one.of, exact: exact) + valuesWritten(of: one) }
         }
         exact -> return "#\(declaration)"
         return index.spellings.read(at: gives.read(at: declaration))
