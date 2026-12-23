@@ -47,7 +47,8 @@ extension Graph {
             known >= 0 -> continue
             let first: written(values: values)
             optional() < 0 | first < 0 -> return unsaid()
-            caseNamed(enum_: optional(), spelled: spells(of: name)) < 0 -> return unsaid()
+            // A case of neither: what the others are is what it is refused by.
+            caseNamed(enum_: optional(), spelled: spells(of: name)) < 0 -> continue
             found: reach(thing: optional(), written: first)
         }
         return found

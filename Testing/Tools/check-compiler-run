@@ -143,6 +143,10 @@ ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/N
 status=0
 ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/AskedAgain.range" 2>&1)" || status=$?
 [[ "$status" = 42 && "$ran" = $'1 10 4\n1 15 4\n1 10 4\n1 5 4' ]] || fail "--now of an optional asked again gave $status: $ran"
+# A leading dot is of the enum that its place says, or what stands beside it.
+status=0
+ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/LeadingDot.range" 2>&1)" || status=$?
+[[ "$status" = 42 && "$ran" = $'right up 3 right\nright left nothing\nright right right nothing\nright up 4 right right\nright right nothing\nup 5 right left side' ]] || fail "--now of leading dots gave $status: $ran"
 # A type's name reads a derived value that uses nothing of a value: Way.cases.
 status=0
 ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/EnumDerived.range" 2>&1)" || status=$?

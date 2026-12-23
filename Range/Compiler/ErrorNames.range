@@ -620,7 +620,13 @@ extension Errors {
         // What is tested is asked as it is read there, `size` an Int where a
         // test before has found it.
         let wanted: { tests -> graph.follow(thing: held(holder: around, fact: .left));  graph.wanted(at: whole) }
-        wanted < 0 -> return
+        wanted < 0 -> {
+            !isUnsaid(value: whole) -> return
+            let enum_: soleEnum(case_: name)
+            let write: { enum_ >= 0 -> "write '\(pathOf(type: enum_)).\(text(of: name))'";  "write the enum's name before the dot" }
+            say(at: dot, message: "nothing here says which enum '.\(text(of: name))' belongs to; \(write)")
+            return
+        }
         let spelled: graph.spells(of: name)
         let thing: graph.reaches.read(at: wanted).thing
         word(of: thing) = .macro & tests -> {
@@ -677,6 +683,87 @@ extension Errors {
             at: call
         }
         return false
+    }
+
+    // Whether nothing says what is asked of `value`: neither the place it
+    // stands in nor what stands beside it there, `let w: [.left, .right]`.
+    // Where one of those is not known for another reason, that is said.
+    function isUnsaid {
+        let value: Int
+        let asks: graph.asks(at: value)
+        asks >= 0 -> return false
+        let around: holder(of: value)
+        around < 0 -> return false
+        let word: word(of: around)
+        let fact: fact(of: value)
+        // `[.left, .right]` and `{ big -> .left;  .right }`.
+        let list: fact = .with & word = .openBracket
+        fact = .outcome -> return isUnsaid(value: around)
+        // `.left = .right`: neither side says what the other is.
+        word = .equal | word = .unequal -> return onlyCases(values: [held(holder: around, fact: .left), held(holder: around, fact: .right)])
+        list | fact = .line & word = .openBrace & held(holder: around, fact: .takes) < 0 & isValueBlock(thing: around) -> {
+            state others: Array<Int>()
+            list -> {
+                state item: held(holder: around, fact: .with)
+                item >= 0 { others.append(item);  item: next(of: item) }
+            }
+            !list -> others: graph.valuesOf(block: around)
+            return onlyCases(values: others) & isUnsaid(value: around)
+        }
+        asks = -2 -> return true
+        // The returns of a function that are all so.
+        let function_: { word = .return | word = .arrow | word = .function -> functionAround(thing: value);  -1 }
+        function_ >= 0 -> {
+            state values: Array<Int>()
+            graph.gather(block: function_, values: $values)
+            return onlyCases(values: values)
+        }
+        // `id(v: .right)`: the T of what is called is what is asked.
+        let item: { fact = .value & word = .colon -> around;  value }
+        fact(of: item) != .with -> return false
+        let run: graph.called(call: holder(of: item))
+        run < 0 -> return false
+        let asked: graph.follow(thing: graph.lineFilled(declaration: run, item: item))
+        asked < 0 -> return false
+        return graph.isParameter(thing: graph.reaches.read(at: asked).thing)
+    }
+
+    function onlyCases {
+        let values: Array<Int>
+        for value in values { graph.casesName(value: value) < 0 -> return false }
+        return values.count > 0
+    }
+
+    // The function whose lines `thing` stands in, -1 in a closure.
+    function functionAround {
+        let thing: Int
+        state around: holder(of: thing)
+        around >= 0 & word(of: around) != .function {
+            held(holder: around, fact: .takes) >= 0 -> return -1
+            around: holder(of: around)
+        }
+        return around
+    }
+
+    // `Outer.Way`, for one declared within another.
+    function pathOf {
+        let type: Int
+        isType(thing: holder(of: type)) -> return "\(pathOf(type: holder(of: type))).\(name(of: type))"
+        return name(of: type)
+    }
+
+    // The one enum known here with such a case, -1 where several have it or
+    // none, and for the cases of an optional, whose `?` stands after a type.
+    function soleEnum {
+        let case_: Int
+        state sole: -1
+        for at in 0..<graph.things.count {
+            word(of: at) != .enum | graph.gives.read(at: at) < 0 -> continue
+            graph.caseNamed(enum_: at, spelled: graph.spells(of: case_)) < 0 | !graph.isSeen(declaration: at, name: case_) -> continue
+            sole >= 0 | at = graph.optional() -> return -1
+            sole: at
+        }
+        return sole
     }
 
     // Whether a macro applied to `declaration` might give it `spelled`: one

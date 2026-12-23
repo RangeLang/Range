@@ -148,6 +148,16 @@ answered
 change "$main" $'// What it is.\nconstruct Tin { let side: Turn;  state turned: false }\n@main {\n    let box: Crate(held: 4)\n    let tin: Tin(side: .left)\n    tin.side = .\n}'
 offers 5:16 left right
 answered
+# A leading dot is of the enum that its place says.
+change "$main" $'function turned { let on: Bool;  on -> return Turn.left;  return . }\n@main {\n    state now: Turn.left\n    now: .right\n    now: .\n}'
+offers 0:66 left right
+offers 4:10 left right
+jump 3:11 "$box" 1 23 28
+answered
+change "$main" $'@main {\n    let all: [Turn.left, .]\n    let one: { 2 > 1 -> .;  Turn.left }\n}'
+offers 1:26 left right
+offers 2:25 left right
+answered
 change "$main" $'// What it is.\nconstruct Tin { let side: Turn;  state turned: false;  state open: Turn.left }\n@main {\n    let box: Crate(held: 4)\n    let tin: Tin(side: .left)\n    box.twice()\n    box.wider(\n}'
 offers 6:14 'by: Int'
 offers 4:17 'side: Turn' 'turned: Bool = false' 'open: Turn = Turn.left'

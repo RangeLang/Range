@@ -1,0 +1,64 @@
+// A leading dot is enough wherever the type is known: the place says which
+// enum it is of, or else what stands beside it.
+enum Way { case left, right, up: { let by: Int } }
+enum Side { case right, down }
+// One of its cases is called as one of an optional's.
+enum Maybe { case on, absent }
+
+construct Car {
+    state way: Way.left
+    state next: Way?.absent
+    function turn { way: .right;  return way }
+}
+
+function told {
+    let way: Way
+    way = .up(let by) -> return "up \(by)"
+    way = .left -> return "left"
+    return "right"
+}
+function held { let way: Way?;  way = .present(let one) -> return told(way: one);  return "nothing" }
+
+// What another return says, before it and after it.
+function after { let big: Bool;  big -> return Way.left;  return .right }
+function before { let big: Bool;  big -> return .right;  return Way.left }
+function perhaps { let big: Bool;  big -> return .right;  return Way?.absent }
+function none { let big: Bool;  big -> return Way?.present(Way.left);  return .absent }
+
+function last { let all: Array<Way>;  return told(way: all.read(at: all.count - 1)) }
+function given { let f: (Bool) -> Way;  return told(way: f(true)) }
+function set { binding way: Way;  way: .up(by: 5) }
+function id<T> { let v: T;  return v }
+
+// The one whose enum has the case.
+function which { let one: Way;  return "way" }
+function which { let one: Side;  return "side" }
+
+@main {
+    let big: 2 > 1
+    state now: Way.left
+    now: .right
+    state car: Car()
+    car.way: .up(by: 3)
+    print("\(told(way: now)) \(told(way: car.way)) \(told(way: car.turn()))")
+    car.next: .right
+    let one: held(way: car.next)
+    car.next: .present(.left)
+    let two: held(way: car.next)
+    car.next: .absent
+    print("\(one) \(two) \(held(way: car.next))")
+    print("\(told(way: after(big: false))) \(told(way: before(big: true))) \(held(way: perhaps(big: true))) \(held(way: none(big: false)))")
+    state ways: [Way.left, .right]
+    let first: [.right, Way.left]
+    ways.append(.up(by: 4))
+    print("\(told(way: ways.read(at: 1))) \(last(all: ways)) \(told(way: first.read(at: 0))) \(last(all: [.left, .right]))")
+    let early: { big -> .right;  Way.left }
+    let late: { !big -> Way.left;  .right }
+    print("\(told(way: early)) \(told(way: late)) \(held(way: { big -> Way?.absent;  .right }))")
+    set(way: $now)
+    print("\(told(way: now)) \(given(f: { on in on -> return .right;  return .left })) \(told(way: id<Way>(v: .left))) \(which(one: .down))")
+    state maybe: Maybe?.present(.on)
+    maybe: .absent
+    maybe = .absent -> return 42
+    return 1
+}

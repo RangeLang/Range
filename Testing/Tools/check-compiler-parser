@@ -132,7 +132,7 @@ range_refuses 'macro m: Construct { return #target }' "30: '#target' is written 
 range_refuses 'function f { extension Box {} }' '14: extension is a top-level declaration'
 range_refuses 'function f { import Test }' "14: 'import' is written at a file's top level"
 range_refuses 'function f { enum Bad {} }' '14: a block that runs declares functions'
-range_refuses 'function f { return .loaded(let x) }' "21: a leading '.' needs a named slot"
+range_refuses 'function f { return .loaded(let x) }' "29: 'let x' binds a name only in the condition of a branch"
 range_refuses 'function f { let o: Int?;  !(o = .present(let x)) -> return 1;  return 0 }' '43: a negated test binds nothing'
 range_refuses 'function f { let o: Int?; let b: o = .present(let x); return b }' "47: 'let x' binds a name only in the condition"
 range_refuses 'function f { let x: { a = .x(let b) } }' "30: 'let b' binds a name only in the condition"

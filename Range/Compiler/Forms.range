@@ -266,7 +266,7 @@ construct Forms {
             let label: held(by: item, fact: .place)
             text(at: label) = "_" -> { refuse(position: thing(at: label).token + 1, message: "generic arguments require a named label");  return }
             label < 0 -> typeAt(at: item)
-            label >= 0 -> valueAt(at: held(by: item, fact: .value), tested: true)
+            label >= 0 -> valueAt(at: held(by: item, fact: .value))
             item: thing(at: item).next
         }
     }
@@ -276,8 +276,6 @@ construct Forms {
     // What a call, a macro or a case is given.
     function given {
         let at: Int
-        let pattern: false
-        state first: true
         state item: held(by: at, fact: .with)
         item >= 0 & thing(at: item).fact = .with {
             let label: held(by: item, fact: .place)
@@ -285,8 +283,7 @@ construct Forms {
             one < 0 -> { missing();  return }
             let binds: word(at: one) = .let & held(by: one, fact: .name) >= 0
             binds -> bound(at: one)
-            !binds & text(at: one) != "_" -> valueAt(at: one, tested: pattern | label >= 0 | first)
-            first: false
+            !binds & text(at: one) != "_" -> valueAt(at: one)
             item: thing(at: item).next
         }
     }
@@ -320,8 +317,6 @@ construct Forms {
     }
     function valueAt {
         let at: Int
-        // Whether a slot or a test says which enum a leading `.` is of.
-        let tested: false
         at < 0 -> { missing();  return }
         let one: thing(at: at)
         let word: word(at: at)
@@ -361,11 +356,7 @@ construct Forms {
         let name: held(by: at, fact: .name)
         name >= 0 & !word(at: name).isName() -> { missing();  return }
         word = .dot -> {
-            base < 0 & !tested -> {
-                refuse(position: one.token, message: "a leading '.' needs a named slot or a case test; otherwise write the enum name")
-                return
-            }
-            base >= 0 -> valueAt(at: base, tested: tested)
+            base >= 0 -> valueAt(at: base)
             fills(at: at)
             return
         }
@@ -392,8 +383,8 @@ construct Forms {
         }
         word = .at | base >= 0 & (word = .openParen | word = .openBrace) & word(at: base) = .at -> { macro(at: at, applied: false);  return }
         base >= 0 & (word = .openParen | word = .openBrace) -> {
-            valueAt(at: base, tested: tested)
-            given(at: at, pattern: word(at: base) = .dot & held(by: base, fact: .of) < 0)
+            valueAt(at: base)
+            given(at: at)
             return
         }
         word = .openBrace & held(by: at, fact: .takes) >= 0 -> { closure(at: at);  return }
@@ -410,10 +401,10 @@ construct Forms {
         let right: held(by: at, fact: .right)
         right < 0 -> { missing();  return }
         let left: held(by: at, fact: .left)
-        left >= 0 -> valueAt(at: left, tested: tested)
+        left >= 0 -> valueAt(at: left)
         let outer: negated
         word = .not | word = .unequal -> negated: true
-        valueAt(at: right, tested: word = .equal | word = .unequal)
+        valueAt(at: right)
         negated: outer
     }
     function closure {

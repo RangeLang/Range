@@ -487,6 +487,47 @@ status, text = run([compiler, "--means"] + language + [dotted])
 said = [(error[0].split(".range:")[1], error[2]) for error in errors(text)]
 if status != 65 or said != [("3:19", "expected a name after '.'")]:
     wrong.append("of a line that ends in a dot, Range says %s" % text[-1000:])
+# A leading dot whose enum nothing says, once each; where what stands beside
+# it is wrong, only that is said.
+dots = work.name + "/dots.range"
+with open(dots, "w") as program:
+    program.write("""enum Way { case left, right, on }
+enum Side { case left, down }
+construct Outer { enum Inner { case deep } }
+function id<T> { let v: T;  return v }
+function none { return .right }
+@main {
+    let a: .right
+    let b: [.right, .down]
+    let c: id(v: .left)
+    let d: { 2 > 1 -> .on;  .right }
+    let i: .right = .right
+    let e: .deep
+    let f: .nowhere
+    let g: [missing, .right]
+    let h: { 2 > 1 -> missing;  .right }
+    state way: Way.left
+    way: .down
+    way: .present(.left)
+    return .right.count
+}
+function beside { let on: Bool;  on -> return Way.left;  return .down }
+function between { return [.up, Side.left] }
+""")
+text = run([compiler, "--means"] + language + [dots])[1]
+range_ = [(error[0].split(".range:")[1], error[2]) for error in errors(text)]
+unsaid = "nothing here says which enum '.%s' belongs to; write %s"
+if range_ != [("5:24", unsaid % ("right", "'Way.right'")), ("7:12", unsaid % ("right", "'Way.right'")),
+              ("8:13", unsaid % ("right", "'Way.right'")), ("8:21", unsaid % ("down", "'Side.down'")),
+              ("9:18", unsaid % ("left", "the enum's name before the dot")),
+              ("10:23", unsaid % ("on", "'Way.on'")), ("10:29", unsaid % ("right", "'Way.right'")),
+              ("11:12", unsaid % ("right", "'Way.right'")), ("11:21", unsaid % ("right", "'Way.right'")),
+              ("12:12", unsaid % ("deep", "'Outer.Inner.deep'")), ("13:12", unsaid % ("nowhere", "the enum's name before the dot")),
+              ("14:13", "no declaration for 'missing' in the loaded sources"), ("15:23", "no declaration for 'missing' in the loaded sources"),
+              ("17:10", "Way has no case 'down'"), ("18:10", "Way has no case 'present'"),
+              ("19:12", unsaid % ("right", "'Way.right'")),
+              ("21:65", "Way has no case 'down'"), ("22:28", "Side has no case 'up'")]:
+    wrong.append("of leading dots, Range says %s" % text[-3000:])
 # What is bound is followed to where it stands. C goes by the types, and by
 # where a `$` is given: it refuses the first two of these, which write nothing.
 bound = work.name + "/bound.range"

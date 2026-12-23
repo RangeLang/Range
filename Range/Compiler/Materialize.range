@@ -425,6 +425,32 @@ construct NodeWriter {
         return node
     }
 
+    // The enum that `.right` is a case of, written before it: what is asked
+    // for there says it, and for `wrap(v: .some(3))` its value alone, an
+    // Opt<Int>. 0 for a pattern, `now = .right`: what is tested says it.
+    function enumAsked {
+        let case_: Int
+        let whole: graph.valueOf(case_: case_)
+        isPattern(value: whole) -> return 0
+        let by: { whole != case_ -> graph.follow(thing: whole);  -1 }
+        by >= 0 -> { graph.reaches.read(at: by).written = whole -> return typeReached(reach: by, of: -1, at: thing(at: case_).token) }
+        return typeReached(reach: graph.asked(case_: case_), of: -1, at: thing(at: case_).token)
+    }
+
+    // The side of a `=`, and a case within one: the `.double` of
+    // `e = .scaled(by: .double, let inner)`.
+    function isPattern {
+        let value: Int
+        let one: thing(at: value)
+        one.fact = .right | one.fact = .left -> return true
+        let item: { one.fact = .value & word(at: one.holder) = .colon -> one.holder;  value }
+        thing(at: item).fact != .with -> return false
+        let call: thing(at: item).holder
+        let of: held(by: call, fact: .of)
+        of < 0 | word(at: of) != .dot | held(by: of, fact: .of) >= 0 -> return false
+        return isPattern(value: call)
+    }
+
     // `Outer.Inner`, for one declared within another or its extension.
     function pathOf {
         let type: Int
@@ -516,12 +542,7 @@ construct NodeWriter {
         word = .dot -> {
             state left: 0
             base >= 0 -> left: expression(at: base)
-            // `wrap(v: .some(3))`, whose value alone says it is an Opt<Int>.
-            base < 0 & landed & one.fact = .of -> {
-                let by: graph.follow(thing: one.holder)
-                let alone: by >= 0 & { by >= 0 -> graph.reaches.read(at: by).written = one.holder;  false }
-                alone -> left: typeReached(reach: by, of: -1, at: one.token)
-            }
+            base < 0 & landed -> left: enumAsked(case_: at)
             let kind: { left = 0 -> "case"; "memberAccess" }
             let result: node(kind: kind, at: at, name: text(at: name))
             base >= 0 & one.fact = .of -> found(node: left, name: base, call: one.holder)

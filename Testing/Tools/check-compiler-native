@@ -419,6 +419,7 @@ run identity-references 42 "" Testing/Compiler/Native/IdentityReferences.range
 run value-generics 42 "" Testing/Compiler/Native/ValueGenerics.range
 run found-types 42 "" Testing/Compiler/Native/FoundTypes.range
 run found-calls 42 "" Testing/Compiler/Native/FoundCalls.range
+run leading-dot 42 "" Testing/Compiler/Native/LeadingDot.range
 run enum-derived 42 "" Testing/Compiler/Native/EnumDerived.range
 run macro-order 42 "" Testing/Compiler/Native/MacroOrder.range
 run asked-again 42 "" Testing/Compiler/Native/AskedAgain.range
@@ -1181,11 +1182,6 @@ function mixed { let n: Int;  n > 0 -> return n;  return named(name: "none") }
 reject result-literal-family "result-literal-family.range:1:40 and String at " \
     'function mixed { let n: Int;  n > 0 -> return n;  return "none" }
 @main { return 0 }'
-# A named input supplies the enum. A bare return supplies no context.
-reject made-dot-return "made-dot-return.range:2:46: a leading '.' needs a named slot or a case test; otherwise write the enum name" \
-    'enum Light { case red, green }
-function paint { let on: Bool;  on -> return .green;  return Light.red }
-@main { return 0 }'
 reject unknown-dot-argument "Light has no case 'missing'" \
     'enum Light { case red, green }
 function f { let l: Light;  return 1 }
@@ -1545,7 +1541,7 @@ reject literal-no-payload "case 'true' has no payload; write true" \
     'function f { return true(1) }
 @main { return 0 }'
 # No case is inferred in an untyped initializer.
-reject literal-dotted-context "literal-dotted-context.range:1:21: a leading '.' needs a named slot or a case test; otherwise write the enum name" \
+reject literal-dotted-context "literal-dotted-context.range:1:21: error[type]: nothing here says which enum '.true' belongs to; write 'Bool.true'" \
     'function f { let c: .true; return c }
 @main { return 0 }'
 # The literal is never a name: a declaration spelled like it is not read, and it names no type.

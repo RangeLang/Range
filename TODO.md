@@ -104,9 +104,6 @@ Decided by George on 2026-12-23, being built:
   the macro, and goes into the language once own names are in. It takes the
   place of `counted` on the website, which is then released. `every()` and the
   built-in `Way.names` go then.
-- A leading dot is enough wherever the type is known: `now: .right`,
-  `return .absent`, `[Way.left, .right]`. Today it is as an input of a call,
-  `turn(.left)`, and in a test.
 - A program names its files from the project's folder on, not by a path of the
   computer it was built on.
 - `return` stays for now. Bits of an integer keep their functions,
@@ -143,6 +140,9 @@ Wrong results or silence:
   once each they would take about 0.2 MB.
 
 Refused, and should work:
+- `{ Way.right }` given where `() -> Way` is asked for: it is read as a block
+  with a value, not as a closure. It belongs to how a closure with no
+  parameters is written.
 - `let b: { a = .absent -> 1;  a + 1 }` of an `Int?`: a block that gives a
   value knows what lines know, and `--now` gives a + 1. A build refuses it,
   because C does: "'+' is not declared on Optional".

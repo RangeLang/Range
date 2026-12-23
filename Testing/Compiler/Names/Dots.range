@@ -1,0 +1,14 @@
+// exits 42
+// View has an Alignment too; a dot is asked of the one this file means.
+enum Alignment { case left, right, up: Int;  function n { Alignment = .left -> return 1;  return 2 } }
+construct Row { state to: Alignment.left }
+function of { let one: Alignment;  one = .up(let n) -> return n;  return one.n() }
+function turned { let more: Bool;  more -> return .right;  return Alignment.left }
+@main {
+    state row: Row()
+    row.to: .right
+    state all: [Alignment.left, .up(30)]
+    all.append(.right)
+    let late: { row.to = .right -> .up(4);  Alignment.left }
+    return of(one: row.to) + of(one: all.read(at: 1)) + of(one: all.read(at: 2)) + of(one: .right) + of(one: turned(more: true)) + of(one: late)
+}
