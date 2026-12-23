@@ -1,4 +1,4 @@
-import Math
+import Math, View
 
 // One sample per cell, one text run per row. Both the ordinary and the
 // deep zoom use the camera's own escape test, not a second fractal.

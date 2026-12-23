@@ -1,4 +1,4 @@
-import Math
+import Math, View
 
 // The shader measures distance in the final frame, in points.
 @view

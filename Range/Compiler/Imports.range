@@ -3,9 +3,9 @@
 // beside the language's.
 //
 //     import Files                       in a file, at its top
-//     @project construct Notes { import Files, Server }       in a project
+//     @project(imports: [Files, Server]) construct Notes {}
 //
-// Both say the same. A name that no module has and the program declares
+// The first is for the file alone, the second for all of the module. A name that no module has and the program declares
 // already, as Core declares Math, brings no folder. What a folder's own sources import is brought too,
 // and nothing twice, however many places import it.
 //
@@ -26,8 +26,10 @@ construct Imports {
     // folder that each name means in a module.
     state waiting: Array<Int>()
     state answers: Array<Answer>()
-    // Every name that is imported, where it is written.
+    // Every name that a file imports, where it is written, and every one that
+    // a project does.
     state imported: Array<Int>()
+    state ofProjects: Array<Int>()
     // What the libraries that need no import have at the top of their
     // sources, and the first thing that is not asked whether it names some.
     state provided: Array<Array<String>>()
@@ -127,11 +129,8 @@ construct Imports {
             line: graph.nexts.read(at: line)
         }
         let project: graph.project(whole: whole)
-        project < 0 -> return
-        line: graph.firsts.read(at: project)
-        line >= 0 {
-            graph.word(of: line) = .import -> collect(graph: $graph, importing: line)
-            line: graph.nexts.read(at: line)
+        project >= 0 -> {
+            for name in graph.projectImports(project: project) { waiting.append(name);  ofProjects.append(name) }
         }
     }
 
@@ -153,7 +152,9 @@ construct Imports {
     // The folder that each imported name means, "" for one that none has.
     function meanings {
         binding graph: Graph
-        return imported.map { name in Imported(name: name, folder: meant(graph: $graph, name: name).folder) }
+        state all: imported.map { name in Imported(name: name, folder: meant(graph: $graph, name: name).folder) }
+        for name in ofProjects { all.append(Imported(name: name, folder: meant(graph: $graph, name: name).folder, ofProject: true)) }
+        return all
     }
 
     // The projects that stand in a folder with another, and that.
@@ -204,6 +205,7 @@ construct Imports {
     function roots {
         binding graph: Graph
         state all: Array<UnitFolder>()
+        graph.modules: modules
         beside = "" -> return all
         for one in languageFolders() { all.append(UnitFolder(path: one, unit: "")) }
         for name in providedLibraries() {
@@ -270,6 +272,7 @@ construct Answer {
 construct Imported {
     let name: Int
     let folder: String
+    let ofProject: false
 }
 
 construct TwoProjects {
@@ -289,39 +292,58 @@ function isIn {
     return path.count > length & { path.count > length -> byteRegion(text: path, from: 0, to: length + 1);  "" } = "\(folder)/"
 }
 
-// What the libraries give at the top of their sources, read when a name is
-// not found, to say which has it.
+// What modules and libraries give at the top of their sources, read when a
+// name is not found, to say which has it.
 construct Libraries {
-    state read: false
-    state names: Array<Array<String>>()
+    state read: Array<Names>()
 
-    // "; View has one: import View" for `Stack`, and "" where none has it.
+    // "; View has one: import View" for `Stack`, of the modules and libraries
+    // that the source at `from` can import, and "" where none has it.
     function having {
         let name: String
+        let from: String
         let beside: String
+        let modules: Modules
         beside = "" -> return ""
-        !read -> {
-            read: true
-            for library in libraryNames() { names.append(topNames(folder: "\(beside)/\(library)")) }
+        state have: Array<String>()
+        for one in modules.near(path: from) { has(folder: one.folder, name: name, modules: modules) -> have.append(one.name) }
+        for library in libraryNames() {
+            !have.contains { one in one = library } & has(folder: "\(beside)/\(library)", name: name, modules: Modules()) -> have.append(library)
         }
-        for at in 0..<names.count {
-            let library: libraryNames().read(at: at)
-            names.read(at: at).contains { one in one = name } -> return "; \(library) has one: import \(library)"
-        }
-        return ""
+        have.count = 0 -> return ""
+        state said: have.read(at: 0)
+        for at in 1..<have.count { said: said + { at = have.count - 1 -> " and ";  ", " } + have.read(at: at) }
+        return "; \(said) \({ have.count = 1 -> "has";  "have" }) one: import \(have.read(at: 0))"
+    }
+
+    function has {
+        let folder: String
+        let name: String
+        let modules: Modules
+        for one in read { one.folder = folder -> return one.all.contains { its in its = name } }
+        read.append(Names(folder: folder, all: topNames(folder: folder, modules: modules)))
+        return read.read(at: read.count - 1).all.contains { its in its = name }
     }
 }
 
+// What the sources of a folder declare at their top.
+construct Names {
+    let folder: String
+    let all: Array<String>
+}
+
 // The names of what the sources of `folder` declare at their top, by the
-// words alone: no source is read into a program for it.
+// words alone: no source is read into a program for it. What stands in one
+// of `modules` below it is that module's.
 function topNames {
     let folder: String
+    let modules: Modules()
     state names: Array<String>()
     state index: GraphIndex()
     index.holdReserved()
     state found: Sources()
     found.collect(path: folder) = .failed -> return names
-    for path in found.paths {
+    for path in modules.outer(paths: found.paths, folder: folder) {
         let read: found.read(path: path)
         read = .done(let source) -> {
             let tokens: lexSource(index: $index, source: source, end: source.text.count).tokens()

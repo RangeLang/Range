@@ -1,3 +1,5 @@
+import View
+
 // range run Range/App/Examples/Mandelbrot
 // The same ASCII panel as the gallery, here filling its own window.
 @main {

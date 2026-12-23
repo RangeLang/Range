@@ -695,7 +695,7 @@ construct Forms {
         }
         word = .arrow -> { branch(at: at);  return }
         word = .import -> {
-            refuse(position: one.token, message: "'import' is written at a file's top level or in a construct, not in a block that runs")
+            refuse(position: one.token, message: "'import' is written at a file's top level, not in a block that runs")
             return
         }
         word = .extension -> { refuse(position: one.token, message: "extension is a top-level declaration");  return }

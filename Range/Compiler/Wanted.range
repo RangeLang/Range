@@ -263,6 +263,27 @@ extension Graph {
         return field
     }
 
+    // Whether `value` stands in a list that a macro is given, and is asked to
+    // be a type: `@project(imports: [Shapes])`.
+    function asksType {
+        let value: Int
+        let list: holders.read(at: value)
+        list < 0 | word(of: list) != .openBracket | !isGivenToMacro(value: list) -> return false
+        let asked: wanted(at: value)
+        asked < 0 -> return false
+        return word(of: reaches.read(at: asked).thing) = .macro
+    }
+
+    // Whether a macro is given `value`, with or without its label.
+    function isGivenToMacro {
+        let value: Int
+        let holder: holders.read(at: value)
+        holder < 0 -> return false
+        word(of: holder) = .colon & facts.read(at: value) = .value & facts.read(at: holder) = .with -> return isGivenToMacro(value: holder)
+        facts.read(at: value) != .with -> return false
+        return word(of: holder) = .at | word(of: held(holder: holder, fact: .of)) = .at
+    }
+
     // What a list of `reach` holds.
     function elementOf {
         let reach: Int

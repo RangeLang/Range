@@ -1,0 +1,4 @@
+// A module that one file of Album imports, for itself alone.
+@project construct Once {}
+
+function once { return "once" }

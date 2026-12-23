@@ -37,7 +37,7 @@ result=0
 # A project runs with the folders it imports, by the command and by --now
 # with the folders written out.
 mkdir "$work_root/Notes"
-echo '@project construct Notes { import JSON }' > "$work_root/Notes/Project.range"
+echo '@project(imports: [JSON]) construct Notes {}' > "$work_root/Notes/Project.range"
 echo '@main { print(writeJSON(value: JSON.text("two"))) }' > "$work_root/Notes/Main.range"
 for run in "run" "run --now" "--now $REPO_ROOT/Range/Language $REPO_ROOT/Range/Core $REPO_ROOT/Range/Gpu"; do
     result=0

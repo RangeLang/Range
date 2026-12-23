@@ -1,5 +1,3 @@
 // A project importing a name with no folder beside the language's: an error
 // at the name, the only one said, and nothing is compiled.
-@project construct Lost {
-    import Greeting, Missing
-}
+@project(imports: [Greeting, Missing]) construct Lost {}

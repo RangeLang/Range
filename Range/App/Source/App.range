@@ -1,5 +1,3 @@
-import View
-
 construct Settings {
     let highlighter: ""
     let look: ""

@@ -1,6 +1,5 @@
 // A project declaring more than what it imports: @project refuses it when the
 // program is compiled.
-@project construct Extra {
-    import Greeting
+@project(imports: [Greeting]) construct Extra {
     let version: 1
 }

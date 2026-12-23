@@ -1,2 +1,4 @@
 // A folder without a project is of the module around it.
-function pages { return "\(size()) pages" }
+import Once
+
+function pages { return "\(size()) pages \(once())" }

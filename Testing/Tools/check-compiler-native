@@ -414,7 +414,7 @@ run macro-order 42 "" Testing/Compiler/Native/MacroOrder.range
 run asked-again 42 "" Testing/Compiler/Native/AskedAgain.range
 run macro-applications 42 "" Testing/Compiler/Native/MacroApplications.range
 run macro-arguments 42 "" Testing/Compiler/Native/MacroArguments.range
-printf '%s\n' "Bag holds Array<Element: Int<bits: 64, signed: true>>" "Small holds Int" | cmp -s - "$work_root/out" \
+printf '%s\n' "Bag holds Array<Element: Int<bits: 64, signed: true>>" "Small holds Int" "Gathered gathers 2" Box "Array<Int>" "Alone gathers 0" | cmp -s - "$work_root/out" \
     || fail "macro-time specializations printed: $(cat "$work_root/out")"
 run promotion 42 "" Testing/Compiler/Native/Promotion.range
 # A name a pattern binds and nothing reads is a warning, in native code and
@@ -894,8 +894,8 @@ reject comment-open "comment-open.range:2:1: this '///' opens a comment, and no 
 reject import-undeclared "no declaration for 'Nowhere' to import" $'import Nowhere\n@main { return 0 }'
 reject import-values "'Point' holds values; only a declaration that holds nothing is imported" $'import Point\nconstruct Point { let x: Int }\n@main { return 0 }'
 reject import-listed "no declaration for 'Nowhere' to import" $'import Math, Nowhere\n@main { return 0 }'
-reject import-in-construct "Plain imports 'Math' and applies no macro that reads it" $'construct Plain {\n    import Math\n    let x: Int\n}\n@main { return 0 }'
-reject import-in-block "'import' is written at a file's top level or in a construct, not in a block that runs" $'@main {\n    import Math\n    return 0\n}'
+reject import-in-construct "Plain imports 'Math', and a file imports at its top" $'construct Plain {\n    import Math\n    let x: Int\n}\n@main { return 0 }'
+reject import-in-block "'import' is written at a file's top level, not in a block that runs" $'@main {\n    import Math\n    return 0\n}'
 reject unimported "no declaration for 'clamp' in the loaded sources" '@main { return clamp(1, low: 0, high: 2) }'
 reject list-names "has more members than names: this list holds at most 2" '@list(count: "n", of: Int, names: ["a", "b"])
 construct Trio<n: 3> {}
@@ -4530,13 +4530,13 @@ reject_project() {
     [[ ! -e "$projects/out/$1" ]] || fail "project $1 wrote a program"
     rejections=$((rejections + 1))
 }
-reject_project Unknown "$projects/Unknown/Project.range:4:22: error[undeclared]: no declaration for 'Missing' to import, and no module is called so in the project, beside it or beside the language"
+reject_project Unknown "$projects/Unknown/Project.range:3:30: error[undeclared]: no declaration for 'Missing' to import, and no module is called so in the project, beside it or beside the language"
 [[ $(grep -c "error\[" "$work_root/log") == 1 ]] || fail "project Unknown reported more than the folder: $(cat "$work_root/log")"
 # A module is the folder where @project stands, whatever the file is called:
 # one below is read where it is imported, by its construct's name.
 for run in run "run --now"; do
     "$work_root/range" $run "$projects/Album" > "$work_root/stdout" 2> "$work_root/log" && actual=0 || actual=$?
-    [[ "$actual" == 42 && "$(cat "$work_root/stdout")" == "40 outline 3 of 8 paper 40 pages" ]] \
+    [[ "$actual" == 42 && "$(cat "$work_root/stdout")" == "40 outline 3 of 8 paper 40 pages once" ]] \
         || fail "a project with modules exited $actual and wrote: $(cat "$work_root/stdout" "$work_root/log")"
 done
 (cd "$projects/out" && "$work_root/range" build "$projects/Album") && [[ -x "$projects/out/Album" ]] || fail "a program is not named after its module"
@@ -4544,6 +4544,14 @@ rm "$projects/out/Album"
 programs=$((programs + 1))
 echo 'function other { return lines() }' > "$projects/Album/Other.range"
 reject_project Album "$projects/Album/Other.range:1:25: error[undeclared]: no declaration for 'lines'"
+echo 'function other { return once() }' > "$projects/Album/Other.range"
+reject_project Album "$projects/Album/Other.range:1:25: error[undeclared]: no declaration for 'once' in the loaded sources; Once has one: import Once"
+echo 'construct Circle {}' > "$projects/Album/Unused/Circle.range"
+echo 'function other { let round: Circle();  return 0 }' > "$projects/Album/Other.range"
+reject_project Album "no declaration for 'Circle' in the loaded sources; Unused and View have one: import Unused"
+rm "$projects/Album/Unused/Circle.range"
+echo 'construct Holds { import Once }' > "$projects/Album/Other.range"
+reject_project Album "$projects/Album/Other.range:1:26: error[undeclared]: Holds imports 'Once', and a file imports at its top"
 echo '@project construct Second {}' > "$projects/Album/Other.range"
 reject_project Album "$projects/Album/Other.range:1:20: error[resolution]: a folder has one project, and this one has 'Album' already"
 rm "$projects/Album/Other.range"
@@ -4556,7 +4564,7 @@ programs=$((programs + 1))
 printf 'import Fils\n@main { let disk: FileSystem();  return 0 }\n' > "$projects/Wrong.range"
 reject_project Wrong.range "$projects/Wrong.range:1:8: error[undeclared]: no declaration for 'Fils' to import, and no module is called so in the project, beside it or beside the language"
 [[ $(grep -c "error\[" "$work_root/log") == 1 ]] || fail "a wrong import reported more than itself: $(cat "$work_root/log")"
-reject_project Extra "project Extra declares 'version'; a project declares only what it imports"
+reject_project Extra "project Extra declares 'version'; a project says what it imports"
 reject_project Nameless "Nameless/Project.range:2:2: error[resolution]: no macro 'project' targets Block"
 # A release is range beside Language and View, and works wherever it is put:
 # the folder range was built for is gone here, and range is run by a link.

@@ -71,13 +71,12 @@ before that date is in git history.
 - What an enum says of a case: `way.name` and `way.value`, for
   `enum Way { case west = "w", … }`, in place of the `value()` that the compiler makes.
   Proposed by Claude. The list of the cases is decided, below.
-- Modules and projects. Decided by George (2026-12-23), being built: that a
-  module is the folder where `@project` stands and all below it is there. Plain
-  `Int` is the size the program's project says, in its libraries too, and a
-  library that needs a size writes it, as the size of a file and a time in
-  nanoseconds need 64 bits; a message writes `Int` for that one and the rest
-  out. The imports are an input of the macro, and the rest are members that it
-  reads, all but what differs left out:
+- Modules and projects. Decided by George (2026-12-23), being built: what a
+  module is, `@project` and its imports are there. Plain `Int` is the size the
+  program's project says, in its libraries too, and a library that needs a size
+  writes it, as the size of a file and a time in nanoseconds need 64 bits; a
+  message writes `Int` for that one and the rest out. What a project says of
+  itself are members that the macro reads, all but what differs left out:
 
       @project(imports: [View, Shapes])
       construct Notes {
@@ -86,15 +85,11 @@ before that date is in git history.
           let int: Int<bits: 32>
       }
 
-  `Shapes` names a construct as anywhere else, the one `@project` stands on in
-  a folder of its own, and to import it is what `import Math` is: what it holds
-  is written without its name. What a module shows of itself is a macro, later;
-  modules of others come last. Today the imports are lines in it, and
-  `build-range-app` holds name and icon. For it a macro takes a list of types,
-  and an input with a default, which is refused. Proposed by Claude: beside the
-  project only a folder of the module's name is looked into; an import counts
-  for all below the place where it is written, the project's for the module and
-  a file's for the file; today a file's counts for the whole program.
+  Today `build-range-app` holds name and icon. What a module shows of itself is
+  a macro, later; modules of others come last. Proposed by Claude, and built
+  so: beside the project only a folder of the module's name is looked into.
+  Later: of a library only the files are read whose names a program uses, or
+  that extend what it uses.
 - Asking a type what it holds (George, 2026-12-23: to be weighed). Only a macro
   can, and what a program needs of it a macro writes in, for the types that
   apply it. Proposed by Claude: to stay with that; later perhaps ordinary code

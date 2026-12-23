@@ -20,7 +20,16 @@ construct Unit {
     let folder: ""
     // Whether every unit knows its names without an import.
     let provided: false
-    // The units whose names it knows, beside its own and the language's.
+    // The units whose names all its sources know, beside its own and the
+    // language's, and the names its project imports, where they are written.
+    state sees: Array<Int>()
+    state imports: Array<Int>()
+}
+
+// What a source knows besides what its unit does: the units it imports, and
+// for a text that a macro builds the source it lands in, -1 for any other.
+construct Sight {
+    let lands: -1
     state sees: Array<Int>()
 }
 
@@ -146,11 +155,27 @@ extension Graph {
             weigh(first: other, call: call, to: $choice)
             choice.fits > 0 -> return choice.one()
         }
-        let lent: lent(from: call, spelled: plain)
+        let lent: lentTo(from: call, spelled: plain)
         !ledBy(thing: lent, word: .function) -> return -1
         state choice: Choice()
         weigh(first: lent, call: call, to: $choice)
         choice.fits > 0 -> return choice.one()
+        return -1
+    }
+
+    // What an import of the source of `from`, or else of its project, brings in
+    // by `spelled`: a function of Math's, or -1.
+    function lentTo {
+        let from: Int
+        let spelled: Int
+        let own: lent(from: from, spelled: spelled)
+        let unit: unitAt(source: occurrence(of: from).source)
+        own >= 0 | unit >= units.count -> return own
+        for name in units.read(at: unit).imports {
+            let space: top(name: name)
+            let lent: { space >= 0 -> within(declaration: space, spelled: spelled);  -1 }
+            lent >= 0 -> return lent
+        }
         return -1
     }
 
@@ -200,22 +225,24 @@ extension Graph {
     function nearness {
         let unit: Int
         let source: Int
-        let own: unitAt(source: source)
-        let lands: { source < landsIn.count -> landsIn.read(at: source);  -1 }
-        unit = own -> return 7
-        sees(unit: own, other: unit) -> return 6
-        lands >= 0 & unit = lands -> return 5
-        lands >= 0 & sees(unit: lands, other: unit) -> return 4
+        let lands: { source < sights.count -> sights.read(at: source).lands;  -1 }
+        unit = unitAt(source: source) -> return 7
+        sees(source: source, unit: unit) -> return 6
+        lands >= 0 -> {
+            unit = unitAt(source: lands) -> return 5
+            sees(source: lands, unit: unit) -> return 4
+        }
         unit = 0 -> return 2
         unit > 1 -> { units.read(at: unit).provided -> return 3 }
         return 0
     }
 
+    // Whether the project of a source, or the source itself, imports `unit`.
     function sees {
+        let source: Int
         let unit: Int
-        let other: Int
-        unit < 0 -> return false
-        for one in units.read(at: unit).sees { one = other -> return true }
+        for one in units.read(at: unitAt(source: source)).sees { one = unit -> return true }
+        source < sights.count -> { for one in sights.read(at: source).sees { one = unit -> return true } }
         return false
     }
 
@@ -510,10 +537,21 @@ extension Graph {
         let roots: Array<UnitFolder>
         let imported: Array<Imported>
         units: [Unit(name: "Language"), Unit(name: "program")]
-        for path in paths { unitsOf.append(unitOf(path: path, roots: roots)) }
+        for path in paths { unitsOf.append(unitOf(path: path, roots: roots));  sights.append(Sight()) }
         for one in imported {
+            let source: occurrence(of: one.name).source
             let unit: { one.folder = "" -> -1;  unitIn(folder: one.folder) }
-            unit >= 0 -> see(unit: unitAt(source: occurrence(of: one.name).source), other: unit)
+            one.ofProject -> {
+                state all: units.read(at: unitAt(source: source))
+                all.imports.append(one.name)
+                unit >= 0 -> all.sees.append(unit)
+                units.write(at: unitAt(source: source), value: all)
+            }
+            !one.ofProject & unit >= 0 -> {
+                state sight: sights.read(at: source)
+                sight.sees.append(unit)
+                sights.write(at: source, value: sight)
+            }
         }
         spellings()
         homesGrow()
@@ -592,15 +630,6 @@ extension Graph {
         let folder: String
         for at in 2..<units.count { units.read(at: at).folder = folder -> return at }
         return -1
-    }
-
-    function see {
-        let unit: Int
-        let other: Int
-        unit = other | sees(unit: unit, other: other) -> return
-        state one: units.read(at: unit)
-        one.sees.append(other)
-        units.write(at: unit, value: one)
     }
 
     // The unit whose name a spelling is, -1 for none and -2 for several.
@@ -693,7 +722,7 @@ extension Graph {
         let to: Int
         units.count = 0 -> return
         unitsOf.count < paths.count { unitsOf.append(unitAt(source: by)) }
-        landsIn.count < paths.count { landsIn.append(-1) }
-        landsIn.write(at: paths.count - 1, value: unitAt(source: to))
+        sights.count < paths.count { sights.append(Sight()) }
+        sights.write(at: paths.count - 1, value: Sight(lands: to, sees: sights.read(at: by).sees))
     }
 }

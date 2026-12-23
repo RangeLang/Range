@@ -511,7 +511,7 @@ extension Graph {
             holder: holders.read(at: holder)
         }
         tops.read(at: given) >= 0 -> return tops.read(at: given)
-        return lent(from: from, spelled: spelled)
+        return lentTo(from: from, spelled: spelled)
     }
 
     // What `import Math` at the top of the source of `from` brings in by

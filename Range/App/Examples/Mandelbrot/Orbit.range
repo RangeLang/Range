@@ -25,7 +25,7 @@
 // The CPU builds the shared reference path.
 // The GPU uses perturb() for each pixel and
 // tests whether Z + d escapes.
-import Math
+import Math, View
 
 // Signed base-65536 digits. Each zoom block adds a fractional digit.
 construct OrbitPoint {

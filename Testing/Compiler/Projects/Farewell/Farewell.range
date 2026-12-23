@@ -1,2 +1,4 @@
 // A second folder a project imports (Projects/App).
 function farewell { return "goodbye from Farewell" }
+
+@project construct Farewell {}

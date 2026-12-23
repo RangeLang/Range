@@ -118,15 +118,16 @@ construct Graph {
     state givers: Array<Int>()
     state tests: Array<Bool>()
     // Whose the names are (Units.range): the units, the one of each source and
-    // of a text a macro builds the one it lands in, the unit that gives a
-    // spelling's name, -1 for none and -2 for several, and what those give
-    // instead. `ownAt` has by the spelling the first of its own ones, and for
+    // what else it knows, the unit that gives a spelling's name, -1 for none
+    // and -2 for several, and what those give instead. `ownAt` has by the spelling the first of its own ones, and for
     // one of these its place, -2 for the first.
     state units: Array<Unit>()
     // Where the libraries stand, "" where none can be imported.
     state beside: ""
+    // The modules that are found (Modules.range), those not imported too.
+    state modules: Modules()
     state unitsOf: Array<Int>()
-    state landsIn: Array<Int>()
+    state sights: Array<Sight>()
     state homes: Array<Int>()
     state macroHomes: Array<Int>()
     state owns: Array<Own>()

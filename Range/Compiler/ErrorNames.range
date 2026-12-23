@@ -273,7 +273,7 @@ extension Errors {
         let name: Int
         let called: String
         let seen: { fact(of: name) = .name -> holder(of: name);  name }
-        sayAt(token: graph.things.read(at: seen).token, thing: name, category: "undeclared", message: "no declaration for \(called) in the loaded sources\(libraries.having(name: text(of: name), beside: graph.beside))")
+        sayAt(token: graph.things.read(at: seen).token, thing: name, category: "undeclared", message: "no declaration for \(called) in the loaded sources\(libraries.having(name: text(of: name), from: graph.paths.read(at: graph.occurrence(of: name).source), beside: graph.beside, modules: graph.modules))")
     }
 
     // Whether C or a library does what `function_` does.
@@ -329,6 +329,7 @@ extension Errors {
         let returned: as = .value & word = .return & !isProvided(function_: holder(of: around))
         let given: as = .with & !isMacro(call: around) | as = .value & word = .colon & fact(of: around) = .with & !isMacro(call: holder(of: around))
         let held_: as = .value & word.holdsValue() & grouped & word(of: name) != .openParen
+        graph.asksType(value: name) -> return
         returned | given | held_ | as = .left | as = .right -> say(at: name, message: "'\(text(of: name))' names a type, not a value")
     }
 

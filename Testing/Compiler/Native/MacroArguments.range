@@ -63,6 +63,19 @@ construct Bag { let tag: Int }
 @matching(left: Int<bits: 64, signed: true>, right: Int)
 construct Small { let tag: Int }
 
+// A list of types is given as one of any values.
+macro gathering: Construct {
+    let of: Array<@nominal>()
+    print("\(#Construct.name) gathers \(of.count)")
+    for one in of { print(one.name) }
+}
+
+@gathering(of: [Box, Array<Int>])
+construct Gathered {}
+
+@gathering
+construct Alone {}
+
 @main {
     let point: Point(x: 10, y: 20)
     let line: Line(a: 1, b: 2, c: 3)

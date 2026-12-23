@@ -1,7 +1,5 @@
-// greeting(), answer() and farewell() are the imported folders'. The project
-// imports Greeting and so does this file: it is read once, and here its
-// functions have their own names too.
-import Greeting
+// greeting(), answer() and farewell() are the imported folders'. What the
+// construct Greeting holds has its own name in all of the project.
 
 @main {
     print(greeting())

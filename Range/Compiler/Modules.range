@@ -2,7 +2,8 @@
 // it, whatever the file is called.
 //
 //     Notes/
-//         About.range         @project construct Notes { import Shapes }
+//         About.range         @project(imports: [Shapes])
+//                             construct Notes {}
 //         Main.range
 //         Drawing/
 //             Shapes.range    @project construct Shapes {}
@@ -93,6 +94,27 @@ construct Modules {
     }
 }
 
+extension Modules {
+    // Those that the source at `path` can import by their names: in its
+    // module, and beside it. The folders beside one are looked into for a hint
+    // alone, and never those of the home folder, where a Mac asks first.
+    function near {
+        let path: String
+        let folder: folder(of: path)
+        let around: folderOf(path: folder)
+        state every: all
+        around != "" & around != FileSystem.home() -> {
+            File<Folder>(path: around).read() = .done(let held) -> {
+                for one in held.folders {
+                    every.contains { known in known.folder = one.path & known.name != "" } -> continue
+                    projectName(folder: one.path, sources: Sources()) = .present(let name) -> every.append(Module(name: name, folder: one.path))
+                }
+            }
+        }
+        return every.filter { one in one.name != "" & one.folder != folder & named(name: one.name, from: folder) = one.folder }
+    }
+}
+
 // The name of the construct that @project stands on at the top of a source,
 // or absence. What is wrong with one is said by the compilation.
 function projectIn {
@@ -117,6 +139,30 @@ extension Graph {
             line: nexts.read(at: line)
         }
         return -1
+    }
+
+    // The names in `@project(imports: [Files, Shapes])`.
+    function projectImports {
+        let project: Int
+        state all: Array<Int>()
+        state one: held(holder: project, fact: .applies)
+        one >= 0 & facts.read(at: one) = .applies {
+            text(of: applied(at: one)) = "project" -> {
+                state given: held(holder: one, fact: .with)
+                given >= 0 {
+                    word(of: given) = .colon & text(of: held(holder: given, fact: .place)) = "imports" -> {
+                        state name: held(holder: held(holder: given, fact: .value), fact: .with)
+                        name >= 0 {
+                            word(of: name).isName() -> all.append(name)
+                            name: nexts.read(at: name)
+                        }
+                    }
+                    given: nexts.read(at: given)
+                }
+            }
+            one: nexts.read(at: one)
+        }
+        return all
     }
 }
 

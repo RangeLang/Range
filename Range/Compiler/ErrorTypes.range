@@ -610,6 +610,8 @@ extension Errors {
             item != says -> likeOthers(item: item, list: list, wanted: typeOf(value: says))
             return
         }
+        // `@project(imports: [Shapes])`: a macro is given the types themselves.
+        graph.asksType(value: item) & statesType(value: item) -> return
         given(value: item, wanted: wanted, what: "value \(placeIn(list: list, item: item)) of this list")
     }
 

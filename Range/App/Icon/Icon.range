@@ -1,3 +1,5 @@
+import View
+
 @view
 construct Icon {
     derived body: Stack(padding: 100.0) {

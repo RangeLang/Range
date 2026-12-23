@@ -469,6 +469,13 @@ construct Offers {
             }
             line: next(of: line)
         }
+        let unit: errors.graph.unitAt(source: errors.graph.occurrence(of: name).source)
+        unit < errors.graph.units.count -> {
+            for lends in errors.graph.units.read(at: unit).imports {
+                let space: errors.graph.top(name: lends)
+                errors.isType(thing: space) -> members(of: space, by: -1, type: true)
+            }
+        }
         for case_ in errors.graph.words { case_ >= 0 -> offer(is: .case, label: errors.name(of: case_), writes: errors.name(of: case_), says: errors.name(of: holder(of: case_))) }
     }
 

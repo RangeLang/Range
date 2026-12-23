@@ -1220,15 +1220,15 @@ construct Errors {
     // ---- imports
 
     // `import Math` brings in the functions of a construct that holds
-    // nothing, and `import Files` a folder. In a construct, what is imported
-    // is for its macros to read.
+    // nothing, and `import Files` a folder.
     function imported {
         let at: Int
         let around: holder(of: at)
         state name: held(holder: at, fact: .name)
         !isWhole(thing: around) -> {
-            word(of: around) = .construct & held(holder: around, fact: .applies) < 0 -> say(at: name, category: "undeclared",
-                message: "\(name(of: around)) imports '\(text(of: name))' and applies no macro that reads it; a file imports at its top level")
+            let project: word(of: around) = .construct & graph.applies(declaration: around, macro_: .project)
+            say(at: name, category: "undeclared", message: { project -> "a project imports by its macro: '@project(imports: [\(text(of: name))])'"
+                "\(name(of: around)) imports '\(text(of: name))', and a file imports at its top" })
             return
         }
         name >= 0 {

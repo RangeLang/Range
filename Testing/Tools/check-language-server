@@ -18,7 +18,7 @@ range="${1:-$work/range}"
 mkdir -p "$work/My Notes"
 project="file://$work/My%20Notes"
 cat > "$work/My Notes/Project.range" <<'END'
-@project construct Notes { import Files }
+@project(imports: [Files]) construct Notes {}
 END
 cat > "$work/My Notes/Box.range" <<'END'
 macro boxed: Construct { #graph { extension #Construct.name { function twice { return width * 2 } } } }
@@ -334,7 +334,7 @@ echo '@project construct Shapes {};  function inner { return 1 }' > "$work/Given
 echo '@project construct Deep {};  function deep { return 2 }' > "$work/Given/Drawing/Deep/Names.range"
 hears Uses.range $'import Shapes\nfunction a { return inner() }\nfunction b { return deep() }' <<END
 2:20-24
-no declaration for 'deep' in the loaded sources
+no declaration for 'deep' in the loaded sources; Deep has one: import Deep
 END
 hears Drawing/Own.range $'function a { return inner() }\nfunction b { return Tom(age: 4) }' <<END
 1:20-23

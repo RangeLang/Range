@@ -24,18 +24,22 @@ construct Made {
         state own: Array<String>()
         state ranges: false
         folder: folderOf(path: path)
-        let near: folder
-        folder != "" {
-            projectName(folder: folder, sources: sources) != .absent -> { own.append(folder);  break }
-            isThere(path: "\(folder)/Language/Grammar") -> {
-                language: "\(folder)/Language"
-                own: ofRange(platform: folder, path: path)
+        state project: ""
+        state at: folder
+        at != "" {
+            project = "" -> { projectName(folder: at, sources: sources) != .absent -> project: at }
+            isThere(path: "\(at)/Language/Grammar") -> {
+                let of: ofRange(platform: at, path: path)
+                project != "" & !of.contains { one in one = project } -> break
+                language: "\(at)/Language"
+                own: of
                 ranges: true
+                folder: at
                 break
             }
-            folder: folderOf(path: folder)
+            at: folderOf(path: at)
         }
-        folder = "" -> folder: near
+        project != "" & !ranges -> { folder: project;  own.append(project) }
         beside: platformFolder(language: language)
         for one in toolchainFolders(language: language) { add(root: one) }
         for one in own { add(root: one) }
@@ -51,9 +55,9 @@ construct Made {
     }
 }
 
-// What a source of Range itself is compiled with, beside the language: no
-// folder of Range's is a project, so this says what build-range and
-// build-range-app do.
+// What a source of Range itself is compiled with, beside the language. The
+// app is made of more than its folder, and the command of several, so this
+// says what build-range and build-range-app do.
 function ofRange {
     let platform: String
     let path: String

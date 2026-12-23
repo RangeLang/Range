@@ -2,6 +2,4 @@
 // the language's:
 //
 //     range build Range/App/Examples/Server
-@project construct Site {
-    import Server
-}
+@project(imports: [Server]) construct Site {}
