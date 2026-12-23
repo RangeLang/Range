@@ -119,10 +119,24 @@ extension Errors {
         one < 0 -> return
         for value in values { typeOf(value: value) < 0 -> given(value: value, wanted: one, what: "return") }
         for value in values { typeOf(value: value) < 0 & inTurn(call: value, first: first, type: one) -> return }
+        for value in values { typeOf(value: value) < 0 -> ofItself(value: value, function_: function_, type: one) }
         // `return .absent`, `return first` and `return found` may all be an Int?.
         let held_: within(reach: one)
         let type: graph.reaches.read(at: held_).thing
         let open: isOwnOpen(reach: held_, at: first)
+        // `return "a"` beside a `return apple` that gives a @fruit.
+        word(of: type) = .macro -> {
+            for value in values {
+                let other: typeOf(value: value)
+                other < 0 | fits(wanted: held_, value: value) -> continue
+                let at: returning(value: value)
+                let said: typeText(reach: one)
+                let found: typeText(reach: other)
+                said = "" | found = "" | lacksOne(reach: other) -> return
+                say(at: at, message: "'\(name(of: function_))' returns \(said) at \(standing(thing: returning(value: first))) and \(found) at \(standing(thing: at)); the returns of a function give one type")
+                return
+            }
+        }
         !open & !isType(thing: type) -> return
         for value in values {
             let other: typeOf(value: value)
@@ -140,6 +154,63 @@ extension Errors {
             say(at: at, message: "'\(name(of: function_))' returns \(said) at \(standing(thing: returning(value: first))) and \(found) at \(standing(thing: at)); the returns of a function give one type")
             return
         }
+    }
+
+    // What the first return of a function that is known gives, where the
+    // others go through `call` and so say nothing before it does; or -1.
+    function firstGiven {
+        let call: Int
+        let left: { word(of: call).binds() >= 4 -> held(holder: call, fact: .left);  -1 }
+        left >= 0 -> {
+            // `f(n: n - 1) * 10`: what the `*` of what f gives does.
+            let known: followed(value: left)
+            let of: { known < 0 -> firstGiven(call: left);  known }
+            of < 0 -> return -1
+            let does: graph.functionFor(declaration: graph.reaches.read(at: of).thing, spelled: graph.spells(of: call), call: call)
+            does < 0 -> return -1
+            return graph.seen(one: graph.follow(thing: does), outer: of)
+        }
+        word(of: call) != .openParen -> return -1
+        let run: graph.called(call: call)
+        word(of: run) != .function -> return -1
+        state values: Array<Int>()
+        graph.gather(block: run, values: $values)
+        for value in values {
+            graph.casesName(value: value) >= 0 -> continue
+            let one: typeOf(value: value)
+            one >= 0 -> return one
+        }
+        return -1
+    }
+
+    // `return f(n: n - 1) + 10` in f, whose first return gives a `type`: what
+    // the `+` of one gives, or that it has none.
+    function ofItself {
+        let value: Int
+        let function_: Int
+        let type: Int
+        let left: held(holder: value, fact: .left)
+        // `return sides(pair: pair)`, whose own return asks f in turn.
+        word(of: value) = .openParen -> {
+            let run: graph.called(call: value)
+            word(of: run) != .function | run = function_ -> return
+            state values: Array<Int>()
+            graph.gather(block: run, values: $values)
+            for one in values { word(of: one) != .openParen & typeOf(value: one) < 0 -> ofItself(value: one, function_: function_, type: type) }
+            return
+        }
+        word(of: value).binds() < 0 | left < 0 | word(of: value) = .equal | word(of: value) = .unequal | word(of: value) = .upTo -> return
+        word(of: left) != .openParen -> return
+        graph.called(call: left) != function_ -> return
+        let thing: graph.reaches.read(at: type).thing
+        !isType(thing: thing) | lacks(type: thing) | mayHave(declaration: thing, spelled: graph.spells(of: value)) -> return
+        let said: typeText(reach: type)
+        said = "" -> return
+        let does: graph.functionFor(declaration: thing, spelled: graph.spells(of: value), call: value)
+        let gives: { does >= 0 -> graph.seen(one: graph.follow(thing: does), outer: type);  -1 }
+        gives < 0 -> return
+        let found: typeText(reach: gives)
+        differs(a: type, b: gives) & found != "" -> say(at: value, message: "return requires \(said); found \(found)")
     }
 
     // `return other(n: n - 1)` where other calls this function in turn: only
@@ -217,6 +288,7 @@ extension Errors {
         let thing: Int
         problems.count = 0 -> return false
         let last: problems.read(at: problems.count - 1)
+        last.severity = .warning -> return false
         let one: graph.occurrence(of: thing)
         return last.source = one.source & last.line = one.line & last.column = one.column
     }
@@ -242,7 +314,7 @@ extension Errors {
         asked = "" -> return
         let case_: graph.casesName(value: value)
         case_ >= 0 -> {
-            word(of: graph.reaches.read(at: wanted).thing) = .construct | word(of: graph.reaches.read(at: wanted).thing) = .macro ->
+            word(of: graph.reaches.read(at: wanted).thing) = .construct | word(of: graph.reaches.read(at: wanted).thing) = .macro | graph.isParameter(thing: graph.reaches.read(at: wanted).thing) ->
                 say(at: value, message: "'.\(text(of: case_))' names an enum case, but the context expects \(asked)")
             return
         }
@@ -407,7 +479,12 @@ extension Errors {
         let call: Int
         let type: Int
         let is_: typeOf(value: value)
-        is_ < 0 -> return
+        is_ < 0 -> {
+            let none: givesNothing(value: value)
+            let asked: { none = "" -> "";  typeText(reach: graph.follow(thing: held(holder: call, fact: .of))) }
+            asked != "" -> say(at: value, message: "input '\(calledName(line: line))' of \(asked) requires \(asked); '\(none)' gives no value")
+            return
+        }
         let thing: graph.reaches.read(at: is_).thing
         !isType(thing: thing) | thing = type | lacks(type: thing) -> return
         graph.isLiteral(value: value) & graph.readsLiteral(type: type, value: value) -> return
@@ -707,6 +784,12 @@ extension Errors {
         let is_: typeOf(value: value)
         is_ < 0 -> return
         let type: graph.reaches.read(at: is_).thing
+        // `a -> …`, of a T that may be any type.
+        let any: { graph.isParameter(thing: type) -> held(holder: type, fact: .value) < 0;  false }
+        any & word(of: around) = .arrow & !namesType(value: value) -> {
+            say(at: value, message: "condition requires \(name(of: holder(of: truth))); found \(name(of: type))")
+            return
+        }
         // `Stack { Text() }`, `Row(gap: 5) { 6 }`: a value made, no loop.
         type = holder(of: truth) | !isType(thing: type) | namesType(value: value) -> return
         let found: typeText(reach: is_)

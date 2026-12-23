@@ -19,6 +19,7 @@ extension Errors {
         let word: word(of: run)
         word = .function -> {
             comparesIn(run: run, call: call)
+            changesIn(run: run, call: call)
             onlyDrawn(call: call, run: run)
         }
         word = .function | word = .construct -> {
@@ -56,6 +57,16 @@ extension Errors {
         // that is for what stands here, whatever it is given.
         let run: graph.called(call: call)
         let macro_: { run >= 0 -> run;  macroFor(call: call) }
+        macro_ < 0 & isProvider(name: graph.applied(at: call)) -> {
+            // `@extern(symbol: name)`: it is written, and nothing is there yet.
+            state item: held(holder: call, fact: .with)
+            item >= 0 {
+                fact(of: item) != .with -> return
+                let value: valueGiven(item: item)
+                word(of: value).isName() -> undeclared(name: value, called: "'\(text(of: value))'")
+                item: next(of: item)
+            }
+        }
         word(of: macro_) != .macro -> return
         graph.applies(declaration: macro_, macro_: .builtin) -> {
             // `@literal(pattern: "[0-9]+") construct Digits { }`
@@ -65,6 +76,20 @@ extension Errors {
             // The block of a construct's pattern has no label.
             let bare: isType(thing: on)
             !bare & untargeted(macro_: macro_, by: on) < 0 & !severalFor(macro_: macro_, call: call) -> slotsOf(call: call, run: macro_)
+            // `@extern(symbol: "…", library: name)`
+            state item: held(holder: call, fact: .with)
+            item >= 0 {
+                fact(of: item) != .with -> break
+                let value: valueGiven(item: item)
+                let named_: word(of: value).isName() & !graph.things.read(at: item).trailing
+                // What the function is given is not there where it is declared.
+                let meant: { named_ -> named(thing: value);  -1 }
+                let own: meant >= 0 & !isType(thing: meant) & word(of: meant) != .case & !graph.isParameter(thing: meant)
+                own -> undeclared(name: value, called: "'\(text(of: value))'")
+                let type: meant >= 0 & (isType(thing: meant) | graph.isParameter(thing: meant))
+                !own & !type & !graph.things.read(at: item).trailing -> check(thing: item)
+                item: next(of: item)
+            }
             return
         }
         untargeted(macro_: macro_, by: holder(of: call)) >= 0 | severalFor(macro_: macro_, call: call) -> return
@@ -196,16 +221,55 @@ extension Errors {
         let first: named(thing: name)
         first < 0 -> return
         word(of: first) != .function -> return
+        // `show(name())`, where name returns nothing.
+        state item: held(holder: call, fact: .with)
+        item >= 0 {
+            fact(of: item) != .with -> break
+            let value: valueGiven(item: item)
+            let none: { graph.follow(thing: value) < 0 -> givesNothing(value: value);  "" }
+            none != "" -> { say(at: value, message: "'\(name(of: first))' needs a value here; '\(none)' gives none");  return }
+            item: next(of: item)
+        }
         state all: Array<Int>()
-        for function_ in graph.fitting(first: first, call: call) {
+        let fitting: graph.fitting(first: first, call: call)
+        for function_ in fitting {
             let takes: graph.taking(function_: function_, call: call)
             takes = 1 -> return
             takes = 2 -> all.append(function_)
         }
+        all.count = 0 -> noneTakes(functions: fitting, call: call)
         all.count < 2 -> return
         let one: all.read(at: 0)
         let other: all.read(at: 1)
         say(at: call, message: "this call fits the '\(name(of: one))' at \(standsAt(declaration: one)) and the one at \(standsAt(declaration: other)), and nothing written says which: make an argument by its type, as in 'Length(8.0)'")
+    }
+
+    // `show(1.5)`, where one `show` takes an Int and another a String: the
+    // first value that none of `functions` takes is told of.
+    function noneTakes {
+        let functions: Array<Int>
+        let call: Int
+        state item: held(holder: call, fact: .with)
+        item >= 0 {
+            fact(of: item) != .with -> return
+            let value: valueGiven(item: item)
+            state asked: ""
+            state line: -1
+            for function_ in functions {
+                line: graph.lineFilled(declaration: function_, item: item)
+                let wanted: graph.follow(thing: line)
+                wanted < 0 | fits(wanted: wanted, value: value) -> { asked: "";  break }
+                let type: typeText(reach: wanted)
+                type = "" -> { asked: "";  break }
+                asked: asked + { asked = "" -> "";  " or " } + type
+            }
+            let found: typeText(reach: typeOf(value: value))
+            asked != "" & found != "" -> {
+                sayItem(item: item, message: "argument '\(calledName(line: line))' of '\(name(of: functions.read(at: 0)))' requires \(asked); found \(found)")
+                return
+            }
+            item: next(of: item)
+        }
     }
 
     // `Shop.range:12`, where `declaration` is written.
@@ -352,6 +416,18 @@ extension Errors {
             at: next(of: at)
         }
         past >= 0 -> sayItem(item: past, message: "'\(name(of: type))' takes \(types) type argument\({ types = 1 -> "";  "s" }); \(place) supplied")
+        // What a call makes is asked where it is called.
+        let call: graph.callOf(thing: name)
+        word(of: { call >= 0 -> graph.called(call: call);  -1 }) = .construct | past >= 0 -> return
+        let by: graph.follow(thing: name)
+        by < 0 -> return
+        taken: held(holder: type, fact: .takes)
+        taken >= 0 {
+            fact(of: taken) != .takes -> return
+            let limit: { graph.isParameter(thing: taken) -> held(holder: taken, fact: .value);  -1 }
+            limit >= 0 -> limited(name: taken, limit: limit, type: graph.filled(name: taken, by: by), of: type, at: name)
+            taken: next(of: taken)
+        }
     }
 
     // ---- a function
@@ -502,6 +578,7 @@ extension Errors {
             let line: named(thing: { member -> held(holder: step, fact: .name);  step })
             line < 0 -> return
             word(of: line) = .binding -> return
+            word(of: line) = .function -> { say(at: step, message: "'\(name(of: line))' is a function; call it");  return }
             let stands: graph.whoStands(line: line)
             stands != "" -> {
                 say(at: dollar, message: "$ binds to a state; \(stands) stands before '\(name(of: line))', which a binding cannot read through it yet")

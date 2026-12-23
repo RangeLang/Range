@@ -11,9 +11,14 @@ extension Errors {
     function uncalled {
         let name: Int
         let meant: Int
-        word(of: meant) != .function -> return
         let as: fact(of: name)
         let around: word(of: holder(of: name))
+        // `let _ where: (where) -> Bool`: a line is no type.
+        (as = .takes | as = .gives) & around = .arrow & word(of: meant).holdsValue() & !graph.isParameter(thing: meant) -> {
+            undeclared(name: name, called: "'\(text(of: name))'")
+            return
+        }
+        word(of: meant) != .function -> return
         // `(print) -> Int` names a type, and there is none called that.
         (as = .takes | as = .gives) & around = .arrow | as = .fills & graph.callOf(thing: holder(of: name)) < 0 -> {
             undeclared(name: name, called: "'\(text(of: name))'")
@@ -30,7 +35,7 @@ extension Errors {
         let of: held(holder: call, fact: .of)
         let word: word(of: of)
         // `f(1)(2)`, `{ n > 1 -> 1;  2 }(3)`: what a call gives is no function.
-        let made: word = .openParen | word = .openBrace
+        let made: word = .openParen | word = .openBrace | word.binds() >= 0
         made | graph.isLiteral(value: of) | word = .openBracket -> {
             sayAt(token: { made -> graph.things.read(at: call).token;  graph.things.read(at: call).from }, thing: call, category: "type", message: "call target is not a function")
             return

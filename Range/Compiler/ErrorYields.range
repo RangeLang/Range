@@ -94,7 +94,10 @@ extension Errors {
         state values: Array<Int>()
         graph.gather(block: of, values: $values)
         values.count = 0 -> return false
-        for value in values {
+        for each in values {
+            // `return f(n: n - 1) + 1`: the f says what the `+` is of.
+            let left: held(holder: each, fact: .left)
+            let value: { word(of: each).binds() >= 4 & left >= 0 -> left;  each }
             let call: word(of: value) = .openParen & held(holder: value, fact: .of) >= 0
             let run: { call -> graph.called(call: value);  -1 }
             word(of: run) != .function -> return false
@@ -129,7 +132,7 @@ extension Errors {
         graph.isNothing(reach: result) -> return
         let line: held(holder: closure, fact: .line)
         let word: word(of: line)
-        line >= 0 & next(of: line) < 0 & word != .return & word != .arrow & word != .colon -> return
+        line >= 0 & next(of: line) < 0 & word != .return & word != .arrow & word != .colon & !word.holdsValue() -> return
         state coverage: Coverage(graph: $graph, backs: $backs, nevers: nevers)
         coverage.going(block: closure, breaking: false, deep: 0) != .on -> return
         let gives: typeText(reach: result)

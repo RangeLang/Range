@@ -687,7 +687,7 @@ construct Errors {
         several(of: declaration, among: members, macro_: .iteration, law: "a type declares exactly one")
         several(of: declaration, among: members, macro_: .insertion, law: "a type declares at most one")
         ofRoles(type: declaration, among: members)
-        word(of: declaration) = .construct -> listed(type: declaration)
+        word(of: declaration) = .construct -> { listed(type: declaration);  endlessly(type: declaration) }
         word(of: declaration) = .enum -> fixed(enum_: declaration)
         graph.applies(declaration: declaration, macro_: .default) -> onlyDefault(type: declaration)
     }
@@ -697,7 +697,7 @@ construct Errors {
     function givesOnce {
         let member: Int
         let word: word(of: member)
-        return word.holdsValue() | word = .construct | word = .enum | word = .case
+        return word.holdsValue() | word = .construct | word = .enum | word = .case | word = .colon
     }
 
     function repeated {
@@ -1326,6 +1326,7 @@ construct Errors {
         // A line of that name beside the function may be meant.
         word = .function & isWhole(thing: holder(of: meant)) -> return text(of: meant)
         fact(of: meant) = .element -> return "let"
+        word = .derived -> return "derived"
         fact(of: meant) = .takes & word(of: holder(of: meant)) = .openBrace -> return "parameter"
         return ""
     }

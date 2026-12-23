@@ -68,7 +68,10 @@ extension Errors {
         none = "" -> return
         let of: held(holder: call, fact: .of)
         // What the closure it is given does wrong is said first.
-        held(holder: call, fact: .with) >= 0 & line -> { word(of: graph.givenValue(item: held(holder: call, fact: .with))) = .openBrace -> return }
+        held(holder: call, fact: .with) >= 0 & line -> {
+            let given: graph.givenValue(item: held(holder: call, fact: .with))
+            word(of: given) = .openBrace & held(holder: given, fact: .of) < 0 -> return
+        }
         // A derived line that changes what it reads is wrong before that.
         word = .derived & word(of: of) = .dot -> return
         let at: graph.things.read(at: of).token
@@ -329,6 +332,47 @@ extension Errors {
     function isNever {
         let type: Int
         for never in nevers { never = type -> return true }
+        return false
+    }
+
+    // `construct Pair { let other: Pair }`: a value of it would hold one
+    // that holds another, without an end. An optional or a list may be empty.
+    function endlessly {
+        let type: Int
+        // `construct Int { let value: Int }`: the bits a literal gives.
+        isLiteralType(declaration: type) -> return
+        let line: circling(type: type)
+        line >= 0 -> say(at: line, category: "layout", message: "\(name(of: type)) has no layout: it contains itself")
+    }
+
+    // The line through which `type` holds one of itself, or -1. Of two that
+    // hold each other the first is told of.
+    function circling {
+        let type: Int
+        for line in graph.linesOf(declaration: type) {
+            state seen: [type]
+            holds(line: line, by: -1, type: type, seen: $seen) -> {
+                for one in seen { one < type -> { circling(type: one) >= 0 -> return -1 } }
+                return line
+            }
+        }
+        return -1
+    }
+
+    function holds {
+        let line: Int
+        // The Box<C> that the line is one of, for its T.
+        let by: Int
+        let type: Int
+        binding seen: Array<Int>
+        word(of: line) != .let & word(of: line) != .state | graph.applies(declaration: line, macro_: .many) | graph.applies(declaration: line, macro_: .builtin) -> return false
+        let reach: graph.seen(one: graph.follow(thing: line), outer: by)
+        reach < 0 -> return false
+        let own: graph.reaches.read(at: reach).thing
+        own = type -> return true
+        word(of: own) != .construct | seen.contains { one in one = own } -> return false
+        seen.append(own)
+        for inner in graph.linesOf(declaration: own) { holds(line: inner, by: reach, type: type, seen: $seen) -> return true }
         return false
     }
 

@@ -148,7 +148,9 @@ extension Errors {
         let of: held(holder: call, fact: .of)
         let meant: { word(of: of).isName() -> named(thing: of);  -1 }
         meant < 0 -> return
-        !graph.isParameter(thing: meant) | held(holder: meant, fact: .value) >= 0 | word(of: meant) = .equal | isAsked(of: meant, at: call) -> return
+        // `T(0)` of a T that is a number.
+        let limited: held(holder: meant, fact: .value) >= 0 & held(holder: call, fact: .with) >= 0
+        !graph.isParameter(thing: meant) | limited | word(of: meant) = .equal | isAsked(of: meant, at: call) -> return
         say(at: call, message: "\(name(of: meant)) cannot be constructed: a type parameter stands for any type its constraint admits, and their members differ")
     }
 
@@ -175,7 +177,7 @@ extension Errors {
             word(of: limit) = .at -> "\(given) does not apply \(limitText(limit: limit))"
             "\(given) does not satisfy it"
         }
-        sayAt(token: made(call: at), thing: at, category: "type", message: "\(wanted); \(why)\(generic(at: at))", types: true)
+        sayAt(token: { word(of: at).isName() -> graph.things.read(at: at).token;  made(call: at) }, thing: at, category: "type", message: "\(wanted); \(why)\(generic(at: at))", types: true)
     }
 
     // Whether `type` is one that `limit` lets through: `on` where it is,
@@ -375,7 +377,7 @@ extension Errors {
         let around: holder(of: name)
         let as: fact(of: name)
         let called: as = .of & (word(of: around) = .openParen | word(of: around) = .openBrace) & fact(of: around) != .applies
-        let stated: as = .value & word(of: around).holdsValue() | as = .fills | as = .gives | as = .takes & word(of: around) = .arrow
+        let stated: as = .value & (word(of: around).holdsValue() | word(of: around) = .case) | as = .fills | as = .gives | as = .takes & word(of: around) = .arrow
         // `Opt.none` is of the Opt that is asked for there.
         let through: as = .of & word(of: around) = .dot
         let wraps: through & held(holder: name, fact: .optional) >= 0
@@ -433,6 +435,27 @@ extension Errors {
         return thing != type & isType(thing: thing) & graph.unwrapped(reach: wanted) < 0
     }
 
+    // What is asked of the 7 of `.some(7)` where `type` is: the T of an
+    // `Opt<T>`, and of a `T?`; or -1.
+    function payload {
+        let of value: Int
+        let type: Int
+        type < 0 | word(of: value) != .openParen -> return -1
+        let name: graph.casesName(value: value)
+        let item: held(holder: value, fact: .with)
+        name < 0 | item < 0 -> return -1
+        count(of: value, fact: .with) != 1 -> return -1
+        held(holder: type, fact: .optional) >= 0 -> return type
+        let reach: graph.follow(thing: type)
+        reach < 0 -> return -1
+        let enum_: graph.reaches.read(at: reach).thing
+        word(of: enum_) != .enum -> return -1
+        let holds: held(holder: graph.caseNamed(enum_: enum_, spelled: graph.spells(of: name)), fact: .value)
+        let meant: { word(of: holds) = .name -> named(thing: holds);  -1 }
+        !graph.isParameter(thing: meant) -> return -1
+        return graph.argument(name: meant, of: type)
+    }
+
     // Whether two values of `call` say different things of `name`: said at the
     // second. What is written of literals can be more than one type, so it is
     // asked last.
@@ -446,8 +469,12 @@ extension Errors {
             item >= 0 {
                 fact(of: item) != .with -> break
                 let line: graph.lineFilled(declaration: run, item: item)
-                let type: graph.typeHeld(line: line)
-                let given: valueGiven(item: item)
+                let asked: graph.typeHeld(line: line)
+                let written: valueGiven(item: item)
+                // `.some(7)` for an Opt<T> says that T is what 7 is.
+                let inside: payload(of: written, type: asked)
+                let type: { inside >= 0 -> inside;  asked }
+                let given: { inside >= 0 -> valueGiven(item: held(holder: written, fact: .with));  written }
                 let value: { word(of: given) = .dollar -> held(holder: given, fact: .of);  given }
                 let says: type >= 0 & value >= 0 & held(holder: value, fact: .takes) < 0 & word(of: type) != .arrow
                     & graph.casesName(value: value) < 0 & literals = (graph.isWritten(value: value) | graph.isGiven(value: value))
@@ -462,6 +489,16 @@ extension Errors {
                         say(at: value, message: "type parameter \(name(of: name)) of '\(name(of: run))' is \(said) from an earlier argument, but argument '\(calledName(line: line))' is \(found)")
                         return true
                     }
+                    // `first(xs: "a")` of a `let xs: Array<T>`: no T makes it one.
+                    let wanted: { one < 0 & !whole -> graph.follow(thing: line);  -1 }
+                    wanted >= 0 -> {
+                        let asked: { graph.fitsIn(wanted: wanted, value: value) = 0 & isType(thing: graph.reaches.read(at: wanted).thing) -> typeText(reach: wanted);  "" }
+                        let found: { asked = "" -> "";  typeText(reach: typeOf(value: value)) }
+                        found != "" -> {
+                            sayItem(item: item, message: "argument '\(calledName(line: line))' of '\(name(of: run))' requires \(asked); found \(found)")
+                            return true
+                        }
+                    }
                     first < 0 -> first: one
                 }
                 item: next(of: item)
@@ -475,6 +512,9 @@ extension Errors {
         let type: Int
         let literal: Int
         graph.unwrapped(reach: type) >= 0 -> return false
+        // `larger(a: a, b: 1.5)`, where a is of a T that is a whole number.
+        let own: graph.reaches.read(at: type).thing
+        graph.isParameter(thing: own) & held(holder: own, fact: .value) >= 0 -> return graph.reads(type: own, value: literal)
         return !isType(thing: graph.reaches.read(at: type).thing) | graph.fitsIn(wanted: type, value: literal) != 0
     }
 

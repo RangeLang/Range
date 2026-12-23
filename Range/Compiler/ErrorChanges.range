@@ -136,6 +136,16 @@ extension Errors {
         word(of: call) = .openBracket -> return false
         let run: graph.called(call: call)
         run < 0 -> return true
+        // `change(change)`, of a `let _ change: (Int) -> Int`.
+        let type: { word(of: run) = .let -> held(holder: run, fact: .value);  -1 }
+        word(of: type) = .arrow -> {
+            state inner: graph.firsts.read(at: type)
+            inner >= 0 {
+                fact(of: inner) = .takes & word(of: inner) = .arrow -> return true
+                inner: next(of: inner)
+            }
+            return false
+        }
         word(of: run) != .function & word(of: run) != .construct & word(of: run) != .case -> return true
         let line: graph.lineFilled(declaration: run, item: item)
         line < 0 -> return true
@@ -222,6 +232,34 @@ extension Errors {
         word(of: at) = .dot { at: held(holder: at, fact: .of) }
         at >= 0 & word(of: at).isName() -> return at
         return -1
+    }
+
+    // `let current: scene;  current.up()` in `answer<S>`, called with a Tally
+    // whose `up` changes it: only the call says so.
+    function changesIn {
+        let run: Int
+        let call: Int
+        held(holder: run, fact: .takes) < 0 | !graph.isWritten(thing: run) -> return
+        state by: -1
+        for at in run..<graph.things.count {
+            graph.things.read(at: at).from > graph.things.read(at: run).pastBody -> return
+            let of: { word(of: at) = .openParen -> held(holder: at, fact: .of);  -1 }
+            let left: { word(of: of) = .dot -> held(holder: of, fact: .of);  -1 }
+            let line: { word(of: left) = .name -> named(thing: left);  -1 }
+            word(of: line) != .let -> continue
+            let reach: graph.follow(thing: line)
+            let name: { reach >= 0 -> graph.reaches.read(at: reach).thing;  -1 }
+            !graph.isParameter(thing: name) -> continue
+            holder(of: name) != run -> continue
+            by < 0 -> by: graph.asking(function_: run, call: call)
+            let type: graph.filled(name: name, by: by)
+            type < 0 -> continue
+            !isType(thing: graph.reaches.read(at: type).thing) -> continue
+            let does: graph.functionFor(declaration: graph.reaches.read(at: type).thing, spelled: graph.spells(of: held(holder: of, fact: .name)), call: at)
+            does < 0 -> continue
+            graph.writesItself(function_: does, type: graph.reaches.read(at: type).thing, line: -1) ->
+                say(at: at, message: "'\(name(of: does))' changes its receiver, which must be declared with state; '\(name(of: run))' is given a \(typeText(reach: type)) at \(standing(thing: call))")
+        }
     }
 
     // Whether the name `place` is of a line that is not in the line `outside`.

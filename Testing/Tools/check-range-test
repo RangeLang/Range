@@ -85,7 +85,7 @@ mkdir Ends
 cat > Ends/Ends.range <<'END'
 @test function neverEnds { state n: 0;  true { n: n + 1 } }
 @test function callsItself { @expect down(1) = 0 }
-function down { let _ n: Int;  return down(n + 1) + 1 }
+function down { let _ n: Int;  n = 0 -> return 0;  return down(n + 1) + 1 }
 @test function makesTooMuch { state text: "0123456789";  true { text: text + text } }
 @test function stops { diagnostic("too small") }
 @test function asksTheSystem { @expect process() = 1 }
@@ -98,7 +98,7 @@ Ends/Ends.range:4:58: warning[loop]: this loop never ends: its block changes not
 fails neverEnds
     Ends/Ends.range:1:46: it does not end: stopped after 20,000,000 steps
 fails callsItself
-    Ends/Ends.range:3:43: calls go too deep: 666666 are open
+    Ends/Ends.range:3:63: calls go too deep: 666666 are open
 fails makesTooMuch
     Ends/Ends.range:4:76: it makes a text of more than 250 MB
 fails stops
