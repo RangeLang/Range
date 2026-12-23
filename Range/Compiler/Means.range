@@ -519,22 +519,30 @@ extension Graph {
     function lent {
         let from: Int
         let spelled: Int
+        let all: lenders(from: from, spelled: spelled)
+        all.count = 0 -> return -1
+        return within(declaration: all.read(at: 0), spelled: spelled)
+    }
+
+    // The constructs that the source of `from` imports and that hold
+    // `spelled`: Math, or none.
+    function lenders {
+        let from: Int
+        let spelled: Int
+        state all: Array<Int>()
         state line: firsts.read(at: wholes.read(at: occurrence(of: from).source))
         line >= 0 {
             word(of: line) = .import -> {
                 state name: firsts.read(at: line)
                 name >= 0 {
                     let space: top(name: name)
-                    space >= 0 -> {
-                        let lent: within(declaration: space, spelled: spelled)
-                        lent >= 0 -> return lent
-                    }
+                    space >= 0 -> { within(declaration: space, spelled: spelled) >= 0 & !all.contains { one in one = space } -> all.append(space) }
                     name: nexts.read(at: name)
                 }
             }
             line: nexts.read(at: line)
         }
-        return -1
+        return all
     }
 
     // Whether `thing` is a name that is read: not one its holder gives.

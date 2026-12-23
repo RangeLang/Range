@@ -140,6 +140,7 @@ extension Errors {
         meant >= 0 & graph.isWritten(thing: name) -> {
             !graph.isSeen(declaration: meant, name: name) -> { undeclared(name: name, called: "'\(text(of: name))'");  return }
             isOfTwo(name: name, meant: meant) -> return
+            ofTwoSpaces(name: name, meant: meant)
         }
         meant < 0 -> { isOfTwo(name: name, meant: meant) -> return }
         meant >= 0 -> {
@@ -216,6 +217,24 @@ extension Errors {
         }
         say(at: name, category: "resolution", message: "'\(called)' is in \(one) and in \(other), and both are imported here")
         return true
+    }
+
+    // `import SpA, SpB` of two constructs that both have a `pick`: `pick()`
+    // says neither.
+    function ofTwoSpaces {
+        let name: Int
+        let meant: Int
+        let type: graph.typeAround(thing: meant)
+        type < 0 -> return
+        let spaces: graph.lenders(from: name, spelled: graph.spells(of: name))
+        spaces.count < 2 | !spaces.contains { one in one = type } -> return
+        // What stands in SpA itself reads SpA's.
+        let own: graph.typeAround(thing: name)
+        for space in spaces { own = space | graph.isInside(thing: name, holder: space) -> return }
+        let one: name(of: spaces.read(at: 0))
+        let other: name(of: spaces.read(at: 1))
+        let called: text(of: name)
+        say(at: name, category: "resolution", message: "'\(called)' is in \(one) and in \(other), and both are imported here: write \(one).\(called) or \(other).\(called)")
     }
 
     // Whether a macro may give what `name` names: one applied by the types

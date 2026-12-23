@@ -336,9 +336,6 @@ of date; which is George's to say.
   more than 16 bytes that C gives back; a ninth input, or a list of texts, given
   to C; words as literals other than `true` and `false`. As a macro runs,
   `m.value = .present(1)` is not asked yet.
-- `import SpA, SpB` of two constructs that both have `pick`: a bare `pick()`
-  means SpA's without a word. C refuses it, Range refuses it only of two
-  libraries; the check asks C.
 - A linked program has no names of its functions and no unwind tables, by C's
   code or by Range's, so `sample` and a crash report show numbers. An object
   made by Range names each function.

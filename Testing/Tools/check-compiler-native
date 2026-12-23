@@ -3612,9 +3612,8 @@ printf '%s\n' 'construct SpB { function pick { return 2 } }' > "$work_root/space
 cp "$work_root/spaces-twice/A.range" "$work_root/spaces-twice/B.range" "$work_root/spaces-named/"
 printf '%s\n' 'import SpA, SpB' '@main { return pick() + 40 }' > "$work_root/spaces-twice/M.range"
 printf '%s\n' 'import SpA, SpB' '@main { return SpA.pick() + SpB.pick() + 39 }' > "$work_root/spaces-named/M.range"
-# Asked of C: Range tells two libraries apart, two constructs not yet (TODO.md).
-if "$compiler" --by-c -o "$work_root/twice" "${core[@]}" "$work_root/spaces-twice" > /dev/null 2> "$work_root/log"; then fail "a name in two imported spaces compiled"; fi
-grep -Fq "error[ambiguous]: 'pick' is in SpA and in SpB, which this file both imports: write SpA.pick or SpB.pick" "$work_root/log" \
+if "$compiler" -o "$work_root/twice" "${core[@]}" "$work_root/spaces-twice" > /dev/null 2> "$work_root/log"; then fail "a name in two imported spaces compiled"; fi
+grep -Fq "'pick' is in SpA and in SpB, and both are imported here: write SpA.pick or SpB.pick" "$work_root/log" \
     || fail "a name in two imported spaces was not reported: $(grep 'error' "$work_root/log")"
 "$compiler" -o "$work_root/named" "${core[@]}" "$work_root/spaces-named" > /dev/null 2> "$work_root/log" || fail "naming the space did not compile"
 actual=0; "$work_root/named" || actual=$?
