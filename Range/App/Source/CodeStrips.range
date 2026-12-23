@@ -21,14 +21,14 @@ function codeStrips {
     readFile(path: resourceFolder() + "/Introduction/Strips.txt") = .present(let counts) -> {
         state first: 0
         for count in linesOf(text: counts) {
-            let end: first + numberAt(text: count, from: 0, to: count.count)
+            let end: first + numberOf(text: count)
             end > lines.count | end > syntax.count -> return strips
             state arm: Array<StripLetter>()
             for index in first..<end {
                 let line: lines.read(at: index)
                 state space: true
                 for span in syntax.read(at: index) {
-                    let value: cut(text: line, from: span.from, to: span.to)
+                    let value: line.slice(at: span.from..<span.to)
                     state firstLetter: true
                     for place in Letters.places(of: value) {
                         place = 0 & space -> continue

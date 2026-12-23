@@ -10,7 +10,7 @@ construct Range {
         // A destination chooses the initial page, not a second application.
         let font: arguments.contains { word in word = "--range-font" }
         arguments.count = 2 & arguments.read(at: 1) = "--mandelbrot-frames" -> return streamMandelbrot()
-        environmentAddress(name: "RANGE_PICTURE").value = 0 & activateRange() -> return 0
+        environmentText(name: "RANGE_PICTURE") = .absent & activateRange() -> return 0
         let folder: wordAfter(arguments: arguments, option: "--folder")
         folder != "" & !isFolder(path: folder) -> {
             print("There is no folder at \(folder)")

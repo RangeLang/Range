@@ -31,9 +31,9 @@ function fitted {
         let wide: typeface.width(letter: placeAt(text: text, at: at), size: size)
         along + wide > room -> break
         along: along + wide
-        at: characterAfter(text: text, at: at)
+        at: text.characterAfter(at: at)
     }
-    return cut(text: text, from: 0, to: at) + "..."
+    return text.slice(at: 0..<at) + "..."
 }
 
 // Text with the marks View has no picture of (Letters of View/Text.range) but
@@ -55,7 +55,7 @@ function replaced {
     state from: 0
     from <= text.count {
         let at: { find(part: part, text: text, from: from) = .present(let found) -> found;  -> -1 }
-        pieces.append(cut(text: text, from: from, to: { at < 0 -> text.count;  at }))
+        pieces.append(text.slice(at: from..<{ at < 0 -> text.count;  at }))
         at < 0 -> { from = 0 -> return text;  break }
         from: at + part.count
     }

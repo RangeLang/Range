@@ -19,7 +19,7 @@ function takePicture {
         scroll(stage: $stage, at: Position(x: app.width * 0.5, y: app.height * 0.6), by: Position(x: 0.0, y: -down))
         rest(stage: $stage, waiting: $waiting)
     }
-    environmentAddress(name: "RANGE_FRAMES").value != 0 -> return timeFrames(stage: $stage, renderers: $drawn)
+    environmentText(name: "RANGE_FRAMES") = .present -> return timeFrames(stage: $stage, renderers: $drawn)
     saveDrawing(renderers: $drawn, placed: stage.scene.viewport.shown, size: stage.size, path: path) -> return 0
     print("The picture could not be written at \(path)")
     return 1

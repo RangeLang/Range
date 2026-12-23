@@ -3,15 +3,15 @@
 // RANGE_FONT_CHECKPOINT names another file: checks run the font page, and
 // must neither read nor replace the checkpoint of the app in use.
 function fontCheckpointPath {
-    environmentAddress(name: "RANGE_FONT_CHECKPOINT").value != 0 -> return environmentText(name: "RANGE_FONT_CHECKPOINT")
+    environmentText(name: "RANGE_FONT_CHECKPOINT") = .present(let path) -> return path
     return homeFolder() + "/Library/Application Support/RangeFontCheckpoint.txt"
 }
 
 // Only the app itself keeps a checkpoint: a program run from an app bundle,
 // not while it draws a picture. A check that names its own file keeps one too.
 function fontCheckpointKept {
-    environmentAddress(name: "RANGE_FONT_CHECKPOINT").value != 0 -> return true
-    environmentAddress(name: "RANGE_PICTURE").value != 0 -> return false
+    environmentText(name: "RANGE_FONT_CHECKPOINT") = .present -> return true
+    environmentText(name: "RANGE_PICTURE") = .present -> return false
     return ends(text: programFolder(), with: ".app/Contents/MacOS")
 }
 

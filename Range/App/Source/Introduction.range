@@ -248,7 +248,7 @@ construct Introduction {
                 for token in tokens.read(at: i) {
                     let from: { member & token.from < 4 -> 4; token.from }
                     from >= token.to -> continue
-                    let value: cut(text: line, from: from, to: token.to)
+                    let value: line.slice(at: from..<token.to)
                     let role: token.ink(shades: ink.own())
                     let face: { !member & role.heavy -> Face.boldGeistMono; Face.geistMono }
                     let tint: { member -> Colors.hex(value: 0xB4B8BE); role.color }

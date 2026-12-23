@@ -83,7 +83,7 @@ construct Code {
                     let from: { span.from > piece.from -> span.from; piece.from }
                     let to: { span.to < piece.to -> span.to; piece.to }
                     from >= to -> continue
-                    let value: untabbed(text: cut(text: line, from: from, to: to))
+                    let value: untabbed(text: line.slice(at: from..<to))
                     let ink: span.ink(shades: style.shades.own())
                     // Resolve both inks while the original role and depth
                     // are known. Never guess a role from an RGB value.

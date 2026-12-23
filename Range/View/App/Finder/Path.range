@@ -8,7 +8,7 @@ construct Crumb {
 function crumbsTo {
     let path: String
     let home: String
-    let under: path = home | (path.count > home.count & cut(text: path, from: 0, to: home.count + 1) = home + "/")
+    let under: path = home | (path.count > home.count & path.byte(at: home.count) = "/" & path.slice(at: 0..<home.count) = home)
     state result: [{ under -> Crumb(name: "~", path: home); Crumb(name: "/", path: "/") }]
     state base: { under -> home; "" }
     state start: { under -> home.count + 1; 1 }
@@ -17,7 +17,7 @@ function crumbsTo {
         !ends -> ends: path.byte(at: at) = "/"
         !ends -> continue
         at > start -> {
-            let name: cut(text: path, from: start, to: at)
+            let name: path.slice(at: start..<at)
             base: base + "/" + name
             result.append(Crumb(name: name, path: base))
         }

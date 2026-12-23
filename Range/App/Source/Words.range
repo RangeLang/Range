@@ -1,10 +1,9 @@
-function startOf { let text: String; let most: Int; return cut(text: text, from: 0, to: characterStart(text: text, at: most)) }
+function startOf { let text: String; let most: Int; return text.slice(at: 0..<text.characterStart(at: most)) }
 
-function numberAt {
+// The whole number `text` is written as, or 0 when it is none.
+function numberOf {
     let text: String
-    let from: Int
-    let to: Int
-    number(text: cut(text: text, from: from, to: to)) = .present(let value) -> return value
+    number(text: text) = .present(let value) -> return value
     return 0
 }
 
@@ -13,7 +12,7 @@ function shortened {
     let text: String
     let most: Int
     text.count <= most -> return text
-    return cut(text: text, from: 0, to: characterStart(text: text, at: most)) + "..."
+    return text.slice(at: 0..<text.characterStart(at: most)) + "..."
 }
 
 // Where `part` is first written in `text`, from `from` on, or absence.
@@ -69,12 +68,12 @@ function split {
     state at: 0
     at < text.count {
         text.byte(at: at) = by -> {
-            pieces.append(cut(text: text, from: start, to: at))
+            pieces.append(text.slice(at: start..<at))
             start: at + 1
         }
         at: at + 1
     }
-    pieces.append(cut(text: text, from: start, to: text.count))
+    pieces.append(text.slice(at: start..<text.count))
     return pieces
 }
 
@@ -93,7 +92,7 @@ function trimmed {
     state to: text.count
     from < to { !blank(byte: text.byte(at: from)) -> break;  from: from + 1 }
     to > from { !blank(byte: text.byte(at: to - 1)) -> break;  to: to - 1 }
-    return cut(text: text, from: from, to: to)
+    return text.slice(at: from..<to)
 }
 
 // 13 is a carriage return, which a string has no escape for.
@@ -109,7 +108,7 @@ function joined {
         let piece: pieces.read(at: index)
         for at in 0..<piece.count { bytes.append(piece.byte(at: at)) }
     }
-    return textOf(bytes: bytes)
+    return byteStorage(bytes: bytes, length: bytes.count)
 }
 
 // The whole number `text` is written as, or absence when it is none.
@@ -129,7 +128,7 @@ function number {
 function nameOf {
     let path: String
     let slash: findLast(part: "/", text: path)
-    slash = .present -> return cut(text: path, from: slash + 1, to: path.count)
+    slash = .present -> return path.slice(at: slash + 1..<path.count)
     return path
 }
 

@@ -575,11 +575,11 @@ function mapDrawing {
         for i in 1..<lines.count {
             let fields: split(text: lines.read(at: i), by: " ")
             fields.count < 3 -> continue
-            let parent: numberAt(text: fields.read(at: 0), from: 0, to: 18)
-            let level: numberAt(text: fields.read(at: 1), from: 0, to: 18)
+            let parent: numberOf(text: fields.read(at: 0))
+            let level: numberOf(text: fields.read(at: 1))
             fields.count = 3 -> {
                 parent >= 0 & parent < nodes.count & level >= 0 & level < nodes.count ->
-                    links.append(MapLink(a: parent, b: level, count: numberAt(text: fields.read(at: 2), from: 0, to: 18)))
+                    links.append(MapLink(a: parent, b: level, count: numberOf(text: fields.read(at: 2))))
                 continue
             }
             fields.count < 5 | parent < 0 | (level != 0 & parent >= nodes.count) -> return MapDrawing()
@@ -590,9 +590,9 @@ function mapDrawing {
             childCounts.append(0)
             level > 0 -> childCounts.write(at: parent, value: childCounts.read(at: parent) + 1)
             nodes.append(MapNode(parent: parent, level: level, color: color,
-                x: Float<bits: 32>(numberAt(text: fields.read(at: 2), from: 0, to: 18) - 500),
-                y: Float<bits: 32>(numberAt(text: fields.read(at: 3), from: 0, to: 18) - 500),
-                z: Float<bits: 32>(numberAt(text: fields.read(at: 4), from: 0, to: 18) - 500),
+                x: Float<bits: 32>(numberOf(text: fields.read(at: 2)) - 500),
+                y: Float<bits: 32>(numberOf(text: fields.read(at: 3)) - 500),
+                z: Float<bits: 32>(numberOf(text: fields.read(at: 4)) - 500),
                 name: { fields.count = 6 -> fields.read(at: 5); "" }))
         }
         return MapDrawing(caption: lines.read(at: 0), nodes: nodes, childCounts: childCounts, links: links, viewIndex: viewIndex)

@@ -22,8 +22,7 @@ function present<S: @scene> {
     state stage: Stage<S>(scene: scene, size: Size(width: width, height: height), typeface: renderer.typeface)
     startingClick() = .present(let point) -> stage.answer(input: Input.click(at: point))
     startingScroll() = .present(let down) -> stage.answer(input: Input.scroll(at: Position(x: width * 0.5, y: height * 0.5), by: Position(x: 0.0, y: down)))
-    environmentAddress(name: "RANGE_PICTURE").value != 0 -> {
-        let path: environmentText(name: "RANGE_PICTURE")
+    environmentText(name: "RANGE_PICTURE") = .present(let path) -> {
         let pool: objc_autoreleasePoolPush()
         let saved: savePicture(renderer: $renderer, placed: stage.placed, size: stage.size, path: path)
         objc_autoreleasePoolPop(pool: pool)
@@ -179,8 +178,8 @@ function paneOf {
 // The scroll RANGE_SCROLL names, "dy" in whole points, which may be
 // negative, or none.
 function startingScroll {
-    environmentAddress(name: "RANGE_SCROLL").value = 0 -> return Length?.absent
     let given: environmentText(name: "RANGE_SCROLL")
+    given = .absent -> return Length?.absent
     state amount: 0
     state negative: false
     for at in 0..<given.count {
@@ -194,8 +193,8 @@ function startingScroll {
 
 // The point RANGE_CLICK names, "x,y" in whole points, or none.
 function startingClick {
-    environmentAddress(name: "RANGE_CLICK").value = 0 -> return Position?.absent
     let given: environmentText(name: "RANGE_CLICK")
+    given = .absent -> return Position?.absent
     state x: 0
     state y: 0
     state second: false

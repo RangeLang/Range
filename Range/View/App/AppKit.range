@@ -26,13 +26,13 @@ function nearestSingle {
 // Whether the program was started with RANGE_BACKGROUND set: then its
 // windows open behind whatever is in front, and the app never comes
 // forward, so it can be run and captured while someone works.
-function inBackground { return environmentAddress(name: "RANGE_BACKGROUND").value != 0 }
+function inBackground { return environmentText(name: "RANGE_BACKGROUND") = .present }
 
 // Web links go to the user's browser. Never dispatch arbitrary file or
 // application schemes, or launch a browser for a headless picture.
 function openWebLink {
     let navigation: String
-    environmentAddress(name: "RANGE_PICTURE").value != 0 -> return
+    environmentText(name: "RANGE_PICTURE") = .present -> return
     let url: sendAddress(to: classNamed(name: "NSURL"), message: selector(name: "URLWithString:"), value: text(value: navigation))
     let scheme: tell(to: url, message: "scheme")
     let equal: selector(name: "isEqualToString:")
@@ -127,10 +127,6 @@ function windowEvent {
     return sendNextEvent(to: app, message: selector(name: "nextEventMatchingMask:untilDate:inMode:dequeue:"),
         mask: -1, until: until, mode: text(value: "kCFRunLoopDefaultMode"), dequeue: { take -> 1; 0 })
 }
-
-// The time since the computer started, in whole milliseconds: what a stage's
-// motions are counted in.
-function milliseconds { return clock_gettime_nsec_np(clock: 8) / 1000000 }
 
 // What an event means to a scene, where it happened in the window: a
 // click; a scroll by so many points across and down; a pinch, zooming in by

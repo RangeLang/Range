@@ -994,9 +994,8 @@ function countAll { let of: Array<Array<Int>>;  state n: 0;  for a in of { for b
     let words: "ab  cd\ne".words
     for word in words { print("[\(word)]") }
     print("\("a\nb\n\nc".lines.count) \("aé".scalars.read(at: 1)) \("hello".bytes.slice(at: 1..<3).count)")
-    let part: "hello".slice(at: 1..<4)
-    part = .present(let text) -> print(text)
-    print("\("é".slice(at: 0..<1) = .absent) \(xs.slice(at: 1..<3).read(at: 1)) \(xs.first() = .present(1))")
+    print("hello".slice(at: 1..<4))
+    print("\("éa".slice(at: 0..<"éa".characterAfter(at: 0))) \("éa".characterStart(at: 1)) \(xs.slice(at: 1..<3).read(at: 1)) \(xs.first() = .present(1))")
     xs.remove(at: 0) + xs.remove(at: 0) != 3 -> return 1
     let r: 2..<5
     r.element(at: 1) = .present(let third) -> print("\(third) \(r.lower) \(r = 2..<5) \(r = 2..<6)")
@@ -1006,8 +1005,9 @@ LISTS
 printf '@main { state xs: [1];  xs.remove(at: 1);  return 0 }\n' > "$work_root/remove.range"
 printf '@main { let b: "abc".bytes;  let c: b.read(at: 3);  c = 97 -> return 1;  return 0 }\n' > "$work_root/bytes.range"
 printf '@main { print(byteRegion(text: "abc", from: 1, to: 9));  return 2 }\n' > "$work_root/region.range"
-both="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root"/{lists,remove,bytes,region}.range)" || fail "lists run in another way: $both"
-[[ "$both" == *'4 the same'* ]] || fail "the program of lists did not run: $both"
+printf '@main { print("é".slice(at: 0..<1));  return 0 }\n' > "$work_root/inside.range"
+both="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root"/{lists,remove,bytes,region,inside}.range)" || fail "lists run in another way: $both"
+[[ "$both" == *'5 the same'* ]] || fail "the program of lists did not run: $both"
 # Closures read and write the run they are written in, bindings the state they
 # are given, and the operators a type writes and the values between < > are
 # its own. What a call gives is worked out between reading the value it is

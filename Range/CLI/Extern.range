@@ -10,10 +10,3 @@
 @extern function perror { let path: String }
 @extern function strdup { let text: String; return Address }
 @extern function free { let memory: Address }
-
-// libSystem: an environment variable, as its address, which is 0 when it is
-// not set, and as text.
-@extern(symbol: "getenv")
-function environmentAddress { let name: String; return Address }
-
-@extern function getenv { let name: String;  return String }

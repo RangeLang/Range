@@ -36,9 +36,8 @@ function presentWindows {
             startingClick() = .present(let point) -> updateWindowStage(frame: $frame, input: Input.click(at: point), time: milliseconds())
             startingScroll() = .present(let down) -> updateWindowStage(frame: $frame, input: Input.scroll(
                 at: Position(x: spec.width * 0.5, y: spec.height * 0.5), by: Position(x: 0.0, y: down)), time: milliseconds())
-            environmentAddress(name: "RANGE_PICTURE").value != 0 -> {
+            environmentText(name: "RANGE_PICTURE") = .present(let path) -> {
                 updateWindowStage(frame: $frame, input: Input.none, time: milliseconds())
-                let path: environmentText(name: "RANGE_PICTURE")
                 savePicture(renderer: $renderer, placed: frame.placed, size: frame.size, path: path) -> return 0
                 diagnostic("the picture could not be written at \(path)")
             }

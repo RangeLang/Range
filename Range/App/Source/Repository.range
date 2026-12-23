@@ -40,8 +40,8 @@ construct Repository {
             let ref: trimmed(text: value)
             let prefix: "ref: refs/heads/"
             branch: {
-                starts(text: ref, with: prefix) -> cut(text: ref, from: prefix.count, to: ref.count)
-                ref.count >= 8 -> "Detached " + cut(text: ref, from: 0, to: 8)
+                starts(text: ref, with: prefix) -> ref.slice(at: prefix.count..<ref.count)
+                ref.count >= 8 -> "Detached " + startOf(text: ref, most: 8)
                 "Detached"
             }
             return

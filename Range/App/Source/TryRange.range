@@ -150,9 +150,9 @@ construct TerminalPreview {
         rows: Array<String>()
         for row in 0..<28 {
             let from: end - length + row * 72
-            rows.append(cut(text: pending, from: from, to: from + 72))
+            rows.append(pending.slice(at: from..<from + 72))
         }
-        pending: cut(text: pending, from: end, to: pending.count)
+        pending: pending.slice(at: end..<pending.count)
     }
 }
 
@@ -178,7 +178,7 @@ extension Introduction {
             let line: lines.read(at: index)
             for piece in wrapped(text: line, typeface: style.fonts.geistMono, size: size, width: span - 32.0) {
                 rows.append(Stack(height: .fixed(points: leading)) {
-                    words(value: cut(text: line, from: piece.from, to: piece.to), style: style,
+                    words(value: line.slice(at: piece.from..<piece.to), style: style,
                         color: ink.ink, size: size, face: .geistMono)
                 })
             }

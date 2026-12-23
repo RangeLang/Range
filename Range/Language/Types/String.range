@@ -8,14 +8,33 @@ construct String {
     derived words: UTF8.words(of: value)
     derived lines: UTF8.lines(of: value)
 
-    // Text can only be cut between scalars. For an arbitrary range of
-    // bytes, use bytes.slice instead.
+    // The bytes from at.lower up to at.upper, as text. Text can only be cut
+    // between scalars; for any range of bytes there is bytes.slice.
     function slice {
         let at: Interval
-        at.lower < 0 | at.upper < at.lower | at.upper > value.count -> return String?.absent
-        !UTF8.boundary(text: value, at: at.lower) | !UTF8.boundary(text: value, at: at.upper) ->
-            return String?.absent
+        at.lower > at.upper -> diagnostic("slice(at:) begins at \(at.lower), past its end \(at.upper)")
+        at.lower < 0 -> diagnostic("no byte at \(at.lower): count is \(value.count)")
+        at.upper > value.count -> diagnostic("no byte at \(at.upper - 1): count is \(value.count)")
+        !UTF8.boundary(text: value, at: at.lower) -> diagnostic("byte \(at.lower) is inside a character")
+        !UTF8.boundary(text: value, at: at.upper) -> diagnostic("byte \(at.upper) is inside a character")
         return byteRegion(text: value, from: at.lower, to: at.upper)
+    }
+
+    // The place of the character at or before `at`, and of the one after it:
+    // places a slice can begin and end at. Each is within the text.
+    function characterStart {
+        let at: Int
+        state place: { at > value.count -> value.count;  at < 0 -> 0;  at }
+        !UTF8.boundary(text: value, at: place) { place: place - 1 }
+        return place
+    }
+
+    function characterAfter {
+        let at: Int
+        at >= value.count -> return value.count
+        state place: at + 1
+        !UTF8.boundary(text: value, at: place) { place: place + 1 }
+        return place
     }
 }
 

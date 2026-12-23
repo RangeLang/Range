@@ -1,0 +1,8 @@
+// libSystem: a variable of the environment, as its address, which is 0 when it
+// is not set, and as text, which it must be set to be read as.
+@extern(symbol: "getenv") function environmentPlace { let name: String;  return Address }
+@extern(symbol: "getenv") function environmentValue { let name: String;  return String }
+
+// The time since the computer started, in nanoseconds; 8 is the clock that
+// only runs forward.
+@extern function clock_gettime_nsec_np { let clock: Int<bits: 32>;  return Int }

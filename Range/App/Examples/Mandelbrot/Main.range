@@ -8,11 +8,11 @@
     state renderer: Renderer2D(device: base.device, queue: base.queue, library: base.library,
         quadPipeline: base.quadPipeline, typeface: face, sheets: [face.upload(device: base.device)])
     let size: Size(width: 680.0, height: 540.0)
-    environmentAddress(name: "RANGE_PICTURE").value != 0 -> {
+    environmentText(name: "RANGE_PICTURE") = .present(let path) -> {
         state grid: MandelbrotGrid()
         grid.render(camera: Mandelbrot(), frame: Frame(position: Position(x: 0.0, y: 0.0), size: size),
             font: renderer.typeface, face: 0, now: milliseconds())
-        savePicture(renderer: $renderer, placed: grid.lines, size: size, path: environmentText(name: "RANGE_PICTURE")) -> return 0
+        savePicture(renderer: $renderer, placed: grid.lines, size: size, path: path) -> return 0
         return 1
     }
     // Whole cycles in four seconds, including the slow swell at the seam.

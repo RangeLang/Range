@@ -47,12 +47,12 @@ construct TextEditor {
             state from: 0
             for at in 0..<words.count {
                 words.byte(at: at) != "\n" & words.byte(at: at) != 13 -> continue
-                value: value + cut(text: words, from: from, to: at) + " "
+                value: value + words.slice(at: from..<at) + " "
                 from: at + 1
             }
-            value: value + cut(text: words, from: from, to: words.count)
+            value: value + words.slice(at: from..<words.count)
         }
-        text: cut(text: text, from: 0, to: start) + value + cut(text: text, from: upper(), to: text.count)
+        text: text.slice(at: 0..<start) + value + text.slice(at: upper()..<text.count)
         seek(to: start + value.count)
     }
 
@@ -74,7 +74,7 @@ construct TextEditor {
         key = .delete & writable -> {
             caret = anchor -> {
                 caret = 0 -> return false
-                anchor: characterStart(text: text, at: caret - 1)
+                anchor: text.characterStart(at: caret - 1)
             }
             insert(words: "", text: $text, axis: axis, writable: writable)
             return true
@@ -91,8 +91,8 @@ construct TextEditor {
                 to: {
                     collapse & left -> lower()
                     collapse -> upper()
-                    left -> characterStart(text: text, at: to - 1)
-                    characterAfter(text: text, at: to)
+                    left -> text.characterStart(at: to - 1)
+                    text.characterAfter(at: to)
                 }
             }
             seek(to: to, extend: shift)
@@ -116,7 +116,7 @@ construct TextEditor {
 
     function lower { anchor < caret -> anchor; return caret }
     function upper { anchor > caret -> anchor; return caret }
-    function selected { let text: String; return cut(text: text, from: lower(), to: upper()) }
+    function selected { let text: String; return text.slice(at: text.characterStart(at: lower())..<text.characterStart(at: upper())) }
 
     function seek {
         let to: Int
@@ -145,7 +145,7 @@ construct TextEditor {
         state x: Length(0.0)
         at < to {
             x: x + advance(text: text, at: at, typeface: typeface, size: size)
-            at: characterAfter(text: text, at: at)
+            at: text.characterAfter(at: at)
         }
         return x
     }
@@ -161,7 +161,7 @@ construct TextEditor {
             let step: advance(text: text, at: at, typeface: typeface, size: size)
             x < along + step * 0.5 -> break
             along: along + step
-            at: characterAfter(text: text, at: at)
+            at: text.characterAfter(at: at)
         }
         return at
     }
@@ -181,8 +181,8 @@ construct TextEditor {
 
     function normalize {
         let text: String
-        caret: characterStart(text: text, at: caret)
-        anchor: characterStart(text: text, at: anchor)
+        caret: text.characterStart(at: caret)
+        anchor: text.characterStart(at: anchor)
     }
 
     function prepare {

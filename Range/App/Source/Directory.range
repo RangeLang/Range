@@ -81,7 +81,7 @@ construct Directory {
         // one's name stood; a path from "/" or "~" is still taken whole.
         let target: {
             value = "~" -> homeFolder()
-            starts(text: value, with: "~/") -> homeFolder() + cut(text: value, from: 1, to: value.count)
+            starts(text: value, with: "~/") -> homeFolder() + value.slice(at: 1..<value.count)
             starts(text: value, with: "/") -> value
             path = "/" -> "/" + value
             parentOf(path: path) + "/" + value
@@ -229,7 +229,7 @@ extension Progress {
         id = closeId() -> { clearInspector(); return }
         id = openAppButton() -> { openSelectedApp(); return }
         id = runPreviewButton() -> {
-            canRunPreview() & environmentAddress(name: "RANGE_PICTURE").value = 0 ->
+            canRunPreview() & environmentText(name: "RANGE_PICTURE") = .absent ->
                 previewRun.launch(path: directory.inspected())
             return
         }

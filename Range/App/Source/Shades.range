@@ -132,7 +132,7 @@ function paletteShades {
 
 function weighs {
     let value: JSON
-    value = .number(let written) -> return numberAt(text: written, from: 0, to: 18) >= 600
+    value = .number(let written) -> return numberOf(text: written) >= 600
     return false
 }
 
@@ -160,7 +160,8 @@ function hexColor {
 function resourceFolder { return textFrom(string: tell(to: tell(to: classNamed(name: "NSBundle"), message: "mainBundle"), message: "resourcePath")) }
 function programFolder {
     let path: textFrom(string: tell(to: tell(to: classNamed(name: "NSBundle"), message: "mainBundle"), message: "executablePath"))
-    return cut(text: path, from: 0, to: path.count - nameOf(path: path).count - 1)
+    findLast(part: "/", text: path) = .present(let slash) -> return path.slice(at: 0..<slash)
+    return ""
 }
 
 function readPalette {

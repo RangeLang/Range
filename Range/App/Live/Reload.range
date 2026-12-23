@@ -4,7 +4,7 @@ function newId { return textFrom(string: tell(to: tell(to: tell(to: classNamed(n
 
 function generationPath {
     let suffix: String
-    let temporary: { environmentAddress(name: "TMPDIR").value != 0 -> environmentText(name: "TMPDIR"); "/tmp" }
+    let temporary: { environmentText(name: "TMPDIR") = .present(let folder) -> folder; "/tmp" }
     let separator: { ends(text: temporary, with: "/") -> ""; "/" }
     return temporary + separator + "range-" + newId() + suffix
 }

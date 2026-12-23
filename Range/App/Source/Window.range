@@ -14,7 +14,7 @@ function sceneOf {
     scene.fonts: fonts
     scene.settings: settings
     scene.light: windowShades(dark: dark)
-    scene.scrolls: BrowserScrolls(tracing: environmentAddress(name: "RANGE_TRACE_SCROLL").value != 0)
+    scene.scrolls: BrowserScrolls(tracing: environmentText(name: "RANGE_TRACE_SCROLL") = .present)
     scene.resize(to: Size(width: width, height: height))
     return scene
 }
@@ -261,9 +261,9 @@ function run {
     state about: aboutPanel(app: app, device: drawn.plain.device)
     state setup: setupPanel(app: app, device: drawn.plain.device)
     installRangeMenu(app: app, panel: about.window.window, setup: setup.window.window)
-    showSetup & environmentAddress(name: "RANGE_PICTURE").value != 0 -> {
+    showSetup & environmentText(name: "RANGE_PICTURE") = .present(let path) -> {
         let placed: setup.layoutCard(drawn: drawn, night: looksDark(settings: settings))
-        saveDrawing(renderers: $drawn, placed: placed, size: setup.pane.size(), path: environmentText(name: "RANGE_PICTURE")) -> return 0
+        saveDrawing(renderers: $drawn, placed: placed, size: setup.pane.size(), path: path) -> return 0
         return 1
     }
     state active: Array<BrowserWindow>()
@@ -274,7 +274,7 @@ function run {
         state scene: restoreScene(spec: spec, settings: settings, fonts: drawn.fonts(), location: location)
         // A live reload can remove the open example. Keep its folder open.
         location.example != "" & scene.page != .examples & resumed.isEmpty() -> { print("Unknown example: \(location.example)"); return 64 }
-        environmentAddress(name: "RANGE_PICTURE").value != 0 -> return takePicture(app: scene, renderers: drawn, path: environmentText(name: "RANGE_PICTURE"))
+        environmentText(name: "RANGE_PICTURE") = .present(let path) -> return takePicture(app: scene, renderers: drawn, path: path)
         active.append(openBrowser(spec: spec, scene: scene, drawn: drawn, index: active.count, waiting: $watching))
     }
     showSetup | (resumed.isEmpty() & !inBackground() & setup.firstLaunch()) -> setup.window.reveal(first: false)

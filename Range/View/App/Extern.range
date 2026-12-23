@@ -1,18 +1,6 @@
 // What the window needs from the system beyond what all of View declares
 // (View/Extern.range), which says how a message is sent.
 
-// libSystem: the environment variable `name`, as its address, which is 0 when
-// it is not set, and as text, which it must be to be read.
-@extern(symbol: "getenv")
-function environmentAddress { let name: String;  return Address }
-
-@extern(symbol: "getenv")
-function environmentText { let name: String;  return String }
-
-// The time since the computer started, in nanoseconds; 8 is the clock that
-// only runs forward.
-@extern function clock_gettime_nsec_np { let clock: Int<bits: 32>;  return Int }
-
 // The Objective-C runtime: a class by its name.
 @extern(library: "/usr/lib/libobjc.A.dylib")
 function objc_getClass { let name: String;  return Address }

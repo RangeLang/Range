@@ -17,7 +17,7 @@ function run {
         return compile(source: arguments.read(at: 3), request: Compilation(mode: CompilerMode.now, words: words))
     }
     let source: arguments.read(at: 2)
-    let temporary: { environmentAddress(name: "TMPDIR").value = 0 -> ""; getenv(name: "TMPDIR") }
+    let temporary: { environmentText(name: "TMPDIR") = .present(let folder) -> folder;  "" }
     temporary.count = 0 -> { reportError(message: "range run needs TMPDIR"); return 66 }
     let separator: { temporary.byte(at: temporary.count - 1) = "/" -> ""; "/" }
     let program: "\(temporary)\(separator)range-\(programName(path: source))"

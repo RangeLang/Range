@@ -1,11 +1,20 @@
 // UTF-8 policy lives here, not in the representation of a string.
 construct UTF8 {
+    // Whether text can be cut at `at`: not inside a character. A byte that
+    // belongs to no character, as in a file that is not UTF-8, stands alone.
     function boundary {
         let text: String
         let at: Int
-        at = text.count -> true
+        at = 0 | at = text.count -> return true
         let byte: text.byte(at: at)
-        return byte < 128 | byte >= 192
+        byte < 128 | byte >= 192 -> return true
+        for back in 1..<4 {
+            back > at -> return true
+            let before: text.byte(at: at - back)
+            before >= 128 & before < 192 -> continue
+            return next(text: text, at: at - back).width <= back
+        }
+        return true
     }
 
     // A negative code marks a malformed sequence. Consume one byte on

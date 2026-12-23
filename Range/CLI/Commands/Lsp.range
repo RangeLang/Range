@@ -6,7 +6,7 @@ function lsp {
     // macOS keeps every big block of memory that is let go of, up to more
     // than a gigabyte of them as programs are read again and again. It asks
     // for this setting when a program starts, so `range` starts itself anew.
-    environmentAddress(name: "MallocLargeCache").value = 0 & changeEnvironment(name: "MallocLargeCache", value: "0", replacing: 1) = 0 ->
+    environmentText(name: "MallocLargeCache") = .absent & changeEnvironment(name: "MallocLargeCache", value: "0", replacing: 1) = 0 ->
         execute(program: compilerProgram(), arguments: ["range", "lsp", "", "lsp"])
     state server: LanguageServer()
     return server.run()

@@ -1,0 +1,3 @@
+// The time since the computer started, in whole milliseconds. It only runs
+// forward: what is left of it later is how long something took.
+function milliseconds { return clock_gettime_nsec_np(clock: 8) / 1000000 }

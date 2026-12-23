@@ -22,19 +22,19 @@ function aValueIsWrittenInAText {
 
 @test
 function sliceCutsBetweenLetters {
-    @expect "range".slice(at: 1..<3) = .present("an")
-    @expect "range".slice(at: 2..<2) = .present("")
+    @expect "range".slice(at: 1..<3) = "an"
+    @expect "range".slice(at: 2..<2) = ""
+    @expect "é".slice(at: 0..<2) = "é"
 }
 
 @test
-function sliceNeverCutsALetter {
-    @expect "é".slice(at: 0..<1) = .absent
-    @expect "é".slice(at: 0..<2) = .present("é")
-}
-
-@test
-function slicePastTheEndIsAbsent {
-    @expect "range".slice(at: 0..<6) = .absent
+function aLetterBeginsAndEnds {
+    let name: "გიორგი"
+    @expect name.characterAfter(at: 0) = 3
+    @expect name.slice(at: 0..<name.characterAfter(at: 0)) = "გ"
+    @expect name.characterStart(at: 4) = 3
+    @expect name.characterStart(at: 99) = name.count
+    @expect name.characterAfter(at: name.count) = name.count
 }
 
 @test

@@ -48,7 +48,7 @@ extension Progress {
             let selected: gallery.file = index
             let name: nameOf(path: files.read(at: index))
             let ground: { selected -> light.tint; sidebarGround() }
-            let label: words(value: { compactSidebar() -> cut(text: name, from: 0, to: 1); name },
+            let label: words(value: { compactSidebar() -> name.slice(at: 0..<name.characterAfter(at: 0)); name },
                 style: style, color: { selected -> light.blue; sidebarInk() }, size: 13.0,
                 face: { selected -> Face.strong; Face.plain })
             let symbol: { compactSidebar() -> label; PageSymbol(ink: light.blue, ground: ground) }

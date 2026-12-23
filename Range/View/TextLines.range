@@ -33,7 +33,7 @@ function wrapped {
             upTo: 0.0
             continue
         }
-        let next: characterAfter(text: text, at: at)
+        let next: text.characterAfter(at: at)
         let wide: advance(text: text, at: at, typeface: typeface, size: size)
         wrap & along + wide > width & at > start -> {
             let end: { space > start & byte != " " -> space;  at }
@@ -58,7 +58,7 @@ function placeAt {
     let at: Int
     let byte: text.byte(at: at)
     byte >= " " & byte < 128 -> return Int(byte) - 32
-    let places: Letters.places(of: cut(text: text, from: at, to: characterAfter(text: text, at: at)))
+    let places: Letters.places(of: text.slice(at: at..<text.characterAfter(at: at)))
     places.isEmpty() -> return 31
     return places.read(at: 0)
 }
@@ -80,8 +80,8 @@ function displayedLine {
     state result: ""
     for at in line.from..<line.to {
         text.byte(at: at) != "\t" -> continue
-        result: result + cut(text: text, from: start, to: at) + "    "
+        result: result + text.slice(at: start..<at) + "    "
         start: at + 1
     }
-    return result + cut(text: text, from: start, to: line.to)
+    return result + text.slice(at: start..<line.to)
 }
