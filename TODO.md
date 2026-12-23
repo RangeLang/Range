@@ -51,12 +51,19 @@ before that date is in git history.
   a plain `state`: given, turned with `ada.friend: $cleo`, let go with
   `.absent` (Compiler/Loose.range). It is the place, as every binding is:
   `ben: Person(name: "Zoe")` gives Ada another friend. Open:
-  - People in a list. A list moves them, so `$people[1]` is not written yet; it
-    needs a mark that moves along, as each construct had an identity in Neat
-    (Construct.Identity.md at 5979ef76), and one that is gone reads as absent.
+  - People in a list. A list moves them, so `$people[1]` is not written yet.
+    Proposed by Claude: it is the person who is second now, by a mark that
+    moves along with each, as a construct had an identity in Neat
+    (Construct.Identity.md at 5979ef76), and only in a list that somebody binds
+    into: 16 bytes for each, and of 100,000 the first is removed in 0.41 ms
+    where it takes 0.30. One that is taken out reads as absent, a copy is
+    somebody else. Then `for person in $people { person.name: "Zoe" }` changes
+    them where they are.
   - `=` of a value with a binding is refused, and a text cannot hold a
     person: neither may go round for ever between two who are each other's
-    friend.
+    friend. Proposed by Claude: two bindings are equal when they are bound to
+    the same state, and in a text a friend is written one step deep, the
+    friend's own as `$…`.
   - `ada.friend.name: "Benny"` is not written. A test gives a copy, which is
     put back whole:
 
@@ -105,8 +112,19 @@ before that date is in git history.
   the names of all its types.
 - When the app's own file code, `Directory.range` and `Files.range`, moves to
   `Range/Files`. George reviews the library in depth then.
-- Folders by subject in `Range/Compiler`, where 69 files stand side by side.
-  Proposed by Claude.
+- Folders by subject in `Range/Compiler`, where 75 files stand side by side.
+  Proposed by Claude: Graph, Reading, Meaning, Macros, Errors, Steps, Run and
+  Machine. Counted by who calls whom, each asks only those before it, but for
+  74 places where macros are run.
+- The compiler, 35,262 lines of code, was read as a whole on 2026-12-24.
+  Proposed by Claude, each tried on a copy that gave the same output: 233 loops
+  written by hand become `for item in graph.items(of: call, .with)`, 448 lines
+  fewer, and a check takes 3.5 in 100 longer once a function with @iteration of
+  up to 60 steps is put in place of its call (`isShort`, Machine/Settle.range);
+  `facts`, `holders`, `firsts` and `nexts` of the graph go, 15 MB less; a list
+  begins with room for 4, and a build takes 3 in 100 less. Not worth it: macros
+  as machine code, for a small program would take longer and tests need the
+  runner; the routines of the machine code written in Range, five times slower.
 - How UI is written: a discussion of its own, says George (2026-12-22). Until
   then View and the app change only where the language does. What he has said
   of it (2026-12-23): View is too big and says the same thing in many ways, and
