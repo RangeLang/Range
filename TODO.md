@@ -34,7 +34,7 @@ before that date is in git history.
 
       macro cyclic: State {
           let period: Int
-          #graph { binding #State.name: #State.value % period }
+          #graph { binding #State.name: #State.value % #period }
       }
       construct Color { @cyclic(period: 360) state hue: Int }
 
@@ -44,6 +44,22 @@ before that date is in git history.
   which is refused; a binding handed on should read 10 and write as given. So
   is a function that changes what it is called on, `color.hue.grow()`. No
   macro is run for a line of a function, which is refused too.
+- A person has a friend by a normal `binding` (George, 2026-12-23), no type of
+  its own for it. Not built; it waits until C's typing and code are gone:
+
+      construct Person { state name: String;  binding friend: Person? }
+
+      state ben: Person(name: "Ben")
+      state ada: Person(name: "Ada", friend: $ben)
+      ada.friend: $cleo          // another friend
+      ada.friend: .absent        // none; Cleo is still there
+
+  Today a binding is given once, when the value is made, and a `Person?` is
+  not given `$ben` of a Person. Proposed by Claude: one that is not given is
+  absent; `$` on the right turns it to another; `.absent` lets go of a value
+  that cannot be absent itself, and is written to one that can, as today; and
+  it means the person, not the place, so one that is gone from a list reads as
+  absent. A list of friends is left for later.
 - What an enum says of a case: `way.name` and `way.value`, for
   `enum Way { case west = "w", … }`, in place of the `value()` that C makes.
   Proposed by Claude. The list of the cases is decided, below.
