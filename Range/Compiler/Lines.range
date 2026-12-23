@@ -255,6 +255,9 @@ extension Plan {
         let loop: Int
         let element: held(holder: loop, fact: .element)
         let sequence: held(holder: loop, fact: .sequence)
+        // `for n in numbers`, half written.
+        let block: held(holder: loop, fact: .block)
+        block < 0 -> { refuse(at: loop, what: "a 'for' without its lines");  return }
         let breaks_: breaks.count
         let continues_: continues.count
         let range: word(of: sequence) = .upTo
@@ -297,7 +300,7 @@ extension Plan {
         }
         put(thing: element, place: holds)
         tell(place: holds, thing: element)
-        lines(of: held(holder: loop, fact: .block))
+        lines(of: block)
         continues: landAll(all: continues, from: continues_)
         step(does: Does.adds, a: at, b: one, makes: at, thing: sequence)
         goBack(start: start, loop: loop, breaks_: breaks_)
