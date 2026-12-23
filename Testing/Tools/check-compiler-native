@@ -701,10 +701,10 @@ reject() {
     done
     rejections=$((rejections + 1))
 }
-# A type of the program that takes the name of the language's list is said,
-# though the lists of the language are read as it.
-reject array-of-its-own "'Array' is declared more than once in the program" 'construct Array { let size: Int }
-@main { return Array(size: 42).size }'
+# A type of the program that takes the name of the language's list is the
+# program's; the lists of the language stay lists.
+run array-of-its-own 42 "" "$(case_file array-of-its-own 'construct Array { let size: Int }
+@main { state n: 0;  for one in [1, 2, 3] { n: n + one };  return Array(size: 42).size + n - "a b".words.count * 3 }')"
 # The bit functions belong to integers, and combine two of one type.
 reject assigned-early "'n' is assigned before its declaration" '@main { n: 1; state n: 0;  return n }'
 reject assigned-within "'n' is assigned before its declaration" \
@@ -3431,8 +3431,11 @@ function shared { state a: Node?.absent; state i: 0
     i < 3 { state h: Node?.absent; state j: 0; j < 100000 { h: Node(value: j, next: h); j: j + 1 }; xs.append(h); i: i + 1 }
     return 42
 }')"
-# A type written twice is said alone, the language's own types included.
-printf '%s\n' 'construct Byte { let v: Int }' '@main { return 0 }' > "$work_root/twice.range"
+# A program may have a Byte of its own beside the language's; written twice it
+# is said alone.
+run own-byte 42 "" "$(case_file own-byte 'construct Byte { let v: Int }
+@main { let text: "ab";  return Byte(v: 42).v + text.count - 2 }')"
+printf '%s\n' 'construct Byte { let v: Int }' 'construct Byte { let v: Int }' '@main { return 0 }' > "$work_root/twice.range"
 if "$compiler" -o "$work_root/twice" "${core[@]}" "$work_root/twice.range" > /dev/null 2> "$work_root/log"; then fail "a second Byte compiled"; fi
 grep -Fq "error[duplicate]: 'Byte' is declared more than once in the program" "$work_root/log" || fail "a second Byte was not reported"
 [[ "$(grep -c 'error\[' "$work_root/log")" == 1 ]] || fail "a second Byte brought other errors: $(grep 'error\[' "$work_root/log")"

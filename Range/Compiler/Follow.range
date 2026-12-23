@@ -458,7 +458,7 @@ extension Graph {
         state around: holders.read(at: name)
         around >= 0 {
             around = declaration -> return true
-            word(of: around) = .extension -> return spells(of: held(holder: around, fact: .of)) = gives.read(at: declaration)
+            word(of: around) = .extension -> return seen(name: held(holder: around, fact: .of)) = gives.read(at: declaration)
             around: holders.read(at: around)
         }
         return false

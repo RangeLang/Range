@@ -94,9 +94,7 @@ extension Graph {
     function declared {
         let as: Described
         let name: as.name()
-        let at: index.position(of: Source(text: name), start: 0, length: name.count)
-        at >= 0 -> return tops.read(at: at)
-        return -1
+        return ofLanguage(name: name)
     }
 
     function standsAs {
@@ -277,10 +275,10 @@ extension Graph {
         let line: Int
         let type: typeOfLine(line: line)
         type < 0 -> return String?.absent
-        word(of: type) = .at -> return String?.present("@" + text(of: applied(at: type)))
+        word(of: type) = .at -> return String?.present("@" + markedText(of: applied(at: type), ofMacro: true))
         let meant: named(thing: type)
         meant >= 0 & !ledBy(thing: meant, word: .construct) & !ledBy(thing: meant, word: .enum) & !isParameter(thing: meant) -> return String?.absent
-        return String?.present(text(of: type))
+        return String?.present(markedText(of: type))
     }
 
     // Whether a line is one its construct gives to what is below it: a
@@ -403,8 +401,9 @@ extension Graph {
     // written where a macro is applied is called as it is written.
     function nameOf {
         let thing: Int
-        gives.read(at: thing) < 0 -> return typeWritten(type: thing)
-        let name: index.spellings.read(at: gives.read(at: thing))
+        let marked: false
+        gives.read(at: thing) < 0 -> return typeWritten(type: thing, marked: marked)
+        let name: calledBy(spelled: gives.read(at: thing), marked: marked)
         isWritten(thing: thing) -> return name
         for one in fillings { one.thing = thing -> return name + valuesWritten(of: one) }
         return name
@@ -427,21 +426,32 @@ extension Graph {
         return so + ">"
     }
 
+    // A name with what tells whose it is, where several units have one.
+    function markedText {
+        let of: Int
+        let ofMacro: false
+        ownAt.count = 0 -> return text(of: of)
+        let spelled: seen(name: of, ofMacro: ofMacro)
+        isOwn(spelled: spelled) -> return calledBy(spelled: spelled, marked: true)
+        return text(of: of)
+    }
+
     // `Float<bits: 32>`, one space after what a comma or a colon ends.
     function typeWritten {
         let type: Int
-        word(of: type) = .at -> return "@" + text(of: applied(at: type))
-        word(of: type) = .colon -> return text(of: held(holder: type, fact: .place)) + ": " + typeWritten(type: held(holder: type, fact: .value))
+        let marked: false
+        word(of: type) = .at -> return "@" + { marked -> markedText(of: applied(at: type), ofMacro: true);  text(of: applied(at: type)) }
+        word(of: type) = .colon -> return text(of: held(holder: type, fact: .place)) + ": " + typeWritten(type: held(holder: type, fact: .value), marked: marked)
         let of: { word(of: type) = .dot -> held(holder: type, fact: .of);  -1 }
         // The `.z` of `Stack<axis: .z>` stands on nothing.
         state so: ""
-        of >= 0 -> so: typeWritten(type: of)
-        so: so + { word(of: type) = .dot -> "." + text(of: held(holder: type, fact: .name));  text(of: type) }
+        of >= 0 -> so: typeWritten(type: of, marked: marked)
+        so: so + { word(of: type) = .dot -> "." + text(of: held(holder: type, fact: .name));  marked -> markedText(of: type);  text(of: type) }
         state any: false
         state at: firsts.read(at: type)
         at >= 0 {
             facts.read(at: at) = .fills -> {
-                so: so + { any -> ", ";  "<" } + typeWritten(type: at)
+                so: so + { any -> ", ";  "<" } + typeWritten(type: at, marked: marked)
                 any: true
             }
             at: nexts.read(at: at)

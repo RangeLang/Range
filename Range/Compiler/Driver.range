@@ -67,6 +67,9 @@ construct Compilation {
     state quiet: 0
     state listing: 0
     state checkOnly: 0
+    // The libraries the program has without an `import`, whose folders are
+    // among the sources.
+    state brought: Array<String>()
     // Where the folders stand that an `import` can bring in (Imports.range).
     state folders: ""
     // The words a program that is run is given, after its name.
@@ -167,6 +170,7 @@ function compilePaths {
     imports.problems.count > 0 -> broken: true
     imports.failure = .present(let why) -> { reportError(message: why);  return 66 }
     broken & (runs | mode = .uses) -> return 65
+    mode.isWhole() -> graph.separate(roots: imports.roots(graph: $graph, brought: request.brought), imported: imports.imported, brought: request.brought)
     // Whether a program is still to be compiled: nothing is wrong so far.
     state compiles: mode = .native & !broken
     state macros: Macros(settled: true, problems: Array<Problem>())

@@ -29,7 +29,7 @@ extension Errors {
             let name: held(holder: at, fact: .name)
             let whole: { fact(of: at) = .of -> holder(of: at);  at }
             name < 0 | fact(of: whole) != .applies -> continue
-            let macro_: graph.macros.read(at: graph.spells(of: name))
+            let macro_: graph.macroNamed(name: name)
             // `@environment style: ButtonStyle` marks the line, and runs nothing.
             let marks: text(of: name) = "environment" & !isType(thing: holder(of: whole))
             let kind: { macro_ >= 0 & !marks -> untargeted(macro_: macro_, by: holder(of: whole));  -1 }
@@ -40,7 +40,7 @@ extension Errors {
             for one in asked { isOnePlace(a: one, b: token) -> before: true }
             before -> continue
             asked.append(token)
-            let other: graph.tops.read(at: graph.spells(of: name))
+            let other: graph.top(name: name)
             let called: "'\(text(of: name))'"
             kind >= 0 -> {
                 say(at: name, category: "resolution", message: "no macro \(called) targets \(text(of: held(holder: kind, fact: .name)))")
@@ -91,7 +91,7 @@ extension Errors {
         let kind: Int
         let target: held(holder: macro_, fact: .target)
         !word(of: target).isName() -> return true
-        let type: graph.tops.read(at: graph.spells(of: target))
+        let type: graph.top(name: target)
         return type = kind | !graph.describes(type: type)
     }
 
@@ -104,12 +104,17 @@ extension Errors {
         !graph.reads(thing: name) | graph.labels(thing: name) | text(of: name) = "_" -> return
         as = .name -> {
             let applied: fact(of: around) = .applies | fact(of: around) = .of & fact(of: holder(of: around)) = .applies
-            !applied & word(of: around) = .at & graph.macros.read(at: graph.spells(of: name)) < 0 -> undeclared(name: name, called: "macro '\(text(of: name))'")
+            !applied & word(of: around) = .at & graph.macroNamed(name: name) < 0 -> undeclared(name: name, called: "macro '\(text(of: name))'")
             return
         }
         // `1<T>` gives nothing a type, and C takes it as 1.
         as = .fills & !word(of: around).isName() & word(of: around) != .dot -> return
         let meant: named(thing: name)
+        meant >= 0 & graph.isWritten(thing: name) -> {
+            !graph.isSeen(declaration: meant, name: name) -> { undeclared(name: name, called: "'\(text(of: name))'");  return }
+            isOfTwo(name: name, meant: meant) -> return
+        }
+        meant < 0 -> { isOfTwo(name: name, meant: meant) -> return }
         meant >= 0 -> {
             isType(thing: meant) | graph.isParameter(thing: meant) -> typeRead(name: name, type: meant)
             uncalled(name: name, meant: meant)
@@ -135,6 +140,26 @@ extension Errors {
             up: holder(of: up)
         }
         !isMade(name: name) & !graph.readsWord(spelled: graph.spells(of: name)) -> undeclared(name: name, called: "'\(text(of: name))'")
+    }
+
+    // Whether two libraries that are imported have `name`, which says neither.
+    function isOfTwo {
+        let name: Int
+        let meant: Int
+        graph.owns.count = 0 -> return false
+        let units: graph.rivals(name: name)
+        units.count = 0 -> return false
+        meant >= 0 -> { !graph.isOwn(spelled: graph.gives.read(at: meant)) -> return false }
+        let one: graph.units.read(at: units.read(at: 0)).name
+        let other: graph.units.read(at: units.read(at: 1)).name
+        let called: text(of: name)
+        let call: graph.callOf(thing: name)
+        // Of two functions a call can say which by what it gives.
+        meant >= 0 & word(of: meant) = .function & call >= 0 -> {
+            for unit in units { !graph.takesCall(function_: graph.declared(unit: unit, spelled: graph.spells(of: name)), call: call) -> return false }
+        }
+        say(at: name, category: "resolution", message: "'\(called)' is in \(one) and in \(other), and both are imported here")
+        return true
     }
 
     // Whether a macro may give what `name` names: one applied by the types
@@ -244,7 +269,7 @@ extension Errors {
         around >= 0 {
             around = type -> return true
             isType(thing: around) -> return false
-            word(of: around) = .extension -> return graph.spells(of: held(holder: around, fact: .of)) = graph.gives.read(at: type)
+            word(of: around) = .extension -> return graph.seen(name: held(holder: around, fact: .of)) = graph.gives.read(at: type)
             around: holder(of: around)
         }
         return false
@@ -506,7 +531,7 @@ extension Errors {
         let spelled: Int
         state at: held(holder: declaration, fact: .applies)
         at >= 0 {
-            fact(of: at) = .applies -> { graph.spells(of: graph.applied(at: at)) = spelled -> return true }
+            fact(of: at) = .applies -> { graph.seen(name: graph.applied(at: at), ofMacro: true) = spelled -> return true }
             at: next(of: at)
         }
         return false
@@ -626,7 +651,7 @@ extension Errors {
         linesGive(holder: declaration, spelled: spelled) -> return true
         // Another macro may extend it by its name: `extension Other { … }`.
         for at in quotedExtensions {
-            graph.spells(of: held(holder: at, fact: .of)) = graph.gives.read(at: declaration) & declares(block: at, spelled: spelled) -> return true
+            graph.seen(name: held(holder: at, fact: .of)) = graph.gives.read(at: declaration) & declares(block: at, spelled: spelled) -> return true
         }
         // What an enum's fixed values are read by.
         return graph.readsFixed(declaration: declaration, spelled: spelled)

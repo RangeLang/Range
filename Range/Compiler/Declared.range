@@ -100,7 +100,7 @@ extension Plan {
         state owner: graph.holders.read(at: function_)
         word(of: owner) = .extension -> {
             let of: held(holder: owner, fact: .of)
-            owner: { of >= 0 -> graph.tops.read(at: spells(of: of));  -1 }
+            owner: graph.top(name: of)
         }
         graph.ledBy(thing: owner, word: .construct) | graph.ledBy(thing: owner, word: .enum) -> return owner
         return -1

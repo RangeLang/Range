@@ -196,7 +196,7 @@ construct Errors {
         let of: Int
         let given: graph.gives.read(at: of)
         given < 0 -> return text(of: held(holder: of, fact: .name))
-        return graph.index.spellings.read(at: given)
+        return graph.calledBy(spelled: given)
     }
 
     // Whether `thing` is a source's whole, which holds its lines.
@@ -230,9 +230,7 @@ construct Errors {
     // none, and one a macro writes may name what nobody declares.
     function extended {
         let extension_: Int
-        let spelled: graph.spells(of: held(holder: extension_, fact: .of))
-        spelled < 0 -> return -1
-        return graph.tops.read(at: spelled)
+        return graph.top(name: held(holder: extension_, fact: .of))
     }
 
     // The extensions that add to `type`.
@@ -1045,8 +1043,10 @@ construct Errors {
             inside: inside + { inside = "" -> "";  ", " } + "\(name(of: taken)): \(said)"
             taken: next(of: taken)
         }
-        inside = "" -> return name(of: thing)
-        return "\(name(of: thing))<\(inside)>"
+        // Where several units have a type of that name, whose it is.
+        let called: { deep = 0 -> graph.ownerOf(declaration: thing);  "" } + name(of: thing)
+        inside = "" -> return called
+        return "\(called)<\(inside)>"
     }
 
     // The Int<bits: 8> that a line of Int was reached through, by itself or by
@@ -1181,7 +1181,7 @@ construct Errors {
             return
         }
         name >= 0 {
-            let space: graph.tops.read(at: graph.spells(of: name))
+            let space: graph.top(name: name)
             let folder: graph.foldersNamed.contains { one in one = graph.spells(of: name) }
             word(of: space) != .construct & !folder -> say(at: name, category: "undeclared", message: "no declaration for '\(text(of: name))' to import")
             word(of: space) = .construct -> { holdsValues(declaration: space) ->

@@ -1,0 +1,3 @@
+// says 'Button' is in View and in Charts, and both are imported here
+import Charts
+@main { return Button(bars: 1).bars }

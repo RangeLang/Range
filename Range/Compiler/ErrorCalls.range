@@ -127,7 +127,7 @@ extension Errors {
         state found: 0
         for line in namesakes {
             graph.gives.read(at: line) = graph.gives.read(at: macro_) & graph.fits(function_: line, call: call) -> {
-                graph.tops.read(at: graph.spells(of: held(holder: line, fact: .target))) = kind -> found: found + 1
+                graph.top(name: held(holder: line, fact: .target)) = kind -> found: found + 1
             }
         }
         found < 2 -> return false

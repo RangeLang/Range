@@ -496,7 +496,7 @@ construct Plan {
         let place: Int
         placed.write(at: thing, value: place)
         placedIn.write(at: thing, value: laid.count)
-        listed -> called.write(at: row(of: place), value: graph.index.spellings.read(at: graph.gives.read(at: thing)))
+        listed -> called.write(at: row(of: place), value: graph.calledBy(spelled: graph.gives.read(at: thing)))
     }
 
     function isPlaced { let thing: Int;  return thing >= 0 & placedIn.read(at: thing) = laid.count }
@@ -540,7 +540,7 @@ construct Plan {
     function isOneOf {
         let kind: Int
         let face: Int
-        return isFace(kind: face) & isSettled(kind: kind) & applies(declaration: kinds.read(at: kind).of, name: nameOf(declaration: kinds.read(at: face).of))
+        return isFace(kind: face) & isSettled(kind: kind) & graph.applies(declaration: kinds.read(at: kind).of, giving: graph.gives.read(at: kinds.read(at: face).of))
     }
 
     // From here on a value of `kind` is at `place`.

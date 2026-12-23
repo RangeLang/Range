@@ -1,0 +1,5 @@
+// A library with names that View has too.
+construct Button { let bars: Int }
+construct Series { let n: Int;  function button { return Button(bars: n) } }
+function aView { let of: Series;  return of.n }
+macro view: Function { #graph { extension Series { function marked { return 1 } } } }

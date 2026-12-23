@@ -116,6 +116,8 @@ construct OpenProgram {
     state version: -1
     // What it imports that is not there.
     state unknown: Array<Problem>()
+    // The folders of the libraries it reads.
+    state roots: Array<UnitFolder>()
     // The text of that file.
     state written: Source(text: "")
 
@@ -152,7 +154,17 @@ construct OpenProgram {
         // A compile asks for no folder once a source is refused.
         unknown: { made.known & whole.problems.count = 0 -> imports.problems;  Array<Problem>() }
         for one in unknown { whole.problems.append(one) }
-        whole.graph.rests()
+        roots: imports.roots(graph: $whole.graph, brought: ["View"])
+        separate(program: $whole)
+    }
+
+    // Finds in `program`, read as this one, whose each name is.
+    function separate {
+        binding program: Program
+        state imports: Imports(beside: made.beside)
+        for one in program.graph.wholes { imports.collect(graph: $program.graph, whole: one) }
+        program.graph.separate(roots: roots, imported: imports.imported, brought: ["View"])
+        program.graph.rests()
     }
 
     // Lands what macros give and asks what they say. One that was only asked
@@ -164,7 +176,7 @@ construct OpenProgram {
             whole.bodies: bodies
             whole.add(source: written)
             for one in unknown { whole.problems.append(one) }
-            whole.graph.rests()
+            separate(program: $whole)
         }
         whole.finish()
     }
@@ -314,7 +326,7 @@ construct OpenProgram {
         let text: byteRegion(text: written.text, from: 0, to: from) + name + { opens -> ">";  "" } + byteRegion(text: written.text, from: to, to: written.text.count)
         trial.add(source: Source(text: text, path: written.path))
         trial.keep(from: whole.bodies, rest: rest.graph.index)
-        trial.graph.rests()
+        separate(program: $trial)
         trial.finish(says: false)
         whole.bodies: trial.bodies
         return offersIn(program: $trial, offset: offset, applies: applies)

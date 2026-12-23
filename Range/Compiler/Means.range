@@ -51,7 +51,19 @@ extension Graph {
             held(holder: thing, fact: .fills) >= 0 -> filled.append(thing)
             facts.read(at: thing) = .applies -> appliesAt.append(thing)
         }
+        indexLines(of: whole)
         state line: firsts.read(at: whole)
+        line >= 0 {
+            readWords(line: line)
+            line: nexts.read(at: line)
+        }
+        rests()
+    }
+
+    // Finds what the lines of a source name for all of them.
+    function indexLines {
+        let of: Int
+        state line: firsts.read(at: of)
         line >= 0 {
             let given: gives.read(at: line)
             word(of: line) = .extension -> extend(line: line)
@@ -63,12 +75,46 @@ extension Graph {
             }
             line: nexts.read(at: line)
         }
-        line: firsts.read(at: whole)
-        line >= 0 {
-            readWords(line: line)
-            line: nexts.read(at: line)
+    }
+
+    // The same of every source, once more: some of their lines give another
+    // spelling now.
+    function indexAgain {
+        for at in 0..<tops.count {
+            tops.write(at: at, value: -1)
+            macros.write(at: at, value: -1)
+            namesakes.write(at: at, value: 0)
+            givers.write(at: at, value: 0)
+            tests.write(at: at, value: false)
+            words.write(at: at, value: -1)
         }
-        rests()
+        extensions: Array<Int>()
+        extended: Array<Int>()
+        extendedNext: Array<Int>()
+        moved: true
+        pairUp(landed: 0)
+        for whole in wholes { indexLines(of: whole) }
+        for whole in wholes {
+            state line: firsts.read(at: whole)
+            line >= 0 {
+                word(of: line) = .enum -> readWords(line: line)
+                line: nexts.read(at: line)
+            }
+        }
+    }
+
+    // Pairs the things from `landed` on, and all of them where one gives
+    // another spelling than it did.
+    function pairUp {
+        let landed: Int
+        let from: { moved -> 0;  landed }
+        moved -> {
+            slots: Array<Int>()
+            pairs: 0
+            for at in 0..<alike.count { alike.write(at: at, value: -1) }
+        }
+        moved: false
+        for at in from..<things.count { pair(thing: at) }
     }
 
     // Makes room for what is known of each spelling.
@@ -361,7 +407,7 @@ extension Graph {
         let applied: Int
         let name: applied(at: applied)
         name < 0 -> return -1
-        return macros.read(at: spells(of: name))
+        return macroNamed(name: name)
     }
 
     // The `let` of a case test inside `condition` that gives `spelled` and
@@ -388,24 +434,25 @@ extension Graph {
         let spelled: Int
         // `Int` is given once, at the top of a source: nothing is nearer.
         still & tops.read(at: spelled) >= 0 -> { givers.read(at: spelled) = 1 -> return tops.read(at: spelled) }
+        let given: { ownAt.count = 0 -> spelled;  seen(spelled: spelled, from: from) }
         state inner: from
         state holder: holders.read(at: from)
         holder >= 0 {
             // A file's top level belongs to the same scope as every
             // other file's. Use the shared declaration for a type name.
-            holders.read(at: holder) < 0 & ledBy(thing: tops.read(at: spelled), word: .construct) ->
-                return tops.read(at: spelled)
+            holders.read(at: holder) < 0 & ledBy(thing: tops.read(at: given), word: .construct) ->
+                return tops.read(at: given)
             let declares: ledBy(thing: holder, word: .construct) | ledBy(thing: holder, word: .enum)
-            declares & gives.read(at: holder) = spelled -> return holder
+            declares & (gives.read(at: holder) = spelled | gives.read(at: holder) = given) -> return holder
             let fact: facts.read(at: inner)
             // An extension adds to the type's scope, not a nearer one.
             // `color` reads the field even inside `function color`; a
             // call can still select the function in means.
             fact = .line & word(of: holder) = .extension -> {
                 let of: held(holder: holder, fact: .of)
-                let extended: { of >= 0 -> tops.read(at: spells(of: of));  -1 }
+                let extended: top(name: of)
                 extended >= 0 -> {
-                    gives.read(at: extended) = spelled -> return extended
+                    gives.read(at: extended) = given -> return extended
                     let member: memberNamed(declaration: extended, spelled: spelled)
                     let called: callOf(thing: from) >= 0
                     member < 0 | ledBy(thing: member, word: .function) != called -> { mayGive(declaration: extended, spelled: spelled, called: called) -> return -1 }
@@ -439,14 +486,21 @@ extension Graph {
             inner: holder
             holder: holders.read(at: holder)
         }
-        tops.read(at: spelled) >= 0 -> return tops.read(at: spelled)
-        // What `import Math` at the source's top brings in: Math's functions.
+        tops.read(at: given) >= 0 -> return tops.read(at: given)
+        return lent(from: from, spelled: spelled)
+    }
+
+    // What `import Math` at the top of the source of `from` brings in by
+    // `spelled`: a function of Math's, or -1.
+    function lent {
+        let from: Int
+        let spelled: Int
         state line: firsts.read(at: wholes.read(at: occurrence(of: from).source))
         line >= 0 {
             word(of: line) = .import -> {
                 state name: firsts.read(at: line)
                 name >= 0 {
-                    let space: tops.read(at: spells(of: name))
+                    let space: top(name: name)
                     space >= 0 -> {
                         let lent: within(declaration: space, spelled: spelled)
                         lent >= 0 -> return lent
@@ -690,12 +744,12 @@ extension Graph {
             // In an extension of a type, what the type and its other
             // extensions hold.
             let of: { word(of: holder) = .extension -> held(holder: holder, fact: .of);  -1 }
-            let type: { of >= 0 -> tops.read(at: spells(of: of));  holder }
+            let type: { of >= 0 -> top(name: of);  holder }
             let own: functionOf(type: type, spelled: spelled)
             own >= 0 -> return own
             holder: holders.read(at: holder)
         }
-        let top: tops.read(at: spelled)
+        let top: tops.read(at: seen(spelled: spelled, from: from))
         ledBy(thing: top, word: .function) -> return top
         return -1
     }
@@ -755,9 +809,17 @@ extension Graph {
             return other
         }
         !ledBy(thing: first, word: .function) -> return first
-        namesakes.read(at: gives.read(at: first)) = 1 -> return first
+        let own: isOwn(spelled: gives.read(at: first))
+        namesakes.read(at: gives.read(at: first)) = 1 & !own -> return first
         state choice: Choice()
         weigh(first: first, call: call, to: $choice)
+        own -> {
+            // Another unit's runs where none of this one's takes the values.
+            let one: { choice.fits > 0 -> choice.one();  -1 }
+            choice.fits > 0 & { choice.fits > 1 -> choice.sures + choice.maybes > 0;  taking(function_: { one < 0 -> first;  one }, call: call) > 0 } -> return one
+            let other: further(first: first, call: call)
+            other >= 0 -> return other
+        }
         choice.fits = 0 -> return nearest(first: first, call: call)
         return choice.one()
     }
@@ -825,7 +887,7 @@ extension Graph {
         state owner: holders.read(at: first)
         word(of: owner) = .extension -> {
             let of: held(holder: owner, fact: .of)
-            of >= 0 -> { tops.read(at: spells(of: of)) >= 0 -> owner: tops.read(at: spells(of: of)) }
+            top(name: of) >= 0 -> owner: top(name: of)
         }
         // A function no thing holds is a source's line, beside the others.
         owner < 0 -> return
@@ -1020,7 +1082,7 @@ extension Graph {
             // `card.title(size: 1)`, and no function of card's is known.
             member & !closure -> return -1
             // Nor does a `let User: 42` hide the type in `User()`.
-            let type: { closure -> -1;  typeCalled(spelled: spells(of: thing)) }
+            let type: { closure -> -1;  typeCalled(spelled: seen(name: thing)) }
             type >= 0 -> return specializedCall(declaration: type, name: thing, call: call)
         }
         return chosen(first: first, call: call)
@@ -1051,11 +1113,11 @@ extension Graph {
             word >= 0 -> return word
             let found: lookup(from: thing, spelled: spells(of: thing))
             // `Array<User>` asks for a type, whatever a `let User` near it holds.
-            facts.read(at: thing) = .fills & word(of: found).holdsValue() -> { typeCalled(spelled: spells(of: thing)) >= 0 -> return tops.read(at: spells(of: thing)) }
+            facts.read(at: thing) = .fills & word(of: found).holdsValue() -> { typeCalled(spelled: seen(name: thing)) >= 0 -> return top(name: thing) }
             return found
         }
-        word(of: holder) = .at -> return macros.read(at: spells(of: thing))
-        word(of: holder) = .import -> return tops.read(at: spells(of: thing))
+        word(of: holder) = .at -> return macroNamed(name: thing)
+        word(of: holder) = .import -> return top(name: thing)
         // `#Construct` in `macro app: Construct` is what the macro is applied
         // to, `#width` a name around it.
         word(of: holder) = .hash -> {

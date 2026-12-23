@@ -21,10 +21,22 @@ extension Graph {
         to < 0 -> return -1
         state at: firsts.read(at: to)
         at >= 0 {
-            facts.read(at: at) = .applies & text(of: applied(at: at)) = macro_ -> return at
+            facts.read(at: at) = .applies & text(of: applied(at: at)) = macro_ -> { isOfLanguage(applied: at) -> return at }
             at: nexts.read(at: at)
         }
         return -1
+    }
+
+    // Whether the macro applied at `applied` is no other unit's than the
+    // language's, where several have one of its name.
+    function isOfLanguage {
+        let applied: Int
+        ownAt.count = 0 -> return true
+        let macro_: macroAt(applied: applied)
+        macro_ < 0 -> return true
+        let given: gives.read(at: macro_)
+        !isOwn(spelled: given) -> return true
+        return owns.read(at: -2 - ownAt.read(at: given)).unit = 0
     }
 
     // What `of` gives the macro `macro_` that it applies, the "float2" of

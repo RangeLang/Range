@@ -1,0 +1,4 @@
+// says 'Point' is declared more than once in the program
+construct Point { let x: Int }
+construct Point { let x: Int }
+@main { return Point(x: 1).x }

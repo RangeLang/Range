@@ -1,0 +1,4 @@
+// A library that is built on View, whose names it means.
+import View
+function panel { return Button(id: 1) }
+function centered { return Alignment.center }

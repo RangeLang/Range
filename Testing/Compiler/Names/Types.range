@@ -1,0 +1,18 @@
+// exits 42
+// Core has a Point and a Color, View a Button, an Alignment and a Key.
+construct Point { let x: Int;  let y: Int;  function sum { return x + y } }
+extension Point { function twice { return sum() * 2 } }
+construct Color<T> { let one: T }
+construct Button { let size: Int }
+enum Shape { case dot: Point;  case none }
+enum Alignment { case left, right;  function n { Alignment = .left -> return 1;  return 2 } }
+enum Key { case number: Int }
+@main {
+    let shape: Shape.dot(Point(x: 5, y: 5))
+    let all: [Button(size: 7), Button(size: 8)]
+    let color: Color<Int>(one: 3)
+    let key: Key.number(1)
+    state so: all.read(at: 0).size + all.read(at: 1).size + color.one
+    shape = .dot(let point) -> so: so + point.twice()
+    key = .number(let n) -> return so + n + Alignment.left.n() + Alignment.right.n()
+}

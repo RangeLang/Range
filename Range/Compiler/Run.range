@@ -329,9 +329,9 @@ construct Runner {
         held = .text(let text) -> return text
         held = .choice(let case_, let payload) & payload.count = 0 -> return plan.nameOf(declaration: case_)
         held = .thing(let thing) -> {
-            let type: { plan.graph.gives.read(at: thing) < 0 -> plan.graph.described(type: thing);  "" }
+            let type: { plan.graph.gives.read(at: thing) < 0 -> plan.graph.described(type: thing, marked: true);  "" }
             type != "" -> return type
-            return plan.graph.nameOf(thing: thing)
+            return plan.graph.nameOf(thing: thing, marked: true)
         }
         refuse(at: at, what: "writing this value in a string")
         return ""
@@ -1168,7 +1168,9 @@ construct Runner {
             }
         }
         does = .warns | does = .stops | does = .prints -> {
-            let text: shown(held: read(place: on), at: thing)
+            // What is said while macros run is read by people.
+            let written: shown(held: read(place: on), at: thing)
+            let text: { quiet -> plan.graph.withoutMarks(text: written);  written }
             stopped -> return Held.nothing
             does = .stops -> { trap(at: { quiet -> saidAt(thing: thing);  calledAt(thing: thing) }, what: text);  return Held.nothing }
             quiet -> {
@@ -1590,7 +1592,7 @@ construct Runner {
             question = .hasInitializer -> return truth(of: plan.graph.hasInitializer(line: thing))
             question = .isOptional -> return truth(of: plan.graph.isOptional(line: thing))
             question = .fileStem -> return Held.text(plan.graph.fileStem(of: thing))
-            let name: plan.graph.nameOf(thing: thing)
+            let name: plan.graph.nameOf(thing: thing, marked: plan.graph.word(of: thing) != .macro)
             question = .environment -> return perhaps(held: Held.text(name), there: plan.graph.word(of: thing) = .colon)
             question = .provided -> looks(at: plan.graph.named(thing: plan.graph.typeOfLine(line: thing)))
             question = .provided -> return perhaps(held: Held.text(name), there: plan.graph.isProvided(line: thing))

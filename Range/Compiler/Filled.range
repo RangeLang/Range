@@ -425,24 +425,27 @@ extension Graph {
     function described {
         let type: Int
         let exact: false
-        gives.read(at: type) >= 0 -> return called(declaration: type, exact: exact)
-        return described(reach: follow(thing: type), exact: exact, within: 0)
+        let marked: false
+        gives.read(at: type) >= 0 -> return called(declaration: type, exact: exact, marked: marked)
+        return described(reach: follow(thing: type), exact: exact, within: 0, marked: marked)
     }
 
     function called {
         let declaration: Int
         let exact: Bool
+        let marked: false
         !isWritten(thing: declaration) -> {
-            for one in fillings { one.thing = declaration -> return called(declaration: one.of, exact: exact) + valuesWritten(of: one) }
+            for one in fillings { one.thing = declaration -> return called(declaration: one.of, exact: exact, marked: marked) + valuesWritten(of: one) }
         }
         exact -> return "#\(declaration)"
-        return index.spellings.read(at: gives.read(at: declaration))
+        return calledBy(spelled: gives.read(at: declaration), marked: marked)
     }
 
     function described {
         let reach: Int
         let exact: Bool
         let within: Int
+        let marked: false
         reach < 0 | within = 8 -> return ""
         let thing: reaches.read(at: reach).thing
         gives.read(at: thing) < 0 -> return ""
@@ -454,14 +457,14 @@ extension Graph {
             let given: { type -> -1;  valueFilled(name: name, by: reach) }
             let without: headValue(name: name)
             state value: ""
-            type -> value: described(reach: filled(name: name, by: reach), exact: exact, within: within + 1)
+            type -> value: described(reach: filled(name: name, by: reach), exact: exact, within: within + 1, marked: marked)
             !type & given != -2 -> value: literal(at: { given >= 0 -> given;  without })
             value = "" -> return ""
             type | within > 0 | value != literal(at: without) -> own: true
             so: so + { so = "" -> "<";  ", " } + index.spellings.read(at: gives.read(at: name)) + ": " + value
             name: nexts.read(at: name)
         }
-        let head: called(declaration: thing, exact: exact)
+        let head: called(declaration: thing, exact: exact, marked: marked)
         !own -> return head
         return head + so + ">"
     }

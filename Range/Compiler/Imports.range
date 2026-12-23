@@ -20,6 +20,8 @@ construct Imports {
     // spellings that something does.
     state waiting: Array<Int>()
     state answered: Array<Int>()
+    // Every name that is imported, where it is written.
+    state imported: Array<Int>()
     // The names that nothing answers.
     state problems: Array<Problem>()
     // What to say of a folder that could not be read.
@@ -82,7 +84,7 @@ construct Imports {
         let importing: Int
         state name: graph.firsts.read(at: importing)
         name >= 0 {
-            graph.facts.read(at: name) = .name -> waiting.append(name)
+            graph.facts.read(at: name) = .name -> { waiting.append(name);  imported.append(name) }
             name: graph.nexts.read(at: name)
         }
     }
@@ -100,6 +102,28 @@ construct Imports {
             }
         }
         return false
+    }
+
+    // The folders whose sources are the language's, and those of the
+    // libraries: the ones imported, and those the command brings.
+    function roots {
+        binding graph: Graph
+        let brought: Array<String>
+        state all: Array<UnitFolder>()
+        beside = "" -> return all
+        FileSystem.resolved(at: "\(beside)/Language") = .done(let language) -> {
+            all.append(UnitFolder(path: language, unit: ""))
+            let suffix: "Language"
+            let platform: byteRegion(text: language, from: 0, to: { language.count > suffix.count -> language.count - suffix.count;  0 })
+            for one in ["Core", "Gpu"] { all.append(UnitFolder(path: "\(platform)\(one)", unit: "")) }
+        }
+        state names: brought
+        for one in graph.foldersNamed { names.append(graph.index.spellings.read(at: one)) }
+        for name in names {
+            name = "Language" | name = "Core" | name = "Gpu" -> continue
+            FileSystem.resolved(at: "\(beside)/\(name)") = .done(let path) -> all.append(UnitFolder(path: path, unit: name))
+        }
+        return all
     }
 
     function isFolder {

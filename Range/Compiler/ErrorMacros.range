@@ -105,7 +105,7 @@ extension Errors {
             one >= 0 -> say(at: dot, category: "", message: "field '\(text(of: name))' is not declared by \(name(of: one)), which applies @\(name(of: macro_))")
             return
         }
-        let kind: graph.tops.read(at: graph.spells(of: target))
+        let kind: graph.top(name: target)
         !isType(thing: kind) -> return
         let line: graph.within(declaration: kind, spelled: spelled)
         // `@builtin let target` says what may be written, and is no field.

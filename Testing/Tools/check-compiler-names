@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# A program's own names are the program's (Range/Compiler/Units.range): builds
+# each program of Testing/Compiler/Names with a language that has three more
+# libraries beside it, Charts, Leaky and Panels, and runs it. The first line of each
+# says what comes of it: "exits 42", or "says" and what is refused.
+set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd -P)"
+fail() { echo "compiler names: $*" >&2; exit 1; }
+[[ "$(uname -sm)" == "Darwin arm64" ]] || { echo "compiler names: skipped (needs Apple silicon)"; exit 0; }
+work_root="$(mktemp -d "${TMPDIR:-/tmp}/range-compiler-names.XXXXXX")"
+trap 'rm -rf "$work_root"' EXIT
+work_root="$(cd "$work_root" && pwd -P)"
+names="$REPO_ROOT/Testing/Compiler/Names"
+mkdir "$work_root/Range"
+cp -R "$REPO_ROOT"/Range/{Language,Core,Gpu,View,JSON,Files,Server} "$names"/{Charts,Leaky,Panels} "$work_root/Range/"
+"$REPO_ROOT/Range/Compiler/Tools/build-range" "$work_root/compiler" --language "$work_root/Range/Language" > /dev/null
+count=0
+for source in "$names"/*.range; do
+    name="$(basename "$source" .range)"
+    wants="$(sed -n '1s|^// ||p' "$source")"
+    status=0
+    "$work_root/compiler" build "$source" -o "$work_root/$name" > "$work_root/log" 2>&1 || status=$?
+    case "$wants" in
+        exits\ *)
+            [[ $status == 0 ]] || fail "$name does not compile: $(cat "$work_root/log")"
+            perl -e 'alarm 10; exec @ARGV' "$work_root/$name" > "$work_root/log" 2>&1 || status=$?
+            [[ $status == "${wants#exits }" ]] || fail "$name exits $status: $(cat "$work_root/log")" ;;
+        says\ *)
+            [[ $status == 65 ]] || fail "$name ends with $status: $(cat "$work_root/log")"
+            grep -Fq "${wants#says }" "$work_root/log" || fail "$name says something else: $(cat "$work_root/log")"
+            [[ "$(grep -c 'error\[' "$work_root/log")" == 1 ]] || fail "$name says more than one thing: $(cat "$work_root/log")" ;;
+        *) fail "$name does not say what comes of it" ;;
+    esac
+    count=$((count + 1))
+done
+echo "compiler names: programs=$count"

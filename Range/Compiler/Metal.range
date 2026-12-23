@@ -191,7 +191,7 @@ construct Metal {
     // A name that Metal reads: `Vector<dimensions: 3>` is Vector_dimensions_3.
     function name {
         let of: Int
-        let written: plan.graph.called(declaration: of, exact: false)
+        let written: plan.graph.called(declaration: of, exact: false, marked: true)
         state so: ""
         state apart: false
         for at in 0..<written.count {
@@ -654,7 +654,8 @@ construct Metal {
     function functionName {
         let to: Int
         let one: plan.wanted.read(at: to)
-        let name: plan.nameOf(declaration: one.function_)
+        let own: plan.graph.isOwn(spelled: plan.graph.gives.read(at: one.function_)) & !isStage(function_: one.function_)
+        let name: { own -> name(of: one.function_);  plan.nameOf(declaration: one.function_) }
         let whole: { one.of >= 0 -> name(of: one.of) + "_" + name;  name }
         one.own.count = 0 -> return whole
         state place: 0

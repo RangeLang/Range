@@ -27,6 +27,7 @@ function compile {
     state inputs: toolchainFolders(language: language)
     inputs.append(source)
     state whole: request
+    whole.brought: ["View"]
     whole.folders: platformFolder(language: language)
     return compileSources(request: whole, inputs: inputs, first: 0)
 }

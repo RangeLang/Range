@@ -902,7 +902,7 @@ extension Graph {
                 let of: held(holder: around, fact: .of)
                 of < 0 -> return -1
                 word(of: of) = .dot -> return -1
-                return tops.read(at: spells(of: of))
+                return top(name: of)
             }
             around: holders.read(at: around)
         }
@@ -1261,7 +1261,7 @@ extension Graph {
             for at in applications {
                 macroAt(applied: at) != of -> continue
                 let holder: holders.read(at: at)
-                let type: { word(of: holder) = .extension -> tops.read(at: spells(of: held(holder: holder, fact: .of)));  holder }
+                let type: { word(of: holder) = .extension -> top(name: held(holder: holder, fact: .of));  holder }
                 type >= 0 -> into.append(type)
             }
             return

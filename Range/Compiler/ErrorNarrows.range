@@ -182,8 +182,7 @@ extension Errors {
         target & own -> return -1
         target -> return type
         own & word(of: type).isName() -> {
-            let spelled: graph.spells(of: type)
-            named(thing: type) < 0 & spelled >= 0 -> { graph.tops.read(at: { spelled >= 0 -> spelled;  0 }) < 0 -> return type }
+            named(thing: type) < 0 & graph.spells(of: type) >= 0 -> { graph.top(name: type) < 0 -> return type }
         }
         state inner: graph.firsts.read(at: type)
         inner >= 0 {

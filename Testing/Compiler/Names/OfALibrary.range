@@ -1,0 +1,12 @@
+// exits 42
+// Array and Result, the language's, hold a type of the program's.
+construct Pair { let a: Int }
+construct Region { let n: Int }
+@main {
+    state all: Array<Region>()
+    all.append(Region(n: 40))
+    let pairs: all.map { one in Pair(a: one.n + 2) }
+    let result: Result<Region, Pair>.done(Region(n: 1))
+    result = .done(let region) -> return pairs.read(at: 0).a * region.n
+    return 1
+}

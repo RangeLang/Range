@@ -1,0 +1,5 @@
+// says requires your Alignment; found View's Alignment
+import Panels
+construct Alignment { let n: Int }
+function takes { let it: Alignment;  return it.n }
+@main { return takes(it: centered()) }

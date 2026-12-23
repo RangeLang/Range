@@ -1,0 +1,2 @@
+// A library that says a name only a program has.
+function leak { return onlyMine() }

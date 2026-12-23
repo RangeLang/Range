@@ -183,7 +183,7 @@ extension Errors {
         !graph.applies(declaration: block, name: "main") -> return
         let spelled: graph.index.spelling(text: "arguments")
         spelled >= graph.tops.count -> return
-        let gives: graph.tops.read(at: spelled)
+        let gives: graph.ofLanguage(name: "arguments")
         gives < 0 -> return
         let is_: graph.follow(thing: gives)
         state line: held(holder: block, fact: .line)

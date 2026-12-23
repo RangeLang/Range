@@ -1,0 +1,4 @@
+// says no declaration for 'onlyMine' in the loaded sources
+import Leaky
+function onlyMine { return 42 }
+@main { return leak() }

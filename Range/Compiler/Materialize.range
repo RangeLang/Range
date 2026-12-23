@@ -166,14 +166,14 @@ construct NodeWriter {
         let at: Int
         let path: String
         let one: filled(at: at)
-        one >= 0 -> return graph.nameOf(thing: one)
+        one >= 0 -> return graph.nameInC(thing: one)
         return path
     }
     function filled {
         let at: Int
         !landed | shaped | graph.fillings.count = 0 | !word(at: at).isName() -> return -1
         state is_: false
-        for one in graph.fillings { graph.gives.read(at: one.of) = graph.spells(of: at) -> is_: true }
+        for one in graph.fillings { graph.gives.read(at: one.of) = graph.seen(name: at) -> is_: true }
         !is_ -> return -1
         let meant: graph.declarationOf(type: at)
         for one in graph.fillings { one.thing = meant -> return meant }
@@ -201,6 +201,39 @@ construct NodeWriter {
         let at: Int
         at < 0 -> return ""
         return graph.spelling(at: thing(at: at).token)
+    }
+
+    // What C reads for the name at `at`: what its declaration is called there,
+    // where several units have one of that name (Units.range).
+    function meant {
+        let at: Int
+        !landed | graph.ownAt.count = 0 | at < 0 -> return text(at: at)
+        let spelled: graph.spells(of: at)
+        graph.isOwn(spelled: spelled) -> return graph.calledInC(spelled: spelled)
+        spelled < 0 | spelled >= graph.ownAt.count -> return text(at: at)
+        graph.ownAt.read(at: spelled) = -1 -> return text(at: at)
+        let means: graph.means(thing: at)
+        means < 0 -> return graph.calledInC(spelled: graph.seen(name: at))
+        !graph.isOwn(spelled: graph.gives.read(at: means)) -> return text(at: at)
+        return graph.calledInC(spelled: graph.gives.read(at: means))
+    }
+
+    // The same of a macro's name, after an `@`.
+    function macroCalled {
+        let at: Int
+        !landed | graph.ownAt.count = 0 | at < 0 -> return text(at: at)
+        let macro_: graph.macroNamed(name: at)
+        macro_ < 0 -> return text(at: at)
+        return graph.calledInC(spelled: graph.gives.read(at: macro_))
+    }
+
+    // The same of a type's, `Outer.Inner`.
+    function typePath {
+        let of: Int
+        let path: graph.typePath(of: of)
+        !landed | graph.ownAt.count = 0 | path = "" -> return path
+        word(at: of) = .dot -> return "\(typePath(of: held(by: of, fact: .of))).\(text(at: held(by: of, fact: .name)))"
+        return meant(at: of)
     }
     function held {
         let by: Int
@@ -258,7 +291,7 @@ construct NodeWriter {
         let place: { location >= 0 -> location; thing(at: at).from }
         let named: held(by: at, fact: .name)
         let many: graph.isMany(type: at)
-        let name: { many -> graph.typePath(of: held(by: at, fact: .value)); shape = .at -> text(at: named); shape = .arrow -> "->"; called(at: at, path: graph.typePath(of: at)) }
+        let name: { many -> typePath(of: held(by: at, fact: .value)); shape = .at -> macroCalled(at: named); shape = .arrow -> "->"; called(at: at, path: typePath(of: at)) }
         let type: make(kind: "name", at: place, name: name)
         let flags: { parameter != 0 -> parameter; type }
         shape = .arrow -> {
@@ -395,11 +428,11 @@ construct NodeWriter {
     // `Outer.Inner`, for one declared within another or its extension.
     function pathOf {
         let type: Int
-        let name: graph.nameOf(thing: type)
+        let name: graph.nameInC(thing: type)
         graph.isParameter(thing: type) -> return name
         let around: thing(at: type).holder
         let word: { around >= 0 -> word(at: around);  Word.end }
-        word = .extension -> return "\(graph.typePath(of: held(by: around, fact: .of))).\(name)"
+        word = .extension -> return "\(typePath(of: held(by: around, fact: .of))).\(name)"
         word = .construct | word = .enum -> return "\(pathOf(type: around)).\(name)"
         return name
     }
@@ -472,7 +505,7 @@ construct NodeWriter {
         word = .float -> return node(kind: "float", at: at, name: text(at: at))
         word.isName() -> {
             // A statement's word names a value here, which what it leads follows.
-            let read: node(kind: "name", at: at, name: called(at: at, path: text(at: at)))
+            let read: node(kind: "name", at: at, name: called(at: at, path: meant(at: at)))
             compilerMark(node: read, mark: "read")
             optional >= 0 -> compilerMark(node: read, mark: "optional")
             fills(node: read, at: at)
@@ -725,7 +758,7 @@ construct NodeWriter {
         let base: held(by: at, fact: .of)
         let head: { base >= 0 -> base; at }
         let named: held(by: head, fact: .name)
-        let name: text(at: named)
+        let name: macroCalled(at: named)
         let many: !applied & (name = "many" | name = "any" | name = "one")
         let result: node(kind: { many -> "manyLiteral"; "attribute" }, at: head, name: name)
         fills(node: result, at: head)
@@ -783,8 +816,8 @@ construct NodeWriter {
             link(node: made, slot: "annotations", child: value)
             return made
         }
-        for one in graph.fillings { one.thing = at & landed -> return node(kind: word.value(), at: place, name: graph.nameOf(thing: at)) }
-        return node(kind: word.value(), at: place, name: text(at: name))
+        for one in graph.fillings { one.thing = at & landed -> return node(kind: word.value(), at: place, name: graph.nameInC(thing: at)) }
+        return node(kind: word.value(), at: place, name: { landed & graph.isOwn(spelled: graph.gives.read(at: at)) -> graph.nameInC(thing: at);  text(at: name) })
     }
 
     // The `to` of `let to place: String`.
@@ -809,7 +842,7 @@ construct NodeWriter {
         let macro: compilerSyntaxKind(node: owner) = "macro"
         let word: word(at: value)
         let spliced: inMacro & !macro & graph.isSpliced(of: value)
-        let path: graph.typePath(of: value)
+        let path: typePath(of: value)
         let from: thing(at: value).from
         let start: graph.spelling(at: from).byte(at: 0)
         graph.word(at: from) = .openParen & word != .arrow | readsComputed(value: value) -> return 0
@@ -840,7 +873,7 @@ construct NodeWriter {
         let node: Int
         let at: Int
         let many: graph.isMany(type: at)
-        let name: { many -> graph.typePath(of: held(by: at, fact: .value)); word(at: at) = .at -> text(at: held(by: at, fact: .name)); called(at: at, path: graph.typePath(of: at)) }
+        let name: { many -> typePath(of: held(by: at, fact: .value)); word(at: at) = .at -> macroCalled(at: held(by: at, fact: .name)); called(at: at, path: typePath(of: at)) }
         compilerType(reader: reader, node: node, name: name)
         marks(node: node, at: at)
         fills(node: node, at: { many -> held(by: at, fact: .value); at })
@@ -871,7 +904,7 @@ construct NodeWriter {
                 arguments(owner: result, at: value)
             }
             !called & !many & word(at: head) != .at & held(by: head, fact: .optional) < 0 -> {
-                let reference: node(kind: "name", at: head, name: called(at: head, path: text(at: head)))
+                let reference: node(kind: "name", at: head, name: called(at: head, path: meant(at: head)))
                 link(node: reference, slot: "generics", child: compilerSyntaxChild(node: result, at: -5))
                 link(node: result, slot: "reference", child: reference)
             }
@@ -1139,7 +1172,7 @@ construct NodeWriter {
                 }
                 state name: held(by: at, fact: .name)
                 name >= 0 {
-                    append(to: imports, item: node(kind: "name", at: name, name: text(at: name)))
+                    append(to: imports, item: node(kind: "name", at: name, name: meant(at: name)))
                     name: thing(at: name).next
                 }
                 continue
@@ -1172,7 +1205,7 @@ construct NodeWriter {
                 // Its lines stand in what it extends.
                 extends(subject: subject) -> continue
                 let spliced: graph.isSpliced(of: subject)
-                let name: { spliced -> ""; text(at: subject) }
+                let name: { spliced -> ""; meant(at: subject) }
                 let result: node(kind: "extension", at: at, name: name)
                 link(node: result, slot: "c", child: attrs)
                 spliced -> link(node: result, slot: "a", child: expression(at: subject))
@@ -1205,9 +1238,8 @@ construct NodeWriter {
 
     function extends {
         let subject: Int
-        let spelled: graph.spells(of: subject)
-        !landed | spelled < 0 -> return false
-        let top: graph.tops.read(at: spelled)
+        !landed -> return false
+        let top: graph.top(name: subject)
         return graph.ledBy(thing: top, word: .construct) | graph.ledBy(thing: top, word: .enum)
     }
 }

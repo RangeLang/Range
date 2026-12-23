@@ -1,0 +1,11 @@
+// exits 42
+// The program's larger takes its own type, and Math's is there for the rest.
+import Math
+construct Weight { let grams: Int }
+function larger { let a: Weight;  let b: Weight;  a.grams > b.grams -> return a;  return b }
+@main {
+    let w: larger(a: Weight(grams: 3), b: Weight(grams: 40))
+    let n: larger(a: 2.0, b: 1.0)
+    n = 2.0 -> return w.grams + 2
+    return 1
+}

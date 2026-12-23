@@ -330,10 +330,8 @@ construct Lander {
     function join {
         let extension_: Int
         let by: Int
-        let spelled: graph.spells(of: graph.held(holder: extension_, fact: .of))
-        // `extension { … }`, half written.
-        spelled < 0 -> return
-        let type: graph.tops.read(at: spelled)
+        // -1 for `extension { … }`, half written.
+        let type: graph.top(name: graph.held(holder: extension_, fact: .of))
         !graph.ledBy(thing: type, word: .construct) & !graph.ledBy(thing: type, word: .enum) -> return
         for one in heldBy(thing: extension_) {
             graph.facts.read(at: one) != .applies -> continue
@@ -351,7 +349,7 @@ construct Lander {
         let declaration: Int
         let by: Int
         let name: graph.applied(at: application)
-        let first: applying(declaration: declaration, name: graph.spells(of: name))
+        let first: applying(declaration: declaration, name: graph.seen(name: name, ofMacro: true))
         first < 0 -> { append(holder: declaration, thing: application);  return }
         graph.text(of: name) = "builtin" | graph.text(of: name) = "extern" -> return
         let again: { by >= 0 -> "; @\(graph.text(of: graph.applied(at: by))) emits it again";  "" }
@@ -369,7 +367,7 @@ construct Lander {
         let name: Int
         state at: graph.firsts.read(at: declaration)
         at >= 0 {
-            graph.facts.read(at: at) = .applies -> { graph.spells(of: graph.applied(at: at)) = name -> return at }
+            graph.facts.read(at: at) = .applies -> { graph.seen(name: graph.applied(at: at), ofMacro: true) = name -> return at }
             at: graph.nexts.read(at: at)
         }
         return -1
@@ -387,7 +385,11 @@ construct Lander {
                 let next: graph.nexts.read(at: line)
                 graph.isWritten(thing: line) & isSpecialized(line: line) -> {
                     fill(declaration: line, by: -1)
-                    for name in graph.filled { graph.spells(of: name) = graph.gives.read(at: line) -> fill(declaration: line, by: name) }
+                    let given: graph.gives.read(at: line)
+                    let plain: graph.plain(spelled: given)
+                    for name in graph.filled {
+                        graph.spells(of: name) = plain & { plain = given -> true;  graph.seen(name: name) = given } -> fill(declaration: line, by: name)
+                    }
                 }
                 line: next
             }
@@ -401,7 +403,7 @@ construct Lander {
         at >= 0 {
             graph.facts.read(at: at) = .applies -> {
                 let macro_: graph.macroAt(applied: at)
-                macro_ >= 0 -> { applying(declaration: macro_, name: graph.index.spelling(text: "specializes")) >= 0 -> return true }
+                macro_ >= 0 -> { graph.applies(declaration: macro_, name: "specializes") -> return true }
             }
             at: graph.nexts.read(at: at)
         }
@@ -585,7 +587,7 @@ construct Lander {
             !lands & !filled -> graph.stopped.append(application)
         }
         from = graph.things.count -> return
-        for at in from..<graph.things.count { graph.pair(thing: at) }
+        graph.pairUp(landed: from)
         runner.grows(target: target)
         // What another declaration is given.
         for at in from..<graph.things.count {
@@ -783,6 +785,7 @@ construct Lander {
             held = .text(let text) -> {
                 state lines_: Array<Int>()
                 let refused: readLines(text: text, path: graph.paths.read(at: graph.occurrence(of: splice).source), stood: stood, to: $lines_)
+                graph.built(by: graph.occurrence(of: splice).source, to: graph.occurrence(of: graph.holders.read(at: application)).source)
                 refused != "" -> return says(at: splice, what: "#\(name) does not read as members: \(refused)")
                 state all: code.read(at: code.count - 1)
                 // How many lines the text has stands before them.
@@ -938,12 +941,12 @@ construct Lander {
         let path: String
         let stood: Bool
         binding to: Array<Int>
-        let source: Source(text: "construct Spliced {\n" + text + "\n}\n", path: path)
+        let source: Source(text: "construct Spliced {\n" + text + "\n}\n", path: path, built: true)
         let from: graph.things.count
         // A text that cannot stand is not read here: alone it says why, first
         // of its pairs, `let a: (1`, which the lines around it would hide.
         !stood -> {
-            let own: Source(text: text, path: path)
+            let own: Source(text: text, path: path, built: true)
             let pairs: checkPairs(source: 0, tokens: lexSource(index: $graph.index, source: own, end: text.count).tokens())
             pairs.count > 0 -> {
                 let one: pairs.read(at: 0)
@@ -1073,6 +1076,7 @@ construct Lander {
             word != .extension & type & word != .openBrace -> append(holder: target, thing: line)
             word != .extension & !(type & word != .openBrace) -> {
                 append(holder: whole, thing: line)
+                graph.settle(line: line, whole: whole)
                 let gives: graph.gives.read(at: line)
                 gives >= 0 -> { graph.tops.read(at: gives) < 0 -> graph.tops.write(at: gives, value: line) }
             }
@@ -1319,7 +1323,7 @@ construct Lander {
         let at: Int
         let thing: Int
         graph.gives.read(at: thing) >= 0 -> {
-            spell(thing: at, text: graph.nameOf(thing: thing), at: graph.things.read(at: at).token, word: Word.name, value: LiteralValue.none)
+            spell(thing: at, text: graph.nameOf(thing: thing, marked: true), at: graph.things.read(at: at).token, word: Word.name, value: LiteralValue.none)
             return
         }
         let first: lowest(of: thing)
@@ -1420,7 +1424,7 @@ function landMacros {
     state lander: Lander(graph: $graph, bodies: kept)
     let unsettled: lander.land()
     kept: lander.bodies
-    graph.pastWritten >= 0 -> { for at in graph.pastWritten..<graph.things.count { graph.pair(thing: at) } }
+    graph.pastWritten >= 0 -> graph.pairUp(landed: graph.pastWritten)
     graph.rests()
     state problems: unsettled
     for one in lander.refused { problems.append(one) }

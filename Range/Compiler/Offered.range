@@ -463,7 +463,7 @@ construct Offers {
         line >= 0 {
             state lends: { word(of: line) = .import -> errors.graph.firsts.read(at: line);  -1 }
             lends >= 0 {
-                let space: errors.graph.tops.read(at: errors.graph.spells(of: lends))
+                let space: errors.graph.top(name: lends)
                 errors.isType(thing: space) -> members(of: space, by: -1, type: true)
                 lends: next(of: lends)
             }

@@ -115,6 +115,20 @@ construct Graph {
     state namesakes: Array<Int>()
     state givers: Array<Int>()
     state tests: Array<Bool>()
+    // Whose the names are (Units.range): the units, the one of each source and
+    // of a text a macro builds the one it lands in, the unit that gives a
+    // spelling's name, -1 for none and -2 for several, and what those give
+    // instead. `ownAt` has by the spelling the first of its own ones, and for
+    // one of these its place, -2 for the first.
+    state units: Array<Unit>()
+    state unitsOf: Array<Int>()
+    state landsIn: Array<Int>()
+    state homes: Array<Int>()
+    state macroHomes: Array<Int>()
+    state owns: Array<Own>()
+    state ownAt: Array<Int>()
+    // Whether a line gives another spelling than when it was paired.
+    state moved: false
     // The case a word means on its own, by the spelling: -1 for none, -2
     // when several enums read it and none is the default.
     state words: Array<Int>()
@@ -369,7 +383,7 @@ construct Graph {
         let line: Int
         extensions.append(line)
         extendedNext.append(-1)
-        let of: spells(of: held(holder: line, fact: .of))
+        let of: seen(name: held(holder: line, fact: .of))
         of < 0 -> return
         extended.count <= of { extended.append(-1) }
         state at: extended.read(at: of)
@@ -430,6 +444,7 @@ construct Graph {
         wordsAt.read(at: of) = .string -> return "\""
         let spells: spellsAt.read(at: of)
         spells < 0 -> return ""
+        ownAt.count > 0 -> return calledBy(spelled: spells)
         return index.spellings.read(at: spells)
     }
 

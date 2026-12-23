@@ -1,0 +1,577 @@
+// Whose a name is. Each source belongs to one unit: the language, which is
+// always there, a library, a folder beside the language's that is imported, or
+// the program, all the rest. A word is looked for in the unit of the source it
+// is written in, then in what that unit imports, then in the language:
+//
+//     function larger { … }      in a program, and View has one as well
+//
+//     larger(a: 1, b: 2)         in the program is the program's, and in a
+//                                source of View is View's
+//
+// A name that one unit alone gives is found by its spelling, as it is written.
+// Where two units give one name, each declaration gives a spelling of its own,
+// larger'View and larger'program, which no source can write, and the written
+// one means what is found from where it stands. So all that asks by the
+// spelling a declaration gives tells them apart. A macro that makes text of a
+// declaration writes the spelling it gives, and the text is read back so.
+
+construct Unit {
+    let name: String
+    // The units whose names it knows, beside its own and the language's.
+    state sees: Array<Int>()
+}
+
+// A folder whose sources are a unit; "" for the language's.
+construct UnitFolder {
+    let path: String
+    let unit: String
+}
+
+// The spelling a unit's declaration of a name gives where several units have
+// one, and the next of that name.
+construct Own {
+    let spells: Int
+    let plain: Int
+    let unit: Int
+    let ofMacro: Bool
+    let next: Int
+}
+
+extension Graph {
+    // ---- what a written name means
+
+    // The spelling that is given by what the name at `name` means, among all
+    // that stands at the top of a source: its own, where one unit gives it.
+    function seen {
+        let name: Int
+        let ofMacro: false
+        let spelled: spells(of: name)
+        ownAt.count = 0 -> return spelled
+        return seen(spelled: spelled, from: name, ofMacro: ofMacro)
+    }
+
+    // The same of `spelled`, as it is meant at `from`.
+    function seen {
+        let spelled: Int
+        let from: Int
+        let ofMacro: false
+        spelled < 0 | spelled >= ownAt.count -> return spelled
+        let own: nearest(spelled: spelled, source: occurrence(of: from).source, ofMacro: ofMacro)
+        own < 0 -> return spelled
+        // Of two libraries' types the name alone means neither.
+        !ofMacro -> { areRivals(first: own, spelled: spelled, from: from) -> return spelled }
+        return owns.read(at: own).spells
+    }
+
+    // The type or function at the top of a source that `name` means, or -1.
+    function top {
+        let name: Int
+        let spelled: seen(name: name)
+        spelled < 0 -> return -1
+        return tops.read(at: spelled)
+    }
+
+    // The language's own, by its name, whatever else is called so.
+    function ofLanguage {
+        let name: String
+        let at: index.position(of: Source(text: name), start: 0, length: name.count)
+        at < 0 -> return -1
+        state own: { at < ownAt.count -> ownAt.read(at: at);  -1 }
+        own >= 0 {
+            let one: owns.read(at: own)
+            one.unit = 0 & !one.ofMacro -> return tops.read(at: one.spells)
+            own: one.next
+        }
+        return tops.read(at: at)
+    }
+
+    // The macro that `name` means after an `@`: of several units' the nearest
+    // that has one for what it is applied to.
+    function macroNamed {
+        let name: Int
+        let spelled: spells(of: name)
+        spelled < 0 -> return -1
+        spelled >= ownAt.count -> return macros.read(at: spelled)
+        let source: occurrence(of: name).source
+        let first: nearest(spelled: spelled, source: source, ofMacro: true)
+        first < 0 -> return macros.read(at: spelled)
+        let at: holders.read(at: name)
+        let whole: { facts.read(at: at) = .of -> holders.read(at: at);  at }
+        facts.read(at: whole) != .applies -> return macros.read(at: owns.read(at: first).spells)
+        let target: word(of: holders.read(at: whole))
+        state own: first
+        own >= 0 {
+            for line in linesGiving(spelled: owns.read(at: own).spells) {
+                word(of: line) = .macro & targets(macro_: line, word: target) -> return line
+            }
+            own: nearest(spelled: spelled, source: source, ofMacro: true, after: own)
+        }
+        return macros.read(at: owns.read(at: first).spells)
+    }
+
+    // What stands at the top of the sources and gives `spelled`.
+    function linesGiving {
+        let spelled: Int
+        state all: Array<Int>()
+        for whole in wholes {
+            state line: firstGiving(holder: whole, spelled: spelled)
+            line >= 0 {
+                all.append(line)
+                line: nextGiving(thing: line)
+            }
+        }
+        return all
+    }
+
+    // The function that `call` runs where none of the name `first` has takes
+    // what it gives: one of the next unit that does, or -1.
+    function further {
+        let first: Int
+        let call: Int
+        let given: gives.read(at: first)
+        !isOwn(spelled: given) | holders.read(at: holders.read(at: first)) >= 0 -> return -1
+        state own: -2 - ownAt.read(at: given)
+        let source: occurrence(of: call).source
+        let plain: owns.read(at: own).plain
+        own >= 0 {
+            own: nearest(spelled: plain, source: source, ofMacro: false, after: own)
+            own < 0 -> break
+            let other: tops.read(at: owns.read(at: own).spells)
+            !ledBy(thing: other, word: .function) -> continue
+            state choice: Choice()
+            weigh(first: other, call: call, to: $choice)
+            choice.fits > 0 -> return choice.one()
+        }
+        let lent: lent(from: call, spelled: plain)
+        !ledBy(thing: lent, word: .function) -> return -1
+        state choice: Choice()
+        weigh(first: lent, call: call, to: $choice)
+        choice.fits > 0 -> return choice.one()
+        return -1
+    }
+
+    // Whether a function of that name, where that one is held, takes `call`.
+    function takesCall {
+        let function_: Int
+        let call: Int
+        !ledBy(thing: function_, word: .function) -> return false
+        state choice: Choice()
+        weigh(first: function_, call: call, to: $choice)
+        choice.fits = 0 -> return false
+        choice.fits = 1 -> return taking(function_: choice.first, call: call) > 0
+        return choice.sures + choice.maybes > 0
+    }
+
+    // Of the declarations of `spelled`, the one nearest to `source`; with
+    // `after` the nearest of those that are farther than that one. -1 for none.
+    function nearest {
+        let spelled: Int
+        let source: Int
+        let ofMacro: Bool
+        let after: -1
+        let below: { after < 0 -> 1000000;  distance(unit: owns.read(at: after).unit, source: source) }
+        state found: -1
+        state best: 0
+        state own: ownAt.read(at: spelled)
+        own >= 0 {
+            let one: owns.read(at: own)
+            let near: distance(unit: one.unit, source: source)
+            one.ofMacro = ofMacro & near > best & near < below -> { found: own;  best: near }
+            own: one.next
+        }
+        return found
+    }
+
+    // How near what `unit` declares is to a word of `source`, more for nearer,
+    // and 0 for what is not seen there. A text that a macro builds is of the
+    // macro's unit, and what is not there is looked for where it lands.
+    function distance {
+        let unit: Int
+        let source: Int
+        let near: nearness(unit: unit, source: source)
+        near = 0 -> return 0
+        return near * 1000 - unit
+    }
+
+    function nearness {
+        let unit: Int
+        let source: Int
+        let own: unitAt(source: source)
+        let lands: { source < landsIn.count -> landsIn.read(at: source);  -1 }
+        unit = own -> return 6
+        sees(unit: own, other: unit) -> return 5
+        lands >= 0 & unit = lands -> return 4
+        lands >= 0 & sees(unit: lands, other: unit) -> return 3
+        unit = 0 -> return 2
+        return 0
+    }
+
+    function sees {
+        let unit: Int
+        let other: Int
+        unit < 0 -> return false
+        for one in units.read(at: unit).sees { one = other -> return true }
+        return false
+    }
+
+    // The unit of a source, the program's where no units are known.
+    function unitAt {
+        let source: Int
+        source >= unitsOf.count -> return 1
+        return unitsOf.read(at: source)
+    }
+
+    // Whether what stands at the top of a source is known where `name` is
+    // written; so is all that stands in something.
+    function isSeen {
+        let declaration: Int
+        let name: Int
+        // Without a library there is the program, which knows the language's.
+        units.count < 3 -> return true
+        let whole: holders.read(at: declaration)
+        whole < 0 -> return true
+        holders.read(at: whole) >= 0 -> return true
+        return nearness(unit: unitAt(source: occurrence(of: whole).source), source: occurrence(of: name).source) > 0
+    }
+
+    // Whether two libraries give `spelled`, not both as functions, which a
+    // call can tell apart by what it gives.
+    function areRivals {
+        let first: Int
+        let spelled: Int
+        let from: Int
+        let source: occurrence(of: from).source
+        let second: nearest(spelled: spelled, source: source, ofMacro: false, after: first)
+        second < 0 -> return false
+        let one: owns.read(at: first)
+        let other: owns.read(at: second)
+        nearness(unit: one.unit, source: source) != nearness(unit: other.unit, source: source) -> return false
+        return word(of: tops.read(at: one.spells)) != .function | word(of: tops.read(at: other.spells)) != .function
+    }
+
+    // The name that a library gives as well as the one whose is found for
+    // `name`, of two that are imported there: both units, or none.
+    function rivals {
+        let name: Int
+        let ofMacro: false
+        let spelled: spells(of: name)
+        state all: Array<Int>()
+        spelled < 0 | spelled >= ownAt.count -> return all
+        let source: occurrence(of: name).source
+        let first: nearest(spelled: spelled, source: source, ofMacro: ofMacro)
+        first < 0 -> return all
+        let unit: owns.read(at: first).unit
+        let second: nearest(spelled: spelled, source: source, ofMacro: ofMacro, after: first)
+        second < 0 -> return all
+        let other: owns.read(at: second).unit
+        nearness(unit: unit, source: source) != nearness(unit: other, source: source) -> return all
+        return [unit, other]
+    }
+
+    // What `unit` declares by `spelled` at the top of a source, or -1.
+    function declared {
+        let unit: Int
+        let spelled: Int
+        state own: { spelled < ownAt.count -> ownAt.read(at: spelled);  -1 }
+        own >= 0 {
+            let one: owns.read(at: own)
+            one.unit = unit & !one.ofMacro -> return tops.read(at: one.spells)
+            own: one.next
+        }
+        spelled < homes.count -> { homes.read(at: spelled) = unit -> return tops.read(at: spelled) }
+        return -1
+    }
+
+    // ---- what is written of it
+
+    // Whether a spelling is one that only a declaration gives.
+    function isOwn { let spelled: Int;  return spelled >= 0 & spelled < ownAt.count & { spelled < ownAt.count -> ownAt.read(at: spelled);  0 } < -1 }
+
+    // "View's " before the Point of View, "your " before the program's, and ""
+    // where one unit has it.
+    function ownerOf {
+        let declaration: Int
+        let given: gives.read(at: declaration)
+        !isOwn(spelled: given) -> return ""
+        let unit: owns.read(at: -2 - ownAt.read(at: given)).unit
+        unit = 0 -> return "the language's "
+        unit = 1 -> return "your "
+        return units.read(at: unit).name + "'s "
+    }
+
+    // The spelling as a source writes it: larger for larger'View.
+    function plain {
+        let spelled: Int
+        !isOwn(spelled: spelled) -> return spelled
+        return owns.read(at: -2 - ownAt.read(at: spelled)).plain
+    }
+
+    // What a declaration that gives `spelled` is called where it is read by
+    // people, and with `marked` where a name has to mean it.
+    function calledBy {
+        let spelled: Int
+        let marked: false
+        marked -> return index.spellings.read(at: spelled)
+        return index.spellings.read(at: plain(spelled: spelled))
+    }
+
+    // The same in C's tree, where the language's keep their names, some of
+    // which C knows by itself.
+    function calledInC {
+        let spelled: Int
+        !isOwn(spelled: spelled) -> return index.spellings.read(at: spelled)
+        return calledBy(spelled: spelled, marked: owns.read(at: -2 - ownAt.read(at: spelled)).unit != 0)
+    }
+
+    // The same of a declaration, `Vector<dimensions: 3>`.
+    function nameInC {
+        let thing: Int
+        let given: gives.read(at: thing)
+        !isOwn(spelled: given) -> return nameOf(thing: thing)
+        for one in fillings { one.thing = thing -> return calledInC(spelled: given) + valuesWritten(of: one) }
+        return calledInC(spelled: given)
+    }
+
+    // Whether `declaration` applies the macro that gives `giving`.
+    function applies {
+        let declaration: Int
+        let giving: Int
+        state at: firsts.read(at: declaration)
+        at >= 0 {
+            facts.read(at: at) = .applies -> { seen(name: applied(at: at), ofMacro: true) = giving -> return true }
+            at: nexts.read(at: at)
+        }
+        return false
+    }
+
+    // A text without what only a macro reads: "larger" for "larger'View".
+    function withoutMarks {
+        let text: String
+        ownAt.count = 0 -> return text
+        state so: ""
+        state from: 0
+        state at: 0
+        at < text.count {
+            text.byte(at: at) = "'" & at > 0 -> {
+                state start: at
+                start > 0 & inName(byte: text.byte(at: { start > 0 -> start - 1;  0 })) { start: start - 1 }
+                state past: at + 1
+                past < text.count & inName(byte: text.byte(at: { past < text.count -> past;  0 })) { past: past + 1 }
+                let known: index.position(of: Source(text: text), start: start, length: past - start)
+                isOwn(spelled: known) -> {
+                    so: so + byteRegion(text: text, from: from, to: at)
+                    from: past
+                    at: past
+                    continue
+                }
+            }
+            at: at + 1
+        }
+        from = 0 -> return text
+        return so + byteRegion(text: text, from: from, to: text.count)
+    }
+
+    function inName {
+        let byte: Byte
+        return byte >= "a" & byte <= "z" | byte >= "A" & byte <= "Z" | byte >= "0" & byte <= "9" | byte = "_"
+    }
+
+    // ---- the units
+
+    // Finds the unit of each source once all are read, and gives what several
+    // units declare a spelling for each. `imported` are the names that are
+    // imported, where they are written, and `brought` the libraries that the
+    // command brings the program.
+    function separate {
+        let roots: Array<UnitFolder>
+        let imported: Array<Int>
+        let brought: Array<String>
+        units: [Unit(name: "Language"), Unit(name: "program")]
+        for path in paths { unitsOf.append(unitOf(path: path, roots: roots)) }
+        for name in brought {
+            let unit: unitCalled(name: name)
+            unit >= 0 -> see(unit: 1, other: unit)
+        }
+        for name in imported {
+            let unit: unitCalled(name: text(of: name))
+            unit >= 0 -> see(unit: unitAt(source: occurrence(of: name).source), other: unit)
+        }
+        spellings()
+        homesGrow()
+        state several: false
+        for whole in wholes {
+            let unit: unitAt(source: occurrence(of: whole).source)
+            state line: firsts.read(at: whole)
+            line >= 0 {
+                let given: gives.read(at: line)
+                given >= 0 -> {
+                    let ofMacro: word(of: line) = .macro
+                    let home: home(spelled: given, ofMacro: ofMacro)
+                    home = -1 -> settle(spelled: given, ofMacro: ofMacro, unit: unit)
+                    home >= 0 & home != unit -> { settle(spelled: given, ofMacro: ofMacro, unit: -2);  several: true }
+                }
+                line: nexts.read(at: line)
+            }
+        }
+        for name in imported { takesOf(space: top(name: name)) -> several: true }
+        !several -> return
+        for whole in wholes {
+            let unit: unitAt(source: occurrence(of: whole).source)
+            state line: firsts.read(at: whole)
+            line >= 0 {
+                let given: gives.read(at: line)
+                given >= 0 -> {
+                    let ofMacro: word(of: line) = .macro
+                    home(spelled: given, ofMacro: ofMacro) = -2 -> gives.write(at: line, value: own(spelled: given, ofMacro: ofMacro, unit: unit))
+                }
+                line: nexts.read(at: line)
+            }
+        }
+        indexAgain()
+    }
+
+    // `import Math` lends a source the functions Math holds. One of another
+    // unit that is called as one of them gives a spelling of its own, so that
+    // the name alone means Math's.
+    function takesOf {
+        let space: Int
+        !ledBy(thing: space, word: .construct) -> return false
+        let unit: unitAt(source: occurrence(of: space).source)
+        state takes: false
+        state line: firsts.read(at: space)
+        line >= 0 {
+            word(of: line) = .function & gives.read(at: line) >= 0 -> {
+                let home: home(spelled: gives.read(at: line), ofMacro: false)
+                home >= 0 & home != unit -> { settle(spelled: gives.read(at: line), ofMacro: false, unit: -2);  takes: true }
+            }
+            line: nexts.read(at: line)
+        }
+        return takes
+    }
+
+    function unitOf {
+        let path: String
+        let roots: Array<UnitFolder>
+        for root in roots {
+            let length: root.path.count
+            path.count > length & byteRegion(text: path, from: 0, to: length + 1) = "\(root.path)/" -> {
+                root.unit = "" -> return 0
+                let known: unitCalled(name: root.unit)
+                known >= 0 -> return known
+                units.append(Unit(name: root.unit))
+                return units.count - 1
+            }
+        }
+        return 1
+    }
+
+    // The library called `name`, or -1.
+    function unitCalled {
+        let name: String
+        for at in 2..<units.count { units.read(at: at).name = name -> return at }
+        return -1
+    }
+
+    function see {
+        let unit: Int
+        let other: Int
+        unit = other | sees(unit: unit, other: other) -> return
+        state one: units.read(at: unit)
+        one.sees.append(other)
+        units.write(at: unit, value: one)
+    }
+
+    // The unit whose name a spelling is, -1 for none and -2 for several.
+    function home {
+        let spelled: Int
+        let ofMacro: Bool
+        ofMacro -> return macroHomes.read(at: spelled)
+        return homes.read(at: spelled)
+    }
+
+    function settle {
+        let spelled: Int
+        let ofMacro: Bool
+        let unit: Int
+        ofMacro -> macroHomes.write(at: spelled, value: unit)
+        !ofMacro -> homes.write(at: spelled, value: unit)
+    }
+
+    function homesGrow {
+        homes.count < index.spellings.count { homes.append(-1);  macroHomes.append(-1) }
+    }
+
+    // The spelling of its own that `unit` gives `spelled`.
+    function own {
+        let spelled: Int
+        let ofMacro: Bool
+        let unit: Int
+        state at: { spelled < ownAt.count -> ownAt.read(at: spelled);  -1 }
+        let first: at
+        at >= 0 {
+            let one: owns.read(at: at)
+            one.unit = unit & one.ofMacro = ofMacro -> return one.spells
+            at: one.next
+        }
+        let spells: index.spelling(text: "\(index.spellings.read(at: spelled))'\(units.read(at: unit).name)")
+        spellings()
+        ownAt.count < index.spellings.count { ownAt.append(-1) }
+        owns.append(Own(spells: spells, plain: spelled, unit: unit, ofMacro: ofMacro, next: first))
+        ownAt.write(at: spelled, value: owns.count - 1)
+        ownAt.write(at: spells, value: -1 - owns.count)
+        return spells
+    }
+
+    // A line that a macro gave the source of `whole`, which others' names may
+    // stand beside now.
+    function settle {
+        let line: Int
+        let whole: Int
+        let given: gives.read(at: line)
+        units.count = 0 | given < 0 | isOwn(spelled: given) -> return
+        homesGrow()
+        let ofMacro: word(of: line) = .macro
+        let unit: unitAt(source: occurrence(of: whole).source)
+        let home: home(spelled: given, ofMacro: ofMacro)
+        home = -1 -> settle(spelled: given, ofMacro: ofMacro, unit: unit)
+        home = -1 | home = unit -> return
+        home >= 0 -> {
+            // The one that had the name alone gives a spelling of its own, too.
+            let spells: own(spelled: given, ofMacro: ofMacro, unit: home)
+            for one in wholes {
+                state at: firsts.read(at: one)
+                at >= 0 {
+                    at != line & gives.read(at: at) = given & (word(of: at) = .macro) = ofMacro -> gives.write(at: at, value: spells)
+                    at: nexts.read(at: at)
+                }
+            }
+            ofMacro -> { macros.write(at: spells, value: macros.read(at: given));  macros.write(at: given, value: -1) }
+            !ofMacro -> {
+                tops.write(at: spells, value: tops.read(at: given))
+                tops.write(at: given, value: -1)
+                given < extended.count -> {
+                    extended.count <= spells { extended.append(-1) }
+                    extended.write(at: spells, value: extended.read(at: given))
+                    extended.write(at: given, value: -1)
+                }
+            }
+            // More than there are does no harm: they are weighed.
+            namesakes.write(at: spells, value: 2)
+            givers.write(at: spells, value: 2)
+            settle(spelled: given, ofMacro: ofMacro, unit: -2)
+            moved: true
+        }
+        gives.write(at: line, value: own(spelled: given, ofMacro: ofMacro, unit: unit))
+    }
+
+    // Says that the text read last is one that a macro of the source `by`
+    // built, for what stands in the source `to`.
+    function built {
+        let by: Int
+        let to: Int
+        units.count = 0 -> return
+        unitsOf.count < paths.count { unitsOf.append(unitAt(source: by)) }
+        landsIn.count < paths.count { landsIn.append(-1) }
+        landsIn.write(at: paths.count - 1, value: unitAt(source: to))
+    }
+}

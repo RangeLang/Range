@@ -17,7 +17,7 @@ extension Plan {
     function started {
         let line: Int
         let place: Int
-        let gives: graph.tops.read(at: graph.index.spelling(text: "arguments"))
+        let gives: graph.ofLanguage(name: "arguments")
         !graph.ledBy(thing: gives, word: .function) -> { refuse(at: line, what: "'arguments', which the sources do not declare");  return }
         let to: want(function_: gives, given: Array<Int>(), of: -1, on: -1)
         let kind: kindGiven(to: to, call: line)
