@@ -1,0 +1,29 @@
+// `#side` is the name of the member it stands for, one that the macro makes
+// as one it read: after a label, after a dot, and as a value.
+macro sides: Construct {
+    let of: @nominal
+    let names: Array<String>
+    let sides: names.map { name in #graph { let #name: #of } }
+    let first: #graph { let one: 1 }
+    #graph {
+        #first
+        extension #Construct.name {
+            #sides
+            function + {
+                let other: #Construct.name
+                return #Construct.name(#sides.map { side in #graph { #side: #side + other.#side } })
+            }
+            function all { return [#sides] }
+            function lead { return #first + #first }
+        }
+    }
+}
+
+@sides(of: Int, names: ["x", "y", "z"])
+construct Point {}
+
+@main {
+    let sum: Point(x: 1, y: 2, z: 3) + Point(x: 10, y: 20, z: 30)
+    print("\(sum.x) \(sum.y) \(sum.z) \(sum.all().count) \(sum.lead())")
+    return 42
+}

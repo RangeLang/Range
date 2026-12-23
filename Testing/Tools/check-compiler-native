@@ -405,6 +405,7 @@ run found-types 42 "" Testing/Compiler/Native/FoundTypes.range
 run found-calls 42 "" Testing/Compiler/Native/FoundCalls.range
 run leading-dot 42 "" Testing/Compiler/Native/LeadingDot.range
 run enum-derived 42 "" Testing/Compiler/Native/EnumDerived.range
+run macro-made 42 "" Testing/Compiler/Native/MacroMade.range
 run macro-types 42 "" Testing/Compiler/Native/MacroTypes.range
 run macro-lists 42 "" Testing/Compiler/Native/MacroLists.range
 run macro-pieces 42 "" Testing/Compiler/Native/MacroPieces.range
@@ -2659,7 +2660,7 @@ reject piece-line "a value is written where this goes, and 'return' begins a lin
 @kit
 construct Pair { let a: Int; let b: Int }
 @main { print("\(Pair(a: 1, b: 2).f())") }'
-reject piece-name "#p stands for code where a name is written" \
+reject piece-name "a name is written here, and #p stands for code with no declaration: one gives the name" \
     'macro kit: Construct {
     let p: #graph { a }
     #graph { extension #Construct.name { function #p { return 1 } } }
@@ -2728,7 +2729,7 @@ reject members-first-of-none "#all.first() is absent, so there is nothing to wri
 @kit
 construct Pair { let a: Int; let b: Int }
 @main { print("\(Pair(a: 1, b: 2).f())") }'
-reject members-none-fits "nothing in Pair fits, so this list is empty and its type is not known" \
+reject members-none-fits "nothing in Pair fits, so '#all' is empty and its type is not known" \
     'extension Array { function sum { state sum: Element(0);  for at in 0..<count { sum: sum + read(at: at) };  return sum } }
 macro kit: Construct {
     let all: #Construct.members.filter { one in one.name = "c" }
@@ -2754,6 +2755,39 @@ macro gives: Construct { #graph { function other { return 1 } } }
 @types construct T { let a: other() }
 @gives construct U { let a: 1 }
 @main { return 0 }'
+# One declaration gives a name; two or none do not.
+reject piece-two-as-value "one value is written where this goes, and it holds 2 lines" \
+    'macro kit: Construct {
+    let p: #graph { let c: 1;  let d: 2 }
+    #graph { extension #Construct.name { #p;  function f { return #p } } }
+}
+@kit
+construct Pair { let a: Int; let b: Int }
+@main { print("\(Pair(a: 1, b: 2).f())") }'
+reject piece-two-as-name "a name is written here, and #p stands for code with 2 declarations: one gives the name" \
+    'macro kit: Construct {
+    let p: #graph { let c: 1;  let d: 2 }
+    #graph { extension #Construct.name { function f { return Pair(a: 1, b: 2).#p } } }
+}
+@kit
+construct Pair { let a: Int; let b: Int }
+@main { print("\(Pair(a: 1, b: 2).f())") }'
+reject piece-none-as-name "a name is written here, and #p stands for code with no declaration: one gives the name" \
+    'macro kit: Construct {
+    let p: #graph { 5 }
+    #graph { extension #Construct.name { function f { return Pair(a: 1, b: 2).#p } } }
+}
+@kit
+construct Pair { let a: Int; let b: Int }
+@main { print("\(Pair(a: 1, b: 2).f())") }'
+reject piece-none-as-label "a name is written here, and #p stands for code with no declaration: one gives the name" \
+    'macro kit: Construct {
+    let p: #graph { 5 }
+    #graph { extension #Construct.name { function f { return Pair(#p: 1, b: 2).b } } }
+}
+@kit
+construct Pair { let a: Int; let b: Int }
+@main { print("\(Pair(a: 1, b: 2).f())") }'
 reject constraint-foreign "@collection cannot be a constraint: its 'elements' names Element, which each target declares for itself" \
     'function size<C: @collection> { let c: C;  return c.count }
 @main { return 0 }'

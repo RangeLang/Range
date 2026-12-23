@@ -1154,6 +1154,8 @@ construct Lander {
             }
             let several: lands = .line | lands = .with
             let list: { held = .slots -> !several;  false }
+            let name: { isNamePlace(splice: splice) -> { held = .made -> declared(by: held);  "" };  "" }
+            name != "" -> { named(at: at, text: name);  continue }
             pieces(held: held) = .present(let all) -> {
                 list -> list(at: at, pieces: all, within: quote.block, application: application, target: target, lives: $lives)
                 !list -> lay(at: at, pieces: all, within: quote.block, as: lands, application: application, target: target, lives: $lives)

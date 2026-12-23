@@ -483,8 +483,9 @@ extension Errors {
             let type: typeText(reach: left)
             let lines: graph.linesOf(macro_: thing, spelled: spelled)
             lines.count = 0 & writes(at: thing, spelled: spelled) -> return
-            lines.count = 0 & inMacro -> { appliersHave(macro_: thing, spelled: spelled) -> return }
-            let more: { inMacro -> "";  givenBy(macro_: thing) }
+            let runs: inMacro | isWithPieces(thing: dot)
+            lines.count = 0 & runs -> { appliersHave(macro_: thing, spelled: spelled) -> return }
+            let more: { runs -> "";  givenBy(macro_: thing) }
             lines.count = 0 -> say(at: dot, message: "\(type) has no \({ called -> "function";  "member" }) '\(text(of: name))'\(more)")
             lines.count > 0 & !called -> { word(of: lines.read(at: 0)) = .function -> say(at: dot, message: "'\(type).\(text(of: name))' is a function; call it") }
             return

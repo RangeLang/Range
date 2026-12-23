@@ -19,6 +19,10 @@
 // ( ) `x: 3` is a label and what is given for it, among lines it is a write:
 // it is one thing of the graph in both.
 //
+// `#member` is the name of what it stands for where a name or a value is
+// written, whether the macro read that declaration or made it: with
+// `let side: #graph { let #name: #of }`, `#side: other.#side` is `x: other.x`.
+//
 // A list of declarations, `#Construct.members`, lands the same way, each by
 // its name: `[#Construct.members]` is `[apples, pears]`. Where one value is
 // written the list itself stands. What a splice is can be worked out in it,
@@ -356,11 +360,15 @@ extension Lander {
         let list: { held = .slots -> true;  false }
         let several: fact = .line | fact = .with
         list & fact = .line & pieces.contains { one in one = .thing(_) } -> return misplaced(at: splice, application: application, what: "\(name) stands for declarations, and lines are written here: say what to write for each, as in \(spelled(splice: splice)).map { one in #graph { … } }")
-        isNamePlace(splice: splice) -> return misplaced(at: splice, application: application, what: "\(name) stands for code where a name is written: it names something only when it holds text or a declaration")
+        isNamePlace(splice: splice) -> {
+            pieces.count = 1 & declared(by: { pieces.count = 1 -> pieces.read(at: 0);  held }) != "" -> return Problem?.absent
+            return misplaced(at: splice, application: application, what: "a name is written here, and \(name) stands for code with \(declarations(in: pieces)): one gives the name")
+        }
         for piece in pieces {
             piece = .thing(let thing) -> { graph.ledBy(thing: thing, word: .case) -> { carries(case_: thing) -> return cannotList(application: application, case_: thing) } }
             piece = .made(let hash, let values) -> {
                 let block: graph.held(holder: hash, fact: .block)
+                fact != .line & declared(by: piece) != "" -> continue
                 fact != .line -> {
                     let wrong: notOne(block: block, place: place, list: list & !several, application: application)
                     wrong = .present -> return wrong
@@ -435,6 +443,72 @@ extension Lander {
         lay(at: all, pieces: pieces, within: within, as: Fact.with, application: application, target: target, lives: $lives)
     }
 
+    // The name of the one declaration that a piece is, `x` for
+    // `#graph { let #name: #of }`; "" for a piece that is anything else.
+    function declared {
+        let by: Held
+        by = .made(let hash, let values) -> {
+            graph.word(of: hash) != .hash -> return ""
+            let block: graph.held(holder: hash, fact: .block)
+            state found: -1
+            for line in heldBy(thing: block) {
+                graph.facts.read(at: line) != .line -> continue
+                found >= 0 | !isDeclaration(line: line) -> return ""
+                found: line
+            }
+            found < 0 -> return ""
+            let name: graph.held(holder: found, fact: .name)
+            graph.word(of: name) != .hash & graph.word(of: name) != .dot -> return graph.text(of: name)
+            let splices: quoteOf(block: block, macro_: -1).splices
+            for which in 0..<splices.count { splices.read(at: which) = name -> return nameOf(held: values.read(at: which)) }
+        }
+        return ""
+    }
+
+    function isDeclaration {
+        let line: Int
+        let word: graph.word(of: line)
+        let declares: word.holdsValue() | word = .colon | word = .function | word = .construct | word = .enum
+        return declares & graph.gives.read(at: line) >= 0 | declares & graph.held(holder: line, fact: .name) >= 0 & word != .colon
+    }
+
+    // What `held` is called where a name is written.
+    function nameOf {
+        let held: Held
+        held = .text(let text) -> { isWord(text: text) -> return text }
+        held = .thing(let thing) -> { graph.gives.read(at: thing) >= 0 -> return graph.nameOf(thing: thing) }
+        return declared(by: held)
+    }
+
+    // How many declarations pieces hold, as a message says it.
+    function declarations {
+        let in pieces: Array<Held>
+        state count: 0
+        for piece in pieces {
+            piece = .made(let hash, _) -> {
+                for line in heldBy(thing: graph.held(holder: hash, fact: .block)) {
+                    graph.facts.read(at: line) = .line & isDeclaration(line: line) -> count: count + 1
+                }
+            }
+        }
+        count = 0 -> return "no declaration"
+        count = 1 -> return "one declaration among others"
+        return "\(count) declarations"
+    }
+
+    // A thing of its own that is `name`, written at `at`.
+    function called {
+        let name: String
+        let at: Int
+        let there: graph.things.read(at: at)
+        let made: graph.things.count
+        graph.adds(thing: Thing(token: there.token, from: there.from, until: there.until))
+        graph.gives.append(-1)
+        graph.alike.append(-1)
+        spell(thing: made, text: name, at: there.token, word: Word.name, value: LiteralValue.none)
+        return made
+    }
+
     // A thing of its own that is `thing` as it is written at `at`: its name,
     // or `Way.left` for a case.
     function one {
@@ -466,6 +540,8 @@ extension Lander {
         state all: Array<Int>()
         for piece in pieces {
             piece = .thing(let thing) -> all.append(one(of: thing, at: at))
+            let name: { as = .line -> "";  declared(by: piece) }
+            name != "" -> { all.append(called(name: name, at: at));  continue }
             piece = .made(let hash, let values) -> {
                 let quote: quoteOf(block: graph.held(holder: hash, fact: .block), macro_: -1)
                 ends(block: within, application: application)
