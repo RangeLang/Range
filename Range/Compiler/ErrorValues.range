@@ -261,6 +261,18 @@ extension Errors {
         return -1
     }
 
+    // `g(a: let x)`, where g is a function and no case.
+    function givesBinding {
+        let let_: Int
+        let up: holder(of: let_)
+        let item: { fact(of: let_) = .value & word(of: up) = .colon -> up;  let_ }
+        fact(of: item) != .with | word(of: holder(of: item)) != .openParen -> return
+        let run: graph.called(call: holder(of: item))
+        run < 0 -> return
+        word(of: run) != .function & word(of: run) != .construct -> return
+        say(at: let_, message: "'let \(name(of: let_))' binds a payload field only in a case test")
+    }
+
     // Where a call that makes something is seen: at the line it is the value
     // of, and else at itself.
     function made {

@@ -1,0 +1,78 @@
+// The functions a type has a part of the language done by, against how that
+// calls them (Errors.range):
+//
+//     @iteration function next { let at: Int;  return at }     must return an optional: absent is the end
+//     @insertion function add { let a: Int;  let b: Int }      must take one element
+//     function = { let other: Bad;  return 1 }                 must return Bool
+
+extension Errors {
+    function ofRoles {
+        let type: Int
+        let among: Array<Int>
+        state iteration: -1
+        state insertion: -1
+        for line in among {
+            word(of: line) != .function -> continue
+            graph.applies(declaration: line, name: "iteration") -> iteration: line
+            graph.applies(declaration: line, name: "insertion") -> insertion: line
+            word(of: held(holder: line, fact: .name)) = .equal -> compares(function_: line, type: type)
+        }
+        let yields: { iteration >= 0 -> graph.follow(thing: iteration);  -1 }
+        iteration >= 0 -> {
+            let takes: taking(run: iteration)
+            let given: { takes.lines.count = 1 -> graph.follow(thing: takes.lines.read(at: 0));  -1 }
+            // A position is a number.
+            let counts: given < 0 | isLiteralType(declaration: { given >= 0 -> graph.reaches.read(at: given).thing;  0 })
+            let whole: yields < 0 | graph.isParameter(thing: { yields >= 0 -> graph.reaches.read(at: yields).thing;  0 }) | graph.unwrapped(reach: yields) >= 0
+            !takes.quiet & (takes.lines.count != 1 | !counts | !whole) -> say(at: seenAt(declaration: iteration),
+                message: "@iteration function '\(name(of: iteration))' of '\(name(of: type))' must take one Int position and return an optional, as in function next { let at: Int;  … return Element?.absent }")
+        }
+        insertion < 0 -> return
+        let takes: taking(run: insertion)
+        takes.quiet -> return
+        let element: { yields >= 0 -> graph.unwrapped(reach: yields);  -1 }
+        let given: { takes.lines.count = 1 -> graph.follow(thing: takes.lines.read(at: 0));  -1 }
+        takes.lines.count = 1 -> { element < 0 | given < 0 -> return;  !differs(a: element, b: given) -> return }
+        let said: { element >= 0 -> typeText(reach: element);  "" }
+        let what: { said = "" -> "one element";  "one \(said), the element its @iteration function yields" }
+        say(at: seenAt(declaration: insertion), message: "@insertion function '\(name(of: insertion))' of '\(name(of: type))' must take \(what)")
+    }
+
+    // A literal is of one type where nothing asks for another.
+    function onlyDefault {
+        let type: Int
+        state at: held(holder: type, fact: .applies)
+        at >= 0 {
+            let macro_: { fact(of: at) = .applies -> graph.macroAt(applied: at);  -1 }
+            graph.pattern(macro_: macro_) >= 0 -> {
+                for whole in graph.wholes {
+                    state line: held(holder: whole, fact: .line)
+                    line >= 0 & line != type {
+                        isType(thing: line) & graph.applies(declaration: line, name: "default") -> {
+                            applies(type: line, macro_: macro_) -> {
+                                say(at: at, category: "resolution", message: "literal macro '\(name(of: macro_))' has two defaults: '\(name(of: line))' and '\(name(of: type))' both apply @default")
+                                return
+                            }
+                        }
+                        line: next(of: line)
+                    }
+                    line = type -> return
+                }
+            }
+            at: next(of: at)
+        }
+    }
+
+    // `=` says whether two are the same, in what `true` is a case of.
+    function compares {
+        let function_: Int
+        let type: Int
+        let truth: graph.words.read(at: graph.index.spelling(text: Word.true.value()))
+        let gives: graph.follow(thing: function_)
+        truth < 0 | gives < 0 -> return
+        let thing: graph.reaches.read(at: gives).thing
+        thing = holder(of: truth) | !isType(thing: thing) -> return
+        let found: typeText(reach: gives)
+        found != "" -> say(at: function_, message: "\(name(of: type))'s '=' must return \(name(of: holder(of: truth))); it returns \(found)")
+    }
+}

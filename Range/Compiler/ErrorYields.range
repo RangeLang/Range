@@ -1,0 +1,236 @@
+// What branches, closures and returns give, against each other and against
+// what is asked for (Errors.range):
+//
+//     { flag -> Circle(r: 1);  Loose(s: 2) }        the branches of a block given as a value yield one type; …
+//     { n > 0 -> n;  print(message: "no") }         … 'print' returns no value
+//     xs.count { a, b in a > b }                    this closure takes 2 parameters; (Int) -> Bool takes 1
+//     function loop { let n: Int;  return loop(n: n + 1) }     'loop' has no result to take
+
+extension Errors {
+    // The branches of `block`, which stands where a value does.
+    function branches {
+        let block: Int
+        state first: -1
+        state literal: -1
+        let wanted: within(reach: graph.wanted(at: block))
+        let kept: word(of: holder(of: block)).holdsValue() & fact(of: block) = .value
+        for value in graph.valuesOf(block: block) {
+            let none: { graph.follow(thing: value) < 0 -> givesNothing(value: value);  "" }
+            none != "" -> { say(at: value, message: "a branch of a block given as a value yields a value or diverges; '\(none)' returns no value");  continue }
+            graph.casesName(value: value) >= 0 -> continue
+            // A literal is what is asked for, if it can be, or of the others.
+            let light: graph.isWritten(value: value) | graph.isGiven(value: value)
+            light & wanted < 0 & !kept -> continue
+            let suits: { light & wanted >= 0 -> graph.fitsIn(wanted: wanted, value: value) != 0;  false }
+            let written: light & !suits
+            let one: { suits -> wanted;  written -> graph.plain(value: value);  graph.follow(thing: value) }
+            one < 0 -> continue
+            graph.isNothing(reach: one) -> continue
+            first < 0 -> { first: one;  literal: { written -> value;  -1 };  continue }
+            let apart: {
+                written -> !takes(type: within(reach: first), literal: value)
+                literal >= 0 -> !takes(type: within(reach: one), literal: literal)
+                differs(a: first, b: one) & !shares(a: first, b: one)
+            }
+            !apart -> { !written & literal >= 0 -> { first: one;  literal: -1 };  continue }
+            let found: typeText(reach: one)
+            let said: typeText(reach: first)
+            found != "" & said != "" & found != said -> {
+                say(at: value, message: "the branches of a block given as a value yield one type; this one yields \(found), an earlier one \(said)")
+                return
+            }
+        }
+    }
+
+    // The Int that does for an `Int?`, and else what it is.
+    function within {
+        let reach: Int
+        let inner: { reach >= 0 -> graph.unwrapped(reach: reach);  -1 }
+        inner >= 0 -> return inner
+        return reach
+    }
+
+    // Whether one macro both apply may make them one type, a @shape. The
+    // numbers and texts of the language are not made one.
+    function shares {
+        let a: Int
+        let b: Int
+        let one: graph.reaches.read(at: a).thing
+        let other: graph.reaches.read(at: b).thing
+        lacks(type: one) | lacks(type: other) -> return true
+        isLiteralType(declaration: one) & isLiteralType(declaration: other) -> return false
+        state at: held(holder: one, fact: .applies)
+        at >= 0 {
+            fact(of: at) = .applies -> { appliesBy(declaration: other, spelled: graph.spells(of: graph.applied(at: at))) -> return true }
+            at: next(of: at)
+        }
+        return false
+    }
+
+    // A function whose every return gives what it itself returns gives
+    // nothing anyone could know.
+    function resultless {
+        let function_: Int
+        graph.follow(thing: function_) >= 0 -> return
+        state seen: [function_]
+        !returnsTo(function_: function_, of: function_, seen: $seen) -> return
+        // Of those that return each other the first says it.
+        seen.contains { one in one < function_ } -> return
+        say(at: seenAt(declaration: function_), message: "'\(name(of: function_))' has no result to take: each of its returns reads what '\(name(of: function_))' itself returns")
+    }
+
+    // Whether all that `of` returns is a call of `function_`, or of one that
+    // returns only such calls.
+    function returnsTo {
+        let function_: Int
+        let of: Int
+        binding seen: Array<Int>
+        state values: Array<Int>()
+        graph.gather(block: of, values: $values)
+        values.count = 0 -> return false
+        for value in values {
+            let call: word(of: value) = .openParen & held(holder: value, fact: .of) >= 0
+            let run: { call -> graph.called(call: value);  -1 }
+            word(of: run) != .function -> return false
+            run = function_ -> continue
+            seen.contains { one in one = run } -> return false
+            seen.append(value: run)
+            !returnsTo(function_: function_, of: run, seen: $seen) -> return false
+        }
+        return true
+    }
+
+    // The closure given where `wanted` is asked for.
+    function ofClosure {
+        let closure: Int
+        let wanted: Int
+        let takes: held(holder: closure, fact: .takes)
+        wanted < 0 | takes < 0 -> return
+        let type: graph.reaches.read(at: wanted).thing
+        word(of: type) != .arrow -> return
+        let count: count(of: closure, fact: .takes)
+        let asked: count(of: type, fact: .takes)
+        let said: { count != asked -> closureText(type: type, by: wanted);  "" }
+        said != "" -> {
+            say(at: closure, message: "this closure takes \(count) parameter\({ count = 1 -> "";  "s" }); \(said) takes \(asked)")
+            return
+        }
+        count != asked -> return
+        // It gives a value on every path, if one is asked for.
+        let own: graph.follow(thing: held(holder: type, fact: .gives))
+        let result: graph.seen(one: own, outer: wanted)
+        result < 0 -> return
+        graph.isNothing(reach: result) -> return
+        let line: held(holder: closure, fact: .line)
+        let word: word(of: line)
+        line >= 0 & next(of: line) < 0 & word != .return & word != .arrow & word != .colon -> return
+        state coverage: Coverage(graph: $graph, backs: $backs, nevers: nevers)
+        coverage.going(block: closure, breaking: false, deep: 0) != .on -> return
+        let gives: typeText(reach: result)
+        gives != "" -> say(at: closure, message: "this closure returns \(gives): return a value on every path, or make its body one expression")
+    }
+
+    // `(Int) -> Bool`, as `by` reached it.
+    function closureText {
+        let type: Int
+        let by: Int
+        state inside: ""
+        state at: held(holder: type, fact: .takes)
+        at >= 0 {
+            fact(of: at) != .takes -> break
+            let own: graph.follow(thing: at)
+            let one: typeText(reach: graph.seen(one: own, outer: by))
+            one = "" -> return ""
+            inside: inside + { inside = "" -> "";  ", " } + one
+            at: next(of: at)
+        }
+        let own: graph.follow(thing: held(holder: type, fact: .gives))
+        let gives: typeText(reach: graph.seen(one: own, outer: by))
+        gives = "" -> return ""
+        return "(\(inside)) -> \(gives)"
+    }
+
+    // `@test { … }`, where nothing the macro gives has the block in it, and no
+    // `@main` runs it.
+    function untaken {
+        let block: Int
+        graph.applies(declaration: block, name: "main") -> return
+        state first: -1
+        state at: held(holder: block, fact: .applies)
+        at >= 0 {
+            fact(of: at) = .applies -> {
+                let macro_: graph.macroAt(applied: at)
+                macro_ < 0 -> return
+                asksTarget(in_: macro_) -> return
+                first < 0 -> first: macro_
+            }
+            at: next(of: at)
+        }
+        first >= 0 -> say(at: block, message: "nothing runs this block: @\(name(of: first)) takes nothing from it, and only @main runs a block as it is")
+    }
+
+    // Whether something in a macro asks what it is applied to, `#Block.body`.
+    function asksTarget {
+        let in_: Int
+        word(of: in_) = .hash -> return true
+        state at: graph.things.read(at: in_).first
+        at >= 0 {
+            asksTarget(in_: at) -> return true
+            at: next(of: at)
+        }
+        return false
+    }
+
+    // What the block of @main gives when it returns: the number that the
+    // program exits with, which is what a whole number is on its own. -1
+    // where the line at `from` is not of that block.
+    function exits {
+        let from: Int
+        state around: holder(of: from)
+        around >= 0 & !isWhole(thing: holder(of: around)) {
+            word(of: around) = .function | held(holder: around, fact: .takes) >= 0 -> return -1
+            around: holder(of: around)
+        }
+        around < 0 -> return -1
+        !graph.applies(declaration: around, name: "main") -> return -1
+        !graph.ruled -> graph.readRules()
+        for rule in graph.rules { graph.applies(declaration: rule.type, name: "integer") -> return graph.reach(thing: rule.type, written: -1) }
+        return -1
+    }
+
+    // `o = .present(let x) | p = .present(let x)`: x is one thing after it.
+    function oneBinding {
+        let either: Int
+        state left: Array<Int>()
+        state right: Array<Int>()
+        bound(in_: held(holder: either, fact: .left), to: $left)
+        left.count = 0 -> return
+        bound(in_: held(holder: either, fact: .right), to: $right)
+        for one in left {
+            for other in right {
+                graph.gives.read(at: one) != graph.gives.read(at: other) -> continue
+                let first: graph.follow(thing: one)
+                let second: graph.follow(thing: other)
+                first < 0 | second < 0 -> continue
+                !differs(a: first, b: second) -> continue
+                let said: typeText(reach: first)
+                let found: typeText(reach: second)
+                said != "" & found != "" ->
+                    say(at: held(holder: other, fact: .name), message: "both sides of '|' bind '\(name(of: other))' with one type; the left side binds \(said), this side \(found)")
+            }
+        }
+    }
+
+    // The names that tests in `in_` bind.
+    function bound {
+        let in_: Int
+        binding to: Array<Int>
+        in_ < 0 -> return
+        word(of: in_) = .let & graph.gives.read(at: in_) >= 0 -> { to.append(value: in_);  return }
+        state at: graph.things.read(at: in_).first
+        at >= 0 {
+            word(of: at) != .openBrace -> bound(in_: at, to: $to)
+            at: next(of: at)
+        }
+    }
+}

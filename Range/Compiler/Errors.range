@@ -393,10 +393,16 @@ construct Errors {
             twiceApplied(to: thing)
             word.holdsValue() -> valued(line: thing)
             word = .construct | word = .enum -> type(declaration: thing)
-            word = .function -> { function_(declaration: thing);  returned(function_: thing) }
+            word = .function -> {
+                function_(declaration: thing)
+                returned(function_: thing)
+                resultless(function_: thing)
+            }
             word = .import -> imported(at: thing)
         }
         word = .openBrace -> block(at: thing)
+        word = .openBracket & held(holder: thing, fact: .with) < 0 ->
+            say(at: thing, message: "'[ ]' holds no value to take a type from; an empty collection is made by its type, as in Array<Int>()")
         runs(thing: thing) -> reached(in_: thing)
         word = .equal | word = .unequal -> {
             mixed(test: thing)
@@ -424,6 +430,8 @@ construct Errors {
         let joins: word.binds() >= 0
         word = .not | joins & word != .equal & word != .unequal & word != .upTo -> operator(at: thing)
         joins -> ofOperator(at: thing)
+        word = .or -> oneBinding(either: thing)
+        word = .let -> givesBinding(let_: thing)
         changes(thing: thing)
         lines(of: thing)
     }
@@ -617,6 +625,8 @@ construct Errors {
         sameSignatures(functions: members)
         several(of: declaration, among: members, role: "iteration", law: "a type declares exactly one")
         several(of: declaration, among: members, role: "insertion", law: "a type declares at most one")
+        ofRoles(type: declaration, among: members)
+        graph.applies(declaration: declaration, name: "default") -> onlyDefault(type: declaration)
     }
 
     // Whether a type gives a name once with such a line. Functions of one
@@ -836,6 +846,7 @@ construct Errors {
         isWhole(thing: holder(of: at)) -> {
             held(holder: at, fact: .applies) < 0 -> say(at: at, message: "a top-level block is run by the macro applied to it; none is applied")
             started(block: at)
+            untaken(block: at)
             return
         }
         // `{ a, a in … }`
@@ -866,6 +877,7 @@ construct Errors {
             addLines(holder: in_, to: $all)
             sayHandled(branches: all, coverage: $coverage)
             yields(block: in_, coverage: $coverage)
+            branches(block: in_)
             return
         }
         let breaking: isLooping(thing: in_)
@@ -1007,6 +1019,11 @@ construct Errors {
         let by: Int
         let it: graph.reaches.read(at: by)
         it.inner >= 0 -> {
+            // The Int that Int's own `+` gives is the one it is asked of.
+            let own: graph.reaches.read(at: it.inner)
+            own.written < 0 & own.inner < 0 & it.outer >= 0 -> {
+                graph.reaches.read(at: it.outer).thing = own.thing -> return valueOf(name: name, by: it.outer)
+            }
             let inner: valueOf(name: name, by: it.inner)
             // A name there is filled by what that was reached through.
             let meant: { word(of: inner) = .name -> named(thing: inner);  -1 }

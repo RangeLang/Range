@@ -1,0 +1,298 @@
+// What a T stands for, against what it is limited to and what the values of a
+// call say (Errors.range):
+//
+//     larger(a: true)          'larger' requires T: @integer; Bool does not apply @integer
+//     nothing()                cannot infer type parameter T of 'nothing'; write it, as in nothing<…>(…)
+//     let all: Array           'Array' requires generic Element
+//     pick(a: 1, b: "b")       type parameter T of 'pick' is Int from an earlier argument, but argument 'b' is String
+//
+// What T is, is asked of Filled.range. Nothing is said of a T it does not
+// know.
+
+extension Errors {
+    // Asks what each T of `run` is at `call`, and whether T may be that.
+    function ofLimits {
+        let call: Int
+        let run: Int
+        state taken: held(holder: run, fact: .takes)
+        taken < 0 -> return
+        let written: fills(call: call)
+        state by: -1
+        taken >= 0 {
+            fact(of: taken) != .takes -> return
+            graph.isParameter(thing: taken) -> {
+                !written & word(of: run) = .function -> { untold(call: call, run: run, name: taken) | conflicts(call: call, run: run, name: taken) -> return }
+                let limit: held(holder: taken, fact: .value)
+                limit >= 0 -> {
+                    by < 0 -> by: { word(of: run) = .function -> graph.asking(function_: run, call: call);  graph.follow(thing: call) }
+                    by >= 0 -> limited(name: taken, limit: limit, type: graph.filled(name: taken, by: by), of: run, at: call)
+                }
+            }
+            !graph.isParameter(thing: taken) & word(of: run) = .function -> {
+                let states: held(holder: taken, fact: .value)
+                let open: states >= 0 & { states >= 0 -> statesType(value: states);  false }
+                open & graph.argument(name: taken, of: call) < 0 -> {
+                    let said: "\(name(of: run))' requires generic \(name(of: taken)); write it, as in \(name(of: run))"
+                    sayAt(token: made(call: call), thing: call, category: "type", message: "'\(said)<\(name(of: taken)): …>(…)\(generic(at: call))", types: true)
+                    return
+                }
+            }
+            taken: next(of: taken)
+        }
+    }
+
+    // `T(a)`: what a T is made of is not known.
+    function makesAny {
+        let call: Int
+        let of: held(holder: call, fact: .of)
+        let meant: { word(of: of).isName() -> named(thing: of);  -1 }
+        meant < 0 -> return
+        !graph.isParameter(thing: meant) | held(holder: meant, fact: .value) >= 0 | word(of: meant) = .equal -> return
+        say(at: call, message: "\(name(of: meant)) cannot be constructed: a type parameter stands for any type its constraint admits, and their members differ")
+    }
+
+    function limited {
+        let name: Int
+        let limit: Int
+        let type: Int
+        let of: Int
+        let at: Int
+        type < 0 -> return
+        let thing: graph.reaches.read(at: type).thing
+        thing = name -> return
+        let passed: graph.isParameter(thing: thing)
+        !passed & !isType(thing: thing) -> return
+        let own: { passed -> held(holder: thing, fact: .value);  -1 }
+        passed -> { !alternatives(limit: own).contains { one in admits(limit: limit, known: one) = .leaves } -> return }
+        !passed -> { admits(limit: limit, type: type) != .leaves -> return }
+        let wanted: "'\(name(of: of))' requires \(name(of: name)): \(limitText(limit: limit))"
+        let given: typeText(reach: type)
+        given = "" -> return
+        let why: {
+            passed & own < 0 -> "\(given) has no constraint, so it admits every type"
+            passed -> "\(given): \(limitText(limit: own)) admits types that do not satisfy it"
+            word(of: limit) = .at -> "\(given) does not apply \(limitText(limit: limit))"
+            "\(given) does not satisfy it"
+        }
+        sayAt(token: made(call: at), thing: at, category: "type", message: "\(wanted); \(why)\(generic(at: at))", types: true)
+    }
+
+    // Whether `type` is one that `limit` lets through: `on` where it is,
+    // `leaves` where it is not.
+    function admits {
+        let limit: Int
+        let type: Int
+        let word: word(of: limit)
+        word = .equal -> return admits(limit: held(holder: limit, fact: .left), type: type)
+        word = .and | word = .or -> return joined(word: word,
+            one: admits(limit: held(holder: limit, fact: .left), type: type), other: admits(limit: held(holder: limit, fact: .right), type: type))
+        let thing: graph.reaches.read(at: type).thing
+        word = .at -> {
+            let macro_: graph.macroAt(applied: limit)
+            macro_ < 0 | lacks(type: thing) -> return Going.unsure
+            appliesBy(declaration: thing, spelled: graph.gives.read(at: macro_)) -> return Going.on
+            return Going.leaves
+        }
+        let wanted: graph.follow(thing: limit)
+        wanted < 0 -> return Going.unsure
+        let asked: graph.reaches.read(at: wanted).thing
+        !isType(thing: asked) -> return Going.unsure
+        asked != thing | isApart(a: wanted, b: type) -> return Going.leaves
+        return Going.on
+    }
+
+    function joined {
+        let word: Word
+        let one: Going
+        let other: Going
+        one = other -> return one
+        let sure: { word = .and -> Going.leaves;  Going.on }
+        one = sure | other = sure -> return sure
+        return Going.unsure
+    }
+
+    // The same of a T of which these macros and types are known.
+    function admits {
+        let limit: Int
+        let known: Array<Int>
+        let word: word(of: limit)
+        word = .equal -> return admits(limit: held(holder: limit, fact: .left), known: known)
+        word = .and | word = .or -> return joined(word: word,
+            one: admits(limit: held(holder: limit, fact: .left), known: known), other: admits(limit: held(holder: limit, fact: .right), known: known))
+        state all: Going.leaves
+        for one in known {
+            let macro_: { word(of: one) = .at -> graph.macroAt(applied: one);  -1 }
+            word(of: one) = .at -> {
+                macro_ < 0 -> all: Going.unsure
+                macro_ >= 0 & word = .at -> { graph.spells(of: graph.applied(at: one)) = graph.spells(of: graph.applied(at: limit)) -> return Going.on }
+                continue
+            }
+            let type: graph.follow(thing: one)
+            let so: { type < 0 -> Going.unsure;  admits(limit: limit, type: type) }
+            so = .on -> return Going.on
+            so = .unsure -> all: Going.unsure
+        }
+        return all
+    }
+
+    // What may be known of a T together, by what its own limit says:
+    // `@a & (Int | @b)` is @a and Int, or @a and @b.
+    function alternatives {
+        let limit: Int
+        limit < 0 -> return [Array<Int>()]
+        let word: word(of: limit)
+        word = .equal -> return alternatives(limit: held(holder: limit, fact: .left))
+        word != .and & word != .or -> return [[limit]]
+        let one: alternatives(limit: held(holder: limit, fact: .left))
+        let other: alternatives(limit: held(holder: limit, fact: .right))
+        state all: Array<Array<Int>>()
+        word = .or -> {
+            for each in one { all.append(value: each) }
+            for each in other { all.append(value: each) }
+            return all
+        }
+        for first in one {
+            for second in other {
+                state both: first
+                for each in second { both.append(value: each) }
+                all.append(value: both)
+            }
+        }
+        return all
+    }
+
+    // A function of which no line says what `name` is: only what is asked for
+    // where the call stands can, if that is what it gives.
+    function untold {
+        let call: Int
+        let run: Int
+        let name: Int
+        state line: graph.things.read(at: run).first
+        line >= 0 {
+            fact(of: line) = .line & graph.mentions(name: name, at: line) & isSlot(thing: line) -> return false
+            line: next(of: line)
+        }
+        let gives: held(holder: run, fact: .gives)
+        let kept: word(of: holder(of: call)).holdsValue() & fact(of: call) = .value
+        gives >= 0 & !kept -> { graph.mentions(name: name, at: gives) -> return false }
+        let said: name(of: run)
+        sayAt(token: made(call: call), thing: call, category: "type",
+            message: "cannot infer type parameter \(name(of: name)) of '\(said)'; write it, as in \(said)<…>(…)\(generic(at: call))", types: true)
+        return true
+    }
+
+    // `Array`, where a type is asked for or is called, with nothing between
+    // < > for what it needs there. In its own lines it is itself.
+    function needs {
+        let name: Int
+        let type: Int
+        state taken: held(holder: type, fact: .takes)
+        taken < 0 -> return
+        let around: holder(of: name)
+        let as: fact(of: name)
+        let called: as = .of & word(of: around) = .openParen & fact(of: around) != .applies
+        let stated: as = .value & word(of: around).holdsValue() | as = .fills | as = .gives | as = .takes & word(of: around) = .arrow
+        // `Opt.none` is of the Opt that is asked for there.
+        let through: as = .of & word(of: around) = .dot
+        let wraps: through & held(holder: name, fact: .optional) >= 0
+        through & !wraps & !isUnsaid(dot: around, type: type) -> return
+        !called & !stated & !through -> return
+        taken >= 0 & fact(of: taken) = .takes {
+            let value: held(holder: taken, fact: .value)
+            // One with a value of its own, `<bits: 64>`, is filled.
+            let open: { graph.isParameter(thing: taken) -> word(of: taken) != .equal & word(of: value) != .equal;  value >= 0 & statesType(value: value) }
+            open & graph.argument(name: taken, of: name) < 0 -> break
+            taken: next(of: taken)
+        }
+        taken < 0 -> return
+        fact(of: taken) != .takes -> return
+        state up: around
+        up >= 0 {
+            up = type -> return
+            word(of: up) = .extension -> { extended(extension_: up) = type -> return }
+            up: holder(of: up)
+        }
+        through & !wraps -> {
+            say(at: around, message: "'\(name(of: type))' needs its generic arguments here; the context does not supply them")
+            return
+        }
+        sayAt(token: { called -> made(call: around);  graph.things.read(at: { as = .value -> held(holder: around, fact: .name);  name }).token }, thing: name, category: "type",
+            message: "'\(name(of: type))' requires generic \(name(of: taken))\(generic(at: name))", types: true)
+    }
+
+    // Whether what is asked for where `dot` stands, as a value or called, is
+    // surely no `type`.
+    function isUnsaid {
+        let dot: Int
+        let type: Int
+        let member: named(thing: held(holder: dot, fact: .name))
+        member < 0 -> return false
+        word(of: member) != .case & word(of: member) != .function -> return false
+        let around: holder(of: dot)
+        let value: { fact(of: dot) = .of & word(of: around) = .openParen -> around;  dot }
+        value = dot & word(of: member) = .function -> return false
+        word(of: holder(of: value)).holdsValue() & fact(of: value) = .value -> return true
+        state wanted: graph.wanted(at: value)
+        wanted < 0 -> wanted: { fact(of: value) = .value & word(of: holder(of: value)) = .return -> exits(from: holder(of: value));  -1 }
+        wanted < 0 -> return false
+        let thing: graph.reaches.read(at: wanted).thing
+        return thing != type & isType(thing: thing) & graph.unwrapped(reach: wanted) < 0
+    }
+
+    // Whether two values of `call` say different things of `name`: said at the
+    // second. What is written of literals can be more than one type, so it is
+    // asked last.
+    function conflicts {
+        let call: Int
+        let run: Int
+        let name: Int
+        state first: -1
+        for literals in [false, true] {
+            state item: held(holder: call, fact: .with)
+            item >= 0 {
+                fact(of: item) != .with -> break
+                let line: graph.lineFilled(declaration: run, item: item)
+                let type: { line >= 0 -> held(holder: line, fact: .value);  -1 }
+                let given: valueGiven(item: item)
+                let value: { word(of: given) = .dollar -> held(holder: given, fact: .of);  given }
+                let says: type >= 0 & value >= 0 & held(holder: value, fact: .takes) < 0 & word(of: type) != .arrow
+                    & graph.casesName(value: value) < 0 & literals = (graph.isWritten(value: value) | graph.isGiven(value: value))
+                says & graph.mentions(name: name, at: type) -> {
+                    let one: graph.matched(name: name, type: type, value: value)
+                    let whole: graph.spells(of: type) = graph.gives.read(at: name)
+                    let apart: { first < 0 | one < 0 -> false;  literals -> whole & !takes(type: first, literal: value);  differs(a: first, b: one) }
+                    apart -> {
+                        let said: typeText(reach: first)
+                        let found: typeText(reach: { literals -> one;  graph.follow(thing: value) })
+                        said = "" | found = "" -> return false
+                        say(at: value, message: "type parameter \(name(of: name)) of '\(name(of: run))' is \(said) from an earlier argument, but argument '\(calledName(line: line))' is \(found)")
+                        return true
+                    }
+                    first < 0 -> first: one
+                }
+                item: next(of: item)
+            }
+        }
+        return false
+    }
+
+    // Whether `literal` can be of `type`, which is not known to be another.
+    function takes {
+        let type: Int
+        let literal: Int
+        graph.unwrapped(reach: type) >= 0 -> return false
+        return !isType(thing: graph.reaches.read(at: type).thing) | graph.fitsIn(wanted: type, value: literal) != 0
+    }
+
+    // Whether two are surely two types: what is a macro's, a T or an optional
+    // of the other may still be one.
+    function differs {
+        let a: Int
+        let b: Int
+        let one: graph.reaches.read(at: a).thing
+        let other: graph.reaches.read(at: b).thing
+        !isType(thing: one) | !isType(thing: other) -> return false
+        graph.unwrapped(reach: a) >= 0 | graph.unwrapped(reach: b) >= 0 -> return false
+        return one != other | isApart(a: a, b: b)
+    }
+}

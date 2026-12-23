@@ -12,10 +12,14 @@ extension Errors {
     function givenTo {
         let call: Int
         word(of: call) = .at -> return
+        makesAny(call: call)
         let run: graph.called(call: call)
         run < 0 -> { undecided(call: call);  return }
         let word: word(of: run)
-        word = .function | word = .construct -> { isWellGiven(call: call, run: run) -> return }
+        word = .function | word = .construct -> {
+            ofLimits(call: call, run: run)
+            isWellGiven(call: call, run: run) -> return
+        }
         word = .function -> { slotsOf(call: call, run: run);  return }
         word = .construct -> { inputsOf(call: call, type: run);  return }
         word = .case -> { fieldsOf(call: call, case_: run);  return }
@@ -209,8 +213,6 @@ extension Errors {
     function generics {
         let call: Int
         let run: Int
-        let of: held(holder: call, fact: .of)
-        let name: { word(of: of) = .dot -> held(holder: of, fact: .name);  of }
         // One with a fixed limit, `n: 3`, is filled by its name alone.
         state types: 0
         state names: false
@@ -222,7 +224,7 @@ extension Errors {
             taken: next(of: taken)
         }
         !names -> return
-        state at: held(holder: name, fact: .fills)
+        state at: firstFilled(call: call)
         state place: 0
         at >= 0 {
             fact(of: at) != .fills -> return

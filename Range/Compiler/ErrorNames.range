@@ -213,6 +213,7 @@ extension Errors {
         let name: Int
         let type: Int
         isLimit(thing: name) -> return
+        needs(name: name, type: type)
         let as: fact(of: name)
         let around: holder(of: name)
         let word: word(of: around)

@@ -29,7 +29,7 @@ import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-SAME = 466
+SAME = 508
 
 # What C alone refuses, and why Range does not.
 ALONE = {
@@ -273,6 +273,50 @@ if range_ != [("9:32", "argument 'of' of 'size' requires V<n: 3>; found V<n: 5>"
               ("10:41", "argument 'other' of 'same' requires V<n: 5>; found V<n: 4>"),
               ("12:22", "argument 'of' of 'first' requires Array<Element: %s>; found Array<Element: %s>" % (int_ % 64, int_ % 8))]:
     wrong.append("of types that differ between their < >, Range says %s" % range_)
+# What a T stands for, a list, a branch and what @main gives, against what is
+# asked for there: the lines that are right say nothing.
+limits = work.name + "/limits.range"
+with open(limits, "w") as program:
+    program.write("""construct Box<T> { let of: T;  function size { return 1 } }
+construct Two { let f: Float;  let o: Int? }
+function id<T> { let v: T;  return v }
+function pick<T> { let a: T;  let b: T;  return a }
+function none<T> { return T?.absent }
+function clear { binding value: Int?;  value: Int?.absent }
+@main {
+    let small: Int<bits: 8>(3)
+    state count: 1
+    let on: count > 0
+    let right: pick(a: 1, b: small)
+    let fits: Two(f: { on -> 1.5;  2.5 }, o: { on -> 1;  Int?.absent })
+    let twice: small + small + 1
+    let wide: (small + small) + count
+    let mixed: pick(a: small, b: true)
+    let written: id<Bool>(v: count)
+    let nothing: none()
+    let box: Box(of: 1)
+    let sized: Box.size()
+    let branch: { on -> small;  2.5 }
+    let list: []
+    clear(value: $count)
+    for at in 0.0..<count { }
+    on -> return "a"
+    return 0
+}
+""")
+range_ = [(error[0].split(".range:")[1], error[2]) for error in errors(run([compiler, "--means"] + language + [limits])[1])]
+if range_ != [("14:31", "operator '+' requires matching types; found %s and %s" % (int_ % 8, int_ % 64)),
+              ("15:34", "type parameter T of 'pick' is %s from an earlier argument, but argument 'b' is Bool" % (int_ % 8)),
+              ("16:30", "type parameter T of 'id' is Bool from an earlier argument, but argument 'v' is %s" % (int_ % 64)),
+              ("17:5", "cannot infer type parameter T of 'none'; write it, as in none<…>(…)"),
+              ("18:5", "'Box' requires generic T"),
+              ("19:19", "'Box' needs its generic arguments here; the context does not supply them"),
+              ("20:33", "the branches of a block given as a value yield one type; this one yields Float<bits: 64>, an earlier one %s" % (int_ % 8)),
+              ("21:15", "'[ ]' holds no value to take a type from; an empty collection is made by its type, as in Array<Int>()"),
+              ("22:18", "argument 'value' of 'clear' requires Optional<Wrapped: %s>; found %s" % (int_ % 64, int_ % 64)),
+              ("23:15", "input 'lower' of Interval requires %s; found Float<bits: 64>" % (int_ % 64)),
+              ("24:18", "return requires %s; found String" % (int_ % 64))]:
+    wrong.append("of what a T stands for and what is asked for, Range says %s" % range_)
 counts = collections.Counter(kind for _, kind, _ in given)
 for name, kind, why in given:
     if kind == listed:

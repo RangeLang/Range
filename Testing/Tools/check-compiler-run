@@ -163,7 +163,7 @@ stops 134 '45: calls go too deep: 666666 are open' 'function down { let n: Int; 
 stops 134 "40: result of '+' does not fit Int<bits: 64, signed: true>" '@main { let n: 9223372036854775807;  n + 1 > 0 -> return 1;  return 2 }'
 stops 134 "40: result of '*' does not fit Int<bits: 64, signed: true>" '@main { let n: 9223372036854775807;  n * -2 > 0 -> return 1;  return 2 }'
 stops 134 "29: division by zero in '/'" '@main { let n: 0;  return 1 / n }'
-stops 134 '35: byte index is outside the bytes' '@main { let t: "a";  return t.byte(at: 1) = 0 }'
+stops 134 '28: byte index is outside the bytes' '@main { let t: "a";  t.byte(at: 1) = 0 -> return 1;  return 2 }'
 stops 134 '35: no element at 1: count is 1' '@main { let t: [1];  return t.read(at: 1) }'
 stops 134 "32: resize to a negative slot count" '@main { state t: [1];  t.resize(to: -1);  return 2 }'
 stops 134 '9: no 3' '@main { diagnostic(message: "no \(3)");  return 2 }'
