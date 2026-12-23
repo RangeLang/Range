@@ -133,43 +133,14 @@ RangeNode *rangeNodeRHS(RangeNode *node)
     return NULL;
 }
 
-typedef struct {
-    RangeArena *arena;
-    const char *field;
-    RangeNode items;
-} Projection;
-
-// A projection borrows syntax and appends links into the caller's arena.
-// The request stays on the stack, so projections can nest.
+/* What Range asks of a node written. */
 RangeNode *compilerSyntaxChild(RangeNode *node, long at)
 {
-    switch (at) {
-        case -5: return node->generics;
-        case -4: return node->a;
-        case -3: return node->b;
-        case -2: return node->c;
-        case -1: return node->rhsReference;
-        default: return (size_t)at < node->itemCount ? node->items[at] : NULL;
-    }
+    return at == -5 ? node->generics : at == -4 ? node->a : (size_t)at < node->itemCount ? node->items[at] : NULL;
 }
-void compilerKeepSyntax(Projection *result, RangeNode *node)
-{
-    rangeNodeAppend(result->arena,&result->items,node);
-}
-
-_Static_assert(RangeGraphUnsupported == 0 && RangeGraphLink == 1 && RangeGraphBytes == 2, "Reflection.range storage");
-long projectSyntax(Projection *result, RangeNode *node, long count, RangeNode *excluding);
-const char *compilerProjectionField(Projection *result) { return result->field; }
 const char *compilerSyntaxKind(RangeNode *node) { return rangeNodeKindName(node->kind); }
 const char *compilerSyntaxName(RangeNode *node) { return node->name ? node->name : ""; }
-long compilerSyntaxRead(RangeNode *node) { return node->integer == RangeNameRead && node->name; }
-RangeNode *compilerSyntaxEmitter(RangeNode *node) { return node->emittedBy; }
 long compilerSyntaxCount(RangeNode *node) { return (long)node->itemCount; }
-
-static RangeGraphValue graphLink(RangeNode *node)
-{
-    return (RangeGraphValue){.count=node != NULL,.storage=RangeGraphLink,.node=node};
-}
 
 /* What a call writes before the value of an input: `to` for `let to place:
  * String`, its name where that is both, and NULL for one that hides its
@@ -178,114 +149,6 @@ int hidesLabel(const RangeNode *input) { return input->label && !strcmp(input->l
 const char *inputLabel(const RangeNode *input)
 {
     return hidesLabel(input) ? NULL : input->label ? input->label : input->name;
-}
-
-static RangeGraphValue graphBytes(const char *text)
-{
-    return (RangeGraphValue){.count=text != NULL,.storage=RangeGraphBytes,.text=text};
-}
-
-static RangeGraphValue graphBit(int bit)
-{
-    return (RangeGraphValue){.count=1,.storage=RangeGraphBit,.boolean=!!bit};
-}
-
-static RangeGraphValue graphList(RangeNode *list)
-{
-    return (RangeGraphValue){.collection=1,.storage=RangeGraphLink,
-        .nodes=list ? list->items : NULL,.count=list ? list->itemCount : 0};
-}
-
-static RangeGraphValue projected(RangeArena *arena, RangeNode *node, const char *name, const RangeMacroApplication *law)
-{
-    size_t count = law && law->items < node->itemCount ? law->items : node->itemCount;
-    RangeNode *excluding = law ? law->attribute : NULL;
-    Projection result = {.arena=arena,.field=name};
-    long storage = projectSyntax(&result,node,(long)count,excluding);
-    if (!storage) return (RangeGraphValue){0};
-    RangeGraphValue value = graphList(&result.items);
-    value.storage = storage;
-    return value;
-}
-
-RangeGraphValue rangeGraphStoredField(RangeArena *arena, RangeNode *node, const char *name)
-{
-    return rangeGraphFieldAt(arena,node,name,NULL);
-}
-
-/* Storage adapters expose existing relationships; the grammar decides which are legal. */
-RangeGraphValue rangeGraphFieldAt(RangeArena *arena, RangeNode *node, const char *name, const RangeMacroApplication *law)
-{
-    // A top-level block is a Block: its fields are its body's.
-    if (node->kind == RangeNodeMain && node->a) node = node->a;
-    if (node->kind == RangeNodeBlock && !strcmp(name,"fileStem")) {
-        if (!arena) return graphBytes("");
-        const char *slash = strrchr(node->path,'/');
-        const char *file = slash ? slash + 1 : node->path;
-        const char *dot = strrchr(file,'.');
-        return graphBytes(rangeArenaIntern(arena,file,dot ? (size_t)(dot - file) : strlen(file)));
-    }
-    if (!strcmp(name,"body") && node->kind == RangeNodeMacro)
-        return graphLink(node->a);
-    if (!strcmp(name,"parameters") && node->kind == RangeNodeMacro)
-        return graphList(node);
-    if (!strcmp(name,"value") && node->kind == RangeNodeReturn)
-        return graphLink(node->a);
-    if (node->kind == RangeNodeFunction) {
-        // receiver, output, and a parameter's type are declarations: the
-        // construct or enum that owns the method, or that the written type
-        // names. They are absent when the type names a type parameter or
-        // nothing declared.
-        if (!strcmp(name,"receiver")) return graphLink(node->owner);
-        if (!strcmp(name,"output")) return graphLink(node->b ? node->b->resolvedDeclaration : NULL);
-        if (!strcmp(name,"body")) return graphLink(node->a);
-        if (!strcmp(name,"parameters")) return graphList(node);
-    }
-    if (!strcmp(name,"type") && node->kind == RangeNodeParameter)
-        return graphLink(node->b ? node->b->resolvedDeclaration : NULL);
-    // Reflect syntax without evaluating the initializer. Even empty () is
-    // an application; a bare type (which may have a rhsReference) isn't.
-    if (rangeNodeDeclaresValue(node->kind)) {
-        if (!strcmp(name,"hasInitializer")) return graphBit(node->a || node->itemCount || (node->flags & RangeFlagApplication));
-        if (!strcmp(name,"isOptional")) return graphBit(node->flags & RangeFlagOptional);
-    }
-    // A member's type is the name its written type gives, generic arguments
-    // and `?` aside: "Spacing" for `let spacing: Spacing(gap: 12)`, "@view"
-    // for `let body: @view`; absent when none is written, as in `let x: 1`.
-    if (!strcmp(name,"type") && rangeNodeDeclaresValue(node->kind)) {
-        if (!node->typeName) return graphBytes(NULL);
-        const char *text = node->typeName;
-        if (node->flags & RangeFlagMacroType) {
-            size_t length = strlen(node->typeName);
-            char *written = rangeArenaAllocate(arena,length + 2);
-            written[0] = '@'; memcpy(written + 1,node->typeName,length + 1);
-            text = written;
-        }
-        return graphBytes(text);
-    }
-    if (!strcmp(name,"environment") && rangeNodeDeclaresValue(node->kind)) return graphBytes(node->environment);
-    if (!strcmp(name,"provided") && rangeNodeDeclaresValue(node->kind)) return graphBytes(node->provided);
-    if (!strcmp(name,"label") && rangeNodeDeclaresValue(node->kind)) return graphBytes(inputLabel(node));
-    if (!strcmp(name,"name") && node->kind != RangeNodeBlock && node->kind != RangeNodeReturn)
-        return graphBytes(node->name);
-    if (!strcmp(name,"target") && node->kind == RangeNodeMacro)
-        return graphLink(node->b && node->b->resolvedDeclaration ? node->b->resolvedDeclaration : node->b);
-    if (!strcmp(name,"value") && rangeNodeDeclaresValue(node->kind)) {
-        RangeNode *rhs = rangeNodeRHS(node);
-        if (!rhs && node->source && node->rhsEnd > node->rhsStart)
-            return graphBytes(rangeArenaIntern(arena,node->source + node->rhsStart,node->rhsEnd - node->rhsStart));
-        return graphLink(rhs);
-    }
-    if (!strcmp(name,"generics") && (node->kind == RangeNodeConstruct || node->kind == RangeNodeMacro || node->kind == RangeNodeFunction))
-        return graphList(node->generics);
-    if (!strcmp(name,"macros") && (node->kind == RangeNodeConstruct || node->kind == RangeNodeMacro
-        || node->kind == RangeNodeFunction || node->kind == RangeNodeEnum)) {
-        // The applications a declaration writes, copied: a merge may add more.
-        RangeNode result = {0};
-        for (size_t i = 0; node->c && i < node->c->itemCount; ++i) rangeNodeAppend(arena,&result,node->c->items[i]);
-        return graphList(&result);
-    }
-    return projected(arena,node,name,law && law->target == node && law->specialization ? law : NULL);
 }
 
 /* The node kinds are the bridge to the grammar, not a second
@@ -315,26 +178,14 @@ RangeNode *rangeGraphShape(const RangeArena *arena, RangeNodeKind kind)
     return arena->shapeByKind[kind];
 }
 
-/* An empty node distinguishes an unsupported read from a supported read
- * that returned no value. No source or child storage is traversed. */
-RangeGraphValue rangeGraphAdapter(const RangeNode *shape, const char *name)
-{
-    RangeNode probe = {.kind=(RangeNodeKind)shape->integer,.name=""};
-    return rangeGraphStoredField(NULL,&probe,name);
-}
-
-/* Negative means not exposed. With no grammar loaded, structural tools
- * can still inspect the nodes, but have no Range element types. */
+/* What a field of Grammar's is, `members` of Construct: its flags, or -1
+ * where the grammar declares none of that name. */
 int rangeGraphFieldFlags(const RangeNode *shape, const char *name)
 {
     if (!shape) return -1;
-    if (shape->resolvedDeclaration) {
-        RangeNode *field = namedItem(shape,name);
-        return field ? field->flags : -1;
-    }
-    RangeGraphValue raw = rangeGraphAdapter(shape,name);
-    if (!raw.storage) return -1;
-    return raw.collection ? RangeFlagMany : raw.count ? 0 : RangeFlagOptional;
+    if (!shape->resolvedDeclaration) return 0; /* no grammar is loaded to say */
+    RangeNode *field = namedItem(shape,name);
+    return field ? field->flags : -1;
 }
 
 /* FNV-1a over what a node's author wrote: its kind, written flags, values,

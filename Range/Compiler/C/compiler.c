@@ -134,8 +134,8 @@ long compilerMatch(const char *name, const char *input)
     return 0;
 }
 
-/* Applies the macros and types what was read, and gives how many errors there
- * are. */
+/* Types what was read, what macros gave among it, and gives how many errors
+ * there are. */
 long compilerCheck(long landed)
 {
     RangeArena *arena = &compilation.arena;
@@ -153,13 +153,12 @@ long compilerCheck(long landed)
     report->written = 1;
     diagnoseDuplicates(report);
     int twice = report->errors != 0;
-    // Constructs a @specializes macro shapes are copied per written value first.
-    if (!twice) shapeDeclarations(arena,units,unitCount,landed);
+    if (!twice) shapeDeclarations(arena,units,unitCount);
     int resolved = !twice && unitCount && resolveGraphApplications(arena,units,unitCount,error,sizeof(error));
     if (unitCount && !resolved && !twice) sourceDiagnostic(report,NULL,0,"resolution","%s",error);
-    // Build the graph, apply macros and merge their output, then resolve names.
+    // Type what macros say, then resolve names.
     report->written = !resolved;
-    Typer *typer = resolved ? diagnoseMacroApplications(report,landed) : NULL;
+    Typer *typer = resolved ? diagnoseMacroApplications(report) : NULL;
     // A macro did not come to its end: what is wrong with a body is said, and no more.
     if (typer && landed == 2) return (long)report->errors;
     for (size_t u = 0; !twice && u < unitCount; ++u) diagnoseSourceNode(report,NULL,units[u],0);

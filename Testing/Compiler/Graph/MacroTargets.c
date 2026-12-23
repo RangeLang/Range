@@ -1,6 +1,14 @@
-/* Target identity selects the declaration and supplies every #field lookup. */
+/* Target identity selects the declaration. */
 #include "../WholeCompiler.c"
 #include <assert.h>
+
+#define GRAMMAR \
+    "construct Construct { let name: String; let members: Array<Member>; " \
+    "let generics: Array<Generic>; let macros: Array<Macro> }; " \
+    "construct Function { let name: String; let parameters: Array<Parameter>; " \
+    "let output: Construct?; let body: Block? }; " \
+    "construct Enum { let name: String; let cases: Array<EnumCase>; let macros: Array<Macro> }; " \
+    "construct Macro { let name: String; let target: Construct?; let body: Block? }"
 
 static RangeNode *parse(RangeArena *arena, const char *path, const char *source)
 {
@@ -32,9 +40,9 @@ static RangeMacroApplication *application(RangeNode *target, RangeNode *macro)
 static void reject(const char *source, const char *expected)
 {
     RangeArena arena; rangeArenaInit(&arena); rangeGraphInitTypes(&arena);
-    RangeNode *unit = parse(&arena,"Rejected.range",source);
+    RangeNode *units[] = {parse(&arena,"Rejected.range",source),parse(&arena,RANGE_LANGUAGE_DIR "/Grammar/Nodes.range",GRAMMAR)};
     char error[512];
-    int ok = resolveGraphApplications(&arena,&unit,1,error,sizeof(error));
+    int ok = resolveGraphApplications(&arena,units,2,error,sizeof(error));
     if (ok || !strstr(error,expected)) fprintf(stderr,"expected %s; got %s\n",expected,error);
     assert(!ok && strstr(error,expected) && strstr(error,"Rejected.range:"));
     rangeArenaDestroy(&arena);
@@ -62,47 +70,20 @@ int main(void)
         "@inspect enum Choice { case alpha; case beta }; "
         "@inspect macro recipe: Construct { let original: #Construct.members; "
         "#graph { construct Deferred {} } }");
-    RangeNode *grammar = parse(&arena,RANGE_LANGUAGE_DIR "/Grammar/Nodes.range",
-        "construct Construct { let name: String; let members: Array<Member>; "
-        "let generics: Array<Generic>; let macros: Array<Macro> }; "
-        "construct Function { let name: String; let parameters: Array<Parameter>; "
-        "let output: Construct?; let body: Block? }; "
-        "construct Enum { let name: String; let cases: Array<EnumCase>; let macros: Array<Macro> }; "
-        "construct Macro { let name: String; let target: Construct?; let body: Block? }");
+    RangeNode *grammar = parse(&arena,RANGE_LANGUAGE_DIR "/Grammar/Nodes.range",GRAMMAR);
     RangeNode *units[] = {targets,macros,grammar};
     RangeNode *first = targets->items[0], *second = targets->items[1];
     RangeNode *function = targets->items[2], *enumeration = targets->items[3], *recipe = targets->items[4];
     // Also prove the bootstrap shapes work before language grammar identities load.
     for (size_t count = 2; count <= 3; ++count) {
         resolve(&arena,units,count);
-        RangeMacroApplication *a = application(first,macros->items[0]);
-        RangeMacroApplication *b = application(second,macros->items[0]);
-        assert(a != b);
-        assert(same(rangeGraphStoredField(&arena,first,"name").text,"First") && same(rangeGraphStoredField(&arena,second,"name").text,"Second"));
-        assert(rangeGraphStoredField(&arena,first,"members").nodes[0] == first->items[0]);
-        assert(rangeGraphStoredField(&arena,second,"members").nodes[0] == second->items[0]);
-        assert(rangeGraphStoredField(&arena,first,"generics").nodes[0] == first->generics->items[0]);
-        assert(rangeGraphStoredField(&arena,first,"macros").nodes[0] == first->c->items[0]);
+        assert(application(first,macros->items[0]) != application(second,macros->items[0]));
         application(function,macros->items[1]);
-        assert(rangeGraphStoredField(&arena,function,"parameters").nodes[0] == function->items[0]);
-        // A function with a body writes no result type: it gives what its
-        // returns give, which macro time, before typing, does not see.
-        assert(!rangeGraphPresent(rangeGraphStoredField(&arena,function,"output")));
-        assert(rangeGraphStoredField(&arena,function,"body").node == function->a);
         application(first->items[1],macros->items[1]);
         application(enumeration,macros->items[2]);
-        assert(rangeGraphStoredField(&arena,enumeration,"cases").nodes[0] == enumeration->items[0]);
         application(recipe,macros->items[3]);
-        assert(rangeGraphStoredField(&arena,recipe,"target").node == graphTypeIdentity(first));
-        assert(rangeGraphStoredField(&arena,recipe,"body").node == recipe->a);
-        RangeGraphValue original = rangeGraphStoredField(&arena,recipe->a,"members"), expansions = rangeGraphStoredField(&arena,recipe->a,"graph");
-        assert(original.nodes[0] == recipe->a->items[0]);
-        assert(expansions.count == 1);
         assert(recipe->a->items[1]->kind == RangeNodeExpressionStatement);
-        assert(expansions.nodes[0] == recipe->a->items[1]->a);
         assert(recipe->a->source == targets->source);
-        assert(original.nodes[0]->source == targets->source);
-        assert(expansions.nodes[0]->source == targets->source);
     }
     RangeNode *reordered[] = {grammar,macros,targets};
     RangeNode *swap = macros->items[0]; macros->items[0] = macros->items[2]; macros->items[2] = swap;
@@ -144,6 +125,6 @@ int main(void)
     char error[512]; int matched = 0;
     assert(matchLiteralRule(&arena,&literal,1,"digits","42",&matched,error,sizeof(error)) && matched);
     rangeArenaDestroy(&arena);
-    puts("macro targets: identities, field adapters, overloads, isolation, rejections=pass");
+    puts("macro targets: identities, overloads, isolation, rejections=pass");
     return 0;
 }

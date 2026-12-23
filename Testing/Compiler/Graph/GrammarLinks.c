@@ -84,8 +84,6 @@ int main(void)
     assert(!units[1]->items[3]->a->items[0]->a);
     assert(units[0]->items[4]->b->resolvedDeclaration == construct);
     assert(box->c->items[0]->macroApplication->target == box);
-    assert(rangeGraphStoredField(&arena,box,"members").nodes[0] == box->items[0]);
-    assert(rangeGraphStoredField(&arena,start->a->items[1],"value").node == start->a->items[1]->a);
     // Re-resolution must not confuse Core and project names.
     assert(resolveGraphApplications(&arena,units,2,error,sizeof(error)));
     assert(start->a->items[1]->grammarDefinition == returns);
@@ -110,11 +108,6 @@ int main(void)
 
     reject("construct Return {}; construct Return {}","ambiguous language grammar construct");
     reject("construct Return { let value: Any?; let value: Any? }","duplicate language grammar field");
-    reject("construct Return { let extra: Any? }","no C field adapter");
-    reject("construct Return { let value: Expression }; function empty { return }",
-           "@type Return requires field 'value'");
-    reject("construct Construct { let members: Let }",
-           "field 'members' requires a collection with one element type");
     reject("construct Construct { let name: String }; macro probe: Construct { let x: #Construct.members }",
            "field 'members' is not declared by @type Construct");
     // Structural syntax stays in C; old @syntax annotations fail explicitly.
@@ -123,6 +116,6 @@ int main(void)
     assert(!compilerParseText(&rejected,"Deferred.range",template,strlen(template),error,sizeof(error)));
     assert(strstr(error,"@syntax is deferred"));
     rangeArenaDestroy(&rejected);
-    puts("grammar: identities without syntax macros, reflection, bare members, arrays, source isolation=pass");
+    puts("grammar: identities without syntax macros, bare members, arrays, source isolation=pass");
     return 0;
 }

@@ -4645,7 +4645,7 @@ static RangeNode *nativeInterpolation(Native *native, RangeNode *expr, RangeNode
         const char *piece = part && (part->flags & RangeFlagLiteral) ? part->name : NULL;
         size_t size = piece ? (size_t)part->integer : 0;
         RangeValue written;
-        if (part && !piece && nativeKnown(native,part->a,&written) && evalWrite(&eval,written,part->a,&piece,&size) != EvalNormal) piece = NULL;
+        if (part && !piece && nativeKnown(native,part->a,&written) && evalWrite(&eval,written,&piece,&size) != EvalNormal) piece = NULL;
         if (piece) {
             while (length + size > capacity) if (!(known = realloc(known,capacity *= 2))) abort();
             memcpy(known + length,piece,size);
@@ -5214,7 +5214,7 @@ static void nativeWriteMessage(Native *native, int fd, const char *prefix, Range
         const char *piece = !i ? prefix : i > parts ? "\n" : part && (part->flags & RangeFlagLiteral) ? part->name : NULL;
         size_t size = piece ? (part ? (size_t)part->integer : strlen(piece)) : 0;
         RangeValue written;
-        if (!piece && nativeKnown(native,value,&written) && evalWrite(&eval,written,value,&piece,&size) != EvalNormal) piece = NULL;
+        if (!piece && nativeKnown(native,value,&written) && evalWrite(&eval,written,&piece,&size) != EvalNormal) piece = NULL;
         pieces[i].piece = piece;
         pieces[i].size = size;
         if (piece || !(pieces[i].type = nativeExpression(native,value))) continue;
@@ -6638,7 +6638,6 @@ int emitNative(SourceReport *report, Typer *typer, const char *path, int asWritt
     }
     nativeThreadBranches(&native);
     nativeTraps(&native);
-    drainLaws(typer); /* the specializations and instances code generation met */
     int written = 0;
     if (!native.failed && object) {
         // An object: the entry block is C's main, and every top-level

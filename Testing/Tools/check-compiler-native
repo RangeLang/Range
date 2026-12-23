@@ -516,7 +516,6 @@ run long-last-trap 134 "long-last-trap.range:3007:26: no element at 10: count is
 [[ "$(cat "$work_root/stdout")" == "late text 568937" ]] || fail "long function printed before its last trap: $(cat "$work_root/stdout")"
 run partitioned-model 42 "" Range/{Core,Gpu} Testing/Compiler/Native/PartitionedModel.range
 [[ "$(cat "$work_root/stdout")" == "count 306" ]] || fail "partitioned model printed: $(cat "$work_root/stdout")"
-run relationship 42 "" Range/Compiler/Relationship.range Testing/Compiler/Native/Relationship.range
 run reflection 42 "" Testing/Compiler/Native/Reflection.range
 # filter returns an Array of what its predicate's true result narrows the
 # element to: Apples out of their @fruit, Strings out of their String?.
@@ -1775,8 +1774,8 @@ reject iteration-signature "@iteration function 'next' of 'Bad' must take one In
 reject iteration-not-method "@iteration function 'next' must be a method of the type it iterates" \
     '@iteration function next { let at: Int;  return Int?.absent }
 @main { return 0 }'
-# Range builds reflection lists through the one @insertion function a collection
-# declares; the law is checked in C like @iteration's.
+# A collection declares one @insertion function at most; the law is checked in
+# C like @iteration's.
 reject two-insertions "construct 'Twice' declares 2 @insertion functions; a type declares at most one" \
     'construct Twice {
     @insertion function add { let value: Int;  return }

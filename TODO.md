@@ -121,6 +121,8 @@ before that date is in git history.
 - What an enum says of its cases: `Way.cases`, `way.name` and `way.value`,
   for `enum Way { case west = "w", … }`, in place of the `value()` that C
   makes and the `every()` a macro writes. Proposed by Claude, not answered.
+  Until then `namesList` (Marks.range) finds the type of a list of names by
+  the text "Array".
 - How UI is written: a discussion of its own, says George (2026-12-22). Until
   then View and the app change only where the language does.
 - `&`, `|`, `!` and `^` on integers beside the named bit functions. On a
@@ -179,11 +181,8 @@ Refused, and should work:
   (`rangeGraphNamed` in graph.c) and a macro's applications are read from the
   macro (`rangeGraphApplying`). `sourceLookup` (typing) and `namedDeclaration`
   (resolution) still walk the enclosing scopes each in its own way, with
-  their own words for undeclared and ambiguous. Macro execution
-  (`applyRounds` in macros.c) walks every target each round to find the
-  applications not yet run; reading the applications instead has to keep the
-  order it runs them in. "Which argument fills which parameter"
-  (`callInputs`) is worked out again at 11 places.
+  their own words for undeclared and ambiguous. "Which argument fills which
+  parameter" (`callInputs`) is worked out again at 11 places.
 - The app's code was 72 MB and is 8 MB (2026-12-21): a copy, a retain and a
   zeroing were each written out in full where they stood, as long as the
   value, and a `@view` value is 2.3 KB. A value of 128 bytes or more is now
@@ -222,7 +221,9 @@ Refused, and should work:
 - Calls with more than 8 arguments in some call forms (a plain call of 9
   Ints works; which form fails is not found).
 - One branch or statement over 1 MB of code.
-- Not run at macro time: passing a state to a binding.
+- Not run at macro time: passing a state to a binding, and `.value` of a line
+  that holds a calculation, `let payload: 3 + 4`, which is refused with "not
+  run yet: what 'payload' holds".
 
 Messages:
 - A trap known before run (`15 / zero`) is reported only at run.
@@ -330,9 +331,13 @@ of date; which is George's to say.
   there is no line it could mean.
 - What macros give lands in the graph, and the runner runs their bodies
   (`landMacros`). A compile takes it from there, says what `Errors.range` finds
-  wrong with the program, and has C type only one where nothing is. C still
-  types the bodies of macros, which says why one does not run. Next: Range says
-  what is wrong with a body, and C's typing of bodies goes.
+  wrong with the program, and has C type only one where nothing is. C runs no
+  macro, but still types the bodies of macros, which says why one does not
+  run. Next: Range says what is wrong with a body, and C's typing of bodies
+  goes (macros.c, shapes.c, and `validateTargetReferences` in resolution.c).
+- evaluator.c is left only to work out what is known before a program runs, so
+  that `let a: 2 + 3` is a 5 in it. `--as-written` compiles without it, but
+  for generic values, cases and the names of an enum (`nativeLeaf`).
 - `Errors.range` says what is wrong with a program, asked of the graph before
   it runs (`--now`, `--means`), in C's words. Of the programs a compile
   refuses, `check-compiler-errors` counts how many Range does; next are

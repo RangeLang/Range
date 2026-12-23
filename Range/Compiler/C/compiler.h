@@ -25,7 +25,7 @@ typedef struct {
 
 typedef struct Typer Typer;
 
-/* Resolution context, in which macro applications also run. */
+/* Resolution context. */
 typedef struct {
     RangeArena *arena;
     RangeNode **units;
@@ -33,12 +33,8 @@ typedef struct {
     char *error;
     size_t errorSize;
     jmp_buf failure;
-    RangeNode *emitted; /* declarations emitted by the running application */
-    int landed;         /* Range ran the macros that write a #graph, and the units hold what they gave */
-    RangeNode *unit;    /* unit holding the running application's target */
-    struct SourceReport *report; /* where warning(message:) reports, when compiling */
-    Typer *typer; /* alive from before the first application to the end of type checking */
-    size_t checked; /* applications run */
+    struct SourceReport *report;
+    Typer *typer;
 } Resolver;
 
 /* Compilation reports independent source gaps before attempting dependent work.
@@ -71,24 +67,12 @@ typedef struct SourceScope {
     int meta; /* inside a macro body: code that runs at macro time */
 } SourceScope;
 
-/* A law run on a literal depends only on the specialization and the
- * literal's value, so its outcome is kept under exactly those inputs. */
-typedef struct {
-    RangeNode *type;
-    RangeNodeKind kind;
-    long long integer;
-    const char *text;
-    const char **failures;
-    size_t failureCount;
-} LawResult;
-
 struct Typer {
     SourceReport *report;
-    Resolver *vm;                /* applies macros, and runs laws per specialization */
+    Resolver *vm;                /* what resolution reads, for what is typed late */
     RangeNode *specializations;  /* interned specializations of constructs, enums, and macro types */
     RangeNode *integer, *boolean; /* constructs the integer and boolean literal rules select */
     RangeNode *booleanType;
-    LawResult *laws; size_t lawCount, lawCapacity;
     int loops; /* enclosing loops in this function: the targets of break and continue */
     RangeNode *function; /* the function being typed */
     RangeNode *entryBlock, *entrySlot; /* the block @main runs while it is typed, and the slot it wrote */
@@ -134,12 +118,8 @@ struct Typer {
     RangeNode *kept;     /* what a true result of the closure typed last narrows its one parameter to, or NULL */
     RangeNode *macro;    /* the macro whose body is being typed */
     struct Question *question; /* what is being asked of functions that call each other */
-    int early;           /* asked while macros run, 1: a body not typed yet says yes, 2: one did, and no answer is kept */
     int keeping;         /* every body is typed: layouts hold the results derived members keep */
     int arguments;       /* typing an application's arguments: macro-time code outside any macro body */
-    /* Laws to run: typing never runs Range code, so a specialization or a
-     * literal it meets waits here until typing returns to the top level. */
-    struct { RangeNode *type, *value, *at; } *queued; size_t queuedCount, queuedCapacity;
     /* Written code as it was read: each leaf declaration and its hash. */
     struct { RangeNode *node; uint64_t hash; } *written; size_t writtenCount, writtenCapacity;
     /* The Metal Shading Language text of the program's GPU code, which Range
@@ -149,22 +129,18 @@ struct Typer {
 
 typedef enum {
     ValueNone, ValueLiteral, ValueScalar, ValueText, ValueCase, ValueInstance, ValueSlots,
-    ValueDeclaration, ValueClosure
+    ValueClosure
 } RangeValueKind;
 
 struct EvalFrame;
 
-/* A known value. A literal has no type yet: a member kind's `.value` is the
- * literal its declaration writes, and it takes the type of its use, node
- * being the literal. A scalar is a value of a scalar type (see
- * scalarDeclaration), integer its bits. Text is a value of a bytes type (see bytesDeclaration), or a
- * name C holds; node is the string literal it was written as, or the
- * declaration whose name it is, which a splice writes as a reference to it.
+/* A known value. A literal has no type yet: it takes the type of its use,
+ * node being the literal. A scalar is a value of a scalar type (see
+ * scalarDeclaration), integer its bits. Text is a value of a bytes type (see bytesDeclaration).
  * A case is a value of an enum: node the case, values its payload; Bool's
  * values are the condition type's cases. An instance has one value per item
  * of its construct, set for the stored members; slots are a @many member's
- * elements. A declaration is a graph node, a value of its grammar kind or of
- * a macro type. A closure is its literal and the frame it was written in. */
+ * elements. A closure is its literal and the frame it was written in. */
 typedef struct RangeValue {
     RangeValueKind kind;
     RangeNode *type;
@@ -191,25 +167,17 @@ typedef struct EvalFrame {
 } EvalFrame;
 
 /* How evaluation goes on: normally, or leaving through return (the value in
- * returned), break, continue, or a failure (the message at, or none); or,
- * folding, on a value that is not known before run. */
-enum { EvalNormal, EvalReturn, EvalBreak, EvalContinue, EvalFailed, EvalUnknown };
+ * returned), break or continue, or on a value that is not known before run. */
+enum { EvalNormal, EvalReturn, EvalBreak, EvalContinue, EvalUnknown };
 
 struct Native;
 
 typedef struct {
     Resolver *vm;
     Typer *typer;
-    RangeMacroApplication *application; /* the running application: its target and output */
     unsigned steps, depth;
     RangeValue returned;
-    const char *message; RangeNode *at;
-    int trapped; /* the message is a trap native code would hit at run */
-    /* Emitted copies by original, so a node quoted code reaches twice (a
-     * for-in's binding is in its pattern and its scope) stays one node. */
-    RangeNode **emittedFrom, **emittedTo; size_t emittedCapacity, emittedCount;
-    /* Folding: native code asks what a body it compiles knows before run.
-     * Root is that body's frame, whose names native code holds. */
+    /* Native code asks what a body it compiles knows before run. Root is that body's frame, whose names native code holds. */
     struct Native *outside;
     EvalFrame *root;
 } Eval;
@@ -230,24 +198,17 @@ enum { OperatorShortCircuit, OperatorEquality, OperatorJoin, OperatorScalar };
 int same(const char *a, const char *b);
 RangeNode *importedFunction(SourceReport *report, const char *path, const char *name);
 _Noreturn void fail(Resolver *vm, RangeNode *at, const char *format, ...);
-RangeNode *grammarDeclaration(Resolver *vm, RangeNode *node);
-void resolveApplication(Resolver *vm, RangeNode *target, RangeNode *attribute);
-void resolveGraphTarget(Resolver *vm, RangeNode *target);
-void singleApplication(Resolver *vm, RangeNode *declaration, RangeNode *attribute);
-void validateGraphShape(Resolver *vm, RangeNode *node, const char *source);
 int literalMatch(Resolver *vm, RangeNode *at, const char *pattern, const char *input);
 int literalDefaultMarked(const RangeNode *declaration);
 int appliesMacro(const RangeNode *declaration, const RangeNode *macro);
 int scalarDeclaration(const RangeNode *declaration);
 int floatDeclaration(const RangeNode *declaration);
 int bytesDeclaration(const RangeNode *declaration);
-void linkGrammarNodes(Resolver *vm, RangeNode *node);
 void resolveLiteralDefaults(Resolver *vm, RangeNode *node);
 int matchLiteralRule(RangeArena *arena, RangeNode **units, size_t count, const char *name, const char *input, int *matched, char *error, size_t errorSize);
 int enclosing(RangeNode *within, RangeNode *node, RangeNode **chain, size_t *count, size_t capacity);
-void resolveSignatureTypes(Resolver *vm, RangeNode *node, RangeNode *owner);
 int resolveGraphApplications(RangeArena *arena, RangeNode **units, size_t count, char *error, size_t errorSize);
-void shapeDeclarations(RangeArena *arena, RangeNode **units, size_t count, int landed);
+void shapeDeclarations(RangeArena *arena, RangeNode **units, size_t count);
 RangeNode *shapeFor(RangeNode *declaration, RangeNode *arguments);
 void settleShapes(RangeNode **units, size_t count);
 int spliceChain(const RangeNode *node);
@@ -295,10 +256,7 @@ typedef enum {
 } RangeBuiltin;
 enum {
     BuiltinEffect = 1,   /* a function that writes its message: print, warning, diagnostic */
-    BuiltinMutates = 2,  /* a function that changes its receiver */
-    BuiltinInert = 4,    /* a macro that marks its target: applying it runs nothing */
-    BuiltinGpuMark = 8,  /* a macro gpu.c reads: applying it computes its arguments */
-    BuiltinValidation = 16 /* a marker whose Range body checks the finished declaration */
+    BuiltinMutates = 2  /* a function that changes its receiver */
 };
 int builtinMember(const RangeNode *member);
 int builtinMacro(const RangeNode *node);
@@ -314,11 +272,7 @@ void diagnoseBuiltinFunctions(SourceReport *report, RangeNode *owner);
 
 /* macros.c */
 int compilerAttribute(RangeNode *target, RangeNode *attribute);
-RangeNode *runMacroApplication(Resolver *vm, RangeNode *attribute);
-void mergeEmitted(Resolver *vm, RangeNode *emitted);
-Typer *diagnoseMacroApplications(SourceReport *report, int landed);
-void queueLaws(Typer *typer, RangeNode *specialization, RangeNode *value, RangeNode *at);
-void drainLaws(Typer *typer);
+Typer *diagnoseMacroApplications(SourceReport *report);
 
 /* typing.c */
 RangeFacts *found(RangeNode *key, RangeNode *node);
@@ -376,7 +330,6 @@ void diagnoseWritten(Typer *typer);
 Typer *newTyper(SourceReport *report, Resolver *vm);
 void typerLanguage(Typer *typer);
 RangeNode *typeOnDemand(Typer *typer, RangeNode *function, RangeNode *receiver);
-void typeValueOnDemand(Typer *typer, RangeNode *member);
 int typeMacroOnDemand(Typer *typer, RangeMacroApplication *app);
 int typeApplicationOnDemand(Typer *typer, RangeMacroApplication *app);
 void checkNarrows(Typer *typer, RangeMacroApplication *app);
@@ -385,7 +338,7 @@ void typeCheck(Typer *typer);
 /* evaluator.c */
 RangeValue *evalNamed(EvalFrame *frame, const RangeNode *declaration);
 int evalTruth(RangeValue value);
-int evalWrite(Eval *eval, RangeValue value, RangeNode *at, const char **text, size_t *length);
+int evalWrite(Eval *eval, RangeValue value, const char **text, size_t *length);
 RangeNode *manyElement(Typer *typer, RangeNode *type, RangeNode *member);
 RangeNode *constructionArgument(RangeNode *key, RangeNode *member, RangeNode **arguments, size_t count);
 RangeNode *constructionSingle(RangeNode *own, RangeNode *declaration, RangeNode **arguments, size_t count, int *defaulted);
@@ -395,7 +348,6 @@ int evalChoose(Eval *eval, EvalFrame *frame, RangeNode *node, EvalFrame *arm, si
 int evalPlain(Eval *eval, EvalFrame *frame, RangeNode *expr, RangeValue *out);
 int evalExpression(Eval *eval, EvalFrame *frame, RangeNode *expr, RangeValue *out);
 int evalDeclared(Eval *eval, EvalFrame *frame, RangeNode *node, RangeValue *value);
-int evalApplication(Resolver *vm, RangeMacroApplication *app, int shape);
 
 /* codegen.c */
 size_t nativeMemberIndex(RangeNode *declaration, RangeNode *member);

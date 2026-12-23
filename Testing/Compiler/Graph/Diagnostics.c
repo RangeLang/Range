@@ -64,14 +64,11 @@ int main(void)
     assert(report.errors == 1 && diagnostic(&report,"undeclared","'Missing'")->uses == 2);
     rangeArenaDestroy(&arena);
 
-    // first and filter are Range functions on the reflection list's
-    // collection; C builds that collection, and reports so.
     source = "construct Construct {}; macro inspect: Construct { "
         "let payload: #Construct.members.first { member in member.name = \"payload\" }; payload = .absent -> {} }";
     report = collect(&arena,source,"construct Bag { function filter { let named: Bag;  return named }; "
         "function first { return Bag }; function isTarget { return Bag } }");
     assert(!report.errors);
-    assert(diagnostic(&report,"C-implementation","'.members' is a reflection list: C invokes"));
     assert(!diagnostic(&report,"C-implementation","'.first'"));
     assert(!diagnostic(&report,"C-implementation","filter(named:)"));
     assert(!diagnostic(&report,"C-implementation","hard-coded"));

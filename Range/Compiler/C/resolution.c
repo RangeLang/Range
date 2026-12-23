@@ -67,23 +67,6 @@ static RangeNode *resolveMacroDeclaration(Resolver *vm, RangeNode *attribute,
     return macro;
 }
 
-/* The grammar declaration of a node's kind: the language's, or, in sources
- * without the language grammar, a top-level construct named like the kind. */
-RangeNode *grammarDeclaration(Resolver *vm, RangeNode *node)
-{
-    if (node->grammarDefinition) return node->grammarDefinition;
-    if (!node->graphType) return NULL;
-    RangeNode *found = NULL;
-    RangeNodes named = rangeGraphNamed(vm->units,vm->count,node->graphType->name);
-    for (size_t i = 0; i < named.count; ++i) {
-        RangeNode *candidate = named.items[i];
-        if (candidate->kind != RangeNodeConstruct) continue;
-        if (found) return NULL;
-        found = candidate;
-    }
-    return found;
-}
-
 static const char *languagePath(const RangeNode *node)
 {
     const char *root = compilerLanguage();
@@ -113,7 +96,7 @@ static int languagePrimitive(const RangeNode *node)
 
 /* One application site on a target: its macro declaration, selected by name
  * and the target's type. */
-void resolveApplication(Resolver *vm, RangeNode *target, RangeNode *attribute)
+static void resolveApplication(Resolver *vm, RangeNode *target, RangeNode *attribute)
 {
     RangeNode *unit = NULL;
     attribute->macroApplication = NULL;
@@ -138,77 +121,23 @@ void resolveApplication(Resolver *vm, RangeNode *target, RangeNode *attribute)
     ++rangeApplicationsMade;
 }
 
-/* Where an application was written: its location, and the application
- * that emitted it, if any. */
-static void applicationSite(char *out, size_t size, const RangeNode *attribute)
-{
-    const RangeNode *emitter = attribute->emittedBy;
-    int length = snprintf(out,size,"%s:%d:%d",attribute->path,attribute->line,attribute->column);
-    if (emitter && length >= 0 && (size_t)length < size)
-        snprintf(out + length,size - (size_t)length,", emitted by @%s at %s:%d:%d",emitter->name,emitter->path,emitter->line,emitter->column);
-}
-
-/* A macro applies to a declaration at most once: like a nominal type's
- * name, a macro's names one application there, whatever its arguments or
- * overload. A second is an error where it is attached, written on the
- * declaration or an extension of it, or emitted, before it runs; an emitted
- * one is reported at the application that emitted it. */
-void singleApplication(Resolver *vm, RangeNode *declaration, RangeNode *attribute)
-{
-    if (same(attribute->name,"builtin") || same(attribute->name,"extern")) return;
-    for (size_t i = 0; declaration->c && i < declaration->c->itemCount && declaration->c->items[i] != attribute; ++i) {
-        RangeNode *first = declaration->c->items[i];
-        if (!same(first->name,attribute->name)) continue;
-        char site[512], again[512] = "";
-        applicationSite(site,sizeof(site),first);
-        if (attribute->emittedBy)
-            snprintf(again,sizeof(again),"; @%s emits it again",attribute->emittedBy->name);
-        fail(vm,attribute->emittedBy ? attribute->emittedBy : attribute,
-             "@%s is already applied to '%s' at %s; a macro applies once per declaration%s",
-             attribute->name,declaration->name ? declaration->name : rangeNodeKindName(declaration->kind),site,again);
-    }
-}
-
-void resolveGraphTarget(Resolver *vm, RangeNode *target)
+static void resolveGraphTarget(Resolver *vm, RangeNode *target)
 {
     if (!target->graphType) return;
     RangeNode *attributes = target->c;
-    if (attributes) for (size_t a = 0; a < attributes->itemCount; ++a) {
-        singleApplication(vm,target,attributes->items[a]);
-        resolveApplication(vm,target,attributes->items[a]);
-    }
+    if (attributes) for (size_t a = 0; a < attributes->itemCount; ++a) resolveApplication(vm,target,attributes->items[a]);
     // A function's items are its parameters, which macros attach to as well.
     if (target->kind == RangeNodeConstruct || target->kind == RangeNodeEnum || target->kind == RangeNodeFunction)
         for (size_t i = 0; i < target->itemCount; ++i) resolveGraphTarget(vm,target->items[i]);
 }
 
-long acceptsRelationship(long optional, long many, long collection, long count);
-
-void validateGraphShape(Resolver *vm, RangeNode *node, const char *source)
+static void validateGraphShape(Resolver *vm, RangeNode *node, const char *source)
 {
     if (!node) return;
     // A quoted declaration can include subtrees from other source files.
     if (node->source) source = node->source;
     else node->source = source;
     node->graphType = rangeGraphShape(vm->arena,node->kind);
-    RangeNode *definition = node->graphType ? node->graphType->resolvedDeclaration : NULL;
-    if (definition) {
-        const char *type = definition->name;
-        for (size_t i = 0; i < node->graphType->itemCount; ++i) {
-            RangeNode *field = node->graphType->items[i];
-            int flags = field->flags;
-            // Registration checked the list adapter. An empty list is a
-            // value; do not walk a whole subtree to learn its cardinality.
-            if (flags & RangeFlagMany) continue;
-            RangeGraphValue value = rangeGraphStoredField(vm->arena,node,field->name);
-            if (!acceptsRelationship(!!(flags & RangeFlagOptional),!!(flags & RangeFlagMany),
-                                     value.collection,(long)value.count)) {
-                if (!rangeGraphPresent(value)) fail(vm,node,"@type %s requires field '%s'",type,field->name);
-                if (value.collection) fail(vm,node,"@type %s field '%s' requires a single value, not a collection",type,field->name);
-                fail(vm,node,"@type %s field '%s' requires many-value storage",type,field->name);
-            }
-        }
-    }
     validateGraphShape(vm,node->a,source); validateGraphShape(vm,node->b,source); validateGraphShape(vm,node->c,source);
     validateGraphShape(vm,node->generics,source); validateGraphShape(vm,node->annotations,source);
     for (size_t i = 0; i < node->itemCount; ++i) validateGraphShape(vm,node->items[i],source);
@@ -284,7 +213,6 @@ static void registerLiteralRules(Resolver *vm)
             if (!builtin || !same(a->name,builtin->name)) continue;
             if (resolveMacroDeclaration(vm,a,node,NULL) != builtin) continue;
             if (node->kind != RangeNodeMacro) fail(vm,a,"literal rule must target a Macro");
-            singleApplication(vm,node,a);
             // Typing checks the argument against the parameter, as it checks
             // any application's; reading it needs a literal pattern now.
             if (a->itemCount != 1) continue;
@@ -381,38 +309,7 @@ static void validateTargetReferences(Resolver *vm, RangeNode *node, RangeNode *t
     for (size_t i = 0; i < node->itemCount; ++i) validateTargetReferences(vm,node->items[i],type,nominal);
 }
 
-/* Whether quoted code splices only #target or `#target.field`, a single
- * node of the target's shape. A nested macro's splices are its own. */
-static int shapeSplices(const RangeNode *shape, const RangeNode *node)
-{
-    if (!node || node->kind == RangeNodeMacro) return 1;
-    if (spliceChain(node)) {
-        if (node->kind == RangeNodeEnvironment) return same(node->name,"target");
-        if (node->kind != RangeNodeMemberAccess || node->a->kind != RangeNodeEnvironment || !same(node->a->name,"target")) return 0;
-        return rangeGraphFieldFlags(shape,node->name) == 0;
-    }
-    if (!shapeSplices(shape,node->a) || !shapeSplices(shape,node->b) || !shapeSplices(shape,node->c)
-        || !shapeSplices(shape,node->generics) || !shapeSplices(shape,node->annotations)
-        || !shapeSplices(shape,node->rhsReference)) return 0;
-    for (size_t i = 0; i < node->itemCount; ++i) if (!shapeSplices(shape,node->items[i])) return 0;
-    return 1;
-}
-
-/* A #graph block written as a statement of the macro's body, outside any
- * switch, loop, or closure, whose splices read only the target's shape:
- * what it emits depends on nothing the body computes, so it is emitted
- * before any macro body runs. */
-static void markShapeBlocks(RangeNode *macro, const RangeNode *shape)
-{
-    for (size_t i = 0; shape && macro->a && i < macro->a->itemCount; ++i) {
-        RangeNode *statement = macro->a->items[i];
-        RangeNode *emission = statement->kind == RangeNodeExpressionStatement ? statement->a : NULL;
-        if (emission && emission->kind == RangeNodeEmission && shapeSplices(shape,emission->b))
-            emission->found |= RangeFlagShape;
-    }
-}
-
-void linkGrammarNodes(Resolver *vm, RangeNode *node)
+static void linkGrammarNodes(Resolver *vm, RangeNode *node)
 {
     if (!node) return;
     node->grammarDefinition = node->graphType ? node->graphType->resolvedDeclaration : NULL;
@@ -431,7 +328,6 @@ void linkGrammarNodes(Resolver *vm, RangeNode *node)
             }
         }
         validateTargetReferences(vm,node->a,shape,nominal);
-        markShapeBlocks(node,shape);
     }
     linkGrammarNodes(vm,node->a); linkGrammarNodes(vm,node->b); linkGrammarNodes(vm,node->c);
     linkGrammarNodes(vm,node->generics); linkGrammarNodes(vm,node->annotations);
@@ -454,24 +350,17 @@ static void registerGrammarDefinitions(Resolver *vm)
             fail(vm,definition,"ambiguous language grammar construct '%s'",definition->name);
         for (size_t j = 0; j < definition->itemCount; ++j) {
             RangeNode *field = definition->items[j];
-            RangeGraphValue adapter = field->name ? rangeGraphAdapter(shape,field->name) : (RangeGraphValue){0};
-            if (!rangeNodeDeclaresValue(field->kind) || !adapter.storage)
-                fail(vm,field,"no C field adapter for %s.%s",definition->name,field->name ? field->name : "<unnamed>");
+            if (!rangeNodeDeclaresValue(field->kind) || !field->name) continue;
             for (size_t k = 0; k < j; ++k)
                 if (same(definition->items[k]->name,field->name))
                     fail(vm,field,"duplicate language grammar field '%s'",field->name);
-            // Bind once, without changing the written declaration. Only a
-            // list adapter needs an element type; generic scalars are not lists.
+            // Bind once, without changing the written declaration.
             RangeNode *edge = rangeNodeCreate(vm->arena,RangeNodeType,field->path,field->line,field->column);
             edge->name = field->name;
             edge->resolvedDeclaration = field;
             edge->flags = field->flags & RangeFlagOptional;
             if (!field->typeName && builtinMember(field)) edge->flags |= RangeFlagOptional;
-            if (adapter.collection) {
-                if (!field->generics || field->generics->itemCount != 1)
-                    fail(vm,field,"@type %s field '%s' requires a collection with one element type",definition->name,field->name);
-                edge->flags |= RangeFlagMany;
-            }
+            if (field->generics) edge->flags |= RangeFlagMany; // Array<Member>
             rangeNodeAppend(vm->arena,shape,edge);
         }
         shape->resolvedDeclaration = definition;
@@ -768,7 +657,7 @@ static void settleOpenSlots(Resolver *vm, RangeNode *function)
  * graph exposes them as Function.output, Parameter.type, and
  * Function.receiver. Missing declarations stay unlinked here and are
  * reported where they are checked. */
-void resolveSignatureTypes(Resolver *vm, RangeNode *node, RangeNode *owner)
+static void resolveSignatureTypes(Resolver *vm, RangeNode *node, RangeNode *owner)
 {
     if (!node) return;
     if (node->kind == RangeNodeFunction) {
@@ -1252,16 +1141,6 @@ static RangeNode *sourceReference(SourceReport *report, SourceScope *scope,
     return declaration;
 }
 
-/* Whether `name` is a list field of some reflection shape, such as cases. */
-static int reflectionList(RangeArena *arena, const char *name)
-{
-    for (size_t i = 0; name && i < arena->graphTypes->itemCount; ++i) {
-        int flags = rangeGraphFieldFlags(arena->graphTypes->items[i],name);
-        if (flags >= 0 && (flags & RangeFlagMany)) return 1;
-    }
-    return 0;
-}
-
 static void diagnoseType(SourceReport *report, SourceScope *scope, RangeNode *node)
 {
     if (!node) return;
@@ -1372,7 +1251,7 @@ void diagnoseSourceNode(SourceReport *report, SourceScope *scope, RangeNode *nod
     // Shape declarations land before validation. Their references to helpers
     // the failed application never emitted are not separate source errors.
     const RangeNode *origin = node->emittedBy;
-    if (origin && (report->written || (origin->macroApplication && origin->macroApplication->failed))) return;
+    if (origin && report->written) return;
     switch (node->kind) {
     case RangeNodeUnit: case RangeNodeBlock: {
         for (size_t i = 0; node->kind == RangeNodeUnit && node->annotations && i < node->annotations->itemCount; ++i)
@@ -1448,8 +1327,6 @@ void diagnoseSourceNode(SourceReport *report, SourceScope *scope, RangeNode *nod
         break;
     case RangeNodeMemberAccess:
         /* Runtime member access is typed later. */
-        if (scope && scope->meta && reflectionList(report->arena,node->name))
-            sourceDiagnostic(report,node,1,"C-implementation","'.%s' is a reflection list: C invokes the grammar collection's @insertion method in the macro evaluator",node->name);
         break;
     case RangeNodeAttribute: {
         if (same(node->name,"builtin") || same(node->name,"extern")) {
@@ -1524,7 +1401,6 @@ void diagnoseSourceNode(SourceReport *report, SourceScope *scope, RangeNode *nod
         if (!(scope && scope->meta))
             sourceDiagnostic(report,node,1,"C-implementation","a closure is compiled by C inline, where the call it is passed to "
                              "is made, and runs only during that call");
-        else sourceDiagnostic(report,node,1,"C-implementation","a compile-time closure is run by C's evaluator while the call it is passed to runs");
         diagnoseSourceNode(report,&own,node->a,metadata);
         return;
     }

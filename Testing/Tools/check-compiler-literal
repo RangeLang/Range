@@ -43,10 +43,9 @@ for mode in ordinary sanitized; do
     check choice no true
     check choice yesno false
     check emptyAllowed '' true
-    for fixture in Invalid Duplicate Argument Target; do
+    for fixture in Invalid Argument Target; do
         case "$fixture" in
             Invalid) expected='invalid literal regex' ;;
-            Duplicate) expected="@literal is already applied to 'invalid' at" ;;
             Argument) expected='literal pattern requires a non-interpolated string' ;;
             Target) expected="@literal on a construct needs a pattern block; a regex targets a macro" ;;
         esac

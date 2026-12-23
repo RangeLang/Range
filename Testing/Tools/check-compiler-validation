@@ -9,17 +9,32 @@ trap 'rm -rf "$work_root"' EXIT
 fail() { echo "compiler validation: $*" >&2; exit 1; }
 for mode in ordinary sanitized; do
     options=()
-    link_options=()
-    if [[ "$mode" == sanitized ]]; then
-        options=(--sanitize)
-        link_options=(-fsanitize=address,undefined -fno-omit-frame-pointer -g)
-    fi
+    if [[ "$mode" == sanitized ]]; then options=(--sanitize); fi
     compiler="$work_root/$mode"
-    Range/Compiler/Tools/build-range "$compiler" ${options[@]+"${options[@]}"} --half "$work_root/half.o"
-    Testing/Tools/build-compiler-test "$work_root/half.o" Testing/Compiler/Graph/Validation.c "$work_root/$mode-validation" \
-        ${link_options[@]+"${link_options[@]}"}
-    "$work_root/$mode-validation"
-    # The Range traversal and the reentrant insertion bridge, in the command too.
+    Range/Compiler/Tools/build-range "$compiler" ${options[@]+"${options[@]}"}
+    python3 - "$compiler" "$work_root" <<'PY'
+from pathlib import Path
+import re, subprocess, sys
+
+compiler, program = sys.argv[1], Path(sys.argv[2])/'Program.range'
+language = [f'Range/Language/{part}' for part in ('Functions', 'Grammar', 'Macros', 'Types')]
+shared, checked = {}, 0
+for part in Path('Testing/Compiler/Graph/Macros.txt').read_text().split('\n\n'):
+    first, _, code = part.strip().partition('\n')
+    if first.startswith('//'): continue
+    if first.startswith('$'):
+        name, text = first.split(': ', 1)
+        shared[name] = text
+        continue
+    assert code and re.match('fine:$|says: .', first), part
+    for name, text in shared.items(): code = code.replace(name, text)
+    program.write_text(code + '\n')
+    result = subprocess.run([compiler, '--quiet', *language, str(program)], capture_output=True, text=True, timeout=120)
+    if first == 'fine:': assert result.returncode in (0, 66) and 'error[' not in result.stderr, code + '\n' + result.stderr
+    else: assert result.returncode == 65 and first[6:] in result.stderr, f'{first}\n{code}\n{result.stderr}'
+    checked += 1
+assert checked > 50, checked
+PY
     "$compiler" --quiet --object -o "$work_root/$mode-reflection.o" \
         Range/Language/{Functions,Grammar,Macros,Types} Testing/Compiler/Native/Reflection.range
     for option in --validate-macros --check-return; do
@@ -27,5 +42,5 @@ for mode in ordinary sanitized; do
         "$compiler" "$option" Range/Language/Macros Range/Language/Types > "$work_root/out" 2> "$work_root/error" || status=$?
         [[ "$status" == 64 ]] || fail "$mode removed specialized checker still accepted"
     done
-    echo "compiler validation: $mode internal-evaluator=pass Range-integer-rules=pass specialized-entry-removed=pass"
+    echo "compiler validation: $mode programs=pass Range-integer-rules=pass specialized-entry-removed=pass"
 done

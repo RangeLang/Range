@@ -464,7 +464,7 @@ static RangeNode **genericValues(RangeArena *arena, const RangeNode *declaration
 static RangeNode *internSpecialization(Typer *typer, RangeNode *declaration, RangeNode **values, RangeNode *outer,
                                        RangeNode *at, int *created)
 {
-    *created = 0;
+    if (created) *created = 0;
     RangeNode *list = declaration->kind == RangeNodeFunction ? typer->instances : typer->specializations;
     size_t count = values ? declaration->generics->itemCount : 0;
     for (size_t i = 0; i < list->itemCount; ++i) {
@@ -481,7 +481,7 @@ static RangeNode *internSpecialization(Typer *typer, RangeNode *declaration, Ran
     specialization->values = values;
     specialization->outer = outer;
     rangeNodeAppend(arena,list,specialization);
-    *created = 1;
+    if (created) *created = 1;
     return specialization;
 }
 
@@ -539,7 +539,6 @@ RangeNode *specialize(Typer *typer, SourceScope *scope, RangeNode *declaration,
     declaration = shapeFor(declaration,arguments);
     if (declaration->shapedFrom && !declaration->generics) return ownSpecialization(typer,declaration);
     RangeNode *declared = declaration->generics, **values = genericValues(arena,declaration);
-    int isDefault = 1;
     size_t positional = 0;
     if (declared) {
         for (size_t i = 0; i < declared->itemCount; ++i) {
@@ -568,7 +567,6 @@ RangeNode *specialize(Typer *typer, SourceScope *scope, RangeNode *declaration,
                 if (!type) return NULL;
                 checkConstraint(typer,declaration,generic,type,argument);
                 values[i] = type;
-                isDefault = 0;
             } else if (argument) {
                 if (floatGeneric(typer,generic,argument->a)) return NULL;
                 SourceScope declarationScope = {.owner=declaration};
@@ -581,7 +579,6 @@ RangeNode *specialize(Typer *typer, SourceScope *scope, RangeNode *declaration,
                     return NULL;
                 }
                 values[i] = argument->a;
-                if (!sameGenericValue(generic,values[i],rangeNodeRHS(generic))) isDefault = 0;
             } else if (generic->typeName) {
                 // `<width: Int>` has no default: each use supplies it.
                 typeError(typer,at,"'%s' requires generic %s",declaration->name,generic->name);
@@ -605,14 +602,7 @@ RangeNode *specialize(Typer *typer, SourceScope *scope, RangeNode *declaration,
         typeError(typer,at,"'%s' takes no generic arguments",declaration->name);
         return NULL;
     }
-    int created = 0;
-    RangeNode *specialization = internSpecialization(typer,declaration,values,NULL,at,&created);
-    if (created) {
-        // The declaration's own application already covered its defaults.
-        if (isDefault) specialization->found |= RangeFlagChecked;
-        else queueLaws(typer,specialization,NULL,at);
-    }
-    return specialization;
+    return internSpecialization(typer,declaration,values,NULL,at,NULL);
 }
 
 /* A construct or enum without generics has one specialization, its own:
@@ -623,10 +613,7 @@ RangeNode *specialize(Typer *typer, SourceScope *scope, RangeNode *declaration,
 RangeNode *ownSpecialization(Typer *typer, RangeNode *declaration)
 {
     if (declaration->generics && declaration->generics->itemCount) return NULL;
-    int created = 0;
-    RangeNode *specialization = internSpecialization(typer,declaration,genericValues(typer->report->arena,declaration),NULL,declaration,&created);
-    specialization->found |= RangeFlagChecked;
-    return specialization;
+    return internSpecialization(typer,declaration,genericValues(typer->report->arena,declaration),NULL,declaration,NULL);
 }
 
 static int parametric(const RangeNode *);
@@ -742,7 +729,6 @@ static RangeNode *macroTypeNamed(Typer *typer, const char *name, RangeNode *at)
         char spelled[160];
         snprintf(spelled,sizeof(spelled),"@%s",name);
         type->name = rangeArenaIntern(typer->report->arena,spelled,strlen(spelled));
-        type->found |= RangeFlagChecked; /* the kinds it admits ran their own laws */
     }
     return type;
 }
@@ -826,10 +812,7 @@ static RangeNode *macroValues(Typer *typer, RangeNode *macro, RangeNode *at)
             rangeNodeAppend(arena,values,entry);
         }
     }
-    int created = 0;
-    RangeNode *type = internSpecialization(typer,values,NULL,NULL,at,&created);
-    if (created) type->found |= RangeFlagChecked; /* the types it holds ran their own laws */
-    return type;
+    return internSpecialization(typer,values,NULL,NULL,at,NULL);
 }
 
 /* The case of `type`, an optional or a macro's values, that holds a value of
@@ -1217,9 +1200,7 @@ static RangeNode *collectionOf(Typer *typer, RangeNode *collection, RangeNode *e
     if (!*append || count != 1 || (*append)->itemCount != 1) return NULL;
     RangeNode **values = genericValues(typer->report->arena,collection);
     values[0] = element;
-    int created = 0;
-    RangeNode *list = internSpecialization(typer,collection,values,NULL,at,&created);
-    if (created) queueLaws(typer,list,NULL,at);
+    RangeNode *list = internSpecialization(typer,collection,values,NULL,at,NULL);
     return signatureType(typer,*append,(*append)->items[0],list) == element ? list : NULL;
 }
 
@@ -1308,11 +1289,7 @@ int shortCircuit(const RangeNode *function)
  * member types are complete then. */
 static void noteEquality(Typer *typer, RangeNode *type, RangeNode *at)
 {
-    if (macroTimeType(typer,type)) {
-        // Values that exist only up to macro time hold declarations.
-        sourceDiagnostic(typer->report,at,1,"C-implementation","'=' here compares values that exist only up to macro time, in C: declarations by their identity");
-        return;
-    }
+    if (macroTimeType(typer,type)) return; // Range compares them, as the macro runs.
     // A generic body typed for several specializations compares one type there once.
     for (size_t i = 0; i < typer->equalityCount; ++i)
         if (typer->equalities[i].type == type && typer->equalities[i].at == at) return;
@@ -1715,7 +1692,6 @@ static RangeNode *typeLiteral(Typer *typer, RangeNode *literal, RangeNode *value
                 held = byteLiteral(typer,literal,type);
                 if (!held) return NULL;
             }
-            queueLaws(typer,type,held,held == value ? value : literal);
             finding(typer,literal)->type = type;
             return type;
         }
@@ -1738,7 +1714,6 @@ static RangeNode *typeLiteral(Typer *typer, RangeNode *literal, RangeNode *value
     else type = specialize(typer,NULL,declaration,NULL,NULL,literal);
     // A case is named by a word; no case is spelled as a number or a string.
     if (type && declaration->kind == RangeNodeEnum) typeError(typer,value,"this literal names no case of %s",declaration->name);
-    else if (type) queueLaws(typer,type,value,value);
     // C reads a float literal at its type's width; too large, it holds no value.
     RangeNode *width = type && literal->kind == RangeNodeFloat && floatDeclaration(declaration) ? scalarGeneric(type,"bits") : NULL;
     long long raw;
@@ -2540,13 +2515,42 @@ static RangeNode *joinFaces(Typer *typer, RangeNode *left, RangeNode *right, int
     return joined;
 }
 
+/* A line of a #graph block with `name` for its #target.name, the only splice
+ * faceSplice lets through. A nested macro's splices are its own, and a
+ * function's body is no part of a face. */
+static RangeNode *faceCopy(RangeArena *arena, RangeNode *node, const char *name, RangeNode *attribute)
+{
+    if (!node) return NULL;
+    if (name && spliceChain(node)) {
+        RangeNode *spliced = rangeNodeCreate(arena,RangeNodeName,node->path,node->line,node->column);
+        spliced->name = name;
+        spliced->emittedBy = attribute;
+        return spliced;
+    }
+    if (node->kind == RangeNodeMacro) name = NULL;
+    RangeNode *copy = rangeArenaAllocate(arena,sizeof(*copy));
+    *copy = *node;
+    copy->emittedBy = attribute;
+    copy->facts = (RangeFacts){.type=node->type};
+    copy->macroApplication = NULL;
+    copy->items = NULL; copy->itemCount = copy->itemCapacity = 0;
+    copy->a = node->kind == RangeNodeFunction ? NULL : faceCopy(arena,node->a,name,attribute);
+    copy->b = faceCopy(arena,node->b,name,attribute);
+    copy->c = faceCopy(arena,node->c,name,attribute);
+    copy->generics = faceCopy(arena,node->generics,name,attribute);
+    copy->annotations = faceCopy(arena,node->annotations,name,attribute);
+    copy->rhsReference = faceCopy(arena,node->rhsReference,name,attribute);
+    for (size_t i = 0; i < node->itemCount; ++i) rangeNodeAppend(arena,copy,faceCopy(arena,node->items[i],name,attribute));
+    if (name) spliceDeclarationType(copy,node);
+    return copy;
+}
+
 /* One macro's face for a target named `name`: the members its body's
  * #graph statements emit into the target, in order, without their bodies.
  * NULL, reported at `at`, when it cannot be a constraint. */
 static RangeNode *macroFace(Typer *typer, RangeNode *macro, const char *name, RangeNode *at, unsigned depth)
 {
     RangeArena *arena = typer->report->arena;
-    Resolver *vm = typer->vm;
     for (size_t i = 0; macro->a && i < macro->a->itemCount; ++i) {
         RangeNode *statement = macro->a->items[i];
         RangeNode *emission = statement->kind == RangeNodeExpressionStatement ? statement->a : NULL;
@@ -2557,39 +2561,28 @@ static RangeNode *macroFace(Typer *typer, RangeNode *macro, const char *name, Ra
                          "which depends on the target",macro->name,written);
         return NULL;
     }
-    // The blocks run as they do for a target, one named for what the face stands for.
-    RangeNode *target = rangeNodeCreate(arena,RangeNodeConstruct,at->path,at->line,at->column);
-    target->name = name;
     RangeNode *attribute = rangeNodeCreate(arena,RangeNodeAttribute,at->path,at->line,at->column);
     attribute->name = macro->name;
     attribute->resolvedDeclaration = macro;
-    RangeMacroApplication *app = rangeArenaAllocate(arena,sizeof(*app));
-    *app = (RangeMacroApplication){.declaration=macro,.target=target,.attribute=attribute};
-    attribute->macroApplication = app;
-    RangeNode *outer = vm->emitted, *emitted = rangeNodeCreate(arena,RangeNodeBlock,at->path,at->line,at->column);
-    vm->emitted = emitted;
-    jmp_buf failure;
-    memcpy(failure,vm->failure,sizeof(failure));
-    int ran = setjmp(vm->failure) == 0 && evalApplication(vm,app,1);
-    memcpy(vm->failure,failure,sizeof(failure));
-    vm->emitted = outer;
-    if (!ran) {
-        sourceDiagnostic(typer->report,at,0,"type","@%s cannot be a constraint: its #graph blocks do not emit: %s",macro->name,vm->error);
-        return NULL;
+    RangeNode *emitted = rangeNodeCreate(arena,RangeNodeBlock,at->path,at->line,at->column);
+    for (size_t i = 0; macro->a && i < macro->a->itemCount; ++i) {
+        RangeNode *emission = macro->a->items[i]->kind == RangeNodeExpressionStatement ? macro->a->items[i]->a : NULL;
+        for (size_t j = 0; emission && emission->kind == RangeNodeEmission && j < emission->b->itemCount; ++j)
+            rangeNodeAppend(arena,emitted,faceCopy(arena,emission->b->items[j],name,attribute));
     }
     RangeNode *members = rangeNodeCreate(arena,RangeNodeBlock,at->path,at->line,at->column);
     for (size_t i = 0; i < emitted->itemCount; ++i) {
         RangeNode *extension = emitted->items[i];
         // A line of the #graph lands in the target, so the face has it.
         if (extension->kind != RangeNodeExtension) {
-            if (extension->kind == RangeNodeFunction) { extension->a = NULL; extension->typeName = name; }
+            if (extension->kind == RangeNodeFunction) extension->typeName = name;
             rangeNodeAppend(arena,members,extension);
             continue;
         }
         if (!extension->a || !same(extension->a->name,name)) continue;
         for (size_t j = 0; j < extension->itemCount; ++j) {
             RangeNode *member = extension->items[j];
-            if (member->kind == RangeNodeFunction) { member->a = NULL; member->typeName = name; }
+            if (member->kind == RangeNodeFunction) member->typeName = name;
             rangeNodeAppend(arena,members,member);
         }
         // A macro the extension applies adds its own face.
@@ -2841,12 +2834,11 @@ static RangeNode **onceValues(Typer *typer, RangeNode *declaration)
 }
 
 /* The specialization a generic construct's or enum's bodies are checked
- * once in. Laws run per use, so it runs none. */
+ * once in. */
 static RangeNode *onceSpecialization(Typer *typer, RangeNode *declaration)
 {
-    int created = 0;
-    RangeNode *specialization = internSpecialization(typer,declaration,onceValues(typer,declaration),NULL,declaration,&created);
-    specialization->found |= RangeFlagChecked | RangeFlagOnce;
+    RangeNode *specialization = internSpecialization(typer,declaration,onceValues(typer,declaration),NULL,declaration,NULL);
+    specialization->found |= RangeFlagOnce;
     return specialization;
 }
 
@@ -2912,19 +2904,16 @@ static void checkBodiesOnce(Typer *typer, RangeNode *declaration)
  * argument is not a closure written there. C checks the application once,
  * where it is applied; typing reads its argument, the TypeParameter. */
 
-/* The type parameter of its own function a parameter's @narrows names, once
- * the application has run; NULL when it applies none. *pending is set when
- * it applies one that has not run yet. */
-static RangeNode *narrowsGeneric(const RangeNode *parameter, int *pending)
+/* The type parameter of its own function a parameter's @narrows names; NULL
+ * when it applies none. */
+static RangeNode *narrowsGeneric(const RangeNode *parameter)
 {
-    if (pending) *pending = 0;
     for (size_t i = 0; parameter && parameter->kind == RangeNodeParameter && parameter->c && i < parameter->c->itemCount; ++i) {
         RangeMacroApplication *app = parameter->c->items[i]->macroApplication;
         if (!app || !isBuiltin(app->declaration,BuiltinNarrows)) continue;
-        RangeNode *named = app->arguments && app->arguments[0].kind == ValueDeclaration ? app->arguments[0].node : NULL;
+        RangeNode *named = parameter->c->items[i]->items[0]->a->resolvedDeclaration;
         for (size_t k = 0; named && parameter->owner && parameter->owner->generics && k < parameter->owner->generics->itemCount; ++k)
             if (parameter->owner->generics->items[k] == named) return named;
-        if (pending && !app->applied) *pending = 1;
     }
     return NULL;
 }
@@ -2936,11 +2925,11 @@ void checkNarrows(Typer *typer, RangeMacroApplication *app)
 {
     Resolver *vm = typer->vm;
     RangeNode *parameter = app->target, *function = parameter->owner, *argument = app->attribute->items[0];
-    if (!narrowsGeneric(parameter,NULL)) {
-        const RangeValue *to = app->arguments ? &app->arguments[0] : NULL;
+    if (!narrowsGeneric(parameter)) {
+        const RangeNode *to = argument->a->resolvedDeclaration;
         fail(vm,argument,"@narrows(to:) names a type parameter of '%s' itself, which each call fills; %s is not one",
              function ? function->name : "its function",
-             to && to->kind == ValueDeclaration && to->node->name ? to->node->name : "this");
+             to && to->name ? to->name : "this");
     }
     RangeNode *written = parameter->b, *result = NULL;
     if (written && (written->flags & RangeFlagFunction) && written->generics && written->generics->itemCount == 1 && written->generics->a) {
@@ -2960,13 +2949,7 @@ void checkNarrows(Typer *typer, RangeMacroApplication *app)
  * parameter's type. Whether the call can go on. */
 static int fillNarrowed(Typer *typer, RangeNode *function, RangeNode *parameter, RangeNode *value, RangeNode *want, RangeNode **bound)
 {
-    int pending = 0;
-    RangeNode *named = narrowsGeneric(parameter,&pending);
-    if (pending) {
-        typeError(typer,value,"'%s' of '%s' applies @narrows, which has not run where this call is typed at macro time; "
-                  "typing such a call before it runs is not implemented",parameter->name,function->name);
-        return 0;
-    }
+    RangeNode *named = narrowsGeneric(parameter);
     if (!named || !isFunctionType(want) || want->itemCount != 1) return 1;
     RangeNode *kept = value->kind == RangeNodeClosure && typer->kept ? typer->kept : want->items[0];
     size_t k = typeParameterIndex(function,named->name);
@@ -3324,7 +3307,7 @@ static void pushNarrowed(Typer *, RangeNode *, RangeNode *, RangeNode *);
  * holds. Checked once, Kept is its face. */
 static void narrowCalled(Typer *typer, RangeNode *call, RangeNode *parameter)
 {
-    RangeNode *named = narrowsGeneric(parameter,NULL);
+    RangeNode *named = narrowsGeneric(parameter);
     if (!named || call->itemCount != 1) return;
     RangeNode *path = call->items[0]->a, *from = found(typer->key,path)->type, **slot = genericSlot(typer->key,named);
     RangeNode *kept = slot ? *slot : NULL;
@@ -3345,7 +3328,7 @@ static int narrowingCall(Typer *typer, RangeNode *expr)
 {
     if (expr->kind != RangeNodeCall || !expr->a || expr->a->kind != RangeNodeName) return 0;
     RangeNode *callee = found(typer->key,expr->a)->resolvedDeclaration;
-    return callee && callee->kind == RangeNodeParameter && narrowsGeneric(callee,NULL);
+    return callee && callee->kind == RangeNodeParameter && narrowsGeneric(callee);
 }
 
 /* A type test without a runtime case: a type parameter's face or the
@@ -5860,10 +5843,7 @@ static RangeNode *optionalOf(Typer *typer, RangeNode *type, RangeNode *at)
         || optional->generics->items[0]->kind != RangeNodeTypeParameter) return NULL;
     RangeNode **values = genericValues(typer->report->arena,optional);
     values[0] = type;
-    int created = 0;
-    RangeNode *specialization = internSpecialization(typer,optional,values,NULL,at,&created);
-    if (created) queueLaws(typer,specialization,NULL,at);
-    return specialization;
+    return internSpecialization(typer,optional,values,NULL,at,NULL);
 }
 
 static const char *returnPlace(const RangeNode *at)
@@ -6794,7 +6774,6 @@ static int answer(Typer *typer, RangeNode *function, RangeNode *key, int known, 
         if (!(kept & yes)) question->unsure = 1;
         return (kept & yes) != 0;
     }
-    if (typer->early && function->a && !(kept & RangeFlagTyped)) { typer->early = 2; return 1; }
     RangeNode *within = typer->key;
     typer->key = key;
     typer->question = question;
@@ -6812,11 +6791,11 @@ static int answer(Typer *typer, RangeNode *function, RangeNode *key, int known, 
         if (question != &own) break;
         int said = 0;
         for (size_t i = 0; i < own.count; ++i) said |= found(own.asked[i].key,own.asked[i].function)->found & yes;
-        again = own.unsure && said && !result && typer->early != 2;
-        int forgotten = typer->early == 2 ? known | yes : own.unsure && said ? known : 0;
+        again = own.unsure && said && !result;
+        int forgotten = own.unsure && said ? known : 0;
         for (size_t i = 0; i < own.count; ++i) {
             RangeFacts *facts = found(own.asked[i].key,own.asked[i].function);
-            if (typer->early == 2 || !(facts->found & yes)) facts->found &= ~forgotten;
+            if (!(facts->found & yes)) facts->found &= ~forgotten;
         }
         own.count = 0;
         own.unsure = 0;
@@ -7933,15 +7912,6 @@ RangeNode *typeOnDemand(Typer *typer, RangeNode *function, RangeNode *receiver)
     return key;
 }
 
-/* A member whose initializer `.value` reads: a non-generic construct's, in
- * its own specialization; only a construct's members are typed on their own. */
-void typeValueOnDemand(Typer *typer, RangeNode *member)
-{
-    SourceScope scopes[33], *scope = member->found & RangeFlagTyped ? NULL : enclosingScope(typer,member,scopes);
-    RangeNode *own = scope && scope->owner->kind == RangeNodeConstruct ? ownSpecialization(typer,scope->owner) : NULL;
-    if (own) (void)memberTypeIn(typer,own,member);
-}
-
 /* A macro's body, before its first application runs it. Returns whether it may run. */
 int typeMacroOnDemand(Typer *typer, RangeMacroApplication *app)
 {
@@ -8052,7 +8022,6 @@ void typeCheck(Typer *typer)
     }
     for (size_t u = 0; u < report->count; ++u)
         for (size_t i = 0; i < report->units[u]->itemCount; ++i) typeApplications(typer,report->units[u]->items[i]);
-    drainLaws(typer); /* the specializations and literals typing met */
     for (size_t u = 0; u < report->count; ++u) checkOverloads(typer,report->units[u]);
     checkEqualities(typer);
     // Every type the program mentions is typed in its specialization and
@@ -8081,7 +8050,6 @@ void typeCheck(Typer *typer)
                 checkMutations(typer,declaration->items[j]);
     }
     typer->key = NULL;
-    drainLaws(typer); /* the specializations comparing and layout met */
     // Every body is typed, so what each derived member reads and which
     // states are held by a binding are known: each layout is computed again,
     // now with the results it keeps.

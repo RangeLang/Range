@@ -1,3 +1,0 @@
-@literal(pattern: "a")
-@literal(pattern: "b")
-macro invalid: Construct {}

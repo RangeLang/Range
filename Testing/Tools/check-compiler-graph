@@ -7,9 +7,6 @@ cd "$REPO_ROOT"
 work_root="$(mktemp -d "${TMPDIR:-/tmp}/range-compiler-graph.XXXXXX")"
 trap 'rm -rf "$work_root"' EXIT
 fail() { echo "compiler graph: $*" >&2; exit 1; }
-find Range/Language/{Functions,Grammar,Macros,Types} -type f -name '*.range' -print0 > "$work_root/sources"
-language=()
-while IFS= read -r -d '' file; do language+=("$file"); done < "$work_root/sources"
 for mode in ordinary sanitized; do
     compiler="$work_root/$mode"
     options=()
@@ -26,15 +23,9 @@ for mode in ordinary sanitized; do
     Testing/Tools/build-compiler-test "$work_root/half.o" Testing/Compiler/Graph/MacroTargets.c "$work_root/$mode-macro-targets" \
         ${link_options[@]+"${link_options[@]}"}
     "$work_root/$mode-macro-targets"
-    Testing/Tools/build-compiler-test "$work_root/half.o" Testing/Compiler/Graph/Emission.c "$work_root/$mode-emission" \
-        ${link_options[@]+"${link_options[@]}"}
-    "$work_root/$mode-emission"
     Testing/Tools/build-compiler-test "$work_root/half.o" Testing/Compiler/Graph/MemberKinds.c "$work_root/$mode-member-kinds" \
         ${link_options[@]+"${link_options[@]}"}
     "$work_root/$mode-member-kinds"
-    Testing/Tools/build-compiler-test "$work_root/half.o" Testing/Compiler/Graph/Types.c "$work_root/$mode-types" \
-        ${link_options[@]+"${link_options[@]}"}
-    "$work_root/$mode-types" "${language[@]}"
     for fixture in Unknown UnknownBody Forward; do
         # With the language, as every program that runs a macro body.
         status=0
@@ -54,7 +45,6 @@ for mode in ordinary sanitized; do
     status=0
     "$compiler" Testing/Compiler/Graph/Resolution > "$work_root/log" 2> "$work_root/error" || status=$?
     [[ "$status" == 65 && ! -s "$work_root/log" ]] || fail "$mode incomplete compilation claimed success"
-    grep -Fq 'is a reflection list: C invokes' "$work_root/error" || fail "$mode normal path concealed bootstrap behavior"
     if grep -Fq 'error[resolution]' "$work_root/error"; then fail "$mode graph resolution failed"; fi
     status=0
     "$compiler" --run start Range/Language/Types > "$work_root/log" 2> "$work_root/error" || status=$?

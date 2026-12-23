@@ -67,7 +67,7 @@ typedef enum {
 
 enum {
     RangeFlagMany     = 1 << 0,
-    RangeFlagEnvironment = 1 << 1, /* construct: marked @environment; a member of its type provides it */
+    RangeFlagEnvironment = 1 << 1, /* construct: marked @environment */
     RangeFlagBinding  = 1 << 3,  /* binding input parameter */
     RangeFlagExtern   = 1 << 4,
     RangeFlagBuiltin  = 1 << 5,
@@ -91,7 +91,6 @@ enum {
 enum {
     RangeFlagUsing = 1 << 8,       /* function: uses the value it is called on, so it is not called through its type's name */
     RangeFlagUsingKnown = 1 << 9,
-    RangeFlagChecked = 1 << 10,    /* specialization: its laws have run */
     RangeFlagMutating = 1 << 11,   /* function: changes its receiver's state */
     RangeFlagMutationKnown = 1 << 12,
     RangeFlagWriting = 1 << 13,    /* function: writes its receiver's state, more than binding it with $ */
@@ -102,7 +101,6 @@ enum {
     RangeFlagTyped = 1 << 18,      /* function, macro, entry block, member: typed already, so typing on
                                     * demand at macro time and typing in order meet once; local: its
                                     * declaration was typed, so later statements may read it */
-    RangeFlagShape = 1 << 19,      /* #graph: a shape-only block, emitted before any macro body runs */
     RangeFlagInvalid = 1 << 20,    /* function, macro: typing it reported errors, so it does not run at macro time */
     RangeFlagRequired = 1 << 21,   /* let, state: its type path names a type it requires, not a value */
     RangeFlagScalar = 1 << 22,     /* macro: the one integer literals select; a construct applying it is a scalar */
@@ -141,25 +139,6 @@ enum {
 typedef struct RangeNode RangeNode;
 typedef struct RangeMacroApplication RangeMacroApplication;
 
-/* Storage and cardinality are independent. A collection exists even if
- * it has no elements. Its backing pointer can be NULL in that case. */
-typedef struct RangeGraphValue {
-    size_t count;
-    int collection;
-    enum { RangeGraphUnsupported, RangeGraphLink, RangeGraphBytes, RangeGraphBit } storage;
-    union {
-        RangeNode *node;
-        RangeNode **nodes;
-        const char *text;
-        int boolean;
-    };
-} RangeGraphValue;
-
-static inline int rangeGraphPresent(RangeGraphValue value)
-{
-    return value.collection || value.count != 0;
-}
-
 /* What the compiler finds about one node: the declaration a name or call
  * resolves to, the specialization it has (after narrowing, before
  * promotion), what runs in place of the written form (a case test, or a
@@ -185,20 +164,10 @@ struct RangeMacroApplication {
     RangeNode *unit;
     RangeNode *attribute; /* the application site on the target */
     RangeMacroApplication *another; /* the macro's next application */
-    int applied;          /* each application runs once */
-    int shaped;           /* its shape-only #graph blocks have landed */
     int splicedBody;      /* the block is typed where the macro used its value */
-    int failed;           /* the shape is incomplete without the body's output */
-    /* A law run checks the target as one specialization sees it, and emits
-     * nothing: that specialization, the member a supplied literal populates
-     * and the literal, and how many items the target had as the run began. */
-    RangeNode *specialization, *slot, *literal;
-    size_t items;
-    /* Its arguments: typed once, where the application is written (argued
-     * 1, or -1 when they did not type), and their values, computed once at
-     * macro time; every run binds them to the macro's parameters. */
+    /* Its arguments are typed once, where the application is written: 1, or
+     * -1 when they did not type. */
     int argued;
-    struct RangeValue *arguments;
     RangeNode *captures; /* structured @literal: ordered member links, not values */
 };
 
@@ -263,9 +232,7 @@ struct RangeNode {
     RangeNode *owner;    /* method: the construct or enum that declares it; derived member: its construct */
     RangeNode *shapes;   /* construct a @specializes macro shapes: its copies, one per set of values written for its value generics */
     RangeNode *shapedFrom; /* such a copy: the declaration it was copied from */
-    RangeNode *shapedAt;   /* such a copy: the first use that wrote its values, where its macros' diagnostics point */
     const char *environment; /* member `@environment name: Type`: its own name; it holds Type?, absent until given */
-    const char *provided;    /* member whose declared type is marked @environment: its own name, which it provides */
 };
 
 /* Arena owning every node and interned string for the process lifetime. */
@@ -291,14 +258,11 @@ const char *rangeNodeKindName(RangeNodeKind kind);
 int rangeNodeDeclaresValue(RangeNodeKind kind);
 RangeNode *rangeGraphType(const RangeArena *arena, const char *name);
 void rangeGraphInitTypes(RangeArena *arena);
-RangeGraphValue rangeGraphAdapter(const RangeNode *shape, const char *name);
 int rangeGraphFieldFlags(const RangeNode *shape, const char *name);
 RangeNode *rangeGraphShape(const RangeArena *arena, RangeNodeKind kind);
 RangeNode *rangeNodeRHS(RangeNode *node);
 const char *inputLabel(const RangeNode *input);
 int hidesLabel(const RangeNode *input);
-RangeGraphValue rangeGraphStoredField(RangeArena *arena, RangeNode *node, const char *name);
-RangeGraphValue rangeGraphFieldAt(RangeArena *arena, RangeNode *node, const char *name, const RangeMacroApplication *law);
 uint64_t rangeWrittenHash(const RangeNode *node);
 
 #endif

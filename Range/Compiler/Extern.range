@@ -68,27 +68,12 @@
 @extern function compilerCapture { let pattern: Int; let at: Int; let separator: String; return Int }
 @extern function compilerPatternError { let pattern: Int; let at: Int; let message: String }
 
-// Reflection (model.c). The parser lends node handles for one projection.
-// Only written children are exposed, not back edges such as a declaration's
-// owner or its type.
+// What a node written holds (model.c): its kind, its name and its items.
 @extern function compilerSyntaxKind { let node: Int; return String }
 @extern function compilerSyntaxName { let node: Int; return String }
-@extern function compilerSyntaxRead { let node: Int; return Int }
-@extern function compilerSyntaxEmitter { let node: Int; return Int }
 @extern function compilerSyntaxCount { let node: Int; return Int }
-
-// -5 is the generic list. Projections walk from -4: the parser's a, b
-// and c, the separate written RHS reference, then the indexed children.
+// -4 is its first part, the parser's a, and -5 its generic list.
 @extern function compilerSyntaxChild { let node: Int; let at: Int; return Int }
-@extern function compilerKeepSyntax { let result: Int; let node: Int }
-
-// The field a projection is asked for.
-@extern function compilerProjectionField { let result: Int; return String }
-
-// The collection a projection is read into, made by the evaluator
-// (evaluator.c).
-@extern function compilerBeginCollection { let frame: Int; return Int }
-@extern function compilerInsertElement { let frame: Int; let at: Int; return Int }
 
 // The machine C generated (native.c): code and read-only data, the adrp/ldr
 // pairs that load an import's GOT slot, and the imports with the libraries
