@@ -375,6 +375,7 @@ construct Errors {
     function check {
         let thing: Int
         let word: word(of: thing)
+        word = .macro & graph.isWritten(thing: thing) -> { for line in heldLines(of: thing) { unnamed(line: line) } }
         fact(of: thing) = .applies & graph.isWritten(thing: thing) -> applies(call: thing)
         // What a macro is, and what it is given, is known as it runs.
         word = .macro & fact(of: thing) = .line -> twiceApplied(to: thing)
@@ -400,7 +401,7 @@ construct Errors {
         // A word is a line's first, or a name after a dot: `.break`.
         line -> {
             twiceApplied(to: thing)
-            word.holdsValue() -> valued(line: thing)
+            word.holdsValue() -> { unnamed(line: thing);  valued(line: thing) }
             word = .construct | word = .enum -> type(declaration: thing)
             word = .function -> {
                 function_(declaration: thing)

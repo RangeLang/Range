@@ -112,9 +112,6 @@ before that date is in git history.
   No source has a text over several lines.
 - Whether `print(message:)` and `append(value:)` hide their label, as in
   Swift: `print("hi")`, `list.append(3)`. About 2,000 calls.
-- `let macro: inside` in a function, a line with the value of another, is refused
-  as an input named by a word of Range's; `let macro: !inside` is not. A source is
-  read before it is known which names are types (Forms.range, `labelled`).
 - Where a leading dot is enough. Today it needs a named slot or a case test,
   so `return .absent` is refused beside `return Notes?.present(…)`. Proposed
   by Claude: it is enough wherever the type is known.
@@ -347,6 +344,11 @@ of date; which is George's to say.
 - evaluator.c is left only to work out what is known before a program runs, so
   that `let a: 2 + 3` is a 5 in it. `--as-written` compiles without it, but
   for generic values, cases and the names of an enum (`nativeLeaf`).
+- `Crate(of: a.part)`, where a is a `T: Cat | Bird` and the part of a Cat is an
+  Int and that of a Bird a String, runs with `--now`; a compile refuses it, for
+  C has no way to write the T of that Crate. Nor does a compile know
+  `Crate(of: v)` for an `Int<bits: n>` or a `Vec<n: n>` of the function around
+  it, written with its T or not (Materialize.range, `found`).
 - `Errors.range` says what is wrong with a program, asked of the graph before
   it runs (`--now`, `--means`), in C's words. Of the programs a compile
   refuses, `check-compiler-errors` counts how many Range does. Two types that differ

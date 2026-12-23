@@ -3537,6 +3537,16 @@ reject label-word "'for' is a word of Range's: name it inside, let for person: P
 reject label-word-input "'in' is a word of Range's: name it inside, let in person: Person" \
     'construct Walk { state in: 3 }
 @main { return 0 }'
+# A line with a value of its own is no input, whatever its name.
+run label-word-line 42 "" "$(case_file label-word-line 'construct Reader {
+    state inside: 42
+    function read { let macro: inside;  return macro }
+}
+@main { return Reader().read() }')"
+reject label-word-macro "'in' is a word of Range's: name it inside, let in person: Person" \
+    'macro walks: Construct { let in: Int }
+@walks(in: 1) construct Path { let n: 1 }
+@main { return 0 }'
 reject label-word-break "this 'x' follows 'break' with no symbol between them" \
     'function greet { let break x: Int;  return x }
 @main { return 0 }'

@@ -812,10 +812,6 @@ construct Forms {
         let label: held(by: at, fact: .label)
         let name: held(by: at, fact: .name)
         stopped -> return
-        label < 0 & input & word(at: name).leads() -> {
-            refuse(position: thing(at: name).token, message: "'\(text(at: name))' is a word of Range's: name it inside, let \(text(at: name)) person: Person")
-            return
-        }
         label < 0 -> return
         let place: thing(at: label).token
         !input -> {

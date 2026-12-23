@@ -189,6 +189,17 @@ extension Errors {
         return graph.index.spellings.read(at: label)
     }
 
+    // `let for: Int`, which a call fills by that word: inside, a word of
+    // Range's is no name. `let macro: count = 1` is a line of its own.
+    function unnamed {
+        let line: Int
+        let name: held(holder: line, fact: .name)
+        name < 0 | !word(of: name).leads() | held(holder: line, fact: .label) >= 0 -> return
+        let around: word(of: holder(of: line))
+        let field: (around = .construct | around = .extension) & word(of: line) != .derived & !graph.applies(declaration: line, name: "builtin") & !graph.applies(declaration: line, name: "many")
+        field | isSlot(thing: line) -> say(at: name, message: "'\(text(of: name))' is a word of Range's: name it inside, let \(text(of: name)) person: Person")
+    }
+
     // `half(number: 4)` for `let _ number`, and `copy(place: 1)` for `let to place`.
     function sayLabel {
         let item: Int
