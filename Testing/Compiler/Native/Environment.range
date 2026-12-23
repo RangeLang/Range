@@ -95,15 +95,14 @@ macro providing: Construct {
 @asking
 construct Probe { @environment spacing: Spacing;  @environment camera: Camera;  let other: Int }
 
-// `type` is the name a member's written type gives; a member with none
-// written has none.
+// `type` is a member's type, written or not.
 macro typing: Construct {
     state typed: ""
     for member in #Construct.members {
-        member.type = .present(let name) -> typed: typed + member.name + ":" + name + " "
+        member.type = .present(let type) -> typed: typed + member.name + ":" + type.name + " "
         member.type = .absent -> typed: typed + member.name + " "
     }
-    typed != "spacing:Spacing camera:Camera title all:Array views:@environment " -> diagnostic("typing: read '\(typed)'")
+    typed != "spacing:Spacing camera:Camera title:Int all:Array<Int> views:@environment " -> diagnostic("typing: read '\(typed)'")
 }
 
 @typing

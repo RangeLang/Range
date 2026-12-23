@@ -849,6 +849,7 @@ construct Lander {
             text = "inf" | text = "-inf" -> return says(at: splice, what: "cannot splice infinity: no literal writes it")
             isDecimal(text: text) -> return Problem?.absent
         }
+        held = .type(_) -> return Problem?.absent
         held = .thing(let thing) -> {
             stands(thing: thing) >= 0 -> return Problem?.absent
             return Problem?.present(graph.problem(at: graph.sign(application: application),
@@ -1134,6 +1135,7 @@ construct Lander {
                 isCall(line: at) -> calls(line: at)
                 isNamePlace(splice: splice) -> gives(at: at)
             }
+            held = .type(let reach) -> typed(at: at, reach: reach)
             held = .choice(let case_, _) -> {
                 let name: graph.held(holder: case_, fact: .name)
                 spell(thing: at, text: graph.text(of: name), at: graph.things.read(at: at).token, word: graph.word(of: name), value: LiteralValue.none)
@@ -1372,13 +1374,55 @@ construct Lander {
         append(holder: of, thing: made)
     }
 
+    // Has `at` be the name of `thing`, which is all that is written there: of
+    // `#member.type` nothing is left before it.
+    function names {
+        let at: Int
+        let thing: Int
+        spell(thing: at, text: graph.nameOf(thing: thing, marked: true), at: graph.things.read(at: at).token, word: Word.name, value: LiteralValue.none)
+        state one: graph.things.read(at: at)
+        one.from: one.token
+        graph.puts(at: at, thing: one)
+    }
+
+    // Writes the type at `reach`, that no one wrote, `Array<Int>` for
+    // `state all: [1]`, at `at`.
+    function typed {
+        let at: Int
+        let reach: Int
+        let thing: graph.reaches.read(at: reach).thing
+        names(at: at, thing: thing)
+        state name: graph.held(holder: thing, fact: .takes)
+        name >= 0 & graph.facts.read(at: name) = .takes {
+            let made: graph.things.count
+            let type: graph.isParameter(thing: name)
+            let value: { type -> -1;  graph.valueFilled(name: name, by: reach) }
+            type -> {
+                inner(of: at, fact: Fact.fills, text: "#", word: Word.hash, value: LiteralValue.none)
+                typed(at: made, reach: graph.filled(name: name, by: reach))
+            }
+            value >= 0 -> {
+                inner(of: at, fact: Fact.fills, text: ":", word: Word.colon, value: LiteralValue.none)
+                inner(of: made, fact: Fact.place, text: graph.index.spellings.read(at: graph.gives.read(at: name)), word: Word.name, value: LiteralValue.none)
+                inner(of: made, fact: Fact.value, text: "#", word: Word.hash, value: LiteralValue.none)
+                written(at: made + 2, thing: value)
+            }
+            name: graph.nexts.read(at: name)
+        }
+        graph.held(holder: at, fact: .fills) < 0 -> return
+        state one: graph.things.read(at: at)
+        one.angles: one.token
+        one.pastAngles: one.token + 1
+        graph.puts(at: at, thing: one)
+    }
+
     // `#of`, that holds a type, is that type as it is written where the macro
     // is applied, `Float<bits: 32>`; one that holds a declaration, its name.
     function written {
         let at: Int
         let thing: Int
         graph.gives.read(at: thing) >= 0 -> {
-            spell(thing: at, text: graph.nameOf(thing: thing, marked: true), at: graph.things.read(at: at).token, word: Word.name, value: LiteralValue.none)
+            names(at: at, thing: thing)
             return
         }
         let first: lowest(of: thing)

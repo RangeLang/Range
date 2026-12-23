@@ -174,6 +174,10 @@ ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/N
 status=0
 ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/MacroLists.range" 2>&1)" || status=$?
 [[ "$status" = 42 && "$ran" = $'5 true 3 7 2\n9 6 3 2 5 6 1 9\n2 2\n3 2\nBen Ada 3\n6 4 7' ]] || fail "--now of macro-lists gave $status: $ran"
+# A member's type is a type, known where none is written too.
+status=0
+ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/MacroTypes.range" 2>&1)" || status=$?
+[[ "$status" = 42 && "$ran" = $'a Int int\nb Int int\nc Int? other\nd Int<bits: 8> eight\ne Array<Element: Int<bits: 64, signed: true>> list\nf Kind kind\ng Kind kind\nh Box<T: String> other\ni Int int\nj Array<Int> list\nk String other\nl @view other\nm Int<bits: 64, signed: true> int\nn Byte other\no Int<bits: 64> int\n6\n3 1 5 2' ]] || fail "--now of macro-types gave $status: $ran"
 # A value without a label fills the first line that hides its own and has
 # nothing yet, beside a line with a value of its own and in a case.
 printf 'enum Phase { case failed: { let _: Int;  let at: Int } }\nfunction sum { let a: 1;  let _ b: Int;  return a * 10 + b }\nconstruct Trip { let to place: 1;  let _ days: Int }\nextension Trip { let _ legs: Array<Int>() }\n@main { let t: Trip(4) { 1; 2 };  Phase.failed(5, at: 6) = .failed(let n, at: let m) -> return sum(a: 2, 3) + sum(3) + t.days + t.legs.count - n + m;  return 0 }\n' > "$work_root/unlabelled.range"
@@ -418,7 +422,7 @@ macro told: Construct {
         said: said + member.name
         member.hasInitializer -> said: said + "="
         member.isOptional -> said: said + "?"
-        member.type = .present(let type) -> said: said + ":" + type
+        member.type = .present(let type) -> said: said + ":" + type.name
         member.environment = .present -> said: said + " read"
         member.provided = .present(let name) -> said: said + " gives " + name
         said: said + ", "
@@ -487,7 +491,7 @@ for run in now built; do
         now) said="$("$compiler" --now "${language_sources[@]}" "$work_root/ask.range")" || fail "ask gave: $said" ;;
         built) "$compiler" --quiet -o "$work_root/ask" "${language_sources[@]}" "$work_root/ask.range"; said="$("$work_root/ask")" ;;
     esac
-    cmp -s - <<<"$said" <(printf '%s\n' 'spacing=:Spacing read, width=, near=:Spacing gives near, title?:String, all=:Array, faces:@environment, count=, total=, ' 'width width spacing count width near all n n one other n more n title first all all one width ' 'sum(of:Int other:Card own more:Array )first(all:Array )sum' 'true -8 8') || fail "ask, $run: $said"
+    cmp -s - <<<"$said" <(printf '%s\n' 'spacing=:Spacing read, width=:Int, near=:Spacing gives near, title?:String?, all=:Array<Int>, faces:@environment, count=:Int, total=:Int, ' 'width width spacing count width near all n n one other n more n title first all all one width ' 'sum(of:Int other:Card own more:Array<Int> )first(all:Array<Int> )sum' 'true -8 8') || fail "ask, $run: $said"
 done
 # The names a construct reads, in the order they are written.
 cat > "$work_root/ask2.range" <<'ASK'

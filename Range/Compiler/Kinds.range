@@ -538,6 +538,7 @@ extension Plan {
         held = .real(_) -> return kindSized(size: sizeOf(declaration: floats, type: -1))
         held = .text(_) -> return kindPlain(of: texts)
         held = .thing(let thing) -> return kindPlain(of: graph.describing(thing: thing))
+        held = .type(let reach) -> return kindPlain(of: graph.describing(thing: graph.reaches.read(at: reach).thing))
         held = .choice(let case_, _) -> {
             let enum_: graph.holders.read(at: case_)
             held(holder: enum_, fact: .takes) < 0 -> return kindPlain(of: enum_)

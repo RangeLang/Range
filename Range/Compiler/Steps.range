@@ -48,6 +48,9 @@ enum Held {
     case slots: { let count: Int;  let held: Array<Held> }
     // A thing of the graph, as a macro has it: `#Construct`, one of its lines.
     case thing: Int
+    // The type of a line that writes none, `Array<Int>` for `state all: [1]`:
+    // a position in the graph's reaches. One that is written is a thing.
+    case type: Int
     // The body of the function or macro at a thing.
     case body: Int
     // Where a state is, for a binding: a place, and which field of what is

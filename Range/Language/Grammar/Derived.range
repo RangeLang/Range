@@ -12,8 +12,8 @@ construct Derived {
     let environment: String?
     // A member whose declared type is marked @environment: the name it provides.
     let provided: String?
-    // The name of its written type, generic arguments and `?` aside:
-    // "Spacing" for `let spacing: Spacing(gap: 12)`, "@view" for
-    // `let body: @view`; absent when no type is written, as in `let x: 1`.
-    let type: String?
+    // Its type, written or not: `member.type = Int` holds for `let x: Int` and
+    // for `let x: 1`, and not for an Int<bits: 8> or an Int?. Absent where
+    // nothing says one, and for a closure, whose type has no name.
+    let type: @nominal?
 }

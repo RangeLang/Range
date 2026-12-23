@@ -777,6 +777,18 @@ extension Errors {
         return keyOf(reach: reach)
     }
 
+    // Whether `dot`, `member.type`, asks a macro's declaration for a type.
+    function isTypeAsked {
+        let dot: Int
+        word(of: dot) != .dot -> return false
+        let question: questionCalled(field: text(of: held(holder: dot, fact: .name)))
+        question != .type & question != .output & question != .receiver -> return false
+        let of: followed(value: held(holder: dot, fact: .of))
+        let type: { of >= 0 -> graph.reaches.read(at: of).thing;  -1 }
+        word(of: type) = .macro -> return graph.describedLine(macro_: type, spelled: graph.spells(of: held(holder: dot, fact: .name))) >= 0
+        return graph.describes(type: type)
+    }
+
     function ofSides {
         let at: Int
         let left: Int
@@ -800,6 +812,11 @@ extension Errors {
         let found: typeText(reach: other)
         let asks: typeText(reach: { same -> one;  wanted })
         found = "" | asks = "" -> return
+        compares & isTypeAsked(dot: left) & word(of: right) = .string -> {
+            let named: held(holder: right, fact: .text)
+            say(at: right, message: "'\(text(of: held(holder: left, fact: .name)))' is a type, not a text: write it without the quotes, as in = \({ named >= 0 & held(holder: right, fact: .part) < 0 -> graph.said(of: named);  "Int" })")
+            return
+        }
         same -> { say(at: at, message: "operator '\(text(of: at))' requires matching types; found \(asks) and \(found)");  return }
         say(at: right, message: "the right operand of '\(text(of: at))' requires \(asks); found \(found)")
     }

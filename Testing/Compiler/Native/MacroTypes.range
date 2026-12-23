@@ -1,0 +1,63 @@
+// `member.type` is the type of a member, written or not: `Int` is Int alone,
+// and `Int<bits: 8>` and `Int?` are others.
+macro said: Construct {
+    for one in #Construct.members {
+        one.type = .absent -> { print("\(one.name) none");  continue }
+        let kind: {
+            one.type = Int -> "int"
+            one.type = Int<bits: 8> -> "eight"
+            one.type = Array<Int> -> "list"
+            one.type = Kind -> "kind"
+            "other"
+        }
+        one.type = .present(let type) -> print("\(one.name) \(type.name) \(kind)")
+    }
+}
+
+enum Kind { case a, b }
+construct Box<T> { let item: T }
+macro view: Construct {}
+
+@said
+construct Lines {
+    let a: Int
+    let b: 1
+    let c: Int?
+    let d: Int<bits: 8>
+    let e: [1, 2]
+    let f: Kind
+    let g: Kind.a
+    let h: Box(item: "x")
+    derived i: b + 2
+    let j: Array<Int>()
+    let k: "x"
+    let l: @view
+    let m: Int<bits: 64, signed: true>
+    let n: Byte(3)
+    let o: Int<bits: 64>
+}
+
+macro total: Construct {
+    let integers: #Construct.members.filter { member in member.type = Int }
+    #graph { extension #Construct.name { derived total: sum(of: [#integers]) } }
+}
+
+function sum { let of all: Array<Int>;  state sum: 0;  for one in all { sum: sum + one };  return sum }
+
+@total
+construct Cart { let owner: String;  let apples: Int;  let small: Int<bits: 8>;  let pears: 4 }
+
+// The type in code is the type as it is written, or as it would be.
+macro copied: Construct {
+    let lines: #Construct.members.map { one in #graph { let #one: #one.type } }
+    #graph { extension #Construct.name { construct Copy { #lines } } }
+}
+
+@copied construct Notes { let count: 1;  let all: [1, 2];  let small: Int<bits: 8>;  let names: Array<String>() }
+
+@main {
+    print("\(Cart(owner: "Ada", apples: 2, small: 7).total)")
+    let copy: Notes.Copy(count: 3, all: [4], small: 5, names: ["x", "y"])
+    print("\(copy.count) \(copy.all.count) \(copy.small) \(copy.names.count)")
+    return 42
+}

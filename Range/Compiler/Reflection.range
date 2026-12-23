@@ -276,18 +276,6 @@ extension Graph {
         return head
     }
 
-    // The name of a line's written type: `Spacing`, or `@view`. The `b` of
-    // `let a: b` is none where it is a value.
-    function typeNameOf {
-        let line: Int
-        let type: typeOfLine(line: line)
-        type < 0 -> return String?.absent
-        word(of: type) = .at -> return String?.present("@" + markedText(of: applied(at: type), ofMacro: true))
-        let meant: named(thing: type)
-        meant >= 0 & !ledBy(thing: meant, word: .construct) & !ledBy(thing: meant, word: .enum) & !isParameter(thing: meant) -> return String?.absent
-        return String?.present(markedText(of: type))
-    }
-
     // Whether a line is one its construct gives to what is below it: a
     // member of a type marked @environment that the sources write.
     function isProvided {

@@ -1,6 +1,5 @@
-// type is the construct or enum the parameter's written type names, its
-// generic arguments aside, or the @optional enum for `T?`; it is absent for
-// a type parameter.
+// type is the parameter's type as it is written: an Int<bits: 8> is no Int,
+// and neither is an Int?. It is absent for a closure and a type parameter.
 construct Parameter {
     let name: String
     let type: @nominal?

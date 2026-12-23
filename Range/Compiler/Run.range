@@ -237,11 +237,15 @@ construct Runner {
         a = .number(let x) & b = .number(let y) -> { now.write(at: makes, value: truth(of: x = y));  return at + 1 }
         a = .text(let x) & b = .text(let y) -> { now.write(at: makes, value: truth(of: x = y));  return at + 1 }
         a = .body(let x) & b = .body(let y) -> { now.write(at: makes, value: truth(of: x = y));  return at + 1 }
-        a = .thing(let x) & b = .thing(let y) -> {
-            let one: { x = y -> "";  plan.typeWritten(at: x) }
-            let other: { one = "" -> "";  plan.typeWritten(at: y) }
+        (a = .thing(_) | a = .type(_)) & (b = .thing(_) | b = .type(_)) -> {
+            a = .thing(let x) & b = .thing(let y) -> { x = y -> { now.write(at: makes, value: truth(of: true));  return at + 1 } }
+            // `let other: Box`, in Box<T>, is of the type that Box itself is.
+            let whole: isOpen(held: a) | isOpen(held: b)
+            whole -> { now.write(at: makes, value: truth(of: declares(held: a) = declares(held: b)));  return at + 1 }
+            let one: typeOf(held: a)
+            let other: { one = "" -> "";  typeOf(held: b) }
             one = "?" | other = "?" -> { refuse(at: step.thing, what: "comparing these types");  return at }
-            now.write(at: makes, value: truth(of: x = y | one != "" & one = other))
+            now.write(at: makes, value: truth(of: one != "" & one = other))
             return at + 1
         }
         isNumber(held: a) | isNumber(held: b) -> {
@@ -339,6 +343,7 @@ construct Runner {
             type != "" -> return type
             return plan.graph.nameOf(thing: thing, marked: true)
         }
+        held = .type(let reach) -> return plan.graph.described(reach: reach, exact: false, within: 0, marked: true)
         refuse(at: at, what: "writing this value in a string")
         return ""
     }
@@ -1519,10 +1524,11 @@ construct Runner {
         }
         does = .isOf -> {
             a = .made(let declaration, _) -> return truth(of: declaration = step.b)
-            a = .thing(let thing) -> return isType(thing: thing, step: step)
+            a = .thing(_) | a = .type(_) -> return isType(held: a, step: step)
             // `#Parameter.type = Int`: absent where it names no type.
             a = .choice(let case_, let payload) & case_ = plan.present & payload.count = 1 -> {
-                payload.read(at: 0) = .thing(let thing) -> return isType(thing: thing, step: step)
+                let type: payload.read(at: 0)
+                type = .thing(_) | type = .type(_) -> return isType(held: type, step: step)
             }
             a = .choice(let case_, _) & case_ = plan.absent -> { plan.graph.ledBy(thing: step.b, word: .construct) -> return truth(of: false) }
             // A @fruit that is an enum; what an optional holds is not asked so.
@@ -1548,15 +1554,86 @@ construct Runner {
     // Whether `thing` is what the type `step` names describes, `member = Let`,
     // or is that type itself, `type = Int`.
     function isType {
-        let thing: Int
+        let held: Held
         let step: Step
-        plan.graph.describes(type: step.b) -> return truth(of: plan.graph.describing(thing: thing) = step.b)
-        looks(at: thing)
-        looks(at: plan.graph.declarationOf(type: thing))
-        let one: plan.typeWritten(at: thing)
+        plan.graph.describes(type: step.b) -> return truth(of: plan.graph.describing(thing: { held = .thing(let thing) -> thing;  declares(held: held) }) = step.b)
+        held = .thing(let thing) -> looks(at: thing)
+        looks(at: declares(held: held))
+        let one: typeOf(held: held)
         let other: plan.typeWritten(at: step.thing)
         one = "?" | other = "?" | other = "" -> refuse(at: step.thing, what: "comparing these types")
         return truth(of: one = other)
+    }
+
+    // A type as text that is the same for the same type; "" is none, "?" not
+    // known.
+    function typeOf {
+        let held: Held
+        held = .thing(let thing) -> return plan.typeWritten(at: thing)
+        held = .type(let reach) -> {
+            let type: plan.graph.described(reach: reach, exact: true, within: 0)
+            type != "" -> return type
+        }
+        return "?"
+    }
+
+    // The construct or enum of a type, or -1.
+    function declares {
+        let held: Held
+        held = .thing(let thing) -> {
+            plan.graph.gives.read(at: thing) >= 0 -> return thing
+            return plan.typeNamed(type: thing)
+        }
+        held = .type(let reach) -> return plan.graph.filling(declaration: plan.graph.reaches.read(at: reach).thing, by: plan.graph.reaches.read(at: reach).written)
+        return -1
+    }
+
+    // Whether it is a declaration itself, one that takes types.
+    function isOpen {
+        let held: Held
+        held = .thing(let thing) -> {
+            plan.graph.gives.read(at: thing) < 0 -> return false
+            state name: plan.held(holder: thing, fact: .takes)
+            name >= 0 & plan.graph.facts.read(at: name) = .takes {
+                plan.graph.isParameter(thing: name) -> return true
+                name: plan.graph.nexts.read(at: name)
+            }
+        }
+        return false
+    }
+
+    // The type that `written` names, as `.type` gives it.
+    function typeHeld {
+        let written: Int
+        written < 0 -> return perhaps(held: Held.nothing, there: false)
+        let type: plan.typeNamed(type: written)
+        looks(at: type)
+        return perhaps(held: Held.thing(written), there: type >= 0 | plan.word(of: written) = .at)
+    }
+
+    // The type of the member `line`, written or not.
+    function typeOfMember {
+        let line: Int
+        let at: Int
+        let written: plan.held(holder: line, fact: .value)
+        written < 0 -> return perhaps(held: Held.nothing, there: false)
+        // `Int`, `@view`, and the `Array<Int>` of `Array<Int>()`; what a Box
+        // holds, in `Box(item: 3)`, is not said by its name.
+        let named: plan.graph.typeOfLine(line: line)
+        let whole: { named >= 0 -> plan.typeWritten(at: named);  "" }
+        whole != "" & whole != "?" | plan.word(of: named) = .at | plan.graph.isType(value: written) & plan.graph.isParameter(thing: plan.graph.named(thing: written)) -> {
+            looks(at: plan.typeNamed(type: named))
+            return perhaps(held: Held.thing(named), there: true)
+        }
+        let reach: plan.graph.follow(thing: line)
+        let type: { reach >= 0 -> plan.graph.reaches.read(at: reach).thing;  -1 }
+        type < 0 -> {
+            trap(at: at, what: "the type of '\(plan.graph.nameOf(thing: line))' is not known here: write it, as in '\(plan.graph.nameOf(thing: line)): Int'")
+            return Held.nothing
+        }
+        !plan.graph.ledBy(thing: type, word: .construct) & !plan.graph.ledBy(thing: type, word: .enum) -> return perhaps(held: Held.nothing, there: false)
+        looks(at: type)
+        return perhaps(held: Held.type(reach), there: true)
     }
 
     // Notes that a body asks for the thing `at`.
@@ -1573,14 +1650,18 @@ construct Runner {
         let step: Step
         let on: read(place: step.a)
         let body: on = .body(_)
-        let thing: {
+        state thing: {
             on = .thing(let thing) -> thing
             on = .body(let of) -> of
-            -> -1
+            -> declares(held: on)
         }
+        let asked: questionCalled(field: plan.graph.nameOf(thing: step.to))
+        on = .type(_) & asked = .name -> return Held.text(shown(held: on, at: step.thing))
+        // `Box<Int>` has the members of Box.
+        on = .thing(_) & asked != .name & plan.graph.gives.read(at: thing) < 0 & plan.graph.standsAs(thing: thing) = .none & plan.typeNamed(type: thing) >= 0 -> thing: plan.typeNamed(type: thing)
         looks(at: thing)
         thing >= 0 -> {
-            let question: questionCalled(field: plan.graph.nameOf(thing: step.to))
+            let question: asked
             body & question != .fileStem & question != .members & question != .graph -> {
                 refuse(at: step.thing, what: "'\(plan.text(of: step.thing))' of a body")
                 return Held.nothing
@@ -1621,24 +1702,15 @@ construct Runner {
                 return perhaps(held: Held.text(plan.graph.index.spellings.read(at: label)), there: true)
             }
             question = .type -> {
-                plan.graph.standsAs(thing: thing) = .parameter -> {
-                    let type: plan.graph.declarationOf(type: plan.held(holder: thing, fact: .value))
-                    looks(at: type)
-                    return perhaps(held: Held.thing(type), there: type >= 0)
-                }
-                plan.graph.typeNameOf(line: thing) = .present(let type) -> return perhaps(held: Held.text(type), there: true)
-                return perhaps(held: Held.nothing, there: false)
+                plan.graph.standsAs(thing: thing) = .parameter -> return typeHeld(written: plan.held(holder: thing, fact: .value))
+                return typeOfMember(line: thing, at: step.thing)
             }
             question = .receiver -> {
                 let receiver: plan.graph.receiverOf(of: thing)
                 looks(at: receiver)
                 return perhaps(held: Held.thing(receiver), there: receiver >= 0)
             }
-            question = .output -> {
-                let output: plan.graph.declarationOf(type: plan.held(holder: thing, fact: .gives))
-                looks(at: output)
-                return perhaps(held: Held.thing(output), there: output >= 0)
-            }
+            question = .output -> return typeHeld(written: plan.held(holder: thing, fact: .gives))
             question = .body -> return perhaps(held: Held.body(thing), there: plan.graph.hasBody(of: thing))
             return Held.text(name)
         }
