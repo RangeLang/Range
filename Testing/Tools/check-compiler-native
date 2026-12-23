@@ -1237,7 +1237,7 @@ run names 42 "" Testing/Compiler/Native/Names.range
 [[ "$(cat "$work_root/stdout")" == "S N W" ]] || fail "names printed: $(cat "$work_root/stdout")"
 reject case-is-a-word "case-is-a-word.range:1:19: a case is one of an enum's names, as in enum Direction { case north }" \
     $'construct Light { case red, green }\n@main { return 0 }'
-reject fixed-values-one-type "error[type]: 'value' returns Int<bits: 64, signed: true> at " \
+reject fixed-values-one-type "fixed-values-one-type.range:1:34: error[type]: the values of an enum's cases are of one type" \
     $'enum Light { case red: 1, green: "G" }\n@main { return 0 }'
 reject fixed-values-all "fixed-values-all.range:1:19: every name of Light has a fixed value, or none does" \
     $'enum Light { case red: 1, green }\n@main { return 0 }'

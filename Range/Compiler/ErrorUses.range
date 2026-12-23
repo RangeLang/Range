@@ -14,6 +14,11 @@ extension Errors {
         word(of: meant) != .function -> return
         let as: fact(of: name)
         let around: word(of: holder(of: name))
+        // `(print) -> Int` names a type, and there is none called that.
+        (as = .takes | as = .gives) & around = .arrow | as = .fills & graph.callOf(thing: holder(of: name)) < 0 -> {
+            undeclared(name: name, called: "'\(text(of: name))'")
+            return
+        }
         let calls: as = .of & around != .dot
         calls | as = .place | as = .fills | as = .takes | as = .gives | as = .target | as = .applies -> return
         say(at: name, message: "'\(text(of: name))' is a function; call it")
@@ -29,14 +34,24 @@ extension Errors {
             return
         }
         !word.isName() -> return
-        graph.called(call: call) >= 0 -> return
-        let meant: named(thing: of)
+        let run: graph.called(call: call)
+        let meant: { run >= 0 -> run;  named(thing: of) }
         meant < 0 -> return
         !word(of: meant).holdsValue() | statesType(value: of) -> return
-        let reach: graph.follow(thing: meant)
-        reach < 0 -> return
-        !isType(thing: graph.reaches.read(at: reach).thing) -> return
+        // `let c: c(n: 3)` calls the line it stands in.
+        let itself: isIn(thing: call, line: meant)
+        let reach: { itself -> -1;  graph.follow(thing: meant) }
+        reach < 0 & !itself -> return
+        reach >= 0 -> { word(of: graph.reaches.read(at: reach).thing) = .arrow -> return }
         say(at: call, message: "'\(text(of: of))' is not a function")
+    }
+
+    function isIn {
+        let thing: Int
+        let line: Int
+        state around: thing
+        around > line { around: holder(of: around) }
+        return around = line
     }
 
     // `return` alone, where a function, a closure or @main gives something.

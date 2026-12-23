@@ -13,14 +13,12 @@ extension Errors {
         state first: -1
         state literal: -1
         let wanted: within(reach: graph.wanted(at: block))
-        let kept: word(of: holder(of: block)).holdsValue() & fact(of: block) = .value
         for value in graph.valuesOf(block: block) {
             let none: { graph.follow(thing: value) < 0 -> givesNothing(value: value);  "" }
             none != "" -> { say(at: value, message: "a branch of a block given as a value yields a value or diverges; '\(none)' returns no value");  continue }
             graph.casesName(value: value) >= 0 -> continue
             // A literal is what is asked for, if it can be, or of the others.
             let light: graph.isWritten(value: value) | graph.isGiven(value: value)
-            light & wanted < 0 & !kept -> continue
             let suits: { light & wanted >= 0 -> graph.fitsIn(wanted: wanted, value: value) != 0;  false }
             let written: light & !suits
             let one: { suits -> wanted;  written -> graph.plain(value: value);  graph.follow(thing: value) }

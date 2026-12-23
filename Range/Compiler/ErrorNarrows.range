@@ -24,7 +24,11 @@ extension Errors {
         said < 0 -> return
         let meant: named(thing: said)
         let run: holder(of: line)
-        meant < 0 | word(of: run) != .function -> return
+        word(of: run) != .function -> return
+        meant < 0 -> {
+            word(of: said).isName() -> undeclared(name: said, called: "'\(text(of: said))'")
+            return
+        }
         let item: { fact(of: said) = .with -> said;  holder(of: said) }
         let application: holder(of: item)
         !graph.isParameter(thing: meant) -> {

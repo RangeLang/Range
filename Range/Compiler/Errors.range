@@ -454,6 +454,10 @@ construct Errors {
             names(name: thing)
         }
         word = .dot -> dotted(dot: thing)
+        // `(Int) -> true` names a value where a type is asked for.
+        word = .true | word = .false -> {
+            (fact(of: thing) = .gives | fact(of: thing) = .takes) & word(of: holder(of: thing)) = .arrow -> undeclared(name: thing, called: "'\(text(of: thing))'")
+        }
         word = .dollar -> dollarAlone(dollar: thing)
         word = .return -> givesBack(return_: thing)
         let joins: word.binds() >= 0
@@ -511,13 +515,15 @@ construct Errors {
             word = .derived & !states -> derivedFromItself(line: line)
             return
         }
-        !runs(thing: around) | word = .binding -> return
+        !runs(thing: around) & word(of: around) != .macro | word = .binding -> return
         word = .derived & !states -> derivedFromItself(line: line)
         isSlot(thing: line) -> {
             held(holder: line, fact: .applies) >= 0 -> narrowing(line: line)
             return
         }
         twice(line: line)
+        // `state i: i`
+        !states & word != .derived & { value >= 0 -> bareName(thing: value) = line;  false } -> { say(at: line, message: "'\(name(of: line))' needs an initial value");  return }
         !states | word = .derived | held(holder: value, fact: .optional) >= 0 -> return
         word = .let & isWhole(thing: holder(of: around)) -> {
             secondSlot(line: line)
@@ -660,6 +666,7 @@ construct Errors {
         several(of: declaration, among: members, role: "iteration", law: "a type declares exactly one")
         several(of: declaration, among: members, role: "insertion", law: "a type declares at most one")
         ofRoles(type: declaration, among: members)
+        word(of: declaration) = .enum -> fixed(enum_: declaration)
         graph.applies(declaration: declaration, name: "default") -> onlyDefault(type: declaration)
     }
 
@@ -1207,15 +1214,19 @@ construct Errors {
         let meant: Int
         let at: Int
         !word(of: meant).holdsValue() | fact(of: meant) != .line -> return false
-        graph.things.read(at: at).token >= graph.things.read(at: meant).until -> return false
         let block: holder(of: meant)
-        !runs(thing: block) | isSlot(thing: meant) -> return false
+        !runs(thing: block) & word(of: block) != .macro | isSlot(thing: meant) -> return false
+        // The line of the block that `at` stands in: what is written in a text
+        // has words of its own, after all others.
+        state inner: at
         state around: holder(of: at)
         around >= 0 & around != block {
             word(of: around) = .function -> return false
+            inner: around
             around: holder(of: around)
         }
-        return around = block
+        around != block -> return false
+        return graph.things.read(at: inner).from <= graph.things.read(at: meant).from
     }
 
     function read {
@@ -1237,6 +1248,10 @@ construct Errors {
         let target: held(holder: at, fact: .place)
         word(of: target) = .dot -> {
             assignedIn(at: at, target: target)
+            return
+        }
+        graph.isLiteral(value: target) | word(of: target) = .openBracket -> {
+            say(at: at, category: "not-implemented", message: "assignment to this target is not implemented")
             return
         }
         !word(of: target).isName() -> return

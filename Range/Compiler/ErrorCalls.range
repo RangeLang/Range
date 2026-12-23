@@ -317,6 +317,41 @@ extension Errors {
         }
     }
 
+    // `Bool<Never>`, `Int<Int>`, `Int<sized: 2>`: what stands between the < >
+    // of `name`, against what `type` takes there.
+    function typeFilled {
+        let name: Int
+        let type: Int
+        state at: held(holder: name, fact: .fills)
+        at < 0 -> return
+        // `Stack<axis: .z>(…)` calls the function that shares its name.
+        word(of: graph.called(call: graph.callOf(thing: name))) = .function -> return
+        state taken: held(holder: type, fact: .takes)
+        taken < 0 -> { sayItem(item: at, message: "'\(name(of: type))' takes no generic arguments");  return }
+        state types: 0
+        taken >= 0 {
+            fact(of: taken) = .takes & graph.isParameter(thing: taken) -> types: types + 1
+            taken: next(of: taken)
+        }
+        state place: 0
+        state past: -1
+        at >= 0 {
+            fact(of: at) = .fills -> {
+                let label: written(item: at)
+                label < 0 -> {
+                    place: place + 1
+                    place > types & past < 0 -> past: at
+                }
+                label >= 0 & graph.parameterNamed(declaration: type, spelled: { label >= 0 -> graph.spells(of: label);  -1 }) < 0 -> {
+                    sayItem(item: at, message: "'\(name(of: type))' has no generic named '\(text(of: label))'")
+                    return
+                }
+            }
+            at: next(of: at)
+        }
+        past >= 0 -> sayItem(item: past, message: "'\(name(of: type))' takes \(types) type argument\({ types = 1 -> "";  "s" }); \(place) supplied")
+    }
+
     // ---- a function
 
     // The line at the top of `run` with the label `spelled`, or with that name
@@ -630,12 +665,28 @@ extension Errors {
 
     // ---- what a case holds, and a closure
 
+    // Whether the test that `form` is part of binds a name: the whole of
+    // `.node(.leaf(let a), .leaf(let b))` does.
+    function bindsAnywhere {
+        let form: Int
+        state whole: form
+        fact(of: whole) != .right & isPart(form: whole) {
+            let around: holder(of: whole)
+            whole: { word(of: around) = .colon -> holder(of: around);  around }
+        }
+        state binds: false
+        state compared: -1
+        parts(form: whole, binds: $binds, compared: $compared)
+        return binds
+    }
+
     function fieldsOf {
         let call: Int
         let case_: Int
-        // `e = .failed(let reason)`: a test may leave a label out, and one it
-        // writes is the field's.
+        // `e = .failed(let reason)`: a test that binds may leave a label out,
+        // and one it writes is the field's.
         let asked: isAsked(thing: call)
+        let whole: { asked -> !bindsAnywhere(form: call);  true }
         asked & count(of: call, fact: .with) != holds(case_: case_) -> return
         let holds: held(holder: case_, fact: .value)
         let labelled: word(of: holds) = .openBrace
@@ -651,7 +702,7 @@ extension Errors {
             asked & label >= 0 & (differs | !named) -> {
                 sayItem(item: item, message: "payload field \(place) of '\(name(of: case_))' is \({ named -> name(of: field);  "unlabeled" })")
             }
-            !asked & differs -> sayItem(item: item, message: "payload field \(place) of '\(name(of: case_))' requires label '\(name(of: field))'")
+            whole & differs & (!asked | label < 0) -> sayItem(item: item, message: "payload field \(place) of '\(name(of: case_))' requires label '\(name(of: field))'")
             !asked & label >= 0 & !named -> sayItem(item: item, message: "payload field \(place) of '\(name(of: case_))' takes no label")
             place: place + 1
             item: next(of: item)

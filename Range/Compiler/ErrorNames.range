@@ -34,6 +34,9 @@ extension Errors {
             let marks: text(of: name) = "environment" & !isType(thing: holder(of: whole))
             let kind: { macro_ >= 0 & !marks -> untargeted(macro_: macro_, by: holder(of: whole));  -1 }
             macro_ >= 0 & kind < 0 | graph.isSpliced(of: name) | graph.quoted(thing: at) -> continue
+            // What another language has is a function.
+            let gives: { text(of: name) = "extern" -> holder(of: whole);  -1 }
+            gives >= 0 & word(of: gives) != .function -> say(at: at, category: "resolution", message: "unresolved graph macro '\(text(of: name))'")
             isProvider(name: name) -> continue
             let token: graph.things.read(at: name).token
             state before: false
@@ -101,7 +104,9 @@ extension Errors {
         let name: Int
         let as: fact(of: name)
         let around: holder(of: name)
-        !graph.reads(thing: name) | graph.labels(thing: name) | text(of: name) = "_" -> return
+        // The Int of `(Int) -> Bool` names a type, as any other does.
+        let takes: as = .takes & word(of: around) = .arrow
+        !takes & !graph.reads(thing: name) | graph.labels(thing: name) | text(of: name) = "_" -> return
         as = .name -> {
             let applied: fact(of: around) = .applies | fact(of: around) = .of & fact(of: holder(of: around)) = .applies
             !applied & word(of: around) = .at & graph.macroNamed(name: name) < 0 -> undeclared(name: name, called: "macro '\(text(of: name))'")
@@ -117,6 +122,7 @@ extension Errors {
         meant < 0 -> { isOfTwo(name: name, meant: meant) -> return }
         meant >= 0 -> {
             isType(thing: meant) | graph.isParameter(thing: meant) -> typeRead(name: name, type: meant)
+            isType(thing: meant) -> typeFilled(name: name, type: meant)
             uncalled(name: name, meant: meant)
             return
         }
@@ -300,10 +306,32 @@ extension Errors {
         // Two lines: in one, C copies `meanings` as `named` writes it.
         let found_: named(thing: name)
         let meant: word(of: found_)
-        meant = .function & called -> { graph.quoted(thing: found_) -> ofItsOwn(dot: dot, name: name, function_: found_) }
-        meant.holdsValue() & !statesType(value: of) | meant = .construct | meant = .enum | meant = .function & called & !statesType(value: of) -> return
+        meant = .function & called -> {
+            graph.quoted(thing: found_) -> ofItsOwn(dot: dot, name: name, function_: found_)
+            ofLimit(dot: dot, name: name, of: of)
+        }
+        // What only a program adds to a type, in a library.
+        found_ >= 0 -> {
+            graph.isWritten(thing: name) & !graph.isSeen(declaration: found_, name: name) -> {
+                say(at: dot, message: "\(typeText(reach: graph.follow(thing: of))) has no \({ called -> "function";  "member" }) '\(text(of: name))'")
+                return
+            }
+        }
+        // `box.act(3)` calls a closure that act holds, and no other value.
+        let taken_: { found_ >= 0 -> fact(of: found_) = .takes;  false }
+        let runs: called & meant.holdsValue() & !statesType(value: of) & !holdsClosure(line: found_)
+        // The bits of an Int<bits: 8> are no member of a value.
+        meant.holdsValue() & !runs & !taken_ & !statesType(value: of) | meant = .construct | meant = .enum | meant = .function & called & !statesType(value: of) -> return
         let left: followed(value: of)
-        left < 0 -> return
+        left < 0 -> {
+            // `Either.leaf(1)`: which Either it is, is not said, and it has no such case.
+            let type: { word(of: of) = .name -> named(thing: of);  -1 }
+            word(of: type) = .enum -> {
+                let had: graph.within(declaration: type, spelled: graph.spells(of: name)) >= 0 | mayHave(declaration: type, spelled: graph.spells(of: name))
+                !had -> say(at: dot, message: "\(name(of: type)) has no case '\(text(of: name))'")
+            }
+            return
+        }
         let thing: graph.reaches.read(at: left).thing
         statesType(value: of) & !(called & graph.isParameter(thing: thing)) -> { ofType(dot: dot, name: name, type: thing, reach: left, called: called, whole: whole);  return }
         let spelled: graph.spells(of: name)
@@ -324,7 +352,9 @@ extension Errors {
         }
         !isType(thing: thing) -> return
         let found: graph.within(declaration: thing, spelled: spelled)
-        found >= 0 & word(of: found) != .case & (called | word(of: found) != .function) -> return
+        // A field and a function may share a name.
+        runs -> { graph.functionsOf(declaration: thing, spelled: spelled).count > 0 -> return }
+        found >= 0 & !runs & !taken_ & word(of: found) != .case & (called | word(of: found) != .function) -> return
         let type: typeText(reach: left)
         type = "" -> return
         word(of: found) = .case -> {
@@ -333,9 +363,17 @@ extension Errors {
             say(at: dot, message: "\(type) has no member '\(text(of: name))'; '\(text(of: name))' is a case, tested with =")
             return
         }
-        found >= 0 -> { say(at: dot, message: "'\(name(of: thing)).\(text(of: name))' is a function; call it");  return }
-        mayHave(declaration: thing, spelled: spelled) -> return
+        found >= 0 & !runs & !taken_ -> { say(at: dot, message: "'\(name(of: thing)).\(text(of: name))' is a function; call it");  return }
+        !runs & !taken_ & mayHave(declaration: thing, spelled: spelled) -> return
         say(at: dot, message: "\(type) has no \({ called -> "function";  "member" }) '\(text(of: name))'")
+    }
+
+    // Whether `line` may hold what a call runs: a closure, or what is not known.
+    function holdsClosure {
+        let line: Int
+        let reach: graph.follow(thing: line)
+        reach < 0 -> return true
+        return word(of: graph.reaches.read(at: reach).thing) = .arrow
     }
 
     // What `value` is, where that is sure.
@@ -428,7 +466,8 @@ extension Errors {
         word(of: type) = .enum -> {
             let said: typeText(reach: reach)
             text(of: name) = "names" -> { onlyNames(dot: dot, type: type);  return }
-            said != "" -> say(at: dot, message: "\(said) has no case '\(text(of: name))'")
+            // Which Either it is may not be said: `Either.gone(1)`.
+            say(at: dot, message: "\({ said = "" -> name(of: type);  said }) has no case '\(text(of: name))'")
             return
         }
         !called & fact(of: dot) != .fills & fact(of: dot) != .takes -> { say(at: dot, message: "'\(name(of: type))' names a type, not a value");  return }
@@ -774,6 +813,74 @@ extension Errors {
         graph.within(declaration: type, spelled: spelled) >= 0 -> return Going.on
         mayHave(declaration: type, spelled: spelled) -> return Going.unsure
         return Going.leaves
+    }
+
+    // `a.says(times: 1)`, of a T that is a `Cat | Bird`.
+    function ofLimit {
+        let dot: Int
+        let name: Int
+        let of: Int
+        let reach: graph.follow(thing: of)
+        reach < 0 -> return
+        let thing: graph.reaches.read(at: reach).thing
+        !graph.isParameter(thing: thing) -> return
+        !isOneTo(limit: held(holder: thing, fact: .value), spelled: graph.spells(of: name)) ->
+            say(at: dot, message: "\(name(of: thing)) has no function '\(text(of: name))'\(limits(parameter: thing))")
+    }
+
+    // Whether the function `spelled` takes the same of each type a T may be:
+    // `says(times: 1)` is none of a `Cat | Bird` where one takes a text.
+    function isOneTo {
+        let limit: Int
+        let spelled: Int
+        state types: Array<Int>()
+        types(limit: limit, to: $types)
+        state first: -1
+        state from: -1
+        for type in types {
+            let all: graph.functionsOf(declaration: type, spelled: spelled)
+            all.count != 1 -> return true
+            first >= 0 -> { !takesAlike(one: first, of: from, other: all.read(at: 0), type: type) -> return false }
+            first: all.read(at: 0)
+            from: type
+        }
+        return true
+    }
+
+    // The types a limit names, `Cat | Bird`.
+    function types {
+        let limit: Int
+        binding to: Array<Int>
+        limit < 0 -> return
+        let word: word(of: limit)
+        word = .and | word = .or -> {
+            types(limit: held(holder: limit, fact: .left), to: $to)
+            types(limit: held(holder: limit, fact: .right), to: $to)
+        }
+        !word.isName() -> return
+        let type: named(thing: limit)
+        isType(thing: type) -> to.append(type)
+    }
+
+    function takesAlike {
+        let one: Int
+        let of: Int
+        let other: Int
+        let type: Int
+        let first: taking(run: one)
+        let second: taking(run: other)
+        first.quiet | second.quiet -> return true
+        first.lines.count != second.lines.count -> return false
+        for at in 0..<first.lines.count {
+            first.labels.read(at: at) != second.labels.read(at: at) -> return false
+            let a: graph.follow(thing: first.lines.read(at: at))
+            let b: graph.follow(thing: second.lines.read(at: at))
+            a < 0 | b < 0 -> continue
+            // A Cat for a Cat is what a Bird is for a Bird.
+            graph.reaches.read(at: a).thing = of & graph.reaches.read(at: b).thing = type -> continue
+            differs(a: a, b: b) -> return false
+        }
+        return true
     }
 
     // Why a T has no such line.

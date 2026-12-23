@@ -62,6 +62,13 @@ ALONE = {
     "provided-large": machine + "C does not pass such a value to another language yet",
 }
 
+# What C lets through and Range does not, and why. Of all else that compiles
+# nothing is said.
+KNOWN = {
+    # A function is no value; C only looks at f where something reads it.
+    "function one { return 1 }\n@main { let f: one;  return 0 }": ("2:16", "'one' is a function; call it"),
+}
+
 root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.chdir(root)
 words = sys.argv[1:]
@@ -386,6 +393,71 @@ if "not run yet" in text or range_ != [
     ("13:24", "value 2 of this list requires Int<bits: 8, signed: true>; found Float<bits: 64>"),
     ("14:21", "value 2 of this list requires Int<bits: 64, signed: true>; found Array<Element: Int<bits: 64, signed: true>>")]:
     wrong.append("of lists, Range says %s" % text[:1500])
+# One error each: what a call, an operator, a return or a test is given, what
+# stands between < >, and what is called or assigned and cannot be.
+whole, bits, tree = "Int<bits: 64, signed: true>", "Array<Element: Int<bits: 64, signed: true>>", "enum Tree { case leaf: Int;  case node: { let left: Tree;  let right: Tree } }\n"
+r = "construct R { let w: Int;  derived double: w * 2 }\n"
+phase = "enum Phase { case failed: { let reason: String;  let code: Int };  case none }\n"
+cards = "macro shown: Construct { }\nconstruct Pin { let n: Int }\n@shown construct Card { let n: Int }\nconstruct Row { let _ all: Array<@shown> }\n"
+cats = 'construct Cat { function says { let times: Int;  return "meow" } }\nconstruct Bird { function says { let times: String;  return "tweet" } }\n'
+local = " names no macro local declared before this #graph block; # with the type the macro is for, as in #Construct, is the declaration it is attached to"
+ONE = dict(KNOWN)
+for program, at, says in [
+    ("construct Own { let n: Int;  function = { let other: Own;   true } }", "1:39", "Own's '=' must return Bool; it returns no value"),
+    (r + "function x { let r: R;  return r.double() }", "2:33", "R has no function 'double'"),
+    (r + "function x { let r: R;  return r.w(3) }", "2:33", "R has no function 'w'"),
+    ("function f { let n: Int;  n(3);  return n }", "1:28", "'n' is not a function"),
+    ("@main { total(1);  state total: 0;  return 0 }", "1:14", "'total' is not a function"),
+    (tree + 'function k { let t: Tree;  t = .leaf("a") -> return 2;  return 1 }', "2:38", "payload field 1 of 'leaf' requires " + whole + "; found String"),
+    (tree + 'function k { let t: Tree;  t = .node(left: .leaf("a"), right: .leaf(5)) -> return 2;  return 1 }', "2:50", "payload field 1 of 'leaf' requires " + whole + "; found String"),
+    (r + 'function x { let r: R;  return r.w != R(w: "a").w }', "2:44", "input 'w' of R requires " + whole + "; found String"),
+    ('function m { let p: Float<bits: 32>;  return p != Float<bits: 32>("a") }', "1:67", "input 'value' of Float<bits: 32> requires Float<bits: 32>; found String"),
+    ("function h { let n: Int;  return n - true }", "1:36", "operator '-' requires matching types; found " + whole + " and Bool"),
+    ("function h { let n: Int;  return n - [1] }", "1:36", "operator '-' requires matching types; found " + whole + " and " + bits),
+    ("@main { 7: 3;  return 0 }", "1:10", "assignment to this target is not implemented"),
+    ("@main { state i: i;  return 0 }", "1:9", "'i' needs an initial value"),
+    ("function q { let b: Bool<Never>;  return 0 }", "1:26", "'Bool' takes no generic arguments"),
+    ("@main { let u: Int<Int>();  return 0 }", "1:20", "'Int' takes 0 type arguments; 1 supplied"),
+    ("@main { let v: Int<bits: 64, sized: 2>(3);  return 0 }", "1:30", "'Int' has no generic named 'sized'"),
+    ("function apply { let body: (warning) -> Int;  return 3 }", "1:29", "no declaration for 'warning' in the loaded sources"),
+    ("@extern function getenv { @extern let name: String;  return String }", "1:27", "unresolved graph macro 'extern'"),
+    ('enum Weight { case light: 1, heavy: "a" }', "1:37", "the values of an enum's cases are of one type; this one is String, an earlier one " + whole),
+    ("function first { let _ where: (Int) -> Bool;  return 1 }\nfunction h { return first(7) }", "2:27", "argument 'where' of 'first' requires (" + whole + ") -> Bool; found " + whole),
+    ("function down<T: @integer> { let a: T;  return a(a: a) }", "1:49", "'a' is not a function; in down<T>"),
+    ("@main { let c: c(n: 3) + 1;  return 0 }", "1:17", "'c' is not a function"),
+    ("function h { let a: Int<bits: 8>;  return a.bits }", "1:44", "Int<bits: 8, signed: true> has no member 'bits'"),
+    (phase + 'function h { let p: Phase;  p = .failed("slow", code: 3) -> return 3;  return 1 }', "2:41", "payload field 1 of 'failed' requires label 'reason'"),
+    (phase + "function h { let p: Phase;  return Phase.failed != p }", "2:41", "case 'failed' carries a payload; write Phase.failed(…)"),
+    (cards + "function h { let r: Row { Card(n: 1);  Pin(n: 2) };  return 1 }", "5:43", "value 2 of this list requires @shown; found Pin"),
+    (cats + "function heard<T: Cat | Bird> { let a: T;  return a.says(times: 1) }", "3:52", "T has no function 'says': its constraint Cat | Bird does not give it; in heard<T>"),
+    # In the body of a macro.
+    ('macro fruit: Construct { #graph { extension #Float.name { } } }', "1:45", "#Float" + local),
+    ('macro fruit: Construct { #graph { extension #Construct.name { function weight { return #a } } } }', "1:88", "#a" + local),
+    ('macro fruit: Construct { state b: a;  state a: "";  a != b -> diagnostic(message: a) }', "1:35", "'a' is read before its declaration"),
+    ('macro fruit: Construct { @noted(label: 7) #graph { extension #Construct.name { } } }\nmacro noted: Block { let label: String;  diagnostic(message: label) }', "1:40", "argument 'label' of '@noted' requires String; found " + whole),
+    # What a derived value was found to be may change before it is read again.
+    ("@main { state a: [1];  a.append(2);  derived found: a.first();  found = .absent -> return 1;  a: Array<Int>();  return found + 1 }", "1:126",
+     "'+' is not declared on Optional<Wrapped: " + whole + ">"),
+]:
+    ONE[program] = (at, says)
+for program, expected in ONE.items():
+    path = work.name + "/one.range"
+    with open(path, "w") as written:
+        written.write(program + ("" if "@main" in program else "\n@main { return 0 }") + "\n")
+    range_ = [(error[0].split(".range:")[1], error[2]) for error in errors(run([compiler, "--means"] + language + [path])[1])]
+    if range_ != [expected]:
+        wrong.append("of '%s' Range says %s, not %s" % (program, range_, expected))
+# Several returns: what one gives, all do, and an Int is an Int? where another
+# return is one.
+for returns, said in [
+    ("n = 0 -> return n;  return [n]", 1), ('n = 0 -> return [1];  return "a"', 1), ("n = 0 -> return true;  return R(w: 1)", 1),
+    ("n = 0 -> return Int?.absent;  return Int?.present(n)", 0), ("let xs: [n];  n = 0 -> return xs.first();  return Int?.absent", 0)]:
+    path = work.name + "/returns.range"
+    with open(path, "w") as written:
+        written.write(r + "function f { let n: Int;  " + returns + " }\n@main { return 0 }\n")
+    text = run([compiler, "--means"] + language + [path])[1]
+    if len(errors(text)) != said or said and "the returns of a function give one type" not in text:
+        wrong.append("of '%s' Range says %s" % (returns, text[-600:]))
 # A string left open ends with its line: of each source its first is said, and
 # what stands on the lines after it keeps its meaning.
 open_ = work.name + "/open.range"

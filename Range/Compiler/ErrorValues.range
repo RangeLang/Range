@@ -120,7 +120,7 @@ extension Errors {
         let given: { called -> count(of: whole, fact: .with);  0 }
         // Most cases are asked for and made as they are declared.
         let asked: isAsked(thing: whole)
-        asked & !called | !asked & fact(of: whole) = .left | called & given = holds & holds > 0 | !called & holds = 0 -> return
+        !called & asked | called & given = holds & holds > 0 | !called & holds = 0 -> return
         let enum_: name(of: holder(of: case_))
         let name: name(of: case_)
         let whose: { word(of: named) = .dot -> { held(holder: named, fact: .of) >= 0 -> enum_ + ".";  "." };  "" }
@@ -133,6 +133,23 @@ extension Errors {
         called & holds = 0 -> { say(at: whole, message: "case '\(name)' has no payload; write \(whose)\(name)");  return }
         !called & holds > 0 -> { say(at: named, message: "case '\(name)' carries a payload; write \(whose)\(name)(…)");  return }
         say(at: whole, message: "case '\(name)' of \(enum_) takes \(holds) payload fields; \(given) supplied")
+    }
+
+    // `case light: 1, heavy: "a"`: `value` gives one type.
+    function fixed {
+        let enum_: Int
+        state first: -1
+        for value in graph.fixedValues(enum_: enum_) {
+            let is_: typeOf(value: value)
+            is_ < 0 -> return
+            first < 0 -> first: is_
+            differs(a: first, b: is_) -> {
+                let found: typeText(reach: is_)
+                let said: typeText(reach: first)
+                found != "" & said != "" -> say(at: value, message: "the values of an enum's cases are of one type; this one is \(found), an earlier one \(said)")
+                return
+            }
+        }
     }
 
     // `phase = Other.failed(let s)`, `size = .present(true)`: a case of one

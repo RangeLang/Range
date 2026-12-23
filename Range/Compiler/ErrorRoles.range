@@ -83,7 +83,15 @@ extension Errors {
         let type: Int
         let truth: graph.words.read(at: graph.index.spelling(text: Word.true.value()))
         let gives: graph.follow(thing: function_)
-        truth < 0 | gives < 0 -> return
+        truth < 0 -> return
+        gives < 0 -> {
+            // One with lines and no return gives nothing.
+            state values: Array<Int>()
+            graph.gather(block: function_, values: $values)
+            let written: held(holder: function_, fact: .line) >= 0 & held(holder: function_, fact: .gives) < 0 & !isProvided(function_: function_)
+            values.count = 0 & written -> say(at: seenAt(declaration: function_), message: "\(name(of: type))'s '=' must return \(name(of: holder(of: truth))); it returns no value")
+            return
+        }
         let thing: graph.reaches.read(at: gives).thing
         thing = holder(of: truth) | !isType(thing: thing) -> return
         let found: typeText(reach: gives)
