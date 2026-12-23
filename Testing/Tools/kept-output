@@ -11,8 +11,11 @@
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 kept="$1" name="$2" status="$3" out="$4" err="$5"
-diff <(grep "^$name[=|!]" "$kept") <(
+# Two files, since a guard's box lets diff open nothing else.
+{ grep "^$name[=|!]" "$kept" || true; } > "$out.kept"
+{
     echo "$name=$status"
     tr '\000' '~' < "$out" | sed "s/^/$name|/"
     sed -E -e 's|^.*/range-compiler-[a-z]+\.[^/]*/||' -e "s|^$root/||" -e 's|^(Range/[^:]*):[0-9]+:[0-9]+:|\1:|' "$err" | sed "s/^/$name!/"
-)
+} > "$out.did"
+diff "$out.kept" "$out.did"

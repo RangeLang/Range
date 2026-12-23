@@ -72,8 +72,9 @@ extension Maker {
             fromFrame(into: into, offset: offset(of: homeOf(word: is_)), float: float)
             return
         }
-        let from: baseRegister(word: is_, spare: { float -> 17;  into })
-        let by: 8 * (is_ - regions.read(at: regionOf.read(at: is_)).first)
+        state from: baseRegister(word: is_, spare: { float -> 17;  into })
+        state by: 8 * (is_ - regions.read(at: regionOf.read(at: is_)).first)
+        by > 32760 -> { pages(into: { float -> 17;  into }, from: from, by: by);  from: { float -> 17;  into };  by: by % 4096 }
         float -> { code.loadFloat(into: into, at: from, offset: by, wide: true);  return }
         code.load(into: into, at: from, offset: by)
     }
@@ -86,8 +87,9 @@ extension Maker {
             toFrame(from: from, offset: offset(of: homeOf(word: is_)), float: float)
             return
         }
-        let to: baseRegister(word: is_, spare: 17)
-        let by: 8 * (is_ - regions.read(at: regionOf.read(at: is_)).first)
+        state to: baseRegister(word: is_, spare: 17)
+        state by: 8 * (is_ - regions.read(at: regionOf.read(at: is_)).first)
+        by > 32760 -> { pages(into: 17, from: to, by: by);  to: 17;  by: by % 4096 }
         float -> { code.storeFloat(from: from, at: to, offset: by, wide: true);  return }
         code.store(from: from, at: to, offset: by)
     }
@@ -125,9 +127,30 @@ extension Maker {
         let base: baseOf(word: first)
         let from: { base < 0 -> 31;  baseRegister(word: first, spare: into) }
         let by: { base < 0 -> offset(of: homeOf(word: first));  8 * (first - regions.read(at: regionOf.read(at: first)).first) }
-        by < 4096 -> code.addWritten(into: into, a: from, number: by)
-        by >= 4096 -> { code.addPages(into: into, a: from, pages: by / 4096);  code.addWritten(into: into, a: into, number: by % 4096) }
+        further(into: into, from: from, by: by)
         keep(word: row.makes)
+    }
+
+    // The address `by` bytes on from the one in `from`, or back: an
+    // instruction adds up to 4095, or as many times 4096.
+    function further {
+        let into: Int
+        let from: Int
+        let by: Int
+        by > -4096 & by < 4096 -> {
+            by < 0 -> code.subtractWritten(into: into, a: from, number: -by)
+            by >= 0 -> code.addWritten(into: into, a: from, number: by)
+            return
+        }
+        pages(into: into, from: from, by: by)
+        by % 4096 != 0 -> further(into: into, from: into, by: by % 4096)
+    }
+    function pages {
+        let into: Int
+        let from: Int
+        let by: Int
+        by < 0 -> code.subtractPages(into: into, a: from, pages: -by / 4096)
+        by >= 0 -> code.addPages(into: into, a: from, pages: by / 4096)
     }
 
     // Where in the frame the word of the home -1, -2, … is.

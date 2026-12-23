@@ -78,7 +78,8 @@ extension Maker {
         let kind: Int
         for at in 0..<described.count { described.read(at: at) = kind -> return at }
         described.append(kind)
-        return described.count - 1
+        // A block has 16 bits for it.
+        return code.field(described.count - 1, bits: 16, of: "what a block says it is of")
     }
 
     function placeTable {
@@ -119,8 +120,7 @@ extension Maker {
         does = .keeps -> return true
         does = .narrows -> {
             let by: numbers.read(at: -1 - row.b)
-            by < 0 -> code.subtractWritten(into: 16, a: fetch(word: row.a, spare: 16), number: -by)
-            by >= 0 -> code.addWritten(into: 16, a: fetch(word: row.a, spare: 16), number: by)
+            further(into: 16, from: fetch(word: row.a, spare: 16), by: by)
             settles(from: 16, word: row.makes)
             return true
         }
@@ -372,7 +372,8 @@ extension Maker {
         let stride: strides.read(at: spot.kind)
         at < 0 -> {
             let number: numbers.read(at: -1 - at)
-            number >= 0 & number * stride + offset < 4000 -> {
+            // As far on as `further` can go.
+            number >= 0 & number * stride + offset < 16000000 -> {
                 offset: offset + number * stride
                 return fetch(word: block, spare: 17)
             }
@@ -388,24 +389,38 @@ extension Maker {
         return 16
     }
 
+    // One instruction reaches 4095 of what it loads or stores: past them x16
+    // goes along, and is not where the element is any more.
+    function nears {
+        let from: Int
+        let bytes: Int
+        binding offset: Int
+        offset <= 4095 * bytes -> return from
+        pages(into: 16, from: from, by: offset)
+        offset: offset % 4096
+        return 16
+    }
+
     function loads {
         let row: Row
         let at: Int
         let spot: spots.read(at: row.to)
         settler.checks -> checks(block: row.a)
         state offset: 0
-        let from: reach(block: row.a, at: row.b, spot: spot, row: at, offset: $offset)
+        let element: reach(block: row.a, at: row.b, spot: spot, row: at, offset: $offset)
+        let from: nears(from: element, bytes: spot.bytes, offset: $offset)
+        let there: from = 16 & element = 16 & offset = 16 + spot.offset
         let home: homeOf(word: row.makes)
         home >= firstFloat -> {
             code.loadFloat(into: home - firstFloat, at: from, offset: offset, wide: spot.bytes = 8)
             reached: Bound(from: row.a, to: row.b)
-            reachedAt: { from = 16 -> code.words.count;  -1 }
+            reachedAt: { there -> code.words.count;  -1 }
             return
         }
         let made: { home >= 0 & home < 32 -> home;  15 }
         code.loadSized(into: made, at: from, offset: offset, bytes: spot.bytes, signed: spot.signed)
         home < 0 -> storeWord(from: made, word: row.makes)
-        state stays: from = 16
+        state stays: there
         // What is only looked at gets a holder more; what is taken out has
         // the one it had.
         spot.element >= 0 & row.does = .loads -> {
@@ -428,13 +443,14 @@ extension Maker {
         let which: lists.read(at: row.a + 1)
         settler.checks -> checks(block: block)
         state offset: 0
-        let to: reach(block: block, at: which, spot: spot, row: at, offset: $offset)
+        let element: reach(block: block, at: which, spot: spot, row: at, offset: $offset)
+        let to: nears(from: element, bytes: spot.bytes, offset: $offset)
         let word: lists.read(at: row.a + 2)
         let home: { word >= 0 -> homeOf(word: word);  -1 }
         home >= firstFloat -> code.storeFloat(from: home - firstFloat, at: to, offset: offset, wide: spot.bytes = 8)
         home < firstFloat -> code.storeSized(from: fetch(word: word, spare: 15), at: to, offset: offset, bytes: spot.bytes)
         reached: Bound(from: block, to: which)
-        reachedAt: { to = 16 -> code.words.count;  -1 }
+        reachedAt: { to = 16 & element = 16 & offset = 16 + spot.offset -> code.words.count;  -1 }
     }
 
     // Makes a text of its pieces, one after the other, in x14 and x15. The

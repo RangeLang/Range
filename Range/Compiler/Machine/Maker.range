@@ -457,6 +457,10 @@ construct Maker {
 
     // ---- the program
 
+    // A fault of the compiler and not of the program: it is said, and no
+    // program is written, for it would do something else.
+    function misfits { let of: String;  reportError(message: "the compiler failed: its machine code of '\(of)' is wrong, since \(code.misfit)");  return 70 }
+
     // Makes the program and writes it to `path`: 0 when it was written.
     function program {
         let path: String
@@ -504,8 +508,12 @@ construct Maker {
             }
             let from: calls_.count
             let coded: codes.count
+            let start: code.words.count
             make(which: which)
             settler.failed -> return 70
+            // A test reaches 1 MB, there and back.
+            code.misfit != "" & code.words.count - start > 262143 -> { refuse(at: -1, what: "a function of more than 1 MB of machine code");  return 70 }
+            code.misfit != "" -> return misfits(of: nameOf(which: which))
             for at in from..<calls_.count { wanted.append(calls_.read(at: at).to) }
             for at in coded..<codes.count { wanted.append(codes.read(at: at).to) }
         }
@@ -531,6 +539,7 @@ construct Maker {
             code.put(0)
         }
         placeShared()
+        code.misfit != "" -> return misfits(of: "the whole")
         state image: Image()
         for word in code.words { image.put32(value: word) }
         let machine: Machine(code: image.bytes, useAt: useAt, useSymbol: useSymbol, symbols: symbols, libraries: libraries)

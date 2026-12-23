@@ -1,0 +1,357 @@
+#!/usr/bin/env python3
+"""Values of many sizes, in programs made by Range's own machine code.
+
+An instruction has only so many bits for how far away something is, so what is
+right for a value of 4000 bytes may be wrong for one of 4100. Each program here
+is about a construct of a certain size, with marks of every kind in front of
+what is large and behind it:
+
+    construct Whole { front: Marks   large: 512 numbers   back: Marks }
+
+The marks are written, read, copied, given to calls and brought back, where the
+value stands in the frame, in a block, in a list, in a closure and inside
+another construct. This script keeps what each of them holds, and so knows what
+the program has to print; no other compiler is asked. What is let go is filled
+with 0x55 (MallocScribble), so that one who reads it after that gets no luck.
+
+    check-compiler-sizes                      builds range, a few sizes
+    check-compiler-sizes --all                every size
+    check-compiler-sizes --with <range> ...   with a compiler that is there
+"""
+import argparse
+import os
+import pathlib
+import subprocess
+import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+LANGUAGE = [f"Range/Language/{part}" for part in ("Functions", "Grammar", "Macros", "Types")]
+# What one instruction reaches ends at these, in bytes.
+LIMITS = [128, 256, 512, 4096, 32768, 65536]
+KINDS = ("number", "byte", "short", "half", "yes", "text", "list")
+MARKS = """construct Marks {
+    state number: 0
+    state byte: Byte(0)
+    state short: Int<bits: 32>(0)
+    state half: 0.0
+    state yes: false
+    state text: ""
+    state list: Array<Int>()
+}
+"""
+
+
+class Marks:
+    """What the program's Marks hold, and how it writes them."""
+
+    def __init__(self, held=None):
+        self.held = held or {"number": 0, "byte": 0, "short": 0, "half": 0.0, "yes": False, "text": "", "list": []}
+
+    def copy(self):
+        return Marks({**self.held, "list": list(self.held["list"])})
+
+    def write(self, kind, n):
+        """Puts value number `n` in the mark `kind`, and gives what says it."""
+        value, text = {
+            "number": (n * 1000003, str(n * 1000003)),
+            "byte": (n % 251, f"Byte({n % 251})"),
+            "short": (n * 7, f"Int<bits: 32>({n * 7})"),
+            "half": (n + 0.5, f"{n}.5"),
+            "yes": (n % 2 == 0, str(n % 2 == 0).lower()),
+            "text": (f"text {n}", f'"text \\({n})"'),
+            "list": ([n, n + 1], f"[{n}, {n + 1}]"),
+        }[kind]
+        self.held[kind] = value
+        return text
+
+    def said(self):
+        h = self.held
+        return f"{h['number']} {h['byte']} {h['short']} {h['half']} {str(h['yes']).lower()} {h['text']} {sum(h['list'])}/{len(h['list'])}"
+
+
+class Value:
+    def __init__(self):
+        self.front, self.back, self.first, self.last = Marks(), Marks(), 0, 0
+
+    def copy(self):
+        other = Value()
+        other.front, other.back, other.first, other.last = self.front.copy(), self.back.copy(), self.first, self.last
+        return other
+
+    def said(self):
+        return f"{self.front.said()} | {self.first} {self.last} | {self.back.said()}"
+
+
+def numbers(count):
+    """A construct of `count` numbers, and where its first and its last are:
+    in groups of eight, and of eight of those."""
+    made, fields, rest, deepest = [], [], count, 0
+    while rest > 0:
+        level = 0
+        while level < 4 and 8 ** (level + 1) < count and 8 ** (level + 1) <= rest:
+            level += 1
+        deepest = max(deepest, level)
+        fields.append(level)
+        rest -= 8 ** level
+    start = lambda level: "0" if level == 0 else f"Group{level}()"
+    for level in range(1, deepest + 1):
+        made.append(f"construct Group{level} {{\n" + "".join(f"    state g{at}: {start(level - 1)}\n" for at in range(8)) + "}\n")
+    made.append("construct Numbers {\n" + "".join(f"    state n{at}: {start(level)}\n" for at, level in enumerate(fields)) + "}\n")
+    return "".join(made), "n0" + ".g0" * fields[0], f"n{len(fields) - 1}" + ".g7" * fields[-1]
+
+
+def program(count):
+    """The program about `count` numbers, and what it has to print."""
+    constructs, first, last = numbers(count)
+    out, says, turn = [], [], [count % 97]
+
+    def after():
+        turn[0] += 1
+        return turn[0]
+
+    def writes(place, value, kinds=2):
+        """Lines that write `kinds` marks in front and behind, others each
+        time, and the first and the last number."""
+        lines = []
+        for side in ("front", "back"):
+            for _ in range(kinds):
+                n = after()
+                kind = KINDS[n % len(KINDS)]
+                lines.append(f"{place}{side}.{kind}: {getattr(value, side).write(kind, n)}")
+        value.first, value.last = after(), after()
+        if count == 1:
+            value.first = value.last
+        return lines + [f"{place}large.{first}: {value.first}", f"{place}large.{last}: {value.last}"]
+
+    def shows(place, value, name):
+        out.append(f'print("{name}: \\(said({place}))")')
+        says.append(f"{name}: {value.said()}")
+
+    def tells(text, wanted):
+        out.append(f'print("{text}")')
+        says.append(str(wanted))
+
+    def part(name):
+        """What was put out so far is a function: one of more than 1 MB of
+        machine code is not made, which some are about 65536 bytes."""
+        if count < 5000 or name not in ("block", "list", "last", "far"):
+            parts.append((name, out[:]))
+            told.extend(says)
+        out.clear()
+        says.clear()
+
+    parts, told = [], []
+    body = lambda lines, by: "".join(" " * by + line + "\n" for line in lines)
+    new = Value()
+    change = writes("", new)
+    wrote = [line.split(":")[0].split(".") for line in change[:4]]
+
+    def changed(value):
+        """What `change` makes of `value`."""
+        for side, kind in wrote:
+            getattr(value, side).held[kind] = getattr(new.copy(), side).held[kind]
+        value.first, value.last = new.first, new.last
+
+    show = lambda side: " ".join(f"\\(whole.{side}.{kind})" for kind in KINDS[:-1]) + f" \\(sum(whole.{side}.list))/\\(whole.{side}.list.count)"
+    declared = MARKS + constructs + f"""construct Whole {{
+    state front: Marks()
+    state large: Numbers()
+    state back: Marks()
+    function change {{
+{body(change, 8)}    }}
+    function ends {{ return back.number + large.{last} }}
+}}
+construct Outer {{
+    state before: 0
+    state whole: Whole()
+    state after: 0
+    function change {{ before: before + 1;  whole.change();  after: after + whole.ends() }}
+}}
+construct Runner {{
+    binding whole: Whole
+    let more: 5
+    function change {{ whole.change() }}
+    function marks {{ let n: Int;  whole.front.number: n;  whole.back.number: n + more;  whole.back.text: "by \\(n)" }}
+    function ends {{ return whole.back.number }}
+}}
+function sum {{ let _ list: Array<Int>;  state all: 0;  for one in list {{ all: all + one }};  return all }}
+function said {{ let _ whole: Whole;  return "{show("front")} | \\(whole.large.{first}) \\(whole.large.{last}) | {show("back")}" }}
+function given {{ let whole: Whole;  let n: Int;  state other: whole;  other.back.number: n;  other.front.text: "given";  return other }}
+function lent {{ binding whole: Whole;  let n: Int;  whole.back.number: whole.back.number + n;  whole.front.list.append(n) }}
+function deeper {{ binding whole: Whole;  let n: Int;  n > 0 -> {{ deeper(whole: $whole, n: n - 1);  return }};  whole.change() }}
+function runs {{ let _ body: (Int) -> Void;  body(8) }}
+function backs {{ state whole: Whole();  let runner: Runner(whole: $whole);  runner.marks(n: 70);  return whole.back.number }}
+function backsText {{ state whole: Whole();  let runner: Runner(whole: $whole);  runner.marks(n: 71);  return whole.back.text }}
+function backsAll {{ state whole: Whole();  let runner: Runner(whole: $whole);  runner.marks(n: 72);  return whole }}
+"""
+    # In the frame.
+    one = Value()
+    begun = writes("one.", one, 7)
+    out.append("state one: start()")
+    shows("one", one, "written")
+    two = one.copy()
+    out.append("let two: one")
+    out += writes("one.", one)
+    shows("two", two, "copied")
+    shows("one", one, "written after")
+    out.append("one.change()")
+    changed(one)
+    shows("one", one, "changed")
+    tells("\\(one.ends())", one.back.held["number"] + one.last)
+    part("frame")
+    # Given and brought back.
+    out += ["let two: start()", "let one: start()"]
+    one = two.copy()
+    three, n = one.copy(), after()
+    three.back.held["number"], three.front.held["text"] = n, "given"
+    out.append(f"state three: given(whole: one, n: {n})")
+    shows("three", three, "given")
+    shows("one", one, "still")
+    out.append(f"lent(whole: $three, n: {n})")
+    three.back.held["number"] += n
+    three.front.held["list"].append(n)
+    shows("three", three, "lent")
+    part("calls")
+    # In a block, which a binding says the place of.
+    out.append("let two: start()")
+    four = two.copy()
+    out += ["state four: two", "let runner: Runner(whole: $four)", f"runner.marks(n: {n})"]
+    four.front.held["number"], four.back.held["number"], four.back.held["text"] = n, n + 5, f"by {n}"
+    shows("four", four, "bound")
+    out.append("runner.change()")
+    changed(four)
+    shows("four", four, "bound and changed")
+    out += writes("four.", four, 7)
+    shows("runner.whole", four, "seen by the binding")
+    tells("\\(runner.ends())", four.back.held["number"])
+    part("block")
+    five = two.copy()
+    out += ["let two: start()", "state five: two", "deeper(whole: $five, n: 3)"]
+    changed(five)
+    shows("five", five, "deeper")
+    # Inside another.
+    inner = two.copy()
+    part("deep")
+    out += ["let two: start()", "state outer: Outer(whole: two)", "outer.change()"]
+    changed(inner)
+    shows("outer.whole", inner, "inside")
+    ended = inner.back.held["number"] + inner.last
+    out += writes("outer.whole.", inner)
+    shows("outer.whole", inner, "written inside")
+    out += ["let kept: outer", "lent(whole: $outer.whole, n: 4)"]
+    shows("kept.whole", inner, "copied inside")
+    inner.back.held["number"] += 4
+    inner.front.held["list"].append(4)
+    shows("outer.whole", inner, "lent inside")
+    tells("\\(outer.before) \\(outer.after)", f"1 {ended}")
+    part("inside")
+    # In a list.
+    out += ["let two: start()", "let three: given(whole: two, n: 6)"]
+    three = two.copy()
+    three.back.held["number"], three.front.held["text"] = 6, "given"
+    out += ["state list: [two, two]", "list.append(three)", "state taken: list.read(at: 1)"]
+    taken = two.copy()
+    out += writes("taken.", taken)
+    out.append("list.write(at: 0, value: taken)")
+    shows("list.read(at: 0)", taken, "put in a list")
+    shows("list.read(at: 1)", two, "in a list")
+    shows("list.read(at: 2)", three, "at the end of a list")
+    tells("\\(list.read(at: 1).back.number) \\(list.read(at: 2).front.text)", f"{two.back.held['number']} given")
+    part("list")
+    # What a closure writes.
+    six = two.copy()
+    out += ["let two: start()", "state six: two", "for turn in 0..<3 { six.back.number: six.back.number + turn;  six.front.list.append(turn) }"]
+    six.back.held["number"] += 3
+    six.front.held["list"] += [0, 1, 2]
+    shows("six", six, "in a loop")
+    out += ["runs { n in", "    six.back.number: n", "    six.back.byte: Byte(9)", "    six.front.text: \"closed\"", "}"]
+    six.back.held["number"], six.back.held["byte"], six.front.held["text"] = 8, 9, "closed"
+    shows("six", six, "by a closure")
+    part("closure")
+    # The last word that is read is in a block nobody else has.
+    tells("\\(backs())", 75)
+    tells("\\(backsText())", "by 71")
+    alone = Value()
+    alone.front.held["number"], alone.back.held["number"], alone.back.held["text"] = 72, 77, "by 72"
+    shows("backsAll()", alone, "brought back")
+    part("last")
+    # One mark after the other through a binding.
+    far = two.copy()
+    out += ["state far: start()", "let runner: Runner(whole: $far)", "runner.marks(n: 9)"]
+    tells("\\(far.back.number) \\(far.back.text) \\(far.front.number)", "14 by 9 9")
+    tells(f"\\(far.large.{first}) \\(far.large.{last}) \\(far.back.byte) \\(far.back.half)", f"{far.first} {far.last} {far.back.held['byte']} {far.back.held['half']}")
+    out.append(f"runner.whole.large.{last}: 11")
+    out.append("runner.whole.back.short: Int<bits: 32>(12)")
+    tells(f"\\(far.large.{last}) \\(far.back.short) \\(runner.ends())", "11 12 14")
+    part("far")
+    declared += "function start {\n    state one: Whole()\n" + body(begun, 4) + "    return one\n}\n"
+    declared += "".join(f"function {name}Part {{\n{body(lines, 4)}}}\n" for name, lines in parts)
+    return declared + "@main {\n" + body([f"{name}Part()" for name, _ in parts], 4) + "    return 0\n}\n", "\n".join(told) + "\n"
+
+
+def runs(arguments, seconds):
+    try:
+        ran = subprocess.run(arguments, cwd=ROOT, capture_output=True, text=True, timeout=seconds, env={**os.environ, "MallocScribble": "1", "MallocPreScribble": "1"})
+        return ran.returncode, ran.stdout, ran.stderr
+    except subprocess.TimeoutExpired:
+        return "too slow", "", ""
+
+
+def checked(compiler, folder, count, options):
+    """What is wrong with the program about `count` numbers, or None."""
+    source, wanted = program(count)
+    name = " ".join([f"{count} numbers", *options])
+    path = folder / f"Size{count}{''.join(options)}.range"
+    path.write_text(source)
+    made = path.with_suffix("")
+    status, _, errors = runs([compiler, "--quiet", *options, "-o", str(made), *LANGUAGE, str(path)], 300)
+    if status != 0:
+        return f"{name}: not made, {status}: {errors[-600:]}"
+    status, printed, errors = runs([str(made)], 60)
+    made.unlink()
+    for got, want in zip(printed.splitlines() + ["nothing"] * 99, wanted.splitlines()):
+        if got != want:
+            return f"{name}: wants\n    {want}\nand gets\n    {got}\nand ends with {status}: {errors[-300:]}"
+    if status != 0 or printed != wanted:
+        return f"{name}: ends with {status}: {errors[-300:]}"
+    return None
+
+
+def main():
+    asks = argparse.ArgumentParser()
+    asks.add_argument("--with", dest="compiler")
+    asks.add_argument("--all", action="store_true")
+    asks.add_argument("--count", type=int, action="append", help="this many numbers in what is large")
+    asks.add_argument("--show", action="store_true", help="only print the program")
+    asked = asks.parse_args()
+    # The marks behind stand past what is large, the marks in front of it and
+    # the two words that a block has of its own: they cross a limit when that
+    # many numbers fewer than fill it are there.
+    counts = asked.count or sorted({at for limit in LIMITS for at in (
+        range(limit // 8 - 20, limit // 8 + 3) if asked.all and limit <= 4096 else
+        range(limit // 8 - 18, limit // 8 + 2, 4) if asked.all else
+        [limit // 8 - 12] if limit <= 4096 else []) if at > 0})
+    if asked.show:
+        print(program(counts[0])[0], end="")
+        return 0
+    with tempfile.TemporaryDirectory(prefix="range-compiler-sizes.") as made:
+        folder = pathlib.Path(made)
+        compiler = os.path.abspath(asked.compiler or folder / "range")
+        if not asked.compiler:
+            subprocess.run(["Range/Compiler/Tools/build-range", compiler], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
+        jobs = [(count, options) for count in counts for options in ([], ["--check-holders"]) if not options or count < (1000 if asked.all else 100)]
+        with ThreadPoolExecutor(4) as pool:
+            wrong = [one for one in pool.map(lambda job: checked(compiler, folder, *job), jobs) if one]
+    for one in wrong[:5]:
+        print(f"compiler sizes: {one}", file=sys.stderr)
+    if wrong:
+        print(f"compiler sizes: {len(wrong)} of {len(jobs)} wrong", file=sys.stderr)
+        return 1
+    print(f"compiler sizes: {len(jobs)} programs about {min(counts) * 8} to {max(counts) * 8} bytes and the marks around them")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

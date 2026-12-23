@@ -331,6 +331,8 @@ of date; which is George's to say.
   the checks run, the app and `range` itself. C's is made only where a check
   asks for it with `--by-c`, to compare, until it goes.
 - What Range's machine code does not make yet, and says so at its place: a
+  function of more than 1 MB of machine code, which one that copies a value of
+  64 KB a few times is, since each word of it is copied by itself; a
   float as a value generic of a construct (`C<s: 2.5>`); a value of a macro
   type (`@fruit`) that a generic type applies; a construct of more than 16
   bytes, or a ninth input, given to C by value; words as literals other than `true` and `false`. As a macro runs,

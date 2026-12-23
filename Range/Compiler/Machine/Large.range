@@ -196,12 +196,13 @@ extension Maker {
     }
 
     // Whether `step` may change what is there without this function seeing
-    // it: through another way to the same block.
+    // it: through another way to the same block, or since that is let go
+    // once the function has kept it to its end.
     function reachesThere {
         let step: Step
         let of: Settled
         let does: step.does
-        does = .stores | does = .borrows | does = .restores -> return true
+        does = .stores | does = .borrows | does = .restores | does = .keeps -> return true
         does != .calls & does != .asks -> return false
         let to: settler.all.read(at: step.to)
         for line in 0..<to.lines { step.b + line >= 0 -> { settler.hasBinding(kind: of.kinds.read(at: step.b + line)) -> return true } }

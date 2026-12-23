@@ -1,0 +1,44 @@
+// The fields of `small` begin more than 4,095 bytes into what `whole` is, and
+// are written through a binding, one instruction each.
+construct Eight {
+    state f0: 0
+    state f1: 0
+    state f2: 0
+    state f3: 0
+    state f4: 0
+    state f5: 0
+    state f6: 0
+    state f7: 0
+}
+construct SixtyFour {
+    state f0: Eight()
+    state f1: Eight()
+    state f2: Eight()
+    state f3: Eight()
+    state f4: Eight()
+    state f5: Eight()
+    state f6: Eight()
+    state f7: Eight()
+}
+construct All {
+    state f0: SixtyFour()
+    state f1: SixtyFour()
+    state f2: SixtyFour()
+    state f3: SixtyFour()
+    state f4: SixtyFour()
+    state f5: SixtyFour()
+    state f6: SixtyFour()
+    state f7: SixtyFour()
+}
+construct Small { state said: 0;  state g0: 0;  state g1: 0;  state g2: 0;  state g3: 0;  state g4: 0;  state g5: 0;  state g6: 0;  state g7: 0;  state g8: 0;  state g9: 0;  state g10: 0;  state g11: 0;  state g12: 0;  state g13: 0;  state g14: 0;  state g15: 0;  state g16: 0;  state g17: 0;  state g18: 0;  state g19: 0 }
+construct Whole { state all: All();  state small: Small() }
+construct Runner { binding whole: Whole
+    function run { whole.small.said: 7 }
+}
+@main {
+    state whole: Whole()
+    let runner: Runner(whole: $whole)
+    runner.run()
+    print("\(whole.small.said)")
+    return 0
+}

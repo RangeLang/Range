@@ -3,7 +3,9 @@
 # each program of Testing/Compiler/Machine does the same made both ways, and
 # made by Range none of its blocks is lost or let go twice. What C does not
 # compile is run by --now instead. check-compiler-native asks the same of
-# every program it runs.
+# every program it runs. Each runs once more with libgmalloc, where a block
+# stands alone at the end of a page and is gone once it is let go: one who
+# reads it after that, or past its end, is stopped.
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd -P)"
@@ -29,6 +31,12 @@ if [[ "${1:-}" == --one ]]; then
     [[ "$actual" == "$status" ]] || fail "$name ends with $actual, by $by with $status: $(tail -3 "$to.err2")"
     cmp -s "$to.out" "$to.out2" || fail "$name writes something else than by $by: $(diff "$to.out" "$to.out2" | head -5)"
     cmp -s "$to.err" "$to.err2" || fail "$name writes other errors than by $by: $(cat "$to.err2")"
+    "$compiler" --quiet -o "$to" "${core[@]}" "$source" > "$to.said" 2>&1 || fail "$name is not made: $(cat "$to.said")"
+    actual=0
+    perl -e '$ENV{DYLD_INSERT_LIBRARIES} = "/usr/lib/libgmalloc.dylib"; $ENV{MALLOC_FILL_SPACE} = 1; alarm 30; exec @ARGV' "$to" > "$to.out2" 2> "$to.err2" || actual=$?
+    sed '/^GuardMalloc/d' "$to.err2" > "$to.said"
+    [[ "$actual" == "$status" ]] && cmp -s "$to.out" "$to.out2" && cmp -s "$to.err" "$to.said" \
+        || fail "$name reads what is let go, or past the end of a block: it ends with $actual, by $by with $status: $(diff "$to.out" "$to.out2" | head -5)"
     # What a derived keeps is what it would give, worked out again.
     [[ "$name" == Kept* ]] || exit 0
     "$compiler" --check-derived --quiet -o "$to" "${core[@]}" "$source" > "$to.said" 2>&1 || fail "$name is not made checked: $(cat "$to.said")"
@@ -46,6 +54,7 @@ Range/Compiler/Tools/build-range "$compiler" > /dev/null
 count="$(ls Testing/Compiler/Machine/*.range | wc -l | tr -d ' ')"
 printf '%s\0' Testing/Compiler/Machine/*.range | xargs -0 -n 1 -P 4 "$SCRIPT_DIR/check-compiler-machine" --one "$compiler" "$work_root" \
     || fail "not every program does the same"
+sizes="$(Testing/Tools/check-compiler-sizes --with "$compiler")" || fail "a value of some size is not right"
 
 # What is asked of it, and what it says of what it does not make: the
 # place, no file, and never C in its place.
@@ -138,4 +147,5 @@ status=0
 "$work_root/host" "$work_root"/{second,third,incompatible}.bundle > "$work_root/out" 2>&1 || status=$?
 [[ $status == 0 ]] || fail "live modules give $status: $(cat "$work_root/out")"
 [[ "$(grep -o '^[a-z]*.range:.* computed label' "$work_root/out" | cut -d. -f1 | tr '\n' ' ')" == "first second third " ]] || fail "live modules keep what they should not: $(cat "$work_root/out")"
+echo "$sizes"
 echo "compiler machine: programs=$count the same made both ways, options=pass, icon=$drawn, live modules=pass"
