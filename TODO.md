@@ -6,29 +6,6 @@ before that date is in git history.
 
 ## Being decided
 
-- When a macro sees what another gives. Today a macro's code lands as soon as
-  its body has run, so the next one that runs sees it. With `@one` and `@two`
-  that each give a function `who` where there is none, returning 1 and 2, and
-  `@sees` that asks whether there is a `who`:
-
-      @one @two construct A { … }     // who() is 1
-      @two @one construct B { … }     // who() is 2
-      @sees @one construct C { … }    // sees none
-      @one @sees construct D { … }    // sees it
-
-  Between two files it depends on which is read first. If all that a round of
-  macros gives landed together at its end, no order would matter: C and D
-  would both see none, and A and B, given two functions of one name, would be
-  errors. No program of ours depends on the order: with it reversed, every
-  name in the compiler, the app and the tests means the same. To decide:
-  whether that is the better rule.
-- How a macro takes a list of names. Today `@children(of: Counter, names: x, y)`
-  is written for `let names: Names`, a type no source declares: C knows it by
-  its name and glues the names into the one String "x y", which
-  `listNameCount` and `listName` take apart again letter by letter.
-  `takesNames` in Reflection.range stands in for the same. Proposed by
-  Claude, not accepted: an ordinary list, `let names: Array<String>` and
-  `names: ["x", "y"]`.
 - Stored closures. Today a closure runs only inside the call it is passed
   to, and `let pressed: () -> Void` is refused. Written by hand it works:
 
@@ -65,80 +42,52 @@ before that date is in git history.
   only received), an emitted member taking the name of the member the macro
   is on, and `#State.value` as the live stored value inside `#graph` (today
   `.value` is the initializer at macro time; proposed by Claude: name that
-  `.initial`). Undecided: whether a write stores the value as given and the
-  read wraps it, or the write wraps before storing.
-- Dropping `return` fully, which George is thinking of (2026-12-22); to be
-  talked about later, nothing is built until then. Much of it is there: `->`
-  with a value leaves a function, in a branch, in a loop and as the last line.
-
-      function age {
-          let of: String
-          for one in all { one.name = of -> one.age }
-          -> 0
-      }
-
-  Of about 8,200 `return`s some 6,800 would need nothing new. Proposed by
-  Claude, not accepted: `full -> grow()` leaves with what `grow` gives when it
-  gives something (760 places; today it is done and the function goes on,
-  which would be written `full -> { grow() }`, over 100 places); a last line without
-  `->` gives nothing, so `items.remove(at: 3)` there only removes. Open: how to
-  leave with nothing (640 places). A bare `list.count = 0 ->` was George's
-  first idea, which he doubts; at the end of a line `->` says today that the
-  action is on the next one. Claude proposed to keep the word for that alone.
-- Whose name is meant where a program and a library both have one. Today
-  `construct Point` in a program is refused, "declared more than once in the
-  program", because View has a Point. A function of one's own changes what the
-  library's code means: with
-
-      function larger { let a: Int;  let b: Int;  a > b -> return a;  return b }
-
-  View's calls of Math's `larger` run this one, and a program of these two
-  lines is refused with 124 errors in 17 files of View. Proposed by Claude: as
-  in Swift, a program's names are the program's alone. In it its own is meant,
-  in a library the library's; a message that speaks of both says whose each is.
-- Whether a program that shows something imports View, as it does JSON and
-  Files. Today View comes with every program, also one that only prints: of
-  the 8,596 lines read for a program of one line 6,655 are View's, and its
-  names, Point and Size among them, are taken. `range build` of
-  `@main { print(message: "hi") }` takes 350 ms, and 59 ms without View.
-  Proposed by Claude: `import View`, in the file or in Project.range.
-- Where a text ends. Today an open `"` runs on over the lines to the next
-  `"`: the error stands lines further down, and in an editor what follows
-  turns over while a text is being typed. Proposed by Claude: as in Swift, a
-  text ends on the line it begins on, and a new line in it is written `\n`.
-  No source has a text over several lines.
-- Whether `print(message:)` and `append(value:)` hide their label, as in
-  Swift: `print("hi")`, `list.append(3)`. About 2,000 calls.
-- Where a name stands after its dot. Today `cat.` at the end of a line takes
-  the first word of the next, so a half-written line is told as "Cat has no
-  function 'print'". Proposed by Claude: a name stands on the line of its dot;
-  a chain with the dot first on each line stays.
+  `.initial`). Decided (George, 2026-12-23): a write keeps the value as given
+  and the read wraps it, so 370 in a hue of 360 is kept as 370 and read as 10.
 - Where a leading dot is enough. Today it is as an input of a call,
   `turn(way: .left)`, and in a test; `return .absent`, `now: .right` and
   `[Way.left, .right]` are refused. Proposed by Claude: it is enough wherever
   the type is known.
-- Whether Range's own machine code comes into the project as an option,
-  `range build --machine range Notes`, with C's as the default. It runs the
-  native tests as C's does, and the app is 4.6 MB instead of 9.7. About 7,500
-  lines of Range (`Range/Compiler/Machine`). Once it is the default, C's
-  typing, code and evaluation, some 16,000 lines, can go. Proposed by Claude.
-- Whether Zed starts `range lsp` in place of the Python server: a line in
-  George's Zed settings and one in RangeZed's `scripts/build-zed-theme.sh`.
-  Then `Editor/LanguageServer/range_lsp.py` and its test go.
+- What an enum says of a case: `way.name` and `way.value`, for
+  `enum Way { case west = "w", … }`, in place of the `value()` that C makes.
+  Proposed by Claude. The list of the cases is decided, below.
+- Which Int is the default: the project or a module says it (George,
+  2026-12-23), and a message then writes `Int` for it and the rest out,
+  `Int<bits: 8>`. Today `Int.range` says 64. Open: whether one holds for the
+  whole program, its libraries too, as Claude proposes, and how it is written.
+- Whether `a = .present(let c)` may be asked where a is known to be there,
+  after `a = .absent -> …`. In a block that gives a value a build takes it; as
+  lines it is refused, "the subject is Int". Proposed by Claude: in both.
 - When the app's own file code, `Directory.range` and `Files.range`, moves to
   `Range/Files`. George reviews the library in depth then.
 - Folders by subject in `Range/Compiler`, where 69 files stand side by side.
   Proposed by Claude.
-- What an enum says of its cases: `Way.cases`, `way.name` and `way.value`,
-  for `enum Way { case west = "w", … }`, in place of the `value()` that C
-  makes and the `every()` a macro writes. Proposed by Claude, not answered.
 - How UI is written: a discussion of its own, says George (2026-12-22). Until
   then View and the app change only where the language does.
-- `&`, `|`, `!` and `^` on integers beside the named bit functions. On a
-  Bool, xor is `!=`. Boolean.range says no other type may declare `&` or
-  `|`, because C skips their right operand and joins case tests with them.
-- A negative shift count traps; Swift shifts the other way. Chosen by
-  Claude, not discussed.
+Decided by George on 2026-12-23, being built:
+- A program's own names are the program's alone, as in Swift: in it its own is
+  meant, in a library the library's. `function larger` or `construct Point` in
+  a program breaks View today. `View.Button` names the library's.
+- `import View` where something is shown; JSON and Files are there without an
+  import, and read where a program says one of their names.
+- Range's machine code comes in and becomes the only one, without an option a
+  user sees; then C's typing, code and evaluation go.
+- Macros resolve as Datalog does: a macro adds, all run until nothing new comes,
+  and a question about what is missing is answered when all that could add it
+  have run; two that wait for each other so are an error. Today `@one @two`
+  and `@two @one`, that each give a `who` where there is none, differ.
+- `@caseIterable` gives an enum `Way.cases`, written in Range.
+- A macro takes names as a list, `names: ["x", "y"]`; the type `Names`, which
+  no source declares, goes.
+- `print("hi")` and `list.append(3)` have no label.
+- A text ends on the line it begins on, and a name stands on the line of its
+  dot; a chain with the dot first on each line stays.
+- Zed starts `range lsp`; the Python server goes once George is happy with it.
+- A program names its files from the project's folder on, not by a path of the
+  computer it was built on.
+- `return` stays for now. Bits of an integer keep their functions,
+  `flags.and(4)`, for `flags & 4 = 4` would read as `flags & (4 = 4)`; a shift
+  by a negative number stops the program.
 
 ## Language and compiler
 
@@ -159,10 +108,7 @@ Wrong results or silence:
   `@main { return f().count }`
 - Every trap message is stored whole, with its source's full path: 17,109 of
   them are 1.9 MB of `range`, made of only 46 paths and 89 sentences. Stored
-  once each they would take about 0.2 MB. Proposed by Claude, not discussed:
-  a message names its file from the project's folder on, so a program does
-  not hold the path of the computer it was built on, and the same sources
-  give the same bytes everywhere.
+  once each they would take about 0.2 MB.
 
 Refused, and should work:
 - `state depth: deep`, "Not `let`", in Uses.range can be a
