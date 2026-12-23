@@ -193,14 +193,15 @@ extension Graph {
         return at
     }
 
-    // Where the first of a pair stands in `slots`, or the empty place it goes.
+    // Where the first of a pair stands in `slots`, or the empty place it goes:
+    // -1, where -2 is one that was left.
     function slotOf {
         let holder: Int
         let spelled: Int
         state at: (holder * 7919 + spelled * 104729) % slots.count
-        slots.read(at: at) >= 0 {
+        slots.read(at: at) != -1 {
             let there: slots.read(at: at)
-            holders.read(at: there) = holder & gives.read(at: there) = spelled -> return at
+            there >= 0 -> { holders.read(at: there) = holder & gives.read(at: there) = spelled -> return at }
             at: at + 1
             at = slots.count -> at: 0
         }
@@ -233,9 +234,14 @@ extension Graph {
     function unpair {
         let thing: Int
         let spelled: Int
+        // It may be called something else already.
+        let now: gives.read(at: thing)
+        gives.write(at: thing, value: spelled)
         let at: slotOf(holder: holders.read(at: thing), spelled: spelled)
+        gives.write(at: thing, value: now)
         state one: slots.read(at: at)
-        one = thing -> slots.write(at: at, value: alike.read(at: thing))
+        // Those after it are found past the place it leaves.
+        one = thing -> slots.write(at: at, value: { alike.read(at: thing) < 0 -> -2;  alike.read(at: thing) })
         one != thing & one >= 0 {
             alike.read(at: one) = thing -> {
                 alike.write(at: one, value: alike.read(at: thing))

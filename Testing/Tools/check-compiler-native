@@ -4641,6 +4641,12 @@ reject_project Narrow "$projects/Narrow/Other.range:1:25: error[law]: Int<bits: 
 echo 'function other { return Narrow().int }' > "$projects/Narrow/Other.range"
 reject_project Narrow "Narrow has no member 'int'; 'let int' says how wide an Int is in Narrow, and is no value"
 rm "$projects/Narrow/Other.range"
+# Its line is taken out of the names, and every other name is found as before.
+mkdir "$projects/Taken"
+printf '@project\nconstruct Notes {\n    let int: Int<bits: 32>\n    let identifier: "org.example.notes"\n}\n' > "$projects/Taken/Project.range"
+echo '@main { state n: Byte(300);  return 0 }' > "$projects/Taken/Main.range"
+reject_project Taken "Taken/Main.range:1:23: error[law]"
+[[ $(grep -c "error\[" "$work_root/log") == 1 ]] || fail "a project with an int loses names: $(cat "$work_root/log")"
 sed -i '' 's/bits: 32/bits: 7/' "$projects/Narrow/Project.range"
 reject_project Narrow "$projects/Narrow/Project.range:4:14: error[type]: a project's int is Int<bits: 32> or Int<bits: 64>"
 # A file imports the same way, and one that is refused says only that.
