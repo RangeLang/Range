@@ -90,6 +90,7 @@ extension Graph {
         names: Array<Int>()
         calls: Array<Int>()
         wished: Array<Int>()
+        sought: Array<Int>()
         unlabelledAt: Array<Int>()
         unlabelledKept: Array<Array<Int>>()
         unfinished: Array<Int>()

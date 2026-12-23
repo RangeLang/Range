@@ -135,6 +135,8 @@ construct Graph {
     state names: Array<Int>()
     state calls: Array<Int>()
     state wished: Array<Int>()
+    // What is asked for where a call of `made<T>` stands, which says its T.
+    state sought: Array<Int>()
     state unlabelledAt: Array<Int>()
     state unlabelledKept: Array<Array<Int>>()
     state unfinished: Array<Int>()
