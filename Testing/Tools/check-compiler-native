@@ -1729,7 +1729,7 @@ reject macro-narrowing-shadow "'on' is already narrowed to the payload here" \
 @named
 enum Light { case on, off }
 @main { return 0 }'
-reject macro-narrowing-state "Optional<Wrapped: EnumCase> has no member 'name'" \
+reject macro-narrowing-state "'on' may be absent: its 'name' is read after a test, as in on = .present(let on) -> on.name" \
     'macro named: Enum {
     state on: #Enum.cases.first { c in c.name = "on" }
     on = .present -> warning("\(on.name)")

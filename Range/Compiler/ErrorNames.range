@@ -442,13 +442,6 @@ extension Errors {
                 return
             }
         }
-        // What only a program adds to a type, in a library.
-        found_ >= 0 -> {
-            graph.isWritten(thing: name) & !graph.isSeen(declaration: found_, name: name) -> {
-                say(at: dot, message: "\(typeText(reach: graph.follow(thing: of))) has no \({ called -> "function";  "member" }) '\(text(of: name))'")
-                return
-            }
-        }
         // `box.act(3)` calls a closure that act holds, and no other value.
         let taken_: { found_ >= 0 -> fact(of: found_) = .takes;  false }
         let runs: called & meant.holdsValue() & !statesType(value: of) & !holdsClosure(line: found_)
@@ -505,7 +498,38 @@ extension Errors {
         }
         found >= 0 & !runs & !taken_ -> { say(at: dot, message: "'\(name(of: thing)).\(text(of: name))' is a function; call it");  return }
         !runs & !taken_ & mayHave(declaration: thing, spelled: spelled) -> return
+        ofPresent(dot: dot, name: name, of: of, reach: left, called: called) -> return
         say(at: dot, message: "\(type) has no \({ called -> "function";  "member" }) '\(text(of: name))'")
+    }
+
+    // `ada.friend.name`, where friend is a Person?: a Person has a name, and
+    // there may be none.
+    function ofPresent {
+        let dot: Int
+        let name: Int
+        let of: Int
+        let reach: Int
+        let called: Bool
+        let what: graph.unwrapped(reach: reach)
+        what < 0 -> return false
+        let type: graph.reaches.read(at: what).thing
+        !isType(thing: type) -> return false
+        graph.within(declaration: type, spelled: graph.spells(of: name)) < 0 -> return false
+        state root: of
+        word(of: root) = .dot { root: held(holder: root, fact: .of) }
+        let plain: word(of: root).isName()
+        let place: { plain -> writtenText(at: of);  "…" }
+        // A test shows what stays the same to be there; what may change is given a name.
+        let stays: graph.stays(path: of)
+        let one: { stays -> place;  plain & word(of: of) = .dot -> text(of: held(holder: of, fact: .name));  plain -> text(of: of);  "one" }
+        let is_: { plain -> "'\(place)'";  "this" }
+        let how: "\(place) = .present\({ stays -> "";  "(let \(one))" }) -> \(one).\(text(of: name))\({ called -> "(…)";  "" })"
+        state whole: dot
+        word(of: holder(of: whole)) = .dot { whole: holder(of: whole) }
+        let up: holder(of: whole)
+        let written: word(of: up) = .colon & held(holder: up, fact: .place) = whole
+        say(at: dot, message: "\(is_) may be absent: its '\(text(of: name))' is \({ written -> "not written here, only ";  "" })read after a test, as in \(how)")
+        return true
     }
 
     // Whether `line` may hold what a call runs: a closure, or what is not known.

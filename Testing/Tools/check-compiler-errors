@@ -434,6 +434,10 @@ for program, at, says in [
     # A copy of a value that binds its own state would write the first.
     ("construct Stepper { binding quantity: Int }\nconstruct Own { state mine: 0;  state held: Stepper;  function own { held: Stepper(quantity: $mine) } }", "2:74", "this value holds a binding to 'mine' and cannot outlive it"),
     # A binding that is turned to another state, and what ends first.
+    (PERSON + '@main { state ada: Person(name: "A");  ada.friend.name: "B" }', "3:50", "'ada.friend' may be absent: its 'name' is not written here, only read after a test, as in ada.friend = .present(let friend) -> friend.name"),
+    (PERSON + '@main { let ada: Person?;  print(ada.name) }', "3:37", "'ada' may be absent: its 'name' is read after a test, as in ada = .present -> ada.name"),
+    (PERSON + '@main { print([Person(name: "A")].first().name) }', "3:42", "this may be absent: its 'name' is read after a test, as in … = .present(let one) -> one.name"),
+    (PERSON + '@main { let ada: Person?;  print(ada.nmae) }', "3:37", "Optional<Wrapped: Person> has no member 'nmae'"),
     (PERSON + '@main { state ada: Person(name: "A");  true -> { state inner: Person(name: "I");  ada.friend: $inner } }', "3:93", "'inner' ends before 'ada', so 'ada.friend' cannot be bound to it"),
     (PERSON + 'function meet { binding who: Person;  binding other: Person;  who.friend: $other };  @main { state ada: Person(name: "A");  true -> { state inner: Person(name: "I");  meet(who: $ada, other: $inner) } }', "3:191", "'inner' ends before 'ada', which would be bound to it"),
     (PERSON + 'function lose { binding who: Person;  state inner: Person(name: "I");  who.friend: $inner }', "3:82", "'inner' ends with this function before what holds 'who.friend', so that cannot be bound to it"),
