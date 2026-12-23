@@ -480,8 +480,8 @@ extension Errors {
         namesTaken(type: type, declaration: run) -> {
             // The values say what T is, so they fit; but the T of a
             // `Crate(of: "a")` where a Crate<Int> is asked for is said there.
-            !fills(call: call) & !isAsked(call: call, run: run) -> return
-            word = .function & known -> {
+            !fills(call: call) & !isAsked(call: call, run: run) & !isSoughtIn(call: call, run: run, type: type) -> return
+            word = .function & known & fills(call: call) -> {
                 fitted(value: value, wanted: wanted, what: "argument '\(calledName(line: line))'", by: saidBefore(type: type, run: run, call: call))
                 return
             }

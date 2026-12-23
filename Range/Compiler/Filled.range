@@ -41,9 +41,16 @@ extension Graph {
         let given: argument(name: name, of: it.written)
         given >= 0 -> return follow(thing: given)
         word = .openParen | word = .openBrace -> {
+            state loose: -1
+            it.sought >= 0 -> {
+                let gives_: follow(thing: it.thing)
+                let asked: soughtFor(name: name, gives_: gives_, asked: it.sought, within: 0)
+                asked >= 0 -> return asked
+                gives_ >= 0 & unwrapped(reach: it.sought) >= 0 -> { reaches.read(at: gives_).thing = name -> loose: it.sought }
+            }
             state run: it.thing
             word(of: run) = .enum -> run: called(call: it.written)
-            let taken: taken(name: name, of: run, call: it.written)
+            let taken: taken(name: name, of: run, call: it.written, loose: loose)
             taken >= 0 -> return taken
         }
         // `<T = Int>` says what T is when nothing fills it.
@@ -79,6 +86,9 @@ extension Graph {
         let name: Int
         let of: Int
         let call: Int
+        // The Byte? that is asked for where a T is given: a Byte for a
+        // written 3, which would be an Int alone.
+        let loose: Int
         state literal: -1
         state closure: -1
         state waits: false
@@ -111,6 +121,12 @@ extension Graph {
         // What waits may still say it, and what is not known might.
         unsaid -> return unsaid()
         waits & !late -> { waiting: true;  return -1 }
+        loose >= 0 & literal < 0 & closure < 0 -> return loose
+        loose >= 0 & literal >= 0 -> {
+            let value: { word(of: literal) = .colon -> held(holder: literal, fact: .value);  literal }
+            casesName(value: value) >= 0 -> return loose
+            return innermost(reach: loose)
+        }
         let light: takenFrom(item: literal, name: name, of: of, call: call, closes: false)
         light >= 0 -> return light
         return takenFrom(item: closure, name: name, of: of, call: call, closes: true)

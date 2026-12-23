@@ -1,0 +1,53 @@
+// The T of a function is what is asked for where its call stands says it is,
+// and else what the values say: made(of: 5) is a Crate<Byte> where one is
+// asked for, and a Crate<Int> alone.
+construct Crate<T> {
+    let of: T
+    function other<U> { let u: U;  return Crate<U>(of: u) }
+}
+construct Holds { let crate: Crate<Byte>;  let some: Int? }
+construct Two<A, B> { let a: Array<A>;  let b: B }
+construct Deep<T> { let crate: Crate<T>;  let also: T }
+enum Opt<T> { case some: T, none }
+
+function made<T> { let of: T;  return Crate(of: of) }
+function none<T> { return Array<T>() }
+function nothing<T> { return Opt<T>.none }
+function id<T> { let v: T;  return v }
+function both<A, B> { let b: B;  return Two(a: Array<A>(), b: b) }
+function larger<T: @integer> { let a: T;  let b: T;  a > b -> return a;  return b }
+function again<T> { let n: Int;  let of: T;  n = 0 -> return Crate<T>(of: of);  return again(n: n - 1, of: of) }
+
+function byte { let of: Crate<Byte>;  return Int(of.of) }
+function count { let all: Array<Int>;  return all.count }
+function text { let of: Two<Int, String>;  return of.b.count }
+function opened { let o: Opt<Int>;  o = .some(let x) -> return x;  return 5 }
+function small { let b: Byte;  let may: Byte?;  may = .present(let x) -> return Int(b) + Int(x);  return 0 }
+function wide { let f: Float;  return f }
+// The T of the function around it is asked for as any type is.
+function through<U> { let v: U;  state c: Crate<U>(of: v);  c: made(of: v);  return c.of }
+
+@main {
+    state c: Crate<Byte>(of: 1)
+    c: made(of: 5)
+    byte(of: c) + byte(of: made(of: 7)) != 12 -> return 1
+    let holds: Holds(crate: made(of: 6), some: id(v: 3))
+    byte(of: holds.crate) != 6 | holds.some != 3 -> return 2
+    state list: [1, 2]
+    list: none()
+    list.count + count(all: none()) != 0 -> return 3
+    byte(of: Crate(of: "a").other(u: 9)) != 9 -> return 4
+    byte(of: id(v: made(of: 2))) + byte(of: again(n: 3, of: 1)) != 3 -> return 5
+    text(of: both(b: "abc")) + opened(o: nothing()) != 8 -> return 6
+    small(b: larger(a: 1, b: 2), may: larger(a: 3, b: 4)) != 6 -> return 7
+    wide(f: id(v: 2.5)) < 2.0 -> return 8
+    through(v: 8) != 8 | through(v: "ab").count != 2 -> return 9
+
+    // Where nothing is asked for, or what is asked depends on the call, the
+    // values say it.
+    made(of: 4).of + Crate(of: made(of: 3)).of.of + made(of: made(of: 5)).of.of != 12 -> return 10
+    let deep: Deep(crate: made(of: 5), also: 6)
+    deep.crate.of + deep.also + id(v: 3) * 2 != 17 -> return 11
+    "\(id(v: 3))" != "3" -> return 12
+    return 42
+}

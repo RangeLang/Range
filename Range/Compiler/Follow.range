@@ -33,6 +33,9 @@ construct Reach {
     // For a function: what it is asked of, `numbers` in `numbers.first()`,
     // which fills the names that are not the function's own; -1 for none.
     state asked: -1
+    // For a call of a function, what is asked for where it stands: the
+    // Crate<Byte> that says the T of `made(of: 5)`; -1 where nothing does.
+    state sought: -1
     state inner: -1
     state outer: -1
 }
@@ -559,6 +562,7 @@ extension Graph {
         word = .construct -> return construct_(type: run, call: call)
         word = .case -> return chosenCase(call: call, enum_: holders.read(at: run))
         word = .function -> {
+            seek(call: call, run: run)
             let from: asking(function_: run, call: call)
             let on: reaches.read(at: from).asked
             on >= 0 -> { isFaced(reach: on) -> return facedOrLeft(at: call, spelled: gives.read(at: run), call: call, by: on) }
@@ -665,8 +669,87 @@ extension Graph {
             let left: follow(thing: on)
             asked: { isType(value: on) -> placed(type: left, at: call);  left }
         }
-        reaches.append(value: Reach(thing: function_, written: call, asked: asked))
+        state sought_: -1
+        isOpenCall(call: call, run: function_) -> {
+            opened.read(at: call) < 0 -> follow(thing: call)
+            call < sought.count -> sought_: sought.read(at: call)
+        }
+        reaches.append(value: Reach(thing: function_, written: call, asked: asked, sought: sought_))
         return reaches.count - 1
+    }
+
+    // Whether `call` leaves out what stands between the < > of `run`.
+    function isOpenCall {
+        let call: Int
+        let run: Int
+        let of: held(holder: call, fact: .of)
+        word(of: run) != .function | held(holder: run, fact: .takes) < 0 | of < 0 -> return false
+        word(of: call) != .openParen & word(of: call) != .openBrace -> return false
+        let name: { word(of: of) = .dot -> held(holder: of, fact: .name);  of }
+        return name >= 0 & held(holder: name, fact: .fills) < 0
+    }
+
+    // Finds what is asked for where `call` stands, where that can say a T of
+    // `run`: a Crate<Byte> for `made(of: 5)`, which gives a Crate<T>.
+    function seek {
+        let call: Int
+        let run: Int
+        !isOpenCall(call: call, run: run) -> return
+        sought.count < things.count { sought.append(value: -1) }
+        // The 2.0 of `scale(by: 2.0) * vector` says nothing of the vector.
+        let up: things.read(at: call)
+        let side: up.fact = .left | up.fact = .right
+        side & word(of: up.holder) != .equal & word(of: up.holder) != .unequal -> return
+        let gives_: follow(thing: run)
+        let before: leaned
+        leaned: notLeaned
+        state asked: -1
+        gives_ >= 0 -> asked: wanted(at: call)
+        let said: asked >= 0 & { asked >= 0 -> isSaid(reach: asked, within: 0);  false }
+        let itself: leaned <= opened.read(at: call)
+        before < leaned -> leaned: before
+        sought.write(at: call, value: { said & !itself -> asked;  -1 })
+    }
+
+    // Whether `name` is what a closure keeps, by @narrows, which alone says it.
+    function isKept {
+        let name: Int
+        state line: held(holder: things.read(at: name).holder, fact: .line)
+        line >= 0 {
+            let kept: kept(line: line)
+            kept >= 0 -> { spells(of: kept) = gives.read(at: name) -> return true }
+            line: things.read(at: line).next
+        }
+        return false
+    }
+
+    // What `name`, a T, is where a function that gives `gives_` is asked for
+    // `asked`: a Byte, for a Crate<T> and a Crate<Byte>. Of a T alone where an
+    // Int? is asked for, an Int does as well: the values say which.
+    function soughtFor {
+        let name: Int
+        let gives_: Int
+        let asked: Int
+        let within: Int
+        gives_ < 0 | asked < 0 | within = 8 -> return -1
+        let own: reaches.read(at: gives_).thing
+        let thing: reaches.read(at: asked).thing
+        own = name -> {
+            isKept(name: name) -> return -1
+            word(of: thing) != .construct & word(of: thing) != .enum & !isParameter(thing: thing) -> return -1
+            within = 0 & unwrapped(reach: asked) >= 0 -> return -1
+            return asked
+        }
+        own != thing -> return soughtFor(name: name, gives_: gives_, asked: unwrapped(reach: asked), within: within + 1)
+        state taken: held(holder: own, fact: .takes)
+        taken >= 0 & things.read(at: taken).fact = .takes {
+            isParameter(thing: taken) -> {
+                let one: soughtFor(name: name, gives_: filled(name: taken, by: gives_), asked: filled(name: taken, by: asked), within: within + 1)
+                one >= 0 -> return one
+            }
+            taken: things.read(at: taken).next
+        }
+        return -1
     }
 
     // ---- loops, cases and operators

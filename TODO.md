@@ -348,7 +348,11 @@ of date; which is George's to say.
   Int and that of a Bird a String, runs with `--now`; a compile refuses it, for
   C has no way to write the T of that Crate. Nor does a compile know
   `Crate(of: v)` for an `Int<bits: n>` or a `Vec<n: n>` of the function around
-  it, written with its T or not (Materialize.range, `found`).
+  it, written with its T or not (Materialize.range, `found`), nor `made(of: 4)`
+  where a `Crate<Int?>` is asked for and `function made<T> { let of: T; … }`, also
+  written `made<Int?>(of: 4)`.
+- `Crate(of: 5)` in the lines of Crate<T> itself is refused by a compile, for that
+  Crate is the one it stands in and 5 is no T; `--now` runs it as a Crate<Int>.
 - `Errors.range` says what is wrong with a program, asked of the graph before
   it runs (`--now`, `--means`), in C's words. Of the programs a compile
   refuses, `check-compiler-errors` counts how many Range does. Two types that differ

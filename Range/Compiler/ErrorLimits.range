@@ -25,7 +25,7 @@ extension Errors {
                 !written & word(of: run) = .construct -> {
                     !isAsked(call: call, run: run) & conflicts(call: call, run: run, name: taken) -> return
                 }
-                !written & word(of: run) = .function -> { untold(call: call, run: run, name: taken) | conflicts(call: call, run: run, name: taken) -> return }
+                !written & word(of: run) = .function & !isSought(call: call, run: run, name: taken) -> { untold(call: call, run: run, name: taken) | conflicts(call: call, run: run, name: taken) -> return }
                 written & word(of: run) = .function -> narrowsElse(call: call, run: run, name: taken, type: graph.filled(name: taken, by: graph.asking(function_: run, call: call)))
                 let limit: held(holder: taken, fact: .value)
                 limit >= 0 -> {
@@ -190,6 +190,32 @@ extension Errors {
         let name: Int
         sayAt(token: made(call: call), thing: call, category: "type",
             message: "cannot infer type parameter \(name(of: name)) of '\(said)'; write it, as in \(said)<…>(…)\(generic(at: call))", types: true)
+    }
+
+    // Whether what is asked for where the call of a function stands says what
+    // `name`, one of its T, is.
+    function isSought {
+        let call: Int
+        let run: Int
+        let name: Int
+        let by: graph.asking(function_: run, call: call)
+        let gives_: graph.follow(thing: run)
+        return graph.soughtFor(name: name, gives_: gives_, asked: graph.reaches.read(at: by).sought, within: 0) >= 0
+    }
+
+    // The same, of one of those that `type` names.
+    function isSoughtIn {
+        let call: Int
+        let run: Int
+        let type: Int
+        !graph.isOpenCall(call: call, run: run) -> return false
+        state taken: held(holder: run, fact: .takes)
+        taken >= 0 {
+            fact(of: taken) != .takes -> return false
+            graph.mentions(name: taken, at: type) & isSought(call: call, run: run, name: taken) -> return true
+            taken: next(of: taken)
+        }
+        return false
     }
 
     // Whether `call` is of a construct that is what is asked for where it

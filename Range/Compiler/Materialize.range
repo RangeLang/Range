@@ -289,6 +289,18 @@ construct NodeWriter {
         thing(at: out).fact = .takes -> filledBy(node: node, reach: graph.follow(thing: call), at: thing(at: name).token)
     }
 
+    // `made(of: 5)`, where a Crate<Byte> is asked for: `made<T: Byte>(of: 5)`.
+    function sought {
+        let node: Int
+        let name: Int
+        let call: Int
+        !landed | held(by: name, fact: .fills) >= 0 -> return
+        let run: graph.called(call: call)
+        !graph.isOpenCall(call: call, run: run) -> return
+        let by: graph.asking(function_: run, call: call)
+        graph.reaches.read(at: by).sought >= 0 -> filledBy(node: node, reach: by, at: thing(at: name).token)
+    }
+
     // Writes what each name between the < > of `reach` is there.
     function filledBy {
         let node: Int
@@ -436,6 +448,7 @@ construct NodeWriter {
             base >= 0 & one.fact = .of -> found(node: left, name: base, call: one.holder)
             left != 0 -> link(node: result, slot: "a", child: left)
             fills(node: result, at: at)
+            one.fact = .of -> sought(node: result, name: name, call: one.holder)
             return result
         }
         word = .dollar -> {
@@ -461,6 +474,7 @@ construct NodeWriter {
             word(at: base) = .at -> return attribute(at: at, applied: false)
             let callee: expression(at: base)
             found(node: callee, name: base, call: at)
+            word(at: base).isName() -> sought(node: callee, name: base, call: at)
             let result: make(kind: "call", at: { word = .openBrace -> one.until; one.token })
             link(node: result, slot: "a", child: callee)
             arguments(owner: result, at: at)
@@ -805,6 +819,7 @@ construct NodeWriter {
             typed(node: result, at: head)
             called -> {
                 found(node: result, name: head, call: value)
+                sought(node: result, name: head, call: value)
                 compilerMark(node: result, mark: "application")
                 arguments(owner: result, at: value)
             }

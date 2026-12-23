@@ -398,6 +398,7 @@ run evaluation 42 "" Testing/Compiler/Native/Evaluation.range
 run identity-references 42 "" Testing/Compiler/Native/IdentityReferences.range
 run value-generics 42 "" Testing/Compiler/Native/ValueGenerics.range
 run found-types 42 "" Testing/Compiler/Native/FoundTypes.range
+run found-calls 42 "" Testing/Compiler/Native/FoundCalls.range
 run macro-applications 42 "" Testing/Compiler/Native/MacroApplications.range
 run macro-arguments 42 "" Testing/Compiler/Native/MacroArguments.range
 printf '%s\n' "Bag holds Array<Element: Int<bits: 64, signed: true>>" "Small holds Int" | cmp -s - "$work_root/out" \
@@ -2383,6 +2384,21 @@ reject found-asked "input 'of' of Crate<T: Int<bits: 64, signed: true>> requires
     'construct Crate<T> { let of: T }
 function whole { let of: Crate<Int>;  return of.of }
 @main { return whole(of: Crate(of: "a")) }'
+# So does a function: what is asked for says it, and then a value is wrong.
+found='construct Crate<T> { let of: T }
+function made<T> { let of: T;  return Crate<T>(of: of) }
+function pick<T> { let a: T;  let b: T;  return Crate<T>(of: a) }
+function low<T: @integer> { return Array<T>() }
+function byte { let of: Crate<Byte>;  return Int(of.of) }
+function texts { let of: Array<String>;  return of.count }'
+reject found-call "argument 'of' of 'made' requires Byte<bits: 8, signed: false>; found String" "$found
+@main { return byte(of: made(of: \"ab\")) }"
+reject found-call-second "argument 'b' of 'pick' requires Byte<bits: 8, signed: false>; found String" "$found
+@main { return byte(of: pick(a: 1, b: \"ab\")) }"
+reject found-call-limit "'low' requires T: @integer; String does not apply @integer" "$found
+@main { return texts(of: low()) }"
+reject found-call-nowhere "cannot infer type parameter T of 'low'; write it, as in low<…>(…)" "$found
+@main { let l: low();  return 0 }"
 reject found-type "'Crate' requires generic T" \
     'construct Crate<T> { let of: T }
 construct Holds { let one: Crate }
