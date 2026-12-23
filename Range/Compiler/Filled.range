@@ -37,6 +37,7 @@ extension Graph {
         word = .question -> return bare(thing: holders.read(at: it.written))
         it.thing = optional() -> return follow(thing: it.written)
         word = .openBracket -> return element(list: it.written)
+        isCases(thing: it.written) -> return reach(thing: it.written, written: -1)
         isNames(dot: it.written) -> return follow(thing: held(holder: it.written, fact: .of))
         let given: argument(name: name, of: it.written)
         given >= 0 -> return follow(thing: given)

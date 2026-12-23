@@ -377,9 +377,8 @@ extension Errors {
         let macro: word(of: run) = .macro
         let said: { macro -> "@";  "" } + name(of: run)
         !macro -> generics(call: call, run: run)
-        // What C or a library does has no line but the open ones, and nothing
-        // else of a macro is given.
-        let provided: macro | isProvided(function_: run)
+        // What C or a library does has no line but the open ones.
+        let provided: isProvided(function_: run)
         // Whether a line has a value of its own, which a call may replace.
         state replaceable: false
         state line: { provided -> -1;  held(holder: run, fact: .line) }

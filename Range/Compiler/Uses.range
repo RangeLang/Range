@@ -912,9 +912,11 @@ extension Graph {
     // Whether the derived value `line` is worked out where it is read, and
     // kept by no value: one of an enum, and in a construct one that is read
     // through the type's name, `Way.cases`, with those of its own it reads.
+    // A macro's `derived cases: #Enum.cases` is one before it lands too.
     function isComputed {
         let line: Int
         !ledBy(thing: line, word: .derived) -> return false
+        isCases(thing: held(holder: line, fact: .value)) -> return true
         !isMember(line: line) -> return false
         let type: typeAround(thing: line)
         ledBy(thing: type, word: .enum) -> return true

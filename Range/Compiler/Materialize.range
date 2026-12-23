@@ -56,7 +56,23 @@ construct NodeWriter {
         return result
     }
 
+    // `Array<#Enum.name>`, the type of the `#Enum.cases` at `cases`.
+    function listOfTarget {
+        let cases: Int
+        let type: node(kind: "name", at: cases, name: graph.nameInC(thing: graph.namesList()))
+        let list: node(kind: "block", at: cases, name: "genericArguments")
+        let argument: node(kind: "argument", at: cases)
+        let target: node(kind: "memberAccess", at: cases, name: "name")
+        link(node: target, slot: "a", child: expression(at: held(by: cases, fact: .of)))
+        link(node: argument, slot: "a", child: target)
+        append(to: list, item: argument)
+        link(node: type, slot: "generics", child: list)
+        return type
+    }
+
     // `derived cases: [Way.left]` as `function cases { return [Way.left] }`.
+    // In a macro, whose `#Enum.cases` nothing is known of, what it gives is
+    // written, for `T.cases` of a `T: @caseIterable`.
     function computed {
         let at: Int
         let attrs: Int
@@ -70,7 +86,14 @@ construct NodeWriter {
         let body: make(kind: "block", at: one.from)
         extent(node: body, from: one.from, until: one.until)
         let given: node(kind: "return", at: value)
-        link(node: given, slot: "a", child: expression(at: value))
+        let listed: graph.isCases(thing: value)
+        !listed -> link(node: given, slot: "a", child: expression(at: value))
+        listed -> {
+            let empty: node(kind: "call", at: value)
+            link(node: empty, slot: "a", child: listOfTarget(cases: value))
+            link(node: given, slot: "a", child: empty)
+            link(node: result, slot: "b", child: listOfTarget(cases: value))
+        }
         append(to: body, item: given)
         compilerEndBody(reader: reader, owner: result, body: body)
         return result
@@ -476,8 +499,16 @@ construct NodeWriter {
     function arguments {
         let owner: Int
         let at: Int
+        // A line of a macro that has a value of its own, `let bits: 64`, is no
+        // input of it to C: what fills it is read where the macro runs.
+        let macro_: { landed & word(at: at) = .openParen & graph.facts.read(at: at) = .applies -> graph.macroAt(applied: at);  -1 }
         state item: held(by: at, fact: .with)
         item >= 0 & thing(at: item).fact = .with {
+            let fills: { macro_ >= 0 -> graph.lineFilled(declaration: macro_, item: item);  -1 }
+            fills >= 0 & !graph.isGiven(line: fills) -> {
+                item: thing(at: item).next
+                continue
+            }
             let label: held(by: item, fact: .place)
             let value: { label < 0 -> item; held(by: item, fact: .value) }
             let start: { label >= 0 -> label; item }

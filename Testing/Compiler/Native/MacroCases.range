@@ -1,0 +1,48 @@
+// A macro is a promise that can be asked for: each T that applies
+// @caseIterable has its cases. And an input of a macro may have a value of its
+// own, which an application replaces or leaves.
+macro caseIterable: Enum {
+    #graph { extension #Enum.name { derived cases: #Enum.cases } }
+}
+@caseIterable enum Way { case left;  case right }
+@caseIterable enum Size { case small: 1;  case big: 20;  case huge: 30 }
+
+function count<T: @caseIterable> { let _ one: T;  return T.cases.count }
+function all<T: @caseIterable> {
+    let _ one: T
+    state n: 0
+    for each in T.cases { n: n + 1 }
+    let list: T.cases
+    return n * 10 + list.count
+}
+function firstOf<T: @caseIterable> { let _ one: T;  return T.cases.read(at: 0) }
+construct Pick<T: @caseIterable> { let one: T;  function count { return T.cases.count } }
+
+macro sized: Construct {
+    let bits: 64
+    let name: String
+    let tags: Array<String>()
+    let of: @nominal
+    let letters: name.count
+    let type: of.name.count
+    #graph {
+        extension #Construct.name {
+            function size { return #bits }
+            function called { return #letters }
+            function other { return #type }
+        }
+    }
+    tags.count > 0 -> #graph { extension #Construct.name { let tagged: 7 } }
+}
+@sized(name: "a", of: Int) construct Plain { }
+@sized(bits: 8, name: "bb", tags: ["x", "y"], of: String) construct Wide { }
+
+@main {
+    print("\(count(Way.left)) \(count(Size.big)) \(Pick(one: Size.big).count())")
+    print("\(all(Way.left))")
+    print("\(all(Size.big))")
+    let first: firstOf(Way.right)
+    print("\(first)")
+    print("\(Plain.size()) \(Plain.called()) \(Plain.other()) \(Wide.size()) \(Wide.called()) \(Wide.other()) \(Wide().tagged)")
+    return 42
+}

@@ -231,10 +231,22 @@ extension Graph {
     // constructs: what the macro is applied to.
     function isTarget {
         let thing: Int
-        word(of: thing) != .dot | text(of: held(holder: thing, fact: .name)) != "name" -> return false
+        word(of: thing) != .dot -> return false
+        let field: text(of: held(holder: thing, fact: .name))
+        field != "name" & field != "cases" -> return false
         let of: held(holder: thing, fact: .of)
         word(of: of) != .hash -> return false
         return targeted(hash: of) >= 0 & quoted(thing: thing)
+    }
+
+    // Whether `thing` is `#Enum.cases` there: the list of what each value of
+    // it can be, so an Array of what the macro is applied to. As a name of
+    // that list's own it stands for the type of one of them.
+    function isCases {
+        let thing: Int
+        word(of: thing) != .dot -> return false
+        text(of: held(holder: thing, fact: .name)) != "cases" -> return false
+        return isTarget(thing: thing) & namesList() >= 0
     }
 
     // What a macro is for, Construct, where `hash` is `#Construct` in one for
@@ -469,6 +481,7 @@ extension Graph {
         let dot: Int
         let name: held(holder: dot, fact: .name)
         name < 0 -> return -1
+        isCases(thing: dot) -> return reach(thing: namesList(), written: dot)
         isTarget(thing: dot) -> return reach(thing: dot, written: -1)
         // `.red` is one of what is asked for where it stands.
         held(holder: dot, fact: .of) < 0 -> return asked(case_: dot)

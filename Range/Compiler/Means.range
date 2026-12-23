@@ -663,7 +663,7 @@ extension Graph {
         name < 0 -> return false
         !word(of: name).isName() -> return false
         let meant: named(thing: name)
-        meant < 0 -> return isTarget(thing: value)
+        meant < 0 -> return isTarget(thing: value) & !isCases(thing: value)
         return ledBy(thing: meant, word: .construct) | ledBy(thing: meant, word: .enum) | isParameter(thing: meant)
     }
 

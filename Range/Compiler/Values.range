@@ -354,7 +354,8 @@ extension Plan {
         case_ >= 0 -> return bring(from: constant(held: Held.choice(case_: case_, payload: Array<Held>())), into: into, thing: of)
         left < 0 -> return refuse(at: of, what: "'.\(text(of: name))', whose enum is not said here")
         graph.isNames(dot: of) -> return names(of: of, enum_: typeNamed(type: left), into: into)
-        typeNamed(type: left) >= 0 -> return ofType(name: name, left: left, into: into)
+        let filled: kindNamedBy(thing: left)
+        filled >= 0 | typeNamed(type: left) >= 0 -> return ofType(name: name, left: left, filled: filled, into: into)
         // What it keeps goes back to where the value stands.
         let derived_: meaning(of: name)
         let keeps_: { graph.ledBy(thing: derived_, word: .derived) -> keptAt(line: derived_) >= 0;  false }
@@ -378,18 +379,22 @@ extension Plan {
     }
 
     // `Way.cases`: a derived value that uses nothing of a Way, as a function
-    // is that is called through the type's name.
+    // is that is called through the type's name. `T.cases` is that of what T
+    // is there, the kind `filled`.
     function ofType {
         let name: Int
         let left: Int
+        let filled: Int
         let into: Int
-        let meant: meaning(of: name)
+        let meant: { filled >= 0 -> lineOf(declaration: kinds.read(at: filled).of, spelled: spells(of: name));  meaning(of: name) }
         let owner: { meant >= 0 -> ownerOf(function_: meant);  -1 }
         let alone: graph.isComputed(line: meant) & owner >= 0 & { owner >= 0 -> graph.use(function_: meant, type: owner) = .nothing;  false }
         !alone -> return refuse(at: name, what: "'\(text(of: name))' of a type")
         let makes: space(into: into)
-        let to: want(function_: meant, given: Array<Int>(), of: owner, on: kindAsWritten(thing: left))
-        step(does: Does.calls, a: to, b: top, makes: makes, thing: name, kind: kindAsWritten(thing: name), to: -1)
+        let on: { filled >= 0 -> filled;  kindAsWritten(thing: left) }
+        let is_: { filled >= 0 -> kindOfLine(line: meant, of: filled);  kindAsWritten(thing: name) }
+        let to: want(function_: meant, given: Array<Int>(), of: owner, on: on)
+        step(does: Does.calls, a: to, b: top, makes: makes, thing: name, kind: is_, to: -1)
         return makes
     }
 
