@@ -73,7 +73,7 @@ extension Errors {
         let kind: graph.describing(thing: by)
         kind < 0 | isFor(macro_: macro_, kind: kind) -> return -1
         for whole in graph.wholes {
-            state line: graph.things.read(at: whole).first
+            state line: graph.firsts.read(at: whole)
             line >= 0 {
                 graph.ledBy(thing: line, word: .macro) & graph.gives.read(at: line) = graph.gives.read(at: macro_) -> {
                     isFor(macro_: line, kind: kind) -> return -1
@@ -644,7 +644,7 @@ extension Errors {
             let block: held(holder: at, fact: .block)
             block >= 0 -> return declares(block: block, spelled: spelled)
         }
-        state inner: graph.things.read(at: at).first
+        state inner: graph.firsts.read(at: at)
         inner >= 0 {
             writes(at: inner, spelled: spelled) -> return true
             inner: next(of: inner)

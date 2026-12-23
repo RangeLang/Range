@@ -68,7 +68,7 @@ extension Graph {
         applications.count = 0 -> gatherApplications()
         for at in applications {
             macroAt(applied: at) != macro_ -> continue
-            let type: things.read(at: at).holder
+            let type: holders.read(at: at)
             let one: given(spelled: spelled, call: call, by: reach(thing: type, written: -1), lines: linesOf(declaration: type, spelled: spelled))
             one < 0 -> return -1
             found < 0 -> found: one
@@ -149,20 +149,19 @@ extension Graph {
         isParameter(thing: thing) -> return true
         isOpen(thing: thing) -> return false
         state name: held(holder: thing, fact: .takes)
-        name >= 0 & things.read(at: name).fact = .takes {
+        name >= 0 & facts.read(at: name) = .takes {
             isParameter(thing: name) -> {
                 let one: filled(name: name, by: reach)
                 !isSaid(reach: one, within: within + 1) -> return false
             }
-            name: things.read(at: name).next
+            name: nexts.read(at: name)
         }
         return true
     }
 
     function gatherApplications {
         for at in 0..<gives.count {
-            let it: things.read(at: at)
-            it.fact = .applies & (word(of: it.holder) = .construct | word(of: it.holder) = .enum) -> applications.append(value: at)
+            facts.read(at: at) = .applies & (word(of: holders.read(at: at)) = .construct | word(of: holders.read(at: at)) = .enum) -> applications.append(value: at)
         }
     }
 
@@ -209,9 +208,9 @@ extension Graph {
             state line: held(holder: lines, fact: .line)
             line >= 0 {
                 word(of: line) = .extension -> { isTarget(thing: held(holder: line, fact: .of)) -> addLines(holder: line, spelled: spelled, to: $all) }
-                line: things.read(at: line).next
+                line: nexts.read(at: line)
             }
-            block: things.read(at: block).next
+            block: nexts.read(at: block)
         }
         return all
     }
@@ -222,7 +221,7 @@ extension Graph {
         binding to: Array<Int>
         state line: firstGiving(holder: holder, spelled: spelled)
         line >= 0 {
-            word(of: line) != .macro & things.read(at: line).fact = .line -> to.append(value: line)
+            word(of: line) != .macro & facts.read(at: line) = .line -> to.append(value: line)
             line: nextGiving(thing: line)
         }
     }

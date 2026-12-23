@@ -107,7 +107,7 @@ extension Graph {
         line >= 0 {
             let outcome: { word(of: line) = .arrow -> held(holder: line, fact: .outcome);  line }
             isValue(outcome: outcome) -> values.append(value: outcome)
-            line: things.read(at: line).next
+            line: nexts.read(at: line)
         }
         return values
     }
@@ -125,12 +125,12 @@ extension Graph {
             let given: held(holder: outcome, fact: .value)
             word(of: outcome) = .return & given >= 0 -> values.append(value: given)
             word = .arrow -> {
-                let runs: isRun(value: outcome) & (things.read(at: line).next >= 0 | held(holder: line, fact: .condition) >= 0)
+                let runs: isRun(value: outcome) & (nexts.read(at: line) >= 0 | held(holder: line, fact: .condition) >= 0)
                 isValue(outcome: outcome) & !runs -> values.append(value: outcome)
             }
             word = .for -> gather(block: held(holder: line, fact: .block), values: $values)
             word(of: outcome) = .openBrace & held(holder: outcome, fact: .of) < 0 -> gather(block: outcome, values: $values)
-            line: things.read(at: line).next
+            line: nexts.read(at: line)
         }
     }
 
@@ -200,14 +200,14 @@ extension Graph {
         state found: -1
         state at: held(holder: one, fact: .applies)
         at >= 0 {
-            let macro_: { things.read(at: at).fact = .applies -> macroAt(applied: at);  -1 }
+            let macro_: { facts.read(at: at) = .applies -> macroAt(applied: at);  -1 }
             macro_ >= 0 & macro_ != found -> {
                 appliesThe(declaration: other, macro_: macro_) & holdsValues(macro_: macro_) -> {
                     found >= 0 -> return -1
                     found: macro_
                 }
             }
-            at: things.read(at: at).next
+            at: nexts.read(at: at)
         }
         found < 0 -> return -1
         return reach(thing: found, written: -1)

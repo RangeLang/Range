@@ -31,7 +31,7 @@ construct Metal {
     function word { let of: Int;  return plan.graph.word(of: of) }
     function text { let of: Int;  return plan.graph.text(of: of) }
     function held { let holder: Int;  let fact: Fact;  return plan.graph.held(holder: holder, fact: fact) }
-    function next { let of: Int;  return plan.graph.things.read(at: of).next }
+    function next { let of: Int;  return plan.graph.nexts.read(at: of) }
     function has { let declaration: Int;  let macro_: String;  return plan.graph.applies(declaration: declaration, name: macro_) }
 
     // Writes the text, or none where something is refused: what is wrong is
@@ -221,7 +221,7 @@ construct Metal {
         state whole: true
         for line in shape.lines {
             // The 3 of `Size<dimensions: 3>` is no field.
-            plan.graph.things.read(at: line).fact = .takes -> continue
+            plan.graph.facts.read(at: line) = .takes -> continue
             plan.graph.ledBy(thing: line, word: .binding) -> {
                 refuse(at: line, what: "GPU code holds constructs of stored values; '\(plan.nameOf(declaration: line))' of \(called) is not one")
                 whole: false
@@ -294,7 +294,7 @@ construct Metal {
         let meant: plan.meaning(of: of)
         meant < 0 -> return refuse(at: of, what: "'\(text(of: of))' names nothing GPU code reads")
         // `by` of `function times<by: Int>` is the 3 it is called with.
-        plan.graph.things.read(at: meant).fact = .takes & !plan.graph.isParameter(thing: meant) -> {
+        plan.graph.facts.read(at: meant) = .takes & !plan.graph.isParameter(thing: meant) -> {
             let given: plan.kindFilled(kind: plan.kindPlain(of: meant), on: plan.standsOn, by: plan.laying)
             plan.kinds.read(at: given).of >= 0 -> return refuse(at: of, what: "GPU value generic '\(text(of: of))' needs an integer")
             let type: type(kind: kind(of: of), at: of)
@@ -308,7 +308,7 @@ construct Metal {
         return text(of: of)
     }
 
-    function isBuffer { let line: Int;  return word(of: plan.graph.things.read(at: line).holder) = .function & has(declaration: line, macro_: "buffer") }
+    function isBuffer { let line: Int;  return word(of: plan.graph.holders.read(at: line)) = .function & has(declaration: line, macro_: "buffer") }
 
     function member {
         let of: Int
@@ -491,7 +491,7 @@ construct Metal {
     function isPlainText {
         let of: Int
         let piece: held(holder: of, fact: .text)
-        return word(of: of) = .string & piece >= 0 & plan.graph.things.read(at: of).first = piece & next(of: { piece >= 0 -> piece;  of }) < 0
+        return word(of: of) = .string & piece >= 0 & plan.graph.firsts.read(at: of) = piece & next(of: { piece >= 0 -> piece;  of }) < 0
     }
 
     // A type that holds nothing, as Math: its functions are called by its
@@ -521,7 +521,7 @@ construct Metal {
         let metal: metalName(of: declaration) != ""
         state all: ""
         for line in plan.shape(of: declaration).lines {
-            plan.graph.things.read(at: line).fact = .takes -> continue
+            plan.graph.facts.read(at: line) = .takes -> continue
             let given: givenFor(line: line, call: call, declaration: declaration)
             given < 0 -> return refuse(at: at, what: "GPU code gives every member of \(plan.graph.called(declaration: declaration, exact: false)); '\(plan.nameOf(declaration: line))' is not given")
             let one: value(of: given, top: true)
@@ -544,7 +544,7 @@ construct Metal {
         line >= 0 {
             // A line that a call fills is written in the head.
             let taken: word(of: of) = .function & plan.isOpen(line: line)
-            !taken & plan.graph.things.read(at: line).fact = .line -> {
+            !taken & plan.graph.facts.read(at: line) = .line -> {
                 let one: statement(line: line, space: space)
                 so: so + one
             }
@@ -696,7 +696,7 @@ construct Metal {
     // Whether some line of `within` gives a value back.
     function givesValue {
         let in within: Int
-        state at: plan.graph.things.read(at: within).first
+        state at: plan.graph.firsts.read(at: within)
         at >= 0 {
             word(of: at) = .return -> { held(holder: at, fact: .value) >= 0 -> return true }
             word(of: at) = .arrow -> { plan.leaves(line: at) -> return true }
@@ -795,7 +795,7 @@ construct Metal {
         let at: Int
         let declaration: plan.kinds.read(at: kind).of
         for line in plan.shape(of: declaration).lines {
-            plan.graph.things.read(at: line).fact = .takes -> continue
+            plan.graph.facts.read(at: line) = .takes -> continue
             let own: plan.kindOfLine(line: line, of: kind)
             let it: plan.kinds.read(at: own)
             it.size >= 0 -> { plan.sizes.read(at: it.size).bits = 32 -> continue }

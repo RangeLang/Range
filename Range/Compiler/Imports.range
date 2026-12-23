@@ -63,27 +63,27 @@ construct Imports {
     function collect {
         binding graph: Graph
         let whole: Int
-        state line: graph.things.read(at: whole).first
+        state line: graph.firsts.read(at: whole)
         line >= 0 {
             graph.word(of: line) = .import -> collect(graph: $graph, importing: line)
             graph.word(of: line) = .construct & graph.applies(declaration: line, name: "project") -> {
-                state inner: graph.things.read(at: line).first
+                state inner: graph.firsts.read(at: line)
                 inner >= 0 {
                     graph.word(of: inner) = .import -> collect(graph: $graph, importing: inner)
-                    inner: graph.things.read(at: inner).next
+                    inner: graph.nexts.read(at: inner)
                 }
             }
-            line: graph.things.read(at: line).next
+            line: graph.nexts.read(at: line)
         }
     }
 
     function collect {
         binding graph: Graph
         let importing: Int
-        state name: graph.things.read(at: importing).first
+        state name: graph.firsts.read(at: importing)
         name >= 0 {
-            graph.things.read(at: name).fact = .name -> waiting.append(value: name)
-            name: graph.things.read(at: name).next
+            graph.facts.read(at: name) = .name -> waiting.append(value: name)
+            name: graph.nexts.read(at: name)
         }
     }
 
@@ -92,11 +92,11 @@ construct Imports {
         binding graph: Graph
         let spelled: Int
         for whole in graph.wholes {
-            state line: graph.things.read(at: whole).first
+            state line: graph.firsts.read(at: whole)
             line >= 0 {
                 let word: graph.word(of: line)
                 (word = .construct | word = .enum) & graph.spells(of: graph.held(holder: line, fact: .name)) = spelled -> return true
-                line: graph.things.read(at: line).next
+                line: graph.nexts.read(at: line)
             }
         }
         return false

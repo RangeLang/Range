@@ -76,7 +76,7 @@ construct Laws {
         next < open.count {
             let one: open.read(at: next)
             next: next + 1
-            let holder: runner.plan.graph.things.read(at: one.name).holder
+            let holder: runner.plan.graph.holders.read(at: one.name)
             for reach in 0..<runner.plan.graph.reaches.count {
                 runner.plan.graph.reaches.read(at: reach).thing != holder -> continue
                 let type: runner.plan.graph.filled(name: one.name, by: reach)
@@ -117,13 +117,12 @@ construct Laws {
     // it fills, or what it is itself; -1 where that is not known.
     function made {
         let at: Int
-        let one: runner.plan.graph.things.read(at: at)
-        one.fact = .with & runner.plan.word(of: one.holder) = .openParen -> {
-            let type: runner.plan.graph.follow(thing: one.holder)
+        runner.plan.graph.facts.read(at: at) = .with & runner.plan.word(of: runner.plan.graph.holders.read(at: at)) = .openParen -> {
+            let type: runner.plan.graph.follow(thing: runner.plan.graph.holders.read(at: at))
             let of: { type >= 0 -> runner.plan.graph.reaches.read(at: type).thing;  -1 }
             let whole: { runner.plan.graph.ledBy(thing: of, word: .construct) -> runner.plan.shape(of: of).whole;  false }
             whole -> {
-                let named: runner.plan.graph.called(call: one.holder)
+                let named: runner.plan.graph.called(call: runner.plan.graph.holders.read(at: at))
                 named = of -> { lineFor(literal: at, of: of) >= 0 -> return type }
             }
         }
@@ -143,8 +142,8 @@ construct Laws {
         let word: runner.plan.word(of: number)
         signed & word != .integer & word != .float -> return
         // The 128 of -128 is no literal of its own.
-        let holder: runner.plan.graph.things.read(at: at).holder
-        !signed & runner.plan.graph.things.read(at: at).fact = .right & runner.plan.word(of: holder) = .minus -> {
+        let holder: runner.plan.graph.holders.read(at: at)
+        !signed & runner.plan.graph.facts.read(at: at) = .right & runner.plan.word(of: holder) = .minus -> {
             runner.plan.held(holder: holder, fact: .left) < 0 -> return
         }
         runner.plan.graph.quoted(thing: at) -> return

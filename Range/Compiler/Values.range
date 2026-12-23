@@ -72,14 +72,14 @@ extension Plan {
         let name: held(holder: of, fact: .name)
         word(of: macro_) = .macro -> {
             graph.targeted(hash: of) >= 0 -> return bring(from: placed.read(at: macro_), into: into, thing: of)
-            state holder: graph.things.read(at: of).holder
+            state holder: graph.holders.read(at: of)
             holder >= 0 {
                 state line: graph.firstGiving(holder: holder, spelled: spells(of: name))
                 line >= 0 {
                     isPlaced(thing: line) -> return bring(from: placed.read(at: line), into: into, thing: of)
                     line: graph.nextGiving(thing: line)
                 }
-                holder: graph.things.read(at: holder).holder
+                holder: graph.holders.read(at: holder)
             }
         }
         return refuse(at: of, what: "'#\(text(of: name))' here")
@@ -88,10 +88,10 @@ extension Plan {
     // Whether the last line of `block` is a value: `{ x > best -> x;  best }`.
     function givesLast {
         let block: Int
-        state line: graph.things.read(at: block).first
+        state line: graph.firsts.read(at: block)
         line >= 0 & next(of: line) >= 0 { line: next(of: line) }
         line < 0 -> return false
-        return word(of: line) != .arrow & graph.things.read(at: line).fact = .line & givesValue(thing: line)
+        return word(of: line) != .arrow & graph.facts.read(at: line) = .line & givesValue(thing: line)
     }
 
     // A block given as a value: the first branch that holds gives it, or
@@ -110,7 +110,7 @@ extension Plan {
         state ends: Array<Int>()
         // Whether one gives it without a condition, and nothing is past it.
         state sure: false
-        state line: graph.things.read(at: of).first
+        state line: graph.firsts.read(at: of)
         line >= 0 {
             let outcome: {
                 word(of: line) = .arrow -> held(holder: line, fact: .outcome)
@@ -269,7 +269,7 @@ extension Plan {
         let thing: Int
         thing < 0 -> return false
         word(of: thing) = .dollar | word(of: thing) = .hash -> return true
-        state at: graph.things.read(at: thing).first
+        state at: graph.firsts.read(at: thing)
         at >= 0 {
             refersIn(thing: at) -> return true
             at: next(of: at)
@@ -312,19 +312,18 @@ extension Plan {
     function string {
         let of: Int
         let into: Int
-        state piece: graph.things.read(at: of).first
+        state piece: graph.firsts.read(at: of)
         // "(" is a Byte where one is asked for.
-        graph.value(of: piece) = .text(let whole) & next(of: piece) < 0 & graph.things.read(at: piece).fact = .text ->
+        graph.value(of: piece) = .text(let whole) & next(of: piece) < 0 & graph.facts.read(at: piece) = .text ->
             return literal(of: of, held: Held.text(whole), into: into)
         state so: blank
         piece >= 0 {
-            let written: graph.things.read(at: piece)
-            let last: written.next < 0
+            let last: graph.nexts.read(at: piece) < 0
             graph.value(of: piece) = .unknownEscape(let mark) -> return refuse(at: of, what: "the escape \\\(mark)")
             let said: { graph.value(of: piece) = .text(let text) -> text;  "" }
             let from: {
-                written.fact = .text -> constant(held: Held.text(said))
-                written.fact = .part -> shown(of: piece)
+                graph.facts.read(at: piece) = .text -> constant(held: Held.text(said))
+                graph.facts.read(at: piece) = .part -> shown(of: piece)
                 -> blank
             }
             so = blank -> so: from
@@ -333,7 +332,7 @@ extension Plan {
                 step(does: Does.adds, a: so, b: from, makes: makes, thing: of)
                 so: makes
             }
-            piece: written.next
+            piece: graph.nexts.read(at: piece)
         }
         return bring(from: so, into: into, thing: of)
     }
@@ -422,7 +421,7 @@ extension Plan {
         // What holds the list is written once the list is whole.
         let all: take(count: 1)
         made(declaration: declaration, call: -1, at: of, into: all, kind: kind)
-        state each: graph.things.read(at: of).first
+        state each: graph.firsts.read(at: of)
         each >= 0 {
             let mark: top
             let one: take(count: 1)
@@ -444,7 +443,7 @@ extension Plan {
         let all: take(count: 1)
         made(declaration: graph.namesList(), call: -1, at: of, into: all)
         let each: take(count: 1)
-        state line: graph.things.read(at: enum_).first
+        state line: graph.firsts.read(at: enum_)
         line >= 0 {
             graph.ledBy(thing: line, word: .case) -> {
                 held(holder: line, fact: .value) >= 0 & !isFixed(case_: line) -> return refuse(at: of, what: "'names' of an enum whose cases hold values")
@@ -526,7 +525,7 @@ extension Plan {
         let first: take(count: lines_.count)
         for place in 0..<lines_.count {
             let line: lines_.read(at: place)
-            let between: graph.things.read(at: line).fact = .takes
+            let between: graph.facts.read(at: line) = .takes
             between -> named(name: line, written: written, into: first + place)
             !between & place < shape(of: declaration).stored -> bring(from: constant(held: Held.nothing), into: first + place, thing: at)
             place >= shape(of: declaration).stored -> empties(place: first + place, on: kindAsWritten(thing: written), field: place, thing: at)
@@ -601,7 +600,7 @@ extension Plan {
             state given: false
             for one in filled { one = place -> given: true }
             let line: shape.lines.read(at: place)
-            let between: graph.things.read(at: line).fact = .takes
+            let between: graph.facts.read(at: line) = .takes
             between -> named(name: line, written: call, into: first + place)
             !given & !between -> {
                 place = shape.many -> bring(from: constant(held: Held.slots(count: 0, held: Array<Held>())), into: first + place, thing: at)

@@ -227,7 +227,7 @@ construct OpenProgram {
         let name: nameAt(offset: offset)
         name < 0 -> return Occurrence?.absent
         // The name of a declaration is its own.
-        let holder: whole.graph.things.read(at: name).holder
+        let holder: whole.graph.holders.read(at: name)
         whole.graph.givenBy(thing: name) = name -> return Occurrence?.present(whole.graph.occurrence(of: name))
         holder >= 0 -> { whole.graph.givenBy(thing: holder) = name -> return Occurrence?.present(whole.graph.occurrence(of: name)) }
         let meant: whole.graph.meansLanded(thing: name)

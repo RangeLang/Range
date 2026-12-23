@@ -74,7 +74,7 @@ extension Plan {
             let called: graph.called(call: thing)
             !graph.ledBy(thing: called, word: .construct) & !graph.ledBy(thing: called, word: .enum) & !graph.ledBy(thing: called, word: .case) -> return true
         }
-        state at: graph.things.read(at: thing).first
+        state at: graph.firsts.read(at: thing)
         at >= 0 {
             callsIn(thing: at) -> return true
             at: next(of: at)
@@ -155,8 +155,8 @@ extension Plan {
     // binding in what it gives.
     function isGivenToFunction {
         let dollar: Int
-        state call: graph.things.read(at: dollar).holder
-        word(of: call) = .colon -> call: graph.things.read(at: call).holder
+        state call: graph.holders.read(at: dollar)
+        word(of: call) = .colon -> call: graph.holders.read(at: call)
         word(of: call) != .openParen & word(of: call) != .openBrace -> return false
         let called: graph.called(call: call)
         !graph.ledBy(thing: called, word: .function) -> return false
@@ -459,9 +459,9 @@ extension Plan {
     // Whether what is given the `$` at `dollar` may write it.
     function mayWrite {
         let dollar: Int
-        let holder: graph.things.read(at: dollar).holder
+        let holder: graph.holders.read(at: dollar)
         let item: { word(of: holder) = .colon -> holder;  dollar }
-        let call: graph.things.read(at: item).holder
+        let call: graph.holders.read(at: item)
         let all: graph.callees(call: call, type: graph.typeAround(thing: call))
         for one in all {
             let line: graph.lineFilled(declaration: one.function_, item: item)

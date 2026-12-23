@@ -154,7 +154,7 @@ extension Plan {
         asksCase(form: form) & word(of: form) = .openParen & isValue(form: form) -> {
             // `.on(3)` is a value, which an enum's own `=` is given.
             let written: held(holder: form, fact: .of)
-            let left: graph.things.read(at: form).holder
+            let left: graph.holders.read(at: form)
             let reach: graph.follow(thing: held(holder: left, fact: .left))
             let enum_: { reach >= 0 -> graph.reaches.read(at: reach).thing;  -1 }
             let case_: { graph.ledBy(thing: enum_, word: .enum) -> graph.caseNamed(enum_: enum_, spelled: spells(of: held(holder: written, fact: .name)));  -1 }
@@ -236,7 +236,7 @@ extension Plan {
         enum_ < 0 -> { refuse(at: form, what: "comparing these");  return -1 }
         let asked: caseOf(written: written)
         let case_: { asked >= 0 -> asked;  graph.caseNamed(enum_: enum_, spelled: spells(of: held(holder: written, fact: .name))) }
-        let known: { graph.ledBy(thing: case_, word: .case) -> graph.things.read(at: case_).holder = enum_;  false }
+        let known: { graph.ledBy(thing: case_, word: .case) -> graph.holders.read(at: case_) = enum_;  false }
         !known -> { refuse(at: form, what: "comparing these");  return -1 }
         word(of: form) = .openParen -> { isValue(form: form) & equality(declaration: enum_) != -1 -> { refuse(at: form, what: "a type's own '='");  return -1 } }
         step(does: Does.isThat, a: of, b: case_, makes: makes, thing: form)
@@ -257,7 +257,7 @@ extension Plan {
     function isValue {
         let form: Int
         word(of: form) = .let | text(of: form) = "_" -> return false
-        state at: graph.things.read(at: form).first
+        state at: graph.firsts.read(at: form)
         at >= 0 {
             !isValue(form: at) -> return false
             at: next(of: at)
@@ -271,12 +271,12 @@ extension Plan {
         let form: Int
         state at: form
         at >= 0 {
-            graph.things.read(at: at).fact = .condition -> {
+            graph.facts.read(at: at) = .condition -> {
                 let first: graph.tested(condition: at, spelled: graph.gives.read(at: form), until: graph.things.count)
                 first >= 0 -> return first
                 return form
             }
-            at: graph.things.read(at: at).holder
+            at: graph.holders.read(at: at)
         }
         return form
     }

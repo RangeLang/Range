@@ -112,7 +112,7 @@ extension Errors {
             return at
         }
         word(of: at) = .hash & held(holder: at, fact: .block) < 0 -> return at
-        state inner: graph.things.read(at: at).first
+        state inner: graph.firsts.read(at: at)
         inner >= 0 {
             let found: filledIn(at: inner)
             found >= 0 -> return found
@@ -182,7 +182,7 @@ extension Errors {
             let spelled: graph.spells(of: type)
             named(thing: type) < 0 & spelled >= 0 -> { graph.tops.read(at: { spelled >= 0 -> spelled;  0 }) < 0 -> return type }
         }
-        state inner: graph.things.read(at: type).first
+        state inner: graph.firsts.read(at: type)
         inner >= 0 {
             fact(of: inner) != .name -> {
                 let found: nameIn(type: inner, own: own)

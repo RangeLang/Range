@@ -57,7 +57,7 @@ extension Errors {
 
     function quotedReads {
         let at: Int
-        state inner: graph.things.read(at: at).first
+        state inner: graph.firsts.read(at: at)
         inner >= 0 {
             word(of: inner) = .dot & word(of: held(holder: inner, fact: .of)) = .hash -> field(dot: inner, quoted: true)
             quotedReads(at: inner)

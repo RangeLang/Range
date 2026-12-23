@@ -173,8 +173,8 @@ construct Errors {
     function word { let of: Int;  return graph.word(of: of) }
     function text { let of: Int;  return graph.text(of: of) }
     function held { let holder: Int;  let fact: Fact;  return graph.held(holder: holder, fact: fact) }
-    function fact { let of: Int;  return graph.things.read(at: of).fact }
-    function holder { let of: Int;  return graph.things.read(at: of).holder }
+    function fact { let of: Int;  return graph.facts.read(at: of) }
+    function holder { let of: Int;  return graph.holders.read(at: of) }
     // What the name at `thing` means alone, or -1.
     function named {
         let thing: Int
@@ -189,7 +189,7 @@ construct Errors {
         return meant
     }
 
-    function next { let of: Int;  return graph.things.read(at: of).next }
+    function next { let of: Int;  return graph.nexts.read(at: of) }
 
     // The name a declaration gives, as it is written.
     function name {
@@ -357,7 +357,7 @@ construct Errors {
     // The types that a @builtin function which never returns is said to give.
     function findNevers {
         for whole in graph.wholes {
-            state line: graph.things.read(at: whole).first
+            state line: graph.firsts.read(at: whole)
             line >= 0 {
                 word(of: line) = .function & graph.applies(declaration: line, name: "builtin") -> {
                     let given: graph.follow(thing: line)
@@ -370,7 +370,7 @@ construct Errors {
 
     function lines {
         let of: Int
-        state at: graph.things.read(at: of).first
+        state at: graph.firsts.read(at: of)
         at >= 0 {
             check(thing: at)
             at: next(of: at)
@@ -616,7 +616,7 @@ construct Errors {
             leadsTo(goal: goal, from: held(holder: meant, fact: .value), path: $path) -> return true
             path.remove(at: path.count - 1)
         }
-        state at: graph.things.read(at: from).first
+        state at: graph.firsts.read(at: from)
         at >= 0 {
             fact(of: at) != .fills -> { leadsTo(goal: goal, from: at, path: $path) -> return true }
             at: next(of: at)
@@ -714,7 +714,7 @@ construct Errors {
                 later >= 0 -> return later
             }
         }
-        state at: graph.things.read(at: value).first
+        state at: graph.firsts.read(at: value)
         at >= 0 {
             // What stands in `< >` is no value read here.
             fact(of: at) != .fills -> {
@@ -771,8 +771,8 @@ construct Errors {
         let other: Int
         one < 0 | other < 0 -> return one = other
         graph.spells(of: one) != graph.spells(of: other) | fact(of: one) != fact(of: other) -> return false
-        state a: graph.things.read(at: one).first
-        state b: graph.things.read(at: other).first
+        state a: graph.firsts.read(at: one)
+        state b: graph.firsts.read(at: other)
         a >= 0 & b >= 0 {
             !areAlike(one: a, other: b) -> return false
             a: next(of: a)
@@ -851,7 +851,7 @@ construct Errors {
                 return
             }
         }
-        state at: graph.things.read(at: limit).first
+        state at: graph.firsts.read(at: limit)
         at >= 0 {
             fact(of: at) != .place -> openIn(limit: at)
             at: next(of: at)
@@ -862,7 +862,7 @@ construct Errors {
 
     function starts {
         let in_: Int
-        state at: graph.things.read(at: in_).first
+        state at: graph.firsts.read(at: in_)
         at >= 0 {
             word(of: at) = .openBrace -> started(block: at)
             at: next(of: at)

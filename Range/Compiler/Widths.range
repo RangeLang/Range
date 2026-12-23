@@ -40,7 +40,7 @@ extension Plan {
         let spelled: graph.index.spelling(text: name)
         state at: held(holder: declaration, fact: .takes)
         at >= 0 {
-            graph.things.read(at: at).fact = .takes -> { graph.gives.read(at: at) = spelled -> {
+            graph.facts.read(at: at) = .takes -> { graph.gives.read(at: at) = spelled -> {
                 let given: { type >= 0 -> graph.argument(name: at, of: type);  -1 }
                 let said: held(holder: at, fact: .value)
                 let from: { given >= 0 -> given;  word(of: said) = .equal -> held(holder: said, fact: .right);  said }
@@ -168,7 +168,7 @@ extension Plan {
     // out, or -1.
     function sampleOf {
         let name: Int
-        state line: graph.things.read(at: graph.things.read(at: name).holder).first
+        state line: graph.firsts.read(at: graph.holders.read(at: name))
         line >= 0 {
             isPlaced(thing: line) -> {
                 let type: held(holder: line, fact: .value)
@@ -230,9 +230,9 @@ extension Plan {
         let bare: { word(of: given) = .minus & held(holder: given, fact: .left) < 0 -> held(holder: given, fact: .right);  given }
         let same: word(of: bare) = { float -> Word.float;  Word.integer } | word(of: given) = .string
         // `let c: Byte(n)` stops at its line, as the compiled program says it.
-        let whole: graph.things.read(at: at).fact = .value & word(of: graph.things.read(at: at).holder).holdsValue()
+        let whole: graph.facts.read(at: at) = .value & word(of: graph.holders.read(at: at)).holdsValue()
             & graph.word(at: graph.things.read(at: held(holder: at, fact: .of)).token - 1) = .colon
-        let thing: { !same & whole -> graph.things.read(at: at).holder;  at }
+        let thing: { !same & whole -> graph.holders.read(at: at);  at }
         step(does: { same -> Does.fits;  Does.converts }, a: from, b: size, makes: makes, thing: thing)
         return makes
     }

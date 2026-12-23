@@ -200,7 +200,7 @@ extension Errors {
     function asksTarget {
         let in_: Int
         word(of: in_) = .hash -> return true
-        state at: graph.things.read(at: in_).first
+        state at: graph.firsts.read(at: in_)
         at >= 0 {
             asksTarget(in_: at) -> return true
             at: next(of: at)
@@ -254,7 +254,7 @@ extension Errors {
         binding to: Array<Int>
         in_ < 0 -> return
         word(of: in_) = .let & graph.gives.read(at: in_) >= 0 -> { to.append(value: in_);  return }
-        state at: graph.things.read(at: in_).first
+        state at: graph.firsts.read(at: in_)
         at >= 0 {
             word(of: at) != .openBrace -> bound(in_: at, to: $to)
             at: next(of: at)

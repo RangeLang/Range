@@ -71,6 +71,18 @@ construct Graph {
     // with it where it has none, and -1 for the rest.
     state closers: Array<Int>()
     state things: Array<Thing>()
+    // What is asked of a thing the most, once more, each in a list of its own
+    // and by the thing. They stand apart for the time: reading one field of an
+    // element copies the element, and a Thing is thirteen numbers. A
+    // compile asks these millions of times, and with them here takes 0.7 of
+    // the time, and up to 9 MB more. Only adds and puts write them, and
+    // `things` with them, so that they always say the same.
+    state facts: Array<Fact>()
+    state holders: Array<Int>()
+    state firsts: Array<Int>()
+    state nexts: Array<Int>()
+    state wordsAt: Array<Word>()
+    state spellsAt: Array<Int>()
     // What each number and each piece of a string says.
     state values: Array<LiteralValue>()
     // The thing that holds each source's lines, the first of its things.
@@ -357,22 +369,51 @@ construct Graph {
         return extended.read(at: spelled)
     }
 
+    // ---- things
+
+    // Adds a thing, whose token is there already.
+    function adds {
+        let thing: Thing
+        things.append(value: thing)
+        facts.append(value: thing.fact)
+        holders.append(value: thing.holder)
+        firsts.append(value: thing.first)
+        nexts.append(value: thing.next)
+        let at: occurrences.read(at: thing.token)
+        wordsAt.append(value: at.word)
+        spellsAt.append(value: at.spells)
+    }
+
+    // Puts `thing` where another stood.
+    function puts {
+        let at: Int
+        let thing: Thing
+        things.write(at: at, value: thing)
+        facts.write(at: at, value: thing.fact)
+        holders.write(at: at, value: thing.holder)
+        firsts.write(at: at, value: thing.first)
+        nexts.write(at: at, value: thing.next)
+        let one: occurrences.read(at: thing.token)
+        wordsAt.write(at: at, value: one.word)
+        spellsAt.write(at: at, value: one.spells)
+    }
+
     function occurrence { let of: Int;  return occurrences.read(at: things.read(at: of).token) }
 
     // The word a thing is at, `.end` for no thing.
-    function word { let of: Int;  of < 0 -> Word.end;  return occurrence(of: of).word }
+    function word { let of: Int;  of < 0 -> Word.end;  return wordsAt.read(at: of) }
 
-    function spells { let of: Int;  of < 0 -> -1;  return occurrence(of: of).spells }
+    function spells { let of: Int;  of < 0 -> -1;  return spellsAt.read(at: of) }
 
     // The word or symbol a thing is at, nothing for no thing. A string is
     // its quote alone, so that no word written in one is taken for a word.
     function text {
         let of: Int
         of < 0 -> return ""
-        let one: occurrence(of: of)
-        one.word = .string -> return "\""
-        one.spells < 0 -> return ""
-        return index.spellings.read(at: one.spells)
+        wordsAt.read(at: of) = .string -> return "\""
+        let spells: spellsAt.read(at: of)
+        spells < 0 -> return ""
+        return index.spellings.read(at: spells)
     }
 
     function place { let of: Int;  of < 0 -> "the program";  return place(at: things.read(at: of).token) }
@@ -382,8 +423,8 @@ construct Graph {
         let holder: Int
         let fact: Fact
         holder < 0 -> return -1
-        state at: things.read(at: holder).first
-        at >= 0 & things.read(at: at).fact != fact { at: things.read(at: at).next }
+        state at: firsts.read(at: holder)
+        at >= 0 & facts.read(at: at) != fact { at: nexts.read(at: at) }
         return at
     }
 }

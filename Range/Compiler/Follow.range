@@ -198,8 +198,8 @@ extension Graph {
     // the `< >` of a declaration that stands for a type.
     function isParameter {
         let thing: Int
-        things.read(at: thing).fact != .takes | gives.read(at: thing) < 0 -> return false
-        word(of: things.read(at: thing).holder) = .openBrace -> return false
+        facts.read(at: thing) != .takes | gives.read(at: thing) < 0 -> return false
+        word(of: holders.read(at: thing)) = .openBrace -> return false
         let word: word(of: thing)
         word = .name | word = .equal -> return true
         let limit: word(of: held(holder: thing, fact: .value))
@@ -239,7 +239,7 @@ extension Graph {
     function targeted {
         let hash: Int
         state around: hash
-        around >= 0 & !ledBy(thing: around, word: .macro) { around: things.read(at: around).holder }
+        around >= 0 & !ledBy(thing: around, word: .macro) { around: holders.read(at: around) }
         let target: held(holder: around, fact: .target)
         target < 0 -> return -1
         spells(of: target) != spells(of: held(holder: hash, fact: .name)) -> return -1
@@ -280,10 +280,10 @@ extension Graph {
         let thing: Int
         let word: word(of: thing)
         word = .construct | word = .enum -> return reach(thing: thing, written: -1)
-        word = .case -> return follow(thing: things.read(at: thing).holder)
+        word = .case -> return follow(thing: holders.read(at: thing))
         isParameter(thing: thing) -> return reach(thing: thing, written: -1)
-        things.read(at: thing).fact = .takes & word(of: things.read(at: thing).holder) = .openBrace -> return closureName(name: thing)
-        things.read(at: thing).fact = .element -> return each(sequence: held(holder: things.read(at: thing).holder, fact: .sequence))
+        facts.read(at: thing) = .takes & word(of: holders.read(at: thing)) = .openBrace -> return closureName(name: thing)
+        facts.read(at: thing) = .element -> return each(sequence: held(holder: holders.read(at: thing), fact: .sequence))
         word.holdsValue() | word = .colon -> {
             let value: held(holder: thing, fact: .value)
             value < 0 & word = .let -> return carried(let_: thing)
@@ -335,8 +335,8 @@ extension Graph {
         !word.isName() -> return operated(at: thing)
         // The `topLeft` of `children.topLeft` is what the dot is, which knows
         // what children holds.
-        let around: things.read(at: thing).holder
-        things.read(at: thing).fact = .name & word(of: around) = .dot -> return follow(thing: around)
+        let around: holders.read(at: thing)
+        facts.read(at: thing) = .name & word(of: around) = .dot -> return follow(thing: around)
         // The same, and `means` keeps what it finds.
         let alone: callOf(thing: thing) < 0 & !labels(thing: thing)
         state meant: -1
@@ -452,11 +452,11 @@ extension Graph {
         let name: Int
         let declaration: Int
         held(holder: declaration, fact: .takes) < 0 | held(holder: name, fact: .fills) >= 0 -> return false
-        state around: things.read(at: name).holder
+        state around: holders.read(at: name)
         around >= 0 {
             around = declaration -> return true
             word(of: around) = .extension -> return spells(of: held(holder: around, fact: .of)) = gives.read(at: declaration)
-            around: things.read(at: around).holder
+            around: holders.read(at: around)
         }
         return false
     }
@@ -536,8 +536,7 @@ extension Graph {
     // The value that `.red` or the `.on` of `.on(3)` stands in.
     function valueOf {
         let case_: Int
-        let up: things.read(at: case_)
-        up.fact = .of & (word(of: up.holder) = .openParen | word(of: up.holder) = .openBrace) -> return up.holder
+        facts.read(at: case_) = .of & (word(of: holders.read(at: case_)) = .openParen | word(of: holders.read(at: case_)) = .openBrace) -> return holders.read(at: case_)
         return case_
     }
 
@@ -558,7 +557,7 @@ extension Graph {
         isParameter(thing: run) -> return follow(thing: run)
         let word: word(of: run)
         word = .construct -> return construct_(type: run, call: call)
-        word = .case -> return chosenCase(call: call, enum_: things.read(at: run).holder)
+        word = .case -> return chosenCase(call: call, enum_: holders.read(at: run))
         word = .function -> {
             let from: asking(function_: run, call: call)
             let on: reaches.read(at: from).asked
@@ -643,7 +642,7 @@ extension Graph {
         line >= 0 {
             let says: { word(of: line) = .case -> held(holder: line, fact: .value);  -1 }
             says >= 0 -> { isLiteral(value: says) -> all.append(value: says) }
-            line: things.read(at: line).next
+            line: nexts.read(at: line)
         }
         return all
     }
@@ -689,9 +688,8 @@ extension Graph {
     // What `reason` is in `phase = .failed(let reason)`: what the case holds.
     function carried {
         let let_: Int
-        let up: things.read(at: let_)
-        let item: { up.fact = .value & word(of: up.holder) = .colon -> up.holder;  let_ }
-        things.read(at: item).fact != .with -> return -1
+        let item: { facts.read(at: let_) = .value & word(of: holders.read(at: let_)) = .colon -> holders.read(at: let_);  let_ }
+        facts.read(at: item) != .with -> return -1
         return slot(item: item)
     }
 

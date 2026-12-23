@@ -68,7 +68,7 @@ extension Graph {
         binding to: Array<Int>
         state line: firstGiving(holder: holder, spelled: spelled)
         line >= 0 {
-            word(of: line) = .function & things.read(at: line).fact = .line -> to.append(value: line)
+            word(of: line) = .function & facts.read(at: line) = .line -> to.append(value: line)
             line: nextGiving(thing: line)
         }
     }
@@ -136,11 +136,11 @@ extension Graph {
         state all: 2
         state item: held(holder: call, fact: .with)
         item >= 0 {
-            things.read(at: item).fact != .with -> break
+            facts.read(at: item) != .with -> break
             let line: lineFilled(declaration: function_, item: item)
             let one: takes(line: line, value: { word(of: item) = .colon -> held(holder: item, fact: .value);  item })
             one < all -> all: one
-            item: things.read(at: item).next
+            item: nexts.read(at: item)
         }
         return all
     }
@@ -151,7 +151,7 @@ extension Graph {
         state line: held(holder: declaration, fact: .line)
         line >= 0 {
             (word(of: line) = .let | word(of: line) = .binding) & isType(value: held(holder: line, fact: .value)) -> return line
-            line: things.read(at: line).next
+            line: nexts.read(at: line)
         }
         return -1
     }
@@ -218,8 +218,8 @@ extension Graph {
         let macro_: Int
         state at: held(holder: declaration, fact: .applies)
         at >= 0 {
-            things.read(at: at).fact = .applies & macroAt(applied: at) = macro_ -> return true
-            at: things.read(at: at).next
+            facts.read(at: at) = .applies & macroAt(applied: at) = macro_ -> return true
+            at: nexts.read(at: at)
         }
         return false
     }
@@ -249,8 +249,8 @@ extension Graph {
         isParameter(thing: type) -> return faceReads(face: held(holder: type, fact: .value), literal: literal)
         state at: held(holder: type, fact: .applies)
         at >= 0 {
-            things.read(at: at).fact = .applies -> { macroReads(macro_: macroAt(applied: at), literal: literal) -> return true }
-            at: things.read(at: at).next
+            facts.read(at: at) = .applies -> { macroReads(macro_: macroAt(applied: at), literal: literal) -> return true }
+            at: nexts.read(at: at)
         }
         return false
     }

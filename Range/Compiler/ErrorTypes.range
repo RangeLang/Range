@@ -433,7 +433,7 @@ extension Errors {
         type < 0 -> return false
         let meant: { word(of: type).isName() -> named(thing: type);  -1 }
         meant >= 0 -> { holder(of: meant) = declaration & graph.isParameter(thing: meant) -> return true }
-        state inner: graph.things.read(at: type).first
+        state inner: graph.firsts.read(at: type)
         inner >= 0 {
             namesTaken(type: inner, declaration: declaration) -> return true
             inner: next(of: inner)

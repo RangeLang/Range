@@ -20,13 +20,13 @@ function projectName {
     sources.read(path: "\(folder)/Project.range") = .done(let text) -> {
         state graph: Graph()
         let _: readSource(graph: $graph, source: text)
-        state line: graph.things.read(at: graph.wholes.read(at: 0)).first
+        state line: graph.firsts.read(at: graph.wholes.read(at: 0))
         line >= 0 {
             graph.word(of: line) = .construct & graph.applies(declaration: line, name: "project") -> {
                 let name: graph.text(of: graph.held(holder: line, fact: .name))
                 name != "" -> return String?.present(name)
             }
-            line: graph.things.read(at: line).next
+            line: graph.nexts.read(at: line)
         }
     }
     return String?.absent

@@ -285,7 +285,7 @@ construct Outliner {
     // A new thing at a token, held by nothing yet.
     function thing {
         let token: Int
-        graph.things.append(value: Thing(token: token, from: token, until: token + 1))
+        graph.adds(thing: Thing(token: token, from: token, until: token + 1))
         return graph.things.count - 1
     }
 
@@ -300,7 +300,7 @@ construct Outliner {
         let inside: unread.at >= from & unread.at < at
         !inside -> one.until: at
         inside & one.until != unread.at -> one.until: unread.at + 1
-        graph.things.write(at: whole, value: one)
+        graph.puts(at: whole, thing: one)
     }
 
     // Says `holder` holds `held`, by `fact`, after what it holds already.
@@ -313,16 +313,16 @@ construct Outliner {
         state one: graph.things.read(at: held)
         one.fact: fact
         one.holder: holder
-        graph.things.write(at: held, value: one)
+        graph.puts(at: held, thing: one)
         state whole: graph.things.read(at: holder)
         whole.last < 0 -> whole.first: held
         whole.last >= 0 -> {
             state before: graph.things.read(at: whole.last)
             before.next: held
-            graph.things.write(at: whole.last, value: before)
+            graph.puts(at: whole.last, thing: before)
         }
         whole.last: held
-        graph.things.write(at: holder, value: whole)
+        graph.puts(at: holder, thing: whole)
     }
 
     // The thing at the token being read, past it.
@@ -450,7 +450,7 @@ construct Outliner {
                 argument < 0 -> return argument
                 state last: graph.things.read(at: argument)
                 last.trailing: true
-                graph.things.write(at: argument, value: last)
+                graph.puts(at: argument, thing: last)
                 calls(whole: whole) -> {
                     hold(holder: whole, fact: .with, held: argument)
                     continue
@@ -532,7 +532,7 @@ construct Outliner {
             close = at + 1 -> { stop(message: "\(within.value()) cannot be empty", place: close); within: around; return }
             one.angles: at
             one.pastAngles: close + 1
-            graph.things.write(at: holder, value: one)
+            graph.puts(at: holder, thing: one)
         }
         word(at: close - 1) = .comma -> {
             stop(message: "no ',' after the last of the \(within.value())", place: close)
@@ -698,7 +698,7 @@ construct Outliner {
             cursor: span.end + 1
             inside: span.next
         }
-        cursor < close | graph.things.read(at: whole).first < 0 -> hold(holder: whole, fact: .text, held: piece(of: token, from: cursor, to: close))
+        cursor < close | graph.firsts.read(at: whole) < 0 -> hold(holder: whole, fact: .text, held: piece(of: token, from: cursor, to: close))
         return whole
     }
 
@@ -769,7 +769,7 @@ construct Outliner {
             state one: graph.things.read(at: holder)
             one.body: at - 1
             one.pastBody: close + 1
-            graph.things.write(at: holder, value: one)
+            graph.puts(at: holder, thing: one)
         }
         at < close {
             word(at: at) = .semicolon -> {
@@ -1015,7 +1015,7 @@ construct Outliner {
         word(at: one.token) != .openParen & word(at: one.token) != .openBrace -> return false
         let first: one.first
         first < 0 -> return false
-        return graph.things.read(at: first).fact = .of
+        return graph.facts.read(at: first) = .of
     }
 
     // Reads a declaration: its word, its name, what its `< >` takes, for a
@@ -1119,11 +1119,11 @@ extension Graph {
     function listHeld {
         let holder: Int
         let indent: String
-        state at: things.read(at: holder).first
+        state at: firsts.read(at: holder)
         at >= 0 {
-            print(message: "\(place(of: at)) \(indent)\(things.read(at: at).fact) \(text(of: at))")
+            print(message: "\(place(of: at)) \(indent)\(facts.read(at: at)) \(text(of: at))")
             listHeld(holder: at, indent: "\(indent)  ")
-            at: things.read(at: at).next
+            at: nexts.read(at: at)
         }
     }
 }

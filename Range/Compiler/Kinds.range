@@ -41,7 +41,7 @@ extension Plan {
             at: one.next
         }
         state open: false
-        of >= 0 -> open: graph.things.read(at: of).fact = .takes | graph.isOpen(thing: of)
+        of >= 0 -> open: graph.facts.read(at: of) = .takes | graph.isOpen(thing: of)
         for one in given { one >= 0 -> { kinds.read(at: one).open -> open: true } }
         kinds.append(value: Kind(of: of, size: size, given: given, open: open, next: last))
         fieldKinds.append(value: Array<Int>())
@@ -110,7 +110,7 @@ extension Plan {
         let type: Int
         state given: Array<Int>()
         state taken: held(holder: type, fact: .takes)
-        taken >= 0 & graph.things.read(at: { taken >= 0 -> taken;  0 }).fact = .takes {
+        taken >= 0 & graph.facts.read(at: { taken >= 0 -> taken;  0 }) = .takes {
             let own: graph.follow(thing: taken)
             let from: graph.seen(one: own, outer: reach)
             let one: kindReached(reach: from)
@@ -137,10 +137,10 @@ extension Plan {
             own < 0 -> return -1
             // `Grid<width: width>`, seen from a Grid<width: 4>.
             let of: kinds.read(at: own).of
-            of >= 0 -> { graph.things.read(at: of).fact = .takes -> return valueFilled(name: of, by: it.outer) }
+            of >= 0 -> { graph.facts.read(at: of) = .takes -> return valueFilled(name: of, by: it.outer) }
             return own
         }
-        let holder: graph.things.read(at: name).holder
+        let holder: graph.holders.read(at: name)
         holder != it.thing & it.asked >= 0 -> return valueFilled(name: name, by: it.asked)
         holder != it.thing -> return kindPlain(of: name)
         let given: { it.written >= 0 -> graph.argument(name: name, of: it.written);  -1 }
@@ -197,7 +197,7 @@ extension Plan {
         kind < 0 | on < 0 & by < 0 -> return kind
         let it: kinds.read(at: kind)
         !it.open -> return kind
-        graph.things.read(at: it.of).fact = .takes | graph.isOpen(thing: it.of) -> return nameFilled(name: it.of, kind: kind, on: on, by: by)
+        graph.facts.read(at: it.of) = .takes | graph.isOpen(thing: it.of) -> return nameFilled(name: it.of, kind: kind, on: on, by: by)
         state given: Array<Int>()
         for one in it.given {
             let filled: kindFilled(kind: one, on: on, by: by)
@@ -214,8 +214,8 @@ extension Plan {
         let by: Int
         graph.isTarget(thing: name) -> { on >= 0 -> return on;  return kind }
         graph.isLeft(thing: name) -> return kindLeft(thing: name, on: on, by: by)
-        let holder: graph.things.read(at: name).holder
-        let between: graph.things.read(at: name).fact = .takes
+        let holder: graph.holders.read(at: name)
+        let between: graph.facts.read(at: name) = .takes
         by >= 0 -> {
             let one: wanted.read(at: by)
             let own: { between & holder = one.in_ -> name;  between -> -1;  graph.parameterNamed(declaration: one.in_, spelled: spells(of: name)) }
@@ -415,7 +415,7 @@ extension Plan {
     function placeBetween {
         let name: Int
         state place: 0
-        state at: held(holder: graph.things.read(at: name).holder, fact: .takes)
+        state at: held(holder: graph.holders.read(at: name), fact: .takes)
         at >= 0 & at != name {
             graph.gives.read(at: at) >= 0 -> place: place + 1
             at: nameAfter(name: at)
@@ -428,7 +428,7 @@ extension Plan {
         let name: Int
         let after: next(of: name)
         after < 0 -> return -1
-        graph.things.read(at: after).fact != .takes -> return -1
+        graph.facts.read(at: after) != .takes -> return -1
         return after
     }
 
@@ -481,8 +481,8 @@ extension Plan {
     function kindAsWritten {
         let thing: Int
         // `box.item` says more than its item does alone.
-        let named: thing >= 0 & graph.things.read(at: { thing >= 0 -> thing;  0 }).fact = .name
-        let holder: { named -> graph.things.read(at: thing).holder;  -1 }
+        let named: thing >= 0 & graph.facts.read(at: { thing >= 0 -> thing;  0 }) = .name
+        let holder: { named -> graph.holders.read(at: thing);  -1 }
         let reach: graph.follow(thing: { word(of: holder) = .dot -> holder;  thing })
         return kindHere(reach: reach)
     }
@@ -524,7 +524,7 @@ extension Plan {
         held = .text(_) -> return kindPlain(of: texts)
         held = .thing(let thing) -> return kindPlain(of: graph.describing(thing: thing))
         held = .choice(let case_, _) -> {
-            let enum_: graph.things.read(at: case_).holder
+            let enum_: graph.holders.read(at: case_)
             held(holder: enum_, fact: .takes) < 0 -> return kindPlain(of: enum_)
         }
         return -1
@@ -544,7 +544,7 @@ extension Plan {
             let was: { step.makes >= 0 -> kindOf(place: step.makes);  -1 }
             was >= 0 -> return was
             constants.read(at: -1 - step.a) = .choice(let case_, _) & thing >= 0 -> {
-                let wanted: kindWanted(at: thing, of: graph.things.read(at: case_).holder)
+                let wanted: kindWanted(at: thing, of: graph.holders.read(at: case_))
                 wanted >= 0 -> return wanted
             }
             return kindAsWritten(thing: thing)
@@ -568,7 +568,7 @@ extension Plan {
         does = .closes -> return -1
         does = .part -> return kindOfPart(of: kindOf(place: step.a), step: step)
         does = .builds -> {
-            let enum_: graph.things.read(at: thing).holder
+            let enum_: graph.holders.read(at: thing)
             held(holder: enum_, fact: .takes) < 0 -> return kindPlain(of: enum_)
             enum_ = optional -> return kindOptional(kind: kindOf(place: step.a))
             return -1
@@ -648,10 +648,10 @@ extension Plan {
         does = .asks & step.to >= 0 -> { graph.gives.read(at: wanted.read(at: step.to).function_) = graph.index.spelling(of: Word.equal) -> return }
         does = .refers | does = .narrows | does = .borrows | does = .follows | does = .lifts -> return
         // `person.manager` a test found to be there: the next step takes it out.
-        does = .member & graph.isThere(path: graph.things.read(at: step.thing).holder) -> return
+        does = .member & graph.isThere(path: graph.holders.read(at: step.thing)) -> return
         word.holdsValue() | word = .return | word = .upTo | word = .openBrace & held(holder: step.thing, fact: .of) < 0 | word = .case | word = .construct | word = .enum -> return
         // The steps of a loop stand at what it goes over.
-        graph.things.read(at: step.thing).fact = .sequence -> return
+        graph.facts.read(at: step.thing) = .sequence -> return
         let said: kindAsWritten(thing: step.thing)
         kind < 0 -> {
             untold.append(value: step)

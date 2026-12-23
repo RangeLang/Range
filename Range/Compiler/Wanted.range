@@ -21,7 +21,7 @@ extension Graph {
     // it fills, seen from the call.
     function slot {
         let item: Int
-        let call: things.read(at: item).holder
+        let call: holders.read(at: item)
         let of: held(holder: call, fact: .of)
         of < 0 -> return -1
         let run: called(call: call)
@@ -88,35 +88,34 @@ extension Graph {
 
     function asksThere {
         let at: Int
-        let up: things.read(at: at)
-        let holder: up.holder
+        let holder: holders.read(at: at)
+        let fact: facts.read(at: at)
         holder < 0 -> return -1
         let word: word(of: holder)
-        up.fact = .left | up.fact = .right -> return asksOperand(at: at, operator: holder)
+        fact = .left | fact = .right -> return asksOperand(at: at, operator: holder)
         // `[1, 2].count`, `for n in [1, 2]` and "\(5)".
-        up.fact = .part | up.fact = .of | up.fact = .sequence -> return -2
-        up.fact = .with -> {
+        fact = .part | fact = .of | fact = .sequence -> return -2
+        fact = .with -> {
             word = .openBracket | word = .openBrace & held(holder: holder, fact: .of) < 0 -> return asksItem(at: at, list: holder)
             isMadeOf(item: at) -> return asksNumber(at: at, call: holder)
             return slot(item: at)
         }
-        up.fact = .value -> {
+        fact = .value -> {
             word.holdsValue() -> return -2
             word = .return -> return wantedOf(return_: holder)
             word != .colon -> return -1
-            let pair: things.read(at: holder)
-            pair.fact = .with & isMadeOf(item: holder) -> return asksNumber(at: at, call: pair.holder)
-            pair.fact = .with -> return slot(item: holder)
-            pair.fact = .fills -> return follow(thing: labelled(thing: held(holder: holder, fact: .place)))
+            facts.read(at: holder) = .with & isMadeOf(item: holder) -> return asksNumber(at: at, call: holders.read(at: holder))
+            facts.read(at: holder) = .with -> return slot(item: holder)
+            facts.read(at: holder) = .fills -> return follow(thing: labelled(thing: held(holder: holder, fact: .place)))
             return follow(thing: held(holder: holder, fact: .place))
         }
-        up.fact = .outcome -> {
+        fact = .outcome -> {
             // `n > 0 -> rest.append(value: n)` is run, whatever it gives.
-            let runs: isRun(value: at) & (things.read(at: holder).next >= 0 | held(holder: holder, fact: .condition) >= 0)
+            let runs: isRun(value: at) & (nexts.read(at: holder) >= 0 | held(holder: holder, fact: .condition) >= 0)
             runs & isStep(thing: holder) -> return -1
             return asks(at: holder)
         }
-        up.fact != .line -> return -1
+        fact != .line -> return -1
         return asksLine(at: at, block: holder)
     }
 
@@ -149,7 +148,7 @@ extension Graph {
         let said: wantedOf(list: list, item: at)
         said >= 0 | word(of: list) != .openBracket -> return said
         state other: held(holder: list, fact: .with)
-        other >= 0 & (other = at | isWritten(value: other)) { other: things.read(at: other).next }
+        other >= 0 & (other = at | isWritten(value: other)) { other: nexts.read(at: other) }
         other >= 0 -> return element(list: list)
         asks(at: list) = -2 -> return -2
         return -1
@@ -173,9 +172,8 @@ extension Graph {
     // Whether a number is made of `item`: the n of `Byte(n)` and `T(n)`.
     function isMadeOf {
         let item: Int
-        let up: things.read(at: item)
-        up.fact != .with | word(of: up.holder) != .openParen -> return false
-        let made: called(call: up.holder)
+        facts.read(at: item) != .with | word(of: holders.read(at: item)) != .openParen -> return false
+        let made: called(call: holders.read(at: item))
         made < 0 -> return false
         isParameter(thing: made) -> return true
         !ledBy(thing: made, word: .construct) -> return false
@@ -195,13 +193,13 @@ extension Graph {
         word(of: block) != .openBrace -> return -1
         let takes: held(holder: block, fact: .takes) >= 0
         things.read(at: block).trailing & !takes -> return wantedOf(list: block, item: at)
-        !branch & things.read(at: at).next >= 0 -> return -1
+        !branch & nexts.read(at: at) >= 0 -> return -1
         takes -> return wantedOf(return_: at)
         isStep(thing: at) -> {
             branch -> return wantedOf(return_: at)
             // The last line of `n > 0 -> { bag.fill() }` is run, and that of a
             // block a closure ends with is given.
-            things.read(at: block).fact = .line -> return asks(at: block)
+            facts.read(at: block) = .line -> return asks(at: block)
             return -1
         }
         let whole: asks(at: block)
@@ -253,7 +251,7 @@ extension Graph {
         state before: held(holder: list, fact: .with)
         !many & before != item & before >= 0 {
             place: place + 1
-            before: things.read(at: before).next
+            before: nexts.read(at: before)
         }
         place >= captures.count -> return -1
         let line: memberNamed(declaration: holds, spelled: spells(of: nameOf(capture: captures.read(at: place))))
@@ -284,7 +282,7 @@ extension Graph {
     // closure it stands in is asked to.
     function wantedOf {
         let return_: Int
-        state around: things.read(at: return_).holder
+        state around: holders.read(at: return_)
         around >= 0 {
             word(of: around) = .function -> return follow(thing: around)
             // What @main gives is the program's status, an Int as it is written.
@@ -297,7 +295,7 @@ extension Graph {
                 let gives_: follow(thing: held(holder: thing, fact: .gives))
                 return seen(one: gives_, outer: type)
             }
-            around: things.read(at: around).holder
+            around: holders.read(at: around)
         }
         return -1
     }
@@ -306,13 +304,12 @@ extension Graph {
     // that is a value.
     function isStep {
         let thing: Int
-        let up: things.read(at: thing)
-        up.holder < 0 | up.fact = .block -> return true
-        up.fact != .line & up.fact != .outcome -> return false
-        let block: up.fact = .line & word(of: up.holder) = .openBrace
-        block -> { held(holder: up.holder, fact: .takes) >= 0 -> return true }
-        word(of: up.holder) = .function -> return true
-        return isStep(thing: up.holder)
+        holders.read(at: thing) < 0 | facts.read(at: thing) = .block -> return true
+        facts.read(at: thing) != .line & facts.read(at: thing) != .outcome -> return false
+        let block: facts.read(at: thing) = .line & word(of: holders.read(at: thing)) = .openBrace
+        block -> { held(holder: holders.read(at: thing), fact: .takes) >= 0 -> return true }
+        word(of: holders.read(at: thing)) = .function -> return true
+        return isStep(thing: holders.read(at: thing))
     }
 
     // `reach` where it has the case, or what it holds where that does:

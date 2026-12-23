@@ -83,7 +83,7 @@ extension Plan {
         let word: word(of: thing)
         word.isName() -> return !means(name: thing, word: .derived)
         word = .openParen | word = .openBrace -> return false
-        state at: graph.things.read(at: thing).first
+        state at: graph.firsts.read(at: thing)
         at >= 0 {
             !isQuiet(thing: at) -> return false
             at: next(of: at)

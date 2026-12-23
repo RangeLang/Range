@@ -82,7 +82,7 @@ extension Errors {
         // Most are one for each kind of declaration: found once.
         namesakes.count = 0 -> {
             for whole in graph.wholes {
-                state line: graph.things.read(at: whole).first
+                state line: graph.firsts.read(at: whole)
                 line >= 0 {
                     graph.ledBy(thing: line, word: .macro) -> { graph.givers.read(at: graph.gives.read(at: line)) > 1 -> namesakes.append(value: line) }
                     line: next(of: line)
@@ -122,7 +122,7 @@ extension Errors {
             say(at: value, message: "what a macro is attached to is read only in the macro's body")
             return true
         }
-        state inner: graph.things.read(at: value).first
+        state inner: graph.firsts.read(at: value)
         inner >= 0 {
             readsTarget(value: inner) -> return true
             inner: next(of: inner)

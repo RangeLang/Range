@@ -366,11 +366,11 @@ extension Graph {
                     state before: held(holder: call, fact: .with)
                     before != item {
                         isShared(all: all, item: item, before: before, type: type, touch: one) -> return value
-                        before: things.read(at: before).next
+                        before: nexts.read(at: before)
                     }
                 }
             }
-            item: things.read(at: item).next
+            item: nexts.read(at: item)
         }
         return -1
     }
@@ -416,7 +416,7 @@ extension Graph {
         let elsewhere: on.through | on.root >= 0 & word(of: { on.root >= 0 -> on.root;  0 }) = .binding
         state item: held(holder: call, fact: .with)
         item >= 0 {
-            things.read(at: item).fact != .with -> return false
+            facts.read(at: item) != .with -> return false
             let value: givenValue(item: item)
             let later: word(of: value) = .dollar | isGivenClosure(call: call, item: item)
             state all: Array<Touch>()
@@ -434,7 +434,7 @@ extension Graph {
             }
             // What a closure that is only given on does is not known here.
             elsewhere & !during & !later -> { calls(in_: value) -> return true }
-            item: things.read(at: item).next
+            item: nexts.read(at: item)
         }
         return false
     }
@@ -443,10 +443,10 @@ extension Graph {
     function calls {
         let in_: Int
         (word(of: in_) = .openParen | word(of: in_) = .openBrace) & held(holder: in_, fact: .of) >= 0 -> return true
-        state at: things.read(at: in_).first
+        state at: firsts.read(at: in_)
         at >= 0 {
             calls(in_: at) -> return true
-            at: things.read(at: at).next
+            at: nexts.read(at: at)
         }
         return false
     }
@@ -457,9 +457,9 @@ extension Graph {
         let call: Int
         state item: held(holder: call, fact: .with)
         item >= 0 {
-            things.read(at: item).fact != .with -> return false
+            facts.read(at: item) != .with -> return false
             word(of: givenValue(item: item)) = .dollar | isGivenClosure(call: call, item: item) -> return true
-            item: things.read(at: item).next
+            item: nexts.read(at: item)
         }
         return false
     }
@@ -473,7 +473,7 @@ extension Graph {
         state item: held(holder: call, fact: .with)
         item >= 0 {
             isOf(item: item, type: type, touch: touch) & isWritten(all: all, item: item) -> return true
-            item: things.read(at: item).next
+            item: nexts.read(at: item)
         }
         return false
     }
@@ -728,7 +728,7 @@ extension Graph {
         state around: thing
         around >= 0 {
             around = holder -> return true
-            around: things.read(at: around).holder
+            around: holders.read(at: around)
         }
         return false
     }
@@ -743,7 +743,7 @@ extension Graph {
         state at: held(holder: line, fact: .line)
         at >= 0 {
             word(of: at) = .return -> gives_: true
-            at: things.read(at: at).next
+            at: nexts.read(at: at)
         }
         add(touch: Touch(root: -1, path: Array<Int>(), writes: !gives_, whole: true, maybe: false, at: line), to: $into)
     }
@@ -754,11 +754,11 @@ extension Graph {
         let from: landing(of: line)
         from >= 0 -> {
             let block: landings.read(at: from).block
-            block >= 0 -> return applies(declaration: things.read(at: block).holder, name: "builtin")
+            block >= 0 -> return applies(declaration: holders.read(at: block), name: "builtin")
         }
-        let holder: things.read(at: line).holder
-        things.read(at: line).fact != .line | word(of: holder) != .openBrace & word(of: holder) != .hash -> return false
-        let hash: { word(of: holder) = .hash -> holder;  things.read(at: holder).holder }
+        let holder: holders.read(at: line)
+        facts.read(at: line) != .line | word(of: holder) != .openBrace & word(of: holder) != .hash -> return false
+        let hash: { word(of: holder) = .hash -> holder;  holders.read(at: holder) }
         return word(of: hash) = .hash & applies(declaration: hash, name: "builtin")
     }
 
@@ -771,7 +771,7 @@ extension Graph {
         binding into: Array<Touch>
         in_ < 0 -> return
         let word: word(of: in_)
-        let fact: things.read(at: in_).fact
+        let fact: facts.read(at: in_)
         word = .construct | word = .enum | word = .extension | word = .macro | word = .hash | word = .at -> return
         word = .derived & gives.read(at: in_) >= 0 -> return
         word = .colon -> {
@@ -797,12 +797,12 @@ extension Graph {
             touchCall(call: in_, type: type, into: $into)
             return
         }
-        state at: things.read(at: in_).first
+        state at: firsts.read(at: in_)
         at >= 0 {
-            let its: things.read(at: at).fact
+            let its: facts.read(at: at)
             let skips: its = .fills | its = .takes | its = .applies | its = .optional | its = .gives | its = .name | its = .element
             !skips & !ledBy(thing: at, word: .function) -> touch(in_: at, type: type, into: $into)
-            at: things.read(at: at).next
+            at: nexts.read(at: at)
         }
     }
 
@@ -837,7 +837,7 @@ extension Graph {
         // An enum's own name is the value its functions are called on.
         line = type & word(of: line) = .enum -> return Spot(root: -1, path: Array<Int>(), known: true, derived_: -1, within: -1, through: false)
         let led: word(of: line)
-        let holds: led.holdsValue() | led = .colon | things.read(at: line).fact = .element | things.read(at: line).fact = .takes
+        let holds: led.holdsValue() | led = .colon | facts.read(at: line) = .element | facts.read(at: line) = .takes
         !holds | led = .construct | led = .enum -> return nowhere()
         let derived_: { led = .derived -> line;  -1 }
         isMember(line: line) -> {
@@ -876,18 +876,18 @@ extension Graph {
     // Whether `line` is one of a type's, and not of a function's run.
     function isMember {
         let line: Int
-        let holder: things.read(at: line).holder
-        holder < 0 | things.read(at: line).fact != .line -> return false
+        let holder: holders.read(at: line)
+        holder < 0 | facts.read(at: line) != .line -> return false
         let word: word(of: holder)
         word = .construct | word = .enum | word = .extension -> return true
         word != .openBrace -> return false
-        return things.read(at: holder).fact = .block & word(of: things.read(at: holder).holder) = .hash
+        return facts.read(at: holder) = .block & word(of: holders.read(at: holder)) = .hash
     }
 
     // The type whose value the lines around `thing` belong to, or -1.
     function typeAround {
         let thing: Int
-        state around: things.read(at: thing).holder
+        state around: holders.read(at: thing)
         around >= 0 {
             let word: word(of: around)
             ledBy(thing: around, word: .construct) | ledBy(thing: around, word: .enum) -> return around
@@ -897,7 +897,7 @@ extension Graph {
                 word(of: of) = .dot -> return -1
                 return tops.read(at: spells(of: of))
             }
-            around: things.read(at: around).holder
+            around: holders.read(at: around)
         }
         return -1
     }
@@ -1033,14 +1033,14 @@ extension Graph {
             add(touch: Touch(root: on.root, path: on.path, writes: false, whole: false, maybe: !on.through, at: call, beyond: on.through), to: $into)
         state item: held(holder: call, fact: .with)
         item >= 0 {
-            things.read(at: item).fact != .with -> break
+            facts.read(at: item) != .with -> break
             let value: givenValue(item: item)
             word(of: value) = .dollar & all.count = 0 -> {
                 let place: spot(at: held(holder: value, fact: .of), type: type)
                 place.root != -2 -> add(touch: Touch(root: place.root, path: place.path, writes: holds & !place.through, whole: place.known, maybe: !place.through, at: value, beyond: place.through, lent: holds), to: $into)
             }
             word(of: value) != .dollar -> touch(in_: value, type: type, into: $into)
-            item: things.read(at: item).next
+            item: nexts.read(at: item)
         }
         // A function called again on the same place says the same.
         let same: on.root != -2 & on.known & !on.through & on.derived_ < 0
@@ -1066,9 +1066,9 @@ extension Graph {
         let call: Int
         state item: held(holder: call, fact: .with)
         item >= 0 {
-            things.read(at: item).fact != .with -> return -1
+            facts.read(at: item) != .with -> return -1
             lineFilled(declaration: function_, item: item) = line -> return givenValue(item: item)
-            item: things.read(at: item).next
+            item: nexts.read(at: item)
         }
         return -1
     }
@@ -1199,7 +1199,7 @@ extension Graph {
             applications.count = 0 -> gatherApplications()
             for at in applications {
                 macroAt(applied: at) != of -> continue
-                let holder: things.read(at: at).holder
+                let holder: holders.read(at: at)
                 let type: { word(of: holder) = .extension -> tops.read(at: spells(of: held(holder: holder, fact: .of)));  holder }
                 type >= 0 -> into.append(value: type)
             }
@@ -1226,7 +1226,7 @@ extension Graph {
     //     path:line:column swap nothing, writes a b
     function listUses {
         for at in 0..<things.count {
-            ledBy(thing: at, word: .function) & word(of: things.read(at: at).holder) != .at & !quoted(thing: at) -> {
+            ledBy(thing: at, word: .function) & word(of: holders.read(at: at)) != .at & !quoted(thing: at) -> {
                 let type: typeAround(thing: at)
                 state said: "\(place(of: at)) \(text(of: held(holder: at, fact: .name))) "
                 let use: use(function_: at, type: type)
@@ -1237,7 +1237,7 @@ extension Graph {
                     word(of: line) = .binding -> {
                         writes(function_: at, type: type, line: line) -> names: names + " " + text(of: held(holder: line, fact: .name))
                     }
-                    line: things.read(at: line).next
+                    line: nexts.read(at: line)
                 }
                 names != "" -> said: said + ", writes" + names
                 print(message: said)

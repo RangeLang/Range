@@ -156,10 +156,10 @@ construct Runner {
     function usedAt {
         let type: Int
         state value: type
-        let call: plan.graph.things.read(at: value).holder
-        plan.graph.things.read(at: value).fact = .of & plan.word(of: call) = .openParen -> value: call
-        let line: plan.graph.things.read(at: value).holder
-        plan.graph.things.read(at: value).fact != .value | plan.graph.gives.read(at: line) < 0 -> return type
+        let call: plan.graph.holders.read(at: value)
+        plan.graph.facts.read(at: value) = .of & plan.word(of: call) = .openParen -> value: call
+        let line: plan.graph.holders.read(at: value)
+        plan.graph.facts.read(at: value) != .value | plan.graph.gives.read(at: line) < 0 -> return type
         plan.graph.standsAs(thing: line) = .parameter -> return plan.held(holder: line, fact: .name)
         return line
     }
@@ -171,7 +171,7 @@ construct Runner {
         let thing: Int
         checks -> return applied
         rule.type >= 0 -> return calledAt(thing: thing)
-        let target: plan.graph.things.read(at: applied).holder
+        let target: plan.graph.holders.read(at: applied)
         for one in plan.graph.fillings {
             one.thing = target & one.by >= 0 -> {
                 return usedAt(type: one.by)
@@ -195,7 +195,7 @@ construct Runner {
     function madeOf {
         let held: Held
         held = .made(let of, _) -> return of
-        held = .choice(let case_, _) -> return plan.graph.things.read(at: case_).holder
+        held = .choice(let case_, _) -> return plan.graph.holders.read(at: case_)
         held = .number(_) -> return plan.numbers
         held = .text(_) -> return plan.texts
         held = .sized(_, let size) -> return plan.sizes.read(at: size).of
@@ -288,7 +288,7 @@ construct Runner {
         state given: Array<Int>()
         for place in 0..<2 * count { given.append(value: -1) }
         // Two @fruit are of the type their values say.
-        let type: { plan.graph.ledBy(thing: of, word: .case) -> plan.graph.things.read(at: of).holder;  of }
+        let type: { plan.graph.ledBy(thing: of, word: .case) -> plan.graph.holders.read(at: of);  of }
         let plain: { plan.held(holder: type, fact: .takes) < 0 -> plan.kindPlain(of: type);  -1 }
         let to: lay(function_: of, given: given, declaration: -1, on: { step.to >= 0 -> step.to;  plain })
         let from: end
@@ -307,9 +307,9 @@ construct Runner {
         let step: Step
         held = .choice(let case_, _) -> {
             case_ = step.b -> return true
-            plan.graph.things.read(at: case_).holder = plan.graph.things.read(at: step.b).holder -> return false
+            plan.graph.holders.read(at: case_) = plan.graph.holders.read(at: step.b) -> return false
         }
-        refuse(at: step.thing, what: "what this gives, which is no \(plan.nameOf(declaration: plan.graph.things.read(at: step.b).holder))")
+        refuse(at: step.thing, what: "what this gives, which is no \(plan.nameOf(declaration: plan.graph.holders.read(at: step.b)))")
         return false
     }
 
@@ -1604,7 +1604,7 @@ construct Runner {
         let at: Int
         let line: Int
         // The dot after that of `m.value`.
-        let dot: plan.graph.things.read(at: plan.graph.things.read(at: at).holder).holder
+        let dot: plan.graph.holders.read(at: plan.graph.holders.read(at: at))
         let name: { plan.word(of: dot) = .dot -> plan.held(holder: dot, fact: .name);  -1 }
         let type: plan.graph.follow(thing: plan.held(holder: line, fact: .value))
         name >= 0 & type >= 0 -> {
@@ -1626,7 +1626,7 @@ construct Runner {
             return rule.literal
         }
         let type: plan.graph.reaches.read(at: rule.type)
-        let ofType: plan.graph.things.read(at: of).fact = .takes & plan.graph.things.read(at: of).holder = type.thing
+        let ofType: plan.graph.facts.read(at: of) = .takes & plan.graph.holders.read(at: of) = type.thing
         let given: { ofType -> plan.graph.valueFilled(name: of, by: rule.type);  -1 }
         // Without a literal, a body that reads what a line holds is one that
         // may say more of a literal.
@@ -1702,7 +1702,7 @@ construct Runner {
         let macro_: Int
         // The value itself, or the call in it that is open.
         state item: { depth > 1 -> plan.steps.read(at: calls.read(at: 1).at - 1).thing;  failed }
-        item >= 0 & { item >= 0 -> plan.graph.things.read(at: item).holder;  application } != application { item: plan.graph.things.read(at: item).holder }
+        item >= 0 & { item >= 0 -> plan.graph.holders.read(at: item);  application } != application { item: plan.graph.holders.read(at: item) }
         item < 0 -> return
         let label: { plan.word(of: item) = .colon -> plan.held(holder: item, fact: .place);  -1 }
         let value: { label >= 0 -> plan.held(holder: item, fact: .value);  item }

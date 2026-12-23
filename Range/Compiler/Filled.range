@@ -12,7 +12,7 @@ extension Graph {
             let own: filled(name: name, by: it.inner)
             return seen(one: own, outer: it.outer)
         }
-        let holder: things.read(at: name).holder
+        let holder: holders.read(at: name)
         // `#Construct.name`, where a macro writes it, is what it lands in.
         isTarget(thing: name) -> {
             word(of: it.thing) != .function -> return by
@@ -34,7 +34,7 @@ extension Graph {
         let word: word(of: it.written)
         // The Int of `Int?` is what its `?` stands after, and that of an Int
         // given where an Int? is asked is what is given.
-        word = .question -> return bare(thing: things.read(at: it.written).holder)
+        word = .question -> return bare(thing: holders.read(at: it.written))
         it.thing = optional() -> return follow(thing: it.written)
         word = .openBracket -> return element(list: it.written)
         isNames(dot: it.written) -> return follow(thing: held(holder: it.written, fact: .of))
@@ -61,12 +61,12 @@ extension Graph {
         // Those without a label fill the names in their order.
         state place: placeOf(thing: name, fact: .takes)
         state at: held(holder: written, fact: .fills)
-        at >= 0 & things.read(at: at).fact = .fills {
+        at >= 0 & facts.read(at: at) = .fills {
             let label: held(holder: at, fact: .place)
             label >= 0 -> { spells(of: label) = gives.read(at: name) -> return held(holder: at, fact: .value) }
             label < 0 & place = 0 -> return at
             place: place - 1
-            at: things.read(at: at).next
+            at: nexts.read(at: at)
         }
         return -1
     }
@@ -84,7 +84,7 @@ extension Graph {
         state waits: false
         state unsaid: false
         state item: held(holder: call, fact: .with)
-        item >= 0 & things.read(at: item).fact = .with {
+        item >= 0 & facts.read(at: item) = .with {
             let value: { word(of: item) = .colon -> held(holder: item, fact: .value);  item }
             let line: lineFilled(declaration: of, item: item)
             let type: typeHeld(line: line)
@@ -106,7 +106,7 @@ extension Graph {
                     !open & !isGiven(value: value) -> { follow(thing: value) < 0 -> unsaid: true }
                 }
             }
-            item: things.read(at: item).next
+            item: nexts.read(at: item)
         }
         // What waits may still say it, and what is not known might.
         unsaid -> return unsaid()
@@ -124,14 +124,14 @@ extension Graph {
         let call: Int
         let closes: Bool
         state at: item
-        at >= 0 & things.read(at: at).fact = .with {
+        at >= 0 & facts.read(at: at) = .with {
             let value: { word(of: at) = .colon -> held(holder: at, fact: .value);  at }
             let type: typeHeld(line: lineFilled(declaration: of, item: at))
             type >= 0 & (word(of: type) = .arrow) = closes & mentions(name: name, at: type) -> {
                 let one: matched(name: name, type: type, value: value)
                 one >= 0 -> return one
             }
-            at: things.read(at: at).next
+            at: nexts.read(at: at)
         }
         return -1
     }
@@ -142,7 +142,7 @@ extension Graph {
         let line: Int
         line < 0 -> return -1
         let type: held(holder: line, fact: .value)
-        type < 0 & ledBy(thing: things.read(at: line).holder, word: .case) -> return line
+        type < 0 & ledBy(thing: holders.read(at: line), word: .case) -> return line
         return type
     }
 
@@ -151,10 +151,10 @@ extension Graph {
         let name: Int
         let at: Int
         word(of: at).isName() & spells(of: at) = gives.read(at: name) -> return true
-        state one: things.read(at: at).first
+        state one: firsts.read(at: at)
         one >= 0 {
             mentions(name: name, at: one) -> return true
-            one: things.read(at: one).next
+            one: nexts.read(at: one)
         }
         return false
     }
@@ -197,14 +197,14 @@ extension Graph {
         state at: held(holder: type, fact: .fills)
         state place: held(holder: reaches.read(at: one).thing, fact: .takes)
         at >= 0 & place >= 0 {
-            things.read(at: at).fact != .fills | things.read(at: place).fact != .takes -> break
+            facts.read(at: at) != .fills | facts.read(at: place) != .takes -> break
             word(of: at) = .colon -> return -1
             mentions(name: name, at: at) -> {
                 let inner: filled(name: place, by: one)
                 return matched(name: name, type: at, reach: inner)
             }
-            at: things.read(at: at).next
-            place: things.read(at: place).next
+            at: nexts.read(at: at)
+            place: nexts.read(at: place)
         }
         return -1
     }
@@ -216,7 +216,7 @@ extension Graph {
         let line: held(holder: closure, fact: .line)
         line < 0 -> return -1
         let word: word(of: line)
-        let one: things.read(at: line).next < 0 & word != .return & word != .arrow & word != .colon
+        let one: nexts.read(at: line) < 0 & word != .return & word != .arrow & word != .colon
         one -> return follow(thing: line)
         return result(function_: closure)
     }
@@ -233,11 +233,11 @@ extension Graph {
         let item: Int
         word(of: item) = .colon & held(holder: item, fact: .place) >= 0 ->
             return lineNamed(declaration: declaration, spelled: spells(of: held(holder: item, fact: .place)))
-        ledBy(thing: declaration, word: .case) & isTested(call: things.read(at: item).holder) -> {
+        ledBy(thing: declaration, word: .case) & isTested(call: holders.read(at: item)) -> {
             let holds: held(holder: declaration, fact: .value)
             word(of: holds) != .openBrace -> return holds
             state slot: held(holder: holds, fact: .line)
-            for one in 0..<placeOf(thing: item, fact: .with) { slot >= 0 -> slot: things.read(at: slot).next }
+            for one in 0..<placeOf(thing: item, fact: .with) { slot >= 0 -> slot: nexts.read(at: slot) }
             return slot
         }
         let trailing: things.read(at: item).trailing
@@ -260,11 +260,10 @@ extension Graph {
         let call: Int
         state at: call
         true {
-            let one: things.read(at: at)
-            one.fact = .right -> return word(of: one.holder) = .equal | word(of: one.holder) = .unequal
-            let item: { one.fact = .value & word(of: one.holder) = .colon -> one.holder;  at }
-            things.read(at: item).fact != .with -> return false
-            at: things.read(at: item).holder
+            facts.read(at: at) = .right -> return word(of: holders.read(at: at)) = .equal | word(of: holders.read(at: at)) = .unequal
+            let item: { facts.read(at: at) = .value & word(of: holders.read(at: at)) = .colon -> holders.read(at: at);  at }
+            facts.read(at: item) != .with -> return false
+            at: holders.read(at: item)
         }
         return false
     }
@@ -281,10 +280,10 @@ extension Graph {
     function unlabelledBefore {
         let item: Int
         state count: 0
-        state before: held(holder: things.read(at: item).holder, fact: .with)
+        state before: held(holder: holders.read(at: item), fact: .with)
         before != item {
             word(of: before) != .colon -> count: count + 1
-            before: things.read(at: before).next
+            before: nexts.read(at: before)
         }
         return count
     }
@@ -296,7 +295,7 @@ extension Graph {
         let line: Int
         let label: labelOf(line: line)
         label >= 0 -> return lineNamed(declaration: declaration, spelled: label)
-        let hidden: unlabelled(declaration: things.read(at: line).holder)
+        let hidden: unlabelled(declaration: holders.read(at: line))
         let own: unlabelled(declaration: declaration)
         for place in 0..<hidden.count { hidden.read(at: place) = line & place < own.count -> return own.read(at: place) }
         return -1
@@ -306,11 +305,10 @@ extension Graph {
     // it is given to takes there, `let transform: (Element) -> Result`.
     function closureName {
         let name: Int
-        let closure: things.read(at: name).holder
-        let up: things.read(at: closure)
-        let item: { up.fact = .value & word(of: up.holder) = .colon -> up.holder;  closure }
-        things.read(at: item).fact != .with -> return -1
-        let call: things.read(at: item).holder
+        let closure: holders.read(at: name)
+        let item: { facts.read(at: closure) = .value & word(of: holders.read(at: closure)) = .colon -> holders.read(at: closure);  closure }
+        facts.read(at: item) != .with -> return -1
+        let call: holders.read(at: item)
         let run: called(call: call)
         word(of: run) != .function -> return -1
         let line: lineFilled(declaration: run, item: item)
@@ -329,11 +327,11 @@ extension Graph {
         state taken: held(holder: closure, fact: .takes)
         state left: place
         left > 0 & taken >= 0 {
-            taken: things.read(at: taken).next
+            taken: nexts.read(at: taken)
             left: left - 1
         }
         taken < 0 -> return -1
-        things.read(at: taken).fact != .takes -> return -1
+        facts.read(at: taken) != .takes -> return -1
         return taken
     }
 
@@ -342,9 +340,9 @@ extension Graph {
         let thing: Int
         let fact: Fact
         state place: 0
-        state at: held(holder: things.read(at: thing).holder, fact: fact)
+        state at: held(holder: holders.read(at: thing), fact: fact)
         at >= 0 & at != thing {
-            at: things.read(at: at).next
+            at: nexts.read(at: at)
             place: place + 1
         }
         return place
@@ -359,7 +357,7 @@ extension Graph {
         state at: held(holder: list, fact: .with)
         at >= 0 {
             values.append(value: at)
-            at: things.read(at: at).next
+            at: nexts.read(at: at)
         }
         return agreed(values: values)
     }
@@ -385,7 +383,7 @@ extension Graph {
         thing != other -> return isOpen(thing: thing) & isOpen(thing: other) & spells(of: thing) = spells(of: other)
             & isTarget(thing: thing) = isTarget(thing: other) & quoted(thing: thing) & quoted(thing: other)
         state name: held(holder: thing, fact: .takes)
-        name >= 0 & things.read(at: name).fact = .takes {
+        name >= 0 & facts.read(at: name) = .takes {
             isParameter(thing: name) -> {
                 let before: waiting
                 waiting: false
@@ -397,7 +395,7 @@ extension Graph {
                 !open & !unsaid & one < 0 & others < 0 -> return false
                 !open -> { !same(a: one, b: others, within: within + 1, unsaid: unsaid) -> return false }
             }
-            name: things.read(at: name).next
+            name: nexts.read(at: name)
         }
         return true
     }
@@ -435,7 +433,7 @@ extension Graph {
         state so: ""
         state own: false
         state name: held(holder: thing, fact: .takes)
-        name >= 0 & things.read(at: name).fact = .takes {
+        name >= 0 & facts.read(at: name) = .takes {
             let type: isParameter(thing: name)
             let given: { type -> -1;  valueFilled(name: name, by: reach) }
             let without: headValue(name: name)
@@ -445,7 +443,7 @@ extension Graph {
             value = "" -> return ""
             type | within > 0 | value != literal(at: without) -> own: true
             so: so + { so = "" -> "<";  ", " } + index.spellings.read(at: gives.read(at: name)) + ": " + value
-            name: things.read(at: name).next
+            name: nexts.read(at: name)
         }
         let head: called(declaration: thing, exact: exact)
         !own -> return head
@@ -469,7 +467,7 @@ extension Graph {
         own = -3 & it.outer >= 0 -> { reaches.read(at: it.outer).thing = it.thing -> return valueFilled(name: name, by: it.outer) }
         let meant: { own >= 0 -> { word(of: own).isName() -> named(thing: own);  -1 };  -1 }
         meant < 0 -> return own
-        things.read(at: meant).fact != .takes -> return own
+        facts.read(at: meant) != .takes -> return own
         let from: valueFilled(name: meant, by: it.outer)
         from < 0 -> return -2
         return from
@@ -484,7 +482,7 @@ extension Graph {
         numberAt(thing: at) = .present(let number) -> return "\(number)"
         word = .dot -> { held(holder: at, fact: .of) < 0 -> return text(of: held(holder: at, fact: .name));  return "" }
         word = .float | word = .true | word = .false -> return text(of: at)
-        things.read(at: at).first < 0 & word = .string -> return text(of: at)
+        firsts.read(at: at) < 0 & word = .string -> return text(of: at)
         return ""
     }
 }

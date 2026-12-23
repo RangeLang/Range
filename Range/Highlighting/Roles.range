@@ -59,7 +59,7 @@ construct Roles {
         fact = .takes & around = .openBrace -> return Named(role: "parameter", declares: true)
         fact = .takes & graph.givenBy(thing: thing) = thing -> return Named(role: "typeParameter", declares: true)
         fact = .place & graph.givenBy(thing: holder) = thing -> {
-            graph.things.read(at: holder).fact = .takes -> return Named(role: "typeParameter", declares: true)
+            graph.facts.read(at: holder) = .takes -> return Named(role: "typeParameter", declares: true)
             return Named(role: roleOf(line: holder), declares: true)
         }
         fact = .name -> {
@@ -99,7 +99,7 @@ construct Roles {
     // gives, or a name of the lines around it.
     function roleOf {
         let line: Int
-        let around: graph.word(of: graph.things.read(at: line).holder)
+        let around: graph.word(of: graph.holders.read(at: line))
         around.holdsMembers() -> return "property"
         (around = .function | around = .macro) & graph.isGiven(line: line) -> return "parameter"
         return "variable"
@@ -156,7 +156,7 @@ construct Roles {
         let at: Int
         let thing: Int
         let word: word(at: at)
-        let fact: { thing < 0 -> Fact.none;  graph.things.read(at: thing).fact }
+        let fact: { thing < 0 -> Fact.none;  graph.facts.read(at: thing) }
         let given: word = .name | fact = .name | fact = .label | fact = .place
         !given & (word = .true | word = .false) -> { write(at: at, role: "boolean");  return }
         !given | text.slice(start: tokens.read(at: at).offset, length: tokens.read(at: at).length) = "_" -> { write(at: at, role: "keyword");  return }

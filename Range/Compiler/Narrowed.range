@@ -46,14 +46,14 @@ extension Graph {
     // Whether the function around `path` is given a closure that narrows.
     function narrows {
         let path: Int
-        state around: things.read(at: path).holder
-        around >= 0 & word(of: around) != .function { around: things.read(at: around).holder }
+        state around: holders.read(at: path)
+        around >= 0 & word(of: around) != .function { around: holders.read(at: around) }
         around < 0 -> return false
         state line: held(holder: around, fact: .line)
         line >= 0 {
             word(of: line) != .let & word(of: line) != .binding -> return false
             kept(line: line) >= 0 -> return true
-            line: things.read(at: line).next
+            line: nexts.read(at: line)
         }
         return false
     }
@@ -78,9 +78,9 @@ extension Graph {
         state all: Array<Finding>()
         !stays(path: path) -> return all
         state inner: path
-        state holder: things.read(at: path).holder
+        state holder: holders.read(at: path)
         holder >= 0 {
-            let fact: things.read(at: inner).fact
+            let fact: facts.read(at: inner)
             let word: word(of: holder)
             fact = .right & (word = .and | word = .or) ->
                 all.append(value: Finding(test: held(holder: holder, fact: .left), holds: word = .and))
@@ -91,12 +91,12 @@ extension Graph {
                 before >= 0 & before != inner {
                     word(of: before) = .arrow & leaves(outcome: held(holder: before, fact: .outcome)) ->
                         all.append(value: Finding(test: held(holder: before, fact: .condition), holds: false))
-                    before: things.read(at: before).next
+                    before: nexts.read(at: before)
                 }
             }
             word = .function | word = .macro | word = .construct | word = .enum -> return all
             inner: holder
-            holder: things.read(at: holder).holder
+            holder: holders.read(at: holder)
         }
         return all
     }
@@ -185,8 +185,7 @@ extension Graph {
     function isOneOf {
         let name: Int
         name < 0 -> return false
-        let one: things.read(at: name)
-        return one.fact = .takes & word(of: one.holder) != .openBrace & word(of: held(holder: name, fact: .value)) = .at
+        return facts.read(at: name) = .takes & word(of: holders.read(at: name)) != .openBrace & word(of: held(holder: name, fact: .value)) = .at
     }
 
     // Whether two are one name, or one member of one name.
@@ -227,7 +226,7 @@ extension Graph {
             return seen(one: own, outer: from)
         }
         let test: held(holder: value, fact: .line)
-        let one: { test >= 0 -> things.read(at: test).next < 0;  false }
+        let one: { test >= 0 -> nexts.read(at: test) < 0;  false }
         let type: { one -> typeShown(test: test, holds: true, path: name);  -1 }
         type >= 0 -> return follow(thing: type)
         let plain: follow(thing: name)
@@ -246,7 +245,7 @@ extension Graph {
         word = .openBrace & held(holder: outcome, fact: .of) < 0 -> {
             state last: held(holder: outcome, fact: .line)
             last < 0 -> return false
-            things.read(at: last).next >= 0 { last: things.read(at: last).next }
+            nexts.read(at: last) >= 0 { last: nexts.read(at: last) }
             word(of: last) = .arrow -> return held(holder: last, fact: .condition) < 0 & leaves(outcome: held(holder: last, fact: .outcome))
             return leaves(outcome: last)
         }

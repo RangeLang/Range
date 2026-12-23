@@ -366,13 +366,13 @@ construct Plan {
             placedIn.append(value: -1)
             shaped.append(value: -1)
             graph.ledBy(thing: thing, word: .construct) | graph.ledBy(thing: thing, word: .enum) -> types.append(value: thing)
-            graph.ledBy(thing: thing, word: .binding) -> { graph.ledBy(thing: graph.things.read(at: thing).holder, word: .construct) -> bindings: true }
+            graph.ledBy(thing: thing, word: .binding) -> { graph.ledBy(thing: graph.holders.read(at: thing), word: .construct) -> bindings: true }
         }
     }
 
     function findRoles {
         let of: Int
-        state line: graph.things.read(at: of).first
+        state line: graph.firsts.read(at: of)
         line >= 0 {
             let word: word(of: line)
             word = .construct -> {
@@ -387,7 +387,7 @@ construct Plan {
             word = .enum -> {
                 applies(declaration: line, name: "optional") -> {
                     optional: line
-                    state at: graph.things.read(at: line).first
+                    state at: graph.firsts.read(at: line)
                     at >= 0 {
                         graph.ledBy(thing: at, word: .case) -> {
                             held(holder: at, fact: .value) >= 0 -> present: at
@@ -415,7 +415,7 @@ construct Plan {
 
     function text { let of: Int;  return graph.text(of: of) }
     function held { let holder: Int;  let fact: Fact;  return graph.held(holder: holder, fact: fact) }
-    function next { let of: Int;  of < 0 -> -1;  return graph.things.read(at: of).next }
+    function next { let of: Int;  of < 0 -> -1;  return graph.nexts.read(at: of) }
     function word { let of: Int;  return graph.word(of: of) }
     function spells { let of: Int;  return graph.spells(of: of) }
 
@@ -794,7 +794,7 @@ construct Plan {
             }
         }
         each -> changes: eachType(line: function_, given: given)
-        let applied: graph.things.read(at: function_).fact = .applies
+        let applied: graph.facts.read(at: function_) = .applies
         applied -> layInputs(application: function_)
         !each & word(of: function_) = .derived -> {
             let kept_: declaration >= 0 & graph.isMember(line: function_) & isKept(which: keptAt(line: function_), on: standsOn)
@@ -807,11 +807,11 @@ construct Plan {
         let compares: graph.ledBy(thing: function_, word: .construct) | graph.ledBy(thing: function_, word: .case)
         compares -> comparison(of: function_, count: given.count)
         !each & !compares & !applied & word(of: function_) != .derived -> {
-            state line: graph.things.read(at: function_).first
+            state line: graph.firsts.read(at: function_)
             line >= 0 {
                 state filled: false
                 for one in given { one = line -> filled: true }
-                graph.things.read(at: line).fact = .line & !filled -> statement(line: line)
+                graph.facts.read(at: line) = .line & !filled -> statement(line: line)
                 line: next(of: line)
             }
             // A last line that gave its value is not followed by another.
@@ -834,7 +834,7 @@ construct Plan {
     // The block of the program that applies @main, or -1.
     function main_ {
         for whole in graph.wholes {
-            state line: graph.things.read(at: whole).first
+            state line: graph.firsts.read(at: whole)
             line >= 0 {
                 word(of: line) = .openBrace -> { applies(declaration: line, name: "main") -> return line }
                 line: next(of: line)

@@ -49,8 +49,8 @@ construct Coverage {
 
     function word { let of: Int;  return graph.word(of: of) }
     function held { let holder: Int;  let fact: Fact;  return graph.held(holder: holder, fact: fact) }
-    function fact { let of: Int;  return graph.things.read(at: of).fact }
-    function next { let of: Int;  return graph.things.read(at: of).next }
+    function fact { let of: Int;  return graph.facts.read(at: of) }
+    function next { let of: Int;  return graph.nexts.read(at: of) }
 
     // ---- where lines go
 
@@ -147,7 +147,7 @@ construct Coverage {
     // leaves that one.
     function breaksOut {
         let of: Int
-        state at: graph.things.read(at: of).first
+        state at: graph.firsts.read(at: of)
         at >= 0 {
             let word: word(of: at)
             let fact: fact(of: at)
@@ -161,7 +161,7 @@ construct Coverage {
 
     function returnsIn {
         let of: Int
-        state at: graph.things.read(at: of).first
+        state at: graph.firsts.read(at: of)
         at >= 0 {
             word(of: at) = .return & fact(of: at) != .name -> return true
             word(of: at) != .function & held(holder: at, fact: .takes) < 0 -> { returnsIn(of: at) -> return true }
@@ -231,7 +231,7 @@ construct Coverage {
         around < 0 -> return false
         around >= 0 {
             around = condition -> return false
-            around: graph.things.read(at: around).holder
+            around: graph.holders.read(at: around)
         }
         return true
     }

@@ -47,7 +47,7 @@ extension Plan {
         state count: 0
         state name: held(holder: closure, fact: .takes)
         name >= 0 {
-            graph.things.read(at: name).fact = .takes -> count: count + 1
+            graph.facts.read(at: name) = .takes -> count: count + 1
             name: next(of: name)
         }
         return count
@@ -77,7 +77,7 @@ extension Plan {
         let function_: Int
         let call: Int
         state open: Array<Int>()
-        state line: graph.things.read(at: function_).first
+        state line: graph.firsts.read(at: function_)
         line >= 0 {
             isOpen(line: line) -> open.append(value: line)
             line: next(of: line)
@@ -129,12 +129,12 @@ extension Plan {
         let of: Int
         let makes: take(count: 1)
         state count: 0
-        state name: graph.things.read(at: of).first
+        state name: graph.firsts.read(at: of)
         state only: -1
         state lines_: 0
         name >= 0 {
-            graph.things.read(at: name).fact = .takes -> count: count + 1
-            graph.things.read(at: name).fact = .line -> { lines_: lines_ + 1;  only: name }
+            graph.facts.read(at: name) = .takes -> count: count + 1
+            graph.facts.read(at: name) = .line -> { lines_: lines_ + 1;  only: name }
             name: next(of: name)
         }
         let takes: take(count: count)
@@ -148,9 +148,9 @@ extension Plan {
         loops: 0
         most: top
         state place: takes
-        name: graph.things.read(at: of).first
+        name: graph.firsts.read(at: of)
         name >= 0 {
-            graph.things.read(at: name).fact = .takes -> {
+            graph.facts.read(at: name) = .takes -> {
                 put(thing: name, place: place)
                 holds(place: place, kind: kindAsWritten(thing: name))
                 place: place + 1
@@ -377,7 +377,7 @@ extension Plan {
         let asks: graph.use(call: call)
         // What a T is in this layout says whether `current.respond()` changes it.
         let one: { asks = .unsaid & place & word(of: left).isName() & isPlaced(name: left) -> functionOn(place: placed.read(at: meaning(of: left)), name: name, call: call);  -1 }
-        let use: { one >= 0 -> graph.use(function_: one, type: graph.things.read(at: one).holder);  asks }
+        let use: { one >= 0 -> graph.use(function_: one, type: graph.holders.read(at: one));  asks }
         let sure: one >= 0 & use = .changes
         let moves: place & graph.isChanged(before: call)
         let written: place & (use = .changes | use = .unsaid)

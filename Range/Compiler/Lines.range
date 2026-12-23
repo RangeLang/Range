@@ -7,7 +7,7 @@ extension Plan {
     function isStart {
         let line: Int
         !graph.ledBy(thing: line, word: .let) -> return false
-        let block: graph.things.read(at: line).holder
+        let block: graph.holders.read(at: line)
         word(of: block) != .openBrace | !applies(declaration: block, name: "main") -> return false
         let open: openLines(function_: block)
         return open.read(at: 0) = line
@@ -113,9 +113,9 @@ extension Plan {
         let of: Int
         let mark: top
         let here_: here.count
-        state line: graph.things.read(at: of).first
+        state line: graph.firsts.read(at: of)
         line >= 0 {
-            graph.things.read(at: line).fact = .line -> statement(line: line)
+            graph.facts.read(at: line) = .line -> statement(line: line)
             line: next(of: line)
         }
         forgets(count: here_)
@@ -210,7 +210,7 @@ extension Plan {
             left < 0 | held(holder: left, fact: .optional) >= 0 -> return true
         }
         return held(holder: line, fact: .condition) < 0 & next(of: line) < 0
-            & word(of: graph.things.read(at: line).holder) = .function
+            & word(of: graph.holders.read(at: line)) = .function
     }
 
     function outcome {

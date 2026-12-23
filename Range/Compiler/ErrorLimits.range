@@ -172,7 +172,7 @@ extension Errors {
         let call: Int
         let run: Int
         let name: Int
-        state line: graph.things.read(at: run).first
+        state line: graph.firsts.read(at: run)
         line >= 0 {
             fact(of: line) = .line & graph.mentions(name: name, at: line) & isSlot(thing: line) -> return false
             line: next(of: line)

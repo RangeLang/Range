@@ -19,10 +19,10 @@ extension Graph {
         let macro_: String
         let to: Int
         to < 0 -> return -1
-        state at: things.read(at: to).first
+        state at: firsts.read(at: to)
         at >= 0 {
-            things.read(at: at).fact = .applies & text(of: applied(at: at)) = macro_ -> return at
-            at: things.read(at: at).next
+            facts.read(at: at) = .applies & text(of: applied(at: at)) = macro_ -> return at
+            at: nexts.read(at: at)
         }
         return -1
     }
@@ -60,7 +60,7 @@ extension Graph {
         state line: held(holder: holder, fact: .line)
         line >= 0 {
             word(of: line) = .function & applies(declaration: line, name: name) -> return line
-            line: things.read(at: line).next
+            line: nexts.read(at: line)
         }
         return -1
     }
@@ -79,13 +79,13 @@ extension Graph {
         let word: Word
         state found: -1
         for whole in wholes {
-            state line: things.read(at: whole).first
+            state line: firsts.read(at: whole)
             line >= 0 {
                 word(of: line) = word & applies(declaration: line, name: name) -> {
                     found >= 0 -> return -1
                     found: line
                 }
-                line: things.read(at: line).next
+                line: nexts.read(at: line)
             }
         }
         return found
@@ -122,15 +122,15 @@ extension Graph {
         for whole in wholes {
             for line in linesOf(declaration: whole) {
                 !ledBy(thing: line, word: .enum) -> continue
-                state at: things.read(at: line).first
+                state at: firsts.read(at: line)
                 at >= 0 {
-                    let macro_: { things.read(at: at).fact = .applies -> macroAt(applied: at);  -1 }
+                    let macro_: { facts.read(at: at) = .applies -> macroAt(applied: at);  -1 }
                     let written: pattern(macro_: macro_)
                     written >= 0 -> {
                         state word: Pattern(written: said(of: written), literal: index.spellings.read(at: spelled))
                         word.reads() = .done(true) -> return true
                     }
-                    at: things.read(at: at).next
+                    at: nexts.read(at: at)
                 }
             }
         }
@@ -142,20 +142,20 @@ extension Graph {
     function readRules {
         ruled: true
         for whole in wholes {
-            state line: things.read(at: whole).first
+            state line: firsts.read(at: whole)
             line >= 0 {
                 let macros_: { word(of: line) = .construct -> applies(declaration: line, name: "default");  false }
-                state at: { macros_ -> things.read(at: line).first;  -1 }
+                state at: { macros_ -> firsts.read(at: line);  -1 }
                 at >= 0 {
-                    let macro_: { things.read(at: at).fact = .applies -> macroAt(applied: at);  -1 }
+                    let macro_: { facts.read(at: at) = .applies -> macroAt(applied: at);  -1 }
                     let pattern: pattern(macro_: macro_)
                     pattern >= 0 -> {
                         let said: said(of: pattern)
                         rules.append(value: LiteralRule(pattern: said, type: line))
                     }
-                    at: things.read(at: at).next
+                    at: nexts.read(at: at)
                 }
-                line: things.read(at: line).next
+                line: nexts.read(at: line)
             }
         }
     }
@@ -174,7 +174,7 @@ extension Graph {
         list: -1
         state found: -1
         for whole in wholes {
-            state line: things.read(at: whole).first
+            state line: firsts.read(at: whole)
             line >= 0 {
                 let default: { word(of: line) = .construct -> applies(declaration: line, name: "default");  false }
                 default -> {
@@ -183,7 +183,7 @@ extension Graph {
                         found: line
                     }
                 }
-                line: things.read(at: line).next
+                line: nexts.read(at: line)
             }
         }
         list: found
@@ -216,7 +216,7 @@ extension Graph {
         state at: held(holder: pattern, fact: .with)
         at >= 0 {
             held(holder: at, fact: .text) < 0 -> all.append(value: at)
-            at: things.read(at: at).next
+            at: nexts.read(at: at)
         }
         all.count = 1 & roleWithin(declaration: type, name: "insertion") >= 0 -> { isMany(capture: all.read(at: 0)) -> return Array<Int>() }
         return all

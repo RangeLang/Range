@@ -114,7 +114,7 @@ extension Errors {
             }
             let word: word(of: one)
             word = .dot | word = .hash | word = .arrow -> return false
-            let inner: graph.things.read(at: one).first
+            let inner: graph.firsts.read(at: one)
             inner >= 0 -> { !isClosed(at: inner) -> return false }
             one: next(of: one)
         }
@@ -130,7 +130,7 @@ extension Errors {
         a >= 0 & b >= 0 {
             graph.spells(of: a) != graph.spells(of: b) | fact(of: a) != fact(of: b) -> return false
             word(of: a).isName() & fact(of: a) != .place -> { named(thing: a) != named(thing: b) -> return false }
-            !means(one: graph.things.read(at: a).first, other: graph.things.read(at: b).first) -> return false
+            !means(one: graph.firsts.read(at: a), other: graph.firsts.read(at: b)) -> return false
             a: next(of: a)
             b: next(of: b)
         }
