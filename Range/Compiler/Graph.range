@@ -243,6 +243,16 @@ construct Graph {
     // What each call may run, once nothing changes any more.
     state calleesAt: Array<Int>()
     state calleesKept: Array<Callees>()
+    // Of each function whether a call of it comes back, once that is known,
+    // and whether something was asked of the branches that nothing says
+    // (Coverage.range).
+    state backs: Array<Going>()
+    state untold: false
+    // The same of each branch's outcome that `leaves` was asked of.
+    state leaving: Array<Going>()
+    // The types no value is of, and whether all of them are found.
+    state nevers: Array<Int>()
+    state neversFound: false
     // The enum `T?` is, -2 before it is asked.
     state optional_: -2
     state interval_: -2

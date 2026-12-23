@@ -89,8 +89,9 @@ extension Graph {
             fact = .line -> {
                 state before: held(holder: holder, fact: .line)
                 before >= 0 & before != inner {
-                    word(of: before) = .arrow & leaves(outcome: held(holder: before, fact: .outcome)) ->
-                        all.append(Finding(test: held(holder: before, fact: .condition), holds: false))
+                    let test: { word(of: before) = .arrow -> held(holder: before, fact: .condition);  -1 }
+                    asks(test: test, path: path) & leaves(outcome: held(holder: before, fact: .outcome)) ->
+                        all.append(Finding(test: test, holds: false))
                     before: nexts.read(at: before)
                 }
             }
@@ -99,6 +100,19 @@ extension Graph {
             holder: holders.read(at: holder)
         }
         return all
+    }
+
+    // Whether `test` asks anything of what is written at `path`.
+    function asks {
+        let test: Int
+        let path: Int
+        test < 0 -> return false
+        let word: word(of: test)
+        word = .openParen -> return writtenAlike(a: held(holder: test, fact: .with), b: path)
+        let left: held(holder: test, fact: .left)
+        word = .not | word = .and | word = .or ->
+            return asks(test: left, path: path) | asks(test: held(holder: test, fact: .right), path: path)
+        return writtenAlike(a: left, b: path)
     }
 
     // Whether `form`, `.present(let n)`, is asked of an optional at `path`
@@ -262,19 +276,14 @@ extension Graph {
         let outcome: Int
         let word: word(of: outcome)
         word = .return | word = .break | word = .continue -> return true
-        word = .openBrace & held(holder: outcome, fact: .of) < 0 -> {
-            state last: held(holder: outcome, fact: .line)
-            last < 0 -> return false
-            nexts.read(at: last) >= 0 { last: nexts.read(at: last) }
-            word(of: last) = .arrow -> return held(holder: last, fact: .condition) < 0 & leaves(outcome: held(holder: last, fact: .outcome))
-            return leaves(outcome: last)
-        }
-        !isValue(outcome: outcome) -> return false
-        // A value ends the function, or this turn of a block that is one; a
-        // call that is run does only where it never returns.
-        !isRun(value: outcome) -> return true
-        let given: follow(thing: outcome)
-        given < 0 -> return false
-        return isNothing(reach: given)
+        outcome < 0 -> return false
+        leaving.count < things.count { leaving.append(Going.unsure) }
+        leaving.read(at: outcome) != .unsure -> return leaving.read(at: outcome) = .leaves
+        // It may be asked while other branches are.
+        let kept: untold
+        let goes: going(thing: outcome, breaking: true)
+        untold: kept
+        still | goes = .leaves -> leaving.write(at: outcome, value: goes)
+        return goes = .leaves
     }
 }

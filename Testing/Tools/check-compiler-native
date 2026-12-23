@@ -377,7 +377,7 @@ run branch-return 3 "" "$(case_file branch-return 'function bump {
 }')"
 # A branch that never falls through narrows what follows it in its block.
 run leaving 42 "" Testing/Compiler/Native/Leaving.range
-printf '%s\n' "both 7 0" "box 10 -1" "first 9 demand 7" \
+printf '%s\n' "both 7 0" "box 10 -1" "first 9 demand 7" "lengths 3 4 2" \
     | cmp -s - "$work_root/stdout" || fail "leaving printed: $(cat "$work_root/stdout")"
 run leaving-known 5 "" "$(case_file leaving-known '@main { let found: Int?.present(4); found = .absent -> return 1; return found + 1 }')"
 # A binding reads and writes the state passed to it with $, at once.

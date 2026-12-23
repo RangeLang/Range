@@ -37,21 +37,7 @@ construct Wants {
     state cells: Array<Int>()
 }
 
-construct Coverage {
-    binding graph: Graph
-    // Whether something was asked that the graph does not say.
-    state unsure: false
-    // The types no value is of: what a @builtin function that never returns
-    // is said to give.
-    let nevers: Array<Int>
-    // Of each function whether a call of it comes back, once that is known.
-    binding backs: Array<Going>
-
-    function word { let of: Int;  return graph.word(of: of) }
-    function held { let holder: Int;  let fact: Fact;  return graph.held(holder: holder, fact: fact) }
-    function fact { let of: Int;  return graph.facts.read(at: of) }
-    function next { let of: Int;  return graph.nexts.read(at: of) }
-
+extension Graph {
     // ---- where lines go
 
     // Whether `thing`, a line or what a branch does, goes on to the next.
@@ -71,16 +57,16 @@ construct Coverage {
             let condition: held(holder: thing, fact: .condition)
             condition < 0 -> return going(block: thing, breaking: breaking, deep: deep)
             // A loop that always runs ends only where it leaves.
-            graph.isTruth(thing: condition, of: true) & !breaksOut(of: thing) -> return Going.leaves
+            isTruth(thing: condition, of: true) & !breaksOut(of: thing) -> return Going.leaves
             return Going.on
         }
         word = .arrow -> {
             held(holder: thing, fact: .condition) >= 0 -> return Going.on
-            let last: next(of: thing) < 0
+            let last: nexts.read(at: thing) < 0
             last -> return Going.leaves
             return Going.unsure
         }
-        fact(of: thing) = .outcome -> { graph.isValue(outcome: thing) & !graph.isRun(value: thing) -> return Going.leaves }
+        facts.read(at: thing) = .outcome -> { isValue(outcome: thing) & !isRun(value: thing) -> return Going.leaves }
         word = .openParen | word = .openBrace -> return going(call: thing, deep: deep)
         return Going.on
     }
@@ -107,7 +93,7 @@ construct Coverage {
                 covers = .unsure -> unsure: true
             }
             inRun: branch = .leaves
-            line: next(of: line)
+            line: nexts.read(at: line)
         }
         unsure -> return Going.unsure
         return Going.on
@@ -117,9 +103,17 @@ construct Coverage {
     function going {
         let call: Int
         let deep: Int
-        let run: graph.called(call: call)
+        let run: called(call: call)
         run < 0 | deep > 6 -> return Going.unsure
         word(of: run) != .function -> return Going.on
+        !still -> {
+            // More may still land: only what the function says it gives.
+            let given: follow(thing: call)
+            given < 0 -> return Going.unsure
+            isNever(reach: given) -> return Going.leaves
+            return Going.unsure
+        }
+        backs.count < things.count { backs.append(Going.unsure) }
         backs.read(at: run) != .unsure -> return backs.read(at: run)
         let back: coming(from: run, deep: deep)
         backs.write(at: run, value: back)
@@ -131,41 +125,64 @@ construct Coverage {
         let from: Int
         let deep: Int
         state values: Array<Int>()
-        graph.gather(block: from, values: $values)
+        gather(block: from, values: $values)
         values.count > 0 -> {
-            let given: graph.follow(thing: from)
+            let given: follow(thing: from)
             given < 0 -> return Going.unsure
-            let type: graph.reaches.read(at: given).thing
-            for never in nevers { never = type -> return Going.leaves }
+            isNever(reach: given) -> return Going.leaves
             return Going.on
         }
         returnsIn(of: from) -> return Going.on
         return going(block: from, breaking: false, deep: deep + 1)
     }
 
+    // Whether no value is of what was reached: what a @builtin function that
+    // never returns says it gives.
+    function isNever {
+        let reach: Int
+        !isNothing(reach: reach) -> return false
+        !neversFound -> findNevers()
+        return nevers.contains { one in one = reaches.read(at: reach).thing }
+    }
+
+    function findNevers {
+        nevers: Array<Int>()
+        neversFound: still
+        for whole in wholes {
+            state line: firsts.read(at: whole)
+            line >= 0 {
+                word(of: line) = .function & applies(declaration: line, macro_: .builtin) -> {
+                    let given: follow(thing: line)
+                    given >= 0 -> { isNothing(reach: given) -> nevers.append(reaches.read(at: given).thing) }
+                }
+                line: nexts.read(at: line)
+            }
+        }
+    }
+
     // Whether a `break` in the loop `of` leaves it: one in a loop inside it
     // leaves that one.
     function breaksOut {
         let of: Int
-        state at: graph.firsts.read(at: of)
+        state at: firsts.read(at: of)
         at >= 0 {
             let word: word(of: at)
-            let fact: fact(of: at)
+            let fact: facts.read(at: at)
             word = .break & fact != .name -> return true
             let loop: word = .for | word = .openBrace & (held(holder: at, fact: .condition) >= 0 | held(holder: at, fact: .takes) >= 0)
             !loop & word != .function -> { breaksOut(of: at) -> return true }
-            at: next(of: at)
+            at: nexts.read(at: at)
         }
         return false
     }
 
     function returnsIn {
         let of: Int
-        state at: graph.firsts.read(at: of)
+        state at: firsts.read(at: of)
         at >= 0 {
-            word(of: at) = .return & fact(of: at) != .name -> return true
+            word(of: at) = .return & facts.read(at: at) != .name -> return true
             word(of: at) != .function & held(holder: at, fact: .takes) < 0 -> { returnsIn(of: at) -> return true }
-            at: next(of: at)
+            at: nexts.read(at: at)
         }
         return false
     }
@@ -227,11 +244,11 @@ construct Coverage {
             return of >= 0 & isStill(path: of, condition: condition)
         }
         word(of: path) != .name -> return false
-        state around: graph.named(thing: path)
+        state around: named(thing: path)
         around < 0 -> return false
         around >= 0 {
             around = condition -> return false
-            around: graph.holders.read(at: around)
+            around: holders.read(at: around)
         }
         return true
     }
@@ -242,18 +259,18 @@ construct Coverage {
     function isForm {
         let value: Int
         let word: word(of: value)
-        word.isName() -> return graph.isWord(thing: value)
+        word.isName() -> return isWord(thing: value)
         word = .dot -> {
             let of: held(holder: value, fact: .of)
-            return of < 0 | graph.isType(value: of)
+            return of < 0 | isType(value: of)
         }
         word != .openParen | word(of: held(holder: value, fact: .of)) != .dot -> return false
         !isForm(value: held(holder: value, fact: .of)) -> return false
         state item: held(holder: value, fact: .with)
         item >= 0 {
             let given: payload(item: item)
-            word(of: given) != .let & graph.text(of: given) != "_" & !isForm(value: given) -> return false
-            item: next(of: item)
+            word(of: given) != .let & text(of: given) != "_" & !isForm(value: given) -> return false
+            item: nexts.read(at: item)
         }
         return true
     }
@@ -267,16 +284,16 @@ construct Coverage {
     function caseOf {
         let cell: Int
         let type: Int
-        word(of: cell) = .case & graph.gives.read(at: cell) >= 0 -> return cell
+        word(of: cell) = .case & gives.read(at: cell) >= 0 -> return cell
         let form: { word(of: cell) = .openParen -> held(holder: cell, fact: .of);  cell }
         let name: { word(of: form) = .dot -> held(holder: form, fact: .name);  form }
-        let enum_: { type < 0 -> -1;  graph.reaches.read(at: type).thing }
-        let asked: { word(of: enum_) = .enum -> graph.within(declaration: enum_, spelled: graph.spells(of: name));  -1 }
+        let enum_: { type < 0 -> -1;  reaches.read(at: type).thing }
+        let asked: { word(of: enum_) = .enum -> within(declaration: enum_, spelled: spells(of: name));  -1 }
         let of: { word(of: form) = .dot -> held(holder: form, fact: .of);  -1 }
         // `Light.red`, of a value that is no Light, is said elsewhere.
-        let written: { of < 0 -> asked;  graph.named(thing: name) }
+        let written: { of < 0 -> asked;  named(thing: name) }
         word(of: asked) = .case & written = asked -> return asked
-        unsure: true
+        untold: true
         return -1
     }
 
@@ -293,7 +310,7 @@ construct Coverage {
         state line: held(holder: value, fact: .line)
         line >= 0 {
             all.append(line)
-            line: next(of: line)
+            line: nexts.read(at: line)
         }
         return all
     }
@@ -310,13 +327,13 @@ construct Coverage {
         state item: given
         for at in 0..<count {
             // A case asked with less than it holds, or more, is said elsewhere.
-            given >= 0 & item < 0 -> unsure: true
+            given >= 0 & item < 0 -> untold: true
             let asks: { item >= 0 -> payload(item: item);  -1 }
-            let any: asks < 0 | word(of: asks) = .let | graph.text(of: asks) = "_"
+            let any: asks < 0 | word(of: asks) = .let | text(of: asks) = "_"
             one.cells.append({ any -> -1;  asks })
-            item >= 0 -> item: next(of: item)
+            item >= 0 -> item: nexts.read(at: item)
         }
-        item >= 0 -> unsure: true
+        item >= 0 -> untold: true
         for at in 1..<row.cells.count { one.cells.append(row.cells.read(at: at)) }
         return one
     }
@@ -328,7 +345,7 @@ construct Coverage {
         let case_: Int
         let lines: holds(case_: case_)
         state inner: Array<Int>()
-        for line in lines { inner.append(graph.seen(one: graph.follow(thing: line), outer: types.read(at: 0))) }
+        for line in lines { inner.append(seen(one: follow(thing: line), outer: types.read(at: 0))) }
         for at in 1..<types.count { inner.append(types.read(at: at)) }
         state left: Array<Wants>()
         for one in after {
@@ -355,12 +372,12 @@ construct Coverage {
             return finds(row: row, after: after, types: types, case_: case_)
         }
         state cases: Array<Int>()
-        let enum_: { type < 0 -> -1;  graph.reaches.read(at: type).thing }
+        let enum_: { type < 0 -> -1;  reaches.read(at: type).thing }
         word(of: enum_) = .enum -> {
             state line: held(holder: enum_, fact: .line)
             line >= 0 {
                 word(of: line) = .case -> cases.append(line)
-                line: next(of: line)
+                line: nexts.read(at: line)
             }
         }
         // Where each case is asked for by some row, one of them may be left.
@@ -408,11 +425,11 @@ construct Coverage {
                 state guarded: row.guarded
                 for test in row.tests {
                     state column: 0
-                    column < table.subjects.count & !graph.writtenAlike(a: table.subjects.read(at: column), b: test.subject) { column: column + 1 }
+                    column < table.subjects.count & !writtenAlike(a: table.subjects.read(at: column), b: test.subject) { column: column + 1 }
                     column = table.subjects.count -> {
                         table.subjects.append(test.subject)
-                        let type: graph.follow(thing: test.subject)
-                        type < 0 -> unsure: true
+                        let type: follow(thing: test.subject)
+                        type < 0 -> untold: true
                         table.types.append(type)
                     }
                     cells.count <= column { cells.append(-1) }
@@ -441,14 +458,14 @@ construct Coverage {
     function handled {
         let branches: Array<Int>
         state all: Array<Int>()
-        unsure: false
+        untold: false
         let table: table(branches: branches)
-        unsure | table.subjects.count = 0 -> return all
+        untold | table.subjects.count = 0 -> return all
         state before: Array<Wants>()
         for at in 0..<table.rows.count {
             let row: table.rows.read(at: at)
             let left: finds(row: row, after: before, types: table.types)
-            unsure -> return Array<Int>()
+            untold -> return Array<Int>()
             // One of the ways a condition can hold is enough to say it.
             let branch: table.branches.read(at: at)
             !left & (all.count = 0 | all.read(at: all.count - 1) != branch) -> all.append(branch)
@@ -463,12 +480,12 @@ construct Coverage {
         let from: Int
         let breaking: Bool
         let table: leavers(from: from, breaking: breaking)
-        unsure -> return Going.unsure
+        untold -> return Going.unsure
         table.subjects.count = 0 -> return Going.on
         state any: Wants()
         for subject in table.subjects { any.cells.append(-1) }
         let left: finds(row: any, after: taken(by: table), types: table.types)
-        unsure -> return Going.unsure
+        untold -> return Going.unsure
         !left -> return Going.leaves
         return Going.on
     }
@@ -492,9 +509,9 @@ construct Coverage {
         line >= 0 {
             leaving(line: line, breaking: breaking) != .leaves -> break
             branches.append(line)
-            line: next(of: line)
+            line: nexts.read(at: line)
         }
-        unsure: false
+        untold: false
         return table(branches: branches)
     }
 
@@ -521,7 +538,7 @@ construct Coverage {
                 let case_: caseAt(type: table.types.read(at: column), at: at.read(at: column))
                 row.cells.append(case_)
                 let subject: { width > 1 -> path(at: table.subjects.read(at: column)) + " = ";  "" }
-                case_ >= 0 -> text: text + { text = "" -> "";  " & " } + "\(subject).\(graph.text(of: held(holder: case_, fact: .name)))"
+                case_ >= 0 -> text: text + { text = "" -> "";  " & " } + "\(subject).\(text(of: held(holder: case_, fact: .name)))"
             }
             let left: finds(row: row, after: taken, types: table.types)
             left & text != "" -> said: said + { said = "" -> "";  ", " } + "'\(text)'"
@@ -543,21 +560,21 @@ construct Coverage {
 
     function path {
         let at: Int
-        word(of: at) != .dot -> return graph.text(of: at)
-        return path(at: held(holder: at, fact: .of)) + "." + graph.text(of: held(holder: at, fact: .name))
+        word(of: at) != .dot -> return text(of: at)
+        return path(at: held(holder: at, fact: .of)) + "." + text(of: held(holder: at, fact: .name))
     }
 
     function caseAt {
         let type: Int
         let at: Int
         state left: at
-        state line: held(holder: graph.reaches.read(at: type).thing, fact: .line)
+        state line: held(holder: reaches.read(at: type).thing, fact: .line)
         line >= 0 {
             word(of: line) = .case -> {
                 left = 0 -> return line
                 left: left - 1
             }
-            line: next(of: line)
+            line: nexts.read(at: line)
         }
         return -1
     }
@@ -565,10 +582,10 @@ construct Coverage {
     function caseCount {
         let type: Int
         state count: 0
-        state line: held(holder: graph.reaches.read(at: type).thing, fact: .line)
+        state line: held(holder: reaches.read(at: type).thing, fact: .line)
         line >= 0 {
             word(of: line) = .case -> count: count + 1
-            line: next(of: line)
+            line: nexts.read(at: line)
         }
         return count
     }

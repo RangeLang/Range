@@ -31,8 +31,7 @@ extension Errors {
         state values: Array<Int>()
         graph.gather(block: run, values: $values)
         values.count > 0 -> return false
-        state coverage: Coverage(graph: $graph, backs: $backs, nevers: nevers)
-        return coverage.coming(from: run, deep: 0) = .on
+        return graph.coming(from: run, deep: 0) = .on
     }
 
     // The functions of the name of `run` in the other macros called as the
@@ -275,7 +274,7 @@ extension Errors {
         let type: graph.reaches.read(at: reach).thing
         let at: made(call: call)
         graph.isNothing(reach: reach) -> {
-            isNever(type: type) -> sayValue(token: at, message: "an enum is not constructed, and \(name(of: type)) has no cases, so it has no values")
+            graph.isNever(reach: reach) -> sayValue(token: at, message: "an enum is not constructed, and \(name(of: type)) has no cases, so it has no values")
             return
         }
         word(of: type) != .enum -> return
@@ -325,14 +324,6 @@ extension Errors {
         let one: graph.things.read(at: call)
         fact(of: call) = .value & word(of: holder(of: call)).holdsValue() -> return one.from
         return one.token
-    }
-
-    // Whether no value is of `type`: what a @builtin function that never
-    // returns says it gives.
-    function isNever {
-        let type: Int
-        for never in nevers { never = type -> return true }
-        return false
     }
 
     // `construct Pair { let other: Pair }`: a value of it would hold one
@@ -386,6 +377,6 @@ extension Errors {
         reach < 0 -> return
         !graph.isNothing(reach: reach) -> return
         let type: graph.reaches.read(at: reach).thing
-        isNever(type: type) -> say(at: member, message: "'\(name(of: member))' has type \(name(of: type)), which has no values, so \(name(of: holder(of: member))) could never be constructed")
+        graph.isNever(reach: reach) -> say(at: member, message: "'\(name(of: member))' has type \(name(of: type)), which has no values, so \(name(of: holder(of: member))) could never be constructed")
     }
 }

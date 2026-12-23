@@ -53,9 +53,19 @@ macro reaches: Construct {
 @asks construct Reached { }
 @reaches construct Reaching { }
 
+// The lines of a function come from elsewhere in the file.
+macro keeps: Construct {
+    let inputs: #Construct.members.map { member in #graph { let #member: #member.type } }
+    #graph { extension #Construct.name { function made { #inputs;  binding into: Int;  into: a + b;  return a - b } } }
+}
+@keeps construct Pair { let b: Int;  let a: Int }
+
 @main {
     print("\(First().found()) \(Last().found()) \(Without().found())")
     print("\(Row().three()) \(Texts().left()) \(Texts().some()) \(Turned().left()) \(Turned().some())")
     print("\(Reached().found())")
+    state sum: 0
+    let made: Pair(b: 1, a: 2).made(b: 3, a: 4, into: $sum)
+    print("\(made) \(sum)")
     return 42
 }

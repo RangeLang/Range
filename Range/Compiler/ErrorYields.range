@@ -133,8 +133,7 @@ extension Errors {
         let line: held(holder: closure, fact: .line)
         let word: word(of: line)
         line >= 0 & next(of: line) < 0 & word != .return & word != .arrow & word != .colon & !word.holdsValue() -> return
-        state coverage: Coverage(graph: $graph, backs: $backs, nevers: nevers)
-        coverage.going(block: closure, breaking: false, deep: 0) != .on -> return
+        graph.going(block: closure, breaking: false, deep: 0) != .on -> return
         let gives: typeText(reach: result)
         gives != "" -> say(at: closure, message: "this closure returns \(gives): return a value on every path, or make its body one expression")
     }

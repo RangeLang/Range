@@ -83,8 +83,7 @@ extension Errors {
         let condition: held(holder: loop, fact: .condition)
         condition < 0 | !graph.isWritten(thing: loop) -> return
         isGiven(block: loop) -> return
-        state coverage: Coverage(graph: $graph, backs: $backs, nevers: nevers)
-        coverage.breaksOut(of: loop) | coverage.returnsIn(of: loop) -> return
+        graph.breaksOut(of: loop) | graph.returnsIn(of: loop) -> return
         state names: 0
         !fixedBut(in_: condition, names: $names) -> return
         let type: graph.typeAround(thing: loop)

@@ -157,7 +157,7 @@ ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/N
 # A macro that asks what is there waits for those that could add it.
 status=0
 ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/MacroOrder.range" 2>&1)" || status=$?
-[[ "$status" = 42 && "$ran" = $'32 32 0\n3 1 2 1 2\n51' ]] || fail "--now of macro-order gave $status: $ran"
+[[ "$status" = 42 && "$ran" = $'32 32 0\n3 1 2 1 2\n51\n1 7' ]] || fail "--now of macro-order gave $status: $ran"
 # What a T has to apply gives its cases, and a macro has inputs with a default.
 status=0
 ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/MacroCases.range" 2>&1)" || status=$?

@@ -593,14 +593,13 @@ extension Errors {
     // it, so that an optional it asked may be known to be there.
     function isMissed {
         let value: Int
-        state coverage: Coverage(graph: $graph, backs: $backs, nevers: nevers)
         state inner: value
         state around: holder(of: value)
         around >= 0 {
             fact(of: inner) = .line -> {
                 state before: held(holder: around, fact: .line)
                 before >= 0 & before != inner {
-                    let going: coverage.leaving(line: before, breaking: true)
+                    let going: graph.leaving(line: before, breaking: true)
                     going != .on -> { !graph.leaves(outcome: held(holder: before, fact: .outcome)) -> return true }
                     before: next(of: before)
                 }

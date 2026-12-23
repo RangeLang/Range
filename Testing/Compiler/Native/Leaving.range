@@ -56,6 +56,18 @@ function demand {
     return o + 1
 }
 
+// A function that never comes back leaves, too, and so does a block whose
+// branches all do.
+function stop { let why: String;  print(why);  diagnostic(why) }
+function length { let of: String?;  of = .absent -> stop(why: "none");  return of.count }
+enum Side { case left, right }
+function sided {
+    let of: String?
+    let side: Side
+    of = .absent -> { side = .left -> return 1;  side = .right -> return 2 }
+    return of.count
+}
+
 @main {
     state fruits: Array<@fruit>()
     fruits.append(Apple(grams: 100, color: "red"))
@@ -70,5 +82,6 @@ function demand {
     state xs: Array<Int>()
     xs.append(2);  xs.append(9);  xs.append(4)
     print("first \(first(xs: xs, limit: 3)) demand \(demand(o: Int?.present(6)))")
+    print("lengths \(length(of: "abc")) \(sided(of: "abcd", side: .left)) \(sided(of: .absent, side: .right))")
     return found + apples(fruits: fruits) + 1
 }

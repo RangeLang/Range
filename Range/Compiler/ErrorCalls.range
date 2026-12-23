@@ -523,10 +523,14 @@ extension Errors {
         }
     }
 
+    // Whether the line `one` stands before `other`: by the lines, for a macro
+    // may give some of them from elsewhere in the file.
     function comesBefore {
         let one: Int
         let other: Int
-        return graph.things.read(at: one).token < graph.things.read(at: other).token
+        state at: next(of: one)
+        at >= 0 & at != other { at: next(of: at) }
+        return at >= 0
     }
 
     // ---- a binding is given a state

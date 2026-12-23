@@ -151,6 +151,9 @@ extension Graph {
         maybe: Array<Bool>()
         calleesAt: Array<Int>()
         calleesKept: Array<Callees>()
+        backs: Array<Going>()
+        leaving: Array<Going>()
+        neversFound: false
         needed: Array<FunctionNeeds>()
         neededAt: Array<Int>()
         needsOpen: 1000000
