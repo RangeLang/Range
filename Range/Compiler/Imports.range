@@ -7,6 +7,9 @@
 // Both say the same. A name the program declares already, as Core declares
 // Math, brings no folder. What a folder's own sources import is brought too,
 // and nothing twice, however many places import it.
+//
+// JSON and Files need no import: one of them is read where a source says a
+// name that nothing declares and that it has.
 construct Imports {
     // Where those folders stand; "" when a command brings none.
     let beside: ""
@@ -22,6 +25,10 @@ construct Imports {
     state answered: Array<Int>()
     // Every name that is imported, where it is written.
     state imported: Array<Int>()
+    // What the libraries that need no import have at the top of their
+    // sources, and the first thing that is not asked whether it names some.
+    state provided: Array<Array<String>>()
+    state named: 0
     // The names that nothing answers.
     state problems: Array<Problem>()
     // What to say of a folder that could not be read.
@@ -53,12 +60,53 @@ construct Imports {
         waiting: left
         failure != .absent -> return false
         sources.count > read -> return true
+        provides(graph: $graph) -> return true
+        failure != .absent -> return false
         for name in left {
             let at: graph.occurrence(of: name)
             problems.append(Problem(source: at.source, line: at.line, column: at.column, length: at.length, category: "undeclared",
                 message: "no declaration for '\(graph.text(of: name))' to import, and there is no folder \(graph.text(of: name)) beside the language's"))
         }
         return false
+    }
+
+    // Whether a library that needs no import is said, and brings it. What the
+    // libraries have is read only where a name is left that nothing declares.
+    function provides {
+        binding graph: Graph
+        let first: named
+        named: graph.things.count
+        let languages: languageFolders()
+        state own: Array<Bool>()
+        for path in graph.paths { own.append(!languages.contains { one in isIn(folder: one, path: path) }) }
+        state brings: false
+        for thing in first..<named {
+            !graph.word(of: thing).isName() -> continue
+            !own.read(at: graph.occurrence(of: thing).source) | isKnown(graph: $graph, name: thing) -> continue
+            provided.count = 0 -> { for library in providedLibraries() { provided.append(topNames(folder: "\(beside)/\(library)")) } }
+            let called: graph.text(of: thing)
+            for at in 0..<provided.count {
+                !provided.read(at: at).contains { one in one = called } -> continue
+                let folder: "\(beside)/\(providedLibraries().read(at: at))"
+                folders.contains { one in one = folder } -> continue
+                bring(folder: folder)
+                brings: true
+            }
+        }
+        return brings
+    }
+
+    // Whether `name` gives a name, is a label or a member's, or means what a
+    // source declares.
+    function isKnown {
+        binding graph: Graph
+        let name: Int
+        !graph.reads(thing: name) | graph.labels(thing: name) -> return true
+        let spelled: graph.spells(of: name)
+        let over: { graph.facts.read(at: name) = .name -> graph.word(of: graph.holders.read(at: name));  Word.end }
+        over = .dot | over = .import -> return true
+        over = .at -> return graph.macros.read(at: spelled) >= 0
+        return graph.words.read(at: spelled) >= 0 | graph.lookup(from: name, spelled: spelled) >= 0
     }
 
     // The names a source imports: at its top, and in a project.
@@ -110,16 +158,24 @@ construct Imports {
         binding graph: Graph
         state all: Array<UnitFolder>()
         beside = "" -> return all
-        FileSystem.resolved(at: "\(beside)/Language") = .done(let language) -> {
-            all.append(UnitFolder(path: language, unit: ""))
-            let suffix: "Language"
-            let platform: byteRegion(text: language, from: 0, to: { language.count > suffix.count -> language.count - suffix.count;  0 })
-            for one in ["Core", "Gpu"] { all.append(UnitFolder(path: "\(platform)\(one)", unit: "")) }
-        }
-        for one in graph.foldersNamed {
-            let name: graph.index.spellings.read(at: one)
+        for one in languageFolders() { all.append(UnitFolder(path: one, unit: "")) }
+        state names: providedLibraries()
+        for one in graph.foldersNamed { names.append(graph.index.spellings.read(at: one)) }
+        for name in names {
             name = "Language" | name = "Core" | name = "Gpu" -> continue
             FileSystem.resolved(at: "\(beside)/\(name)") = .done(let path) -> all.append(UnitFolder(path: path, unit: name))
+        }
+        return all
+    }
+
+    // Where the language's sources stand, with links followed.
+    function languageFolders {
+        state all: Array<String>()
+        FileSystem.resolved(at: "\(beside)/Language") = .done(let language) -> {
+            let suffix: "Language"
+            let platform: byteRegion(text: language, from: 0, to: { language.count > suffix.count -> language.count - suffix.count;  0 })
+            all.append(language)
+            for one in ["Core", "Gpu"] { all.append("\(platform)\(one)") }
         }
         return all
     }
@@ -141,8 +197,17 @@ construct Imports {
     }
 }
 
-// The libraries that come with the language, each a folder beside it.
-function libraryNames { return ["Files", "JSON", "Server", "View"] }
+// The libraries that come with the language, each a folder beside it: those
+// that are imported, and those that are there without.
+function libraryNames { return ["Server", "View"] }
+function providedLibraries { return ["Files", "JSON"] }
+
+function isIn {
+    let folder: String
+    let path: String
+    let length: folder.count
+    return path.count > length & { path.count > length -> byteRegion(text: path, from: 0, to: length + 1);  "" } = "\(folder)/"
+}
 
 // What the libraries give at the top of their sources, read when a name is
 // not found, to say which has it.

@@ -1,0 +1,3 @@
+// exits 42
+construct JSON { let n: Int }
+@main { return JSON(n: 42).n }

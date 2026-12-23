@@ -1,0 +1,7 @@
+// exits 42
+// No import brings JSON: saying its name does.
+@main {
+    let read: readJSON(text: "[40, 2]")
+    read = .present(let held) -> { held = .list(let all) -> return all.count + 40 }
+    return 1
+}

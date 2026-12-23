@@ -17,6 +17,8 @@
 
 construct Unit {
     let name: String
+    // Whether every unit knows its names without an import.
+    let provided: false
     // The units whose names it knows, beside its own and the language's.
     state sees: Array<Int>()
 }
@@ -198,11 +200,12 @@ extension Graph {
         let source: Int
         let own: unitAt(source: source)
         let lands: { source < landsIn.count -> landsIn.read(at: source);  -1 }
-        unit = own -> return 6
-        sees(unit: own, other: unit) -> return 5
-        lands >= 0 & unit = lands -> return 4
-        lands >= 0 & sees(unit: lands, other: unit) -> return 3
+        unit = own -> return 7
+        sees(unit: own, other: unit) -> return 6
+        lands >= 0 & unit = lands -> return 5
+        lands >= 0 & sees(unit: lands, other: unit) -> return 4
         unit = 0 -> return 2
+        unit > 1 -> { units.read(at: unit).provided -> return 3 }
         return 0
     }
 
@@ -585,12 +588,11 @@ extension Graph {
         let path: String
         let roots: Array<UnitFolder>
         for root in roots {
-            let length: root.path.count
-            path.count > length & byteRegion(text: path, from: 0, to: length + 1) = "\(root.path)/" -> {
+            isIn(folder: root.path, path: path) -> {
                 root.unit = "" -> return 0
                 let known: unitCalled(name: root.unit)
                 known >= 0 -> return known
-                units.append(Unit(name: root.unit))
+                units.append(Unit(name: root.unit, provided: providedLibraries().contains { one in one = root.unit }))
                 return units.count - 1
             }
         }
