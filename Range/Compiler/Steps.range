@@ -220,6 +220,8 @@ construct Plan {
     state placed: Array<Int>()
     state placedIn: Array<Int>()
     state shaped: Array<Int>()
+    // The constructs and enums there are.
+    state types: Array<Int>()
 
     // What the language's files give a role: the construct a number is, the
     // one a text is, what `a..<b` makes, `T?` and its two cases, and the case
@@ -334,6 +336,7 @@ construct Plan {
             placed.append(value: -1)
             placedIn.append(value: -1)
             shaped.append(value: -1)
+            graph.ledBy(thing: thing, word: .construct) | graph.ledBy(thing: thing, word: .enum) -> types.append(value: thing)
             graph.ledBy(thing: thing, word: .binding) -> { graph.ledBy(thing: graph.things.read(at: thing).holder, word: .construct) -> bindings: true }
         }
     }

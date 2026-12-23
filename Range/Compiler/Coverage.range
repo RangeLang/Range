@@ -102,8 +102,7 @@ construct Coverage {
             // Branches in a row that each leave, whose tests take every
             // case, leave together.
             branch = .leaves & !inRun -> {
-                state missing: ""
-                let covers: covered(from: line, breaking: breaking, missing: $missing)
+                let covers: covered(from: line, breaking: breaking)
                 covers = .leaves -> return Going.leaves
                 covers = .unsure -> unsure: true
             }
@@ -459,11 +458,35 @@ construct Coverage {
     }
 
     // Whether the branches that leave from the line `from` on take every
-    // value, and with those left over, as they are written.
+    // value.
     function covered {
         let from: Int
         let breaking: Bool
-        binding missing: String
+        let table: leavers(from: from, breaking: breaking)
+        unsure -> return Going.unsure
+        table.subjects.count = 0 -> return Going.on
+        state any: Wants()
+        for subject in table.subjects { any.cells.append(value: -1) }
+        let left: finds(row: any, after: taken(by: table), types: table.types)
+        unsure -> return Going.unsure
+        !left -> return Going.leaves
+        return Going.on
+    }
+
+    // The values those branches leave over, as they are written, or "". Only
+    // a message asks for them: each case is looked for by itself.
+    function missing {
+        let from: Int
+        let breaking: Bool
+        covered(from: from, breaking: breaking) != .on -> return ""
+        let table: leavers(from: from, breaking: breaking)
+        return leftOver(table: table, taken: taken(by: table))
+    }
+
+    // What the branches that leave, from the line `from` on, ask for.
+    function leavers {
+        let from: Int
+        let breaking: Bool
         state branches: Array<Int>()
         state line: from
         line >= 0 {
@@ -472,18 +495,15 @@ construct Coverage {
             line: next(of: line)
         }
         unsure: false
-        let table: table(branches: branches)
-        unsure -> return Going.unsure
-        table.subjects.count = 0 -> return Going.on
-        state taken: Array<Wants>()
-        for at in 0..<table.rows.count { !table.guarded.read(at: at) -> taken.append(value: table.rows.read(at: at)) }
-        state any: Wants()
-        for subject in table.subjects { any.cells.append(value: -1) }
-        let left: finds(row: any, after: taken, types: table.types)
-        unsure -> return Going.unsure
-        !left -> return Going.leaves
-        missing: leftOver(table: table, taken: taken)
-        return Going.on
+        return table(branches: branches)
+    }
+
+    // The rows that take all they ask for: no other test guards them.
+    function taken {
+        let by: Table
+        state rows: Array<Wants>()
+        for at in 0..<by.rows.count { !by.guarded.read(at: at) -> rows.append(value: by.rows.read(at: at)) }
+        return rows
     }
 
     // The cases no branch takes: '.yellow', or of several names 'a = .on & b = .off'.

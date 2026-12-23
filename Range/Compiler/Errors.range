@@ -978,8 +978,7 @@ construct Errors {
             !leaves -> first: -1
             line: next(of: line)
         }
-        state missing: ""
-        first >= 0 -> coverage.covered(from: first, breaking: false, missing: $missing)
+        let missing: { first >= 0 -> coverage.missing(from: first, breaking: false);  "" }
         let what: { missing = "" -> "its end can be reached without returning";  "returns nothing for \(missing)" }
         say(at: seenAt(declaration: function_), message: "'\(name(of: function_))' returns \(type), and \(what)")
     }

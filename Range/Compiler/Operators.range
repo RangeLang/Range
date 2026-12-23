@@ -199,7 +199,10 @@ extension Plan {
             return
         }
         // `each = T` in a function whose T is one type in each call.
-        let filled: { graph.isOneOf(name: meaning(of: form)) -> kindAsWritten(thing: form);  -1 }
+        // What it means is asked first: a call on `graph` has it as it is
+        // before what the call is given is worked out, all of it copied.
+        let meant: meaning(of: form)
+        let filled: { graph.isOneOf(name: meant) -> kindAsWritten(thing: form);  -1 }
         let type: { isSettled(kind: filled) -> kinds.read(at: filled).of;  typeNamed(type: form) }
         // What is held says no Vector<2> from a Vector<3>.
         isSettled(kind: filled) & kinds.read(at: { filled >= 0 -> filled;  0 }).given.count > 0 -> { refuse(at: form, what: "'\(text(of: form))' of one that takes values");  return }

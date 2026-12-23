@@ -257,8 +257,7 @@ extension Plan {
         let makes: take(count: 1)
         let mark: top
         state changes: false
-        for type in 0..<graph.things.count {
-            !graph.ledBy(thing: type, word: .construct) & !graph.ledBy(thing: type, word: .enum) -> continue
+        for type in types {
             !applies(declaration: type, name: name) | held(holder: type, fact: .takes) >= 0 -> continue
             // `@fruit construct #name` in a macro is what others are made of.
             graph.quoted(thing: type) & !graph.isGivenBy(thing: type) -> continue
