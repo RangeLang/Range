@@ -114,6 +114,16 @@ Decided by George on 2026-12-23, being built:
   from it: such an entry keeps its plain name in the text for the GPU.
 - Range's machine code comes in and becomes the only one, without an option a
   user sees; then C's typing, code and evaluation go.
+- A macro makes code of code. The members stand where several can, and
+  `#graph { … }` is a value, so that a list of such does too:
+
+      derived total: [#Construct.members].sum()
+      return #Construct.name(#Construct.members.map { member in #graph { #member: #member + other.#member } })
+
+  A text is never code: it is spliced only where a text stands, and refused
+  elsewhere. Seven macros of the language and of View are to be turned over
+  first. Proposed by Claude: a name made up of a text stays, `derived #name`,
+  where it is one word.
 - Macros resolve as Datalog does. Built for what a macro asks of the
   declaration it is applied to; what it asks of another, `of.members`, is
   answered with what is there when its turn comes.
