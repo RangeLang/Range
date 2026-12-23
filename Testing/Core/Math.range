@@ -1,0 +1,41 @@
+// What Math does with whole numbers and with floats (Range/Core/Math.range).
+
+@test
+function clampHoldsTheEnds {
+    @expect Math.clamp(12, low: 0, high: 10) = 10
+    @expect Math.clamp(-3, low: 0, high: 10) = 0
+}
+
+@test
+function clampLeavesWhatFits {
+    @expect Math.clamp(0, low: 0, high: 10) = 0
+    @expect Math.clamp(7, low: 0, high: 10) = 7
+    @expect Math.clamp(0.25, low: 0.0, high: 1.0) = 0.25
+}
+
+@test
+function absoluteTakesTheSignAway {
+    @expect Math.absolute(-4) = 4
+    @expect Math.absolute(4) = 4
+    @expect Math.absolute(0) = 0
+    @expect Math.absolute(-1.5) = 1.5
+}
+
+@test
+function smallerAndLargerPickOne {
+    @expect Math.smaller(3, 8) = 3
+    @expect Math.larger(3, 8) = 8
+    @expect Math.smaller(5, 5) = Math.larger(5, 5)
+}
+
+@test
+function oneIsSmallerWhicheverComesFirst {
+    for n in -2..<3 { @expect Math.smaller(n, 0) = Math.smaller(0, n) }
+}
+
+@test
+function saturateHoldsBetweenZeroAndOne {
+    @expect Math.saturate(-0.5) = 0.0
+    @expect Math.saturate(0.5) = 0.5
+    @expect Math.saturate(3.0) = 1.0
+}

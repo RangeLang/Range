@@ -1,0 +1,74 @@
+// What a list does (Range/Language/Macros/Collection.range). Each test has
+// `fruits` as it is written here, whatever another did with its own.
+construct ArrayTests {
+    state fruits: ["apple", "pear", "fig"]
+
+    @test function countsWhatItHolds {
+        @expect fruits.count = 3
+        @expect !fruits.isEmpty()
+        @expect Array<Int>().isEmpty()
+    }
+
+    @test function appendsAtTheEnd {
+        fruits.append("plum")
+        @expect fruits.count = 4
+        @expect fruits.read(at: 3) = "plum"
+    }
+
+    @test function removesAndMovesTheRestDown {
+        @expect fruits.remove(at: 0) = "apple"
+        @expect fruits = ["pear", "fig"]
+    }
+
+    @test function writesInPlace {
+        fruits.write(at: 1, value: "plum")
+        @expect fruits = ["apple", "plum", "fig"]
+    }
+
+    @test function aCopyIsItsOwn {
+        let before: fruits
+        fruits.append("plum")
+        @expect before.count = 3
+    }
+
+    @test function sameMeansSameOrder {
+        @expect [1, 2, 3] = [1, 2, 3]
+        @expect [1, 2, 3] != [3, 2, 1]
+        @expect [1, 2] != [1, 2, 3]
+    }
+
+    @test function slices {
+        @expect fruits.slice(at: 1..<3) = ["pear", "fig"]
+        @expect fruits.slice(at: 1..<1).isEmpty()
+    }
+
+    @test function findsTheFirst {
+        @expect fruits.first() = .present("apple")
+        @expect fruits.first { fruit in fruit.count = 3 } = .present("fig")
+        @expect fruits.first { fruit in fruit = "plum" } = .absent
+        @expect Array<Int>().first() = .absent
+    }
+
+    @test function knowsWhetherItContains {
+        @expect fruits.contains { fruit in fruit = "pear" }
+        @expect !fruits.contains { fruit in fruit = "plum" }
+    }
+
+    @test function filters {
+        @expect [1, 2, 3, 4].filter { n in n % 2 = 0 } = [2, 4]
+    }
+
+    @test function maps {
+        @expect fruits.map { fruit in fruit.count } = [5, 4, 3]
+    }
+
+    @test function reducesInOrder {
+        @expect fruits.reduce(initial: "") { all, fruit in all + fruit } = "applepearfig"
+    }
+
+    @test function isWalkedOverInOrder {
+        state seen: ""
+        for fruit in fruits { seen: seen + fruit + " " }
+        @expect seen = "apple pear fig "
+    }
+}

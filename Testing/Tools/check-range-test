@@ -1,0 +1,140 @@
+#!/usr/bin/env bash
+# `range test`: what our own tests in Range say, Testing/Core, and then what
+# it says of tests that fail, that never end, and that cannot be run, whose
+# output is compared. With a path, that `range` is asked instead of one built
+# here.
+set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd -P)"
+export LC_ALL=C
+work="$(mktemp -d "${TMPDIR:-/tmp}/range-test.XXXXXX")"
+work="$(cd "$work" && pwd -P)"
+trap 'rm -rf "$work"' EXIT
+fail() { echo "range test: $*" >&2; exit 1; }
+range="${1:-$work/range}"
+[[ $# -gt 0 ]] || "$REPO_ROOT/Range/Compiler/Tools/build-range" "$range" > /dev/null
+[[ "$range" == /* ]] || range="$PWD/$range"
+
+"$range" test "$REPO_ROOT/Testing/Core" || fail "Testing/Core does not hold"
+
+cd "$work"
+cases=0
+# expect STATUS NAME WORDS...: `range test WORDS` in $work ends with STATUS
+# and says what is on standard input, but for how long it took.
+expect() {
+    local wanted="$1" name="$2" status=0; shift 2
+    "$range" test "$@" > said 2>&1 || status=$?
+    sed -E 's/, [0-9]+\.[0-9]+ s$/, 0 s/' said > "$name.said"
+    diff - "$name.said" >&2 || fail "$name says something else (> is what it says now)"
+    [[ $status = "$wanted" ]] || fail "$name ended with $status, not $wanted"
+    cases=$((cases + 1))
+}
+
+cat > Cart.range <<'END'
+construct Cart {
+    state items: Array<String>()
+    function add { let _ name: String;  items.append(name) }
+}
+function holds { let _ cart: Cart;  let count: Int;  @expect cart.items.count = count }
+
+construct CartTests {
+    state cart: Cart(items: ["apple"])
+    @test function adds { cart.add("fig");  @expect cart.items.count = 2 }
+    @test function isFreshForEach { holds(cart, count: 1);  holds(cart, count: 3) }
+    @test function saysWhatItHolds {
+        @expect cart = Cart(items: Array<String>())
+        @expect cart.items.first() = .absent
+        @expect cart.items.contains { item in item = "fig" }
+        for n in 0..<4 { @expect n < 2 }
+        print("cart")
+    }
+    @test function goesWrong { @expect cart.items.read(at: 3) = "fig";  @expect 1 = 2 }
+}
+@main { print("\(Cart(items: ["apple"]).items.count) in the cart") }
+END
+expect 1 cart Cart.range <<'END'
+fails CartTests.isFreshForEach
+    Cart.range:5:62: cart.items.count = count
+        left:  1
+        right: 3
+fails CartTests.saysWhatItHolds
+    Cart.range:12:17: cart = Cart(items: Array<String>())
+        left:  Cart(items: ["apple"])
+        right: Cart(items: [])
+    Cart.range:13:17: cart.items.first() = .absent
+        left:  .present("apple")
+        right: .absent
+    Cart.range:14:17: cart.items.contains { item in item = "fig" }
+    Cart.range:15:34: n < 2, 2 times
+        left:  2
+        right: 2
+    it says: cart
+fails CartTests.goesWrong
+    Cart.range:18:55: no element at 3: count is 1
+4 tests, 3 failed
+END
+expect 0 one adds <<<'1 test holds, 0 s'
+expect 0 one CartTests.adds <<<'1 test holds, 0 s'
+expect 1 none nobody <<<"there is no file and no folder 'nobody' here, and no test or construct with tests is called so"
+# The program has none of it, and is made and run all the same.
+"$range" build Cart.range
+[[ "$(./Cart)" = "1 in the cart" ]] || fail "the program with tests in it says $(./Cart)"
+
+# Each ends as one test that fails, and those after it still run.
+mkdir Ends
+cat > Ends/Ends.range <<'END'
+@test function neverEnds { state n: 0;  true { n: n + 1 } }
+@test function callsItself { @expect down(1) = 0 }
+function down { let _ n: Int;  return down(n + 1) + 1 }
+@test function makesTooMuch { state text: "0123456789";  true { text: text + text } }
+@test function stops { diagnostic("too small") }
+@test function asksTheSystem { @expect process() = 1 }
+@extern(symbol: "getpid") function process { return Int<bits: 32> }
+@test function holds { @expect 1 = 1 }
+END
+expect 1 ends Ends <<'END'
+fails neverEnds
+    Ends/Ends.range:1:46: it does not end: stopped after 20,000,000 steps
+fails callsItself
+    Ends/Ends.range:3:43: calls go too deep: 666666 are open
+fails makesTooMuch
+    Ends/Ends.range:4:76: it makes a text of more than 250 MB
+fails stops
+    Ends/Ends.range:5:24: too small
+not run asksTheSystem
+    Ends/Ends.range:6:47: this asks the system, by 'process', which tests cannot do yet
+6 tests, 4 failed, 1 not run
+END
+
+# What is wrong in a test is said here, and building the program says only
+# what is wrong with that.
+mkdir Wrong
+cat > Wrong/Wrong.range <<'END'
+construct Needs { let cart: Int;  @test function a { @expect cart = 1 } }
+@test function takes { let n: Int }
+@test function compares { @expect "a" = 1;  @expect 1 + 1 }
+END
+expect 65 wrong Wrong <<'END'
+Wrong/Wrong.range:3:39: error[type]: operator '=' requires matching types; found String and Int<bits: 64, signed: true>
+Wrong/Wrong.range:1:41: the test 'a' runs on a Needs, and nothing gives that its 'cart': write a value there
+Wrong/Wrong.range:2:24: a test is given nothing, so 'n' needs a value
+Wrong/Wrong.range:3:55: error[type]: '@expect' is about a Bool, as a = b is; found Int<bits: 64, signed: true>
+END
+echo '@main { print("made") }' >> Wrong/Wrong.range
+"$range" run Wrong/Wrong.range > said 2>&1 || true
+[[ "$(cat said)" = "made" ]] || fail "a program whose tests are wrong says $(cat said)"
+
+# refused CODE WORDS: building CODE is refused, with these words.
+refused() {
+    echo "$1" > Refused.range
+    ! "$range" build Refused.range > said 2>&1 || fail "accepted: $1"
+    grep -qF -- "$2" said || fail "$1 is refused with $(cat said)"
+    cases=$((cases + 1))
+}
+refused 'function check { @expect 1 = 2 };  @main { check() }' "'@expect' is for tests, and @main comes to it through 'check'"
+refused '@main { @expect 1 = 2 }' "'@expect' is for tests, and @main comes to it"
+refused '@test function a { @expect 1 = 1 };  @main { a() }' "'a' is a test, which only range test runs"
+refused '@main { @expect(1 = 2) }' "leave a space: '@expect (…)'"
+refused '@main { @expect let n: 1 }' "no macro 'expect' targets Let"
+refused 'macro loud: Expression {};  @main { @loud 1 = 1 }' "a macro for an expression cannot be written in a program yet"
+echo "range test: Testing/Core holds, and $cases cases say what they should"

@@ -1,0 +1,61 @@
+// What a text does (Range/Language/Types/String.range and UTF8.range).
+
+@test
+function textsJoin {
+    @expect "ran" + "ge" = "range"
+    @expect "" + "range" = "range"
+}
+
+@test
+function aTextCountsBytes {
+    @expect "range".count = 5
+    @expect "é".count = 2
+    @expect "".count = 0
+}
+
+@test
+function aValueIsWrittenInAText {
+    let n: 3
+    @expect "\(n) of \(n + 1)" = "3 of 4"
+    @expect "\(true)" = "true"
+}
+
+@test
+function sliceCutsBetweenLetters {
+    @expect "range".slice(at: 1..<3) = .present("an")
+    @expect "range".slice(at: 2..<2) = .present("")
+}
+
+@test
+function sliceNeverCutsALetter {
+    @expect "é".slice(at: 0..<1) = .absent
+    @expect "é".slice(at: 0..<2) = .present("é")
+}
+
+@test
+function slicePastTheEndIsAbsent {
+    @expect "range".slice(at: 0..<6) = .absent
+}
+
+@test
+function wordsStandBetweenSpaces {
+    @expect "one  two\tthree".words = ["one", "two", "three"]
+    @expect "   ".words.isEmpty()
+}
+
+@test
+function linesEndAtEachBreak {
+    @expect "one\ntwo".lines = ["one", "two"]
+    @expect "one\n\ntwo\n".lines = ["one", "", "two"]
+}
+
+@test
+function scalarsAreLetters {
+    @expect "aé€".scalars = [97, 233, 8364]
+}
+
+@test
+function bytesDecodeToTheirText {
+    @expect UTF8.decode(bytes: [Byte(195), Byte(169)]) = .present("é")
+    @expect UTF8.decode(bytes: [Byte(195)]) = .absent
+}
