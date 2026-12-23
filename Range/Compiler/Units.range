@@ -221,8 +221,8 @@ extension Graph {
         return unitsOf.read(at: source)
     }
 
-    // Whether what stands at the top of a source is known where `name` is
-    // written; so is all that stands in something.
+    // Whether what stands at the top of a source, or is added to another
+    // unit's type there, is known where `name` is written; so is all else.
     function isSeen {
         let declaration: Int
         let name: Int
@@ -230,7 +230,10 @@ extension Graph {
         units.count < 3 -> return true
         let whole: holders.read(at: declaration)
         whole < 0 -> return true
-        holders.read(at: whole) >= 0 -> return true
+        holders.read(at: whole) >= 0 -> {
+            guests.count = 0 | !guests.contains { one in one = whole } -> return true
+            return nearness(unit: unitOver(line: whole), source: occurrence(of: name).source) > 0
+        }
         return nearness(unit: unitAt(source: occurrence(of: whole).source), source: occurrence(of: name).source) > 0
     }
 
@@ -280,6 +283,140 @@ extension Graph {
         }
         spelled < homes.count -> { homes.read(at: spelled) = unit -> return tops.read(at: spelled) }
         return -1
+    }
+
+    // ---- the members that extensions add
+
+    // The spelling of what `name` means as a member of `type`: of several
+    // units' that of the nearest.
+    function member {
+        let type: Int
+        let name: Int
+        return member(type: type, spelled: spells(of: name), from: name)
+    }
+
+    // The same of `spelled`, as it is meant at `from`. A function is one that
+    // takes what the call there gives.
+    function member {
+        let type: Int
+        let spelled: Int
+        let from: Int
+        !isAdded(spelled: spelled) | type < 0 | from < 0 -> return spelled
+        let source: occurrence(of: from).source
+        let call: callOf(thing: from)
+        let plain: within(declaration: type, spelled: spelled)
+        state best: { plain < 0 -> 0;  nearness(unit: unitOver(line: plain), source: source) }
+        state found: spelled
+        state own: addedAt.read(at: spelled)
+        own >= 0 {
+            let one: owns.read(at: own)
+            own: one.next
+            let near: nearness(unit: one.unit, source: source)
+            near <= best -> continue
+            let line: within(declaration: type, spelled: one.spells)
+            line < 0 | ledBy(thing: line, word: .function) != (call >= 0) -> continue
+            call >= 0 -> { !takesCall(function_: line, call: call) -> continue }
+            best: near
+            found: one.spells
+        }
+        return found
+    }
+
+    function isAdded { let spelled: Int;  return spelled >= 0 & spelled < addedAt.count & { spelled < addedAt.count -> addedAt.read(at: spelled);  -1 } >= 0 }
+
+    // The unit of the source whose line holds `line`, wherever it is written.
+    function unitOver {
+        let line: Int
+        state whole: line
+        holders.read(at: whole) >= 0 { whole: holders.read(at: whole) }
+        return unitAt(source: occurrence(of: whole).source)
+    }
+
+    // Gives what extensions add to types of other units a spelling of its own
+    // where the type has a member of that name.
+    function shares {
+        guests: Array<Int>()
+        for extension_ in extensions { share(extension_: extension_) }
+        moved -> pairUp(landed: 0)
+    }
+
+    // The same of one more extension, which others may add to now too.
+    function share {
+        let extension_: Int
+        units.count = 0 -> return
+        let type: top(name: held(holder: extension_, fact: .of))
+        !ledBy(thing: type, word: .construct) & !ledBy(thing: type, word: .enum) -> return
+        let guest: unitOver(line: extension_) != unitOver(line: type)
+        guest -> guests.append(extension_)
+        state line: held(holder: extension_, fact: .line)
+        line >= 0 {
+            guest -> shareGuest(line: line, type: type)
+            !guest -> share(line: line, type: type)
+            line: nexts.read(at: line)
+        }
+    }
+
+    // The same of one more line of `type`, whose name guests may have.
+    function share {
+        let line: Int
+        let type: Int
+        let spelled: gives.read(at: line)
+        spelled < 0 | spelled >= byGuests.count -> return
+        !byGuests.read(at: spelled) -> return
+        for guest in guests {
+            top(name: held(holder: guest, fact: .of)) != type -> continue
+            state own: firstGiving(holder: guest, spelled: spelled)
+            own >= 0 {
+                let next: nextGiving(thing: own)
+                shareGuest(line: own, type: type)
+                own: next
+            }
+        }
+    }
+
+    // A line of a guest: its name is its own where the type's unit has one of
+    // it, or a library that is read before.
+    function shareGuest {
+        let line: Int
+        let type: Int
+        let spelled: gives.read(at: line)
+        spelled < 0 | isOwn(spelled: spelled) | word(of: line) != .function & word(of: line) != .derived -> return
+        !word(of: givenBy(thing: line)).isName() -> return
+        byGuests.count <= spelled { byGuests.append(false) }
+        byGuests.write(at: spelled, value: true)
+        let unit: unitOver(line: line)
+        let home: unitOver(line: type)
+        state others: firstGiving(holder: type, spelled: spelled) >= 0
+        state at: extending(declaration: type)
+        !others & at >= 0 {
+            let extension_: extensions.read(at: at)
+            let its: unitOver(line: extension_)
+            its != unit & (its = home | unit = 1 | its != 1 & its < unit) -> others: firstGiving(holder: extension_, spelled: spelled) >= 0
+            at: extendedNext.read(at: at)
+        }
+        others -> { gives.write(at: line, value: added(spelled: spelled, unit: unit));  moved: true }
+    }
+
+    // The spelling of its own that `unit` gives a member it adds.
+    function added {
+        let spelled: Int
+        let unit: Int
+        addedAt.count < index.spellings.count { addedAt.append(-1) }
+        state at: addedAt.read(at: spelled)
+        at >= 0 {
+            let one: owns.read(at: at)
+            one.unit = unit -> return one.spells
+            at: one.next
+        }
+        let spells: index.spelling(text: "\(index.spellings.read(at: spelled))'\(units.read(at: unit).name)")
+        spellings()
+        homesGrow()
+        ownAt.count < index.spellings.count { ownAt.append(-1) }
+        owns.append(Own(spells: spells, plain: spelled, unit: unit, ofMacro: false, next: addedAt.read(at: spelled)))
+        addedAt.write(at: spelled, value: owns.count - 1)
+        // What stands at the top of a source may have it already.
+        ownAt.read(at: spells) = -1 -> ownAt.write(at: spells, value: -1 - owns.count)
+        return spells
     }
 
     // ---- what is written of it
@@ -414,7 +551,7 @@ extension Graph {
             }
         }
         for name in imported { takesOf(space: top(name: name)) -> several: true }
-        !several -> return
+        !several -> { shares();  return }
         for whole in wholes {
             let unit: unitAt(source: occurrence(of: whole).source)
             state line: firsts.read(at: whole)
@@ -428,6 +565,7 @@ extension Graph {
             }
         }
         indexAgain()
+        shares()
     }
 
     // `import Math` lends a source the functions Math holds. One of another

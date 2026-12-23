@@ -317,6 +317,13 @@ extension Errors {
                 return
             }
         }
+        // What only a program adds to a type, in a library.
+        found_ >= 0 -> {
+            graph.isWritten(thing: name) & !graph.isSeen(declaration: found_, name: name) -> {
+                say(at: dot, message: "\(typeText(reach: graph.follow(thing: of))) has no \({ called -> "function";  "member" }) '\(text(of: name))'")
+                return
+            }
+        }
         // `box.act(3)` calls a closure that act holds, and no other value.
         let taken_: { found_ >= 0 -> fact(of: found_) = .takes;  false }
         let runs: called & meant.holdsValue() & !statesType(value: of) & !holdsClosure(line: found_)

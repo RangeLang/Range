@@ -2,3 +2,5 @@
 import View
 function panel { return Button(id: 1) }
 function centered { return Alignment.center }
+extension Array { function isEmpty { return count > 2 };  function panels { return 5 } }
+function emptyInPanels { let of: Array<Int>;  return of.isEmpty() }

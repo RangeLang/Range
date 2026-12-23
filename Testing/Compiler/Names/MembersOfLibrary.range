@@ -1,0 +1,8 @@
+// exits 42
+// A library's go before the language's in what imports it.
+import Panels
+@main {
+    let a: [1, 2, 3]
+    emptyInPanels(of: a) & a.isEmpty() & ![1].isEmpty() -> return 37 + a.panels()
+    return 1
+}

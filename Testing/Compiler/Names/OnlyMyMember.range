@@ -1,0 +1,4 @@
+// says has no function 'onlyMine'
+import Drips
+extension Array { function onlyMine { return 1 } }
+@main { return drip(of: [1]) }

@@ -1,0 +1,2 @@
+// A library that says a member only a program adds.
+function drip { let of: Array<Int>;  return of.onlyMine() }

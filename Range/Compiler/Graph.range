@@ -127,6 +127,13 @@ construct Graph {
     state macroHomes: Array<Int>()
     state owns: Array<Own>()
     state ownAt: Array<Int>()
+    // The same of what an extension adds to a type of another unit that has a
+    // member of that name: by the name's spelling the first of `owns` that is
+    // such a member's. And the extensions that add to another unit's type.
+    state addedAt: Array<Int>()
+    state guests: Array<Int>()
+    // Whether one of those gives a spelling, by the spelling.
+    state byGuests: Array<Bool>()
     // Whether a line gives another spelling than when it was paired.
     state moved: false
     // The case a word means on its own, by the spelling: -1 for none, -2

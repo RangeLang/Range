@@ -234,8 +234,10 @@ construct NodeWriter {
         let spelled: graph.spells(of: at)
         graph.isOwn(spelled: spelled) -> return graph.calledInC(spelled: spelled)
         spelled < 0 | spelled >= graph.ownAt.count -> return text(at: at)
-        graph.ownAt.read(at: spelled) = -1 -> return text(at: at)
+        graph.ownAt.read(at: spelled) = -1 & !graph.isAdded(spelled: spelled) -> return text(at: at)
         let means: graph.means(thing: at)
+        // A member that is not found is none of what stands at the top.
+        means < 0 & thing(at: at).fact = .name & word(at: thing(at: at).holder) = .dot -> return text(at: at)
         means < 0 -> return graph.calledInC(spelled: graph.seen(name: at))
         !graph.isOwn(spelled: graph.gives.read(at: means)) -> return text(at: at)
         return graph.calledInC(spelled: graph.gives.read(at: means))
@@ -575,7 +577,7 @@ construct NodeWriter {
             base >= 0 -> left: expression(at: base)
             base < 0 & landed -> left: enumAsked(case_: at)
             let kind: { left = 0 -> "case"; "memberAccess" }
-            let result: node(kind: kind, at: at, name: text(at: name))
+            let result: node(kind: kind, at: at, name: meant(at: name))
             base >= 0 & one.fact = .of -> found(node: left, name: base, call: one.holder)
             left != 0 -> link(node: result, slot: "a", child: left)
             fills(node: result, at: at)

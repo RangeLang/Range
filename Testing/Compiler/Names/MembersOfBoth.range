@@ -1,0 +1,8 @@
+// exits 42
+import Panels
+extension Array { function isEmpty { return false } }
+@main {
+    let a: [1, 2, 3]
+    emptyInPanels(of: a) & !a.isEmpty() -> return 42
+    return 1
+}

@@ -256,7 +256,7 @@ extension Plan {
         left >= 0 & filled < 0 & typeNamed(type: left) < 0 -> return asked(call: call, left: left, name: name, into: into)
         // `Holds.fromFile(at: path)`, where the call says what Holds is.
         let meant: {
-            filled >= 0 -> graph.chosen(first: calledOf(declaration: kinds.read(at: filled).of, spelled: spells(of: name)), call: call)
+            filled >= 0 -> graph.chosen(first: calledOf(declaration: kinds.read(at: filled).of, spelled: graph.member(type: kinds.read(at: filled).of, name: name)), call: call)
             -> meaning(of: name)
         }
         graph.ledBy(thing: meant, word: .construct) | graph.ledBy(thing: meant, word: .enum) ->
@@ -418,7 +418,7 @@ extension Plan {
         let is_: kindAsWritten(thing: left)
         !isSettled(kind: is_) -> return false
         let type: kinds.read(at: is_).of
-        return keepsIn(function_: graph.functionFor(declaration: type, spelled: spells(of: name), call: call), type: type)
+        return keepsIn(function_: graph.functionFor(declaration: type, spelled: graph.member(type: type, name: name), call: call), type: type)
     }
 
     // The function `name` that what is at `place` has for `call`, or -1.
@@ -428,7 +428,7 @@ extension Plan {
         let call: Int
         let is_: kindOf(place: place)
         !isSettled(kind: is_) -> return -1
-        return graph.functionFor(declaration: kinds.read(at: is_).of, spelled: spells(of: name), call: call)
+        return graph.functionFor(declaration: kinds.read(at: is_).of, spelled: graph.member(type: kinds.read(at: is_).of, name: name), call: call)
     }
 
     // ---- what a type does
@@ -449,7 +449,7 @@ extension Plan {
             runs(function_: shared, does: Does.asks, owner: owner, given: lines_, first: first, makes: makes, thing: call)
             return
         }
-        let line: calledOf(declaration: kinds.read(at: is_).of, spelled: spells(of: name))
+        let line: calledOf(declaration: kinds.read(at: is_).of, spelled: graph.member(type: kinds.read(at: is_).of, name: name))
         !graph.ledBy(thing: line, word: .function) -> { refuse(at: name, what: "calling '\(text(of: name))' of this value");  return }
         let function_: graph.chosen(first: line, call: call)
         function_ < 0 -> { refuse(at: name, what: "'\(text(of: name))', of which several take this");  return }
@@ -530,12 +530,12 @@ extension Plan {
         }
         let declaration: kinds.read(at: is_).of
         graph.describes(type: declaration) -> {
-            reflects(of: of, line: lineOf(declaration: declaration, spelled: spells(of: name)), name: name, makes: makes)
+            reflects(of: of, line: lineOf(declaration: declaration, spelled: graph.member(type: declaration, name: name)), name: name, makes: makes)
             return
         }
-        let place: fieldOf(declaration: declaration, spelled: spells(of: name))
+        let place: fieldOf(declaration: declaration, spelled: graph.member(type: declaration, name: name))
         place >= 0 & !shape(of: declaration).whole -> { step(does: Does.member, a: of, b: top, makes: makes, thing: name, to: place);  return }
-        let line: lineOf(declaration: declaration, spelled: spells(of: name))
+        let line: lineOf(declaration: declaration, spelled: graph.member(type: declaration, name: name))
         graph.ledBy(thing: line, word: .derived) -> {
             let to: want(function_: line, given: Array<Int>(), of: declaration, on: is_)
             step(does: Does.asks, a: of, b: top, makes: makes, thing: name, kind: kindOfField(of: is_, name: name), to: to)
@@ -595,7 +595,7 @@ extension Plan {
         let name: Int
         let is_: kindOf(place: of)
         let declaration: { isSettled(kind: is_) -> kinds.read(at: is_).of;  -1 }
-        let place: { declaration >= 0 -> fieldOf(declaration: declaration, spelled: spells(of: name));  -1 }
+        let place: { declaration >= 0 -> fieldOf(declaration: declaration, spelled: graph.member(type: declaration, name: name));  -1 }
         let whole: { declaration >= 0 -> shape(of: declaration).whole;  false }
         place < 0 | whole -> {
             refuse(at: name, what: { does = .narrows -> "a binding to this";  "writing '\(text(of: name))' of this value" })

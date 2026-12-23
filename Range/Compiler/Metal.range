@@ -318,7 +318,7 @@ construct Metal {
         let on: { left >= 0 -> kind(of: left);  -1 }
         !plan.isSettled(kind: on) -> return refuse(at: of, what: "GPU code reads members; '\(text(of: name))' is not one")
         let declaration: plan.kinds.read(at: on).of
-        let line: plan.lineOf(declaration: declaration, spelled: plan.spells(of: name))
+        let line: plan.lineOf(declaration: declaration, spelled: plan.graph.member(type: declaration, name: name))
         let computed: plan.graph.ledBy(thing: line, word: .derived)
         !computed & !plan.isField(line: line) -> return refuse(at: of, what: "GPU code reads members; '\(text(of: name))' is not one")
         computed & metalName(of: declaration) = "" ->
@@ -405,7 +405,7 @@ construct Metal {
         let on: { left >= 0 & filled < 0 & plan.typeNamed(type: left) < 0 -> kind(of: left);  -1 }
         let from: { on >= 0 -> on;  filled }
         let meant: {
-            from >= 0 -> plan.graph.functionFor(declaration: plan.kinds.read(at: from).of, spelled: plan.spells(of: name), call: of)
+            from >= 0 -> plan.graph.functionFor(declaration: plan.kinds.read(at: from).of, spelled: plan.graph.member(type: plan.kinds.read(at: from).of, name: name), call: of)
             -> plan.meaning(of: name)
         }
         plan.graph.ledBy(thing: meant, word: .construct) -> return make(kind: kind(of: of), call: of, at: of)

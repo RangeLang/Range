@@ -264,7 +264,7 @@ extension Plan {
         calls & dot < 0 -> return is_
         let declaration: kinds.read(at: is_).of
         dot >= 0 -> {
-            let line: lineOf(declaration: declaration, spelled: spells(of: held(holder: dot, fact: .name)))
+            let line: lineOf(declaration: declaration, spelled: graph.member(type: declaration, name: held(holder: dot, fact: .name)))
             line < 0 -> return -1
             return kindOfLine(line: { calls -> graph.chosen(first: line, call: thing);  line }, of: is_)
         }
@@ -608,12 +608,12 @@ extension Plan {
         let it: kinds.read(at: of)
         let made: graph.ledBy(thing: it.of, word: .construct)
         !made & !graph.ledBy(thing: it.of, word: .enum) -> return kindAsWritten(thing: name)
-        let place: { made & it.size < 0 -> fieldOf(declaration: it.of, spelled: spells(of: name));  -1 }
+        let place: { made & it.size < 0 -> fieldOf(declaration: it.of, spelled: graph.member(type: it.of, name: name));  -1 }
         place >= 0 -> {
             let all: kindsOfFields(kind: of)
             return all.read(at: place)
         }
-        let line: lineOf(declaration: it.of, spelled: spells(of: name))
+        let line: lineOf(declaration: it.of, spelled: graph.member(type: it.of, name: name))
         line < 0 -> return -1
         return kindOfLine(line: line, of: of)
     }

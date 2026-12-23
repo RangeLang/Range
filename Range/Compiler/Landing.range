@@ -1087,16 +1087,17 @@ construct Lander {
                 let all: heldBy(thing: line)
                 for inner in all {
                     enum_ -> refuseStored(line: inner, application: application)
-                    graph.facts.read(at: inner) = .line -> append(holder: target, thing: inner)
+                    graph.facts.read(at: inner) = .line -> { append(holder: target, thing: inner);  graph.share(line: inner, type: target) }
                 }
                 for inner in all { graph.facts.read(at: inner) = .applies -> join(application: inner, declaration: target, by: application) }
             }
             word = .extension & !(own & type) -> {
                 append(holder: whole, thing: line)
                 graph.extend(line: line)
+                graph.share(extension_: line)
                 join(extension_: line, by: application)
             }
-            word != .extension & type & word != .openBrace -> append(holder: target, thing: line)
+            word != .extension & type & word != .openBrace -> { append(holder: target, thing: line);  graph.share(line: line, type: target) }
             word != .extension & !(type & word != .openBrace) -> {
                 append(holder: whole, thing: line)
                 graph.settle(line: line, whole: whole)

@@ -877,7 +877,7 @@ extension Graph {
         let type: Int
         let meant: named(thing: of)
         meant >= 0 | type < 0 -> return meant
-        return within(declaration: type, spelled: spells(of: of))
+        return within(declaration: type, spelled: member(type: type, name: of))
     }
 
     // Whether `line` is one of a type's, and not of a function's run.
@@ -1179,7 +1179,7 @@ extension Graph {
         let type: Int
         let run: called(call: call)
         run >= 0 | type < 0 -> return run
-        let first: within(declaration: type, spelled: spells(of: held(holder: call, fact: .of)))
+        let first: within(declaration: type, spelled: member(type: type, name: held(holder: call, fact: .of)))
         !ledBy(thing: first, word: .function) -> return -1
         return chosen(first: first, call: call)
     }
@@ -1241,9 +1241,8 @@ extension Graph {
         kind < 0 -> return all
         state types: Array<Int>()
         kinds(of: kind, into: $types)
-        let spelled: spells(of: held(holder: of, fact: .name))
         for one in types {
-            let first: within(declaration: one, spelled: spelled)
+            let first: within(declaration: one, spelled: member(type: one, name: held(holder: of, fact: .name)))
             !ledBy(thing: first, word: .function) -> return Array<Callee>()
             let its: chosen(first: first, call: call)
             its < 0 -> return Array<Callee>()

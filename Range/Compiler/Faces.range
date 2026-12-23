@@ -249,7 +249,7 @@ extension Graph {
             let case_: caseNamed(enum_: thing, spelled: spelled)
             case_ >= 0 -> return case_
         }
-        return memberNamed(declaration: thing, spelled: spelled)
+        return memberNamed(declaration: thing, spelled: member(type: thing, spelled: spelled, from: held(holder: dot, fact: .name)))
     }
 
     // The function called `spelled` that what stands before `dot` has, where
@@ -259,7 +259,8 @@ extension Graph {
         let spelled: Int
         let left: follow(thing: held(holder: dot, fact: .of))
         left < 0 -> return -1
-        let all: functionsOf(declaration: reaches.read(at: left).thing, spelled: spelled)
+        let type: reaches.read(at: left).thing
+        let all: functionsOf(declaration: type, spelled: member(type: type, spelled: spelled, from: held(holder: dot, fact: .name)))
         all.count = 0 -> return -1
         return all.read(at: 0)
     }

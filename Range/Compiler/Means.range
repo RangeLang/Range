@@ -111,6 +111,7 @@ extension Graph {
         moved -> {
             slots: Array<Int>()
             pairs: 0
+            for at in 0..<givers.count { givers.write(at: at, value: 0);  namesakes.write(at: at, value: 0) }
             for at in 0..<alike.count { alike.write(at: at, value: -1) }
         }
         moved: false
@@ -453,15 +454,17 @@ extension Graph {
                 let extended: top(name: of)
                 extended >= 0 -> {
                     gives.read(at: extended) = given -> return extended
-                    let member: memberNamed(declaration: extended, spelled: spelled)
+                    let its: member(type: extended, spelled: spelled, from: from)
+                    let member: memberNamed(declaration: extended, spelled: its)
                     let called: callOf(thing: from) >= 0
                     member < 0 | ledBy(thing: member, word: .function) != called -> { mayGive(declaration: extended, spelled: spelled, called: called) -> return -1 }
-                    let read: { !called & ledBy(thing: member, word: .function) -> valueNamed(declaration: extended, spelled: spelled);  -1 }
+                    let read: { !called & ledBy(thing: member, word: .function) -> valueNamed(declaration: extended, spelled: its);  -1 }
                     read >= 0 -> return read
                     member >= 0 -> return member
                 }
             }
-            let found: { declares -> memberNamed(declaration: holder, spelled: spelled);  among(holder: holder, spelled: spelled) }
+            let its: { declares -> member(type: holder, spelled: spelled, from: from);  spelled }
+            let found: { declares -> memberNamed(declaration: holder, spelled: its);  among(holder: holder, spelled: spelled) }
             declares & fact != .applies -> {
                 let called: callOf(thing: from) >= 0
                 found < 0 | ledBy(thing: found, word: .function) != called -> { mayGive(declaration: holder, spelled: spelled, called: called) -> return -1 }
@@ -469,7 +472,7 @@ extension Graph {
             // Read, `room` is the field, even where `function room` stands
             // before it: a call selects the function in means.
             declares & ledBy(thing: found, word: .function) -> {
-                let read: { callOf(thing: from) < 0 -> valueNamed(declaration: holder, spelled: spelled);  -1 }
+                let read: { callOf(thing: from) < 0 -> valueNamed(declaration: holder, spelled: its);  -1 }
                 read >= 0 -> return read
             }
             // A case is only named after a `.`: inside an enum that lists
@@ -745,7 +748,7 @@ extension Graph {
             // extensions hold.
             let of: { word(of: holder) = .extension -> held(holder: holder, fact: .of);  -1 }
             let type: { of >= 0 -> top(name: of);  holder }
-            let own: functionOf(type: type, spelled: spelled)
+            let own: functionOf(type: type, spelled: member(type: type, spelled: spelled, from: from))
             own >= 0 -> return own
             holder: holders.read(at: holder)
         }
