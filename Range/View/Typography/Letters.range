@@ -131,6 +131,6 @@ extension Typeface {
             for edge in glyph.edges { data.append(glyph.normalized(edge: edge)) }
             data.write(at: i, value: Vector<dimensions: 4>(x: Float<bits: 32>(start), y: Float<bits: 32>(data.count), z: 0.0, w: 0.0))
         }
-        return uploadEdges(to: device, message: selector(name: "newBufferWithBytes:length:options:"), edges: data, length: data.count * 16, options: 0)
+        return uploadEdges(to: device, message: selector(name: "newBufferWithBytes:length:options:"), edges: data, length: Int<bits: 64>(data.count * 16), options: 0)
     }
 }

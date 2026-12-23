@@ -212,7 +212,7 @@ extension NativeWindow {
         let flipped: ask(to: content, message: selector(name: "isFlipped")) != 0
         state frames: Array<Frame>()
         for index in 0..<3 {
-            let button: sendInteger(to: window, message: selector(name: "standardWindowButton:"), value: index)
+            let button: sendInteger(to: window, message: selector(name: "standardWindowButton:"), value: Int<bits: 64>(index))
             button.value = 0 | ask(to: button, message: selector(name: "isHiddenOrHasHiddenAncestor")) != 0 -> continue
             let local: askRect(to: button, message: selector(name: "bounds"))
             let rect: convertedRect(to: button, message: selector(name: "convertRect:toView:"), bounds: local, view: content)

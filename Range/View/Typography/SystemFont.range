@@ -35,7 +35,7 @@ construct SystemFont {
         let glyph: Int<bits: 16, signed: false>
         let font: Address
         state shape: GlyphOutline()
-        glyph = 0 | Int(glyph) >= askInteger(to: font, message: selector(name: "numberOfGlyphs")) -> return shape
+        glyph = 0 | Int<bits: 64>(glyph) >= askInteger(to: font, message: selector(name: "numberOfGlyphs")) -> return shape
         let path: tell(to: classNamed(name: "NSBezierPath"), message: "bezierPath")
         sendSize(to: path, message: selector(name: "moveToPoint:"), size: Extent(width: 0.0, height: 0.0))
         appendGlyph(to: path, message: selector(name: "appendBezierPathWithCGGlyph:inFont:"), glyph: glyph, font: font)
@@ -43,10 +43,10 @@ construct SystemFont {
         state start: Vector(x: 0.0, y: 0.0)
         state here: start
         let read: selector(name: "elementAtIndex:associatedPoints:")
-        let count: askInteger(to: path, message: selector(name: "elementCount"))
+        let count: Int(askInteger(to: path, message: selector(name: "elementCount")))
         for i in 0..<count {
             state controls: [zero, zero, zero]
-            let kind: pathElement(to: path, message: read, at: i, points: controls)
+            let kind: pathElement(to: path, message: read, at: Int<bits: 64>(i), points: controls)
             let a: em(point: controls.read(at: 0))
             kind = 0 -> { start: a; here: a }
             kind = 1 -> { shape.line(from: here, to: a); here: a }

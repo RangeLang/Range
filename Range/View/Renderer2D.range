@@ -477,11 +477,11 @@ construct Renderer2D {
         let nothing: Address(value: 0)
         let quads: {
             drawing.quads.isEmpty() -> nothing
-            sendQuads(to: device, message: selector(name: "newBufferWithBytes:length:options:"), quads: drawing.quads, length: drawing.quads.count * quadSize(), options: 0)
+            sendQuads(to: device, message: selector(name: "newBufferWithBytes:length:options:"), quads: drawing.quads, length: Int<bits: 64>(drawing.quads.count * quadSize()), options: 0)
         }
         // Metal requires a bound buffer even for a draw with zero masks.
         let masks: { drawing.cuts.isEmpty() -> [Cut()]; drawing.cuts }
-        let cuts: sendCuts(to: device, message: selector(name: "newBufferWithBytes:length:options:"), cuts: masks, length: masks.count * 40, options: 0)
+        let cuts: sendCuts(to: device, message: selector(name: "newBufferWithBytes:length:options:"), cuts: masks, length: Int<bits: 64>(masks.count * 40), options: 0)
         sendWithIntegers(to: encoder, message: selector(name: "setFragmentBuffer:offset:atIndex:"), object: cuts, first: 0, second: 0)
         let bind: selector(name: "setFragmentBuffer:offset:atIndex:")
         sendWithIntegers(to: encoder, message: bind, object: sheets.read(at: 0), first: 0, second: 2)
@@ -492,7 +492,7 @@ construct Renderer2D {
             let background: Quad(position: Position(x: 0.0, y: 0.0), size: surface.size,
                 color: Color(red: 0.11, green: 0.11, blue: 0.13))
             sendAddress(to: encoder, message: selector(name: "setRenderPipelineState:"), value: quadPipeline)
-            sendQuads(to: encoder, message: selector(name: "setVertexBytes:length:atIndex:"), quads: [background], length: quadSize(), options: 0)
+            sendQuads(to: encoder, message: selector(name: "setVertexBytes:length:atIndex:"), quads: [background], length: Int<bits: 64>(quadSize()), options: 0)
             sendDraw(to: encoder, message: selector(name: "drawPrimitives:vertexStart:vertexCount:instanceCount:baseInstance:"),
                 primitive: 4, start: 0, vertices: 4, instances: 1, first: 0)
         }
@@ -502,14 +502,14 @@ construct Renderer2D {
             let pipeline: { run.pipeline.value != 0 -> run.pipeline; quadPipeline }
             sendAddress(to: encoder, message: selector(name: "setRenderPipelineState:"), value: pipeline)
             !run.samples.isEmpty() -> {
-                let data: sendVectors(to: device, message: selector(name: "newBufferWithBytes:length:options:"), vectors: run.samples, length: run.samples.count * 8, index: 0)
+                let data: sendVectors(to: device, message: selector(name: "newBufferWithBytes:length:options:"), vectors: run.samples, length: Int<bits: 64>(run.samples.count * 8), index: 0)
                 sendWithIntegers(to: encoder, message: bind, object: data, first: 0, second: 1)
                 tell(to: data, message: "release")
             }
             sendWithIntegers(to: encoder, message: selector(name: "setVertexBuffer:offset:atIndex:"), object: quads, first: 0, second: 0)
             // Four corners as a triangle strip (4), once per quad.
             sendDraw(to: encoder, message: selector(name: "drawPrimitives:vertexStart:vertexCount:instanceCount:baseInstance:"), primitive: 4, start: 0, vertices: 4,
-                instances: run.count, first: run.first)
+                instances: Int<bits: 64>(run.count), first: Int<bits: 64>(run.first))
         }
         tell(to: encoder, message: "endEncoding")
         // The commands hold the buffers until they have run.

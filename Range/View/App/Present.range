@@ -122,11 +122,11 @@ construct Pane {
         !resized & image.sheets = renderer.sheets -> {
             let changed: drawing.damage(previous: image.previous, size: points)
             changed.right <= changed.left -> return true
-            let width: askInteger(to: image.texture, message: selector(name: "width"))
-            let height: askInteger(to: image.texture, message: selector(name: "height"))
+            let width: Int(askInteger(to: image.texture, message: selector(name: "width")))
+            let height: Int(askInteger(to: image.texture, message: selector(name: "height")))
             let area: changed.pixels(scale: scaleNow, width: width, height: height)
             area.width <= 0 | area.height <= 0 -> return true
-            area.width < width | area.height < height -> mask: area
+            area.width < Int<bits: 64>(width) | area.height < Int<bits: 64>(height) -> mask: area
         }
         let drawable: tell(to: layer, message: "nextDrawable")
         drawable.value = 0 -> return false

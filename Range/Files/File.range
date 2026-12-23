@@ -66,7 +66,7 @@ construct File<Holds: @document> {
 construct FileFacts {
     let kind: FileKind
     // In bytes.
-    let size: Int
+    let size: Int<bits: 64>
     // When what it holds last changed, in seconds since 1970 began.
     let changed: Float
     // The path names a link, and the rest is of what it leads to.

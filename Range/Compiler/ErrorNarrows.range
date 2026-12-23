@@ -187,7 +187,8 @@ extension Errors {
         let target: graph.isTarget(thing: type)
         target & own -> return -1
         target -> return type
-        own & word(of: type).isName() -> {
+        // The `bits` of Int<bits: 64> is Int's own.
+        own & word(of: type).isName() & !graph.labels(thing: type) -> {
             named(thing: type) < 0 & graph.spells(of: type) >= 0 -> { graph.top(name: type) < 0 -> return type }
         }
         state inner: graph.firsts.read(at: type)

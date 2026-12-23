@@ -10,7 +10,7 @@ macro integer: Construct {
   stored = .absent | bits = .absent | signed = .absent ->
       diagnostic("Construct must specify value, bits and signed")
   bits.value <= 0 -> diagnostic("Integer bits must be positive")
-  !integerValueFits(value: stored.value, bits: bits.value, signed: signed.value) ->
+  !integerValueFits(value: Int<bits: 64>(stored.value), bits: bits.value, signed: signed.value) ->
       diagnostic("Integer value does not fit the declared bits and signedness")
 
   // Layout: a construct applying this macro is a scalar, exactly `bits` wide
@@ -47,22 +47,23 @@ macro integer: Construct {
     // by `bits` or more leaves only that filling. A rotation brings back at
     // one end what leaves at the other, its count taken modulo `bits`.
     // None of these traps on its result; a negative count traps. Each is
-    // one primitive. A count is written with its generics: inside a
-    // specialization the bare name is that specialization.
+    // one primitive. A count is an Int as the program has it: inside
+    // a specialization the bare name is that specialization, so it is
+    // written with one of its generics.
     function and { let _ other: #Construct.name;  return #Construct.name }
     function or { let _ other: #Construct.name;  return #Construct.name }
     function xor { let _ other: #Construct.name;  return #Construct.name }
     function inverted { return #Construct.name }
-    function shiftedLeft { let by: Int<bits: 64, signed: true>;  return #Construct.name }
-    function shiftedRight { let by: Int<bits: 64, signed: true>;  return #Construct.name }
-    function rotatedLeft { let by: Int<bits: 64, signed: true>;  return #Construct.name }
-    function rotatedRight { let by: Int<bits: 64, signed: true>;  return #Construct.name }
+    function shiftedLeft { let by: Int<signed: true>;  return #Construct.name }
+    function shiftedRight { let by: Int<signed: true>;  return #Construct.name }
+    function rotatedLeft { let by: Int<signed: true>;  return #Construct.name }
+    function rotatedRight { let by: Int<signed: true>;  return #Construct.name }
   }
 }
 
 // Bounds are language rules. The compiler does the arithmetic and control flow.
 function integerValueFits {
-  let value: Int
+  let value: Int<bits: 64>
   let bits: Int
   let signed: Bool
   bits <= 0 -> return false

@@ -53,7 +53,7 @@ construct Stage<S: @scene> {
     // milliseconds, and gives whether any moved. When nothing has a transition,
     // nothing is written, so nothing is worked out or drawn.
     function advance {
-        let to: Int
+        let to: Int<bits: 64>
         let next: motions.advanced(placed: placed, to: to)
         next.moved -> motions: next.motions
         return next.moved

@@ -6,10 +6,10 @@ construct Extent {
 }
 
 construct Scissor {
-    let x: Int
-    let y: Int
-    let width: Int
-    let height: Int
+    let x: Int<bits: 64>
+    let y: Int<bits: 64>
+    let width: Int<bits: 64>
+    let height: Int<bits: 64>
 }
 
 // The message with this name, and an object's answer to it.

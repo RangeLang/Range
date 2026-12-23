@@ -54,17 +54,17 @@ enum JSON {
     function whole {
         JSON = .number(let written) -> {
             let below: written.byte(at: 0) = "-"
-            state value: 0
+            state value: Int<bits: 64>(0)
             let first: { below -> 1;  0 }
             for at in first..<written.count {
                 let byte: written.byte(at: at)
-                byte < "0" | byte > "9" | value >= 100000000000000000 -> return -1
-                value: value * 10 + Int(byte) - 48
+                byte < "0" | byte > "9" | value >= 100000000000000000 -> return Int<bits: 64>(-1)
+                value: value * 10 + Int<bits: 64>(byte) - 48
             }
             below -> return 0 - value
             return value
         }
-        return -1
+        return Int<bits: 64>(-1)
     }
 
     function isTrue {

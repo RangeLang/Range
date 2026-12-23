@@ -7,7 +7,7 @@ function objc_getClass { let name: String;  return Address }
 
 // A value kept with an object, under a key, for as long as the object lives.
 @extern(library: "/usr/lib/libobjc.A.dylib")
-function objc_setAssociatedObject { let object: Address; let key: Address; let value: Address; let policy: Int }
+function objc_setAssociatedObject { let object: Address; let key: Address; let value: Address; let policy: Int<bits: 64> }
 
 @extern(library: "/usr/lib/libobjc.A.dylib")
 function objc_getAssociatedObject { let object: Address; let key: Address; return Address }
@@ -49,19 +49,19 @@ function convertedRect { let to: Address; let message: Address; let bounds: Rect
 
 // initWithContentRect:styleMask:backing:defer:
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function sendWindow { let to: Address;  let message: Address;  let rect: Rect;  let style: Int;  let backing: Int;  let defer: Int;  return Address }
+function sendWindow { let to: Address;  let message: Address;  let rect: Rect;  let style: Int<bits: 64>;  let backing: Int<bits: 64>;  let defer: Int<bits: 64>;  return Address }
 
 // nextEventMatchingMask:untilDate:inMode:dequeue:
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function sendNextEvent { let to: Address;  let message: Address;  let mask: Int;  let until: Address;  let mode: Address;  let dequeue: Int;  return Address }
+function sendNextEvent { let to: Address;  let message: Address;  let mask: Int<bits: 64>;  let until: Address;  let mode: Address;  let dequeue: Int<bits: 64>;  return Address }
 
 // Metal's messages with integers: newBufferWithLength:options:, and
 // texture2DDescriptorWithPixelFormat:width:height:mipmapped:.
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function sendTwoIntegers { let to: Address;  let message: Address;  let first: Int;  let second: Int;  return Address }
+function sendTwoIntegers { let to: Address;  let message: Address;  let first: Int<bits: 64>;  let second: Int<bits: 64>;  return Address }
 
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function sendFourIntegers { let to: Address;  let message: Address;  let first: Int;  let second: Int;  let third: Int;  let fourth: Int;  return Address }
+function sendFourIntegers { let to: Address;  let message: Address;  let first: Int<bits: 64>;  let second: Int<bits: 64>;  let third: Int<bits: 64>;  let fourth: Int<bits: 64>;  return Address }
 
 // Core Graphics: a picture's pixels as an image.
 @extern(library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
@@ -70,10 +70,10 @@ function CGColorSpaceCreateDeviceRGB { return Address }
 @extern(library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
 function CGBitmapContextCreate {
     let bytes: Address
-    let width: Int
-    let height: Int
-    let bits: Int
-    let rowBytes: Int
+    let width: Int<bits: 64>
+    let height: Int<bits: 64>
+    let bits: Int<bits: 64>
+    let rowBytes: Int<bits: 64>
     let space: Address
     let info: Int<bits: 32>
     return Address
@@ -87,7 +87,7 @@ function CGContextRelease { let context: Address }
 
 // ImageIO: an image written as a file.
 @extern(library: "/System/Library/Frameworks/ImageIO.framework/ImageIO")
-function CGImageDestinationCreateWithURL { let url: Address;  let kind: Address;  let count: Int;  let options: Address;  return Address }
+function CGImageDestinationCreateWithURL { let url: Address;  let kind: Address;  let count: Int<bits: 64>;  let options: Address;  return Address }
 
 @extern(library: "/System/Library/Frameworks/ImageIO.framework/ImageIO")
 function CGImageDestinationAddImage { let to: Address;  let image: Address;  let properties: Address }

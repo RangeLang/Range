@@ -100,7 +100,7 @@ construct Sound {
         let pool: objc_autoreleasePoolPush()
         let library: dlopen(path: "/System/Library/Frameworks/AVFAudio.framework/AVFAudio", mode: 2)
         library.value = 0 -> diagnostic("Could not load AVFAudio")
-        let data: copySoundBytes(to: classNamed(name: "NSData"), message: selector(name: "dataWithBytes:length:"), bytes: bytes, size: bytes.count)
+        let data: copySoundBytes(to: classNamed(name: "NSData"), message: selector(name: "dataWithBytes:length:"), bytes: bytes, size: Int<bits: 64>(bytes.count))
         let player: sendTwo(to: allocate(name: "AVAudioPlayer"), message: selector(name: "initWithData:error:"), first: data, second: Address(value: 0))
         player.value = 0 -> diagnostic("Could not decode the sound")
         repeating -> sendInteger(to: player, message: selector(name: "setNumberOfLoops:"), value: -1)
@@ -133,7 +133,7 @@ function sound {
     for index in 0..<count {
         let value: Float<bits: 32>(sample(Float<bits: 32>(index) / 48000.0))
         let bounded: Math.clamp<Float<bits: 32>>(value, low: -1.0, high: 1.0)
-        let n: roundedSample(value: bounded * 32767.0)
+        let n: Int(roundedSample(value: bounded * 32767.0))
         clip.word(n: { n < 0 -> n + 65536;  n })
     }
     return clip

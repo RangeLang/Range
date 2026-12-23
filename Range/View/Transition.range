@@ -25,7 +25,7 @@ construct Transition {
 // number of seconds that is not exact cannot be narrowed without the system.
 construct Motion {
     let key: MotionKey
-    let began: Int
+    let began: Int<bits: 64>
     let progress: Float<bits: 32>
 }
 
@@ -68,7 +68,7 @@ construct Motions {
     // forgotten, and arrives again if it comes back.
     function advanced {
         let placed: Array<Placed>
-        let to: Int
+        let to: Int<bits: 64>
         state coming: Array<Motion>()
         state there: Array<MotionKey>()
         state moved: false

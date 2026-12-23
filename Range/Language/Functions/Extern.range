@@ -5,4 +5,4 @@
 
 // The time since the computer started, in nanoseconds; 8 is the clock that
 // only runs forward.
-@extern function clock_gettime_nsec_np { let clock: Int<bits: 32>;  return Int }
+@extern function clock_gettime_nsec_np { let clock: Int<bits: 32>;  return Int<bits: 64> }

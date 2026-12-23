@@ -4,7 +4,7 @@ extension Math {
     // Convert before dividing so the maximum 32-bit word still lands
     // strictly below 1 in a 64-bit Float.
     function random {
-        return Float(Int(arc4random())) / 4294967296.0
+        return Float(Int<bits: 64>(arc4random())) / 4294967296.0
     }
 }
 
@@ -17,7 +17,7 @@ construct Random {
 
     function next {
         seed < 1 | seed > 2147483646 -> diagnostic("a Random's seed is from 1 to 2147483646")
-        seed: seed * 48271 % 2147483647
+        seed: Int(Int<bits: 64>(seed) * 48271 % 2147483647)
         return seed
     }
 

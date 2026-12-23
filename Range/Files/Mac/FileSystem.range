@@ -15,7 +15,7 @@ construct FileSystem {
         file < 0 -> return Result<String, FileProblem>.failed(lastProblem())
         state facts: noFacts()
         state room: 4096
-        systemOpenFacts(file: file, into: facts) = 0 & facts.read(at: 12) >= room -> room: facts.read(at: 12) + 1
+        systemOpenFacts(file: file, into: facts) = 0 & facts.read(at: 12) >= Int<bits: 64>(room) -> room: Int(facts.read(at: 12)) + 1
         state bytes: Array<Byte>()
         bytes.resize(to: room)
         state count: 0
@@ -23,7 +23,7 @@ construct FileSystem {
             count = room -> { room: room * 2;  bytes.resize(to: room) }
             let place: systemPlace(of: bytes, from: Address(value: 0), count: 0)
             // One reading takes at most 1 GB.
-            let part: systemRead(file: file, into: Address(value: place.value + Int<bits: 64, signed: false>(count)), count: { room - count > 1073741824 -> 1073741824;  room - count })
+            let part: Int(systemRead(file: file, into: Address(value: place.value + Int<bits: 64, signed: false>(count)), count: Int<bits: 64>({ room - count > 1073741824 -> 1073741824;  room - count })))
             part < 0 -> {
                 let problem: lastProblem()
                 systemClose(file: file)
@@ -58,7 +58,7 @@ construct FileSystem {
             // The file a link leads to is written, and the link stays.
             resolved(at: at) = .done(let real) -> place: real
             state facts: noFacts()
-            systemFacts(path: at, into: facts) = 0 -> mode: facts.read(at: 0).shiftedRight(by: 32).and(4095)
+            systemFacts(path: at, into: facts) = 0 -> mode: Int(facts.read(at: 0).shiftedRight(by: 32).and(4095))
         }
         state number: 0
         true {
@@ -89,7 +89,7 @@ construct FileSystem {
         at < text.count {
             // C is lent a copy, so a big text goes a part at a time.
             let end: { text.count - at > 1048576 -> at + 1048576;  text.count }
-            systemWrite(text: byteRegion(text: text, from: at, to: end), size: 1, count: end - at, file: file) != end - at -> {
+            Int(systemWrite(text: byteRegion(text: text, from: at, to: end), size: 1, count: Int<bits: 64>(end - at), file: file)) != end - at -> {
                 let problem: lastProblem()
                 systemFinish(file: file)
                 mode = "wxe" -> systemRemove(path: place)
@@ -125,10 +125,10 @@ construct FileSystem {
     // in its lower half, then the kind and who may use it; the second is the
     // number of the file on that disk. The time of the last change, seconds
     // and billionths, are the 7th and 8th, the size is the 13th.
-    function noFacts { return [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
-    function kind { let facts: Array<Int>;  return facts.read(at: 0).shiftedRight(by: 32).and(61440) }
-    function disk { let facts: Array<Int>;  return facts.read(at: 0).and(4294967295) }
-    function number { let facts: Array<Int>;  return facts.read(at: 1) }
+    function noFacts { return [Int<bits: 64>(0), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
+    function kind { let facts: Array<Int<bits: 64>>;  return facts.read(at: 0).shiftedRight(by: 32).and(61440) }
+    function disk { let facts: Array<Int<bits: 64>>;  return facts.read(at: 0).and(Int<bits: 64>(4294967295)) }
+    function number { let facts: Array<Int<bits: 64>>;  return facts.read(at: 1) }
 
     // What a folder holds, by name. The system lists each entry with its
     // kind at byte 20 and its name from byte 21 on.
@@ -276,7 +276,7 @@ construct FileSystem {
         room.resize(to: 2168)
         systemDisk(path: of, into: room) != 0 -> return ""
         let name: byteRegion(text: byteStorage(bytes: room, length: 2168), from: 88, to: 88 + 1024)
-        return byteRegion(text: name, from: 0, to: systemLength(of: name))
+        return byteRegion(text: name, from: 0, to: Int(systemLength(of: name)))
     }
 
     // The user's own folder: what HOME says, or else the system's record.
@@ -317,15 +317,15 @@ construct FileSystem {
 
     // Room for the longest path macOS takes, 1024 bytes, and the text in it.
     function noText { state room: Array<Byte>();  room.resize(to: 1024);  return room }
-    function textIn { let room: Array<Byte>;  return byteStorage(bytes: room, length: systemLengthIn(of: room)) }
+    function textIn { let room: Array<Byte>;  return byteStorage(bytes: room, length: Int(systemLengthIn(of: room))) }
 
     // C ends a path at its first zero byte, which would be another path.
-    function spelled { let path: String;  return systemLength(of: path) = path.count }
+    function spelled { let path: String;  return Int(systemLength(of: path)) = path.count }
 
     // What a call of the system says went wrong, asked right after it.
     function asked { let status: Int<bits: 32>;  status = 0 -> return Result<Void, FileProblem>.done(Void());  return Result<Void, FileProblem>.failed(lastProblem()) }
 
-    function lastProblem { return problem(number: whole(at: systemProblem(), from: 0, size: 4)) }
+    function lastProblem { return problem(number: Int(whole(at: systemProblem(), from: 0, size: 4))) }
 
     // A whole number the system keeps in memory, its lowest byte first.
     function whole {
@@ -334,9 +334,9 @@ construct FileSystem {
         let size: Int
         state bytes: Array<Byte>()
         for _ in 0..<size { bytes.append(0) }
-        systemCopyOut(into: bytes, from: Address(value: at.value + Int<bits: 64, signed: false>(from)), count: size)
-        state number: 0
-        for back in 0..<size { number: number * 256 + Int(bytes.read(at: size - 1 - back)) }
+        systemCopyOut(into: bytes, from: Address(value: at.value + Int<bits: 64, signed: false>(from)), count: Int<bits: 64>(size))
+        state number: Int<bits: 64>(0)
+        for back in 0..<size { number: number * 256 + Int<bits: 64>(bytes.read(at: size - 1 - back)) }
         return number
     }
 

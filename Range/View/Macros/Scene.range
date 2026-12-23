@@ -25,7 +25,7 @@ macro scene: Construct {
             function updateStage {
                 let frame: WindowStage
                 let input: Input
-                let time: Int
+                let time: Int<bits: 64>
                 let current: frame.content
                 current = #Construct.name -> {
                     let stage: updatedStage(scene: current, frame: frame, input: input, time: time)

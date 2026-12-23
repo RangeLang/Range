@@ -85,9 +85,9 @@ function arrived {
     state bytes: Array<Byte>()
     bytes.resize(to: portion())
     bytes.capacity: portion()
-    let count: receiveBytes(descriptor: descriptor, bytes: bytes, count: portion(), flags: 0x80)
+    let count: Int(receiveBytes(descriptor: descriptor, bytes: bytes, count: Int<bits: 64>(portion()), flags: 0x80))
     count > 0 -> bytes.count: count
     return bytes
 }
 
-function complain { let message: String;  let line: message + "\n";  writeText(descriptor: 2, text: line, count: line.count) }
+function complain { let message: String;  let line: message + "\n";  writeText(descriptor: 2, text: line, count: Int<bits: 64>(line.count)) }

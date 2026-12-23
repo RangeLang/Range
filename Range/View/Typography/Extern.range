@@ -15,10 +15,10 @@ function CTFontCreateWithFontDescriptor { let descriptor: Address; let size: Flo
 // The shapes of objc_msgSend that ask AppKit for characters, their glyphs,
 // and each glyph's advance and outline.
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function sendCharacters { let to: Address; let message: Address; let characters: Array<Int<bits: 16, signed: false>>; let length: Int; return Address }
+function sendCharacters { let to: Address; let message: Address; let characters: Array<Int<bits: 16, signed: false>>; let length: Int<bits: 64>; return Address }
 
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function glyphAt { let to: Address; let message: Address; let index: Int; let valid: Address; return Int<bits: 16, signed: false> }
+function glyphAt { let to: Address; let message: Address; let index: Int<bits: 64>; let valid: Address; return Int<bits: 16, signed: false> }
 
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
 function glyphAdvance { let to: Address; let message: Address; let glyph: Int<bits: 16, signed: false>; return Extent }
@@ -27,8 +27,8 @@ function glyphAdvance { let to: Address; let message: Address; let glyph: Int<bi
 function appendGlyph { let to: Address; let message: Address; let glyph: Int<bits: 16, signed: false>; let font: Address }
 
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function pathElement { let to: Address; let message: Address; let at: Int; let points: Array<Point>; return Int }
+function pathElement { let to: Address; let message: Address; let at: Int<bits: 64>; let points: Array<Point>; return Int<bits: 64> }
 
 // Metal's newBufferWithBytes:length:options: with a face's edges.
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function uploadEdges { let to: Address; let message: Address; let edges: Array<Vector<dimensions: 4>>; let length: Int; let options: Int; return Address }
+function uploadEdges { let to: Address; let message: Address; let edges: Array<Vector<dimensions: 4>>; let length: Int<bits: 64>; let options: Int<bits: 64>; return Address }

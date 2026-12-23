@@ -23,7 +23,7 @@ function fontFromFile {
     state descriptor: CTFontManagerCreateFontDescriptorFromData(data: data)
     descriptor.value = 0 -> return descriptor
     for setting in axes {
-        let axis: sendInteger(to: classNamed(name: "NSNumber"), message: selector(name: "numberWithInteger:"), value: setting.tag)
+        let axis: sendInteger(to: classNamed(name: "NSNumber"), message: selector(name: "numberWithInteger:"), value: Int<bits: 64>(setting.tag))
         let varied: CTFontDescriptorCreateCopyWithVariation(descriptor: descriptor, axis: axis, value: setting.value)
         CFRelease(object: descriptor)
         varied.value = 0 -> return varied

@@ -44,7 +44,7 @@ construct Client {
     state outgoing: Array<Byte>()
     state sent: 0
     // When the phase it is in must be over.
-    state until: 0
+    state until: Int<bits: 64>(0)
 
     // Whether it has something of its answer to take.
     function wants { phase = .answering -> return toWrite();  return toRead() }
@@ -55,14 +55,14 @@ construct Client {
         let limits: Limits
         outgoing: written(response: response, withBody: withBody)
         phase: Phase.answering
-        until: now() + limits.answering
+        until: now() + Int<bits: 64>(limits.answering)
     }
 
     // Sends the next portion. Gives false when the client is gone.
     function push {
         let upper: { outgoing.count - sent > portion() -> sent + portion();  outgoing.count }
         let part: outgoing.slice(at: sent..<upper)
-        let count: sendBytes(descriptor: descriptor, bytes: part, count: part.count, flags: 0)
+        let count: Int(sendBytes(descriptor: descriptor, bytes: part, count: Int<bits: 64>(part.count), flags: 0))
         count <= 0 -> return false
         sent: sent + count
         sent < outgoing.count -> return true
@@ -99,10 +99,10 @@ function answerClients {
         state wait: { resting -> 100;  -1 }
         for client in clients {
             watched.append(Watched(descriptor: client.descriptor, asked: client.wants(), found: 0))
-            let left: { client.until > start -> client.until - start;  0 }
+            let left: Int({ client.until > start -> client.until - start;  0 })
             wait < 0 | left < wait -> wait: left
         }
-        pollSockets(watched: watched, count: watched.count, wait: Int<bits: 32>(wait))
+        pollSockets(watched: watched, count: Int<bits: 64>(watched.count), wait: Int<bits: 32>(wait))
         resting: false
         let time: now()
 
@@ -129,7 +129,7 @@ function answerClients {
                     state word: Array<Byte>()
                     addLine(to: $word, text: "HTTP/1.1 100 Continue")
                     addLine(to: $word, text: "")
-                    open: sendBytes(descriptor: client.descriptor, bytes: word, count: word.count, flags: 0) > 0
+                    open: sendBytes(descriptor: client.descriptor, bytes: word, count: Int<bits: 64>(word.count), flags: 0) > 0
                 }
             }
             // Out of time: one that sent part of a request is told so.
@@ -145,7 +145,7 @@ function answerClients {
         accepting & watched.read(at: 0).found != 0 -> {
             let descriptor: listener.accept()
             resting: descriptor < 0
-            descriptor >= 0 -> clients.append(Client(descriptor: descriptor, reader: Reader(limits: limits), until: time + limits.asking))
+            descriptor >= 0 -> clients.append(Client(descriptor: descriptor, reader: Reader(limits: limits), until: time + Int<bits: 64>(limits.asking)))
         }
     }
     return 1

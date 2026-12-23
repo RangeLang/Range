@@ -218,6 +218,9 @@ extension Plan {
         // The 0.1 of `Float<bits: 32>(0.1)` is asked to be one.
         let given: { with >= 0 & word(of: with) = .colon -> held(holder: with, fact: .value);  with }
         graph.asks(at: given) >= 0 -> return value(of: given, into: into)
+        // `Int<bits: 64>(count)` of an Int that is one already.
+        let own: { given >= 0 & !isLiteral(of: given) -> graph.follow(thing: given);  -1 }
+        own >= 0 -> { sizeOf(reach: own) = size -> return value(of: given, into: into) }
         let makes: space(into: into)
         with < 0 -> {
             let line: lineOf(declaration: declaration, spelled: graph.index.spelling(text: "value"))
