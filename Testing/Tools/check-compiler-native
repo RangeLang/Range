@@ -397,6 +397,7 @@ run control 42 "" Testing/Compiler/Native/Control.range
 run evaluation 42 "" Testing/Compiler/Native/Evaluation.range
 run identity-references 42 "" Testing/Compiler/Native/IdentityReferences.range
 run value-generics 42 "" Testing/Compiler/Native/ValueGenerics.range
+run found-types 42 "" Testing/Compiler/Native/FoundTypes.range
 run macro-applications 42 "" Testing/Compiler/Native/MacroApplications.range
 run macro-arguments 42 "" Testing/Compiler/Native/MacroArguments.range
 printf '%s\n' "Bag holds Array<Element: Int<bits: 64, signed: true>>" "Small holds Int" | cmp -s - "$work_root/out" \
@@ -2361,6 +2362,31 @@ reject value-generic-unknown "'f' has no generic 'm'" \
 reject construct-value-required "'Grid' requires generic width" \
     'construct Grid<width: Int> { let cells: 0 }
 @main { let g: Grid(); return 0 }'
+# A construct finds its T in what it is given, as a function does.
+reject found-conflict "type parameter T of 'Pair' is Int<bits: 64, signed: true> from an earlier argument, but argument 'b' is String" \
+    'construct Pair<T> { let a: T;  let b: T }
+@main { let p: Pair(a: 1, b: "x");  return 0 }'
+reject found-nowhere "cannot infer type parameter T of 'Crate'; write it, as in Crate<…>(…)" \
+    'construct Crate<T> { let of: T }
+@main { let c: Crate();  return 0 }'
+reject found-case "'Either' needs its generic arguments here; the context does not supply them" \
+    'enum Either<A, B> { case left: A, right: B }
+@main { let e: Either.left(1);  return 0 }'
+reject found-endless "cannot infer type parameter T of 'Crate'; write it, as in Crate<…>(…)" \
+    'construct Crate<T> { let of: T }
+function f { let n: Int;  return Crate(of: f(n: n)) }
+@main { let x: f(n: 1);  return 0 }'
+reject found-limit "'Low' requires T: @integer; String does not apply @integer" \
+    'construct Low<T: @integer> { let of: T }
+@main { let l: Low(of: "a");  return 0 }'
+reject found-asked "input 'of' of Crate<T: Int<bits: 64, signed: true>> requires Int<bits: 64, signed: true>; found String" \
+    'construct Crate<T> { let of: T }
+function whole { let of: Crate<Int>;  return of.of }
+@main { return whole(of: Crate(of: "a")) }'
+reject found-type "'Crate' requires generic T" \
+    'construct Crate<T> { let of: T }
+construct Holds { let one: Crate }
+@main { return 0 }'
 # What stands in < > is no member: a value generic is written without a word.
 reject value-generic-word "value-generic-word.range:1:16: what stands in < > is fixed before the program runs and is no member: a value generic is its name and its value or type, as in <bits: 64> or <n: Int>" \
     'construct Grid<let width: 8> { let cells: 0 }

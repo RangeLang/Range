@@ -345,7 +345,9 @@ extension Errors {
         line < 0 -> return
         let type: held(holder: line, fact: .value)
         namesTaken(type: type, declaration: run) -> {
-            !fills(call: call) -> return
+            // The values say what T is, so they fit; but the T of a
+            // `Crate(of: "a")` where a Crate<Int> is asked for is said there.
+            !fills(call: call) & !isAsked(call: call, run: run) -> return
             word = .function & known -> {
                 fitted(value: value, wanted: wanted, what: "argument '\(calledName(line: line))'", by: saidBefore(type: type, run: run, call: call))
                 return
@@ -359,7 +361,8 @@ extension Errors {
         // another as well, which the number or text itself decides.
         word(of: item) != .colon & isLiteralType(declaration: run) -> return
         let made: typeText(reach: graph.follow(thing: held(holder: call, fact: .of)))
-        made != "" -> given(value: value, wanted: wanted, what: "input '\(calledName(line: line))' of \(made)")
+        let whole: { made = "" -> typeText(reach: graph.follow(thing: call));  made }
+        whole != "" -> given(value: value, wanted: wanted, what: "input '\(calledName(line: line))' of \(whole)")
     }
 
     // `type parameter T of 'id' is Bool from an earlier argument`, of the

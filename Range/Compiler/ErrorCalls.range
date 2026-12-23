@@ -480,7 +480,9 @@ extension Errors {
         let type: Int
         let takes: taking(run: type)
         takes.quiet -> return
-        let said: typeText(reach: graph.follow(thing: held(holder: call, fact: .of)))
+        state said: typeText(reach: graph.follow(thing: call))
+        // `Crate(1)`, whose T nothing says, is given what it does not take.
+        said = "" & !fills(call: call) & held(holder: call, fact: .with) >= 0 -> said: name(of: type)
         said = "" -> return
         let inputs: takes.lines
         state given: Array<Int>()

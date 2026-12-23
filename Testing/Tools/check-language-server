@@ -44,7 +44,8 @@ typed='@main {
     FileSystem.home()
     return far
 }
-function reach { let to place: Int;  return reach(to: place) }'
+function reach { let to place: Int;  return reach(to: place) }
+function found { return Crate(held: Crate(held: 4)).held.wider(by: 1) }'
 
 asked=0
 # Sends one message; ask counts its number up.
@@ -88,6 +89,7 @@ jump 6:11 "$main" 2 20 23                 # a line of a block
 jump 5:5 FILES 0 0 0                      # what an import brings in
 jump 8:50 "$main" 8 24 29                 # a label that is not the name inside, in a call
 jump 8:21 "$main" 8 24 29                 # and where it is declared
+jump 9:57 "$box" 7 13 18                  # of the Crate that a Crate is found to hold
 jump 1:12                                 # nothing is declared between two names
 jump 90:0                                 # nor past the end
 in="$box"
@@ -191,6 +193,7 @@ for text in '@main { return 0' '@main { return 1 ] }' '@main { return (1 } )' '@
     $'macro small: Construct { #Construct.members.count < 2 -> warning(message: "low") }\n@small construct Crate { let width: 1 }\n@main { return 0 }' \
     $'macro small: Construct { diagnostic(message: "no \\(#Construct.name)") }\n@small construct Crate { let width: 1 }\n@main { return 0 }' \
     $'import Fils\n@main { return 0 }' $'import Files, Fils\n@main { return missing }' $'import Fils\n@main { return 0' \
+    $'construct Pair<T> { let a: T;  let b: T }\n@main { let p: Pair(a: 1, b: "x");  return p.a }' \
     '@project construct Notes { import Fils }'; do
     change "$wrong" "$text"
     cat "$work/said" >&3

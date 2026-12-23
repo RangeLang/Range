@@ -29,7 +29,7 @@ extension Graph {
         word(of: run) = .case -> {
             let line: lineFilled(declaration: run, item: item)
             let own: follow(thing: line)
-            let enum_: follow(thing: of)
+            let enum_: follow(thing: call)
             return seen(one: own, outer: enum_)
         }
         word(of: run) != .construct & word(of: run) != .function & word(of: run) != .macro -> {
@@ -41,7 +41,11 @@ extension Graph {
         }
         let line: lineFilled(declaration: run, item: item)
         let own: follow(thing: line)
-        let from: asking(function_: run, call: call)
+        let whole: word(of: run) = .construct & held(holder: run, fact: .takes) >= 0 & !isOwnName(name: of, declaration: run)
+        state from: -1
+        whole -> from: follow(thing: call)
+        !whole -> from: asking(function_: run, call: call)
+        from < 0 -> return -1
         return seen(one: own, outer: from)
     }
 

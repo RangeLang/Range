@@ -320,7 +320,7 @@ function clear { binding value: Int?;  value: Int?.absent }
     let mixed: pick(a: small, b: true)
     let written: id<Bool>(v: count)
     let nothing: none()
-    let box: Box(of: 1)
+    let box: Box()
     let sized: Box.size()
     let branch: { on -> small;  2.5 }
     let list: []
@@ -335,7 +335,7 @@ if range_ != [("14:31", "operator '+' requires matching types; found %s and %s" 
               ("15:34", "type parameter T of 'pick' is %s from an earlier argument, but argument 'b' is Bool" % (int_ % 8)),
               ("16:30", "type parameter T of 'id' is Bool from an earlier argument, but argument 'v' is %s" % (int_ % 64)),
               ("17:5", "cannot infer type parameter T of 'none'; write it, as in none<…>(…)"),
-              ("18:5", "'Box' requires generic T"),
+              ("18:5", "cannot infer type parameter T of 'Box'; write it, as in Box<…>(…)"),
               ("19:19", "'Box' needs its generic arguments here; the context does not supply them"),
               ("20:33", "the branches of a block given as a value yield one type; this one yields Float<bits: 64>, an earlier one %s" % (int_ % 8)),
               ("21:15", "'[ ]' holds no value to take a type from; an empty collection is made by its type, as in Array<Int>()"),

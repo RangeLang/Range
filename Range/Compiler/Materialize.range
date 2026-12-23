@@ -269,6 +269,93 @@ construct NodeWriter {
         link(node: node, slot: "generics", child: list)
     }
 
+    // `Crate(of: 1)` is written as if its T, which the graph knows, stood
+    // there: `Crate<T: Int>(of: 1)`, and `Opt<T: Int>.some(1)`.
+    function found {
+        let node: Int
+        let name: Int
+        let call: Int
+        !landed | !word(at: name).isName() | held(by: name, fact: .optional) >= 0 -> return
+        let run: graph.called(call: call)
+        let type: { word(at: run) = .case -> thing(at: run).holder;  run }
+        word(at: type) != .construct & word(at: type) != .enum | graph.isOwnName(name: name, declaration: type) -> return
+        // One that leaves nothing out, `Crate<Int>(of: 1)`, is written as it is.
+        state out: held(by: type, fact: .takes)
+        out >= 0 & thing(at: out).fact = .takes {
+            graph.isParameter(thing: out) & graph.argument(name: out, of: name) < 0 -> break
+            out: thing(at: out).next
+        }
+        out < 0 -> return
+        thing(at: out).fact = .takes -> filledBy(node: node, reach: graph.follow(thing: call), at: thing(at: name).token)
+    }
+
+    // Writes what each name between the < > of `reach` is there.
+    function filledBy {
+        let node: Int
+        let reach: Int
+        let at: Int
+        let within: 0
+        // `function f { return Box(item: f()) }` has no end.
+        within > 16 -> return
+        let list: make(kind: "block", at: at, name: "genericArguments")
+        let type: graph.reaches.read(at: reach).thing
+        state count: 0
+        state name: held(by: type, fact: .takes)
+        name >= 0 & thing(at: name).fact = .takes {
+            state given: 0
+            graph.isParameter(thing: name) -> given: typeReached(reach: graph.filled(name: name, by: reach), of: name, at: at, within: within + 1)
+            !graph.isParameter(thing: name) -> given: valueReached(name: name, reach: reach)
+            given != 0 -> {
+                let argument: make(kind: "argument", at: at, name: graph.nameOf(thing: name))
+                link(node: argument, slot: "a", child: given)
+                append(to: list, item: argument)
+                count: count + 1
+            }
+            name: thing(at: name).next
+        }
+        count > 0 -> link(node: node, slot: "generics", child: list)
+    }
+
+    // The type `reach` is, as it would be written; 0 for one that has no name,
+    // and for the T of a type itself, which nothing said.
+    function typeReached {
+        let reach: Int
+        let of: Int
+        let at: Int
+        let within: 0
+        reach < 0 -> return 0
+        let type: graph.reaches.read(at: reach).thing
+        type = of -> return 0
+        word(at: type) = .arrow -> return typeAt(at: type, location: at)
+        graph.gives.read(at: type) < 0 -> return 0
+        let node: make(kind: "name", at: at, name: pathOf(type: type))
+        word(at: type) = .macro -> compilerMark(node: node, mark: "macroType")
+        filledBy(node: node, reach: reach, at: at, within: within)
+        return node
+    }
+
+    // `Outer.Inner`, for one declared within another or its extension.
+    function pathOf {
+        let type: Int
+        let name: graph.nameOf(thing: type)
+        graph.isParameter(thing: type) -> return name
+        let around: thing(at: type).holder
+        let word: { around >= 0 -> word(at: around);  Word.end }
+        word = .extension -> return "\(graph.typePath(of: held(by: around, fact: .of))).\(name)"
+        word = .construct | word = .enum -> return "\(pathOf(type: around)).\(name)"
+        return name
+    }
+
+    // The 8 of the Int<bits: 8> that `reach` is, where it is not what Int
+    // says itself.
+    function valueReached {
+        let name: Int
+        let reach: Int
+        let value: graph.valueFilled(name: name, by: reach)
+        value < 0 -> return 0
+        return expression(at: value)
+    }
+
     function arguments {
         let owner: Int
         let at: Int
@@ -336,9 +423,18 @@ construct NodeWriter {
         let base: held(by: at, fact: .of)
         let name: held(by: at, fact: .name)
         word = .dot -> {
-            let kind: { base < 0 -> "case"; "memberAccess" }
+            state left: 0
+            base >= 0 -> left: expression(at: base)
+            // `wrap(v: .some(3))`, whose value alone says it is an Opt<Int>.
+            base < 0 & landed & one.fact = .of -> {
+                let by: graph.follow(thing: one.holder)
+                let alone: by >= 0 & { by >= 0 -> graph.reaches.read(at: by).written = one.holder;  false }
+                alone -> left: typeReached(reach: by, of: -1, at: one.token)
+            }
+            let kind: { left = 0 -> "case"; "memberAccess" }
             let result: node(kind: kind, at: at, name: text(at: name))
-            base >= 0 -> link(node: result, slot: "a", child: expression(at: base))
+            base >= 0 & one.fact = .of -> found(node: left, name: base, call: one.holder)
+            left != 0 -> link(node: result, slot: "a", child: left)
             fills(node: result, at: at)
             return result
         }
@@ -364,6 +460,7 @@ construct NodeWriter {
         base >= 0 & (word = .openParen | word = .openBrace) -> {
             word(at: base) = .at -> return attribute(at: at, applied: false)
             let callee: expression(at: base)
+            found(node: callee, name: base, call: at)
             let result: make(kind: "call", at: { word = .openBrace -> one.until; one.token })
             link(node: result, slot: "a", child: callee)
             arguments(owner: result, at: at)
@@ -707,6 +804,7 @@ construct NodeWriter {
         simple & one.from = thing(at: head).token & (one.last < 0 | !thing(at: one.last).trailing) -> {
             typed(node: result, at: head)
             called -> {
+                found(node: result, name: head, call: value)
                 compilerMark(node: result, mark: "application")
                 arguments(owner: result, at: value)
             }

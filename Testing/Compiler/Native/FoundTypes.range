@@ -1,0 +1,71 @@
+// A construct finds its T as a function does: Crate(of: 1) is a Crate<Int>.
+// What is asked for where the call stands says it first, else what the values
+// say; and the same goes for the value of a case, Opt.some(3).
+construct Crate<T> { let of: T }
+construct Pair<T> { let a: T;  let b: T }
+construct Two<A, B> { let a: A;  let b: B }
+construct List<T> { let all: Array<T>;  let more: 0 }
+construct May<T> { let one: T? }
+construct Low<T: @integer> { let of: T;  function twice { return of + of } }
+construct Row<n: Int, T> { let of: T;  function size { return n } }
+construct Deep<T> { let crate: Crate<T>;  let all: Array<Crate<T>> }
+construct Holds { let crate: Crate<Byte>;  let may: Crate<Int?> }
+construct Quad { let side: Int }
+extension Quad { construct Inner { let v: Int } }
+enum Opt<T> { case some: T, none }
+enum Either<A, B> { case left: A, right: B, both: { let a: A;  let b: B } }
+
+// In the lines of Crate its name is that Crate.
+extension Crate {
+    function same { return Crate(of: of) }
+    function beside<U> { let other: U;  return Two(a: of, b: other) }
+}
+
+// The T of a function around it is one to give, whatever that is.
+function kept<T> { let v: T;  return Crate(of: Crate(of: v)).of.of }
+function deep<T> { let v: T;  let one: Deep(crate: Crate(of: v), all: [Crate(of: v), Crate(of: v)]);  return one.all.count }
+function byte { let of: Crate<Byte>;  return Int(of.of) }
+function maybe { let n: Int;  n > 0 -> return Int?.present(n);  return Int?.absent }
+function opened<T> { let v: Opt<T>;  let or: T;  v = .some(let x) -> return x;  return or }
+function made<T> { let v: T;  return Opt.some(v) }
+
+@main {
+    let one: Crate(of: 1)
+    let nested: Crate(of: one)
+    nested.of.of != 1 -> return 1
+    Crate(of: "ab").of.count != 2 -> return 2
+    Crate(of: 1.5).of < 1.4 -> return 3
+    let list: List(all: [1, 2, 3])
+    list.all.count != 3 -> return 4
+    let two: Two(a: 1, b: "xyz")
+    two.a + two.b.count != 4 -> return 5
+    Pair(a: one.of, b: 2).b != 2 -> return 6
+    May(one: 5).one != 5 -> return 7
+    Low(of: 4).twice() != 8 -> return 8
+    let row: Row<n: 3>(of: "abcd")
+    row.size() + row.of.count != 7 -> return 9
+    kept(v: 9) + kept(v: "hi").count + deep(v: 1) + deep(v: "s") != 15 -> return 10
+
+    // What is asked for there says it: a Byte, an Int?.
+    state low: Crate<Byte>(of: 1)
+    low: Crate(of: 5)
+    let holds: Holds(crate: Crate(of: 6), may: Crate(of: 4))
+    byte(of: low) + byte(of: Crate(of: 7)) + byte(of: holds.crate) != 18 -> return 11
+    holds.may.of != 4 -> return 12
+
+    let small: Int<bits: 8>(3)
+    Int(Crate(of: small).of) != 3 -> return 13
+    Crate(of: [Quad(side: 2)]).of.count != 1 -> return 14
+    Crate(of: Quad.Inner(v: 3)).of.v != 3 -> return 15
+    Crate(of: maybe(n: 4)).of != 4 -> return 16
+    state sum: 0
+    for each in [Crate(of: 1), Crate(of: 2)] { sum: sum + each.of }
+    for n in Crate(of: 0..<3).of { sum: sum + n }
+    sum != 6 -> return 17
+    one.same().of + Crate(of: 5).beside(other: "abc").b.count != 4 -> return 18
+
+    let some: Opt.some(3)
+    opened(v: some, or: 0) + opened(v: .some(7), or: 1) + opened(v: made(v: 8), or: 1) != 18 -> return 19
+    Either.both(a: 1, b: "s") = .both(let a, let b) -> return 40 + a + b.count
+    return 20
+}

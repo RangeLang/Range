@@ -41,7 +41,9 @@ extension Graph {
         let given: argument(name: name, of: it.written)
         given >= 0 -> return follow(thing: given)
         word = .openParen | word = .openBrace -> {
-            let taken: taken(name: name, of: it.thing, call: it.written)
+            state run: it.thing
+            word(of: run) = .enum -> run: called(call: it.written)
+            let taken: taken(name: name, of: run, call: it.written)
             taken >= 0 -> return taken
         }
         // `<T = Int>` says what T is when nothing fills it.
@@ -85,7 +87,7 @@ extension Graph {
         item >= 0 & things.read(at: item).fact = .with {
             let value: { word(of: item) = .colon -> held(holder: item, fact: .value);  item }
             let line: lineFilled(declaration: of, item: item)
-            let type: held(holder: line, fact: .value)
+            let type: typeHeld(line: line)
             let kept: kept(line: line)
             kept >= 0 -> { spells(of: kept) = gives.read(at: name) -> return narrowed(line: line, value: value, function_: of, call: call) }
             type >= 0 & mentions(name: name, at: type) -> {
@@ -124,7 +126,7 @@ extension Graph {
         state at: item
         at >= 0 & things.read(at: at).fact = .with {
             let value: { word(of: at) = .colon -> held(holder: at, fact: .value);  at }
-            let type: held(holder: lineFilled(declaration: of, item: at), fact: .value)
+            let type: typeHeld(line: lineFilled(declaration: of, item: at))
             type >= 0 & (word(of: type) = .arrow) = closes & mentions(name: name, at: type) -> {
                 let one: matched(name: name, type: type, value: value)
                 one >= 0 -> return one
@@ -132,6 +134,16 @@ extension Graph {
             at: things.read(at: at).next
         }
         return -1
+    }
+
+    // The type of what fills `line`: what stands after its `:`, or all of it
+    // for the T of `case some: T`.
+    function typeHeld {
+        let line: Int
+        line < 0 -> return -1
+        let type: held(holder: line, fact: .value)
+        type < 0 & ledBy(thing: things.read(at: line).holder, word: .case) -> return line
+        return type
     }
 
     // Whether `name` is written in the type at `at`.
@@ -161,7 +173,8 @@ extension Graph {
             held(holder: value, fact: .takes) < 0 -> result: givenBack(by: value)
             return matched(name: name, type: gives_, reach: result)
         }
-        // What is asked for there is what T is, which is being asked.
+        // `.none` is of what is asked for there, which is being asked.
+        casesName(value: value) >= 0 & word(of: value) = .dot -> return -1
         state reach: -1
         let own: isGiven(value: value) | isWritten(value: value)
         own -> reach: plain(value: value)

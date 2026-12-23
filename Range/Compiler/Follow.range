@@ -504,13 +504,28 @@ extension Graph {
         let it: reaches.read(at: type)
         held(holder: it.thing, fact: .takes) < 0 | it.written < 0 -> return type
         !word(of: it.written).isName() | held(holder: it.written, fact: .fills) >= 0 -> return type
+        return askedAs(type: type, at: at)
+    }
+
+    // What is asked for at `at` where that is of the declaration `type` is,
+    // or else `type`.
+    function askedAs {
+        let type: Int
+        let at: Int
+        let it: reaches.read(at: type)
+        let before: leaned
+        leaned: notLeaned
         state asked: wanted(at: at)
-        asked >= 0 {
-            reaches.read(at: asked).thing = it.thing -> return asked
-            asked: unwrapped(reach: asked)
-        }
+        asked >= 0 & { asked >= 0 -> reaches.read(at: asked).thing != it.thing;  false } { asked: unwrapped(reach: asked) }
+        let said: asked >= 0 & { asked >= 0 -> isSaid(reach: asked, within: 0);  false }
+        // What is asked of the inner one of `Deep(crate: Crate(of: 3))`, with
+        // `let crate: Crate<T>`, is what that says itself.
+        let itself: leaned <= opened.read(at: at)
+        before < leaned -> leaned: before
+        said & !itself -> return asked
         return type
     }
+
 
     // The value that `.red` or the `.on` of `.on(3)` stands in.
     function valueOf {
@@ -536,9 +551,8 @@ extension Graph {
         // The `T(0)` of `function sum<T: @integer>` is a T.
         isParameter(thing: run) -> return follow(thing: run)
         let word: word(of: run)
-        // `Array()` in the lines of Array<Element> is that Array.
-        word = .construct -> return reach(thing: run, written: { isOwnName(name: of, declaration: run) -> -1;  call })
-        word = .case -> return follow(thing: of)
+        word = .construct -> return construct_(type: run, call: call)
+        word = .case -> return chosenCase(call: call, enum_: things.read(at: run).holder)
         word = .function -> {
             let from: asking(function_: run, call: call)
             let on: reaches.read(at: from).asked
@@ -549,6 +563,35 @@ extension Graph {
         }
         // A name that holds a closure: `transform(element)`.
         return givenBack(by: run)
+    }
+
+    // `Opt.some(3)` and `.some(3)`, without < >, are the Opt<Byte> that is
+    // asked for there, and else what the value says.
+    function chosenCase {
+        let call: Int
+        let enum_: Int
+        let of: held(holder: call, fact: .of)
+        let name: held(holder: of, fact: .of)
+        let open: held(holder: enum_, fact: .takes) >= 0 & isParameter(thing: held(holder: enum_, fact: .takes))
+        // `v = .some(let x)` asks for what v is.
+        !open | isTested(call: call) | name >= 0 & (!word(of: name).isName() | held(holder: name, fact: .fills) >= 0) -> return follow(thing: of)
+        // `Int?.present(3)` says it.
+        name >= 0 & (held(holder: name, fact: .optional) >= 0 | isOwnName(name: name, declaration: enum_)) -> return follow(thing: of)
+        return askedAs(type: reach(thing: enum_, written: call), at: call)
+    }
+
+    // What the call of a construct makes. `Array()` in the lines of
+    // Array<Element> is that Array. `Crate(of: 1)`, without its < >, is the
+    // Crate<Byte> that is asked for there, and else what its values say, as
+    // for a function (`filled`).
+    function construct_ {
+        let type: Int
+        let call: Int
+        let of: held(holder: call, fact: .of)
+        isOwnName(name: of, declaration: type) -> return reach(thing: type, written: -1)
+        let own: reach(thing: type, written: call)
+        held(holder: type, fact: .takes) < 0 | held(holder: of, fact: .fills) >= 0 -> return own
+        return askedAs(type: own, at: call)
     }
 
     // What the closure that `by` holds or names gives, as its type says.

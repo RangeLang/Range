@@ -21,6 +21,10 @@ extension Errors {
         taken >= 0 {
             fact(of: taken) != .takes -> return
             graph.isParameter(thing: taken) -> {
+                // A construct is what is asked for there, or what its values say.
+                !written & word(of: run) = .construct -> {
+                    !isAsked(call: call, run: run) & conflicts(call: call, run: run, name: taken) -> return
+                }
                 !written & word(of: run) = .function -> { untold(call: call, run: run, name: taken) | conflicts(call: call, run: run, name: taken) -> return }
                 let limit: held(holder: taken, fact: .value)
                 limit >= 0 -> {
@@ -175,10 +179,67 @@ extension Errors {
         let gives: held(holder: run, fact: .gives)
         let kept: word(of: holder(of: call)).holdsValue() & fact(of: call) = .value
         gives >= 0 & !kept -> { graph.mentions(name: name, at: gives) -> return false }
-        let said: name(of: run)
+        sayUntold(call: call, said: name(of: run), name: name)
+        return true
+    }
+
+    function sayUntold {
+        let call: Int
+        let said: String
+        let name: Int
         sayAt(token: made(call: call), thing: call, category: "type",
             message: "cannot infer type parameter \(name(of: name)) of '\(said)'; write it, as in \(said)<…>(…)\(generic(at: call))", types: true)
-        return true
+    }
+
+    // Whether `call` is of a construct that is what is asked for where it
+    // stands, whatever its values say.
+    function isAsked {
+        let call: Int
+        let run: Int
+        word(of: run) != .construct -> return false
+        let made: graph.follow(thing: call)
+        return made >= 0 & { made >= 0 -> graph.reaches.read(at: made).written != call;  false }
+    }
+
+    // `function f { return Crate(of: f()) }`: a Crate of a Crate of a Crate.
+    function isEndless {
+        let reach: Int
+        let within: Int
+        reach < 0 -> return false
+        within = 16 -> return true
+        state taken: held(holder: graph.reaches.read(at: reach).thing, fact: .takes)
+        taken >= 0 {
+            fact(of: taken) != .takes -> return false
+            graph.isParameter(thing: taken) -> { isEndless(reach: graph.filled(name: taken, by: reach), within: within + 1) -> return true }
+            taken: next(of: taken)
+        }
+        return false
+    }
+
+    // Whether what is asked for at `call`, or a value it is given, says what
+    // `name` is, or one of them is not known, which is said of that one.
+    function isTold {
+        let name: Int
+        let call: Int
+        let by: graph.follow(thing: call)
+        by < 0 -> return true
+        let type: graph.filled(name: name, by: by)
+        type >= 0 -> return graph.reaches.read(at: type).thing != name & !isEndless(reach: type, within: 0)
+        let run: graph.called(call: call)
+        state item: held(holder: call, fact: .with)
+        item >= 0 {
+            fact(of: item) != .with -> return false
+            let line: graph.lineFilled(declaration: run, item: item)
+            let given: valueGiven(item: item)
+            line < 0 -> return true
+            // Nor does the list of `Stack { 1; 2 }` say what it is of.
+            isTrailingList(item: item) -> { item: next(of: item);  continue }
+            // What is wrong with a closure or a `[]` there is said of itself.
+            word(of: given) = .openBracket & held(holder: given, fact: .with) < 0 -> return true
+            graph.casesName(value: given) < 0 & graph.mentions(name: name, at: graph.typeHeld(line: line)) & graph.follow(thing: given) < 0 -> return true
+            item: next(of: item)
+        }
+        return false
     }
 
     // `Array`, where a type is asked for or is called, with nothing between
@@ -190,18 +251,24 @@ extension Errors {
         taken < 0 -> return
         let around: holder(of: name)
         let as: fact(of: name)
-        let called: as = .of & word(of: around) = .openParen & fact(of: around) != .applies
+        let called: as = .of & (word(of: around) = .openParen | word(of: around) = .openBrace) & fact(of: around) != .applies
         let stated: as = .value & word(of: around).holdsValue() | as = .fills | as = .gives | as = .takes & word(of: around) = .arrow
         // `Opt.none` is of the Opt that is asked for there.
         let through: as = .of & word(of: around) = .dot
         let wraps: through & held(holder: name, fact: .optional) >= 0
         through & !wraps & !isUnsaid(dot: around, type: type) -> return
+        // The call that may say it: `Crate(of: 1)`, `Opt.some(1)`.
+        let whole: holder(of: around)
+        let some: through & !wraps & fact(of: around) = .of & word(of: whole) = .openParen
+        let call: { called -> around;  some & word(of: graph.called(call: whole)) = .case -> whole;  -1 }
         !called & !stated & !through -> return
         taken >= 0 & fact(of: taken) = .takes {
             let value: held(holder: taken, fact: .value)
             // One with a value of its own, `<bits: 64>`, is filled.
             let open: { graph.isParameter(thing: taken) -> word(of: taken) != .equal & word(of: value) != .equal;  value >= 0 & statesType(value: value) }
-            open & graph.argument(name: taken, of: name) < 0 -> break
+            let asks: open & call >= 0 & graph.isParameter(thing: taken)
+            let told: { asks -> isTold(name: taken, call: call);  false }
+            open & !told & graph.argument(name: taken, of: name) < 0 -> break
             taken: next(of: taken)
         }
         taken < 0 -> return
@@ -214,6 +281,10 @@ extension Errors {
         }
         through & !wraps -> {
             say(at: around, message: "'\(name(of: type))' needs its generic arguments here; the context does not supply them")
+            return
+        }
+        called & graph.isParameter(thing: taken) -> {
+            sayUntold(call: around, said: name(of: type), name: taken)
             return
         }
         sayAt(token: { called -> made(call: around);  graph.things.read(at: { as = .value -> held(holder: around, fact: .name);  name }).token }, thing: name, category: "type",
@@ -252,7 +323,7 @@ extension Errors {
             item >= 0 {
                 fact(of: item) != .with -> break
                 let line: graph.lineFilled(declaration: run, item: item)
-                let type: { line >= 0 -> held(holder: line, fact: .value);  -1 }
+                let type: graph.typeHeld(line: line)
                 let given: valueGiven(item: item)
                 let value: { word(of: given) = .dollar -> held(holder: given, fact: .of);  given }
                 let says: type >= 0 & value >= 0 & held(holder: value, fact: .takes) < 0 & word(of: type) != .arrow
