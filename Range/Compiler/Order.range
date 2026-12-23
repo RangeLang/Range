@@ -212,7 +212,7 @@ extension Lander {
         let macro_: macroFor(first: first, application: application, target: target)
         macro_ < 0 -> return -1
         let waits: hasQuotes(macro_: macro_) & hasWaiting(macro_: macro_)
-        !waits & application < settled | graph.applies(declaration: macro_, name: "builtin") -> return -1
+        !waits & application < settled | graph.applies(declaration: macro_, macro_: .builtin) -> return -1
         return macro_
     }
 

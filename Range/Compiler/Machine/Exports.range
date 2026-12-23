@@ -83,7 +83,7 @@ extension Maker {
                 let one: line
                 line: settler.plan.next(of: line)
                 settler.plan.word(of: one) != .function | settler.plan.held(holder: one, fact: .takes) >= 0 -> continue
-                let elsewhere: ["extern", "builtin", "gpu", "vertex", "fragment"].contains { name in settler.plan.applies(declaration: one, name: name) }
+                let elsewhere: [LanguageMacro.extern, LanguageMacro.builtin, LanguageMacro.gpu, LanguageMacro.vertex, LanguageMacro.fragment].contains { macro_ in settler.plan.applies(declaration: one, macro_: macro_) }
                 elsewhere -> continue
                 let lines: settler.plan.openLines(function_: one)
                 let laid: settler.plan.lay(function_: one, given: lines, declaration: -1)

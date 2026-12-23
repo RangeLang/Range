@@ -1,0 +1,21 @@
+// The macros of the language that the compiler asks for, each with its name.
+// Range/Language/Macros and Range/Gpu say what each is for. From here on one is
+// a case, `graph.applies(declaration: line, macro_: .many)`, as a word is
+// (Word.range).
+@caseIterable
+enum LanguageMacro {
+    // Declared @builtin and without a body: what they do, the compiler does.
+    case builtin: "builtin", extern: "extern", pure: "pure", main: "main", environment: "environment"
+    case literal: "literal", default: "default", specializes: "specializes", narrows: "narrows"
+    case many: "many", filled: "filled", iteration: "iteration", insertion: "insertion", optional: "optional", interval: "interval"
+    case test: "test", expect: "expect"
+    case gpu: "gpu", vertex: "vertex", fragment: "fragment", vertexIndex: "vertexIndex", instanceIndex: "instanceIndex"
+    case buffer: "buffer", position: "position", flat: "flat", metal: "metal"
+    // Written in Range. What applies one is what a number, a text or a project
+    // is to the compiler.
+    case integer: "integer", float: "float", character: "character", string: "string", project: "project"
+
+    function isWritten {
+        return LanguageMacro = .integer | LanguageMacro = .float | LanguageMacro = .character | LanguageMacro = .string | LanguageMacro = .project
+    }
+}

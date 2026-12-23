@@ -192,7 +192,7 @@ construct Imports {
             state line: graph.firsts.read(at: whole)
             line >= 0 {
                 let word: graph.word(of: line)
-                (word = .construct | word = .enum) & graph.spells(of: graph.held(holder: line, fact: .name)) = spelled & !graph.applies(declaration: line, name: "project") -> return true
+                (word = .construct | word = .enum) & graph.spells(of: graph.held(holder: line, fact: .name)) = spelled & !graph.applies(declaration: line, macro_: .project) -> return true
                 line: graph.nexts.read(at: line)
             }
         }

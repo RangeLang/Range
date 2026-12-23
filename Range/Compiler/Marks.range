@@ -10,18 +10,34 @@ construct LiteralRule {
 }
 
 extension Graph {
-    // Whether `declaration` applies the macro `name`.
-    function applies { let declaration: Int;  let name: String;  return applying(macro_: name, to: declaration) >= 0 }
+    // Whether `declaration` applies the macro `macro_`.
+    function applies { let declaration: Int;  let macro_: LanguageMacro;  return applying(macro_: macro_, to: declaration) >= 0 }
+
+    // The same of any macro, by where it is declared: `@fruit`, and each of
+    // that name, for they are one word to what applies them.
+    function appliesNamed {
+        let declaration: Int
+        let macro_: Int
+        state at: firsts.read(at: declaration)
+        at >= 0 {
+            facts.read(at: at) = .applies & spells(of: applied(at: at)) = gives.read(at: macro_) -> return true
+            at: nexts.read(at: at)
+        }
+        return false
+    }
+
+    // Whether the macro applied at `applied` is called as `macro_` is.
+    function isCalled { let applied: Int;  let macro_: LanguageMacro;  return text(of: applied(at: applied)) = macro_.value() }
 
     // Where `to` applies the macro `macro_`, or -1. What an extension of a
     // type applies, the type does too.
     function applying {
-        let macro_: String
+        let macro_: LanguageMacro
         let to: Int
         to < 0 -> return -1
         state at: firsts.read(at: to)
         at >= 0 {
-            facts.read(at: at) = .applies & text(of: applied(at: at)) = macro_ -> { isOfLanguage(applied: at) -> return at }
+            facts.read(at: at) = .applies & isCalled(applied: at, macro_: macro_) -> { isOfLanguage(applied: at) -> return at }
             at: nexts.read(at: at)
         }
         return -1
@@ -42,24 +58,24 @@ extension Graph {
     // What `of` gives the macro `macro_` that it applies, the "float2" of
     // `@metal(name: "float2")`, or -1: the first where there are several.
     function givenTo {
-        let macro_: String
+        let macro_: LanguageMacro
         let of: Int
         let given: held(holder: applying(macro_: macro_, to: of), fact: .with)
         word(of: given) = .colon -> return held(holder: given, fact: .value)
         return given
     }
 
-    // The function with the macro `name` that `declaration` holds, or is
+    // The function with the macro `macro_` that `declaration` holds, or is
     // given by an extension or a macro: Array's with @iteration.
     function roleWithin {
         let declaration: Int
-        let name: String
+        let macro_: LanguageMacro
         word(of: declaration) != .construct & word(of: declaration) != .enum -> return -1
-        let own: roleAmong(holder: declaration, name: name)
+        let own: roleAmong(holder: declaration, macro_: macro_)
         own >= 0 -> return own
         state at: extending(declaration: declaration)
         at >= 0 {
-            let added: roleAmong(holder: extensions.read(at: at), name: name)
+            let added: roleAmong(holder: extensions.read(at: at), macro_: macro_)
             added >= 0 -> return added
             at: extendedNext.read(at: at)
         }
@@ -68,10 +84,10 @@ extension Graph {
 
     function roleAmong {
         let holder: Int
-        let name: String
+        let macro_: LanguageMacro
         state line: held(holder: holder, fact: .line)
         line >= 0 {
-            word(of: line) = .function & applies(declaration: line, name: name) -> return line
+            word(of: line) = .function & applies(declaration: line, macro_: macro_) -> return line
             line: nexts.read(at: line)
         }
         return -1
@@ -79,7 +95,7 @@ extension Graph {
 
     // The enum that `T?` is.
     function optional {
-        optional_ = -2 -> optional_: role(name: "optional", word: .enum)
+        optional_ = -2 -> optional_: role(macro_: .optional, word: .enum)
         return optional_
     }
 
@@ -87,13 +103,13 @@ extension Graph {
     // macro of the language: `T?` is the enum with @optional. -1 when there
     // is none or several.
     function role {
-        let name: String
+        let macro_: LanguageMacro
         let word: Word
         state found: -1
         for whole in wholes {
             state line: firsts.read(at: whole)
             line >= 0 {
-                word(of: line) = word & applies(declaration: line, name: name) -> {
+                word(of: line) = word & applies(declaration: line, macro_: macro_) -> {
                     found >= 0 -> return -1
                     found: line
                 }
@@ -159,7 +175,7 @@ extension Graph {
         for whole in wholes {
             state line: firsts.read(at: whole)
             line >= 0 {
-                let macros_: { word(of: line) = .construct -> applies(declaration: line, name: "default");  false }
+                let macros_: { word(of: line) = .construct -> applies(declaration: line, macro_: .default);  false }
                 state at: { macros_ -> firsts.read(at: line);  -1 }
                 at >= 0 {
                     let macro_: { facts.read(at: at) = .applies -> macroAt(applied: at);  -1 }
@@ -179,7 +195,7 @@ extension Graph {
     function pattern {
         let macro_: Int
         macro_ < 0 -> return -1
-        return held(holder: givenTo(macro_: "literal", of: macro_), fact: .text)
+        return held(holder: givenTo(macro_: .literal, of: macro_), fact: .text)
     }
 
     // What `[1, 2]` makes: the construct with @default whose @literal says
@@ -191,7 +207,7 @@ extension Graph {
         for whole in wholes {
             state line: firsts.read(at: whole)
             line >= 0 {
-                let default: { word(of: line) = .construct -> applies(declaration: line, name: "default");  false }
+                let default: { word(of: line) = .construct -> applies(declaration: line, macro_: .default);  false }
                 default -> {
                     opensList(declaration: line) -> {
                         found >= 0 -> return -1
@@ -233,7 +249,7 @@ extension Graph {
             held(holder: at, fact: .text) < 0 -> all.append(at)
             at: nexts.read(at: at)
         }
-        all.count = 1 & roleWithin(declaration: type, name: "insertion") >= 0 -> { isMany(capture: all.read(at: 0)) -> return Array<Int>() }
+        all.count = 1 & roleWithin(declaration: type, macro_: .insertion) >= 0 -> { isMany(capture: all.read(at: 0)) -> return Array<Int>() }
         return all
     }
 
@@ -252,7 +268,7 @@ extension Graph {
     function listPattern {
         let declaration: Int
         word(of: declaration) != .construct -> return -1
-        let pattern: givenTo(macro_: "literal", of: declaration)
+        let pattern: givenTo(macro_: .literal, of: declaration)
         let first: held(holder: held(holder: pattern, fact: .with), fact: .text)
         first >= 0 -> { said(of: first) = Word.openBracket.value() -> return pattern }
         return -1

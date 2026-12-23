@@ -257,7 +257,7 @@ extension Graph {
         !enum_ & !ledBy(thing: type, word: .construct) -> return false
         hasEqual(type: type) -> return true
         for line in linesOf(declaration: type) {
-            ledBy(thing: line, word: .binding) | applies(declaration: line, name: "many") -> return false
+            ledBy(thing: line, word: .binding) | applies(declaration: line, macro_: .many) -> return false
             isStoredLine(line: line) -> { !isComparedAt(line: line, deep: deep) -> return false }
             let holds: { word(of: line) = .case -> held(holder: line, fact: .value);  -1 }
             holds < 0 | isLiteral(value: holds) -> continue

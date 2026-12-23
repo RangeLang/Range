@@ -315,7 +315,7 @@ extension Graph {
         let enum_: Int
         state at: firsts.read(at: enum_)
         at >= 0 {
-            facts.read(at: at) = .applies & text(of: applied(at: at)) = "default" -> return true
+            facts.read(at: at) = .applies & isCalled(applied: at, macro_: .default) -> return true
             at: nexts.read(at: at)
         }
         return false

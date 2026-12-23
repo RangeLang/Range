@@ -31,13 +31,13 @@ extension Errors {
             name < 0 | fact(of: whole) != .applies -> continue
             let macro_: graph.macroNamed(name: name)
             // `@environment style: ButtonStyle` marks the line, and runs nothing.
-            let marks: text(of: name) = "environment" & !isType(thing: holder(of: whole))
+            let marks: graph.isCalled(applied: whole, macro_: .environment) & !isType(thing: holder(of: whole))
             let kind: { macro_ >= 0 & !marks -> untargeted(macro_: macro_, by: holder(of: whole));  -1 }
             let idle: macro_ >= 0 & kind < 0 & !marks & isIdle(macro_: macro_, on: holder(of: whole))
             idle & !graph.quoted(thing: at) -> say(at: name, category: "", message: "@\(text(of: name)) is not run for a line of a function: that is not implemented")
             macro_ >= 0 & kind < 0 | graph.isSpliced(of: name) | graph.quoted(thing: at) -> continue
             // What another language has is a function.
-            let gives: { text(of: name) = "extern" -> holder(of: whole);  -1 }
+            let gives: { graph.isCalled(applied: whole, macro_: .extern) -> holder(of: whole);  -1 }
             gives >= 0 & word(of: gives) != .function -> say(at: at, category: "resolution", message: "unresolved graph macro '\(text(of: name))'")
             isProvider(name: name) -> continue
             let token: graph.things.read(at: name).token
@@ -64,7 +64,7 @@ extension Errors {
         // -1 for a macro that is applied twice.
         line < 0 -> return false
         fact(of: line) != .line | !word(of: line).holdsValue() | isSlot(thing: line) | !runs(thing: holder(of: line)) -> return false
-        graph.applies(declaration: macro_, name: "builtin") -> return false
+        graph.applies(declaration: macro_, macro_: .builtin) -> return false
         state one: held(holder: macro_, fact: .line)
         one >= 0 {
             fact(of: one) = .line & !graph.isGiven(line: one) -> return true
@@ -114,7 +114,7 @@ extension Errors {
         let macro_: Int
         let kind: Int
         let target: held(holder: macro_, fact: .target)
-        target < 0 -> return graph.applies(declaration: macro_, name: "builtin")
+        target < 0 -> return graph.applies(declaration: macro_, macro_: .builtin)
         !word(of: target).isName() -> return true
         let type: graph.top(name: target)
         return type = kind | !graph.describes(type: type)
@@ -261,7 +261,7 @@ extension Errors {
     // Whether C or a library does what `function_` does.
     function isProvided {
         let function_: Int
-        return word(of: function_) = .function & (graph.isBuiltinLine(line: function_) | graph.applies(declaration: function_, name: "extern"))
+        return word(of: function_) = .function & (graph.isBuiltinLine(line: function_) | graph.applies(declaration: function_, macro_: .extern))
     }
 
     // Whether `thing` is part of what a type parameter is limited to:
@@ -604,7 +604,7 @@ extension Errors {
 
     // `@builtin` and `@extern` say how C or a library does what a function
     // does, which is no macro's to say.
-    function isProvider { let name: Int;  return text(of: name) = "builtin" | text(of: name) = "extern" }
+    function isProvider { let name: Int;  return text(of: name) = LanguageMacro.builtin.value() | text(of: name) = LanguageMacro.extern.value() }
 
     function appliesBy {
         let declaration: Int
@@ -620,11 +620,11 @@ extension Errors {
     // `@environment lens: Lens` is given what an @environment type made.
     function aroundIt {
         let line: Int
-        !graph.applies(declaration: line, name: "environment") -> return
+        !graph.applies(declaration: line, macro_: .environment) -> return
         let value: held(holder: line, fact: .value)
         let type: { value >= 0 -> named(thing: value);  -1 }
         type < 0 | !isType(thing: type) -> return
-        graph.applies(declaration: type, name: "environment") | lacks(type: type) -> return
+        graph.applies(declaration: type, macro_: .environment) | lacks(type: type) -> return
         let place: held(holder: line, fact: .place)
         say(at: { place >= 0 -> place;  line }, message: "'\(name(of: type))' is not an @environment thing; mark it @environment")
     }
@@ -856,7 +856,7 @@ extension Errors {
             let applies: { fact(of: at) = .applies -> !gave(application: at);  false }
             let macro_: { applies -> graph.macroAt(applied: at);  -1 }
             // `@builtin` is a word of the language, and gives nothing.
-            applies & macro_ < 0 -> { text(of: graph.applied(at: at)) != "builtin" -> return true }
+            applies & macro_ < 0 -> { !graph.isCalled(applied: at, macro_: .builtin) -> return true }
             macro_ >= 0 -> { writes(at: macro_, spelled: spelled) -> return true }
             at: next(of: at)
         }

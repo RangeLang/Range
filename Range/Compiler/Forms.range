@@ -30,7 +30,7 @@ extension Graph {
     function isMany {
         let type: Int
         let name: held(holder: type, fact: .name)
-        return word(of: type) = .at & name >= 0 & spelling(at: things.read(at: name).token) = "many"
+        return word(of: type) = .at & name >= 0 & spelling(at: things.read(at: name).token) = LanguageMacro.many.value()
     }
 
     // Whether a macro says what stands at `of`: `#name`, `#Construct.name`.
@@ -738,7 +738,7 @@ construct Forms {
         let name: text(at: named)
         name = "" -> { missing();  return }
         applied & name = "syntax" -> { refuse(position: thing(at: named).token + 1, message: syntaxMessage());  return }
-        applied & name = "builtin" & (base >= 0 | thing(at: head).angles >= 0) -> {
+        applied & name = LanguageMacro.builtin.value() & (base >= 0 | thing(at: head).angles >= 0) -> {
             refuse(position: thing(at: named).token + 1, message: "@builtin takes no arguments; the declaration name selects the primitive")
             return
         }
@@ -757,16 +757,16 @@ construct Forms {
             item: thing(at: item).next
         }
     }
-    // Whether the macro `name` is applied at `at`.
+    // Whether the macro `macro_` is applied at `at`.
     function applies {
         let at: Int
-        let name: String
+        let macro_: LanguageMacro
         at < 0 -> return false
         state item: held(by: at, fact: .applies)
         item >= 0 {
             thing(at: item).fact != .applies -> return false
             let called: held(by: item, fact: .of)
-            text(at: held(by: { called < 0 -> item;  called }, fact: .name)) = name -> return true
+            text(at: held(by: { called < 0 -> item;  called }, fact: .name)) = macro_.value() -> return true
             item: thing(at: item).next
         }
         return false
@@ -777,7 +777,7 @@ construct Forms {
         state item: held(by: at, fact: .applies)
         item < 0 -> return item
         thing(at: item).next >= 0 & thing(at: thing(at: item).next).fact = .applies { item: thing(at: item).next }
-        text(at: held(by: item, fact: .name)) = "environment" & thing(at: item).angles < 0 -> return item
+        text(at: held(by: item, fact: .name)) = LanguageMacro.environment.value() & thing(at: item).angles < 0 -> return item
         return -1
     }
 
@@ -886,7 +886,7 @@ construct Forms {
         graph.word(at: one.from) = .openParen & storesClosure(at: one.from) -> { stored(position: one.from);  return }
         graph.word(at: one.from) = .at -> {
             let past: pastType(at: one.from)
-            !local & graph.spelling(at: one.from + 1) = "environment" & (graph.word(at: past) = .dot
+            !local & graph.spelling(at: one.from + 1) = LanguageMacro.environment.value() & (graph.word(at: past) = .dot
                 | graph.isName(at: past) & graph.occurrences.read(at: past).line = graph.occurrences.read(at: one.from).line) -> {
                 refuse(position: one.from,
                     message: "a member reading the environment is written @environment \(called(at: at)): Type, where Type is marked @environment")
@@ -1113,8 +1113,8 @@ construct Forms {
                 output >= 0 -> typeAt(at: output)
             }
         }
-        let provided: !macro & (applies(at: at, name: "builtin") | applies(at: at, name: "extern")
-            | applies(at: lead, name: "builtin") | applies(at: lead, name: "extern"))
+        let provided: !macro & (applies(at: at, macro_: .builtin) | applies(at: at, macro_: .extern)
+            | applies(at: lead, macro_: .builtin) | applies(at: lead, macro_: .extern))
         one.body >= 0 -> lines(of: at, owner: at, provided: provided)
         target: previous
         inMacro: outer
@@ -1308,7 +1308,7 @@ construct Forms {
             graph.word(at: from) = .macro & top & !graph.isName(at: from + 1) -> { nameless(position: from + 1);  return }
             kind = .end | kind = .enum & word != .derived -> { misplaced(position: from, owner: of, top: top);  return }
             word.holdsValue() -> {
-                labelled(at: at, input: word != .derived & !applies(at: at, name: "builtin") & !applies(at: at, name: "many"))
+                labelled(at: at, input: word != .derived & !applies(at: at, macro_: .builtin) & !applies(at: at, macro_: .many))
                 member(at: at)
                 continue
             }

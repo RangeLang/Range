@@ -36,15 +36,15 @@ extension Errors {
     function onlyDrawn {
         let call: Int
         let run: Int
-        !graph.applies(declaration: run, name: "metal") -> return
-        !graph.applies(declaration: run, name: "builtin") -> return
+        !graph.applies(declaration: run, macro_: .metal) -> return
+        !graph.applies(declaration: run, macro_: .builtin) -> return
         state around: holder(of: call)
         around >= 0 & !isWhole(thing: holder(of: around)) {
             word(of: around) = .function | held(holder: around, fact: .takes) >= 0 | graph.things.read(at: around).trailing -> return
             around: holder(of: around)
         }
         around < 0 -> return
-        !graph.applies(declaration: around, name: "main") -> return
+        !graph.applies(declaration: around, macro_: .main) -> return
         say(at: call, message: "'\(name(of: run))' has a value only in GPU code")
     }
 
@@ -57,10 +57,10 @@ extension Errors {
         let run: graph.called(call: call)
         let macro_: { run >= 0 -> run;  macroFor(call: call) }
         word(of: macro_) != .macro -> return
-        graph.applies(declaration: macro_, name: "builtin") -> {
+        graph.applies(declaration: macro_, macro_: .builtin) -> {
             // `@literal(pattern: "[0-9]+") construct Digits { }`
             let on: holder(of: call)
-            let text: { isType(thing: on) & call = graph.applying(macro_: "literal", to: on) -> held(holder: graph.givenTo(macro_: "literal", of: on), fact: .text);  -1 }
+            let text: { isType(thing: on) & call = graph.applying(macro_: .literal, to: on) -> held(holder: graph.givenTo(macro_: .literal, of: on), fact: .text);  -1 }
             text >= 0 -> sayAt(token: markOf(application: call), thing: call, category: "", message: "@literal on a construct needs a pattern block; a regex targets a macro")
             // The block of a construct's pattern has no label.
             let bare: isType(thing: on)
@@ -254,7 +254,7 @@ extension Errors {
         let name: held(holder: line, fact: .name)
         name < 0 | !word(of: name).leads() | held(holder: line, fact: .label) >= 0 -> return
         let around: word(of: holder(of: line))
-        let field: (around = .construct | around = .extension) & word(of: line) != .derived & !graph.applies(declaration: line, name: "builtin") & !graph.applies(declaration: line, name: "many")
+        let field: (around = .construct | around = .extension) & word(of: line) != .derived & !graph.applies(declaration: line, macro_: .builtin) & !graph.applies(declaration: line, macro_: .many)
         field | isSlot(thing: line) -> say(at: name, message: "'\(text(of: name))' is a word of Range's: name it inside, let \(text(of: name)) person: Person")
     }
 
@@ -552,7 +552,7 @@ extension Errors {
             let word: word(of: line)
             // `@environment spacing: Spacing` has no word before it.
             word = .let | word = .state | word = .binding | word = .colon & graph.gives.read(at: line) >= 0 -> {
-                !isHeldByC(line: line) & !graph.applies(declaration: line, name: "many") -> to.append(line)
+                !isHeldByC(line: line) & !graph.applies(declaration: line, macro_: .many) -> to.append(line)
             }
             line: next(of: line)
         }
@@ -562,11 +562,11 @@ extension Errors {
     // `@builtin #graph` gives: nobody is asked for it.
     function isHeldByC {
         let line: Int
-        graph.applies(declaration: line, name: "builtin") -> return true
+        graph.applies(declaration: line, macro_: .builtin) -> return true
         let landing: graph.landing(of: line)
         landing < 0 -> return false
         let block: graph.landings.read(at: landing).block
-        return block >= 0 & graph.applies(declaration: holder(of: block), name: "builtin")
+        return block >= 0 & graph.applies(declaration: holder(of: block), macro_: .builtin)
     }
 
     // The one of `inputs` that would take `item`, a value without a label, if

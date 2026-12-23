@@ -18,8 +18,8 @@ extension Plan {
         let declaration: Int
         let type: Int
         !graph.ledBy(thing: declaration, word: .construct) -> return -1
-        let float: applies(declaration: declaration, name: "float")
-        !float & !applies(declaration: declaration, name: "integer") -> return -1
+        let float: applies(declaration: declaration, macro_: .float)
+        !float & !applies(declaration: declaration, macro_: .integer) -> return -1
         let bits: between(declaration: declaration, type: type, name: "bits")
         let signed: { float -> 1;  between(declaration: declaration, type: type, name: "signed") }
         bits < 1 | bits > 64 | signed < 0 | float & bits != 32 & bits != 64 -> return -2
@@ -131,7 +131,7 @@ extension Plan {
         let size: { is_ >= 0 -> kinds.read(at: is_).size;  sizeOf(reach: base) }
         size = -2 -> return refuse(at: of, what: "a number whose width is not known here")
         // The "x" given as a Tagged, a @string construct of the program's own.
-        let own: { text & size != bytes & is_ >= 0 -> thing != texts & applies(declaration: thing, name: "string");  false }
+        let own: { text & size != bytes & is_ >= 0 -> thing != texts & applies(declaration: thing, macro_: .string);  false }
         own -> {
             let makes: space(into: into)
             step(does: Does.copies, a: from, makes: makes, thing: of, kind: is_)

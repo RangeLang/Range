@@ -122,7 +122,7 @@ extension Plan {
     // Whether `line` may be written where only a binding says so.
     function isUnseen {
         let line: Int
-        return graph.ledBy(thing: line, word: .binding) | applies(declaration: line, name: "many") | isLent(line: line)
+        return graph.ledBy(thing: line, word: .binding) | applies(declaration: line, macro_: .many) | isLent(line: line)
     }
 
     // Whether something is made with a `$` of `line`, `Stepper(quantity:
@@ -211,9 +211,8 @@ extension Plan {
         it.size >= 0 | it.of < 0 -> return false
         word(of: it.of) = .arrow -> return true
         isFace(kind: kind) -> {
-            let name: nameOf(declaration: it.of)
             for type in types {
-                applies(declaration: type, name: name) -> { findsBinding(kind: kindPlain(of: type), seen: $seen) -> return true }
+                graph.appliesNamed(declaration: type, macro_: it.of) -> { findsBinding(kind: kindPlain(of: type), seen: $seen) -> return true }
             }
             return false
         }
@@ -259,10 +258,10 @@ extension Plan {
             for thing in graph.things { foreign.append(false) }
             for thing in 0..<graph.things.count {
                 graph.gives.read(at: thing) < 0 -> continue
-                graph.ledBy(thing: thing, word: .construct) & applies(declaration: thing, name: "metal") -> goesOut(kind: kindPlain(of: thing))
+                graph.ledBy(thing: thing, word: .construct) & applies(declaration: thing, macro_: .metal) -> goesOut(kind: kindPlain(of: thing))
                 !graph.ledBy(thing: thing, word: .function) -> continue
-                !applies(declaration: thing, name: "extern") & !applies(declaration: thing, name: "vertex") & !applies(declaration: thing, name: "fragment")
-                    & !applies(declaration: thing, name: "metal") -> continue
+                !applies(declaration: thing, macro_: .extern) & !applies(declaration: thing, macro_: .vertex) & !applies(declaration: thing, macro_: .fragment)
+                    & !applies(declaration: thing, macro_: .metal) -> continue
                 for line in openLines(function_: thing) { goesOut(kind: kindReached(reach: graph.follow(thing: line))) }
                 goesOut(kind: kindReached(reach: graph.follow(thing: thing)))
             }

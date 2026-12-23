@@ -757,16 +757,16 @@ extension Graph {
 
     function isBuiltinLine {
         let line: Int
-        applies(declaration: line, name: "builtin") -> return true
+        applies(declaration: line, macro_: .builtin) -> return true
         let from: landing(of: line)
         from >= 0 -> {
             let block: landings.read(at: from).block
-            block >= 0 -> return applies(declaration: holders.read(at: block), name: "builtin")
+            block >= 0 -> return applies(declaration: holders.read(at: block), macro_: .builtin)
         }
         let holder: holders.read(at: line)
         facts.read(at: line) != .line | word(of: holder) != .openBrace & word(of: holder) != .hash -> return false
         let hash: { word(of: holder) = .hash -> holder;  holders.read(at: holder) }
-        return word(of: hash) = .hash & applies(declaration: hash, name: "builtin")
+        return word(of: hash) = .hash & applies(declaration: hash, macro_: .builtin)
     }
 
     // Adds what working out `in` touches. What only runs when it is called,

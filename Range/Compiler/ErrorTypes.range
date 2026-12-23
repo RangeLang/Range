@@ -181,7 +181,7 @@ extension Errors {
         let is_: graph.asks(at: literal)
         is_ < 0 -> return
         let type: graph.reaches.read(at: is_).thing
-        !graph.applies(declaration: type, name: "float") -> return
+        !graph.applies(declaration: type, macro_: .float) -> return
         let name: held(holder: type, fact: .takes)
         name < 0 -> return
         let bits: genericText(at: valueOf(name: name, by: is_))
@@ -411,10 +411,10 @@ extension Errors {
         !isType(thing: thing) | thing = type | lacks(type: thing) -> return
         graph.isLiteral(value: value) & graph.readsLiteral(type: type, value: value) -> return
         let made: graph.follow(thing: held(holder: call, fact: .of))
-        let whole: graph.applies(declaration: type, name: "integer")
-        let broken: graph.applies(declaration: thing, name: "float")
-        let counts: whole | graph.applies(declaration: type, name: "float")
-        counts & (broken & !whole | graph.applies(declaration: thing, name: "integer")) -> return
+        let whole: graph.applies(declaration: type, macro_: .integer)
+        let broken: graph.applies(declaration: thing, macro_: .float)
+        let counts: whole | graph.applies(declaration: type, macro_: .float)
+        counts & (broken & !whole | graph.applies(declaration: thing, macro_: .integer)) -> return
         let said: typeText(reach: made)
         let found: typeText(reach: is_)
         said = "" | found = "" -> return

@@ -32,7 +32,7 @@ extension Errors {
     // `@literal(pattern: "[")`: a rule that cannot be read reads nothing.
     function unread {
         let macro_: Int
-        let given: graph.givenTo(macro_: "literal", of: macro_)
+        let given: graph.givenTo(macro_: .literal, of: macro_)
         given < 0 -> return
         let written: held(holder: given, fact: .text)
         written < 0 | held(holder: given, fact: .part) >= 0 -> {
@@ -63,7 +63,7 @@ extension Errors {
             return false
         }
         let name: text(of: target)
-        name = Described.expression.name() & !(name(of: macro_) = "expect" & graph.applies(declaration: macro_, name: "builtin")) -> {
+        name = Described.expression.name() & !(name(of: macro_) = LanguageMacro.expect.value() & graph.applies(declaration: macro_, macro_: .builtin)) -> {
             say(at: macro_, category: "", message: "a macro for an expression cannot be written in a program yet, only '@expect' is one")
             return false
         }
@@ -172,7 +172,7 @@ extension Errors {
         let line: graph.within(declaration: kind, spelled: spelled)
         // `@builtin let target` says what may be written, and is no field; what
         // a line holds is one, though only the macro's run knows its type.
-        let told: { line >= 0 -> graph.applies(declaration: line, name: "builtin") & questionCalled(field: text(of: name)) = .none;  false }
+        let told: { line >= 0 -> graph.applies(declaration: line, macro_: .builtin) & questionCalled(field: text(of: name)) = .none;  false }
         line >= 0 & !told -> return
         quoted | told -> {
             plainly(at: dot, message: "\(name(of: kind)) has no member '\(text(of: name))'")

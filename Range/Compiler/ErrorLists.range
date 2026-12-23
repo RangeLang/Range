@@ -10,7 +10,7 @@ extension Errors {
 
     function listed {
         let type: Int
-        let pattern: graph.givenTo(macro_: "literal", of: type)
+        let pattern: graph.givenTo(macro_: .literal, of: type)
         // `@literal(pattern: "a")` is a text (ErrorCalls.range).
         pattern < 0 -> return
         !graph.isWritten(thing: pattern) | held(holder: pattern, fact: .text) >= 0 -> return
@@ -81,7 +81,7 @@ extension Errors {
         let takes: taking(run: type)
         takes.quiet -> return false
         let member: graph.within(declaration: type, spelled: graph.spells(of: name))
-        let taken_: takes.lines.contains { one in one = member } | many & member >= 0 & { member >= 0 -> graph.applies(declaration: member, name: "many");  false }
+        let taken_: takes.lines.contains { one in one = member } | many & member >= 0 & { member >= 0 -> graph.applies(declaration: member, macro_: .many);  false }
         !taken_ -> {
             say(at: name, message: "@literal on \(name(of: type)) cannot capture '\(text(of: name))': not a stored input")
             return false
@@ -130,7 +130,7 @@ extension Errors {
         for whole in graph.wholes {
             state line: held(holder: whole, fact: .line)
             line >= 0 {
-                word(of: line) = .construct & graph.applies(declaration: line, name: "default") -> { graph.opensList(declaration: line) -> all.append(line) }
+                word(of: line) = .construct & graph.applies(declaration: line, macro_: .default) -> { graph.opensList(declaration: line) -> all.append(line) }
                 line: next(of: line)
             }
         }
@@ -146,7 +146,7 @@ extension Errors {
         let part: next(of: held(holder: graph.listPattern(declaration: type), fact: .with))
         part < 0 -> return false
         !graph.isMany(capture: part) -> return false
-        let adds: graph.roleWithin(declaration: type, name: "insertion")
+        let adds: graph.roleWithin(declaration: type, macro_: .insertion)
         adds < 0 -> return false
         let takes: taking(run: adds)
         takes.quiet -> return true
@@ -164,7 +164,7 @@ extension Errors {
         for whole in graph.wholes {
             state line: held(holder: whole, fact: .line)
             line >= 0 {
-                word(of: line) = .construct & graph.applies(declaration: line, name: "interval") -> found: found + 1
+                word(of: line) = .construct & graph.applies(declaration: line, macro_: .interval) -> found: found + 1
                 line: next(of: line)
             }
         }

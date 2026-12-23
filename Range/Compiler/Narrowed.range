@@ -228,7 +228,7 @@ extension Graph {
     // The Kept of `@narrows(to: Kept) let where: (Element) -> Bool`, or -1.
     function kept {
         let line: Int
-        return givenTo(macro_: "narrows", of: line)
+        return givenTo(macro_: .narrows, of: line)
     }
 
     // What Kept is in `xs.filter { x in x != .absent }`: what the closure's

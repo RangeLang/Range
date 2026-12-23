@@ -775,7 +775,7 @@ extension Graph {
         let sequence: Int
         let over: follow(thing: sequence)
         over < 0 -> return -1
-        let function_: roleWithin(declaration: reaches.read(at: over).thing, name: "iteration")
+        let function_: roleWithin(declaration: reaches.read(at: over).thing, macro_: .iteration)
         function_ < 0 -> return -1
         let own: follow(thing: function_)
         let from: seen(one: own, outer: over)
@@ -814,7 +814,7 @@ extension Graph {
         let at: Int
         let word: word(of: at)
         word = .upTo -> {
-            interval_ = -2 -> interval_: role(name: "interval", word: .construct)
+            interval_ = -2 -> interval_: role(macro_: .interval, word: .construct)
             interval_ < 0 -> return -1
             return reach(thing: interval_, written: at)
         }

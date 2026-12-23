@@ -174,7 +174,7 @@ construct NodeWriter {
         let at: { landed -> graph.landing(of: line);  -1 }
         let block: { at >= 0 -> graph.landings.read(at: at).block;  -1 }
         let lead: { block >= 0 -> thing(at: block).holder;  -1 }
-        lead < 0 | !graph.applies(declaration: lead, name: "builtin") -> return -1
+        lead < 0 | !graph.applies(declaration: lead, macro_: .builtin) -> return -1
         state one: held(by: block, fact: .line)
         one >= 0 {
             thing(at: one).token = thing(at: line).token -> return lead

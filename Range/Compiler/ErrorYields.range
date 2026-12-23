@@ -63,7 +63,7 @@ extension Errors {
         state at: held(holder: one, fact: .applies)
         at >= 0 {
             let macro_: { fact(of: at) = .applies -> graph.macroAt(applied: at);  -1 }
-            let spelled: { macro_ >= 0 & !graph.applies(declaration: macro_, name: "builtin") -> graph.gives.read(at: macro_);  -1 }
+            let spelled: { macro_ >= 0 & !graph.applies(declaration: macro_, macro_: .builtin) -> graph.gives.read(at: macro_);  -1 }
             spelled >= 0 & spelled != shared & appliesBy(declaration: other, spelled: spelled) -> {
                 shared >= 0 -> return false
                 shared: spelled
@@ -160,7 +160,7 @@ extension Errors {
     // `@main` runs it.
     function untaken {
         let block: Int
-        graph.applies(declaration: block, name: "main") -> return
+        graph.applies(declaration: block, macro_: .main) -> return
         state first: -1
         state at: held(holder: block, fact: .applies)
         at >= 0 {
@@ -178,7 +178,7 @@ extension Errors {
     // `@main { let words: Array<String> }`: what the program was started with.
     function givenAtStart {
         let block: Int
-        !graph.applies(declaration: block, name: "main") -> return
+        !graph.applies(declaration: block, macro_: .main) -> return
         let spelled: graph.index.spelling(text: "arguments")
         spelled >= graph.tops.count -> return
         let gives: graph.ofLanguage(name: "arguments")
@@ -225,9 +225,9 @@ extension Errors {
             around: holder(of: around)
         }
         around < 0 -> return -1
-        !graph.applies(declaration: around, name: "main") -> return -1
+        !graph.applies(declaration: around, macro_: .main) -> return -1
         !graph.ruled -> graph.readRules()
-        for rule in graph.rules { graph.applies(declaration: rule.type, name: "integer") -> return graph.reach(thing: rule.type, written: -1) }
+        for rule in graph.rules { graph.applies(declaration: rule.type, macro_: .integer) -> return graph.reach(thing: rule.type, written: -1) }
         return -1
     }
 

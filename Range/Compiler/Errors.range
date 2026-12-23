@@ -365,7 +365,7 @@ construct Errors {
         for whole in graph.wholes {
             state line: graph.firsts.read(at: whole)
             line >= 0 {
-                word(of: line) = .function & graph.applies(declaration: line, name: "builtin") -> {
+                word(of: line) = .function & graph.applies(declaration: line, macro_: .builtin) -> {
                     let given: graph.follow(thing: line)
                     given >= 0 -> { graph.isNothing(reach: given) -> nevers.append(graph.reaches.read(at: given).thing) }
                 }
@@ -683,12 +683,12 @@ construct Errors {
                 early(member: member, among: members, at: at)
         }
         sameSignatures(functions: members)
-        several(of: declaration, among: members, role: "iteration", law: "a type declares exactly one")
-        several(of: declaration, among: members, role: "insertion", law: "a type declares at most one")
+        several(of: declaration, among: members, macro_: .iteration, law: "a type declares exactly one")
+        several(of: declaration, among: members, macro_: .insertion, law: "a type declares at most one")
         ofRoles(type: declaration, among: members)
         word(of: declaration) = .construct -> listed(type: declaration)
         word(of: declaration) = .enum -> fixed(enum_: declaration)
-        graph.applies(declaration: declaration, name: "default") -> onlyDefault(type: declaration)
+        graph.applies(declaration: declaration, macro_: .default) -> onlyDefault(type: declaration)
     }
 
     // Whether a type gives a name once with such a line. Functions of one
@@ -836,11 +836,11 @@ construct Errors {
     function several {
         let of: Int
         let among: Array<Int>
-        let role: String
+        let macro_: LanguageMacro
         let law: String
         state count: 0
-        for one in among { word(of: one) = .function -> { graph.applies(declaration: one, name: role) -> count: count + 1 } }
-        count > 1 -> say(at: seenAt(declaration: of), message: "\(text(of: of)) '\(name(of: of))' declares \(count) @\(role) functions; \(law)")
+        for one in among { word(of: one) = .function -> { graph.applies(declaration: one, macro_: macro_) -> count: count + 1 } }
+        count > 1 -> say(at: seenAt(declaration: of), message: "\(text(of: of)) '\(name(of: of))' declares \(count) @\(macro_.value()) functions; \(law)")
     }
 
     // ---- functions
@@ -854,8 +854,8 @@ construct Errors {
         constrained(declaration: declaration)
         onlyPure(function_: declaration)
         isWhole(thing: holder(of: declaration)) -> {
-            graph.applies(declaration: declaration, name: "iteration") -> say(at: name, message: "@iteration function '\(written)' must be a method of the type it iterates")
-            graph.applies(declaration: declaration, name: "insertion") -> say(at: name, message: "@insertion function '\(written)' must be a method of the type it adds to")
+            graph.applies(declaration: declaration, macro_: .iteration) -> say(at: name, message: "@iteration function '\(written)' must be a method of the type it iterates")
+            graph.applies(declaration: declaration, macro_: .insertion) -> say(at: name, message: "@insertion function '\(written)' must be a method of the type it adds to")
             word(of: name) = .equal -> {
                 say(at: name, message: "'=' must be declared on the type it compares, in the type or an extension of it")
                 return
@@ -922,7 +922,7 @@ construct Errors {
 
     function started {
         let block: Int
-        !graph.applies(declaration: block, name: "main") -> return
+        !graph.applies(declaration: block, macro_: .main) -> return
         entries: entries + 1
         entry: block
     }
@@ -1048,7 +1048,7 @@ construct Errors {
     function ends {
         let function_: Int
         binding coverage: Coverage
-        graph.isBuiltinLine(line: function_) | graph.applies(declaration: function_, name: "extern") -> return
+        graph.isBuiltinLine(line: function_) | graph.applies(declaration: function_, macro_: .extern) -> return
         state values: Array<Int>()
         graph.gather(block: function_, values: $values)
         values.count = 0 -> return
@@ -1197,7 +1197,7 @@ construct Errors {
                 state before: held(holder: to, fact: .applies)
                 before != at {
                     fact(of: before) = .applies & graph.spells(of: graph.applied(at: before)) = graph.spells(of: name)
-                        & text(of: name) != "builtin" & text(of: name) != "extern" -> {
+                        & !isProvider(name: name) -> {
                         let of: { graph.isAside(line: to) -> "this expression";  graph.gives.read(at: to) < 0 -> "'main'";  "'\(name(of: to))'" }
                         sayAt(token: mark(of: at), thing: at, category: "resolution",
                             message: "@\(text(of: name)) is already applied to \(of) at \(graph.place(at: mark(of: before))); a macro applies once per declaration")

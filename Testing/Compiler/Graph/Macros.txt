@@ -284,7 +284,7 @@ says: no primitive is implemented for builtin function 'teleport'
 says: no primitive is implemented for builtin function 'print'
 construct Pen { @builtin function print { let message: String } }
 
-says: no primitive is implemented for builtin function 'print'
+says: builtin function 'print' takes 1 value
 @builtin function print { let message: String;  let times: Int }
 
 says: no primitive is implemented for builtin function '+' of Point

@@ -13,8 +13,8 @@ extension Errors {
         state insertion: -1
         for line in among {
             word(of: line) != .function -> continue
-            graph.applies(declaration: line, name: "iteration") -> iteration: line
-            graph.applies(declaration: line, name: "insertion") -> insertion: line
+            graph.applies(declaration: line, macro_: .iteration) -> iteration: line
+            graph.applies(declaration: line, macro_: .insertion) -> insertion: line
             word(of: held(holder: line, fact: .name)) = .equal -> compares(function_: line, type: type)
         }
         let yields: { iteration >= 0 -> graph.follow(thing: iteration);  -1 }
@@ -47,7 +47,7 @@ extension Errors {
         is_ < 0 -> return
         let type: graph.reaches.read(at: is_).thing
         !isType(thing: type) | lacks(type: type) -> return
-        for line in members(of: type) { word(of: line) = .function & graph.applies(declaration: line, name: "iteration") -> return }
+        for line in members(of: type) { word(of: line) = .function & graph.applies(declaration: line, macro_: .iteration) -> return }
         let found: typeText(reach: is_)
         found != "" -> say(at: sequence, message: "'for … in' cannot iterate \(found): it declares no @iteration function")
     }
@@ -62,7 +62,7 @@ extension Errors {
                 for whole in graph.wholes {
                     state line: held(holder: whole, fact: .line)
                     line >= 0 & line != type {
-                        isType(thing: line) & graph.applies(declaration: line, name: "default") -> {
+                        isType(thing: line) & graph.applies(declaration: line, macro_: .default) -> {
                             applies(type: line, macro_: macro_) -> {
                                 say(at: at, category: "resolution", message: "literal macro '\(name(of: macro_))' has two defaults: '\(name(of: line))' and '\(name(of: type))' both apply @default")
                                 return
@@ -84,8 +84,7 @@ extension Errors {
         !graph.isWritten(thing: function_) | isProvided(function_: function_) -> return
         state at: held(holder: function_, fact: .applies)
         at >= 0 {
-            let applied: { fact(of: at) = .applies -> text(of: graph.applied(at: at));  "" }
-            applied = "pure" ->
+            fact(of: at) = .applies & graph.isCalled(applied: at, macro_: .pure) ->
                 sayAt(token: markOf(application: at), thing: at, category: "", message: "@pure is reserved for primitive functions in the language library")
             at: next(of: at)
         }

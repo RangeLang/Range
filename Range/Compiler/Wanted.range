@@ -163,7 +163,7 @@ extension Graph {
         let call: Int
         !isWritten(value: at) -> return -2
         // `Byte(100 * 3 - 200)` is worked out as an Int, and that made a Byte.
-        !isNumber(value: at) & !applies(declaration: called(call: call), name: "float") -> return -2
+        !isNumber(value: at) & !applies(declaration: called(call: call), macro_: .float) -> return -2
         let made: follow(thing: call)
         made < 0 -> return -1
         reads(type: reaches.read(at: made).thing, value: at) -> return made
@@ -178,7 +178,7 @@ extension Graph {
         made < 0 -> return false
         isParameter(thing: made) -> return true
         !ledBy(thing: made, word: .construct) -> return false
-        return applies(declaration: made, name: "integer") | applies(declaration: made, name: "float")
+        return applies(declaration: made, macro_: .integer) | applies(declaration: made, macro_: .float)
     }
 
     // What a line of `block` is asked to be: a step gives what the function
@@ -273,7 +273,7 @@ extension Graph {
         let name: held(holder: holds, fact: .takes)
         holds != listed() -> {
             // One of its own is given each by its @insertion function.
-            let adds: roleWithin(declaration: holds, name: "insertion")
+            let adds: roleWithin(declaration: holds, macro_: .insertion)
             let own: follow(thing: opened(declaration: adds))
             return seen(one: own, outer: one)
         }
@@ -289,7 +289,7 @@ extension Graph {
         around >= 0 {
             word(of: around) = .function -> return follow(thing: around)
             // What @main gives is the program's status, an Int as it is written.
-            word(of: around) = .openBrace & applies(declaration: around, name: "main") -> return -2
+            word(of: around) = .openBrace & applies(declaration: around, macro_: .main) -> return -2
             word(of: around) = .openBrace & held(holder: around, fact: .takes) >= 0 -> {
                 let type: wanted(at: around)
                 type < 0 -> return -1

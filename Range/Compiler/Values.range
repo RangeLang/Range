@@ -543,9 +543,9 @@ extension Plan {
         // What of it a list is taken apart into: the x and y of `[4, 8]`.
         let captures: Array<Int>()
         let name: nameOf(declaration: declaration)
-        let plain: applies(declaration: declaration, name: "default") & held(holder: held(holder: call, fact: .of), fact: .fills) < 0
-        applies(declaration: declaration, name: "integer") | applies(declaration: declaration, name: "float") -> return sized(declaration: declaration, call: call, at: at, into: into, kind: kind)
-        plain & applies(declaration: declaration, name: "string") -> return textMade(call: call, empty: blank, into: into)
+        let plain: applies(declaration: declaration, macro_: .default) & held(holder: held(holder: call, fact: .of), fact: .fills) < 0
+        applies(declaration: declaration, macro_: .integer) | applies(declaration: declaration, macro_: .float) -> return sized(declaration: declaration, call: call, at: at, into: into, kind: kind)
+        plain & applies(declaration: declaration, macro_: .string) -> return textMade(call: call, empty: blank, into: into)
         let shape: shape(of: declaration)
         shape.whole | isHidden(declaration: declaration, spelled: -1) -> return refuse(at: at, what: "making \(name)")
         for one in inside { one = declaration -> return refuse(at: at, what: "a value that needs itself") }

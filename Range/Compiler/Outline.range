@@ -189,7 +189,7 @@ construct Outliner {
         let at: Int
         state p: at
         word(at: p) = .at & isName(at: p + 1) {
-            let literal: graph.spelling(at: p + 1) = "literal"
+            let literal: graph.spelling(at: p + 1) = LanguageMacro.literal.value()
             p: p + 2
             literal & word(at: p) = .openBrace -> { p: graph.past(at: p); continue }
             word(at: p) = .less -> p: graph.pastAngles(at: p)
@@ -692,7 +692,7 @@ construct Outliner {
             !isName(at: at) -> return valueless(named: true)
             hold(holder: whole, fact: .name, held: take())
             // `@many Int` is storage for Ints.
-            graph.spelling(at: at - 1) = "many" & at < to & isName(at: at) & word(at: at) != .in ->
+            graph.spelling(at: at - 1) = LanguageMacro.many.value() & at < to & isName(at: at) & word(at: at) != .in ->
                 hold(holder: whole, fact: .value, held: single())
             return whole
         }
@@ -829,7 +829,7 @@ construct Outliner {
             let read: unread.at >= 0
             start = end & applied < start -> {
                 // Macros can end a source, applied to nothing.
-                word(at: at) = .end & graph.spelling(at: at - 1) != "environment" -> break
+                word(at: at) = .end & graph.spelling(at: at - 1) != LanguageMacro.environment.value() -> break
                 unapplied(holder: holder, macro_: applied)
                 break
             }

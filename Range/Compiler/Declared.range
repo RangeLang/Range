@@ -171,8 +171,8 @@ extension Plan {
         state many: -1
         state filled: -1
         for place in 0..<lines_.count {
-            applies(declaration: lines_.read(at: place), name: "many") -> many: place
-            applies(declaration: lines_.read(at: place), name: "filled") -> filled: place
+            applies(declaration: lines_.read(at: place), macro_: .many) -> many: place
+            applies(declaration: lines_.read(at: place), macro_: .filled) -> filled: place
         }
         shapes.append(Shape(of: declaration, whole: whole, lines: lines_, stored: stored, many: many, filled: filled))
         shaped.write(at: declaration, value: shapes.count - 1)
@@ -182,7 +182,7 @@ extension Plan {
     // Whether its values are numbers or texts, and have no fields.
     function isPlain {
         let declaration: Int
-        return applies(declaration: declaration, name: "integer") | applies(declaration: declaration, name: "float") | applies(declaration: declaration, name: "string")
+        return applies(declaration: declaration, macro_: .integer) | applies(declaration: declaration, macro_: .float) | applies(declaration: declaration, macro_: .string)
     }
 
     function shape { let of: Int;  let at: shapeOf(declaration: of);  return shapes.read(at: at) }
@@ -215,8 +215,8 @@ extension Plan {
 
     // ---- its macros
 
-    // Whether `declaration` applies the macro `name`.
-    function applies { let declaration: Int;  let name: String;  return graph.applies(declaration: declaration, name: name) }
+    // Whether `declaration` applies the macro `macro_`.
+    function applies { let declaration: Int;  let macro_: LanguageMacro;  return graph.applies(declaration: declaration, macro_: macro_) }
 
     // ---- a type and its cases
 
@@ -273,13 +273,12 @@ extension Plan {
         let line: Int
         let given: Array<Int>
         let face: kinds.read(at: standsOn).of
-        let name: nameOf(declaration: face)
         let calls_: graph.ledBy(thing: line, word: .function)
         let makes: take(count: 1)
         let mark: top
         state changes: false
         for type in types {
-            !applies(declaration: type, name: name) | held(holder: type, fact: .takes) >= 0 -> continue
+            !graph.appliesNamed(declaration: type, macro_: face) | held(holder: type, fact: .takes) >= 0 -> continue
             // `@fruit construct #name` in a macro is what others are made of.
             graph.quoted(thing: type) & !graph.isGivenBy(thing: type) -> continue
             frees(from: mark)

@@ -8,7 +8,7 @@ extension Plan {
         let line: Int
         !graph.ledBy(thing: line, word: .let) -> return false
         let block: graph.holders.read(at: line)
-        word(of: block) != .openBrace | !applies(declaration: block, name: "main") -> return false
+        word(of: block) != .openBrace | !applies(declaration: block, macro_: .main) -> return false
         let open: openLines(function_: block)
         return open.read(at: 0) = line
     }

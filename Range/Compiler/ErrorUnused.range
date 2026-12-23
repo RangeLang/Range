@@ -148,7 +148,7 @@ extension Errors {
             let all: { makes -> Array<Callee>();  graph.callees(call: in_, type: type) }
             !makes & all.count = 0 -> return true
             for callee in all {
-                graph.applies(declaration: callee.function_, name: "extern") -> return true
+                graph.applies(declaration: callee.function_, macro_: .extern) -> return true
                 isProvided(function_: callee.function_) -> {
                     let gives: graph.follow(thing: in_)
                     gives >= 0 -> { graph.isNothing(reach: gives) -> return true }
@@ -235,7 +235,7 @@ extension Errors {
         state around: block
         around >= 0 {
             word(of: around) = .function -> return false
-            word(of: around) = .openBrace & held(holder: around, fact: .applies) >= 0 -> return !graph.applies(declaration: around, name: "main")
+            word(of: around) = .openBrace & held(holder: around, fact: .applies) >= 0 -> return !graph.applies(declaration: around, macro_: .main)
             around: holder(of: around)
         }
         return false
@@ -326,7 +326,7 @@ extension Errors {
         let run: callee.function_
         own -> { for one in graph.touched(by: run, type: callee.type) { one.writes | one.maybe | one.beyond | one.lent -> return true } }
         flows.isProvided(function_: run) -> {
-            graph.applies(declaration: run, name: "extern") | flows.isOutside(function_: run, call: call) -> return true
+            graph.applies(declaration: run, macro_: .extern) | flows.isOutside(function_: run, call: call) -> return true
             // One that never comes back ends the program.
             let gives: graph.follow(thing: call)
             return gives >= 0 & { gives >= 0 -> graph.isNothing(reach: gives);  false }

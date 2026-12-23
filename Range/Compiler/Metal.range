@@ -32,7 +32,7 @@ construct Metal {
     function text { let of: Int;  return plan.graph.text(of: of) }
     function held { let holder: Int;  let fact: Fact;  return plan.graph.held(holder: holder, fact: fact) }
     function next { let of: Int;  return plan.graph.nexts.read(at: of) }
-    function has { let declaration: Int;  let macro_: String;  return plan.graph.applies(declaration: declaration, name: macro_) }
+    function has { let declaration: Int;  let macro_: LanguageMacro;  return plan.graph.applies(declaration: declaration, macro_: macro_) }
 
     // Writes the text, or none where something is refused: what is wrong is
     // then in `problems`.
@@ -60,7 +60,7 @@ construct Metal {
         binding all: Array<Int>
         state line: within
         line >= 0 {
-            word(of: line) = .function -> { isStage(function_: line) | has(declaration: line, macro_: "gpu") -> all.append(line) }
+            word(of: line) = .function -> { isStage(function_: line) | has(declaration: line, macro_: .gpu) -> all.append(line) }
             word(of: line) = .construct | word(of: line) = .enum -> {
                 // One that is filled once more for each size is only the
                 // pattern of those.
@@ -68,7 +68,7 @@ construct Metal {
                 for one in plan.graph.fillings { one.of = line -> filled: true }
                 !filled -> {
                     for own in plan.graph.linesOf(declaration: line) {
-                        word(of: own) = .function -> { isStage(function_: own) | has(declaration: own, macro_: "gpu") -> all.append(own) }
+                        word(of: own) = .function -> { isStage(function_: own) | has(declaration: own, macro_: .gpu) -> all.append(own) }
                     }
                 }
             }
@@ -76,7 +76,7 @@ construct Metal {
         }
     }
 
-    function isStage { let function_: Int;  return has(declaration: function_, macro_: "vertex") | has(declaration: function_, macro_: "fragment") }
+    function isStage { let function_: Int;  return has(declaration: function_, macro_: .vertex) | has(declaration: function_, macro_: .fragment) }
 
     function entry {
         let function_: Int
@@ -133,7 +133,7 @@ construct Metal {
             !one.float & one.bits = 64 & one.signed -> return "long"
         }
         it.size >= 0 | isCases(declaration: it.of) -> return refuse(at: at, what: "GPU code holds 32-bit floats and integers; this is \(described(kind: kind))")
-        has(declaration: it.of, macro_: "string") -> return refuse(at: at, what: "GPU code holds no text; this is \(described(kind: kind))")
+        has(declaration: it.of, macro_: .string) -> return refuse(at: at, what: "GPU code holds no text; this is \(described(kind: kind))")
         word(of: it.of) != .construct | isGeneric(declaration: it.of) ->
             return refuse(at: at, what: "GPU code holds 32-bit numbers, Bool, vectors and constructs of them; this is \(described(kind: kind))")
         let metal: metalName(of: it.of)
@@ -182,7 +182,7 @@ construct Metal {
     // The name that `@metal(name: "float3")` gives a type or a function, or "".
     function metalName {
         let of: Int
-        let given: plan.graph.givenTo(macro_: "metal", of: of)
+        let given: plan.graph.givenTo(macro_: .metal, of: of)
         given < 0 -> return ""
         plan.graph.value(of: held(holder: given, fact: .text)) = .text(let name) -> return name
         return ""
@@ -230,8 +230,8 @@ construct Metal {
             let type: type(kind: plan.kindOfLine(line: line, of: kind), at: line)
             type = "" -> { whole: false;  continue }
             so: so + " " + type + " " + plan.nameOf(declaration: line)
-            has(declaration: line, macro_: "position") -> so: so + " [[position]]"
-            has(declaration: line, macro_: "flat") -> so: so + " [[flat]]"
+            has(declaration: line, macro_: .position) -> so: so + " [[position]]"
+            has(declaration: line, macro_: .flat) -> so: so + " [[flat]]"
             so: so + ";"
             count: count + 1
         }
@@ -308,7 +308,7 @@ construct Metal {
         return text(of: of)
     }
 
-    function isBuffer { let line: Int;  return word(of: plan.graph.holders.read(at: line)) = .function & has(declaration: line, macro_: "buffer") }
+    function isBuffer { let line: Int;  return word(of: plan.graph.holders.read(at: line)) = .function & has(declaration: line, macro_: .buffer) }
 
     function member {
         let of: Int
@@ -665,9 +665,9 @@ construct Metal {
 
     function writtenFunction {
         let to: Int
-        let vertex: has(declaration: function_, macro_: "vertex")
-        let fragment: has(declaration: function_, macro_: "fragment")
-        let gpu: has(declaration: function_, macro_: "gpu")
+        let vertex: has(declaration: function_, macro_: .vertex)
+        let fragment: has(declaration: function_, macro_: .fragment)
+        let gpu: has(declaration: function_, macro_: .gpu)
         let name: plan.nameOf(declaration: function_)
         let at: held(holder: function_, fact: .name)
         vertex & fragment | (vertex | fragment) & gpu -> return refuse(at: at, what: "'\(name)' is either a stage's entry or a GPU function, once")
@@ -675,7 +675,7 @@ construct Metal {
         let generic: { owner >= 0 -> isGeneric(declaration: owner);  false }
         generic | held(holder: function_, fact: .takes) >= 0 & one.own.count = 0 -> return refuse(at: at, what: "GPU code is not generic yet; '\(name)' is")
         (vertex | fragment) & owner >= 0 -> return refuse(at: at, what: "a stage's entry is a top-level function")
-        plan.graph.isBuiltinLine(line: function_) | has(declaration: function_, macro_: "extern") -> return refuse(at: at, what: "GPU code has a body in Range")
+        plan.graph.isBuiltinLine(line: function_) | has(declaration: function_, macro_: .extern) -> return refuse(at: at, what: "GPU code has a body in Range")
         let result: kind(of: function_)
         let gives: {
             vertex | fragment -> stageGives(result: result, vertex: vertex, at: at)
@@ -728,7 +728,7 @@ construct Metal {
         let declaration: plan.kinds.read(at: kind).of
         word(of: declaration) != .construct | plan.kinds.read(at: kind).size >= 0 -> return false
         state count: 0
-        for line in plan.shape(of: declaration).lines { has(declaration: line, macro_: "position") -> count: count + 1 }
+        for line in plan.shape(of: declaration).lines { has(declaration: line, macro_: .position) -> count: count + 1 }
         return count = 1
     }
 
@@ -742,9 +742,9 @@ construct Metal {
         let at: held(holder: line, fact: .name)
         plan.graph.ledBy(thing: line, word: .binding) -> return refuse(at: at, what: "GPU code takes no binding parameters")
         let kind: kind(of: line)
-        let buffer: has(declaration: line, macro_: "buffer")
-        let corner: has(declaration: line, macro_: "vertexIndex")
-        let instance: has(declaration: line, macro_: "instanceIndex")
+        let buffer: has(declaration: line, macro_: .buffer)
+        let corner: has(declaration: line, macro_: .vertexIndex)
+        let instance: has(declaration: line, macro_: .instanceIndex)
         corner & instance | (corner | instance) & buffer -> return refuse(at: at, what: "a parameter takes one role")
         (corner | instance | buffer) & !vertex & !fragment -> return refuse(at: at, what: "only a stage's entry takes '\(name)' from Metal")
         corner | instance -> {
@@ -760,7 +760,7 @@ construct Metal {
         blended -> {
             for before in plan.openLines(function_: function_) {
                 before = line -> break
-                !has(declaration: before, macro_: "buffer") -> return refuse(at: at, what: "a fragment stage takes only one vertex result")
+                !has(declaration: before, macro_: .buffer) -> return refuse(at: at, what: "a fragment stage takes only one vertex result")
             }
         }
         vertex | fragment & !blended -> return refuse(at: at, what: "each parameter of a stage's entry takes a role: @vertexIndex, @instanceIndex or @buffer, or, in a fragment stage, what the vertex stage returned")
@@ -778,9 +778,9 @@ construct Metal {
         let many: { plan.isSettled(kind: kind) -> plan.shape(of: plan.kinds.read(at: kind).of).many;  -1 }
         many < 0 -> return refuse(at: at, what: "a @buffer parameter is a collection, such as Array<Quad>")
         let element: plan.kindsOfFields(kind: kind).read(at: many)
-        let given: plan.graph.givenTo(macro_: "buffer", of: line)
+        let given: plan.graph.givenTo(macro_: .buffer, of: line)
         let index: { given >= 0 & word(of: { given >= 0 -> given;  line }) = .integer -> plan.number(of: given);  -1 }
-        index < 0 | index > 30 -> return refuse(at: held(holder: plan.graph.applying(macro_: "buffer", to: line), fact: .of), what: "Metal numbers buffers from 0 to 30")
+        index < 0 | index > 30 -> return refuse(at: held(holder: plan.graph.applying(macro_: .buffer, to: line), fact: .of), what: "Metal numbers buffers from 0 to 30")
         let type: type(kind: element, at: at)
         type = "" -> return ""
         type = "long" | type = "bool" -> return refuse(at: at, what: "a buffer holds 32-bit numbers or constructs of them")

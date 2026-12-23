@@ -238,7 +238,7 @@ extension Graph {
     function readsList {
         let type: Int
         opensList(declaration: type) -> return true
-        return roleWithin(declaration: type, name: "insertion") >= 0
+        return roleWithin(declaration: type, macro_: .insertion) >= 0
     }
 
     // Whether a macro of `type` reads the literal at `value`.

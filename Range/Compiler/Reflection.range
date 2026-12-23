@@ -211,7 +211,7 @@ extension Graph {
     function hasBody {
         let of: Int
         !ledBy(thing: of, word: .macro) & !ledBy(thing: of, word: .function) -> return false
-        return !applies(declaration: of, name: "builtin") & !applies(declaration: of, name: "extern")
+        return !applies(declaration: of, macro_: .builtin) & !applies(declaration: of, macro_: .extern)
     }
 
     // Adds the names that what is written at `at` reads as values, `first` and
@@ -300,7 +300,7 @@ extension Graph {
         !ledBy(thing: meant, word: .construct) -> return false
         state at: held(holder: meant, fact: .applies)
         at >= 0 {
-            facts.read(at: at) = .applies -> { text(of: applied(at: at)) = "environment" -> return true }
+            facts.read(at: at) = .applies -> { isCalled(applied: at, macro_: .environment) -> return true }
             at: nexts.read(at: at)
         }
         return false

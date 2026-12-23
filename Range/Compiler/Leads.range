@@ -238,8 +238,8 @@ construct Flows {
         one.waits: false
         flows.write(at: flow, value: one)
         let size: one.gives.count + one.stores.count + one.writes.count + one.feeds.count
-        graph.isBuiltinLine(line: one.of) | graph.applies(declaration: one.of, name: "extern") -> provided()
-        !(graph.isBuiltinLine(line: one.of) | graph.applies(declaration: one.of, name: "extern")) -> {
+        graph.isBuiltinLine(line: one.of) | graph.applies(declaration: one.of, macro_: .extern) -> provided()
+        !(graph.isBuiltinLine(line: one.of) | graph.applies(declaration: one.of, macro_: .extern)) -> {
             grew: isConcerned(thing: one.of, type: one.type)
             grew & !one.gathered -> gather()
             grew {

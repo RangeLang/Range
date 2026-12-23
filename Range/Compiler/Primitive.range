@@ -1,0 +1,58 @@
+// What the language does itself: the functions and members that Range/Language
+// declares with @builtin and no body. Each is a line here, with what it is on,
+// how many values it takes, and the step that does it (Steps.range):
+//
+//     @builtin function byteRegion { let text: String; let from: Int; let to: Int; return String }
+//
+// The operators are steps by their words, and what applies @metal is Metal's.
+construct Primitive {
+    let on: PrimitiveOn
+    let takes: Int
+    let does: Does
+
+    // Whether it is read, `name.count`, and not called.
+    function isMember { return does = .length }
+}
+
+enum PrimitiveOn {
+    // A function of no type.
+    case nothing
+    // Of a type with a field that applies @many, about its slots.
+    case slots
+    // Of a type that applies @string or @integer.
+    case text, number
+    // Of no type, on what is at an address, which only a program that is made
+    // has.
+    case address
+
+    function isOfType { return PrimitiveOn = .slots | PrimitiveOn = .text | PrimitiveOn = .number }
+}
+
+function primitiveCalled {
+    let name: String
+    name = "print" -> return Primitive(on: .nothing, takes: 1, does: .prints)
+    name = "warning" -> return Primitive(on: .nothing, takes: 1, does: .warns)
+    name = "diagnostic" -> return Primitive(on: .nothing, takes: 1, does: .stops)
+    name = "argumentCount" -> return Primitive(on: .nothing, takes: 0, does: .counts)
+    name = "argument" -> return Primitive(on: .nothing, takes: 1, does: .tellsWord)
+    name = "byteStorage" -> return Primitive(on: .nothing, takes: 2, does: .joins)
+    name = "byteRegion" -> return Primitive(on: .nothing, takes: 3, does: .cuts)
+    // The text for the GPU, which is known before the program runs.
+    name = "metalSource" -> return Primitive(on: .nothing, takes: 0, does: .copies)
+    name = "resize" -> return Primitive(on: .slots, takes: 1, does: .resizes)
+    name = "read" -> return Primitive(on: .slots, takes: 1, does: .slotReads)
+    name = "write" -> return Primitive(on: .slots, takes: 2, does: .slotWrites)
+    name = "count" -> return Primitive(on: .text, takes: 0, does: .length)
+    name = "byte" -> return Primitive(on: .text, takes: 1, does: .byteAt)
+    name = "and" -> return Primitive(on: .number, takes: 1, does: .ands)
+    name = "or" -> return Primitive(on: .number, takes: 1, does: .ors)
+    name = "xor" -> return Primitive(on: .number, takes: 1, does: .xors)
+    name = "inverted" -> return Primitive(on: .number, takes: 0, does: .inverts)
+    name = "shiftedLeft" -> return Primitive(on: .number, takes: 1, does: .shiftsLeft)
+    name = "shiftedRight" -> return Primitive(on: .number, takes: 1, does: .shiftsRight)
+    name = "rotatedLeft" -> return Primitive(on: .number, takes: 1, does: .rotatesLeft)
+    name = "rotatedRight" -> return Primitive(on: .number, takes: 1, does: .rotatesRight)
+    name = "volatileLoad" -> return Primitive(on: .address, takes: 1, does: .outside)
+    name = "volatileStore" -> return Primitive(on: .address, takes: 2, does: .outside)
+    return Primitive?.absent
+}

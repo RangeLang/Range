@@ -113,7 +113,7 @@ extension Graph {
         let whole: Int
         state line: firsts.read(at: whole)
         line >= 0 {
-            word(of: line) = .construct & applies(declaration: line, name: "project") -> return line
+            word(of: line) = .construct & applies(declaration: line, macro_: .project) -> return line
             line: nexts.read(at: line)
         }
         return -1

@@ -274,9 +274,10 @@ extension Plan {
         lines_.count != givenCount(call: call) -> return nothing
         let names: valueNames(of: meant)
         for name in names { lines_.append(name) }
-        graph.isBuiltinLine(line: meant) | applies(declaration: meant, name: "extern") -> {
-            graph.isBuiltinLine(line: meant) & nameOf(declaration: meant) = "metalSource" -> return bring(from: constant(held: Held.text(metal)), into: into, thing: call)
+        graph.isBuiltinLine(line: meant) | applies(declaration: meant, macro_: .extern) -> {
             let does: { graph.isBuiltinLine(line: meant) -> primitive(line: meant);  apart -> Does.outside;  Does.refuses }
+            // metalSource() is there before the program runs.
+            does = .copies -> return bring(from: constant(held: Held.text(metal)), into: into, thing: call)
             does = .refuses | owner >= 0 & onBits(does: does) -> {
                 let whose: { graph.isBuiltinLine(line: meant) -> "Range does not do yet";  "C does" }
                 return refuse(at: call, what: "'\(nameOf(declaration: meant))', which \(whose)", into: into)
@@ -508,7 +509,7 @@ extension Plan {
         let is_: kindOf(place: on)
         let adds: does = .inserts
         !isSettled(kind: is_) -> { refuse(at: thing, what: { adds -> "a list of this";  "a loop over this" });  return }
-        let function_: graph.roleWithin(declaration: kinds.read(at: is_).of, name: { adds -> "insertion";  "iteration" })
+        let function_: graph.roleWithin(declaration: kinds.read(at: is_).of, macro_: { adds -> LanguageMacro.insertion;  LanguageMacro.iteration })
         let lines_: { function_ >= 0 -> openLines(function_: function_);  Array<Int>() }
         lines_.count != 1 -> { refuse(at: thing, what: { adds -> "a list of this";  "a loop over this" });  return }
         runs(function_: function_, does: does, owner: on, given: lines_, first: given, makes: makes, thing: thing)

@@ -149,7 +149,7 @@ construct Offers {
             let word: word(of: line)
             type & (word = .case | word = .construct | word = .enum) -> offer(line: line, by: by)
             // What is @many is storage: the functions of its type look after it.
-            !type & (word.holdsValue() | word = .colon) & !errors.graph.applies(declaration: line, name: "many") -> offer(line: line, by: by)
+            !type & (word.holdsValue() | word = .colon) & !errors.graph.applies(declaration: line, macro_: .many) -> offer(line: line, by: by)
         }
         for line in lines {
             word(of: line) != .function -> continue

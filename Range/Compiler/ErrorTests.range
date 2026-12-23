@@ -65,7 +65,7 @@ extension Errors {
         let line: Int
         let word: word(of: line)
         word != .let & word != .state & word != .binding -> return false
-        graph.applies(declaration: line, name: "builtin") | graph.applies(declaration: line, name: "many") -> return false
+        graph.applies(declaration: line, macro_: .builtin) | graph.applies(declaration: line, macro_: .many) -> return false
         let value: held(holder: line, fact: .value)
         // A `state found: Int?` is absent until it is written.
         word = .state & held(holder: value, fact: .optional) >= 0 -> return false
@@ -92,7 +92,7 @@ extension Errors {
             graph.word(of: thing) != .at | fact(of: thing) != .applies -> continue
             let line: holder(of: thing)
             !graph.isAside(line: line) -> continue
-            !graph.applies(declaration: line, name: "expect") -> continue
+            !graph.applies(declaration: line, macro_: .expect) -> continue
             thing >= first() -> { needsTruth(line: line);  isAlone(line: line) }
             let around: runs(around: line)
             around < 0 -> continue
@@ -122,7 +122,7 @@ extension Errors {
         }
     }
 
-    function isTest { let function_: Int;  return graph.applies(declaration: function_, name: "test") }
+    function isTest { let function_: Int;  return graph.applies(declaration: function_, macro_: .test) }
 
     // The function, the derived line or the block at a source's top that
     // `thing` is run by, or -1.
@@ -160,7 +160,7 @@ extension Errors {
         let by: Int
         word(of: from) != .openBrace | to < first() -> return
         let way: { by < 0 -> "";  " through '\(name(of: by))'" }
-        let applied: graph.applying(macro_: "expect", to: to)
+        let applied: graph.applying(macro_: .expect, to: to)
         sayAt(token: mark(of: applied), thing: applied, category: "", message: "'@expect' is for tests, and @main comes to it\(way)")
     }
 

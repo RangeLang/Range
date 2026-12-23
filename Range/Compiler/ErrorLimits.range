@@ -80,7 +80,7 @@ extension Errors {
         type < 0 -> return
         let inner: graph.unwrapped(reach: type)
         let by: { inner >= 0 -> inner;  type }
-        let run: graph.roleWithin(declaration: graph.reaches.read(at: by).thing, name: "insertion")
+        let run: graph.roleWithin(declaration: graph.reaches.read(at: by).thing, macro_: .insertion)
         run >= 0 -> unmet(of: run, by: by, named: "this list", at: list)
     }
 
@@ -131,7 +131,7 @@ extension Errors {
             return typeText(reach: of)
         }
         asks = .made -> {
-            !graph.isNumber(value: value) | graph.applies(declaration: thing, name: "integer") | graph.applies(declaration: thing, name: "float") -> return ""
+            !graph.isNumber(value: value) | graph.applies(declaration: thing, macro_: .integer) | graph.applies(declaration: thing, macro_: .float) -> return ""
             return typeText(reach: of)
         }
         graph.within(declaration: thing, spelled: spelled) < 0 & !mayHave(declaration: thing, spelled: spelled) -> return typeText(reach: of)

@@ -26,7 +26,7 @@ extension Flows {
         for at in runs {
             let name: graph.gives.read(at: at)
             word(of: at) = .function & name >= 0 -> {
-                !isProvided(function_: at) | graph.isMember(line: at) | graph.applies(declaration: at, name: "pure") -> continue
+                !isProvided(function_: at) | graph.isMember(line: at) | graph.applies(declaration: at, macro_: .pure) -> continue
                 !leading.read(at: name) -> { leading.write(at: name, value: true);  found.append(name) }
             }
         }
@@ -58,7 +58,7 @@ extension Flows {
         return graph.spells(of: { word(of: of) = .dot -> held(holder: of, fact: .name);  of })
     }
 
-    function isProvided { let function_: Int;  return graph.isBuiltinLine(line: function_) | graph.applies(declaration: function_, name: "extern") }
+    function isProvided { let function_: Int;  return graph.isBuiltinLine(line: function_) | graph.applies(declaration: function_, macro_: .extern) }
     // The one that `call` reaches by running `callee`. Where that is one,
     // what was asked on the way and leans on itself is asked again.
     function reached {
@@ -137,7 +137,7 @@ extension Flows {
     function isOutside {
         let function_: Int
         let call: Int
-        graph.isMember(line: function_) | graph.applies(declaration: function_, name: "pure") -> return false
+        graph.isMember(line: function_) | graph.applies(declaration: function_, macro_: .pure) -> return false
         let gives: graph.follow(thing: call)
         gives < 0 -> return true
         return !graph.isNothing(reach: gives)

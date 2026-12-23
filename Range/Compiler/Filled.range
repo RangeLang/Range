@@ -289,7 +289,7 @@ extension Graph {
         let line: Int
         let reach: follow(thing: line)
         reach < 0 -> return false
-        return roleWithin(declaration: reaches.read(at: reach).thing, name: "insertion") >= 0
+        return roleWithin(declaration: reaches.read(at: reach).thing, macro_: .insertion) >= 0
     }
 
     // How many values the call of `item` is given before it without a label.

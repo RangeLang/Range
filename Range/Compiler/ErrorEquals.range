@@ -87,7 +87,7 @@ extension Errors {
                 }
             }
             word != .let & word != .state & word != .binding -> continue
-            graph.applies(declaration: line, name: "many") -> return "field '\(name(of: line))' of \(of) is @many storage, which the structural '=' does not compare"
+            graph.applies(declaration: line, macro_: .many) -> return "field '\(name(of: line))' of \(of) is @many storage, which the structural '=' does not compare"
             word = .binding -> return "field '\(name(of: line))' of \(of) is a binding, which the structural '=' does not compare"
             let is_: graph.seen(one: graph.follow(thing: line), outer: type)
             let why: apart(type: is_, site: site, deep: deep + 1)

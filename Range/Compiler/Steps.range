@@ -400,16 +400,16 @@ construct Plan {
         line >= 0 {
             let word: word(of: line)
             word = .construct -> {
-                applies(declaration: line, name: "interval") -> interval: line
-                applies(declaration: line, name: "character") & applies(declaration: line, name: "integer") -> bytes: sizeOf(declaration: line, type: -1)
-                applies(declaration: line, name: "default") -> {
-                    applies(declaration: line, name: "integer") -> numbers: line
-                    applies(declaration: line, name: "string") -> texts: line
-                    applies(declaration: line, name: "float") -> floats: line
+                applies(declaration: line, macro_: .interval) -> interval: line
+                applies(declaration: line, macro_: .character) & applies(declaration: line, macro_: .integer) -> bytes: sizeOf(declaration: line, type: -1)
+                applies(declaration: line, macro_: .default) -> {
+                    applies(declaration: line, macro_: .integer) -> numbers: line
+                    applies(declaration: line, macro_: .string) -> texts: line
+                    applies(declaration: line, macro_: .float) -> floats: line
                 }
             }
             word = .enum -> {
-                applies(declaration: line, name: "optional") -> {
+                applies(declaration: line, macro_: .optional) -> {
                     optional: line
                     state at: graph.firsts.read(at: line)
                     at >= 0 {
@@ -615,36 +615,10 @@ construct Plan {
 
     // ---- what the language leaves to be done
 
-    // The step that does what `line` declares @builtin: the one place where
-    // its name says what is done. The operators are steps by their words.
+    // The step that does what `line` declares @builtin (Primitive.range).
     function primitive {
         let line: Int
-        let name: nameOf(declaration: line)
-        name = "print" -> return Does.prints
-        name = "warning" -> return Does.warns
-        name = "diagnostic" -> return Does.stops
-        name = "argumentCount" -> return Does.counts
-        name = "argument" -> return Does.tellsWord
-        // On the one field with @many.
-        name = "resize" -> return Does.resizes
-        name = "read" -> return Does.slotReads
-        name = "write" -> return Does.slotWrites
-        // On a text.
-        name = "count" -> return Does.length
-        name = "byte" -> return Does.byteAt
-        name = "byteStorage" -> return Does.joins
-        name = "byteRegion" -> return Does.cuts
-        // On the bits of a number.
-        name = "and" -> return Does.ands
-        name = "or" -> return Does.ors
-        name = "xor" -> return Does.xors
-        name = "inverted" -> return Does.inverts
-        name = "shiftedLeft" -> return Does.shiftsLeft
-        name = "shiftedRight" -> return Does.shiftsRight
-        name = "rotatedLeft" -> return Does.rotatesLeft
-        name = "rotatedRight" -> return Does.rotatesRight
-        // At an address, which only a program that is made has.
-        apart & (name = "volatileLoad" | name = "volatileStore") -> return Does.outside
+        primitiveCalled(name: nameOf(declaration: line)) = .present(let one) -> { one.on != .address | apart -> return one.does }
         return Does.refuses
     }
 
@@ -843,7 +817,7 @@ construct Plan {
         for whole in graph.wholes {
             state line: graph.firsts.read(at: whole)
             line >= 0 {
-                word(of: line) = .openBrace -> { applies(declaration: line, name: "main") -> return line }
+                word(of: line) = .openBrace -> { applies(declaration: line, macro_: .main) -> return line }
                 line: next(of: line)
             }
         }

@@ -89,7 +89,7 @@ construct Testing {
         state line: plan.graph.firsts.read(at: of)
         line >= 0 {
             let word: plan.word(of: line)
-            word = .function & plan.graph.facts.read(at: line) = .line & plan.applies(declaration: line, name: "test") -> {
+            word = .function & plan.graph.facts.read(at: line) = .line & plan.applies(declaration: line, macro_: .test) -> {
                 asked.name = "" | asked.name = called(test: line) | asked.name = plan.nameOf(declaration: line) | asked.name = home(test: line) -> tests.append(line)
             }
             word = .construct | word = .extension -> collect(of: line, tests: $tests)

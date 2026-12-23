@@ -364,7 +364,7 @@ construct Lander {
         let name: graph.applied(at: application)
         let first: applying(declaration: declaration, name: graph.seen(name: name, ofMacro: true))
         first < 0 -> { append(holder: declaration, thing: application);  return }
-        graph.text(of: name) = "builtin" | graph.text(of: name) = "extern" -> return
+        graph.isCalled(applied: application, macro_: .builtin) | graph.isCalled(applied: application, macro_: .extern) -> return
         let again: { by >= 0 -> "; @\(graph.text(of: graph.applied(at: by))) emits it again";  "" }
         let one: graph.problem(at: graph.sign(application: { by >= 0 -> by;  application }), application: application, category: { by >= 0 -> "macro-validation";  "resolution" },
             message: "@\(graph.text(of: name)) is already applied to '\(graph.nameOf(thing: declaration))' at "
@@ -416,7 +416,7 @@ construct Lander {
         at >= 0 {
             graph.facts.read(at: at) = .applies -> {
                 let macro_: graph.macroAt(applied: at)
-                macro_ >= 0 -> { graph.applies(declaration: macro_, name: "specializes") -> return true }
+                macro_ >= 0 -> { graph.applies(declaration: macro_, macro_: .specializes) -> return true }
             }
             at: graph.nexts.read(at: at)
         }
@@ -546,7 +546,7 @@ construct Lander {
         let waits: hasQuotes(macro_: macro_) & hasWaiting(macro_: macro_)
         !waits & application < settled -> return
         // `@builtin macro environment` looks at a construct that is finished.
-        checks != graph.applies(declaration: macro_, name: "builtin") -> return
+        checks != graph.applies(declaration: macro_, macro_: .builtin) -> return
         for one in tried { one = application -> return }
         !checks -> { isHeld(application: application, macro_: macro_, target: target, settled: settled) -> return }
         tried.append(application)
@@ -1082,7 +1082,7 @@ construct Lander {
         state to: [target]
         // `@noted #graph { … }` applies it to all that the block gives.
         for one in heldBy(thing: graph.holders.read(at: quote.block)) {
-            graph.facts.read(at: one) != .applies | graph.text(of: graph.applied(at: one)) = "builtin" -> continue
+            graph.facts.read(at: one) != .applies | graph.isCalled(applied: one, macro_: .builtin) -> continue
             for line in heldBy(thing: quote.block + by) {
                 graph.facts.read(at: line) != .line -> continue
                 let first: lowest(of: one)
