@@ -29,9 +29,6 @@ before that date is in git history.
   `takesNames` in Reflection.range stands in for the same. Proposed by
   Claude, not accepted: an ordinary list, `let names: Array<String>` and
   `names: ["x", "y"]`.
-- Whether a construct finds its T from its values. `Box(of: 1)` is refused,
-  "'Box' requires generic T", and is written `Box<Int>(of: 1)`; a function
-  finds it, `id(1)`, and so does a type in Swift. It would save the `<Int>`.
 - Stored closures. Today a closure runs only inside the call it is passed
   to, and `let pressed: () -> Void` is refused. Written by hand it works:
 
@@ -112,9 +109,26 @@ before that date is in git history.
   No source has a text over several lines.
 - Whether `print(message:)` and `append(value:)` hide their label, as in
   Swift: `print("hi")`, `list.append(3)`. About 2,000 calls.
-- Where a leading dot is enough. Today it needs a named slot or a case test,
-  so `return .absent` is refused beside `return Notes?.present(…)`. Proposed
-  by Claude: it is enough wherever the type is known.
+- Where a name stands after its dot. Today `cat.` at the end of a line takes
+  the first word of the next, so a half-written line is told as "Cat has no
+  function 'print'". Proposed by Claude: a name stands on the line of its dot;
+  a chain with the dot first on each line stays.
+- Where a leading dot is enough. Today it is as an input of a call,
+  `turn(way: .left)`, and in a test; `return .absent`, `now: .right` and
+  `[Way.left, .right]` are refused. Proposed by Claude: it is enough wherever
+  the type is known.
+- Whether Range's own machine code comes into the project as an option,
+  `range build --machine range Notes`, with C's as the default. It runs the
+  native tests as C's does, and the app is 4.6 MB instead of 9.7. About 7,500
+  lines of Range (`Range/Compiler/Machine`). Once it is the default, C's
+  typing, code and evaluation, some 16,000 lines, can go. Proposed by Claude.
+- Whether Zed starts `range lsp` in place of the Python server: a line in
+  George's Zed settings and one in RangeZed's `scripts/build-zed-theme.sh`.
+  Then `Editor/LanguageServer/range_lsp.py` and its test go.
+- When the app's own file code, `Directory.range` and `Files.range`, moves to
+  `Range/Files`. George reviews the library in depth then.
+- Folders by subject in `Range/Compiler`, where 69 files stand side by side.
+  Proposed by Claude.
 - What an enum says of its cases: `Way.cases`, `way.name` and `way.value`,
   for `enum Way { case west = "w", … }`, in place of the `value()` that C
   makes and the `every()` a macro writes. Proposed by Claude, not answered.
@@ -153,8 +167,6 @@ Wrong results or silence:
 Refused, and should work:
 - `state depth: deep`, "Not `let`", in Uses.range can be a
   `let` once the kept copy of range is newer than KeptMembers.range.
-- `Pair(first: 1, second: "two")`: a construct's generics are not found
-  from its values.
 - A function for one type a generic is given, `extension File<Folder> { … }`:
   "extension requires a declaration name". So `write(value: Folder())` on a
   File<Folder> compiles, and answers `.isFolder` when it runs.
