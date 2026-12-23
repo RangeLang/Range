@@ -1,0 +1,3 @@
+// A block that gives an Int or stops.
+function sure { let n: Int;  let m: { n > 0 -> n;  diagnostic(message: "no") };  return m + 1 }
+@main { let n: 3;  print("\(sure(n: 3))");  print("\(sure(n: -3))");  return 0 }

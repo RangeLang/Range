@@ -1,0 +1,51 @@
+// Bindings of fields of a large value, in a list.
+construct Dial { binding value: Int; function reset { value: value + 100 }; function read_ { return value } }
+construct Toggle { binding on: Bool; function flip { on: !on } }
+construct Big {
+    state a: 1
+    state b: 2
+    state c: 3
+    state name: "big"
+    state on: true
+    state all: [1, 2, 3]
+    state d: 4
+    state e: 5
+    state f: 6
+    state g: 7
+    state h: 8
+    state i: 9
+    state k: 10
+    function dials { return [Dial(value: $a), Dial(value: $d), Dial(value: $k)] }
+    function toggle { b: b + 1;  all.append(b);  name: name + "."; return Toggle(on: $on) }
+    function both { let t: toggle();  t.flip();  let ds: dials();  for d in ds { d.reset() };  return ds.count + a + b }
+    function said { return "\(a) \(b) \(c) \(name) \(on) \(all.count) \(d) \(e) \(f) \(g) \(h) \(i) \(k)" }
+    function mixed { binding other: Int;  let one: Dial(value: $a);  other: other + 1;  one.reset();  return other + a }
+}
+construct Outer { state n: 1; state big: Big(); function dials { return big.dials() }; function more { n: n + 1; let t: big.toggle(); t.flip(); return n } }
+function late { binding big: Big;  let d: big.dials();  for one in d { one.reset() };  big.toggle().flip();  return d }
+@main {
+    state x: 3;  state one: Big()
+    for d in one.dials() { d.reset() }
+    print(one.said())
+    let t: one.toggle()
+    t.flip()
+    print(one.said())
+    t.flip()
+    print("\(one.both())")
+    print(one.said())
+    print("\(one.mixed(other: $x))")
+    print("\(one.mixed(other: $x))")
+    print(one.said())
+    state out: Outer()
+    for d in out.dials() { d.reset() }
+    print("\(out.more()) \(out.big.said())")
+    for turn in 0..<3 { for d in out.big.dials() { d.reset() };  out.big.toggle().flip() }
+    print("\(out.more()) \(out.big.said())")
+    let ds: late(big: $out.big)
+    ds.read(at: 0).reset()
+    print("\(ds.read(at: 0).read_()) \(out.big.said())")
+    state copy: out
+    copy.big.dials().read(at: 1).reset()
+    print("\(out.big.said()) / \(copy.big.said())")
+    return 0
+}

@@ -1,0 +1,21 @@
+// What a call runs on is what it was before its arguments change it.
+construct Bag {
+    state name: "bag"
+    function rename { name: name + "b";  return name }
+    function tail { let with: String;  return name + "," + with }
+}
+construct Long {
+    state n: 1
+    function up { n: n + 1;  return n }
+    function tail { let with: Int;  return n * 10 + with }
+}
+function same { let it: String;  return it }
+@main {
+    state a: Bag();  let one: a.tail(with: a.rename());  print(one)
+    state b: Bag();  let two: "" + b.tail(with: b.rename());  print(two)
+    state c: Bag();  print("" + c.tail(with: c.rename()))
+    state d: Bag();  print(same(it: d.tail(with: d.rename())))
+    state e: Bag(name: "x" + "y");  let six: e.tail(with: e.rename());  print(six)
+    state l: Long();  let x: 1 + l.tail(with: l.up());  print("\(x)")
+    return 0
+}

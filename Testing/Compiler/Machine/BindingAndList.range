@@ -1,0 +1,21 @@
+// A list grown through a binding while a sum of it is kept.
+construct Bag { state items: Array<Int>();  state total: 0;  state a: 1
+    function take { let n: Int;  items.append(n);  total: total + n;  return total } }
+construct Keep {
+    binding bag: Bag
+    state turns: 0
+    function more { let by: Int;  turns: turns + 1;  bag.items.append(by);  bag.total: bag.total + by;  return bag.items.count }
+    function k0 { let by: Int;  let a: more(by: by);  return a + bag.total }
+    function k1 { let by: Int;  let a: bag.total;  more(by: by);  bag.a: 7;  let c: bag.take(n: 5);  return a * 100 + bag.total + c }
+}
+@main {
+    state bag: Bag()
+    bag.take(n: 3)
+    state keep: Keep(bag: $bag)
+    let x: keep.k0(by: 4)
+    print("\(x)")
+    let y: keep.k1(by: 5)
+    print("\(y) \(keep.turns)")
+    print("\(keep.k0(by: 1)) \(keep.k1(by: 2)) \(keep.turns)")
+    print("\(bag.total) \(bag.a) \(bag.items.count)")
+}

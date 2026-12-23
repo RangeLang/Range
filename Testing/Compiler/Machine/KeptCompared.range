@@ -1,0 +1,23 @@
+// What a value keeps is no part of what it is compared by.
+construct Point { let x: Int;  let y: Array<Int> }
+enum Way { case on: Point;  case off }
+function made { let _ n: Int;  return Point(x: n, y: [n, n + 1]) }
+function ways { let _ n: Int;  n > 2 -> return Way.on(made(n));  return Way.off }
+construct Holder {
+    state n: 1
+    derived point: made(n)
+    derived all: [made(n), made(n + 1)]
+    derived way: ways(n)
+    derived maybe: { n > 1 -> Point?.present(made(n));  Point?.absent }
+    derived real: Float(n) / 3.0
+    derived halves: [Float(n)].map { x in x / 2.0 }
+}
+@main {
+    state h: Holder()
+    print("\(h.point.x) \(h.all.count) \(h.all.read(at: 1).y.count) \(h.halves.count) \(h.real)")
+    h.way = .on(let p) -> print("on \(p.x)")
+    h.n: 5
+    print("\(h.point.x) \(h.all.count) \(h.point.y.read(at: 1))")
+    h.way = .on(let p) -> print("on \(p.x)")
+    h.maybe = .present(let q) -> print("maybe \(q.x)")
+}

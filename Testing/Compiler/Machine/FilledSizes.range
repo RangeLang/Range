@@ -1,0 +1,4 @@
+// A number between < > of another size than Int, in arithmetic.
+construct Grid<width: Int> { let cells: 0;  function size { let rows: Int;  return width * rows } }
+construct Tiny<by: Int<bits: 8>> { let cells: 0;  function more { let x: Int<bits: 8>;  return x + by } }
+@main { let g: Grid<width: 3>();  let t: Tiny<by: 5>();  print("\(g.size(rows: 4)) \(t.more(x: 6))") }

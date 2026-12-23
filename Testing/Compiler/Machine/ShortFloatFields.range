@@ -1,0 +1,14 @@
+// Floats of 32 bits side by side in a construct.
+construct P { let x: Float<bits: 32>(0.0);  let y: Float<bits: 32>(1.5) }
+construct F { let p: P;  let q: P;  let n: 3 }
+function one { return F(p: P(x: -1000000.0, y: -2.0), q: P(x: 5.0)) }
+construct Item { let f: F(p: P(x: -1000000.0, y: -1000000.0), q: P());  let name: "a" }
+function low { let a: Float<bits: 32>;  let b: Float<bits: 32>;  a < b -> return a;  return b }
+@main {
+    let f: one()
+    print("\(f.p.x) \(f.p.y) \(f.q.x)")
+    state all: [Item(), Item(f: one())]
+    all.append(Item(f: F(p: P(x: low(a: -1000000.0, b: f.q.x)), q: f.p)))
+    for each in all { print("\(each.f.p.x) \(each.f.p.y) \(each.f.q.x) \(each.f.q.y) \(low(a: each.f.p.x, b: 0.0) + 1.0)") }
+    return 0
+}

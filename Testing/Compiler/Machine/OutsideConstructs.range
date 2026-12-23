@@ -1,0 +1,56 @@
+// What another language gives and is given: constructs of numbers, by the rules of the platform.
+construct Div {
+    let quotient: Int<bits: 32>
+    let rest: Int<bits: 32>
+}
+construct Long {
+    let quotient: Int
+    let rest: Int
+}
+construct Rect {
+    let x: Float
+    let y: Float
+    let width: Float
+    let height: Float
+}
+@extern(symbol: "strlen") function size { let of: String;  return Int }
+@extern function abs { let x: Int<bits: 32>;  return Int<bits: 32> }
+@extern(symbol: "div") function divided { let a: Int<bits: 32>;  let b: Int<bits: 32>;  return Div }
+@extern(symbol: "lldiv") function long { let a: Int;  let b: Int;  return Long }
+@extern function sqrt { let x: Float;  return Float }
+@extern function sqrtf { let x: Float<bits: 32>;  return Float<bits: 32> }
+@extern function pow { let x: Float;  let y: Float;  return Float }
+@extern function ldexp { let x: Float;  let n: Int<bits: 32>;  return Float }
+@extern function getenv { let name: String;  return String }
+@extern function strerror { let of: Int<bits: 32>;  return String }
+@extern function strstr { let a: String;  let b: String;  return String }
+@extern function memcmp { let a: Array<Byte>;  let b: Array<Byte>;  let n: Int;  return Int<bits: 32> }
+@extern function memset { let a: Array<Int>;  let b: Int<bits: 32>;  let n: Int }
+@extern(symbol: "CGRectInset", library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics") function inset { let r: Rect;  let x: Float;  let y: Float;  return Rect }
+@extern(symbol: "CGRectUnion", library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics") function union { let r: Rect;  let s: Rect;  return Rect }
+@extern function toupper { let c: Int<bits: 32>;  return Int<bits: 32> }
+function hyp { let a: Float;  let b: Float;  return sqrt(x: a * a + b * b) }
+@main {
+    let t: "hello"
+    print("\(size(of: t)) \(size(of: "")) \(size(of: "\(t)\(t)"))")
+    print("\(abs(x: -5)) \(hyp(a: 3.0, b: 4.0)) \(pow(x: 2.0, y: 0.5))")
+    let d: divided(a: -17, b: 5)
+    print("\(d.quotient) \(d.rest)")
+    let l: long(a: 1000000000007, b: 1000)
+    print("\(l.quotient) \(l.rest)")
+    let two: Float<bits: 32>(2.0)
+    print("\(sqrtf(x: two)) \(ldexp(x: 0.75, n: 4))")
+    print("\(strerror(of: 2)) \(strstr(a: "one two three", b: "two"))")
+    let a: [Byte(1), Byte(2), Byte(3)]
+    let b: [Byte(1), Byte(2), Byte(3)]
+    print("\(memcmp(a: a, b: b, n: 3))")
+    let r: inset(r: Rect(x: 0.0, y: 0.0, width: 10.0, height: 8.0), x: 1.0, y: 2.0)
+    print("\(r.x) \(r.y) \(r.width) \(r.height)")
+    let u: union(r: r, s: Rect(x: -1.0, y: 5.5, width: 2.0, height: 20.0))
+    print("\(u.x) \(u.y) \(u.width) \(u.height)")
+    state all: 0.0
+    for at in 1..<20 { all: all + sqrt(x: Float(at)) * r.x + pow(x: all, y: 0.25) }
+    print("\(all) \(toupper(c: 97))")
+    print(getenv(name: "NOTTHERE_"))
+    return 0
+}

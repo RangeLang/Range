@@ -1,0 +1,13 @@
+// The left side is what it was before the right side changes it.
+@main {
+    state v: [0, 7]
+    state same: 0
+    for turn in 0..<5 {
+        v = v.map { c in
+            v.count < 30 -> v.append(c)
+            return c
+        } -> same: same + 1
+    }
+    print("\(same) \(v.count)")
+    return 0
+}

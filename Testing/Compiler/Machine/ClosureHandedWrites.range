@@ -1,0 +1,46 @@
+// What a handed closure reaches: a state, a text, a list, a field, a binding.
+construct Tree {
+    let name: String
+    let inner: Array<Tree>
+    function walk {
+        let _ visit: (Tree, Int) -> Bool
+        let deep: Int
+        !visit(Tree(name: name, inner: inner), deep) -> return false
+        for one in inner { !one.walk(visit, deep: deep + 1) -> return false }
+        return true
+    }
+}
+construct Reader {
+    let tree: Tree
+    state seen: Array<String>()
+    state sum: 0.0
+    function read {
+        let past: Int
+        let went: tree.walk({ one, deep in
+            seen.append("\(deep):" + one.name)
+            sum: sum + Float(one.name.count) / 2.0
+            return deep < past
+        }, deep: 0)
+        seen.append({ went -> "all";  "not all" })
+    }
+}
+function fill {
+    binding text: String
+    let tree: Tree
+    state count: 0
+    tree.walk({ one, deep in text: text + one.name + ",";  count: count + 1;  return true }, deep: 0)
+    text: text + "\(count)"
+}
+@main {
+    let leaf: Tree(name: "leaf", inner: Array<Tree>())
+    let tree: Tree(name: "root", inner: [Tree(name: "a", inner: [leaf, leaf]), Tree(name: "bb", inner: [Tree(name: "c", inner: [leaf])])])
+    state one: Reader(tree: tree)
+    one.read(past: 9)
+    one.read(past: 2)
+    for line in one.seen { print(line) }
+    print("\(one.sum)")
+    state text: "so: "
+    fill(text: $text, tree: tree)
+    fill(text: $text, tree: leaf)
+    print(text)
+}

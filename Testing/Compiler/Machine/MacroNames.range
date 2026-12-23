@@ -1,0 +1,19 @@
+// `@fruit construct #name` in a macro is no @fruit; what the macro makes of it
+// is one, by a name it works out and by a written one.
+macro fruit: Construct { #graph { extension #Construct.name { function kind { let of: @fruit;  let on: true;  of = #Construct.name -> return 5;  return 0 } } } }
+construct Count { let n: 3 }
+macro show: Block {
+    let name: "Shown" + #Block.fileStem
+    #graph {
+        @fruit construct #name { state root: #Block;  function n { return root.n } }
+        @fruit construct Plain { state root: #Block }
+    }
+}
+@show { Count(n: 5) }
+function tell { let of: @fruit;  of = ShownMacroNames -> return of.root.n;  of = Plain -> return of.root.n * 10;  return 0 }
+function kinds { let of: @fruit;  return of.kind(of: of) }
+@main {
+    let one: ShownMacroNames()
+    print("\(one.n()) \(tell(of: one)) \(tell(of: Plain())) \(kinds(of: Plain()))")
+    return 0
+}

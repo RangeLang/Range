@@ -1,0 +1,11 @@
+// A construct made in a function of its own type, and the derived of both.
+construct Early {
+    state a: 1
+    derived double: slow(a)
+    derived twice: double + double
+    let seen: double + twice
+    state b: 2
+    function other { let n: double;  let e: Early(a: 7);  return "\(e.seen) \(e.double) \(e.twice) \(n) \(double)" }
+}
+function slow { let _ n: Int;  return n * 10 }
+@main { state e: Early(a: 3);  print("\(e.seen) \(e.other()) \(e.other()) \(e.double)") }

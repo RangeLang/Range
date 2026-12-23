@@ -1,0 +1,16 @@
+// A closure run on everything in a tree.
+construct Folder {
+    let name: String
+    let inner: Array<Folder>
+    function each {
+        let _ body: (String) -> Int
+        state total: body(name)
+        for one in inner { total: total + one.each(body) }
+        return total
+    }
+}
+@main {
+    let more: argumentCount()
+    let all: Folder(name: "a", inner: [Folder(name: "bb", inner: Array<Folder>()), Folder(name: "ccc", inner: [Folder(name: "dddd", inner: Array<Folder>())])])
+    print("\(all.each { name in name.count * more })")
+}

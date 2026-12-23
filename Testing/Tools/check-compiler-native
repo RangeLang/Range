@@ -29,6 +29,25 @@ box() {
     words=(/usr/bin/env "HOME=$boxed/home" "TMPDIR=$boxed/" /usr/bin/sandbox-exec -p "$says" "$1")
 }
 
+# machine NAME EXPECTED-STATUS SOURCE-FILE...
+# The program just run, made by Range itself from its steps, with no C: it
+# writes and ends the same, and no block of it is lost or let go twice.
+machine() {
+    local name="$1" status="$2" program="$work_root/$1" made=0 actual=0
+    shift 2
+    # C's program had this name, which a program may write.
+    mv "$program" "$program-by-c"
+    "$compiler" --by-range --check-holders --quiet -o "$program" "${core[@]}" "$@" > "$work_root/machine-log" 2>&1 || made=$?
+    [[ "$made" == 0 ]] || fail "$name is not made by Range: $(cat "$work_root/machine-log")"
+    box "$program"
+    perl -e 'alarm 10; exec @ARGV' "${words[@]}" > "$work_root/machine-stdout" 2> "$work_root/machine-stderr" || actual=$?
+    [[ "$actual" == "$status" ]] || fail "$name made by Range exited $actual, expected $status: $(cat "$work_root/machine-stderr")"
+    for file in stdout stderr; do
+        cmp -s "$work_root/$file" "$work_root/machine-$file" || fail "$name made by Range wrote another $file: $(diff "$work_root/$file" "$work_root/machine-$file" | head -5)"
+    done
+    mv "$program-by-c" "$program"
+}
+
 # run NAME EXPECTED-STATUS EXPECTED-STDERR SOURCE-FILE...
 # Each program is compiled as written, then with every value known before
 # run filled in; both executables must report, write, and exit the same.
@@ -60,6 +79,7 @@ run() {
     perl -e 'alarm 10; exec @ARGV' "${words[@]}" > /dev/null 2> "$work_root/checked-stderr" || actual=$?
     [[ "$actual" == "$status" ]] || fail "$name --check-derived exited $actual, expected $status: $(cat "$work_root/checked-stderr")"
     cmp -s "$work_root/stderr" "$work_root/checked-stderr" || fail "$name --check-derived wrote: $(cat "$work_root/checked-stderr")"
+    machine "$name" "$status" "$@"
     programs=$((programs + 1))
 }
 case_file() { printf '%s\n' "$2" > "$work_root/$1.range"; echo "$work_root/$1.range"; }

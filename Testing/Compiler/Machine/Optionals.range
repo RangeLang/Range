@@ -1,0 +1,17 @@
+// A field that may be absent, and what it is given to.
+construct Box {
+    let n: Int?
+    let v: 2
+}
+function plus { let a: Int;  let b: Int;  return a * 10 + b }
+function half { let of: Float?;  of = .absent -> return 0.5;  return of / 2.0 }
+@main {
+    let c: Box(n: 7)
+    let n: c.n
+    n = .absent -> return 1
+    print("\(n + 1) \(n < 8) \(plus(a: n, b: n))")
+    c.n = .absent -> return 1
+    print("\(c.n * 2)")
+    print("\(half(of: 3.0)) \(half(of: .absent))")
+    return 0
+}

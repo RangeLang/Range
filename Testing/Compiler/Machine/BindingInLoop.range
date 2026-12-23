@@ -1,0 +1,74 @@
+// What a binding says the place of, read again in each turn of a loop, while
+// another function changes it in between.
+construct Lot {
+    state things: Array<Int>()
+    state marks: Array<Int>()
+    state name: "lot"
+    state n: 0
+    state a: 1
+    state b: 2
+    state c: 3
+    state d: 4
+    state e: 5
+    state f: 6
+    state g: 7
+    state h: 8
+    state i: 9
+    state j: 10
+    state k: 11
+    function mark { let thing: Int;  things.append(thing);  n: n + thing;  return things.count }
+}
+construct Land {
+    binding lot: Lot
+    state turns: 0
+    function more { let by: Int;  turns: turns + 1;  for i in 0..<by { lot.mark(thing: i) };  lot.a: lot.a * 3 % 1000 }
+    function join {
+        for at in 0..<4 {
+            let from: lot.things.count
+            let was: lot.n
+            let last: { from > 0 -> lot.things.read(at: from - 1);  -1 }
+            more(by: at + 1)
+            print("\(from) \(was) \(last) \(lot.things.count) \(lot.n) \(lot.a)")
+        }
+    }
+    // Copies a stretch of things to the end, as Landing's copy does.
+    function copy {
+        let first: Int
+        let past: Int
+        let by: lot.things.count - first
+        for at in first..<past {
+            state one: lot.things.read(at: at)
+            one: { one > 2 -> one + by;  one }
+            lot.things.append(one)
+            lot.marks.append(lot.marks.read(at: 0))
+        }
+    }
+    function copies {
+        lot.marks.append(7)
+        for at in 0..<3 {
+            let from: lot.things.count
+            copy(first: at, past: at + 2)
+            lot.marks.append(from)
+            print("\(from) \(lot.things.count) \(lot.marks.count) \(lot.things.read(at: from + 1))")
+        }
+    }
+    function both {
+        state at: 0
+        at < 3 {
+            lot.b: lot.b + lot.things.count
+            lot.things.append(lot.b)
+            more(by: 1)
+            lot.marks.append(lot.things.count)
+            at: at + 1
+            print("\(lot.b) \(lot.marks.count) \(lot.marks.read(at: at - 1)) \(turns)")
+        }
+    }
+}
+@main {
+    state lot: Lot()
+    state land: Land(lot: $lot)
+    land.join()
+    land.copies()
+    land.both()
+    print("\(lot.things.count) \(lot.n) \(lot.a) \(lot.b) \(lot.k)")
+}

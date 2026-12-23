@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+# Range's own machine code (Range/Compiler/Machine, --by-range) beside C's:
+# each program of Testing/Compiler/Machine does the same made both ways, and
+# made by Range none of its blocks is lost or let go twice. What C does not
+# compile is run by --now instead. check-compiler-native asks the same of
+# every program it runs.
+set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd -P)"
+cd "$REPO_ROOT"
+fail() { echo "compiler machine: $*" >&2; exit 1; }
+core=(Range/Language/Functions Range/Language/Grammar Range/Language/Macros Range/Language/Types)
+
+# One program: compared <compiler> <folder for what is written> <source>
+if [[ "${1:-}" == --one ]]; then
+    compiler="$2"; source="$4"; name="$(basename "$source" .range)"; to="$3/$name"
+    status=0
+    if "$compiler" --quiet -o "$to.c" "${core[@]}" "$source" > /dev/null 2>&1; then
+        perl -e 'alarm 10; exec @ARGV' "$to.c" > "$to.out" 2> "$to.err" || status=$?
+        by=C
+    else
+        perl -e 'alarm 20; exec @ARGV' "$compiler" --now "${core[@]}" "$source" > "$to.out" 2> "$to.err" || status=$?
+        by=--now
+    fi
+    "$compiler" --by-range --check-holders --quiet -o "$to" "${core[@]}" "$source" > "$to.said" 2>&1 || fail "$name is not made: $(cat "$to.said")"
+    actual=0
+    perl -e 'alarm 10; exec @ARGV' "$to" > "$to.out2" 2> "$to.err2" || actual=$?
+    [[ "$actual" == "$status" ]] || fail "$name ends with $actual, by $by with $status: $(tail -3 "$to.err2")"
+    cmp -s "$to.out" "$to.out2" || fail "$name writes something else than by $by: $(diff "$to.out" "$to.out2" | head -5)"
+    cmp -s "$to.err" "$to.err2" || fail "$name writes other errors than by $by: $(cat "$to.err2")"
+    # What a derived keeps is what it would give, worked out again.
+    [[ "$name" == Kept* ]] || exit 0
+    "$compiler" --by-range --check-derived --quiet -o "$to" "${core[@]}" "$source" > "$to.said" 2>&1 || fail "$name is not made checked: $(cat "$to.said")"
+    perl -e 'alarm 10; exec @ARGV' "$to" > "$to.out2" 2>&1 || true
+    cmp -s "$to.out" "$to.out2" || fail "$name keeps what is out of date: $(tail -3 "$to.out2")"
+    exit 0
+fi
+
+[[ "$(uname -sm)" == "Darwin arm64" ]] || { echo "compiler machine: skipped (needs Apple silicon)"; exit 0; }
+work_root="$(mktemp -d "${TMPDIR:-/tmp}/range-compiler-machine.XXXXXX")"
+trap 'rm -rf "$work_root"' EXIT
+compiler="$work_root/range"
+Range/Compiler/Tools/build-range "$compiler" > /dev/null
+
+count="$(ls Testing/Compiler/Machine/*.range | wc -l | tr -d ' ')"
+printf '%s\0' Testing/Compiler/Machine/*.range | xargs -0 -n 1 -P 4 "$SCRIPT_DIR/check-compiler-machine" --one "$compiler" "$work_root" \
+    || fail "not every program does the same"
+
+# What is asked of --by-range, and what it says of what it does not make: the
+# place, no file, and never C in its place.
+asked() {
+    local status="$1" message="$2" actual=0
+    shift 2
+    ran="$("$compiler" "$@" 2>&1)" || actual=$?
+    [[ "$actual" == "$status" && "$ran" == *"$message"* ]] || fail "'$*' gave $actual: $ran"
+}
+cat > "$work_root/nine.range" <<'PROGRAM'
+@extern
+function nine { let a: Int;  let b: Int;  let c: Int;  let d: Int;  let e: Int;  let f: Int;  let g: Int;  let h: Int;  let i: Int;  return Int }
+@main { return nine(a: 1, b: 2, c: 3, d: 4, e: 5, f: 6, g: 7, h: 8, i: 9) }
+PROGRAM
+asked 70 "nine.range:3:20: not compiled yet: a call of 'nine' with more than 8 numbers or 8 floats" --by-range -o "$work_root/nine" "${core[@]}" "$work_root/nine.range"
+[[ ! -e "$work_root/nine" ]] || fail "a program that is not made was written"
+printf '@main { return 42 }\n' > "$work_root/small.range"
+asked 64 "--by-range makes the program" --by-range --as-written "$work_root/small.range"
+asked 64 "--check-holders is for --by-range" --check-holders "$work_root/small.range"
+asked 0 "" --by-range --quiet -o "$work_root/small" "${core[@]}" "$work_root/small.range"
+codesign -v "$work_root/small" 2> /dev/null || fail "the signature of what it writes does not verify"
+status=0
+"$work_root/small" || status=$?
+[[ "$status" == 42 ]] || fail "what it writes gives $status"
+
+# The GPU reads an Ink, which is its fields and nothing else; a Spot that
+# holds one keeps what is derived of it.
+cat > "$work_root/ink.range" <<'PROGRAM'
+@metal(name: "Ink") construct Ink { let red: Float;  derived dark: half(red) }
+construct Spot { let ink: Ink;  derived dim: half(ink.dark) }
+function half { let _ n: Float;  return n / 2.0 }
+@main {
+    let ink: Ink(red: 1.0)
+    let spot: Spot(ink: ink)
+    print("\(ink.dark) \(ink.dark) \(spot.dim) \(spot.dim)")
+}
+PROGRAM
+asked 0 "" --by-range --quiet --trace-derived -o "$work_root/ink" "${core[@]}" Range/Core Range/Gpu "$work_root/ink.range"
+ran="$("$work_root/ink" 2>&1)" || fail "a program with @metal stops: $ran"
+[[ "$ran" == $'ink.range:2:33: computed dim\n0.5 0.5 0.25 0.25' ]] || fail "a program with @metal gave: $ran"
+
+# The app's icon, drawn by the GPU in ten sizes: what is given to Metal is
+# right only when it lies in memory as the shaders read it.
+view=("${core[@]}" Range/Core Range/Gpu Range/View Range/JSON)
+drawn="ten pictures the same"
+for by in c range; do
+    mkdir "$work_root/icon-$by"
+    asked 0 "" "--by-$by" --quiet -o "$work_root/icon-by-$by" "${view[@]}" Range/App/Source/RangeIcon.range Range/App/Icon
+    status=0
+    "$work_root/icon-by-$by" "$work_root/icon-$by" > "$work_root/out" 2>&1 || status=$?
+    if [[ $status != 0 ]] && grep -Fq "this computer has no Metal device" "$work_root/out"; then drawn="no GPU here"; break; fi
+    [[ $status == 0 ]] || fail "the icon by $by gives $status: $(tail -3 "$work_root/out")"
+    [[ "$(ls "$work_root/icon-$by" | wc -l | tr -d ' ')" == 10 ]] || fail "the icon by $by has not ten sizes"
+done
+[[ "$drawn" == "no GPU here" ]] || diff -r "$work_root/icon-c" "$work_root/icon-range" || fail "the icon by Range is another picture than by C"
+
+# A program whose function is replaced while it runs (App/Live/Module.c). Its
+# label calls a function here, so that it is kept: by the program before, it
+# is out of date.
+for version in first second third incompatible; do
+    source="$work_root/$version.range"
+    sed "/^@main/,\$!s/first/$version/g" Range/App/Testing/Generations.range \
+        | sed 's/derived label: \(".*"\)/derived label: named();  function named { return \1 }/' > "$source"
+    grep -q "derived label: named" "$source" || fail "Generations.range has no label to keep"
+    [[ $version != incompatible ]] || sed -i '' 's/selected: 42/selected: Int<bits: 32>(42)/' "$source"
+    "$compiler" --by-range --quiet --trace-derived --object --live-entry browserTick -o "$work_root/$version.o" "${core[@]}" "$source" > "$work_root/out" 2>&1 \
+        || fail "a live module is not made: $(cat "$work_root/out")"
+    if [[ $version == first ]]; then clang -Wl,-export_dynamic "$work_root/$version.o" Range/App/Live/Module.c -o "$work_root/host"
+    else clang -bundle -undefined dynamic_lookup "$work_root/$version.o" -o "$work_root/$version.bundle"; fi
+done
+status=0
+"$work_root/host" "$work_root"/{second,third,incompatible}.bundle > "$work_root/out" 2>&1 || status=$?
+[[ $status == 0 ]] || fail "live modules give $status: $(cat "$work_root/out")"
+[[ "$(grep -o '^[a-z]*.range:.* computed label' "$work_root/out" | cut -d. -f1 | tr '\n' ' ')" == "first second third " ]] || fail "live modules keep what they should not: $(cat "$work_root/out")"
+echo "compiler machine: programs=$count the same made both ways, options=pass, icon=$drawn, live modules=pass"

@@ -1,0 +1,21 @@
+// The branches give a Circle and a Square: together a @shape, the one macro
+// both apply. So do the returns of `pick`, and the list.
+macro shape: Construct {}
+macro other: Construct {}
+@shape construct Circle { let r: Int;  let name: "circle" }
+@shape @other construct Square { let s: Int }
+@shape construct Dot {}
+function area { let of: @shape;  of = Circle -> return of.r * 3;  of = Square -> return of.s * of.s;  return 1 }
+function pick { let big: Bool;  big -> return Circle(r: 2);  return Square(s: 5) }
+@main {
+    for on in [true, false] {
+        let one: { on -> Circle(r: 1);  Square(s: 2) }
+        let three: { on -> Dot();  area(of: one) > 3 -> one;  Circle(r: 9) }
+        print("\(area(of: one)) \(area(of: three)) \(area(of: pick(big: on)))")
+    }
+    let many: [Circle(r: 1), Square(s: 3), Dot(), pick(big: true)]
+    state total: 0
+    for each in many { total: total * 10 + area(of: each) }
+    print("\(total)")
+    return 0
+}

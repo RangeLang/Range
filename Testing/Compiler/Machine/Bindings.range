@@ -1,0 +1,18 @@
+// A binding of a field, handed on to another function.
+construct Cart { state count: 0;  state other: 5;  state names: Array<String>() }
+function bump { binding value: Int;  value: value + 1 }
+function twice { binding value: Int;  bump(value: $value);  bump(value: $value) }
+function add { binding names: Array<String>;  let name: String;  names.append(name) }
+function swap<T> { binding a: T;  binding b: T;  let held: a;  a: b;  b: held }
+function down { binding value: Int;  let n: Int;  n = 0 -> return value;  value: value + n;  return down(value: $value, n: n - 1) }
+@main {
+    state n: 3
+    bump(value: $n)
+    twice(value: $n)
+    state cart: Cart()
+    twice(value: $cart.count)
+    swap(a: $cart.count, b: $cart.other)
+    for i in 0..<3 { add(names: $cart.names, name: "n\(i)") }
+    print("\(n) \(cart.count) \(cart.other) \(cart.names.count) \(cart.names.read(at: 2)) \(down(value: $n, n: 4)) \(n)")
+    return 0
+}

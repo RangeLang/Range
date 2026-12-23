@@ -1,0 +1,25 @@
+// A binding of a large one, and a field that is a binding of a part of it.
+construct Lot { state things: Array<Int>();  state n: 0;  state a: 1;  state b: 2;  state c: 3;  state d: 4;  state e: 5;  state f: 6;  state g: 7;  state h: 8;  state i: 9;  state j: 10;  state k: 11;  state l: 12
+    function mark { let thing: Int;  things.append(thing);  n: n + thing;  return things.count } }
+construct Run { state lot: Lot();  state said: Array<Int>();  state turns: 0
+    function go { let by: Int;  turns: turns + 1;  lot.mark(thing: by);  said: Array<Int>();  said.append(lot.things.count);  return said.count = 1 } }
+construct Body { binding lot: Lot;  state seen: 0
+    function run { binding run: Run
+        for at in 0..<3 {
+            let was: lot.things.count
+            let before: run.lot.n
+            run.go(by: at + 1) -> {
+                for one in run.said { seen: seen + one }
+                lot.mark(thing: 10)
+                lot.a: lot.a * 2
+                run.turns: run.turns + 1
+            }
+            print("\(was) \(before) \(lot.things.count) \(run.lot.things.count) \(run.lot.a) \(lot.n) \(run.lot.n) \(seen) \(run.turns)")
+        }
+    } }
+@main {
+    state run: Run()
+    state body: Body(lot: $run.lot)
+    body.run(run: $run)
+    print("\(run.lot.n) \(run.lot.a) \(run.turns)")
+}

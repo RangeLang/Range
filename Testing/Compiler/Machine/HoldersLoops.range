@@ -1,0 +1,150 @@
+// The same in loops that are left early.
+construct Point {
+    state x: 0
+    state y: 1
+    state name: "p"
+    function move { let by: Int;  x: (x + by) % 1000;  return y }
+    function each { let _ body: (Int) -> Void;  for i in 0..<3 { body(x + i) } }
+    function fold { let _ by: (Int) -> Int;  x: by(x) % 1000;  x: by(x + y) % 1000;  return x }
+}
+construct Reach {
+    binding n: Int
+    binding text: String
+    let first: n
+    function step { let by: Int;  n: (n + by) % 10000;  text.count < 30 -> text: text + "s\(n % 10)";  return n }
+    function both { bump(value: $n, by: first);  let more: Reach(n: $n, text: $text);  return more.step(by: 3) }
+}
+construct Lists { binding all: Array<Int>;  state own: 0;  function put { let n: Int;  own: own + 1;  all.append(n);  return all.count + own } }
+construct Over { binding point: Point
+    function go { let by: Int;  point.move(by: by);  bump(value: $point.y, by: by);  let r: Reach(n: $point.x, text: $point.name);  return r.step(by: by) } }
+construct Bag {
+    state items: Array<Int>()
+    state names: Array<String>()
+    state at: Point()
+    state total: 0
+    function take { let n: Int;  items.append(n);  names.append("n\(n)") }
+    function pass { let by: Int;  names.append("p\(total % 10)");  total: (total + by) % 1000;  at.move(by: by);  return total + 100 }
+    function turn { let by: Int;  total: pass(by: by);  at.x: pass(by: 1);  at: swing(by: by);  return pair(a: total, b: pass(by: total % 5)) }
+    function swing { let by: Int;  at.name.count < 20 -> at.name: at.name + "~";  total: total + by;  return Point(x: at.y, y: at.x) }
+    function absorb { items.map { n in n % 7 }.each { n in total: total + n } }
+    function lend { bump(value: $total, by: items.count);  bump(value: $at.x, by: 2) }
+}
+extension Array {
+    function each { let _ body: (Element) -> Void;  for one in 0..<count { body(read(at: one)) } }
+    function without { let _ where: (Element) -> Bool;  return filter { one in !where(one) } }
+}
+function bump { binding value: Int;  let by: Int;  value: (value + by) % 100000 }
+function twice { binding value: Int;  let by: Int;  bump(value: $value, by: by);  bump(value: $value, by: value % 3) }
+function push { binding all: Array<Int>;  let n: Int;  all.append(n);  return all.count }
+function pushTwo { binding all: Array<Int>;  let n: Int;  let c: push(all: $all, n: n);  return push(all: $all, n: c) }
+function add { binding text: String;  let more: String;  text: text + more }
+function shift { binding point: Point;  let by: Int;  point.move(by: by);  bump(value: $point.y, by: by);  add(text: $point.name, more: "'") }
+function swap<T> { binding a: T;  binding b: T;  let held: a;  a: b;  b: held }
+function down { binding value: Int;  let n: Int;  n <= 0 -> return value;  value: (value * 3 + n) % 1000;  return down(value: $value, n: n - 1) + 1 }
+function feed { binding total: Int;  let times: Int;  let _ step: (Int) -> Int
+    for i in 0..<times { total: (total + step(i)) % 100000 } }
+function repeat { let times: Int;  let _ body: (Int) -> Void;  for i in 0..<times { body(i) } }
+function both { let xs: Array<Int>;  let _ where: (Int) -> Bool;  return xs.filter(where).count + xs.filter { x in !where(x) }.count * 10 }
+function pick { let a: Int;  let b: Int;  let _ with: (Int, Int) -> Int;  return with(a, b) }
+function pair { let a: Int;  let b: Int;  return (a * 7 + b) % 1000 }
+function three { let a: Point;  let b: Int;  let c: Point;  return (a.x + b * 3 + c.x * 5 + a.name.count + c.name.count) % 1000 }
+function moved { binding point: Point;  let by: Int;  shift(point: $point, by: by);  return point.x }
+function made { let n: Int;  let _ by: (Int) -> Point;  return by(n) }
+function told { let n: Int;  let _ say: (Int) -> String;  let one: say(n);  return one + say(n + 1) }
+function lead { let of: Reach;  let by: Int;  return of.step(by: by) + of.step(by: 1) }
+function reach { binding n: Int;  binding text: String;  return Reach(n: $n, text: $text) }
+function sum { let of: Array<Int>;  return of.reduce(initial: 0) { a, b in (a + b) % 100000 } }
+function join { let of: Array<String>;  return of.reduce(initial: "") { a, b in a.count > 60 -> return a;  return a + b + "," } }
+
+function orElse { let value: Int?;  let other: Int;  value = .present(let v) -> return v;  return other }
+function numbers { let n: Int;  state all: Array<Int>();  for i in 0..<n { all.append(i * 7 % 10) };  return all }
+function words { let n: Int;  return numbers(n: n).map { i in "w\(i)" } }
+function points { let n: Int;  return numbers(n: n).map { i in Point(x: i, y: i + 1) } }
+function f0 {
+    let p0: String
+    state v1: 4
+    state v2: numbers(n: 2).reduce(initial: v1) { a, b in (a * 3 + b) % 1000 }
+    state v3: made(n: 4) { c4 in
+        v1: (v1 + c4) % 10000
+        return Point(x: c4, y: v1, name: p0)
+    }
+    (((sum(of: numbers(n: 8)) % 50 * (p0.count % 50)) - ((v2 - numbers(n: 8).count) % 1000)) % 1000) != sum(of: numbers(n: 6)) -> {
+        let v6: v3
+    }
+    let v7: orElse(value: numbers(n: 4).first { c8 in (v1 != v1) & (v1 = v1) }, other: ((v3.y - v1) % 1000))
+    let last: ((v2 - sum(of: numbers(n: 9))) % 1000)
+    return last
+}
+@main {
+    state bag: Bag()
+    for i in 0..<1 { bag.take(n: i * 5) }
+    bag.absorb()
+    print("\(bag.turn(by: 3)) \(bag.turn(by: bag.total % 7))")
+    bag.lend()
+    print("\(bag.total) \(bag.at.x) \(join(of: bag.names))")
+    let v9: made(n: orElse(value: numbers(n: 9).without { c10 in 1 < c10 }.first { c11 in c11 = 2 }, other: 1)) { c12 in made(n: c12) { c13 in Point(x: c13, y: c13, name: "long text") } }
+    state v14: words(n: 4).without { c15 in 9 != 0 }.without { c16 in (5 > 5) & (3 = 2) }.count
+    state v17: "é"
+    v17.count < 40 -> v17: v17 + "long text"
+    numbers(n: 9) = numbers(n: 0) -> {
+        let v18: "long text"
+        bump(value: $v14, by: 17)
+        repeat(times: 2) { c19 in bump(value: $v14, by: ((2 + c19) % 1000)) }
+    }
+    for v20 in 0..<4 {
+        state v22: v9
+    }
+    state v23: v9
+    state v24: v9.name
+    points(n: 0).each { c25 in v17: v24 }
+    state v26: points(n: 5).map { c27 in
+        v23.y: three(a: v23, b: moved(point: $v23, by: 3), c: v23)
+        1 = f0(p0: v17) -> return ((v9.x - numbers(n: 8).reduce(initial: v14) { a, b in (a * 3 + b) % 1000 }) % 1000)
+        return ((2 + both(xs: numbers(n: 3)) { c30 in c30 <= c30 }) % 1000)
+    }
+    state v31: words(n: 0).map { c32 in v23 }.filter { c33 in v14 < v14 }.map { c34 in points(n: 2).map { c35 in
+        v24: v17
+        return v14
+    }.reduce(initial: v14) { a, b in (a * 3 + b) % 1000 } }
+    swap(a: $v24, b: $v17)
+    state h36: Lists(all: $v31)
+    points(n: 3).each { c37 in v24: "<\(((v14 + v14) % 1000))" }
+    let v38: made(n: sum(of: numbers(n: 7))) { c39 in
+        twice(value: $v14, by: v9.x)
+        return v9
+    }
+    points(n: 2).each { c41 in v26.count < 30 -> v26.append(sum(of: v31)) }
+    let v42: down(value: $v14, n: 5)
+    let v43: h36.put(n: 17)
+    swap(a: $v31, b: $v26)
+    feed(total: $v14, times: 0) { c44 in
+        v24.count < 40 -> v24: v24 + "<\(v42)"
+        "<\(orElse(value: v26.first { c45 in 0 = c44 }, other: v43))" != v23.name -> return ((c44 - v42) % 1000)
+        return c44
+    }
+    v31.count < 30 -> push(all: $v31, n: 5)
+    feed(total: $v14, times: 3) { c46 in
+        v26.count < 30 -> v26.append((v42 % 50 * (v43 % 50)))
+        (3 <= 0) & ((v42 > c46) & (v43 < c46)) -> return pick(a: v42, b: 0) { c49, c50 in
+        v23.y: three(a: v23, b: moved(point: $v23, by: 3), c: v23)
+        c49 = v43 -> return c49
+        return v43
+    }
+        return words(n: 4).count
+    }
+    let v51: h36.put(n: f0(p0: "long text"))
+    v23.each { c52 in v23.y: three(a: v23, b: moved(point: $v23, by: 3), c: v23) }
+    v24: "<\(17)"
+    print("v14 \(v14)")
+    print("v42 \(v42)")
+    print("v43 \(v43)")
+    print("v51 \(v51)")
+    print("v17 \(v17)")
+    print("v24 \(v24)")
+    print("v26 \(sum(of: v26)) \(v26.count)")
+    print("v31 \(sum(of: v31)) \(v31.count)")
+    print("v9 \(v9.x) \(v9.y) \(v9.name)")
+    print("v23 \(v23.x) \(v23.y) \(v23.name)")
+    print("v38 \(v38.x) \(v38.y) \(v38.name)")
+    return 0
+}

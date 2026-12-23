@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # `range` is written in Range and compiled by a kept copy of itself. The
 # program that copy builds compiles its own sources, and so does the one that
-# gives: both write the same bytes, in a file whose signature holds.
+# gives: both write the same bytes, in a file whose signature holds. The same
+# of its own machine code: made by the program C's made, and by itself.
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd -P)"
@@ -10,7 +11,7 @@ work="$(mktemp -d "${TMPDIR:-/tmp}/range-compiler-itself.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 fail() { echo "compiler itself: $*" >&2; exit 1; }
 [[ "$(uname -sm)" == "Darwin arm64" ]] || { echo "compiler itself: skipped (needs Apple silicon)"; exit 0; }
-mkdir "$work"/{first,second,third}
+mkdir "$work"/{first,second,third,own,again}
 Range/Compiler/Tools/build-range "$work/first/range" > /dev/null
 Range/Compiler/Tools/build-range "$work/second/range" --with "$work/first/range" > /dev/null
 Range/Compiler/Tools/build-range "$work/third/range" --with "$work/second/range" > /dev/null
@@ -21,4 +22,7 @@ codesign -v "$work/small" 2> /dev/null || fail "the signature of what it writes 
 status=0
 "$work/small" || status=$?
 [[ $status == 42 ]] || fail "what it writes gives $status"
-echo "compiler itself: built by the kept copy=pass, by itself=same bytes, signature=pass"
+Range/Compiler/Tools/build-range "$work/own/range" --with "$work/third/range" --by-range --half "$work/own.o" > /dev/null
+Range/Compiler/Tools/build-range "$work/again/range" --with "$work/own/range" --by-range --half "$work/again.o" > /dev/null
+cmp "$work/own.o" "$work/again.o" || fail "its own machine code does not make itself to the same bytes"
+echo "compiler itself: built by the kept copy=pass, by itself=same bytes, signature=pass, by its own machine code=same bytes"

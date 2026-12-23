@@ -1,0 +1,12 @@
+// What a closure gives is the text of what it changed.
+construct Point { state x: 0;  state name: ""
+    function move { let by: Int;  x: x + by;  return x } }
+function told { let n: Int;  let _ say: (Int) -> String;  return say(n) }
+@main {
+    state one: Point(x: 45)
+    let two: Point(x: 5, name: told(n: 1) { by in
+        one.move(by: by)
+        return ""
+    })
+    print("\(one.x) \(two.x)")
+}

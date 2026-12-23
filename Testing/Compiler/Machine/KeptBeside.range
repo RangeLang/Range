@@ -1,0 +1,24 @@
+// A derived that is not kept, for it reads a binding, and reads one that a field keeps.
+construct Big { let a: Int;  let b: Int;  let c: Int;  let d: Int;  let e: Int;  let f: Int;  let g: Int;  let h: Int;  let names: Array<String> }
+construct Scene {
+    state n: 1
+    derived content: slow(n)
+    function shown { return content.names.read(at: 0) }
+}
+construct Stage {
+    state scene: Scene()
+    state big: Big(a: 3, b: 3, c: 3, d: 3, e: 3, f: 3, g: 3, h: 3, names: ["m"])
+    binding factor: Int
+    derived twice: times(factor, big.a)
+    derived placed: "\(scene.shown()) \(scene.content.a) \(twice) \(times(factor, scene.content.b))"
+    function answer { return placed + "|" + placed }
+}
+function slow { let _ n: Int;  return Big(a: n, b: n, c: n, d: n, e: n, f: n, g: n, h: n, names: ["n\(n)", "m"]) }
+function times { let _ a: Int;  let _ b: Int;  return a * b }
+function look { let stage: Stage;  return stage.placed + stage.answer() }
+@main {
+    state two: 2;  state stage: Stage(factor: $two)
+    print(stage.answer())
+    stage.scene.n: 5
+    print("\(stage.placed) \(look(stage: stage)) \(stage.scene.content.names.count)")
+}

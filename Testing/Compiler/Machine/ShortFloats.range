@@ -1,0 +1,15 @@
+// Numbers of 32 bits, floats of 32 bits, and lists of them.
+function plain { let a: Int<bits: 32>;  let f: Float<bits: 32>;  print("\(a) \(f)") }
+function first { let of: Array<Int>;  return of.read(at: 0) }
+construct Pt { let x: Int;  let y: Int }
+@main {
+    plain(a: 5, f: 0.5)
+    print("\(first(of: [7, 8]))")
+    let p: Pt(x: 1, y: 2)
+    let all: [p, Pt(x: 3, y: 4)]
+    print("\(all.count)")
+    let n: 0 - 3
+    let some: [n, -3]
+    print("\(some.read(at: 1))")
+    return 0
+}

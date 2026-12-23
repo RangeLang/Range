@@ -1,0 +1,38 @@
+// A float that is no number, from outside and from 0.0 / 0.0.
+construct Four {
+    let a: Byte
+    let b: Byte
+    let c: Byte
+    let d: Byte
+}
+construct Complex {
+    let re: Float
+    let im: Float
+}
+construct Small {
+    let re: Float<bits: 32>
+    let im: Float<bits: 32>
+}
+construct Range2 {
+    let at: Int
+    let count: Int
+}
+construct Piece { let value: Int }
+@extern(symbol: "inet_ntoa") function dotted { let a: Four;  return String }
+@extern function cabs { let z: Complex;  return Float }
+@extern function cabsf { let z: Small;  return Float<bits: 32> }
+@extern function conjf { let z: Small;  return Small }
+@extern function malloc { let size: Int;  return Piece }
+@extern function free { let block: Piece }
+@extern(symbol: "memset") function fills { let block: Piece;  let with: Int<bits: 32>;  let count: Int }
+@extern(symbol: "strnlen") function length { let of: Piece;  let most: Int;  return Int }
+@extern(symbol: "strtod") function reads { let text: String;  let end: Piece;  return Float }
+function rest { let n: Int;  let f: Float<bits: 32>;  return conjf(z: Small(re: f, im: Float<bits: 32>(n))).im }
+construct Mix { let n: Int<bits: 32>;  let f: Float<bits: 32> }
+@extern(symbol: "div") function mixed { let a: Int<bits: 32>;  let b: Int<bits: 32>;  return Mix }
+@main {
+    print("\(reads(text: "inf", end: Piece(value: 0)))")
+    let m: mixed(a: 2143289344, b: 2147483647)
+    print("\(m.n)")
+    return 0
+}

@@ -1,0 +1,51 @@
+// A construct that holds where a state of another is.
+construct Inner { state n: 1;  state name: "i" }
+construct Outer { state a: Byte(3);  state inner: Inner();  state all: Array<String>();  state b: 2 }
+construct Holds { binding n: Int;  binding text: String;  function step { n: n * 2;  text: text + "\(n)";  return n } }
+construct Lists { binding all: Array<String>;  let first: all.count
+    function put { let one: String;  all.append(one);  return all.count } }
+construct Deep { binding of: Outer
+    function run { of.inner.n: of.inner.n + 1;  of.all.append("d");  of.b: of.inner.n * 10;  let h: Holds(n: $of.inner.n, text: $of.inner.name);  return h.step() } }
+construct Two { binding l: Lists;  function go { l.put(one: "two");  return l.first } }
+function make { binding x: Int;  binding s: String;  return Holds(n: $x, text: $s) }
+function through { binding of: Outer;  let d: Deep(of: $of);  return d.run() + d.run() }
+function bump { binding v: Int;  v: v + 100 }
+function keep { let list: Array<Holds>;  state sum: 0;  for one in list { sum: sum + one.step() };  return sum }
+function loop { let n: Int
+    state total: 0
+    for i in 0..<n {
+        state text: "t\(i)"
+        let h: Holds(n: $total, text: $text)
+        total: total + i + 1
+        h.step()
+        h.n: h.n + 1
+        i % 2 = 0 -> continue
+        print(text)
+        i = 5 -> return total
+    }
+    return total
+}
+@main {
+    state o: Outer()
+    let d: Deep(of: $o)
+    print("\(d.run()) \(o.inner.n) \(o.inner.name) \(o.all.count) \(o.b) \(o.a)")
+    print("\(through(of: $o)) \(through(of: $o)) \(o.inner.name) \(o.all.count)")
+    let l: Lists(all: $o.all)
+    for i in 0..<5 { l.put(one: "l\(i)") }
+    state l2: Lists(all: $o.all)
+    let t: Two(l: $l2)
+    print("\(t.go()) \(l.first) \(o.all.count) \(o.all.read(at: o.all.count - 1))")
+    state x: 3
+    state s: ""
+    let m: make(x: $x, s: $s)
+    m.step()
+    bump(v: $m.n)
+    bump(v: $x)
+    print("\(x) \(s) \(m.n) \(m.text)")
+    print("\(keep(list: [m, Holds(n: $o.b, text: $s), m])) \(x) \(s) \(o.b)")
+    print("\(loop(n: 4)) \(loop(n: 9))")
+    let old: o
+    o: Outer()
+    print("\(old.all.count) \(o.all.count) \(l.all.count) \(d.of.b)")
+    return 0
+}

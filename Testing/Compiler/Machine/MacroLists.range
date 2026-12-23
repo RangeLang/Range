@@ -1,0 +1,31 @@
+// A list of a macro whose types differ in size.
+macro shape: Construct { #graph { extension #Construct.name { function outline { let by: Int;  return cut(by: by) } } } }
+construct Cut { let a: 1;  let all: Array<Int>();  let c: 0 }
+construct Font { let a: 1;  let b: "b";  let c: 3;  let d: 4;  let e: 5;  let f: Array<Int>();  let g: 7;  let h: 8 }
+@shape construct Box { let n: 5;  function cut { let by: Int;  return Cut(a: n + by) } }
+@shape construct Letter { let n: 1;  let font: Font;  function cut { let by: Int;  return Cut(a: font.a + n + by, c: font.h) } }
+@shape construct Ring { let r: Font();  let s: Font();  function cut { let by: Int;  return Cut(a: r.g + by, c: s.h) } }
+macro view: Construct { #graph { extension #Construct.name {
+    let boundary: @shape?
+    let clips: false
+    function shaped { let as: @shape;  let clip: Bool;  return again(newEdge: as, newClip: clip) }
+    function inheriting { let edge: @shape?;  let cut: Bool
+        return aView(of: again(newEdge: { edge = .present -> edge; boundary }, newClip: { edge = .present -> cut; clips })) }
+} } }
+@view construct Stack { let gap: 1;  let kids: Array<@view>();  function again { let newEdge: @shape?;  let newClip: Bool;  return Stack(gap: gap, kids: kids, boundary: newEdge, clips: newClip) } }
+@view construct Text { let words: "w";  function again { let newEdge: @shape?;  let newClip: Bool;  return Text(words: words, boundary: newEdge, clips: newClip) } }
+function aView { let of: @view;  return of }
+function edgeOf { let leaf: @view
+    let edge: { leaf.boundary = .present(let form) -> form.outline(by: 100);  Cut() }
+    return "\(edge.a) \(edge.c) \(leaf.clips)" }
+@main {
+    print(edgeOf(leaf: Stack()))
+    print(edgeOf(leaf: Stack(boundary: Box())))
+    print(edgeOf(leaf: Stack().shaped(as: Letter(font: Font()), clip: true)))
+    print(edgeOf(leaf: Text().inheriting(edge: Ring(), cut: true)))
+    print(edgeOf(leaf: Text(boundary: Box(n: 9)).inheriting(edge: .absent, cut: true)))
+    let one: Stack(kids: [Text(boundary: Letter(font: Font(a: 30)))], boundary: Ring())
+    for kid in one.kids { print(edgeOf(leaf: kid)) }
+    print(edgeOf(leaf: one))
+    return 0
+}

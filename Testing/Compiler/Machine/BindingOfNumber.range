@@ -1,0 +1,9 @@
+// A construct of one number says where that one stands.
+construct Dial { binding value: Int;  function reset { value: 9 } }
+construct Panel { state n: 1;  function dial { return Dial(value: $n) } }
+@main {
+    state p: Panel()
+    p.dial().reset()
+    print("\(p.n)")
+    return 0
+}

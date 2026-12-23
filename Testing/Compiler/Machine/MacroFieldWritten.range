@@ -1,0 +1,17 @@
+// A list of a macro written to a field, where one of its types is large.
+macro fruit: Construct { }
+@fruit construct Apple { let name: String }
+@fruit construct Big {
+    let x0: 1
+    let children: Array<@fruit>()
+    state dir: 0
+    function calc { return x0 + 1 }
+    function provided { dir: calc();  return [dir] }
+}
+@main {
+    state all: Array<@fruit>()
+    all.append(Apple(name: "a\(all.count)"))
+    state two: Big(children: all)
+    let r: two.provided()
+    print("r \(r.count)")
+}

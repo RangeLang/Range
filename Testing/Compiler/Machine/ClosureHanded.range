@@ -1,0 +1,11 @@
+// A function that is given a closure and runs itself.
+function again {
+    let _ body: (Int) -> Int
+    let left: Int
+    left = 0 -> return body(0)
+    return again(body, left: left - 1) + body(left)
+}
+@main {
+    let base: 10
+    print("\(again({ n in n * base }, left: argumentCount() + 3))")
+}

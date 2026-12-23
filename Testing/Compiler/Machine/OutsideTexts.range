@@ -1,0 +1,9 @@
+// A text given to C and one it gives.
+@extern function strstr { let a: String;  let b: String;  return String }
+@extern function pow { let a: Float;  let b: Float;  return Float }
+@main {
+    let t: "two"
+    print("\(pow(a: 2.0, b: 3.0))")
+    print(strstr(a: "one two three", b: t))
+    return 0
+}

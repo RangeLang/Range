@@ -1,0 +1,18 @@
+// A call on what its own argument changes.
+construct Reader {
+    state at: 0
+    state names: Array<String>()
+    function past { let by: Int;  names.append("p\(at)");  at: at + 100;  return at - 100 + by }
+    function pick { let by: Int;  names: added(by: by);  at: { by > 2 -> past(by: by);  at + 1 };  return at }
+    function added { let by: Int;  names.append("a");  state all: names;  names: Array<String>();  all.append("b\(by)");  return all }
+    function all { state one: "";  for name in names { one: one + name + " " };  return one }
+}
+function takes { binding total: Int;  let by: Int;  total: total + 50;  return by }
+@main {
+    state reader: Reader()
+    for n in 0..<6 { print("\(reader.pick(by: n)) \(reader.all())") }
+    state total: 3
+    total: takes(total: $total, by: 9)
+    print("\(total)")
+    return 0
+}

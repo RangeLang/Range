@@ -1,0 +1,13 @@
+// C reads a list of Spots: a type that would keep a derived, were its bytes not its fields.
+construct Spot {
+    let x: Int
+    let y: Int
+}
+function slow { let _ n: Int;  return n * 2 }
+@extern(symbol: "memcmp") function compare { let left: Array<Spot>;  let right: Array<Int>;  let count: Int;  return Int<bits: 32> }
+@main {
+    let spots: [Spot(x: 1, y: 2), Spot(x: 3, y: 4)]
+    let plain: [1, 2, 3, 4]
+    let s: 2
+    print("\(s) \(compare(left: spots, right: plain, count: 32))")
+}

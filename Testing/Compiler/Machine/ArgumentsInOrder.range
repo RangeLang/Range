@@ -1,0 +1,32 @@
+// Calls that change what the next argument reads.
+construct Point { state x: 1;  state y: 2;  state name: "p"
+    function move { let by: Int;  x: x + by;  name: name + "'";  return y } }
+construct Bag { state total: 5;  state at: Point()
+    function pass { let by: Int;  total: total + by;  at.x: at.x + 1;  return total + 100 }
+    function turn { let by: Int;  return pair(a: total, b: pass(by: by)) }
+    function sees { let by: Int;  return look(a: at, b: pass(by: by)) }
+}
+function pair { let a: Int;  let b: Int;  return "\(a) \(b)" }
+function look { let a: Point;  let b: Int;  return "\(a.x) \(a.name) \(b)" }
+function three { let a: Point;  let b: Int;  let c: Point;  return "\(a.x) \(a.name) \(b) \(c.x) \(c.name)" }
+function moved { binding point: Point;  let by: Int;  point.move(by: by);  return point.x }
+function down { binding value: Int;  let n: Int;  value: value * 3 + n;  return value + 1 }
+@main {
+    state v: 4
+    print("1 \(pair(a: v, b: down(value: $v, n: 2)))")
+    print("2 \(v + down(value: $v, n: 2))")
+    state p: Point()
+    print("3 \(three(a: p, b: moved(point: $p, by: 3), c: p))")
+    print("4 \(look(a: p, b: moved(point: $p, by: 3)))")
+    print("5 \(pair(a: p.x, b: moved(point: $p, by: 3)))")
+    state bag: Bag()
+    print("6 \(bag.turn(by: 1))")
+    print("7 \(bag.sees(by: 1))")
+    print("8 \(pair(a: bag.total, b: bag.pass(by: 1)))")
+    print("9 \(look(a: bag.at, b: bag.pass(by: 1)))")
+    v: down(value: $v, n: 1)
+    print("10 \(v)")
+    p.x: moved(point: $p, by: 3)
+    print("11 \(p.x)")
+    return 0
+}

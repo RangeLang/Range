@@ -1,0 +1,9 @@
+// A macro gives a field whose name it reads: what the field holds says its type.
+construct Files {}
+macro mark: Construct { #graph { extension Files { let #Construct.name: true;  let more: true } } }
+@mark construct Apple {}
+@main {
+    let files: Files()
+    print("\(files.more)")
+    return 0
+}

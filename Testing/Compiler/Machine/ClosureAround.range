@@ -1,0 +1,8 @@
+// Each turn gives the next a new closure around the one before.
+function again {
+    let _ body: (Int) -> Int
+    let left: Int
+    left > 100000 -> return body(left)
+    return again({ n in body(n) + 1 }, left: left + 25000)
+}
+@main { print("\(again({ n in n }, left: 0))") }

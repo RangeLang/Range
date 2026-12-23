@@ -1,0 +1,23 @@
+// A function for each type of a macro.
+macro fruit: Construct { }
+@fruit construct Apple { let grams: Int(3);  let tags: Array<Int>() }
+@fruit construct Banana { let length: Int(5) }
+function nearest<T: @fruit> {
+    let within: Array<@fruit>
+    let like: T
+    for each in within { each = T -> return each }
+    return like
+}
+function last<T: @fruit> { let within: Array<@fruit>;  let like: T
+    state found: like
+    for each in within { each = T -> found: each }
+    return found
+}
+function some { let of: Array<@fruit>;  return of }
+@main {
+    let all: some(of: [Banana(length: 7), Apple(grams: 9, tags: [1]), Banana(length: 8), Apple(grams: 10)])
+    print("\(nearest(within: all, like: Apple()).grams) \(nearest(within: all, like: Banana()).length) \(last(within: all, like: Banana()).length)")
+    let a: nearest(within: all, like: Apple())
+    print("\(a.tags.count) \(last(within: all, like: a).grams) \(nearest(within: Array<@fruit>(), like: Apple()).grams)")
+    return 0
+}

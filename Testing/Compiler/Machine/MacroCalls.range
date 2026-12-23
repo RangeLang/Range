@@ -1,0 +1,47 @@
+// A call on a macro's values: the receiver and the arguments are evaluated
+// once, and the function of the type the value holds runs on it. The
+// receiver is its value where the call is written, whatever an argument's
+// own call then writes.
+macro shape: Construct {
+    #graph {
+        extension #Construct.name {
+            function label { let prefix: String;  return prefix + name() }
+            function scaled { let by: Int;  let extra: 0;  return area() * by + extra }
+            function describe { let times: Int;  print("\(name()) \(area() * times)") }
+            function doubled { return asShape(shape: twice()) }
+        }
+    }
+}
+
+@shape construct Square {
+    let side: Int
+    function name { return "square" }
+    function area { return side * side }
+    function twice { return Square(side: side * 2) }
+}
+@shape construct Bar {
+    let width: Int
+    let title: String
+    function name { return title }
+    function area { return width }
+    function twice { return Bar(width: width * 2, title: title + title) }
+}
+
+construct Box {
+    state held: @shape
+    state count: 0
+    function swap { held: Bar(width: 7, title: "bar");  count: count + 1;  return 3 }
+    // The receiver is read before the argument's call replaces it.
+    function before { return held.scaled(by: swap()) }
+    function after { return held.scaled(by: 2, extra: 1) }
+}
+
+function asShape { let shape: @shape;  return shape }
+function pick {
+    let wide: Bool
+    wide -> return asShape(shape: Bar(width: 5, title: "made"))
+    return asShape(shape: Square(side: 3))
+}
+
+@main { state box: Box(held: Square(side: 2))
+print("\(box.held.scaled(by: 3))") }

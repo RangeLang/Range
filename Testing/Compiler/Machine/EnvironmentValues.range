@@ -1,0 +1,4 @@
+// A value a construct takes from around it.
+@environment construct Gap { let wide: Int(2);  let all: Array<Int>() }
+construct Row { @environment gap: Gap;  let n: 4;  derived all: gap.wide + n }
+@main { let row: Row();  let two: Row(gap: Gap(wide: 5), n: 1);  print("\(row.all) \(two.all) \(two.gap.wide)");  return 0 }

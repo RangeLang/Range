@@ -1,0 +1,11 @@
+// map, filter and reduce, whose closures stand in the loops.
+@main {
+    let all: [3, 8, 1, 6]
+    let limit: 4
+    let more: all.map { n in n * 2 }
+    let some: more.filter { n in n > limit }
+    let sum: some.reduce(initial: 0) { a, b in a + b }
+    print("\(some.count) \(sum) \(all.contains { n in n = 8 })")
+    for one in all.map { n in "<\(n)>" } { print(one) }
+    return 0
+}

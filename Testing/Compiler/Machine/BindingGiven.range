@@ -1,0 +1,9 @@
+// What a call gives holds a binding: a write to it goes where that is.
+construct Order { binding quantity: Int }
+function made { binding n: Int;  return Order(quantity: $n) }
+@main {
+    state n: 5
+    made(n: $n).quantity: 1
+    print("\(n)")
+    return 0
+}

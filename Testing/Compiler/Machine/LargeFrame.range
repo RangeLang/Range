@@ -1,0 +1,26 @@
+// A frame of more than a page of 16 KB, 512 words a Large: it is taken a
+// part at a time, so that a stack without room stops at its guard.
+construct Eight { state a: 1;  state b: 2;  state c: 3;  state d: 4;  state e: 5;  state f: 6;  state g: 7;  state h: 8 }
+construct Many { state a: Eight();  state b: Eight();  state c: Eight();  state d: Eight();  state e: Eight();  state f: Eight();  state g: Eight();  state h: Eight() }
+construct Large { state a: Many();  state b: Many();  state c: Many();  state d: Many();  state e: Many();  state f: Many();  state g: Many();  state h: Many() }
+function sum { let of: Large;  return of.a.a.a + of.d.e.f + of.h.h.h }
+function down {
+    let deep: Int
+    state one: Large()
+    state two: Large()
+    state three: Large()
+    state four: Large()
+    state five: Large()
+    deep < 0 -> return 0
+    one.a.a.a: deep
+    two.h.h.h: deep * 2
+    three.d.e.f: deep * 3
+    four.a.a.a: sum(of: one)
+    five.h.h.h: sum(of: two) + sum(of: three)
+    state more: 0
+    deep > 0 -> more: down(deep: deep - 1)
+    one.b.b.b: more
+    five.b.b.b: more
+    return one.b.b.b + sum(of: one) + sum(of: two) + sum(of: three) + sum(of: four) + sum(of: five) + { one = five -> 1;  0 } + { two = three -> 1;  0 } + { four = one -> 1;  0 }
+}
+@main { print("\(down(deep: 9))") }

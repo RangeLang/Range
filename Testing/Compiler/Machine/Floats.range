@@ -1,0 +1,24 @@
+// Floats beside numbers in calls.
+construct Point {
+    let x: Float
+    let y: Float
+}
+function area { let r: Float;  return r * r * 3.14159 }
+function mix { let a: Int;  let b: Float;  let c: Float<bits: 32>;  let d: Point;  return b + Float(c) + d.x * d.y - Float(a) }
+function sum { let n: Int;  state all: 0.0;  for at in 0..<n { all: all + area(r: Float(at)) };  return all }
+@main {
+    print("\(0.1 + 0.2)")
+    print("\(area(r: 2.0))")
+    let q: Float<bits: 32>(0.25)
+    print("\(mix(a: 3, b: 1.5, c: q, d: Point(x: 2.0, y: 4.5)))")
+    print("\(sum(n: 1000))")
+    let p: Point(x: 1.0, y: -2.5)
+    print("\(p.x) and \(p.y) \(-p.y)")
+    state small: 1.0
+    for at in 0..<400 { small: small / 10.0;  at > 318 & at < 330 -> print("\(small)") }
+    state big: 1.0
+    for at in 0..<310 { big: big * 10.0;  at > 306 | at % 40 = 0 | at > 12 & at < 19 -> print("\(big)") }
+    print("\(q * q) \(0.0 = -0.0) \(p.x < p.y) \(p.x > p.y) \(p.x <= 1.0)")
+    print("s\(q)t\(1.0 / 3.0)")
+    return 0
+}

@@ -1,0 +1,64 @@
+// Values of a macro type: a @fruit value holds a value of any type that
+// applies @fruit. It shows what @fruit gives every such type, and `=` with a
+// type tests which one it holds, narrowing a stable value to it.
+macro fruit: Construct {
+    #graph {
+        extension #Construct.name {
+            function weight { return mass() }
+            function heavier { let than: Int;  return mass() > than }
+            function show { print("mass \(mass())") }
+        }
+    }
+}
+// Enums apply it too; the face is what both give.
+macro fruit: Enum {
+    #graph {
+        extension #Enum.name {
+            function weight { return mass() }
+            function heavier { let than: Int;  return mass() > than }
+            function show { print("mass \(mass())") }
+        }
+    }
+}
+
+@fruit construct Apple {
+    let grams: Int
+    let color: String
+    function mass { return grams }
+}
+@fruit construct Banana {
+    let grams: Int
+    let length: Int
+    function mass { return grams }
+}
+@fruit enum Cherry {
+    case single
+    case pair: Int
+    function mass { return 0 }
+}
+
+function total { let a: @fruit;  let b: @fruit;  return a.weight() + b.weight() }
+
+function kind {
+    let f: @fruit
+    f = Apple & f.color = "red" -> return 1
+    f = Apple -> return 2
+    f = Banana & f.length > 10 -> return f.length
+    f != Cherry -> return 4
+    return 5
+}
+
+// Its returns give one type: each is a @fruit.
+function largest {
+    let a: @fruit
+    let b: @fruit
+    a.weight() > b.weight() -> return a;  return b
+}
+
+@main {
+let apple: Apple(grams: 150, color: "red")
+let banana: Banana(grams: 120, length: 20)
+let big: largest(a: apple, b: banana)
+let picked: { big.weight() > 200 -> big;  apple }
+picked != apple -> return 12
+return 0 }

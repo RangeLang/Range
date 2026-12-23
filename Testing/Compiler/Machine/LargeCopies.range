@@ -1,0 +1,38 @@
+// Copies of a large value, one of which is changed.
+construct Inner {
+    state names: Array<String>()
+    state count: 0
+    state a: 1
+    state b: 2
+    state c: 3
+    state d: 4
+    state e: 5
+    state f: 6
+    state last: ""
+    state g: 7
+    state h: 8
+    state i: 9
+    function add { let name: String;  names.append(name);  count: count + name.count;  last: name;  names.count > 2 -> twice();  return names.count }
+    function twice { a: a * 2;  b: b + a;  h: h + c }
+    function text { state all: "\(count) \(a) \(b) \(h) \(last):";  for one in names { all: all + " " + one };  return all }
+    function other { let by: Int;  state copy: Inner();  copy.a: a + by;  copy.names: names;  copy.names.append("x\(by)");  return copy }
+    function sum { let of: Inner;  return of.a + a + of.names.count * 100 }
+}
+construct Outer {
+    state inner: Inner()
+    state seen: Array<Int>()
+    state at: 0
+    function step {
+        let n: Int
+        seen.append(inner.add(name: "n\(n)"))
+        return inner
+    }
+}
+function change { binding inner: Inner;  let by: Int;  inner.a: inner.a + by;  inner.names.append("c\(by)");  return inner.names.count }
+function look { let inner: Inner;  let also: Inner;  return inner.text() + "|" + also.text() }
+@main {
+ state o: Outer()
+ for n in 0..<3 { o.step(n: n) }
+ print(o.inner.text())
+ return 0
+}

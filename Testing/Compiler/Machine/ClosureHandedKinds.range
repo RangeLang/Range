@@ -1,0 +1,42 @@
+// Several closures, what they give, and one handed on through others.
+construct Wide { let a: String;  let b: Int;  let c: Float;  let d: Array<Int>;  let e: String;  let f: Int?;  let g: String;  let h: Int;  let i: String;  let j: Int;  let k: String }
+function widest {
+    let _ make: (Int) -> Wide
+    let left: Int
+    let mine: make(left)
+    left = 0 -> return mine
+    let rest: widest(make, left: left - 1)
+    mine.b > rest.b -> return mine
+    return rest
+}
+function find {
+    let list: Array<Int>
+    let where_: (Int) -> Bool
+    let or_: (Int) -> Int?
+    let from: Int
+    from = list.count -> return or_(from)
+    where_(list.read(at: from)) -> return list.read(at: from)
+    return find(list: list, where_: where_, or_: or_, from: from + 1)
+}
+function even { let n: Int;  let _ each: (Int) -> Int;  n = 0 -> return each(0);  return odd(n: n - 1, each) + each(n) }
+function odd { let n: Int;  let _ each: (Int) -> Int;  n = 0 -> return each(1);  return even(n: n - 1, { x in each(x) * 2 }) }
+function through { let list: Array<Int>;  let _ each: (Int) -> Int;  let deep: Int
+    deep = 0 -> return list.map { n in each(n) }
+    return through(list: list.map { n in each(n) + deep }, each, deep: deep - 1)
+}
+function outer { let list: Array<Int>;  let _ each: (Int) -> Int;  return through(list: list, { n in each(n) + 1 }, deep: 2) }
+@main {
+    let more: argumentCount()
+    let name: "n\(more)"
+    let numbers: [3, 1, 4, 1, 5]
+    let one: widest({ n in Wide(a: name, b: numbers.read(at: n), c: Float(n), d: numbers, e: name + "e", f: n, g: "g", h: n * more, i: "i\(n)", j: 3, k: name) }, left: 4)
+    print("\(one.a) \(one.b) \(one.c) \(one.d.count) \(one.e) \(one.f = Int(7)) \(one.g) \(one.h) \(one.i) \(one.j) \(one.k)")
+    let found: find(list: numbers, where_: { n in n > 3 }, or_: { n in n }, from: 0)
+    let not: find(list: numbers, where_: { n in n > 9 }, or_: { n in { n > 100 -> n;  Int?.absent } }, from: 0)
+    print("\(found = Int(4)) \(not = Int(5))")
+    let six: even(n: 6, { n in n + more })
+    print("\(six)")
+    for n in outer(list: numbers, { n in n * 2 + more }) { print("\(n)") }
+    // In a closure that stands in place, with a state of that one.
+    for text in numbers.map { n in state sum: 0;  even(n: n, { x in sum: sum + x;  return x });  return "\(n) \(sum)" } { print(text) }
+}

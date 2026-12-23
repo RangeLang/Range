@@ -1,0 +1,14 @@
+// The place of `{ on -> big;  apple }` is one for a @fruit, though an Apple
+// is put there last.
+macro fruit: Construct {}
+@fruit construct Apple { let grams: 100 }
+@fruit construct Melon { let grams: 2000 }
+function grams { let of: @fruit;  of = Apple -> return of.grams;  of = Melon -> return of.grams;  return 0 }
+function picked { let on: Bool;  let big: @fruit;  let apple: Apple(grams: 7)
+    let one: { on -> big;  apple }
+    return grams(of: one)
+}
+@main {
+    print("\(picked(on: true, big: Melon())) \(picked(on: false, big: Melon()))")
+    return 0
+}
