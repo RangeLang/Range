@@ -44,17 +44,20 @@ before that date is in git history.
   `.value` is the initializer at macro time; proposed by Claude: name that
   `.initial`). Decided (George, 2026-12-23): a write keeps the value as given
   and the read wraps it, so 370 in a hue of 360 is kept as 370 and read as 10.
-- Where a leading dot is enough. Today it is as an input of a call,
-  `turn(way: .left)`, and in a test; `return .absent`, `now: .right` and
-  `[Way.left, .right]` are refused. Proposed by Claude: it is enough wherever
-  the type is known.
 - What an enum says of a case: `way.name` and `way.value`, for
   `enum Way { case west = "w", … }`, in place of the `value()` that C makes.
   Proposed by Claude. The list of the cases is decided, below.
-- Which Int is the default: the project or a module says it (George,
-  2026-12-23), and a message then writes `Int` for it and the rest out,
-  `Int<bits: 8>`. Today `Int.range` says 64. Open: whether one holds for the
-  whole program, its libraries too, as Claude proposes, and how it is written.
+- Modules and projects (George, 2026-12-23: to be discussed). Today a project
+  is a folder with a `Project.range` that gives the program's name and what it
+  imports, and a module is a folder beside the language's. Open: whether a
+  module is any folder with a `Project.range`, the program's own too; what a
+  project says of itself (the default Int, the app's name, icon and identifier,
+  which `build-range-app` holds today); whether an import is said once in the
+  project or in every file; what a module shows of itself; and where modules
+  of others come from.
+- Which Int is the default, once that is settled: the project or a module says
+  it, and a message then writes `Int` for it and the rest out, `Int<bits: 8>`.
+  Today `Int.range` says 64.
 - Whether `a = .present(let c)` may be asked where a is known to be there,
   after `a = .absent -> …`. In a block that gives a value a build takes it; as
   lines it is refused, "the subject is Int". Proposed by Claude: in both.
@@ -67,7 +70,8 @@ before that date is in git history.
 Decided by George on 2026-12-23, being built:
 - A program's own names are the program's alone, as in Swift: in it its own is
   meant, in a library the library's. `function larger` or `construct Point` in
-  a program breaks View today. `View.Button` names the library's.
+  a program breaks View today. Nothing names a library before a dot, as in
+  `View.Button`: who wants the library's too gives their own another name.
 - `import View` where something is shown; JSON and Files are there without an
   import, and read where a program says one of their names.
 - Range's machine code comes in and becomes the only one, without an option a
@@ -76,7 +80,11 @@ Decided by George on 2026-12-23, being built:
   and a question about what is missing is answered when all that could add it
   have run; two that wait for each other so are an error. Today `@one @two`
   and `@two @one`, that each give a `who` where there is none, differ.
-- `@caseIterable` gives an enum `Way.cases`, written in Range.
+- `@caseIterable` gives an enum `Way.cases`, written in Range. It takes the
+  place of `counted` on the website, which is then released.
+- A leading dot is enough wherever the type is known: `now: .right`,
+  `return .absent`, `[Way.left, .right]`. Today it is as an input of a call,
+  `turn(.left)`, and in a test.
 - `print("hi")` and `list.append(3)` have no label.
 - Zed starts `range lsp`; the Python server goes once George is happy with it.
 - A program names its files from the project's folder on, not by a path of the
