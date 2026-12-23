@@ -1549,6 +1549,40 @@ uses="$("$compiler" --uses "${language_sources[@]}" "$work_root/uses.range" | se
 32:38 grow reads
 49:5 beside nothing
 27:42 scaled reads' ]] || fail "--uses listed: $uses"
+cat > "$work_root/circle.range" <<'CIRCLE'
+// Functions that lead back to each other in two circles, one in the other.
+// passes only calls: what the others change, it changes too.
+construct Round {
+    state sum: 0
+    function start { let n: Int;  first(n: n) }
+    function first { let n: Int;  n < 0 -> return;  second(n: n - 1);  adds(n: n - 1) }
+    function second { let n: Int;  third(n: n) }
+    function third { let n: Int;  n < 0 -> return;  first(n: n - 1);  fourth(n: n - 1) }
+    function fourth { let n: Int;  n < 0 -> return;  third(n: n - 1) }
+    function passes { let n: Int;  fourth(n: n) }
+    function adds { let n: Int;  n < 0 -> return;  passes(n: n - 1);  sum: sum + 1 }
+}
+@main {
+    state one: Round()
+    one.start(n: 9)
+    print(message: "\(one.sum)")
+    state two: Round()
+    two.passes(n: 12)
+    print(message: "\(two.sum)")
+    return 0
+}
+CIRCLE
+uses="$("$compiler" --uses "${language_sources[@]}" "$work_root/circle.range" | sed -n 's/^.*circle.range://p')"
+[[ "$uses" = '5:5 start changes
+6:5 first changes
+7:5 second changes
+8:5 third changes
+9:5 fourth changes
+10:5 passes changes
+11:5 adds changes' ]] || fail "--uses of a circle listed: $uses"
+ran="$("$compiler" --now "${language_sources[@]}" "$work_root/circle.range" 2>&1)" || fail "--now of a circle gave: $ran"
+[[ "$ran" = '29
+49' ]] || fail "--now of a circle gave: $ran"
 cat > "$work_root/moment.range" <<'MOMENT'
 function mix {
     let x: Int

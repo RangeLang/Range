@@ -217,9 +217,11 @@ construct Spot {
 }
 
 // What one function, or one derived line, touches, for one type it is asked
-// of. Those that call each other are worked out in rounds: `opened` is how
-// deep one that is being worked out stands, or -1, `leans` the farthest out
-// that the last round leaned on, and `round` when that was.
+// of. Its lines are read once. Functions that call each other, a circle, are
+// known together, once the first of them that was begun is read: `below` is
+// the one begun before it that is not known either, and `begun` which one in
+// order it was, or -1. What each touches is then handed on to those that call
+// it, by their links, until no one has more.
 construct Uses {
     let of: Int
     let type: Int
@@ -228,13 +230,34 @@ construct Uses {
     state known: false
     // What it does with the value it is asked of, once it is known.
     state use: Use.nothing
-    state opened: -1
-    state leans: 1000000
-    state round: -1
+    state begun: -1
+    state below: -1
+    // The last of its links, a place in `useLinks`, or -1.
+    state link: -1
     // The run whose touches these were added to last, and for which place
     // they were called on (touchCall).
     state frame: -1
     state place: -1
+}
+
+// A call, or a derived line that is read, of one that was not known yet: what
+// that touches is touched where the call stands, and more of it later.
+construct UseLink {
+    // The place in `usings` of what is called or read.
+    let to: Int
+    // The call, or -1 for a derived line.
+    let call: Int
+    let type: Int
+    // Where what is called on stands, and its number.
+    let on: Spot
+    let place: Int
+    let at: Int
+    // Whether what it does with the value it is called on is of no matter
+    // here: another call says the same of it, or the line is not a type's.
+    let said: Bool
+    let next: Int
+    // How many of its touches were handed on.
+    state had: 0
 }
 
 // A function a call may run, and the type it is asked of.
@@ -551,61 +574,135 @@ extension Graph {
         }
         let it: usings.read(at: at)
         it.known -> return at
-        it.opened >= 0 -> {
-            it.opened < useLeans -> useLeans: it.opened
+        it.begun >= 0 -> {
+            it.begun < useBack -> useBack: it.begun
             return at
         }
-        it.round = useRound -> {
-            it.leans < useLeans -> useLeans: it.leans
-            return at
-        }
-        let before: useLeans
-        let around: useRound
-        let depth: useDepth
+        let around: useNow
+        let back: useBack
         let frame: useFrame
-        useDepth: depth + 1
+        let begun: useBegun
         state one: it
-        one.opened: depth
-        state goes: true
-        // A new round for the first asked, and each time one goes again.
-        state fresh: depth = 0
-        goes {
-            fresh -> {
-                useRounds: useRounds + 1
-                useRound: useRounds
-            }
-            fresh: true
-            useFrames: useFrames + 1
-            useFrame: useFrames
-            useLeans: 1000000
-            state grown: useGrown
-            useGrown: false
-            usings.write(at: at, value: one)
-            state all: Array<Touch>()
-            for each in one.touches { all.append(value: touchOf(touched: each, at: -1)) }
-            let count: all.count
-            isBuiltinLine(line: of) -> builtin(line: of, into: $all)
-            !isBuiltinLine(line: of) & word(of: of) = .derived -> touch(in_: held(holder: of, fact: .value), type: type, into: $all)
-            !isBuiltinLine(line: of) & word(of: of) != .derived -> touch(in_: of, type: type, into: $all)
-            let left: outside(of: of, all: all)
-            left.count > count -> useGrown: true
-            one: usings.read(at: at)
-            one.touches: left
-            goes: useLeans = depth & useGrown
-            useGrown: useGrown | grown
-        }
-        useDepth: depth
-        useRound: around
-        useFrame: frame
-        one.opened: -1
-        one.known: useLeans >= depth
-        one.known -> one.use: use(touches: one.touches)
-        one.leans: useLeans
-        one.round: around
+        one.begun: begun
+        one.below: useOpen
         usings.write(at: at, value: one)
-        one.known -> useLeans: before
-        before < useLeans -> useLeans: before
+        useOpen: at
+        useNow: at
+        useBack: begun
+        useBegun: begun + 1
+        useFrames: useFrames + 1
+        useFrame: useFrames
+        state all: Array<Touch>()
+        isBuiltinLine(line: of) -> builtin(line: of, into: $all)
+        !isBuiltinLine(line: of) & word(of: of) = .derived -> touch(in_: held(holder: of, fact: .value), type: type, into: $all)
+        !isBuiltinLine(line: of) & word(of: of) != .derived -> touch(in_: of, type: type, into: $all)
+        one: usings.read(at: at)
+        one.touches: outside(of: of, all: all)
+        usings.write(at: at, value: one)
+        // It leads back to none begun before it: the circle is whole.
+        let whole: useBack = begun
+        whole -> settle(first: at)
+        useNow: around
+        useFrame: frame
+        whole | back < useBack -> useBack: back
         return at
+    }
+
+    // Makes known what those touch that were begun from `first` on, a circle:
+    // each hands on to those that call it what they do not have yet.
+    function settle {
+        let first: Int
+        let below: usings.read(at: first).below
+        state grows: true
+        grows {
+            grows: false
+            state at: useOpen
+            at != below {
+                handsOn(to: at) -> grows: true
+                at: usings.read(at: at).below
+            }
+        }
+        useOpen != below {
+            let at: useOpen
+            state one: usings.read(at: at)
+            useOpen: one.below
+            one.begun: -1
+            one.known: true
+            one.use: use(touches: one.touches)
+            usings.write(at: at, value: one)
+        }
+        useOpen < 0 -> useLinks: Array<UseLink>()
+    }
+
+    // Adds to what `to` touches what those it calls have more by now, and
+    // says whether there was any.
+    function handsOn {
+        let to: Int
+        state its: usings.read(at: to)
+        state all: Array<Touch>()
+        state begins: true
+        state next: its.link
+        next >= 0 {
+            let at: next
+            state link: useLinks.read(at: at)
+            next: link.next
+            let count: usings.read(at: link.to).touches.count
+            count = link.had -> continue
+            begins -> {
+                begins: false
+                useFrames: useFrames + 1
+                useFrame: useFrames
+                gather(touched: its.touches)
+            }
+            hands(link: link, into: $all)
+            link.had: count
+            useLinks.write(at: at, value: link)
+        }
+        let left: outside(of: its.of, all: all)
+        left.count = 0 -> return false
+        for one in left { its.touches.append(value: one) }
+        usings.write(at: to, value: its)
+        return true
+    }
+
+    // Adds what `link` says is touched and was not handed on yet.
+    function hands {
+        let link: UseLink
+        binding into: Array<Touch>
+        let its: usings.read(at: link.to)
+        for each in link.had..<its.touches.count {
+            let one: its.touches.read(at: each)
+            let root: places.roots.read(at: one.place)
+            root = -1 & !link.said -> { link.place >= 0 -> carry(spot: link.on, place: link.place, touch: one, at: link.at, to: $into);  continue }
+            root = -1 & link.call >= 0 -> continue
+            link.call < 0 | !isInside(thing: root, holder: its.of) -> { keep(touched: one, at: link.at, to: $into);  continue }
+            let given: filling(line: root, function_: its.of, call: link.call)
+            given < 0 -> continue
+            word(of: given) != .dollar -> continue
+            let lent: spot(at: held(holder: given, fact: .of), type: link.type)
+            lent.root != -2 -> carry(spot: lent, place: placeOf(root: lent.root, path: lent.path), touch: one, at: given, to: $into)
+        }
+    }
+
+    // Adds what `link` says is touched, and keeps it where more may follow.
+    function follows {
+        let link: UseLink
+        binding into: Array<Touch>
+        hands(link: link, into: $into)
+        let its: usings.read(at: link.to)
+        its.known | useNow < 0 -> return
+        state kept: link
+        kept.had: its.touches.count
+        state now: usings.read(at: useNow)
+        now.link: useLinks.count
+        useLinks.append(value: kept)
+        usings.write(at: useNow, value: now)
+    }
+
+    // The last link of the one that is read now, or -1.
+    function nextLink {
+        useNow < 0 -> return -1
+        return usings.read(at: useNow).link
     }
 
     // What is left of `all` once `of` has ended: its own lines are gone, but
@@ -828,14 +925,9 @@ extension Graph {
             state before: Array<Int>()
             for each in 0..<place.path.count - 1 { before.append(value: place.path.read(at: each)) }
             let on: Spot(root: place.root, path: before, known: true, derived_: -1, within: -1, through: false)
-            let member: isMember(line: place.derived_)
             let its: worked(of: place.derived_, type: within_)
-            let stands: placeOf(root: on.root, path: on.path)
-            for one in usings.read(at: its).touches {
-                let held: member & places.roots.read(at: one.place) = -1
-                held -> carry(spot: on, place: stands, touch: one, at: at, to: $into)
-                !held -> keep(touched: one, at: at, to: $into)
-            }
+            follows(link: UseLink(to: its, call: -1, type: type, on: on, place: placeOf(root: on.root, path: on.path), at: at,
+                                  said: !isMember(line: place.derived_), next: nextLink()), into: $into)
         }
     }
 
@@ -898,6 +990,15 @@ extension Graph {
         }
     }
 
+    // The same of those that are kept.
+    function gather {
+        let touched: Array<Touched>
+        places.sameAs.count = 0 -> places.fillWays()
+        places.frame: useFrame
+        places.mark: places.mark + 1
+        for one in touched { places.says(place: one.place, way: one.way) }
+    }
+
     // The place `path` goes to from `root`, over three lines at most.
     function placeOf {
         let root: Int
@@ -954,17 +1055,7 @@ extension Graph {
                 its.place: place
                 usings.write(at: at, value: its)
             }
-            for its in before.touches {
-                let root: places.roots.read(at: its.place)
-                root = -1 -> { !said & place >= 0 -> carry(spot: on, place: place, touch: its, at: call, to: $into);  continue }
-                !isInside(thing: root, holder: one.function_) -> { keep(touched: its, at: call, to: $into);  continue }
-                let given: filling(line: root, function_: one.function_, call: call)
-                given < 0 -> continue
-                word(of: given) != .dollar -> continue
-                let lent: spot(at: held(holder: given, fact: .of), type: type)
-                let stands: { lent.root != -2 -> placeOf(root: lent.root, path: lent.path);  -1 }
-                lent.root != -2 -> carry(spot: lent, place: stands, touch: its, at: given, to: $into)
-            }
+            follows(link: UseLink(to: at, call: call, type: type, on: on, place: place, at: call, said: said, next: nextLink()), into: $into)
         }
     }
 
