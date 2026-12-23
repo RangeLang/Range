@@ -147,6 +147,10 @@ ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/N
 status=0
 ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/EnumDerived.range" 2>&1)" || status=$?
 [[ "$status" = 42 && "$ran" = $'left\nright\n2 true false 10 2 4\n3 3 6 6 2 2' ]] || fail "--now of an enum's derived values gave $status: $ran"
+# A macro that asks what is there waits for those that could add it.
+status=0
+ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/MacroOrder.range" 2>&1)" || status=$?
+[[ "$status" = 42 && "$ran" = $'32 32 0\n3 1 2 1 2\n51' ]] || fail "--now of macro-order gave $status: $ran"
 # A value without a label fills the first line that hides its own and has
 # nothing yet, beside a line with a value of its own and in a case.
 printf 'enum Phase { case failed: { let _: Int;  let at: Int } }\nfunction sum { let a: 1;  let _ b: Int;  return a * 10 + b }\nconstruct Trip { let to place: 1;  let _ days: Int }\nextension Trip { let _ legs: Array<Int>() }\n@main { let t: Trip(4) { 1; 2 };  Phase.failed(5, at: 6) = .failed(let n, at: let m) -> return sum(a: 2, 3) + sum(3) + t.days + t.legs.count - n + m;  return 0 }\n' > "$work_root/unlabelled.range"
@@ -347,8 +351,8 @@ macro kept: Construct {
     }
     #graph { extension #Construct.name { function text { return written() + "." } } }
 }
-@one @two construct A { let x: 1 }
-@two @one construct B { let x: 1 }
+@one construct A { let x: 1 }
+@two construct B { let x: 1 }
 @one construct C { let x: 1;  function who { return 3 } }
 @kept construct Score { let points: 0;  function name { return "a score" } }
 @kept construct Own { let n: 1;  function written { return "own \(n)" } }

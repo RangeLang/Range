@@ -97,10 +97,9 @@ Decided by George on 2026-12-23, being built:
   import, and read where a program says one of their names.
 - Range's machine code comes in and becomes the only one, without an option a
   user sees; then C's typing, code and evaluation go.
-- Macros resolve as Datalog does: a macro adds, all run until nothing new comes,
-  and a question about what is missing is answered when all that could add it
-  have run; two that wait for each other so are an error. Today `@one @two`
-  and `@two @one`, that each give a `who` where there is none, differ.
+- Macros resolve as Datalog does. Built for what a macro asks of the
+  declaration it is applied to; what it asks of another, `of.members`, is
+  answered with what is there when its turn comes.
 - `@caseIterable` gives an enum `Way.cases`: it runs where the program writes
   the macro, and goes into the language once own names are in. It takes the
   place of `counted` on the website, which is then released. `every()` and the

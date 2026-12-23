@@ -1,0 +1,61 @@
+// The order in which macros are written says nothing: one that asks what is
+// there waits for those that could add it.
+macro gives: Construct {
+    let n: Int
+    n > 0 -> #graph { extension #Construct.name { function who { return #n };  let kept: 7 } }
+}
+macro asks: Construct {
+    let has: #Construct.functions.contains { f in f.name = "who" }
+    let count: #Construct.members.count
+    has -> #graph { extension #Construct.name { function found { return who() * 10 + #count } } }
+    !has -> #graph { extension #Construct.name { function found { return 0 } } }
+}
+@asks @gives(n: 3) construct First { let own: 1 }
+@gives(n: 3) @asks construct Last { let own: 1 }
+@asks @gives(n: 0) construct Without { let own: 1 }
+
+// Three in a row, written from its end.
+macro third: Construct {
+    let has: #Construct.functions.contains { f in f.name = "two" }
+    has -> #graph { extension #Construct.name { function three { return two() + 1 } } }
+}
+macro second: Construct {
+    let methods: #Construct.functions
+    let has: methods.contains { f in f.name = "one" & f.name != "" }
+    has -> #graph { extension #Construct.name { function two { return one() + 1 } } }
+}
+macro first: Construct {
+    let n: 1
+    n = 1 -> #graph { extension #Construct.name { function one { return #n } } }
+}
+@third @second @first construct Row { }
+
+// Both could give anything by their text, and neither gives what the other
+// asks for.
+macro left: Construct {
+    let has: #Construct.functions.contains { f in f.name = "right" }
+    let code: { has -> "function left { return 100 }";  "function left { return 1 }" }
+    #graph { extension #Construct.name { #code } }
+}
+macro other: Construct {
+    let has: #Construct.functions.contains { f in f.name = "gone" }
+    let code: { has -> "function some { return 100 }";  "function some { return 2 }" }
+    #graph { extension #Construct.name { #code } }
+}
+@left @other construct Texts { }
+@other @left construct Turned { }
+
+// Another type is given something, too.
+macro reaches: Construct {
+    let n: 5
+    n = 5 -> #graph { extension Reached { function who { return #n };  let kept: 7 } }
+}
+@asks construct Reached { }
+@reaches construct Reaching { }
+
+@main {
+    print("\(First().found()) \(Last().found()) \(Without().found())")
+    print("\(Row().three()) \(Texts().left()) \(Texts().some()) \(Turned().left()) \(Turned().some())")
+    print("\(Reached().found())")
+    return 42
+}

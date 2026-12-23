@@ -420,6 +420,7 @@ run value-generics 42 "" Testing/Compiler/Native/ValueGenerics.range
 run found-types 42 "" Testing/Compiler/Native/FoundTypes.range
 run found-calls 42 "" Testing/Compiler/Native/FoundCalls.range
 run enum-derived 42 "" Testing/Compiler/Native/EnumDerived.range
+run macro-order 42 "" Testing/Compiler/Native/MacroOrder.range
 run asked-again 42 "" Testing/Compiler/Native/AskedAgain.range
 run macro-applications 42 "" Testing/Compiler/Native/MacroApplications.range
 run macro-arguments 42 "" Testing/Compiler/Native/MacroArguments.range
@@ -2458,6 +2459,70 @@ reject constraint-both "'kept' requires T: @integer & @equatable; Int<bits: 64, 
 # or splicing what depends on it, cannot be given.
 reject constraint-shared "'<' is not declared on T: its constraint @integer | @string does not give it; in less<T>" \
     'function less<T: @integer | @string> { let a: T;  let b: T;  return a < b }
+@main { return 0 }'
+# Two macros that wait for each other: which ran first would decide.
+reject macro-order-one-two "@one gives 'who' where it finds none, and so does @two: which of them runs first would decide" \
+    'macro one: Construct {
+    let has: #Construct.functions.contains { f in f.name = "who" }
+    !has -> { #graph { extension #Construct.name { function who { return 1 } } } }
+}
+macro two: Construct {
+    let has: #Construct.functions.contains { f in f.name = "who" }
+    !has -> { #graph { extension #Construct.name { function who { return 2 } } } }
+}
+@one @two construct A { }
+@main { return A().who() }'
+reject macro-order-two-one "@two gives 'who' where it finds none, and so does @one: which of them runs first would decide" \
+    'macro one: Construct {
+    let has: #Construct.functions.contains { f in f.name = "who" }
+    !has -> { #graph { extension #Construct.name { function who { return 1 } } } }
+}
+macro two: Construct {
+    let has: #Construct.functions.contains { f in f.name = "who" }
+    !has -> { #graph { extension #Construct.name { function who { return 2 } } } }
+}
+@two @one construct A { }
+@main { return A().who() }'
+reject macro-order-ring "@a asks for 'x', which @c can give, @c asks for 'z', which @b can give, @b asks for 'y', which @a can give: none of them can run first" \
+    'macro a: Construct {
+    let has: #Construct.functions.contains { f in f.name = "x" }
+    has -> { #graph { extension #Construct.name { function y { return 1 } } } }
+}
+macro b: Construct {
+    let has: #Construct.functions.contains { f in f.name = "y" }
+    has -> { #graph { extension #Construct.name { function z { return 1 } } } }
+}
+macro c: Construct {
+    let has: #Construct.functions.contains { f in f.name = "z" }
+    has -> { #graph { extension #Construct.name { function x { return 1 } } } }
+}
+@a @b @c construct A { }
+@main { return 0 }'
+# What a text gives is known once it is given.
+reject macro-order-meets "@a asks for 'x', which @b gives, and each waits for the other: neither can run first" \
+    'macro a: Construct {
+    let has: #Construct.functions.contains { f in f.name = "x" }
+    let code: "function y { return 1 }"
+    #graph { extension #Construct.name { #code } }
+}
+macro b: Construct {
+    let has: #Construct.functions.contains { f in f.name = "y" }
+    let code: "function x { return 1 }"
+    #graph { extension #Construct.name { #code } }
+}
+@a @b construct A { }
+@main { return 0 }'
+reject macro-order-half-written "@b asks for 'y', which @a gives, and each waits for the other: neither can run first" \
+    'macro a: Construct {
+    let has: #Construct.functions.contains { f in f.name = "x" }
+    let code: "function y { return 1 }"
+    #graph { extension #Construct.name { #code } }
+}
+macro b: Construct {
+    let has: #Construct.functions.contains { f in f.name = "y" }
+    has -> { #graph { extension #Construct.name { function x { return 1 } } } }
+}
+@a @b construct A { }
 @main { return 0 }'
 reject constraint-foreign "@collection cannot be a constraint: its 'elements' names Element, which each target declares for itself" \
     'function size<C: @collection> { let c: C;  return c.count }

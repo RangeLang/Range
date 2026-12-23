@@ -275,6 +275,14 @@ construct Lander {
     state tried: Array<Int>()
     // Those of them that did not wait for the others (Laws.range).
     state applied: Array<Applied>()
+    // Who runs first (Order.range): what each macro asks for and gives, those
+    // that give a type other than their own something, those that wait, those
+    // that no longer do, and those that ran.
+    state weighed: Array<Weighed>()
+    state outward: Array<Int>()
+    state held: Array<Began>()
+    state loose: Array<Int>()
+    state began: Array<Began>()
     // What cannot land where a macro gives it.
     state refused: Array<Problem>()
     // The rounds end when one lands nothing: a macro may land what applies
@@ -465,20 +473,26 @@ construct Lander {
         return false
     }
 
-    // Runs the body of each macro that is applied, in the order C does: by
-    // source, a declaration's own macros before those of what is in it, and
-    // again while that gives more. What is in a declaration is what was there
-    // when its turn came.
+    // Runs the body of each macro that is applied: by source, a declaration's
+    // own macros before those of what is in it, and again while that gives
+    // more. One waits for those that could give what it asks for. What is in a
+    // declaration is what was there when its turn came.
     function run {
         binding runner: Runner
         let settled: graph.things.count
-        for round in 0..<most {
+        findsOutward(from: 0)
+        state round: 0
+        round < most {
+            round: round + 1
+            held: Array<Began>()
             let before: tried.count
             for whole in graph.wholes {
                 for line in heldBy(thing: whole) { turn(target: line, settled: settled, runner: $runner) }
             }
+            tried.count = before & held.count > 0 -> { settles(settled: settled);  round: round - 1;  continue }
             tried.count = before -> {
                 checks -> return
+                weighsLanded()
                 checks: true
                 runner.checks: true
             }
@@ -499,10 +513,16 @@ construct Lander {
                 line: graph.nexts.read(at: line)
             }
         }
-        state at: graph.firsts.read(at: target)
-        at >= 0 {
-            graph.facts.read(at: at) = .applies -> body(application: at, target: target, settled: settled, runner: $runner)
-            at: graph.nexts.read(at: at)
+        // Those that waited for one of them have their turn after it.
+        state more: true
+        more {
+            let before: tried.count
+            state at: graph.firsts.read(at: target)
+            at >= 0 {
+                graph.facts.read(at: at) = .applies -> body(application: at, target: target, settled: settled, runner: $runner)
+                at: graph.nexts.read(at: at)
+            }
+            more: tried.count > before & held.count > 0
         }
         for line in lines_ { turn(target: line, settled: settled, runner: $runner) }
     }
@@ -523,8 +543,10 @@ construct Lander {
         // `@builtin macro environment` looks at a construct that is finished.
         checks != graph.applies(declaration: macro_, name: "builtin") -> return
         for one in tried { one = application -> return }
+        !checks -> { isHeld(application: application, macro_: macro_, target: target, settled: settled) -> return }
         tried.append(application)
         let from: graph.things.count
+        !checks -> began.append(Began(application: application, macro_: macro_, target: target, from: from))
         application >= settled -> apply(application: application)
         waits -> {
             let known: bodies.place(of: application)
@@ -588,6 +610,7 @@ construct Lander {
         }
         from = graph.things.count -> return
         graph.pairUp(landed: from)
+        findsOutward(from: from)
         runner.grows(target: target)
         // What another declaration is given.
         for at in from..<graph.things.count {
