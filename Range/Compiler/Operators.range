@@ -211,8 +211,10 @@ extension Plan {
         type >= 0 -> {
             let is_: kindOf(place: of)
             let held: { isSettled(kind: is_) -> kinds.read(at: is_).of;  -1 }
+            // `member.type = Optional<Int>`: what is held is a type itself.
+            let ofTypes: { held = optional & type = optional -> { kinds.read(at: is_).given.count = 1 -> holdsTypes(kind: kinds.read(at: is_).given.read(at: 0));  false };  false }
             // A T is one type in each call, and only a @fruit is asked.
-            held >= 0 & (held != optional | type = optional) -> {
+            held >= 0 & !ofTypes & (held != optional | type = optional) -> {
                 let whole: held = type & kinds.read(at: is_).given.count > 0 & held(holder: form, fact: .fills) >= 0
                 let said: { whole | type = optional -> kindAsWritten(thing: form);  is_ }
                 said < 0 -> { refuse(at: form, what: "'\(text(of: form))', which is not known here");  return }
@@ -225,6 +227,9 @@ extension Plan {
         }
         same(a: of, b: value(of: form), given: form, makes: makes, thing: form)
     }
+
+    // Whether a value of `kind` is a type of the program, as a macro reads it.
+    function holdsTypes { let kind: Int;  return isFace(kind: kind) & !graph.holdsValues(macro_: kinds.read(at: kind).of) }
 
     // Whether what is in `of` is the case `written` names, `.red`; gives that
     // case, or -1 where it is refused.

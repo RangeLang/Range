@@ -1,0 +1,29 @@
+// `Optional<Int>` is what `Int?` is.
+macro told: Construct {
+    for one in #Construct.members {
+        one.type = Optional<Int> -> print("int " + one.name)
+        one.type = Optional<Array<Int>> -> print("list " + one.name)
+        one.type != Optional<Int> -> print("other " + one.name)
+    }
+}
+
+@told
+construct T {
+    let a: 1
+    let b: Int?
+    let c: Optional<Int>
+    let d: Array<Int>
+    let e: Array<Int>?
+    let f: g()
+    let h: Int<bits: 8>?
+}
+
+function g { return Int?.present(4) }
+
+function inner { let a: Optional<Optional<Int>>;  a = .present(let one) -> { one = .present(let two) -> return two };  return 9 }
+
+@main {
+    let b: Optional<Int>.present(5)
+    print("\(inner(a: b)) \(inner(a: .absent)) \(inner(a: 3))")
+    return 42
+}

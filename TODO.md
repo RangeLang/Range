@@ -126,13 +126,6 @@ Decided by George on 2026-12-23, being built:
   compiler, which would say whether that is right, was not at hand.
 - `@…` in a call's error tells a program's own macro from a namesake by counting
   spellings (`ErrorCalls.range`), not by the one that is meant.
-- `Optional<Int>` asked of what may be absent runs until memory is full; it has
-  to end, in an error or an answer:
-
-      macro told: Parameter { #Parameter.type = Optional<Int> -> print("maybe") }
-      function f { @told let a: Int;  return a }
-      @main { return f(a: 1) }
-
 - Macros resolve as Datalog does. Built for what a macro asks of the
   declaration it is applied to; what it asks of another, `of.members`, is
   answered with what is there when its turn comes.
