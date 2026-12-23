@@ -114,12 +114,19 @@ Decided by George on 2026-12-23, being built:
   from it: such an entry keeps its plain name in the text for the GPU.
 - Range's machine code comes in and becomes the only one, without an option a
   user sees; then C's typing, code and evaluation go.
-- A macro makes code of code. The members stand where several can, and
-  `#graph { … }` is a value, so that a list of such does too:
+- A macro makes code of code. It picks members, and puts them where they
+  belong: a list of them where one value stands, each on its own among the
+  inputs of a call. `#graph { … }` is a value, so that a list of such does too:
 
-      derived total: [#Construct.members].sum()
+      let integers: #Construct.members.filter { member in member.type = Int }
+      #graph { extension #Construct.name { derived total: #integers.sum() } }
+
       return #Construct.name(#Construct.members.map { member in #graph { #member: #member + other.#member } })
 
+  A `member.type` is the type, also where none is written, `state count: 0`;
+  today it is a text, "Int", and absent there. Proposed by Claude: `#` reads as
+  far as the macro has the answer, `.name`, `.count`, `.filter`, and the rest
+  is code, `.sum()`.
   A text is never code: it is spliced only where a text stands, and refused
   elsewhere. Seven macros of the language and of View are to be turned over
   first. Proposed by Claude: a name made up of a text stays, `derived #name`,
