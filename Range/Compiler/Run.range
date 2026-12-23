@@ -241,10 +241,11 @@ construct Runner {
             let equals: equality(of: of)
             a = .choice(let x, let p) & b = .choice(let y, let q) -> {
                 equals = -1 & (x != y | p.count = 0) -> { now.write(at: makes, value: truth(of: x = y));  return at + 1 }
-                equals = -1 -> return comparesAll(at: at, step: step, of: x, a: p, b: q)
+                equals = -1 -> return comparesAll(at: at, step: step, of: x, a: p, b: q, count: p.count)
                 equals = -2 & p.count + q.count = 0 -> { now.write(at: makes, value: truth(of: x = y));  return at + 1 }
             }
-            a = .made(_, let p) & b = .made(_, let q) & equals = -1 -> return comparesAll(at: at, step: step, of: of, a: p, b: q)
+            // Its fields, and not what it keeps of them.
+            a = .made(_, let p) & b = .made(_, let q) & equals = -1 -> return comparesAll(at: at, step: step, of: of, a: p, b: q, count: plan.shape(of: of).stored)
             equals >= 0 -> {
                 plan.openLines(function_: equals).count = 1 ->
                     return works(at: at, step: step, function_: equals, of: of, held: a, other: b)
@@ -283,8 +284,9 @@ construct Runner {
         let of: Int
         let a: Array<Held>
         let b: Array<Held>
+        let count: Int
         state given: Array<Int>()
-        for place in 0..<a.count + b.count { given.append(value: -1) }
+        for place in 0..<2 * count { given.append(value: -1) }
         // Two @fruit are of the type their values say.
         let type: { plan.graph.ledBy(thing: of, word: .case) -> plan.graph.things.read(at: of).holder;  of }
         let plain: { plan.held(holder: type, fact: .takes) < 0 -> plan.kindPlain(of: type);  -1 }
@@ -292,9 +294,9 @@ construct Runner {
         let from: end
         isTooDeep(to: to, from: from, at: step.thing) -> return at
         enter(to: to, from: from, next: at + 1, into: at(of: step.makes), owner: -1)
-        for place in 0..<a.count {
+        for place in 0..<count {
             now.write(at: from + place, value: a.read(at: place))
-            now.write(at: from + a.count + place, value: b.read(at: place))
+            now.write(at: from + count + place, value: b.read(at: place))
         }
         return plan.laid.read(at: to).first
     }
@@ -1433,6 +1435,10 @@ construct Runner {
             return at
         }
         does = .refuses -> { refuse(at: step.thing, what: plan.refusals.read(at: step.a));  return at }
+        does = .traces -> {
+            read(place: step.a) = .text(let text) & !quiet -> writeOut(text: text)
+            return at + 1
+        }
         does = .tells -> {
             note(what: "\(plan.nameOf(declaration: told(thing: step.thing))) = \(plan.written(held: read(place: step.a)))", thing: step.thing)
             return at + 1

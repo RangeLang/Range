@@ -106,6 +106,7 @@ extension Plan {
         let faced: isFace(kind: whole)
         faced -> holds(place: makes, kind: whole)
         let mark: top
+        let here_: here.count
         state ends: Array<Int>()
         // Whether one gives it without a condition, and nothing is past it.
         state sure: false
@@ -132,6 +133,7 @@ extension Plan {
         }
         !sure -> refuse(at: of, what: "a block that gives no value")
         for end in ends { land(from: end) }
+        forgets(count: here_)
         frees(from: mark)
         return makes
     }
@@ -173,7 +175,22 @@ extension Plan {
         let at: Int
         let into: Int
         let member: graph.isMember(line: line)
-        !readsDerived(line: line) | isFace(kind: standsOn) | member & ownerOf(function_: line) != owns -> return derived(line: line, into: into)
+        !member -> {
+            let kept_: hereAt(line: line)
+            kept_ >= 0 -> return keptValue(line: line, at: kept_, into: into, thing: at)
+            // One of the function that runs this one, which gave a binding to it.
+            isPlaced(thing: line) -> return keptValue(line: line, at: take(count: 1), into: into, thing: at, through: placed.read(at: line))
+        }
+        isFace(kind: standsOn) | member & ownerOf(function_: line) != owns -> return derived(line: line, into: into)
+        !readsDerived(line: line) & !(member & isKept(which: keptAt(line: line), on: standsOn)) -> return derived(line: line, into: into)
+        return callsDerived(line: line, at: at, into: into)
+    }
+
+    function callsDerived {
+        let line: Int
+        let at: Int
+        let into: Int
+        let member: graph.isMember(line: line)
         state given: Array<Int>()
         state seen: Array<Int>()
         !member -> {
@@ -181,7 +198,11 @@ extension Plan {
         }
         let makes: space(into: into)
         let first: take(count: given.count)
-        for place in 0..<given.count { bring(from: placed.read(at: given.read(at: place)), into: first + place, thing: at) }
+        for place in 0..<given.count {
+            let from: hereAt(line: given.read(at: place))
+            from >= 0 -> step(does: Does.refers, a: from, makes: first + place, thing: at, kind: kindOf(place: from))
+            from < 0 -> bring(from: placed.read(at: given.read(at: place)), into: first + place, thing: at)
+        }
         let around: wanted.read(at: laying)
         let to: {
             member -> want(function_: line, given: given, of: owns, on: standsOn)
@@ -223,7 +244,11 @@ extension Plan {
             let meant: meaning(of: name)
             meant < 0 -> continue
             graph.ledBy(thing: meant, word: .derived) -> {
-                !graph.isMember(line: meant) & !gathers(line: meant, given: $given, seen: $seen) -> return false
+                graph.isMember(line: meant) -> continue
+                !gathers(line: meant, given: $given, seen: $seen) -> return false
+                // Where it is kept, it is kept for those that read it too.
+                let kept_: (hereAt(line: meant) >= 0 | isPlaced(thing: meant)) & !given.contains { one in one = meant }
+                kept_ -> given.append(value: meant)
                 continue
             }
             !isPlaced(thing: meant) | given.contains { one in one = meant } | graph.isInside(thing: meant, holder: line) -> continue
@@ -329,7 +354,14 @@ extension Plan {
         left < 0 -> return refuse(at: of, what: "'.\(text(of: name))', whose enum is not said here")
         graph.isNames(dot: of) -> return names(of: of, enum_: typeNamed(type: left), into: into)
         typeNamed(type: left) >= 0 -> return refuse(at: name, what: "'\(text(of: name))' of a type")
-        let owner: value(of: left)
+        // What it keeps goes back to where the value stands.
+        let derived_: meaning(of: name)
+        let keeps_: { graph.ledBy(thing: derived_, word: .derived) -> keptAt(line: derived_) >= 0;  false }
+        let goesBack: keeps_ & isStored(thing: left) & dots(place: left) > 0
+        let lifts: { goesBack -> take(count: dots(place: left));  -1 }
+        state owner: nothing
+        goesBack -> owner: lifted(place: left, into: lifts)
+        !goesBack -> owner: value(of: left)
         let on: kindOf(place: owner)
         let is_: { isSettled(kind: on) -> kindOfField(of: on, name: name);  -1 }
         let said: { is_ >= 0 -> kindFoundAt(path: of, is: is_);  -1 }
@@ -339,6 +371,7 @@ extension Plan {
         let from: steps.count
         member(of: owner, name: name, makes: makes)
         roots(left: left, from: from)
+        goesBack -> putBack(place: left, from: owner, clears: false)
         there -> return found(of: of, from: makes, into: into)
         return makes
     }
@@ -493,7 +526,7 @@ extension Plan {
             let line: lines_.read(at: place)
             let between: graph.things.read(at: line).fact = .takes
             between -> named(name: line, written: written, into: first + place)
-            !between -> bring(from: constant(held: Held.nothing), into: first + place, thing: at)
+            !between -> bring(from: { place >= shape(of: declaration).stored -> nowhere();  constant(held: Held.nothing) }, into: first + place, thing: at)
         }
         step(does: Does.makes, a: first, b: lines_.count, makes: take(count: 1), thing: declaration, kind: kindAsWritten(thing: written))
     }
@@ -569,7 +602,8 @@ extension Plan {
             between -> named(name: line, written: call, into: first + place)
             !given & !between -> {
                 place = shape.many -> bring(from: constant(held: Held.slots(count: 0, held: Array<Held>())), into: first + place, thing: at)
-                place != shape.many -> {
+                place >= shape.stored -> bring(from: nowhere(), into: first + place, thing: at)
+                place != shape.many & place < shape.stored -> {
                     standsOn: is_
                     laying: -1
                     leftOut(line: shape.lines.read(at: place), place: first + place)

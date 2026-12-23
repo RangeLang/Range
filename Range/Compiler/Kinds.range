@@ -441,7 +441,9 @@ extension Plan {
         state all: Array<Int>()
         for line in lines_ {
             let one: kindOfLine(line: line, of: kind)
-            all.append(value: one)
+            // One that is not kept here takes little room.
+            let keeps_: { graph.ledBy(thing: line, word: .derived) -> isKept(which: keptAt(line: line), on: kind);  false }
+            all.append(value: { !graph.ledBy(thing: line, word: .derived) -> one;  keeps_ -> kindKept(kind: one);  kindKept(kind: kindOfTruths()) })
         }
         fieldKinds.write(at: kind, value: all)
         return all

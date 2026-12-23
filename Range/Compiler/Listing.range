@@ -41,7 +41,7 @@ extension Plan {
         let of: Int
         state so: ""
         let lines_: { of >= 0 -> shape(of: of).lines;  Array<Int>() }
-        for at in 0..<all.count {
+        for at in 0..<{ of >= 0 -> shape(of: of).stored;  all.count } {
             at > 0 -> so: so + ", "
             of >= 0 -> so: so + nameOf(declaration: lines_.read(at: at)) + ": "
             so: so + written(held: all.read(at: at))

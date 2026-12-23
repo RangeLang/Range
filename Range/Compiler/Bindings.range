@@ -116,17 +116,22 @@ extension Plan {
         return makes
     }
 
+    // `clears` says that it was changed: what is kept of it is then worked
+    // out again.
     function putBack {
         let place: Int
         let from: Int
+        let clears: true
         word(of: place) != .dot -> {
-            tell(place: from, thing: place)
+            clears -> tell(place: from, thing: place)
             isBound(name: place) -> step(does: Does.restores, a: placed.read(at: meaning(of: place)), b: from, thing: place)
+            clears & !isBound(name: place) -> clearsName(line: meaning(of: place), thing: place)
             return
         }
         let left: held(holder: place, fact: .of)
         let within: { dots(place: left) > 0 -> from - 1;  placed.read(at: meaning(of: left)) }
         field(does: Does.puts, of: within, b: from, makes: -1, name: held(holder: place, fact: .name))
-        putBack(place: left, from: within)
+        clears -> clearsIn(place: within, name: held(holder: place, fact: .name))
+        putBack(place: left, from: within, clears: clears)
     }
 }

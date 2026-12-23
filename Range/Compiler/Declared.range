@@ -143,8 +143,7 @@ extension Plan {
         state lines_: Array<Int>()
         // A @fruit is itself, whatever it is made of.
         let face: word(of: declaration) = .macro
-        let whole: face | word(of: declaration) = .enum | applies(declaration: declaration, name: "integer")
-            | applies(declaration: declaration, name: "float") | applies(declaration: declaration, name: "string")
+        let whole: face | word(of: declaration) = .enum | isPlain(declaration: declaration)
         face | word(of: declaration) = .enum -> lines_.append(value: declaration)
         // `by` of `construct Moved<by: Int>` is a value its functions read.
         !whole -> { for name in valueNames(of: declaration) { lines_.append(value: name) } }
@@ -153,15 +152,23 @@ extension Plan {
             // What a macro's body keeps for itself no value has.
             !face & isField(line: line) & !graph.isBuiltinLine(line: line) -> lines_.append(value: line)
         }
+        let stored: lines_.count
+        !whole -> { for line in graph.linesOf(declaration: declaration) { graph.ledBy(thing: line, word: .derived) -> { keptAt(line: line) >= 0 -> lines_.append(value: line) } } }
         state many: -1
         state filled: -1
         for place in 0..<lines_.count {
             applies(declaration: lines_.read(at: place), name: "many") -> many: place
             applies(declaration: lines_.read(at: place), name: "filled") -> filled: place
         }
-        shapes.append(value: Shape(of: declaration, whole: whole, lines: lines_, many: many, filled: filled))
+        shapes.append(value: Shape(of: declaration, whole: whole, lines: lines_, stored: stored, many: many, filled: filled))
         shaped.write(at: declaration, value: shapes.count - 1)
         return shapes.count - 1
+    }
+
+    // Whether its values are numbers or texts, and have no fields.
+    function isPlain {
+        let declaration: Int
+        return applies(declaration: declaration, name: "integer") | applies(declaration: declaration, name: "float") | applies(declaration: declaration, name: "string")
     }
 
     function shape { let of: Int;  let at: shapeOf(declaration: of);  return shapes.read(at: at) }
@@ -173,7 +180,7 @@ extension Plan {
         let declaration: Int
         let spelled: Int
         let shape: shape(of: declaration)
-        for place in 0..<shape.lines.count { graph.gives.read(at: shape.lines.read(at: place)) = spelled -> return place }
+        for place in 0..<shape.stored { graph.gives.read(at: shape.lines.read(at: place)) = spelled -> return place }
         return -1
     }
 
@@ -275,13 +282,20 @@ extension Plan {
                 function_ >= 0 -> {
                     runs(function_: function_, does: Does.asks, owner: typed, given: linesAs(function_: function_, given: given), first: first, makes: makes, thing: type)
                     let use: { graph.isBuiltinLine(line: function_) -> Use.nothing;  graph.use(function_: function_, type: type) }
-                    use = .changes | use = .unsaid -> {
+                    use = .changes | use = .unsaid | function_ >= 0 & keepsIn(function_: function_, type: type) -> {
                         changes: true
                         step(does: Does.copies, a: typed, makes: field, thing: type, kind: standsOn)
                     }
                 }
             }
-            !calls_ -> member(of: typed, name: held(holder: line, fact: .name), makes: makes)
+            !calls_ -> {
+                member(of: typed, name: held(holder: line, fact: .name), makes: makes)
+                let own: lineOf(declaration: type, spelled: spells(of: held(holder: line, fact: .name)))
+                graph.ledBy(thing: own, word: .derived) -> { keptAt(line: own) >= 0 -> {
+                    changes: true
+                    step(does: Does.copies, a: typed, makes: field, thing: type, kind: standsOn)
+                } }
+            }
             leave(from: makes, thing: line)
             land(from: past)
         }

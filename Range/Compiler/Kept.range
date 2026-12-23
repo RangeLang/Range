@@ -1,0 +1,538 @@
+// A derived value whose lines cost something keeps what they gave, beside
+// the fields of the value it belongs to, until something it reads is written:
+//
+//     construct Cart {
+//         state count: 0
+//         derived total: slow(of: count)      a field more: absent, or the Int
+//         function add { count: count + 1 }   and makes it absent
+//     }
+//
+// Read twice, `cart.total` runs `slow` once. Kept is one whose lines call a
+// function, and one that reads derived values more than once, `a + a`: a
+// chain of those would be worked out twice as often with each link. All
+// others are worked out where they are read.
+//
+// It is said in the steps, by an optional each: a read looks whether it is
+// there; what writes a field makes the kept ones absent that read it. So
+// whatever runs the steps has it, and a program that keeps none has no step
+// more. A derived among a function's lines is kept the same way, in a place
+// of the function.
+//
+// Not kept is what may be written where these steps do not see it: one that
+// reads a binding, a state that something was made with a `$` of, or a value
+// that holds a binding or a closure. Nor is one of a type that another
+// language reads, whose values are its fields and nothing else.
+
+// A derived line that is kept, and the fields it reads, itself or through
+// what it calls; `all` where that may be any of them.
+construct Kept {
+    let line: Int
+    let reads: Array<Int>
+    let all: Bool
+    // On which kinds it is kept, and on which it is not: a T may hold a
+    // binding.
+    state on: Array<Int>()
+    state off: Array<Int>()
+
+    function has { let line: Int;  return all | reads.contains { one in one = line } }
+}
+
+// One among the lines of the function being laid out: where it stands, the
+// lines of that function it reads, and what it reads of the fields.
+construct KeptHere {
+    let line: Int
+    let place: Int
+    let roots: Array<Int>
+    let of: Kept
+    let own: Bool
+}
+
+// Writes `text` to the errors.
+function writeOut { let text: String;  writeBytes(descriptor: 2, text: text, count: text.count) }
+
+extension Plan {
+    // ---- which are kept
+
+    // Whether the lines of the derived `line` call a function, or read
+    // derived values more than once.
+    function costs {
+        let line: Int
+        callsIn(thing: held(holder: line, fact: .value)) -> return true
+        state count: 0
+        for name in readsOf(line: line) { means(name: name, word: .derived) -> count: count + 1 }
+        return count > 1
+    }
+
+    // Whether a function or a closure is called in `thing`: `Point(x: 1)` and
+    // `.on(3)` make a value.
+    function callsIn {
+        let thing: Int
+        thing < 0 -> return false
+        let word: word(of: thing)
+        (word = .openParen | word = .openBrace) & held(holder: thing, fact: .of) >= 0 -> {
+            let called: graph.called(call: thing)
+            !graph.ledBy(thing: called, word: .construct) & !graph.ledBy(thing: called, word: .enum) & !graph.ledBy(thing: called, word: .case) -> return true
+        }
+        state at: graph.things.read(at: thing).first
+        at >= 0 {
+            callsIn(thing: at) -> return true
+            at: next(of: at)
+        }
+        return false
+    }
+
+    // Where in `kept` the derived `line` of a type stands, or -1.
+    function keptAt {
+        let line: Int
+        keeps.count <= line { keeps.append(value: -2) }
+        keeps.read(at: line) != -2 -> return keeps.read(at: line)
+        keeps.write(at: line, value: -1)
+        !keeping | optional < 0 | present < 0 | absent < 0 | !graph.isMember(line: line) -> return -1
+        let owner: ownerOf(function_: line)
+        !graph.ledBy(thing: owner, word: .construct) | isPlain(declaration: owner) -> return -1
+        graph.quoted(thing: line) & !graph.isGivenBy(thing: owner) | graph.describes(type: owner) | !costs(line: line) -> return -1
+        isForeign(declaration: owner) -> {
+            traces -> writeOut(text: "\(shortPlace(of: line)): '\(nameOf(declaration: line))' keeps nothing: another language reads values of \(nameOf(declaration: owner))\n")
+            return -1
+        }
+        state reads: Array<Int>()
+        state all: false
+        for touch in graph.touched(by: line, type: owner) {
+            !isSeen(touch: touch) -> return -1
+            touch.root >= 0 -> continue
+            touch.path.count = 0 -> all: true
+            touch.path.count > 0 -> reads.append(value: touch.path.read(at: 0))
+        }
+        all -> { for one in graph.linesOf(declaration: owner) { isField(line: one) & isUnseen(line: one) -> return -1 } }
+        kept.append(value: Kept(line: line, reads: reads, all: all))
+        keeps.write(at: line, value: kept.count - 1)
+        return kept.count - 1
+    }
+
+    // Whether every write to what is touched there is seen where it stands.
+    function isSeen {
+        let touch: Touch
+        touch.writes | touch.beyond | touch.lent -> return false
+        touch.root >= 0 -> { isUnseen(line: touch.root) -> return false }
+        for one in touch.path { isUnseen(line: one) -> return false }
+        return true
+    }
+
+    // Whether `line` may be written where only a binding says so.
+    function isUnseen {
+        let line: Int
+        return graph.ledBy(thing: line, word: .binding) | applies(declaration: line, name: "many") | isLent(line: line)
+    }
+
+    // Whether something is made with a `$` of `line`, `Stepper(quantity:
+    // $count)`, which may write it from then on. A function is given it only
+    // while it runs.
+    function isLent {
+        let line: Int
+        lentTo < graph.things.count -> {
+            for thing in lentTo..<graph.things.count {
+                lent.append(value: false)
+                word(of: thing) = .dollar & !isGivenToFunction(dollar: thing) -> loans.append(value: thing)
+            }
+            lentTo: graph.things.count
+            for loan in loans {
+                state at: held(holder: loan, fact: .of)
+                word(of: at) = .dot {
+                    let field: meaning(of: held(holder: at, fact: .name))
+                    field >= 0 -> lent.write(at: field, value: true)
+                    at: held(holder: at, fact: .of)
+                }
+                let root: { word(of: at).isName() -> meaning(of: at);  -1 }
+                root >= 0 -> lent.write(at: root, value: true)
+            }
+            loans: Array<Int>()
+        }
+        return lent.read(at: line)
+    }
+
+    // Whether the `$` at `dollar` is given to a function that keeps no
+    // binding in what it gives.
+    function isGivenToFunction {
+        let dollar: Int
+        state call: graph.things.read(at: dollar).holder
+        word(of: call) = .colon -> call: graph.things.read(at: call).holder
+        word(of: call) != .openParen & word(of: call) != .openBrace -> return false
+        let called: graph.called(call: call)
+        !graph.ledBy(thing: called, word: .function) -> return false
+        let gives: graph.follow(thing: called)
+        return gives < 0 | !holdsBinding(kind: kindReached(reach: gives))
+    }
+
+    // Whether the kept derived at `which` is kept on a value of the kind
+    // `on`: not where what it reads or gives holds a binding.
+    function isKept {
+        let which: Int
+        let on: Int
+        which < 0 | on < 0 -> return false
+        state one: kept.read(at: which)
+        one.on.contains { kind in kind = on } -> return true
+        one.off.contains { kind in kind = on } -> return false
+        let declaration: kinds.read(at: on).of
+        state good: isKeepable(kind: kindOfLine(line: one.line, of: on))
+        let lines_: { one.all -> shape(of: declaration).lines;  one.reads }
+        for line in lines_ { good & isField(line: line) & holdsBinding(kind: kindOfLine(line: line, of: on)) -> good: false }
+        good -> one.on.append(value: on)
+        !good -> one.off.append(value: on)
+        kept.write(at: which, value: one)
+        return good
+    }
+
+    function isKeepable { let kind: Int;  return kind >= 0 & (isSettled(kind: kind) | isFace(kind: kind)) & !holdsBinding(kind: kind) }
+
+    // ---- what holds a binding
+
+    // Whether a value of `kind` may hold a binding or a closure, itself or in
+    // a field; a @view may where one that applies it does.
+    function holdsBinding {
+        let kind: Int
+        kind < 0 -> return true
+        binds.count <= kind { binds.append(value: -1) }
+        binds.read(at: kind) < 0 -> {
+            state seen: Array<Int>()
+            let found: findsBinding(kind: kind, seen: $seen)
+            binds.write(at: kind, value: { found -> 1;  0 })
+        }
+        return binds.read(at: kind) = 1
+    }
+
+    function findsBinding {
+        let kind: Int
+        binding seen: Array<Int>
+        kind < 0 -> return true
+        seen.contains { one in one = kind } -> return false
+        seen.append(value: kind)
+        let it: kinds.read(at: kind)
+        it.size >= 0 | it.of < 0 -> return false
+        word(of: it.of) = .arrow -> return true
+        isFace(kind: kind) -> {
+            let name: nameOf(declaration: it.of)
+            for type in types {
+                applies(declaration: type, name: name) -> { findsBinding(kind: kindPlain(of: type), seen: $seen) -> return true }
+            }
+            return false
+        }
+        // A T that nothing fills may be anything.
+        graph.isOpen(thing: it.of) & !graph.ledBy(thing: it.of, word: .construct) & !graph.ledBy(thing: it.of, word: .enum) -> return true
+        for one in it.given { one >= 0 & findsBinding(kind: one, seen: $seen) -> return true }
+        for line in graph.linesOf(declaration: it.of) {
+            graph.isBuiltinLine(line: line) -> continue
+            graph.ledBy(thing: line, word: .binding) -> return true
+            isField(line: line) -> { findsBinding(kind: kindOfLine(line: line, of: kind), seen: $seen) -> return true }
+            graph.ledBy(thing: line, word: .case) -> {
+                state place: 0
+                held(holder: line, fact: .value) >= 0 & (place = 0 | holdsAt(case_: line, place: place)) {
+                    findsBinding(kind: kindInCase(case_: line, place: place, of: kind), seen: $seen) -> return true
+                    place: place + 1
+                }
+            }
+        }
+        return false
+    }
+
+    // Whether `case at: { let place: Int;  let path: Int }` has a value at
+    // `place`.
+    function holdsAt {
+        let case_: Int
+        let place: Int
+        let holds: held(holder: case_, fact: .value)
+        word(of: holds) != .openBrace -> return place = 0
+        state line: held(holder: holds, fact: .line)
+        for turn in 0..<place { line >= 0 -> line: next(of: line) }
+        return line >= 0
+    }
+
+    // ---- what another language reads
+
+    // Whether values of `declaration` go to another language, or come from
+    // one: given to a function with @extern, in a list too, or read by the
+    // GPU. Then their bytes are the fields and nothing else, everywhere in
+    // the program, so what is derived of them is worked out at each read.
+    function isForeign {
+        let declaration: Int
+        foreign.count = 0 -> {
+            for thing in graph.things { foreign.append(value: false) }
+            for thing in 0..<graph.things.count {
+                graph.gives.read(at: thing) < 0 -> continue
+                graph.ledBy(thing: thing, word: .construct) & applies(declaration: thing, name: "metal") -> goesOut(kind: kindPlain(of: thing))
+                !graph.ledBy(thing: thing, word: .function) -> continue
+                !applies(declaration: thing, name: "extern") & !applies(declaration: thing, name: "vertex") & !applies(declaration: thing, name: "fragment")
+                    & !applies(declaration: thing, name: "metal") -> continue
+                for line in openLines(function_: thing) { goesOut(kind: kindReached(reach: graph.follow(thing: line))) }
+                goesOut(kind: kindReached(reach: graph.follow(thing: thing)))
+            }
+        }
+        return declaration < foreign.count & foreign.read(at: { declaration < foreign.count -> declaration;  0 })
+    }
+
+    function goesOut {
+        let kind: Int
+        kind < 0 -> return
+        let it: kinds.read(at: kind)
+        for one in it.given { goesOut(kind: one) }
+        it.of < 0 -> return
+        foreign.read(at: it.of) -> return
+        foreign.write(at: it.of, value: true)
+        graph.ledBy(thing: it.of, word: .construct) -> {
+            for line in graph.linesOf(declaration: it.of) { isField(line: line) & !graph.isBuiltinLine(line: line) -> goesOut(kind: kindReached(reach: graph.follow(thing: line))) }
+        }
+    }
+
+    // ---- a read
+
+    // The kind of the place `kind` is kept in.
+    function kindKept { let kind: Int;  return kindMade(of: optional, size: -1, given: [kind]) }
+
+    // The place among the fields of the one that keeps the derived `line`.
+    function placeKept { let line: Int;  let of: Int;  return placeOf(line: line, shape: shape(of: of)) }
+
+    // Puts at `makes` what the derived `line` gives, kept at `at`: as it is
+    // there, or worked out and put there. `through` is where a binding to it
+    // stands, for one that is kept by the function that runs this one.
+    function keptValue {
+        let line: Int
+        let at: Int
+        let into: Int
+        let thing: Int
+        let through: -1
+        let kind: kindOfLineHere(line: line)
+        let is_: kindKept(kind: kind)
+        let makes: space(into: into)
+        through >= 0 -> step(does: Does.follows, a: through, makes: at, thing: thing, kind: is_)
+        let there: take(count: 1)
+        step(does: Does.isThat, a: at, b: present, makes: there, thing: thing)
+        // Checked, each read works it out, and what is kept has to be that.
+        let past: { doubts -> -1;  step(does: Does.whenever, a: there, thing: thing) }
+        let first: take(count: 1)
+        let calls_: !graph.isMember(line: line) & readsDerived(line: line)
+        calls_ -> callsDerived(line: line, at: thing, into: first)
+        !calls_ -> bring(from: derived(line: line, into: first), into: first, thing: thing)
+        traces -> step(does: Does.traces, a: constant(held: Held.text("\(shortPlace(of: line)): computed \(nameOf(declaration: line))\n")), thing: line)
+        doubts -> {
+            let old: step(does: Does.unless, a: there, thing: thing)
+            let before: take(count: 1)
+            step(does: Does.part, a: at, b: 0, makes: before, thing: line, kind: kind, to: present)
+            let same: take(count: 1)
+            same(a: before, b: first, given: line, makes: same, thing: line)
+            let right: step(does: Does.whenever, a: same, thing: line)
+            step(does: Does.stops, a: constant(held: Held.text("the result '\(nameOf(declaration: line))' keeps is out of date: a write to what it reads did not mark it")), thing: line)
+            land(from: old)
+            land(from: right)
+        }
+        step(does: Does.builds, a: first, b: 1, makes: at, thing: present, kind: is_)
+        through >= 0 -> step(does: Does.stores, a: through, b: at, thing: thing)
+        past >= 0 -> land(from: past)
+        step(does: Does.part, a: at, b: 0, makes: makes, thing: thing, kind: kind, to: present)
+        return makes
+    }
+
+    function kindOfLineHere {
+        let line: Int
+        graph.isMember(line: line) -> return kindOfLine(line: line, of: standsOn)
+        return kindAsWritten(thing: line)
+    }
+
+    // `Cart.range:3:5` for the derived line there.
+    function shortPlace {
+        let of: Int
+        let place: graph.place(of: of)
+        state from: 0
+        for at in 0..<place.count { place.byte(at: at) = "/" -> from: at + 1 }
+        return byteRegion(text: place, from: from, to: place.count)
+    }
+
+    // ---- among the lines of a function
+
+    // Makes room for the derived `line` of a function, where it is kept.
+    function keepsHere {
+        let line: Int
+        !keeping | optional < 0 | present < 0 | absent < 0 | !costs(line: line) | refersIn(thing: held(holder: line, fact: .value)) -> return
+        !isKeepable(kind: kindAsWritten(thing: line)) -> return
+        state roots: Array<Int>()
+        state reads: Array<Int>()
+        state all: false
+        state own: false
+        for touch in graph.touched(by: line, type: owns) {
+            !isSeen(touch: touch) -> return
+            // What another derived reads is among these too.
+            touch.root >= 0 & graph.ledBy(thing: touch.root, word: .derived) -> continue
+            touch.root >= 0 -> {
+                !isPlaced(thing: touch.root) -> return
+                holdsBinding(kind: kindOf(place: placed.read(at: touch.root))) -> return
+                roots.append(value: touch.root)
+                continue
+            }
+            own: true
+            touch.path.count = 0 -> all: true
+            touch.path.count > 0 -> {
+                let field: touch.path.read(at: 0)
+                isField(line: field) -> { holdsBinding(kind: kindOfLine(line: field, of: standsOn)) -> return }
+                reads.append(value: field)
+            }
+        }
+        all -> return
+        let place: take(count: 1)
+        listed -> title(place: place, name: text(of: held(holder: line, fact: .name)))
+        empties(place: place, kind: kindKept(kind: kindAsWritten(thing: line)), thing: line)
+        here.append(value: KeptHere(line: line, place: place, roots: roots, of: Kept(line: line, reads: reads, all: all), own: own))
+    }
+
+    // Where the derived `line` is kept in this function, or -1.
+    function hereAt { let line: Int;  for one in here { one.line = line -> return one.place };  return -1 }
+
+    // Ends those that the lines past the first `count` declared.
+    function forgets { let count: Int;  count < here.count -> { state some: Array<KeptHere>();  for at in 0..<count { some.append(value: here.read(at: at)) };  here: some } }
+
+    // Nothing kept: the constant `absent`.
+    function nowhere {
+        noneKept < 0 -> return noneKept
+        noneKept: constant(held: Held.choice(case_: absent, payload: Array<Held>()))
+        return noneKept
+    }
+
+    function empties { let place: Int;  let kind: Int;  let thing: Int;  step(does: Does.copies, a: nowhere(), makes: place, thing: thing, kind: kind) }
+
+    // ---- a write
+
+    // The field `line` of this function's own value was written.
+    function clearsOwn {
+        let line: Int
+        let thing: Int
+        owns >= 0 & standsOn >= 0 & !isFace(kind: standsOn) -> {
+            for one in keptIn(declaration: owns, reading: line) { empties(place: field + one, kind: kindsOfFields(kind: standsOn).read(at: one), thing: thing) }
+        }
+        for one in here { one.own -> { one.of.has(line: line) -> empties(place: one.place, kind: kindKept(kind: kindAsWritten(thing: one.line)), thing: thing) } }
+    }
+
+    // A function that changes this one's own value has run: it cleared what
+    // the value keeps.
+    function clearsAfter { let thing: Int;  for one in here { one.own -> empties(place: one.place, kind: kindKept(kind: kindAsWritten(thing: one.line)), thing: thing) } }
+
+    // The name `line` of this function was written, or a field of it.
+    function clearsName {
+        let line: Int
+        let thing: Int
+        graph.isMember(line: line) -> { clearsOwn(line: line, thing: thing);  return }
+        for one in here { one.roots.contains { root in root = line } -> empties(place: one.place, kind: kindKept(kind: kindAsWritten(thing: one.line)), thing: thing) }
+    }
+
+    // The field `name` of what is at `place` was written.
+    function clearsIn {
+        let place: Int
+        let name: Int
+        let is_: kindOf(place: place)
+        !isSettled(kind: is_) -> return
+        let declaration: kinds.read(at: is_).of
+        let written: fieldOf(declaration: declaration, spelled: spells(of: name))
+        written < 0 -> return
+        let line: shape(of: declaration).lines.read(at: written)
+        for one in keptIn(declaration: declaration, reading: line) { step(does: Does.changes, a: place, b: nowhere(), thing: name, to: one) }
+    }
+
+    // The places among the fields of `declaration` that keep what reads `reading`.
+    function keptIn {
+        let declaration: Int
+        let reading: Int
+        let shape: shape(of: declaration)
+        state all: Array<Int>()
+        for place in shape.stored..<shape.lines.count {
+            kept.read(at: keptAt(line: shape.lines.read(at: place))).has(line: reading) -> all.append(value: place)
+        }
+        return all
+    }
+
+    // Whether what is given the `$` at `dollar` may write it.
+    function mayWrite {
+        let dollar: Int
+        let holder: graph.things.read(at: dollar).holder
+        let item: { word(of: holder) = .colon -> holder;  dollar }
+        let call: graph.things.read(at: item).holder
+        let all: graph.callees(call: call, type: graph.typeAround(thing: call))
+        for one in all {
+            let line: graph.lineFilled(declaration: one.function_, item: item)
+            for touch in graph.touched(by: one.function_, type: one.type) {
+                touch.root = line & (touch.writes | touch.maybe | touch.beyond) -> return true
+            }
+        }
+        return all.count = 0
+    }
+
+    // A call was given `$place` and may have written it.
+    function clearsLent {
+        let place: Int
+        word(of: place) != .dot -> { !isBound(name: place) -> clearsName(line: meaning(of: place), thing: place);  return }
+        clearsAlong(place: place) -> {
+            let left: held(holder: place, fact: .of)
+            let mark: top
+            let from: lifted(place: left, into: take(count: dots(place: left)))
+            clearsIn(place: from, name: held(holder: place, fact: .name))
+            putBack(place: left, from: from, clears: false)
+            frees(from: mark)
+        }
+        clearsLent(place: held(holder: place, fact: .of))
+    }
+
+    // Whether what holds the last field of `place` keeps something that reads it.
+    function clearsAlong {
+        let place: Int
+        let is_: kindAsWritten(thing: held(holder: place, fact: .of))
+        !isSettled(kind: is_) -> return false
+        let declaration: kinds.read(at: is_).of
+        let written: fieldOf(declaration: declaration, spelled: spells(of: held(holder: place, fact: .name)))
+        return written >= 0 & keptIn(declaration: declaration, reading: { written >= 0 -> shape(of: declaration).lines.read(at: written);  -1 }).count > 0
+    }
+
+    // ---- what reads one and changes nothing else
+
+    // Whether a run of `function_` on a value of `type` may put what a
+    // derived gave in it, or in a field of it: then the value goes back to
+    // where it stood, as after a change.
+    function keepsIn {
+        let function_: Int
+        let type: Int
+        !keeping | function_ < 0 | type < 0 -> return false
+        graph.isBuiltinLine(line: function_) -> return false
+        keepers.count <= function_ { keepers.append(value: Array<Int>()) }
+        let known_: keepers.read(at: function_)
+        for one in known_ { one / 2 = type -> return one % 2 = 1 }
+        state found: false
+        for touch in graph.touched(by: function_, type: type) {
+            touch.root >= 0 | found -> continue
+            for line in touch.path {
+                graph.ledBy(thing: line, word: .binding) -> break
+                graph.ledBy(thing: line, word: .derived) -> { keptAt(line: line) >= 0 -> found: true;  break }
+            }
+        }
+        state all: known_
+        all.append(value: type * 2 + { found -> 1;  0 })
+        keepers.write(at: function_, value: all)
+        return found
+    }
+
+    // Whether `thing` is where a value stands, which can be taken out and put
+    // back: a name, or a field of one, that no test found to be another kind.
+    function isStored {
+        let thing: Int
+        thing < 0 | graph.isThere(path: thing) -> return false
+        word(of: thing) = .dot -> {
+            let left: held(holder: thing, fact: .of)
+            left < 0 | !isStored(thing: left) -> return false
+            let is_: kindAsWritten(thing: left)
+            !isSettled(kind: is_) -> return false
+            let declaration: kinds.read(at: is_).of
+            shape(of: declaration).whole -> return false
+            let place: fieldOf(declaration: declaration, spelled: spells(of: held(holder: thing, fact: .name)))
+            place < 0 -> return false
+            return !graph.ledBy(thing: shape(of: declaration).lines.read(at: place), word: .binding)
+        }
+        !word(of: thing).isName() | !isPlaced(name: thing) -> return false
+        let meant: meaning(of: thing)
+        graph.ledBy(thing: meant, word: .derived) | placed.read(at: meant) < 0 -> return false
+        isBound(name: thing) -> return true
+        return kindOf(place: placed.read(at: meant)) = kindAsWritten(thing: thing)
+    }
+}

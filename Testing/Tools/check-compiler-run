@@ -1740,4 +1740,96 @@ status=0
 "$work_root/renamed-program" > "$work_root/out" 2>&1 || status=$?
 [[ "$status" = 7 && "$(cat "$work_root/out")" == "$(sed 1,5d <<<"$wanted")" ]] || fail "types of other names, compiled, gave $status: $(cat "$work_root/out")"
 
+# What a derived gives is kept until something it reads is written: the lines
+# --trace-derived writes come before the value that asked. A copy takes it
+# along; one taken out of a list is a value of its own; and a function that
+# only reads the value keeps it there.
+cat > "$work_root/kept.range" <<'PROGRAM'
+construct Cart {
+    state count: 0
+    state name: "cart"
+    derived doubled: slow(count)
+    derived shown: doubled + doubled
+    function own { return doubled }
+    function add { count: count + 1 }
+    function turns { derived here: slow(count);  let before: here;  add();  return before + here + here }
+}
+construct Shop { state cart: Cart();  derived total: slow(cart.doubled) }
+function slow { let _ n: Int;  return n * 2 + 1 }
+function look { binding n: Int;  return n }
+function bump { binding n: Int;  n: n + 1 }
+@main {
+    state shop: Shop()
+    print(message: "\(shop.cart.own()) \(shop.cart.doubled) \(shop.cart.shown) \(shop.total) first")
+    shop.cart.name: "basket"
+    let seen: look(n: $shop.cart.count)
+    print(message: "\(seen) \(shop.total) read")
+    bump(n: $shop.cart.count)
+    let copy: shop
+    print(message: "\(shop.total) \(copy.total) written")
+    let again: shop
+    shop.cart.add()
+    print(message: "\(again.total) \(shop.cart.shown) copied")
+    let list: [shop, shop]
+    print(message: "\(list.read(at: 0).total) \(list.read(at: 0).total) in a list")
+    print(message: "\(shop.cart.turns()) here")
+}
+PROGRAM
+kept="$("$compiler" --trace-derived --now "${language_sources[@]}" "$work_root/kept.range" 2>&1)" || fail "--now of kept derived gave: $kept"
+expected='kept.range:4:5: computed doubled
+kept.range:5:5: computed shown
+kept.range:10:39: computed total
+1 1 2 3 first
+kept.range:10:39: computed total
+0 3 read
+kept.range:4:5: computed doubled
+kept.range:10:39: computed total
+kept.range:4:5: computed doubled
+kept.range:10:39: computed total
+7 7 written
+kept.range:4:5: computed doubled
+kept.range:5:5: computed shown
+7 10 copied
+kept.range:10:39: computed total
+kept.range:10:39: computed total
+11 11 in a list
+kept.range:8:22: computed here
+kept.range:8:22: computed here
+19 here'
+[[ "$kept" = "$expected" ]] || fail "--now of kept derived gave: $kept"
+# Checked, each read works it out and stops where what is kept is another.
+checked="$("$compiler" --check-derived --now "${language_sources[@]}" "$work_root/kept.range" 2>&1)" || fail "--now of checked derived gave: $checked"
+[[ "$checked" = "$(grep -v ': computed ' <<<"$kept")" ]] || fail "--now of checked derived gave: $checked"
+[[ "$("$compiler" --trace-derived --now "${language_sources[@]}" "$work_root/links.range" 2>&1 | grep -c ': computed s')" = 14 ]] || fail "--now worked out a link of a chain more than once"
+# C and Range work out the same, line for line; and none of them is out of date.
+path="$REPO_ROOT/Testing/Compiler/Native/KeptDerivedPaths.range"
+"$compiler" --quiet --trace-derived -o "$work_root/paths" "${language_sources[@]}" "$path" 2> /dev/null || fail "KeptDerivedPaths.range did not compile"
+"$work_root/paths" > "$work_root/paths-c" 2>&1 || true
+"$compiler" --trace-derived --now "${language_sources[@]}" "$path" > "$work_root/paths-now" 2>&1 || true
+[[ "$(grep -c ': computed ' "$work_root/paths-now")" -gt 100 ]] && cmp -s "$work_root/paths-c" "$work_root/paths-now" || fail "KeptDerivedPaths.range is worked out otherwise by --now: $(diff "$work_root/paths-c" "$work_root/paths-now" | head -5)"
+for name in KeptDerived KeptDerivedPaths KeptLocals; do
+    status=0
+    "$compiler" --check-derived --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/$name.range" > "$work_root/out" 2>&1 || status=$?
+    [[ "$status" = 42 ]] || fail "--check-derived --now of $name.range gave $status: $(tail -1 "$work_root/out")"
+done
+# A type that another language reads is its fields and nothing else.
+cat > "$work_root/outside.range" <<'PROGRAM'
+@metal(name: "Ink") construct Ink { let red: Float;  derived dark: half(red) }
+construct Spot { let x: Int;  derived next: slow(x) }
+construct Plot { let spot: Spot;  derived next: slow(spot.next) }
+@extern(symbol: "memcmp") function compare { let left: Array<Spot>;  let right: Array<Spot>;  let count: Int;  return Int<bits: 32> }
+function half { let _ n: Float;  return n / 2.0 }
+function slow { let _ n: Int;  return n + 1 }
+@main {
+    let ink: Ink(red: 1.0)
+    let plot: Plot(spot: Spot(x: 1))
+    print(message: "\(ink.dark) \(plot.spot.next) \(plot.next) \(plot.next)")
+}
+PROGRAM
+outside="$("$compiler" --trace-derived --now "${language_sources[@]}" "$REPO_ROOT"/Range/{Core,Gpu} "$work_root/outside.range" 2>&1)" || fail "--now of types another language reads gave: $outside"
+for line in "outside.range:1:54: 'dark' keeps nothing: another language reads values of Ink" "outside.range:2:31: 'next' keeps nothing: another language reads values of Spot" "0.5 2 3 3"; do
+    grep -Fxq "$line" <<<"$outside" || fail "--now of types another language reads gave: $outside"
+done
+[[ "$(grep -c ': computed ' <<<"$outside")" = 1 ]] || fail "--now of types another language reads worked out: $outside"
+
 echo "compiler run: $(sed -n 1p <<<"$native") names=pass orders=pass steps=pass record=pass"

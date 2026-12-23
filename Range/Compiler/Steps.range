@@ -28,7 +28,8 @@
 // files of its own: Lines.range, Values.range, Operators.range, Calls.range
 // and Bindings.range. They ask Declared.range what a declaration has,
 // Asked.range what is asked for where a value stands, Widths.range how wide a
-// number is, and Kinds.range what is at a place. Listing.range is `--steps`.
+// number is, Kinds.range what is at a place, and Kept.range which derived
+// values are kept. Listing.range is `--steps`.
 
 // What a name can hold. A case and a construct are known by the thing that
 // declares them; `fields` are in the order of its shape. `slots` is what a
@@ -116,6 +117,8 @@ enum Does {
     case ands, ors, xors, inverts, shiftsLeft, shiftsRight, rotatesLeft, rotatesRight
     // For a record of the run: `a` now holds something new.
     case tells
+    // Writes the text in `a` to the errors, for --trace-derived.
+    case traces
 }
 
 construct Step {
@@ -165,7 +168,10 @@ construct Laid {
 construct Shape {
     let of: Int
     let whole: Bool
+    // Its fields, `stored` of them, and then the derived lines it keeps the
+    // value of (Kept.range).
     let lines: Array<Int>
+    let stored: Int
     // Which of them applies @many, and which @filled, that says how many of
     // the slots hold something; or -1.
     let many: Int
@@ -222,6 +228,29 @@ construct Plan {
     state shaped: Array<Int>()
     // The constructs and enums there are.
     state types: Array<Int>()
+
+    // Whether derived values are kept (Kept.range), and checked to be what
+    // working them out gives, and said when they are worked out. Those there
+    // are; by the thing, which of them a line is, -2 before it is asked, and
+    // whether something is made with a `$` of it, for the things before
+    // `lentTo`; by the kind, whether it holds a binding; which types another
+    // language reads; which functions put what they work out in what they are
+    // called on; and those among the lines of the function being laid out.
+    let keeping: true
+    let doubts: false
+    let traces: false
+    state kept: Array<Kept>()
+    state keeps: Array<Int>()
+    state lent: Array<Bool>()
+    state loans: Array<Int>()
+    state lentTo: 0
+    state binds: Array<Int>()
+    state foreign: Array<Bool>()
+    state keepers: Array<Array<Int>>()
+    state here: Array<KeptHere>()
+    state noneKept: 0
+    // The places the call being laid out is given as `$place`.
+    state lending: Array<Int>()
 
     // What the language's files give a role: the construct a number is, the
     // one a text is, what `a..<b` makes, `T?` and its two cases, and the case
@@ -721,7 +750,8 @@ construct Plan {
         fields: fieldsOf(declaration: declaration)
         let each: isFace(kind: standsOn)
         let use: { word(of: function_) = .function & !each -> graph.use(function_: function_, type: declaration);  Use.nothing }
-        state changes: use = .changes | use = .unsaid
+        let keeps_: { word(of: function_) = .function & !each -> keepsIn(function_: function_, type: declaration);  false }
+        state changes: use = .changes | use = .unsaid | keeps_
         top: 0
         most: 0
         earliest: 1
@@ -729,6 +759,7 @@ construct Plan {
         inClosure: false
         gives_: -1
         loops: 0
+        here: Array<KeptHere>()
         let start: steps.count
         for row in 0..<fields { row < kindAt.count -> kindAt.write(at: row, value: -1) }
         // Room for the fields of what it is called on, where they are its own.
@@ -740,7 +771,12 @@ construct Plan {
                 // A macro is given what it is applied to.
                 let target: { line = function_ -> meaning(of: held(holder: line, fact: .target));  -1 }
                 let names: word(of: function_) = .macro & graph.takesNames(line: line)
-                holds(place: place, kind: { target >= 0 -> kindPlain(of: target);  names -> kindPlain(of: texts);  kindAsWritten(thing: line) })
+                holds(place: place, kind: {
+                    target >= 0 -> kindPlain(of: target)
+                    names -> kindPlain(of: texts)
+                    graph.ledBy(thing: line, word: .derived) -> kindKept(kind: kindAsWritten(thing: line))
+                    -> kindAsWritten(thing: line)
+                })
             }
         }
         fields > 0 -> {
@@ -751,6 +787,7 @@ construct Plan {
                 let own: {
                     mine.whole & standsOn >= 0 -> standsOn
                     mine.whole -> kindReached(reach: graph.reach(thing: declaration, written: -1))
+                    standsOn >= 0 & { standsOn >= 0 -> kinds.read(at: standsOn).of = declaration;  false } -> kindsOfFields(kind: standsOn).read(at: place)
                     -> kindOfLine(line: mine.lines.read(at: place), of: standsOn)
                 }
                 holds(place: field + place, kind: own)
@@ -759,7 +796,14 @@ construct Plan {
         each -> changes: eachType(line: function_, given: given)
         let applied: graph.things.read(at: function_).fact = .applies
         applied -> layInputs(application: function_)
-        !each & word(of: function_) = .derived -> leave(from: derived(line: function_, into: -1), thing: function_)
+        !each & word(of: function_) = .derived -> {
+            let kept_: declaration >= 0 & graph.isMember(line: function_) & isKept(which: keptAt(line: function_), on: standsOn)
+            kept_ -> {
+                changes: true
+                leave(from: keptValue(line: function_, at: field + placeKept(line: function_, of: declaration), into: -1, thing: function_), thing: function_)
+            }
+            !kept_ -> leave(from: derived(line: function_, into: -1), thing: function_)
+        }
         let compares: graph.ledBy(thing: function_, word: .construct) | graph.ledBy(thing: function_, word: .case)
         compares -> comparison(of: function_, count: given.count)
         !each & !compares & !applied & word(of: function_) != .derived -> {

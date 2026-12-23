@@ -255,6 +255,10 @@ Lifetimes of values holding bindings:
 - `state stepper: Stepper(quantity: $count)` beside `state count` is
   refused; `derived stepper: …` works.
 - A kept derived result is not kept when it reads through a held binding.
+- The steps keep a derived of a construct, not one of an enum. What is written
+  is told by the first field: `shop.cart.name: "b"` has shop work out again
+  what reads `cart.count`. A type that an `@extern` or the GPU reads keeps
+  none.
 - C puts a derived in place wherever another reads it, so a chain doubles with
   each link and C refuses one of twelve, `derived b: a + a` and so on
   ("a function whose code reaches a trap or its data"). The steps call it.

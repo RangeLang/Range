@@ -39,6 +39,7 @@ extension Plan {
         let place: held(holder: written, fact: .of)
         !isPlace(thing: place) | !isRooted(place: place) -> { refuse(at: written, what: "a binding to this");  return }
         refers(place: place, into: into)
+        mayWrite(dollar: written) -> lending.append(value: place)
     }
 
     function namesOf {
@@ -219,6 +220,22 @@ extension Plan {
     function callValue {
         let call: Int
         let into: Int
+        call < 0 -> return nothing
+        let from: lending.count
+        let makes: calledValue(call: call, into: into)
+        lending.count > from -> {
+            // What it may have written of what it was given with `$`.
+            let given: lending
+            lending: Array<Int>()
+            for at in 0..<from { lending.append(value: given.read(at: at)) }
+            for at in from..<given.count { clearsLent(place: given.read(at: at)) }
+        }
+        return makes
+    }
+
+    function calledValue {
+        let call: Int
+        let into: Int
         let of: held(holder: call, fact: .of)
         let case_: caseOf(written: of)
         case_ >= 0 -> {
@@ -309,6 +326,7 @@ extension Plan {
         let names_: ownKinds(function_: meant, call: call, given: lines_, are: kindsAt(first: first, count: lines_.count))
         let to: want(function_: meant, given: lines_, of: owner, on: on, own: names_)
         step(does: { before | says -> Does.callsOn;  Does.calls }, a: to, b: first, makes: makes, thing: call, kind: kindGiven(to: to, call: call), to: { own & !before & !says -> 0;  -1 })
+        use = .changes | use = .unsaid -> clearsAfter(thing: call)
         return makes
     }
 
@@ -362,9 +380,13 @@ extension Plan {
         let use: { one >= 0 -> graph.use(function_: one, type: graph.things.read(at: one).holder);  asks }
         let sure: one >= 0 & use = .changes
         let moves: place & graph.isChanged(before: call)
-        let changes: place & (use = .changes | use = .unsaid)
+        let written: place & (use = .changes | use = .unsaid)
+        // One that only puts there what a derived gave: the value goes back,
+        // where nothing else is done with it meanwhile.
+        let puts: place & !written & !moves & !graph.isChanged(during: call) & keepsAsked(left: left, name: name, call: call)
+        let changes: written | puts
         // What is run is known when the value is there, and may only read it.
-        changes & (moves & !sure & !graph.changesSurely(call: call) | use = .unsaid & graph.isChanged(during: call)) ->
+        written & (moves & !sure & !graph.changesSurely(call: call) | use = .unsaid & graph.isChanged(during: call)) ->
             return refuse(at: name, what: "'\(text(of: name))', which may change what it is called on")
         changes & !isRooted(place: left) -> return refuse(at: left, what: "'\(text(of: name))' of a place that is not in this function")
         // The run begins at the places the call gives, so what it is called
@@ -382,8 +404,21 @@ extension Plan {
         let from: steps.count
         calls(owner: owner, name: name, call: call, first: first, makes: makes)
         roots(left: left, from: from)
-        changes -> putBack(place: left, from: owner)
+        changes -> putBack(place: left, from: owner, clears: written)
         return makes
+    }
+
+    // Whether the function `name` that what stands at `left` has keeps what a
+    // derived gives in it.
+    function keepsAsked {
+        let left: Int
+        let name: Int
+        let call: Int
+        !keeping | !isStored(thing: left) -> return false
+        let is_: kindAsWritten(thing: left)
+        !isSettled(kind: is_) -> return false
+        let type: kinds.read(at: is_).of
+        return keepsIn(function_: graph.functionFor(declaration: type, spelled: spells(of: name), call: call), type: type)
     }
 
     // The function `name` that what is at `place` has for `call`, or -1.

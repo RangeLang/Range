@@ -109,7 +109,7 @@ function compileRequest {
 // copied.
 function writeMetal {
     binding graph: Graph
-    state metal: Metal(plan: Plan(graph: graph, records: false, listed: false))
+    state metal: Metal(plan: Plan(graph: graph, records: false, listed: false, keeping: false))
     graph: Graph()
     metal.write()
     graph: metal.plan.graph
@@ -201,7 +201,8 @@ function compilePaths {
         let metal: writeMetal(graph: $graph)
         say(problems: metal.problems, paths: graph.paths)
         metal.problems.count > 0 -> return 65
-        state plan: Plan(graph: graph, records: mode = .record, listed: mode = .steps, metal: metal.text)
+        state plan: Plan(graph: graph, records: mode = .record, listed: mode = .steps, metal: metal.text,
+            doubts: request.checking != 0, traces: request.tracing != 0)
         graph: Graph()
         mode = .steps -> {
             !plan.begin() -> return 65
