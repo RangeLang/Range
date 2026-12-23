@@ -291,11 +291,13 @@ construct Layout {
         out.put32(value: 917504)
         out.put32(value: 917504)
         out.put32(value: 0)
-        // LC_MAIN, 0x80000028: the entry's file offset, no stack size.
+        // LC_MAIN, 0x80000028: the entry's file offset, and the stack, taken
+        // as it is used. 64 MB less a page is the most that has an end macOS
+        // guards: calls that go deeper stop there.
         out.put32(value: 2147483688)
         out.put32(value: 24)
         out.put64(value: codeOffset + entry)
-        out.put64(value: 0)
+        out.put64(value: 65520 * 1024)
         // LC_CODE_SIGNATURE, 0x1D.
         out.put32(value: 29)
         out.put32(value: 16)

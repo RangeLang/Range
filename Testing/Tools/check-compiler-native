@@ -1053,6 +1053,9 @@ later float-generic-default \
     'construct C<s: 1.5> { let v: 1 }; @main { let c: C(); return c.v }'
 alone float-generic-function 42 'function f<s: 1.5> { return s + 1.0 }
 @main { f() != 2.5 | f<s: 3.0>() != 4.0 -> return 1;  return 42 }'
+# A million calls that wait for one another.
+alone deep-calls 42 'function down { let n: Int;  n = 0 -> return 0;  return down(n: n - 1) + 1 }
+@main { return down(n: 1000000) - 999958 }'
 # Macro time runs the same primitives: a trap there stops compilation, a float
 # argument is a value, and a float spliced into emitted code reads back the same.
 float_macro='macro scaled: Construct {
@@ -4455,11 +4458,14 @@ for name in certificate other; do
 done
 server=""
 trap '[[ -z "$server" ]] || kill "$server" 2> /dev/null; rm -rf "$work_root"' EXIT
+trap 'exit 1' HUP INT TERM
 for scheme in http https; do
     words=(0)
     [[ "$scheme" == http ]] || words=(0 "$site/certificate.pem" "$site/certificate.key")
     "$site/Site" "${words[@]}" > "$site/out" 2> "$site/err" &
     server=$!
+    # And where the check is stopped with no word to it, the server ends too.
+    ( while kill -0 $$; do kill -0 "$server" || exit 0; sleep 1; done; kill "$server" ) > /dev/null 2>&1 &
     for _ in $(seq 100); do [[ ! -s "$site/out" ]] || break; sleep 0.05; done
     port="$(sed -n "s|^listening on $scheme://127.0.0.1:||p" "$site/out")"
     [[ -n "$port" ]] || fail "$scheme server did not start: $(cat "$site/err")"
