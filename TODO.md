@@ -60,9 +60,14 @@ before that date is in git history.
   Today a binding is given once, when the value is made, and a `Person?` is
   not given `$ben` of a Person. Proposed by Claude: one that is not given is
   absent; `$` on the right turns it to another; `.absent` lets go of a value
-  that cannot be absent itself, and is written to one that can, as today; and
-  it means the person, not the place, so one that is gone from a list reads as
-  absent. A list of friends is left for later.
+  that cannot be absent itself, and is written to one that can, as today. Of a
+  plain `state` it is the place, as every binding was: `ben: Person(name:
+  "Zoe")` gives Ada another friend. Of a list it is the person, for a list
+  moves them; that needs a mark that moves along, as each construct had an
+  identity in Neat (Construct.Identity.md at 5979ef76), and one that is gone
+  reads as absent. A copy of Ben is somebody else, with the same friend. `=`
+  and printing must not go round for ever between two who are each other's
+  friend. A list of friends is left for later.
 - What an enum says of a case: `way.name` and `way.value`, for
   `enum Way { case west = "w", … }`, in place of the `value()` that C makes.
   Proposed by Claude. The list of the cases is decided, below.
