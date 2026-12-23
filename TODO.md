@@ -47,30 +47,32 @@ before that date is in git history.
 - What an enum says of a case: `way.name` and `way.value`, for
   `enum Way { case west = "w", … }`, in place of the `value()` that C makes.
   Proposed by Claude. The list of the cases is decided, below.
-- Modules and projects. Said by George (2026-12-23): a module is the folder
-  where `@project` stands and all below it, whatever the file is called; a
-  project holds the import list, the defaults, such as which Int is meant, and
-  the name, icon and identifier, which `build-range-app` holds today; an import
-  can be said once for all and in a file as well; what a module shows of itself
-  is a macro, later; modules of others come last. Today the file must be called
-  `Project.range`, a project below another is no module of its own, and an
-  import in one file counts for the whole program. Proposed by Claude, not
-  accepted: this shape, where `@project` gives what is left out,
+- Modules and projects. Decided by George (2026-12-23), not built: a module is
+  the folder where `@project` stands and all below it, whatever the file is
+  called, and one below another is a module of its own; plain `Int` is the size
+  the program's project says, in its libraries too, and a library that needs a
+  size writes it, as the size of a file and a time in nanoseconds need 64 bits;
+  a message writes `Int` for that one and the rest out; a project says the
+  imports, the name, the icon, the identifier and the default Int, all but what
+  differs left out; what a module shows of itself is a macro, later; modules of
+  others come last. Today the file must be called `Project.range`, a project
+  below another is part of it, and `build-range-app` holds name and icon. Open:
+  whether the imports are a line in the project, as today, or an input of the
+  macro (George's thought), and then all the rest too, as Claude proposes:
 
-      @project construct Notes {
-          import View, Shapes
-          let icon: NotesIcon()
-          let identifier: "com.example.notes"
-          let int: Int<bits: 32>
-      }
+      @project(imports: [View, Shapes], icon: NotesIcon(), int: Int<bits: 32>)
+      construct Notes {}
 
-  an import that counts for all that stands below the place where it is
-  written; and one `Int` for the program and its libraries, where a library
-  that needs a size writes it, as the size of a file and a time in nanoseconds
-  need 64 bits. A message then writes `Int` for that one and the rest out.
-- Whether ordinary code may ask a type what it holds, as a macro does, `for
-  member in Color.members { print(member.name) }` (George, 2026-12-23). Of an
-  enum `Direction.names` gives the cases today, made by C.
+  For it a macro would take a list of types, and an input with a default, which
+  C refuses. Proposed by Claude: an import counts for all below the place where
+  it is written, the project's for the module and a file's for the file; today
+  a file's counts for the whole program.
+- Asking a type what it holds (George, 2026-12-23: to be weighed). Only a macro
+  can, and what a program needs of it a macro writes in, for the types that
+  apply it. Proposed by Claude: to stay with that; later perhaps ordinary code
+  too, `for member in #Color.members`, which the compiler would write out, a
+  `#` keeping it apart from the type's own names; never a program that carries
+  the names of all its types.
 - Whether `a = .present(let c)` may be asked where a is known to be there,
   after `a = .absent -> …`. In a block that gives a value a build takes it; as
   lines it is refused, "the subject is Int". Proposed by Claude: in both.
