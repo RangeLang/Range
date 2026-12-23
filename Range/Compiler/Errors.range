@@ -8,8 +8,7 @@
 // what would be wrong with it: what a name means is asked of Means.range,
 // what a value is of Follow.range. Where neither can say, a name that waits
 // or a line a macro may give, nothing is said: a wrong alarm is worse than
-// none. A macro's own lines are not asked, nor what landed of them: C says
-// what is wrong there in words of its own.
+// none.
 
 construct Errors {
     state libraries: Libraries()
@@ -99,8 +98,8 @@ construct Errors {
         return -1
     }
 
-    // Says `message` at `token`, of `thing`. After what C's types say comes
-    // whose code it is in.
+    // Says `message` at `token`, of `thing`. After what is said of types
+    // comes whose code it is in.
     function sayAt {
         let token: Int
         let thing: Int

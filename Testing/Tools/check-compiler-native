@@ -30,13 +30,13 @@ box() {
 }
 
 # run NAME EXPECTED-STATUS EXPECTED-STDERR SOURCE-FILE...
-# Each program is compiled as written, then with every value known before
-# run filled in, by C, and by Range from its steps, first where no block may
-# be lost or let go twice; all must report, write, and exit the same.
+# Each program is compiled first so that no block may be lost or let go
+# twice, then as it is run; both must write and exit the same, and as it is
+# kept (Native/Outputs.txt), which C's program of it did.
 run() {
     local name="$1" status="$2" message="$3" program="$work_root/$1" mode actual
     shift 3
-    for mode in --as-written --by-c --check-holders ""; do
+    for mode in --check-holders ""; do
         "$compiler" $mode -o "$program" "${core[@]}" "$@" > "$work_root/out" 2> "$work_root/log" \
             || fail "$name $mode did not compile: $(grep -v 'warning\[' "$work_root/log")"
         grep -q "^wrote $program" "$work_root/log" || fail "$name $mode claimed no executable"
@@ -47,19 +47,15 @@ run() {
         [[ "$actual" == "$status" ]] || fail "$name $mode exited $actual, expected $status: $(cat "$work_root/stderr")"
         if [[ -n "$message" ]]; then grep -Fq "$message" "$work_root/stderr" || fail "$name $mode wrong message: $(cat "$work_root/stderr")"
         else [[ ! -s "$work_root/stderr" ]] || fail "$name $mode wrote to stderr: $(cat "$work_root/stderr")"; fi
-        for file in log stdout stderr; do
-            [[ $mode != --as-written ]] || cp "$work_root/$file" "$work_root/written-$file"
-            # What C warns of is its own work, which Range's has none of.
-            [[ $file != log || $mode == --as-written || $mode == --by-c ]] || continue
-            cmp -s "$work_root/$file" "$work_root/written-$file" || fail "$name $mode $file differs from the program compiled as written: $(diff "$work_root/written-$file" "$work_root/$file" | head -5)"
+        for file in stdout stderr; do
+            [[ -z $mode ]] || cp "$work_root/$file" "$work_root/checked-$file"
+            cmp -s "$work_root/$file" "$work_root/checked-$file" || fail "$name $file differs from the program made with --check-holders: $(diff "$work_root/checked-$file" "$work_root/$file" | head -5)"
         done
     done
     # Its errors, and what it prints where no line below its `run` says it.
     if [[ -s "$work_root/stderr" ]] || grep -q "^$name=" Testing/Compiler/Native/Outputs.txt; then
         Testing/Tools/kept-output Testing/Compiler/Native/Outputs.txt "$name" "$status" "$work_root/stdout" "$work_root/stderr" || fail "$name did something else than what is kept of it"
     fi
-    # What is asked of the log after a run is still C's to say.
-    cp "$work_root/written-log" "$work_root/log"
     # Compiled with --check-derived, every read of a derived member that
     # keeps its result computes it again and compares: one out of date traps.
     "$compiler" --check-derived -o "$program-checked" "${core[@]}" "$@" > /dev/null 2> "$work_root/checked-log" \
@@ -73,23 +69,15 @@ run() {
 }
 case_file() { printf '%s\n' "$2" > "$work_root/$1.range"; echo "$work_root/$1.range"; }
 # trace NAME SOURCE-FILE...
-# Compiled with --trace-derived, as written and with known values filled
-# in, the program must exit 42 and write the same; its standard output and
-# standard error, interleaved as written, are left in $work_root/traced.
+# Compiled with --trace-derived the program must exit 42; its standard output
+# and standard error, interleaved as written, are left in $work_root/traced.
 trace() {
-    local name="$1" program="$work_root/$1-traced" mode actual
+    local name="$1" program="$work_root/$1-traced" actual=0
     shift
-    for mode in --as-written --by-c ""; do
-        "$compiler" $mode --trace-derived -o "$program" "${core[@]}" "$@" > /dev/null 2> "$work_root/traced-log" \
-            || fail "$name $mode --trace-derived did not compile: $(grep -v 'warning\[' "$work_root/traced-log")"
-        actual=0
-        perl -e 'alarm 10; exec @ARGV' "$program" > "$work_root/traced" 2>&1 || actual=$?
-        [[ "$actual" == 42 ]] || fail "$name $mode --trace-derived exited $actual: $(cat "$work_root/traced")"
-        [[ $mode != --as-written ]] || cp "$work_root/traced" "$work_root/written-traced"
-        # Range's may keep a result where C computes it once more: what it
-        # writes is asked where the program is traced.
-        [[ -z "$mode" ]] || cmp -s "$work_root/traced" "$work_root/written-traced" || fail "$name $mode traced differently from the program compiled as written"
-    done
+    "$compiler" --trace-derived -o "$program" "${core[@]}" "$@" > /dev/null 2> "$work_root/traced-log" \
+        || fail "$name --trace-derived did not compile: $(grep -v 'warning\[' "$work_root/traced-log")"
+    perl -e 'alarm 10; exec @ARGV' "$program" > "$work_root/traced" 2>&1 || actual=$?
+    [[ "$actual" == 42 ]] || fail "$name --trace-derived exited $actual: $(cat "$work_root/traced")"
 }
 
 run arithmetic 42 "" Testing/Compiler/Native/Arithmetic.range
@@ -552,8 +540,6 @@ fi
 # Closures: functions that take them are compiled inline, and so are they.
 run closures 42 "" Testing/Compiler/Native/Closures.range
 [[ "$(cat "$work_root/stdout")" == "calls: 4, pairs: 3" ]] || fail "closures printed: $(cat "$work_root/stdout")"
-grep -Fq "warning[C-implementation]: a closure is compiled by C inline, where the call it is passed to is made" "$work_root/log" \
-    || fail "closures are not reported as C's"
 run collections 42 "" Testing/Compiler/Native/Collections.range
 [[ "$(cat "$work_root/stdout")" == "new read 3" ]] || fail "collections printed: $(cat "$work_root/stdout")"
 # Macros run closures at compile time: a Range function's closure parameter
@@ -708,18 +694,14 @@ grep -q "does not satisfy @integer" "$work_root/log" || fail "literal law report
 # reject NAME EXPECTED-ERROR SOURCE
 # reject NAME MESSAGE SOURCE [LANGUAGE-FOLDER...]
 reject() {
-    local status source mode
+    local status=0 source
     source="$(case_file "$1" "$3")"
-    for mode in --as-written ""; do
-        status=0
-        "$compiler" $mode -o "$work_root/$1" "${core[@]}" "${@:4}" "$source" > /dev/null 2> "$work_root/log" || status=$?
-        [[ "$status" == 65 && ! -e "$work_root/$1" ]] || fail "$1 $mode compiled"
-        grep -Fq "$2" "$work_root/log" || fail "$1 $mode reported wrongly: $(grep -v 'warning\[' "$work_root/log" | grep -m1 -E '\.range:[0-9]+:[0-9]+: ')"
-    done
+    "$compiler" -o "$work_root/$1" "${core[@]}" "${@:4}" "$source" > /dev/null 2> "$work_root/log" || status=$?
+    [[ "$status" == 65 && ! -e "$work_root/$1" ]] || fail "$1 compiled"
+    grep -Fq "$2" "$work_root/log" || fail "$1 reported wrongly: $(grep -v 'warning\[' "$work_root/log" | grep -m1 -E '\.range:[0-9]+:[0-9]+: ')"
     rejections=$((rejections + 1))
 }
-# alone NAME EXPECTED SOURCE runs a program that C's limits keep it from, so
-# nothing is there to compare: what it returns is all that is asked.
+# alone NAME EXPECTED SOURCE runs a program that says all in what it returns.
 alone() {
     local actual mode
     for mode in --check-holders ""; do
@@ -818,8 +800,7 @@ reject macro-enum "'Side' is an enum, not a macro" \
     'enum Side { case left, right }
 @Side function f { return 1 }
 @main { return 0 }'
-# A call that changes a value has it alone until it ends. Range says it, and C
-# does not know it.
+# A call that changes a value has it alone until it ends.
 counter='construct Counter {
     state count: 3
     derived twice: count * 2
@@ -1262,9 +1243,9 @@ reject while-is-a-name "while-is-a-name.range:1:46: error[names]: this 'i' follo
 # A loop whose block changes nothing its condition reads, and that nothing
 # leaves, never ends: compiled, with a warning.
 printf '%s\n' 'function f { let n: Int;  state i: 0;  state k: 0;  i < n { k: k + 1 };  return k }' '@main { return f(n: 0) }' > "$work_root/never.range"
-"$compiler" -o "$work_root/never" "${core[@]}" "$work_root/never.range" > /dev/null 2> "$work_root/log" || fail "a never-ending loop did not compile: $(grep -v 'warning\[C' "$work_root/log")"
+"$compiler" -o "$work_root/never" "${core[@]}" "$work_root/never.range" > /dev/null 2> "$work_root/log" || fail "a never-ending loop did not compile: $(grep '' "$work_root/log")"
 grep -Fq "never.range:1:55: warning[loop]: this loop never ends: its block changes nothing its condition reads, and nothing in it leaves" "$work_root/log" \
-    || fail "a never-ending loop was not reported: $(grep -v 'warning\[C' "$work_root/log")"
+    || fail "a never-ending loop was not reported: $(grep '' "$work_root/log")"
 printf '%s\n' 'function f { let n: Int;  state i: 0;  i < n { i: i + 1 };  return i }' '@main { return f(n: 3) }' > "$work_root/ends.range"
 "$compiler" -o "$work_root/ends" "${core[@]}" "$work_root/ends.range" > /dev/null 2> "$work_root/log" || fail "a counting loop did not compile"
 if grep -Fq 'warning[loop]' "$work_root/log"; then fail "a loop that ends was reported as never ending"; fi
@@ -1351,7 +1332,7 @@ reject removed-for-case "expected 'in', found '.'" \
     '@main { state xs: Array<Int?>(); for case .present(let x) in xs { } return 0 }'
 # Arms are separated by commas, with none after the last; so are arguments.
 # A `,` or `;` that separates nothing is refused by the separator check
-# (Separators.range), before C's parser reads the source.
+# (Separators.range).
 reject trailing-argument-comma "trailing-argument-comma.range:2:28: error[separators]: this ',' separates two items; none follows it" \
     'function f { let a: Int;  let b: Int;  return a }
 @main { return f(a: 1, b: 2,) }'
@@ -1839,8 +1820,8 @@ reject iteration-signature "@iteration function 'next' of 'Bad' must take one In
 reject iteration-not-method "@iteration function 'next' must be a method of the type it iterates" \
     '@iteration function next { let at: Int;  return Int?.absent }
 @main { return 0 }'
-# A collection declares one @insertion function at most; the law is checked in
-# C like @iteration's.
+# A collection declares one @insertion function at most; the law is checked
+# as @iteration's is.
 reject two-insertions "construct 'Twice' declares 2 @insertion functions; a type declares at most one" \
     'construct Twice {
     @insertion function add { let value: Int;  return }
@@ -2160,7 +2141,6 @@ function keep { @emitting let value: Int;  return value }
 # @narrows(to: Kept) fills Kept at each call with what a true result of the
 # closure written there narrows the closure's parameter to.
 run narrows 42 "" Testing/Compiler/Native/Narrows.range
-grep -Fq "warning[C-implementation]: @narrows is checked and applied in C" "$work_root/log" || fail "@narrows is not reported as C's"
 fruit='macro fruit: Construct { #graph { extension #Construct.name { function weight { return grams } } } }
 @fruit construct Apple { let grams: Int;  let color: String }
 @fruit construct Banana { let grams: Int;  let length: Int }
@@ -2347,7 +2327,7 @@ enum Shape { case dot: Point, line: { let _: Point;  let _: Point }, none }
 @equatable
 construct Custom { let n: Int;  function = { let other: Custom;  return n = other.n } }'
 loose='construct Custom { let n: Int;  function equals { let other: Custom;  return n = other.n } }'
-for mode in --as-written ""; do
+for mode in ""; do
     for variant in compared:"$base
 $compare" ignored:"$base
 $ignore" unused:"$base
@@ -2365,10 +2345,7 @@ $ignore"; do
     [[ "$(text_size "$work_root/demand-unused$mode")" == "$(text_size "$work_root/demand-ignored$mode")" ]] \
         || fail "types that are never compared $mode emitted equality code"
 done
-# Custom's ordinary method is compiled as written, though nothing calls it;
-# otherwise only what the entry block reaches is compiled.
-[[ "$(text_size "$work_root/demand-loose--as-written")" -gt "$(text_size "$work_root/demand-ignored--as-written")" ]] \
-    || fail "Custom's ordinary equals method was not compiled as written"
+# Only what the entry block reaches is compiled.
 [[ "$(text_size "$work_root/demand-loose")" == "$(text_size "$work_root/demand-ignored")" ]] \
     || fail "Custom's equals method was compiled though nothing calls it"
 # What a function does with a value of a T that nothing limits is read from its
@@ -2823,7 +2800,7 @@ reject slot-inside "'value' needs an initial value" \
 reject slot-state "'value' needs an initial value" \
     'function ask { state value: Int;  return value }
 @main { return ask() }'
-# What C implements names the one type it gives with a return line.
+# What the language does itself names the one type it gives with a return line.
 reject reference-two-types "a block C or a library implements names one type it gives" \
     'construct Bag { @many state items: Int;  @builtin function read { let at: Int;  return Int;  return Int } }
 @main { return 0 }'
@@ -3652,7 +3629,7 @@ printf '%s\n' 'construct Byte { let v: Int }' 'construct Byte { let v: Int }' '@
 if "$compiler" -o "$work_root/twice" "${core[@]}" "$work_root/twice.range" > /dev/null 2> "$work_root/log"; then fail "a second Byte compiled"; fi
 grep -Fq "error[duplicate]: 'Byte' is declared more than once in the program" "$work_root/log" || fail "a second Byte was not reported"
 [[ "$(grep -c 'error\[' "$work_root/log")" == 1 ]] || fail "a second Byte brought other errors: $(grep 'error\[' "$work_root/log")"
-reject syntax-deferred "@syntax is deferred; structural syntax is defined in C" '@main { @syntax(value) return 0 }'
+reject syntax-deferred "@syntax is deferred: how a program is written is the compiler's to say" '@main { @syntax(value) return 0 }'
 reject trailing-interpolation "trailing tokens in interpolation" '@main { let value: String("\(1 2)") return value.count }'
 reject immutable "cannot assign to let 'value'" '@main { let value: Int(1); value: 2; return value }'
 # Only the first argument may leave out its label.
@@ -3903,7 +3880,7 @@ printf '%s\n' 'typedef struct { double x, y, width, height; } Rect;' 'typedef st
     'Rect grown(Rect r, double by) { return (Rect){r.x + by, r.y + by, r.width + by, r.height + by}; }' \
     'Pair swapped(Pair p) { return (Pair){p.high, p.low, p.more + 1}; }' \
     'Scale scaled(Scale s) { return (Scale){s.by * 2, s.and_ * 2}; }' > "$work_root/shapes.c"
-for mode in --as-written ""; do
+for mode in --check-holders ""; do
     "$compiler" $mode --object -o "$work_root/shapes.o" "${core[@]}" "$work_root/shapes.range" > /dev/null 2> "$work_root/log" \
         || fail "shapes $mode did not compile: $(grep -v 'warning\[' "$work_root/log")"
     clang "$work_root/shapes.o" "$work_root/shapes.c" -o "$work_root/shaped" 2> "$work_root/link-log" || fail "shapes $mode did not link: $(cat "$work_root/link-log")"
@@ -4275,7 +4252,7 @@ run arguments-outside 134 "arguments-outside.range:1:27: argument position is ou
 printf '%s\n' '@main {' '    let all: arguments()' '    all.count < 3 -> { print("usage");  return 1 }' \
     '    let command: argument(at: 1)' '    command = "build" -> { print("building \(argument(at: 2)) of \(all.count)");  return 0 }' \
     '    print("unknown \(command)")' '    return 2' '}' > "$work_root/command.range"
-for mode in --as-written ""; do
+for mode in --check-holders ""; do
     "$compiler" $mode -o "$work_root/command" "${core[@]}" "$work_root/command.range" > /dev/null 2> "$work_root/log" \
         || fail "command $mode did not compile: $(grep -v 'warning\[' "$work_root/log")"
     actual=0; "$work_root/command" > "$work_root/stdout" || actual=$?
@@ -4293,7 +4270,7 @@ programs=$((programs + 1))
 printf '%s\n' '@main {' '    let arguments: Array<String>' '    arguments.count < 3 -> { print("usage");  return 1 }' \
     '    let command: arguments.element(at: 1)' '    command = .present(let word) & word = "build" -> { print("building \(argument(at: 2))");  return 0 }' \
     '    return arguments.count' '}' > "$work_root/slot.range"
-for mode in --as-written ""; do
+for mode in --check-holders ""; do
     "$compiler" $mode -o "$work_root/slot" "${core[@]}" "$work_root/slot.range" > /dev/null 2> "$work_root/log" \
         || fail "entry slot $mode did not compile: $(grep -v 'warning\[' "$work_root/log")"
     actual=0; "$work_root/slot" > "$work_root/stdout" || actual=$?
@@ -4315,7 +4292,7 @@ printf '%s\n' '@extern function triple { let n: Int;  return Int }' '@extern fun
     'function half { let n: Int;  return n / 2 }' \
     '@main { low() != -5 -> return 1;  return triple(n: half(n: 8)) + 30 }' > "$work_root/core.range"
 printf '%s\n' 'long half(long n);' 'long triple(long n) { return n * 3 + half(0); }' 'int low(void) { return -5; }' > "$work_root/host.c"
-for mode in --as-written ""; do
+for mode in --check-holders ""; do
     "$compiler" $mode --object -o "$work_root/core.o" "${core[@]}" "$work_root/core.range" > /dev/null 2> "$work_root/log" \
         || fail "object $mode did not compile: $(grep -v 'warning\[' "$work_root/log")"
     clang "$work_root/core.o" "$work_root/host.c" -o "$work_root/linked" 2> "$work_root/link-log" || fail "object $mode did not link: $(cat "$work_root/link-log")"

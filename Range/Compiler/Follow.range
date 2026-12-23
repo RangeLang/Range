@@ -642,7 +642,7 @@ extension Graph {
     }
 
     // Whether `spelled` is the function that reads the fixed values of
-    // `declaration`. C writes it and no source declares it: this is the one
+    // `declaration`. No source declares it: this is the one
     // place that knows its name.
     function readsFixed {
         let declaration: Int

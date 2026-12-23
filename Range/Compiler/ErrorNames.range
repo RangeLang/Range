@@ -13,9 +13,8 @@
 extension Errors {
     // ---- a macro applied
 
-    // Asks what every `@name` before a declaration applies. A compile asks it
-    // as well: C says of a missing macro what goes wrong without it, too.
-    // Here what such a declaration may be given is not known, as for one
+    // Asks what every `@name` before a declaration applies.
+    // What such a declaration may be given is not known, as for one
     // whose macro has not run.
     function macros {
         // Without the language's sources no macro is there, which is said once
@@ -134,7 +133,7 @@ extension Errors {
             !applied & word(of: around) = .at & graph.macroNamed(name: name) < 0 -> undeclared(name: name, called: "macro '\(text(of: name))'")
             return
         }
-        // `1<T>` gives nothing a type, and C takes it as 1.
+        // `1<T>` gives nothing a type, and is 1.
         as = .fills & !word(of: around).isName() & word(of: around) != .dot -> return
         let meant: named(thing: name)
         meant >= 0 & graph.isWritten(thing: name) -> {
@@ -372,7 +371,6 @@ extension Errors {
             return
         }
         // Most names are found, and stand as they can.
-        // Two lines: in one, C copies `meanings` as `named` writes it.
         let found_: named(thing: name)
         let meant: word(of: found_)
         meant = .function & called -> {
@@ -476,7 +474,7 @@ extension Errors {
     }
 
     // Whether tests found the optional line `value` names to be there in a
-    // way that C does not follow. It does for `size = .present ->` and after
+    // way that is not followed. It is for `size = .present ->` and after
     // `size = .absent -> return`; `size = .present(let x)` leaves size an
     // optional, which can be asked again.
     function isNarrowed {

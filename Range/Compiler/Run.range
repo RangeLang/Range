@@ -162,8 +162,8 @@ construct Runner {
         return thing
     }
 
-    // Where C says what is wrong with a type written with values: at `type`,
-    // but for `let low: Low<count: 3>` and `let low: Low<count: 3>()` at the
+    // Where it is said what is wrong with a type written with values: at
+    // `type`, but for `let low: Low<count: 3>` and `let low: Low<count: 3>()` at the
     // line, and at the name of what a call gives.
     function usedAt {
         let type: Int
@@ -755,7 +755,7 @@ construct Runner {
         let from: Int
         let at: Int
         let laid: plan.laid.read(at: to)
-        // As deep as a macro's body goes where C runs it.
+        // A macro's body goes no deeper.
         quiet & !testing & depth > 64 -> {
             trap(at: at, what: "compile-time call depth exceeded")
             return true

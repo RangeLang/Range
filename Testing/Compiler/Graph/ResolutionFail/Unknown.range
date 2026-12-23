@@ -1,5 +1,0 @@
-macro unknown: Construct {
-    let value: #Construct.unknown
-}
-@unknown
-construct Example {}

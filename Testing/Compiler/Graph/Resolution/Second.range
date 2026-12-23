@@ -1,4 +1,0 @@
-@probe
-construct Second<width: 16> {
-    let payload: 22
-}

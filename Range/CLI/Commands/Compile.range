@@ -1,8 +1,8 @@
 // `range [compiler options] <files-or-folders...>` hands the sources it is
 // given straight to the compiler, without adding the language's or a
-// project's folders: `range --tree Box.range`. All that needs the whole
+// project's folders: `range --outline Box.range`. All that needs the whole
 // program, a compile, --now or --means, brings in the folders it imports; a
-// listing of the sources alone, as --tree is, does not.
+// listing of the sources alone, as --outline is, does not.
 function compileArguments {
     let arguments: Array<String>
     state request: Compilation()
@@ -24,7 +24,6 @@ extension Compilation {
             let word: words.read(at: at)
             word.count = 0 | word.byte(at: 0) != "-" -> break
             at: at + 1
-            word = "--tree" -> { mode: CompilerMode.tree; break }
             word = "--lexed" -> { mode: CompilerMode.lexed; break }
             word = "--outline" -> { mode: CompilerMode.outline; break }
             word = "--means" -> { mode: CompilerMode.means; break }
@@ -33,20 +32,9 @@ extension Compilation {
             word = "--record" -> { mode: CompilerMode.record; break }
             word = "--steps" -> { mode: CompilerMode.steps; break }
             word = "--kinds" -> { mode: CompilerMode.kinds; break }
-            word = "--match-literal" -> {
-                at + 1 >= words.count -> { at: words.count; break }
-                mode: CompilerMode.literal(name: words.read(at: at), input: words.read(at: at + 1))
-                at: at + 2
-                break
-            }
             word = "--quiet" -> { quiet: 1; continue }
             word = "--check-only" -> { mode: CompilerMode.check; continue }
-            word = "--resolved" -> { mode: CompilerMode.native;  listing: 1; continue }
-            word = "--as-written" -> { mode: CompilerMode.native;  asWritten: 1; continue }
             word = "--check-derived" -> { checking: 1; continue }
-            // C's machine code in place of Range's own (Compiler/Machine):
-            // for the checks, which compare them until C's goes.
-            word = "--by-c" -> { mode: CompilerMode.native; continue }
             word = "--check-holders" -> { holders: true; continue }
             word = "--trace-derived" -> { tracing: 1; continue }
             word = "--object" -> { object: 1; continue }
@@ -68,10 +56,9 @@ extension Compilation {
         at >= words.count -> {
             return Result<Int, String>.failed("usage: range [compiler options] [-o output] files-or-directories...")
         }
-        liveEntry != "" & (object = 0 | checking != 0 | asWritten != 0) -> {
-            return Result<Int, String>.failed("--live-entry requires --object without --as-written or --check-derived")
+        liveEntry != "" & (object = 0 | checking != 0) -> {
+            return Result<Int, String>.failed("--live-entry requires --object without --check-derived")
         }
-        holders & mode != .machine -> return Result<Int, String>.failed("--check-holders is not for C")
         let first: words.read(at: at)
         first.count > 0 & first.byte(at: 0) = "-" -> {
             return Result<Int, String>.failed("unsupported option: \(first)")

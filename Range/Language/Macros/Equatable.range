@@ -1,7 +1,7 @@
 // `a = b` compares two values of one type; `a != b` is `!(a = b)`. An optional
 // operand is promoted first, so `maybe = 5` compares two Int? values.
 //
-// Every construct and enum has `=` built in: C compares a construct's stored
+// Every construct and enum has `=` built in: the compiler compares a construct's stored
 // members in order, or an enum's case and then that case's payload fields,
 // each with its own type's `=`; an enum that contains itself is compared
 // recursively. Its code is generated only for the types, per specialization,
@@ -11,7 +11,7 @@
 // in the type or an extension of it. @equatable checks that written `=`: it
 // emits nothing, and a type may write `=` without it. The operator rules check
 // the rest: `=` takes one parameter, is declared on the type it compares, and
-// returns Bool. That last one is checked in C as the body is typed: a `=` with a
+// returns Bool. That last one is checked as the body is typed: a `=` with a
 // body gives what its returns give, which macro time, before typing, cannot see.
 // `@equatable extension Type { … }` applies to Type, as written there, and
 // sees the `=` declared in that extension. That is how @collection checks the

@@ -2,14 +2,12 @@
 """Checks the rule for what a written number is, as Range/Compiler/
 Wanted.range says it at its top, by programs that print one sum each.
 
-    check-compiler-numbers [compiler] [--sums count] [--list same|alone|refused]
+    check-compiler-numbers [compiler] [--sums count] [--list same|refused]
 
 The sums are those named here, and `count` made at random of written numbers
 and of values of one type. Each runs from the graph, --now, and is compiled.
-What C compiles must do the same from the graph. What C refuses, for its rule
-differs, is refused by Range too, or gives what the sum comes to. The check
-fails when Range refuses a sum that C compiles, gives another value, or runs
-fewer than those it did.
+Both do the same, and give what the sum comes to, or both refuse it. The check
+fails too when fewer of those named here run than did.
 """
 import collections
 import ctypes
@@ -68,8 +66,8 @@ ALONE = """{ f < 1.0 -> 1.0;  f }; { f < 1.0 -> f;  1.0 }; { f > 1.0 -> 1.0;  f 
 same({ f < 1.0 -> 1.0;  f }); { f < 1.0 -> 1.0;  f } * 2.0; 2.0 * { f < 1.0 -> 1.0;  f }; { b > 3 -> 9;  b }; { f < 1.0 -> 1;  f }
 [1.0, f].read(at: 0); [f, 1.0].read(at: 1); [2.0 * 3.0, f].read(at: 0); 2 * 3 + 1; 2.0 * 0.25
 1.0 < f; 2.0 * 3.0 < f; f < 2.0 * 3.0; 2 * 3 < b; b < 2 * 3; f = 0.5 - 0.25; 2 * 3 != n; Byte(100 * 3 - 200); Byte(200); same(2) * 3"""
-# How many of those run, and how many of these C compiles too.
-RUN, SAME = 110, 79
+# How many of these run.
+RUN = 110
 
 
 class Usage(ctypes.Structure):
@@ -168,9 +166,7 @@ def ask(given):
         return "wrong", "%s: compiled it gives %s, %s, and --now %s, %s" % (sum_, status, printed.strip(), now, said.strip())
     if now != 0:
         return "refused", ""
-    if alike(said.strip(), sum_):
-        return "alone", ""
-    return "wrong", "%s: C refuses it, and --now gives %s" % (sum_, said.strip())
+    return "wrong", "%s: a compile refuses it, and --now gives %s" % (sum_, said.strip())
 
 
 compiler = os.path.abspath(words[0]) if words else work.name + "/range"
@@ -182,18 +178,15 @@ sums += [(chance(seed), "x") for seed in range(count)]
 with ThreadPoolExecutor(min(8, os.cpu_count() or 1)) as pool:
     answers = list(pool.map(ask, enumerate(sums)))
 wrong = [why for kind, why in answers if kind == "wrong"]
-ran = sum(kind in ("same", "alone") for kind, _ in answers[:named])
+ran = sum(kind == "same" for kind, _ in answers[:named])
 if ran < RUN:
     wrong.append("%d of the sums named here run; it was %d" % (ran, RUN))
-same = sum(kind == "same" for kind, _ in answers[:named])
-if same < SAME:
-    wrong.append("%d of the sums named here do the same compiled; it was %d" % (same, SAME))
 for (sum_, _), (kind, _) in zip(sums, answers):
     if kind == kind_:
         print(sum_)
 for said in wrong:
     print("compiler numbers: " + said, file=sys.stderr)
 counts = collections.Counter(kind for kind, _ in answers)
-print("compiler numbers: %d sums: %d the same compiled and from the graph, %d that only C refuses, %d both do"
-      % (len(sums), counts["same"], counts["alone"], counts["refused"]))
+print("compiler numbers: %d sums: %d the same compiled and from the graph, %d refused"
+      % (len(sums), counts["same"], counts["refused"]))
 sys.exit(1 if wrong else 0)

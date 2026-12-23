@@ -1,0 +1,37 @@
+import Math
+@flat construct Box<T> { let width: Int;  function grow { return width } }
+enum Direction { case north, south }
+enum Light { case on: Int, off }
+enum Fixed { case north: "N", south: "S" }
+function ask { let text: String;  return text }
+function tick { count: count + 1 }
+function + { let other: Box;  return other }
+@builtin function size { let of: Box;  return Int }
+@builtin
+macro gpu: Function
+macro twice: Construct -> Construct { let times: Int }
+macro label: Construct { let title: "\(#Construct.name)" }
+@holding(type: Array<@nominal>) construct Container {}
+function tools { return toolbarItems { Button() } }
+function example {
+    let macro: point()
+    macro.x < 0 -> return 0
+    let contents: { ready -> Scroll<axis: .y>(id: 1) { Rectangle() }; Empty() }
+    return Array<@component> { Header() }
+}
+extension Box { let height: Int }
+enum Shape { case circle, square;  function area { return 1 } }
+function walk { let list: Array<Int>
+    @marked(by: 1) state total: 0
+    for at in 0..<list.count { total: total + at }
+    total > 3 & list.has { x in x > 1 } -> return total
+    total = 1 -> { total: 2;  stop() }
+    total < 9 { total: total
+        + Int<bits: 8>.max }
+    true { break }
+    let lifted: combine(a: -1) { a, b in 100 + { a = 1 -> { return 7 };  b } }
+    phase = .failed(reason: let r, code: _) -> print("got \(r) of \(total)")
+    -> "done"
+}
+enum Round { case circle: { let radius: Float }, none }
+@main { return 0 }

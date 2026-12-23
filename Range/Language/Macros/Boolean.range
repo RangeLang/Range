@@ -9,16 +9,16 @@ macro boolean: Enum {
   // read once, and needs no context because the pattern above names this enum.
   //
   // Layout: an enum without payloads is its tag, so the tag is the storage.
-  // Conditions branch on the tag and comparisons produce it, so C requires
+  // Conditions branch on the tag and comparisons produce it, so the compiler requires
   // case false to be tag 0 and case true tag 1, and checks that where it finds
   // the condition type.
   //
-  // `!a` calls the function `!` declared here, a C primitive on the tag.
+  // `!a` calls the function `!` declared here, a primitive on the tag.
   // `a & b` (and) and `a | b` (or) short-circuit: b is evaluated only when a
   // does not decide the result. A call evaluates its argument first, and
-  // `a & b` writes no closure that could delay b, so these two stay C
+  // `a & b` writes no closure that could delay b, so these two stay
   // control-flow primitives. They are declared here so the operators exist only on this
-  // type, and C writes the branch. No other type may declare `&` or `|`:
+  // type, and the compiler writes the branch. No other type may declare `&` or `|`:
   // they also join the case tests of a branch's condition.
   @builtin #graph {
     function ! { return #Enum.name }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks the way from a program's graph to its run without C: its steps
+# Checks the way from a program's graph to its run: its steps
 # (Range/Compiler/Steps.range, --steps), its run (Run.range, --now) and the
 # record of one (--record), against the compiled program and by example.
 set -euo pipefail
@@ -203,7 +203,7 @@ stops 134 "32: resize to a negative slot count" '@main { state t: [1];  t.resize
 stops 134 '9: no 3' '@main { diagnostic("no \(3)");  return 2 }'
 stops 134 '43: no element at 3: count is 3' '@main { state t: [1, 2, 3];  return t.read(at: 3) }'
 stops 70 "56: not run yet: reading a slot that nothing filled" '@main { state t: [1, 2, 3];  t.count: 4;  return t.read(at: 3) }'
-stops 65 "16: numeric literal exceeds C's signed 64-bit storage; Range literal materialization is not implemented" '@main { return 9223372036854775808 }'
+stops 65 "16: a number is written with at most 63 bits: 9223372036854775807 is the largest" '@main { return 9223372036854775808 }'
 # Without the language's sources nothing says what `true` is: said once, and
 # nothing runs.
 printf '@main { print("ran");  for n in 0..<3 { };  return 0 }\n' > "$work_root/alone.range"
@@ -481,7 +481,7 @@ for run in now built; do
     esac
     cmp -s - <<<"$said" <(printf '%s\n' 'spacing=:Spacing read, width=, near=:Spacing gives near, title?:String, all=:Array, faces:@environment, count=, total=, ' 'width width spacing count width near all n n one other n more n title first all all one width ' 'sum(of:Int other:Card own more:Array )first(all:Array )sum' 'true -8 8') || fail "ask, $run: $said"
 done
-# The names a construct reads, in the order C has them.
+# The names a construct reads, in the order they are written.
 cat > "$work_root/ask2.range" <<'ASK'
 macro reads: Construct {
     state reads: ""
@@ -1829,7 +1829,7 @@ kept.range:8:22: computed here
 checked="$("$compiler" --check-derived --now "${language_sources[@]}" "$work_root/kept.range" 2>&1)" || fail "--now of checked derived gave: $checked"
 [[ "$checked" = "$(grep -v ': computed ' <<<"$kept")" ]] || fail "--now of checked derived gave: $checked"
 [[ "$("$compiler" --trace-derived --now "${language_sources[@]}" "$work_root/links.range" 2>&1 | grep -c ': computed s')" = 14 ]] || fail "--now worked out a link of a chain more than once"
-# C and Range work out the same, line for line; and none of them is out of date.
+# Compiled and by --now the same is worked out, line for line; and none of it is out of date.
 path="$REPO_ROOT/Testing/Compiler/Native/KeptDerivedPaths.range"
 "$compiler" --quiet --trace-derived -o "$work_root/paths" "${language_sources[@]}" "$path" 2> /dev/null || fail "KeptDerivedPaths.range did not compile"
 "$work_root/paths" > "$work_root/paths-c" 2>&1 || true

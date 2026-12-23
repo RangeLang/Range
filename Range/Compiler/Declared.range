@@ -317,8 +317,7 @@ extension Plan {
     }
 
     // The enum `left` is of when `left.value()` reads the fixed value of its
-    // case, `case north: "N"`, or -1. C writes that function; no Range source
-    // declares it.
+    // case, `case north: "N"`, or -1. No source declares that function.
     function enumFixed {
         let left: Int
         let name: Int

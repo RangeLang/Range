@@ -17,14 +17,4 @@ extension Graph {
         word.holdsValue() | word.holdsMembers() | word = .function | word = .macro | word = .case | word = .import -> return false
         return held(holder: line, fact: .applies) >= 0
     }
-
-    // Whether `line` is left out of a program that is built: a function with
-    // @test, that macro, and one for an expression.
-    function isForTests {
-        let line: Int
-        ledBy(thing: line, word: .function) -> return applies(declaration: line, macro_: .test)
-        !ledBy(thing: line, word: .macro) -> return false
-        text(of: held(holder: line, fact: .target)) = Described.expression.name() -> return true
-        return nameOf(thing: line) = LanguageMacro.test.value() & applies(declaration: line, macro_: .builtin)
-    }
 }

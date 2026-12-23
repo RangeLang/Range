@@ -1,6 +1,6 @@
 // Emits Array's header members and operations into its target. The slot
-// primitives resize, read, and write are C builtins without a runtime yet;
-// the compiler reports that where the emitted code lands.
+// primitives resize, read, and write are the compiler's to do
+// (Compiler/Primitive.range).
 macro collection: Construct {
     // A collection names its element type Element: the code emitted below
     // refers to it, and typing reports a target without one, per specialization
@@ -11,7 +11,7 @@ macro collection: Construct {
     // members, and only the element slots use the @many primitive. @filled
     // says count is how many of them hold an element, so read and write stop
     // at any other position: "no element at 2: count is 2". The slot
-    // operations belong to the construct too: C implements them on its single
+    // operations belong to the construct too: the compiler does them on its single
     // @many member. Bare names such as Element resolve in the target once this
     // code lands there.
     //
@@ -68,7 +68,7 @@ macro collection: Construct {
             }
 
             // Reflection lists are built through this function: it applies
-            // @insertion, and C finds it by that role, not by its name.
+            // @insertion, and the compiler finds it by that role, not by its name.
             @insertion
             function append {
                 let _ value: Element
@@ -179,7 +179,7 @@ macro collection: Construct {
 
     // `for element in collection { }` iterates any construct applying this
     // macro through the element(at:) function it emits, which applies
-    // @iteration: C finds that function by its role, not by this macro's name
+    // @iteration: the compiler finds that function by its role, not by this macro's name
     // or the names of the members it emits.
 
     // Open: restricting writes to count, capacity, and elements to these

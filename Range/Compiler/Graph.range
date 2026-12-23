@@ -9,9 +9,8 @@
 //     thing        the name of a `let`   what holds it there, and how
 //
 // The lexer's tokens become its occurrences, and the outline (Outline.range)
-// adds its things. What a name means is asked of these alone (Means.range),
-// and C's nodes are written from them (Materialize.range). Every source is
-// read into the one graph, which lasts as long as the compilation.
+// adds its things. What a name means is asked of these alone (Means.range).
+// Every source is read into the one graph, which lasts as long as the compilation.
 
 // How a thing is held by another; Outline.range shows each as it is written.
 enum Fact {

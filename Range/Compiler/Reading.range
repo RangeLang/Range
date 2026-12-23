@@ -1,4 +1,4 @@
-// Reading texts into the graph, without files and without C.
+// Reading texts into the graph, without files.
 
 // Reads one source into the graph and indexes its names, and gives what it
 // cannot be read by, as far as the first check that refuses it; none when it

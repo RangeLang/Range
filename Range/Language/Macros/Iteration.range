@@ -1,8 +1,8 @@
-// C primitive: `for x in s` iterates any value whose type declares one
+// Done by the compiler: `for x in s` iterates any value whose type declares one
 // function applying @iteration. It takes a position and returns the element
 // there, or absence past the end.
 //
-// Law, checked in C because macro bodies cannot inspect a function's types
+// Law, checked by the compiler because macro bodies cannot inspect a function's types
 // yet: a type declares exactly one @iteration function, and it takes one Int
 // parameter and returns an optional, the enum applying @optional.
 //
@@ -11,8 +11,8 @@
 // body runs with the element (a name or `_`), and the position advances by
 // one, also on `continue`. A condition on the element is a branch in the
 // body: `for s in shapes { s = .group(let items) -> … }`, or
-// `s != .circle -> continue` to narrow the rest of the body. C writes the loop as
-// switch nodes and finds the function by this role; it never names the function,
+// `s != .circle -> continue` to narrow the rest of the body. The compiler
+// finds the function by this role; it never names the function,
 // its parameter, or the type.
 @builtin
 macro iteration: Function

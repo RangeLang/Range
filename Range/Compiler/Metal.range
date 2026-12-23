@@ -115,8 +115,6 @@ construct Metal {
         return plan.kindAsWritten(thing: of)
     }
 
-    function isFloat { let kind: Int;  let size: plan.kinds.read(at: kind).size;  size < 0 -> return false;  return plan.sizes.read(at: size).float }
-
     // Metal's name for a type that GPU code can hold: numbers of 32 bits, an
     // Int for a position, Bool, a type with @metal, or a construct of these.
     function type {

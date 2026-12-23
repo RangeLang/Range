@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Compile-time macro behavior comes from Range bodies, not concrete C type rules.
+# What macros do as a program is compiled, and what is said of names and macros
+# that are not there: the programs of Testing/Compiler/Graph/Macros.txt.
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -7,12 +8,9 @@ cd "$REPO_ROOT"
 work_root="$(mktemp -d "${TMPDIR:-/tmp}/range-compiler-validation.XXXXXX")"
 trap 'rm -rf "$work_root"' EXIT
 fail() { echo "compiler validation: $*" >&2; exit 1; }
-for mode in ordinary sanitized; do
-    options=()
-    if [[ "$mode" == sanitized ]]; then options=(--sanitize); fi
-    compiler="$work_root/$mode"
-    Range/Compiler/Tools/build-range "$compiler" ${options[@]+"${options[@]}"}
-    python3 - "$compiler" "$work_root" <<'PY'
+compiler="$work_root/range"
+Range/Compiler/Tools/build-range "$compiler"
+python3 - "$compiler" "$work_root" <<'PY'
 from pathlib import Path
 import re, subprocess, sys
 
@@ -36,12 +34,11 @@ for part in Path('Testing/Compiler/Graph/Macros.txt').read_text().split('\n\n'):
     checked += 1
 assert checked > 50, checked
 PY
-    "$compiler" --quiet --object -o "$work_root/$mode-reflection.o" \
-        Range/Language/{Functions,Grammar,Macros,Types} Testing/Compiler/Native/Reflection.range
-    for option in --validate-macros --check-return; do
-        status=0
-        "$compiler" "$option" Range/Language/Macros Range/Language/Types > "$work_root/out" 2> "$work_root/error" || status=$?
-        [[ "$status" == 64 ]] || fail "$mode removed specialized checker still accepted"
-    done
-    echo "compiler validation: $mode programs=pass Range-integer-rules=pass specialized-entry-removed=pass"
+"$compiler" --quiet --object -o "$work_root/reflection.o" \
+    Range/Language/{Functions,Grammar,Macros,Types} Testing/Compiler/Native/Reflection.range
+for option in --validate-macros --check-return --emit-graph --tree --match-literal --run; do
+    status=0
+    "$compiler" "$option" Range/Language/Macros Range/Language/Types > "$work_root/out" 2> "$work_root/error" || status=$?
+    [[ "$status" == 64 ]] || fail "a removed specialized checker still accepted"
 done
+echo "compiler validation: programs=pass Range-integer-rules=pass specialized-entry-removed=pass"

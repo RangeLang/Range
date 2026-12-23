@@ -48,7 +48,7 @@ before that date is in git history.
   state: the nearest works first, so `@cyclic(period: 360) @doubled` is cyclic
   of doubled.
 - A person has a friend by a normal `binding` (George, 2026-12-23), no type of
-  its own for it. Not built; it waits until C's typing and code are gone:
+  its own for it. Not built:
 
       construct Person { state name: String;  binding friend: Person? }
 
@@ -69,7 +69,7 @@ before that date is in git history.
   and printing must not go round for ever between two who are each other's
   friend. A list of friends is left for later.
 - What an enum says of a case: `way.name` and `way.value`, for
-  `enum Way { case west = "w", … }`, in place of the `value()` that C makes.
+  `enum Way { case west = "w", … }`, in place of the `value()` that the compiler makes.
   Proposed by Claude. The list of the cases is decided, below.
 - Modules and projects. Decided by George (2026-12-23), being built: that a
   module is the folder where `@project` stands and all below it is there. Plain
@@ -91,7 +91,7 @@ before that date is in git history.
   is written without its name. What a module shows of itself is a macro, later;
   modules of others come last. Today the imports are lines in it, and
   `build-range-app` holds name and icon. For it a macro takes a list of types,
-  and an input with a default, which C refuses. Proposed by Claude: beside the
+  and an input with a default, which is refused. Proposed by Claude: beside the
   project only a folder of the module's name is looked into; an import counts
   for all below the place where it is written, the project's for the module and
   a file's for the file; today a file's counts for the whole program.
@@ -119,8 +119,6 @@ Decided by George on 2026-12-23, being built:
   compiler, which would say whether that is right, was not at hand.
 - `@…` in a call's error tells a program's own macro from a namesake by counting
   spellings (`ErrorCalls.range`), not by the one that is meant.
-- C's typing, code and evaluation go, now that Range makes every program's
-  machine code itself.
 - A macro makes code of code. It picks members, and puts them where they
   belong: a list of them where one value stands, each on its own among the
   inputs of a call. `#graph { … }` is a value, so that a list of such does too:
@@ -153,7 +151,7 @@ Wrong results or silence:
 - A tree that is deep along a branch other than its last (300,000 forks to
   the left) is still released by one call per link, and ends the program
   with no message. A chain through the last member is released in a loop.
-- In a program linked with C (`--object`, as range itself is), a function
+- In a program linked with C (`--object`), a function
   outside a type that is named as one of the C library's, such as `close`, is
   run in its place by all that C, and nothing is said.
 - A compiled program whose calls go too deep ends with signal 11 and no
@@ -164,14 +162,6 @@ Wrong results or silence:
   go until the evaluation ends; not checked.
   `function f { state xs: Array<Int>();  state i: 0;  i < 5 { xs.append(i);  i: i + 0 };  return xs }`
   `@main { return f().count }`
-- An optional that is known to be there, asked once more:
-
-      let b: { a = .absent -> 1;  a = .present(let c) & c > 3 -> 3;  4 }
-      a = .absent -> return 1;  a = .present(let c) & c > 3 -> return 3
-
-  The block runs. The two lines are refused: "'.present' matches an enum
-  case, but the subject is Int". Proposed: a test that is always true is
-  allowed in both, so that a line added above breaks none below.
 - Every trap message is stored whole, with its source's full path: 17,109 of
   them are 1.9 MB of `range`, made of only 46 paths and 89 sentences. Stored
   once each they would take about 0.2 MB.
@@ -180,9 +170,6 @@ Refused, and should work:
 - `{ Way.right }` given where `() -> Way` is asked for: it is read as a block
   with a value, not as a closure. It belongs to how a closure with no
   parameters is written.
-- `let b: { a = .absent -> 1;  a + 1 }` of an `Int?`: a block that gives a
-  value knows what lines know, and `--now` gives a + 1. A build refuses it,
-  because C does: "'+' is not declared on Optional".
 - `state depth: deep`, "Not `let`", in Uses.range can be a
   `let` once the kept copy of range is newer than KeptMembers.range.
 - A function for one type a generic is given, `extension File<Folder> { … }`:
@@ -208,26 +195,13 @@ Refused, and should work:
   (resolution) still walk the enclosing scopes each in its own way, with
   their own words for undeclared and ambiguous. "Which argument fills which
   parameter" (`callInputs`) is worked out again at 11 places.
-- The app's code was 72 MB and is 8 MB (2026-12-21): a copy, a retain and a
-  zeroing were each written out in full where they stood, as long as the
-  value, and a `@view` value is 2.3 KB. A value of 128 bytes or more is now
-  copied and zeroed by a loop, a retain reaching more than two blocks is a
-  subroutine per type as release is, and a call on a macro's values is one
-  call to a subroutine per set of functions (`nativeFaceCall` in codegen.c).
-  Still as before: the copy loop moves one word a turn where the code written
-  out moved two instructions a word, unmeasured at run time; a member read on
-  a macro's values (`fruit.name`) is still a switch that copies the value in
-  each arm; `fit`, `place` and `resolve` in View/Layout.range are compiled 2
-  to 4 times, once per set of defaults a call replaces (30 to 95 KB each);
-  `append` is compiled in line at 1,218 places, 1.6 KB on average.
 - A value that holds a binding, `let s: Stepper(quantity: $a.count)`, reads
   and writes `a` wherever it is used, so a call on `a` that is given `s`
   while it changes `a` is not refused.
 - GPU code calls a function through its type's name, `Folder.home()`, only
   when the type holds nothing, as Math does.
 - A Float that is not a number still comes in through a list C writes into, `memcpy(to: floats, …)`, and out of GPU code.
-- `T: @boolean` cannot use `&`, `|`, `!`.
-- `Tagged<on: Bool.false>` is not `Tagged<on: false>`; `Int<signed: Bool.true>`.
+- `Int<signed: Bool.true>` is not `Int<signed: true>`; `Tagged<on: Bool.false>` is `Tagged<on: false>`.
 - A method written in Range on Float cannot read its receiver.
 - An enum method cannot give its receiver as a value.
 - A constraint of declared types does not share their generic functions
@@ -272,9 +246,6 @@ Macros:
 - `#Function.output` is absent for a function with a body.
 
 Lifetimes of values holding bindings:
-- Range asks each call what it is given, and C's typing only the types: it
-  still refuses what is right, `lend(into: $kept, n: $count)` with two states
-  of one block, or a derived that only reads through a `$`.
 - `--now` does not run a function that puts a `$` of its receiver's own state
   into a place it is given.
 - `state stepper: Stepper(quantity: $count)` beside `state count` is
@@ -284,9 +255,6 @@ Lifetimes of values holding bindings:
   is told by the first field: `shop.cart.name: "b"` has shop work out again
   what reads `cart.count`. A type that an `@extern` or the GPU reads keeps
   none.
-- C puts a derived in place wherever another reads it, so a chain doubles with
-  each link and C refuses one of twelve, `derived b: a + a` and so on
-  ("a function whose code reaches a trap or its data"). The steps call it.
 - Arrays, run-time strings and recursive enum fields are reference-counted.
 
 Integer bit functions:
@@ -299,36 +267,25 @@ Test failing in check-compiler-native, which stops at the first:
 Grammar/Macro.range declares `@builtin let target`. One of the two is out
 of date; which is George's to say.
 
-## C that Range should say
+## What the compiler still holds
 
-- Names written in C: `many`, `environment`, `specializes`, `bits`,
-  `signed`, `lower`, `upper`, `arguments`; `@narrows`.
+- Names of the language as texts: `bits`, `signed`, `lower`, `upper`, in the
+  sizes of numbers and in `a..<b`. The macros it asks for are LanguageMacro.range,
+  what it does itself is Primitive.range.
 - Types known by their names: none. `check-compiler-run` holds it to that with a
   language whose types have other names. Messages still say `Int<bits: 64,
   signed: true>` (Run.range) and "GPU code holds Bool" (Metal.range).
-- `@literal` rules and literal words are registered by C; the condition
-  type is found through `true`.
-- Floats are read and written through strtof, strtod and snprintf.
-- List literals: inference and insertion calls.
-- setjmp and longjmp in the resolver and typer.
-- `@many` storage grows by doubling from four; which derived results are
-  kept; Array's `drop` reallocates twice per `remove`.
-- The `ReturnCase` path in typing.c is dead.
+- Floats are read and written through strtod and snprintf of the system.
+- Two files of C are left, each built by clang: Server/Native/SecureListener.c,
+  which speaks TLS for the server through the system's Network framework, and
+  App/Live/Module.c, which hosts the app and takes in its new code (live reload).
 
 ## The compiler in Range
 
-- Decided (George, 2026-12-21): the Range half's understanding of the program
-  is the real one; C's is the duplicate to retire. A language change is made
-  in Range first; unifying rules inside the C compiler is worth doing only
-  where it shortens what has to be ported.
-- Decided (George, 2026-12-22): Range goes the whole way itself, from the
-  graph to what names refer to, to steps, to a run (`--now`), and later to
-  machine instructions, with macros run by the same runner. C stays as it is
-  and is what Range's results are compared with, until Range's own way covers
-  the language; then C goes in a few large cuts.
-- Range's own machine code (`Range/Compiler/Machine`) makes every program
-  the checks run, the app and `range` itself. C's is made only where a check
-  asks for it with `--by-c`, to compare, until it goes.
+- Range goes the whole way itself: from the graph to what names refer to, to
+  steps, to a run (`--now`) and to machine instructions, with macros run by the
+  same runner. No C is left in it. The last `range` with C in it is that of the
+  commit before the one that took it out.
 - What Range's machine code does not make yet, and says so at its place: a
   function of more than 1 MB of machine code, which one that copies a value of
   64 KB a few times is, since each word of it is copied by itself; a
@@ -336,19 +293,14 @@ of date; which is George's to say.
   more than 16 bytes that C gives back; a ninth input, or a list of texts, given
   to C; words as literals other than `true` and `false`. As a macro runs,
   `m.value = .present(1)` is not asked yet.
-- A linked program has no names of its functions and no unwind tables, by C's
-  code or by Range's, so `sample` and a crash report show numbers. An object
+- A linked program has no names of its functions and no unwind tables, so `sample` and a crash report show numbers. An object
   made by Range names each function.
 - Decided: a name is its spelling, where it is written and what holds it
   there. One graph says so (`Graph.range`), kept for the whole compile;
   there is no second one. In `macro m: Construct`, `#Construct` refers to
   the enclosing macro's target; each application supplies the declaration
   it stands for.
-- `Outline.range` and `Materialize.range` read files and macro-built text,
-  write the arena nodes and say every refusal. C lowers loops, checks
-  bindings and builds fixed enum values.
-- C still resolves for compilation. Let `Means.range` take over, asking the
-  graph every compile now keeps. `Follow.range` follows what stands before
+- `Means.range` says what each name means, asked of the graph. `Follow.range` follows what stands before
   a dot. Names that still wait: what a macro gives only
   when its body is run, `Vector(x: 1)`, and labels of an extern's slots.
   `arguments` in an `@app` means the function it hides for the same reason.
@@ -371,39 +323,18 @@ of date; which is George's to say.
   where a value holds the binding: `Stepper(quantity: $a.count)` given to
   `a.grow`; a compiled program goes on, and the runner stops where it is read.
 - `value()` of an enum whose cases have fixed values, `case north: "N"`, is
-  written by C and declared nowhere; the steps write it again. The graph says
+  declared nowhere; the steps write it. The graph says
   what it gives (`fixedEnum`, `fixed`), and `--means` that `value` waits, for
   there is no line it could mean.
-- What macros give lands in the graph, and the runner runs their bodies
-  (`landMacros`). A compile takes it from there, says what `Errors.range` finds
-  wrong with the program, and has C type only one where nothing is. C runs no
-  macro, but still types the bodies of macros, which says why one does not
-  run. Next: Range says what is wrong with a body, and C's typing of bodies
-  goes (macros.c, shapes.c, and `validateTargetReferences` in resolution.c).
-- evaluator.c is left only to work out what is known before a program runs, so
-  that `let a: 2 + 3` is a 5 in it. `--as-written` compiles without it, but
-  for generic values, cases and the names of an enum (`nativeLeaf`).
-- `Crate(of: a.part)`, where a is a `T: Cat | Bird` and the part of a Cat is an
-  Int and that of a Bird a String, runs with `--now`; a compile refuses it, for
-  C has no way to write the T of that Crate. Nor does a compile know
-  `Crate(of: v)` for an `Int<bits: n>` or a `Vec<n: n>` of the function around
-  it, written with its T or not (Materialize.range, `found`), nor `made(of: 4)`
-  where a `Crate<Int?>` is asked for and `function made<T> { let of: T; … }`, also
-  written `made<Int?>(of: 4)`.
-- `Crate(of: 5)` in the lines of Crate<T> itself is refused by a compile, for that
-  Crate is the one it stands in and 5 is no T; `--now` runs it as a Crate<Int>.
-- `Errors.range` says what is wrong with a program, asked of the graph before
-  it runs (`--now`, `--means`), in C's words. Of the programs a compile
-  refuses, `check-compiler-errors` counts how many Range does. Two types that differ
-  only between `< >`, as in `Int<bits: 8> + Int`, are not compared yet, nor is
-  what `@main` returns (`fitsIn`, `wanted`). Beside C it does not see that
-  `Int` and `Int<bits: 64>` in two functions of one name are the same. C says nothing of a slot and a line of one name,
-  `function f { let a: Int;  let a: 3 }`, and says of `let k: k` that k
-  needs an initial value. `size = .present(let x)`, `!=` and `!(…)` tell Range
-  that size is there, and not C.
+- `Crate(of: v)` for an `Int<bits: n>` or a `Vec<n: n>` of the function around
+  it is not found: "'wide' requires generic n".
+- `Crate(of: 5)` in the lines of Crate<T> itself is refused: that Crate is the
+  one it stands in, and 5 is no T.
+- Nothing is said of a slot and a line of one name, `function f { let a: Int;  let a: 3 }`.
+- What Range's errors do not see yet: `#Parameter.type = .absent` asked twice;
+  an application inside a `#graph` that fits two macros; `weight { mass() }`
+  where one of two macros of a name gives `mass`.
 - A `)` in a comment inside `\( )` closes the interpolation.
-- Sources containing NUL are read from C a byte at a time; `nextafter` can
-  go. The reserved spellings are rebuilt for each macro text.
 
 ## Tests
 
@@ -418,9 +349,7 @@ Still in shell, in this order:
 - The parser, the listings and the language server, as tests that call the
   compiler's own functions. For that a test has to reach them: Range/Compiler
   is no library to import.
-- With C go check-compiler-graph, -validation and -diagnostics as far as they
-  compare with it, check-compiler-machine and the C programs in
-  Testing/Compiler. What starts a process stays in shell: that range builds
+- What starts a process stays in shell: that range builds
   itself, the package, `range test` itself.
 - A test cannot ask the system yet, for a file or the time: it says so and
   counts as not run. Made by Range's own machine code it could.
@@ -494,7 +423,7 @@ Still in shell, in this order:
 ## Tooling, site and release
 
 - `generate-code-roles.ts --view-only` asks for `--tree --names-all`.
-  The compiler has no `--names-all`; the site keeps its previous graph.
+  The compiler has neither, only `--outline`; the site keeps its previous graph.
 - `range highlight` gives a `///` comment no role, and names inside a
   string's `\( )` none either.
 - `range highlight` reads the language and the project a file is part of: 39
@@ -503,8 +432,7 @@ Still in shell, in this order:
   the next.
 - `range lsp` answers colours, declarations, what a name is and what can be
   written at a place, and says what is wrong with the
-  file being written, as far as Range's own errors know it: not what only C
-  refuses, and not what a change does wrong to another open file. A folder that
+  file being written, but not what a change does wrong to another open file. A folder that
   an `import` brought stays until another file is written in. After a change
   it lands what the macros of the whole program give anew; only what their
   bodies came to is kept (Bodies.range). It offers no keywords, and

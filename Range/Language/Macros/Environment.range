@@ -4,7 +4,7 @@
 // provides it to what lies below; `@environment spacing: Spacing` reads the
 // nearest provider's, holding Spacing() until given. As a type,
 // @environment holds any of them: `Array<@environment>`, narrowed back with
-// `value = Spacing`. C still marks constructs, providers and readers.
+// `value = Spacing`. The compiler marks constructs, providers and readers.
 @builtin
 macro environment: Construct {
     for member in #Construct.members {

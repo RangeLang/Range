@@ -457,23 +457,6 @@ extension Graph {
         return index.spellings.read(at: plain(spelled: spelled))
     }
 
-    // The same in C's tree, where the language's keep their names, some of
-    // which C knows by itself.
-    function calledInC {
-        let spelled: Int
-        !isOwn(spelled: spelled) -> return index.spellings.read(at: spelled)
-        return calledBy(spelled: spelled, marked: owns.read(at: -2 - ownAt.read(at: spelled)).unit != 0)
-    }
-
-    // The same of a declaration, `Vector<dimensions: 3>`.
-    function nameInC {
-        let thing: Int
-        let given: gives.read(at: thing)
-        !isOwn(spelled: given) -> return nameOf(thing: thing)
-        for one in fillings { one.thing = thing -> return calledInC(spelled: given) + valuesWritten(of: one) }
-        return calledInC(spelled: given)
-    }
-
     // Whether `declaration` applies the macro that gives `giving`.
     function applies {
         let declaration: Int

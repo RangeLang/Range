@@ -1,7 +1,7 @@
 // initial is the declaration's initializer evaluated at macro time, so its
 // type is known only then, from the value it holds. value is what the state
 // holds while the program runs, for a #graph block to read. Both are @builtin
-// members without a type; C warns that it provides them.
+// members without a type, which the compiler provides.
 @member
 construct State {
     let name: String

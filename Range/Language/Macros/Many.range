@@ -1,6 +1,6 @@
 // Layout primitive: the annotated state holds a variable number of element
 // slots, stored out of line. It targets State because its slots change; @many
-// on a let is rejected. Its declared type supplies the element type; C uses
+// on a let is rejected. Its declared type supplies the element type; the compiler uses
 // only that type's layout, never its name. Macros such as @collection apply
 // @many; user declarations do not.
 @builtin
@@ -17,7 +17,7 @@ macro many: State
 macro filled: State
 
 // @many has no operations of its own. The construct that owns the member
-// declares the slot primitives as builtin functions, and C implements them on
+// declares the slot primitives as builtin functions, and the compiler does them on
 // that construct's single @many member:
 //
 //   @builtin resize { let to: Int }             make exactly n slots available
@@ -34,13 +34,9 @@ macro filled: State
 // declares those as ordinary members, and says with @filled which one is the
 // count. The member is not a standalone value.
 //
-// When the element type is a macro type, as in Array<@fruit>, C partitions
-// the slots by type: one block per type applying the macro, holding its
-// values in their order among the elements, and one order list of (type,
-// index) per slot. The primitives behave the same; reading a slot is O(1),
-// and writing another type into one is O(n), so Array's drop, a write per
-// later slot, is O(n²) when the types differ. Each type's block grows by
-// doubling, a policy C holds.
+// When the element type is a macro type, as in Array<@fruit>, a slot holds
+// which type its value is of, and that value: reading one and writing one is
+// O(1), whatever the types.
 //
 // Open: layout computation for Element;
 // the allocator behind resize.

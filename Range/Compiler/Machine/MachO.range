@@ -1,12 +1,11 @@
-// The Mach-O writer: lays out the machine code C generated as a signed ARM64
-// executable, or as a relocatable object for the linker, and writes the
-// file. C generates the code (Compiler/C/codegen.c) and hands it over
-// one piece at a time; everything from there to the file is here.
+// The Mach-O writer: lays out the machine code that was made (Maker.range) as
+// a signed ARM64 executable, or as a relocatable object for the linker, and
+// writes the file.
 //
 // Range has no hexadecimal literals yet, so numbers from the Mach-O format
 // are written in decimal with their usual hexadecimal beside them.
 
-// The machine, read from C.
+// The code of a program, and what it uses of the libraries.
 construct Machine {
     let code: Array<Byte>
     let useAt: Array<Int>
@@ -35,28 +34,6 @@ construct Machine {
         index < found.count & found.read(at: index) != library { index: index + 1 }
         return 2 + index
     }
-}
-
-function readMachine {
-    state code: Array<Byte>()
-    for at in 0..<machineSize() { code.append(Byte(machineByte(at: at))) }
-    state useAt: Array<Int>()
-    state useSymbol: Array<Int>()
-    for index in 0..<machineUseCount() {
-        useAt.append(machineUseAt(index: index))
-        useSymbol.append(machineUseSymbol(index: index))
-    }
-    state symbols: Array<String>()
-    state libraries: Array<String>()
-    for index in 0..<machineSymbolCount() {
-        symbols.append(machineSymbol(index: index))
-        let library: {
-            machineHasLibrary(index: index) = 0 -> ""
-            machineLibrary(index: index)
-        }
-        libraries.append(library)
-    }
-    return Machine(code: code, useAt: useAt, useSymbol: useSymbol, symbols: symbols, libraries: libraries)
 }
 
 // The file's bytes as they are laid out. Numbers are little-endian, except
@@ -393,22 +370,22 @@ function identifierOf {
 // beside its place, moved there once it is whole (Files/Mac/FileSystem.range),
 // not the old one rewritten: the kernel keeps an executed file's signature and
 // kills a program whose pages no longer match it. Gives 0, or 1 when it cannot
-// be written; C is told why.
+// be written, and says why.
 function writeFile {
     let image: Image
     let path: String
     let executable: Bool
     let written: FileSystem.write(text: byteStorage(bytes: image.bytes, length: image.bytes.count), at: path, runs: executable)
-    written = .failed(let problem) -> { machineUnwritten(why: problem.message());  return 1 }
+    written = .failed(let problem) -> { reportError(message: "cannot write \(path): \(problem.message())");  return 1 }
     return 0
 }
 
-// Lays out, binds, signs and writes the executable machinePath() names.
+// Lays out, binds, signs and writes the executable at `path`.
 // `entry` is the entry function's offset in the code.
 function writeExecutable {
     let entry: Int
-    let machine: readMachine()
-    let path: machinePath()
+    let machine: Machine
+    let path: String
     let layout: Layout(machine: machine)
     let count: machine.symbols.count
     // A first pass sizes the load commands; the code starts after them.
@@ -515,21 +492,11 @@ function writeExecutable {
     return writeFile(image: image, path: path, executable: true)
 }
 
-// Writes a relocatable object to machinePath(). One section, __TEXT,__text,
+// Writes a relocatable object to `path`. One section, __TEXT,__text,
 // holds the code and its read-only data as one piece: what it reaches inside
 // itself is pc-relative and needs no fixing. Each import is two relocations
 // on its adrp/ldr pair, for the slot the linker makes; each export and import
 // is a symbol. The linker lays out, binds and signs the program.
-function writeObject {
-    state exports: Array<String>()
-    state offsets: Array<Int>()
-    for index in 0..<machineExportCount() {
-        exports.append(machineExportSymbol(index: index))
-        offsets.append(machineExportOffset(index: index))
-    }
-    return writeObjectFile(machine: readMachine(), path: machinePath(), exports: exports, offsets: offsets)
-}
-
 function writeObjectFile {
     let machine: Machine
     let path: String

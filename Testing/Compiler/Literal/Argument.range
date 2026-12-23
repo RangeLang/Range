@@ -1,2 +1,0 @@
-@literal(pattern: 64)
-macro invalid: Construct {}

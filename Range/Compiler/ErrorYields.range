@@ -58,7 +58,7 @@ extension Errors {
         lacks(type: one) | lacks(type: other) -> return true
         isLiteralType(declaration: one) & isLiteralType(declaration: other) -> return false
         // Of two macros that both apply neither is chosen, and one like
-        // @default, which C runs, is no type.
+        // @default, which the language does, is no type.
         state shared: -1
         state at: held(holder: one, fact: .applies)
         at >= 0 {

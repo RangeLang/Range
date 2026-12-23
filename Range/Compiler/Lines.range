@@ -13,7 +13,7 @@ extension Plan {
         return open.read(at: 0) = line
     }
 
-    // Fills it with what the function `arguments` gives, as C does.
+    // Fills it with what the function `arguments` gives.
     function started {
         let line: Int
         let place: Int

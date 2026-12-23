@@ -1,5 +1,5 @@
 // What the program was started with: the words of its command line, the
-// program's own name first. C reads them from the system; they have no
+// program's own name first. They are asked of the system, and have no
 // value at macro time.
 @builtin
 function argumentCount { return Int }

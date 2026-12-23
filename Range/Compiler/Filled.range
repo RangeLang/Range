@@ -419,8 +419,8 @@ extension Graph {
     // The type written at `type` with all that stands between its < >, said
     // or not: `Array<Element: String>`. One that holds only what its
     // declaration says without, `Int<bits: 64, signed: true>`, is the one its
-    // name alone names, `Int`; within another it is written in full, as C
-    // does. `exact` puts the number of a declaration for its name, so that two
+    // name alone names, `Int`; within another it is written in
+    // full. `exact` puts the number of a declaration for its name, so that two
     // are one type when they are written alike. "" is not known.
     function described {
         let type: Int

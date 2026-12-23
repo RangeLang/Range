@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The literal bootstrap recognizes source text; it does not convert numbers.
+# What a literal is: the patterns that read them, words as cases, and lists.
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -7,152 +7,86 @@ cd "$REPO_ROOT"
 work_root="$(mktemp -d "${TMPDIR:-/tmp}/range-compiler-literal.XXXXXX")"
 trap 'rm -rf "$work_root"' EXIT
 fail() { echo "compiler literal: $*" >&2; exit 1; }
-core=Range/Language/Macros/Literal.range
 fixtures=Testing/Compiler/Literal
-for mode in ordinary sanitized; do
-    compiler="$work_root/$mode"
-    matches=0
-    rejections=0
-    options=()
-    if [[ "$mode" == sanitized ]]; then options=(--sanitize); fi
-    Range/Compiler/Tools/build-range "$compiler" ${options[@]+"${options[@]}"} --half "$work_root/half.o"
-    native_options=()
-    if [[ "$mode" == sanitized ]]; then native_options=(-fsanitize=address,undefined -fno-omit-frame-pointer -g); fi
-    Testing/Tools/build-compiler-test "$work_root/half.o" Testing/Compiler/Literal/Defaults.c "$work_root/$mode-defaults" \
-        ${native_options[@]+"${native_options[@]}"}
-    "$work_root/$mode-defaults"
-    check() {
-        local result
-        result="$("$compiler" --match-literal "$1" "$2" "$core" "$fixtures/Rules.range")"
-        [[ "$result" == "match=$3" ]] || fail "$mode $1 returned $result"
-        matches=$((matches + 1))
-    }
-    check decimal 64 true
-    check decimal 00064 true
-    check decimal 999999999999999999999999999999999999999999999 true
-    check decimal 64abc false
-    check decimal abc64 false
-    check decimal -64 false
-    check decimal --outline false
-    check decimal '' false
-    check decimal $'64\n' false
-    check hexadecimal 0xFf true
-    check hexadecimal 0X00 true
-    check hexadecimal 0x false
-    check choice yes true
-    check choice no true
-    check choice yesno false
-    check emptyAllowed '' true
-    for fixture in Invalid Argument Target; do
-        case "$fixture" in
-            Invalid) expected='invalid literal regex' ;;
-            Argument) expected='literal pattern requires a non-interpolated string' ;;
-            Target) expected="@literal on a construct needs a pattern block; a regex targets a macro" ;;
-        esac
-        status=0
-        "$compiler" --match-literal invalid 64 "$core" "$fixtures/$fixture.range" > "$work_root/out" 2> "$work_root/error" || status=$?
-        [[ "$status" == 65 ]] || fail "$mode $fixture exited $status"
-        grep -Fq "$expected" "$work_root/error" || fail "$mode $fixture wrong error"
-        grep -Eq ':[0-9]+:[0-9]+:' "$work_root/error" || fail "$mode $fixture lacks location"
-        rejections=$((rejections + 1))
-    done
-    status=0
-    "$compiler" "$core" "$fixtures/Invalid.range" > "$work_root/out" 2> "$work_root/error" || status=$?
-    [[ "$status" == 65 && ! -s "$work_root/out" ]] || fail "$mode invalid regex compilation claimed success"
-    grep -Fq 'invalid literal regex' "$work_root/error" || fail "$mode compilation skipped literal validation"
-    rejections=$((rejections + 1))
-    # A literal rule's argument is typed as any application's: labeled as
-    # the parameter is.
-    status=0
-    "$compiler" Range/Language/{Functions,Grammar,Macros,Types} "$fixtures/Label.range" > "$work_root/out" 2> "$work_root/error" || status=$?
-    [[ "$status" == 65 && ! -s "$work_root/out" ]] || fail "$mode unlabeled literal rule compiled"
-    grep -Fq "Label.range:1:10: error[type]: argument 1 of '@literal' requires label 'pattern'" "$work_root/error" \
-        || fail "$mode literal rule label was not checked"
-    rejections=$((rejections + 1))
-    status=0
-    "$compiler" --match-literal decimal 64 "$fixtures/Rules.range" > "$work_root/out" 2> "$work_root/error" || status=$?
-    [[ "$status" == 65 ]] || fail "$mode missing builtin was accepted"
-    grep -Fq "unresolved graph macro 'literal'" "$work_root/error" || fail "$mode missing builtin wrong error"
-    rejections=$((rejections + 1))
-    status=0
-    "$compiler" --match-literal unregistered 64 "$core" "$fixtures/Rules.range" > "$work_root/out" 2> "$work_root/error" || status=$?
-    [[ "$status" == 65 ]] || fail "$mode missing rule was accepted"
-    grep -Fq "has no literal rule" "$work_root/error" || fail "$mode missing rule wrong error"
-    rejections=$((rejections + 1))
-    # A second enum with word literals, in a language of its own: the rule is
-    # general, and C knows no enum by name.
-    language="$work_root/$mode-language"
-    mkdir -p "$language"
-    language="$(cd "$language" && pwd -P)"
-    cp -R Range/Language/{Functions,Grammar,Macros,Types} "$language/"
-    cp "$fixtures/PowerLanguage.range" "$language/Macros/Power.range"
-    Range/Compiler/Tools/build-range "$work_root/$mode-power" ${options[@]+"${options[@]}"} --language "$language"
-    power_core=("$language/Functions" "$language/Grammar" "$language/Macros" "$language/Types")
-    # By C: what makes a program from its steps has no word literals but true
-    # and false yet (TODO.md).
-    "$work_root/$mode-power" --by-c -o "$work_root/$mode-power-program" "${power_core[@]}" "$fixtures/Power.range" \
-        > "$work_root/out" 2> "$work_root/error" || fail "$mode a second word literal did not compile: $(grep -v 'warning\[' "$work_root/error")"
-    if [[ "$(uname -sm)" == "Darwin arm64" ]]; then
-        status=0
-        "$work_root/$mode-power-program" || status=$?
-        [[ "$status" == 42 ]] || fail "$mode a second word literal exited $status"
-    fi
-    printf 'function f { return idle }\n@main { return 0 }\n' > "$work_root/idle.range"
-    status=0
-    "$work_root/$mode-power" -o "$work_root/$mode-idle" "${power_core[@]}" "$work_root/idle.range" > "$work_root/out" 2> "$work_root/error" || status=$?
-    [[ "$status" == 65 ]] || fail "$mode a word naming no case compiled"
-    grep -Fq "error[type]: Power has no case 'idle'" "$work_root/error" || fail "$mode a word naming no case: $(grep 'error\[' "$work_root/error")"
-    rejections=$((rejections + 1))
-    # Keep Array available for reflection. Only the designation moves;
-    # neither the compiler nor the collection implementation is rebuilt.
-    lists="$work_root/$mode-lists.range"
-    cat > "$lists" <<'RANGE'
+rejections=0
+Range/Compiler/Tools/build-range "$work_root/range"
+"$work_root/range" --now Range/Language/{Functions,Grammar,Macros,Types} "$fixtures/Patterns.range" Range/Compiler/Pattern.range > "$work_root/out" 2>&1 \
+    || fail "patterns: $(cat "$work_root/out")"
+# A second enum with word literals, in a language of its own: the rule is
+# general, and the compiler knows no enum by name.
+language="$work_root/language"
+mkdir -p "$language"
+language="$(cd "$language" && pwd -P)"
+cp -R Range/Language/{Functions,Grammar,Macros,Types} "$language/"
+cp "$fixtures/PowerLanguage.range" "$language/Macros/Power.range"
+Range/Compiler/Tools/build-range "$work_root/power" --language "$language"
+power_core=("$language/Functions" "$language/Grammar" "$language/Macros" "$language/Types")
+# Waiting (TODO.md): a program has no word literals yet but true and false, and
+# says so.
+status=0; power=pass
+"$work_root/power" -o "$work_root/power-program" "${power_core[@]}" "$fixtures/Power.range" \
+    > "$work_root/out" 2> "$work_root/error" || status=$?
+if [[ "$status" == 70 ]] && grep -Fq "not compiled yet: 'on', whose meaning is not found" "$work_root/error"; then power=waiting
+else
+    [[ "$status" == 0 ]] || fail "a second word literal did not compile: $(cat "$work_root/error")"
+    "$work_root/power-program" || status=$?
+    [[ "$status" == 42 ]] || fail "a second word literal exited $status"
+fi
+printf 'function f { return idle }\n@main { return 0 }\n' > "$work_root/idle.range"
+status=0
+"$work_root/power" -o "$work_root/idle" "${power_core[@]}" "$work_root/idle.range" > "$work_root/out" 2> "$work_root/error" || status=$?
+[[ "$status" == 65 ]] || fail "a word naming no case compiled"
+grep -Fq "error[type]: Power has no case 'idle'" "$work_root/error" || fail "a word naming no case: $(grep 'error\[' "$work_root/error")"
+rejections=$((rejections + 1))
+# Keep Array available for reflection. Only the designation moves;
+# neither the compiler nor the collection implementation is rebuilt.
+lists="$work_root/lists.range"
+cat > "$lists" <<'RANGE'
 @default
 @literal { "["; items.separated(by: ","); "]" }
 construct Bucket<T> {
-    state items: Array<T>()
-    @insertion function push { let item: T; items.append(item) }
+state items: Array<T>()
+@insertion function push { let item: T; items.append(item) }
 }
 @caseIterable enum Side { case left, right }
 function count { let values: Array<Int>; return values.count }
 function add { let a: Int; let b: Int; return a + b }
 @main {
-    let nested: [[add(a: 19, b: 21)]]
-    let first: nested.items.read(at: 0).items.read(at: 0)
-    Side.cases.items.count != 2 -> return 1
-    return first + count(values: [1, 2])
+let nested: [[add(a: 19, b: 21)]]
+let first: nested.items.read(at: 0).items.read(at: 0)
+Side.cases.items.count != 2 -> return 1
+return first + count(values: [1, 2])
 }
 RANGE
-    reject_list() {
-        status=0
-        "$work_root/$mode-power" --quiet -o "$work_root/list-program" "${power_core[@]}" "$lists" \
-            > "$work_root/out" 2> "$work_root/error" || status=$?
-        [[ "$status" == 65 ]] && grep -Fq "$1" "$work_root/error" || fail "$mode $1: $(cat "$work_root/error")"
-        rejections=$((rejections + 1))
-    }
-    reject_list 'exactly one @default bracket literal; found 2'
-    sed '/^@default$/d' Range/Language/Types/Array.range > "$language/Types/Array.range"
-    "$work_root/$mode-power" --quiet -o "$work_root/list-program" "${power_core[@]}" "$lists"
-    if [[ "$(uname -sm)" == "Darwin arm64" ]]; then
-        status=0
-        "$work_root/list-program" || status=$?
-        [[ "$status" == 42 ]] || fail "$mode alternate list collection exited $status"
-    fi
-    printf '%s\n' '@main { let list: [1]; return 0 }' > "$lists"
-    reject_list 'exactly one @default bracket literal; found 0'
-    for shape in 'Bad { let items: Array<Int> }' 'Bad<T> { let items: Array<T> }' 'Bad<T> { let items: Array<T>; @insertion function put { let value: String } }'; do
-        printf '%s\n' '@default @literal { "["; items.separated(by: ","); "]" }' "construct $shape" '@main { let list: [1]; return 0 }' > "$lists"
-        reject_list "@default bracket literal 'Bad' needs a repeated capture, one type parameter and one @insertion method taking that element type"
-    done
-    cp Range/Language/Types/Array.range "$language/Types/Array.range"
-    printf '%s\n' '@literal { "["; x; ","; x; "]" } construct Bad { let x: Int }' > "$lists"
-    reject_list "@literal captures 'x' twice"
-    printf '%s\n' '@literal { "["; missing; "]" } construct Bad {}' > "$lists"
-    reject_list "cannot capture 'missing'"
-    printf '%s\n' '@literal { "["; x; ":"; y; "]" } construct Bad { let x: Int; let y: Int }' > "$lists"
-    reject_list 'expected a quoted comma between captures'
-    printf '%s\n' '@literal { "["; x; ","; y; "]" } construct Pair { let x: Int; let y: Int }' \
-        'function read { let p: Pair; return p.x }' '@main { return read(p: [1]) }' > "$lists"
-    reject_list 'a Pair literal takes 2 values; found 1'
-    echo "compiler literal: $mode matches=$matches rejections=$rejections normal-resolution=pass word-enums=pass lists=pass"
+reject_list() {
+    status=0
+    "$work_root/power" --quiet -o "$work_root/list-program" "${power_core[@]}" "$lists" \
+        > "$work_root/out" 2> "$work_root/error" || status=$?
+    [[ "$status" == 65 ]] && grep -Fq "$1" "$work_root/error" || fail "$1: $(cat "$work_root/error")"
+    rejections=$((rejections + 1))
+}
+reject_list 'exactly one @default bracket literal; found 2'
+sed '/^@default$/d' Range/Language/Types/Array.range > "$language/Types/Array.range"
+"$work_root/power" --quiet -o "$work_root/list-program" "${power_core[@]}" "$lists"
+if [[ "$(uname -sm)" == "Darwin arm64" ]]; then
+    status=0
+    "$work_root/list-program" || status=$?
+    [[ "$status" == 42 ]] || fail "alternate list collection exited $status"
+fi
+printf '%s\n' '@main { let list: [1]; return 0 }' > "$lists"
+reject_list 'exactly one @default bracket literal; found 0'
+for shape in 'Bad { let items: Array<Int> }' 'Bad<T> { let items: Array<T> }' 'Bad<T> { let items: Array<T>; @insertion function put { let value: String } }'; do
+    printf '%s\n' '@default @literal { "["; items.separated(by: ","); "]" }' "construct $shape" '@main { let list: [1]; return 0 }' > "$lists"
+    reject_list "@default bracket literal 'Bad' needs a repeated capture, one type parameter and one @insertion method taking that element type"
 done
+cp Range/Language/Types/Array.range "$language/Types/Array.range"
+printf '%s\n' '@literal { "["; x; ","; x; "]" } construct Bad { let x: Int }' > "$lists"
+reject_list "@literal captures 'x' twice"
+printf '%s\n' '@literal { "["; missing; "]" } construct Bad {}' > "$lists"
+reject_list "cannot capture 'missing'"
+printf '%s\n' '@literal { "["; x; ":"; y; "]" } construct Bad { let x: Int; let y: Int }' > "$lists"
+reject_list 'expected a quoted comma between captures'
+printf '%s\n' '@literal { "["; x; ","; y; "]" } construct Pair { let x: Int; let y: Int }' \
+    'function read { let p: Pair; return p.x }' '@main { return read(p: [1]) }' > "$lists"
+reject_list 'a Pair literal takes 2 values; found 1'
+echo "compiler literal: patterns=pass rejections=$rejections word-enums=pass lists=pass second-word-literal=$power"

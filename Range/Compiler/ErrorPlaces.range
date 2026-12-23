@@ -5,8 +5,8 @@
 //     two(x: $n, y: $n)          'two' changes 'n', so it cannot be given '$n'
 //                                twice
 //
-// Which call touches what is asked of Uses.range. C does not know this rule,
-// so a compile asks it here as well, once what macros give has landed.
+// Which call touches what is asked of Uses.range, once what macros give has
+// landed.
 
 extension Errors {
     // Asks every call of the program, and gives how many errors it wrote.

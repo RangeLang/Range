@@ -552,15 +552,15 @@ extension Errors {
             let word: word(of: line)
             // `@environment spacing: Spacing` has no word before it.
             word = .let | word = .state | word = .binding | word = .colon & graph.gives.read(at: line) >= 0 -> {
-                !isHeldByC(line: line) & !graph.applies(declaration: line, macro_: .many) -> to.append(line)
+                !isHeld(line: line) & !graph.applies(declaration: line, macro_: .many) -> to.append(line)
             }
             line: next(of: line)
         }
     }
 
-    // Whether C holds what `line` names, as String's count, which a
-    // `@builtin #graph` gives: nobody is asked for it.
-    function isHeldByC {
+    // Whether the language holds what `line` names, as String's count, which
+    // a `@builtin #graph` gives: nobody is asked for it.
+    function isHeld {
         let line: Int
         graph.applies(declaration: line, macro_: .builtin) -> return true
         let landing: graph.landing(of: line)

@@ -146,7 +146,7 @@ extension Graph {
         return false
     }
 
-    // The answer to one that is a list: things, in the order C has them.
+    // The answer to one that is a list: things, in the order a macro has them.
     function answers {
         let question: Question
         let of: Int
@@ -222,7 +222,7 @@ extension Graph {
         binding to: Array<Int>
         let word: word(of: at)
         (word = .construct | word = .enum | word = .macro) & gives.read(at: at) >= 0 -> return
-        // Of `n > 3 -> return m`, C has the `m` first.
+        // Of `n > 3 -> return m`, the `m` is first.
         let outcome: { word = .arrow -> held(holder: at, fact: .outcome);  -1 }
         outcome >= 0 -> addRead(of: outcome, holder: at, to: $to)
         state inner: firsts.read(at: at)
@@ -263,8 +263,8 @@ extension Graph {
     }
 
     // The type written for a line: the `Spacing` of `let spacing: Spacing` and
-    // of `let spacing: Spacing(gap: 12)`, or -1. As C has it, any name written
-    // so is one.
+    // of `let spacing: Spacing(gap: 12)`, or -1. Any name written so
+    // is one.
     function typeOfLine {
         let line: Int
         let value: held(holder: line, fact: .value)

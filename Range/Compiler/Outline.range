@@ -131,7 +131,7 @@ function constraintMessage { return "a type parameter's constraint is made of ma
 
 function wordlessMessage { return "a declaration is led by its word, as in construct Point { }, enum Direction { } or function add { }" }
 
-function syntaxMessage { return "@syntax is deferred; structural syntax is defined in C" }
+function syntaxMessage { return "@syntax is deferred: how a program is written is the compiler's to say" }
 
 // Reads one source into the graph.
 construct Outliner {

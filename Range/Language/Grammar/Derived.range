@@ -1,7 +1,7 @@
-// value is C's: a macro reading `.value` gets the declaration's initializer
+// value is the compiler's: a macro reading `.value` gets the declaration's initializer
 // evaluated at macro time (a generic's `bits.value` is 64, not an
 // Expression), so its type is known only then, from the value it holds. It is
-// a @builtin member without a type; C warns that it provides it.
+// a @builtin member without a type.
 @member
 construct Derived {
     let name: String

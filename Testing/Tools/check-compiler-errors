@@ -1,22 +1,17 @@
 #!/usr/bin/env python3
-"""Checks who says what is wrong with a program: Range (Range/Compiler/
-Errors.range), or only C, because Range is silent.
+"""Checks what is said of a program that is wrong (Range/Compiler/Errors.range).
 
-    check-compiler-errors [compiler] [--list range|silent|waiting|alone|crash]
+    check-compiler-errors [compiler] [--list refused|silent|waiting|crash]
 
 The programs are those check-compiler-native expects to be refused, its
-`reject` lines, which hold the words. Each is compiled, which one of the two
-refuses, and given to --now, which Range alone has to refuse. The check fails
-when a run crashes or does not end, and when Range does not refuse a program
-that LEFT does not name: LEFT may only get shorter. Then --means reads
-programs that compile, the compiler, the app and the server among them, and
-must say nothing: what Range says ends a compile, so an error it is wrong
-about stops a right program.
+`reject` lines, which hold the words. Each is compiled and given to --now, and
+both have to refuse it. Then --means reads programs that compile, the
+compiler, the app and the server among them, and must say nothing: what is
+said ends a compile, so an error that is not one stops a right program.
 
-    range      Range says what is wrong
-    silent     Range runs it, though it is wrong
-    waiting    Range does not run something in it yet
-    alone      C alone refuses it, for a reason of its own (ALONE)
+    refused    it is said what is wrong
+    silent     --now runs it, though it is wrong
+    waiting    --now does not run something in it yet
 """
 import collections
 import ctypes
@@ -29,44 +24,6 @@ import sys
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
-
-# The programs that Range does not refuse yet, and should.
-LEFT = """
-""".split()
-
-# What C alone refuses, and why Range does not.
-there = "the test says that the value is there, so Range reads it as what it holds"
-machine = "a limit of C, and no rule of the language: "
-ALONE = {
-    "closure-recursion": "C puts a function that takes a closure in the place of each call, so none can reach itself; Range has no such limit",
-    # A binding may be kept where what it binds lasts as long. A call is asked
-    # of what it is given; C refuses the function, whoever calls it.
-    "binding-given-binding": "a call that gives 'form' and 'n' says which of the two ends first",
-    "binding-given-receiver": "a call says whether 'form' ends before the value it is called on",
-    "binding-written-through": "both states are of one block",
-    "case-values-macro-time": "what the 'value' of a member is, each member says as the macro runs; asked for '.present' it is asked as an optional",
-    "equality-negation-narrows-nothing": there,
-    "narrowing-negated": there,
-    "float-generic-argument": machine + "a float as a value generic is not implemented",
-    "float-generic-default": machine + "a float as a value generic is not implemented",
-    "float-generic-function": machine + "a float as a value generic is not implemented",
-    "fixed-values-one-type": machine + "a value of a macro type that a generic type applies is not implemented",
-    "macro-value-generic": machine + "a value of a macro type that a generic type applies is not implemented",
-    "macro-value-value-generic": machine + "a value of a macro type that a generic type applies is not implemented",
-    "macro-value-mutating": machine + "a call that changes a value of a macro type is not implemented",
-    "builtin-logical": machine + "C has no primitive for it",
-    "builtin-slots": machine + "C has no primitive for it",
-    "register-width": machine + "C has no primitive for it",
-    "provided-collection-text": machine + "C does not pass such a value to another language yet",
-    "provided-large": machine + "C does not pass such a value to another language yet",
-}
-
-# What C lets through and Range does not, and why. Of all else that compiles
-# nothing is said.
-KNOWN = {
-    # A function is no value; C only looks at f where something reads it.
-    "function one { return 1 }\n@main { let f: one;  return 0 }": ("2:16", "'one' is a function; call it"),
-}
 
 root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.chdir(root)
@@ -150,9 +107,8 @@ line = re.compile(r"^(?:compiler: )?(?:(error\[[\w-]+\]): )?(\S+\.range:\d+:\d+)
 
 
 def errors(text):
-    """Each error's place, category and words. C counts one it says again in
-    the same source, and Range says each."""
-    return [(found[2], found[1] or found[3] or "", re.sub(r" \(\d+ uses in this source\)$", "", found[4])) for found in line.finditer(text)]
+    """Each error's place, category and words."""
+    return [(found[2], found[1] or found[3] or "", found[4]) for found in line.finditer(text)]
 
 
 def ask(program):
@@ -162,16 +118,14 @@ def ask(program):
     if status in ("time", "memory") or status < 0:
         return name, "crash", "a compile: %s" % status
     if status != 65:
-        # These two are refused with sources a `reject` line does not name.
+        # It is refused with sources a `reject` line does not name.
         return name, "unused", ""
     first = (errors(text) or [("", "", "")])[0][2]
     status, text = run([compiler, "--now"] + sources)
     if status in ("time", "memory") or status < 0:
         return name, "crash", "--now: %s" % status
     if status == 65:
-        return name, "range", first
-    if name in ALONE:
-        return name, "alone", ALONE[name]
+        return name, "refused", first
     return name, "waiting" if "not run yet" in text else "silent", first
 
 
@@ -202,8 +156,7 @@ with ThreadPoolExecutor(workers) as pool:
     # The `on` that a generic function returns is a literal, and binds nothing.
     compile_["the words of @power"] = language + ["Testing/Compiler/Literal/%s.range" % part for part in ("PowerLanguage", "Power")]
     wrong += [said for said in pool.map(silent, compile_.items()) if said]
-# The text a macro builds is a source C does not know: what is wrong there
-# stands in the macro's file, once however often it is applied.
+# What is wrong in the text a macro builds stands in the macro's file, once however often it is applied.
 built = work.name + "/built.range"
 with open(built, "w") as program:
     program.write("""macro gives: Construct {
@@ -219,6 +172,27 @@ for mode in "--now", "--means", "--check-only":
     said = [error for error in errors(text) if "/built.range:" in error[0]]
     if status != 65 or [error[2] for error in said] != ["no macro '%s' in the loaded sources" % name for name in ("nothere", "neither")]:
         wrong.append("%s over a text with macros that are missing ended with %s:\n%s" % (mode, status, text[:1000]))
+# Two files. One that is not read whole may declare what the other names, so its
+# own error is all that is said; and a file of the language that is missing is
+# said by each name of it.
+folder = work.name + "/two"
+os.mkdir(folder)
+absent = "error[undeclared]", "no macro 'absent' in the loaded sources"
+undefined = "error[undeclared]", "no declaration for 'NotDefined' in the loaded sources"
+for first, second, lacks, says in (
+    ("@absent construct Broken {}", "construct Independent { let member: NotDefined }", "", [absent, undefined]),
+    ("construct Broken { let missing: }", "construct Independent { let member: NotDefined }", "", [("", "unexpected '}' in expression")]),
+    ("construct Holder { let item: NotDefined }", "construct NotDefined {}", "", []),
+    ("construct Holder { let n: 1 }", "@main { print(\"a\") }", "Range/Language/Functions/Effects.range", [("error[undeclared]", "no declaration for 'print' in the loaded sources")]),
+):
+    for name, code in ("First", first), ("Second", second):
+        with open("%s/%s.range" % (folder, name), "w") as program:
+            program.write(code + "\n")
+    sources = [path for part in language for path in sorted(glob.glob(part + "/**/*.range", recursive=True)) if path != lacks]
+    status, text = run([compiler, "--quiet", "-o", folder + "/made"] + sources + [folder])
+    said = [error[1:] for error in errors(text) if folder in error[0]]
+    if status != (65 if says else 66) or said != says or os.path.exists(folder + "/made"):
+        wrong.append("'%s' beside '%s' ended with %s:\n%s" % (first, second, status, text[:1000]))
 # What a macro gives, as a block and as a text: what is wrong in it is said for
 # each type it is applied to where the type matters, once where not.
 given_ = work.name + "/given.range"
@@ -276,8 +250,7 @@ range_ = [error[0].split(".range:")[1] for error in errors(run([compiler, "--mea
 if range_ != ["3:28", "4:28", "6:17"]:
     wrong.append("of the name of a type where a value stands, Range says %s" % range_)
 # Types that differ only in what stands between their < >. The n of a function
-# is what its head says or the call writes, never what a value says. C refuses
-# every V<n: n> a call is given, so what is right here is Range's to say.
+# is what its head says or the call writes, never what a value says.
 filled = work.name + "/filled.range"
 with open(filled, "w") as program:
     program.write("""construct V<n: 3> { let one: 1 }
@@ -400,7 +373,10 @@ phase = "enum Phase { case failed: { let reason: String;  let code: Int };  case
 cards = "macro shown: Construct { }\nconstruct Pin { let n: Int }\n@shown construct Card { let n: Int }\nconstruct Row { let _ all: Array<@shown> }\n"
 cats = 'construct Cat { function says { let times: Int;  return "meow" } }\nconstruct Bird { function says { let times: String;  return "tweet" } }\n'
 local = " names no macro local declared before this #graph block; # with the type the macro is for, as in #Construct, is the declaration it is attached to"
-ONE = dict(KNOWN)
+ONE = {
+    # A function is no value.
+    "function one { return 1 }\n@main { let f: one;  return 0 }": ("2:16", "'one' is a function; call it"),
+}
 for program, at, says in [
     ("construct Own { let n: Int;  function = { let other: Own;   true } }", "1:39", "Own's '=' must return Bool; it returns no value"),
     (r + "function x { let r: R;  return r.double() }", "2:33", "R has no function 'double'"),
@@ -587,8 +563,8 @@ if range_ != [("5:24", unsaid % ("right", "'Way.right'")), ("7:12", unsaid % ("r
               ("19:12", unsaid % ("right", "'Way.right'")),
               ("21:65", "Way has no case 'down'"), ("22:28", "Side has no case 'up'")]:
     wrong.append("of leading dots, Range says %s" % text[-3000:])
-# What is bound is followed to where it stands. C goes by the types, and by
-# where a `$` is given: it refuses the first two of these, which write nothing.
+# What is bound is followed to where it stands.
+# The first two of these write nothing.
 bound = work.name + "/bound.range"
 STEPPER = "construct Stepper { binding quantity: Int;  function bump { quantity: quantity + 1;  return quantity } }\n"
 SHARED = STEPPER + """function read { binding x: Int;  return x }
@@ -643,12 +619,10 @@ for name, kind, why in given:
         print("%s: %s" % (name, why))
     if kind == "crash":
         wrong.append("%s crashed\n  %s" % (name, why))
-    if kind in ("silent", "waiting") and name not in LEFT:
-        wrong.append("%s: only C says what is wrong, and LEFT does not name it: %s" % (name, why))
-    if kind in ("range", "alone") and name in LEFT:
-        print("compiler errors: %s is refused by Range, or C's alone: take it out of LEFT" % name)
+    if kind in ("silent", "waiting"):
+        wrong.append("%s is refused by a compile, and not by --now: %s" % (name, why))
 for said in wrong:
     print("compiler errors: " + said, file=sys.stderr)
-print("compiler errors: %d programs: Range refuses %d; C alone %d, where Range is silent, %d, where it does not run something yet, and %d for reasons of its own; %d compile and nothing is said of them"
-      % (len(given), counts["range"], counts["silent"], counts["waiting"], counts["alone"], len(compile_) - sum("compiles" in said for said in wrong)))
+print("compiler errors: %d programs: %d are refused; %d compile and nothing is said of them"
+      % (len(given), counts["refused"], len(compile_) - sum("compiles" in said for said in wrong)))
 sys.exit(1 if wrong else 0)

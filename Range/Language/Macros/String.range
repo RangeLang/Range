@@ -5,13 +5,13 @@ macro string: Construct {
   let value: #Construct.members.first { member in member.name = "value" }
   value = .absent -> diagnostic("Construct must specify value")
 
-  // Layout: a construct applying this macro holds UTF-8 bytes in C, as an
+  // Layout: a construct applying this macro holds UTF-8 bytes, as an
   // address, a byte count, and the reference-counted block that owns them
-  // (none for a literal, whose bytes are in the executable). C finds this
+  // (none for a literal, whose bytes are in the executable). The compiler finds this
   // macro as the one string literals select; it never names String.
   //
-  // The byte primitives are C builtins selected by name: count is the byte
-  // count C holds, and byte(at:) reads one byte, checking
+  // The byte primitives are found by name: count is how many
+  // bytes there are, and byte(at:) reads one byte, checking
   // the index against that count. `a + b` calls `+`, which joins the two
   // values' bytes into a new block. `=` is the built-in structural
   // comparison, which compares the bytes.

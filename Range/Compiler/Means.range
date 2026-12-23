@@ -725,21 +725,6 @@ extension Graph {
         return true
     }
 
-    // The `by: 2` of `call` that fills `line`, or -1.
-    function filler {
-        let line: Int
-        let call: Int
-        state with: firsts.read(at: call)
-        with >= 0 {
-            facts.read(at: with) = .with & word(of: with) = .colon -> {
-                let label: held(holder: with, fact: .place)
-                label >= 0 -> { spells(of: label) = gives.read(at: line) -> return with }
-            }
-            with: nexts.read(at: with)
-        }
-        return -1
-    }
-
     // Whether `macro_` is for what `word` declares: `macro m: Enum` for enum.
     function targets {
         let macro_: Int

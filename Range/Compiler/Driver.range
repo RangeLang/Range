@@ -43,30 +43,26 @@ function listSpan {
         print("\(indent)\(path):\(failure.line):\(failure.column) failure \(failure.offset) \(failure.message)")
 }
 
-// Each invocation asks for one result. Only native compilation has
-// output options.
+// Each invocation asks for one result. Only machine code has output options.
 enum CompilerMode {
-    case native, tree, lexed, outline, means, uses, now, record, steps, kinds, machine, check
-    case literal: { let name: String; let input: String }
+    case lexed, outline, means, uses, now, record, steps, kinds, machine, check
 
     // Whether it asks for a run, by Range's own runner, for what it is made
     // of, for its machine code, made from that, or whether it could be asked.
     function runs { return CompilerMode = .check | CompilerMode = .now | CompilerMode = .record | CompilerMode = .steps | CompilerMode = .kinds | CompilerMode = .machine }
 
     // Whether it asks for a program, not for each source alone.
-    function isWhole { return runs() | CompilerMode = .native | CompilerMode = .means | CompilerMode = .uses }
+    function isWhole { return runs() | CompilerMode = .means | CompilerMode = .uses }
 }
 
 construct Compilation {
     state mode: CompilerMode.machine
     state output: "a.out"
     state liveEntry: ""
-    state asWritten: 0
     state checking: 0
     state tracing: 0
     state object: 0
     state quiet: 0
-    state listing: 0
     // Whether a program made by Range stops where a block is lost, or let go
     // twice: for our tests.
     state holders: false
@@ -78,34 +74,16 @@ construct Compilation {
     state words: Array<String>()
 }
 
-// Entry used by compilerParseText for text built by a macro. It is read
-// into a graph of its own, which ends with it.
-function parseText {
-    let reader: Int
-    state graph: Graph()
-    graph.index.holdReserved()
-    let text: Source(text: compilerBuiltText(reader: reader))
-    let lexed: lexSource(index: $graph.index, source: text, end: text.text.count)
-    for one in readLines(graph: $graph, source: text, lexed: lexed) {
-        compilerReject(reader: reader, line: one.line, column: one.column, message: one.message)
-        return 0
-    }
-    return writeUnit(reader: reader, graph: $graph, whole: graph.wholes.read(at: 0))
-}
-
 // Compiles the sources at `paths`, in order, as `request` asks. The status is
 // 0 when what it asks for was written.
 function compileRequest {
     let request: Compilation
     let paths: Array<String>
-    compilerBegin(language: compilerLanguage(), imports: { request.folders = "" -> 0;  1 }, quiet: request.quiet, listing: request.listing)
     // Whether a source did not lex to its end: it can still be listed.
     state failed: false
     let status: compilePaths(request: request, paths: paths, failed: $failed)
-    let errors: compilerEnd()
-    status != 0 -> return status
-    failed -> return 65
-    return errors
+    status = 0 & failed -> return 65
+    return status
 }
 
 // Writes the text for the GPU, and leaves in `graph` what it found out there:
@@ -133,7 +111,6 @@ function compilePaths {
     state graph: Graph()
     graph.index.holdReserved()
     graph.beside: request.folders
-    state texts: Array<String>()
     state imports: Imports(beside: request.folders, sources: paths, modules: request.modules)
     state next: 0
     next < imports.sources.count | !broken & imports.more(graph: $graph) {
@@ -143,8 +120,7 @@ function compilePaths {
         state text: Source(text: "", path: path)
         let read: Sources().read(path: path)
         read = .done(let held) -> text: held
-        let reader: { read = .done -> compilerReader(path: path);  0 }
-        reader = 0 -> { reportError(message: "cannot read \(path)");  return 66 }
+        read = .failed -> { reportError(message: "cannot read \(path)");  return 66 }
         mode = .lexed | mode = .outline -> {
             let lexed: lexSource(index: $graph.index, source: text, end: text.text.count)
             let tokens: lexed.tokens()
@@ -153,36 +129,25 @@ function compilePaths {
             mode = .outline & isLexed(tokens: tokens) -> {
                 let unread: readOutline(graph: $graph, path: path, text: text, lexed: lexed)
                 graph.listOutline(stopped: unread.at)
+                unread.at >= 0 -> { reportError(message: "\(graph.place(at: unread.at)): \(unread.message)");  failed: true }
             }
             continue
         }
         let found: readSource(graph: $graph, source: text)
         say(problems: found, paths: graph.paths)
-        found.count > 0 -> { broken: true;  continue }
-        runs | mode = .means | mode = .uses -> continue
-        // Its nodes are written with what macros gave.
-        mode = .native -> {
-            texts.append(text.text)
-            compilerText(source: source, text: text.text, size: text.text.count)
-            continue
-        }
-        compilerParse(reader: reader, tree: writeUnit(reader: reader, graph: $graph, whole: graph.wholes.read(at: graph.wholes.count - 1)),
-                      text: text.text, size: text.text.count, show: { mode = .tree -> 1; 0 })
+        found.count > 0 -> broken: true
     }
     say(problems: imports.problems, paths: graph.paths)
     imports.problems.count > 0 -> broken: true
     imports.failure = .present(let why) -> { reportError(message: why);  return 66 }
-    broken & (runs | mode = .uses) -> return 65
+    broken & mode != .means -> return 65
     mode.isWhole() -> graph.separate(roots: imports.roots(graph: $graph), imported: imports.meanings(graph: $graph))
-    // Whether a program is still to be compiled: nothing is wrong so far.
-    state compiles: mode = .native & !broken
-    state macros: Macros(settled: true, problems: Array<Problem>())
-    runs | mode = .means | mode = .uses | compiles -> {
-        state none: Bodies()
-        macros: landMacros(graph: $graph, kept: $none)
-        say(problems: macros.problems.filter { one in one.severity != .notRun }, paths: graph.paths)
-        !macros.settled -> { !compiles -> return 65;  compiles: false }
-    }
+    // What reads each source alone is done.
+    !mode.isWhole() -> return 0
+    state none: Bodies()
+    let macros: landMacros(graph: $graph, kept: $none)
+    say(problems: macros.problems.filter { one in one.severity != .notRun }, paths: graph.paths)
+    !macros.settled -> return 65
     broken & mode = .means -> {
         // The names of what stands still mean what they do.
         graph.listMeanings()
@@ -191,8 +156,8 @@ function compilePaths {
     // The macros that ask for what is not run yet.
     let left_: macros.problems.filter { one in one.severity = .notRun }
     // What is wrong with a program is said before any of it runs or is
-    // compiled: C says what does not fit its type where nothing is wrong here.
-    runs | mode = .means | compiles -> {
+    // compiled.
+    runs | mode = .means -> {
         state errors: Errors(graph: $graph, tests: mode = .means)
         let problems: errors.ask()
         say(problems: problems, paths: graph.paths)
@@ -200,11 +165,9 @@ function compilePaths {
         fails -> {
             // The names still mean what they do.
             mode = .means -> graph.listMeanings()
-            !compiles -> return 65
-            compiles: false
+            return 65
         }
-        // What an error stands in cannot be run either.
-        !fails & !compiles -> say(problems: left_, paths: graph.paths)
+        say(problems: left_, paths: graph.paths)
         runs & left_.count > 0 -> return 70
     }
     runs -> {
@@ -236,28 +199,5 @@ function compilePaths {
     }
     mode = .means -> graph.listMeanings()
     mode = .uses -> graph.listUses()
-    mode = .literal(name: let name, input: let input) -> return compilerMatch(name: name, input: input)
-    mode = .native -> {
-        // The nodes hold what macros gave.
-        compiles -> {
-            state writer: NodeWriter(reader: 0, graph: $graph, landed: true)
-            for source in 0..<texts.count {
-                writer.reader: compilerAgain(source: source)
-                compilerParse(reader: writer.reader, tree: writer.unit(whole: graph.wholes.read(at: source)),
-                    text: texts.read(at: source), size: texts.read(at: source).count, show: 0)
-            }
-        }
-        let wrong: compilerCheck(landed: { left_.count > 0 -> 2;  1 })
-        // C may know why a macro does not run: what is wrong with its body.
-        wrong = 0 & left_.count > 0 -> { say(problems: left_, paths: graph.paths);  return 65 }
-        // Where C finds nothing wrong, the text for the GPU is asked of the graph.
-        wrong = 0 -> {
-            let metal: writeMetal(graph: $graph)
-            say(problems: metal.problems, paths: graph.paths)
-            compilerMetal(text: metal.text, size: metal.text.count)
-        }
-        return compilerWrite(output: request.output, liveEntry: request.liveEntry,
-            asWritten: request.asWritten, checking: request.checking, tracing: request.tracing, object: request.object)
-    }
     return 0
 }

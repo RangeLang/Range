@@ -1,37 +1,32 @@
 #!/usr/bin/env bash
 # Build the command and compiler together. A `range` compiles all the Range
-# sources in one invocation, with CLI/Range.range as their entry point: the
+# sources in one invocation, with CLI/Range.range as their entry point, and
+# writes the program: nothing else is asked of the system. It is the
 # kept copy beside this script, range.tar.xz, which keep-range makes. With no
 # output path, write .build/range in this repo.
 #
 # --language <folder> fixes another folder as the language's sources
 # (Compiler/Installed.range); the program is compiled with this repository's.
-# --with <range> compiles the Range half with that program.
-# --half <file> writes the compiled Range half there too, for the C tests.
+# --with <range> compiles with that program.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 PLATFORM="$(cd "$SCRIPT_DIR/../.." && pwd -P)"
 LANGUAGE="$PLATFORM/Language"
-SOURCE_DIR="$PLATFORM/Compiler/C"
 
-usage() { echo "usage: build-range [output] [--sanitize] [--language folder] [--with range] [--half file]" >&2; exit 64; }
+usage() { echo "usage: build-range [output] [--language folder] [--with range]" >&2; exit 64; }
 output="$PLATFORM/../.build/range"
 if [[ $# -gt 0 && "$1" != -* ]]; then
     output="$1"
     shift
 fi
 [[ -n "$output" && ! -d "$output" ]] || usage
-sanitize=()
 language="$LANGUAGE"
 with=""
-half=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --sanitize) sanitize=(-fsanitize=address,undefined -fno-omit-frame-pointer -g) ;;
         --language) [[ $# -ge 2 ]] || usage; language="$2"; shift ;;
         --with) [[ $# -ge 2 && -x "$2" ]] || usage; with="$2"; shift ;;
-        --half) [[ $# -ge 2 ]] || usage; half="$2"; shift ;;
         *) echo "unknown option: $1" >&2; exit 64 ;;
     esac
     shift
@@ -40,8 +35,8 @@ done
 mkdir -p "$(dirname "$output")"
 work="$(mktemp -d "${TMPDIR:-/tmp}/build-range.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
-# The program that compiles the Range half finds the language beside itself.
-mkdir "$work/kept" "$work/objects"
+# The program that compiles finds the language beside itself.
+mkdir "$work/kept"
 ln -s "$LANGUAGE" "$work/kept/Language"
 kept="$SCRIPT_DIR/range.tar.xz"
 if [[ -n "$with" ]]; then cp "$with" "$work/kept/range"; else tar -xJf "$kept" -C "$work/kept"; fi
@@ -51,20 +46,7 @@ echo "function builtLanguage { return \"$language\" }" > "$work/BuiltLanguage.ra
 files=("$work/BuiltLanguage.range")
 while IFS= read -r -d '' file; do files+=("$file"); done < "$work/sources"
 
-# The Range half and each C file, side by side.
-"$work/kept/range" --quiet --object -o "$work/range.o" "${files[@]}" & range=$!
-objects=()
-compiles=()
-for file in "$SOURCE_DIR"/*.c; do
-    object="$work/objects/$(basename "$file" .c).o"
-    objects+=("$object")
-    clang -std=c17 -Wall -Wextra -Werror -O1 -mmacosx-version-min=14.0 ${sanitize[@]+"${sanitize[@]}"} \
-        "-DRANGE_LANGUAGE_DIR=\"$language\"" -c "$file" -o "$object" & compiles+=($!)
-done
-failed=0
-for one in "${compiles[@]}"; do wait "$one" || failed=1; done
-if ! wait "$range"; then
-    failed=1
+if ! "$work/kept/range" --quiet -o "$work/range" "${files[@]}"; then
     if [[ -z "$with" ]]; then
         cat >&2 <<END
 build-range: the kept range, built from commit $(cat "$work/kept/commit"), does not compile these sources.
@@ -74,17 +56,13 @@ with the sources range is built from not using it; run
 Range/Compiler/Tools/keep-range and commit the new copy; then use it.
 END
     fi
+    exit 1
 fi
-[[ $failed == 0 ]] || exit 1
-[[ -z "$half" ]] || cp "$work/range.o" "$half"
-# The stack is 512 MB, taken as it is used: what a program run from its graph
-# holds may be a chain, and is let go of one inside the other.
-clang -mmacosx-version-min=14.0 -Wl,-stack_size,0x20000000 ${sanitize[@]+"${sanitize[@]}"} "${objects[@]}" "$work/range.o" -o "$work/range"
 # RANGE_COLLECT_SOURCES=<folder>: for measuring. The compiler is built as
 # <output>.real, and <output> copies every .range file it is given outside
 # the language's own into the folder, named by its contents, then runs it.
 # The checks build their compiler here, so one run of them collects every
-# source they write (Testing/Tools/measure-outline reads the folder).
+# source they write.
 if [[ -n "${RANGE_COLLECT_SOURCES:-}" ]]; then
     mkdir -p "$RANGE_COLLECT_SOURCES"
     mv -f "$work/range" "$output.real"

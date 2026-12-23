@@ -1,0 +1,52 @@
+// What a literal's pattern reads, asked of the part of the compiler that reads
+// it (Range/Compiler/Pattern.range), and what it refuses. It prints each that
+// is not so. Testing/Tools/check-compiler-literal runs it.
+construct Asked {
+    let pattern: String
+    let text: String
+    let reads: Bool
+}
+
+construct Refused {
+    let pattern: String
+    let why: String
+}
+
+@main {
+    let number: "[0-9]+"
+    let hexadecimal: "0[xX][0-9a-fA-F]+"
+    let choice: "yes|no"
+    let asked: [
+        Asked(pattern: number, text: "64", reads: true), Asked(pattern: number, text: "00064", reads: true),
+        Asked(pattern: number, text: "999999999999999999999999999999999999999999999", reads: true),
+        Asked(pattern: number, text: "64abc", reads: false), Asked(pattern: number, text: "abc64", reads: false),
+        Asked(pattern: number, text: "-64", reads: false), Asked(pattern: number, text: "", reads: false),
+        Asked(pattern: number, text: "64\n", reads: false),
+        Asked(pattern: hexadecimal, text: "0xFf", reads: true), Asked(pattern: hexadecimal, text: "0X00", reads: true),
+        Asked(pattern: hexadecimal, text: "0x", reads: false),
+        Asked(pattern: choice, text: "yes", reads: true), Asked(pattern: choice, text: "no", reads: true),
+        Asked(pattern: choice, text: "yesno", reads: false),
+        Asked(pattern: "a*", text: "", reads: true), Asked(pattern: "a*", text: "aaa", reads: true),
+        Asked(pattern: "(ab|c)+", text: "abcab", reads: true), Asked(pattern: "(ab|c)+", text: "abca", reads: false),
+        Asked(pattern: "[^a-c]\\.", text: "d.", reads: true), Asked(pattern: "[^a-c]\\.", text: "b.", reads: false),
+        Asked(pattern: "[]a]", text: "]", reads: true), Asked(pattern: "a.c", text: "abc", reads: true)
+    ]
+    let refused: [
+        Refused(pattern: "[", why: "has a '[' that nothing closes"), Refused(pattern: "(a", why: "has a '(' that nothing closes"),
+        Refused(pattern: "a)", why: "has a ')' that closes nothing"), Refused(pattern: "a?", why: "cannot use '?'"),
+        Refused(pattern: "*a", why: "has a '*' with nothing before it"), Refused(pattern: "a|", why: "has an alternative with nothing in it"),
+        Refused(pattern: "[[:digit:]]", why: "cannot use '[:'"), Refused(pattern: "\\d", why: "cannot use '\\d'"),
+        Refused(pattern: "[z-a]", why: "has a range that ends before it starts, 'z-a'"), Refused(pattern: "a\\", why: "ends in a '\\'")
+    ]
+    state wrong: 0
+    for one in asked {
+        state pattern: Pattern(written: one.pattern, literal: one.text)
+        pattern.reads() != .done(one.reads) -> { print("'\(one.pattern)' of '\(one.text)'");  wrong: wrong + 1 }
+    }
+    for one in refused {
+        state pattern: Pattern(written: one.pattern, literal: "a")
+        let said: { pattern.reads() = .failed(let why) -> why;  "nothing" }
+        said != "a literal's pattern \(one.why)" -> { print("'\(one.pattern)' is refused with: \(said)");  wrong: wrong + 1 }
+    }
+    return wrong
+}

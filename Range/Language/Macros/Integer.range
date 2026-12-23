@@ -15,11 +15,11 @@ macro integer: Construct {
 
   // Layout: a construct applying this macro is a scalar, exactly `bits` wide
   // and signed as `signed` says, as each specialization holds those generics.
-  // C finds this macro as the one integer literals select and reads the two
+  // The compiler finds this macro as the one integer literals select and reads the two
   // generics by those names; it never names Int.
   //
   // `a + b` calls the function `+` that a's type declares, with b as its
-  // argument; `-a` calls `-` without one. These are C primitives on the
+  // argument; `-a` calls `-` without one. These are primitives on the
   // scalar: each traps when its result does not fit the specialization's bits
   // and signedness, and `/` and `%` trap on division by zero. Inside the
   // construct `#Construct.name` is the specialization itself, so Int<bits: 8> adds only
@@ -47,7 +47,7 @@ macro integer: Construct {
     // by `bits` or more leaves only that filling. A rotation brings back at
     // one end what leaves at the other, its count taken modulo `bits`.
     // None of these traps on its result; a negative count traps. Each is
-    // one C primitive. A count is written with its generics: inside a
+    // one primitive. A count is written with its generics: inside a
     // specialization the bare name is that specialization.
     function and { let _ other: #Construct.name;  return #Construct.name }
     function or { let _ other: #Construct.name;  return #Construct.name }
@@ -60,7 +60,7 @@ macro integer: Construct {
   }
 }
 
-// Bounds are language rules. C evaluates the arithmetic and control flow.
+// Bounds are language rules. The compiler does the arithmetic and control flow.
 function integerValueFits {
   let value: Int
   let bits: Int

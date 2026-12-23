@@ -18,14 +18,6 @@ extension Plan {
         return graph.ledBy(thing: meant, word: .state) | graph.ledBy(thing: meant, word: .binding)
     }
 
-    // Whether writing `place` writes a state a binding has.
-    function isThroughBinding {
-        let place: Int
-        word(of: place) != .dot -> return isBound(name: place)
-        means(name: held(holder: place, fact: .name), word: .binding) -> return true
-        return isThroughBinding(place: held(holder: place, fact: .of))
-    }
-
     function isBound { let name: Int;  return word(of: name).isName() & means(name: name, word: .binding) }
 
     function refers {

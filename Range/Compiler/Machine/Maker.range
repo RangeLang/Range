@@ -1,4 +1,4 @@
-// Makes a program's machine code from its settled steps, with no C: each
+// Makes a program's machine code from its settled steps: each
 // function's rows (Rows.range) as instructions (Arm.range), its stops after
 // it, and what all of them share, texts and the writing of them, at the end.
 // MachO.range writes the file. What is not made yet is said by its place, and
@@ -544,7 +544,7 @@ construct Maker {
         for word in code.words { image.put32(value: word) }
         let machine: Machine(code: image.bytes, useAt: useAt, useSymbol: useSymbol, symbols: symbols, libraries: libraries)
         let failure: { object -> writeObjectFile(machine: machine, path: path, exports: exports, offsets: offsets);  writeExecutable(entry: 0, machine: machine, path: path) }
-        failure != 0 -> { reportError(message: "cannot write \(path)");  return 70 }
+        failure != 0 -> return 70
         return 0
     }
 }

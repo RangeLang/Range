@@ -52,27 +52,19 @@ means() { "$compiler" --means "$@" 2> /dev/null || [[ $? == 65 ]]; }
 # An output name that looks like a listing option is still an output name.
 (cd "$work_root" && "$compiler" --quiet -o --outline "${language_sources[@]}" words.range)
 [[ -x "$work_root/--outline" ]] || fail "an option was read inside the output name"
-for option in --tree --match-literal --live-entry -o --unknown; do
+for option in --outline --live-entry -o --unknown; do
     result=0
     "$compiler" "$option" > "$work_root/out" 2> "$work_root/error" || result=$?
     [[ $result == 64 && -s "$work_root/error" ]] || fail "$option alone exited $result"
 done
 result=0
-"$compiler" --as-written --object --live-entry tick "$work_root/words.range" 2> "$work_root/error" || result=$?
+"$compiler" --check-derived --object --live-entry tick "$work_root/words.range" 2> "$work_root/error" || result=$?
 [[ $result == 64 ]] && grep -q -- '--live-entry requires --object' "$work_root/error" \
     || fail "incompatible live entry options were not refused"
 
-structure="$("$compiler" --tree "${language_sources[@]}")"
-[[ "$("$compiler" --tree "${language_sources[3]}" "${language_sources[1]}" "${language_sources[0]}" "${language_sources[2]}")" == "$structure" ]] \
+structure="$("$compiler" --outline "${language_sources[@]}")"
+[[ "$("$compiler" --outline "${language_sources[3]}" "${language_sources[1]}" "${language_sources[0]}" "${language_sources[2]}")" == "$structure" ]] \
     || fail "language folder order changed parsing"
-
-(cd "$REPO_ROOT" && "$compiler" --tree Range/Language/Types/Int.range) > "$work_root/int-tree"
-grep -q 'construct name=Int ' "$work_root/int-tree" || fail "Int construct is missing"
-grep -q 'let name=value ' "$work_root/int-tree" || fail "Int payload member is missing"
-grep -q 'attribute name=integer' "$work_root/int-tree" || fail "Int integer macro application is missing"
-
-"$compiler" --tree "$REPO_ROOT/Testing/Compiler/Graph/Graph.range" > "$work_root/graph-tree"
-grep -Eq '^[[:space:]]+emission($| )' "$work_root/graph-tree" || fail "#graph block was skipped"
 
 probe="$work_root/malformed.range"
 printf 'construct Broken<bits: > {}\n' > "$probe"
@@ -85,30 +77,30 @@ grep -Eq ':[0-9]+:[0-9]+:' "$work_root/error" || fail "diagnostic lacks a source
 for line in 'let 1: Int' 'let x: T??' 'return 1?' 'return 1 { 2 }' 'return "\([1)"' 'case name'; do
     printf 'function broken { %s }\n' "$line" > "$probe"
     result=0
-    "$compiler" --tree "$probe" > /dev/null 2> "$work_root/error" || result=$?
+    "$compiler" --check-only "$probe" > /dev/null 2> "$work_root/error" || result=$?
     [[ $result == 65 && -s "$work_root/error" ]] || fail "malformed line exited $result: $line"
 done
 
 # A type parameter is a bare name, or has a constraint that starts with a
 # macro type; after ':' anything else is a value generic's default or type.
 printf 'construct Pair<First, size: 2, Second> { let first: First }\n' > "$probe"
-"$compiler" --tree "$probe" > "$work_root/generic-tree"
-grep -Eq '^ +typeParameter name=First$' "$work_root/generic-tree" || fail "type parameter is missing"
-grep -Eq '^ +let name=size rhs=' "$work_root/generic-tree" || fail "value generic beside type parameter is missing"
-grep -Eq '^ +typeParameter name=Second$' "$work_root/generic-tree" || fail "trailing type parameter is missing"
+"$compiler" --outline "$probe" > "$work_root/generic-tree"
+grep -Eq ' takes First$' "$work_root/generic-tree" || fail "type parameter is missing"
+grep -Eq ' place size$' "$work_root/generic-tree" || fail "value generic beside type parameter is missing"
+grep -Eq ' takes Second$' "$work_root/generic-tree" || fail "trailing type parameter is missing"
 printf 'construct Sized<count: Int, T: @integer> {}\n' > "$probe"
-"$compiler" --tree "$probe" > "$work_root/generic-tree"
-grep -Eq '^ +let name=count ' "$work_root/generic-tree" || fail "a value generic with a type is missing"
-grep -Eq '^ +typeParameter name=T$' "$work_root/generic-tree" || fail "constrained type parameter is missing"
+"$compiler" --outline "$probe" > "$work_root/generic-tree"
+grep -Eq ' place count$' "$work_root/generic-tree" || fail "a value generic with a type is missing"
+grep -Eq ' place T$' "$work_root/generic-tree" || fail "constrained type parameter is missing"
 printf 'construct Broken<T: @integer & Int> {}\n' > "$probe"
 if "$compiler" "$probe" > /dev/null 2> "$work_root/error"; then
     fail "a type in a constraint was accepted"
 fi
 grep -q '& asks for a type that applies both macros, as in @a & @b, and Int is one type; a type is joined with |' "$work_root/error" || fail "constraint diagnostic changed"
 printf 'construct Mixed<T: @float | Int | (@integer & @equatable), size: 2> {}\n' > "$probe"
-"$compiler" --tree "$probe" > "$work_root/generic-tree" || fail "a constraint mixing types and macros was refused"
-grep -Eq '^ +typeParameter name=T$' "$work_root/generic-tree" || fail "mixed constraint is missing"
-grep -Eq '^ +let name=size rhs=' "$work_root/generic-tree" || fail "value generic after a mixed constraint is missing"
+"$compiler" --outline "$probe" > "$work_root/generic-tree" || fail "a constraint mixing types and macros was refused"
+grep -Eq ' place T$' "$work_root/generic-tree" || fail "mixed constraint is missing"
+grep -Eq ' place size$' "$work_root/generic-tree" || fail "value generic after a mixed constraint is missing"
 printf 'construct Broken<T: Int | 3> {}\n' > "$probe"
 "$compiler" "$probe" > /dev/null 2> "$work_root/error" && fail "a number in a constraint was accepted"
 grep -q "a type parameter's constraint is made of macro types and type names, as in <T: @integer | Float>" "$work_root/error" || fail "constraint part diagnostic changed"
@@ -122,7 +114,7 @@ grep -q 'a type parameter takes one constraint; combine macros with & (both face
 range_refuses() {
     local status=0
     printf '%s\n' "$1" > "$probe"
-    "$compiler" --tree "$probe" > "$work_root/out" 2> "$work_root/error" || status=$?
+    "$compiler" --check-only "$probe" > "$work_root/out" 2> "$work_root/error" || status=$?
     [[ $status == 65 && ! -s "$work_root/out" ]] && grep -Fq "malformed.range:1:$2" "$work_root/error" \
         || fail "$1 exited $status: $(cat "$work_root/error")"
 }
@@ -139,7 +131,7 @@ range_refuses 'function f { let x: { a = .x(let b) } }' "30: 'let b' binds a nam
 range_refuses 'function f { a = .x(let b) | c -> return 1 }' "25: 'b' is bound on one side of '|' only"
 range_refuses 'function f { a -> b -> return 1 }' "21: a branch's action is one statement or a block"
 range_refuses 'function f { return "a\(1)\q" }' "21: unknown string escape '\q'"
-range_refuses 'function f { return 99999999999999999999 }' '21: numeric literal exceeds'
+range_refuses 'function f { return 99999999999999999999 }' '21: a number is written with at most 63 bits'
 range_refuses 'function f { g(x: $3) }' "20: '\$' passes a state to a binding"
 range_refuses 'function f { let x: Array<>() }' '27: generic arguments cannot be empty'
 range_refuses 'function f { let x: Array<_: Int>() }' '28: generic arguments require a named label'
@@ -185,13 +177,13 @@ ln -s .. "$directory/nested/cycle"
 ln -s nested/Value.range "$directory/alias.range"
 ln -s "$directory" "$work_root/explicit-link"
 printf 'construct Other {}\n' > "$directory/other.txt"
-directory_tree="$("$compiler" --tree "$directory")"
-[[ "$(grep -c '^unit ' <<<"$directory_tree")" == 2 ]] || fail "directory sources were skipped or duplicated"
-[[ "$("$compiler" --tree "$work_root/explicit-link")" == "$directory_tree" ]] || fail "explicit directory link was skipped"
-"$compiler" --tree "$directory/other.txt" | grep -q 'construct name=Other' || fail "explicit file was filtered by suffix"
-[[ "$("$compiler" --tree "$directory/nested/Value.range" "$directory" "$directory/Start.range")" == "$directory_tree" ]] \
+directory_tree="$("$compiler" --outline "$directory")"
+[[ "$(sed -E 's/:[0-9]+:[0-9]+ .*//' <<<"$directory_tree" | sort -u | grep -c .)" == 2 ]] || fail "directory sources were skipped or duplicated"
+[[ "$("$compiler" --outline "$work_root/explicit-link")" == "$directory_tree" ]] || fail "explicit directory link was skipped"
+"$compiler" --outline "$directory/other.txt" | grep -q ' name Other$' || fail "explicit file was filtered by suffix"
+[[ "$("$compiler" --outline "$directory/nested/Value.range" "$directory" "$directory/Start.range")" == "$directory_tree" ]] \
     || fail "overlapping inputs changed parsing"
-grep -Eq 'function name=start($| )' <<<"$directory_tree" || fail "cross-file construct missing"
+grep -Eq ' name start$' <<<"$directory_tree" || fail "cross-file construct missing"
 for invalid in "$work_root/empty" "$work_root/missing"; do
     result=0
     "$compiler" "$invalid" > /dev/null 2> "$work_root/error" || result=$?
@@ -199,7 +191,7 @@ for invalid in "$work_root/empty" "$work_root/missing"; do
 done
 ln -s absent "$directory/broken.range"
 result=0
-"$compiler" --tree "$directory" > "$work_root/out" 2> "$work_root/error" || result=$?
+"$compiler" --outline "$directory" > "$work_root/out" 2> "$work_root/error" || result=$?
 [[ $result == 66 && ! -s "$work_root/out" ]] && grep -Fq "cannot load $directory/broken.range:" "$work_root/error" \
     || fail "a broken link did not stop discovery before parsing"
 unlink "$directory/broken.range"
@@ -440,49 +432,14 @@ cmp -s - "$work_root/outline" <<'LISTED' || fail "--outline listed: $(cat "$work
 2:1   applies @
 2:2     name main
 LISTED
-# The arena representation must preserve the facts in the outline.
-cat > "$work_root/outlined.range" <<'OUTLINED'
-import Math
-@flat construct Box<T> { let width: Int;  function grow { return width } }
-enum Direction { case north, south }
-enum Light { case on: Int, off }
-enum Fixed { case north: "N", south: "S" }
-function ask { let text: String;  return text }
-function tick { count: count + 1 }
-function + { let other: Box;  return other }
-@builtin function size { let of: Box;  return Int }
-@builtin
-macro gpu: Function
-macro twice: Construct -> Construct { let times: Int }
-macro label: Construct { let title: "\(#Construct.name)" }
-@holding(type: Array<@nominal>) construct Container {}
-function tools { return toolbarItems { Button() } }
-function example {
-    let macro: point()
-    macro.x < 0 -> return 0
-    let contents: { ready -> Scroll<axis: .y>(id: 1) { Rectangle() }; Empty() }
-    return Array<@component> { Header() }
-}
-extension Box { let height: Int }
-enum Shape { case circle, square;  function area { return 1 } }
-function walk { let list: Array<Int>
-    @marked(by: 1) state total: 0
-    for at in 0..<list.count { total: total + at }
-    total > 3 & list.has { x in x > 1 } -> return total
-    total = 1 -> { total: 2;  stop() }
-    total < 9 { total: total
-        + Int<bits: 8>.max }
-    true { break }
-    let lifted: combine(a: -1) { a, b in 100 + { a = 1 -> { return 7 };  b } }
-    phase = .failed(reason: let r, code: _) -> print("got \(r) of \(total)")
-    -> "done"
-}
-enum Round { case circle: { let radius: Float }, none }
-@main { return 0 }
-OUTLINED
-outlined="$("$REPO_ROOT/Testing/Tools/measure-outline" "$compiler" "$work_root/outlined.range" "$REPO_ROOT"/Range/{Language,Core,Files,Gpu,Compiler,CLI,View})"
-grep -q '^the same tree in [1-9][0-9]*, not in 0$' <<<"$outlined" && grep -q 'refused 0$' <<<"$outlined" \
-    || fail "materialization changed the outline: $outlined"
+# A thing of every kind, and how it is held.
+"$compiler" --outline "$REPO_ROOT/Testing/Compiler/Outline/Things.range" | sed -E 's|^.*/Things\.range:||' > "$work_root/outline"
+cmp -s "$REPO_ROOT/Testing/Compiler/Outline/Things.txt" "$work_root/outline" || fail "--outline of every thing: $(diff "$REPO_ROOT/Testing/Compiler/Outline/Things.txt" "$work_root/outline" | head -20)"
+# One that stops before its end says so.
+printf 'let a: 1\nlet 2\n' > "$probe"
+result=0
+"$compiler" --outline "$probe" > /dev/null 2> "$work_root/error" || result=$?
+[[ $result == 65 ]] && grep -Fq 'malformed.range:2:' "$work_root/error" || fail "--outline of what cannot be read exited $result: $(cat "$work_root/error")"
 
 # Range reads every source of the repository: the app, editor examples and
 # test programs, excluding build caches.
@@ -490,7 +447,7 @@ files=()
 while IFS= read -r -d '' file; do files+=("$file"); done < <(
     find "$REPO_ROOT/Range" "$REPO_ROOT/Testing" -type d \( -name .range -o -name .build \) -prune -o -name '*.range' -type f -print0
 )
-"$compiler" --tree "${files[@]}" > /dev/null 2> "$work_root/parse-log" \
+"$compiler" --outline "${files[@]}" > /dev/null 2> "$work_root/parse-log" \
     || fail "Range could not read the sources: $(cat "$work_root/parse-log")"
 
 # --means says which thing each name means (Means.range), from the trees of
@@ -635,13 +592,6 @@ for expected in '17:24 half means 5:26' '18:29 half means 5:26' '19:28 half mean
     grep -Fxq "$expected" "$work_root/lookup" || fail "lookup lacks $expected: $(cat "$work_root/lookup")"
 done
 
-# The two programs the language's sources make: every name C resolves means
-# the same to Range.
-for program in "Range/Core Range/Gpu Range/View" "Range/Compiler Range/CLI Range/Core Range/Files Range/Gpu Range/JSON Range/Highlighting"; do
-    meant="$(cd "$REPO_ROOT" && Testing/Tools/measure-means "$compiler" "${language_sources[@]}" $program)" \
-        || fail "a name does not mean what C says it means: $meant"
-done
-
 # A word on its own means the case of the enum whose macro reads it, in
 # whatever order the sources are read; in another enum it is only a name.
 mkdir "$work_root/reads"
@@ -659,8 +609,6 @@ printf '@literal(pattern: "on|of?") macro power: Enum {}' > "$work_root/reads/1.
 means "$work_root/reads/1.range" | sed 's|[^ ]*/||g' > "$work_root/refused.out"
 grep -Fxq "1.range:1:19 refused: a literal's pattern cannot use '?'" "$work_root/refused.out" || fail "a pattern Range cannot read gave: $(cat "$work_root/refused.out")"
 words=Testing/Compiler/Native/WordCases.range
-meant="$(cd "$REPO_ROOT" && Testing/Tools/measure-means "$compiler" "${language_sources[@]}" "$words")" \
-    || fail "a name does not mean what C says it means: $meant"
 means "${language_sources[@]}" "$REPO_ROOT/$words" | sed 's|[^ ]*/||g' | grep -E ' (return|for|in|break) means' > "$work_root/out"
 [[ "$(cut -d' ' -f1,2 "$work_root/out" | tr '\n' ' ')" == 'WordCases.range:9:27 return WordCases.range:10:27 for WordCases.range:11:27 in WordCases.range:13:17 break WordCases.range:18:13 return WordCases.range:19:13 for WordCases.range:20:13 in ' ]] \
     || fail "more than Word.return, and .return beside a Word, means a case: $(cat "$work_root/out")"
@@ -1492,4 +1440,4 @@ a literal's pattern has a '*' with nothing before it
 a literal's pattern ends in a '\'
 SAID
 
-echo "compiler parser: sources=$(grep -c '^unit ' <<<"$structure") int-structure=pass malformed=pass directory=pass lexed=pass pairs=pass separators=pass names=pass seen=pass index=pass outline=pass means=pass"
+echo "compiler parser: folder-order=pass malformed=pass directory=pass lexed=pass pairs=pass separators=pass names=pass seen=pass index=pass outline=pass means=pass"

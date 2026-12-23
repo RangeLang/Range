@@ -1,4 +1,4 @@
-// C primitive: `@narrows(to: Kept)` on a parameter that takes a closure of
+// Done by the compiler: `@narrows(to: Kept)` on a parameter that takes a closure of
 // one argument returning Bool, where Kept is one of its function's own type
 // parameters, as in
 //

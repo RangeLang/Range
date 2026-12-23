@@ -84,8 +84,6 @@ extension Maker {
         }
     }
 
-    function touchesOf { let row: Row;  row.touches < 0 -> return none;  return touches.read(at: row.touches) }
-
     // Whether a call that is told where `word` is makes it anew.
     function touchMakes {
         let row: Row

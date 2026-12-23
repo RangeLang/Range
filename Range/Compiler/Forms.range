@@ -342,7 +342,7 @@ construct Forms {
         word = .integer -> {
             graph.value(of: at) = .number(_) -> return
             refuse(position: one.token,
-                message: "numeric literal exceeds C's signed 64-bit storage; Range literal materialization is not implemented")
+                message: "a number is written with at most 63 bits: 9223372036854775807 is the largest")
             return
         }
         word = .float -> return

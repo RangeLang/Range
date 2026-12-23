@@ -16,9 +16,8 @@ function build {
 
 // For `build` and `run`: does what `request` asks with `source`, a file or a
 // folder, together with the language's own sources and the folders it imports.
-// Errors and warnings in the program go to standard error; of a quiet request
-// the compiler's notes on its own C are left out. The status is the
-// compiler's: 0 when the program was written.
+// Errors and warnings in the program go to standard error. The status is
+// the compiler's: 0 when the program was written.
 function compile {
     let source: String
     let request: Compilation

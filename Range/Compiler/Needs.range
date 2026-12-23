@@ -13,8 +13,8 @@
 // by a macro that has a list of the graph in its hands. A T that is limited,
 // `<T: @integer>`, says itself what it has, so nothing is read for it.
 //
-// Every type has `=`, so that is never asked. A T that is only handed to C, as
-// in `print` or `read(at:)`, is asked for nothing. A function that calls
+// Every type has `=`, so that is never asked. A T that is only handed to a
+// primitive, as in `print` or `read(at:)`, is asked for nothing. A function that calls
 // itself asks what the rest of it does.
 
 enum Asks {
@@ -43,13 +43,6 @@ construct FunctionNeeds {
 }
 
 extension Graph {
-    // Whether a function asks anything of a T but to be given one.
-    function asksOfElements {
-        let function_: Int
-        for one in needs(function_: function_) { one.asks != .given -> return true }
-        return false
-    }
-
     function needs {
         let function_: Int
         !still | !isGeneric(function_: function_) -> return Array<Need>()

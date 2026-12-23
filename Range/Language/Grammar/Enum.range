@@ -1,6 +1,6 @@
 // A closed union: a value is exactly one of its cases. Nested constructs,
 // enums, and functions (methods) are listed among the cases but are not
-// cases; generics are C-backed and have no field adapter yet. Inside the
+// cases; its generics have no field here yet. Inside the
 // enum's own functions, its bare name on the left of `=` or `!=` tests the
 // current value: `Direction = .north -> …`. Its cases
 // and its functions are read differently, so they may share a name.
