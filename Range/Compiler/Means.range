@@ -1139,45 +1139,6 @@ extension Graph {
         }
     }
 
-    // Whether every macro ran to its end, no enum has a line that holds a
-    // value, and none is applied twice to a type, once by an extension: C
-    // still says all three.
-    function ranAll {
-        stopped.count > 0 -> return false
-        for whole in wholes {
-            for top in linesOf(declaration: whole) {
-                ledBy(thing: top, word: .enum) -> { for line in linesOf(declaration: top) { word(of: line).holdsValue() -> return false } }
-            }
-        }
-        // One that code from a macro applies stands with its extension still
-        // when it did not join its type.
-        for at in 0..<things.count {
-            things.read(at: at).fact = .applies & isGivenBy(thing: at) & word(of: things.read(at: at).holder) = .extension & !quoted(thing: at) -> return false
-        }
-        for one in extensions {
-            let spelled: spells(of: held(holder: one, fact: .of))
-            let type: { spelled < 0 -> -1;  tops.read(at: spelled) }
-            type < 0 -> continue
-            state at: things.read(at: one).first
-            at >= 0 {
-                things.read(at: at).fact = .applies & isWritten(thing: at) & !holdsApplied(declaration: type, token: things.read(at: at).token) -> return false
-                at: things.read(at: at).next
-            }
-        }
-        return true
-    }
-
-    function holdsApplied {
-        let declaration: Int
-        let token: Int
-        state at: things.read(at: declaration).first
-        at >= 0 {
-            things.read(at: at).fact = .applies & things.read(at: at).token = token -> return true
-            at: things.read(at: at).next
-        }
-        return false
-    }
-
     function unlanded {
         let declaration: Int
         state at: held(holder: declaration, fact: .applies)

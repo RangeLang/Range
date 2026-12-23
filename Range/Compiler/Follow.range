@@ -476,7 +476,7 @@ extension Graph {
         // `.red` is one of what is asked for where it stands.
         held(holder: dot, fact: .of) < 0 -> return asked(case_: dot)
         let line: named(thing: name)
-        line < 0 & isNames(dot: dot) -> return reach(thing: listed(), written: dot)
+        line < 0 & isNames(dot: dot) -> return reach(thing: namesList(), written: dot)
         line < 0 -> return -1
         let word: word(of: line)
         word = .construct | word = .enum -> return reach(thing: filling(declaration: line, by: name), written: dot)
@@ -493,7 +493,7 @@ extension Graph {
     // case or a function that has this name is that instead.
     function isNames {
         let dot: Int
-        word(of: dot) != .dot | text(of: held(holder: dot, fact: .name)) != "names" | listed() < 0 -> return false
+        word(of: dot) != .dot | text(of: held(holder: dot, fact: .name)) != "names" | namesList() < 0 -> return false
         let of: held(holder: dot, fact: .of)
         of < 0 | held(holder: of, fact: .optional) >= 0 -> return false
         let type: named(thing: of)

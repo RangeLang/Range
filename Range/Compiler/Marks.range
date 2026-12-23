@@ -115,6 +115,28 @@ extension Graph {
         return reach(thing: found, written: thing)
     }
 
+    // Whether an enum's macro reads the name spelled so as a case of it, as
+    // `@literal(pattern: "on|off") macro power: Enum` does `on`.
+    function readsWord {
+        let spelled: Int
+        for whole in wholes {
+            for line in linesOf(declaration: whole) {
+                !ledBy(thing: line, word: .enum) -> continue
+                state at: things.read(at: line).first
+                at >= 0 {
+                    let macro_: { things.read(at: at).fact = .applies -> macroAt(applied: at);  -1 }
+                    let written: pattern(macro_: macro_)
+                    written >= 0 -> {
+                        state word: Pattern(written: said(of: written), literal: index.spellings.read(at: spelled))
+                        word.reads() = .done(true) -> return true
+                    }
+                    at: things.read(at: at).next
+                }
+            }
+        }
+        return false
+    }
+
     // Each macro for constructs with a pattern, `@literal(pattern: "[0-9]+")
     // macro integer: Construct`, and the construct with @integer @default.
     function readRules {
@@ -146,19 +168,33 @@ extension Graph {
     }
 
     // What `[1, 2]` makes: the construct with @default whose @literal says
-    // `"["; …; "]"`.
+    // `"["; …; "]"`. Two of them say nothing.
     function listed {
         list != -2 -> return list
         list: -1
+        state found: -1
         for whole in wholes {
             state line: things.read(at: whole).first
             line >= 0 {
                 let default: { word(of: line) = .construct -> applies(declaration: line, name: "default");  false }
-                default -> { opensList(declaration: line) -> list: line }
+                default -> {
+                    opensList(declaration: line) -> {
+                        found >= 0 -> return -1
+                        found: line
+                    }
+                }
                 line: things.read(at: line).next
             }
         }
+        list: found
         return list
+    }
+
+    // What `Direction.names` is: an Array, whatever `[1, 2]` makes; or -1.
+    function namesList {
+        let at: index.position(of: Source(text: "Array"), start: 0, length: 5)
+        at >= 0 -> return tops.read(at: at)
+        return -1
     }
 
     // Whether the @literal of `declaration` starts with `"["`.

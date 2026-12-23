@@ -133,7 +133,7 @@ extension Errors {
             inner: up
             up: holder(of: up)
         }
-        !isMade(name: name) -> undeclared(name: name, called: "'\(text(of: name))'")
+        !isMade(name: name) & !graph.readsWord(spelled: graph.spells(of: name)) -> undeclared(name: name, called: "'\(text(of: name))'")
     }
 
     // Whether a macro may give what `name` names: one applied by the types

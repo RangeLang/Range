@@ -842,12 +842,19 @@ construct Lander {
         binding to: Array<Int>
         let source: Source(text: "construct Spliced {\n" + text + "\n}\n", path: path)
         let from: graph.things.count
-        // A text that cannot stand is not read here: alone it says why.
+        // A text that cannot stand is not read here: alone it says why, first
+        // of its pairs, `let a: (1`, which the lines around it would hide.
+        let own: Source(text: text, path: path)
+        let pairs: checkPairs(source: 0, tokens: lexSource(index: $graph.index, source: own, end: text.count).tokens())
+        pairs.count > 0 -> {
+            let one: pairs.read(at: 0)
+            return "\(one.message), at \(one.line):\(one.column) of the text"
+        }
         state alone: Program()
         alone.add(source: source)
         alone.problems.count > 0 -> {
             let one: alone.problems.read(at: 0)
-            return "\(path):\(one.line):\(one.column): \(one.message)"
+            return "\(one.message), at \(one.line - 1):\(one.column) of the text"
         }
         let lexed: lexSource(index: $graph.index, source: source, end: source.text.count)
         let unread: readOutline(graph: $graph, path: path, text: source, lexed: lexed)

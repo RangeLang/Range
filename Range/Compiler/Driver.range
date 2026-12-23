@@ -69,8 +69,6 @@ construct Compilation {
     state checkOnly: 0
     // Where the folders stand that an `import` can bring in (Imports.range).
     state folders: ""
-    // For our tests of the two ways a program's macros are run.
-    state oldMacros: false
     // The words a program that is run is given, after its name.
     state words: Array<String>()
 }
@@ -155,53 +153,34 @@ function compilePaths {
     imports.problems.count > 0 -> broken: true
     imports.failure = .present(let why) -> { reportError(message: why);  return 66 }
     broken & (runs | mode = .uses) -> return 65
+    // Whether a program is still to be compiled: nothing is wrong so far.
+    state compiles: mode = .native & !broken
     state macros: Macros(settled: true, problems: Array<Problem>())
-    runs | mode = .means | mode = .uses -> {
+    runs | mode = .means | mode = .uses | compiles -> {
         macros: landMacros(graph: $graph)
         say(problems: macros.problems.filter { one in one.severity != .notRun }, paths: graph.paths)
-        !macros.settled -> return 65
+        !macros.settled -> { !compiles -> return 65;  compiles: false }
     }
     broken & mode = .means -> {
         // The names of what stands still mean what they do.
         graph.listMeanings()
         return 65
     }
-    // Whether every macro ran here, so that C runs none.
-    state landed: false
-    // What a compile asks here and C does not: C says of a macro that is
-    // missing what goes wrong without it, too, and does not know that a call
-    // which changes a value has it alone.
-    mode = .native & !broken -> {
-        // C says itself that they do not settle.
-        macros: landMacros(graph: $graph)
-        macros.settled -> {
-            state errors: Errors(graph: $graph)
-            say(problems: errors.askBeforeC(), paths: graph.paths)
-            // C still says what does not fit its type.
-            let said: macros.problems.filter { one in one.category != "law" & one.severity != .notRun }
-            landed: !request.oldMacros & graph.ranAll() & !hasErrors(problems: said)
-            // What a macro prints or warns of.
-            landed -> say(problems: said, paths: graph.paths)
-        }
-        state writer: NodeWriter(reader: 0, graph: $graph, landed: landed)
-        for source in 0..<texts.count {
-            writer.reader: compilerAgain(source: source)
-            compilerParse(reader: writer.reader, tree: writer.unit(whole: graph.wholes.read(at: source)),
-                text: texts.read(at: source), size: texts.read(at: source).count, show: 0)
-        }
-    }
-    // What is wrong with a program is said before any of it runs.
-    runs | mode = .means -> {
+    // The macros that ask for what is not run yet.
+    let left_: macros.problems.filter { one in one.severity = .notRun }
+    // What is wrong with a program is said before any of it runs or is
+    // compiled: C says what does not fit its type where nothing is wrong here.
+    runs | mode = .means | compiles -> {
         state errors: Errors(graph: $graph)
         let problems: errors.ask()
         say(problems: problems, paths: graph.paths)
         problems.count > 0 | hasErrors(problems: macros.problems) -> {
             // The names still mean what they do.
             mode = .means -> graph.listMeanings()
-            return 65
+            !compiles -> return 65
+            compiles: false
         }
-        let left_: macros.problems.filter { one in one.severity = .notRun }
-        say(problems: left_, paths: graph.paths)
+        !compiles -> say(problems: left_, paths: graph.paths)
         runs & left_.count > 0 -> return 70
     }
     runs -> {
@@ -227,8 +206,20 @@ function compilePaths {
     mode = .uses -> graph.listUses()
     mode = .literal(name: let name, input: let input) -> return compilerMatch(name: name, input: input)
     mode = .native -> {
+        // The nodes hold what macros gave.
+        compiles -> {
+            state writer: NodeWriter(reader: 0, graph: $graph, landed: true)
+            for source in 0..<texts.count {
+                writer.reader: compilerAgain(source: source)
+                compilerParse(reader: writer.reader, tree: writer.unit(whole: graph.wholes.read(at: source)),
+                    text: texts.read(at: source), size: texts.read(at: source).count, show: 0)
+            }
+        }
+        let wrong: compilerCheck(landed: { left_.count > 0 -> 2;  1 })
+        // C may know why a macro does not run: what is wrong with its body.
+        wrong = 0 & left_.count > 0 -> { say(problems: left_, paths: graph.paths);  return 65 }
         // Where C finds nothing wrong, the text for the GPU is asked of the graph.
-        compilerCheck(landed: { landed -> 1;  0 }) = 0 -> {
+        wrong = 0 -> {
             state metal: Metal(plan: Plan(graph: graph, records: false, listed: false))
             metal.write()
             say(problems: metal.problems, paths: graph.paths)

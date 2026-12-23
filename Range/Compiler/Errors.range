@@ -309,15 +309,6 @@ construct Errors {
         return problems
     }
 
-    // What of it C does not say itself, or not as it is: where a macro is
-    // missing, Range says all that is wrong.
-    function askBeforeC {
-        macros()
-        problems.count > 0 -> things()
-        problems.count = 0 -> places()
-        return problems
-    }
-
     // Asks every thing of the sources, and of those before the open one only
     // whether the program starts there.
     function things {

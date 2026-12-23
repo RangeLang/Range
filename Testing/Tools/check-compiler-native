@@ -1865,7 +1865,7 @@ sized='macro sized: Construct {
     let width: Int
     #Construct.members.count != width -> diagnostic(message: "\(#Construct.name) must have \(width) members")
 }'
-reject macro-argument-diagnostic "macro-argument-diagnostic.range:5:1: Point must have 3 members" "$sized
+reject macro-argument-diagnostic "macro-argument-diagnostic.range:5:1: error[macro-validation]: Point must have 3 members" "$sized
 @sized(width: 3)
 construct Point { let x: Int;  let y: Int }
 @main { return 0 }"
@@ -1945,13 +1945,13 @@ construct Point { let x: Int;  let y: Int }
 # A macro applies to a declaration once, whatever its arguments: a second
 # application is an error where it is attached, written on the declaration,
 # on an extension of it, or emitted by another macro, before either runs.
-reject twice-written "twice-written.range:2:1: @equatable is already applied to 'Twice' at" \
+reject twice-written "twice-written.range:2:1: error[resolution]: @equatable is already applied to 'Twice' at" \
     '@equatable
 @equatable
 construct Twice { let n: Int;  function = { let other: Twice;  return true } }
 @main { return 0 }'
 grep -Fq "twice-written.range:1:1; a macro applies once per declaration" "$work_root/log" || fail "twice-written named no first application"
-reject twice-extension "twice-extension.range:3:1: @equatable is already applied to 'Twice' at" \
+reject twice-extension "twice-extension.range:3:1: error[resolution]: @equatable is already applied to 'Twice' at" \
     '@equatable
 construct Twice { let n: Int;  function = { let other: Twice;  return true } }
 @equatable
@@ -2043,10 +2043,10 @@ done
 counted='macro counted: Parameter {
     #Parameter.type != Int -> diagnostic(message: "'"'"'\(#Parameter.name)'"'"' must be an Int")
 }'
-reject parameter-macro-diagnostic "parameter-macro-diagnostic.range:4:17: 'value' must be an Int" "$counted
+reject parameter-macro-diagnostic "parameter-macro-diagnostic.range:4:17: error[macro-validation]: 'value' must be an Int" "$counted
 function keep { @counted let value: String;  return value }
 @main { return 0 }"
-reject parameter-macro-closure "parameter-macro-closure.range:4:18: 'body' must be an Int" "$counted
+reject parameter-macro-closure "parameter-macro-closure.range:4:18: error[macro-validation]: 'body' must be an Int" "$counted
 function apply { @counted let _ body: (Int) -> Int;  return body(1) }
 @main { return apply { n in n } }"
 reject parameter-macro-target "parameter-macro-target.range:4:2: error[resolution]: no macro 'counted' targets Construct" "$counted
@@ -2056,7 +2056,7 @@ construct Box { let n: Int }
 reject parameter-macro-kind "parameter-macro-kind.range:1:18: error[resolution]: no macro 'equatable' targets Parameter" \
     'function keep { @equatable let value: Int;  return value }
 @main { return 0 }'
-reject parameter-macro-twice "parameter-macro-twice.range:4:26: @counted is already applied to 'value' at" "$counted
+reject parameter-macro-twice "parameter-macro-twice.range:4:26: error[resolution]: @counted is already applied to 'value' at" "$counted
 function keep { @counted @counted let value: Int;  return value }
 @main { return 0 }"
 grep -Fq "parameter-macro-twice.range:4:17; a macro applies once per declaration" "$work_root/log" || fail "parameter-macro-twice named no first application"
@@ -2064,7 +2064,7 @@ reject parameter-macro-argument "argument 'below' of '@limited' requires Int<bit
     'macro limited: Parameter { let below: Int }
 function keep { @limited(below: "ten") let value: Int;  return value }
 @main { return 0 }'
-reject parameter-macro-graph "parameter-macro-graph.range:1:36: #graph in a macro applied to a parameter is not implemented: where code emitted for parameter 'value' of 'keep' would land is not decided" \
+reject parameter-macro-graph "parameter-macro-graph.range:1:36: error[macro-validation]: #graph in a macro applied to a parameter is not implemented: where code emitted for parameter 'value' of 'keep' would land is not decided" \
     'macro emitting: Parameter { #graph { function extra { return 1 } } }
 function keep { @emitting let value: Int;  return value }
 @main { return 0 }'
@@ -2570,7 +2570,7 @@ reject default-forward "the default of 'a' refers to 'b', which is declared afte
 reject default-self "the default of 'a' refers to 'a' itself" \
     'construct F { let a: a }
 @main { return 0 }'
-reject default-cycle "the type of 'a' depends on itself" \
+reject default-cycle "default-cycle.range:1:15: error[type]: the default of 'a' refers to 'b', which is declared after it" \
     'construct F { let a: b + 1;  let b: a + 1 }
 @main { return F().a }'
 # A derived value is computed, never written: its expression changes nothing
@@ -2720,11 +2720,11 @@ reject parameter-receiver-state "'tick' changes its receiver, which must be decl
 construct C { state own: 0;  function tick { bump(value: \$own) } }
 @main { let c: C(); c.tick(); return 0 }"
 reject parameter-derived-writes "'next' is derived; it cannot write 'amount' by calling 'bump'" \
-    "$bump
+    "function bump { binding value: Int;  value: value + 1;  return value }
 @main { state amount: 3; derived next: bump(value: \$amount); return 0 }"
 reject parameter-derived-passes-on "'next' is derived; it cannot write 'amount' by calling 'twice'" \
-    "$bump
-function twice { binding value: Int;  bump(value: \$value) }
+    "function bump { binding value: Int;  value: value + 1;  return value }
+function twice { binding value: Int;  return bump(value: \$value) }
 @main { state amount: 3; derived next: twice(value: \$amount); return 0 }"
 # Giving a state to a binding member binds it and writes nothing; a derived
 # value calls nothing that writes through the binding.
@@ -2950,7 +2950,7 @@ reject main-applied-twice "@main is already applied to" '@main @main { return 1 
 reject main-on-function "no macro 'main' targets Function" \
     '@main function start { return 0 }'
 # A macro may target Block: #target is the block it is applied to.
-reject block-macro "block-macro.range:2:1: two members" \
+reject block-macro "block-macro.range:2:1: error[macro-validation]: two members" \
     'macro count: Block { #Block.members.count = 2 -> diagnostic(message: "two members") }
 @count @main { let a: 1; let b: 2; return a + b }'
 reject binding-type "input 'quantity' of Stepper requires Int<bits: 64, signed: true>; found Bool" \
@@ -3534,8 +3534,10 @@ reject macro-target "unknown macro target type 'Int'" \
 @main { return 0 }'
 # Without a construct applying @interval, `..<` has no meaning.
 full=("${core[@]}")
-core=(Range/Language/Functions Range/Language/Grammar Range/Language/Types/{Array,Bool,Byte,Float,Int,Optional,String}.range)
-for macro in Range/Language/Macros/*.range; do [[ "$macro" == */Interval.range ]] || core+=("$macro"); done
+core=(Range/Language/Functions Range/Language/Grammar Range/Language/Macros)
+for type in Range/Language/Types/*.range; do [[ "$type" == */Interval.range ]] || core+=("$type"); done
+grep -v "^@interval\$" Range/Language/Types/Interval.range > "$work_root/Interval.range"
+core+=("$work_root/Interval.range")
 reject interval-undeclared "'..<' needs exactly one construct applying @interval; found 0" \
     '@main { let r: 0..<3; return 0 }'
 grep -Fq "interval-undeclared.range:1:17: error" "$work_root/log" || fail "interval-undeclared was not reported at its use"

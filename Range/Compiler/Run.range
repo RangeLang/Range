@@ -1552,7 +1552,7 @@ construct Runner {
             }
             question = .value -> {
                 let holds: valueHeld(of: thing)
-                holds = .nothing -> refuse(at: step.thing, what: "what '\(plan.graph.nameOf(thing: thing))' holds")
+                holds = .nothing -> unheld(at: step.thing, line: thing)
                 return holds
             }
             question = .hasInitializer -> return truth(of: plan.graph.hasInitializer(line: thing))
@@ -1587,6 +1587,24 @@ construct Runner {
         }
         refuse(at: step.thing, what: "'\(plan.text(of: step.thing))' of this value")
         return Held.nothing
+    }
+
+    // Stops at the `.value` of a `let x: Int?`, which holds nothing: that has
+    // no `.present` to be read, which is a case.
+    function unheld {
+        let at: Int
+        let line: Int
+        // The dot after that of `m.value`.
+        let dot: plan.graph.things.read(at: plan.graph.things.read(at: at).holder).holder
+        let name: { plan.word(of: dot) = .dot -> plan.held(holder: dot, fact: .name);  -1 }
+        let type: plan.graph.follow(thing: plan.held(holder: line, fact: .value))
+        name >= 0 & type >= 0 -> {
+            plan.graph.caseNamed(enum_: plan.graph.reaches.read(at: type).thing, spelled: plan.spells(of: name)) >= 0 -> {
+                trap(at: name, what: "\(plan.graph.described(reach: type, exact: false, within: 0)) has no member '\(plan.text(of: name))'; '\(plan.text(of: name))' is a case, tested with =")
+                return
+            }
+        }
+        refuse(at: at, what: "what '\(plan.graph.nameOf(thing: line))' holds")
     }
 
     // What the line `of`, or a name between the < > of a declaration, is

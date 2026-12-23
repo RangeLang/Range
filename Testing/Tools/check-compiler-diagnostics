@@ -84,7 +84,7 @@ assert 'uses in this source' in active, active
 first, second = folder/'First.range', folder/'Second.range'
 first.write_text('@absent construct Broken {}\n')
 second.write_text('construct Independent { let member: NotDefined }\n')
-errors = compile_sources(first, second)
+errors = compile_sources(*sources, first, second)
 assert "macro 'absent'" in errors and "'NotDefined'" in errors, errors
 first.write_text('construct Broken { let missing: }\n')
 errors = compile_sources(first, second)
@@ -131,7 +131,7 @@ for body, extra in (
     first.write_text('@environment\nconstruct Spacing { ' + body + ' }\n' + extra)
     errors = compile_sources(*sources, first)
     assert errors.count("every member of the @environment thing 'Spacing' needs a default") == 1, errors
-    assert "First.range:1:1: every member" in errors and "'gap' has none" in errors, errors
+    assert "First.range:1:1: error[macro-validation]: every member" in errors and "'gap' has none" in errors, errors
 
 # Nested types no longer appear in Array<@member>, but still count as declarations.
 first.write_text('@project construct Broken { construct Nested {} }')

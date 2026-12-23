@@ -31,6 +31,5 @@ jobs:
           Testing/Tools/check-compiler-errors
           Testing/Tools/check-compiler-graph
           Testing/Tools/check-compiler-validation
-          Testing/Tools/check-compiler-macros
           Testing/Tools/check-compiler-diagnostics
           Testing/Tools/check-compiler-itself

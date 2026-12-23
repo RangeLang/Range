@@ -326,13 +326,10 @@ of date; which is George's to say.
   what it gives (`fixedEnum`, `fixed`), and `--means` that `value` waits, for
   there is no line it could mean.
 - What macros give lands in the graph, and the runner runs their bodies
-  (`landMacros`). A compile takes it from there, and C types a macro's body
-  without running it. C still runs all macros of a program where one does not
-  come to its end, where `ranAll` says no, and where they say what is wrong;
-  always those of the language (`@gpu`, `@environment`) and what checks a
-  written number. Next: Range says those errors, then macros.c, shapes.c, the
-  macro half of evaluator.c, `--test-old-macros` and `check-compiler-macros`
-  go.
+  (`landMacros`). A compile takes it from there, says what `Errors.range` finds
+  wrong with the program, and has C type only one where nothing is. C still
+  types the bodies of macros, which says why one does not run. Next: Range says
+  what is wrong with a body, and C's typing of bodies goes.
 - `Errors.range` says what is wrong with a program, asked of the graph before
   it runs (`--now`, `--means`), in C's words. Of the programs a compile
   refuses, `check-compiler-errors` counts how many Range does; next are

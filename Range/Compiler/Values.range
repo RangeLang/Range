@@ -407,7 +407,7 @@ extension Plan {
         let into: Int
         let makes: space(into: into)
         let all: take(count: 1)
-        made(declaration: graph.listed(), call: -1, at: of, into: all)
+        made(declaration: graph.namesList(), call: -1, at: of, into: all)
         let each: take(count: 1)
         state line: graph.things.read(at: enum_).first
         line >= 0 {

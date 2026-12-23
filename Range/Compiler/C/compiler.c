@@ -160,6 +160,8 @@ long compilerCheck(long landed)
     // Build the graph, apply macros and merge their output, then resolve names.
     report->written = !resolved;
     Typer *typer = resolved ? diagnoseMacroApplications(report,landed) : NULL;
+    // A macro did not come to its end: what is wrong with a body is said, and no more.
+    if (typer && landed == 2) return (long)report->errors;
     for (size_t u = 0; !twice && u < unitCount; ++u) diagnoseSourceNode(report,NULL,units[u],0);
     if (!twice) diagnoseDuplicates(report);
     for (size_t u = 0; !twice && u < unitCount; ++u) diagnoseBuiltinFunctions(report,units[u]);
