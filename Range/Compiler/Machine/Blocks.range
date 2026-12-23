@@ -209,6 +209,17 @@ extension Maker {
         }
         does = .takesText -> {
             let from: fetch(word: lists.read(at: row.a), spare: 16)
+            // Given by C to a function here (Exports.range).
+            row.to = -2 -> {
+                code.load(into: 17, at: from, offset: 0)
+                code.load(into: 16, at: from, offset: 8)
+                code.subtractWritten(into: 17, a: 17, number: 16)
+                code.write(into: 14, number: 0)
+                code.write(into: 15, number: 0)
+                run(routine: Routine.addsText)
+                text(row: row)
+                return true
+            }
             code.goZero(register: from, target: 0)
             stop(thing: row.thing, what: "'\({ row.to < 0 -> "argument";  settler.plan.nameOf(declaration: row.to) })' gave no text")
             code.move(into: 16, from: from)

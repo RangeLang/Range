@@ -18,6 +18,16 @@ extension Maker {
         for line in 0..<given {
             let kind: one.kinds.read(at: line)
             settler.kinds.read(at: kind).size >= 0 -> { blocks.append(-1);  gives.append(line);  continue }
+            // A text is where its bytes are, how many, and their block, which
+            // is C's: it is copied.
+            isText(kind: kind) -> {
+                blocks.append(-1)
+                let at: lists.count
+                lists.append(line)
+                for which in 0..<2 { let word: new(element: { which = 1 -> kindOfBytes();  -1 });  lists.append(word);  gives.append(word) }
+                row(does: Does.takesText, a: at, b: 1, makes: 2, to: -2)
+                continue
+            }
             // A block's first word is 16 past where it is said to be.
             let block: new()
             blocks.append(block)
@@ -60,8 +70,9 @@ extension Maker {
     }
 
     // The functions of the sources, in no type, that C can call: what they
-    // are given and give are numbers and constructs of those. Of two with one
-    // name it is the program's own; of two of the program's C can call none.
+    // are given and give are numbers and constructs of those, and what they are
+    // given texts. Of two with one name it is the program's own; of two of the
+    // program's C can call none.
     function exported {
         let graph: settler.plan.graph
         state all: Array<Int>()
@@ -81,9 +92,16 @@ extension Maker {
                 state plain: layout.gives < 0 | isPlain(kind: gives) & parts(kind: gives).count = 1
                 for at in 0..<lines.count {
                     let kind: settler.kind(of: layout.kinds.read(at: at))
-                    !isPlain(kind: kind) -> plain: false
+                    !isPlain(kind: kind) & !isText(kind: kind) -> plain: false
                 }
-                plain -> { all.append(settler.settle(laid: laid));  lines_.append(one) }
+                !plain -> continue
+                let which: settler.settle(laid: laid)
+                let made: settler.all.read(at: which)
+                // A text that is written back is none that C has.
+                for at in 0..<made.lines { made.binds.read(at: at) & isText(kind: made.kinds.read(at: at)) -> plain: false }
+                !plain -> continue
+                all.append(which)
+                lines_.append(one)
             }
         }
         state alone: Array<Int>()
@@ -103,6 +121,8 @@ extension Maker {
         let graph: settler.plan.graph
         return graph.unitAt(source: graph.occurrence(of: line).source) = 1
     }
+
+    function isText { let kind: Int;  return kind >= 0 & settler.kinds.read(at: kind).of = settler.plan.texts }
 
     // Whether what `kind` is made of are numbers alone.
     function isPlain {

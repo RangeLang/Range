@@ -74,12 +74,14 @@ status=0
 # but not one of two that have the same; and a program is nothing to run.
 cat > "$work_root/library.range" <<'PROGRAM'
 function double { let n: Int;  return n * 2 }
+function length { let text: String;  return text.count }
 function half { let n: Int;  return n / 2 }
 function half { let x: Float;  return x / 2.0 }
 PROGRAM
-printf '%s\n' 'long twice(long n) __asm__("_double");' 'int main(void) { return (int)twice(21); }' > "$work_root/caller.c"
+printf '%s\n' 'struct Text { const char *bytes; long count; void *block; };' 'long twice(long n) __asm__("_double");' 'long length(struct Text text);' \
+    'int main(void) { struct Text text = {"banana", 6, 0};  return (int)(twice(18) + length(text)); }' > "$work_root/caller.c"
 asked 0 "" --by-range --quiet --object -o "$work_root/library.o" "${core[@]}" "$work_root/library.range"
-[[ "$(nm "$work_root/library.o" | awk '$3 == "_double" || $3 == "_half" { print $3 }')" == _double ]] || fail "a library gives C: $(nm "$work_root/library.o")"
+[[ "$(nm "$work_root/library.o" | awk '$3 == "_double" || $3 == "_length" || $3 == "_half" { print $3 }' | sort | tr '\n' ' ')" == "_double _length " ]] || fail "a library gives C: $(nm "$work_root/library.o")"
 clang "$work_root/library.o" "$work_root/caller.c" -o "$work_root/caller"
 status=0
 "$work_root/caller" || status=$?
