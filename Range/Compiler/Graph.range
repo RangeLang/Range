@@ -162,6 +162,9 @@ construct Graph {
     state useFrame: -1
     state useFrames: 0
     state places: Places()
+    // What each call may run, once nothing changes any more.
+    state calleesAt: Array<Int>()
+    state calleesKept: Array<Callees>()
     // The enum `T?` is, -2 before it is asked.
     state optional_: -2
     state interval_: -2

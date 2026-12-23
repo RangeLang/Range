@@ -91,6 +91,8 @@ extension Graph {
         unfinished: Array<Int>()
         maybes: Array<Int>()
         maybe: Array<Bool>()
+        calleesAt: Array<Int>()
+        calleesKept: Array<Callees>()
     }
 
     // The same, and keeps what is asked from now on.

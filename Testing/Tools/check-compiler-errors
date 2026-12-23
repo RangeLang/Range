@@ -29,7 +29,7 @@ import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-SAME = 508
+SAME = 521
 
 # What C alone refuses, and why Range does not.
 ALONE = {
@@ -317,6 +317,32 @@ if range_ != [("14:31", "operator '+' requires matching types; found %s and %s" 
               ("23:15", "input 'lower' of Interval requires %s; found Float<bits: 64>" % (int_ % 64)),
               ("24:18", "return requires %s; found String" % (int_ % 64))]:
     wrong.append("of what a T stands for and what is asked for, Range says %s" % range_)
+# What is bound is followed to where it stands. C goes by the types, and by
+# where a `$` is given: it refuses the first two of these, which write nothing.
+bound = work.name + "/bound.range"
+STEPPER = "construct Stepper { binding quantity: Int;  function bump { quantity: quantity + 1;  return quantity } }\n"
+SHARED = STEPPER + """function read { binding x: Int;  return x }
+function pass { binding x: Int;  return read(x: $x) }
+construct Pair { let one: Stepper;  let n: Int;  function next { return one.bump() };  function plain { return n } }
+function say { let n: Int;  n > 3 -> return again(n: n - 1);  print(message: "x");  return n }
+function again { let n: Int;  return say(n: n) }
+"""
+FOLLOWED = [
+    ("a: 1;  derived d: pass(x: $a);  return d", ""),
+    ("a: 1;  let p: Pair(one: Stepper(quantity: $a), n: 1);  derived d: p.plain();  return d", ""),
+    ("a: 1;  let p: Pair(one: Stepper(quantity: $a), n: 1);  derived d: p.next();  return d",
+     "'d' is derived; it cannot call 'next', which writes a state through a binding"),
+    ("a: 1;  let all: [Stepper(quantity: $a)];  derived d: all.map { s in s.bump() };  return d.count",
+     "'d' is derived; it cannot call 'bump', which writes a state through a binding"),
+    ("a: 1;  derived d: again(n: a);  derived e: say(n: a);  return d + e",
+     "'d' is derived; it cannot call 'again', which reaches 'print'; 'e' is derived; it cannot call 'say', which reaches 'print'"),
+]
+for body, expected in FOLLOWED:
+    with open(bound, "w") as program:
+        program.write(SHARED + "@main { state " + body + " }\n")
+    said = "; ".join(error[2] for error in errors(run([compiler, "--means"] + language + [bound])[1]))
+    if said != expected:
+        wrong.append("of '%s' Range says '%s', not '%s'" % (body, said, expected))
 counts = collections.Counter(kind for _, kind, _ in given)
 for name, kind, why in given:
     if kind == listed:

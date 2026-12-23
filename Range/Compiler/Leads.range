@@ -1,0 +1,896 @@
+// Where the bindings in a value lead, asked of the graph:
+//
+//     state count: 0
+//     let s: Stepper(quantity: $count)     s leads to count
+//     let all: [s]                         and so does all
+//     s.bump()                             which writes count
+//
+//     function keep { binding into: Shelf;  let one: Stepper;  into.kept: one }
+//
+//     keep(into: $shelf, one: s)           from here on shelf leads to count
+//
+// A function is gone over in its own terms, once, and again only when one it
+// calls turned out to do more: `keep` puts what `one` binds into the place
+// `into` is given. A call then says it of what it is given. Nothing is
+// ordered in a function: what a state is ever given, it may hold.
+
+// A place that something leads to.
+construct Lead {
+    // The line it begins at, -1 for the value a function is called on, and
+    // -2 where the program does not say.
+    let root: Int
+    // 0 for that place itself, 1 for what the value there binds, 2 for what
+    // the value in that place binds, and 3 for anything beyond.
+    let deep: Int
+    // The `$` that leads there, or -1.
+    let at: Int
+
+    function same { let other: Lead;  return root = other.root & deep = other.deep }
+}
+
+// `what` is put into the place `into`: into what a line of the function was
+// given, where a call says what that is.
+construct Stored {
+    let into: Lead
+    let what: Lead
+}
+
+// A call or an assignment in a derived line that writes, through a binding,
+// what stands outside that line.
+construct Through {
+    let derived_: Int
+    let at: Int
+}
+
+// A line or a call that may have to do with a binding, and the derived line
+// it stands in, or -1.
+construct Putting {
+    let at: Int
+    let deriving: Int
+}
+
+// What a function, a derived line or a block does, for one type it is asked
+// of.
+construct Flow {
+    let of: Int
+    let type: Int
+    // The next for another type, -1 for none.
+    let next: Int
+    // What the value it gives leads to.
+    state gives: Array<Lead>()
+    state stores: Array<Stored>()
+    // The places it writes through bindings, where a derived line reaches it.
+    state writes: Array<Lead>()
+    state wanted: false
+    // What it gives the closures it takes, `into` being their line.
+    state feeds: Array<Stored>()
+    // The last of those that asked this one, to be gone over again when it
+    // grows: a place in `askings`, or -1.
+    state asker: -1
+    // The lines and calls in it to go over, and the values it gives back,
+    // found once.
+    state gathered: false
+    state steps: Array<Putting>()
+    state values: Array<Int>()
+    // What the lines of it lead to, by the line.
+    state holds: Array<Stored>()
+    // Whether the value it is called on holds something from elsewhere now.
+    state kept: false
+    // The function outside the program that running it reaches (outside), -1
+    // for none and -2 before it is asked.
+    state outside: -2
+    state waits: true
+}
+
+// That a flow asked another, and who asked that before it, or -1.
+construct Asking {
+    let flow: Int
+    let before: Int
+}
+
+construct Flows {
+    binding graph: Graph
+    state flows: Array<Flow>()
+    state askings: Array<Asking>()
+    // What derived lines write through bindings.
+    state through: Array<Through>()
+    // The last flow of each thing, -1 for none.
+    state last: Array<Int>()
+    // Those to go over, from `done` on.
+    state waiting: Array<Int>()
+    state done: 0
+    // Whether a value of a type may hold a binding, by the thing that is
+    // asked: 0 before it is, 1 where it may, 2 where not, 3 while it is asked,
+    // and 4 for a type that holds none whatever is given between its < >.
+    state holding: Array<Int>()
+    // Whether a thing, or one in it, gives a `$` or holds a binding (find).
+    state concerned: Array<Bool>()
+    // The names of the derived lines among them.
+    state lending: Array<Int>()
+
+    // The one that is gone over: its place in `flows`, what it is of, the
+    // derived line around what is read, and whether something was added.
+    state me: -1
+    state one: Flow(of: -1, type: -1, next: -1)
+    state deriving: -1
+    state grew: false
+    // The flows asked for what they reach outside the program.
+    state searched: Array<Int>()
+    // The names that may lead there, by the spelling.
+    state leading: Array<Bool>()
+
+    function word { let of: Int;  return graph.word(of: of) }
+    function held { let holder: Int;  let fact: Fact;  return graph.held(holder: holder, fact: fact) }
+    function next { let of: Int;  return graph.things.read(at: of).next }
+
+    // ---- going over all
+
+    // Adds what `of` does for `type` to what is asked, and gives its place.
+    function asked {
+        let of: Int
+        let type: Int
+        state at: last.read(at: of)
+        at >= 0 & flows.read(at: at).type != type { at: flows.read(at: at).next }
+        at >= 0 -> return at
+        at: flows.count
+        flows.append(value: Flow(of: of, type: type, next: last.read(at: of)))
+        last.write(at: of, value: at)
+        waiting.append(value: at)
+        return at
+    }
+
+    // Finds the functions, derived lines and blocks that have to do with
+    // bindings: one gives a `$`, has a line or a call that holds one, or
+    // reads `panel.body`, a derived line that does. A type with such a line
+    // counts as one that holds a binding.
+    function find {
+        state dots: Array<Int>()
+        for each in 0..<graph.things.count {
+            last.append(value: -1)
+            holding.append(value: 0)
+            concerned.append(value: false)
+        }
+        for at in 0..<graph.things.count {
+            let word: word(of: at)
+            word = .dot -> { dots.append(value: at);  continue }
+            word != .dollar & word != .binding -> {
+                let calls: word = .openParen | word = .openBrace
+                !calls & word != .let & word != .state & word != .derived -> continue
+                calls -> { held(holder: at, fact: .of) < 0 -> continue }
+                !calls & graph.gives.read(at: at) < 0 | !mayHold(thing: at) -> continue
+            }
+            concerns(thing: at)
+        }
+        state before: -1
+        before != lending.count {
+            before: lending.count
+            for dot in dots {
+                let name: graph.spells(of: held(holder: dot, fact: .name))
+                for one in lending { one = name -> concerns(thing: dot) }
+            }
+        }
+    }
+
+    function concerns {
+        let thing: Int
+        state around: thing
+        around >= 0 & !concerned.read(at: around) {
+            concerned.write(at: around, value: true)
+            word(of: around) = .derived & graph.isMember(line: around) -> {
+                let type: graph.typeAround(thing: around)
+                type >= 0 -> holding.write(at: type, value: 1)
+                lending.append(value: graph.gives.read(at: around))
+            }
+            around: graph.things.read(at: around).holder
+        }
+    }
+
+    // Whether `thing`, a function, a derived line or a block, has to do with
+    // bindings: itself, or by what a value of `type`, whose it is, holds.
+    function isConcerned {
+        let thing: Int
+        let type: Int
+        concerned.read(at: thing) | type < 0 -> return concerned.read(at: thing)
+        return hasBinding(type: type)
+    }
+
+    // Goes over all that is asked, until nothing says more.
+    function run {
+        done < waiting.count {
+            done: done + 1
+            over(flow: waiting.read(at: done - 1))
+        }
+    }
+
+    function over {
+        let flow: Int
+        me: flow
+        one: flows.read(at: flow)
+        one.waits: false
+        flows.write(at: flow, value: one)
+        let size: one.gives.count + one.stores.count + one.writes.count + one.feeds.count
+        graph.isBuiltinLine(line: one.of) | graph.applies(declaration: one.of, name: "extern") -> provided()
+        !(graph.isBuiltinLine(line: one.of) | graph.applies(declaration: one.of, name: "extern")) -> {
+            grew: isConcerned(thing: one.of, type: one.type)
+            grew & !one.gathered -> gather()
+            grew {
+                grew: false
+                for each in one.steps {
+                    deriving: each.deriving
+                    step(at: each.at)
+                }
+                for value in one.values { given(back: value) }
+            }
+        }
+        // Asked again meanwhile by one it calls, itself among them.
+        let now: flows.read(at: flow)
+        one.asker: now.asker
+        now.wanted -> one.wanted: true
+        one.waits: now.waits
+        flows.write(at: flow, value: one)
+        one.gives.count + one.stores.count + one.writes.count + one.feeds.count = size -> return
+        state asker: one.asker
+        asker >= 0 {
+            again(flow: askings.read(at: asker).flow)
+            asker: askings.read(at: asker).before
+        }
+    }
+
+    // Finds the steps of the one that is gone over, and what it gives back.
+    function gather {
+        one.gathered: true
+        let derives: word(of: one.of) = .derived
+        deriving: { derives -> one.of;  -1 }
+        derives -> {
+            let value: held(holder: one.of, fact: .value)
+            gather(in: value)
+            one.values.append(value: value)
+            return
+        }
+        state at: graph.things.read(at: one.of).first
+        at >= 0 {
+            gather(in: at)
+            at: next(of: at)
+        }
+        state values: Array<Int>()
+        graph.gather(block: one.of, values: $values)
+        for value in values { mayHold(thing: value) -> one.values.append(value: value) }
+    }
+
+    function again {
+        let flow: Int
+        state it: flows.read(at: flow)
+        it.waits -> return
+        it.waits: true
+        flows.write(at: flow, value: it)
+        waiting.append(value: flow)
+    }
+
+    // What a call of `function_` does, as far as it is known.
+    function doing {
+        let function_: Int
+        let type: Int
+        let at: asked(of: function_, type: type)
+        at = me -> return one
+        state it: flows.read(at: at)
+        it.asker >= 0 -> { askings.read(at: it.asker).flow = me -> return it }
+        askings.append(value: Asking(flow: me, before: it.asker))
+        it.asker: askings.count - 1
+        flows.write(at: at, value: it)
+        return it
+    }
+
+    // What C or a library does is not known but for this: one that gives
+    // nothing keeps what it is given, as Array's `write` does, and one that
+    // gives something gives of what it has.
+    function provided {
+        state gives_: false
+        state at: held(holder: one.of, fact: .line)
+        at >= 0 {
+            word(of: at) = .return -> gives_: true
+            at: next(of: at)
+        }
+        let own: Lead(root: -1, deep: 1, at: -1)
+        let member: graph.isMember(line: one.of)
+        member & gives_ -> one.gives.append(value: own)
+        at: held(holder: one.of, fact: .line)
+        at >= 0 {
+            let its: Lead(root: at, deep: 1, at: -1)
+            word(of: at) = .let & gives_ -> one.gives.append(value: its)
+            word(of: at) = .let & !gives_ & member -> one.stores.append(value: Stored(into: Lead(root: -1, deep: 0, at: -1), what: its))
+            at: next(of: at)
+        }
+    }
+
+    // ---- lines
+
+    // Finds in what is written at `in` the lines and calls that put a value
+    // somewhere that may hold a binding, or write through one. The rest is
+    // not looked at again.
+    function gather {
+        let in thing: Int
+        thing < 0 -> return
+        let word: word(of: thing)
+        let fact: graph.things.read(at: thing).fact
+        fact = .name | fact = .applies | fact = .fills | fact = .label | fact = .optional -> return
+        word = .construct | word = .enum | word = .extension | word = .macro | word = .function | word = .hash | word = .at -> return
+        let before: deriving
+        word = .derived -> deriving: thing
+        state at: graph.things.read(at: thing).first
+        at >= 0 {
+            gather(in: at)
+            at: next(of: at)
+        }
+        deriving: before
+        isStep(thing: thing, word: word, fact: fact) -> one.steps.append(value: Putting(at: thing, deriving: deriving))
+    }
+
+    function isStep {
+        let thing: Int
+        let word: Word
+        let fact: Fact
+        word = .openParen | word = .openBrace -> {
+            held(holder: thing, fact: .of) < 0 -> return false
+            return isAsked(call: thing)
+        }
+        word = .colon -> {
+            fact != .line & fact != .outcome | graph.gives.read(at: thing) >= 0 -> return false
+            mayHold(thing: held(holder: thing, fact: .value)) -> return true
+            return graph.spot(at: held(holder: thing, fact: .place), type: one.type).through
+        }
+        word = .for -> return mayHold(thing: held(holder: thing, fact: .sequence))
+        !word.holdsValue() -> return false
+        isOpen(line: thing) -> return false
+        return mayHold(thing: held(holder: thing, fact: .value))
+    }
+
+    // What the step at `at` puts where.
+    function step {
+        let at: Int
+        let word: word(of: at)
+        word = .openParen | word = .openBrace -> { effects(call: at);  return }
+        word = .colon -> { assigned(at: at);  return }
+        word = .for -> {
+            let element: held(holder: at, fact: .element)
+            for lead in leads(value: held(holder: at, fact: .sequence)) { hold(line: element, lead: lead) }
+            return
+        }
+        let value: held(holder: at, fact: .value)
+        for lead in leads(value: value) { store(into: Lead(root: at, deep: 0, at: -1), what: lead) }
+    }
+
+    // Whether what `line` holds is said by who calls the function: `let by: Int`.
+    function isOpen {
+        let line: Int
+        word(of: line) = .binding -> return true
+        let value: held(holder: line, fact: .value)
+        value < 0 | word(of: value) = .arrow -> return true
+        graph.things.read(at: line).holder != one.of -> return false
+        graph.isType(value: value) -> return true
+        // `Element` in what a macro writes is the name of what it lands in.
+        return word(of: value).isName() & graph.named(thing: value) < 0
+    }
+
+    function isCall { let thing: Int;  return (word(of: thing) = .openParen | word(of: thing) = .openBrace) & held(holder: thing, fact: .of) >= 0 }
+
+    // `form.pressed: Add(total: $t)`
+    function assigned {
+        let at: Int
+        let place: held(holder: at, fact: .place)
+        let value: held(holder: at, fact: .value)
+        let all: places(at: place)
+        graph.spot(at: place, type: one.type).through -> { for each in all { wrote(place: each, at: at) } }
+        let given: leads(value: value)
+        for each in all { for lead in given { store(into: each, what: lead) } }
+    }
+
+    // What the function gives back, `value`.
+    function given {
+        let back: Int
+        for lead in leads(value: back) {
+            !isOwn(lead: lead) & lead.root != -2 & add(lead: lead, to: $one.gives) -> grew: true
+        }
+    }
+
+    // ---- where things are put
+
+    // Whether `lead` is a state of this function, or of one it calls, which
+    // is gone once that is done.
+    function isOwn {
+        let lead: Lead
+        lead.root < 0 | lead.deep > 0 -> return false
+        return !(word(of: lead.root) = .binding & graph.things.read(at: lead.root).holder = one.of)
+    }
+
+    function store {
+        let into: Lead
+        let what: Lead
+        let own: isOwn(lead: what) | what.root = -2
+        into.root = -2 -> return
+        isOwn(lead: into) -> {
+            hold(line: into.root, lead: what)
+            return
+        }
+        own -> return
+        into.deep = 0 -> hold(line: into.root, lead: what)
+        for before in one.stores { before.into.same(other: into) & before.what.same(other: what) -> return }
+        one.stores.append(value: Stored(into: into, what: what))
+        grew: true
+    }
+
+    function hold {
+        let line: Int
+        let lead: Lead
+        for before in one.holds { before.into.root = line & before.what.same(other: lead) -> return }
+        one.holds.append(value: Stored(into: Lead(root: line, deep: 0, at: -1), what: lead))
+        line = -1 & lead.root >= 0 -> one.kept: true
+        grew: true
+    }
+
+    function add {
+        let lead: Lead
+        binding to: Array<Lead>
+        for before in to { before.same(other: lead) -> return false }
+        to.append(value: lead)
+        return true
+    }
+
+    // `place` is written through a binding, by what stands at `at`.
+    function wrote {
+        let place: Lead
+        let at: Int
+        place.root = -2 -> return
+        deriving >= 0 -> {
+            place.root >= 0 & graph.isInside(thing: place.root, holder: deriving) -> return
+            for before in through { before.derived_ = deriving & before.at = at -> return }
+            through.append(value: Through(derived_: deriving, at: at))
+        }
+        !isOwn(lead: place) & add(lead: place, to: $one.writes) -> grew: true
+    }
+
+    function unsaid { return [Lead(root: -2, deep: 0, at: -1)] }
+
+    // ---- what a value leads to
+
+    // The places `at`, `a.left.count`, may be: one, or what the binding it
+    // goes through leads to.
+    function places {
+        let at: Int
+        state all: Array<Lead>()
+        let spot: graph.spot(at: at, type: one.type)
+        spot.root = -2 | spot.derived_ >= 0 -> return all
+        let place: Lead(root: spot.root, deep: 0, at: at)
+        !spot.through -> { all.append(value: place);  return all }
+        for lead in contents(of: place) { all.append(value: lead) }
+        return all
+    }
+
+    // What the value at the place `of` leads to.
+    function contents {
+        let of: Lead
+        state all: Array<Lead>()
+        of.root = -2 -> { all.append(value: of);  return all }
+        of.deep > 0 -> {
+            all.append(value: Lead(root: of.root, deep: { of.deep < 3 -> of.deep + 1;  3 }, at: of.at))
+            return all
+        }
+        // What it had before this function was called.
+        let own: of.root < 0
+        let line: { own -> -1;  graph.things.read(at: of.root).holder }
+        own | line = one.of & graph.things.read(at: of.root).fact = .line & isOpen(line: { own -> one.of;  of.root }) ->
+            all.append(value: Lead(root: of.root, deep: 1, at: -1))
+        for each in one.holds { each.into.root = of.root -> all.append(value: each.what) }
+        return all
+    }
+
+    // What `leads` lead to in turn, `deep` steps on; for 2 and more, all
+    // that comes after too.
+    function further {
+        let leads: Array<Lead>
+        let deep: Int
+        state now: leads
+        for step in 0..<deep {
+            state onward: Array<Lead>()
+            for each in now { for lead in contents(of: each) { add(lead: lead, to: $onward) } }
+            step >= 1 -> { for each in now { add(lead: each, to: $onward) } }
+            now: onward
+        }
+        return now
+    }
+
+    // What the bindings in `value` lead to.
+    function leads {
+        let value: Int
+        value < 0 -> return Array<Lead>()
+        let word: word(of: value)
+        word = .dollar -> {
+            let all: places(at: held(holder: value, fact: .of))
+            all.count = 0 -> return unsaid()
+            return all
+        }
+        // In a list, `n > 1 -> Toggle(on: $lit)` and `for each in all { … }`.
+        word = .arrow -> return leads(value: held(holder: value, fact: .outcome))
+        word = .for -> return leads(value: held(holder: value, fact: .block))
+        !mayHold(thing: value) -> return Array<Lead>()
+        word = .name -> return named(name: value)
+        word = .dot -> return member(dot: value)
+        isCall(thing: value) -> return made(call: value)
+        state all: Array<Lead>()
+        // `{ n > 1 -> a;  b }`, `[a, b]`, and what an operator is given.
+        let block: word = .openBrace & held(holder: value, fact: .line) >= 0 & held(holder: value, fact: .takes) < 0
+        state at: graph.things.read(at: value).first
+        block -> { for each in graph.valuesOf(block: value) { join(leads: leads(value: each), to: $all) } }
+        !block & at >= 0 {
+            let fact: graph.things.read(at: at).fact
+            fact = .with | fact = .left | fact = .right -> join(leads: leads(value: graph.givenValue(item: at)), to: $all)
+            at: next(of: at)
+        }
+        return all
+    }
+
+    function join {
+        let leads: Array<Lead>
+        binding to: Array<Lead>
+        for lead in leads { add(lead: lead, to: $to) }
+    }
+
+    function named {
+        let name: Int
+        let line: graph.line(of: name, type: one.type)
+        line < 0 -> return unsaid()
+        !graph.isMember(line: line) -> {
+            word(of: line) = .let & held(holder: line, fact: .value) < 0 -> return tested(let_: line)
+            return contents(of: Lead(root: line, deep: 0, at: -1))
+        }
+        word(of: line) = .derived -> return result(function_: line, type: one.type, call: -1, on: -1)
+        let own: contents(of: Lead(root: -1, deep: 0, at: -1))
+        word(of: line) = .binding -> return further(leads: own, deep: 1)
+        return own
+    }
+
+    // `.loaded(let shelf)`: what is asked for it.
+    function tested {
+        let let_: Int
+        state at: let_
+        at >= 0 & word(of: at) != .equal & word(of: at) != .unequal { at: graph.things.read(at: at).holder }
+        return leads(value: held(holder: at, fact: .left))
+    }
+
+    // `panel.body`
+    function member {
+        let dot: Int
+        let of: held(holder: dot, fact: .of)
+        of < 0 -> return Array<Lead>()
+        graph.isTypeName(at: of) -> return Array<Lead>()
+        let line: graph.line(of: held(holder: dot, fact: .name), type: -1)
+        word(of: line) = .derived -> {
+            let reach: graph.follow(thing: of)
+            let type: { reach >= 0 -> graph.reaches.read(at: reach).thing;  graph.typeAround(thing: line) }
+            return result(function_: line, type: type, call: -1, on: of)
+        }
+        let all: leads(value: of)
+        word(of: line) = .binding -> return further(leads: all, deep: 1)
+        return all
+    }
+
+    // What `Shelf(things: xs)` or `panel.shelf()` leads to.
+    function made {
+        let call: Int
+        state all: Array<Lead>()
+        let run: graph.called(call: call)
+        let makes: word(of: run) = .construct | word(of: run) = .case
+        let callees: { makes -> Array<Callee>();  graph.callees(call: call, type: one.type) }
+        for callee in callees { join(leads: result(function_: callee.function_, type: callee.type, call: call, on: on(call: call)), to: $all) }
+        callees.count > 0 -> return all
+        // What a closure gives, where this function is given it.
+        !makes & run >= 0 -> {
+            word(of: held(holder: run, fact: .value)) = .arrow -> {
+                all.append(value: Lead(root: run, deep: 1, at: -1))
+                return all
+            }
+        }
+        // What is made holds what it is given, and what is not known may.
+        state item: held(holder: call, fact: .with)
+        item >= 0 {
+            join(leads: leads(value: graph.givenValue(item: item)), to: $all)
+            item: next(of: item)
+        }
+        !makes -> join(leads: leads(value: on(call: call)), to: $all)
+        return all
+    }
+
+    // What stands before the dot of a call, or -1.
+    function on {
+        let call: Int
+        let of: held(holder: call, fact: .of)
+        word(of: of) != .dot -> return -1
+        let left: held(holder: of, fact: .of)
+        graph.isTypeName(at: left) -> return -1
+        return left
+    }
+
+    function result {
+        let function_: Int
+        let type: Int
+        let call: Int
+        let on: Int
+        state all: Array<Lead>()
+        for lead in doing(function_: function_, type: type).gives { join(leads: there(lead: lead, function_: function_, call: call, on: on), to: $all) }
+        return all
+    }
+
+    // ---- calls
+
+    // What `lead`, in the terms of `function_`, is where `call` runs it on `on`.
+    function there {
+        let lead: Lead
+        let function_: Int
+        let call: Int
+        let on: Int
+        state all: Array<Lead>()
+        lead.root = -2 -> { all.append(value: lead);  return all }
+        lead.root < 0 -> {
+            on < 0 -> {
+                // One of its own functions, called by its name.
+                call >= 0 -> { word(of: held(holder: call, fact: .of)) = .dot -> return all }
+                // It is asked of the same value, which holds what it did.
+                !one.kept -> { all.append(value: lead);  return all }
+                all.append(value: Lead(root: -1, deep: 0, at: -1))
+                return further(leads: all, deep: lead.deep)
+            }
+            lead.deep = 0 -> return places(at: on)
+            return further(leads: leads(value: on), deep: lead.deep - 1)
+        }
+        !graph.isInside(thing: lead.root, holder: function_) | isGone(lead: lead, function_: function_) -> {
+            all.append(value: lead)
+            return all
+        }
+        let value: graph.filling(line: lead.root, function_: function_, call: call)
+        value < 0 -> return all
+        word(of: value) = .dollar -> return further(leads: places(at: held(holder: value, fact: .of)), deep: lead.deep)
+        lead.deep = 0 -> return all
+        word(of: held(holder: lead.root, fact: .value)) = .arrow & word(of: value) = .openBrace -> {
+            state values: Array<Int>()
+            graph.gather(block: value, values: $values)
+            held(holder: value, fact: .line) >= 0 & values.count = 0 -> values: graph.valuesOf(block: value)
+            for each in values { join(leads: leads(value: each), to: $all) }
+            return further(leads: all, deep: lead.deep - 1)
+        }
+        word(of: held(holder: lead.root, fact: .value)) = .arrow -> {
+            let line: graph.line(of: value, type: one.type)
+            line >= 0 -> all.append(value: Lead(root: line, deep: 1, at: -1))
+            return all
+        }
+        return further(leads: leads(value: value), deep: lead.deep - 1)
+    }
+
+    // Whether `lead` is a state of `function_` itself.
+    function isGone {
+        let lead: Lead
+        let function_: Int
+        return lead.deep = 0 & !(word(of: lead.root) = .binding & graph.things.read(at: lead.root).holder = function_)
+    }
+
+    // Whether `call` has anything to do with bindings: it is run on what
+    // holds one, or stands behind one, or is given a `$`, a closure or what
+    // holds one.
+    function isAsked {
+        let call: Int
+        let on: on(call: call)
+        let own: on < 0 & one.type >= 0 & word(of: held(holder: call, fact: .of)) != .dot
+        own -> { hasBinding(type: one.type) -> return true }
+        on >= 0 -> {
+            mayHold(thing: on) -> return true
+            graph.spot(at: on, type: one.type).through -> return true
+        }
+        state item: held(holder: call, fact: .with)
+        item >= 0 {
+            graph.things.read(at: item).fact != .with -> return false
+            let value: graph.givenValue(item: item)
+            word(of: value) = .dollar | word(of: value) = .openBrace -> return true
+            mayHold(thing: value) -> return true
+            item: next(of: item)
+        }
+        return false
+    }
+
+    // What `call` puts where, writes, and gives the closures it is given.
+    function effects {
+        let call: Int
+        let run: graph.called(call: call)
+        word(of: run) = .construct | word(of: run) = .case -> return
+        let on: on(call: call)
+        let callees: graph.callees(call: call, type: one.type)
+        callees.count = 0 -> { unknown(call: call, run: run, on: on);  return }
+        for callee in callees {
+            // Only what a derived line reaches is asked what it writes.
+            let wants: deriving >= 0 | one.wanted
+            wants -> passes(call: call, on: on, callee: callee)
+            isKnownIdle(callee: callee) -> continue
+            let does: doing(function_: callee.function_, type: callee.type)
+            wants & !does.wanted -> want(callee: callee)
+            for each in does.stores {
+                let what: there(lead: each.what, function_: callee.function_, call: call, on: on)
+                what.count = 0 -> continue
+                for into in there(lead: each.into, function_: callee.function_, call: call, on: on) {
+                    for lead in what { store(into: into, what: lead) }
+                }
+            }
+            for each in does.writes {
+                for place in there(lead: each, function_: callee.function_, call: call, on: on) { wrote(place: place, at: call) }
+            }
+            for each in does.feeds {
+                let closure: graph.filling(line: each.into.root, function_: callee.function_, call: call)
+                closure < 0 -> continue
+                for lead in there(lead: each.what, function_: callee.function_, call: call, on: on) { feed(closure: closure, lead: lead) }
+            }
+        }
+    }
+
+    // Asks what `callee` writes through bindings too.
+    function want {
+        let callee: Callee
+        let at: asked(of: callee.function_, type: callee.type)
+        at = me -> { one.wanted: true;  grew: true;  return }
+        state it: flows.read(at: at)
+        it.wanted: true
+        flows.write(at: at, value: it)
+        again(flow: at)
+    }
+
+    // Whether `callee` is written in Range and has nothing to do with bindings.
+    function isKnownIdle {
+        let callee: Callee
+        isConcerned(thing: callee.function_, type: callee.type) -> return false
+        return !graph.isBuiltinLine(line: callee.function_)
+    }
+
+    // What `callee` writes of what `call` gives it, where that stands behind
+    // a binding: `shelf.kept.reset()`, where kept is one.
+    function passes {
+        let call: Int
+        let on: Int
+        let callee: Callee
+        on >= 0 -> writesThrough(place: on, line: -1, callee: callee, call: call)
+        state item: held(holder: call, fact: .with)
+        item >= 0 {
+            let value: graph.givenValue(item: item)
+            word(of: value) = .dollar -> writesThrough(place: held(holder: value, fact: .of), line: graph.lineFilled(declaration: callee.function_, item: item), callee: callee, call: call)
+            item: next(of: item)
+        }
+    }
+
+    function writesThrough {
+        let place: Int
+        let line: Int
+        let callee: Callee
+        let call: Int
+        !graph.spot(at: place, type: one.type).through -> return
+        !graph.writesItself(function_: callee.function_, type: callee.type, line: line) -> return
+        for each in places(at: place) { wrote(place: each, at: call) }
+    }
+
+    // What the names of `closure` are given, or the closure a line holds.
+    function feed {
+        let closure: Int
+        let lead: Lead
+        word(of: closure) != .openBrace -> {
+            let line: graph.line(of: closure, type: one.type)
+            line < 0 -> return
+            for before in one.feeds { before.into.root = line & before.what.same(other: lead) -> return }
+            one.feeds.append(value: Stored(into: Lead(root: line, deep: 0, at: -1), what: lead))
+            grew: true
+            return
+        }
+        state name: held(holder: closure, fact: .takes)
+        name >= 0 {
+            graph.things.read(at: name).fact != .takes -> return
+            hold(line: name, lead: lead)
+            name: next(of: name)
+        }
+    }
+
+    // A call of a closure, or of what the program does not say: it may put
+    // what it is given into any place it is given.
+    function unknown {
+        let call: Int
+        let run: Int
+        let on: Int
+        let closure: run >= 0 & word(of: held(holder: run, fact: .value)) = .arrow
+        state into: Array<Lead>()
+        state what: Array<Lead>()
+        !closure & on >= 0 -> join(leads: places(at: on), to: $into)
+        state item: held(holder: call, fact: .with)
+        item >= 0 {
+            let value: graph.givenValue(item: item)
+            word(of: value) = .dollar -> join(leads: leads(value: value), to: $into)
+            word(of: value) != .dollar -> join(leads: leads(value: value), to: $what)
+            item: next(of: item)
+        }
+        closure -> {
+            let name: held(holder: call, fact: .of)
+            for lead in what { feed(closure: name, lead: lead) }
+            return
+        }
+        for place in into { for lead in what { store(into: place, what: lead) } }
+    }
+
+    // ---- which values hold bindings
+
+    // Whether what is written at `thing` may hold a binding.
+    function mayHold {
+        let thing: Int
+        // A label may be a word of Range's: the `for` of greet(for: ada).
+        thing < 0 -> return false
+        let known: holding.read(at: thing)
+        known > 0 -> return known != 2
+        let reach: graph.follow(thing: thing)
+        let holds: reach < 0 | isHolding(reach: reach, depth: 0)
+        holding.write(at: thing, value: { holds -> 1;  2 })
+        return holds
+    }
+
+    function isHolding {
+        let reach: Int
+        let depth: Int
+        reach < 0 | depth > 8 -> return true
+        let type: graph.reaches.read(at: reach).thing
+        let word: word(of: type)
+        word = .construct | word = .enum -> {
+            holding.read(at: type) = 4 -> return false
+            hasBinding(type: type) -> return true
+            state name: held(holder: type, fact: .takes)
+            state open: false
+            name >= 0 {
+                graph.things.read(at: name).fact != .takes -> break
+                graph.isParameter(thing: name) -> open: true
+                graph.isParameter(thing: name) -> { isHolding(reach: graph.filled(name: name, by: reach), depth: depth + 1) -> return true }
+                name: next(of: name)
+            }
+            !open -> holding.write(at: type, value: 4)
+            return false
+        }
+        word = .arrow -> return false
+        word != .macro -> return true
+        state kinds: Array<Int>()
+        graph.kinds(of: type, into: $kinds)
+        for kind in kinds { hasBinding(type: kind) -> return true }
+        return false
+    }
+
+    // Whether a line of `type` is a binding, or holds one whatever fills the
+    // names between its < >.
+    function hasBinding {
+        let type: Int
+        let known: holding.read(at: type)
+        known > 0 -> return known = 1
+        holding.write(at: type, value: 3)
+        state found: false
+        state line: held(holder: type, fact: .line)
+        line >= 0 & !found {
+            let word: word(of: line)
+            let value: held(holder: line, fact: .value)
+            word = .binding -> found: true
+            word = .let | word = .state -> found: lineHolds(value: line)
+            word = .case & value >= 0 -> {
+                word(of: value) != .openBrace -> found: lineHolds(value: value)
+                state slot: { word(of: value) = .openBrace -> held(holder: value, fact: .line);  -1 }
+                slot >= 0 & !found {
+                    found: lineHolds(value: slot)
+                    slot: next(of: slot)
+                }
+            }
+            line: next(of: line)
+        }
+        holding.write(at: type, value: { found -> 1;  2 })
+        return found
+    }
+
+    function lineHolds {
+        let value: Int
+        let reach: graph.follow(thing: value)
+        reach < 0 -> return true
+        graph.isParameter(thing: graph.reaches.read(at: reach).thing) -> return false
+        return isHolding(reach: reach, depth: 0)
+    }
+}

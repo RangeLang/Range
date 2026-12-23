@@ -36,6 +36,9 @@ construct Touch {
     let at: Int
     // Whether another place is written, through a binding that stands there.
     state beyond: false
+    // Whether it is written only by what was made with a `$` of it:
+    // `Stepper(quantity: $count)`.
+    state lent: false
 }
 
 // What is done with a place, as Touch says it.
@@ -44,9 +47,10 @@ construct Way {
     let whole: Bool
     let maybe: Bool
     let beyond: Bool
+    let lent: Bool
 
-    // Which of the sixteen there are it is, from 0.
-    derived number: { writes -> 8;  0 } + { maybe -> 4;  0 } + { beyond -> 2;  0 } + { whole -> 1;  0 }
+    // Which of the thirty-two there are it is, from 0.
+    derived number: { lent -> 16;  0 } + { writes -> 8;  0 } + { maybe -> 4;  0 } + { beyond -> 2;  0 } + { whole -> 1;  0 }
 
     // Whether it says as much as `other` of the same place: it writes, may
     // write, goes beyond and is of the whole where that is.
@@ -59,7 +63,7 @@ construct Way {
     // The same but for the whole.
     function reaches {
         let other: Way
-        other.writes & !writes | other.beyond & !beyond -> return false
+        other.writes & !writes | other.beyond & !beyond | other.writes & !other.lent & lent -> return false
         return !other.maybe | maybe | writes
     }
 }
@@ -156,13 +160,15 @@ construct Places {
         }
     }
 
-    // All sixteen, in the order of their numbers.
+    // All thirty-two, in the order of their numbers.
     function ways {
         state all: Array<Way>()
-        for writes in [false, true] {
-            for maybe in [false, true] {
-                for beyond in [false, true] {
-                    for whole in [false, true] { all.append(value: Way(writes: writes, whole: whole, maybe: maybe, beyond: beyond)) }
+        for lent in [false, true] {
+            for writes in [false, true] {
+                for maybe in [false, true] {
+                    for beyond in [false, true] {
+                        for whole in [false, true] { all.append(value: Way(writes: writes, whole: whole, maybe: maybe, beyond: beyond, lent: lent)) }
+                    }
                 }
             }
         }
@@ -237,6 +243,12 @@ construct Callee {
     let type: Int
 }
 
+// What a call may run, for the type it was asked of last.
+construct Callees {
+    let type: Int
+    let all: Array<Callee>
+}
+
 extension Graph {
     // What `function_` does with the value of `type` it is called on.
     function use {
@@ -265,6 +277,20 @@ extension Graph {
         let type: Int
         let line: Int
         for one in touched(by: function_, type: type) { one.root = line & one.writes -> return true }
+        return false
+    }
+
+    // Whether `function_` writes the binding `line` that it takes, or with -1
+    // the value it is called on, and does not only give a `$` of it to what
+    // it makes.
+    function writesItself {
+        let function_: Int
+        let type: Int
+        let line: Int
+        let at: worked(of: function_, type: type)
+        for one in usings.read(at: at).touches {
+            one.way.writes & !one.way.lent -> { places.roots.read(at: one.place) = line -> return true }
+        }
         return false
     }
 
@@ -502,14 +528,14 @@ extension Graph {
         return all
     }
 
-    function wayOf { let touch: Touch;  return Way(writes: touch.writes, whole: touch.whole, maybe: touch.maybe, beyond: touch.beyond) }
+    function wayOf { let touch: Touch;  return Way(writes: touch.writes, whole: touch.whole, maybe: touch.maybe, beyond: touch.beyond, lent: touch.lent) }
 
     function touchOf {
         let touched: Touched
         let at: Int
         let way: touched.way
         return Touch(root: places.roots.read(at: touched.place), path: places.paths.read(at: touched.place), writes: way.writes, whole: way.whole,
-                     maybe: way.maybe, at: at, beyond: way.beyond)
+                     maybe: way.maybe, at: at, beyond: way.beyond, lent: way.lent)
     }
 
     function worked {
@@ -836,7 +862,7 @@ extension Graph {
         }
         let its: touch.way
         let way: Way(writes: its.writes & !spot.through & spot.derived_ < 0, whole: its.whole & !cut & spot.known,
-                     maybe: its.maybe & !spot.through, beyond: its.beyond | spot.through & (its.writes | its.maybe))
+                     maybe: its.maybe & !spot.through, beyond: its.beyond | spot.through & (its.writes | its.maybe), lent: its.lent)
         keep(touched: Touched(place: in_, way: way), at: at, to: $to)
     }
 
@@ -844,7 +870,7 @@ extension Graph {
         let touch: Touch
         binding to: Array<Touch>
         let place: placeOf(root: touch.root, path: touch.path)
-        let way: Way(writes: touch.writes, whole: touch.whole & touch.path.count <= 3, maybe: touch.maybe, beyond: touch.beyond)
+        let way: Way(writes: touch.writes, whole: touch.whole & touch.path.count <= 3, maybe: touch.maybe, beyond: touch.beyond, lent: touch.lent)
         keep(touched: Touched(place: place, way: way), at: touch.at, to: $to)
     }
 
@@ -910,7 +936,7 @@ extension Graph {
             let value: givenValue(item: item)
             word(of: value) = .dollar & all.count = 0 -> {
                 let place: spot(at: held(holder: value, fact: .of), type: type)
-                place.root != -2 -> add(touch: Touch(root: place.root, path: place.path, writes: holds & !place.through, whole: place.known, maybe: !place.through, at: value, beyond: place.through), to: $into)
+                place.root != -2 -> add(touch: Touch(root: place.root, path: place.path, writes: holds & !place.through, whole: place.known, maybe: !place.through, at: value, beyond: place.through, lent: holds), to: $into)
             }
             word(of: value) != .dollar -> touch(in_: value, type: type, into: $into)
             item: things.read(at: item).next
@@ -1019,6 +1045,19 @@ extension Graph {
     // The functions `call` may run: one, or one for each type that a value of
     // a macro or of a T may be. None when the program does not say.
     function callees {
+        let call: Int
+        let type: Int
+        !still -> return calleesOf(call: call, type: type)
+        calleesAt.count < things.count { calleesAt.append(value: -1) }
+        let at: calleesAt.read(at: call)
+        at >= 0 -> { calleesKept.read(at: at).type = type -> return calleesKept.read(at: at).all }
+        let all: calleesOf(call: call, type: type)
+        calleesAt.write(at: call, value: calleesKept.count)
+        calleesKept.append(value: Callees(type: type, all: all))
+        return all
+    }
+
+    function calleesOf {
         let call: Int
         let type: Int
         state all: Array<Callee>()

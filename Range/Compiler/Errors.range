@@ -306,6 +306,7 @@ construct Errors {
         macros()
         things()
         problems.count = 0 -> places()
+        problems.count = 0 -> flows()
         return problems
     }
 
