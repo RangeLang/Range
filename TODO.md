@@ -52,21 +52,27 @@ before that date is in git history.
   called, and one below another is a module of its own; plain `Int` is the size
   the program's project says, in its libraries too, and a library that needs a
   size writes it, as the size of a file and a time in nanoseconds need 64 bits;
-  a message writes `Int` for that one and the rest out; a project says the
-  imports, the name, the icon, the identifier and the default Int, all but what
-  differs left out; what a module shows of itself is a macro, later; modules of
-  others come last. Today the file must be called `Project.range`, a project
-  below another is part of it, and `build-range-app` holds name and icon. Open:
-  whether the imports are a line in the project, as today, or an input of the
-  macro (George's thought), and then all the rest too, as Claude proposes:
+  a message writes `Int` for that one and the rest out. The imports are an input
+  of the macro, and the rest are members that it reads, all but what differs
+  left out:
 
-      @project(imports: [View, Shapes], icon: NotesIcon(), int: Int<bits: 32>)
-      construct Notes {}
+      @project(imports: [View, Shapes])
+      construct Notes {
+          let icon: NotesIcon()
+          let identifier: "com.example.notes"
+          let int: Int<bits: 32>
+      }
 
-  For it a macro would take a list of types, and an input with a default, which
-  C refuses. Proposed by Claude: an import counts for all below the place where
-  it is written, the project's for the module and a file's for the file; today
-  a file's counts for the whole program.
+  `Shapes` names a construct as anywhere else, the one `@project` stands on in
+  a folder of its own, and to import it is what `import Math` is: what it holds
+  is written without its name. What a module shows of itself is a macro, later;
+  modules of others come last. Today the file must be called `Project.range`, a
+  project below another is part of it, the imports are lines in it, and
+  `build-range-app` holds name and icon. For it a macro takes a list of types,
+  and an input with a default, which C refuses. Proposed by Claude: a module is
+  looked for in the project's folder and beside it; an import counts for all
+  below the place where it is written, the project's for the module and a
+  file's for the file; today a file's counts for the whole program.
 - Asking a type what it holds (George, 2026-12-23: to be weighed). Only a macro
   can, and what a program needs of it a macro writes in, for the types that
   apply it. Proposed by Claude: to stay with that; later perhaps ordinary code
