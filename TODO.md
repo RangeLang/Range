@@ -156,12 +156,6 @@ Wrong results or silence:
   run in its place by all that C, and nothing is said.
 - A compiled program whose calls go too deep ends with signal 11 and no
   message; `--now` says which call it was.
-- Compiling a loop that never ends and appends takes 734 MB before the
-  100,000 steps tried at compile time run out, and 2.7 GB where several such
-  calls are made. Probably each `append` copies the array and no copy is let
-  go until the evaluation ends; not checked.
-  `function f { state xs: Array<Int>();  state i: 0;  i < 5 { xs.append(i);  i: i + 0 };  return xs }`
-  `@main { return f().count }`
 - Every trap message is stored whole, with its source's full path: 17,109 of
   them are 1.9 MB of `range`, made of only 46 paths and 89 sentences. Stored
   once each they would take about 0.2 MB.
@@ -175,26 +169,12 @@ Refused, and should work:
 - A function for one type a generic is given, `extension File<Folder> { … }`:
   "extension requires a declaration name". So `write(value: Folder())` on a
   File<Folder> compiles, and answers `.isFolder` when it runs.
-- A case named by its dot in a payload without a name,
-  `Result<Void, FileProblem>.failed(.missing)`; it is written
-  `FileProblem.missing`.
 - `"\(problem)"` for a case without a payload, where another case has one.
 - A generic argument is not found from the expected result (`nothing()`
   where `Int?` is wanted).
 - In a block given as a value: `let`, `state`, `for` and assignments, and a
   function calling itself.
-- One rule finds the function a call or operator means (`calledFunction`,
-  `operatorMeant` in typing.c), and it asks the rule every value is taken by
-  (`accepts`). A literal's own rule is still written twice (`typeLiteral`,
-  and `argumentAccepted` for choosing). The expected result does not choose
-  among functions. Two top-level functions with one signature in two files
-  are reported where they are called, not where they are declared.
-- Names: the top-level declarations are listed once by name
-  (`rangeGraphNamed` in graph.c) and a macro's applications are read from the
-  macro (`rangeGraphApplying`). `sourceLookup` (typing) and `namedDeclaration`
-  (resolution) still walk the enclosing scopes each in its own way, with
-  their own words for undeclared and ambiguous. "Which argument fills which
-  parameter" (`callInputs`) is worked out again at 11 places.
+- The expected result does not choose among functions.
 - A value that holds a binding, `let s: Stepper(quantity: $a.count)`, reads
   and writes `a` wherever it is used, so a call on `a` that is given `s`
   while it changes `a` is not refused.
@@ -206,7 +186,6 @@ Refused, and should work:
 - An enum method cannot give its receiver as a value.
 - A constraint of declared types does not share their generic functions
   (`xs.map` on `T: Array<Int> | Array<Float>`).
-- A function declared inside a block that runs has no native code.
 - `first(named:)` on `#Construct.members`.
 - A parenthesized condition at a line's start continues the line before.
 - `1e-9`; a `"\r"` escape; `list[0]`; arrays joined with `+`; changing one
@@ -279,6 +258,13 @@ of date; which is George's to say.
 - Two files of C are left, each built by clang: Server/Native/SecureListener.c,
   which speaks TLS for the server through the system's Network framework, and
   App/Live/Module.c, which hosts the app and takes in its new code (live reload).
+  For the first Range needs a function of its own that the system may call:
+  Network.framework calls blocks, on a thread of its own, and Range's counts of
+  who holds a block of memory are made for one thread. The older TLS of
+  Security (SSLHandshake, which Apple calls out of date) asks only for two plain
+  functions, to read and to write, on the thread that calls it. For the second
+  it needs to call a function by an address that `dlsym` gives, and a place
+  that lasts as long as the program and that two loaded pieces share.
 
 ## The compiler in Range
 
@@ -341,7 +327,7 @@ of date; which is George's to say.
 `range test` runs the functions with `@test` (Testing/Core has the first).
 Still in shell, in this order:
 
-- The 594 refused programs of check-compiler-errors, -names and -validation,
+- The 605 refused programs of check-compiler-errors, -names and -validation,
   and Macros.txt: files beside what is said of them, all asked in one
   process. A trial took 1.9 seconds.
 - Testing/Compiler/Native: a file with `@test` in place of a program whose
