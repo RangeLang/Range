@@ -1,0 +1,4 @@
+// A piece of code: `#graph { … }` given as a value while a macro runs. A name
+// holds it, a list holds several, and `#name` puts it where it belongs. What
+// is in it cannot be asked.
+construct Code {}

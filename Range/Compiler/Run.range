@@ -1452,7 +1452,7 @@ construct Runner {
             return at + 1
         }
         does = .emits -> {
-            emitted.append(Emitted(block: plan.held(holder: step.thing, fact: .block), values: some(first: step.a, count: step.b), said: problems.count))
+            emitted.append(Emitted(block: plan.held(holder: step.thing, fact: .block), values: stoodFor(hash: step.thing, first: step.a, count: step.b), said: problems.count))
             return at + 1
         }
         does = .fills -> {
@@ -1495,6 +1495,7 @@ construct Runner {
         }
         does = .narrows -> return narrows(step: step)
         does = .reflects | does = .counts_ -> return reflects(step: step)
+        does = .makes & plan.word(of: step.thing) = .hash -> return Held.made(of: step.thing, fields: stoodFor(hash: step.thing, first: step.a, count: step.b))
         does = .makes -> looks(at: step.thing)
         does = .makes -> return Held.made(of: step.thing, fields: some(first: step.a, count: step.b))
         let a: read(place: step.a)

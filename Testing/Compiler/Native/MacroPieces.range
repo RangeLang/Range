@@ -1,0 +1,120 @@
+// Pieces of code: `#graph { … }` that a name holds and `#name` puts in place.
+macro summed: Construct {
+    state sums: Array<Code>()
+    for member in #Construct.members {
+        sums.append(#graph { #member: #member + other.#member })
+    }
+    let products: #Construct.members.map { member in #graph { #member.name: #member * by } }
+    #graph {
+        extension #Construct.name {
+            function + {
+                let other: #Construct.name
+                return #Construct.name(#sums)
+            }
+
+            function scaled {
+                let by: Int
+                return #Construct.name(#products)
+            }
+        }
+    }
+}
+
+@summed
+construct Point {
+    let x: Int
+    let y: Int
+}
+
+function wrapped { let code: Code;  return #graph { twice(n: #code) } }
+function twice { let n: Int;  return n * 2 }
+
+function count { return 0 }
+
+macro kit: Construct {
+    let names: #Construct.members
+    let none: Array<Code>()
+    let items: names.map { member in #graph { #member } }
+    let writes: names.map { member in #graph { #member: 7 } }
+    state shows: Array<Code>()
+    for index in 0..<names.count {
+        let member: names.read(at: index)
+        shows.append(#graph { at = #index -> return #member })
+    }
+    let cases: names.map { member in #graph { case #member } }
+    let inputs: names.map { member in #graph { let #member: Int } }
+    let members: names.map { member in
+        let more: "more" + member.name
+        return #graph { state #more: 1 }
+    }
+    let first: { names.count > 5 -> #graph { 1 };  #graph { 2 + 3 } }
+    let wrap: wrapped(code: #graph { 4 })
+    let labelled: names.map { member in #graph { #member: #member } }
+    #graph {
+        enum Field { #cases }
+        extension #Construct.name {
+            #members
+            #none
+            function list { return [#items] }
+            function empty { let all: Array<Array<Int>>();  return all.count + count(#none) }
+            function reset { #none;  #writes }
+            function read { let at: Int;  #shows;  return -1 }
+            function made { #inputs;  return #Construct.name(#labelled) }
+            function some { return #first }
+            function way { let at: Int;  let field: { at = 0 -> Field.a;  Field.b };  field = .b -> return "b";  return "a" }
+            function wraps { return 1 + #wrap }
+        }
+    }
+}
+
+@kit
+construct Pair {
+    state a: 1
+    state b: 2
+}
+
+// One piece can hold another.
+macro grown: Construct {
+    state sum: #graph { 0 }
+    for member in #Construct.members { sum: #graph { #sum + #member } }
+    let found: { #Construct.members.count > 5 -> Code?.absent;  Code?.present(#graph { total(of: [1, 2]) }) }
+    found = .present(let one) -> #graph { extension #Construct.name { function listed { return #one } } }
+    let leaves: #graph { return 7 }
+    #graph {
+        extension #Construct.name {
+            derived sum: #sum
+            function leaves { let at: Int;  at = 0 -> #leaves;  return at }
+        }
+    }
+}
+
+function total { let of all: Array<Int>;  return all.count }
+
+@grown construct Trio { let a: Int;  let b: Int;  let c: Int }
+
+// What a macro is given stands in a piece as its own lines do.
+macro moved: Construct {
+    let by: Int
+    let all: #Construct.members.map { member in #graph { #member: #member + #by } }
+    #graph { extension #Construct.name { function moved { return #Construct.name(#all) } } }
+}
+
+@moved(by: 10) construct Place { let row: Int;  let column: Int }
+
+@main {
+    let sum: Point(x: 1, y: 2) + Point(x: 3, y: 4)
+    print("\(sum.x) \(sum.y)")
+    let twice: sum.scaled(by: 2)
+    print("\(twice.x) \(twice.y)")
+    state pair: Pair()
+    print("\(pair.list().count) \(pair.list().read(at: 1)) \(pair.empty())")
+    pair.reset()
+    print("\(pair.a) \(pair.b) \(pair.read(at: 1)) \(pair.read(at: 2))")
+    print("\(pair.made(a: 3, b: 4).b) \(pair.some()) \(pair.wraps()) \(pair.moreb)")
+    print("\(pair.way(at: 1))")
+    let trio: Trio(a: 1, b: 2, c: 3)
+    print("\(trio.sum) \(trio.listed()) \(trio.leaves(at: 0)) \(trio.leaves(at: 3))")
+    let place: Place(row: 1, column: 2).moved()
+    print("\(place.row) \(place.column)")
+    return 42
+}

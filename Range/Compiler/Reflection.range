@@ -199,7 +199,7 @@ extension Graph {
         state inner: firsts.read(at: at)
         inner >= 0 {
             let block: word(of: inner) = .hash & held(holder: inner, fact: .block) >= 0
-            block -> to.append(inner)
+            block & !isPiece(hash: inner) -> to.append(inner)
             let own: ledBy(thing: inner, word: .macro) | ledBy(thing: inner, word: .function)
                 | ledBy(thing: inner, word: .construct) | ledBy(thing: inner, word: .enum)
             !block & !own -> addQuotes(at: inner, to: $to)

@@ -136,6 +136,13 @@ Decided by George on 2026-12-23, being built:
   elsewhere. Seven macros of the language and of View are to be turned over
   first. Proposed by Claude: a name made up of a text stays, `derived #name`,
   where it is one word.
+- `Optional<Int>` asked of what may be absent runs until memory is full; it has
+  to end, in an error or an answer:
+
+      macro told: Parameter { #Parameter.type = Optional<Int> -> print("maybe") }
+      function f { @told let a: Int;  return a }
+      @main { return f(a: 1) }
+
 - Macros resolve as Datalog does. Built for what a macro asks of the
   declaration it is applied to; what it asks of another, `of.members`, is
   answered with what is there when its turn comes.

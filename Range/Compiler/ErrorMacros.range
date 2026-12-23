@@ -93,6 +93,7 @@ extension Errors {
     // `#graph { … }` where no macro gives it to anything.
     function graphAlone {
         let hash: Int
+        isPieceOfFunction(hash: hash) -> return
         held(holder: hash, fact: .block) >= 0 & graph.isWritten(thing: hash) -> say(at: hash, category: "", message: "#graph is written only in a macro's body")
     }
 

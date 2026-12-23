@@ -354,7 +354,7 @@ construct Forms {
         }
         let base: held(by: at, fact: .of)
         let name: held(by: at, fact: .name)
-        name >= 0 & !word(at: name).isName() -> { missing();  return }
+        name >= 0 & !word(at: name).isName() & !(word = .dot & graph.isSpliced(of: name)) -> { missing();  return }
         word = .dot -> {
             base >= 0 -> valueAt(at: base)
             fills(at: at)
@@ -378,6 +378,7 @@ construct Forms {
             let block: held(by: at, fact: .block)
             block < 0 -> return
             spelling != "graph" -> { refuse(position: thing(at: block).token, message: "only #graph opens emitted code");  return }
+            graph.isPiece(hash: at) -> { piece(of: block);  return }
             declarations(of: block, lead: at)
             return
         }
@@ -982,6 +983,27 @@ construct Forms {
         }
     }
 
+    // What a `#graph` given as a value holds: what stands among lines, in a
+    // type or in a call.
+    function piece {
+        let of: Int
+        state line: held(by: of, fact: .line)
+        line < 0 -> return
+        word(at: line) = .case | word(at: line) = .extension -> {
+            line >= 0 {
+                let value: held(by: line, fact: .value)
+                value >= 0 -> valueAt(at: value)
+                word(at: line) = .extension -> declarations(of: line)
+                line: thing(at: line).next
+            }
+            return
+        }
+        let outer: inMacro
+        inMacro: true
+        lines(of: of)
+        inMacro: outer
+    }
+
     // Whether the line `at` is a value alone, not one that turns or leaves.
     function isExpression {
         let at: Int
@@ -1306,7 +1328,9 @@ construct Forms {
                 continue
             }
             graph.word(at: from) = .macro & top & !graph.isName(at: from + 1) -> { nameless(position: from + 1);  return }
-            kind = .end | kind = .enum & word != .derived -> { misplaced(position: from, owner: of, top: top);  return }
+            // `#cases`, which a macro says.
+            let spliced: inMacro & graph.word(at: from) = .hash
+            kind = .end | kind = .enum & word != .derived & !spliced -> { misplaced(position: from, owner: of, top: top);  return }
             word.holdsValue() -> {
                 labelled(at: at, input: word != .derived & !applies(at: at, macro_: .builtin) & !applies(at: at, macro_: .many))
                 member(at: at)

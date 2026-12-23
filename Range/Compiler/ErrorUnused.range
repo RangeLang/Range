@@ -62,7 +62,9 @@ extension Errors {
         let in_: Int
         let spelled: Int
         let fact: fact(of: in_)
-        word(of: in_).isName() & fact != .name & fact != .label & graph.spells(of: in_) = spelled -> return true
+        // `#c`, in a piece of code, reads the macro's c.
+        let reads: fact != .name | word(of: holder(of: in_)) = .hash
+        word(of: in_).isName() & reads & fact != .label & graph.spells(of: in_) = spelled -> return true
         state at: graph.firsts.read(at: in_)
         at >= 0 {
             uses(in_: at, spelled: spelled) -> return true

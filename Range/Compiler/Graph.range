@@ -199,6 +199,10 @@ construct Graph {
     // those say counts, and not that a macro asks for the number of itself.
     state stopped: Array<Int>()
     state fillings: Array<Filled>()
+    // The functions and macros that have to do with pieces of code
+    // (Pieces.range), once they are asked for.
+    state pieces: Array<Int>()
+    state piecesAsked: false
     // The `@view`s whose macro was run to its end: what it gives is there.
     state ran: Array<Int>()
     // What Grammar calls each kind of thing (Reflection.range), once asked.

@@ -447,6 +447,29 @@ construct Outliner {
         return followed(value: first())
     }
 
+    // The token past the `#name` or `#member.name` at `at`, all of it the
+    // macro's.
+    function pastSplice {
+        let at: Int
+        state p: at + 2
+        word(at: p) = .dot & isName(at: p + 1) { p: p + 2 }
+        return p
+    }
+
+    // Reads it, where a name stands.
+    function splice {
+        state whole: take()
+        !isName(at: at) -> return valueless(named: true)
+        hold(holder: whole, fact: .name, held: take())
+        at + 1 < to & word(at: at) = .dot & isName(at: at + 1) {
+            let reached: take()
+            hold(holder: reached, fact: .of, held: whole)
+            hold(holder: reached, fact: .name, held: take())
+            whole: reached
+        }
+        return whole
+    }
+
     // Reads what follows a value: `< >`, `?`, `.name`, `( )` and a closure.
     function followed {
         let value: Int
@@ -465,9 +488,11 @@ construct Outliner {
                 let reached: take()
                 // Without a name, what stands before the dot is what is read.
                 nameless(dot: at - 1) -> return whole
-                !isName(at: at) -> { valueless(named: true);  return whole }
+                // `other.#member`: a macro says which name.
+                let spliced: word(at: at) = .hash & at < to
+                !isName(at: at) & !spliced -> { valueless(named: true);  return whole }
                 hold(holder: reached, fact: .of, held: whole)
-                hold(holder: reached, fact: .name, held: take())
+                hold(holder: reached, fact: .name, held: { spliced -> splice();  take() })
                 whole: reached
                 continue
             }
@@ -632,6 +657,14 @@ construct Outliner {
     }
 
     function item {
+        let spliced: { word(at: at) = .hash -> pastSplice(at: at);  -1 }
+        spliced >= 0 & spliced < to & word(at: spliced) = .colon -> {
+            let label: splice()
+            let whole: take()
+            hold(holder: whole, fact: .place, held: label)
+            hold(holder: whole, fact: .value, held: given())
+            return whole
+        }
         !(isName(at: at) & word(at: at + 1) = .colon & at + 1 < to) -> return given()
         let label: take()
         let whole: take()
@@ -933,7 +966,7 @@ construct Outliner {
             to: pastLine(from: at, listed: true)
             whole: thing(token: word)
             hold(holder: holder, fact: .line, held: whole)
-            hold(holder: whole, fact: .name, held: take())
+            hold(holder: whole, fact: .name, held: { word(at: at) = .hash -> splice();  take() })
             at < to & word(at: at) = .colon -> {
                 at: at + 1
                 hold(holder: whole, fact: .value, held: { word(at: at) = .openBrace -> block(of: Within.payloadSlots);  value(level: 0) })

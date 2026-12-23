@@ -74,7 +74,7 @@ extension Plan {
         let thing: Int
         let word: word(of: thing)
         word = .openBrace -> return held(holder: thing, fact: .condition) < 0
-        word = .hash -> return held(holder: thing, fact: .block) < 0
+        word = .hash -> return held(holder: thing, fact: .block) < 0 | graph.isPiece(hash: thing)
         return word != .return & word != .break & word != .continue & word != .colon & word != .let & word != .state & word != .for
     }
 

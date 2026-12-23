@@ -336,6 +336,11 @@ extension Graph {
         // `#Construct` is a Construct to the macro that is run; in a #graph
         // it is what the macro is applied to.
         word = .hash -> {
+            isPiece(hash: thing) -> {
+                let code: code()
+                code < 0 -> return -1
+                return reach(thing: code, written: -1)
+            }
             let target: { quoted(thing: thing) -> -1;  targeted(hash: thing) }
             state type: -1
             target >= 0 -> type: means(thing: target)

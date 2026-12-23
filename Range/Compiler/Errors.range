@@ -459,6 +459,7 @@ construct Errors {
             making(call: thing)
             needed(call: thing)
             calledValue(call: thing)
+            !inMacro -> runsPieces(call: thing)
             givenTo(call: thing)
         }
         word = .extension -> {

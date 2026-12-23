@@ -588,6 +588,7 @@ extension Plan {
             enum_ = optional -> return kindOptional(kind: kindOf(place: step.a))
             return -1
         }
+        does = .makes & word(of: thing) = .hash -> return kindPlain(of: graph.code())
         does = .makes -> { held(holder: thing, fact: .takes) < 0 -> return kindPlain(of: thing);  return -1 }
         does = .member | does = .lifts | does = .narrows -> return kindOfField(of: kindOf(place: step.a), name: thing)
         does = .elements -> {
