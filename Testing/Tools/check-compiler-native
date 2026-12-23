@@ -2381,7 +2381,7 @@ reject constraint-literal-shared "constraint-literal-shared.range:1:76 and Int<b
 reject constraint-literal-law "constraint-literal-law.range:1:83: error[law]: Int<bits: 8, signed: true> does not satisfy @integer" \
     'function big<T: @integer> { let t: T;  let keep: Bool;  keep -> return t;  return 300 }
 @main { let x: big(t: Int<bits: 8>(1), keep: false); return 0 }'
-reject constraint-literal-member "constraint-literal-member.range:1:84: error[law]: Byte<bits: 8, signed: false> does not satisfy @integer"     'construct Box<T: @integer> { let item: T;  function other { item = 1 -> return item;  return 302 } }
+reject constraint-literal-member "constraint-literal-member.range:1:94: error[law]: Byte<bits: 8, signed: false> does not satisfy @integer"     'construct Box<T: @integer> { let item: T;  function other { item = 1 -> return item;  return 302 } }
 @main { let b: Box<Byte>(item: Byte(2));  let d: b.other();  return 0 }'
 # A builtin is its name and what it takes (builtins.c).
 reject builtin-slots "no C primitive is implemented for builtin function 'print'" \
