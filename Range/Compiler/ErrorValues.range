@@ -70,7 +70,7 @@ extension Errors {
         // What the closure it is given does wrong is said first.
         held(holder: call, fact: .with) >= 0 & line -> {
             let given: graph.givenValue(item: held(holder: call, fact: .with))
-            word(of: given) = .openBrace & held(holder: given, fact: .of) < 0 -> return
+            word(of: given) = .openBrace & held(holder: given, fact: .of) < 0 & !isValueBlock(thing: given) -> return
         }
         // A derived line that changes what it reads is wrong before that.
         word = .derived & word(of: of) = .dot -> return

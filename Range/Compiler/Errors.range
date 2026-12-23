@@ -410,6 +410,7 @@ construct Errors {
             word = .construct | word = .enum -> type(declaration: thing)
             word = .function -> {
                 function_(declaration: thing)
+                graph.applies(declaration: thing, macro_: .extern) -> provided(function_: thing)
                 returned(function_: thing)
                 resultless(function_: thing)
             }
@@ -503,6 +504,11 @@ construct Errors {
         let line: Int
         let word: word(of: line)
         let value: held(holder: line, fact: .value)
+        // `let x`, and nothing more.
+        value < 0 & !inMacro & name(of: line) != "" & !graph.isBuiltinLine(line: line) -> {
+            say(at: line, message: "'\(name(of: line))' needs a type or a value, as in '\(text(of: line)) \(name(of: line)): 0'")
+            return
+        }
         let states: statesType(value: value)
         let around: holder(of: line)
         let owner: owner(line: line)
@@ -666,6 +672,7 @@ construct Errors {
         ofRoles(type: declaration, among: members)
         word(of: declaration) = .construct -> { listed(type: declaration);  endlessly(type: declaration) }
         word(of: declaration) = .enum -> fixed(enum_: declaration)
+        constrained(declaration: declaration)
         graph.applies(declaration: declaration, macro_: .default) -> onlyDefault(type: declaration)
     }
 
@@ -768,7 +775,9 @@ construct Errors {
             let is_: graph.follow(thing: one)
             let of: graph.follow(thing: other)
             is_ < 0 | of < 0 -> return false
-            !generic & !graph.same(a: is_, b: of) -> return false
+            // Two `(Int) -> Int` are alike where they are written alike.
+            let closures: word(of: graph.reaches.read(at: is_).thing) = .arrow & word(of: graph.reaches.read(at: of).thing) = .arrow
+            !generic & !closures & !graph.same(a: is_, b: of) -> return false
             // Int<bits: 8> and Int<bits: 16> are both Int, and not the same.
             !areAlike(one: held(holder: one, fact: .value), other: held(holder: other, fact: .value)) -> return false
         }
@@ -855,6 +864,20 @@ construct Errors {
         word(of: name) = .and | word(of: name) = .or -> {
             let truth: graph.truth(of: true)
             truth >= 0 & holder(of: truth) != owner -> say(at: name, message: "'\(written)' is reserved for Bool logic; \(name(of: owner)) cannot declare it")
+        }
+    }
+
+    // `return Int` in an @extern function says what the other language gives.
+    // There is nothing there that could be read.
+    function provided {
+        let function_: Int
+        state values: Array<Int>()
+        graph.gather(block: function_, values: $values)
+        for value in values {
+            let of: { word(of: value) = .dot -> held(holder: value, fact: .of);  value }
+            let line: { word(of: of).isName() -> named(thing: of);  -1 }
+            line < 0 -> continue
+            word(of: line).holdsValue() & !graph.isParameter(thing: line) -> say(at: value, message: "'\(name(of: function_))' is done outside Range, and returns only the type it gives, as in 'return Int'; '\(name(of: line))' is a value")
         }
     }
 

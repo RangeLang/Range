@@ -486,6 +486,16 @@ for program, at, says in [
     ("enum Tree { case leaf: Int;  case node: Pair }\nconstruct Pair { let left: Tree;  let right: Tree }\nfunction total { let tree: Tree;  tree = .leaf(let v) -> return v;  tree = .node(let pair) -> return sides(pair: pair) }\nfunction sides { let pair: Pair;  return total(tree: pair.left) < total(tree: pair.right) }\n@main { return 0 }", "4:65", "return requires Int<bits: 64, signed: true>; found Bool"),
     ("function largest<T: @integer> { let a: T;  return larger(a: a, b: 1.5) }\nfunction larger<T: @integer> { let a: T;  let b: T;  a > b -> return a;  return b }\n@main { return 0 }", "1:67", "type parameter T of 'larger' is T from an earlier argument, but argument 'b' is Float<bits: 64>; in largest<T>"),
     ("construct Person { let age: Int;  let manager: Person? }\nfunction f { let p: Person;  p.age = 1 & p.manager = .present -> return p.manager.top;  return 0 }\n@main { return 0 }", "2:82", "Person has no member 'top'"),
+    ("construct Bird { let legs: 2;  function says { return \"a\" } }\nfunction heard<T: T | Bird> { let a: T;  return a.says().count }\n@main { return 0 }", "2:19", "a constraint names macro types and declared types; T is a type parameter"),
+    ("construct Bird { let legs: 2 }\nconstruct Nest<T: T | Bird> { let a: T;  function n { return a.legs } }\n@main { return 0 }", "2:19", "a constraint names macro types and declared types; T is a type parameter"),
+    ("enum Kind<T: T | Int> { case one: T }\n@main { return 0 }", "1:14", "a constraint names macro types and declared types; T is a type parameter"),
+    ("@extern function length { let text: String;  return text.count }\n@main { return 0 }", "1:57", "'length' is done outside Range, and returns only the type it gives, as in 'return Int'; 'text' is a value"),
+    ("construct P { let x;  let y: Int }\n@main { let p: P(y: 1);  return p.y }", "1:15", "'x' needs a type or a value, as in 'let x: 0'"),
+    ("function twice { let n: Int;  n * 2 }\n@main { let total: 3;  let argued: twice(n: { total > 10 -> 15;  0 });  return argued }", "2:36", "'argued' needs a value; 'twice' gives none"),
+    ("function up { binding x: Int;  let _ change: (Int) -> Int;  x: change(x) }\nfunction up { binding x: Int;  let _ change: (Int) -> Int;  x: change(x);  return x }\n@main { return 0 }", "2:10", "ambiguous: up is declared twice with the same signature; first declared at one.range:1"),
+    ("construct Counter { state n: 0;  function twice { up(what: $Counter) };  function grow { n: n + 1 } }\nfunction up { binding what: Counter;  what.grow() }\n@main { let c: Counter();  c.twice();  return c.n }", "3:35", "'twice' changes its receiver, which must be declared with state"),
+    ("construct Res<V, P> { let v: V;  let p: P? }\nfunction half { let n: Int;  return Res<Int, String>(v: n) }\nfunction nested { let n: Int;  n = 1 -> return Res<Res<Int, String>, String>(v: half(n: 1));  return Res<Res<Int, String>, Int>(v: half(n: 1)) }\n@main { return 0 }", "3:95", "'nested' returns Res<V: Res<V: Int<bits: 64, signed: true>, P: String>, P: String> at one.range:3:41 and Res<V: Res<V: Int<bits: 64, signed: true>, P: String>, P: Int<bits: 64, signed: true>> at one.range:3:95; the returns of a function give one type"),
+    ("construct Box<T> { let v: T }\nfunction f { let n: Int;  n = 1 -> return Box<Int>(v: 1);  return Box<String>(v: \"a\") }\n@main { return 0 }", "2:60", "'f' returns Box<T: Int<bits: 64, signed: true>> at one.range:2:36 and Box<T: String> at one.range:2:60; the returns of a function give one type"),
 ]:
     ONE[program] = (at, says)
 for program, expected in ONE.items():
@@ -524,6 +534,8 @@ function positive { let n: Int;  n < 0 -> diagnostic("negative");  return n }
 function to { binding n: Int;  n: 3;  return n }
 function each { let _ body: (Int) -> Bool;  return body(1) }
 function f { state c: C();  state n: 1;  state xs: [1];  c.next();  told(n: 1);  positive(n: 2);  to(n: $n);  each { x in n: x;  return true };  xs.append(3);  return n }""", []),
+    ("construct Counter { state n: 0;  function twice { up(what: $Counter) };  function grow { n: n + 1 } }\nfunction up { binding what: Counter;  what.grow() }\nfunction f { state c: Counter();  c.twice();  return c.n }", []),
+    ("construct Counter { let n: Int;  function made { return Counter(n: 1) } }\nfunction f { return Counter.made().n }", []),
 ]:
     path = work.name + "/warned.range"
     with open(path, "w") as written:

@@ -841,8 +841,10 @@ extension Graph {
         word != .name -> return nowhere()
         let line: line(of: at, type: type)
         line < 0 -> return nowhere()
-        // An enum's own name is the value its functions are called on.
-        line = type & word(of: line) = .enum -> return Spot(root: -1, path: Array<Int>(), known: true, derived_: -1, within: -1, through: false)
+        // A type's own name is the value its functions are called on: Counter
+        // in `up(what: $Counter)`, but not in `Counter(n: 1)`, which makes one.
+        let made_: facts.read(at: at) = .of & word(of: holders.read(at: at)) = .openParen
+        line = type & (word(of: line) = .enum | word(of: line) = .construct & !made_) -> return Spot(root: -1, path: Array<Int>(), known: true, derived_: -1, within: -1, through: false)
         let led: word(of: line)
         let holds: led.holdsValue() | led = .colon | facts.read(at: line) = .element | facts.read(at: line) = .takes
         !holds | led = .construct | led = .enum -> return nowhere()
@@ -999,7 +1001,9 @@ extension Graph {
         let touch: Touched
         let at: Int
         binding to: Array<Touch>
-        let same: spot.root = -1 & spot.path.count = 0 & spot.known
+        // What was touched by the name of a binding, `up(what: $Counter)`, is
+        // of the value itself here.
+        let same: spot.root = -1 & spot.path.count = 0 & spot.known & places.roots.read(at: touch.place) = -1
         same -> { keep(touched: touch, at: at, to: $to);  return }
         // Through a binding another place is touched, and past a derived line
         // or a name that is not known nothing more is said.
@@ -1278,7 +1282,9 @@ extension Graph {
         word = .or | word = .equal -> limited(limit: held(holder: limit, fact: .left), into: $into)
         word = .or -> limited(limit: held(holder: limit, fact: .right), into: $into)
         word = .at -> { macroAt(applied: limit) >= 0 -> kinds(of: macroAt(applied: limit), into: $into) }
-        word.isName() -> { named(thing: limit) >= 0 -> kinds(of: named(thing: limit), into: $into) }
+        // `T: T | Bird` limits T by itself, which gives it nothing.
+        let type: { word.isName() -> named(thing: limit);  -1 }
+        type >= 0 -> { !isParameter(thing: type) -> kinds(of: type, into: $into) }
     }
 
     // Lists what each function does with the value it is called on, and which

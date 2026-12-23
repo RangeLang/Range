@@ -297,6 +297,9 @@ of date; which is George's to say.
 - The three token checks still read tokens.
 - `fitsIn` says "does not fit" where `Float(n)`, `Byte("\n")` and
   `String("hi")` convert.
+- A binding to the value a function is called on, `up(what: $Counter)` in a
+  function of Counter, is "not compiled yet: a binding to this", and `--now`
+  refuses it too.
 - The runner (`--now`) refuses a function given by its name, and a closure held
   in a construct or a case. What touches the place a call changes (`graph.overlap`) is not seen
   where a value holds the binding: `Stepper(quantity: $a.count)` given to

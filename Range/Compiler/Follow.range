@@ -201,6 +201,7 @@ extension Graph {
     // the `< >` of a declaration that stands for a type.
     function isParameter {
         let thing: Int
+        thing < 0 -> return false
         facts.read(at: thing) != .takes | gives.read(at: thing) < 0 -> return false
         word(of: holders.read(at: thing)) = .openBrace -> return false
         let word: word(of: thing)

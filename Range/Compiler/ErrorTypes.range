@@ -143,10 +143,12 @@ extension Errors {
             other < 0 -> continue
             let holds: within(reach: other)
             let its: graph.reaches.read(at: holds).thing
-            its = type | !isType(thing: its) -> continue
-            !open -> { shares(a: held_, b: holds) -> continue }
+            // A Box<Int> and a Box<Bool> are two types.
+            let one_: its = type
+            one_ & (!isApart(a: held_, b: holds) | !isFilled(value: value) | !isFilled(value: first)) | !isType(thing: its) -> continue
+            !open & !one_ -> { shares(a: held_, b: holds) -> continue }
             open -> { fits(wanted: held_, value: value) -> continue }
-            !open -> { graph.fitsIn(wanted: one, value: value) != 0 | graph.fitsIn(wanted: other, value: first) != 0 -> continue }
+            !open & !one_ -> { graph.fitsIn(wanted: one, value: value) != 0 | graph.fitsIn(wanted: other, value: first) != 0 -> continue }
             let at: returning(value: value)
             let said: typeText(reach: one)
             let found: typeText(reach: other)
@@ -154,6 +156,16 @@ extension Errors {
             say(at: at, message: "'\(name(of: function_))' returns \(said) at \(standing(thing: returning(value: first))) and \(found) at \(standing(thing: at)); the returns of a function give one type")
             return
         }
+    }
+
+    // Whether `value` makes a type whose types are written, `Box<Int>(v: 1)`:
+    // the 1 of `Box(v: 1)` may still be more than one type.
+    function isFilled {
+        let value: Int
+        word(of: value) != .openParen -> return false
+        let of: held(holder: value, fact: .of)
+        word(of: of) = .dot -> return held(holder: held(holder: of, fact: .of), fact: .fills) >= 0
+        return held(holder: of, fact: .fills) >= 0
     }
 
     // What the first return of a function that is known gives, where the

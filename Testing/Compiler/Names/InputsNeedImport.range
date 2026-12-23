@@ -1,0 +1,3 @@
+// says no declaration for 'Grid' in the loaded sources; View has one: import View
+// A Grid asks for its columns, but not in a file that does not have it.
+@main { let grid: Grid();  return 0 }

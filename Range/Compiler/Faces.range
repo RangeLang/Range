@@ -181,7 +181,8 @@ extension Graph {
         word = .at -> return faceLines(face: macroAt(applied: face), spelled: spelled)
         word = .macro -> return linesOf(macro_: face, spelled: spelled)
         let type: follow(thing: face)
-        type < 0 -> return Array<Int>()
+        // `T: T | Bird` limits T by itself, which gives it nothing.
+        type < 0 | isParameter(thing: reaches.read(at: type).thing) -> return Array<Int>()
         return linesOf(declaration: reaches.read(at: type).thing, spelled: spelled)
     }
 

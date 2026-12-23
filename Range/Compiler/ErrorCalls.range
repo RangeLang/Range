@@ -16,6 +16,9 @@ extension Errors {
         unmet(call: call)
         let run: graph.called(call: call)
         run < 0 -> { undecided(call: call);  return }
+        // Of a Grid that the file does not import only that is said.
+        let of: held(holder: call, fact: .of)
+        word(of: of).isName() & graph.isWritten(thing: of) -> { !graph.isSeen(declaration: run, name: of) -> return }
         let word: word(of: run)
         word = .function -> {
             comparesIn(run: run, call: call)
