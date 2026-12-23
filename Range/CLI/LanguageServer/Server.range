@@ -18,6 +18,18 @@ function listJSON {
     return JSON.list(list)
 }
 
+// The protocol's number for what is offered, by which an editor chooses its sign.
+function offerKind {
+    let offer: Offer
+    offer.is = .construct -> return 22
+    offer.is = .enum -> return 13
+    offer.is = .case -> return 20
+    offer.is = .function -> return 3
+    offer.is = .macro -> return 15
+    offer.is = .colon -> return 5
+    return 6
+}
+
 construct LanguageServer {
     state messages: Messages()
     state open: Array<OpenText>()
@@ -47,7 +59,7 @@ construct LanguageServer {
                 !messages.ended -> waiting.append(value: one)
             }
             waiting.count = 0 -> break
-            let came: waiting.remove(at: 0)
+            let came: waiting.remove(at: first())
             came = .absent -> fail(id: JSON.nothing, code: -32700, message: "this is no JSON")
             came = .present(let message) -> {
                 message.at(name: "method").words() = "exit" -> break
@@ -56,6 +68,18 @@ construct LanguageServer {
         }
         stopping -> return 0
         return 1
+    }
+
+    // Which of what waits is next. What can be written at a place comes before
+    // the other questions of the same text: one who types waits for it.
+    function first {
+        for at in 0..<waiting.count {
+            waiting.read(at: at) = .present(let message) -> {
+                message.at(name: "id") = .nothing -> return 0
+                message.at(name: "method").words() = "textDocument/completion" -> return at
+            }
+        }
+        return 0
     }
 
     // Answers a question that is not asked any more without work: one the
@@ -117,6 +141,8 @@ construct LanguageServer {
         method = "shutdown" -> { stopping: true;  reply(id: id, result: JSON.nothing);  return }
         method = "textDocument/semanticTokens/full" -> { reply(id: id, result: colours(address: address));  return }
         method = "textDocument/definition" -> { reply(id: id, result: declaration(address: address, place: given.at(name: "position")));  return }
+        method = "textDocument/hover" -> { reply(id: id, result: hover(address: address, place: given.at(name: "position")));  return }
+        method = "textDocument/completion" -> { reply(id: id, result: offers(address: address, place: given.at(name: "position")));  return }
         fail(id: id, code: -32601, message: "Range does not know '\(method)'")
     }
 
@@ -139,6 +165,7 @@ construct LanguageServer {
         let coloured: JSON.object([JSONSlot(name: "legend", value: legend), JSONSlot(name: "full", value: JSON.truth(true))])
         // 1: the whole text comes with each change.
         let able: JSON.object([JSONSlot(name: "textDocumentSync", value: JSON.number("1")), JSONSlot(name: "definitionProvider", value: JSON.truth(true)),
+            JSONSlot(name: "hoverProvider", value: JSON.truth(true)), JSONSlot(name: "completionProvider", value: JSON.object([JSONSlot(name: "triggerCharacters", value: listJSON(names: [".", "@", "("]))])),
             JSONSlot(name: "semanticTokensProvider", value: coloured)])
         let server: JSON.object([JSONSlot(name: "name", value: JSON.text("range"))])
         return JSON.object([JSONSlot(name: "capabilities", value: able), JSONSlot(name: "serverInfo", value: server)])
@@ -267,16 +294,14 @@ construct LanguageServer {
     function declaration {
         let address: String
         let place: JSON
-        let at: opened(address: address)
-        at < 0 -> return JSON.nothing
-        let file: open.read(at: at)
-        program.read(file: file, open: open)
-        let start: lineStart(text: file.source, line: place.at(name: "line").whole())
-        let found: program.declaration(offset: byteAt(text: file.source, start: start, units: place.at(name: "character").whole()))
+        let offset: offset(address: address, place: place)
+        offset < 0 -> return JSON.nothing
+        let file: program.written
+        let found: program.declaration(offset: offset)
         found = .present(let one) -> {
             // The file being written in is the last of the program.
             let own: one.source = program.texts.count
-            let text: { own -> file.source;  program.texts.read(at: one.source).source }
+            let text: { own -> file;  program.texts.read(at: one.source).source }
             let unit: unitsIn(text: text, from: one.offset - one.column + 1, to: one.offset)
             let past: unit + unitsIn(text: text, from: one.offset, to: one.offset + one.length)
             state named: { own -> address;  addressOf(path: text.path) }
@@ -285,5 +310,47 @@ construct LanguageServer {
             return JSON.object([JSONSlot(name: "uri", value: JSON.text(named)), JSONSlot(name: "range", value: range)])
         }
         return JSON.nothing
+    }
+
+    // The byte a place of an open file stands for, once its program is read;
+    // -1 for a file that is not open.
+    function offset {
+        let address: String
+        let place: JSON
+        let at: opened(address: address)
+        at < 0 -> return -1
+        let file: open.read(at: at)
+        program.read(file: file, open: open)
+        let start: lineStart(text: file.source, line: place.at(name: "line").whole())
+        return byteAt(text: file.source, start: start, units: place.at(name: "character").whole())
+    }
+
+    // What the name at a place means, to be shown beside it.
+    function hover {
+        let address: String
+        let place: JSON
+        let offset: offset(address: address, place: place)
+        offset < 0 -> return JSON.nothing
+        let shown: program.shown(offset: offset)
+        shown = "" -> return JSON.nothing
+        return JSON.object([JSONSlot(name: "contents", value: JSON.object([JSONSlot(name: "kind", value: JSON.text("markdown")), JSONSlot(name: "value", value: JSON.text(shown))]))])
+    }
+
+    // What can be written at a place, in the order it is to be shown in: an
+    // editor sorts by `sortText`.
+    function offers {
+        let address: String
+        let place: JSON
+        let offset: offset(address: address, place: place)
+        offset < 0 -> return JSON.nothing
+        state list: Array<JSON>()
+        for one in program.offered(offset: offset) {
+            let number: "\(10000 + list.count)"
+            state slots: [JSONSlot(name: "label", value: JSON.text(one.label)), JSONSlot(name: "kind", value: JSON.number("\(offerKind(offer: one))")),
+                JSONSlot(name: "insertText", value: JSON.text(one.writes)), JSONSlot(name: "filterText", value: JSON.text(one.writes)), JSONSlot(name: "sortText", value: JSON.text(number))]
+            one.says != "" -> slots.append(value: JSONSlot(name: "detail", value: JSON.text(one.says)))
+            list.append(value: JSON.object(slots))
+        }
+        return JSON.list(list)
     }
 }

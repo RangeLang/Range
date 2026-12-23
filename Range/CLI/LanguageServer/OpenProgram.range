@@ -114,6 +114,8 @@ construct OpenProgram {
     // The program with that file, as it was at `version`.
     state whole: Program()
     state version: -1
+    // The text of that file.
+    state written: Source(text: "")
 
     // Reads what changed since it was last asked, for a question about `file`.
     // What macros give lands when it is asked for: `whole.finish()`.
@@ -135,6 +137,7 @@ construct OpenProgram {
         whole: rest
         whole.add(source: file.source)
         version: file.version
+        written: file.source
         // A folder that one of them imports is read with the rest.
         state imports: Imports(beside: made.beside, sources: whole.graph.paths)
         imports.more(graph: $whole.graph) -> {
@@ -197,21 +200,6 @@ construct OpenProgram {
         return true
     }
 
-    // The thing of the file being written in whose name stands at a byte, or
-    // ends there; -1 for none.
-    function nameAt {
-        let offset: Int
-        state before: -1
-        for thing in whole.graph.wholes.read(at: whole.last)..<whole.graph.things.count {
-            !whole.graph.isWritten(thing: thing) -> break
-            let one: whole.graph.occurrence(of: thing)
-            !one.word.isName() | one.offset > offset | one.offset + one.length < offset -> continue
-            one.offset + one.length > offset -> return thing
-            before: thing
-        }
-        return before
-    }
-
     // The name that declares what the name at `offset` means, or absence.
     // One that means nothing yet may be what a macro gives.
     function declaration {
@@ -224,18 +212,170 @@ construct OpenProgram {
 
     function declared {
         let offset: Int
-        let name: nameAt(offset: offset)
-        name < 0 -> return Occurrence?.absent
-        // The name of a declaration is its own.
-        let holder: whole.graph.holders.read(at: name)
-        whole.graph.givenBy(thing: name) = name -> return Occurrence?.present(whole.graph.occurrence(of: name))
-        holder >= 0 -> { whole.graph.givenBy(thing: holder) = name -> return Occurrence?.present(whole.graph.occurrence(of: name)) }
-        let meant: whole.graph.meansLanded(thing: name)
+        let meant: meant(offset: offset)
         meant < 0 -> return Occurrence?.absent
         let given: whole.graph.givenBy(thing: meant)
         let there: whole.graph.occurrence(of: { given < 0 -> meant;  given })
         // What a macro gave as text stands in no file.
         there.source > whole.last -> return Occurrence?.absent
         return Occurrence?.present(there)
+    }
+
+    // What the name at `offset` means, or -1. The name of a declaration is
+    // its own.
+    function meant {
+        let offset: Int
+        let name: whole.nameAt(offset: offset)
+        name < 0 -> return -1
+        let holder: whole.graph.holders.read(at: name)
+        whole.graph.givenBy(thing: name) = name -> return name
+        holder >= 0 -> { whole.graph.givenBy(thing: holder) = name -> return holder }
+        return whole.graph.meansLanded(thing: name)
+    }
+
+    // What an editor shows of the name at `offset`: its declaration, the
+    // comment above that, and the file it is in where that is another. Written
+    // as Markdown; "" where the name means nothing.
+    function shown {
+        let offset: Int
+        whole.finish()
+        let line: meant(offset: offset)
+        line < 0 -> return ""
+        state errors: Errors(graph: $whole.graph)
+        let name: whole.nameAt(offset: offset)
+        let fills: name >= 0 & whole.graph.labels(thing: name)
+        state text: "```range\n\(errors.shown(line: line, fills: fills))\n```"
+        let there: whole.graph.occurrence(of: line)
+        there.source > whole.last -> return text
+        let own: there.source = whole.last
+        // The macros applied to it can stand on lines of their own above.
+        state first: there.line
+        state applied: whole.graph.held(holder: line, fact: .applies)
+        applied >= 0 {
+            let one: whole.graph.occurrence(of: applied)
+            whole.graph.facts.read(at: applied) = .applies & one.source = there.source & one.line < first -> first: one.line
+            applied: whole.graph.nexts.read(at: applied)
+        }
+        let said: commentAbove(text: { own -> written;  texts.read(at: there.source).source }, line: first)
+        said != "" -> text: "\(text)\n\n\(said)"
+        let landing: whole.graph.landing(of: line)
+        let giver: { landing >= 0 -> whole.graph.landings.read(at: landing).application;  -1 }
+        giver >= 0 -> text: "\(text)\n\nGiven by `@\(whole.graph.text(of: whole.graph.applied(at: giver)))`"
+        !own -> text: "\(text)\n\n\(pathShown(path: whole.graph.paths.read(at: there.source)))"
+        return text
+    }
+
+    // `Files/Folder.range`, from the folder beside the language or the
+    // file's own; the whole path of a file elsewhere.
+    function pathShown {
+        let path: String
+        for folder in [folderOf(path: writing), made.beside] {
+            let start: "\(folder)/"
+            path.count > start.count -> { byteRegion(text: path, from: 0, to: start.count) = start -> return byteRegion(text: path, from: start.count, to: path.count) }
+        }
+        return path
+    }
+
+    // What can be written at `offset`. Where no name is being written, one is
+    // written in, and the `>` that `Array<In` lacks, in a copy of the program.
+    function offered {
+        let offset: Int
+        state from: offset
+        from > 0 { !isNamed(byte: written.byte(at: from - 1)) -> break;  from: from - 1 }
+        state to: offset
+        isNamed(byte: written.byte(at: to)) { to: to + 1 }
+        let opens: from > 1 & written.byte(at: from - 1) = "<" & isNamed(byte: written.byte(at: from - 2)) & written.byte(at: to) != ">"
+        let applies: from > 0 & written.byte(at: from - 1) = "@"
+        to > from & !opens -> {
+            whole.finish()
+            return offersIn(program: $whole, offset: offset, applies: applies)
+        }
+        state trial: rest
+        let name: { to > from -> written.slice(start: from, length: to - from);  "here" }
+        let text: byteRegion(text: written.text, from: 0, to: from) + name + { opens -> ">";  "" } + byteRegion(text: written.text, from: to, to: written.text.count)
+        trial.add(source: Source(text: text, path: written.path))
+        trial.graph.rests()
+        trial.finish()
+        return offersIn(program: $trial, offset: offset, applies: applies)
+    }
+}
+
+// Whether a byte is one of a name's.
+function isNamed {
+    let byte: Byte
+    return byte >= "a" & byte <= "z" | byte >= "A" & byte <= "Z" | byte >= "0" & byte <= "9" | byte = "_" | Int(byte) >= 128
+}
+
+function offersIn {
+    binding program: Program
+    let offset: Int
+    let applies: Bool
+    state errors: Errors(graph: $program.graph)
+    let name: program.nameAt(offset: offset)
+    state offers: Offers(errors: $errors, name: { name < 0 -> program.graph.wholes.read(at: program.last);  name })
+    name >= 0 -> offers.ask()
+    name < 0 & applies & program.reads(word: .at, offset: offset - 1) -> offers.macros(in: program.around(offset: offset))
+    return offers.all
+}
+
+// The comment whose last line is right above `line`, without its `//`.
+function commentAbove {
+    let text: Source
+    let line: Int
+    state from: line - 1
+    state lines: Array<String>()
+    from > 0 {
+        let start: lineStart(text: text, line: from - 1)
+        state at: start
+        text.byte(at: at) = " " { at: at + 1 }
+        text.byte(at: at) != "/" | text.byte(at: at + 1) != "/" | text.byte(at: at + 2) = "/" -> break
+        at: at + 2
+        text.byte(at: at) = " " -> at: at + 1
+        state end: at
+        end < text.text.count & text.byte(at: end) != "\n" { end: end + 1 }
+        lines.append(value: text.slice(start: at, length: end - at))
+        from: from - 1
+    }
+    state all: ""
+    for at in 0..<lines.count { all: all + { at = 0 -> "";  "\n" } + lines.read(at: lines.count - 1 - at) }
+    return all
+}
+
+extension Program {
+    // The thing of the source added last whose name stands at a byte, or ends
+    // there; -1 for none.
+    function nameAt {
+        let offset: Int
+        state before: -1
+        for thing in graph.wholes.read(at: last)..<graph.things.count {
+            !graph.isWritten(thing: thing) -> break
+            let one: graph.occurrence(of: thing)
+            !one.word.isName() | one.offset > offset | one.offset + one.length < offset -> continue
+            one.offset + one.length > offset -> return thing
+            before: thing
+        }
+        return before
+    }
+
+    // Whether `word` is read there, and not written in a comment or a text.
+    function reads {
+        let word: Word
+        let offset: Int
+        return graph.occurrences.contains { one in one.offset = offset & one.source = last & one.word = word }
+    }
+
+    // The declaration or block of that source that a byte stands in, the
+    // innermost; -1 at its top.
+    function around {
+        let offset: Int
+        state found: -1
+        for thing in graph.wholes.read(at: last)..<graph.things.count {
+            !graph.isWritten(thing: thing) -> break
+            let one: graph.things.read(at: thing)
+            one.body < 0 | graph.occurrences.read(at: { one.body < 0 -> 0;  one.body }).offset >= offset -> continue
+            let end: graph.occurrences.read(at: graph.closing(at: one.body)).offset
+            end >= offset -> { found < 0 -> found: thing;  graph.things.read(at: found).body < one.body -> found: thing }
+        }
+        return found
     }
 }

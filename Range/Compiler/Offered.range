@@ -1,0 +1,501 @@
+// What can be written where a name stands, or begins: what an editor offers
+// while one types. The name has to be in the text; where none is yet, the
+// editor's server writes one in, `box.` as `box.here`. What stands around it
+// says what is asked for:
+//
+//     box.h            what box has, a value of it or the type
+//     side = .l        the cases of what is asked for there
+//     f(b              the labels f still waits for, with what each takes
+//     @b construct A   the macros for what it stands before
+//     Array<I          types
+//     total + w        the names that can be seen there, the nearest first
+//
+// Nothing is offered where a new name is chosen, `let w`.
+
+// One of them: what an editor lists, and what it writes.
+construct Offer {
+    // The word that declares it, `.colon` for a label.
+    let is: Word
+    let label: String
+    let writes: String
+    // What it is, or what it gives.
+    let says: String
+}
+
+construct Offers {
+    binding errors: Errors
+    // The name being written, a thing of the graph.
+    let name: Int
+    state all: Array<Offer>()
+    // The round in which a name was offered, by its spelling: one that is
+    // nearer hides those farther out, and functions of one name stand
+    // beside each other.
+    state rounds: Array<Int>()
+    state round: 1
+    // Whether only types can stand there.
+    state types: false
+
+    function word { let of: Int;  return errors.word(of: of) }
+    function held { let holder: Int;  let fact: Fact;  return errors.held(holder: holder, fact: fact) }
+    function fact { let of: Int;  return errors.graph.facts.read(at: of) }
+    function holder { let of: Int;  return errors.graph.holders.read(at: of) }
+    function next { let of: Int;  return errors.graph.nexts.read(at: of) }
+
+    function ask {
+        let around: holder(of: name)
+        let fact: fact(of: name)
+        around < 0 -> return
+        fact = .label | fact = .element -> return
+        fact = .name -> {
+            word(of: around) = .dot -> afterDot(dot: around)
+            word(of: around) = .at -> macros(applied: around)
+            word(of: around) = .extension -> { types: true;  top() }
+            return
+        }
+        // A closure's name, and one between the < > of a declaration.
+        fact = .takes & word(of: around) != .arrow -> return
+        // `by: 2` as a whole, where its label is written.
+        let item: { errors.graph.labels(thing: name) -> around;  name }
+        let call: holder(of: item)
+        fact(of: item) = .with & held(holder: call, fact: .of) >= 0 -> {
+            let values: labels(item: item, call: call)
+            !values | item != name -> return
+        }
+        fact(of: item) = .fills -> {
+            numbers(item: item, type: call)
+            item != name -> return
+        }
+        // Where declarations stand, their words do.
+        fact = .line -> { errors.isWhole(thing: around) | word(of: around).holdsMembers() -> return }
+        fact = .target -> { grammar();  return }
+        types: fact = .fills | fact = .of & word(of: around) = .extension | fact = .takes | fact = .gives
+        seen()
+    }
+
+    // ---- offering
+
+    function offer {
+        let is: Word
+        let label: String
+        let writes: String
+        let says: String
+        let spelled: errors.graph.index.position(of: Source(text: writes), start: 0, length: writes.count)
+        spelled >= 0 -> {
+            rounds.count <= spelled { rounds.append(value: 0) }
+            let before: rounds.read(at: spelled)
+            before != 0 & before != round -> return
+            before = round -> { for one in all { one.label = label -> return } }
+            rounds.write(at: spelled, value: round)
+        }
+        all.append(value: Offer(is: is, label: label, writes: writes, says: says))
+    }
+
+    // Offers what `line` declares: a function with the labels a call of it
+    // writes, `wider(by:)`. What it is, is seen from `by`, a Crate<Int>.
+    function offer {
+        let line: Int
+        let by: -1
+        !errors.isNamed(line: line) -> return
+        let name: errors.name(of: line)
+        let word: word(of: line)
+        state labels: ""
+        word = .function -> {
+            for slot in errors.inputs(of: line) {
+                errors.waits(line: slot) -> labels: labels + { errors.graph.labelOf(line: slot) < 0 -> "_:";  "\(errors.calledName(line: slot)):" }
+            }
+            labels: "(\(labels))"
+        }
+        state says: ""
+        word = .construct | word = .enum -> says: word.value()
+        word = .case -> { held(holder: line, fact: .value) >= 0 -> says: errors.caseShown(case_: line) }
+        says = "" & word != .case -> says: errors.kindShown(reach: errors.graph.seen(one: errors.graph.follow(thing: line), outer: by))
+        offer(is: word(of: line), label: name + labels, writes: name, says: says)
+    }
+
+    // ---- after a dot
+
+    function afterDot {
+        let dot: Int
+        let of: held(holder: dot, fact: .of)
+        of < 0 -> {
+            let asked: errors.graph.wanted(at: errors.graph.valueOf(case_: dot))
+            asked >= 0 -> cases(reach: asked)
+            return
+        }
+        let left: errors.graph.follow(thing: of)
+        left < 0 -> return
+        let thing: errors.graph.reaches.read(at: left).thing
+        let type: errors.statesType(value: of)
+        errors.graph.isFaced(reach: left) -> {
+            let face: errors.graph.faceOf(reach: left)
+            for spelled in faces(face: face) {
+                for line in errors.graph.faceLines(face: face, spelled: spelled) { offer(line: line, by: left) }
+            }
+            return
+        }
+        !errors.isType(thing: thing) -> return
+        members(of: thing, by: left, type: type)
+    }
+
+    // What a value of a type has, first what it holds and then its functions;
+    // or, of the type itself, its cases, the types in it and the functions
+    // that need no value.
+    function members {
+        let of: Int
+        let by: Int
+        let type: Bool
+        let lines: errors.members(of: of)
+        for line in lines {
+            let word: word(of: line)
+            type & (word = .case | word = .construct | word = .enum) -> offer(line: line, by: by)
+            // What is @many is storage: the functions of its type look after it.
+            !type & (word.holdsValue() | word = .colon) & !errors.graph.applies(declaration: line, name: "many") -> offer(line: line, by: by)
+        }
+        for line in lines {
+            word(of: line) != .function -> continue
+            let use: { type -> errors.graph.use(function_: line, type: of);  Use.nothing }
+            use != .reads & use != .changes -> offer(line: line, by: by)
+        }
+    }
+
+    // The cases of the enum that is asked for, and those of an optional one
+    // before the optional's own.
+    function cases {
+        let reach: Int
+        let inner: errors.graph.unwrapped(reach: reach)
+        inner >= 0 -> cases(reach: inner)
+        let thing: errors.graph.reaches.read(at: reach).thing
+        word(of: thing) != .enum -> return
+        for line in errors.members(of: thing) { word(of: line) = .case -> offer(line: line, by: reach) }
+    }
+
+    // The spellings of what those known by `face` have: `@view`, or
+    // `@integer | Float` for what is one of them.
+    function faces {
+        let face: Int
+        state all: Array<Int>()
+        face < 0 -> return all
+        let word: word(of: face)
+        word = .or | word = .and | word = .equal -> {
+            all: faces(face: held(holder: face, fact: .left))
+            word != .equal -> { for one in faces(face: held(holder: face, fact: .right)) { !all.contains { other in other = one } -> all.append(value: one) } }
+            return all
+        }
+        word = .at -> return faces(face: errors.graph.macroAt(applied: face))
+        word = .macro -> {
+            state block: held(holder: face, fact: .line)
+            block >= 0 {
+                let lines: { word(of: block) = .hash -> held(holder: block, fact: .block);  -1 }
+                addNames(of: lines, to: $all)
+                state line: held(holder: lines, fact: .line)
+                line >= 0 {
+                    word(of: line) = .extension -> addNames(of: line, to: $all)
+                    line: next(of: line)
+                }
+                block: next(of: block)
+            }
+            return all
+        }
+        let type: errors.graph.follow(thing: face)
+        type >= 0 -> { for line in errors.members(of: errors.graph.reaches.read(at: type).thing) { errors.isNamed(line: line) -> all.append(value: errors.graph.gives.read(at: line)) } }
+        return all
+    }
+
+    function addNames {
+        let of: Int
+        binding to: Array<Int>
+        state line: held(holder: of, fact: .line)
+        line >= 0 {
+            let spelled: errors.graph.gives.read(at: line)
+            word(of: line) != .extension & errors.isNamed(line: line) -> { !to.contains { one in one = spelled } -> to.append(value: spelled) }
+            line: next(of: line)
+        }
+    }
+
+    // ---- in a call
+
+    // Offers the labels that `call` can still write at `item`, those it has to
+    // first. Says whether a value without one can stand there too.
+    function labels {
+        let item: Int
+        let call: Int
+        let run: errors.graph.called(call: call)
+        let word: word(of: run)
+        run < 0 | word.holdsValue() -> return true
+        state choice: Choice(lists: true, any: true)
+        word = .function -> errors.graph.weigh(first: run, call: call, to: $choice)
+        state several: choice.all
+        several.count = 0 -> several.append(value: run)
+        state values: false
+        state optional: Array<Int>()
+        for one in several {
+            let lines: errors.inputs(of: one)
+            lines.count = 0 & word = .case -> { held(holder: run, fact: .value) >= 0 -> values: true }
+            // What is filled before the item, and after it: a function is
+            // given its lines in their order.
+            state after: -1
+            state before: -1
+            state fits: true
+            state given: Array<Int>()
+            state other: held(holder: call, fact: .with)
+            state past: false
+            other >= 0 {
+                fact(of: other) != .with -> break
+                other = item -> past: true
+                other != item -> {
+                    let line: errors.graph.lineFilled(declaration: one, item: other)
+                    line < 0 -> fits: false
+                    line >= 0 -> given.append(value: line)
+                    line >= 0 & !past -> after: line
+                    line >= 0 & past & before < 0 -> before: line
+                }
+                other: next(of: other)
+            }
+            !fits & several.count > 1 -> continue
+            for line in lines {
+                given.contains { filled in filled = line } -> continue
+                word = .function & (after >= 0 & line < after | before >= 0 & line > before) -> continue
+                errors.graph.labelOf(line: line) < 0 -> { values: true;  continue }
+                errors.waits(line: line) -> { label(line: line);  continue }
+                optional.append(value: line)
+            }
+        }
+        for line in optional { label(line: line) }
+        return values
+    }
+
+    function label {
+        let line: Int
+        let name: errors.calledName(line: line)
+        let kind: errors.kindShown(reach: errors.graph.follow(thing: line))
+        let given: errors.givenShown(line: line)
+        offer(is: .colon, label: "\(name):", writes: "\(name): ", says: { given = "" -> kind;  "\(kind) = \(given)" })
+    }
+
+    // The names between the < > of `type` that stand for a number, `bits: `.
+    function numbers {
+        let item: Int
+        let type: Int
+        let declared: errors.graph.named(thing: type)
+        state taken: held(holder: declared, fact: .takes)
+        taken >= 0 {
+            fact(of: taken) != .takes -> return
+            state given: false
+            state other: held(holder: type, fact: .fills)
+            other >= 0 {
+                let place: held(holder: other, fact: .place)
+                other != item & errors.graph.spells(of: place) = errors.graph.gives.read(at: taken) -> given: true
+                other: next(of: other)
+            }
+            !errors.graph.isParameter(thing: taken) & !given -> label(line: taken)
+            taken: next(of: taken)
+        }
+    }
+
+    // ---- after an @
+
+    // The macros for the declaration that `applied` stands before, but for
+    // those it has; where a type is written, those that a type can apply.
+    function macros {
+        let applied: Int
+        let before: { fact(of: applied) = .applies -> holder(of: applied);  -1 }
+        let kind: { before >= 0 -> errors.graph.describing(thing: before);  -1 }
+        for whole in nearest() {
+            state line: errors.graph.firsts.read(at: whole)
+            line >= 0 {
+                word(of: line) = .macro & !has(declaration: before, macro_: line, besides: applied) -> {
+                    let fits: { before >= 0 -> kind >= 0 & errors.isFor(macro_: line, kind: kind)
+                                errors.graph.targets(macro_: line, word: .construct) | errors.graph.targets(macro_: line, word: .enum) }
+                    fits -> macro_(line: line)
+                }
+                line: next(of: line)
+            }
+        }
+    }
+
+    // Where nothing follows the `@` yet: the macros for what can be declared
+    // in `around`, the declaration it stands in, -1 for a source's top.
+    function macros {
+        let in around: Int
+        let word: { around < 0 -> Word.end;  word(of: around) }
+        let kinds: {
+            word = .end -> [Described.construct, Described.enum, Described.function, Described.macro, Described.block]
+            word.holdsMembers() -> [Described.let, Described.state, Described.function, Described.construct, Described.enum]
+            [Described.parameter, Described.let, Described.state, Described.block]
+        }
+        for whole in nearest() {
+            state line: errors.graph.firsts.read(at: whole)
+            line >= 0 {
+                state fits: false
+                word(of: line) = .macro -> { for kind in kinds { errors.isFor(macro_: line, kind: errors.graph.declared(as: kind)) -> fits: true } }
+                fits -> macro_(line: line)
+                line: next(of: line)
+            }
+        }
+    }
+
+    // What a macro can be for: the types of the grammar.
+    function grammar {
+        for whole in nearest() {
+            state line: errors.graph.firsts.read(at: whole)
+            line >= 0 {
+                word(of: line) = .construct & errors.graph.describes(type: line) -> offer(line: line)
+                line: next(of: line)
+            }
+        }
+    }
+
+    function has {
+        let declaration: Int
+        let macro_: Int
+        let besides: Int
+        state at: held(holder: declaration, fact: .applies)
+        at >= 0 {
+            fact(of: at) = .applies & at != besides -> { errors.graph.spells(of: errors.graph.applied(at: at)) = errors.graph.gives.read(at: macro_) -> return true }
+            at: next(of: at)
+        }
+        return false
+    }
+
+    function macro_ {
+        let line: Int
+        state labels: ""
+        for slot in errors.inputs(of: line) { errors.waits(line: slot) -> labels: labels + "\(errors.calledName(line: slot)):" }
+        let name: errors.name(of: line)
+        offer(is: word(of: line), label: name + { labels = "" -> "";  "(\(labels))" }, writes: name, says: errors.text(of: held(holder: line, fact: .target)))
+    }
+
+    // ---- a name alone
+
+    // What can be seen from the name, outward from what holds it.
+    function seen {
+        state inner: name
+        state around: holder(of: name)
+        around >= 0 {
+            errors.isWhole(thing: around) -> break
+            let fact: fact(of: inner)
+            let word: word(of: around)
+            // What is named on a line is not there before its end.
+            fact = .block -> { let element: held(holder: around, fact: .element);  element >= 0 & !types -> offer(line: element) }
+            let condition: held(holder: around, fact: .condition)
+            fact != .line & condition >= 0 & !types -> tested(at: condition)
+            (word = .and | word = .or) & fact = .right & !types -> tested(at: held(holder: around, fact: .left))
+            let type: { word = .construct | word = .enum -> around;  word = .extension -> errors.extended(extension_: around);  -1 }
+            errors.isType(thing: type) & fact = .line -> { !types -> members(of: type, by: -1, type: false);  members(of: type) }
+            !word.holdsMembers() & fact = .line & !types -> before(line: inner, in: around)
+            state taken: held(holder: around, fact: .takes)
+            taken >= 0 & word != .arrow {
+                fact(of: taken) != .takes -> break
+                !types | errors.graph.isParameter(thing: taken) -> taken(name: taken)
+                taken: next(of: taken)
+            }
+            round: round + 1
+            inner: around
+            around: holder(of: around)
+        }
+        top()
+    }
+
+    function taken {
+        let name: Int
+        offer(is: word(of: name), label: errors.name(of: name), writes: errors.name(of: name), says: { errors.graph.isParameter(thing: name) -> "";  errors.kindShown(reach: errors.graph.follow(thing: name)) })
+    }
+
+    // The types that are written in a type.
+    function members {
+        let of: Int
+        for line in errors.members(of: of) { errors.isType(thing: line) -> offer(line: line) }
+        for one in typesTaken(by: of) { taken(name: one) }
+    }
+
+    // Those between the < > of what an extension adds to.
+    function typesTaken {
+        let by: Int
+        state all: Array<Int>()
+        state taken: held(holder: by, fact: .takes)
+        taken >= 0 {
+            fact(of: taken) != .takes -> break
+            !types | errors.graph.isParameter(thing: taken) -> all.append(value: taken)
+            taken: next(of: taken)
+        }
+        return all
+    }
+
+    // The names of the lines before `line`, the last first.
+    function before {
+        let line: Int
+        let in block: Int
+        state lines: Array<Int>()
+        state one: held(holder: block, fact: .line)
+        one >= 0 & one != line {
+            word(of: one).holdsValue() | word(of: one) = .function -> lines.append(value: one)
+            one: next(of: one)
+        }
+        for at in 0..<lines.count { offer(line: lines.read(at: lines.count - 1 - at)) }
+    }
+
+    // The names that a test gives: `size = .present(let some)`.
+    function tested {
+        let at: Int
+        at < 0 | at >= name | word(of: at) = .openBrace -> return
+        word(of: at) = .let -> { offer(line: at);  return }
+        state inner: errors.graph.firsts.read(at: at)
+        inner >= 0 {
+            tested(at: inner)
+            inner: next(of: inner)
+        }
+    }
+
+    // What the sources declare at their top, those of the nearest files first,
+    // then what an `import Math` lends and the words that mean a case.
+    function top {
+        for whole in nearest() {
+            state line: errors.graph.firsts.read(at: whole)
+            line >= 0 {
+                let word: word(of: line)
+                word = .construct | word = .enum | !types & (word = .function | word.holdsValue()) -> offer(line: line)
+                line: next(of: line)
+            }
+        }
+        types -> return
+        round: round + 1
+        state line: errors.graph.things.read(at: errors.graph.wholes.read(at: errors.graph.occurrence(of: name).source)).first
+        line >= 0 {
+            state lends: { word(of: line) = .import -> errors.graph.firsts.read(at: line);  -1 }
+            lends >= 0 {
+                let space: errors.graph.tops.read(at: errors.graph.spells(of: lends))
+                errors.isType(thing: space) -> members(of: space, by: -1, type: true)
+                lends: next(of: lends)
+            }
+            line: next(of: line)
+        }
+        for case_ in errors.graph.words { case_ >= 0 -> offer(is: .case, label: errors.name(of: case_), writes: errors.name(of: case_), says: errors.name(of: holder(of: case_))) }
+    }
+
+    // The sources by how near they are to the name's own: how many folders
+    // of their paths are the same.
+    function nearest {
+        let own: errors.graph.occurrence(of: name).source
+        let path: errors.graph.paths.read(at: own)
+        state shared: Array<Int>()
+        state most: 0
+        for at in 0..<errors.graph.wholes.count {
+            let other: errors.graph.paths.read(at: at)
+            state same: 0
+            state byte: 0
+            byte < path.count & byte < other.count {
+                path.byte(at: byte) != other.byte(at: byte) -> break
+                path.byte(at: byte) = "/" -> same: same + 1
+                byte: byte + 1
+            }
+            at = own -> same: same + 1
+            same > most -> most: same
+            shared.append(value: same)
+        }
+        state all: Array<Int>()
+        for less in 0..<most + 1 {
+            for at in 0..<shared.count { shared.read(at: at) = most - less -> all.append(value: errors.graph.wholes.read(at: at)) }
+        }
+        return all
+    }
+}

@@ -64,6 +64,18 @@ jump() {
     if [[ $# == 1 ]]; then expected+=("{\"jsonrpc\":\"2.0\",\"id\":$asked,\"result\":null}")
     else expected+=("{\"jsonrpc\":\"2.0\",\"id\":$asked,\"result\":{\"uri\":\"$2\",\"range\":{\"start\":{\"line\":$3,\"character\":$4},\"end\":{\"line\":$3,\"character\":$5}}}}"); fi
 }
+# offers LINE:UNIT NAME… and shows LINE:UNIT TEXT: what can be written at a place
+# of $in, in its order, and what is said of the name there.
+offers() {
+    ask textDocument/completion "{\"textDocument\":{\"uri\":\"$in\"},\"position\":{\"line\":${1%:*},\"character\":${1#*:}}}"
+    shift
+    expected+=("OFFERS $*")
+}
+shows() {
+    ask textDocument/hover "{\"textDocument\":{\"uri\":\"$in\"},\"position\":{\"line\":${1%:*},\"character\":${1#*:}}}"
+    if [[ $# == 1 ]]; then expected+=("{\"jsonrpc\":\"2.0\",\"id\":$asked,\"result\":null}")
+    else expected+=("{\"jsonrpc\":\"2.0\",\"id\":$asked,\"result\":{\"contents\":{\"kind\":\"markdown\",\"value\":\"$2\"}}}"); fi
+}
 answers() { expected+=("$1"); }
 refused() { answers "{\"jsonrpc\":\"2.0\",\"id\":$1,\"error\":{\"code\":$2,\"message\":\"$3\"}}"; }
 # What was sent so far is answered before the rest is.
@@ -74,7 +86,7 @@ main="$project/Main.range"
 box="$project/Box.range"
 in="$main"
 ask initialize '{"capabilities":{}}'
-answers "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"capabilities\":{\"textDocumentSync\":1,\"definitionProvider\":true,\"semanticTokensProvider\":{\"legend\":{\"tokenTypes\":[\"type\",\"typeParameter\",\"enumMember\",\"function\",\"method\",\"macro\",\"decorator\",\"property\",\"variable\",\"parameter\",\"label\",\"keyword\",\"boolean\",\"number\",\"string\",\"operator\",\"punctuation\"],\"tokenModifiers\":[\"declaration\",\"depth0\",\"depth1\",\"depth2\"]},\"full\":true}},\"serverInfo\":{\"name\":\"range\"}}}"
+answers "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"capabilities\":{\"textDocumentSync\":1,\"definitionProvider\":true,\"hoverProvider\":true,\"completionProvider\":{\"triggerCharacters\":[\".\",\"@\",\"(\"]},\"semanticTokensProvider\":{\"legend\":{\"tokenTypes\":[\"type\",\"typeParameter\",\"enumMember\",\"function\",\"method\",\"macro\",\"decorator\",\"property\",\"variable\",\"parameter\",\"label\",\"keyword\",\"boolean\",\"number\",\"string\",\"operator\",\"punctuation\"],\"tokenModifiers\":[\"declaration\",\"depth0\",\"depth1\",\"depth2\"]},\"full\":true}},\"serverInfo\":{\"name\":\"range\"}}}"
 tell initialized '{}'
 open "$main" "$typed"
 jump 1:13 "$box" 2 17 22                  # a type
@@ -113,6 +125,30 @@ jump 2:19 "$main" 1 8 11
 jump 4:14 "$main" 1 8 11
 jump 7:11 "$main" 4 8 12
 jump 9:24 "$main" 10 9 13
+answered
+# What can be written on a line that is not finished, and what a name is said
+# to be: as it is written, with its type where none is, and what gave it.
+code='```range\n' over='\n```'
+change "$main" $'@main {\n    let box: Crate(held: 4)\n    let far: box.wider(by: 3)\n    box.\n    return far\n}'
+offers 3:8 'held Int' 'width Int' 'twice() Int' 'wider(by:) Int'
+shows 1:9 "${code}let box: Crate<Int>$over"
+shows 2:9 "${code}let far: Int$over"
+shows 2:18 "${code}function wider { let by: Int;  return Int }$over\\n\\nBox.range"
+shows 1:12
+answered
+change "$main" $'// What it is.\nconstruct Tin { let side: Turn;  state turned: false }\n@main {\n    let box: Crate(held: 4)\n    let tin: Tin(side: .left)\n    tin.side = .\n}'
+offers 5:16 left right
+answered
+change "$main" $'// What it is.\nconstruct Tin { let side: Turn;  state turned: false;  state open: Turn.left }\n@main {\n    let box: Crate(held: 4)\n    let tin: Tin(side: .left)\n    box.twice()\n    box.wider(\n}'
+offers 6:14 'by: Int'
+offers 4:17 'side: Turn' 'turned: Bool = false' 'open: Turn = Turn.left'
+shows 4:18 "${code}let side: Turn$over\\n\\nWhat it is."
+shows 5:10 "${code}function twice { return Int }$over\\n\\nGiven by \`@boxed\`\\n\\nBox.range"
+shows 4:14 "${code}construct Tin { let side: Turn;  state turned: false;  state open: Turn.left }$over\\n\\nWhat it is."
+answered
+change "$main" $'@ construct Tin { let side: Turn }\n// @\n@main { return "." }'
+offers 1:4
+offers 2:17
 answered
 # What came in while the server worked: a question taken back, and one about a
 # text that has changed since, are answered without work.
@@ -159,7 +195,10 @@ number=0
 while IFS= read -r line; do
     want="${expected[$number]:-nothing}"
     number=$((number + 1))
-    if [[ "$want" == *'"uri":"FILES"'* ]]; then
+    if [[ "$want" == OFFERS* ]]; then
+        said="$(sed -e 's/^.*"items":\[//' -e $'s/},{/\\\n/g' <<< "$line" | sed -nE -e 's/^.*"label":"([^"]*)"(.*"detail":"([^"]*)")?.*$/\1 \3/p' | sed 's/ $//' | paste -sd ' ' -)"
+        [[ "OFFERS${said:+ $said}" == "${want% }" ]] || fail "answer $number offers '$said', not '${want#OFFERS }': $line"
+    elif [[ "$want" == *'"uri":"FILES"'* ]]; then
         [[ "$line" == *"/Files/Mac/FileSystem.range\""* ]] || fail "answer $number is $line"
     else
         [[ "$line" == "$want" ]] || fail "answer $number is $line, not $want"

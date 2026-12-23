@@ -396,15 +396,18 @@ of date; which is George's to say.
   milliseconds for a file of one line, 30 of them View, 86 for one that shows
   something and 227 for one of 3,600 lines. Nothing read is kept from one run to
   the next.
-- `range lsp` answers colours and declarations, and says what is wrong with the
+- `range lsp` answers colours, declarations, what a name is and what can be
+  written at a place, and says what is wrong with the
   file being written, as far as Range's own errors know it: not what only C
   refuses, and not what a change does wrong to another open file. A folder that
-  an `import` brought stays until another file is written in. It does not
-  say what a name is under the pointer. After a change it lands the macros of
-  the whole program anew where a name needs one, as every `.count` of an Array
-  does: 35 of the 155 milliseconds until 3,600 lines have their colours. Zed
-  starts the Python server until its extension names `range lsp`. Which folders
-  make up Range's own sources is written in build-range and again in
+  an `import` brought stays until another file is written in. After a change
+  it lands the macros of the whole program anew where a name needs one, as
+  every `.count` of an Array does: about 45 of the 88 milliseconds until
+  Counter.range has its completion. It offers no keywords, and
+  nothing after `import`. After a line that ends in a dot the next line is
+  taken for the name. One expression of very many operators grows with the
+  square: `a + a + …` of 4,000 terms takes 0.3 seconds to read and give its
+  colours, one of 50,000 more than 30. Which folders make up Range's own sources is written in build-range and again in
   LanguageServer/OpenProgram.range.
 - Two samples in the website's `code-pieces.ts`, lines 69 and 90, still say
   `Float<bits: 32>(value: 1.0)`: write `Float<bits: 32>(1.0)`, the value has

@@ -1,0 +1,226 @@
+// A declaration and a type as an editor shows them: as they are written, with
+// the kind the graph finds where none is, and what is not said left out.
+//
+//     let total: wanted + 1           let total: Int
+//     function wider { let by: Int;  return width + by }
+//                                     function wider { let by: Int;  return Int }
+//     Array<Element: Int<bits: 64, signed: true>>        Array<Int>
+
+extension Errors {
+    // The type that was reached, or "" for one that is not known.
+    function kindShown {
+        let reach: Int
+        let deep: 0
+        reach < 0 | deep > 8 -> return ""
+        let thing: graph.reaches.read(at: reach).thing
+        graph.isParameter(thing: thing) -> return name(of: thing)
+        word(of: thing) = .macro -> return "@\(name(of: thing))"
+        word(of: thing) = .arrow -> {
+            state inside: ""
+            state taken: held(holder: thing, fact: .takes)
+            taken >= 0 {
+                fact(of: taken) != .takes -> break
+                let one: kindShown(reach: graph.seen(one: graph.follow(thing: taken), outer: reach), deep: deep + 1)
+                one = "" -> return ""
+                inside: inside + { inside = "" -> "";  ", " } + one
+                taken: next(of: taken)
+            }
+            let gives: kindShown(reach: graph.seen(one: graph.follow(thing: held(holder: thing, fact: .gives)), outer: reach), deep: deep + 1)
+            gives = "" -> return ""
+            return "(\(inside)) -> \(gives)"
+        }
+        !isType(thing: thing) -> return ""
+        let inner: graph.unwrapped(reach: reach)
+        inner >= 0 -> {
+            let one: kindShown(reach: inner, deep: deep + 1)
+            one = "" -> return ""
+            word(of: graph.reaches.read(at: inner).thing) = .arrow -> return "(\(one))?"
+            return "\(one)?"
+        }
+        for one in graph.fillings { one.thing = thing -> return name(of: one.of) + graph.valuesWritten(of: one) }
+        state inside: ""
+        state taken: held(holder: thing, fact: .takes)
+        taken >= 0 {
+            fact(of: taken) != .takes -> break
+            let type: graph.isParameter(thing: taken)
+            state said: ""
+            type -> said: kindShown(reach: graph.filled(name: taken, by: reach), deep: deep + 1)
+            type & said = "" -> return ""
+            // A number is said where it is not the one the head gives.
+            !type -> {
+                let own: valueText(at: valueOf(name: taken, by: reach))
+                own != "" & own != valueText(at: graph.headValue(name: taken)) -> said: "\(name(of: taken)): \(own)"
+            }
+            said != "" -> inside: inside + { inside = "" -> "";  ", " } + said
+            taken: next(of: taken)
+        }
+        inside = "" -> return name(of: thing)
+        return "\(name(of: thing))<\(inside)>"
+    }
+
+    // The tokens from `from` up to `to`, a space where the source has any.
+    function asWritten {
+        let from: Int
+        let to: Int
+        state all: ""
+        for at in from..<to {
+            let one: graph.occurrences.read(at: at)
+            at > from -> {
+                let before: graph.occurrences.read(at: at - 1)
+                one.offset > before.offset + before.length -> all: all + " "
+            }
+            all: all + graph.spelling(at: at)
+        }
+        return all
+    }
+
+    // `let by: Int` or `state total: Int`. In what holds it a value that can be
+    // left out is shown as it is written, `let by: 1`.
+    function lineShown {
+        let line: Int
+        let within: false
+        let word: word(of: line)
+        let label: held(holder: line, fact: .label)
+        let head: { word.holdsValue() -> "\(word.value()) ";  "" } + { label >= 0 -> "\(text(of: label)) ";  "" } + name(of: line)
+        let value: held(holder: line, fact: .value)
+        value >= 0 & graph.isWritten(thing: line) -> {
+            let own: graph.things.read(at: value)
+            graph.isType(value: value) -> return "\(head): \(asWritten(from: own.from, to: own.until))"
+            let given: givenShown(line: line)
+            within & given != "" -> return "\(head): \(given)"
+        }
+        let kind: kindShown(reach: graph.follow(thing: line))
+        kind = "" -> return head
+        return "\(head): \(kind)"
+    }
+
+    // What `line` is where a call does not give it, as it is written: the 1 of
+    // `let by: 1` and the 64 of `<bits: Int = 64>`; "" where nothing is
+    // written, or more than fits.
+    function givenShown {
+        let line: Int
+        let value: { fact(of: line) = .takes -> graph.headValue(name: line);  held(holder: line, fact: .value) }
+        value < 0 | !graph.isWritten(thing: line) -> return ""
+        graph.isType(value: value) -> return ""
+        let own: graph.things.read(at: value)
+        own.until - own.from > 11 -> return ""
+        return asWritten(from: own.from, to: own.until)
+    }
+
+    // A declaration without what it does: what a call fills, or what a value
+    // of it holds, and what it gives. The line that a label fills is shown as
+    // it is written, `let by: 1`: that is what it is when it is not given.
+    function shown {
+        let line: Int
+        let fills: false
+        let word: word(of: line)
+        let one: graph.things.read(at: line)
+        one.fact = .element | one.fact = .takes & word(of: one.holder) = .openBrace -> {
+            let kind: kindShown(reach: graph.follow(thing: line))
+            kind = "" -> return name(of: line)
+            return "\(name(of: line)): \(kind)"
+        }
+        one.fact = .takes -> { one.until > one.from + 1 -> return asWritten(from: one.from, to: one.until);  return name(of: line) }
+        word.holdsValue() | word = .colon -> return lineShown(line: line, within: fills)
+        word = .case -> return "case \(caseShown(case_: line))"
+        let target: held(holder: line, fact: .target)
+        let head: "\(word.value()) \(name(of: line))\({ one.angles >= 0 -> asWritten(from: one.angles, to: one.pastAngles);  "" })\({ target >= 0 -> ": \(text(of: target))";  "" })"
+        state lines: Array<String>()
+        word = .function | word = .macro -> {
+            for slot in inputs(of: line) { lines.append(value: lineShown(line: slot, within: true)) }
+            let gives: { word = .function -> kindShown(reach: graph.follow(thing: line));  "" }
+            gives != "" & gives != "Void" -> lines.append(value: "return \(gives)")
+        }
+        word = .construct | word = .enum -> {
+            state cases: ""
+            for member in members(of: line) {
+                word(of: member) = .case -> cases: cases + { cases = "" -> "case ";  ", " } + caseShown(case_: member)
+                (word(of: member).holdsValue() | word(of: member) = .colon) & isNamed(line: member) -> lines.append(value: lineShown(line: member, within: true))
+            }
+            cases != "" -> lines.append(value: cases)
+        }
+        lines.count = 0 -> return "\(head) { }"
+        state row: ""
+        state column: ""
+        for text in lines {
+            row: row + { row = "" -> "";  ";  " } + text
+            column: column + "    \(text)\n"
+        }
+        lines.count < 5 & head.count + row.count < 90 -> return "\(head) { \(row) }"
+        return "\(head) {\n\(column)}"
+    }
+
+    function caseShown {
+        let case_: Int
+        let value: held(holder: case_, fact: .value)
+        value < 0 -> return name(of: case_)
+        let one: graph.things.read(at: value)
+        let to: { word(of: value) = .openBrace -> graph.past(at: one.token);  one.until }
+        return "\(name(of: case_)): \(asWritten(from: { word(of: value) = .openBrace -> one.token;  one.from }, to: to))"
+    }
+
+    // Whether a line has a name that can be written, not `+` nor `#name`.
+    function isNamed {
+        let line: Int
+        let name: graph.givenBy(thing: line)
+        name < 0 -> return false
+        return word(of: name) = .name | word(of: name).isReservedName()
+    }
+
+    // ---- what a call can fill
+
+    // The lines a call of `of` can fill, in their order: those that wait for a
+    // value, and those with one that says nothing of the others, as in
+    // `let by: 1`. What a function works out for itself is none.
+    function inputs {
+        let of: Int
+        let word: word(of: of)
+        state all: Array<Int>()
+        word = .construct -> { for line in inputLines(type: of) { isNamed(line: line) -> all.append(value: line) };  return all }
+        word = .case -> {
+            let holds: held(holder: of, fact: .value)
+            state slot: { word(of: holds) = .openBrace -> held(holder: holds, fact: .line);  -1 }
+            slot >= 0 {
+                all.append(value: slot)
+                slot: next(of: slot)
+            }
+            return all
+        }
+        state line: held(holder: of, fact: .line)
+        line >= 0 {
+            let value: held(holder: line, fact: .value)
+            word(of: line) != .let & word(of: line) != .binding -> break
+            word(of: line) = .binding | graph.isType(value: value) | value >= 0 & isPlain(value: value) -> all.append(value: line)
+            line: next(of: line)
+        }
+        return all
+    }
+
+    // Whether a call has to fill `line`: one of a function that has no value, and
+    // one of a type that does not start as nothing.
+    function waits {
+        let line: Int
+        let value: held(holder: line, fact: .value)
+        word(of: holder(of: line)) = .function | word(of: holder(of: line)) = .macro -> return word(of: line) = .binding | graph.isType(value: value)
+        return isRequired(line: line)
+    }
+
+    // Whether `value` is made of what stands in no function and no type, and
+    // runs none: `1`, `Size()`, `Side.left`.
+    function isPlain {
+        let value: Int
+        let word: word(of: value)
+        word.isName() & fact(of: value) != .name & !graph.labels(thing: value) -> {
+            let meant: graph.named(thing: value)
+            meant < 0 | word(of: meant) = .function | word(of: meant).holdsValue() -> return false
+        }
+        word = .openBrace & held(holder: value, fact: .takes) >= 0 -> return true
+        word = .openParen & word(of: held(holder: value, fact: .of)) = .dot -> { word(of: graph.called(call: value)) = .function -> return false }
+        state inner: graph.firsts.read(at: value)
+        inner >= 0 {
+            !isPlain(value: inner) -> return false
+            inner: next(of: inner)
+        }
+        return true
+    }
+}
