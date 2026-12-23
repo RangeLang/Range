@@ -155,7 +155,10 @@ extension Errors {
             !runs -> continue
             graph.quoted(thing: at) -> continue
             let type: graph.typeAround(thing: at)
-            flows.isConcerned(thing: at, type: type) -> flows.asked(of: at, type: type)
+            // What only reads or writes the bindings its type holds is asked
+            // where a call reaches it.
+            let asks: { derives -> flows.isConcerned(thing: at, type: type);  flows.concerned.read(at: at) }
+            asks -> flows.asked(of: at, type: type)
         }
         flows.run()
         for line in derived_ {

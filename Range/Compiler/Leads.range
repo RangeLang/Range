@@ -162,10 +162,20 @@ construct Flows {
         for at in 0..<graph.things.count {
             let word: word(of: at)
             word = .dot -> { dots.append(value: at);  continue }
+            // `{ s in kept: s }`, given what holds one.
+            word = .openBrace & held(holder: at, fact: .takes) >= 0 -> {
+                mayHold(thing: held(holder: at, fact: .takes)) -> concerns(thing: at)
+                continue
+            }
             word != .dollar & word != .binding -> {
                 let calls: word = .openParen | word = .openBrace
                 !calls & word != .let & word != .state & word != .derived -> continue
                 calls -> { held(holder: at, fact: .of) < 0 -> continue }
+                // `derived up: kept.bump()` in a function of what holds kept.
+                word = .derived & !graph.isMember(line: at) -> {
+                    let type: graph.typeAround(thing: at)
+                    type >= 0 -> { hasBinding(type: type) -> concerns(thing: at) }
+                }
                 !calls & graph.gives.read(at: at) < 0 | !mayHold(thing: at) -> continue
             }
             concerns(thing: at)
@@ -859,9 +869,23 @@ construct Flows {
         let known: holding.read(at: thing)
         known > 0 -> return known != 2
         let reach: graph.follow(thing: thing)
-        let holds: reach < 0 | isHolding(reach: reach, depth: 0)
+        let holds: { reach < 0 -> !givesNothing(value: thing);  isHolding(reach: reach, depth: 0) }
         holding.write(at: thing, value: { holds -> 1;  2 })
         return holds
+    }
+
+    // Whether `value` calls a function that gives nothing: `print(message: "a")`.
+    function givesNothing {
+        let value: Int
+        !isCall(thing: value) -> return false
+        let run: graph.called(call: value)
+        word(of: run) != .function -> return false
+        let known: holding.read(at: run)
+        known > 0 -> return known = 2
+        state values: Array<Int>()
+        graph.gather(block: run, values: $values)
+        holding.write(at: run, value: { values.count = 0 -> 2;  1 })
+        return values.count = 0
     }
 
     function isHolding {
