@@ -84,7 +84,7 @@ extension Maker {
         code.storePair(one: 16, two: 17, at: 31, offset: 0)
         text >= 0 -> {
             literalsAt.append(Bound(from: code.words.count, to: text))
-            code.address(into: 16, target: code.words.count)
+            code.addressOfText(into: 16)
         }
         run(routine: { text < 0 -> Routine.asksAge;  Routine.outlives })
         into = 16 | into = 17 -> code.store(from: 16, at: 31, offset: 8 * (into - 16))

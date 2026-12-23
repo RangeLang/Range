@@ -212,6 +212,7 @@ construct Maker {
         jumps: Array<Bound>()
         state starts: Array<Int>()
         state skip: 0
+        code.isLarge: isFar()
         for at in 0..<rows.count {
             starts.append(code.words.count)
             skip > 0 -> { skip: skip - 1;  continue }
@@ -222,6 +223,16 @@ construct Maker {
         placeStops()
         placeTurns()
         placeLiterals()
+        code.isLarge: false
+    }
+
+    // Whether the function may take more than the 1 MB, 262,144 instructions,
+    // that a test and the address of a text reach: a row takes a few of them,
+    // and about two for each word it reads or makes.
+    function isFar {
+        state about: 0
+        for row in rows { about: about + 8 + 4 * (readCount(row: row) + madeCount(row: row)) }
+        return about > 200000
     }
 
     // The name of a function; a closure that was handed over has none.
@@ -511,8 +522,7 @@ construct Maker {
             let start: code.words.count
             make(which: which)
             settler.failed -> return 70
-            // A test reaches 1 MB, there and back.
-            code.misfit != "" & code.words.count - start > 262143 -> { refuse(at: -1, what: "a function of more than 1 MB of machine code");  return 70 }
+            code.misfit != "" & code.words.count - start > 4000000 -> { refuse(at: -1, what: "a function of more than 16 MB of machine code");  return 70 }
             code.misfit != "" -> return misfits(of: nameOf(which: which))
             for at in from..<calls_.count { wanted.append(calls_.read(at: at).to) }
             for at in coded..<codes.count { wanted.append(codes.read(at: at).to) }

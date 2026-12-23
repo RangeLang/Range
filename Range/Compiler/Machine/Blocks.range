@@ -144,8 +144,9 @@ extension Maker {
             let made: into(word: row.makes)
             code.load(into: 17, at: block, offset: 0)
             code.asksLowest48(from: 17)
-            turns.append(Turn(from: code.words.count, back: code.words.count + { made = block -> 1;  2 }, block: block, into: made))
+            let from: code.words.count
             code.goWhen(test: Test.other, target: 0)
+            turns.append(Turn(from: from, back: code.words.count + { made = block -> 0;  1 }, block: block, into: made))
             code.move(into: made, from: block)
             keep(word: row.makes)
             return true
@@ -285,7 +286,7 @@ extension Maker {
                 code.put(0)
                 placesBytes(of: whole)
             }
-            code.landAddress(from: one.from, target: at)
+            code.landText(from: one.from, target: at)
         }
         literalsAt: Array<Bound>()
     }
@@ -488,7 +489,7 @@ extension Maker {
         let text: Int
         code.write(into: 16, number: texts.read(at: text).count)
         literalsAt.append(Bound(from: code.words.count, to: text))
-        code.address(into: 17, target: code.words.count)
+        code.addressOfText(into: 17)
         run(routine: Routine.addsText)
     }
 

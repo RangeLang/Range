@@ -134,11 +134,10 @@ def program(count):
         says.append(str(wanted))
 
     def part(name):
-        """What was put out so far is a function: one of more than 1 MB of
-        machine code is not made, which some are about 65536 bytes."""
-        if count < 5000 or name not in ("block", "list", "last", "far"):
-            parts.append((name, out[:]))
-            told.extend(says)
+        """What was put out so far is a function of its own. About 65536
+        bytes, some are more than 1 MB of machine code."""
+        parts.append((name, out[:]))
+        told.extend(says)
         out.clear()
         says.clear()
 
@@ -332,7 +331,7 @@ def main():
     counts = asked.count or sorted({at for limit in LIMITS for at in (
         range(limit // 8 - 20, limit // 8 + 3) if asked.all and limit <= 4096 else
         range(limit // 8 - 18, limit // 8 + 2, 4) if asked.all else
-        [limit // 8 - 12] if limit <= 4096 else []) if at > 0})
+        [limit // 8 - 12] if limit != 32768 else []) if at > 0})
     if asked.show:
         print(program(counts[0])[0], end="")
         return 0

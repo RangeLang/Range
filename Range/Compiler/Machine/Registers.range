@@ -47,7 +47,7 @@ extension Maker {
         text = -1 -> { code.write(into: into, number: numbers.read(at: -1 - word));  return }
         text = -2 | settler.live >= 0 -> { outlives(text: text, into: into);  return }
         literalsAt.append(Bound(from: code.words.count, to: text))
-        code.address(into: into, target: code.words.count)
+        code.addressOfText(into: into)
     }
 
     // Brings the word `word`, which has no register, and puts it back: from

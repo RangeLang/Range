@@ -196,7 +196,6 @@ Refused, and should work:
   held, and why a held action has no state of its own.
 - Calls with more than 8 arguments in some call forms (a plain call of 9
   Ints works; which form fails is not found).
-- One branch or statement over 1 MB of code.
 - Not run at macro time: passing a state to a binding, and `.value` of a line
   that holds a calculation, `let payload: 3 + 4`, which is refused with "not
   run yet: what 'payload' holds".
@@ -273,8 +272,8 @@ of date; which is George's to say.
   same runner. No C is left in it. The last `range` with C in it is that of the
   commit before the one that took it out.
 - What Range's machine code does not make yet, and says so at its place: a
-  function of more than 1 MB of machine code, which one that copies a value of
-  64 KB a few times is, since each word of it is copied by itself; a
+  function of more than 16 MB of machine code, since each word of a large
+  value is copied by itself; a
   value of a macro type (`@fruit`) that a generic type applies; a construct of
   more than 16 bytes that C gives back; a ninth input, or a list of texts, given
   to C; words as literals other than `true` and `false`. As a macro runs,

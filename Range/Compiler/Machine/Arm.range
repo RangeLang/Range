@@ -5,7 +5,7 @@
 
 // How two numbers that were compared stand.
 enum Test {
-    case same, other, less, atLeast, more, atMost, overflow
+    case same, other, less, atLeast, more, atMost, overflow, noOverflow
     // The same of numbers without a sign.
     case below, notBelow, above, notAbove
     // One float below another, and not: there or no number.
@@ -19,6 +19,7 @@ enum Test {
         Test = .under -> return 4
         Test = .notUnder -> return 5
         Test = .overflow -> return 6
+        Test = .noOverflow -> return 7
         Test = .above -> return 8
         Test = .notAbove -> return 9
         Test = .atLeast -> return 10
@@ -33,6 +34,8 @@ enum Test {
         Test = .less -> return Test.atLeast
         Test = .atLeast -> return Test.less
         Test = .more -> return Test.atMost
+        Test = .overflow -> return Test.noOverflow
+        Test = .noOverflow -> return Test.overflow
         Test = .atMost -> return Test.more
         Test = .below -> return Test.notBelow
         Test = .notBelow -> return Test.below
@@ -197,9 +200,12 @@ construct Code {
     function away { let target: Int;  target = 0 -> return 0;  return target - words.count }
     function go { let target: Int;  put(0x14000000 + field(away(target: target), bits: 26, of: "b, bl", signed: true)) }
     function call { let target: Int;  put(0x94000000 + field(away(target: target), bits: 26, of: "b, bl", signed: true)) }
-    function goWhen { let test: Test;  let target: Int;  put(0x54000000 + field(away(target: target), bits: 19, of: "b.cond, cbz, cbnz", signed: true) * 32 + test.bits()) }
-    function goZero { let register: Int;  let target: Int;  put(0xB4000000 + field(away(target: target), bits: 19, of: "b.cond, cbz, cbnz", signed: true) * 32 + registerBits(register)) }
-    function goNotZero { let register: Int;  let target: Int;  put(0xB5000000 + field(away(target: target), bits: 19, of: "b.cond, cbz, cbnz", signed: true) * 32 + registerBits(register)) }
+    // In a large one, a test of what is not known yet turns round and goes
+    // past a `b`, which reaches 128 MB, there or back.
+    state isLarge: false
+    function goWhen { let test: Test;  let target: Int;  isLarge & target = 0 -> { goWhen(test: test.opposite(), target: words.count + 2);  go(target: 0);  return };  put(0x54000000 + field(away(target: target), bits: 19, of: "b.cond, cbz, cbnz", signed: true) * 32 + test.bits()) }
+    function goZero { let register: Int;  let target: Int;  isLarge & target = 0 -> { goNotZero(register: register, target: words.count + 2);  go(target: 0);  return };  put(0xB4000000 + field(away(target: target), bits: 19, of: "b.cond, cbz, cbnz", signed: true) * 32 + registerBits(register)) }
+    function goNotZero { let register: Int;  let target: Int;  isLarge & target = 0 -> { goZero(register: register, target: words.count + 2);  go(target: 0);  return };  put(0xB5000000 + field(away(target: target), bits: 19, of: "b.cond, cbz, cbnz", signed: true) * 32 + registerBits(register)) }
     function callAt { let register: Int;  put(0xD63F0000 + registerBits(register) * 32) }
     function return_ { put(0xD65F03C0) }
 
@@ -246,11 +252,29 @@ construct Code {
     // Sends the address made at `from` to `target`.
     function landAddress { let from: Int;  let target: Int;  words.write(at: from, value: words.read(at: from).and(0x9F00001F) + field(target - from, bits: 19, of: "adr", signed: true) * 32) }
 
+    // The address of a text of the function, given to `landText` once it is
+    // placed: in a large one, 16 MB on at most.
+    function addressOfText {
+        let into: Int
+        address(into: into, target: words.count)
+        isLarge -> { addPages(into: into, a: into, pages: 0);  addWritten(into: into, a: into, number: 0) }
+    }
+    function landText {
+        let from: Int
+        let target: Int
+        !isLarge -> { landAddress(from: from, target: target);  return }
+        let away: 4 * (target - from)
+        words.write(at: from + 1, value: words.read(at: from + 1) + field(away / 4096, bits: 12, of: "add of pages") * 1024)
+        words.write(at: from + 2, value: words.read(at: from + 2) + away % 4096 * 1024)
+    }
+
     // Sends the branch at `from` to `target`.
     function land {
         let from: Int
         let target: Int
         let was: words.read(at: from)
+        // The `b` behind a test.
+        isLarge & was / 0x4000000 != 5 & was / 0x4000000 != 37 -> { land(from: from + 1, target: target);  return }
         let away: target - from
         was / 0x4000000 = 5 | was / 0x4000000 = 37 -> { words.write(at: from, value: was / 0x4000000 * 0x4000000 + field(away, bits: 26, of: "b, bl", signed: true));  return }
         words.write(at: from, value: was.and(0xFF00001F) + field(away, bits: 19, of: "b.cond, cbz, cbnz", signed: true) * 32)

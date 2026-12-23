@@ -127,10 +127,12 @@ extension Maker {
             // The smallest number divided by -1 is the one that does not fit.
             wide & size.signed & does = .divides & (known = 0 | known = -1) -> {
                 code.addWrittenAsked(into: 31, a: b, number: 1)
-                code.goWhen(test: Test.other, target: code.words.count + 3)
+                let other: code.words.count
+                code.goWhen(test: Test.other, target: 0)
                 code.subtractAsked(into: 31, a: 31, b: a)
                 code.goWhen(test: Test.overflow, target: 0)
                 stop(thing: row.thing, what: unfit)
+                code.land(from: other, target: code.words.count)
             }
             size.signed -> code.divide(into: 16, a: a, b: b)
             !size.signed -> code.divideUnsigned(into: 16, a: a, b: b)
