@@ -2,8 +2,8 @@
 // compiler says every token is (`compiler --roles`, in
 // src/lib/generated/code-roles.json, made by scripts/generate-code-roles.ts),
 // corrected where it does not say yet (code-roles.manual.json), with the
-// colours, weights and italics of the shared table Editor/Highlighting/
-// colors.json (copied to src/lib/generated/colors.json, and set on :root by
+// colours, weights and italics `range colors` gives (in
+// src/lib/generated/colors.json, by the same script, and set on :root by
 // rangeRoleStylesheet in range-render.ts). Comments are not
 // tokens: text between tokens that starts with // is a comment.
 

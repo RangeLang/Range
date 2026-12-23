@@ -1,5 +1,5 @@
 {
- "_source": "<repo>/.worktrees/tokens/Editor/Highlighting/colors.json",
+ "_source": "range colors",
  "zedDark": {
   "background": "#282C33",
   "roles": {

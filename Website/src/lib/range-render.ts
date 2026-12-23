@@ -2,8 +2,8 @@
 // design knots, the Codability sheet, the syntax figures). Each snippet's
 // roles come from the compiler (`compiler --roles`), gathered at build time
 // by scripts/generate-code-roles.ts into src/lib/generated/snippet-roles.json,
-// and the colours from the shared table (src/lib/generated/colors.json, a
-// copy of Editor/Highlighting/colors.json).
+// and the colours from src/lib/generated/colors.json, what `range colors`
+// gives.
 //
 // A snippet is found by a hash of its text with the whitespace removed, and
 // its roles are stored as the sequence of tokens in order, so a snippet that

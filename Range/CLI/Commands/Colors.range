@@ -3,8 +3,7 @@
 // name's by its depth.
 //
 //     range colors "#282C33"      the palette for one background
-//     range colors                those of every place that shows Range, which
-//                                 Editor/Highlighting/colors.json holds
+//     range colors                those of every place that shows Range
 //     range colors zed base.json  Zed's theme (ZedTheme.range), whose windows
 //                                 are those of the theme base.json
 //

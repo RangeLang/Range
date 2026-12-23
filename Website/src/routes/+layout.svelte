@@ -97,7 +97,7 @@
 </script>
 
 <svelte:head>
-  <!-- The colours of Range code, from the shared table (Editor/Highlighting/colors.json). -->
+  <!-- The colours of Range code, from src/lib/generated/colors.json. -->
   {@html `<style>${rangeRoleStylesheet}</style>`}
   {#if seo}
     <title>{seo.title}</title>

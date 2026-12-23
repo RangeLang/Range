@@ -1,8 +1,8 @@
 // Zed's theme, "Range Codability": the colours of Highlighting/Colors.range
 // under the names Zed knows a piece of text by, over the windows of another
-// theme of Zed's (Editor/Highlighting/zed-one-base.json), dark and light.
+// theme of Zed's, dark and light: Zed's own One, in the extension RangeZed.
 //
-//     range colors zed Editor/Highlighting/zed-one-base.json > range-codability.json
+//     range colors zed zed-one-base.json > range-codability.json
 
 // Colours for what Range has no role for: names Zed gives to text in other
 // languages, and a few that Range's own Zed extension once gave.

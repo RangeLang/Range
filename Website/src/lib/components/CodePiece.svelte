@@ -224,7 +224,7 @@
       color-mix(in oklch, var(--range) calc(var(--breath) * 50%), transparent);
   }
 
-  /* Role colours, from Editor/Highlighting/colors.json. A glowing line blends toward the
+  /* Role colours, from generated/colors.json. A glowing line blends toward the
      Range blue; an active line (not stepped by parts) lights in blue. */
   .roleToken {
     color: color-mix(in oklch, var(--range) calc(var(--glow, 0) * 100%), var(--token-color));

@@ -4123,20 +4123,27 @@ cp -R "${core[@]}" "$projects/Language/"
 cp -R Range/{Core,Files,Gpu,View} "$projects/"
 cp -R Testing/Compiler/Projects/. "$projects/"
 Range/Compiler/Tools/build-range "$work_root/range" --language "$projects/Language" > /dev/null
-# The editor consumes the same palette schema and colours as the app.
-python3 - "$work_root/range" <<'PY'
+# `range colors` gives the palettes of every place that shows Range, each as
+# it is for that background alone.
+python3 - "$work_root/range" "$work_root" <<'PY'
 import json, subprocess, sys
-with open("Editor/Highlighting/colors.json") as file:
-    themes = json.load(file)
+themes = json.loads(subprocess.check_output([sys.argv[1], "colors"]))
+assert {name: theme["background"] for name, theme in themes.items()} == \
+    {"zedDark": "#282C33", "zedLight": "#FAFAFA", "web": "#FFFFFF", "webPanel": "#F2F5F9"}
 for name, theme in themes.items():
     actual = subprocess.check_output([sys.argv[1], "colors", theme["background"]])
     assert json.loads(actual) == theme, name
-with open("Editor/Highlighting/colors.json", "rb") as file:
-    assert subprocess.check_output([sys.argv[1], "colors"]) == file.read(), "Editor/Highlighting/colors.json is not what `range colors` prints"
 # Zed's theme has the windows of the theme it is given and Range's colours.
-given = "Editor/Highlighting/zed-one-base.json"
-with open(given) as file:
-    windows = {theme["appearance"]: theme["style"] for theme in json.load(file)["themes"]}
+windows = {appearance: {"border": ground, "editor.background": ground, "editor.foreground": "#777777ff",
+                        "players": [{"cursor": "#74ade8ff"}], "scrollbar.thumb.border": None,
+                        "syntax": {"title": {"color": "#d07277ff", "font_style": None, "font_weight": 400},
+                                   "comment": {"color": "#777777ff", "font_style": None, "font_weight": None}}}
+           for appearance, ground in (("dark", "#282c33ff"), ("light", "#fafafaff"))}
+given, other = sys.argv[2] + "/base.json", sys.argv[2] + "/palettes.json"
+with open(given, "w") as file:
+    json.dump({"name": "Base", "themes": [{"name": appearance, "appearance": appearance, "style": style} for appearance, style in windows.items()]}, file)
+with open(other, "w") as file:
+    json.dump(themes, file)
 made = json.loads(subprocess.check_output([sys.argv[1], "colors", "zed", given]))
 assert [theme["appearance"] for theme in made["themes"]] == ["dark", "light"]
 for theme, palette in zip(made["themes"], (themes["zedDark"], themes["zedLight"])):
@@ -4148,7 +4155,7 @@ for theme, palette in zip(made["themes"], (themes["zedDark"], themes["zedLight"]
     assert text["property.range.declaration"] == {"color": palette["roles"]["property"]["declaration"]["hex"], "font_weight": 600}
     assert text["range.declared.depth2"] == {"color": palette["declared"][2]["colour"]["hex"], "font_weight": 600}
     assert text["constant"]["font_weight"] == 500 and text["title"] == window["syntax"]["title"]
-for path in ("missing.json", "Editor/Highlighting/colors.json"):
+for path in ("missing.json", other):
     result = subprocess.run([sys.argv[1], "colors", "zed", path], capture_output=True)
     assert result.returncode == 66 and not result.stdout, path
 for invalid in ("", "FFFFFF", "!FFFFFF", "#FFFFGG"):

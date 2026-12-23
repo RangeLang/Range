@@ -1,7 +1,6 @@
 // Asks the Range compiler what every token in the intro's code pieces is
-// (`compiler --roles`), and copies the shared colour table
-// (Editor/Highlighting/colors.json). Writes, both committed so the site
-// builds without the compiler:
+// (`compiler --roles`), and what colours they have (`compiler colors`).
+// Writes, both committed so the site builds without the compiler:
 //   src/lib/generated/code-roles.json  per piece: [line, column, length, role, modifier?]
 //   src/lib/generated/colors.json      the table as is (zedDark, zedLight, web: { background,
 //                                      roles: role -> { use, declaration, weight,
@@ -9,13 +8,11 @@
 // Runs before `vite build`; by hand: `bun scripts/generate-code-roles.ts`.
 //
 // Where things come from (each can be overridden):
-//   RANGE_HIGHLIGHT_SOURCE  a checkout with Editor/Highlighting and the
-//                           compiler sources; default: this repo.
-//   RANGE_COMPILER          a built compiler with --roles; default: built
+//   RANGE_HIGHLIGHT_SOURCE  a checkout with the compiler sources;
+//                           default: this repo.
+//   RANGE_COMPILER          a built compiler; default: built
 //                           from that checkout into a cache in the system
 //                           temporary folder (outside the repository).
-//   RANGE_COLORS            the colours JSON; default: that checkout's
-//                           Editor/Highlighting/colors.json.
 // If anything is missing or fails, the committed JSON stays as it is and a
 // note is printed: the site build never fails here.
 
@@ -68,19 +65,17 @@ function compilerPath(): string | undefined {
   return cache;
 }
 
-function copyColors() {
-  const colors = process.env.RANGE_COLORS ?? join(source, "Editor/Highlighting/colors.json");
-  if (!existsSync(colors)) {
-    console.log(`code roles: no colours at ${colors}; keeping ${colorsOutput}.`);
+function generateColors(compiler: string | undefined) {
+  const run = compiler && existsSync(compiler) ? spawnSync(compiler, ["colors"], { encoding: "utf8" }) : undefined;
+  if (run?.status !== 0 || !run.stdout.trim()) {
+    console.log(`code roles: no compiler with colors; keeping ${colorsOutput}.`);
     return;
   }
-  const table = JSON.parse(readFileSync(colors, "utf8"));
-  writeFileSync(colorsOutput, `${JSON.stringify({ _source: colors.replace(repo, "<repo>"), ...table }, null, 1)}\n`);
-  console.log(`code roles: copied colours from ${colors}`);
+  writeFileSync(colorsOutput, `${JSON.stringify({ _source: "range colors", ...JSON.parse(run.stdout) }, null, 1)}\n`);
+  console.log(`code roles: wrote ${colorsOutput}`);
 }
 
-function generateRoles(): string | undefined {
-  const compiler = compilerPath();
+function generateRoles(compiler: string | undefined): string | undefined {
   if (!compiler || !existsSync(compiler)) {
     console.log(`code roles: no compiler with --roles; keeping ${rolesOutput}.`);
     return undefined;
@@ -378,8 +373,9 @@ function generateRangeGraph(compiler: string | undefined) {
 if (process.argv.includes("--view-only")) {
   generateRangeGraph(compilerPath());
 } else {
-  copyColors();
-  const compiler = generateRoles();
+  const built = compilerPath();
+  generateColors(built);
+  const compiler = generateRoles(built);
   // Standalone Website builds use the checked-in relationship snapshot.
   if (existsSync(join(source, "Range/Core/Math.range"))) {
     const numbers = readNumericGraph(join(source, "Range"));
