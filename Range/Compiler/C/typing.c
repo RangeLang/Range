@@ -3485,6 +3485,18 @@ static RangeNode *typeCaseTest(Typer *typer, SourceScope *scope, RangeNode *test
     size_t mark = typer->narrowedCount;
     RangeNode *type = typeOf(typer,scope,subject,NULL,context);
     if (!type) return NULL;
+    // `a = .present(let c)` after `a = .absent -> …`: the test is of the optional, which a is still.
+    RangeNode *asked = test->b, *there = found(typer->key,subject)->narrowed;
+    if (there && asked->integer == RangePatternCase && asked->name && !asked->b
+        && !(isEnum(type) && enumCase(type->resolvedDeclaration,asked->name))) {
+        size_t floor = typer->narrowedFloor;
+        finding(typer,subject)->narrowed = NULL;
+        typer->narrowedFloor = typer->narrowedCount;
+        RangeNode *whole = typeOf(typer,scope,subject,NULL,context);
+        typer->narrowedFloor = floor;
+        if (whole && isEnum(whole) && enumCase(whole->resolvedDeclaration,asked->name)) type = whole;
+        else { finding(typer,subject)->narrowed = there; finding(typer,subject)->type = type; }
+    }
     typePattern(typer,scope,test->b,type,context);
     typeSharedBindings(typer,test->b);
     typer->narrowedCount = mark;

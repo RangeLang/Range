@@ -105,7 +105,7 @@ extension Errors {
         let name: held(holder: dot, fact: .name)
         let target: graph.targeted(hash: held(holder: field, fact: .of))
         target < 0 | name < 0 | word(of: target) = .at -> return
-        let kind: graph.tops.read(at: graph.spells(of: target))
+        let kind: graph.top(name: target)
         !isType(thing: kind) -> return
         let line: graph.within(declaration: kind, spelled: graph.spells(of: held(holder: field, fact: .name)))
         let reach: { line >= 0 -> graph.follow(thing: line);  -1 }

@@ -79,9 +79,6 @@ before that date is in git history.
   too, `for member in #Color.members`, which the compiler would write out, a
   `#` keeping it apart from the type's own names; never a program that carries
   the names of all its types.
-- Whether `a = .present(let c)` may be asked where a is known to be there,
-  after `a = .absent -> …`. In a block that gives a value a build takes it; as
-  lines it is refused, "the subject is Int". Proposed by Claude: in both.
 - When the app's own file code, `Directory.range` and `Files.range`, moves to
   `Range/Files`. George reviews the library in depth then.
 - Folders by subject in `Range/Compiler`, where 69 files stand side by side.

@@ -333,7 +333,9 @@ extension Errors {
             return
         }
         let thing: graph.reaches.read(at: left).thing
-        statesType(value: of) & !(called & graph.isParameter(thing: thing)) -> { ofType(dot: dot, name: name, type: thing, reach: left, called: called, whole: whole);  return }
+        // `T.cases`, where what T has to be gives one that needs no value.
+        graph.isParameter(thing: thing) & statesType(value: of) & !called & graph.isComputed(line: found_) -> return
+        statesType(value: of) & !(graph.isParameter(thing: thing) & (called | found_ < 0)) -> { ofType(dot: dot, name: name, type: thing, reach: left, called: called, whole: whole);  return }
         let spelled: graph.spells(of: name)
         graph.isParameter(thing: thing) -> {
             offers(limit: held(holder: thing, fact: .value), spelled: spelled) = Going.leaves ->
@@ -639,7 +641,7 @@ extension Errors {
         !isType(thing: thing) & word(of: thing) != .macro | graph.enumOf(reach: wanted, case_: spelled) >= 0 -> return
         tests -> {
             let left: held(holder: around, fact: .left)
-            followed(value: left) < 0 | hadCase(value: left, spelled: spelled) -> return
+            followed(value: left) < 0 | graph.isAskedAgain(path: left, form: whole) -> return
         }
         let type: typeText(reach: wanted)
         type = "" -> return
@@ -648,26 +650,6 @@ extension Errors {
             return
         }
         tests | isPart(form: whole) -> say(at: { tests -> around;  dot }, message: "'.\(text(of: name))' matches an enum case, but the subject is \(type)")
-    }
-
-    // Whether `value` was an optional with this case before a branch of the
-    // block it stands in, `{ size = .absent -> 1;  size = .present(let n) & … }`.
-    function hadCase {
-        let value: Int
-        let spelled: Int
-        let name: { word(of: value) = .dot -> held(holder: value, fact: .name);  value }
-        let line: { word(of: name).isName() -> named(thing: name);  -1 }
-        line < 0 -> return false
-        !word(of: line).holdsValue() -> return false
-        let plain: graph.follow(thing: line)
-        plain < 0 -> return false
-        graph.enumOf(reach: plain, case_: spelled) < 0 -> return false
-        state around: holder(of: value)
-        around >= 0 & word(of: around) != .function {
-            isValueBlock(thing: around) -> return true
-            around: holder(of: around)
-        }
-        return false
     }
 
     // Whether `form` is one of the values a case test asks for.
