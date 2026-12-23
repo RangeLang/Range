@@ -2,7 +2,7 @@
 """Checks what Range says is wrong with a program (Range/Compiler/
 Errors.range) against what C says.
 
-    check-compiler-errors [compiler] [--list same|silent|waiting|other|crash]
+    check-compiler-errors [compiler] [--list same|silent|waiting|alone|other|crash]
 
 The programs are those check-compiler-native expects to be refused, its
 `reject` lines. Each is compiled, which C refuses, and given to --now, which
@@ -15,6 +15,7 @@ must say nothing.
     same       Range refuses it, and all it says C says
     silent     Range runs it, though it is wrong
     waiting    Range does not run something in it yet
+    alone      C alone refuses it, for a reason of its own (ALONE)
 """
 import collections
 import ctypes
@@ -28,7 +29,12 @@ import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-SAME = 459
+SAME = 467
+
+# What C alone refuses, and why Range does not.
+ALONE = {
+    "closure-recursion": "C puts a function that takes a closure in the place of each call, so none can reach itself; Range has no such limit",
+}
 
 root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.chdir(root)
@@ -143,6 +149,8 @@ def ask(program):
                 stops.append(name)
             return name, "same", said[0][2]
         return name, "other", "Range: %s\n  C: %s" % ((more or [text])[0], (expected or [""])[0])
+    if name in ALONE:
+        return name, "alone", ALONE[name]
     first = expected[0][2] if expected else ""
     return name, "waiting" if "not run yet" in text else "silent", first
 
@@ -275,6 +283,6 @@ if counts["same"] < SAME:
     wrong.append("%d programs are refused as C refuses them; it was %d" % (counts["same"], SAME))
 for said in wrong:
     print("compiler errors: " + said, file=sys.stderr)
-print("compiler errors: %d programs: %d refused as C refuses them, %d of these with more from C that follows from a macro that stopped, %d run though wrong, %d wait for something not run yet; %d compile and nothing is said of them"
-      % (len(given), counts["same"], len(stops), counts["silent"], counts["waiting"], len(compile_) - sum("compiles" in said for said in wrong)))
+print("compiler errors: %d programs: %d refused as C refuses them, %d of these with more from C that follows from a macro that stopped, %d run though wrong, %d wait for something not run yet, %d C alone refuses; %d compile and nothing is said of them"
+      % (len(given), counts["same"], len(stops), counts["silent"], counts["waiting"], counts["alone"], len(compile_) - sum("compiles" in said for said in wrong)))
 sys.exit(1 if wrong else 0)

@@ -386,6 +386,7 @@ construct Errors {
             word = .name -> {
                 read(name: thing)
                 names(name: thing)
+                passed(name: thing)
             }
             lines(of: thing)
             return

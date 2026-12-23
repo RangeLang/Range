@@ -1,7 +1,10 @@
-// What a program changes, against what may be changed (Errors.range):
+// What a program changes and keeps, against what may be changed and kept
+// (Errors.range):
 //
 //     let a: Counter();  a.add()       'add' changes its receiver, which must
 //                                      be declared with state
+//     let f: { x in x + 1 }            a closure is an argument for a
+//                                      function-typed parameter, …
 //
 // What a call does with the value it runs on is asked of Uses.range. Nothing
 // is said where the program does not say it.
@@ -12,7 +15,9 @@ extension Errors {
         let word: word(of: thing)
         word = .dot -> { lends(dot: thing);  return }
         word = .openParen | word = .openBrace -> {
-            held(holder: thing, fact: .of) >= 0 -> changed(call: thing)
+            held(holder: thing, fact: .of) >= 0 -> { changed(call: thing);  return }
+            held(holder: thing, fact: .takes) >= 0 -> kept(closure: thing)
+            return
         }
     }
 
@@ -87,6 +92,46 @@ extension Errors {
         here < 0 -> return Start.unsaid
         derived_ >= 0 -> return Start.derived(derived_)
         return Start.fixed
+    }
+
+    // ---- closures are not kept
+
+    // A closure runs only while the call it is given to runs, so it stands
+    // only where a call asks for one.
+    function kept {
+        let closure: Int
+        isAskedFor(closure: closure) -> return
+        say(at: closure, message: "a closure is an argument for a function-typed parameter, as in xs.filter { x in … }; it runs only while that call runs, so it is not stored, returned, or held in a value")
+    }
+
+    // The name of a closure a function takes: it is called, or given on.
+    function passed {
+        let name: Int
+        let fact: fact(of: name)
+        fact = .name | fact = .place | fact = .of | fact = .fills | fact = .takes | fact = .element -> return
+        let line: named(thing: name)
+        line < 0 | line = name -> return
+        word(of: held(holder: line, fact: .value)) != .arrow -> return
+        !isSlot(thing: line) | isAskedFor(closure: name) -> return
+        let said: text(of: name)
+        say(at: name, message: "'\(said)' holds a closure: call it, as in \(said)(…), or pass it on to a function-typed parameter; it runs only while the call it was passed to runs, so it is not stored, returned, or held in a value")
+    }
+
+    // Whether `closure` is given to a call for a line that takes one, or to
+    // one that is not known.
+    function isAskedFor {
+        let closure: Int
+        state item: closure
+        fact(of: item) = .value & word(of: holder(of: item)) = .colon -> item: holder(of: item)
+        fact(of: item) != .with -> return false
+        let call: holder(of: item)
+        word(of: call) = .openBracket -> return false
+        let run: graph.called(call: call)
+        run < 0 -> return true
+        word(of: run) != .function & word(of: run) != .construct & word(of: run) != .case -> return true
+        let line: graph.lineFilled(declaration: run, item: item)
+        line < 0 -> return true
+        return word(of: held(holder: line, fact: .value)) = .arrow
     }
 }
 
