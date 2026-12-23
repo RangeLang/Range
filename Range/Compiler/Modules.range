@@ -1,0 +1,159 @@
+// A module: the folder where a construct with @project stands and all below
+// it, whatever the file is called.
+//
+//     Notes/
+//         About.range         @project construct Notes { import Shapes }
+//         Main.range
+//         Drawing/
+//             Shapes.range    @project construct Shapes {}
+//             Circle.range
+//
+// One below another is a module of its own: Circle.range is no part of Notes,
+// which has it by its import.
+construct Module {
+    // "" for a folder that a command is given and no project stands in.
+    let name: ""
+    let folder: String
+
+    function holds { let path: String;  return isIn(folder: folder, path: path) }
+}
+
+// The modules that are found among sources.
+construct Modules {
+    state all: Array<Module>()
+
+    // Whether it is new.
+    function add {
+        let module: Module
+        all.contains { one in one.folder = module.folder } -> return false
+        all.append(module)
+        return true
+    }
+
+    // Finds those that stand in the sources at `paths`.
+    function find {
+        let paths: Array<String>
+        let sources: Sources
+        for path in paths {
+            sources.read(path: path) = .done(let source) -> {
+                projectIn(source: source) = .present(let name) -> { let _: add(module: Module(name: name, folder: folderOf(path: path))) }
+            }
+        }
+    }
+
+    // Those of `paths`, all that a command is given by the file or the folder
+    // `root`, that are of its module.
+    function taken {
+        let paths: Array<String>
+        let root: String
+        find(paths: paths, sources: Sources())
+        let _: add(module: Module(folder: { paths.contains { one in one = root } -> folderOf(path: root);  root }))
+        return outer(paths: paths, folder: root)
+    }
+
+    // Without those of `paths` that stand in a module below `folder`, which
+    // are only read where it is imported.
+    function outer {
+        let paths: Array<String>
+        let folder: String
+        let inner: all.filter { one in isIn(folder: folder, path: one.folder) }
+        inner.count = 0 -> return paths
+        return paths.filter { path in !inner.contains { one in one.holds(path: path) } }
+    }
+
+    // The folder of the module that the source at `path` is of.
+    function folder {
+        let of path: String
+        state nearest: ""
+        for one in all { one.holds(path: path) & one.folder.count > nearest.count -> nearest: one.folder }
+        nearest = "" -> return folderOf(path: path)
+        return nearest
+    }
+
+    // The folder of the module that `name` means in one that stands in
+    // `folder`: the one nearest below it, or else the folder of that name
+    // in it or beside it. No other folder beside it is looked into, for it
+    // may be anything there. "" where there is none.
+    function named {
+        let name: String
+        let from folder: String
+        state found: ""
+        for one in all {
+            one.name = name & isIn(folder: folder, path: one.folder) -> {
+                found = "" | one.folder.count < found.count -> found: one.folder
+            }
+        }
+        found != "" -> return found
+        for place in [folder, folderOf(path: folder)] {
+            FileSystem.resolved(at: "\(place)/\(name)") = .done(let there) -> {
+                there != folder & projectName(folder: there, sources: Sources()) = .present(let called) -> { called = name -> return there }
+            }
+        }
+        return ""
+    }
+}
+
+// The name of the construct that @project stands on at the top of a source,
+// or absence. What is wrong with one is said by the compilation.
+function projectIn {
+    let source: Source
+    !writes(macro_: "@project", in_: source.text) -> return String?.absent
+    state graph: Graph()
+    let _: readSource(graph: $graph, source: source)
+    let line: graph.project(whole: graph.wholes.read(at: 0))
+    line < 0 -> return String?.absent
+    let name: graph.text(of: graph.held(holder: line, fact: .name))
+    name = "" -> return String?.absent
+    return name
+}
+
+extension Graph {
+    // The construct with @project at the top of a source, or -1.
+    function project {
+        let whole: Int
+        state line: firsts.read(at: whole)
+        line >= 0 {
+            word(of: line) = .construct & applies(declaration: line, name: "project") -> return line
+            line: nexts.read(at: line)
+        }
+        return -1
+    }
+}
+
+// The name of the module that stands in `folder` itself, whichever of its
+// files names it, or absence.
+function projectName {
+    let folder: String
+    let sources: Sources
+    File<Folder>(path: folder).read() = .done(let held) -> {
+        for one in held.files {
+            one.ending != ".range" -> continue
+            sources.read(path: one.path) = .done(let source) -> { projectIn(source: source) = .present(let name) -> return name }
+        }
+    }
+    return String?.absent
+}
+
+// Whether a source applies the macro, in the words of its text: the rest is
+// asked of its graph. A comment that names it does not count.
+function writes {
+    let macro_: String
+    let in_ text: String
+    state comment: false
+    for at in 0..<text.count {
+        let byte: text.byte(at: at)
+        byte = "\n" -> comment: false
+        comment | byte != "@" & byte != "/" -> continue
+        byte = "/" -> { at + 1 < text.count -> { text.byte(at: at + 1) = "/" -> comment: true };  continue }
+        at + macro_.count <= text.count -> { byteRegion(text: text, from: at, to: at + macro_.count) = macro_ -> return true }
+    }
+    return false
+}
+
+// The folder a path is in: "/a" of "/a/b.range", "" of "/a".
+function folderOf {
+    let path: String
+    state end: path.count
+    end > 0 { end: end - 1;  path.byte(at: end) = "/" -> break }
+    return byteRegion(text: path, from: 0, to: end)
+}

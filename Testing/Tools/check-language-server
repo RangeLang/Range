@@ -327,6 +327,19 @@ no declaration for 'notThere' in the loaded sources
 1:65-66
 operator '+' requires matching types; found $type and String; in the code @asks emits for Ann at Given/Main.range:2
 END
+# A module below knows its own names, and the one above those of what it
+# imports.
+mkdir -p "$work/Given/Drawing/Deep"
+echo '@project construct Shapes {};  function inner { return 1 }' > "$work/Given/Drawing/Names.range"
+echo '@project construct Deep {};  function deep { return 2 }' > "$work/Given/Drawing/Deep/Names.range"
+hears Uses.range $'import Shapes\nfunction a { return inner() }\nfunction b { return deep() }' <<END
+2:20-24
+no declaration for 'deep' in the loaded sources
+END
+hears Drawing/Own.range $'function a { return inner() }\nfunction b { return Tom(age: 4) }' <<END
+1:20-23
+no declaration for 'Tom' in the loaded sources
+END
 exec 3>&-
 wait "$server" || true
 

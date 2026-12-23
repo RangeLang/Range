@@ -1,0 +1,3 @@
+@project construct Unused {}
+
+function size { return "this is not read" + 1 }

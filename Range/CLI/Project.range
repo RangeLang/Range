@@ -1,42 +1,8 @@
-// A project: a folder holding Project.range, which names the program and the
-// folders it imports (Range/Language/Macros/Project.range):
-//
-//     @project construct Notes {
-//         import Files, Server
-//     }
-//
-// The command needs its name before the compilation, to know where to write
-// the program. It reads Project.range for it into a graph of its own; the
-// project is the construct @project is applied to. What it imports is the
-// compilation's to bring in (Compiler/Imports.range), which reads the file
-// again with the others.
-
-// The name of the project in a folder: absent when `folder` is a file or
-// holds no Project.range that names one. What is wrong with one is said by
-// the compilation.
-function projectName {
-    let folder: String
-    let sources: Sources()
-    sources.read(path: "\(folder)/Project.range") = .done(let text) -> {
-        state graph: Graph()
-        let _: readSource(graph: $graph, source: text)
-        state line: graph.firsts.read(at: graph.wholes.read(at: 0))
-        line >= 0 {
-            graph.word(of: line) = .construct & graph.applies(declaration: line, name: "project") -> {
-                let name: graph.text(of: graph.held(holder: line, fact: .name))
-                name != "" -> return String?.present(name)
-            }
-            line: graph.nexts.read(at: line)
-        }
-    }
-    return String?.absent
-}
-
 // The name a program built from `path` gets: its project's name, or else
 // its file or folder name, without ".range".
 function programName {
     let path: String
-    projectName(folder: path) = .present(let name) -> return name
+    projectName(folder: path, sources: Sources()) = .present(let name) -> return name
     state end: path.count
     end > 0 & path.byte(at: end - 1) = "/" { end: end - 1 }
     state start: end

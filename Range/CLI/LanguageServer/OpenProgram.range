@@ -1,14 +1,6 @@
 // The program an open file is part of: what `range build` would build of it,
 // with the texts of open files as the editor has them.
 
-// The folder a path is in: "/a" of "/a/b.range", "" of "/a".
-function folderOf {
-    let path: String
-    state end: path.count
-    end > 0 { end: end - 1;  path.byte(at: end) = "/" -> break }
-    return byteRegion(text: path, from: 0, to: end)
-}
-
 function isThere { let path: String;  return FileSystem.facts(at: path) = .done }
 
 // The files and folders the program of a file is made of.
@@ -89,6 +81,8 @@ construct KeptText {
     let changed: Float
     let size: Int
     let version: Int
+    // The module it names, "" for none.
+    let project: ""
 }
 
 // A file open in the editor.
@@ -114,7 +108,9 @@ construct OpenProgram {
     state version: -1
     // What it imports that is not there.
     state unknown: Array<Problem>()
-    // The folders of the libraries it reads.
+    // The modules in the folders it is made of, those it does not import too.
+    state modules: Modules()
+    // The folders of the modules and libraries it reads.
     state roots: Array<UnitFolder>()
     // The text of that file.
     state written: Source(text: "")
@@ -143,7 +139,7 @@ construct OpenProgram {
         version: file.version
         written: file.source
         // A folder that one of them imports is read with the rest.
-        state imports: Imports(beside: made.beside, sources: whole.graph.paths)
+        state imports: Imports(beside: made.beside, sources: whole.graph.paths, modules: modules)
         imports.more(graph: $whole.graph) -> {
             state more: false
             for folder in imports.folders { made.add(root: folder) -> more: true }
@@ -159,10 +155,10 @@ construct OpenProgram {
     // Finds in `program`, read as this one, whose each name is.
     function separate {
         binding program: Program
-        state imports: Imports(beside: made.beside)
+        state imports: Imports(beside: made.beside, modules: modules)
         for one in program.graph.wholes { imports.collect(graph: $program.graph, whole: one) }
         program.graph.beside: made.beside
-        program.graph.separate(roots: roots, imported: imports.imported)
+        program.graph.separate(roots: roots, imported: imports.meanings(graph: $program.graph))
         program.graph.rests()
     }
 
@@ -199,7 +195,7 @@ construct OpenProgram {
         for path in found.ordered() {
             path = file.source.path -> continue
             state typed: false
-            for one in open { one.source.path = path -> { typed: true;  now.append(KeptText(source: one.source, changed: 0.0, size: 0, version: one.version)) } }
+            for one in open { one.source.path = path -> { typed: true;  now.append(KeptText(source: one.source, changed: 0.0, size: 0, version: one.version, project: { projectIn(source: one.source) = .present(let name) -> name;  "" })) } }
             typed -> continue
             state changed: 0.0
             state size: -1
@@ -213,9 +209,19 @@ construct OpenProgram {
                 next: kept + 1
                 before.changed = changed & before.size = size & before.version = 0 -> { now.append(before);  continue }
             }
-            sources.read(path: path) = .done(let text) -> now.append(KeptText(source: text, changed: changed, size: size, version: 0))
+            sources.read(path: path) = .done(let text) -> now.append(KeptText(source: text, changed: changed, size: size, version: 0, project: { projectIn(source: text) = .present(let name) -> name;  "" }))
         }
-        return now
+        modules: Modules()
+        for one in now { one.project != "" -> { let _: modules.add(module: Module(name: one.project, folder: folderOf(path: one.source.path))) } }
+        projectIn(source: file.source) = .present(let name) -> { let _: modules.add(module: Module(name: name, folder: folderOf(path: file.source.path))) }
+        let _: modules.add(module: Module(folder: made.folder))
+        // What is in a module below is read where it is imported.
+        return now.filter { one in
+            made.roots.contains { root in
+                one.source.path = root | isIn(folder: root, path: one.source.path)
+                    & !modules.all.contains { inner in isIn(folder: root, path: inner.folder) & inner.holds(path: one.source.path) }
+            }
+        }
     }
 
     function sameTexts {

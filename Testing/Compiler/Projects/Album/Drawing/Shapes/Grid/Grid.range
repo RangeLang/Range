@@ -1,0 +1,6 @@
+// A module below a module below: Album, which does not import it, knows none
+// of its names.
+@project construct Grid {}
+
+function lines { return size() * 2 }
+function size { return 4 }

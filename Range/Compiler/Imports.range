@@ -1,11 +1,12 @@
-// What `import` brings into a compilation: the folder of that name beside
-// the language's, read with the program's own sources.
+// What `import` brings into a compilation, read with the program's own
+// sources: a module (Modules.range), or a library, the folder of that name
+// beside the language's.
 //
 //     import Files                       in a file, at its top
 //     @project construct Notes { import Files, Server }       in a project
 //
-// Both say the same. A name the program declares already, as Core declares
-// Math, brings no folder. What a folder's own sources import is brought too,
+// Both say the same. A name that no module has and the program declares
+// already, as Core declares Math, brings no folder. What a folder's own sources import is brought too,
 // and nothing twice, however many places import it.
 //
 // JSON and Files need no import: one of them is read where a source says a
@@ -15,14 +16,16 @@ construct Imports {
     let beside: ""
     // The sources of the compilation, in the order they are read.
     state sources: Array<String>()
+    // The modules they are of, those brought in among them.
+    state modules: Modules()
     // The folders brought in.
     state folders: Array<String>()
     // The first source whose imports have not been asked.
     state asked: 0
     // The names, where they are written, that nothing answers yet, and the
-    // spellings that something does.
+    // folder that each name means in a module.
     state waiting: Array<Int>()
-    state answered: Array<Int>()
+    state answers: Array<Answer>()
     // Every name that is imported, where it is written.
     state imported: Array<Int>()
     // What the libraries that need no import have at the top of their
@@ -48,14 +51,12 @@ construct Imports {
         state left: Array<Int>()
         for name in waiting {
             let spelled: graph.spells(of: name)
-            answered.contains { one in one = spelled } -> continue
-            let folder: "\(beside)/\(graph.text(of: name))"
+            let there: meant(graph: $graph, name: name)
+            there.folder != "" -> graph.foldersNamed.append(spelled)
+            there.isModule -> { bring(folder: there.folder, isModule: true);  continue }
             let declared: declares(graph: $graph, spelled: spelled)
-            let there: isFolder(path: folder)
-            there -> graph.foldersNamed.append(spelled)
-            !declared & !there -> { left.append(name);  continue }
-            answered.append(spelled)
-            !declared -> bring(folder: folder)
+            !declared & there.folder = "" -> { left.append(name);  continue }
+            !declared -> bring(folder: there.folder)
         }
         waiting: left
         failure != .absent -> return false
@@ -64,8 +65,15 @@ construct Imports {
         failure != .absent -> return false
         for name in left {
             let at: graph.occurrence(of: name)
+            let called: graph.text(of: name)
             problems.append(Problem(source: at.source, line: at.line, column: at.column, length: at.length, category: "undeclared",
-                message: "no declaration for '\(graph.text(of: name))' to import, and there is no folder \(graph.text(of: name)) beside the language's"))
+                message: "no declaration for '\(called)' to import, and no module is called so in the project, beside it or beside the language"))
+        }
+        for line in secondProjects(graph: $graph) {
+            let name: graph.held(holder: line.second, fact: .name)
+            let at: graph.occurrence(of: name)
+            problems.append(Problem(source: at.source, line: at.line, column: at.column, length: at.length, category: "resolution",
+                message: "a folder has one project, and this one has '\(graph.text(of: graph.held(holder: line.first, fact: .name)))' already"))
         }
         return false
     }
@@ -116,15 +124,53 @@ construct Imports {
         state line: graph.firsts.read(at: whole)
         line >= 0 {
             graph.word(of: line) = .import -> collect(graph: $graph, importing: line)
-            graph.word(of: line) = .construct & graph.applies(declaration: line, name: "project") -> {
-                state inner: graph.firsts.read(at: line)
-                inner >= 0 {
-                    graph.word(of: inner) = .import -> collect(graph: $graph, importing: inner)
-                    inner: graph.nexts.read(at: inner)
-                }
-            }
             line: graph.nexts.read(at: line)
         }
+        let project: graph.project(whole: whole)
+        project < 0 -> return
+        line: graph.firsts.read(at: project)
+        line >= 0 {
+            graph.word(of: line) = .import -> collect(graph: $graph, importing: line)
+            line: graph.nexts.read(at: line)
+        }
+    }
+
+    // What the imported name `name` means where it is written: a module, or
+    // a library that is there.
+    function meant {
+        binding graph: Graph
+        let name: Int
+        let called: graph.text(of: name)
+        let from: modules.folder(of: graph.paths.read(at: graph.occurrence(of: name).source))
+        for one in answers { one.name = called & one.from = from -> return one }
+        let module: modules.named(name: called, from: from)
+        state answer: Answer(name: called, from: from, folder: module, isModule: module != "")
+        module = "" -> { FileSystem.resolved(at: "\(beside)/\(called)") = .done(let path) -> { isFolder(path: path) -> answer.folder: path } }
+        answers.append(answer)
+        return answer
+    }
+
+    // The folder that each imported name means, "" for one that none has.
+    function meanings {
+        binding graph: Graph
+        return imported.map { name in Imported(name: name, folder: meant(graph: $graph, name: name).folder) }
+    }
+
+    // The projects that stand in a folder with another, and that.
+    function secondProjects {
+        binding graph: Graph
+        state all: Array<TwoProjects>()
+        state seen: Array<Int>()
+        for whole in graph.wholes {
+            let line: graph.project(whole: whole)
+            line < 0 -> continue
+            let folder: folderOf(path: graph.paths.read(at: graph.occurrence(of: whole).source))
+            state first: -1
+            for one in seen { first < 0 & folderOf(path: graph.paths.read(at: graph.occurrence(of: one).source)) = folder -> first: one }
+            first >= 0 -> all.append(TwoProjects(first: first, second: line))
+            first < 0 -> seen.append(line)
+        }
+        return all
     }
 
     function collect {
@@ -137,7 +183,8 @@ construct Imports {
         }
     }
 
-    // Whether a source declares a construct or an enum by that name.
+    // Whether a source declares a construct or an enum by that name, one that
+    // names no module.
     function declares {
         binding graph: Graph
         let spelled: Int
@@ -145,25 +192,34 @@ construct Imports {
             state line: graph.firsts.read(at: whole)
             line >= 0 {
                 let word: graph.word(of: line)
-                (word = .construct | word = .enum) & graph.spells(of: graph.held(holder: line, fact: .name)) = spelled -> return true
+                (word = .construct | word = .enum) & graph.spells(of: graph.held(holder: line, fact: .name)) = spelled & !graph.applies(declaration: line, name: "project") -> return true
                 line: graph.nexts.read(at: line)
             }
         }
         return false
     }
 
-    // The folders whose sources are the language's, and those of the
-    // libraries that are imported.
+    // The folders whose sources are the language's, and those of the modules
+    // and libraries that are imported: one before those it stands in.
     function roots {
         binding graph: Graph
         state all: Array<UnitFolder>()
         beside = "" -> return all
         for one in languageFolders() { all.append(UnitFolder(path: one, unit: "")) }
-        state names: providedLibraries()
-        for one in graph.foldersNamed { names.append(graph.index.spellings.read(at: one)) }
-        for name in names {
-            name = "Language" | name = "Core" | name = "Gpu" -> continue
-            FileSystem.resolved(at: "\(beside)/\(name)") = .done(let path) -> all.append(UnitFolder(path: path, unit: name))
+        for name in providedLibraries() {
+            FileSystem.resolved(at: "\(beside)/\(name)") = .done(let path) -> all.append(UnitFolder(path: path, unit: name, provided: true))
+        }
+        state inner: Array<UnitFolder>()
+        for one in answers {
+            one.folder = "" | all.contains { known in known.path = one.folder } | inner.contains { known in known.path = one.folder } -> continue
+            inner.append(UnitFolder(path: one.folder, unit: one.name))
+        }
+        // The deepest first.
+        inner.count > 0 {
+            state longest: 0
+            for at in 1..<inner.count { inner.read(at: at).path.count > inner.read(at: longest).path.count -> longest: at }
+            all.append(inner.read(at: longest))
+            inner.remove(at: longest)
         }
         return all
     }
@@ -188,13 +244,37 @@ construct Imports {
 
     function bring {
         let folder: String
+        let isModule: false
+        folders.contains { one in one = folder } -> return
         folders.append(folder)
         state found: Sources()
         found.collect(path: folder) = .failed(let why) -> { failure: why;  return }
-        for path in found.ordered() {
+        let paths: found.ordered()
+        isModule -> modules.find(paths: paths, sources: Sources())
+        for path in modules.outer(paths: paths, folder: folder) {
             !sources.contains { one in one = path } -> sources.append(path)
         }
     }
+}
+
+// What a name that is imported means in the module that stands in `from`: the
+// folder of a module, or of a library, "" where none has it.
+construct Answer {
+    let name: String
+    let from: String
+    state folder: String
+    let isModule: Bool
+}
+
+// A name that is imported, where it is written, and the folder it means.
+construct Imported {
+    let name: Int
+    let folder: String
+}
+
+construct TwoProjects {
+    let first: Int
+    let second: Int
 }
 
 // The libraries that come with the language, each a folder beside it: those

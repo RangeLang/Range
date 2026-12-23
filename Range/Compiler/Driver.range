@@ -72,6 +72,8 @@ construct Compilation {
     state holders: false
     // Where the folders stand that an `import` can bring in (Imports.range).
     state folders: ""
+    // The modules that the sources are of (Modules.range).
+    state modules: Modules()
     // The words a program that is run is given, after its name.
     state words: Array<String>()
 }
@@ -132,7 +134,7 @@ function compilePaths {
     graph.index.holdReserved()
     graph.beside: request.folders
     state texts: Array<String>()
-    state imports: Imports(beside: request.folders, sources: paths)
+    state imports: Imports(beside: request.folders, sources: paths, modules: request.modules)
     state next: 0
     next < imports.sources.count | !broken & imports.more(graph: $graph) {
         let source: next
@@ -171,7 +173,7 @@ function compilePaths {
     imports.problems.count > 0 -> broken: true
     imports.failure = .present(let why) -> { reportError(message: why);  return 66 }
     broken & (runs | mode = .uses) -> return 65
-    mode.isWhole() -> graph.separate(roots: imports.roots(graph: $graph), imported: imports.imported)
+    mode.isWhole() -> graph.separate(roots: imports.roots(graph: $graph), imported: imports.meanings(graph: $graph))
     // Whether a program is still to be compiled: nothing is wrong so far.
     state compiles: mode = .native & !broken
     state macros: Macros(settled: true, problems: Array<Problem>())

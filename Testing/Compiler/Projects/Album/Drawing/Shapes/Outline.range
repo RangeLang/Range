@@ -1,0 +1,2 @@
+function size { return 3 }
+function outline { return "outline \(size()) of \(lines())" }

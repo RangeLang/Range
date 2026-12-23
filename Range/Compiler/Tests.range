@@ -556,6 +556,7 @@ function memoryUsed {
 function testProgram {
     let paths: Array<String>
     let beside: String
+    let modules: Modules
     let asked: Asked
     binding ends: Ends
     state graph: Graph()
@@ -563,7 +564,7 @@ function testProgram {
     graph.index.holdReserved()
     state sources: Array<Source>()
     state problems: Array<Problem>()
-    state imports: Imports(beside: beside, sources: paths)
+    state imports: Imports(beside: beside, sources: paths, modules: modules)
     state next: 0
     next < imports.sources.count | problems.count = 0 & imports.more(graph: $graph) {
         let path: imports.sources.read(at: next)
@@ -578,7 +579,7 @@ function testProgram {
     imports.failure = .present(let why) -> { reportError(message: why);  return 66 }
     for one in imports.problems { problems.append(one) }
     problems.count > 0 -> return refused(problems: problems, graph: graph, asked: asked)
-    graph.separate(roots: imports.roots(graph: $graph), imported: imports.imported)
+    graph.separate(roots: imports.roots(graph: $graph), imported: imports.meanings(graph: $graph))
     state none: Bodies()
     let macros: landMacros(graph: $graph, kept: $none)
     let wrong: refused(problems: macros.problems, graph: graph, asked: asked)

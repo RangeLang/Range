@@ -1,0 +1,7 @@
+// size() is this module's, and Shapes has one of its own.
+function size { return 40 }
+
+@main {
+    print("\(size()) \(outline()) \(paper()) \(pages())")
+    return size() + 2
+}

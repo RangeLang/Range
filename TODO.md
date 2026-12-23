@@ -71,14 +71,13 @@ before that date is in git history.
 - What an enum says of a case: `way.name` and `way.value`, for
   `enum Way { case west = "w", … }`, in place of the `value()` that C makes.
   Proposed by Claude. The list of the cases is decided, below.
-- Modules and projects. Decided by George (2026-12-23), not built: a module is
-  the folder where `@project` stands and all below it, whatever the file is
-  called, and one below another is a module of its own; plain `Int` is the size
-  the program's project says, in its libraries too, and a library that needs a
-  size writes it, as the size of a file and a time in nanoseconds need 64 bits;
-  a message writes `Int` for that one and the rest out. The imports are an input
-  of the macro, and the rest are members that it reads, all but what differs
-  left out:
+- Modules and projects. Decided by George (2026-12-23), being built: that a
+  module is the folder where `@project` stands and all below it is there. Plain
+  `Int` is the size the program's project says, in its libraries too, and a
+  library that needs a size writes it, as the size of a file and a time in
+  nanoseconds need 64 bits; a message writes `Int` for that one and the rest
+  out. The imports are an input of the macro, and the rest are members that it
+  reads, all but what differs left out:
 
       @project(imports: [View, Shapes])
       construct Notes {
@@ -90,13 +89,12 @@ before that date is in git history.
   `Shapes` names a construct as anywhere else, the one `@project` stands on in
   a folder of its own, and to import it is what `import Math` is: what it holds
   is written without its name. What a module shows of itself is a macro, later;
-  modules of others come last. Today the file must be called `Project.range`, a
-  project below another is part of it, the imports are lines in it, and
+  modules of others come last. Today the imports are lines in it, and
   `build-range-app` holds name and icon. For it a macro takes a list of types,
-  and an input with a default, which C refuses. Proposed by Claude: a module is
-  looked for in the project's folder and beside it; an import counts for all
-  below the place where it is written, the project's for the module and a
-  file's for the file; today a file's counts for the whole program.
+  and an input with a default, which C refuses. Proposed by Claude: beside the
+  project only a folder of the module's name is looked into; an import counts
+  for all below the place where it is written, the project's for the module and
+  a file's for the file; today a file's counts for the whole program.
 - Asking a type what it holds (George, 2026-12-23: to be weighed). Only a macro
   can, and what a program needs of it a macro writes in, for the types that
   apply it. Proposed by Claude: to stay with that; later perhaps ordinary code
@@ -116,7 +114,11 @@ before that date is in git history.
   view. How modifiers work is to be talked about first.
 Decided by George on 2026-12-23, being built:
 - A program's `@vertex` or `@fragment` named as one of View's is not told apart
-  from it: such an entry keeps its plain name in the text for the GPU.
+  from it: such an entry keeps its plain name in the text for the GPU. And one
+  with an `easeTurn` of its own gives two functions of that name there; Metal's
+  compiler, which would say whether that is right, was not at hand.
+- `@…` in a call's error tells a program's own macro from a namesake by counting
+  spellings (`ErrorCalls.range`), not by the one that is meant.
 - C's typing, code and evaluation go, now that Range makes every program's
   machine code itself.
 - A macro makes code of code. It picks members, and puts them where they

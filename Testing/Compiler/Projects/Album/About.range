@@ -1,0 +1,6 @@
+// The module Album: this folder and all below it, but for the modules below.
+// Its file has a name of its own. Shapes stands in a folder below it, called
+// otherwise, and Paper beside it; Unused is not imported and not read.
+@project construct Album {
+    import Shapes, Paper
+}

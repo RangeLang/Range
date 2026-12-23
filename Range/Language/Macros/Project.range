@@ -1,12 +1,14 @@
-// A project: a folder holding Project.range, which names the program and the
-// folders it imports besides the language's own:
+// A project: its construct names the module that its folder is, with all below
+// it (Compiler/Modules.range), whatever the file is called, and says what the
+// module imports besides the language's own:
 //
 //     @project construct Notes {
-//         import Files, Server
+//         import Server, Shapes
 //     }
 //
-// The program is named Notes (CLI/Project.range), and the folders Files and
-// Server, beside the language's folder, are compiled with it, as when a file
+// The program is named Notes (CLI/Project.range). Server is a folder beside
+// the language's, and Shapes the module whose own project is in a folder
+// below this one's or beside it. Both are compiled with it, as when a file
 // imports them (Compiler/Imports.range). The language itself is always
 // compiled and never imported. Compiled with the rest, @project checks that
 // the project declares nothing but its imports, which C keeps for the macros

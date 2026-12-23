@@ -1,0 +1,3 @@
+@project construct Paper {}
+
+function paper { return "paper" }

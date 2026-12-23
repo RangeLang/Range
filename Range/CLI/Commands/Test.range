@@ -47,9 +47,10 @@ function test {
         for root in one.roots {
             sources.collect(path: root) = .failed(let why) -> { reportError(message: why);  return 66 }
         }
-        // What is in a project below is a program of its own.
-        let paths: sources.ordered().filter { path in !one.leaves(path: path, sources: found) }
-        let ended: testProgram(paths: paths, beside: one.beside, asked: Asked(paths: [place], name: name, from: { FileSystem.resolved(at: ".") = .done(let here) -> here;  "" }), ends: $ends)
+        // What is in a module below is a program of its own.
+        state modules: Modules()
+        let paths: modules.taken(paths: sources.ordered(), root: one.folder)
+        let ended: testProgram(paths: paths, beside: one.beside, modules: modules, asked: Asked(paths: [place], name: name, from: { FileSystem.resolved(at: ".") = .done(let here) -> here;  "" }), ends: $ends)
         ended > status -> status: ended
     }
     ends.count() = 0 -> {
@@ -70,22 +71,6 @@ function test {
 
 function tests { let count: Int;  count = 1 -> return "1 test";  return "\(count) tests" }
 
-// Whether a source applies the macro, in the words of its text: the rest is
-// asked of its graph. A comment that names it does not count.
-function writes {
-    let macro_: String
-    let in_ text: String
-    state comment: false
-    for at in 0..<text.count {
-        let byte: text.byte(at: at)
-        byte = "\n" -> comment: false
-        comment | byte != "@" & byte != "/" -> continue
-        byte = "/" -> { at + 1 < text.count -> { text.byte(at: at + 1) = "/" -> comment: true };  continue }
-        at + macro_.count <= text.count -> { byteRegion(text: text, from: at, to: at + macro_.count) = macro_ -> return true }
-    }
-    return false
-}
-
 extension Made {
     // The program of the tests in `path`: the project it is in, and else the
     // file or the folder that was asked for.
@@ -97,19 +82,5 @@ extension Made {
         roots.contains { one in one = folder } | isThere(path: "\(folder)/Language/Grammar") -> return
         add(root: asked)
         folder: asked
-    }
-
-    // Whether `path` stands in a project below the folder this is.
-    function leaves {
-        let path: String
-        let sources: Sources
-        path.count <= folder.count -> return false
-        byteRegion(text: path, from: 0, to: folder.count + 1) != "\(folder)/" -> return false
-        state at: folderOf(path: path)
-        at.count > folder.count {
-            projectName(folder: at, sources: sources) != .absent -> return true
-            at: folderOf(path: at)
-        }
-        return false
     }
 }
