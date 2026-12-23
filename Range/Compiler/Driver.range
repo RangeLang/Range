@@ -103,6 +103,20 @@ function compileRequest {
     return errors
 }
 
+// Writes the text for the GPU, and leaves in `graph` what it found out there:
+// what a name means and what a function does is not worked out again for the
+// steps. The graph is the plan's meanwhile: held twice, all of it would be
+// copied.
+function writeMetal {
+    binding graph: Graph
+    state metal: Metal(plan: Plan(graph: graph, records: false, listed: false))
+    graph: Graph()
+    metal.write()
+    graph: metal.plan.graph
+    metal.plan.graph: Graph()
+    return metal
+}
+
 function compilePaths {
     let request: Compilation
     let paths: Array<String>
@@ -184,11 +198,11 @@ function compilePaths {
         runs & left_.count > 0 -> return 70
     }
     runs -> {
-        state metal: Metal(plan: Plan(graph: graph, records: false, listed: false))
-        metal.write()
+        let metal: writeMetal(graph: $graph)
         say(problems: metal.problems, paths: graph.paths)
         metal.problems.count > 0 -> return 65
         state plan: Plan(graph: graph, records: mode = .record, listed: mode = .steps, metal: metal.text)
+        graph: Graph()
         mode = .steps -> {
             !plan.begin() -> return 65
             plan.report(language: compilerLanguage())
@@ -220,8 +234,7 @@ function compilePaths {
         wrong = 0 & left_.count > 0 -> { say(problems: left_, paths: graph.paths);  return 65 }
         // Where C finds nothing wrong, the text for the GPU is asked of the graph.
         wrong = 0 -> {
-            state metal: Metal(plan: Plan(graph: graph, records: false, listed: false))
-            metal.write()
+            let metal: writeMetal(graph: $graph)
             say(problems: metal.problems, paths: graph.paths)
             compilerMetal(text: metal.text, size: metal.text.count)
         }
