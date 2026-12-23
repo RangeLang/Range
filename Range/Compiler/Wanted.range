@@ -130,6 +130,7 @@ extension Graph {
         let other: { left = at -> held(holder: operator, fact: .right);  left }
         !isWritten(value: other) -> {
             left = at -> return follow(thing: other)
+            (word(of: operator) = .equal | word(of: operator) = .unequal) & isAskedAgain(path: other, form: at) -> return bare(thing: other)
             return beside(operator: operator, left: left)
         }
         // `n * 2` in `Length(n * 2)` is made a Length: nothing is asked of n.

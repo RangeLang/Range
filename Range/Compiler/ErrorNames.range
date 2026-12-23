@@ -543,12 +543,14 @@ extension Errors {
         let dot: Int
         let name: Int
         let whole: Int
-        let wanted: graph.wanted(at: whole)
+        let around: holder(of: whole)
+        let tests: fact(of: whole) = .right & (word(of: around) = .equal | word(of: around) = .unequal)
+        // What is tested is asked as it is read there, `size` an Int where a
+        // test before has found it.
+        let wanted: { tests -> graph.follow(thing: held(holder: around, fact: .left));  graph.wanted(at: whole) }
         wanted < 0 -> return
         let spelled: graph.spells(of: name)
         let thing: graph.reaches.read(at: wanted).thing
-        let around: holder(of: whole)
-        let tests: fact(of: whole) = .right & (word(of: around) = .equal | word(of: around) = .unequal)
         word(of: thing) = .macro & tests -> {
             let one: applying(macro_: thing)
             one >= 0 -> {

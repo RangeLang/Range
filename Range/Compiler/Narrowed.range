@@ -101,6 +101,22 @@ extension Graph {
         return all
     }
 
+    // Whether `form`, `.present(let n)`, is asked of an optional at `path`
+    // that a test before has found to be there: that is still an Int? then,
+    // and not the Int it is read as.
+    //
+    //     { size = .absent -> 1;  size = .present(let n) & n > 3 -> 3;  4 }
+    function isAskedAgain {
+        let path: Int
+        let form: Int
+        let name: casesName(value: form)
+        name < 0 | caseNamed(enum_: optional(), spelled: spells(of: name)) < 0 -> return false
+        let is_: follow(thing: path)
+        is_ < 0 -> return false
+        enumOf(reach: is_, case_: spells(of: name)) >= 0 -> return false
+        return isThere(path: path)
+    }
+
     // Whether what is written at `path` is the same each time it is read:
     // `corner` and `corner.x`, but no state.
     function stays {

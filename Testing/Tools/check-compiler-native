@@ -399,6 +399,7 @@ run identity-references 42 "" Testing/Compiler/Native/IdentityReferences.range
 run value-generics 42 "" Testing/Compiler/Native/ValueGenerics.range
 run found-types 42 "" Testing/Compiler/Native/FoundTypes.range
 run found-calls 42 "" Testing/Compiler/Native/FoundCalls.range
+run asked-again 42 "" Testing/Compiler/Native/AskedAgain.range
 run macro-applications 42 "" Testing/Compiler/Native/MacroApplications.range
 run macro-arguments 42 "" Testing/Compiler/Native/MacroArguments.range
 printf '%s\n' "Bag holds Array<Element: Int<bits: 64, signed: true>>" "Small holds Int" | cmp -s - "$work_root/out" \

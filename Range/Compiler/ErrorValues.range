@@ -145,6 +145,7 @@ extension Errors {
         let enum_: holder(of: case_)
         state type: subject
         subject < 0 | !isType(thing: enum_) -> return
+        fact(of: whole) = .right -> { graph.isAskedAgain(path: held(holder: holder(of: whole), fact: .left), form: whole) -> return }
         type >= 0 {
             let thing: graph.reaches.read(at: type).thing
             thing = enum_ | !isType(thing: thing) -> return

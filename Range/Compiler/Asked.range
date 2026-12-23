@@ -33,6 +33,7 @@ extension Plan {
         let of: Int
         let from: Int
         let into: Int
+        of = unfound -> return bring(from: from, into: into, thing: of)
         let is_: kindOf(place: from)
         let said: kindFoundAt(path: of, is: is_)
         is_ >= 0 & said >= 0 & is_ != said -> {

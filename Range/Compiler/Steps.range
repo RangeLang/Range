@@ -276,6 +276,10 @@ construct Plan {
     // graph says nothing.
     state beside: -1
 
+    // The optional that is asked once more whether it is there, laid out next:
+    // it is read as it is, and not as what a test before found in it.
+    state unfound: -1
+
     // The macro whose inputs are laid out next, for the one that is applied.
     state applying: -1
 

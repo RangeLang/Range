@@ -55,7 +55,9 @@ extension Plan {
             land(from: end)
             return makes
         }
+        (word = .equal | word = .unequal) & graph.isAskedAgain(path: left, form: right) -> unfound: left
         let a: leftOf(left: left, right: right)
+        unfound: -1
         word = .equal | word = .unequal -> {
             let makes: space(into: into)
             beside: { graph.isNumber(value: right) -> kindOf(place: a);  -1 }

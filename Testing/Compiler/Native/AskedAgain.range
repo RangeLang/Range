@@ -1,0 +1,41 @@
+// An optional that a branch before has found to be there, asked for what it
+// holds once more: it still is an Int?.
+
+construct Pair {
+    let a: Int
+    function sum { return a + 1 }
+}
+
+construct Box { let size: Int? }
+
+function over {
+    let a: Int?
+    let found: { a = .absent -> 1;  a = .present(let c) & c > 3 -> c * 2;  4 }
+    return found
+}
+
+function plain {
+    let a: Int?
+    let found: { a = .absent -> 1;  a = .present & a > 3 -> a * 3;  4 }
+    return found
+}
+
+function held {
+    let box: Box
+    let found: { box.size = .absent -> 1;  box.size = .present(let c) & c > 3 -> c + c;  4 }
+    return found
+}
+
+function pairs {
+    let pair: Pair?
+    let found: { pair = .absent -> 1;  pair = .present(let one) & one.sum() > 3 -> one.a;  4 }
+    return found
+}
+
+@main {
+    print(message: "\(over(a: Int?.absent)) \(over(a: 5)) \(over(a: 2))")
+    print(message: "\(plain(a: Int?.absent)) \(plain(a: 5)) \(plain(a: 2))")
+    print(message: "\(held(box: Box(size: Int?.absent))) \(held(box: Box(size: 5))) \(held(box: Box(size: 2)))")
+    print(message: "\(pairs(pair: Pair?.absent)) \(pairs(pair: Pair(a: 5))) \(pairs(pair: Pair(a: 2)))")
+    return 42
+}

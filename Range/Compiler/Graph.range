@@ -77,6 +77,8 @@ construct Graph {
     // compile asks these millions of times, and with them here takes 0.7 of
     // the time, and up to 9 MB more. Only adds and puts write them, and
     // `things` with them, so that they always say the same.
+    // Range's own machine code loads the one field: there they save 1 in 100,
+    // and can go once a build is made by it.
     state facts: Array<Fact>()
     state holders: Array<Int>()
     state firsts: Array<Int>()

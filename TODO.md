@@ -106,11 +106,22 @@ Wrong results or silence:
   go until the evaluation ends; not checked.
   `function f { state xs: Array<Int>();  state i: 0;  i < 5 { xs.append(value: i);  i: i + 0 };  return xs }`
   `@main { return f().count }`
+- An optional that is known to be there, asked once more:
+
+      let b: { a = .absent -> 1;  a = .present(let c) & c > 3 -> 3;  4 }
+      a = .absent -> return 1;  a = .present(let c) & c > 3 -> return 3
+
+  The block runs. The two lines are refused: "'.present' matches an enum
+  case, but the subject is Int". Proposed: a test that is always true is
+  allowed in both, so that a line added above breaks none below.
 - Every trap message is stored whole, with its source's full path: 17,109 of
   them are 1.9 MB of `range`, made of only 46 paths and 89 sentences. Stored
   once each they would take about 0.2 MB.
 
 Refused, and should work:
+- `let b: { a = .absent -> 1;  a + 1 }` of an `Int?`: a block that gives a
+  value knows what lines know, and `--now` gives a + 1. A build refuses it,
+  because C does: "'+' is not declared on Optional".
 - `state depth: deep`, "Not `let`", in Uses.range can be a
   `let` once the kept copy of range is newer than KeptMembers.range.
 - A function for one type a generic is given, `extension File<Folder> { … }`:
