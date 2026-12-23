@@ -112,15 +112,40 @@ ran="$("$work_root/ink" 2>&1)" || fail "a program with @metal stops: $ran"
 # The app's icon, drawn by the GPU in ten sizes: what is given to Metal is
 # right only when it lies in memory as the shaders read it.
 view=("${core[@]}" Range/Core Range/Gpu Range/View Range/JSON)
-drawn="ten pictures"
+drawn="ten sizes"
 mkdir "$work_root/icon"
-asked 0 "" --quiet -o "$work_root/icon-made" "${view[@]}" Range/App/Source/RangeIcon.range Range/App/Icon
+asked 0 "" --quiet -o "$work_root/icon-program" "${view[@]}" Range/App/Source/{Project,Icon,RangeIcon}.range Range/App/Icon
 status=0
-"$work_root/icon-made" "$work_root/icon" > "$work_root/out" 2>&1 || status=$?
+"$work_root/icon-program" "$work_root/icon" > "$work_root/out" 2>&1 || status=$?
 if [[ $status != 0 ]] && grep -Fq "this computer has no Metal device" "$work_root/out"; then drawn="no GPU here"
 else
     [[ $status == 0 ]] || fail "the icon gives $status: $(tail -3 "$work_root/out")"
     [[ "$(ls "$work_root/icon" | wc -l | tr -d ' ')" == 10 ]] || fail "the icon has not ten sizes"
+    python3 - "$work_root/icon/icon_128x128.png" <<'PICTURE' || fail "the icon is not the picture it should be"
+import struct, sys, zlib
+data = open(sys.argv[1], 'rb').read()
+at, packed = 8, b''
+while at < len(data):
+    size, kind = struct.unpack('>I4s', data[at:at + 8])
+    body = data[at + 8:at + 8 + size]
+    if kind == b'IHDR': wide, high, depth, color = struct.unpack('>IIBB', body[:10])
+    if kind == b'IDAT': packed += body
+    at += size + 12
+assert (wide, high, depth, color) == (128, 128, 8, 6), (wide, high, depth, color)
+raw, row, rows = zlib.decompress(packed), bytearray(wide * 4), []
+for y in range(high):
+    start = y * (wide * 4 + 1)
+    how, line = raw[start], bytearray(raw[start + 1:start + 1 + wide * 4])
+    for x in range(wide * 4):
+        a, b, c = line[x - 4] if x > 3 else 0, row[x], row[x - 4] if x > 3 else 0
+        near = min((abs(b - c), 0, a), (abs(a - c), 1, b), (abs(a + b - 2 * c), 2, c))[2]
+        line[x] = line[x] + [0, a, b, (a + b) // 2, near][how] & 255
+    rows.append(row := line)
+pixels = [tuple(line[x:x + 4]) for line in rows for x in range(0, wide * 4, 4)]
+assert pixels[0][3] == 0, 'its corner is drawn'
+assert pixels[64 * wide + 64][3] == 255, 'its middle is not drawn'
+assert len(set(pixels)) > 100, 'it has %d colors' % len(set(pixels))
+PICTURE
 fi
 
 # A program whose function is replaced while it runs (App/Live/Module.c). Its

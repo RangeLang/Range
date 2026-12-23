@@ -1,6 +1,6 @@
 // Range [--folder <folder>] [--range-icon | --range-font | --example <title>] [--look light|dark]
 @app
-construct Range {
+construct Browsing {
     derived body: Window(title: "Range", width: 1180.0, height: 820.0) {
         browser()
     }
@@ -38,7 +38,7 @@ function wordAfter {
 // One Range runs at a time. A copy built while the bundle was
 // org.rangelang.frontier counts as Range too.
 function activateRange {
-    return activateRunning(identifier: "org.rangelang.range") | activateRunning(identifier: "org.rangelang.frontier")
+    return activateRunning(identifier: Range().identifier) | activateRunning(identifier: "org.rangelang.frontier")
 }
 
 function activateRunning {

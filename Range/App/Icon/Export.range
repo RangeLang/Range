@@ -1,12 +1,16 @@
 import View
 
-// Lay out the artwork once. Only the pixel scale changes across macOS icon sizes.
+// What the app's project says of itself (App/Source/Project.range): its name
+// and its identifier, each on a line, or with a folder its icon, there in the
+// sizes of macOS. The artwork is laid out once, and only its scale changes.
 @main {
     let arguments: Array<String>
-    arguments.count != 2 -> { print("usage: icon <folder>"); return 64 }
+    let project: Range()
+    arguments.count = 1 -> { print(project.name);  print(project.identifier);  return 0 }
+    arguments.count != 2 -> { print("usage: project [folder]");  return 64 }
     state renderer: renderer2D()
     let size: Size(width: 1024.0, height: 1024.0)
-    let placed: layout(root: Icon(), size: size, looks: Array<Look>(), within: nothingProvided())
+    let placed: layout(root: project.icon, size: size, looks: Array<Look>(), within: nothingProvided())
     for side in [16, 32, 128, 256, 512] {
         for density in [1, 2] {
             let suffix: { density = 2 -> "@2x"; "" }

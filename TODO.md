@@ -85,11 +85,23 @@ before that date is in git history.
           let int: Int<bits: 32>
       }
 
-  Today `build-range-app` holds name and icon. What a module shows of itself is
-  a macro, later; modules of others come last. Proposed by Claude, and built
-  so: beside the project only a folder of the module's name is looked into.
-  Later: of a library only the files are read whose names a program uses, or
-  that extend what it uses.
+  Of these `int` is missing. What a module shows of itself is a macro, later;
+  modules of others come last. Proposed by Claude, and built so: beside the
+  project only a folder of the module's name is looked into. Later: of a
+  library only the files are read whose names a program uses, or that extend
+  what it uses. The app's project and the construct with `@app` are two, each
+  with a name of its own; whether one construct is both is open, and whether
+  `range build` makes the `.app`.
+  `int` comes last, after View is read only as far as it is used. For it: the
+  compiler itself takes a plain `Int` as 64 bits where it makes one, the
+  `count` and `capacity` of a list, `byte(at:)`, the places of a `for`,
+  `argumentCount`. 64 has to be written where a value can be larger: a file's
+  size and what FileSystem reads of it, a time in nanoseconds,
+  `milliseconds()`, the whole numbers of JSON, `arc4random` on its way to a
+  Float. And where the system takes 64 bits: the sizes and counts in the
+  externs of Files and View. `let int: Int<bits: 32>` reads as a member that
+  has to be given, so `Notes()` could not be made any more: the macro is to
+  settle that.
 - Asking a type what it holds (George, 2026-12-23: to be weighed). Only a macro
   can, and what a program needs of it a macro writes in, for the types that
   apply it. Proposed by Claude: to stay with that; later perhaps ordinary code

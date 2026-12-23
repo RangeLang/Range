@@ -1236,7 +1236,7 @@ construct Errors {
             let space: graph.top(name: name)
             let folder: graph.foldersNamed.contains { one in one = graph.spells(of: name) }
             word(of: space) != .construct & !folder -> say(at: name, category: "undeclared", message: "no declaration for '\(text(of: name))' to import")
-            word(of: space) = .construct -> { holdsValues(declaration: space) ->
+            word(of: space) = .construct & !graph.applies(declaration: space, macro_: .project) -> { holdsValues(declaration: space) ->
                 say(at: name, message: "'\(text(of: name))' holds values; only a declaration that holds nothing is imported") }
             name: next(of: name)
         }

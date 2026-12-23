@@ -1,2 +1,7 @@
-// The app.
-@project(imports: [View]) construct Browser {}
+// The app, as a project: Range/App/build-range-app reads its name, its icon
+// and its identifier here.
+@project(imports: [View])
+construct Range {
+    let icon: Icon()
+    let identifier: "org.rangelang.range"
+}
