@@ -271,6 +271,10 @@ of date; which is George's to say.
   steps, to a run (`--now`) and to machine instructions, with macros run by the
   same runner. No C is left in it. The last `range` with C in it is that of the
   commit before the one that took it out.
+- `range run` runs a program from memory, but for one with a window, which is
+  still written and started as a file and waits about 200 ms for macOS the
+  first time. To try with George there: the same way for those. What may
+  differ is their name in the menu bar and the Dock, `range`.
 - What Range's machine code does not make yet, and says so at its place: a
   function of more than 16 MB of machine code, since each word of a large
   value is copied by itself; a

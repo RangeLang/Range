@@ -151,6 +151,10 @@ construct Maker {
     // The texts whose blocks the function reads, and the shared table that
     // says what is in a block (Blocks.range).
     state literalsAt: Array<Bound>()
+    // Whether it is to be run from memory, and where it is entered there
+    // (Loaded.range): 0 where it was written.
+    let loads: false
+    state enteredAt: Address(value: 0)
     state tableAt: Array<Int>()
     state turns: Array<Turn>()
     // By the kind: where in `spots` its words are, and how many bytes one is.
@@ -472,7 +476,7 @@ construct Maker {
     // program is written, for it would do something else.
     function misfits { let of: String;  reportError(message: "the compiler failed: its machine code of '\(of)' is wrong, since \(code.misfit)");  return 70 }
 
-    // Makes the program and writes it to `path`: 0 when it was written.
+    // Makes the program and writes it to `path`, or loads it: 0 when it was.
     function program {
         let path: String
         // An object, for a linker to put beside others: its `@main` and what
@@ -553,6 +557,7 @@ construct Maker {
         state image: Image()
         for word in code.words { image.put32(value: word) }
         let machine: Machine(code: image.bytes, useAt: useAt, useSymbol: useSymbol, symbols: symbols, libraries: libraries)
+        loads & !object & !opensWindow() -> { enteredAt: loaded(machine: machine);  enteredAt.value != 0 -> return 0 }
         let failure: { object -> writeObjectFile(machine: machine, path: path, exports: exports, offsets: offsets);  writeExecutable(entry: 0, machine: machine, path: path) }
         failure != 0 -> return 70
         return 0

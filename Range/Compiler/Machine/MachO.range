@@ -128,6 +128,23 @@ construct Image {
         bytes.write(at: at + 3, value: Byte(value / 16777216 % 256))
     }
 
+    // Binds each adrp/ldr pair of the code, which is at `code`, to the slot of
+    // what it loads, the first of which is at `slots`: adrp x16 (0x90000010)
+    // by pages, ldr x16 (0xF9400210) by the slot's offset in its page, in
+    // 8-byte steps. The image itself starts at a page, wherever that is.
+    function binds {
+        let machine: Machine
+        let code: Int
+        let slots: Int
+        for index in 0..<machine.useAt.count {
+            let at: code + machine.useAt.read(at: index)
+            let slot: slots + 8 * machine.useSymbol.read(at: index)
+            let pages: slot / 4096 - at / 4096
+            patch32(at: at, value: 2415919120 + pages % 4 * 536870912 + pages / 4 % 524288 * 32)
+            patch32(at: at + 4, value: 4181721616 + slot % 4096 / 8 * 1024)
+        }
+    }
+
     // LC_SEGMENT_64 (0x19), followed by its `sections`.
     function segment {
         let name: String
@@ -419,17 +436,7 @@ function writeExecutable {
     image.putBytes(more: commands.bytes)
     image.fill(to: codeOffset)
     image.putBytes(more: machine.code)
-    // Bind each adrp/ldr pair to its GOT slot now that addresses are final:
-    // adrp x16 (0x90000010) by pages, ldr x16 (0xF9400210) by the slot's
-    // offset in its page, in 8-byte steps.
-    for index in 0..<machine.useAt.count {
-        let at: codeOffset + machine.useAt.read(at: index)
-        let pc: layout.base() + at
-        let slot: layout.base() + textSegment + 8 * machine.useSymbol.read(at: index)
-        let pages: slot / 4096 - pc / 4096
-        image.patch32(at: at, value: 2415919120 + pages % 4 * 536870912 + pages / 4 % 524288 * 32)
-        image.patch32(at: at + 4, value: 4181721616 + slot % 4096 / 8 * 1024)
-    }
+    image.binds(machine: machine, code: codeOffset, slots: textSegment)
     image.fill(to: textSegment)
     layout.imports() -> {
         // Each slot: a bind to import `index`, the next slot 8 bytes on

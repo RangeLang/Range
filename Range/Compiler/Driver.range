@@ -70,7 +70,10 @@ construct Compilation {
     state folders: ""
     // The modules that the sources are of (Modules.range).
     state modules: Modules()
-    // The words a program that is run is given, after its name.
+    // Whether this process becomes the program, where it can.
+    state becomes: false
+    // The words a program that is run is given, after its name; its name is
+    // among them for one that this process becomes.
     state words: Array<String>()
 }
 
@@ -81,8 +84,12 @@ function compileRequest {
     let paths: Array<String>
     // Whether a source did not lex to its end: it can still be listed.
     state failed: false
-    let status: compilePaths(request: request, paths: paths, failed: $failed)
+    // Where a program is entered that was put into memory.
+    state entry: Address(value: 0)
+    let status: compilePaths(request: request, paths: paths, failed: $failed, entry: $entry)
     status = 0 & failed -> return 65
+    // All that the compile held is let go here.
+    status = 0 & entry.value != 0 -> become(program: entry, words: request.words)
     return status
 }
 
@@ -104,6 +111,7 @@ function compilePaths {
     let request: Compilation
     let paths: Array<String>
     binding failed: Bool
+    binding entry: Address
     let mode: request.mode
     let runs: mode.runs()
     // Whether a source is refused: what stands is then not known.
@@ -189,8 +197,9 @@ function compilePaths {
             return 0
         }
         mode = .machine -> {
-            state maker: Maker(settler: Settler(plan: plan, checks: request.holders))
+            state maker: Maker(settler: Settler(plan: plan, checks: request.holders), loads: request.becomes)
             let failed_: maker.program(path: request.output, object: request.object = 1, live: request.liveEntry)
+            entry: maker.enteredAt
             failed_ = 0 & request.quiet = 0 -> reportError(message: "wrote \(request.output)")
             return failed_
         }

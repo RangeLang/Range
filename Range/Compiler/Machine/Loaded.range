@@ -1,0 +1,106 @@
+// A program that is run from memory: `range run` writes no file. macOS looks
+// through a new program before its first start, which takes longer than all
+// that `range` does itself; for code that a program makes and enters it does
+// not. The memory holds what a file would (MachO.range), less what only macOS
+// reads:
+//
+//     the code | the way in: calls `@main`, then exit with what it gives
+//     the places of what the system has, one after the other
+//
+// What cannot be loaded is written and started as a file, as `range build`
+// does it, and nobody is told: macOS allows no such memory to a `range` that
+// is signed for that, and of a name the system lacks it says itself what is
+// wrong.
+
+extension Maker {
+    // A program with a window is started from its file: from memory it would
+    // be called `range` in the menu bar and the Dock.
+    function opensWindow { return texts.contains { text in text = "/System/Library/Frameworks/AppKit.framework/AppKit" } }
+
+    // Puts the program into memory, and gives where to enter it, or nowhere.
+    function loaded {
+        let machine: Machine
+        let nowhere: Address(value: 0)
+        !mayRunMemory() -> return nowhere
+        state image: Image()
+        image.putBytes(more: machine.code)
+        image.pad(alignment: 8)
+        let way: image.size()
+        // bl to the first instruction, ldr x16 of the word below, br x16.
+        image.put32(value: 0x94000000 + (-way / 4).and(0x3FFFFFF))
+        image.put32(value: 0x58000070)
+        image.put32(value: 0xD61F0200)
+        image.put32(value: 0)
+        let ends: placeOf(symbol: "_exit", library: "")
+        ends = 0 -> return nowhere
+        image.put64(value: ends)
+        let page: 16384
+        let slots: roundUp(value: image.size(), to: page)
+        image.binds(machine: machine, code: 0, slots: slots)
+        image.fill(to: slots)
+        for which in 0..<machine.symbols.count {
+            let place: placeOf(symbol: machine.symbols.read(at: which), library: machine.libraries.read(at: which))
+            place = 0 -> return nowhere
+            image.put64(value: place)
+        }
+        let size: roundUp(value: image.size(), to: page)
+        let block: mapMemory(at: nowhere, size: size, may: 3, how: 0x1002, file: -1, from: 0)
+        // Where there is none it gives -1, which is no page.
+        block.value % 4096 != 0 -> return nowhere
+        copyBytes(to: block, from: image.bytes, size: image.size())
+        // To be read and run, and what is behind it only read.
+        protectMemory(at: block, size: slots, may: 5) != 0 -> { unmapMemory(at: block, size: size);  return nowhere }
+        size > slots -> protectMemory(at: block.on(by: slots), size: size - slots, may: 1)
+        freshCode(at: block, size: slots)
+        return block.on(by: way)
+    }
+
+    // Whether macOS lets this process run code that it made. It says so
+    // only by ending it, when it was signed with the hardened runtime.
+    function mayRunMemory {
+        state flags: [Int<bits: 32, signed: false>(0)]
+        signedAs(process: testProcess(), asks: 0, into: flags, size: 4) != 0 -> return false
+        return flags.read(at: 0).and(0x10000) = 0
+    }
+
+    // Where what the program calls is, or 0.
+    function placeOf {
+        let symbol: String
+        let library: String
+        let of: openLibrary(path: { library = "" -> "/usr/lib/libSystem.B.dylib";  library }, how: 2)
+        of.value = 0 -> return 0
+        // A name in a file has a `_` before it.
+        return Int(findSymbol(in: of, name: byteRegion(text: symbol, from: 1, to: symbol.count)).value)
+    }
+}
+
+extension Address { function on { let by: Int;  return Address(value: value + Int<bits: 64, signed: false>(by)) } }
+
+// Goes into a program that was loaded, whose name and words are `words`, and
+// never comes back: this process is the program from here on, with its input,
+// folder and environment. Only where it asks for the path of its own file it
+// is given that of `range`.
+function become {
+    let program: Address
+    let words: Array<String>
+    let vector: wordsForC(words: words)
+    testFlush(file: Address(value: 0))
+    let count: words.count
+    let list: reserve(count: count + 1, size: 8)
+    copyAddresses(to: list, from: vector, size: 8 * (count + 1))
+    copyNumbers(to: wordCount(), from: [Int<bits: 32>(count)], size: 4)
+    copyAddresses(to: wordList(), from: [list], size: 8)
+    // Range has no word for a call of an address. This one of C asks the
+    // function it is given about one element, with `count` and `list`.
+    enter(count: count, list: list, elements: 1, width: 8, program: program)
+}
+
+// The words as C has them, each with a 0 at its end, and a 0 at the end of
+// all: they stay, since what is given to C else lasts for one call.
+function wordsForC {
+    let words: Array<String>
+    state vector: Array<Address>()
+    for word in words { vector.append(strdup(text: word)) }
+    vector.append(Address(value: 0))
+    return vector
+}

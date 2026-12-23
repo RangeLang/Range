@@ -4,5 +4,3 @@
 // libSystem, for becoming another program.
 @extern function execv { let path: String; let words: Array<Address>; return Int<bits: 32> }
 @extern function perror { let path: String }
-@extern function strdup { let text: String; return Address }
-@extern function free { let memory: Address }

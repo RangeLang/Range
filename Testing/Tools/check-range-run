@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+# `range run`: the program that `range` becomes in memory is the one that
+# `range build` writes, in all that a program can tell: its words, input,
+# environment and folder, how it ends, and what Ctrl-C does. With a path, that
+# `range` is asked instead of one built here.
+set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd -P)"
+export LC_ALL=C
+work="$(mktemp -d "${TMPDIR:-/tmp}/range-run.XXXXXX")"
+work="$(cd "$work" && pwd -P)"
+trap 'rm -rf "$work"' EXIT
+fail() { echo "range run: $*" >&2; exit 1; }
+[[ "$(uname -sm)" == "Darwin arm64" ]] || { echo "range run: skipped (needs Apple silicon)"; exit 0; }
+range="${1:-$work/range}"
+[[ $# -gt 0 ]] || "$REPO_ROOT/Range/Compiler/Tools/build-range" "$range" > /dev/null
+[[ "$range" == /* ]] || range="$PWD/$range"
+mkdir "$work/temporary" "$work/folder"
+export TMPDIR="$work/temporary"
+cd "$work/folder"
+echo here > here.txt
+
+cat > "$work/tells.range" <<'PROGRAM'
+@extern function getchar { return Int<bits: 32> }
+@extern function access { let path: String;  let mode: Int<bits: 32>;  return Int<bits: 32> }
+@extern function isatty { let file: Int<bits: 32>;  return Int<bits: 32> }
+@main {
+    let arguments: Array<String>
+    for at in 1..<arguments.count { print("[\(arguments.read(at: at))]") }
+    environmentText(name: "RANGE_SAYS") = .present(let says) -> print(says)
+    environmentText(name: "RANGE_SAYS") = .absent -> print("nothing said")
+    print("\(access(path: "here.txt", mode: 0)) \(access(path: "there.txt", mode: 0)) \(isatty(file: 1))")
+    state count: 0
+    state sum: 0
+    state next: getchar()
+    next >= 0 { count: count + 1;  sum: (sum * 31 + Int(next)) % 1000003;  next: getchar() }
+    print("\(count) \(sum)")
+    return 42
+}
+PROGRAM
+echo '@main { let some: [1];  print("before");  return some.read(at: 4) }' > "$work/stops.range"
+echo 'function down { let n: Int;  n < 0 -> return 0;  return down(n: n + 1) + 1 }
+@main { return down(n: 0) }' > "$work/endless.range"
+echo '@extern function pause { return Int<bits: 32> }
+@main { print("ready");  pause();  return 3 }' > "$work/waits.range"
+echo '@extern function abs { let of: Int<bits: 32>;  return Int<bits: 32> }
+@main { return Int(abs(of: Int<bits: 32>(-300))) }' > "$work/large.range"
+
+# same NAME WORDS...: the program and the built one do the same with what is
+# on standard input, in a pipe on both sides.
+cases=0
+same() {
+    local name="$1" status; shift
+    [[ -e "$work/$name" ]] || "$range" build "$work/$name.range" -o "$work/$name" || fail "$name is not built"
+    cat > "$work/input"
+    for how in built run; do
+        status=0
+        # bash says to its own errors that a program was stopped.
+        { if [[ $how == built ]]; then { cat "$work/input" | "$work/$name" "$@" 2> "$work/$how.errors" || echo "ends with $?"; } | cat > "$work/$how"
+        else { cat "$work/input" | "$range" run "$work/$name.range" "$@" 2> "$work/$how.errors" || echo "ends with $?"; } | cat > "$work/$how"; fi; } 2> /dev/null
+    done
+    diff "$work/built" "$work/run" >&2 || fail "$name $* does something else (> is what range run does)"
+    # And here as well, with the words of the command.
+    grep -v ' line [0-9]*: ' "$work/built.errors" > "$work/built.said" || true
+    grep -v ' line [0-9]*: ' "$work/run.errors" > "$work/run.said" || true
+    diff "$work/built.said" "$work/run.said" >&2 || fail "$name $* says something else (> is what range run says)"
+    [[ -z "$(ls "$TMPDIR")" ]] || fail "range run of $name wrote $(ls "$TMPDIR")"
+    cases=$((cases + 1))
+}
+same tells 'two words' '' 'ქართული' --tree < /dev/null
+printf 'one\ntwo\n\0three' | RANGE_SAYS="said by the environment" same tells
+seq 1 200000 | same tells
+grep -q '^ends with 42$' "$work/run" || fail "tells does not end with 42: $(cat "$work/run")"
+same stops < /dev/null
+grep -q 'no element at 4: count is 1' "$work/run.said" || fail "stops does not say why: $(cat "$work/run.errors")"
+same large < /dev/null
+same endless < /dev/null
+grep -q '^ends with 1[0-9][0-9]$' "$work/run" || fail "endless calls: $(cat "$work/run")"
+
+# Ctrl-C, which a shell lets what it runs in the background not hear.
+for how in built run; do
+    if [[ $how == built ]]; then "$range" build "$work/waits.range" -o "$work/waits"; words=("$work/waits")
+    else words=("$range" run "$work/waits.range"); fi
+    : > "$work/$how"
+    perl -e '$SIG{INT} = "DEFAULT"; alarm 20; exec @ARGV' "${words[@]}" > "$work/$how" 2>&1 & waits=$!
+    for turn in {1..200}; do grep -q ready "$work/$how" && break; sleep 0.05; done
+    kill -INT "$waits"
+    status=0; wait "$waits" 2> /dev/null || status=$?
+    [[ $status == 130 && "$(cat "$work/$how")" == ready ]] || fail "Ctrl-C to the $how program gives $status: $(cat "$work/$how")"
+done
+cases=$((cases + 1))
+
+# One with a window is started from its file, and so is each by a `range` that
+# macOS allows no code in memory.
+echo '@main { print("/System/Library/Frameworks/AppKit.framework/AppKit") }' > "$work/window.range"
+"$range" run "$work/window.range" > "$work/run"
+[[ -x "$TMPDIR/range-window" ]] || fail "a program with a window was run from memory"
+cp "$range" "$work/hardened"
+codesign --force --sign - --options runtime "$work/hardened" 2> /dev/null
+status=0
+"$work/hardened" run "$work/tells.range" 'two words' < /dev/null > "$work/run" 2> "$work/run.errors" || status=$?
+[[ $status == 42 && "$(head -1 "$work/run")" == '[two words]' && ! -s "$work/run.errors" && -x "$TMPDIR/range-tells" ]] \
+    || fail "with the hardened runtime: $status, $(cat "$work/run" "$work/run.errors")"
+echo "range run: $cases cases as the program that is built, Ctrl-C, a window and the hardened runtime=pass"

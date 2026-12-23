@@ -34,3 +34,4 @@ jobs:
           Testing/Tools/check-compiler-itself
           Testing/Tools/check-compiler-machine
           Testing/Tools/check-range-test
+          Testing/Tools/check-range-run

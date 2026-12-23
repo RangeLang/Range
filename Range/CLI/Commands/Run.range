@@ -1,6 +1,8 @@
-// `range run` builds a file or folder as `range build` does, into the
-// temporary folder, and becomes the program: the program gets the words after
-// the source, and its exit status is the command's.
+// `range run` makes the machine code of a file or folder as `range build`
+// does, in memory, and becomes the program (Compiler/Machine/Loaded.range):
+// the program gets the words after the source, and its exit status is the
+// command's. One with a window, or where macOS allows no code in memory, is
+// built into the temporary folder and started there.
 //
 // `range run --now` runs the same program without building it: Range's own
 // runner does what it says (Compiler/Run.range), and no machine code is made.
@@ -21,32 +23,26 @@ function run {
     temporary.count = 0 -> { reportError(message: "range run needs TMPDIR"); return 66 }
     let separator: { temporary.byte(at: temporary.count - 1) = "/" -> ""; "/" }
     let program: "\(temporary)\(separator)range-\(programName(path: source))"
-    let status: compile(source: source, request: Compilation(quiet: 1, output: program))
+    let words: programWords(program: program, arguments: arguments)
+    let status: compile(source: source, request: Compilation(quiet: 1, output: program, becomes: true, words: words))
     status != 0 -> return status
     return execute(program: program, arguments: arguments)
 }
 
-// Replace `range run source` with the program's own name. The remaining
-// words belong to it, even when they look like compiler options.
-function execute {
+// The program's own name in place of `range run source`. The other words are
+// its own, even when they look like compiler options.
+function programWords {
     let program: String
     let arguments: Array<String>
     state words: [program]
     for at in 3..<arguments.count { words.append(arguments.read(at: at)) }
-    // A String lent to an extern lasts for one call, so keep copies until execv.
-    state vector: Array<Address>()
-    for word in words {
-        let copy: strdup(text: word)
-        copy.value = 0 -> {
-            for address in vector { free(memory: address) }
-            reportError(message: "Cannot allocate program arguments.")
-            return 127
-        }
-        vector.append(copy)
-    }
-    vector.append(Address(value: 0))
-    execv(path: program, words: vector)
+    return words
+}
+
+function execute {
+    let program: String
+    let arguments: Array<String>
+    execv(path: program, words: wordsForC(words: programWords(program: program, arguments: arguments)))
     perror(path: program)
-    for address in vector { free(memory: address) }
     return 127
 }
