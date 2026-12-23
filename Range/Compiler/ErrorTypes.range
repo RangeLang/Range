@@ -12,7 +12,7 @@ extension Errors {
     function typed {
         let thing: Int
         let fact: fact(of: thing)
-        fact != .with & fact != .value & fact != .outcome & fact != .line & fact != .condition -> return
+        fact != .with & fact != .value & fact != .outcome & fact != .line & fact != .condition & fact != .part -> return
         let around: holder(of: thing)
         let word: word(of: around)
         match(fact: fact(of: thing), thing: thing, around: around, word: word)
@@ -55,6 +55,7 @@ extension Errors {
             word = .colon & fact(of: around) = .fills -> ofGeneric(value: thing, pair: around)
             return
         }
+        fact = .part -> { written(value: thing);  return }
         fact = .outcome -> {
             word != .arrow | !graph.isValue(outcome: thing) | !graph.isStep(thing: around) -> return
             // A call there is only run, unless the function ends with it.
@@ -99,18 +100,22 @@ extension Errors {
         graph.gather(block: function_, values: $values)
         values.count < 2 -> return
         state first: -1
-        for value in values { first < 0 & !graph.isGiven(value: value) & graph.casesName(value: value) < 0 -> first: value }
+        for value in values { first < 0 & !graph.isGiven(value: value) & graph.casesName(value: value) < 0 & typeOf(value: value) >= 0 -> first: value }
         first < 0 -> first: values.read(at: 0)
         let one: typeOf(value: first)
         one < 0 -> return
+        for value in values { typeOf(value: value) < 0 -> given(value: value, wanted: one, what: "return") }
+        for value in values { typeOf(value: value) < 0 & inTurn(call: value, first: first, type: one) -> return }
         let type: graph.reaches.read(at: one).thing
-        !isLiteralType(declaration: type) -> return
+        let open: isOwnOpen(reach: one, at: first)
+        !open & !isLiteralType(declaration: type) -> return
         for value in values {
             let other: typeOf(value: value)
             other < 0 -> continue
             let its: graph.reaches.read(at: other).thing
             its = type | !isLiteralType(declaration: its) -> continue
-            graph.fitsIn(wanted: one, value: value) != 0 | graph.fitsIn(wanted: other, value: first) != 0 -> continue
+            open -> { fits(wanted: one, value: value) -> continue }
+            !open -> { graph.fitsIn(wanted: one, value: value) != 0 | graph.fitsIn(wanted: other, value: first) != 0 -> continue }
             let at: returning(value: value)
             let said: typeText(reach: one)
             let found: typeText(reach: other)
@@ -118,6 +123,67 @@ extension Errors {
             say(at: at, message: "'\(name(of: function_))' returns \(said) at \(standing(thing: returning(value: first))) and \(found) at \(standing(thing: at)); the returns of a function give one type")
             return
         }
+    }
+
+    // `return other(n: n - 1)` where other calls this function in turn: only
+    // the literals of the two say what they give.
+    function inTurn {
+        let call: Int
+        let first: Int
+        let type: Int
+        !graph.isGiven(value: first) | word(of: call) != .openParen -> return false
+        let run: graph.called(call: call)
+        // It is said once, of the first of them.
+        word(of: run) != .function | run < holder(of: first) -> return false
+        state values: Array<Int>()
+        graph.gather(block: run, values: $values)
+        for value in values {
+            !graph.isGiven(value: value) -> continue
+            let own: graph.plain(value: value)
+            own < 0 -> continue
+            graph.fitsIn(wanted: own, value: first) != 0 | graph.fitsIn(wanted: type, value: value) != 0 -> continue
+            given(value: first, wanted: own, what: "return")
+            return true
+        }
+        return false
+    }
+
+    // A number with a fraction that is past the largest its width holds: the
+    // first that is, as its digits before the point are written.
+    function tooLarge {
+        let literal: Int
+        let written: text(of: literal)
+        written.count < 40 -> return
+        state digits: Array<Byte>()
+        for at in 0..<written.count {
+            let one: written.byte(at: at)
+            one = "." -> break
+            one != "_" & (one != "0" | digits.count > 0) -> digits.append(value: one)
+        }
+        digits.count < 39 -> return
+        let is_: graph.asks(at: literal)
+        is_ < 0 -> return
+        let type: graph.reaches.read(at: is_).thing
+        !graph.applies(declaration: type, name: "float") -> return
+        let name: held(holder: type, fact: .takes)
+        name < 0 -> return
+        let bits: genericText(at: valueOf(name: name, by: is_))
+        let past: { bits = "32" -> "340282356779733661637539395458142568448";  bits = "64" -> "179769313486231580793728971405303415079934132710037826936173778980444968292764750946649017977587207096330286416692887910946555547851940402630657488671505820681908902000708383676273854845817711531764475730270069855571366959622842914819860834936475292719074168444365510704342711559699508093042880177904174497792";  "" }
+        past = "" | digits.count < past.count -> return
+        digits.count = past.count & isBefore(digits: digits, number: past) -> return
+        say(at: literal, message: "\(written) does not fit \(typeText(reach: is_))")
+    }
+
+    // Whether of two numbers of as many digits the first is the smaller.
+    function isBefore {
+        let digits: Array<Byte>
+        let number: String
+        for at in 0..<digits.count {
+            let a: Int(digits.read(at: at))
+            let b: Int(number.byte(at: at))
+            a != b -> return a < b
+        }
+        return false
     }
 
     // The `return` that gives `value`, or the value a branch does.
@@ -151,6 +217,8 @@ extension Errors {
         let what: String
         // What a T was said to be before, where that is what asks.
         let by: ""
+        // The names a macro is given are its texts.
+        inMacro & word(of: value).isName() -> { graph.takesNames(line: named(thing: value)) -> return }
         // Which types a macro nobody declares would have made fit is unknown.
         let is_: typeOf(value: value)
         lacksOne(reach: wanted) | lacksOne(reach: is_) -> return
@@ -175,7 +243,32 @@ extension Errors {
         let wanted: Int
         let value: Int
         value < 0 | wanted < 0 -> return true
-        isAlike(a: graph.follow(thing: value), b: wanted) -> return true
+        let is_: graph.follow(thing: value)
+        let asks: keyOf(reach: wanted)
+        let gives: { is_ >= 0 -> keyOf(reach: is_);  -1 }
+        asks >= 0 & asks = gives -> return true
+        let word: word(of: value)
+        // What is written of literals is more than one type.
+        let known: asks >= 0 & gives >= 0 & (word = .name | word = .dot | word = .openParen) & graph.casesName(value: value) < 0
+        known -> {
+            let found: paired(does: -1, one: asks, other: gives)
+            found != .unsure -> return found = .on
+        }
+        let all: fitsThere(wanted: wanted, value: value, is_: is_)
+        known -> { !graph.isWritten(value: value) & !graph.isGiven(value: value) -> pair(does: -1, one: asks, other: gives, fits: all) }
+        return all
+    }
+
+    function fitsThere {
+        let wanted: Int
+        let value: Int
+        let is_: Int
+        // The T of the function that `value` stands in is every type it may
+        // be: a 0 is one where each of those reads it.
+        isOwnOpen(reach: wanted, at: value) -> {
+            graph.isWritten(value: value) -> return graph.reads(type: graph.reaches.read(at: wanted).thing, value: value)
+            is_ >= 0 & !graph.isGiven(value: value) -> { isType(thing: graph.reaches.read(at: is_).thing) -> return false }
+        }
         // A closure is the call's to say.
         held(holder: value, fact: .takes) >= 0 | word(of: value) = .arrow -> return true
         word(of: value) != .dollar & isIn(wanted: wanted, value: value) -> return true
@@ -185,11 +278,25 @@ extension Errors {
         return inner >= 0 & isIn(wanted: inner, value: value)
     }
 
+    // Whether `reach` is a T of a function or a type that `at` stands in.
+    function isOwnOpen {
+        let reach: Int
+        let at: Int
+        let thing: graph.reaches.read(at: reach).thing
+        fact(of: thing) != .takes | !graph.isParameter(thing: thing) -> return false
+        return isWithin(thing: at, type: holder(of: thing))
+    }
+
     // The same, of `wanted` alone.
     function isIn {
         let wanted: Int
         let value: Int
         graph.fitsIn(wanted: wanted, value: value) = 0 -> return false
+        // Nor is such a T an Int.
+        isType(thing: graph.reaches.read(at: wanted).thing) -> {
+            let is_: graph.follow(thing: value)
+            is_ >= 0 -> { isOwnOpen(reach: is_, at: value) -> return false }
+        }
         // What is written of literals is of the type that is asked for.
         graph.isWritten(value: value) | graph.isGiven(value: value) -> return true
         return !isApart(a: wanted, b: graph.follow(thing: value))
@@ -204,7 +311,7 @@ extension Errors {
         let deep: 0
         a < 0 | b < 0 | deep > 8 -> return false
         let one: graph.reaches.read(at: a).thing
-        one != graph.reaches.read(at: b).thing -> return deep > 0 & isType(thing: one) & isType(thing: graph.reaches.read(at: b).thing)
+        one != graph.reaches.read(at: b).thing -> return deep > 0 & isOneKind(thing: one) & isOneKind(thing: graph.reaches.read(at: b).thing)
         isOwn(reach: a) | isOwn(reach: b) -> return false
         state taken: held(holder: one, fact: .takes)
         taken >= 0 {
@@ -222,6 +329,9 @@ extension Errors {
         }
         return false
     }
+
+    // A type, or what @fruit is: an Array<Apple> is no Array<@fruit>.
+    function isOneKind { let thing: Int;  return isType(thing: thing) | word(of: thing) = .macro }
 
     // Whether it is a type by its name alone in a line of its own, and not
     // known of which: the Float that Float's `+` gives is as wide as the one
@@ -248,27 +358,6 @@ extension Errors {
         return valueText(at: at)
     }
 
-    // Whether two are one type by its name alone, an Int and an Int, as most
-    // are that fit.
-    function isAlike {
-        let a: Int
-        let b: Int
-        a = b -> return true
-        a < 0 -> return false
-        let one: graph.reaches.read(at: a)
-        let other: graph.reaches.read(at: b)
-        return one.thing = other.thing & isBare(one: one) & isBare(one: other)
-    }
-
-    // Whether nothing is said of what stands between the < > of a type.
-    function isBare {
-        let one: Reach
-        one.inner >= 0 -> return false
-        one.written < 0 -> return true
-        let word: word(of: one.written)
-        return word = .name & held(holder: one.written, fact: .fills) < 0 | word = .integer | word = .string | word = .float
-    }
-
     function lacksOne { let reach: Int;  return reach >= 0 & lacks(type: graph.reaches.read(at: reach).thing) }
 
     // Whether a function of the type applies a macro nobody declares, which
@@ -289,6 +378,50 @@ extension Errors {
         none = "" -> { !fits(wanted: wanted, value: value) -> fitted(value: value, wanted: wanted, what: what);  return }
         let asked: typeText(reach: wanted)
         asked != "" -> sayValue(token: graph.things.read(at: held(holder: value, fact: .of)).token, message: "\(what) requires \(asked); '\(none)' gives no value")
+    }
+
+    // `Float(n)`: a number is made of another, and a text or a truth of none.
+    function madeOf {
+        let value: Int
+        let line: Int
+        let call: Int
+        let type: Int
+        let is_: typeOf(value: value)
+        is_ < 0 -> return
+        let thing: graph.reaches.read(at: is_).thing
+        !isType(thing: thing) | thing = type | lacks(type: thing) -> return
+        graph.isLiteral(value: value) & graph.readsLiteral(type: type, value: value) -> return
+        let made: graph.follow(thing: held(holder: call, fact: .of))
+        let whole: graph.applies(declaration: type, name: "integer")
+        let broken: graph.applies(declaration: thing, name: "float")
+        let counts: whole | graph.applies(declaration: type, name: "float")
+        counts & (broken & !whole | graph.applies(declaration: thing, name: "integer")) -> return
+        let said: typeText(reach: made)
+        let found: typeText(reach: is_)
+        said = "" | found = "" -> return
+        counts & broken -> { say(at: value, message: "\(said) is not made from \(found): how a fraction rounds to an integer is not decided");  return }
+        say(at: value, message: "input '\(calledName(line: line))' of \(said) requires \(said); found \(found)")
+    }
+
+    // The n of `"\(n)"`: a number, a text, or a case that holds nothing.
+    function written {
+        let value: Int
+        let is_: typeOf(value: value)
+        is_ < 0 -> return
+        let thing: graph.reaches.read(at: is_).thing
+        let free: graph.isParameter(thing: thing) & held(holder: thing, fact: .value) < 0
+        !free -> {
+            !isType(thing: thing) | lacks(type: thing) | isLiteralType(declaration: thing) -> return
+            word(of: thing) = .enum & !holdsAny(enum_: thing) -> return
+        }
+        let found: typeText(reach: is_)
+        found != "" -> say(at: value, message: "an interpolated value is an integer, a float, a case without payloads, or a string; this one is \(found)")
+    }
+
+    function holdsAny {
+        let enum_: Int
+        for line in members(of: enum_) { word(of: line) = .case & holds(case_: line) > 0 -> return true }
+        return false
     }
 
     // Whether what is written at `type` names a type that `declaration`
@@ -313,7 +446,7 @@ extension Errors {
     function ofCall {
         let item: Int
         let call: Int
-        isTrailingList(item: item) | isAsked(thing: call) -> return
+        fitting.read(at: item) | isTrailingList(item: item) | isAsked(thing: call) -> return
         held(holder: valueGiven(item: item), fact: .takes) >= 0 -> { ofClosure(closure: valueGiven(item: item), wanted: graph.slot(item: item));  return }
         let run: graph.called(call: call)
         run < 0 -> return
@@ -359,7 +492,7 @@ extension Errors {
         }
         // `Float(n)`, `Byte("a")`: a value that literals write is made of
         // another as well, which the number or text itself decides.
-        word(of: item) != .colon & isLiteralType(declaration: run) -> return
+        word(of: item) != .colon & isLiteralType(declaration: run) -> { madeOf(value: value, line: line, call: call, type: run);  return }
         let made: typeText(reach: graph.follow(thing: held(holder: call, fact: .of)))
         let whole: { made = "" -> typeText(reach: graph.follow(thing: call));  made }
         whole != "" -> given(value: value, wanted: wanted, what: "input '\(calledName(line: line))' of \(whole)")
@@ -532,6 +665,38 @@ extension Errors {
         let one: typeOf(value: left)
         let other: typeOf(value: right)
         one < 0 | other < 0 -> return
+        let does: graph.spells(of: at)
+        let first: keyBeside(value: left, reach: one)
+        let second: keyBeside(value: right, reach: other)
+        first >= 0 & second >= 0 -> { paired(does: does, one: first, other: second) = .on -> return }
+        let before: problems.count
+        ofSides(at: at, left: left, right: right, one: one, other: other)
+        first >= 0 & second >= 0 & problems.count = before -> pair(does: does, one: first, other: second, fits: true)
+    }
+
+    // The number of the type on one side of an operator: one past those of
+    // all types for a 5, and two for a 2.5, which more than one type reads.
+    // -1 for what else is written of literals.
+    function keyBeside {
+        let value: Int
+        let reach: Int
+        let word: word(of: value)
+        word = .integer -> return graph.things.count * 3
+        word = .float -> return graph.things.count * 3 + 1
+        graph.isWritten(value: value) | graph.isGiven(value: value) -> return -1
+        return keyOf(reach: reach)
+    }
+
+    function ofSides {
+        let at: Int
+        let left: Int
+        let right: Int
+        let one: Int
+        let other: Int
+        let word: word(of: at)
+        let compares: word = .equal | word = .unequal
+        // `a + a`, of a T.
+        isOwnOpen(reach: one, at: at) -> { graph.reaches.read(at: one).thing = graph.reaches.read(at: other).thing -> return }
         let wanted: { compares -> one;  graph.beside(operator: at, left: left) }
         wanted < 0 -> return
         fits(wanted: wanted, value: right) -> {

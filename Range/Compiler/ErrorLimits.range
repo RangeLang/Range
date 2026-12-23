@@ -26,6 +26,7 @@ extension Errors {
                     !isAsked(call: call, run: run) & conflicts(call: call, run: run, name: taken) -> return
                 }
                 !written & word(of: run) = .function -> { untold(call: call, run: run, name: taken) | conflicts(call: call, run: run, name: taken) -> return }
+                written & word(of: run) = .function -> narrowsElse(call: call, run: run, name: taken, type: graph.filled(name: taken, by: graph.asking(function_: run, call: call)))
                 let limit: held(holder: taken, fact: .value)
                 limit >= 0 -> {
                     by < 0 -> by: { word(of: run) = .function -> graph.asking(function_: run, call: call);  graph.follow(thing: call) }
@@ -287,7 +288,7 @@ extension Errors {
             sayUntold(call: around, said: name(of: type), name: taken)
             return
         }
-        sayAt(token: { called -> made(call: around);  graph.things.read(at: { as = .value -> held(holder: around, fact: .name);  name }).token }, thing: name, category: "type",
+        sayAt(token: { called -> made(call: around);  graph.things.read(at: name).token }, thing: name, category: "type",
             message: "'\(name(of: type))' requires generic \(name(of: taken))\(generic(at: name))", types: true)
     }
 

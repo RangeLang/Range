@@ -1,0 +1,195 @@
+// What @narrows says, against the function it stands in and the calls of that
+// (Errors.range):
+//
+//     @narrows(to: Int) let where: …       argument 'to' of '@narrows' requires TypeParameter; found Construct
+//     kept<Banana>({ x in x = Apple })     type parameter Kept of 'kept' is Apple, what a true result of 'where' narrows its argument to; it cannot also be Banana
+//
+// And a macro that a T is limited to by what it gives every type:
+//
+//     size<C: @collection>                 @collection cannot be a constraint: its 'elements' names Element, which each target declares for itself
+//     x.same(other: x)                     a @fruit value has no 'same': its signature names the type applying @fruit, which differs from value to value
+
+extension Errors {
+    // Says it of a declaration, not of the types its lines were made for.
+    function plainly {
+        let at: Int
+        let message: String
+        sayAt(token: graph.things.read(at: at).token, thing: at, category: "type", message: message)
+    }
+
+    // `@narrows(to: Kept) let where: (Element) -> Bool`
+    function narrowing {
+        let line: Int
+        let said: graph.kept(line: line)
+        said < 0 -> return
+        let meant: named(thing: said)
+        let run: holder(of: line)
+        meant < 0 | word(of: run) != .function -> return
+        let item: { fact(of: said) = .with -> said;  holder(of: said) }
+        let application: holder(of: item)
+        !graph.isParameter(thing: meant) -> {
+            let slot: graph.lineFilled(declaration: graph.called(call: application), item: item)
+            let kind: graph.describing(thing: meant)
+            slot < 0 | kind < 0 -> return
+            plainly(at: said, message: "argument '\(name(of: slot))' of '@\(text(of: graph.applied(at: application)))' requires \(text(of: held(holder: slot, fact: .value))); found \(name(of: kind))")
+            return
+        }
+        holder(of: meant) != run -> {
+            let label: held(holder: item, fact: .place)
+            say(at: { label >= 0 -> label;  item }, category: "", message: "@narrows(to:) names a type parameter of '\(name(of: run))' itself, which each call fills; \(name(of: meant)) is not one")
+            return
+        }
+        // A closure that takes one value and says yes or no of it.
+        let type: held(holder: line, fact: .value)
+        let takes: { word(of: type) = .arrow -> held(holder: type, fact: .takes);  -1 }
+        let one: { takes >= 0 -> next(of: takes) < 0 | fact(of: next(of: takes)) != .takes;  false }
+        let truth: graph.words.read(at: graph.index.spelling(text: Word.true.value()))
+        let gives: { word(of: type) = .arrow -> graph.follow(thing: held(holder: type, fact: .gives));  -1 }
+        truth < 0 | one & gives < 0 -> return
+        let tells: { gives >= 0 -> graph.reaches.read(at: gives).thing = holder(of: truth);  false }
+        one & tells -> return
+        say(at: application, category: "", message: "@narrows applies to a parameter that takes a closure of one argument returning \(name(of: holder(of: truth))), as in (Element) -> \(name(of: holder(of: truth))); '\(name(of: line))' of '\(name(of: run))' does not")
+    }
+
+    // `kept<Banana>({ x in x = Apple })`: what the closure finds is another.
+    function narrowsElse {
+        let call: Int
+        let run: Int
+        let name: Int
+        let type: Int
+        type < 0 -> return
+        state item: held(holder: call, fact: .with)
+        item >= 0 {
+            fact(of: item) != .with -> return
+            let line: graph.lineFilled(declaration: run, item: item)
+            let kept: { line >= 0 -> graph.kept(line: line);  -1 }
+            let value: valueGiven(item: item)
+            kept >= 0 & word(of: value) = .openBrace -> {
+                let found: { named(thing: kept) = name -> graph.narrowed(line: line, value: value, function_: run, call: call);  -1 }
+                found >= 0 -> {
+                    differs(a: found, b: type) -> {
+                        say(at: value, message: "type parameter \(name(of: name)) of '\(name(of: run))' is \(typeText(reach: found)), what a true result of '\(name(of: line))' narrows its argument to; it cannot also be \(typeText(reach: type))")
+                        return
+                    }
+                }
+            }
+            item: next(of: item)
+        }
+    }
+
+    // `<T: @wide>`: a T has what @wide gives every type, so that may be of
+    // nothing else than the T's own name.
+    function limitsAll {
+        let limit: Int
+        let word: word(of: limit)
+        word = .and | word = .or -> {
+            limitsAll(limit: held(holder: limit, fact: .left))
+            limitsAll(limit: held(holder: limit, fact: .right))
+        }
+        word = .equal -> limitsAll(limit: held(holder: limit, fact: .left))
+        let macro_: { word = .at -> graph.macroAt(applied: limit);  -1 }
+        macro_ < 0 -> return
+        state line: held(holder: macro_, fact: .line)
+        line >= 0 {
+            let block: { word(of: line) = .hash -> held(holder: line, fact: .block);  -1 }
+            let filled: { block >= 0 -> filledIn(at: block);  -1 }
+            filled >= 0 -> {
+                let what: { word(of: filled) = .dot -> "#\(text(of: held(holder: held(holder: filled, fact: .of), fact: .name))).\(text(of: held(holder: filled, fact: .name)))";  "#\(text(of: held(holder: filled, fact: .name)))" }
+                plainly(at: limit, message: "@\(name(of: macro_)) cannot be a constraint: a #graph block it always emits splices \(what), which depends on the target")
+                return
+            }
+            block >= 0 -> { ownIn(lines: block, macro_: macro_, limit: limit) -> return }
+            line: next(of: line)
+        }
+    }
+
+    // What a macro fills in the code at `at`, but the name of what it is
+    // applied to: the first, or -1.
+    function filledIn {
+        let at: Int
+        word(of: at) = .dot & word(of: held(holder: at, fact: .of)) = .hash -> {
+            graph.isTarget(thing: at) -> return -1
+            return at
+        }
+        word(of: at) = .hash & held(holder: at, fact: .block) < 0 -> return at
+        state inner: graph.things.read(at: at).first
+        inner >= 0 {
+            let found: filledIn(at: inner)
+            found >= 0 -> return found
+            inner: next(of: inner)
+        }
+        return -1
+    }
+
+    // Says of the first of `lines` whose type is a name that each type gives
+    // a meaning of its own.
+    function ownIn {
+        let lines: Int
+        let macro_: Int
+        let limit: Int
+        state line: held(holder: lines, fact: .line)
+        line >= 0 {
+            word(of: line) = .extension -> { ownIn(lines: line, macro_: macro_, limit: limit) -> return true }
+            let own: { word(of: line) = .extension -> -1;  signature(of: line, own: true) }
+            own >= 0 -> {
+                plainly(at: limit, message: "@\(name(of: macro_)) cannot be a constraint: its '\(name(of: line))' names \(text(of: own)), which each target declares for itself")
+                return true
+            }
+            line: next(of: line)
+        }
+        return false
+    }
+
+    // `x.same(other: x)`, of an `x: @fruit`: each has a `same` for its own.
+    function ofItsOwn {
+        let dot: Int
+        let name: Int
+        let function_: Int
+        signature(of: function_, own: false) < 0 -> return
+        let left: followed(value: held(holder: dot, fact: .of))
+        left < 0 -> return
+        word(of: graph.reaches.read(at: left).thing) != .macro -> return
+        let type: typeText(reach: left)
+        say(at: dot, message: "a \(type) value has no '\(text(of: name))': its signature names the type applying \(type), which differs from value to value")
+    }
+
+    // The first name in what `of` takes and gives that nobody declares, with
+    // `own`; else the first that is the name of what a macro is applied to.
+    // -1 where there is none.
+    function signature {
+        let of: Int
+        let own: Bool
+        word(of: of).holdsValue() -> return nameIn(type: held(holder: of, fact: .value), own: own)
+        word(of: of) != .function -> return -1
+        state line: held(holder: of, fact: .line)
+        line >= 0 {
+            let takes: isSlot(thing: line) | graph.isTarget(thing: held(holder: line, fact: .value))
+            let found: { takes -> nameIn(type: held(holder: line, fact: .value), own: own);  -1 }
+            found >= 0 -> return found
+            line: next(of: line)
+        }
+        return nameIn(type: held(holder: of, fact: .gives), own: own)
+    }
+
+    function nameIn {
+        let type: Int
+        let own: Bool
+        type < 0 -> return -1
+        let target: graph.isTarget(thing: type)
+        target & own -> return -1
+        target -> return type
+        own & word(of: type).isName() -> {
+            let spelled: graph.spells(of: type)
+            named(thing: type) < 0 & spelled >= 0 -> { graph.tops.read(at: { spelled >= 0 -> spelled;  0 }) < 0 -> return type }
+        }
+        state inner: graph.things.read(at: type).first
+        inner >= 0 {
+            fact(of: inner) != .name -> {
+                let found: nameIn(type: inner, own: own)
+                found >= 0 -> return found
+            }
+            inner: next(of: inner)
+        }
+        return -1
+    }
+}

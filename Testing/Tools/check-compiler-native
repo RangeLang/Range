@@ -1298,10 +1298,10 @@ reject declaration-action "'let' is not a branch's action by itself; write the a
     'function f { let b: Bool;  b -> let x: 1; return 0 }
 @main { return f(b: true) }'
 # An enum is not constructed around one of its cases.
-reject case-construction "case-construction.range:2:9: error[type]: an enum value is written Direction.north, or .north where the context names its type; Direction(.north) is not Range" \
+reject case-construction "case-construction.range:2:16: error[type]: an enum value is written Direction.north, or .north where the context names its type; Direction(.north) is not Range" \
     'enum Direction { case north, south }
 @main { let d: Direction(.north); return 0 }'
-reject optional-case-construction "optional-case-construction.range:1:9: error[type]: an enum value is written Int?.absent, or .absent where the context names its type; Int?(.absent) is not Range" \
+reject optional-case-construction "optional-case-construction.range:1:16: error[type]: an enum value is written Int?.absent, or .absent where the context names its type; Int?(.absent) is not Range" \
     '@main { let n: Int?(.absent); return 0 }'
 reject optional-value-construction "an enum is not constructed: write Int?.present(value), or bind the value directly to infer Int?" \
     '@main { let n: Int?(5); return 0 }'
@@ -1933,7 +1933,7 @@ reject macro-argument-generic "macro-argument-generic.range:2:26: error[type]: g
 @holding(type: Int<bits: true>)
 construct Holder { let tag: Int }
 @main { return 0 }"
-reject macro-argument-unspecialized "macro-argument-unspecialized.range:1:85: error[type]: 'Array' requires generic Element" "$holding
+reject macro-argument-unspecialized "macro-argument-unspecialized.range:1:96: error[type]: 'Array' requires generic Element" "$holding
 @holding(type: Array)
 construct Holder { let tag: Int }
 @main { return 0 }"
@@ -2939,7 +2939,7 @@ reject outcome-nothing "outcome-nothing.range:1:50: error[type]: return requires
 reject argument-nothing "argument-nothing.range:2:16: error[type]: argument 'n' of 'one' requires Int<bits: 64, signed: true>; 'print' gives no value" \
     'function one { let n: Int;  return n }
 @main { one(n: print(message: "x"));  return 0 }'
-reject let-nothing "let-nothing.range:1:9: error[type]: 'x' needs a value; 'print' gives none" \
+reject let-nothing "let-nothing.range:1:16: error[type]: 'x' needs a value; 'print' gives none" \
     '@main { let x: print(message: "x");  return 0 }'
 reject list-nothing "list-nothing.range:1:17: error[type]: value 1 of this list needs a value; 'print' gives none" \
     '@main { let x: [print(message: "x")];  return 0 }'

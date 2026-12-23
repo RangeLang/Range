@@ -1,0 +1,168 @@
+// One number for each type that a value is of, so that two are compared once
+// (Errors.range). A program has a few hundred pairs of what is asked for and
+// what is given, an Int for an Int or a Size for a Size?, and tens of
+// thousands of places where they stand.
+//
+//     Int                 the construct itself
+//     Int?                one more than all things, and Int
+//     Array<Int>          the first place it is written so
+//
+// A type that something else says, the T of a function or the Element of what
+// is asked, has none.
+
+// What was found out about two types where one is asked for: whether the
+// other fits it, or with an operator between them that nothing is wrong.
+construct Pairing {
+    let does: Int
+    let one: Int
+    let other: Int
+    let fits: Bool
+}
+
+extension Errors {
+    function keyOf {
+        let reach: Int
+        let deep: 0
+        deep > 8 -> return -1
+        let it: graph.reaches.read(at: reach)
+        it.inner < 0 -> return keyOf(thing: it.thing, written: it.written)
+        let own: graph.reaches.read(at: it.inner)
+        own.inner >= 0 -> return keyOf(reach: it.inner, deep: deep + 1)
+        // The Int that a line of Int names is the one it is reached through.
+        let whose: { own.written < 0 -> askedOf(type: own.thing, by: it.outer);  -1 }
+        whose >= 0 -> return keyOf(reach: whose, deep: deep + 1)
+        return keyOf(thing: own.thing, written: own.written)
+    }
+
+    function keyOf {
+        let thing: Int
+        let written: Int
+        written < 0 -> return keyOf(kind: thing)
+        let word: word(of: written)
+        word = .integer | word = .float | word = .string | word = .at -> return keyOf(kind: thing)
+        let made: word = .openParen | word = .openBrace
+        word != .name & word != .question & !made -> return -1
+        written >= graph.things.count -> return -1
+        keys.count < graph.things.count { keys.append(value: -2) }
+        let known: keys.read(at: written)
+        known != -2 -> return known
+        let key: {
+            word = .question -> keyOf(optional: holder(of: written))
+            made -> keyOf(made: written, of: thing)
+            keyOf(form: written, of: thing)
+        }
+        keys.write(at: written, value: key)
+        return key
+    }
+
+    // `Size(width: 1)`, by the name that is called: a T there is what the
+    // values say.
+    function keyOf {
+        let made: Int
+        let of: Int
+        let called: held(holder: made, fact: .of)
+        called < 0 | !isType(thing: of) -> return -1
+        word(of: called) != .name -> return -1
+        held(holder: called, fact: .fills) >= 0 -> return keyOf(form: called, of: of)
+        state taken: held(holder: of, fact: .takes)
+        taken >= 0 {
+            fact(of: taken) = .takes & graph.isParameter(thing: taken) -> return -1
+            taken: next(of: taken)
+        }
+        return of
+    }
+
+    function keyOf {
+        let kind: Int
+        isType(thing: kind) | word(of: kind) = .macro -> return kind
+        return -1
+    }
+
+    // `Size?`, by the Size its `?` stands after.
+    function keyOf {
+        let optional: Int
+        let inner: graph.bare(thing: optional)
+        inner < 0 -> return -1
+        let key: keyOf(reach: inner)
+        key < 0 | key >= graph.things.count -> return -1
+        return graph.things.count + key
+    }
+
+    // `Array<Int>`, by the first that is written so and means the same.
+    function keyOf {
+        let form: Int
+        let of: Int
+        let first: held(holder: form, fact: .fills)
+        first < 0 -> return keyOf(kind: of)
+        !isClosed(at: first) -> return -1
+        for one in forms {
+            named(thing: one) = named(thing: form) & means(one: held(holder: one, fact: .fills), other: first) -> return graph.things.count * 2 + one
+        }
+        forms.append(value: form)
+        return graph.things.count * 2 + form
+    }
+
+    // Whether nothing written at `at` or after it is filled by something else.
+    function isClosed {
+        let at: Int
+        state one: at
+        one >= 0 {
+            word(of: one).isName() & fact(of: one) != .place -> {
+                let meant: named(thing: one)
+                let kind: { meant >= 0 & !graph.isParameter(thing: meant) -> word(of: meant);  Word.name }
+                kind != .construct & kind != .enum & kind != .macro & kind != .case -> return false
+            }
+            let word: word(of: one)
+            word = .dot | word = .hash | word = .arrow -> return false
+            let inner: graph.things.read(at: one).first
+            inner >= 0 -> { !isClosed(at: inner) -> return false }
+            one: next(of: one)
+        }
+        return true
+    }
+
+    // Whether two lists of what stands between < > mean the same.
+    function means {
+        let one: Int
+        let other: Int
+        state a: one
+        state b: other
+        a >= 0 & b >= 0 {
+            graph.spells(of: a) != graph.spells(of: b) | fact(of: a) != fact(of: b) -> return false
+            word(of: a).isName() & fact(of: a) != .place -> { named(thing: a) != named(thing: b) -> return false }
+            !means(one: graph.things.read(at: a).first, other: graph.things.read(at: b).first) -> return false
+            a: next(of: a)
+            b: next(of: b)
+        }
+        return a = b
+    }
+
+    // What was found of a pair, or whether it is new: `does` is the operator
+    // between them, or -1.
+    function paired {
+        let does: Int
+        let one: Int
+        let other: Int
+        pairings.count = 0 -> return Going.unsure
+        let at: pairings.read(at: placeOf(does: does, one: one, other: other))
+        at.does != does | at.one != one | at.other != other -> return Going.unsure
+        at.fits -> return Going.on
+        return Going.leaves
+    }
+
+    function pair {
+        let does: Int
+        let one: Int
+        let other: Int
+        let fits: Bool
+        pairings.count = 0 -> { for each in 0..<1024 { pairings.append(value: Pairing(does: -2, one: -2, other: -2, fits: false)) } }
+        pairings.write(at: placeOf(does: does, one: one, other: other), value: Pairing(does: does, one: one, other: other, fits: fits))
+    }
+
+    function placeOf {
+        let does: Int
+        let one: Int
+        let other: Int
+        return (one * 31 + other * 17 + (does + 1) * 7) % 1024
+    }
+}

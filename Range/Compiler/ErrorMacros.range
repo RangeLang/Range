@@ -1,0 +1,141 @@
+// What is wrong in the body of a macro, which runs as the program is
+// compiled (Errors.range):
+//
+//     macro failing: Enum { diagnostic(message: 5) }     argument 'message' of 'diagnostic' requires String; found Int<…>
+//     macro named: Construct { #Construct.nmae }         field 'nmae' is not declared by @type Construct
+//     macro transform: Int { }                           unknown macro target type 'Int'
+//
+// Its lines are asked as those of a function are. What it writes for its
+// targets, `#graph { … }`, is asked where it lands, but what it reads there
+// of the target is known here.
+
+extension Errors {
+    function macroBody {
+        let macro_: Int
+        !hasTarget(macro_: macro_) -> return
+        inMacro: true
+        state line: held(holder: macro_, fact: .line)
+        line >= 0 {
+            check(thing: line)
+            line: next(of: line)
+        }
+        inMacro: false
+    }
+
+    // A macro is for one kind of declaration, or for all that apply a macro:
+    // says so where what it is for is neither.
+    function hasTarget {
+        let macro_: Int
+        let target: held(holder: macro_, fact: .target)
+        target < 0 -> return true
+        held(holder: target, fact: .fills) >= 0 -> {
+            say(at: macro_, category: "", message: "macro target requires one declaration type")
+            return false
+        }
+        word(of: target) = .at -> {
+            graph.macroAt(applied: target) >= 0 -> return true
+            say(at: macro_, category: "", message: "unknown macro type '@\(text(of: graph.applied(at: target)))'")
+            return false
+        }
+        let name: text(of: target)
+        for one in describedAll() { one.name() = name -> return true }
+        say(at: macro_, category: "", message: "unknown macro target type '\(name)'")
+        return false
+    }
+
+    // `#Construct`, `#Construct.members`, and what `#graph { … }` reads.
+    function ofTarget {
+        let hash: Int
+        let block: held(holder: hash, fact: .block)
+        block >= 0 -> {
+            quotedReads(at: block)
+            return
+        }
+        graph.targeted(hash: hash) < 0 ->
+            say(at: hash, category: "", message: "'#\(text(of: held(holder: hash, fact: .name)))' names nothing here; in macro code, # with the type the macro is for, as in #Construct, is the declaration it is attached to")
+    }
+
+    function quotedReads {
+        let at: Int
+        state inner: graph.things.read(at: at).first
+        inner >= 0 {
+            word(of: inner) = .dot & word(of: held(holder: inner, fact: .of)) = .hash -> field(dot: inner, quoted: true)
+            quotedReads(at: inner)
+            inner: next(of: inner)
+        }
+    }
+
+    // `#Construct.nmae`: a kind of declaration has the fields it is declared
+    // with, in Range's own sources.
+    function field {
+        let dot: Int
+        let quoted: Bool
+        let name: held(holder: dot, fact: .name)
+        let target: graph.targeted(hash: held(holder: dot, fact: .of))
+        target < 0 | name < 0 -> return
+        let spelled: graph.spells(of: name)
+        word(of: target) = .at -> {
+            let macro_: graph.macroAt(applied: target)
+            macro_ < 0 | appliersHave(macro_: macro_, spelled: spelled) -> return
+            let one: applying(macro_: macro_)
+            one >= 0 -> say(at: dot, category: "", message: "field '\(text(of: name))' is not declared by \(name(of: one)), which applies @\(name(of: macro_))")
+            return
+        }
+        let kind: graph.tops.read(at: graph.spells(of: target))
+        !isType(thing: kind) -> return
+        graph.within(declaration: kind, spelled: spelled) >= 0 -> return
+        quoted -> {
+            plainly(at: dot, message: "\(name(of: kind)) has no member '\(text(of: name))'")
+            return
+        }
+        say(at: dot, category: "", message: "field '\(text(of: name))' is not declared by @type \(name(of: kind))")
+    }
+
+    // Whether a type that applies `macro_` has a line of that name, which a
+    // macro may read: `member.name`.
+    function appliersHave {
+        let macro_: Int
+        let spelled: Int
+        for whole in graph.wholes {
+            state line: held(holder: whole, fact: .line)
+            line >= 0 {
+                isType(thing: line) -> {
+                    applies(type: line, macro_: macro_) -> {
+                        graph.within(declaration: line, spelled: spelled) >= 0 -> return true
+                    }
+                }
+                line: next(of: line)
+            }
+        }
+        return false
+    }
+
+    // A macro gives nothing back, `#Construct.name = "X" -> 5`: what it does
+    // is run.
+    function givesNothing {
+        let outcome: Int
+        let word: word(of: outcome)
+        word = .return -> {
+            // `return warning(message: …)` gives what a call does: nothing.
+            let value: held(holder: outcome, fact: .value)
+            value < 0 | word(of: value) = .openParen | isInClosure(thing: outcome) -> return
+            say(at: outcome, message: "this function returns no value")
+            return
+        }
+        let written: word.isName() | word = .integer | word = .float | word = .string | word = .true | word = .false | word = .dot
+        !written | word = .break | word = .continue -> return
+        let around: holder(of: holder(of: outcome))
+        isValueBlock(thing: around) | isInClosure(thing: outcome) -> return
+        say(at: outcome, message: "this function returns no value")
+    }
+
+    function isInClosure {
+        let thing: Int
+        state around: holder(of: thing)
+        around >= 0 & word(of: around) != .macro {
+            word(of: around) = .openBrace -> { held(holder: around, fact: .takes) >= 0 | fact(of: around) = .with | graph.things.read(at: around).trailing -> return true }
+            around: holder(of: around)
+        }
+        return false
+    }
+}

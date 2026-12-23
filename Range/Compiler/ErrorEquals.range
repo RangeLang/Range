@@ -4,8 +4,8 @@
 //     s = t        '=' cannot compare Stepper: field 'quantity' of Stepper is a binding, which the structural '=' does not compare
 //     same(a: s, b: t)     the same at the `a = b` in same<T>, which is asked of each T it is called with
 
-// The tests in a function that compare what only a call says, and the calls
-// there of functions with such tests.
+// The tests in a function that compare what only a call says, the `T.size()`
+// there, and the calls of functions with such tests.
 construct Comparing {
     let function_: Int
     state things: Array<Int>()
@@ -161,6 +161,10 @@ extension Errors {
                 cannotCompare(at: one, type: type, around: around, site: site, deep: deep + 1)
                 continue
             }
+            isOfOpen(call: one) -> {
+                asksType(call: one, outers: outers, around: around, site: site)
+                continue
+            }
             let run: graph.called(call: one)
             run < 0 -> continue
             state all: [graph.asking(function_: run, call: one)]
@@ -183,6 +187,40 @@ extension Errors {
         return all
     }
 
+    // Whether `call` is `T.size()`, of a T that each call fills.
+    function isOfOpen {
+        let call: Int
+        word(of: call) != .openParen -> return false
+        let dot: held(holder: call, fact: .of)
+        dot < 0 | word(of: dot) != .dot -> return false
+        let of: held(holder: dot, fact: .of)
+        of < 0 | !word(of: of).isName() -> return false
+        return graph.isParameter(thing: named(thing: of))
+    }
+
+    // A T that is a Folder is no Folder: `T.size()` has no value for a size
+    // that reads one.
+    function asksType {
+        let call: Int
+        let outers: Array<Int>
+        let around: String
+        let site: Int
+        let dot: held(holder: call, fact: .of)
+        state type: graph.follow(thing: held(holder: dot, fact: .of))
+        for outer in outers { type: graph.seen(one: type, outer: outer) }
+        type < 0 -> return
+        let thing: graph.reaches.read(at: type).thing
+        !isType(thing: thing) -> return
+        let run: graph.within(declaration: thing, spelled: graph.spells(of: held(holder: dot, fact: .name)))
+        word(of: run) != .function -> return
+        let why: whyValue(run: run, type: thing)
+        why = "" -> return
+        let whole: "\(why); in \(around)"
+        toldApart.contains { one in one = "\(dot) \(whole)" } -> return
+        toldApart.append(value: "\(dot) \(whole)")
+        say(at: dot, message: "\(whole), specialized at \(standing(thing: site))", type: false)
+    }
+
     function openTests {
         let in_: Int
         binding to: Array<Int>
@@ -198,7 +236,8 @@ extension Errors {
                 open -> { !namesCase(value: left) & !namesCase(value: right) -> to.append(value: in_) }
             }
         }
-        word = .openParen & held(holder: in_, fact: .of) >= 0 -> {
+        isOfOpen(call: in_) -> to.append(value: in_)
+        word = .openParen & held(holder: in_, fact: .of) >= 0 & !isOfOpen(call: in_) -> {
             let run: graph.called(call: in_)
             run >= 0 -> { isOpenRun(run: run) & comparing(run: run).count > 0 -> to.append(value: in_) }
         }

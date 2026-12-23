@@ -56,7 +56,7 @@ extension Errors {
         }
         line & word.holdsValue() -> {
             // What a call fills is the call's to ask for.
-            runs(thing: holder(of: around)) -> say(at: around, message: "'\(name(of: around))' needs a value; '\(none)' gives none")
+            runs(thing: holder(of: around)) -> sayValue(token: made(call: call), message: "'\(name(of: around))' needs a value; '\(none)' gives none")
         }
         !returned & !(line & word = .colon & fact(of: around) = .line) -> return
         let type: typeText(reach: graph.wanted(at: call))
@@ -273,14 +273,12 @@ extension Errors {
         say(at: let_, message: "'let \(name(of: let_))' binds a payload field only in a case test")
     }
 
-    // Where a call that makes something is seen: at the line it is the value
-    // of, and else at itself.
+    // Where a call that makes something is seen: at its first word where it is
+    // the value of a line, `let far: unknown(n: 1)`, and else at itself.
     function made {
         let call: Int
-        let around: holder(of: call)
         let one: graph.things.read(at: call)
-        let alone: one.from = graph.things.read(at: held(holder: call, fact: .of)).from
-        fact(of: call) = .value & word(of: around).holdsValue() & alone -> return graph.things.read(at: around).token
+        fact(of: call) = .value & word(of: holder(of: call)).holdsValue() -> return one.from
         return one.token
     }
 

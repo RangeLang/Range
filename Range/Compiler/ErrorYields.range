@@ -169,6 +169,33 @@ extension Errors {
         first >= 0 -> say(at: block, message: "nothing runs this block: @\(name(of: first)) takes nothing from it, and only @main runs a block as it is")
     }
 
+    // `@main { let words: Array<String> }`: what the program was started with.
+    function givenAtStart {
+        let block: Int
+        !graph.applies(declaration: block, name: "main") -> return
+        let spelled: graph.index.spelling(text: "arguments")
+        spelled >= graph.tops.count -> return
+        let gives: graph.tops.read(at: spelled)
+        gives < 0 -> return
+        let is_: graph.follow(thing: gives)
+        state line: held(holder: block, fact: .line)
+        line >= 0 {
+            let value: held(holder: line, fact: .value)
+            let open: word(of: line) = .let & value >= 0 & { value >= 0 -> statesType(value: value) & held(holder: value, fact: .optional) < 0;  false }
+            open -> {
+                let written: graph.follow(thing: value)
+                is_ >= 0 & written >= 0 -> {
+                    let said: typeText(reach: is_)
+                    let found: typeText(reach: written)
+                    said != "" & found != "" & differs(a: is_, b: written) ->
+                        say(at: line, message: "the entry block's open slot '\(name(of: line))' is given what the program was started with, \(said); it is written \(found)")
+                }
+                return
+            }
+            line: next(of: line)
+        }
+    }
+
     // Whether something in a macro asks what it is applied to, `#Block.body`.
     function asksTarget {
         let in_: Int

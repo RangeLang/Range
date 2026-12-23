@@ -32,12 +32,6 @@ from concurrent.futures import ThreadPoolExecutor
 
 # The programs that Range does not refuse yet, and should.
 LEFT = """
-    byte-two-bytes case-off-macro-value case-values-macro-time constraint-foreign constraint-literal-shared
-    constraint-splice conversion-float-to-int entry-slot-type environment-not-marked filter-narrowed
-    float-too-large gpu-only macro-case-unreachable macro-effect-type macro-field macro-local-type
-    macro-mismatch macro-narrowing-shadow macro-narrowing-state macro-target macro-type-member
-    macro-value-own-type narrows-foreign narrows-type narrows-written outcome-in-macro outcome-nothing
-    print-interpolation result-through-another-type type-call-parameter waiting
 """.split()
 
 # What C alone refuses, and why Range does not.
@@ -51,6 +45,7 @@ ALONE = {
     "binding-given-receiver": "a call says whether 'form' ends before the value it is called on",
     "binding-state-member-own": "a value may bind a state of its own; what copies it further out is refused",
     "binding-written-through": "both states are of one block",
+    "case-values-macro-time": "what the 'value' of a member is, each member says as the macro runs; asked for '.present' it is asked as an optional",
     "equality-negation-narrows-nothing": there,
     "narrowing-negated": there,
     "float-generic-argument": machine + "a float as a value generic is not implemented",
@@ -77,7 +72,7 @@ if "--list" in words:
     del words[at:at + 2]
 work = tempfile.TemporaryDirectory(prefix="range-compiler-errors.")
 language = ["Range/Language/" + folder for folder in ("Functions", "Grammar", "Macros", "Types")]
-workers = min(8, os.cpu_count() or 1)
+workers = min(6, os.cpu_count() or 1)
 
 
 class Usage(ctypes.Structure):
@@ -258,7 +253,7 @@ if range_ != [
     ("6:42", "argument 'of' of 'takes' requires Int<bits: 64, signed: true>; found String; in the code @block emits for B at /given.range:17"),
     ("8:58", "'both' returns Int<bits: 64, signed: true> at /given.range:8:47 and String at /given.range:8:58; the returns of a function give one type; in the code @block emits for A at /given.range:16"),
     ("8:58", "'both' returns Int<bits: 64, signed: true> at /given.range:8:47 and String at /given.range:8:58; the returns of a function give one type; in the code @block emits for B at /given.range:17"),
-    ("9:9", "no declaration for 'missingToo' in the loaded sources"),
+    ("9:23", "no declaration for 'missingToo' in the loaded sources"),
 ]:
     wrong.append("of what a macro gives, Range says\n  %s" % "\n  ".join(map(str, range_)))
 # The name of a type is no value of it, in its own functions neither.
@@ -334,8 +329,8 @@ range_ = [(error[0].split(".range:")[1], error[2]) for error in errors(run([comp
 if range_ != [("14:31", "operator '+' requires matching types; found %s and %s" % (int_ % 8, int_ % 64)),
               ("15:34", "type parameter T of 'pick' is %s from an earlier argument, but argument 'b' is Bool" % (int_ % 8)),
               ("16:30", "type parameter T of 'id' is Bool from an earlier argument, but argument 'v' is %s" % (int_ % 64)),
-              ("17:5", "cannot infer type parameter T of 'none'; write it, as in none<…>(…)"),
-              ("18:5", "cannot infer type parameter T of 'Box'; write it, as in Box<…>(…)"),
+              ("17:18", "cannot infer type parameter T of 'none'; write it, as in none<…>(…)"),
+              ("18:14", "cannot infer type parameter T of 'Box'; write it, as in Box<…>(…)"),
               ("19:19", "'Box' needs its generic arguments here; the context does not supply them"),
               ("20:33", "the branches of a block given as a value yield one type; this one yields Float<bits: 64>, an earlier one %s" % (int_ % 8)),
               ("21:15", "'[ ]' holds no value to take a type from; an empty collection is made by its type, as in Array<Int>()"),
@@ -343,6 +338,23 @@ if range_ != [("14:31", "operator '+' requires matching types; found %s and %s" 
               ("23:15", "input 'lower' of Interval requires %s; found Float<bits: 64>" % (int_ % 64)),
               ("24:18", "return requires %s; found String" % (int_ % 64))]:
     wrong.append("of what a T stands for and what is asked for, Range says %s" % range_)
+# What is wrong with the value of a line is seen at the value.
+seen = work.name + "/seen.range"
+with open(seen, "w") as program:
+    program.write("""construct Meters { let x: Int }
+function empty<T> { return T?.absent }
+@main {
+    let a: Meters()
+    let b: empty()
+    let c: missing.other
+    let d: far(n: 1)
+    let e: print(message: "a")
+    return 0
+}
+""")
+range_ = [error[0].split(".range:")[1] for error in errors(run([compiler, "--means"] + language + [seen])[1])]
+if range_ != ["%d:12" % at for at in range(4, 9)]:
+    wrong.append("of what the value of a line is, Range says %s" % range_)
 # What is bound is followed to where it stands. C goes by the types, and by
 # where a `$` is given: it refuses the first two of these, which write nothing.
 bound = work.name + "/bound.range"

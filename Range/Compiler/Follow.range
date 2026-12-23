@@ -471,7 +471,13 @@ extension Graph {
         held(holder: dot, fact: .of) < 0 -> return asked(case_: dot)
         let line: named(thing: name)
         line < 0 & isNames(dot: dot) -> return reach(thing: namesList(), written: dot)
-        line < 0 -> return -1
+        line < 0 -> {
+            // `member.name`, in a macro.
+            let of: follow(thing: held(holder: dot, fact: .of))
+            of < 0 -> return -1
+            word(of: reaches.read(at: of).thing) != .macro -> return -1
+            return faced(face: reaches.read(at: of).thing, spelled: spells(of: name), call: -1, by: of)
+        }
         let word: word(of: line)
         word = .construct | word = .enum -> return reach(thing: filling(declaration: line, by: name), written: dot)
         let left: follow(thing: held(holder: dot, fact: .of))

@@ -22,6 +22,8 @@ construct Errors {
     state given: Array<GivenWrong>()
     // The thing that is asked, for the words after a message.
     state asking: 0
+    // Whether it stands in the body of a macro (ErrorMacros.range).
+    state inMacro: false
     // What is wrong, in the order it is found.
     state problems: Array<Problem>()
     // The blocks @main is applied to, and the last of them.
@@ -46,6 +48,16 @@ construct Errors {
     state compares: Array<Int>()
     state alike: Array<Int>()
     state underway: Array<Int>()
+    // The values that are known to fit what they are given for, by their thing
+    // (ErrorTaken.range).
+    state fitting: Array<Bool>()
+    // The macros that share their name with another (ErrorCalls.range).
+    state namesakes: Array<Int>()
+    // The number of each type that is written, by its thing, the lists between
+    // < > that have one, and what was found of two (ErrorKeys.range).
+    state keys: Array<Int>()
+    state forms: Array<Int>()
+    state pairings: Array<Pairing>()
     state toldApart: Array<String>()
 
     // ---- saying it
@@ -324,6 +336,7 @@ construct Errors {
         for at in 0..<graph.things.count {
             meanings.append(value: -2)
             backs.append(value: Going.unsure)
+            fitting.append(value: false)
             let given: graph.gives.read(at: at)
             given >= 0 -> { word(of: at).holdsValue() -> local.write(at: given, value: true) }
             word(of: at) = .extension & fact(of: holder(of: at)) = .block -> { word(of: holder(of: holder(of: at))) = .hash -> quotedExtensions.append(value: at) }
@@ -377,13 +390,19 @@ construct Errors {
         let word: word(of: thing)
         word = .macro & graph.isWritten(thing: thing) -> { for line in heldLines(of: thing) { unnamed(line: line) } }
         fact(of: thing) = .applies & graph.isWritten(thing: thing) -> applies(call: thing)
-        // What a macro is, and what it is given, is known as it runs.
         word = .macro & fact(of: thing) = .line -> twiceApplied(to: thing)
-        word = .macro | word = .hash | fact(of: thing) = .applies | isFilledAgain(thing: thing) -> return
+        word = .macro -> {
+            macroBody(macro_: thing)
+            return
+        }
+        word = .hash & inMacro -> ofTarget(hash: thing)
+        word = .hash | fact(of: thing) = .applies | isFilledAgain(thing: thing) -> return
         asking: thing
+        inMacro -> { fact(of: thing) = .outcome | word = .return -> givesNothing(outcome: thing) }
         // Most things are names and what is written of itself.
         word = .name | word = .integer | word = .float | word = .string -> {
             typed(thing: thing)
+            word = .float -> tooLarge(literal: thing)
             word = .name -> {
                 read(name: thing)
                 names(name: thing)
@@ -442,6 +461,7 @@ construct Errors {
         joins -> ofOperator(at: thing)
         word = .or -> oneBinding(either: thing)
         word = .for -> goesThrough(for_: thing)
+        line & word = .colon -> aroundIt(line: thing)
         word = .let -> givesBinding(let_: thing)
         changes(thing: thing)
         lines(of: thing)
@@ -493,7 +513,10 @@ construct Errors {
         }
         !runs(thing: around) | word = .binding -> return
         word = .derived & !states -> derivedFromItself(line: line)
-        isSlot(thing: line) -> return
+        isSlot(thing: line) -> {
+            held(holder: line, fact: .applies) >= 0 -> narrowing(line: line)
+            return
+        }
         twice(line: line)
         !states | word = .derived | held(holder: value, fact: .optional) >= 0 -> return
         word = .let & isWhole(thing: holder(of: around)) -> {
@@ -814,6 +837,7 @@ construct Errors {
         taken >= 0 {
             let limit: held(holder: taken, fact: .value)
             word(of: limit) = .or | word(of: limit) = .and -> openIn(limit: limit)
+            limitsAll(limit: limit)
             taken: next(of: taken)
         }
     }
@@ -858,6 +882,7 @@ construct Errors {
             held(holder: at, fact: .applies) < 0 -> say(at: at, message: "a top-level block is run by the macro applied to it; none is applied")
             started(block: at)
             untaken(block: at)
+            givenAtStart(block: at)
             return
         }
         // `{ a, a in … }`

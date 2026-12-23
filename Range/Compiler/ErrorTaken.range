@@ -10,6 +10,9 @@ construct Taken {
     // whether it has to be given.
     let labels: Array<Int>
     let needed: Array<Bool>
+    // The number of the type of each (ErrorKeys.range), -1 where only the
+    // call says what it is.
+    let asks: Array<Int>
     // Whether one of them binds a state.
     let binds: Bool
 }
@@ -28,20 +31,56 @@ extension Errors {
         !made -> lines: slots(function_: run, unknown: $quiet)
         state labels: Array<Int>()
         state needed: Array<Bool>()
+        state asks: Array<Int>()
         state binds: false
         for line in lines {
             labels.append(value: graph.labelOf(line: line))
             needed.append(value: !made | isRequired(line: line))
+            asks.append(value: asked(line: line))
             word(of: line) = .binding -> binds: true
         }
-        let all: Taken(quiet: quiet, lines: lines, labels: labels, needed: needed, binds: binds)
+        let all: Taken(quiet: quiet, lines: lines, labels: labels, needed: needed, asks: asks, binds: binds)
         takenAt.write(at: run, value: taken.count)
         taken.append(value: all)
         return all
     }
 
+    function asked {
+        let line: Int
+        let reach: graph.follow(thing: line)
+        reach < 0 -> return -1
+        let one: graph.reaches.read(at: reach)
+        // The Int a line of Int takes is the one that is asked.
+        one.inner >= 0 | one.written < 0 -> return -1
+        return keyOf(reach: reach)
+    }
+
+    // Whether `value` is of the type with that number, seen at once.
+    function isOne {
+        let value: Int
+        let of: Int
+        of < 0 -> return false
+        let word: word(of: value)
+        word = .integer | word = .float -> {
+            of >= graph.things.count -> return false
+            let kind: keyBeside(value: value, reach: -1)
+            paired(does: -1, one: of, other: kind) = .on -> return true
+            !graph.reads(type: of, value: value) -> return false
+            pair(does: -1, one: of, other: kind, fits: true)
+            return true
+        }
+        word != .name & word != .dot & word != .openParen & word != .string -> return false
+        let reach: graph.follow(thing: value)
+        reach < 0 -> return false
+        let gives: keyOf(reach: reach)
+        gives = of -> return true
+        word = .string | gives < 0 -> return false
+        return graph.casesName(value: value) < 0 & paired(does: -1, one: of, other: gives) = .on
+    }
+
     // Whether `call` gives `run` what it takes, in the order it does, with
     // the labels that are asked for. One that does not is looked at closer.
+    // The values that fit what they fill are marked: nothing is asked of them.
     function isWellGiven {
         let call: Int
         let run: Int
@@ -54,13 +93,15 @@ extension Errors {
             let one: graph.things.read(at: item)
             one.fact != .with -> break
             let label: written(item: item)
-            one.trailing | word(of: valueGiven(item: item)) = .dollar -> return false
+            let value: valueGiven(item: item)
+            one.trailing | word(of: value) = .dollar -> return false
             let spelled: { label >= 0 -> graph.spells(of: label);  -1 }
             place < all.labels.count & all.labels.read(at: place) != spelled {
                 all.needed.read(at: place) -> return false
                 place: place + 1
             }
             place >= all.labels.count -> return false
+            isOne(value: value, of: all.asks.read(at: place)) -> fitting.write(at: item, value: true)
             place: place + 1
             item: one.next
         }

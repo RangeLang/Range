@@ -16,7 +16,10 @@ extension Errors {
         let run: graph.called(call: call)
         run < 0 -> { undecided(call: call);  return }
         let word: word(of: run)
-        word = .function -> comparesIn(run: run, call: call)
+        word = .function -> {
+            comparesIn(run: run, call: call)
+            onlyDrawn(call: call, run: run)
+        }
         word = .function | word = .construct -> {
             ofLimits(call: call, run: run)
             isWellGiven(call: call, run: run) -> return
@@ -25,6 +28,23 @@ extension Errors {
         word = .construct -> { inputsOf(call: call, type: run);  return }
         word = .case -> { fieldsOf(call: call, case_: run);  return }
         word = .let -> closureOf(call: call, line: run)
+    }
+
+    // `pixelChange(of: 1.0)` in @main: what Metal does itself is there only
+    // in what is drawn with.
+    function onlyDrawn {
+        let call: Int
+        let run: Int
+        !graph.applies(declaration: run, name: "metal") -> return
+        !graph.applies(declaration: run, name: "builtin") -> return
+        state around: holder(of: call)
+        around >= 0 & !isWhole(thing: holder(of: around)) {
+            word(of: around) = .function | held(holder: around, fact: .takes) >= 0 | graph.things.read(at: around).trailing -> return
+            around: holder(of: around)
+        }
+        around < 0 -> return
+        !graph.applies(declaration: around, name: "main") -> return
+        say(at: call, message: "'\(name(of: run))' has a value only in GPU code")
     }
 
     // `@size(4)`, where the macro's input is `let of: Int`. A block after it,
@@ -59,16 +79,26 @@ extension Errors {
         let macro_: Int
         let call: Int
         graph.givers.read(at: graph.gives.read(at: macro_)) = 1 -> return false
+        // Most are one for each kind of declaration: found once.
+        namesakes.count = 0 -> {
+            for whole in graph.wholes {
+                state line: graph.things.read(at: whole).first
+                line >= 0 {
+                    graph.ledBy(thing: line, word: .macro) -> { graph.givers.read(at: graph.gives.read(at: line)) > 1 -> namesakes.append(value: line) }
+                    line: next(of: line)
+                }
+            }
+        }
+        let own: graph.spells(of: held(holder: macro_, fact: .target))
+        state others: 0
+        for line in namesakes { graph.gives.read(at: line) = graph.gives.read(at: macro_) & graph.spells(of: held(holder: line, fact: .target)) = own -> others: others + 1 }
+        others < 2 -> return false
         let kind: graph.describing(thing: holder(of: call))
         kind < 0 -> return false
         state found: 0
-        for whole in graph.wholes {
-            state line: graph.things.read(at: whole).first
-            line >= 0 {
-                graph.ledBy(thing: line, word: .macro) & graph.gives.read(at: line) = graph.gives.read(at: macro_) & graph.fits(function_: line, call: call) -> {
-                    graph.tops.read(at: graph.spells(of: held(holder: line, fact: .target))) = kind -> found: found + 1
-                }
-                line: next(of: line)
+        for line in namesakes {
+            graph.gives.read(at: line) = graph.gives.read(at: macro_) & graph.fits(function_: line, call: call) -> {
+                graph.tops.read(at: graph.spells(of: held(holder: line, fact: .target))) = kind -> found: found + 1
             }
         }
         found < 2 -> return false
@@ -122,7 +152,7 @@ extension Errors {
             graph.things.read(at: at).from > graph.things.read(at: macro_).pastBody -> return
             word(of: at) != .hash | fact(of: at) != .value | !word(of: holder(of: at)).holdsValue() -> continue
             graph.spells(of: held(holder: at, fact: .name)) = graph.gives.read(at: line) ->
-                say(at: holder(of: at), message: "'\(name(of: type))' requires generic \(name(of: taken))")
+                say(at: at, message: "'\(name(of: type))' requires generic \(name(of: taken))")
         }
     }
 
