@@ -221,7 +221,7 @@ extension Errors {
         let form: held(holder: test, fact: .right)
         word(of: left) != .name | word(of: form) != .openParen -> return
         let line: named(thing: left)
-        line < 0 | word(of: line) = .state -> return
+        graph.mayChange(line: line) -> return
         let own: graph.follow(thing: line)
         own < 0 -> return
         graph.unwrapped(reach: own) < 0 | graph.casesName(value: form) < 0 -> return

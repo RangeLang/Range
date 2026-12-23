@@ -71,8 +71,8 @@ extension Graph {
 
     // The tests that say something where `path` is written: those it stands
     // after or under, which hold there, and those of the branches before it
-    // that leave, which do not. A state may change after a test, so there
-    // are none for one.
+    // that leave, which do not. A state may change after a test, and so may
+    // what a binding is bound to, so there are none for these.
     function findings {
         let path: Int
         state all: Array<Finding>()
@@ -132,7 +132,7 @@ extension Graph {
     }
 
     // Whether what is written at `path` is the same each time it is read:
-    // `corner` and `corner.x`, but no state and no derived value.
+    // `corner` and `corner.x`, but no state, no binding and no derived value.
     function stays {
         let path: Int
         let word: word(of: path)
@@ -149,9 +149,9 @@ extension Graph {
         return !mayChange(line: line)
     }
 
-    // A state, a derived value, which is worked out from states each time it
-    // is read, or what is not known.
-    function mayChange { let line: Int;  return line < 0 | word(of: line) = .state | word(of: line) = .derived | isLoose(line: line) }
+    // A state, a binding to one, a derived value, which is worked out from
+    // states each time it is read, or what is not known.
+    function mayChange { let line: Int;  return line < 0 | word(of: line) = .state | word(of: line) = .derived | word(of: line) = .binding }
 
     // Whether `test`, where it holds, or where it does not, says that the
     // optional at `path` is there.

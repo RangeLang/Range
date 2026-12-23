@@ -188,8 +188,7 @@ Refused, and should work:
 Messages:
 - A trap known before run (`15 / zero`) is reported only at run.
 - A trap inside an interpolation reports the wrong column.
-- An unnarrowed `state` optional reports the operator, not why it is not
-  narrowed. `let v: Int | Bool` says "names a type, not a value".
+- `let v: Int | Bool` says "names a type, not a value".
 - The unused-call warning misses calls that take a closure.
 
 Macros:

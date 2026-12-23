@@ -171,8 +171,9 @@ construct Graph {
     state computed: Array<Int>()
     state computedKnown: false
     // By the line: whether it is a binding that may be bound to nothing, or is
-    // turned to another state (Loose.range).
+    // turned to another state, once that is asked (Loose.range).
     state loose: Array<Bool>()
+    state looseKnown: false
     state meant: Array<Int>()
     state names: Array<Int>()
     state calls: Array<Int>()

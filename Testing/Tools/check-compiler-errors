@@ -427,7 +427,7 @@ for program, at, says in [
     ("function f { let xs: Array<Int>;  let ys: xs.filter { x in .count = 1 };  return ys.count }", "1:60", "nothing here says which enum '.count' belongs to; write the enum's name before the dot"),
     # What a derived value was found to be may change before it is read again.
     ("@main { state a: [1];  a.append(2);  derived found: a.first();  found = .absent -> return 1;  a: Array<Int>();  return found + 1 }", "1:126",
-     "'+' is not declared on Optional<Wrapped: " + whole + ">"),
+     "'found' may be absent: '+' is asked of it after a test, as in found = .present(let found) -> found + …"),
     ("function helper { #graph { };  return 0 }", "1:19", "#graph is written only in a macro's body"),
     ('@pure function noisy { print("a") }', "1:1", "@pure is reserved for primitive functions in the language library"),
     ('@literal(pattern: "off|idle") macro power: Enum {}\n@power enum Power { case off }\nfunction f { return idle }', "3:21", "Power has no case 'idle'"),

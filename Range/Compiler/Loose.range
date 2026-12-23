@@ -24,7 +24,15 @@ construct Loan {
 
 extension Graph {
     // Whether the binding `line` is loose, known once nothing changes any more.
-    function isLoose { let line: Int;  line < 0 | line >= loose.count -> return false;  return loose.read(at: line) }
+    function isLoose {
+        let line: Int
+        !still | !ledBy(thing: line, word: .binding) -> return false
+        !looseKnown -> {
+            looseKnown: true
+            loose: findLoose()
+        }
+        return line < loose.count & loose.read(at: line)
+    }
 
     // Whether it is written `T?`, and not only a T that may be one.
     function saysOptional { let line: Int;  return held(holder: held(holder: line, fact: .value), fact: .optional) >= 0 }

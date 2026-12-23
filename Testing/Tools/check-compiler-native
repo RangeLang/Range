@@ -1623,23 +1623,22 @@ grep -Fq "warning[macro]: Light has on and off" "$work_root/log" || fail "a comp
 # A test of a stable optional's present case, with no pattern, narrows it to
 # the payload: right of the test in its `&` chain and in the branch's action.
 run narrowing 42 "" Testing/Compiler/Native/Narrowing.range
-optional='Optional<Wrapped: Int<bits: 64, signed: true>>'
 reject narrowing-shadow "narrowing-shadow.range:1:45: error[type]: 'x' is already narrowed to the payload here; related: a test of an optional value for its present case narrows that value" \
     'function f { let x: Int?;  x = .present(let x) -> return x;  return 0 }
 @main { return f(x: 1) }'
 # A state can change in the action, and a call is computed again: neither narrows.
-reject narrowing-state "'+' is not declared on $optional" \
+reject narrowing-state "'s' may be absent: '+' is asked of it after a test, as in s = .present(let s) -> s + …" \
     '@main { state s: Int?.absent;  s: 3;  s = .present -> return s + 1;  return 0 }'
-reject narrowing-call "'+' is not declared on $optional" \
+reject narrowing-call "this may be absent: '+' is asked of it after a test, as in … = .present(let one) -> one + …" \
     'function g { return Int?.present(3) }
 @main { g() = .present -> return g() + 1;  return 0 }'
 # Under `!`, on one side of `|`, and left of the test, nothing is narrowed.
 alone narrowing-negated 42 'function f { let x: Int?;  !(x != .present) -> return x + 1;  return 0 }
 @main { return f(x: 41) + f(x: .absent) }'
-reject narrowing-one-side "'+' is not declared on $optional" \
+reject narrowing-one-side "'x' may be absent: '+' is asked of it after a test, as in x = .present -> x + …" \
     'function f { let x: Int?;  let y: Int?;  x = .present | y = .present -> return x + 1;  return 0 }
 @main { return f(x: 1, y: 2) }'
-reject narrowing-left "'>' is not declared on $optional" \
+reject narrowing-left "'x' may be absent: '>' is asked of it after a test, as in x = .present -> x > …" \
     'function f { let x: Int?;  x > 0 & x = .present -> return 1;  return 0 }
 @main { return f(x: 1) }'
 # A @fruit value shows what @fruit gives every type, and names none of its cases.
@@ -3373,16 +3372,20 @@ reject value-block-after-otherwise "value-block-after-otherwise.range:1:49: a li
     '@main { let n: 3;  let x: { n > 0 -> 1;  -> 2;  3 };  return x }'
 # Only a branch that never falls through narrows, only by what its failing
 # condition proves, only a stable value, and only within its block.
-reject leaving-falls-through "'+' is not declared on Optional<Wrapped: Int<bits: 64, signed: true>>" \
+reject leaving-falls-through "'o' may be absent: '+' is asked of it after a test, as in o = .present -> o + …" \
     'function f { let o: Int?;  o = .absent -> print("none"); return o + 1 }
 @main { return 0 }'
-reject leaving-and "'+' is not declared on Optional<Wrapped: Int<bits: 64, signed: true>>" \
+reject leaving-and "'o' may be absent: '+' is asked of it after a test, as in o = .present -> o + …" \
     'function f { let o: Int?;  let flag: Bool;  o = .absent & flag -> return 1; return o + 1 }
 @main { return 0 }'
-reject leaving-state "'+' is not declared on Optional<Wrapped: Int<bits: 64, signed: true>>" \
+reject leaving-state "'s' may be absent: '+' is asked of it after a test, as in s = .present(let s) -> s + …" \
     'function f { let o: Int?;  state s: o; s = .absent -> return 1; return s + 1 }
 @main { return 0 }'
-reject leaving-inner-block "'+' is not declared on Optional<Wrapped: Int<bits: 64, signed: true>>" \
+# What a binding is bound to may change as a state may.
+reject leaving-binding "'s' may be absent: '+' is asked of it after a test, as in s = .present(let s) -> s + …" \
+    'function f { binding s: Int?; s = .absent -> return 1; return s + 1 }
+@main { return 0 }'
+reject leaving-inner-block "'o' may be absent: '+' is asked of it after a test, as in o = .present -> o + …" \
     'function f { let o: Int?;  let flag: Bool;  flag -> { o = .absent -> return 1 }; return o + 1 }
 @main { return 0 }'
 reject separator-first "separator-first.range:1:9: error[separators]: this ';' separates two things on one line; none comes before it" '@main { ; return 0 }'
