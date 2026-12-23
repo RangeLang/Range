@@ -190,10 +190,14 @@ extension Graph {
         return list
     }
 
-    // What `Direction.names` is: an Array, whatever `[1, 2]` makes; or -1.
+    // What `Direction.names` is: such a list as Grammar's Enum has its cases
+    // in, `let cases: Array<EnumCase>`, whatever `[1, 2]` makes; or -1.
     function namesList {
-        let at: index.position(of: Source(text: "Array"), start: 0, length: 5)
-        at >= 0 -> return tops.read(at: at)
+        let enum_: declared(as: Described.enum)
+        let at: index.position(of: Source(text: "cases"), start: 0, length: 5)
+        enum_ < 0 | at < 0 -> return -1
+        let line: within(declaration: enum_, spelled: at)
+        line >= 0 -> return declarationOf(type: held(holder: line, fact: .value))
         return -1
     }
 

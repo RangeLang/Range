@@ -121,8 +121,6 @@ before that date is in git history.
 - What an enum says of its cases: `Way.cases`, `way.name` and `way.value`,
   for `enum Way { case west = "w", … }`, in place of the `value()` that C
   makes and the `every()` a macro writes. Proposed by Claude, not answered.
-  Until then `namesList` (Marks.range) finds the type of a list of names by
-  the text "Array".
 - How UI is written: a discussion of its own, says George (2026-12-22). Until
   then View and the app change only where the language does.
 - `&`, `|`, `!` and `^` on integers beside the named bit functions. On a
@@ -276,6 +274,11 @@ of date; which is George's to say.
 
 - Names written in C: `many`, `environment`, `specializes`, `bits`,
   `signed`, `lower`, `upper`, `arguments`; `@narrows`.
+- Types C knows by their names: `Array`, what `Direction.names` is
+  (typing.c), and `String`, what a macro's `Names` holds (shapes.c). Range
+  knows one, `Names` itself. `check-compiler-run` holds it to that with a
+  language whose types have other names. Messages still say `Int<bits: 64,
+  signed: true>` (Run.range) and "GPU code holds Bool" (Metal.range).
 - `@literal` rules and literal words are registered by C; the condition
   type is found through `true`.
 - Floats are read and written through strtof, strtod and snprintf.

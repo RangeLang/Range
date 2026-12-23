@@ -1661,4 +1661,79 @@ status=0
 laid="$("$compiler" --steps "${language_sources[@]}" "$work_root/links.range" | grep -c '^')"
 [[ "$laid" -lt 5000 ]] || fail "--steps of derived that read each other gave $laid lines"
 
-echo "compiler run: $(sed -n 1p <<<"$native") orders=pass steps=pass record=pass"
+# No type is known by its name: a language whose types have others, Phrase for
+# String and Row for Array, runs a program that says so. C knows two names:
+# the Array of `Direction.names`, and the String of a macro's `Names`, in
+# List.range; it is given the program without them.
+cat > "$work_root/renamed.range" <<'PROGRAM'
+enum Direction { case north, east, south, west }
+enum Weight { case light: 1, heavy: 11 }
+
+macro listed: Construct {
+    state said: ""
+    for member in #Construct.members { said: said + member.name + " " }
+    let count: #Construct.members.count
+    said = "" -> diagnostic(message: "nothing in it")
+    #graph { extension #Construct.name { derived members_: #said;  function size { return #count } } }
+}
+@listed construct Point { let x: Int;  let y: Float;  let name: String? }
+
+construct Pair<T> { let first: T;  let second: T }
+construct Stack { state items: Array<String>();  function push { let _ item: String;  items.append(value: item) } }
+
+function find { let words: Array<String>;  let of: String;  for word in words { word = of -> return word };  return String?.absent }
+function largest<T: @integer> { let list: Array<T>;  state most: list.read(at: 0);  for n in list { n > most -> most: n };  return most }
+function word { let of: Direction;  of = .north -> return "up";  of = .south -> return "down";  return "side" }
+
+@main {
+    let words: ["one", "two", "three"]
+    print(message: "\(words.count) \(Direction.names.count)")
+    for name in Direction.names { print(message: "\(name)") }
+    for i in 0..<3 { print(message: "\(i) \(words.read(at: i)) \(i % 2 = 0)") }
+    find(words: words, of: "two") = .present(let found) -> print(message: "found \(found)")
+    find(words: words, of: "ten") = .absent -> print(message: "no ten")
+    let point: Point(x: 3, y: 1.5, name: "here")
+    point.name = .present -> print(message: "\(point.members_)\(point.size()) \(point.name) \(point.y * 2.0)")
+    print(message: "\(largest(list: [4, 9, 2])) \(Pair<Int>(first: 1, second: 2) = Pair<Int>(first: 1, second: 2))")
+    state stack: Stack()
+    stack.push("a")
+    stack.push("bc")
+    let lengths: stack.items.map { item in item.count }
+    print(message: "\(lengths.read(at: 1)) \(stack.items.contains { item in item = "a" })")
+    let bytes: "a(b".byte(at: 1)
+    bytes = "(" & !(false | bytes = 41) -> print(message: "open \(bytes) \(Int<bits: 8>(5) + 1) \(word(of: .south)) \(Weight.heavy.value())")
+    for piece in "x y".words { print(message: piece) }
+    return 7
+}
+PROGRAM
+mkdir "$work_root/renamed"
+cp "$compiler" "$work_root/renamed/range"
+python3 - "$REPO_ROOT/Range/Language" "$work_root/renamed/Language" "$work_root/renamed.range" <<'RENAME'
+from pathlib import Path
+import re, sys
+
+language, renamed, program = map(Path, sys.argv[1:])
+words = {'String': 'Phrase', 'Bool': 'Truth', 'Array': 'Row', 'Int': 'Whole', 'Float': 'Broken', 'Optional': 'Maybe',
+         'Byte': 'Octet', 'Interval': 'Span'}
+types = {name for file in (language/'Types').glob('*.range') for name in re.findall(r'^(?:construct|enum) (\w+)', file.read_text(), re.M)}
+assert words.keys() <= types, types
+name = re.compile(r'\b(' + '|'.join(types) + r')\b')
+for file in [*language.rglob('*.range'), program]:
+    to = program if file == program else renamed/file.relative_to(language)
+    to.parent.mkdir(parents=True, exist_ok=True)
+    to.write_text(name.sub(lambda one: words.get(one[1], 'Other' + one[1]), file.read_text()))
+RENAME
+renamed_sources=("$work_root"/renamed/Language/{Functions,Grammar,Macros,Types})
+wanted=$'3 4\nnorth\neast\nsouth\nwest\n0 one true\n1 two false\n2 three true\nfound two\nno ten\nx y name 3 here 3.0\n9 true\n2 true\nopen 40 6 down 11\nx\ny'
+status=0
+"$work_root/renamed/range" --now "${renamed_sources[@]}" "$work_root/renamed.range" > "$work_root/out" 2>&1 || status=$?
+[[ "$status" = 7 && "$(cat "$work_root/out")" == "$wanted" ]] || fail "--now with types of other names gave $status: $(cat "$work_root/out")"
+rm "$work_root/renamed/Language/Macros/List.range"
+grep -v 'Direction.names' "$work_root/renamed.range" > "$work_root/renamed-compiled.range"
+"$work_root/renamed/range" --quiet -o "$work_root/renamed-program" "${renamed_sources[@]}" "$work_root/renamed-compiled.range" > "$work_root/out" 2>&1 \
+    || fail "types of other names did not compile: $(cat "$work_root/out")"
+status=0
+"$work_root/renamed-program" > "$work_root/out" 2>&1 || status=$?
+[[ "$status" = 7 && "$(cat "$work_root/out")" == "$(sed 1,5d <<<"$wanted")" ]] || fail "types of other names, compiled, gave $status: $(cat "$work_root/out")"
+
+echo "compiler run: $(sed -n 1p <<<"$native") names=pass orders=pass steps=pass record=pass"
