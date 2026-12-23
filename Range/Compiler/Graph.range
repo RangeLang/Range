@@ -168,6 +168,9 @@ construct Graph {
     // The derived values a type's name reads, once that is asked (Uses.range).
     state computed: Array<Int>()
     state computedKnown: false
+    // By the line: whether it is a binding that may be bound to nothing, or is
+    // turned to another state (Loose.range).
+    state loose: Array<Bool>()
     state meant: Array<Int>()
     state names: Array<Int>()
     state calls: Array<Int>()

@@ -454,7 +454,7 @@ extension Plan {
         fieldKinds.read(at: kind).count = lines_.count -> return fieldKinds.read(at: kind)
         state all: Array<Int>()
         for line in lines_ {
-            let one: kindOfLine(line: line, of: kind)
+            let one: kindBound(line: line, kind: kindOfLine(line: line, of: kind))
             // One that is not kept here takes little room.
             let keeps_: { graph.ledBy(thing: line, word: .derived) -> isKept(which: keptAt(line: line), on: kind);  false }
             all.append({ !graph.ledBy(thing: line, word: .derived) -> one;  keeps_ -> kindKept(kind: one);  kindKept(kind: kindOfTruths()) })
@@ -664,6 +664,10 @@ extension Plan {
         // `a = b` stands at b, and is of neither.
         does = .asks & step.to >= 0 -> { graph.gives.read(at: wanted.read(at: step.to).function_) = graph.index.spelling(of: Word.equal) -> return }
         does = .refers | does = .narrows | does = .borrows | does = .follows | does = .lifts -> return
+        // What a loose binding holds is no type of the program's (Loose.range),
+        // nor is what is written there where the steps go through it.
+        bound >= 0 & (step.to = boundValue | step.to = boundOptional) | through -> return
+        kind >= 0 -> { kinds.read(at: kind).of >= 0 & kinds.read(at: kind).of = bound -> return }
         // `person.manager` a test found to be there: the next step takes it out.
         does = .member & graph.isThere(path: graph.holders.read(at: step.thing)) -> return
         word.holdsValue() | word = .return | word = .upTo | word = .openBrace & held(holder: step.thing, fact: .of) < 0 | word = .case | word = .construct | word = .enum -> return

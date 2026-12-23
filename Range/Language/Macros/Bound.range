@@ -1,0 +1,5 @@
+// What a `binding friend: Person?` is bound to, where a program lets it be
+// nothing or turns it to another state: the compiler finds the enum of that
+// by this macro, and never names it or its cases. One case holds nothing, one
+// the value, and one the optional.
+macro bound: Enum {}

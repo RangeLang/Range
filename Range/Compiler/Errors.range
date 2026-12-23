@@ -1313,6 +1313,21 @@ construct Errors {
         }
         let kind: kindOf(meant: meant)
         kind != "" -> say(at: at, message: "cannot assign to \(kind) '\(written)'")
+        // What `$ada.friend` gave a function is bound to where Ada's friend is,
+        // and not to what holds that.
+        word(of: meant) = .binding & !graph.isMember(line: meant) & graph.isLoose(line: meant) & mayBeAbsent(value: held(holder: at, fact: .value)) ->
+            say(at: at, message: "'\(written)' may be bound to a state that cannot be absent; a binding is let go where it is held, as in ada.friend: .absent")
+    }
+
+    // Whether `value` is `.absent`, or an optional that may be: not
+    // `.present(3)`, nor a 3.
+    function mayBeAbsent {
+        let value: Int
+        word(of: value) = .dollar -> return false
+        graph.casesName(value: value) >= 0 -> return word(of: value) = .dot
+        let is_: graph.follow(thing: value)
+        is_ < 0 -> return false
+        return graph.unwrapped(reach: is_) >= 0
     }
 
     // What `meant` is called where it cannot be changed, and nothing for
@@ -1341,8 +1356,10 @@ construct Errors {
             return
         }
         // What a binding holds is its owner's: what holds the binding is not
-        // changed.
-        state root: target
+        // changed, but where the binding is turned to another state, or may be
+        // let go (Loose.range).
+        let itself: word(of: member) = .binding & (graph.isTurn(at: at) | graph.isLoose(line: member) & mayBeAbsent(value: held(holder: at, fact: .value)))
+        state root: { itself -> held(holder: target, fact: .of);  target }
         true {
             let dotted: word(of: root) = .dot
             let name: { dotted -> held(holder: root, fact: .name);  root }
@@ -1354,6 +1371,7 @@ construct Errors {
             !dotted -> return
             root: held(holder: root, fact: .of)
         }
+        itself & !graph.isTurn(at: at) -> return
         word(of: root) = .openParen | word(of: root) = .openBrace -> say(at: at, message: "'\(text(of: held(holder: target, fact: .name)))' is assigned in a value a call gave, which nothing keeps: assign to a state, or to members from one")
     }
 }

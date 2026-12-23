@@ -23,6 +23,11 @@ extension Plan {
     function refers {
         let place: Int
         let into: Int
+        looseLine(place: place) >= 0 -> {
+            // Only one that is always bound is given on as a plain one.
+            step(does: Does.part, a: binder(place: place), b: 0, makes: into, thing: place, to: boundValue)
+            return
+        }
         word(of: place) = .dot -> {
             let whole: take(count: 1)
             refers(place: held(holder: place, fact: .of), into: whole)
@@ -42,7 +47,9 @@ extension Plan {
         !bindings | steps.count = from -> return
         state path: Array<Int>()
         state at: left
+        looseLine(place: at) >= 0 -> return
         word(of: at) = .dot {
+            looseLine(place: held(holder: at, fact: .of)) >= 0 -> return
             let of: held(holder: at, fact: .of)
             of < 0 -> return
             let is_: kindHere(reach: graph.follow(thing: of))
@@ -85,6 +92,8 @@ extension Plan {
     // How many places taking `place` out of what holds it needs.
     function dots {
         let place: Int
+        // Where its state is, and that state.
+        looseLine(place: place) >= 0 -> return 2
         word(of: place) = .dot -> return dots(place: held(holder: place, fact: .of)) + 1
         isBound(name: place) -> return 1
         return 0
@@ -96,6 +105,12 @@ extension Plan {
     function lifted {
         let place: Int
         let into: Int
+        looseLine(place: place) >= 0 -> {
+            graph.saysOptional(line: looseLine(place: place)) -> return refuse(at: place, what: "changing what may be bound to nothing where it is")
+            step(does: Does.part, a: binder(place: place), b: 0, makes: into, thing: place, to: boundValue)
+            step(does: Does.borrows, a: into, makes: into + 1, thing: place)
+            return into + 1
+        }
         isBound(name: place) -> {
             step(does: Does.borrows, a: placed.read(at: meaning(of: place)), makes: into, thing: place)
             return into
@@ -114,6 +129,11 @@ extension Plan {
         let place: Int
         let from: Int
         let clears: true
+        looseLine(place: place) >= 0 -> {
+            clears -> tell(place: from, thing: place)
+            step(does: Does.restores, a: from - 1, b: from, thing: place)
+            return
+        }
         word(of: place) != .dot -> {
             clears -> tell(place: from, thing: place)
             isBound(name: place) -> step(does: Does.restores, a: placed.read(at: meaning(of: place)), b: from, thing: place)

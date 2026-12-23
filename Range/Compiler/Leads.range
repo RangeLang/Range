@@ -41,6 +41,8 @@ construct Outlived {
     let at: Int
     let value: Int
     let lead: Lead
+    // The line it is put into, where the function says which, or -1.
+    let into: -1
 }
 
 // A call or an assignment in a derived line that writes, through a binding,
@@ -365,7 +367,7 @@ construct Flows {
         word = .colon -> {
             fact != .line & fact != .outcome | graph.gives.read(at: thing) >= 0 -> return false
             mayHold(thing: held(holder: thing, fact: .value)) -> return true
-            return graph.spot(at: held(holder: thing, fact: .place), type: one.type).through
+            return graph.isTurn(at: thing) | graph.spot(at: held(holder: thing, fact: .place), type: one.type).through
         }
         word = .for -> return mayHold(thing: held(holder: thing, fact: .sequence))
         !word.holdsValue() -> return false
@@ -407,6 +409,16 @@ construct Flows {
         let at: Int
         let place: held(holder: at, fact: .place)
         let value: held(holder: at, fact: .value)
+        graph.isTurn(at: at) -> {
+            // What holds the binding leads there from now on.
+            let of: { word(of: place) = .dot -> held(holder: place, fact: .of);  -1 }
+            let into: { of >= 0 -> places(at: of);  [Lead(root: -1, deep: 0, at: -1)] }
+            let what: leads(value: value)
+            for each in into { for lead in what { store(into: each, what: lead, at: at, value: value) } }
+            // What is held where the program does not say, may outlast it.
+            into.count = 0 -> outlived(at: at, value: value, lead: Lead(root: -2, deep: 0, at: -1))
+            return
+        }
         let all: places(at: place)
         graph.spot(at: place, type: one.type).through -> { for each in all { wrote(place: each, at: at) } }
         let given: leads(value: value)
@@ -441,7 +453,7 @@ construct Flows {
         into.root = -2 -> return
         isOwn(lead: into) -> {
             hold(line: into.root, lead: what)
-            own & !isAlive(place: what, line: into.root) -> outlived(at: at, value: value, lead: what)
+            own & !isAlive(place: what, line: into.root) -> outlived(at: at, value: value, lead: what, into: into.root)
             return
         }
         own -> { outlived(at: at, value: value, lead: what);  return }
@@ -475,8 +487,9 @@ construct Flows {
         let at: Int
         let value: Int
         let lead: Lead
+        let into: -1
         for before in one.outlived { before.value = value -> return }
-        one.outlived.append(Outlived(at: at, value: value, lead: lead))
+        one.outlived.append(Outlived(at: at, value: value, lead: lead, into: into))
     }
 
     // `place` is written through a binding, by what stands at `at`.

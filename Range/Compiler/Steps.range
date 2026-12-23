@@ -282,6 +282,12 @@ construct Plan {
     state optional: -1
     state absent: -1
     state present: -1
+    // What a loose binding is bound to (Loose.range), and its cases.
+    state bound: -1
+    state boundNothing: -1
+    state boundValue: -1
+    state boundOptional: -1
+    state through: false
     state true_: -1
     state false_: -1
     // Whether a construct holds a binding.
@@ -429,6 +435,22 @@ construct Plan {
                         graph.ledBy(thing: at, word: .case) -> {
                             held(holder: at, fact: .value) >= 0 -> present: at
                             held(holder: at, fact: .value) < 0 -> absent: at
+                        }
+                        at: next(of: at)
+                    }
+                }
+                applies(declaration: line, macro_: .bound) -> {
+                    bound: line
+                    state at: graph.firsts.read(at: line)
+                    at >= 0 {
+                        graph.ledBy(thing: at, word: .case) -> {
+                            let holds: held(holder: at, fact: .value)
+                            holds < 0 -> boundNothing: at
+                            holds >= 0 -> {
+                                let maybe: held(holder: holds, fact: .optional) >= 0
+                                maybe -> boundOptional: at
+                                !maybe -> boundValue: at
+                            }
                         }
                         at: next(of: at)
                     }
@@ -766,7 +788,7 @@ construct Plan {
                 holds(place: place, kind: {
                     target >= 0 -> kindPlain(of: target)
                     graph.ledBy(thing: line, word: .derived) -> kindKept(kind: kindAsWritten(thing: line))
-                    -> kindAsWritten(thing: line)
+                    -> kindBound(line: line, kind: kindAsWritten(thing: line))
                 })
             }
         }
@@ -779,7 +801,7 @@ construct Plan {
                     mine.whole & standsOn >= 0 -> standsOn
                     mine.whole -> kindReached(reach: graph.reach(thing: declaration, written: -1))
                     standsOn >= 0 & { standsOn >= 0 -> kinds.read(at: standsOn).of = declaration;  false } -> kindsOfFields(kind: standsOn).read(at: place)
-                    -> kindOfLine(line: mine.lines.read(at: place), of: standsOn)
+                    -> kindBound(line: mine.lines.read(at: place), kind: kindOfLine(line: mine.lines.read(at: place), of: standsOn))
                 }
                 holds(place: field + place, kind: own)
             }

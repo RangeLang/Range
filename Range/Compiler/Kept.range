@@ -541,6 +541,7 @@ extension Plan {
         !word(of: thing).isName() | !isPlaced(name: thing) -> return false
         let meant: meaning(of: thing)
         graph.ledBy(thing: meant, word: .derived) | placed.read(at: meant) < 0 -> return false
+        graph.isLoose(line: meant) -> return false
         isBound(name: thing) -> return true
         return kindOf(place: placed.read(at: meant)) = kindAsWritten(thing: thing)
     }

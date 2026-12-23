@@ -19,7 +19,7 @@ extension Plan {
             let written: written(with: with)
             let closure: closures.read(at: place - first)
             closure >= 0 -> bring(from: closure, into: place, thing: written)
-            closure < 0 -> given(written: written, into: place)
+            closure < 0 -> given(written: written, into: place, line: lineGiven(written: written))
             place: place + 1
             with: next(of: with)
         }
@@ -35,11 +35,29 @@ extension Plan {
     function given {
         let written: Int
         let into: Int
+        // The line it is given to, where that is known.
+        let line: -1
         word(of: written) != .dollar -> { value(of: written, into: into);  return }
         let place: held(holder: written, fact: .of)
         !isPlace(thing: place) | !isRooted(place: place) -> { refuse(at: written, what: "a binding to this");  return }
-        refers(place: place, into: into)
+        // While macros run it is not known yet which lines are loose.
+        !graph.still & line >= 0 & graph.saysOptional(line: line) -> {
+            let reach: graph.follow(thing: place)
+            reach >= 0 -> { graph.unwrapped(reach: reach) < 0 -> { refuse(at: written, what: "a binding to what cannot be absent, in what a macro runs");  return } }
+        }
+        graph.isLoose(line: line) -> binds(place: place, line: line, into: into, thing: written)
+        !graph.isLoose(line: line) -> refers(place: place, into: into)
         mayWrite(dollar: written) -> lending.append(place)
+    }
+
+    // The binding that `written`, a `$`, is given to, or -1: what one call may
+    // run is given it in one way (Loose.range).
+    function lineGiven {
+        let written: Int
+        word(of: written) != .dollar -> return -1
+        let all: graph.linesGiven(dollar: written)
+        all.count > 0 -> return all.read(at: 0)
+        return -1
     }
 
     function namesOf {

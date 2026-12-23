@@ -1,0 +1,61 @@
+// A binding that says which state it is of: a Person, an Int or an Int?.
+// `.absent` lets go of an Int and is written to an Int?.
+construct Person { state name: String }
+
+construct View {
+    binding current: Person
+    binding chosen: Int?
+    function show { return "\(current.name) \({ chosen = .present(let n) -> n;  -1 })" }
+    function clear { chosen: .absent }
+    function pick { let n: Int;  chosen: .present(n) }
+    function look { binding at: Person;  current: $at }
+    function shout { current.name: current.name + "!" }
+}
+
+function raise { binding what: Int?;  what = .present(let n) -> what: .present(n + 1) }
+
+@main {
+    state ada: Person(name: "Ada")
+    state ben: Person(name: "Ben")
+    state n: 4
+    state m: Int?.present(7)
+    state a: View(current: $ada, chosen: $n)
+    state b: View(current: $ben, chosen: $m)
+    print("\(a.show()) \(b.show())")
+    a.pick(n: 5);  b.pick(n: 8)
+    print("\(a.show()) \(b.show()) \(n)")
+    raise(what: $a.chosen);  raise(what: $b.chosen);  raise(what: $m)
+    print("\(a.show()) \(b.show()) \(n)")
+    a.clear();  b.clear()
+    print("\(a.show()) \(b.show()) \(n)")
+    m: 3
+    print(b.show())
+    a.chosen: $m
+    a.chosen: .absent
+    print("\(a.show()) \(b.show())")
+    a.look(at: $ben)
+    a.shout()
+    b.current.name: b.current.name + "?"
+    print("\(a.show()) \(b.show()) \(ada.name)")
+    a.chosen: $b.chosen
+    b.current: $a.current
+    m: 9
+    print("\(a.show()) \(b.show())")
+    a.chosen: .absent
+    print("\(a.show()) \(b.show())")
+    more()
+    return 42
+}
+
+// What a function changes is read through what is bound to all of it.
+construct Counter { state name: String;  state n: 1
+    function grow { let by: Shows;  n: n + 1;  name: name + "!";  return "\(by.current.name) \(by.current.n)" }
+    function push { let by: Shows;  n: n + 1;  by.set(n: 40);  n: n + 1;  return n }
+}
+construct Shows { binding current: Counter;  function set { let n: Int;  current.n: n } }
+function more {
+    state ada: Counter(name: "Ada")
+    let view: Shows(current: $ada)
+    print(ada.grow(by: view))
+    print("\(ada.push(by: view)) \(ada.n)")
+}

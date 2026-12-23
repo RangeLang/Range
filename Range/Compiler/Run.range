@@ -51,6 +51,14 @@ construct Ended {
     let at: Int
 }
 
+// A value taken out of the place `path` leads to from `from`, for a call that
+// changes it: it is at `into` meanwhile.
+construct Out {
+    let from: Int
+    let path: Array<Int>
+    let into: Int
+}
+
 construct Runner {
     state plan: Plan
     // What the program is given, after its name.
@@ -66,6 +74,8 @@ construct Runner {
     // The last place a binding was made to that may still be held, and the
     // places outside of an open run where one to a place of it was put.
     state pointed: -1
+    // What is taken out now, where the program has bindings that values hold.
+    state outs: Array<Out>()
     state putOutside: Array<Int>()
     state layout: 0
     // The layout of the call that ended last, or -1 for what is @builtin.
@@ -1004,9 +1014,88 @@ construct Runner {
                 let inner: found
                 found: { inner = .made(_, let fields) -> fields.read(at: field);  Held.nothing }
             }
+            found = .nothing -> return targetOut(place: place, path: path)
             return found
         }
         return Held.nothing
+    }
+
+    // Nothing is there while a call changes it: Ada, whose friend is Ben,
+    // whose friend she is, reads herself as she is by then.
+    function targetOut {
+        let place: Int
+        let path: Array<Int>
+        let there: moved(place: place, path: path)
+        there = .at -> return target(held: there)
+        let run: runOn(place: place)
+        run < 0 | path.count > 0 -> return Held.nothing
+        let of: plan.laid.read(at: layoutAt(run: run))
+        return whole(of: of.of, first: ownAt(run: run), count: of.fields)
+    }
+
+    // Whether nothing is at `place`, or somewhere on `path` from there.
+    function isAway {
+        let place: Int
+        let path: Array<Int>
+        now.read(at: place) = .nothing -> return true
+        state found: now.read(at: place)
+        for field in path {
+            let inner: found
+            found: { inner = .made(_, let fields) -> fields.read(at: field);  Held.nothing }
+            found = .nothing -> return true
+        }
+        return false
+    }
+
+    // Where what was at `place`, `path` on from there, is meanwhile: in the
+    // place it was taken out to, or among the fields of the run on it.
+    function moved {
+        let place: Int
+        let path: Array<Int>
+        for back in 0..<outs.count {
+            let one: outs.read(at: outs.count - 1 - back)
+            one.from = place & leadsBy(path: path, first: one.path) -> return Held.at(place: one.into, path: past(path: path, count: one.path.count))
+        }
+        let run: runOn(place: place)
+        run < 0 | path.count = 0 -> return Held.nothing
+        return Held.at(place: ownAt(run: run) + path.read(at: 0), path: past(path: path, count: 1))
+    }
+
+    function leadsBy {
+        let path: Array<Int>
+        let first: Array<Int>
+        first.count > path.count -> return false
+        for at in 0..<first.count { first.read(at: at) != path.read(at: at) -> return false }
+        return true
+    }
+
+    function past {
+        let path: Array<Int>
+        let count: Int
+        state rest: Array<Int>()
+        for at in count..<path.count { rest.append(path.read(at: at)) }
+        return rest
+    }
+
+    // The open run that changes what is at `place`, or -1.
+    function runOn {
+        let place: Int
+        for back in 0..<depth { calls.read(at: depth - 1 - back).owner = place -> return depth - 1 - back }
+        return -1
+    }
+    function ownAt { let run: Int;  run + 1 < depth -> return calls.read(at: run + 1).own;  return own }
+    function layoutAt { let run: Int;  run + 1 < depth -> return calls.read(at: run + 1).layout;  return layout }
+
+    function takesOut { let from: Int;  let path: Array<Int>;  let into: Int;  plan.bindings -> outs.append(Out(from: from, path: path, into: into)) }
+
+    // What was taken out to `into` goes back.
+    function putsIn {
+        let into: Int
+        state at: outs.count - 1
+        at >= 0 {
+            outs.read(at: at).into = into -> { outs.remove(at: at);  return }
+            at: at - 1
+        }
     }
 
     // Puts `value` there.
@@ -1015,6 +1104,15 @@ construct Runner {
         let value: Held
         held = .at(let place, let path) -> {
             pointed >= base & place < base -> { pointsHere(held: value) & !putOutside.contains { one in one = place } -> putOutside.append(place) }
+            isAway(place: place, path: path) -> {
+                let there: moved(place: place, path: path)
+                there = .at -> { puts(held: there, value: value);  return }
+                let run: runOn(place: place)
+                run >= 0 & path.count = 0 -> {
+                    fillFrom(held: value, at: ownAt(run: run), count: plan.laid.read(at: layoutAt(run: run)).fields)
+                    return
+                }
+            }
             path.count = 0 -> { now.write(at: place, value: value);  return }
             let whole: now.read(at: place)
             now.write(at: place, value: Held.nothing)
@@ -1069,10 +1167,14 @@ construct Runner {
         step.does = .borrows -> {
             now.write(at: at(of: step.makes), value: target(held: where))
             puts(held: where, value: Held.nothing)
+            where = .at(let place, let path) -> takesOut(from: place, path: path, into: at(of: step.makes))
             return
         }
         let value: read(place: step.b)
-        step.does = .restores -> now.write(at: at(of: step.b), value: Held.nothing)
+        step.does = .restores -> {
+            putsIn(into: at(of: step.b))
+            now.write(at: at(of: step.b), value: Held.nothing)
+        }
         puts(held: where, value: value)
     }
 
@@ -1378,15 +1480,21 @@ construct Runner {
             step.does = .lifts -> {
                 now.write(at: at(of: step.makes), value: target(held: inner))
                 puts(held: inner, value: Held.nothing)
+                inner = .at(let place, let path) -> takesOut(from: place, path: path, into: at(of: step.makes))
                 return
             }
             let value: read(place: step.b)
+            step.does = .puts -> putsIn(into: at(of: step.b))
             step.does = .puts -> now.write(at: at(of: step.b), value: Held.nothing)
             puts(held: inner, value: value)
             return
         }
         inner = .nothing & step.does != .puts -> { refuse(at: step.thing, what: "a state that a call is changing");  return }
-        step.does = .lifts -> now.write(at: at(of: step.makes), value: fieldAt(place: on, which: which))
+        step.does = .lifts -> {
+            now.write(at: at(of: step.makes), value: fieldAt(place: on, which: which))
+            takesOut(from: on, path: [which], into: at(of: step.makes))
+        }
+        step.does = .puts -> putsIn(into: at(of: step.b))
         state fields: takenFields(at: on)
         step.does = .lifts -> fields.write(at: which, value: Held.nothing)
         step.does != .lifts -> fields.write(at: which, value: read(place: step.b))

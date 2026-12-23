@@ -160,6 +160,7 @@ extension Plan {
         graph.ledBy(thing: meant, word: .derived) -> return derivedRead(line: meant, at: of, into: into)
         graph.ledBy(thing: meant, word: .function) -> return refuse(at: of, what: "a function given as a value")
         !isPlaced(thing: meant) -> return refuse(at: of, what: "'\(text(of: of))', which is not in this function")
+        graph.isLoose(line: meant) -> return unbound(from: placed.read(at: meant), line: meant, into: into, thing: of)
         graph.ledBy(thing: meant, word: .binding) -> {
             let makes: space(into: into)
             step(does: Does.follows, a: placed.read(at: meant), makes: makes, thing: of)
@@ -361,6 +362,7 @@ extension Plan {
         left < 0 -> return refuse(at: of, what: "'.\(text(of: name))', whose enum is not said here")
         let filled: kindNamedBy(thing: left)
         filled >= 0 | typeNamed(type: left) >= 0 -> return ofType(name: name, left: left, filled: filled, into: into)
+        looseLine(place: of) >= 0 -> return unbound(from: binder(place: of), line: looseLine(place: of), into: into, thing: of)
         // What it keeps goes back to where the value stands.
         let derived_: meaning(of: name)
         let keeps_: { graph.ledBy(thing: derived_, word: .derived) -> keptAt(line: derived_) >= 0;  false }
@@ -569,7 +571,7 @@ extension Plan {
             isClosure(thing: written) -> return refuse(at: written, what: "a closure a construct holds")
             let place: placeOf(line: graph.lineFilled(declaration: declaration, item: with), shape: shape)
             place < 0 -> return refuse(at: with, what: "this value, whose line is not found")
-            given(written: written, into: first + place)
+            given(written: written, into: first + place, line: shape.lines.read(at: place))
             filled.append(place)
             with: next(of: with)
         }
@@ -615,7 +617,8 @@ extension Plan {
                 place != shape.many & place < shape.stored -> {
                     standsOn: is_
                     laying: -1
-                    leftOut(line: shape.lines.read(at: place), place: first + place)
+                    graph.isLoose(line: line) -> unbinds(line: line, into: first + place, kind: kindBound(line: line, kind: kindOfLine(line: line, of: is_)), thing: at)
+                    !graph.isLoose(line: line) -> leftOut(line: line, place: first + place)
                     standsOn: on
                     laying: laying_
                 }

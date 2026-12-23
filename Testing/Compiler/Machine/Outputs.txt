@@ -41,6 +41,12 @@ BindingOfPart|36 8 6
 BindingReadLast=7
 Bindings=0
 Bindings|6 5 2 3 n2 16 16
+BindingsLetGo=0
+BindingsLetGo|16 15 again again
+BindingsLetGo|1 7 18
+BindingsLetGo|2 Head none
+BindingsLetGo|21 13
+BindingsLetGo|Benny
 BindingsOfLarge=0
 BindingsOfLarge|101 2 3 big true 3 104 5 6 7 8 9 110
 BindingsOfLarge|101 3 3 big. false 4 104 5 6 7 8 9 110
@@ -53,6 +59,13 @@ BindingsOfLarge|2 101 3 3 big. false 4 104 5 6 7 8 9 110
 BindingsOfLarge|3 401 7 3 big..... false 8 404 5 6 7 8 9 410
 BindingsOfLarge|601 601 8 3 big...... true 9 504 5 6 7 8 9 510
 BindingsOfLarge|601 8 3 big...... true 9 504 5 6 7 8 9 510 / 601 8 3 big...... true 9 604 5 6 7 8 9 510
+BindingsWhere=0
+BindingsWhere|AdaAda wildwild pear of Benpear of Ben
+BindingsWhere|Ben Top
+BindingsWhere|Ben
+BindingsWhere|In
+BindingsWhere|Top
+BindingsWhere|7 12 t12
 BlockThatStops=134
 BlockThatStops|4
 BlockThatStops!Testing/Compiler/Machine/BlockThatStops.range:2:52: no

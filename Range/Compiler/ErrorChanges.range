@@ -364,6 +364,20 @@ extension Errors {
             say(at: at, message: "what \({ name = "" -> "this value";  "'" + name + "'" }) binds here cannot be told, so it cannot be kept")
             return
         }
+        // `ada.friend: $inner`, or $inner given to a function that does that.
+        word(of: one.value) = .dollar & one.lead.at >= 0 -> {
+            let what: "'\(writtenText(at: one.lead.at))'"
+            let place: { graph.isTurn(at: one.at) -> writtenText(at: held(holder: one.at, fact: .place));  "" }
+            one.into >= 0 -> {
+                say(at: at, message: "\(what) ends before '\(name(of: one.into))', \({ place = "" -> "which would be bound to it";  "so '" + place + "' cannot be bound to it" })")
+                return
+            }
+            place != "" -> {
+                let ends: { one.lead.root >= 0 -> "ends with this function";  "may end" }
+                say(at: at, message: "\(what) \(ends) before what holds '\(place)', so that cannot be bound to it")
+                return
+            }
+        }
         let who: { name = "" -> "this value";  "'\(name)'" }
         // `o` that binds a state of its own is copied to where that is gone.
         let own: name != "" & named(thing: one.value) = one.lead.root

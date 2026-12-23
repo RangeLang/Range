@@ -1,0 +1,331 @@
+// A binding that may be bound to nothing, or be turned to another state:
+//
+//     construct Person { state name: String;  binding friend: Person? }
+//
+//     state ben: Person(name: "Ben")                 bound to nothing
+//     state ada: Person(name: "Ada", friend: $ben)   bound to a Person
+//     ada.friend: $cleo                              to another
+//     ada.friend: .absent                            to nothing again
+//
+// Such a line is loose. It says itself what it is bound to, as a value of the
+// enum with @bound: nothing, where a Person is, or where a Person? is. A value
+// read through it is absent for nothing. `.absent` written to it lets go of a
+// Person, which cannot be absent, and is written to a Person?.
+//
+// A line that is always given a `$` of just its type, and never turned, is not
+// loose, and stays the one word that says where its state is.
+
+// A `$` that is given to a line, or turns one to it.
+construct Loan {
+    // The binding that `$` names itself, or -1, and the lines it is given to.
+    let from: Int
+    let to: Array<Int>
+}
+
+extension Graph {
+    // Whether the binding `line` is loose, known once nothing changes any more.
+    function isLoose { let line: Int;  line < 0 | line >= loose.count -> return false;  return loose.read(at: line) }
+
+    // Whether it is written `T?`, and not only a T that may be one.
+    function saysOptional { let line: Int;  return held(holder: held(holder: line, fact: .value), fact: .optional) >= 0 }
+
+    // `ada.friend: $cleo`, which binds friend to another state.
+    function isTurn {
+        let at: Int
+        at < 0 -> return false
+        word(of: at) != .colon | gives.read(at: at) >= 0 | facts.read(at: at) != .line & facts.read(at: at) != .outcome -> return false
+        return word(of: held(holder: at, fact: .value)) = .dollar
+    }
+
+    // The line of the binding that `place` ends with, `friend` or
+    // `ada.friend`, or -1.
+    function boundLine {
+        let place: Int
+        place < 0 -> return -1
+        let name: { word(of: place) = .dot -> held(holder: place, fact: .name);  place }
+        name < 0 -> return -1
+        !word(of: name).isName() -> return -1
+        let line: means(thing: name)
+        ledBy(thing: line, word: .binding) -> return line
+        return -1
+    }
+
+    // By the line, whether it is loose; nothing where none is.
+    function findLoose {
+        state maybe: false
+        state turns: false
+        for thing in 0..<things.count {
+            ledBy(thing: thing, word: .binding) -> { saysOptional(line: thing) -> maybe: true }
+            isTurn(at: thing) -> turns: true
+        }
+        state found: Array<Bool>()
+        !maybe & !turns -> return found
+        for thing in 0..<things.count { found.append(false) }
+        state loans: Array<Loan>()
+        for thing in 0..<things.count {
+            let word: word(of: thing)
+            word = .dollar -> {
+                let given: linesGiven(dollar: thing)
+                given.count = 0 -> continue
+                let place: held(holder: thing, fact: .of)
+                loans.append(Loan(from: boundLine(place: place), to: given))
+                let reach: follow(thing: place)
+                let bare: { reach >= 0 -> unwrapped(reach: reach) < 0;  false }
+                bare -> { for line in given { saysOptional(line: line) -> found.write(at: line, value: true) } }
+            }
+            isTurn(at: thing) -> {
+                let line: boundLine(place: held(holder: thing, fact: .place))
+                line >= 0 -> found.write(at: line, value: true)
+            }
+            maybe & (word = .openParen | word = .openBrace) & held(holder: thing, fact: .of) >= 0 -> {
+                let type: called(call: thing)
+                !ledBy(thing: type, word: .construct) -> continue
+                for line in linesOf(declaration: type) {
+                    ledBy(thing: line, word: .binding) & saysOptional(line: line) & filling(line: line, function_: type, call: thing) < 0 ->
+                        found.write(at: line, value: true)
+                }
+            }
+        }
+        // `$ada.friend` given on may be nothing there as well, and what one
+        // call may run is given it in one way.
+        state more: true
+        more {
+            more: false
+            for loan in loans {
+                state is_: { loan.from >= 0 -> found.read(at: loan.from) & saysOptional(line: loan.from);  false }
+                for line in loan.to { found.read(at: line) -> is_: true }
+                !is_ -> continue
+                for line in loan.to { !found.read(at: line) -> { found.write(at: line, value: true);  more: true } }
+            }
+        }
+        found.contains { one in one } -> return found
+        return Array<Bool>()
+    }
+
+    // The bindings the `$` at `dollar` is given to: one, or one for each
+    // function that its call may run.
+    function linesGiven {
+        let dollar: Int
+        state all: Array<Int>()
+        let around: holders.read(at: dollar)
+        isTurn(at: around) -> {
+            let line: boundLine(place: held(holder: around, fact: .place))
+            line >= 0 -> all.append(line)
+            return all
+        }
+        let item: { word(of: around) = .colon -> around;  dollar }
+        let call: holders.read(at: item)
+        facts.read(at: item) != .with | held(holder: call, fact: .of) < 0 -> return all
+        let run: called(call: call)
+        ledBy(thing: run, word: .construct) -> {
+            let line: lineFilled(declaration: run, item: item)
+            ledBy(thing: line, word: .binding) -> all.append(line)
+            return all
+        }
+        for one in callees(call: call, type: typeAround(thing: call)) {
+            let line: lineFilled(declaration: one.function_, item: item)
+            ledBy(thing: line, word: .binding) -> { !all.contains { other in other = line } -> all.append(line) }
+        }
+        return all
+    }
+}
+
+extension Plan {
+    // ---- its kind
+
+    // The kind of what the loose `line` holds, where what it says is of `kind`;
+    // `kind` itself for any other line.
+    function kindBound {
+        let line: Int
+        let kind: Int
+        kind < 0 | !graph.isLoose(line: line) -> return kind
+        bound < 0 -> return -1
+        let it: kinds.read(at: kind)
+        let to: { graph.saysOptional(line: line) & it.of = optional & it.given.count = 1 -> it.given.read(at: 0);  kind }
+        return kindMade(of: bound, size: -1, given: [to])
+    }
+
+    // The Person of a loose `binding friend: Person?`, by the place it is at.
+    function kindWithin {
+        let place: Int
+        let is_: kindOf(place: place)
+        is_ < 0 -> return -1
+        let it: kinds.read(at: is_)
+        it.given.count != 1 -> return -1
+        return it.given.read(at: 0)
+    }
+
+    // ---- where it is
+
+    // The loose line that `place` ends with, or -1.
+    function looseLine { let place: Int;  let line: graph.boundLine(place: place);  graph.isLoose(line: line) -> return line;  return -1 }
+
+    // What the loose `place`, `friend` or `ada.friend`, holds: where it stands
+    // itself for a name, and a copy of it for a field.
+    function binder {
+        let place: Int
+        word(of: place) != .dot -> {
+            !isPlaced(name: place) -> return refuse(at: place, what: "'\(text(of: place))', which is not in this function")
+            return placed.read(at: meaning(of: place))
+        }
+        let owner: value(of: held(holder: place, fact: .of))
+        let makes: take(count: 1)
+        member(of: owner, name: held(holder: place, fact: .name), makes: makes)
+        return makes
+    }
+
+    // Goes past the steps after it where what the loose binding at `from` is
+    // bound to is not the case `case_`; where it is, `there` says where the
+    // state is.
+    function boundAs {
+        let case_: Int
+        let from: Int
+        let there: Int
+        let thing: Int
+        let is_: take(count: 1)
+        step(does: Does.isThat, a: from, b: case_, makes: is_, thing: thing)
+        let past: step(does: Does.unless, a: is_, thing: thing)
+        step(does: Does.part, a: from, b: 0, makes: there, thing: thing, to: case_)
+        return past
+    }
+
+    // ---- a read
+
+    // Puts at `into` what the loose binding at `from` is bound to.
+    function unbound {
+        let from: Int
+        let line: Int
+        let into: Int
+        let thing: Int
+        let makes: space(into: into)
+        let within_: kindWithin(place: from)
+        let mark: top
+        let there: take(count: 1)
+        !graph.saysOptional(line: line) -> {
+            step(does: Does.part, a: from, b: 0, makes: there, thing: thing, to: boundValue)
+            step(does: Does.follows, a: there, makes: makes, thing: thing)
+            frees(from: mark)
+            return makes
+        }
+        let is_: kindOptional(kind: within_)
+        let first: boundAs(case_: boundValue, from: from, there: there, thing: thing)
+        let what: take(count: 1)
+        step(does: Does.follows, a: there, makes: what, thing: thing)
+        step(does: Does.builds, a: what, b: 1, makes: makes, thing: present, kind: is_)
+        state ends: [step(does: Does.goes, thing: thing)]
+        land(from: first)
+        let other: take(count: 1)
+        let second: boundAs(case_: boundOptional, from: from, there: other, thing: thing)
+        step(does: Does.follows, a: other, makes: makes, thing: thing, kind: is_)
+        ends.append(step(does: Does.goes, thing: thing))
+        land(from: second)
+        step(does: Does.copies, a: constant(held: Held.choice(case_: absent, payload: Array<Held>())), makes: makes, thing: thing, kind: is_)
+        for end in ends { land(from: end) }
+        frees(from: mark)
+        return makes
+    }
+
+    // ---- what it is bound to
+
+    // Nothing, for the loose `line` that no `$` is given.
+    function unbinds {
+        let line: Int
+        let into: Int
+        let kind: Int
+        let thing: Int
+        bound < 0 -> { refuse(at: thing, what: "a binding to nothing, whose enum the sources do not declare");  return }
+        step(does: Does.copies, a: constant(held: Held.choice(case_: boundNothing, payload: Array<Held>())), makes: into, thing: thing, kind: kind)
+    }
+
+    // Puts at `into` what the loose `line` is bound to by `$place`.
+    function binds {
+        let place: Int
+        let line: Int
+        let into: Int
+        let thing: Int
+        bound < 0 -> { refuse(at: thing, what: "a binding to nothing, whose enum the sources do not declare");  return }
+        looseLine(place: place) >= 0 -> { bring(from: binder(place: place), into: into, thing: thing);  return }
+        let mark: top
+        let there: take(count: 1)
+        refers(place: place, into: there)
+        let is_: kindOf(place: there)
+        let maybe: { is_ >= 0 & graph.saysOptional(line: line) -> kinds.read(at: is_).of = optional;  false }
+        let to: { maybe -> kinds.read(at: is_).given.read(at: 0);  is_ }
+        step(does: Does.builds, a: there, b: 1, makes: into, thing: { maybe -> boundOptional;  boundValue }, kind: kindMade(of: bound, size: -1, given: [to]))
+        frees(from: mark)
+    }
+
+    // `ada.friend: $cleo`, and `friend: $other` in a function of a Person.
+    function turns {
+        let place: Int
+        let to: Int
+        let line: looseLine(place: place)
+        line < 0 -> { refuse(at: place, what: "turning this to another state");  return }
+        !isPlace(thing: to) | !isRooted(place: to) -> { refuse(at: to, what: "a binding to this");  return }
+        let made: take(count: 1)
+        binds(place: to, line: line, into: made, thing: to)
+        rebinds(place: place, from: made)
+    }
+
+    // Puts what is at `from`, what a binding is bound to, into the binding.
+    function rebinds {
+        let place: Int
+        let from: Int
+        word(of: place) != .dot -> { step(does: Does.copies, a: from, makes: placed.read(at: meaning(of: place)), thing: place);  return }
+        let left: held(holder: place, fact: .of)
+        !isStated(place: left) -> { refuse(at: place, what: "turning a binding of a value that is not in this function");  return }
+        let owner: lifted(place: left, into: take(count: dots(place: left)))
+        field(does: Does.changes, of: owner, b: from, makes: -1, name: held(holder: place, fact: .name))
+        putBack(place: left, from: owner)
+    }
+
+    function isStated { let place: Int;  return isPlace(thing: place) & isRooted(place: place) }
+
+    // ---- a write
+
+    // Writes what is at `from` through the loose binding at `place`.
+    function writesBound {
+        let place: Int
+        let line: Int
+        let from: Int
+        let mark: top
+        let holds: binder(place: place)
+        let there: take(count: 1)
+        !graph.saysOptional(line: line) -> {
+            step(does: Does.part, a: holds, b: 0, makes: there, thing: place, to: boundValue)
+            step(does: Does.stores, a: there, b: from, thing: place)
+            frees(from: mark)
+            return
+        }
+        let within_: kindWithin(place: holds)
+        through: true
+        let first: boundAs(case_: boundOptional, from: holds, there: there, thing: place)
+        let given: take(count: 1)
+        step(does: Does.copies, a: from, makes: given, thing: place, kind: kindOptional(kind: within_))
+        step(does: Does.stores, a: there, b: given, thing: place)
+        state ends: [step(does: Does.goes, thing: place)]
+        land(from: first)
+        // A constant here is `.absent`: a value is made one that is there.
+        from >= 0 -> {
+            let is_: take(count: 1)
+            step(does: Does.isThat, a: from, b: present, makes: is_, thing: place)
+            let absent_: step(does: Does.unless, a: is_, thing: place)
+            let what: take(count: 1)
+            step(does: Does.part, a: from, b: 0, makes: what, thing: place, kind: within_, to: present)
+            let other: take(count: 1)
+            let second: boundAs(case_: boundValue, from: holds, there: other, thing: place)
+            step(does: Does.stores, a: other, b: what, thing: place)
+            ends.append(step(does: Does.goes, thing: place))
+            land(from: second)
+            step(does: Does.stops, a: constant(held: Held.text("'\(text(of: { word(of: place) = .dot -> held(holder: place, fact: .name);  place }))' is bound to nothing, so there is no place to write to")), thing: place)
+            land(from: absent_)
+        }
+        through: false
+        // It lets go.
+        let nothing_: take(count: 1)
+        unbinds(line: line, into: nothing_, kind: kindMade(of: bound, size: -1, given: [within_]), thing: place)
+        word(of: place) != .dot | isStated(place: { word(of: place) = .dot -> held(holder: place, fact: .of);  -1 }) -> rebinds(place: place, from: nothing_)
+        for end in ends { land(from: end) }
+        frees(from: mark)
+    }
+}

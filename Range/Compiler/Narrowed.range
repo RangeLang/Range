@@ -137,7 +137,7 @@ extension Graph {
 
     // A state, a derived value, which is worked out from states each time it
     // is read, or what is not known.
-    function mayChange { let line: Int;  return line < 0 | word(of: line) = .state | word(of: line) = .derived }
+    function mayChange { let line: Int;  return line < 0 | word(of: line) = .state | word(of: line) = .derived | isLoose(line: line) }
 
     // Whether `test`, where it holds, or where it does not, says that the
     // optional at `path` is there.

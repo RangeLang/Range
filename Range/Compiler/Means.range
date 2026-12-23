@@ -139,6 +139,7 @@ extension Graph {
         meant: Array<Int>()
         computed: Array<Int>()
         computedKnown: false
+        loose: Array<Bool>()
         names: Array<Int>()
         calls: Array<Int>()
         wished: Array<Int>()
@@ -156,7 +157,17 @@ extension Graph {
     }
 
     // The same, and keeps what is asked from now on.
-    function rests { changes();  still: true }
+    function rests {
+        changes()
+        still: true
+        // A loose binding is not narrowed, so what was found on the way to
+        // finding those is asked again.
+        let found: findLoose()
+        found.count = 0 -> return
+        changes()
+        still: true
+        loose: found
+    }
 
     // ---- names by what holds them
 

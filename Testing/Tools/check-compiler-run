@@ -1365,8 +1365,6 @@ done <<'REACH'
 14:59|p.take { n in p.bump() }
 14:58|s.p.take { n in s.p.a }
 REACH
-# A value that holds the binding reaches that place too, which only the run tells.
-stops 70 "71: not run yet: a state that a call is changing" 'construct Stepper { binding quantity: Int;  function bump { quantity: quantity + 1;  return quantity } };  construct Bag { state count: 3;  function grow { let by: Stepper;  count: count + 10;  by.bump();  return count } };  @main { state a: Bag();  let s: Stepper(quantity: $a.count);  return a.grow(by: s) }'
 # What macros give without being run is lines of what they are applied to: the
 # block's own, those of `extension #Construct.name`, a @main, and what applies
 # another macro. The same words mean each target's lines.

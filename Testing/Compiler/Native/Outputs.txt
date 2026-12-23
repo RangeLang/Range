@@ -7,6 +7,18 @@ asked-again|1 10 4
 asked-again|1 5 4
 below-zero=134
 below-zero!below-zero.range:1:69: byte index is outside the bytes
+bindings-turned=42
+bindings-turned|Ada 4 Ben 7
+bindings-turned|Ada 5 Ben 8 5
+bindings-turned|Ada 6 Ben 10 6
+bindings-turned|Ada -1 Ben -1 6
+bindings-turned|Ben 3
+bindings-turned|Ada -1 Ben -1
+bindings-turned|Ben!? -1 Ben!? -1 Ada
+bindings-turned|Ben!? 9 Ben!? 9
+bindings-turned|Ben!? -1 Ben!? -1
+bindings-turned|Ada! 2
+bindings-turned|41 41
 bitwise-negative=134
 bitwise-negative!bitwise-negative.range:1:72: 'shiftedLeft' by a negative count
 bitwise-negative-known=134
@@ -110,6 +122,54 @@ float-tree-root=134
 float-tree-root!float-tree-root.range:3:41: result of '-' is not a number in Float<bits: 64>
 float-zero-zero=134
 float-zero-zero!float-zero-zero.range:1:58: division by zero in '/'
+friends=42
+friends|Ben
+friends|Benjamin
+friends|Cleo
+friends|none
+friends|Cleo
+friends|Ada likes Ben Benjamin Benedict the long one
+friends|Ben Benjamin Benedict the long one likes nobody
+friends|Ben Benjamin Benedict the long one likes Ada
+friends|Ada
+friends|Ada! 1
+friends|Ben Benjamin Benedict the long one! 1
+friends|Ben Benjamin Benedict the long one! likes Ada!
+friends|Ben Benjamin Benedict the long one!
+friends|Ben Benjamin Benedict the long one!! 2
+friends|Ben Benjamin Benedict the long one!! likes nobody
+friends|Zoe
+friends|Ada! likes Zoe
+friends|Ada! likes nobody
+friends|Ada! likes Zoe
+friends|Ada! likes nobody
+friends|Ada! likes Zoe
+friends|Ada! likes Zoe
+friends|Ada! likes nobody
+friends-further=42
+friends-further|Cleo Ben 5
+friends-further|Cleo
+friends-further|Ben 3
+friends-further|Cleo Hall 5
+friends-further|Ben: hi Hall
+friends-further|Ben: hi Ben
+friends-further|Hall Hall
+friends-further|true false 9
+friends-further|false 9
+friends-further|true 4
+friends-further|Ben Hall
+friends-further|Cleo Ben
+friends-further|Lia nobody
+friends-further|Mia Ben
+friends-further|Cleo Ben
+friends-further|Cleo
+friends-further|nobody Cleo
+friends-further|nobody Cleo
+friends-further|Kay Ben Kay
+friends-further|nobody gone
+friends-further|Back
+friends-further|New
+friends-further|Benny Benny
 gpu-fragment-buffer=0
 gpu-fragment-buffer|#include <metal_stdlib>
 gpu-fragment-buffer|using namespace metal;

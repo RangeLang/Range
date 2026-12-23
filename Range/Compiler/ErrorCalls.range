@@ -565,10 +565,25 @@ extension Errors {
     function dollarAlone {
         let dollar: Int
         let around: holder(of: dollar)
+        graph.isTurn(at: around) -> { turned(dollar: dollar, place: held(holder: around, fact: .place));  return }
         let item: { word(of: around) = .colon & fact(of: around) = .with -> around;  dollar }
         let call: holder(of: item)
         fact(of: item) = .with & (held(holder: call, fact: .of) >= 0 | word(of: call) = .at) -> return
         passedElsewhere(dollar: dollar)
+    }
+
+    // `ada.friend: $cleo` turns the binding a value holds to another state.
+    function turned {
+        let dollar: Int
+        let place: Int
+        let line: named(thing: { word(of: place) = .dot -> held(holder: place, fact: .name);  place })
+        line < 0 -> return
+        word(of: line) != .binding -> { passedElsewhere(dollar: dollar);  return }
+        !graph.isMember(line: line) -> {
+            say(at: dollar, message: "'\(name(of: line))' is bound by the call; a binding that a value holds is turned to another state, as in ada.friend: \(dollarText(dollar: dollar))")
+            return
+        }
+        statePassed(dollar: dollar)
     }
 
     // What `$cart.count` names is a state, and every step to it is.
@@ -740,7 +755,8 @@ extension Errors {
     // optional, which starts as nothing.
     function isRequired {
         let line: Int
-        word(of: line) = .binding -> return true
+        // A `binding friend: Person?` that is given none is bound to nothing.
+        word(of: line) = .binding -> return !graph.saysOptional(line: line) | word(of: holder(of: line)) = .function
         // What a macro is asked for, `@environment spacing: Spacing`, it gives.
         word(of: line) = .colon -> return false
         let value: held(holder: line, fact: .value)

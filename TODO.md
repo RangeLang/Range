@@ -47,27 +47,29 @@ before that date is in git history.
   which macros are written says nothing, except for two that stand before one
   state: the nearest works first, so `@cyclic(period: 360) @doubled` is cyclic
   of doubled.
-- A person has a friend by a normal `binding` (George, 2026-12-23), no type of
-  its own for it. Not built:
+- A friend by a normal `binding friend: Person?` (George, 2026-12-23) works for
+  a plain `state`: given, turned with `ada.friend: $cleo`, let go with
+  `.absent` (Compiler/Loose.range). It is the place, as every binding is:
+  `ben: Person(name: "Zoe")` gives Ada another friend. Open:
+  - People in a list. A list moves them, so `$people[1]` is not written yet; it
+    needs a mark that moves along, as each construct had an identity in Neat
+    (Construct.Identity.md at 5979ef76), and one that is gone reads as absent.
+  - `=` of a value with a binding is refused, and a text cannot hold a
+    person: neither may go round for ever between two who are each other's
+    friend.
+  - `ada.friend.name: "Benny"` is not written. A test gives a copy, which is
+    put back whole:
 
-      construct Person { state name: String;  binding friend: Person? }
+        ada.friend = .present(let one) -> {
+            state copy: one
+            copy.name: "Benny"
+            ada.friend: .present(copy)
+        }
 
-      state ben: Person(name: "Ben")
-      state ada: Person(name: "Ada", friend: $ben)
-      ada.friend: $cleo          // another friend
-      ada.friend: .absent        // none; Cleo is still there
-
-  Today a binding is given once, when the value is made, and a `Person?` is
-  not given `$ben` of a Person. Proposed by Claude: one that is not given is
-  absent; `$` on the right turns it to another; `.absent` lets go of a value
-  that cannot be absent itself, and is written to one that can, as today. Of a
-  plain `state` it is the place, as every binding was: `ben: Person(name:
-  "Zoe")` gives Ada another friend. Of a list it is the person, for a list
-  moves them; that needs a mark that moves along, as each construct had an
-  identity in Neat (Construct.Identity.md at 5979ef76), and one that is gone
-  reads as absent. A copy of Ben is somebody else, with the same friend. `=`
-  and printing must not go round for ever between two who are each other's
-  friend. A list of friends is left for later.
+    Proposed by Claude: `.present(binding one) -> one.name: "Benny"`.
+  - A binding a function is given, `binding who: Person?`, is not turned, nor
+    let go: `who: .absent` is refused where `who` was given a Person.
+  - A list of friends.
 - What an enum says of a case: `way.name` and `way.value`, for
   `enum Way { case west = "w", … }`, in place of the `value()` that the compiler makes.
   Proposed by Claude. The list of the cases is decided, below.

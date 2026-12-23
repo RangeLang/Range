@@ -384,6 +384,11 @@ run leaving-known 5 "" "$(case_file leaving-known '@main { let found: Int?.prese
 run bindings 42 "" Testing/Compiler/Native/Bindings.range
 printf '%s\n' "4" "count 2 start 0 double 4 read 2" "count 10" "count 12" "count 13" "tiny -30" "tiny -80" \
     "names 2" "names 0" "own 2 sum 10" | cmp -s - "$work_root/stdout" || fail "bindings printed: $(cat "$work_root/stdout")"
+# A binding that may be bound to nothing, is turned to another state with $, and
+# let go with .absent; two who are each other's friend, and one who is her own.
+run friends 42 "" Testing/Compiler/Native/Friends.range
+run friends-further 42 "" Testing/Compiler/Native/FriendsFurther.range
+run bindings-turned 42 "" Testing/Compiler/Native/BindingsTurned.range
 # A function's binding parameter is the state passed with $, read and written in place.
 run binding-parameters 42 "" Testing/Compiler/Native/BindingParameters.range
 printf '%s\n' "amount 4" "amount 6 read 12 scaled 18" "count 1 names 2" "count 0 names 0 kept 2" "point 11 0" "tiny -30" \
@@ -3141,7 +3146,7 @@ reject parameter-dollar-let "\$ binds to a state; 'amount' is a let" \
 reject parameter-type "argument 'value' of 'bump' requires Int<bits: 64, signed: true>; found String" \
     "$bump
 @main { state name: \"a\"; bump(value: \$name); return 0 }"
-reject parameter-not-promoted "argument 'value' of 'clear' requires Optional<Wrapped: Int<bits: 64, signed: true>>; found Int<bits: 64, signed: true>" \
+reject parameter-not-promoted "'value' may be bound to a state that cannot be absent" \
     'function clear { binding value: Int?;  value: Int?.absent }
 @main { state amount: 3; clear(value: $amount); return 0 }'
 reject parameter-generic-value "'b' is a binding; pass a state with \$, as in \$b" \

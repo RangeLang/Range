@@ -784,7 +784,7 @@ extension Graph {
         word = .colon -> {
             fact = .fills | fact = .takes -> return
             touch(in_: held(holder: in_, fact: .value), type: type, into: $into)
-            fact = .line | fact = .outcome -> { gives.read(at: in_) < 0 -> touchPlace(at: held(holder: in_, fact: .place), type: type, writes: true, into: $into) }
+            fact = .line | fact = .outcome -> { gives.read(at: in_) < 0 -> touchPlace(at: held(holder: in_, fact: .place), type: type, writes: true, turns: isTurn(at: in_), into: $into) }
             return
         }
         word.holdsValue() & gives.read(at: in_) >= 0 -> {
@@ -970,6 +970,8 @@ extension Graph {
         let at: Int
         let type: Int
         let writes: Bool
+        // Whether it is a binding that is turned to another state.
+        let turns: false
         binding into: Array<Touch>
         let place: spot(at: at, type: type)
         place.root = -2 -> {
@@ -980,7 +982,9 @@ extension Graph {
                 add(touch: Touch(root: -1, path: Array<Int>(), writes: false, whole: false, maybe: true, at: at), to: $into)
             return
         }
-        add(touch: Touch(root: place.root, path: place.path, writes: writes & !place.through & place.derived_ < 0,
+        // What holds such a binding is changed then, as where one is let go.
+        let itself: place.through & (turns | writes & { writes -> isLoose(line: boundLine(place: at));  false })
+        add(touch: Touch(root: place.root, path: place.path, writes: writes & (itself | !place.through & place.derived_ < 0),
                          whole: place.known, maybe: false, at: at, beyond: writes & place.through), to: $into)
         place.derived_ >= 0 -> {
             let within_: { place.within >= 0 -> place.within;  type }

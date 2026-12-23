@@ -1,0 +1,71 @@
+// A person's friend is a binding: to nobody, to another person, or to oneself.
+construct Person {
+    state name: String
+    state seen: 0
+    binding friend: Person?
+
+    function meet { binding other: Person;  friend: $other }
+    function part { friend: .absent }
+    function tell { friend = .present(let one) -> return "\(name) likes \(one.name)";  return "\(name) likes nobody" }
+    function second {
+        friend = .present(let one) -> { one.friend = .present(let two) -> return two.name }
+        return "nobody"
+    }
+    // Reads itself by its friend, while it is changed.
+    function grow {
+        name: name + "!"
+        seen: seen + 1
+        friend = .present(let one) -> { one.friend = .present(let me) -> return "\(me.name) \(me.seen)" }
+        return "-"
+    }
+    function rename { let to: String;  friend: .present(Person(name: to)) }
+}
+
+// What is written of friends in TODO.md, as it was asked for.
+function likes {
+    state ben: Person(name: "Ben")
+    state cleo: Person(name: "Cleo")
+    state ada: Person(name: "Ada", friend: $ben)
+    ada.friend = .present(let friend) -> print(friend.name)
+    ben.name: "Benjamin"
+    ada.friend = .present(let friend) -> print(friend.name)
+    ada.friend: $cleo
+    ada.friend = .present(let friend) -> print(friend.name)
+    ada.friend: .absent
+    ada.friend = .absent -> print("none")
+    print(cleo.name)
+}
+
+@main {
+    likes()
+    state ben: Person(name: "Ben Benjamin Benedict the long one")
+    state ada: Person(name: "Ada", friend: $ben)
+    print(ada.tell())
+    print(ben.tell())
+    ben.meet(other: $ada)
+    print(ben.tell())
+    print(ada.second())
+    print(ada.grow())
+    print(ben.grow())
+    print(ben.tell())
+    ben.friend: $ben
+    print(ben.second())
+    print(ben.grow())
+    ben.part()
+    print(ben.tell())
+    ada.rename(to: "Zoe")
+    print(ben.name)
+    print(ada.tell())
+    ada.part()
+    print(ada.tell())
+    for n in 0..<3 {
+        n % 2 = 0 -> ada.friend: $ben
+        n % 2 = 1 -> ada.friend: .absent
+        print(ada.tell())
+    }
+    let copy: ada
+    ada.friend: .absent
+    print(copy.tell())
+    print(ada.tell())
+    return 42
+}

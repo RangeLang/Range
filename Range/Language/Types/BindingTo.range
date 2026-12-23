@@ -1,0 +1,17 @@
+// What a binding that may let go is bound to: nothing, a state that is a
+// Wrapped, or one that is a Wrapped?.
+//
+//     construct Person { state name: String;  binding friend: Person? }
+//
+//     state ada: Person(name: "Ada", friend: $ben)      value, where ben stands
+//     state cleo: Person(name: "Cleo")                  nothing
+//     state dan: Person(name: "Dan", friend: $maybe)    optional, for a Person?
+//
+// It holds where that state stands, and not what is in it. A program never
+// writes one.
+@bound
+enum BindingTo<Wrapped> {
+    case nothing
+    case value: Wrapped
+    case optional: Wrapped?
+}

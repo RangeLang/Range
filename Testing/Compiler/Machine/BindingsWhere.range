@@ -1,0 +1,38 @@
+// What else a loose binding stands in: a @fruit, a field behind another binding,
+// a value a function gives; and what a call changes, read through one meanwhile.
+@fruit construct Apple { binding owner: Person?;  function said { owner = .present(let o) -> return o.name;  return "nobody" } }
+@fruit construct Pear { binding owner: Person?;  function said { owner = .present(let o) -> return "pear of \(o.name)";  return "wild" } }
+macro fruit: Construct { #graph { function twice { return said() + said() } } }
+construct Person { state name: String;  binding friend: Person? }
+construct Deep { state inner: Holder;  binding top: Holder }
+construct Holder { state who: Person;  binding also: Person? }
+extension Person {
+    function rename { let _ to: String;  name: to }
+    function turnAll { binding one: Person;  binding two: Person;  friend: $one;  two.friend = .present(let x) & x.name != "" -> friend: $two }
+}
+function show { let _ f: @fruit;  return f.twice() }
+function hand { binding of: Holder;  return Deep(inner: Holder(who: of.who), top: $of) }
+@main {
+    state ada: Person(name: "Ada");  state ben: Person(name: "Ben")
+    print("\(show(Apple(owner: $ada))) \(show(Pear())) \(Pear(owner: $ben).twice())")
+    state h: Holder(who: ada)
+    h.also: $h.who
+    h.who.rename("Hal")
+    h.who.friend: $ada
+    state d: hand(of: $h)
+    d.top.also: $ben
+    d.inner.also: $h.also
+    d.inner.who.friend: $d.inner.who
+    d.top.who.rename("Top")
+    d.inner.who.rename("In")
+    h.also = .present(let a) -> print("\(a.name) \(h.who.name)")
+    d.inner.also = .present(let a) -> print(a.name)
+    d.inner.who.friend = .present(let a) -> print(a.name)
+    ada.turnAll(one: $h.who, two: $ben);  ada.friend = .present(let z) -> print(z.name)
+    pots()
+}
+construct Leaf { state n: 1;  state text: "t";  function bump { let by: Tie;  n: n + 1;  by.at.n: by.at.n + 10;  text: text + "\(n)" } }
+construct Tie { binding at: Leaf }
+construct Pot { state other: 7;  state leaf: Leaf() }
+construct Shelf { binding pot: Pot }
+function pots { state pot: Pot();  state shelf: Shelf(pot: $pot);  shelf.pot.leaf.bump(by: Tie(at: $shelf.pot.leaf));  print("\(pot.other) \(pot.leaf.n) \(pot.leaf.text)") }

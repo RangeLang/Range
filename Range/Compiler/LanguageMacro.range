@@ -13,9 +13,9 @@ enum LanguageMacro {
     case buffer: "buffer", position: "position", flat: "flat", metal: "metal"
     // Written in Range. What applies one is what a number, a condition, a text
     // or a project is to the compiler.
-    case boolean: "boolean", integer: "integer", float: "float", character: "character", string: "string", project: "project"
+    case boolean: "boolean", integer: "integer", float: "float", character: "character", string: "string", project: "project", bound: "bound"
 
     function isWritten {
-        return LanguageMacro = .boolean | LanguageMacro = .integer | LanguageMacro = .float | LanguageMacro = .character | LanguageMacro = .string | LanguageMacro = .project
+        return LanguageMacro = .boolean | LanguageMacro = .integer | LanguageMacro = .float | LanguageMacro = .character | LanguageMacro = .string | LanguageMacro = .project | LanguageMacro = .bound
     }
 }

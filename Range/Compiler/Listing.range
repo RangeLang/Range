@@ -18,6 +18,9 @@ extension Plan {
         held = .made(let declaration, let all) -> return "\(nameOf(declaration: declaration))(\(writtenAll(all: all, of: declaration)))"
         held = .choice(let case_, let all) -> {
             graph.words.read(at: graph.gives.read(at: case_)) = case_ -> return nameOf(declaration: case_)
+            // What a loose binding is bound to (Loose.range).
+            case_ = boundNothing -> return "nothing"
+            case_ = boundValue | case_ = boundOptional -> return writtenAll(all: all, of: -1)
             all.count = 0 -> return ".\(nameOf(declaration: case_))"
             return ".\(nameOf(declaration: case_))(\(writtenAll(all: all, of: -1)))"
         }

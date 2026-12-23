@@ -374,10 +374,10 @@ extension Errors {
         held(holder: value, fact: .takes) >= 0 | word(of: value) = .arrow -> return true
         word(of: value) != .dollar & isIn(wanted: wanted, value: value) -> return true
         let inner: graph.unwrapped(reach: wanted)
-        // A state that is an Int is no state of an Int?.
+        // `$ben` of a Person is bound to where a Person? is, and `$maybe` as it is.
         word(of: value) = .dollar & inner >= 0 -> {
             is_ < 0 -> return true
-            return graph.unwrapped(reach: is_) >= 0
+            graph.unwrapped(reach: is_) >= 0 -> return true
         }
         return inner >= 0 & isIn(wanted: inner, value: value)
     }

@@ -226,7 +226,9 @@ construct Settler {
             }
             for own in held {
                 state field: kind(of: own)
-                !enum_ & !face -> { plan.graph.ledBy(thing: plan.shape(of: it.of).lines.read(at: fields.count), word: .binding) -> field: address(to: field) }
+                !enum_ & !face -> { isAddressed(line: plan.shape(of: it.of).lines.read(at: fields.count)) -> field: address(to: field) }
+                // What a loose binding holds says where its state is.
+                it.of = plan.bound & field >= 0 -> field: address(to: field)
                 field >= 0 & fields.count = many -> field: slots(of: field)
                 !enum_ & !face -> field: whatFills(kind: of, line: plan.shape(of: it.of).lines.read(at: fields.count), own: field)
                 field < 0 -> refuse(at: it.of, what: "the field '\(plan.nameOf(declaration: plan.shape(of: it.of).lines.read(at: fields.count)))', whose type is not found")
@@ -264,6 +266,18 @@ construct Settler {
         open.append(false)
         return kinds.count - 1
     }
+
+    function isLooseField {
+        let at: Int
+        let of: Laid
+        of.fields = 0 | at < 0 -> return false
+        plan.shape(of: of.of).whole -> return false
+        return plan.graph.isLoose(line: plan.shape(of: of.of).lines.read(at: at))
+    }
+
+    // Whether `line` is a binding that is one word, where its state is. A loose
+    // one is a value of its own kind (Loose.range).
+    function isAddressed { let line: Int;  return plan.graph.ledBy(thing: line, word: .binding) & !plan.graph.isLoose(line: line) }
 
     function kindPlainOf { let known: Int;  return kind(of: kinds.read(at: known).is) }
 
@@ -525,16 +539,19 @@ construct Settler {
     }
 
     // Whether a binding in a value of the kind `from` may be of something in
-    // one of `kind`: a `binding on: Bool` is of no number.
+    // one of `kind`: a `binding on: Bool` is of no number. With `around`,
+    // whether it may be of what one of `kind` is in, or is itself.
     function mayReach {
         let from: Int
         let kind: Int
+        let around: false
         state passed: Array<Int>()
-        return mayReach(from: from, kind: kind, passed: $passed)
+        return mayReach(from: from, kind: kind, around: around, passed: $passed)
     }
     function mayReach {
         let from: Int
         let kind: Int
+        let around: Bool
         binding passed: Array<Int>
         !hasBinding(kind: from) -> return false
         // What a closure reaches, it does not say.
@@ -544,10 +561,11 @@ construct Settler {
         let whole: kinds.read(at: from)
         whole.of = addressed -> {
             state inside: Array<Int>()
-            return isWithin(kind: whole.fields.read(at: 0), of: kind, passed: $inside) | mayReach(from: whole.fields.read(at: 0), kind: kind, passed: $passed)
+            let to: whole.fields.read(at: 0)
+            return isWithin(kind: { around -> kind;  to }, of: { around -> to;  kind }, passed: $inside) | mayReach(from: whole.fields.read(at: 0), kind: kind, around: around, passed: $passed)
         }
-        for one in whole.fields { mayReach(from: one, kind: kind, passed: $passed) -> return true }
-        whole.fields.count = 0 -> { for one in whole.parts { mayReach(from: one.element, kind: kind, passed: $passed) -> return true } }
+        for one in whole.fields { mayReach(from: one, kind: kind, around: around, passed: $passed) -> return true }
+        whole.fields.count = 0 -> { for one in whole.parts { mayReach(from: one.element, kind: kind, around: around, passed: $passed) -> return true } }
         return false
     }
     function isWithin {
@@ -638,7 +656,7 @@ construct Settler {
         state takesClosure: false
         for line in layout.given {
             // One it keeps for a derived is lent, too (Kept.range).
-            binds.append(plan.graph.ledBy(thing: line, word: .binding) | plan.graph.ledBy(thing: line, word: .derived))
+            binds.append(isAddressed(line: line) | plan.graph.ledBy(thing: line, word: .derived))
             byWord.append(known_ & { known_ -> knew.read(at: byWord.count);  false })
             line >= 0 -> {
                 let type: plan.held(holder: line, fact: .value)
@@ -682,7 +700,7 @@ construct Settler {
             many >= 0 -> { places.read(at: lines_ + many) >= 0 -> places.write(at: lines_ + many, value: slots(of: places.read(at: lines_ + many))) }
             layout.fields > 0 -> { for at in 0..<layout.fields {
                 let line: plan.shape(of: layout.of).lines.read(at: at)
-                !plan.shape(of: layout.of).whole & plan.graph.ledBy(thing: line, word: .binding) -> places.write(at: lines_ + at, value: address(to: places.read(at: lines_ + at)))
+                !plan.shape(of: layout.of).whole & isAddressed(line: line) -> places.write(at: lines_ + at, value: address(to: places.read(at: lines_ + at)))
             } }
             let was: all.read(at: which)
             for at in 0..<lines_ { isClosure(kind: places.read(at: at)) -> {
@@ -699,8 +717,11 @@ construct Settler {
             for at in 0..<layout.fields { was.fieldByWord.read(at: at) -> cell(place: lines_ + at, always: true) }
             // One that writes its fields and is given a `Dial(value: $p.n)`
             // may be given where one of them stands.
-            layout.writes -> { for at in 0..<lines_ { hasBinding(kind: places.read(at: at)) -> { for field in 0..<layout.fields {
-                !isAt(place: lines_ + field) & mayReach(from: places.read(at: at), kind: places.read(at: lines_ + field)) -> cell(place: lines_ + field, always: true)
+            // So may one that is given a value bound to all of it, and one with
+            // a loose binding: Ada's friend may be Ada.
+            let itself: { layout.on >= 0 -> kind(of: layout.on);  layout.of >= 0 & layout.fields > 0 -> kind(of: plan.kindPlain(of: layout.of));  -1 }
+            layout.writes -> { for at in 0..<lines_ + layout.fields { (at < lines_ | isLooseField(at: at - lines_, of: layout)) & hasBinding(kind: places.read(at: at)) -> { for field in 0..<layout.fields {
+                !isAt(place: lines_ + field) & (mayReach(from: places.read(at: at), kind: places.read(at: lines_ + field)) | mayReach(from: places.read(at: at), kind: itself, around: true)) -> cell(place: lines_ + field, always: true)
             } } } }
             let knows: all.read(at: which)
             copiesKept(first: layout.first, end: end(of: laid), count: lines_, binds: binds)
@@ -888,7 +909,15 @@ construct Settler {
         does = .likes -> { add(does: Does.fits, a: a, b: kinds.read(at: of(place: b)).size, makes: makes, thing: thing);  return }
         does = .part -> {
             step.to < 0 -> { refuse(at: thing, what: "a part of a value whose type is not found");  return }
-            member(of: a, field: firstHeld(case_: step.to) + step.b, makes: makes, thing: thing)
+            let field: firstHeld(case_: step.to) + step.b
+            let kind_: fieldOf(kind: of(place: a), field: field)
+            isAddress(kind: kind_) -> {
+                let word: new(kind: kind_)
+                add(does: Does.member, a: a, makes: word, thing: thing, to: field)
+                binds(place: makes, to: Lent(of: word, path: Array<Int>()))
+                return
+            }
+            member(of: a, field: field, makes: makes, thing: thing)
             return
         }
         // `held: Bar(width: 7)` where a @shape is held: a Bar, and then that.
@@ -919,6 +948,9 @@ construct Settler {
         does = .builds -> {
             let is_: { of(place: makes) >= 0 -> kinds.read(at: of(place: makes)).fields;  Array<Int>() }
             let first: firstHeld(case_: thing)
+            is_.count >= first + step.b -> { for at in 0..<step.b {
+                isAddress(kind: is_.read(at: first + at)) & boundOf(place: a + at) >= 0 -> finds(bound: bounds.read(at: boundOf(place: a + at)), into: a + at, thing: thing)
+            } }
             add(does: does, a: { is_.count >= first + step.b -> asAsked(from: a, asks: is_, first: first, count: step.b, thing: thing);  a }, b: step.b, makes: makes, thing: thing, to: thing)
             return
         }
@@ -2131,12 +2163,15 @@ construct Settler {
             let field: { count > 0 -> fieldOf(kind: places.read(at: at), field: bound.path.read(at: 0));  -1 }
             isAddress(kind: field) -> {
                 // The word a construct holds is where that is.
-                places.write(at: into, value: field)
-                add(does: Does.member, a: at, makes: into, thing: thing, to: bound.path.read(at: 0))
-                return
+                let word: { count = 1 -> into;  new(kind: field) }
+                places.write(at: word, value: field)
+                add(does: Does.member, a: at, makes: word, thing: thing, to: bound.path.read(at: 0))
+                count = 1 -> return
+                at: word
+                step: 1
             }
             let to: places.read(at: at)
-            at: cell(place: at)
+            !isAddress(kind: field) -> at: cell(place: at)
             count = 0 -> { places.write(at: into, value: address(to: to));  add(does: Does.refers, a: at, makes: into, thing: thing);  return }
         }
         count = 0 -> { places.write(at: into, value: places.read(at: at));  add(does: Does.copies, a: at, makes: into, thing: thing);  return }

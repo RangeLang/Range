@@ -1,0 +1,87 @@
+// Bindings that are turned and let go in functions, in what a value holds, in
+// a list, a case and a closure, and of an optional.
+construct Person { state name: String;  binding friend: Person?
+    derived likes: { friend = .present(let one) -> one.name;  "nobody" }
+    function greet { let to: Person?;  to = .present(let one) -> return "\(name): hi \(one.name)";  return "\(name): hi?" }
+}
+construct House { state owner: Person;  state rooms: 2
+    function move { binding to: Person;  owner.friend: $to;  rooms: rooms + 1 }
+}
+construct Box<T> { binding item: T?;  function has { return item != .absent }
+    function put { let what: T;  item: .present(what) } }
+enum Seat { case empty; case taken: Person }
+
+function pair { binding a: Person;  binding b: Person;  a.friend: $b;  b.friend: $a }
+function longest {
+    binding from: Person
+    state count: 0
+    state at: from.friend
+    count < 5 {
+        at = .absent -> return count
+        let one: { at = .present(let p) -> p;  lone(name: "") }
+        at: one.friend
+        count: count + 1
+    }
+    return count
+}
+function named { let name: String;  binding friend: Person;  return Person(name: name, friend: $friend) }
+function lone { let name: String;  return Person(name: name) }
+function walk { binding who: Person?;  who = .present(let one) -> return one.name;  return "end" }
+
+extension Array { function each { let _ run: (Element) -> Void;  for one in 0..<count { run(read(at: one)) } } }
+
+@main {
+    state ben: Person(name: "Ben")
+    state cleo: lone(name: "Cleo")
+    pair(a: $ben, b: $cleo)
+    print("\(ben.likes) \(cleo.likes) \(longest(from: $ben))")
+    state house: House(owner: named(name: "Hal", friend: $cleo))
+    print(house.owner.likes)
+    house.move(to: $ben)
+    print("\(house.owner.likes) \(house.rooms)")
+    house.owner.friend: $cleo
+    ben.friend: $house.owner
+    house.owner.name: "Hall"
+    print("\(house.owner.likes) \(ben.likes) \(longest(from: $ben))")
+    print(ben.greet(to: ben.friend))
+    print(ben.greet(to: cleo.friend))
+    print("\(walk(who: $ben.friend)) \(ben.likes)")
+    state n: 3
+    state box: Box<Int>(item: $n)
+    state none: Box<Int>()
+    box.put(what: 9)
+    print("\(box.has()) \(none.has()) \(n)")
+    box.item: .absent
+    print("\(box.has()) \(n)")
+    none.item: $n
+    none.put(what: 4)
+    print("\(none.has()) \(n)")
+    state people: [ben, cleo, lone(name: "Lia")]
+    people.append(named(name: "Mia", friend: $ben))
+    for one in people { print("\(one.name) \(one.likes)") }
+    let seat: Seat.taken(cleo)
+    seat = .taken(let who) -> print("\(who.name) \(who.likes)")
+    [1, 2, 3].each { k in k = 2 -> ben.friend: $cleo }
+    print(ben.likes)
+    [1, 2].each { k in cleo.friend: .absent;  print("\(cleo.likes) \(ben.likes)") }
+    state maybe: Person?
+    maybe: Person(name: "Kay", friend: $ben)
+    ben.friend: $maybe
+    maybe = .present(let kay) -> print("\(kay.name) \(kay.likes) \(ben.likes)")
+    ben.friend: .absent
+    print("\(ben.likes) \({ maybe = .absent -> "gone";  "there" })")
+    maybe: lone(name: "Back")
+    print(ben.likes)
+    cleo.friend: $ben.friend
+    maybe: lone(name: "New")
+    print(cleo.likes)
+    // A let may write through its binding, as it may through `binding n: Int`.
+    let fan: Person(name: "Fan", friend: $ben)
+    fan.friend = .present(let one) -> {
+        state copy: one
+        copy.name: "Benny"
+        fan.friend: .present(copy)
+    }
+    print("\(ben.name) \(fan.likes)")
+    return 42
+}
