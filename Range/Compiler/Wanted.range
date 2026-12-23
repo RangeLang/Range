@@ -265,6 +265,8 @@ extension Graph {
     // What a list of `reach` holds.
     function elementOf {
         let reach: Int
+        // `f(spots: [1, 2])`, where what spots is written as says nothing yet.
+        reach < 0 -> return -1
         let one: reach
         let holds: reaches.read(at: one).thing
         let name: held(holder: holds, fact: .takes)
