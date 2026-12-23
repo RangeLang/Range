@@ -81,7 +81,7 @@ extension Plan {
         let into: placed.read(at: meaning(of: place))
         bring(from: from, into: into, thing: place)
         tell(place: into, thing: place)
-        clearsName(line: meaning(of: place), thing: place)
+        clearsName(line: meaning(of: place))
     }
 
     function tell {
@@ -158,7 +158,7 @@ extension Plan {
                     let into: placed.read(at: meaning(of: place))
                     value(of: written, into: into)
                     tell(place: into, thing: place)
-                    clearsName(line: meaning(of: place), thing: place)
+                    clearsName(line: meaning(of: place))
                     return
                 }
             }

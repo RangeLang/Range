@@ -749,8 +749,9 @@ construct Plan {
         laying: at
         fields: fieldsOf(declaration: declaration)
         let each: isFace(kind: standsOn)
-        let use: { word(of: function_) = .function & !each -> graph.use(function_: function_, type: declaration);  Use.nothing }
-        let keeps_: { word(of: function_) = .function & !each -> keepsIn(function_: function_, type: declaration);  false }
+        let runs_: !each & (word(of: function_) = .function | word(of: function_) = .derived)
+        let use: { runs_ -> graph.use(function_: function_, type: declaration);  Use.nothing }
+        let keeps_: { runs_ -> keepsIn(function_: function_, type: declaration);  false }
         state changes: use = .changes | use = .unsaid | keeps_
         top: 0
         most: 0

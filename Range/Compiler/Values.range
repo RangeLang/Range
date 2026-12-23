@@ -528,7 +528,7 @@ extension Plan {
             let between: graph.facts.read(at: line) = .takes
             between -> named(name: line, written: written, into: first + place)
             !between & place < shape(of: declaration).stored -> bring(from: constant(held: Held.nothing), into: first + place, thing: at)
-            place >= shape(of: declaration).stored -> empties(place: first + place, on: kindAsWritten(thing: written), field: place, thing: at)
+            place >= shape(of: declaration).stored -> empties(place: first + place, on: kindAsWritten(thing: written), field: place)
         }
         step(does: Does.makes, a: first, b: lines_.count, makes: take(count: 1), thing: declaration, kind: kindAsWritten(thing: written))
     }
@@ -604,7 +604,7 @@ extension Plan {
             between -> named(name: line, written: call, into: first + place)
             !given & !between -> {
                 place = shape.many -> bring(from: constant(held: Held.slots(count: 0, held: Array<Held>())), into: first + place, thing: at)
-                place >= shape.stored -> empties(place: first + place, on: is_, field: place, thing: at)
+                place >= shape.stored -> empties(place: first + place, on: is_, field: place)
                 place != shape.many & place < shape.stored -> {
                     standsOn: is_
                     laying: -1

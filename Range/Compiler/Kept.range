@@ -285,8 +285,10 @@ extension Plan {
 
     // ---- a read
 
-    // The kind of the place `kind` is kept in.
-    function kindKept { let kind: Int;  return kindMade(of: optional, size: -1, given: [kind]) }
+    // The kind of the place `kind` is kept in: a `T?` of its own, told by its
+    // size of -2 from those that are written, so that a large T may stand
+    // elsewhere there.
+    function kindKept { let kind: Int;  return kindMade(of: optional, size: -2, given: [kind]) }
 
     // The place among the fields of the one that keeps the derived `line`.
     function placeKept { let line: Int;  let of: Int;  return placeOf(line: line, shape: shape(of: of)) }
@@ -378,7 +380,7 @@ extension Plan {
         all -> return
         let place: take(count: 1)
         listed -> title(place: place, name: text(of: held(holder: line, fact: .name)))
-        empties(place: place, kind: kindKept(kind: kindAsWritten(thing: line)), thing: line)
+        empties(place: place, kind: kindKept(kind: kindAsWritten(thing: line)))
         here.append(value: KeptHere(line: line, place: place, roots: roots, of: Kept(line: line, reads: reads, all: all), own: own))
     }
 
@@ -395,7 +397,7 @@ extension Plan {
         return noneKept
     }
 
-    function empties { let place: Int;  let kind: Int;  let thing: Int;  step(does: Does.copies, a: nowhere(), makes: place, thing: thing, kind: kind) }
+    function empties { let place: Int;  let kind: Int;  step(does: Does.copies, a: nowhere(), makes: place, thing: absent, kind: kind) }
 
     // The same for the field at `field` of a value of the kind `on` that is
     // being made.
@@ -403,8 +405,7 @@ extension Plan {
         let place: Int
         let on: Int
         let field: Int
-        let thing: Int
-        empties(place: place, kind: { on >= 0 -> kindsOfFields(kind: on).read(at: field);  -1 }, thing: thing)
+        empties(place: place, kind: { on >= 0 -> kindsOfFields(kind: on).read(at: field);  -1 })
     }
 
     // ---- a write
@@ -412,23 +413,21 @@ extension Plan {
     // The field `line` of this function's own value was written.
     function clearsOwn {
         let line: Int
-        let thing: Int
         owns >= 0 & standsOn >= 0 & !isFace(kind: standsOn) -> {
-            for one in keptIn(declaration: owns, reading: line) { empties(place: field + one, kind: kindsOfFields(kind: standsOn).read(at: one), thing: thing) }
+            for one in keptIn(declaration: owns, reading: line) { empties(place: field + one, kind: kindsOfFields(kind: standsOn).read(at: one)) }
         }
-        for one in here { one.own -> { one.of.has(line: line) -> empties(place: one.place, kind: kindKept(kind: kindAsWritten(thing: one.line)), thing: thing) } }
+        for one in here { one.own -> { one.of.has(line: line) -> empties(place: one.place, kind: kindKept(kind: kindAsWritten(thing: one.line))) } }
     }
 
     // A function that changes this one's own value has run: it cleared what
     // the value keeps.
-    function clearsAfter { let thing: Int;  for one in here { one.own -> empties(place: one.place, kind: kindKept(kind: kindAsWritten(thing: one.line)), thing: thing) } }
+    function clearsAfter { for one in here { one.own -> empties(place: one.place, kind: kindKept(kind: kindAsWritten(thing: one.line))) } }
 
     // The name `line` of this function was written, or a field of it.
     function clearsName {
         let line: Int
-        let thing: Int
-        graph.isMember(line: line) -> { clearsOwn(line: line, thing: thing);  return }
-        for one in here { one.roots.contains { root in root = line } -> empties(place: one.place, kind: kindKept(kind: kindAsWritten(thing: one.line)), thing: thing) }
+        graph.isMember(line: line) -> { clearsOwn(line: line);  return }
+        for one in here { one.roots.contains { root in root = line } -> empties(place: one.place, kind: kindKept(kind: kindAsWritten(thing: one.line))) }
     }
 
     // The field `name` of what is at `place` was written.
@@ -475,7 +474,7 @@ extension Plan {
     // A call was given `$place` and may have written it.
     function clearsLent {
         let place: Int
-        word(of: place) != .dot -> { !isBound(name: place) -> clearsName(line: meaning(of: place), thing: place);  return }
+        word(of: place) != .dot -> { !isBound(name: place) -> clearsName(line: meaning(of: place));  return }
         clearsAlong(place: place) -> {
             let left: held(holder: place, fact: .of)
             let mark: top

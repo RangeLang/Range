@@ -125,7 +125,7 @@ extension Plan {
         word(of: place) != .dot -> {
             clears -> tell(place: from, thing: place)
             isBound(name: place) -> step(does: Does.restores, a: placed.read(at: meaning(of: place)), b: from, thing: place)
-            clears & !isBound(name: place) -> clearsName(line: meaning(of: place), thing: place)
+            clears & !isBound(name: place) -> clearsName(line: meaning(of: place))
             return
         }
         let left: held(holder: place, fact: .of)

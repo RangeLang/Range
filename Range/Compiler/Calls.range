@@ -326,7 +326,7 @@ extension Plan {
         let names_: ownKinds(function_: meant, call: call, given: lines_, are: kindsAt(first: first, count: lines_.count))
         let to: want(function_: meant, given: lines_, of: owner, on: on, own: names_)
         step(does: { before | says -> Does.callsOn;  Does.calls }, a: to, b: first, makes: makes, thing: call, kind: kindGiven(to: to, call: call), to: { own & !before & !says -> 0;  -1 })
-        use = .changes | use = .unsaid -> clearsAfter(thing: call)
+        use = .changes | use = .unsaid -> clearsAfter()
         return makes
     }
 
