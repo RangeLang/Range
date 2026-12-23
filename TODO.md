@@ -360,6 +360,32 @@ of date; which is George's to say.
 - Sources containing NUL are read from C a byte at a time; `nextafter` can
   go. The reserved spellings are rebuilt for each macro text.
 
+## Tests
+
+`range test` runs the functions with `@test` (Testing/Core has the first).
+Still in shell, in this order:
+
+- The 594 refused programs of check-compiler-errors, -names and -validation,
+  and Macros.txt: files beside what is said of them, all asked in one
+  process. A trial took 1.9 seconds.
+- Testing/Compiler/Native: a file with `@test` in place of a program whose
+  output is compared, where it asks the system nothing.
+- The parser, the listings and the language server, as tests that call the
+  compiler's own functions. For that a test has to reach them: Range/Compiler
+  is no library to import.
+- With C go check-compiler-graph, -validation and -diagnostics as far as they
+  compare with it, check-compiler-machine and the C programs in
+  Testing/Compiler. What starts a process stays in shell: that range builds
+  itself, the package, `range test` itself.
+- A test cannot ask the system yet, for a file or the time: it says so and
+  counts as not run. Made by Range's own machine code it could.
+- A macro for an Expression can only be the language's `@expect`; one of a
+  program is refused.
+- Put off (George, 2026-12-23): laws, tests with inputs that Range fills
+  with values, and says the smallest that fails.
+- Asked of George: whether `"\(list)"` writes any value as a failing test
+  shows it, `[1, 2]` and `Cart(items: ["apple"])`.
+
 ## Library
 
 - No dictionary.
