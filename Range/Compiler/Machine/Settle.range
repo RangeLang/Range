@@ -210,7 +210,7 @@ construct Settler {
         let closure: plan.word(of: it.of) = .arrow
         // A text is how many bytes it has, and those.
         it.size < 0 & it.of = plan.texts -> {
-            parts.append(Part(size: plan.sizeOf(declaration: plan.numbers, type: -1)))
+            parts.append(Part(size: plan.plain))
             parts.append(Part(size: -1, element: numberKind(size: plan.bytes)))
         }
         it.size < 0 & it.of != plan.texts & !closure -> {
@@ -1704,7 +1704,7 @@ construct Settler {
         let of: Int
         let is_: kinds.read(at: of).is
         for one in handedOf { kinds.read(at: one).is = is_ -> return one }
-        let number: numberKind(size: plan.sizeOf(declaration: plan.numbers, type: -1))
+        let number: numberKind(size: plan.plain)
         let part: kinds.read(at: number).parts.read(at: 0)
         kinds.append(Kind_(is: is_, of: handedOver, size: -1, fields: [number, address(to: number)], starts: [0, 1], parts: [part, part], apart: [false, false]))
         open.append(false)
@@ -2085,7 +2085,7 @@ construct Settler {
         to < 0 -> return -1
         addressesOf.count <= to { addressesOf.append(-1) }
         addressesOf.read(at: to) < 0 -> {
-            kinds.append(Kind_(is: -1, of: addressed, size: -1, fields: [to], starts: [0], parts: [Part(size: plan.sizeOf(declaration: plan.numbers, type: -1))], apart: [false]))
+            kinds.append(Kind_(is: -1, of: addressed, size: -1, fields: [to], starts: [0], parts: [Part(size: plan.plain)], apart: [false]))
             open.append(false)
             addressesOf.write(at: to, value: kinds.count - 1)
         }

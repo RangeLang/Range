@@ -81,6 +81,8 @@ construct Runner {
     // for none and -3 before it is asked.
     state equal: Array<Int>()
     // Larger than every number: a float that was doubled for long enough.
+    // Whether an Int is what the runner itself counts with, 64 bits.
+    state isWide: true
     state infinite: 1.0
     // For the record: how many lines it has, and the source of the last.
     state noted: 0
@@ -526,10 +528,10 @@ construct Runner {
 
     function isCompared { let does: Does;  return does = .isLess | does = .isMore | does = .isAtMost | does = .isAtLeast }
 
-    function compared {
+    function compared<T: Int | Float> {
         let does: Does
-        let x: Float
-        let y: Float
+        let x: T
+        let y: T
         does = .isLess -> return x < y
         does = .isMore -> return x > y
         does = .isAtMost -> return x <= y
@@ -629,8 +631,9 @@ construct Runner {
         let thing: Int
         let n: { on = .number(let n) -> n;  on = .sized(let n, _) -> n;  0 }
         let size: { on = .sized(_, let size) -> size;  -1 }
-        let bits: { size >= 0 -> plan.sizes.read(at: size).bits;  64 }
-        let signed: { size >= 0 -> plan.sizes.read(at: size).signed;  true }
+        let of: plan.sizes.read(at: { size >= 0 -> size;  plan.plain })
+        let bits: of.bits
+        let signed: of.signed
         let other: by
         let m: { other = .number(let m) -> m;  other = .sized(let m, _) -> m;  0 }
         let moves: does = .shiftsLeft | does = .shiftsRight | does = .rotatesLeft | does = .rotatesRight
@@ -650,8 +653,9 @@ construct Runner {
             does = .rotatesLeft -> rotated(n: n, by: count % bits, bits: bits)
             -> rotated(n: n, by: (bits - count % bits) % bits, bits: bits)
         }
-        size < 0 -> return Held.number(made)
-        return Held.sized(value: kept(n: made, bits: bits, signed: signed), size: size)
+        let whole: kept(n: made, bits: bits, signed: signed)
+        size < 0 -> return Held.number(whole)
+        return Held.sized(value: whole, size: size)
     }
 
     // Moves the bits right and fills with zeros.
@@ -723,14 +727,12 @@ construct Runner {
         let y: Int
         let does: step.does
         does = .isLess -> return truth(of: x < y)
-        passes(does: does, x: x, y: y) -> {
-            trap(at: step.thing, what: "result of '\(plan.text(of: step.thing))' does not fit Int<bits: 64, signed: true>")
-            return Held.nothing
-        }
+        passes(does: does, x: x, y: y) -> return unfit(step: step)
         (does = .divides | does = .remains) & y = 0 -> {
             trap(at: step.thing, what: "division by zero in '\(plan.text(of: step.thing))'")
             return Held.nothing
         }
+        !isWide -> return narrow(step: step, x: x, y: y)
         does = .adds -> return Held.number(x + y)
         does = .subtracts -> return Held.number(x - y)
         does = .multiplies -> return Held.number(x * y)
@@ -739,6 +741,30 @@ construct Runner {
         does = .isAtLeast -> return truth(of: x >= y)
         does = .divides -> return Held.number(x / y)
         return Held.number(x % y)
+    }
+
+    // `n`, which `step` works out, as an Int, or a stop where it does not fit.
+    function held {
+        let n: Int
+        let step: Step
+        let of: plan.sizes.read(at: plan.plain)
+        !fits(n: n, bits: of.bits, signed: of.signed) -> return unfit(step: step)
+        return Held.number(n)
+    }
+
+    // The same where an Int has fewer bits than the runner's own.
+    function narrow {
+        let step: Step
+        let x: Int
+        let y: Int
+        isCompared(does: step.does) -> return truth(of: compared(does: step.does, x: x, y: y))
+        return held(n: plain(does: step.does, x: x, y: y), step: step)
+    }
+
+    function unfit {
+        let step: Step
+        trap(at: step.thing, what: "result of '\(plan.text(of: step.thing))' does not fit \(plan.sizeNamed(size: plan.plain))")
+        return Held.nothing
     }
 
     function some {
@@ -1511,10 +1537,8 @@ construct Runner {
         does = .part -> { a = .choice(_, let payload) -> { step.b < payload.count -> return payload.read(at: step.b) } }
         does = .negates -> {
             a = .number(let n) -> {
-                passes(does: Does.subtracts, x: 0, y: n) -> {
-                    trap(at: step.thing, what: "result of '-' does not fit Int<bits: 64, signed: true>")
-                    return Held.nothing
-                }
+                passes(does: Does.subtracts, x: 0, y: n) -> return unfit(step: step)
+                !isWide -> return held(n: -n, step: step)
                 return Held.number(-n)
             }
             // `-5` is written so; what holds a 5 may be a Byte, which has no -5.
@@ -1769,7 +1793,9 @@ construct Runner {
         // Of a language that is being written its Int, String or Byte may be
         // missing.
         plan.numbers < 0 | plan.texts < 0 | plan.floats < 0 | plan.bytes < 0 -> return false
-        plan.sizeOf(declaration: plan.numbers, type: -1) < 0 -> return false
+        plan.plain < 0 -> return false
+        let plain: plan.sizes.read(at: plan.plain)
+        isWide: plain.bits = 64 & plain.signed
         for turn in 0..<1100 { infinite: infinite * 2.0 }
         return true
     }

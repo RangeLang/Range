@@ -273,6 +273,10 @@ construct Plan {
     state floats: -1
     // What a byte of a text is, a place in `sizes`.
     state bytes: -1
+    // What a number is of which nothing says how wide it is, a place in
+    // `sizes`: the Int that is written without < >, as Language/Types/Int.range
+    // declares it. Whatever asks how wide an Int is asks here.
+    state plain: -1
     state sizes: Array<Width>()
     state interval: -1
     state optional: -1
@@ -409,7 +413,10 @@ construct Plan {
                 applies(declaration: line, macro_: .interval) -> interval: line
                 applies(declaration: line, macro_: .character) & applies(declaration: line, macro_: .integer) -> bytes: sizeOf(declaration: line, type: -1)
                 applies(declaration: line, macro_: .default) -> {
-                    applies(declaration: line, macro_: .integer) -> numbers: line
+                    applies(declaration: line, macro_: .integer) -> {
+                        numbers: line
+                        plain: sizeOf(declaration: line, type: -1)
+                    }
                     applies(declaration: line, macro_: .string) -> texts: line
                     applies(declaration: line, macro_: .float) -> floats: line
                 }

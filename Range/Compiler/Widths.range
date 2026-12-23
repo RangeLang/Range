@@ -59,7 +59,7 @@ extension Plan {
         let size: Int
         size < 0 -> return size = -1
         let one: sizes.read(at: size)
-        return one.bits = 64 & one.signed & (one.of = numbers | one.of = floats)
+        return size = plain | one.of = floats & one.bits = 64
     }
 
     // Which of `sizes` a reach is, -1 for no number and -2 when its width is

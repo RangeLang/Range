@@ -533,7 +533,7 @@ extension Plan {
     // What a constant is; -1 for one that does not say it, `.absent`.
     function kindHeld {
         let held: Held
-        held = .number(_) -> return kindSized(size: sizeOf(declaration: numbers, type: -1))
+        held = .number(_) -> return kindSized(size: plain)
         held = .real(_) -> return kindSized(size: sizeOf(declaration: floats, type: -1))
         held = .text(_) -> return kindPlain(of: texts)
         held = .thing(let thing) -> return kindPlain(of: graph.describing(thing: thing))
