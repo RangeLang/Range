@@ -1,0 +1,10 @@
+// Gives an enum the list of its cases, in the order they are written:
+//
+//     @caseIterable enum Way { case left;  case right }
+//     for way in Way.cases { print("\(way)") }
+//
+// A case that holds a value is not one value, so an enum with such a case is
+// refused.
+macro caseIterable: Enum {
+    #graph { extension #Enum.name { derived cases: #Enum.cases } }
+}

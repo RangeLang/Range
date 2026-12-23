@@ -246,7 +246,7 @@ extension Graph {
         let thing: Int
         word(of: thing) != .dot -> return false
         text(of: held(holder: thing, fact: .name)) != "cases" -> return false
-        return isTarget(thing: thing) & namesList() >= 0
+        return isTarget(thing: thing) & casesList() >= 0
     }
 
     // What a macro is for, Construct, where `hash` is `#Construct` in one for
@@ -481,12 +481,11 @@ extension Graph {
         let dot: Int
         let name: held(holder: dot, fact: .name)
         name < 0 -> return -1
-        isCases(thing: dot) -> return reach(thing: namesList(), written: dot)
+        isCases(thing: dot) -> return reach(thing: casesList(), written: dot)
         isTarget(thing: dot) -> return reach(thing: dot, written: -1)
         // `.red` is one of what is asked for where it stands.
         held(holder: dot, fact: .of) < 0 -> return asked(case_: dot)
         let line: named(thing: name)
-        line < 0 & isNames(dot: dot) -> return reach(thing: namesList(), written: dot)
         line < 0 -> {
             // `member.name`, in a macro.
             let of: follow(thing: held(holder: dot, fact: .of))
@@ -503,17 +502,6 @@ extension Graph {
         isFaced(reach: left) -> return facedOrLeft(at: dot, spelled: spells(of: name), call: -1, by: left)
         let own: follow(thing: line)
         return seen(one: own, outer: left)
-    }
-
-    // Whether `dot` is every case of an enum in a list, `Direction.names`: a
-    // case or a function that has this name is that instead.
-    function isNames {
-        let dot: Int
-        word(of: dot) != .dot | text(of: held(holder: dot, fact: .name)) != "names" | namesList() < 0 -> return false
-        let of: held(holder: dot, fact: .of)
-        of < 0 | held(holder: of, fact: .optional) >= 0 -> return false
-        let type: named(thing: of)
-        return ledBy(thing: type, word: .enum) & within(declaration: type, spelled: spells(of: held(holder: dot, fact: .name))) < 0
     }
 
     // What a type is where a value of it stands: `Either.left(9)` and

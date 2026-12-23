@@ -291,24 +291,6 @@ static int evalText(Eval *eval, EvalFrame *frame, RangeNode *node, const char **
     return EvalNormal;
 }
 
-/* `Direction.names`: the Array typing chose, with one case of the
- * declaration added per name, in written order. */
-static int evalNames(Eval *eval, EvalFrame *frame, RangeNode *expr, RangeValue *out)
-{
-    RangeNode *type = found(frame->key,expr)->type, *declaration = found(frame->key,expr)->resolvedDeclaration;
-    size_t insertions = 0;
-    RangeNode *append = type && type->values ? insertionFunction(type->resolvedDeclaration,&insertions) : NULL;
-    if (!append || insertions != 1) return EvalUnknown;
-    EvalFrame none = {0};
-    int status = evalConstruct(eval,&none,type,NULL,0,out);
-    for (size_t i = 0; !status && i < declaration->itemCount; ++i) {
-        if (declaration->items[i]->kind != RangeNodeEnumCase) continue;
-        RangeValue ignored, one = {.kind=ValueCase,.type=type->values[0],.node=declaration->items[i]};
-        status = evalInvoke(eval,append,NULL,out,&one,NULL,&ignored);
-    }
-    return status;
-}
-
 /* ---- calls ---- */
 
 /* The element type of `member`, @many storage of `type`. */
@@ -928,7 +910,6 @@ static int evalMemberAccess(Eval *eval, EvalFrame *frame, RangeNode *expr, Range
         *out = (RangeValue){.kind=ValueCase,.type=found(frame->key,expr)->type,.node=member};
         return EvalNormal;
     }
-    if (member && member->kind == RangeNodeEnum) return evalNames(eval,frame,expr,out);
     RangeValue receiver;
     int status = evalExpression(eval,frame,expr->a,&receiver);
     if (status) return status;

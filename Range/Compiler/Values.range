@@ -353,7 +353,6 @@ extension Plan {
         let case_: caseOf(written: of)
         case_ >= 0 -> return bring(from: constant(held: Held.choice(case_: case_, payload: Array<Held>())), into: into, thing: of)
         left < 0 -> return refuse(at: of, what: "'.\(text(of: name))', whose enum is not said here")
-        graph.isNames(dot: of) -> return names(of: of, enum_: typeNamed(type: left), into: into)
         let filled: kindNamedBy(thing: left)
         filled >= 0 | typeNamed(type: left) >= 0 -> return ofType(name: name, left: left, filled: filled, into: into)
         // What it keeps goes back to where the value stands.
@@ -450,28 +449,6 @@ extension Plan {
             applied(does: Does.inserts, on: all, given: one, makes: -1, thing: each)
             frees(from: mark)
             each: next(of: each)
-        }
-        step(does: Does.copies, a: all, makes: makes, thing: of)
-        return makes
-    }
-
-    // `Direction.names`: a list of its cases, as they are written.
-    function names {
-        let of: Int
-        let enum_: Int
-        let into: Int
-        let makes: space(into: into)
-        let all: take(count: 1)
-        made(declaration: graph.namesList(), call: -1, at: of, into: all)
-        let each: take(count: 1)
-        state line: graph.firsts.read(at: enum_)
-        line >= 0 {
-            graph.ledBy(thing: line, word: .case) -> {
-                held(holder: line, fact: .value) >= 0 & !isFixed(case_: line) -> return refuse(at: of, what: "'names' of an enum whose cases hold values")
-                bring(from: constant(held: Held.choice(case_: line, payload: Array<Held>())), into: each, thing: of)
-                applied(does: Does.inserts, on: all, given: each, makes: -1, thing: of)
-            }
-            line: next(of: line)
         }
         step(does: Does.copies, a: all, makes: makes, thing: of)
         return makes

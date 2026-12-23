@@ -95,10 +95,6 @@ Decided by George on 2026-12-23, being built:
 - Macros resolve as Datalog does. Built for what a macro asks of the
   declaration it is applied to; what it asks of another, `of.members`, is
   answered with what is there when its turn comes.
-- `@caseIterable` gives an enum `Way.cases`: it runs where the program writes
-  the macro, and goes into the language once own names are in. It takes the
-  place of `counted` on the website, which is then released. `every()` and the
-  built-in `Way.names` go then.
 - A program names its files from the project's folder on, not by a path of the
   computer it was built on.
 - `return` stays for now. Bits of an integer keep their functions,
@@ -189,7 +185,6 @@ Refused, and should work:
 - A float as a value generic.
 - A method written in Range on Float cannot read its receiver.
 - An enum method cannot give its receiver as a value.
-- `T.names` through a type parameter; `.names` names `Array` in C.
 - A constraint of declared types does not share their generic functions
   (`xs.map` on `T: Array<Int> | Array<Float>`).
 - A function declared inside a block that runs has no native code.
@@ -263,8 +258,7 @@ of date; which is George's to say.
 
 - Names written in C: `many`, `environment`, `specializes`, `bits`,
   `signed`, `lower`, `upper`, `arguments`; `@narrows`.
-- Types C knows by their names: `Array`, what `Direction.names` is
-  (typing.c). Range knows none. `check-compiler-run` holds it to that with a
+- Types known by their names: none. `check-compiler-run` holds it to that with a
   language whose types have other names. Messages still say `Int<bits: 64,
   signed: true>` (Run.range) and "GPU code holds Bool" (Metal.range).
 - `@literal` rules and literal words are registered by C; the condition

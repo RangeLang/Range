@@ -2,7 +2,7 @@
 // what else a token can be. The lexer decides a token's word when it reads
 // it; from there on a word is a case, `token.word = .comma`, and nothing
 // asks its text again. `.value()` writes a word out in a message.
-@listed
+@caseIterable
 enum Word {
     case let: "let", state: "state", derived: "derived", binding: "binding"
     case construct: "construct", enum: "enum", function: "function", case: "case", macro: "macro", extension: "extension", import: "import"
@@ -86,13 +86,4 @@ enum Word {
         Word = .openBracket -> return Word.closeBracket
         return Word.end
     }
-}
-
-// Gives an enum `every`, the list of its cases in the order they are
-// written: `Word.end.every()`.
-macro listed: Enum {
-    state cases: ""
-    for item in #Enum.cases { cases: cases + { cases = "" -> "";  ", " } + "\(#Enum.name).\(item.name)" }
-    let code: "function every { return [" + cases + "] }"
-    #graph { extension #Enum.name { #code } }
 }

@@ -626,25 +626,22 @@ function words { state ws: Array<String>();  ws.append("one");  ws.append("two")
     return 0
 }')"
 [[ "$(cat "$work_root/stdout")" == "one three 2 9" ]] || fail "known blocks printed: $(cat "$work_root/stdout")"
-# `Direction.names` is every value of a declaration of names, in written
+# `Direction.cases` is every value of a declaration of names, in written
 # order, as an Array<Direction>: read, counted, iterated, passed and copied.
-# Direction is declared after its use and Compass in another file; a case
-# named `names` is that case.
+# Direction is declared after its use and Compass in another file.
 run type-names 0 "" "$(case_file type-names '@main {
-    let all: Direction.names
+    let all: Direction.cases
     let second: all.read(at: 1)
     second = .south -> print("second is south")
-    for d in Direction.names { print("\(d)") }
-    state more: Compass.names
+    for d in Direction.cases { print("\(d)") }
+    state more: Compass.cases
     more.append(Compass.west)
-    let picked: Pick.names
-    print("\(all.count) \(counted(xs: Direction.names)) \(more.count) \(Compass.names.count) \(Bool.names.read(at: 0)) \(picked = .names)")
+    print("\(all.count) \(counted(xs: Direction.cases)) \(more.count) \(Compass.cases.count)")
     return 0
 }
 function counted { let xs: Array<Direction>;  return xs.count }
-enum Pick { case names, other }
-enum Direction { case north, south, east }')" "$(case_file type-names-compass 'enum Compass { case north, west }')"
-printf '%s\n' "second is south" north south east "3 3 3 2 false true" | cmp -s - "$work_root/stdout" \
+@caseIterable enum Direction { case north, south, east }')" "$(case_file type-names-compass '@caseIterable enum Compass { case north, west }')"
+printf '%s\n' "second is south" north south east "3 3 3 2" | cmp -s - "$work_root/stdout" \
     || fail "type names printed: $(cat "$work_root/stdout")"
 # A comment: `//` runs to its line's end, and `///` to the next `///`, over
 # lines or on one. Neither opens inside a string, and `/` still divides.
@@ -894,9 +891,9 @@ reject unimported "no declaration for 'clamp' in the loaded sources" '@main { re
 reject list-names "has more members than names: this list holds at most 2" '@list(count: "n", of: Int, names: ["a", "b"])
 construct Trio<n: 3> {}
 @main { let t: Trio(a: 1, b: 2);  return 0 }'
-reject type-names-value "Light.names lists a declaration's names, and 'on' carries a value" $'enum Light { case on: Int, off }\n@main { let all: Light.names;  return all.count }'
-reject type-names-optional "Int?.names lists a declaration's names, and 'present' carries a value" '@main { return Int?.names.count }'
-reject type-names-members "'Box' names a type, not a value" $'construct Box { let width: Int }\n@main { let all: Box.names;  return 0 }'
+reject type-names-value "@caseIterable cannot list the cases of 'Light': 'on' holds a value" $'@caseIterable enum Light { case on: Int, off }\n@main { let all: Light.cases;  return all.count }'
+reject type-names-none "Light has no case 'cases'" $'enum Light { case on, off }\n@main { let all: Light.cases;  return all.count }'
+reject type-names-members "'Box' names a type, not a value" $'construct Box { let width: Int }\n@main { let all: Box.cases;  return 0 }'
 reject environment-not-marked "'Lens' is not an @environment thing; mark it @environment" $'construct Lens { let zoom: Int(1) }\nconstruct Card { @environment lens: Lens }\n@main { return 0 }'
 reject environment-untyped "the @environment member 'lens' needs a type" $'construct Card { @environment lens }\n@main { return 0 }'
 reject environment-old-spelling "a member reading the environment is written @environment lens: Type" $'@environment\nconstruct Lens { let zoom: Int(1) }\nconstruct Card { let lens: @environment.lens }\n@main { return 0 }'

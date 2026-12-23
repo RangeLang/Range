@@ -511,7 +511,6 @@ extension Errors {
         found < 0 & mayHave(declaration: type, spelled: graph.spells(of: name)) -> return
         word(of: type) = .enum -> {
             let said: typeText(reach: reach)
-            text(of: name) = "names" -> { onlyNames(dot: dot, type: type);  return }
             // Which Either it is may not be said: `Either.gone(1)`.
             say(at: dot, message: "\({ said = "" -> name(of: type);  said }) has no case '\(text(of: name))'")
             return
@@ -558,24 +557,6 @@ extension Errors {
         let name: String
         let first: name.byte(at: 0)
         return first = "A" | first = "E" | first = "I" | first = "O" | first = "U"
-    }
-
-    // `Light.names`, every case by its name, is for cases that hold nothing.
-    function onlyNames {
-        let dot: Int
-        let type: Int
-        state case_: held(holder: type, fact: .line)
-        case_ >= 0 {
-            word(of: case_) = .case -> {
-                holds(case_: case_) > 0 -> {
-                    let of: held(holder: dot, fact: .of)
-                    let said: { held(holder: of, fact: .optional) >= 0 -> text(of: of) + "?";  name(of: type) }
-                    say(at: dot, message: "\(said).names lists a declaration's names, and '\(name(of: case_))' carries a value")
-                    return
-                }
-            }
-            case_: next(of: case_)
-        }
     }
 
     // Whether `type`, or an extension of it, applies `macro_`.

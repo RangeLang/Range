@@ -111,13 +111,13 @@ construct Bucket<T> {
     state items: Array<T>()
     @insertion function push { let item: T; items.append(item) }
 }
-enum Side { case left, right }
+@caseIterable enum Side { case left, right }
 function count { let values: Array<Int>; return values.count }
 function add { let a: Int; let b: Int; return a + b }
 @main {
     let nested: [[add(a: 19, b: 21)]]
     let first: nested.items.read(at: 0).items.read(at: 0)
-    Side.names.count != 2 -> return 1
+    Side.cases.items.count != 2 -> return 1
     return first + count(values: [1, 2])
 }
 RANGE

@@ -59,7 +59,7 @@ construct NodeWriter {
     // `Array<#Enum.name>`, the type of the `#Enum.cases` at `cases`.
     function listOfTarget {
         let cases: Int
-        let type: node(kind: "name", at: cases, name: graph.nameInC(thing: graph.namesList()))
+        let type: node(kind: "name", at: cases, name: graph.nameInC(thing: graph.casesList()))
         let list: node(kind: "block", at: cases, name: "genericArguments")
         let argument: node(kind: "argument", at: cases)
         let target: node(kind: "memberAccess", at: cases, name: "name")

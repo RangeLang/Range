@@ -1,11 +1,5 @@
-// An enum's cases, given by a macro as a list: `Way.cases` is read through
+// An enum's cases, given by @caseIterable as a list: `Way.cases` is read through
 // the type's name. An enum has derived values, of its value and of none.
-macro caseIterable: Enum {
-    #graph {
-        extension #Enum.name { derived cases: #Enum.cases }
-    }
-}
-
 @caseIterable
 enum Way { case left;  case right }
 

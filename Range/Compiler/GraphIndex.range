@@ -24,7 +24,7 @@ construct GraphIndex {
     // and the source's end are not.
     function holdReserved {
         for _ in 0..<256 { longest.append(0);  alone.append(-1) }
-        for word in Word.end.every() {
+        for word in Word.cases {
             let written: word.value()
             written = "" -> continue
             let at: spelling(text: written)

@@ -202,9 +202,9 @@ extension Graph {
         return list
     }
 
-    // What `Direction.names` is: such a list as Grammar's Enum has its cases
+    // What `#Enum.cases` lands as: such a list as Grammar's Enum has its cases
     // in, `let cases: Array<EnumCase>`, whatever `[1, 2]` makes; or -1.
-    function namesList {
+    function casesList {
         let enum_: declared(as: Described.enum)
         let at: index.position(of: Source(text: "cases"), start: 0, length: 5)
         enum_ < 0 | at < 0 -> return -1

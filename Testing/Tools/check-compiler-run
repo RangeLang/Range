@@ -1437,7 +1437,7 @@ construct Use { let writes: true;  let maybe: true
     derived two: { writes -> 8;  0 } + { maybe -> 4;  0 } }
 construct Order { binding quantity: Int }
 function made { binding n: Int;  return Order(quantity: $n) }
-enum Direction { case north, south, east }
+@caseIterable enum Direction { case north, south, east }
 function counted { let xs: Array<Direction>;  return xs.count }
 construct Powers { function times<base: Int> { let of: Int;  return of * base } }
 @literal { "["; x; ","; y; "]" }
@@ -1458,8 +1458,8 @@ function height { let of: Pile;  return of.top * 10 + of.count }
     state all: 0
     for each in some { all: all + grams(of: each) }
     print("\(n) \(Use().two) \(all) \(more.count) \(picked(on: true, big: Melon())) \(picked(on: false, big: Melon()))")
-    for each in Direction.names { print("\(each)") }
-    print("\(Direction.names.count) \(counted(xs: Direction.names)) \(Powers.times<base: 3>(of: 2))")
+    for each in Direction.cases { print("\(each)") }
+    print("\(Direction.cases.count) \(counted(xs: Direction.cases)) \(Powers.times<base: 3>(of: 2))")
     print("\(ends(of: [[4, 8], [7, 2], [n, 3]])) \(height(of: [4, 5, 6]))")
     return 0
 }
@@ -1693,10 +1693,9 @@ laid="$("$compiler" --steps "${language_sources[@]}" "$work_root/links.range" | 
 [[ "$laid" -lt 5000 ]] || fail "--steps of derived that read each other gave $laid lines"
 
 # No type is known by its name: a language whose types have others, Phrase for
-# String and Row for Array, runs a program that says so. C knows one name:
-# the Array of `Direction.names`; it is given the program without that.
+# String and Row for Array, runs a program that says so.
 cat > "$work_root/renamed.range" <<'PROGRAM'
-enum Direction { case north, east, south, west }
+@caseIterable enum Direction { case north, east, south, west }
 enum Weight { case light: 1, heavy: 11 }
 
 macro listed: Construct {
@@ -1717,8 +1716,8 @@ function word { let of: Direction;  of = .north -> return "up";  of = .south -> 
 
 @main {
     let words: ["one", "two", "three"]
-    print("\(words.count) \(Direction.names.count)")
-    for name in Direction.names { print("\(name)") }
+    print("\(words.count) \(Direction.cases.count)")
+    for name in Direction.cases { print("\(name)") }
     for i in 0..<3 { print("\(i) \(words.read(at: i)) \(i % 2 = 0)") }
     find(words: words, of: "two") = .present(let found) -> print("found \(found)")
     find(words: words, of: "ten") = .absent -> print("no ten")
@@ -1758,12 +1757,11 @@ wanted=$'3 4\nnorth\neast\nsouth\nwest\n0 one true\n1 two false\n2 three true\nf
 status=0
 "$work_root/renamed/range" --now "${renamed_sources[@]}" "$work_root/renamed.range" > "$work_root/out" 2>&1 || status=$?
 [[ "$status" = 7 && "$(cat "$work_root/out")" == "$wanted" ]] || fail "--now with types of other names gave $status: $(cat "$work_root/out")"
-grep -v 'Direction.names' "$work_root/renamed.range" > "$work_root/renamed-compiled.range"
-"$work_root/renamed/range" --quiet -o "$work_root/renamed-program" "${renamed_sources[@]}" "$work_root/renamed-compiled.range" > "$work_root/out" 2>&1 \
+"$work_root/renamed/range" --quiet -o "$work_root/renamed-program" "${renamed_sources[@]}" "$work_root/renamed.range" > "$work_root/out" 2>&1 \
     || fail "types of other names did not compile: $(cat "$work_root/out")"
 status=0
 "$work_root/renamed-program" > "$work_root/out" 2>&1 || status=$?
-[[ "$status" = 7 && "$(cat "$work_root/out")" == "$(sed 1,5d <<<"$wanted")" ]] || fail "types of other names, compiled, gave $status: $(cat "$work_root/out")"
+[[ "$status" = 7 && "$(cat "$work_root/out")" == "$wanted" ]] || fail "types of other names, compiled, gave $status: $(cat "$work_root/out")"
 
 # What a derived gives is kept until something it reads is written: the lines
 # --trace-derived writes come before the value that asked. A copy takes it

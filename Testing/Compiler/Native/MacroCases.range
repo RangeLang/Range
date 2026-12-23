@@ -1,9 +1,6 @@
 // A macro is a promise that can be asked for: each T that applies
 // @caseIterable has its cases. And an input of a macro may have a value of its
 // own, which an application replaces or leaves.
-macro caseIterable: Enum {
-    #graph { extension #Enum.name { derived cases: #Enum.cases } }
-}
 @caseIterable enum Way { case left;  case right }
 @caseIterable enum Size { case small: 1;  case big: 20;  case huge: 30 }
 
