@@ -360,9 +360,9 @@ bodies="$("$compiler" --now "${language_sources[@]}" "$work_root/bodies.range")"
 # What a macro is given where it is applied, a type among it, what a line is
 # written to hold, a name and a type written into a #graph, and lines from text.
 cat > "$work_root/list.range" <<'LIST'
-@list(count: "size", of: Int, names: a, b, c)
+@list(count: "size", of: Int, names: ["a", "b", "c"])
 construct Trio<size: 3> {}
-@list(count: "size", of: Float<bits: 32>, names: x, y, z, w)
+@list(count: "size", of: Float<bits: 32>, names: ["x", "y", "z", "w"])
 construct Some<size: 2> { function first { return x } }
 @main {
     let t: Trio(a: 1, b: 2, c: 3)
@@ -847,8 +847,8 @@ while IFS= read -r text; do
 done <<'HALF'
 macro named: Construct { #graph { extension #Construct.name { function on { return 1 } } } };  @named construct { let a: 1 };  @main { return 0 }
 extension return { function f { return 1 } };  @main { return 0 }
-@list(count: "n", of: Int, names: a, b) construct Trio<n: > {};  @main { let t: Trio(a: 1, b: 2);  return 0 }
-@list(count: "n", of: Int, names: a, b) construct Trio<n: > {};  @main { let t: Trio<n: 2>(a: 1, b: 2);  return 0 }
+@list(count: "n", of: Int, names: ["a", "b"]) construct Trio<n: > {};  @main { let t: Trio(a: 1, b: 2);  return 0 }
+@list(count: "n", of: Int, names: ["a", "b"]) construct Trio<n: > {};  @main { let t: Trio<n: 2>(a: 1, b: 2);  return 0 }
 HALF
 # The text for the GPU is known before the run, and is the compiled program's.
 printf '%s\n' '@gpu
@@ -1673,9 +1673,8 @@ laid="$("$compiler" --steps "${language_sources[@]}" "$work_root/links.range" | 
 [[ "$laid" -lt 5000 ]] || fail "--steps of derived that read each other gave $laid lines"
 
 # No type is known by its name: a language whose types have others, Phrase for
-# String and Row for Array, runs a program that says so. C knows two names:
-# the Array of `Direction.names`, and the String of a macro's `Names`, in
-# List.range; it is given the program without them.
+# String and Row for Array, runs a program that says so. C knows one name:
+# the Array of `Direction.names`; it is given the program without that.
 cat > "$work_root/renamed.range" <<'PROGRAM'
 enum Direction { case north, east, south, west }
 enum Weight { case light: 1, heavy: 11 }
@@ -1739,7 +1738,6 @@ wanted=$'3 4\nnorth\neast\nsouth\nwest\n0 one true\n1 two false\n2 three true\nf
 status=0
 "$work_root/renamed/range" --now "${renamed_sources[@]}" "$work_root/renamed.range" > "$work_root/out" 2>&1 || status=$?
 [[ "$status" = 7 && "$(cat "$work_root/out")" == "$wanted" ]] || fail "--now with types of other names gave $status: $(cat "$work_root/out")"
-rm "$work_root/renamed/Language/Macros/List.range"
 grep -v 'Direction.names' "$work_root/renamed.range" > "$work_root/renamed-compiled.range"
 "$work_root/renamed/range" --quiet -o "$work_root/renamed-program" "${renamed_sources[@]}" "$work_root/renamed-compiled.range" > "$work_root/out" 2>&1 \
     || fail "types of other names did not compile: $(cat "$work_root/out")"

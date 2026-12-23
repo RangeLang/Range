@@ -153,7 +153,6 @@ long compilerCheck(long landed)
     report->written = 1;
     diagnoseDuplicates(report);
     int twice = report->errors != 0;
-    if (!twice) shapeDeclarations(arena,units,unitCount);
     int resolved = !twice && unitCount && resolveGraphApplications(arena,units,unitCount,error,sizeof(error));
     if (unitCount && !resolved && !twice) sourceDiagnostic(report,NULL,0,"resolution","%s",error);
     // Type what macros say, then resolve names.

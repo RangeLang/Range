@@ -1,16 +1,15 @@
 // A parent owns the child values. A fresh stack can read those values in
 // any order. Only the parent writes them, by name, even after layout moves
-// a child. Example: @children(of: Counter, names: first, second)
+// a child. Example: @children(of: Counter, names: ["first", "second"])
 // Add @traceChildren to print the graph fragment during compilation.
 macro children: Construct {
     let of: @nominal
-    let names: Names
-    let count: listNameCount(names: names)
-    count = 0 -> diagnostic(message: "@children needs at least one name")
+    let names: Array<String>
+    names.count = 0 -> diagnostic(message: "@children needs at least one name")
     let trace: #Construct.macros.contains { attached in attached.name = "traceChildren" }
     state code: "function childViews { return ["
-    for index in 0..<count {
-        let name: listName(names: names, index: index)
+    for index in 0..<names.count {
+        let name: names.read(at: index)
         #graph { state #name: #of }
         trace -> print(message: "state \(name): \(of)")
         index > 0 -> code: code + ", "

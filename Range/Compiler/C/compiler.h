@@ -208,7 +208,6 @@ void resolveLiteralDefaults(Resolver *vm, RangeNode *node);
 int matchLiteralRule(RangeArena *arena, RangeNode **units, size_t count, const char *name, const char *input, int *matched, char *error, size_t errorSize);
 int enclosing(RangeNode *within, RangeNode *node, RangeNode **chain, size_t *count, size_t capacity);
 int resolveGraphApplications(RangeArena *arena, RangeNode **units, size_t count, char *error, size_t errorSize);
-void shapeDeclarations(RangeArena *arena, RangeNode **units, size_t count);
 RangeNode *shapeFor(RangeNode *declaration, RangeNode *arguments);
 void settleShapes(RangeNode **units, size_t count);
 int spliceChain(const RangeNode *node);

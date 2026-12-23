@@ -8,7 +8,7 @@ construct Counter {
 }
 
 @traceChildren
-@children(of: Counter, names: first, second)
+@children(of: Counter, names: ["first", "second"])
 @view
 construct Pair {
     state reversed: false

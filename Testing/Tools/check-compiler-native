@@ -852,7 +852,7 @@ reject import-listed "no declaration for 'Nowhere' to import" $'import Math, Now
 reject import-in-construct "Plain imports 'Math' and applies no macro that reads it" $'construct Plain {\n    import Math\n    let x: Int\n}\n@main { return 0 }'
 reject import-in-block "'import' is written at a file's top level or in a construct, not in a block that runs" $'@main {\n    import Math\n    return 0\n}'
 reject unimported "no declaration for 'clamp' in the loaded sources" '@main { return clamp(value: 1, low: 0, high: 2) }'
-reject list-names "has more members than names: this list holds at most 2" '@list(count: "n", of: Int, names: a, b)
+reject list-names "has more members than names: this list holds at most 2" '@list(count: "n", of: Int, names: ["a", "b"])
 construct Trio<n: 3> {}
 @main { let t: Trio(a: 1, b: 2);  return 0 }'
 reject type-names-value "Light.names lists a declaration's names, and 'on' carries a value" $'enum Light { case on: Int, off }\n@main { let all: Light.names;  return all.count }'
@@ -3560,7 +3560,7 @@ run label-word-line 42 "" "$(case_file label-word-line 'construct Reader {
     function read { let macro: inside;  return macro }
 }
 @main { return Reader().read() }')"
-reject label-word-macro "'in' is a word of Range's: name it inside, let in person: Person" \
+reject label-word-of-macro "'in' is a word of Range's: name it inside, let in person: Person" \
     'macro walks: Construct { let in: Int }
 @walks(in: 1) construct Path { let n: 1 }
 @main { return 0 }'

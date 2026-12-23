@@ -217,8 +217,6 @@ extension Errors {
         let what: String
         // What a T was said to be before, where that is what asks.
         let by: ""
-        // The names a macro is given are its texts.
-        inMacro & word(of: value).isName() -> { graph.takesNames(line: named(thing: value)) -> return }
         // Which types a macro nobody declares would have made fit is unknown.
         let is_: typeOf(value: value)
         lacksOne(reach: wanted) | lacksOne(reach: is_) -> return

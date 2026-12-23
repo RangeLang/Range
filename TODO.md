@@ -77,8 +77,6 @@ Decided by George on 2026-12-23, being built:
   have run; two that wait for each other so are an error. Today `@one @two`
   and `@two @one`, that each give a `who` where there is none, differ.
 - `@caseIterable` gives an enum `Way.cases`, written in Range.
-- A macro takes names as a list, `names: ["x", "y"]`; the type `Names`, which
-  no source declares, goes.
 - `print("hi")` and `list.append(3)` have no label.
 - A name stands on the line of its dot; a chain with the dot first on each
   line stays.
@@ -245,8 +243,7 @@ of date; which is George's to say.
 - Names written in C: `many`, `environment`, `specializes`, `bits`,
   `signed`, `lower`, `upper`, `arguments`; `@narrows`.
 - Types C knows by their names: `Array`, what `Direction.names` is
-  (typing.c), and `String`, what a macro's `Names` holds (shapes.c). Range
-  knows one, `Names` itself. `check-compiler-run` holds it to that with a
+  (typing.c). Range knows none. `check-compiler-run` holds it to that with a
   language whose types have other names. Messages still say `Int<bits: 64,
   signed: true>` (Run.range) and "GPU code holds Bool" (Metal.range).
 - `@literal` rules and literal words are registered by C; the condition

@@ -14,7 +14,7 @@
 
 import Math
 
-@list(count: "dimensions", of: Float<bits: 32>, names: x, y, z, w)
+@list(count: "dimensions", of: Float<bits: 32>, names: ["x", "y", "z", "w"])
 @vector
 construct Vector<dimensions: 2> {}
 

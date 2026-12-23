@@ -653,15 +653,6 @@ construct Plan {
             let line: lines_.read(at: place)
             let given: { word(of: with) = .colon -> held(holder: with, fact: .value);  with }
             with: next(of: with)
-            graph.takesNames(line: line) -> {
-                state names: text(of: given)
-                with >= 0 & word(of: with).isName() {
-                    names: names + " " + text(of: with)
-                    with: next(of: with)
-                }
-                bring(from: constant(held: Held.text(names)), into: first + place, thing: given)
-                continue
-            }
             // `of: Float<bits: 32>` for `let of: @nominal` is that type.
             let type: word(of: held(holder: line, fact: .value)) = .at & typeNamed(type: given) >= 0
             type -> bring(from: constant(held: Held.thing(given)), into: first + place, thing: given)
@@ -678,16 +669,9 @@ construct Plan {
         let application: Int
         let macro_: Int
         state all: Array<Int>()
-        state names: false
         state with: held(holder: application, fact: .with)
         with >= 0 {
-            // `y` and `z` of `names: x, y, z`.
-            let more: names & word(of: with).isName()
-            !more -> {
-                let line: graph.lineFilled(declaration: macro_, item: with)
-                all.append(value: line)
-                names: { line >= 0 -> graph.takesNames(line: line);  false }
-            }
+            all.append(value: graph.lineFilled(declaration: macro_, item: with))
             with: next(of: with)
         }
         return all
@@ -775,10 +759,8 @@ construct Plan {
                 put(thing: line, place: place)
                 // A macro is given what it is applied to.
                 let target: { line = function_ -> meaning(of: held(holder: line, fact: .target));  -1 }
-                let names: word(of: function_) = .macro & graph.takesNames(line: line)
                 holds(place: place, kind: {
                     target >= 0 -> kindPlain(of: target)
-                    names -> kindPlain(of: texts)
                     graph.ledBy(thing: line, word: .derived) -> kindKept(kind: kindAsWritten(thing: line))
                     -> kindAsWritten(thing: line)
                 })

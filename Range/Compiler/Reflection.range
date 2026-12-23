@@ -465,9 +465,4 @@ extension Graph {
         }
         return -1
     }
-
-    // Whether what fills `line` of a macro is names, `names: x, y, z`: they
-    // are its text, one space between two. No source declares `Names`: this
-    // stands in for a list, `names: ["x", "y"]`, until macros take one.
-    function takesNames { let line: Int;  return text(of: held(holder: line, fact: .value)) = "Names" }
 }

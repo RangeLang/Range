@@ -109,8 +109,6 @@ extension Errors {
         }
         // `1<T>` gives nothing a type, and C takes it as 1.
         as = .fills & !word(of: around).isName() & word(of: around) != .dot -> return
-        // What a macro is given names by is declared nowhere.
-        inMacro & as = .value -> { graph.takesNames(line: around) -> return }
         let meant: named(thing: name)
         meant >= 0 -> {
             isType(thing: meant) | graph.isParameter(thing: meant) -> typeRead(name: name, type: meant)

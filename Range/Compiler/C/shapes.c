@@ -11,16 +11,6 @@
 
 static int same_(const char *a, const char *b) { return a && b && !strcmp(a,b); }
 
-/* A macro declared at the top level of some unit, by name. */
-static RangeNode *macroNamed(RangeNode **units, size_t count, const char *name)
-{
-    for (size_t u = 0; u < count; ++u) for (size_t i = 0; i < units[u]->itemCount; ++i) {
-        RangeNode *item = units[u]->items[i];
-        if (item->kind == RangeNodeMacro && same_(item->name,name)) return item;
-    }
-    return NULL;
-}
-
 /* The integer a value generic holds by default, or written as an argument. */
 static int integerOf(RangeNode *value, long long *out)
 {
@@ -50,69 +40,6 @@ static int argumentValues(RangeNode *declaration, RangeNode *arguments, long lon
         ++*count;
     }
     return *count > 0;
-}
-
-/* Names written bare: a macro parameter declared `Names` takes the bare
- * names written from its label on, `names: width, height, depth`, and holds
- * them as their text apart by spaces, "width height depth", a String. The
- * names are read before anything resolves, so none is looked up. */
-static RangeNode *namesParameter(RangeNode *macro)
-{
-    for (size_t i = 0; macro && i < macro->itemCount; ++i)
-        if (macro->items[i]->b && macro->items[i]->b->kind == RangeNodeName && same_(macro->items[i]->b->name,"Names")) return macro->items[i];
-    return NULL;
-}
-
-static void nameArguments(RangeArena *arena, RangeNode **units, size_t count, RangeNode *node)
-{
-    if (!node) return;
-    if (node->kind == RangeNodeAttribute && node->name) {
-        RangeNode *macro = macroNamed(units,count,node->name), *parameter = namesParameter(macro);
-        for (size_t i = 0; parameter && i < node->itemCount; ++i) {
-            RangeNode *first = node->items[i];
-            if (first->kind != RangeNodeArgument || !same_(first->name,parameter->name) || !first->a || first->a->kind != RangeNodeName) continue;
-            char text[512];
-            size_t length = (size_t)snprintf(text,sizeof(text),"\"%s",first->a->name), end = i + 1;
-            while (end < node->itemCount && node->items[end]->kind == RangeNodeArgument && !node->items[end]->name
-                   && node->items[end]->a && node->items[end]->a->kind == RangeNodeName && !node->items[end]->a->generics) {
-                if (length < sizeof(text)) length += (size_t)snprintf(text + length,sizeof(text) - length," %s",node->items[end]->a->name);
-                ++end;
-            }
-            if (length < sizeof(text)) length += (size_t)snprintf(text + length,sizeof(text) - length,"\"");
-            if (length >= sizeof(text)) continue;
-            RangeNode *string = rangeNodeCreate(arena,RangeNodeString,first->a->path,first->a->line,first->a->column);
-            string->source = rangeArenaIntern(arena,text,length);
-            string->spanStart = 0;
-            string->spanEnd = length;
-            RangeNode *part = rangeNodeCreate(arena,RangeNodeStringPart,first->a->path,first->a->line,first->a->column);
-            part->flags = RangeFlagLiteral;
-            part->name = rangeArenaIntern(arena,text + 1,length - 2);
-            part->integer = (long long)(length - 2);
-            rangeNodeAppend(arena,string,part);
-            first->a = string;
-            // The names after the first were written as arguments of their own.
-            memmove(node->items + i + 1,node->items + end,(node->itemCount - end) * sizeof(*node->items));
-            node->itemCount -= end - i - 1;
-        }
-        return;
-    }
-    nameArguments(arena,units,count,node->a);
-    nameArguments(arena,units,count,node->b);
-    nameArguments(arena,units,count,node->c);
-    nameArguments(arena,units,count,node->generics);
-    nameArguments(arena,units,count,node->annotations);
-    for (size_t i = 0; i < node->itemCount; ++i) nameArguments(arena,units,count,node->items[i]);
-}
-
-/* What the sources say by a name alone, before anything resolves. */
-void shapeDeclarations(RangeArena *arena, RangeNode **units, size_t count)
-{
-    for (size_t u = 0; u < count; ++u) nameArguments(arena,units,count,units[u]);
-    // A `Names` parameter holds the names' text.
-    for (size_t u = 0; u < count; ++u) for (size_t i = 0; i < units[u]->itemCount; ++i) {
-        RangeNode *parameter = units[u]->items[i]->kind == RangeNodeMacro ? namesParameter(units[u]->items[i]) : NULL;
-        if (parameter) parameter->b->name = "String";
-    }
 }
 
 /* The declaration a specialization with these generic arguments is of: the

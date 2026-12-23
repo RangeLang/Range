@@ -70,7 +70,7 @@ extension Errors {
         state item: held(holder: call, fact: .with)
         item >= 0 {
             fact(of: item) != .with -> break
-            graph.things.read(at: item).trailing | graph.takesNames(line: graph.lineFilled(declaration: macro_, item: item)) -> return
+            graph.things.read(at: item).trailing -> return
             item: next(of: item)
         }
         slotsOf(call: call, run: macro_)

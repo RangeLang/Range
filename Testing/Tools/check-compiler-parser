@@ -1169,7 +1169,7 @@ macro named: Construct {
 }
 @counted construct Tally { }
 @named(wide: true) construct Card { function long { return title.count } }
-@list(count: "side", of: Tally, names: x, y) construct Pair<side: 2> { }
+@list(count: "side", of: Tally, names: ["x", "y"]) construct Pair<side: 2> { }
 function take { let value: Int;  return "a" }
 function take { let value: Tally;  return value }
 @main {
@@ -1200,9 +1200,9 @@ given.range:16:10 title means given.range:5:42
 given.range:16:16 count means String.range:19:5
 given.range:17:10 long means given.range:8:37
 given.range:17:17 count waits
-given.range:19:10 x means List.range:32:14
+given.range:19:10 x means List.range:31:14
 given.range:19:12 count means given.range:1:65
-given.range:20:19 x means List.range:32:14
+given.range:20:19 x means List.range:31:14
 given.range:21:24 count means given.range:1:65
 given.range:22:20 count means String.range:19:5
 given.range:23:26 count waits
