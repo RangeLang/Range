@@ -165,14 +165,25 @@ extension Errors {
             inner: up
             up: holder(of: up)
         }
-        isMade(name: name) | graph.readsWord(spelled: graph.spells(of: name)) -> return
-        ofMacro(name: name) -> {
-            let type: graph.typeAround(thing: name)
-            let place: { type >= 0 -> "in \(name(of: type))";  "here" }
-            say(at: name, category: "undeclared", message: "no declaration for '\(text(of: name))' \(place); the macro's own is written '#\(text(of: name))'")
+        isMade(name: name) -> return
+        let readers: graph.readers(spelled: graph.spells(of: name))
+        readers.count = 0 -> {
+            ofMacro(name: name) -> {
+                let type: graph.typeAround(thing: name)
+                let place: { type >= 0 -> "in \(name(of: type))";  "here" }
+                say(at: name, category: "undeclared", message: "no declaration for '\(text(of: name))' \(place); the macro's own is written '#\(text(of: name))'")
+                return
+            }
+            undeclared(name: name, called: "'\(text(of: name))'")
             return
         }
-        undeclared(name: name, called: "'\(text(of: name))'")
+        // `idle`, which `@literal(pattern: "on|off|idle") macro power: Enum`
+        // reads as a case of Power. Which enum `off` is of, where several
+        // have one, is asked elsewhere.
+        for one in readers { graph.caseNamed(enum_: one, spelled: graph.spells(of: name)) >= 0 -> return }
+        let wanted: graph.asks(at: name)
+        let enum_: { wanted >= 0 -> graph.reaches.read(at: wanted).thing;  readers.count = 1 -> readers.read(at: 0);  -1 }
+        readers.contains { one in one = enum_ } -> say(at: name, message: "\(name(of: enum_)) has no case '\(text(of: name))'")
     }
 
     // Whether the macro that gave `name` has a line called that: `period`,
@@ -345,6 +356,7 @@ extension Errors {
         let meant: word(of: found_)
         meant = .function & called -> {
             graph.quoted(thing: found_) -> ofItsOwn(dot: dot, name: name, function_: found_)
+            graph.quoted(thing: found_) -> { ofSome(dot: dot, name: name, of: of) -> return }
             ofLimit(dot: dot, name: name, of: of)
         }
         // What only a program adds to a type, in a library.
@@ -628,6 +640,47 @@ extension Errors {
         return -1
     }
 
+    // Whether not every macro of that name gives what is called on a @fruit,
+    // and says so.
+    function ofSome {
+        let dot: Int
+        let name: Int
+        let of: Int
+        let left: followed(value: of)
+        let macro_: { left >= 0 -> graph.reaches.read(at: left).thing;  -1 }
+        word(of: macro_) != .macro -> return false
+        let spelled: graph.spells(of: name)
+        for other in besides(macro_: macro_) {
+            graph.linesOf(macro_: other, spelled: spelled).count = 0 & !writes(at: other, spelled: spelled) -> {
+                say(at: dot, message: "\(typeText(reach: left)) has no function '\(text(of: name))'\(givenBy(macro_: macro_))")
+                return true
+            }
+        }
+        return false
+    }
+
+    // The other macros of that name that types apply: `fruit: Construct` and
+    // `fruit: Enum` are both @fruit, which has what both give.
+    function besides {
+        let macro_: Int
+        state all: Array<Int>()
+        let spelled: graph.gives.read(at: macro_)
+        graph.givers.read(at: spelled) = 1 -> return all
+        for whole in graph.wholes {
+            state line: held(holder: whole, fact: .line)
+            line >= 0 {
+                state at: { isType(thing: line) -> held(holder: line, fact: .applies);  -1 }
+                at >= 0 {
+                    let its: { fact(of: at) = .applies & graph.spells(of: graph.applied(at: at)) = spelled -> macroFor(call: at);  -1 }
+                    its >= 0 & its != macro_ & !all.contains { one in one = its } -> all.append(its)
+                    at: next(of: at)
+                }
+                line: next(of: line)
+            }
+        }
+        return all
+    }
+
     // Why a @fruit has no such line, and what would tell which one it is.
     function givenBy {
         let macro_: Int
@@ -656,6 +709,7 @@ extension Errors {
         }
         let spelled: graph.spells(of: name)
         let thing: graph.reaches.read(at: wanted).thing
+        tests -> { graph.isAskedAgain(path: held(holder: around, fact: .left), form: whole) -> return }
         word(of: thing) = .macro & tests -> {
             let one: applying(macro_: thing)
             one >= 0 -> {
@@ -666,7 +720,7 @@ extension Errors {
         !isType(thing: thing) & word(of: thing) != .macro | graph.enumOf(reach: wanted, case_: spelled) >= 0 -> return
         tests -> {
             let left: held(holder: around, fact: .left)
-            followed(value: left) < 0 | graph.isAskedAgain(path: left, form: whole) -> return
+            followed(value: left) < 0 -> return
         }
         let type: typeText(reach: wanted)
         type = "" -> return
@@ -707,6 +761,8 @@ extension Errors {
         let list: fact = .with & word = .openBracket
         fact = .outcome -> return isUnsaid(value: around)
         // `.left = .right`: neither side says what the other is.
+        // `.count = 1`: a 1 says no enum either.
+        (word = .equal | word = .unequal) & fact = .left -> { graph.isLiteral(value: held(holder: around, fact: .right)) -> return true }
         word = .equal | word = .unequal -> return onlyCases(values: [held(holder: around, fact: .left), held(holder: around, fact: .right)])
         list | fact = .line & word = .openBrace & held(holder: around, fact: .takes) < 0 & isValueBlock(thing: around) -> {
             state others: Array<Int>()
@@ -797,7 +853,8 @@ extension Errors {
         at >= 0 {
             let applies: { fact(of: at) = .applies -> !gave(application: at);  false }
             let macro_: { applies -> graph.macroAt(applied: at);  -1 }
-            applies & macro_ < 0 -> return true
+            // `@builtin` is a word of the language, and gives nothing.
+            applies & macro_ < 0 -> { text(of: graph.applied(at: at)) != "builtin" -> return true }
             macro_ >= 0 -> { writes(at: macro_, spelled: spelled) -> return true }
             at: next(of: at)
         }

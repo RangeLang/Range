@@ -25,6 +25,7 @@ extension Errors {
             check(thing: line)
             line: next(of: line)
         }
+        reached(in_: macro_)
         inMacro: false
     }
 
@@ -89,6 +90,12 @@ extension Errors {
             say(at: hash, category: "", message: "'#\(text(of: held(holder: hash, fact: .name)))' names nothing here; in macro code, # with the type the macro is for, as in #Construct, is the declaration it is attached to")
     }
 
+    // `#graph { … }` where no macro gives it to anything.
+    function graphAlone {
+        let hash: Int
+        held(holder: hash, fact: .block) >= 0 & graph.isWritten(thing: hash) -> say(at: hash, category: "", message: "#graph is written only in a macro's body")
+    }
+
     function quotedReads {
         let at: Int
         state inner: graph.firsts.read(at: at)
@@ -128,15 +135,19 @@ extension Errors {
         let name: held(holder: hash, fact: .name)
         name < 0 | graph.targeted(hash: hash) >= 0 -> return
         state macros: 0
+        state block: hash
         state around: holder(of: hash)
         around >= 0 {
+            word(of: around) = .hash -> block: around
             word(of: around) = .macro -> macros: macros + 1
             around: holder(of: around)
         }
         // One that a macro writes for a macro reads the lines of both.
         macros != 1 -> return
-        let meant: graph.lookup(from: hash, spelled: graph.spells(of: name))
-        meant >= 0 & !isType(thing: meant) & !isWhole(thing: holder(of: meant)) -> return
+        // `function on { return #on }` reads the macro's `on`, not itself, and
+        // no line that comes after the #graph.
+        let meant: graph.lookup(from: block, spelled: graph.spells(of: name))
+        meant >= 0 & meant < block & !isType(thing: meant) & !isWhole(thing: holder(of: meant)) & !isIn(thing: block, line: meant) -> return
         plainly(at: hash, message: "#\(text(of: name)) names no macro local declared before this #graph block; # with the type the macro is for, as in #Construct, is the declaration it is attached to")
     }
 

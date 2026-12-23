@@ -107,8 +107,9 @@ construct Errors {
         let category: String
         let message: String
         let types: false
+        let severity: Severity.error
         let one: graph.occurrences.read(at: token)
-        opened >= 0 -> keepGiven(thing: thing, one: one, category: category, message: message)
+        opened >= 0 & severity = .error -> keepGiven(thing: thing, one: one, category: category, message: message)
         let whole: { types -> message + emitted(at: thing);  message }
         !tests & standsInTest(thing: thing) -> return
         // What a macro gives is written once, wherever it lands.
@@ -117,7 +118,7 @@ construct Errors {
                 graph.paths.read(at: before.source) = graph.paths.read(at: one.source) -> return
             }
         }
-        problems.append(Problem(source: one.source, line: one.line, column: one.column, length: one.length,
+        problems.append(Problem(severity: severity, source: one.source, line: one.line, column: one.column, length: one.length,
             category: category, message: whole))
     }
 
@@ -327,8 +328,8 @@ construct Errors {
     function ask {
         macros()
         things()
-        problems.count = 0 -> places()
-        problems.count = 0 -> flows()
+        !hasErrors(problems: problems) -> places()
+        !hasErrors(problems: problems) -> flows()
         return problems
     }
 
@@ -401,6 +402,7 @@ construct Errors {
             return
         }
         word = .hash & inMacro -> ofTarget(hash: thing)
+        word = .hash & !inMacro -> graphAlone(hash: thing)
         word = .hash | fact(of: thing) = .applies | isFilledAgain(thing: thing) -> return
         asking: thing
         inMacro -> { fact(of: thing) = .outcome | word = .return -> givesNothing(outcome: thing) }
@@ -413,6 +415,7 @@ construct Errors {
                 names(name: thing)
                 passed(name: thing)
             }
+            !inMacro -> unusedValue(thing: thing)
             lines(of: thing)
             return
         }
@@ -434,7 +437,14 @@ construct Errors {
             }
             word = .import -> imported(at: thing)
         }
-        word = .openBrace -> block(at: thing)
+        word = .openBrace -> {
+            block(at: thing)
+            endless(loop: thing)
+        }
+        word = .arrow -> unusedNames(branch: thing)
+        word = .openBracket -> ofList(list: thing)
+        word = .upTo -> oneInterval(at: thing)
+        line & !inMacro -> unusedValue(thing: thing)
         word = .openBracket & held(holder: thing, fact: .with) < 0 ->
             say(at: thing, message: "'[ ]' holds no value to take a type from; an empty collection is made by its type, as in Array<Int>()")
         runs(thing: thing) -> reached(in_: thing)
@@ -673,6 +683,7 @@ construct Errors {
         several(of: declaration, among: members, role: "iteration", law: "a type declares exactly one")
         several(of: declaration, among: members, role: "insertion", law: "a type declares at most one")
         ofRoles(type: declaration, among: members)
+        word(of: declaration) = .construct -> listed(type: declaration)
         word(of: declaration) = .enum -> fixed(enum_: declaration)
         graph.applies(declaration: declaration, name: "default") -> onlyDefault(type: declaration)
     }
@@ -766,17 +777,39 @@ construct Errors {
         let ones: slots(function_: first, unknown: $unknown)
         let others: slots(function_: second, unknown: $unknown)
         unknown | ones.count != others.count -> return false
+        // `same<T: Int | Float>` written twice: the T of each is its own.
+        let generic: takesTypes(function_: first)
+        generic -> { !takeTypesAlike(one: first, other: second) -> return false }
         for at in 0..<ones.count {
             let one: ones.read(at: at)
             let other: others.read(at: at)
             graph.labelOf(line: one) != graph.labelOf(line: other) -> return false
             let is_: graph.follow(thing: one)
             let of: graph.follow(thing: other)
-            is_ < 0 | of < 0 | !graph.same(a: is_, b: of) -> return false
+            is_ < 0 | of < 0 -> return false
+            !generic & !graph.same(a: is_, b: of) -> return false
             // Int<bits: 8> and Int<bits: 16> are both Int, and not the same.
             !areAlike(one: held(holder: one, fact: .value), other: held(holder: other, fact: .value)) -> return false
         }
         return true
+    }
+
+    function takesTypes { let function_: Int;  return held(holder: function_, fact: .takes) >= 0 }
+
+    // Whether what stands between the < > of two functions is written alike.
+    function takeTypesAlike {
+        let one: Int
+        let other: Int
+        state a: held(holder: one, fact: .takes)
+        state b: held(holder: other, fact: .takes)
+        a >= 0 & b >= 0 {
+            (fact(of: a) = .takes) != (fact(of: b) = .takes) -> return false
+            fact(of: a) != .takes -> return true
+            !areAlike(one: a, other: b) -> return false
+            a: next(of: a)
+            b: next(of: b)
+        }
+        return a < 0 & b < 0
     }
 
     // Whether two things are written the same.
@@ -816,6 +849,7 @@ construct Errors {
         let operator: word(of: name).namesFunction()
         let owner: owner(line: declaration)
         constrained(declaration: declaration)
+        onlyPure(function_: declaration)
         isWhole(thing: holder(of: declaration)) -> {
             graph.applies(declaration: declaration, name: "iteration") -> say(at: name, message: "@iteration function '\(written)' must be a method of the type it iterates")
             graph.applies(declaration: declaration, name: "insertion") -> say(at: name, message: "@insertion function '\(written)' must be a method of the type it adds to")

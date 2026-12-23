@@ -77,6 +77,20 @@ extension Errors {
         }
     }
 
+    // @pure is said of what C or a library does, which nobody can look into;
+    // what a function written in Range does is seen in its lines.
+    function onlyPure {
+        let function_: Int
+        !graph.isWritten(thing: function_) | isProvided(function_: function_) -> return
+        state at: held(holder: function_, fact: .applies)
+        at >= 0 {
+            let applied: { fact(of: at) = .applies -> text(of: graph.applied(at: at));  "" }
+            applied = "pure" ->
+                sayAt(token: markOf(application: at), thing: at, category: "", message: "@pure is reserved for primitive functions in the language library")
+            at: next(of: at)
+        }
+    }
+
     // `=` says whether two are the same, in what `true` is a case of.
     function compares {
         let function_: Int

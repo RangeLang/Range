@@ -4742,61 +4742,6 @@ static int alwaysHolds(Typer *typer, RangeNode *condition)
     return yes && yes->integer == 1;
 }
 
-/* The declarations `node` reads: each name it resolves to one. */
-static size_t conditionReads(Typer *typer, RangeNode *node, RangeNode **reads, size_t count, size_t capacity)
-{
-    if (!node) return count;
-    if (node->kind == RangeNodeName) {
-        RangeNode *declaration = found(typer->key,node)->resolvedDeclaration;
-        if (declaration && count < capacity) reads[count++] = declaration;
-    }
-    count = conditionReads(typer,node->a,reads,count,capacity);
-    count = conditionReads(typer,node->b,reads,count,capacity);
-    count = conditionReads(typer,node->c,reads,count,capacity);
-    for (size_t i = 0; i < node->itemCount; ++i) count = conditionReads(typer,node->items[i],reads,count,capacity);
-    return count;
-}
-
-/* Whether `node` may change something in `reads`: it writes a path rooted at
- * one, or passes one to a binding with $, or calls anything, since a call
- * may write what it is given, its receiver's state, or a binding it holds. */
-static int writesAny(Typer *typer, RangeNode *node, RangeNode **reads, size_t count)
-{
-    if (!node) return 0;
-    if (node->kind == RangeNodeCall) return 1;
-    if (node->kind == RangeNodeAssign || node->kind == RangeNodeBindingArgument) {
-        RangeNode *root = node->a;
-        while (root && root->kind == RangeNodeMemberAccess) root = root->a;
-        RangeNode *declaration = root && root->kind == RangeNodeName ? found(typer->key,root)->resolvedDeclaration : NULL;
-        for (size_t i = 0; i < count; ++i) if (!declaration || reads[i] == declaration) return 1;
-    }
-    if (writesAny(typer,node->a,reads,count) || writesAny(typer,node->b,reads,count) || writesAny(typer,node->c,reads,count)) return 1;
-    for (size_t i = 0; i < node->itemCount; ++i) if (writesAny(typer,node->items[i],reads,count)) return 1;
-    return 0;
-}
-
-/* Whether running `body` may change what `condition` reads. Conservative: a
- * call anywhere in the body counts as a change. The never-ending loop
- * warning asks it; a loop that runs again only when its body changed what
- * its condition reads would too. */
-static int bodyWritesCondition(Typer *typer, RangeNode *condition, RangeNode *body)
-{
-    RangeNode *reads[64];
-    size_t count = conditionReads(typer,condition,reads,0,sizeof(reads) / sizeof(*reads));
-    if (count == sizeof(reads) / sizeof(*reads)) return 1;
-    return writesAny(typer,body,reads,count);
-}
-
-/* Whether a return is written anywhere in `node`, outside closures. */
-static int returnsInside(const RangeNode *node)
-{
-    if (!node || node->kind == RangeNodeClosure) return 0;
-    if (node->kind == RangeNodeReturn) return 1;
-    if (returnsInside(node->a) || returnsInside(node->b) || returnsInside(node->c)) return 1;
-    for (size_t i = 0; i < node->itemCount; ++i) if (returnsInside(node->items[i])) return 1;
-    return 0;
-}
-
 /* A path may carry on, leave without continuing here, or end in an
  * uninhabited type. Completeness and result inference ask the same
  * question, including which statements can actually reach the end. */
@@ -5070,10 +5015,8 @@ static void typeStatementOnly(Typer *typer, SourceScope *scope, RangeNode *node,
         // A while without a condition is the loop `for … in` is written as; it ends at break.
         // A written one is a condition followed by a block: it runs while
         // the condition holds.
-        int holds = node->a != NULL;
         if (node->a) {
             RangeNode *condition = typeOf(typer,scope,node->a,typer->booleanType,context);
-            holds = condition == typer->booleanType;
             if (condition && typer->booleanType && condition != typer->booleanType && !deferredType(typer,condition)
                 && !converts(typer->booleanType,condition)) {
                 char got[160]; describeType(got,sizeof(got),condition);
@@ -5084,9 +5027,6 @@ static void typeStatementOnly(Typer *typer, SourceScope *scope, RangeNode *node,
         typer->loops += 1;
         typeStatement(typer,scope,node->b,context,output);
         typer->loops -= 1;
-        if (holds && !breaksOut(node->b) && !returnsInside(node->b) && !bodyWritesCondition(typer,node->a,node->b))
-            sourceDiagnostic(typer->report,node->a,1,"loop","this loop never ends: its block changes nothing its condition reads, "
-                             "and nothing in it leaves; related: '->' runs its action once, when the condition holds");
         break;
     }
     case RangeNodeFor: {
@@ -5197,9 +5137,6 @@ static void typeStatementOnly(Typer *typer, SourceScope *scope, RangeNode *node,
         break;
     case RangeNodeExpressionStatement:
         if (node->a) (void)typeOf(typer,scope,node->a,NULL,context);
-        if (node->a && node->integer == 1)
-            sourceDiagnostic(typer->report,node->a,1,"unused","this value is used by nothing; related: after '->' a value is "
-                             "the outcome, as in n > 10 -> \"big\", and a block given as a value yields one");
         break;
     default: break; /* declarations, and forms reported as not implemented */
     }
@@ -7514,49 +7451,6 @@ static int derivedEffects(Typer *typer, RangeNode *derived, RangeNode *node, Eff
     return 0;
 }
 
-/* Whether `node`, typed under typer->key, does anything besides give a
- * value: it writes a place declared outside `within` (anywhere, when
- * `within` is NULL), gives one with $, performs an effect, may end the
- * program, or calls what C cannot see into, as a closure given by a caller
- * is. A call of a function written in Range is looked into, under the
- * call's specialization, with that function as `within`: what it writes of
- * its own is gone when it returns. A construction runs nothing. */
-static int acts(Typer *typer, RangeNode *node, RangeNode *within, EffectSearch *search)
-{
-    if (!node || node->kind == RangeNodeFunction || node->kind == RangeNodeConstruct) return 0;
-    RangeNode *written = node->kind == RangeNodeAssign || node->kind == RangeNodeBindingArgument ? node->a : NULL;
-    if (node->kind == RangeNodeCall && node->a) {
-        RangeFacts *call = found(typer->key,node->a);
-        RangeNode *callee = call->resolvedDeclaration;
-        if (!callee || (callee->kind != RangeNodeFunction && callee->kind != RangeNodeConstruct && callee->kind != RangeNodeEnum
-                        && callee->kind != RangeNodeEnumCase)) return 1;
-        if (diverges(typer->key,node) || effectCall(typer,node,callee)) return 1;
-        if (callee->kind == RangeNodeFunction && (callee->flags & RangeFlagExtern)) return 1;
-        if (callee->kind == RangeNodeFunction && (callee->flags & RangeFlagBuiltin)) {
-            if (mutates(typer,callee,call->specialization)) {
-                if (node->a->kind != RangeNodeMemberAccess) return 1; /* the receiver is the caller's own */
-                written = node->a->a;
-            }
-        } else if (callee->kind == RangeNodeFunction && !effectSeen(search,callee,call->specialization)) {
-            RangeNode *outer = typer->key;
-            typer->key = call->specialization;
-            int inner = acts(typer,callee->a,callee,search);
-            typer->key = outer;
-            if (inner) return 1;
-        }
-    }
-    if (written) {
-        RangeNode *root = written;
-        while (root && root->kind == RangeNodeMemberAccess) root = root->a;
-        RangeNode *declaration = root && root->kind == RangeNodeName ? found(typer->key,root)->resolvedDeclaration : NULL;
-        if (!ownCollection(declaration) && (!within || !declaration || !inside(within,declaration))) return 1;
-    }
-    if (acts(typer,node->a,within,search) || acts(typer,node->b,within,search) || acts(typer,node->c,within,search)
-        || acts(typer,found(typer->key,node)->lowered,within,search)) return 1;
-    for (size_t i = 0; i < node->itemCount; ++i) if (acts(typer,node->items[i],within,search)) return 1;
-    return 0;
-}
-
 static void checkMutations(Typer *typer, RangeNode *node)
 {
     if (!node) return;
@@ -7619,15 +7513,6 @@ static void checkMutations(Typer *typer, RangeNode *node)
             if (!through && (!declaration || declaration->kind != RangeNodeState))
                 typeError(typer,node,"'%s' binds its receiver's state, so the receiver must be declared with state",member->name);
         }
-    }
-    if (node->kind == RangeNodeExpressionStatement && node->integer >= 2 && node->a && node->a->kind == RangeNodeCall && node->a->a) {
-        // `double(n: 2)` or `Book(author: "x")` on a line of its own: nothing is kept and nothing is done.
-        EffectSearch search = {0};
-        RangeNode *callee = found(typer->key,node->a->a)->resolvedDeclaration;
-        if (callee && !acts(typer,node->a,NULL,&search))
-            sourceDiagnostic(typer->report,node->a,1,"unused","nothing uses what '%s' gives, and the call changes nothing: it "
-                             "writes no state and performs no effect",callee->name);
-        free(search.pairs);
     }
     if (node->kind == RangeNodeDerived) {
         RangeNode *value = declarationValue(typer->key,node);

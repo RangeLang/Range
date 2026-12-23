@@ -108,23 +108,6 @@ static int attributesContain(const RangeNode *attributes, const char *name)
     return 0;
 }
 
-/* A value that only reads: a literal, a name, a member, or operators over
- * them or a list of them. Written as a statement it does nothing, since a value is a block's
- * outcome only after `->` or where the block is given as a value. */
-static int plainValue(const RangeNode *expression)
-{
-    if (!expression) return 0;
-    switch (expression->kind) {
-    case RangeNodeInteger: case RangeNodeFloat: case RangeNodeString: case RangeNodeName: return 1;
-    case RangeNodeMemberAccess: case RangeNodeUnary: return plainValue(expression->a);
-    case RangeNodeBinary: return plainValue(expression->a) && plainValue(expression->b);
-    case RangeNodeList:
-        for (size_t i = 0; i < expression->itemCount; ++i) if (!plainValue(expression->items[i])) return 0;
-        return 1;
-    default: return 0;
-    }
-}
-
 /* An expression that acts: a call, other than one that builds a case such
  * as `.present(n)` or `Int?.present(n)`, and #graph. After `->` any other
  * expression is a value. */
@@ -465,7 +448,7 @@ void compilerCondition(RangeNode *row)
 
 void compilerFixedValues(RangeReader *reader, RangeNode *node) { fixedValues(reader, node); }
 
-void compilerStatement(RangeNode *node, long implicit, long outcome, long macro)
+void compilerStatement(RangeNode *node, long outcome)
 {
     RangeNode *value = node->a;
     if (outcome && !actionExpression(value)) {
@@ -473,8 +456,6 @@ void compilerStatement(RangeNode *node, long implicit, long outcome, long macro)
         node->line = value->line;
         node->column = value->column;
     } else if (outcome == 2) node->integer = 2;
-    else if (!macro && !implicit && value)
-        node->integer = plainValue(value) ? 1 : value->kind == RangeNodeCall ? 3 : 0;
 }
 
 void compilerEndBody(RangeReader *reader, RangeNode *owner, RangeNode *body)

@@ -19,12 +19,36 @@ extension Errors {
         word != .openParen & word != .openBrace | held(holder: value, fact: .of) < 0 -> return ""
         let run: graph.called(call: value)
         word(of: run) != .function -> return ""
+        isEmpty(run: run) -> return name(of: run)
+        // Of a @fruit, what each macro of that name gives is run.
+        for other in alsoRun(run: run) { isEmpty(run: other) -> return name(of: other) }
+        return ""
+    }
+
+    // Whether `run` gives nothing, and comes back.
+    function isEmpty {
+        let run: Int
         state values: Array<Int>()
         graph.gather(block: run, values: $values)
-        values.count > 0 -> return ""
+        values.count > 0 -> return false
         state coverage: Coverage(graph: $graph, backs: $backs, nevers: nevers)
-        coverage.going(call: value, deep: 0) != .on -> return ""
-        return name(of: run)
+        return coverage.coming(from: run, deep: 0) = .on
+    }
+
+    // The functions of the name of `run` in the other macros called as the
+    // one that writes it.
+    function alsoRun {
+        let run: Int
+        state all: Array<Int>()
+        run < 0 | word(of: run) != .function -> return all
+        !graph.quoted(thing: run) -> return all
+        state macro_: run
+        macro_ >= 0 & word(of: macro_) != .macro { macro_: holder(of: macro_) }
+        macro_ < 0 -> return all
+        for other in besides(macro_: macro_) {
+            for line in graph.linesOf(macro_: other, spelled: graph.gives.read(at: run)) { word(of: line) = .function -> all.append(line) }
+        }
+        return all
     }
 
     // A call that stands where a value is asked for.
@@ -38,7 +62,8 @@ extension Errors {
         let returned: as = .value & word = .return
         let element: as = .with & word = .openBracket
         !operand & !line & !returned & !element -> return
-        graph.follow(thing: call) >= 0 -> return
+        // What a call gives is known where the function it runs gives any.
+        graph.follow(thing: call) >= 0 -> { alsoRun(run: graph.called(call: call)).count = 0 -> return }
         let none: givesNothing(value: call)
         none = "" -> return
         let of: held(holder: call, fact: .of)

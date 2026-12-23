@@ -1276,7 +1276,7 @@ extension Graph {
         let declaration: Int
         state at: held(holder: declaration, fact: .applies)
         at >= 0 {
-            let macro_: { facts.read(at: at) = .applies & !hasRun(application: at) -> macroAt(applied: at);  -1 }
+            let macro_: { facts.read(at: at) = .applies & !hasRun(application: at) -> macroLanded(application: at);  -1 }
             state line: held(holder: macro_, fact: .line)
             line >= 0 {
                 let block: { word(of: line) = .hash -> held(holder: line, fact: .block);  -1 }
@@ -1288,6 +1288,20 @@ extension Graph {
             at: nexts.read(at: at)
         }
         return false
+    }
+
+    // The macro `application` is of: of `m: Construct` and `m: Enum`, the one
+    // whose code landed for it.
+    function macroLanded {
+        let application: Int
+        for one in landings {
+            one.application = application & one.block >= 0 -> {
+                state around: one.block
+                around >= 0 & !ledBy(thing: around, word: .macro) { around: holders.read(at: around) }
+                around >= 0 -> return around
+            }
+        }
+        return macroAt(applied: application)
     }
 
     // Where a declaration is listed: one case line may give several names, so

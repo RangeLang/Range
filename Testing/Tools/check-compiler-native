@@ -3006,9 +3006,11 @@ construct Counter {
     xs.append(1)
     return 7
 }')"
-grep -Fq "unused-values.range:18:5: warning[unused]: this value is used by nothing; related: after '->' a value is the outcome, as in n > 10 -> \"big\", and a block given as a value yields one (2 uses in this source)" "$work_root/log" \
+grep -Fq "unused-values.range:18:5: warning[unused]: this value is used by nothing; related: after '->' a value is the outcome, as in n > 10 -> \"big\", and a block given as a value yields one" "$work_root/log" \
     || fail "unused values were not warned of: $(grep -F 'warning[unused]' "$work_root/log")"
-for unused in "20:10: warning[unused]: nothing uses what 'three' gives, and the call changes nothing: it writes no state and performs no effect (2 uses in this source)" \
+for unused in "19:7: warning[unused]: this value is used by nothing" \
+    "20:10: warning[unused]: nothing uses what 'three' gives, and the call changes nothing: it writes no state and performs no effect" \
+    "24:19: warning[unused]: nothing uses what 'three' gives, and the call changes nothing: it writes no state and performs no effect" \
     "21:12: warning[unused]: nothing uses what 'nothing' gives, and the call changes nothing: it writes no state and performs no effect" \
     "22:9: warning[unused]: nothing uses what 'Book' gives, and the call changes nothing: it writes no state and performs no effect" \
     "23:11: warning[unused]: nothing uses what 'peek' gives, and the call changes nothing: it writes no state and performs no effect"; do

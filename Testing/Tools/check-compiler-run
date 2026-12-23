@@ -1468,7 +1468,7 @@ cat > "$work_root/stops.range" <<'STOPS'
 @main {
     let n: 9223372036854775807
     print("before")
-    n + 1
+    print("\(n + 1)")
     print("after")
     return 0
 }

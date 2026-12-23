@@ -662,7 +662,7 @@ construct NodeWriter {
         let body: node(kind: "block", at: at)
         let outer: bindings
         bindings: 0
-        lines(body: body, whole: at, implicit: 1)
+        lines(body: body, whole: at)
         bindings: outer
         compilerEndBody(reader: reader, owner: result, body: body)
         return result
@@ -750,7 +750,6 @@ construct NodeWriter {
     function statement {
         let at: Int
         let outcome: 0
-        let implicit: 0
         let one: thing(at: at)
         let word: word(at: at)
         word = .return | word = .break | word = .continue -> {
@@ -803,7 +802,7 @@ construct NodeWriter {
         let value: expression(at: at)
         let result: make(kind: "expressionStatement", at: one.until)
         link(node: result, slot: "a", child: value)
-        compilerStatement(node: result, implicit: implicit, outcome: outcome, macro_: { inMacro | giver != 0 -> 1; 0 })
+        compilerStatement(node: result, outcome: outcome)
         return result
     }
 
@@ -983,7 +982,6 @@ construct NodeWriter {
         let whole: Int
         let owner: 0
         let provided: false
-        let implicit: 0
         state line: held(by: whole, fact: .line)
         line >= 0 & thing(at: line).fact = .line {
             let at: line
@@ -1025,7 +1023,7 @@ construct NodeWriter {
             }
             // What a macro before an expression does, Range alone does.
             landed & graph.isAside(line: at) -> continue
-            append(to: body, item: statement(at: at, implicit: implicit))
+            append(to: body, item: statement(at: at))
         }
     }
 

@@ -1189,41 +1189,6 @@ RangeNode *bindingNamed(const RangeNode *bindings, const char *name)
     return NULL;
 }
 
-/* Whether a name is read anywhere in the tree, quoted #graph code and
- * interpolations included. A read of a nested binding that shadows the name
- * counts too, so the check never warns about a name that is used. */
-static int nameRead(const RangeNode *node, const char *name)
-{
-    if (!node) return 0;
-    if (node->kind == RangeNodeName && same(node->name,name) && !(node->flags & RangeFlagEarlier)) return 1;
-    // `let copy: xs` keeps a bare right-hand name in the type position.
-    if (rangeNodeDeclaresValue(node->kind) && same(node->typeName,name)) return 1;
-    if (nameRead(node->a,name) || nameRead(node->b,name) || nameRead(node->c,name)
-        || nameRead(node->generics,name) || nameRead(node->annotations,name)) return 1;
-    for (size_t i = 0; i < node->itemCount; ++i) if (nameRead(node->items[i],name)) return 1;
-    return 0;
-}
-
-/* A name a pattern binds is read by some row's condition or by the arm's
- * body; every row of an arm binds the same names, so a read in any of them
- * uses the name. Native code and macros alike. */
-static void diagnoseUnusedBindings(SourceReport *report, RangeNode *arm)
-{
-    for (size_t i = 0; i < arm->itemCount; ++i) {
-        RangeNode *bindings = arm->items[i]->c;
-        for (size_t k = 0; bindings && k < bindings->itemCount; ++k) {
-            if (bindings->items[k]->flags & RangeFlagImplicit) continue;
-            const char *name = bindings->items[k]->name;
-            int seen = 0, used = nameRead(arm->a,name) || nameRead(arm->b,name);
-            for (size_t j = 0; j < i && !seen; ++j) seen = bindingNamed(arm->items[j]->c,name) != NULL;
-            for (size_t j = 0; j < arm->itemCount && !used; ++j) used = nameRead(arm->items[j]->b,name);
-            if (!seen && !used)
-                sourceDiagnostic(report,bindings->items[k],1,"unused",
-                    "'%s' is bound but never used; write the pattern without 'let %s'",name,name);
-        }
-    }
-}
-
 static void diagnoseDuplicate(SourceReport *, RangeNode *, RangeNode *, const char *);
 
 /* `import Math` names a top-level declaration that holds nothing, whose
@@ -1386,7 +1351,6 @@ void diagnoseSourceNode(SourceReport *report, SourceScope *scope, RangeNode *nod
         SourceScope bound = {.owner=node->c ? node->c : node,.parent=scope,.meta=scope && scope->meta};
         diagnoseSourceNode(report,&bound,node->a,metadata);
         diagnoseSourceNode(report,&bound,node->b,metadata);
-        diagnoseUnusedBindings(report,node);
         return;
     }
     case RangeNodePattern:

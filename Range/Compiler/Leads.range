@@ -445,6 +445,9 @@ construct Flows {
             return
         }
         own -> { outlived(at: at, value: value, lead: what);  return }
+        // `pressed: Add(total: $mine)`, where both are of the value the
+        // function is called on: a copy of that would go on writing the first.
+        into.root = -1 & into.deep = 0 & what.root = -1 & what.deep = 0 & what.at >= 0 -> { outlived(at: at, value: value, lead: what);  return }
         into.deep = 0 -> hold(line: into.root, lead: what)
         for before in one.stores { before.into.same(other: into) & before.what.same(other: what) -> return }
         one.stores.append(Stored(into: into, what: what))

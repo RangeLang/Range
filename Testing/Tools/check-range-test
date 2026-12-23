@@ -93,6 +93,8 @@ function down { let _ n: Int;  return down(n + 1) + 1 }
 @test function holds { @expect 1 = 1 }
 END
 expect 1 ends Ends <<'END'
+Ends/Ends.range:1:41: warning[loop]: this loop never ends: its block changes nothing its condition reads, and nothing in it leaves; related: '->' runs its action once, when the condition holds
+Ends/Ends.range:4:58: warning[loop]: this loop never ends: its block changes nothing its condition reads, and nothing in it leaves; related: '->' runs its action once, when the condition holds
 fails neverEnds
     Ends/Ends.range:1:46: it does not end: stopped after 20,000,000 steps
 fails callsItself

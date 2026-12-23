@@ -127,10 +127,11 @@ extension Graph {
         return reach(thing: found, written: thing)
     }
 
-    // Whether an enum's macro reads the name spelled so as a case of it, as
+    // The enums whose macro reads the name spelled so as a case of them, as
     // `@literal(pattern: "on|off") macro power: Enum` does `on`.
-    function readsWord {
+    function readers {
         let spelled: Int
+        state all: Array<Int>()
         for whole in wholes {
             for line in linesOf(declaration: whole) {
                 !ledBy(thing: line, word: .enum) -> continue
@@ -140,14 +141,16 @@ extension Graph {
                     let written: pattern(macro_: macro_)
                     written >= 0 -> {
                         state word: Pattern(written: said(of: written), literal: index.spellings.read(at: spelled))
-                        word.reads() = .done(true) -> return true
+                        word.reads() = .done(true) -> { all.append(line);  break }
                     }
                     at: nexts.read(at: at)
                 }
             }
         }
-        return false
+        return all
     }
+
+    function readsWord { let spelled: Int;  return readers(spelled: spelled).count > 0 }
 
     // Each macro for constructs with a pattern, `@literal(pattern: "[0-9]+")
     // macro integer: Construct`, and the construct with @integer @default.

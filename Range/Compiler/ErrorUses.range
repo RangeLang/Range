@@ -29,15 +29,18 @@ extension Errors {
         let call: Int
         let of: held(holder: call, fact: .of)
         let word: word(of: of)
-        graph.isLiteral(value: of) | word = .openBracket -> {
-            sayAt(token: graph.things.read(at: call).from, thing: call, category: "type", message: "call target is not a function")
+        // `f(1)(2)`, `{ n > 1 -> 1;  2 }(3)`: what a call gives is no function.
+        let made: word = .openParen | word = .openBrace
+        made | graph.isLiteral(value: of) | word = .openBracket -> {
+            sayAt(token: { made -> graph.things.read(at: call).token;  graph.things.read(at: call).from }, thing: call, category: "type", message: "call target is not a function")
             return
         }
         !word.isName() -> return
         let run: graph.called(call: call)
         let meant: { run >= 0 -> run;  named(thing: of) }
         meant < 0 -> return
-        !word(of: meant).holdsValue() | statesType(value: of) -> return
+        // `for one in all { one(n: 2) }`: a name that a loop or a closure gives.
+        !word(of: meant).holdsValue() & word(of: meant) != .name | statesType(value: of) -> return
         // `let c: c(n: 3)` calls the line it stands in.
         let itself: isIn(thing: call, line: meant)
         let reach: { itself -> -1;  graph.follow(thing: meant) }
@@ -59,7 +62,8 @@ extension Errors {
         let return_: Int
         // `.return` is a name.
         fact(of: return_) != .line & fact(of: return_) != .outcome -> return
-        held(holder: return_, fact: .value) >= 0 | inMacro -> return
+        held(holder: return_, fact: .value) >= 0 -> return
+        inMacro & !isInClosure(thing: return_) -> return
         state wanted: graph.wantedOf(return_: return_)
         wanted < 0 -> wanted: exits(from: return_)
         wanted < 0 -> return

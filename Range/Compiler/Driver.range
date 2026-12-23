@@ -195,7 +195,7 @@ function compilePaths {
         state errors: Errors(graph: $graph, tests: mode = .means)
         let problems: errors.ask()
         say(problems: problems, paths: graph.paths)
-        let fails: problems.count > 0 | hasErrors(problems: macros.problems)
+        let fails: hasErrors(problems: problems) | hasErrors(problems: macros.problems)
         fails -> {
             // The names still mean what they do.
             mode = .means -> graph.listMeanings()

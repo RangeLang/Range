@@ -176,6 +176,7 @@ extension Errors {
         for flow in flows.flows {
             for one in flow.outlived { one.value >= from -> outlives(one: one) }
         }
+        for call in flows.calls { call >= from -> unusedCall(call: call, flows: $flows) }
     }
 
     // A derived line is worked out from others whenever it is read, so it
