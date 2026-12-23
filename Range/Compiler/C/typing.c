@@ -5750,7 +5750,8 @@ static RangeNode *typeSwitch(Typer *typer, SourceScope *scope, RangeNode *node, 
         if (value && !exits(typer,typer->key,entry->b,typer->loops > 0))
             typeError(typer,entry->b,"a branch of a block given as a value yields a value or diverges; this block ends without return, break, continue, or a call that never returns");
     }
-    if (value && !type && typer->report->errors == errors)
+    // What reads a result that is still being decided has no type yet.
+    if (value && !type && typer->report->errors == errors && typer->reads >= typer->decidingCount)
         typeError(typer,node,"no branch of this block given as a value yields a value");
     finding(typer,node)->type = type;
     // The lowerings with subjects match every value by how they are written.

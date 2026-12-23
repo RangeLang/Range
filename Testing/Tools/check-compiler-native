@@ -722,6 +722,16 @@ reject() {
     done
     rejections=$((rejections + 1))
 }
+# A block given as a value reads what a function gives that waits for this one.
+run waiting-block 42 "" "$(case_file waiting-block 'function down {
+    let n: Int
+    n <= 0 -> return 42
+    let next: over(n: n - 1)
+    let one: { n > 1 -> next;  next }
+    return one
+}
+function over { let n: Int;  return down(n: n) }
+@main { return down(n: 3) }')"
 # A type of the program that takes the name of the language's list is the
 # program's; the lists of the language stay lists.
 run array-of-its-own 42 "" "$(case_file array-of-its-own 'construct Array { let size: Int }
