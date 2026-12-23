@@ -17,7 +17,7 @@ function doctor {
             return 66
         }
     }
-    let status: compileSources(request: Compilation(quiet: 1, checkOnly: 1), inputs: folders, first: 0)
+    let status: compileSources(request: Compilation(mode: CompilerMode.native, quiet: 1, checkOnly: 1), inputs: folders, first: 0)
     status != 0 -> {
         reportError(message: "Toolchain check failed. Check that the compiler, Language and View came from the same build.")
         return status

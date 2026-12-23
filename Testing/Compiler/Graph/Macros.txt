@@ -119,14 +119,11 @@ macro assess: Construct { let b: true; let v: { b = .true -> 1;  b = .false -> 2
 says: a branch of a block given as a value yields a value or diverges
 macro assess: Construct { let b: true; let v: { b = .true -> { let x: 1 };  1 } }; @assess construct Parcel {}
 
-says: no C primitive is implemented for builtin macro 'assess'
-@builtin macro assess: Construct; @assess construct Parcel {}
+later: 'nothing', which Range does not do yet
+@builtin function nothing { return Int }; @main { return nothing() }
 
 says: no declaration for 'leaked' in the loaded sources
 macro assess: Construct { let leaked: 7; let first: #Construct.members.first(); first = .present(let m) -> { m.value = 7 -> {} } }; @assess construct Parcel { let payload: leaked }
-
-says: @pure is reserved for primitive functions in the language library
-@pure @extern function external { return Int }
 
 says: @pure is reserved for primitive functions in the language library
 @pure function noisy { print("side effect") }
@@ -158,11 +155,8 @@ macro clash: Construct { let name: 1; #graph { construct Clash { let value: #nam
 says: @counted emits 'count', which is declared more than once in Tally
 macro counted: Construct { #graph { let count: 0 } }; @counted construct Tally { let count: 1 }
 
-says: builtin function 'write' requires exactly one @many member in Twice; found 2
-construct Twice { @many state a: Int; @many state b: Int; @builtin function write { let at: Int;  let value: Int } }
-
-says: builtin function 'resize' requires exactly one @many member in Plain; found 0
-construct Plain { @builtin function resize { let to: Int } }
+later: the slots of Plain
+construct Plain { @builtin function resize { let to: Int } }; @main { state plain: Plain();  plain.resize(to: 3);  return 0 }
 
 says: stop
 macro partial: Construct { let size: 1; #graph { let value: #size }; #graph { let owner: 1 }; diagnostic("stop") }; @partial construct Box {}

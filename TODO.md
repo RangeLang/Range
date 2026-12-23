@@ -112,8 +112,8 @@ before that date is in git history.
 Decided by George on 2026-12-23, being built:
 - A program's `@vertex` or `@fragment` named as one of View's is not told apart
   from it: such an entry keeps its plain name in the text for the GPU.
-- Range's machine code comes in and becomes the only one, without an option a
-  user sees; then C's typing, code and evaluation go.
+- C's typing, code and evaluation go, now that Range makes every program's
+  machine code itself.
 - A macro makes code of code. It picks members, and puts them where they
   belong: a list of them where one value stands, each on its own among the
   inputs of a call. `#graph { … }` is a value, so that a list of such does too:
@@ -321,9 +321,18 @@ of date; which is George's to say.
   and is what Range's results are compared with, until Range's own way covers
   the language; then C goes in a few large cuts.
 - Range's own machine code (`Range/Compiler/Machine`) makes every program
-  the checks run, and the app. C's still writes what `range build` gives,
-  until Range's does alone; until C's goes, the checks ask for one or the
-  other with `--by-c` and `--by-range`.
+  the checks run, the app and `range` itself. C's is made only where a check
+  asks for it with `--by-c`, to compare, until it goes. C still answers
+  `--check-only`, `range check` and `range doctor`.
+- What Range's machine code does not make yet, and says so at its place: a
+  float as a value generic of a construct (`C<s: 2.5>`); a value of a macro
+  type (`@fruit`) that a generic type applies; a construct of more than 16
+  bytes, or a ninth input, given to C by value; words as literals other than `true` and `false`;
+  a `@builtin` that has nothing behind it. As a macro runs,
+  `m.value = .present(1)` is not asked yet.
+- `import SpA, SpB` of two constructs that both have `pick`: a bare `pick()`
+  means SpA's without a word. C refuses it, Range refuses it only of two
+  libraries; the check asks C.
 - A linked program has no names of its functions and no unwind tables, by C's
   code or by Range's, so `sample` and a crash report show numbers. An object
   made by Range names each function.

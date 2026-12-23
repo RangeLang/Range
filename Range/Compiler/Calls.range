@@ -277,7 +277,10 @@ extension Plan {
         graph.isBuiltinLine(line: meant) | applies(declaration: meant, name: "extern") -> {
             graph.isBuiltinLine(line: meant) & nameOf(declaration: meant) = "metalSource" -> return bring(from: constant(held: Held.text(metal)), into: into, thing: call)
             let does: { graph.isBuiltinLine(line: meant) -> primitive(line: meant);  apart -> Does.outside;  Does.refuses }
-            does = .refuses | owner >= 0 & onBits(does: does) -> return refuse(at: call, what: "'\(nameOf(declaration: meant))', which C does", into: into)
+            does = .refuses | owner >= 0 & onBits(does: does) -> {
+                let whose: { graph.isBuiltinLine(line: meant) -> "Range does not do yet";  "C does" }
+                return refuse(at: call, what: "'\(nameOf(declaration: meant))', which \(whose)", into: into)
+            }
             let makes: space(into: into)
             does = .outside -> {
                 let first: arguments_(call: call, closures: closures(call: call))
@@ -472,7 +475,7 @@ extension Plan {
         let is_: kindOf(place: owner)
         graph.isBuiltinLine(line: function_) -> {
             let done: primitive(line: function_)
-            done = .refuses -> { refuse(at: thing, what: "'\(nameOf(declaration: function_))', which C does");  return }
+            done = .refuses -> { refuse(at: thing, what: "'\(nameOf(declaration: function_))', which Range does not do yet");  return }
             let slots: done = .slotReads | done = .slotWrites | done = .resizes
             step(does: done, a: owner, b: first, makes: makes, thing: thing, kind: kindOfLine(line: function_, of: is_),
                  to: { slots -> shape(of: kinds.read(at: is_).of).filled;  -1 })

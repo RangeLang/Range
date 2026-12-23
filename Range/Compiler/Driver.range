@@ -58,7 +58,7 @@ enum CompilerMode {
 }
 
 construct Compilation {
-    state mode: CompilerMode.native
+    state mode: CompilerMode.machine
     state output: "a.out"
     state liveEntry: ""
     state asWritten: 0

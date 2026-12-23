@@ -79,7 +79,7 @@ construct Numbers {
 }
 
 // A default reads a derived member while the value is being built; the
-// result is computed again on the first read of the finished value.
+// finished value keeps the result.
 construct Early {
     state a: 1
     derived double: slow(n: a)

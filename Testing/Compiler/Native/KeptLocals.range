@@ -45,7 +45,7 @@ construct Cart {
     state count: 0
     derived doubled: slow(n: count)
     function add { count: count + 1 }
-    // A local that reads the receiver's members is computed on each read.
+    // A local that reads the receiver's members is kept until one is written.
     function twice {
         derived both: slow(n: count)
         return both + both

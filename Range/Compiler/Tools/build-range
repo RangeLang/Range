@@ -8,8 +8,6 @@
 # folder C reads as the language's own; the Range half is compiled with
 # this repository's.
 # --with <range> compiles the Range half with that program.
-# --by-range has that program make the Range half's machine code itself
-# (Compiler/Machine), not its C.
 # --half <file> writes the compiled Range half there too, for the C tests.
 set -euo pipefail
 
@@ -18,7 +16,7 @@ PLATFORM="$(cd "$SCRIPT_DIR/../.." && pwd -P)"
 LANGUAGE="$PLATFORM/Language"
 SOURCE_DIR="$PLATFORM/Compiler/C"
 
-usage() { echo "usage: build-range [output] [--sanitize] [--language folder] [--with range] [--by-range] [--half file]" >&2; exit 64; }
+usage() { echo "usage: build-range [output] [--sanitize] [--language folder] [--with range] [--half file]" >&2; exit 64; }
 output="$PLATFORM/../.build/range"
 if [[ $# -gt 0 && "$1" != -* ]]; then
     output="$1"
@@ -28,14 +26,12 @@ fi
 sanitize=()
 language="$LANGUAGE"
 with=""
-made=()
 half=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --sanitize) sanitize=(-fsanitize=address,undefined -fno-omit-frame-pointer -g) ;;
         --language) [[ $# -ge 2 ]] || usage; language="$2"; shift ;;
         --with) [[ $# -ge 2 && -x "$2" ]] || usage; with="$2"; shift ;;
-        --by-range) made=(--by-range) ;;
         --half) [[ $# -ge 2 ]] || usage; half="$2"; shift ;;
         *) echo "unknown option: $1" >&2; exit 64 ;;
     esac
@@ -56,7 +52,7 @@ files=()
 while IFS= read -r -d '' file; do files+=("$file"); done < "$work/sources"
 
 # The Range half and each C file, side by side.
-"$work/kept/range" --quiet ${made[@]+"${made[@]}"} --object -o "$work/range.o" "${files[@]}" & range=$!
+"$work/kept/range" --quiet --object -o "$work/range.o" "${files[@]}" & range=$!
 objects=()
 compiles=()
 for file in "$SOURCE_DIR"/*.c; do

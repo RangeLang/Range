@@ -88,7 +88,9 @@ for mode in ordinary sanitized; do
     cp "$fixtures/PowerLanguage.range" "$language/Macros/Power.range"
     Range/Compiler/Tools/build-range "$work_root/$mode-power" ${options[@]+"${options[@]}"} --language "$language"
     power_core=("$language/Functions" "$language/Grammar" "$language/Macros" "$language/Types")
-    "$work_root/$mode-power" -o "$work_root/$mode-power-program" "${power_core[@]}" "$fixtures/Power.range" \
+    # By C: what makes a program from its steps has no word literals but true
+    # and false yet (TODO.md).
+    "$work_root/$mode-power" --by-c -o "$work_root/$mode-power-program" "${power_core[@]}" "$fixtures/Power.range" \
         > "$work_root/out" 2> "$work_root/error" || fail "$mode a second word literal did not compile: $(grep -v 'warning\[' "$work_root/error")"
     if [[ "$(uname -sm)" == "Darwin arm64" ]]; then
         status=0
