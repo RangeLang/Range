@@ -114,6 +114,8 @@ construct OpenProgram {
     // The program with that file, as it was at `version`.
     state whole: Program()
     state version: -1
+    // What it imports that is not there.
+    state unknown: Array<Problem>()
     // The text of that file.
     state written: Source(text: "")
 
@@ -127,6 +129,7 @@ construct OpenProgram {
         let now: current(file: file, open: open, sources: sources)
         let same: writing = file.source.path & sameTexts(a: now, b: texts)
         same & version = file.version -> return
+        let bodies: whole.bodies
         whole: Program()
         !same -> {
             writing: file.source.path
@@ -136,6 +139,7 @@ construct OpenProgram {
         }
         whole: rest
         whole.add(source: file.source)
+        whole.keep(from: { same -> bodies;  Bodies(things: rest.graph.things.count, source: rest.graph.paths.count) }, rest: rest.graph.index)
         version: file.version
         written: file.source
         // A folder that one of them imports is read with the rest.
@@ -146,8 +150,23 @@ construct OpenProgram {
             more -> { read(file: file, open: open);  return }
         }
         // A compile asks for no folder once a source is refused.
-        made.known & whole.problems.count = 0 -> { for one in imports.problems { whole.problems.append(one) } }
+        unknown: { made.known & whole.problems.count = 0 -> imports.problems;  Array<Problem>() }
+        for one in unknown { whole.problems.append(one) }
         whole.graph.rests()
+    }
+
+    // Lands what macros give and asks what they say. One that was only asked
+    // for its names is read again.
+    function finish {
+        whole.landed & !whole.said -> {
+            let bodies: whole.bodies
+            whole: rest
+            whole.bodies: bodies
+            whole.add(source: written)
+            for one in unknown { whole.problems.append(one) }
+            whole.graph.rests()
+        }
+        whole.finish()
     }
 
     // Reads the program of a file that no editor has open.
@@ -206,7 +225,7 @@ construct OpenProgram {
         let offset: Int
         declared(offset: offset) = .present(let found) -> return Occurrence?.present(found)
         whole.landed -> return Occurrence?.absent
-        whole.finish()
+        whole.finish(says: false)
         return declared(offset: offset)
     }
 
@@ -238,7 +257,7 @@ construct OpenProgram {
     // as Markdown; "" where the name means nothing.
     function shown {
         let offset: Int
-        whole.finish()
+        whole.finish(says: false)
         let line: meant(offset: offset)
         line < 0 -> return ""
         state errors: Errors(graph: $whole.graph)
@@ -287,15 +306,17 @@ construct OpenProgram {
         let opens: from > 1 & written.byte(at: from - 1) = "<" & isNamed(byte: written.byte(at: from - 2)) & written.byte(at: to) != ">"
         let applies: from > 0 & written.byte(at: from - 1) = "@"
         to > from & !opens -> {
-            whole.finish()
+            whole.finish(says: false)
             return offersIn(program: $whole, offset: offset, applies: applies)
         }
         state trial: rest
         let name: { to > from -> written.slice(start: from, length: to - from);  "here" }
         let text: byteRegion(text: written.text, from: 0, to: from) + name + { opens -> ">";  "" } + byteRegion(text: written.text, from: to, to: written.text.count)
         trial.add(source: Source(text: text, path: written.path))
+        trial.keep(from: whole.bodies, rest: rest.graph.index)
         trial.graph.rests()
-        trial.finish()
+        trial.finish(says: false)
+        whole.bodies: trial.bodies
         return offersIn(program: $trial, offset: offset, applies: applies)
     }
 }

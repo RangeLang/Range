@@ -48,6 +48,8 @@ extension Graph {
             gives.append(spells(of: given))
             alike.append(-1)
             pair(thing: thing)
+            held(holder: thing, fact: .fills) >= 0 -> filled.append(thing)
+            facts.read(at: thing) = .applies -> appliesAt.append(thing)
         }
         state line: firsts.read(at: whole)
         line >= 0 {

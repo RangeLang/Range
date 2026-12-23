@@ -114,7 +114,7 @@ construct LanguageServer {
         let at: opened(address: ahead)
         at < 0 -> { ahead: "";  return }
         program.read(file: open.read(at: at), open: open)
-        program.whole.finish()
+        program.finish()
         !messages.rests(milliseconds: 0) -> return
         ahead: ""
         tell(at: at, problems: program.whole.ofLast(whole: program.made.known, folders: [program.made.folder, program.made.beside]))

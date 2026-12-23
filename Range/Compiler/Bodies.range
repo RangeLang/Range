@@ -1,0 +1,102 @@
+// What the bodies of macros came to, kept from one text of a file to the next.
+//
+// While a file is written in, the rest of its program stays as it is, and so
+// does what a macro applied in the rest gives, unless its body asked for
+// something of the file, or of what such a body gave. A run notes that it did
+// (Runner.looks). What it could not note is a name that meant nothing, or
+// something else, until the file declares it: so nothing is kept once such a
+// name comes or goes.
+
+construct Came {
+    let application: Int
+    let emitted: Array<Emitted>
+}
+
+construct Bodies {
+    // How many things there are without the file; 0 where nothing is kept, as
+    // for a compile.
+    let things: 0
+    // Which source the file is.
+    let source: -1
+    // What the file declares and extends.
+    state names: Array<String>()
+    state all: Array<Came>()
+    // By the application, where it is among them.
+    state places: Array<Int>()
+    // What is another for another text of the file: the applications in the rest
+    // whose body asked for something of it, and what those and the file's own
+    // macros gave something to.
+    state strays: Array<Int>()
+
+    // The one of `application`, or -1.
+    function place {
+        let of: Int
+        of >= places.count -> return -1
+        return places.read(at: of)
+    }
+
+    function keep {
+        let one: Came
+        places.count <= one.application { places.append(-1) }
+        places.write(at: one.application, value: all.count)
+        all.append(one)
+    }
+
+    // What is still so when the file declares `now`: `rest` is the program
+    // without it.
+    function carried {
+        let now: Array<String>
+        let rest: GraphIndex
+        let gone: names.contains { one in !now.contains { other in other = one } & rest.isWritten(name: one) }
+        let comes: now.contains { one in !names.contains { other in other = one } & rest.isWritten(name: one) }
+        gone | comes -> return Bodies(things: things, source: source, names: now)
+        return Bodies(things: things, source: source, names: now, all: all, places: places, strays: strays)
+    }
+}
+
+extension GraphIndex {
+    // Whether a source writes the word that `name`, `construct Box`, ends with.
+    function isWritten {
+        let name: String
+        state from: name.count
+        from > 0 { name.byte(at: from - 1) = " " -> break;  from: from - 1 }
+        return position(of: Source(text: name), start: from, length: name.count - from) >= 0
+    }
+}
+
+extension Graph {
+    // Whether `source` writes `thing`, or a macro applied there gave it.
+    function comes {
+        let thing: Int
+        let from: Int
+        occurrence(of: thing).source = from -> return true
+        let by: giver(of: thing)
+        by < 0 -> return false
+        return comes(thing: by, from: from)
+    }
+
+    // What the source `whole` declares, `construct Box`, and what it extends
+    // and says there, each with the word it begins with.
+    function names {
+        let whole: Int
+        state all: Array<String>()
+        state line: firsts.read(at: whole)
+        line >= 0 {
+            ledBy(thing: line, word: .extension) -> {
+                all.append("extension \(text(of: held(holder: line, fact: .of)))")
+                state inner: firsts.read(at: line)
+                inner >= 0 { addName(of: inner, to: $all);  inner: nexts.read(at: inner) }
+            }
+            addName(of: line, to: $all)
+            line: nexts.read(at: line)
+        }
+        return all
+    }
+
+    function addName {
+        let of: Int
+        binding to: Array<String>
+        gives.read(at: of) < 0 -> return
+        to.append("\(text(of: of)) \(index.spellings.read(at: gives.read(at: of)))")
+    }
+}

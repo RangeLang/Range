@@ -362,13 +362,25 @@ construct Plan {
 
     // Makes room for what is known of each thing.
     function grows {
-        for thing in known.count..<graph.things.count {
+        let first: known.count
+        for thing in first..<graph.things.count {
             known.append(-2)
             lastKind.append(-1)
-            lastWanted.append(-1)
-            placed.append(-1)
-            placedIn.append(-1)
-            shaped.append(-1)
+        }
+        // At the beginning they are alike.
+        first = 0 -> {
+            lastWanted: lastKind
+            placed: lastKind
+            placedIn: lastKind
+            shaped: lastKind
+        }
+        for thing in first..<graph.things.count {
+            first > 0 -> {
+                lastWanted.append(-1)
+                placed.append(-1)
+                placedIn.append(-1)
+                shaped.append(-1)
+            }
             graph.ledBy(thing: thing, word: .construct) | graph.ledBy(thing: thing, word: .enum) -> types.append(thing)
             graph.ledBy(thing: thing, word: .binding) -> { graph.ledBy(thing: graph.holders.read(at: thing), word: .construct) -> bindings: true }
         }

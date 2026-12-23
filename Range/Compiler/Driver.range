@@ -171,7 +171,8 @@ function compilePaths {
     state compiles: mode = .native & !broken
     state macros: Macros(settled: true, problems: Array<Problem>())
     runs | mode = .means | mode = .uses | compiles -> {
-        macros: landMacros(graph: $graph)
+        state none: Bodies()
+        macros: landMacros(graph: $graph, kept: $none)
         say(problems: macros.problems.filter { one in one.severity != .notRun }, paths: graph.paths)
         !macros.settled -> { !compiles -> return 65;  compiles: false }
     }

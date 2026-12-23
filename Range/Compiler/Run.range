@@ -87,6 +87,13 @@ construct Runner {
     // blocks it came to, what it says, and the list it walks over.
     let quiet: false
     state applied: -1
+    // How many things there are without the file that is written in, or 0, and
+    // which source that is; whether the body asked for something of it, and
+    // what else is another for another text of it (Bodies.range).
+    state rest: 0
+    state file: -1
+    state strangers: Array<Int>()
+    state strayed: false
     // What such a body is run for once more (Laws.range).
     state rule: Rule()
     // Whether the macro is one that checks a finished declaration.
@@ -1056,6 +1063,7 @@ construct Runner {
         let step: Step
         let to: layoutOf(of: step.a)
         let laid: plan.laid.read(at: to)
+        looks(at: laid.function_)
         let from: begins(from: step.b, count: laid.given.count)
         isTooDeep(to: to, from: from, at: step.thing) -> return at
         noteCall(step: step, laid: laid)
@@ -1086,6 +1094,7 @@ construct Runner {
         let step: Step
         let to: Int
         let laid: plan.laid.read(at: to)
+        looks(at: laid.function_)
         let writes: laid.writes & step.a >= 0
         let from: begins(from: step.b, count: laid.given.count)
         isTooDeep(to: to, from: from, at: step.thing) -> return at
@@ -1470,6 +1479,7 @@ construct Runner {
         }
         does = .narrows -> return narrows(step: step)
         does = .reflects | does = .counts_ -> return reflects(step: step)
+        does = .makes -> looks(at: step.thing)
         does = .makes -> return Held.made(of: step.thing, fields: some(first: step.a, count: step.b))
         let a: read(place: step.a)
         does = .isThat -> return truth(of: isThat(held: a, step: step))
@@ -1524,10 +1534,21 @@ construct Runner {
         let thing: Int
         let step: Step
         plan.graph.describes(type: step.b) -> return truth(of: plan.graph.describing(thing: thing) = step.b)
+        looks(at: thing)
+        looks(at: plan.graph.declarationOf(type: thing))
         let one: plan.typeWritten(at: thing)
         let other: plan.typeWritten(at: step.thing)
         one = "?" | other = "?" | other = "" -> refuse(at: step.thing, what: "comparing these types")
         return truth(of: one = other)
+    }
+
+    // Notes that a body asks for the thing `at`.
+    function looks {
+        let at: Int
+        at < 0 | rest = 0 | strayed -> return
+        let by: { at >= rest -> plan.graph.giver(of: at);  -1 }
+        at >= rest & plan.graph.comes(thing: at, from: file) -> strayed: true
+        for one in strangers { one = at | one = by -> strayed: true }
     }
 
     // The answer of the graph to what `step` asks of the thing in `a`.
@@ -1540,6 +1561,7 @@ construct Runner {
             on = .body(let of) -> of
             -> -1
         }
+        looks(at: thing)
         thing >= 0 -> {
             let question: questionCalled(field: plan.graph.nameOf(thing: step.to))
             body & question != .fileStem & question != .members & question != .graph -> {
@@ -1548,6 +1570,7 @@ construct Runner {
             }
             step.does = .counts_ -> {
                 listed: plan.graph.answers(question: question, of: thing)
+                for one in listed { looks(at: one) }
                 // A law asks what its macro asked: without the lines that
                 // this very application gave.
                 rule.type >= 0 -> listed: listed.filter { one in plan.graph.giver(of: one) != applied }
@@ -1569,6 +1592,7 @@ construct Runner {
             question = .fileStem -> return Held.text(plan.graph.fileStem(of: thing))
             let name: plan.graph.nameOf(thing: thing)
             question = .environment -> return perhaps(held: Held.text(name), there: plan.graph.word(of: thing) = .colon)
+            question = .provided -> looks(at: plan.graph.named(thing: plan.graph.typeOfLine(line: thing)))
             question = .provided -> return perhaps(held: Held.text(name), there: plan.graph.isProvided(line: thing))
             question = .label -> {
                 let label: plan.graph.labelOf(line: thing)
@@ -1578,6 +1602,7 @@ construct Runner {
             question = .type -> {
                 plan.graph.standsAs(thing: thing) = .parameter -> {
                     let type: plan.graph.declarationOf(type: plan.held(holder: thing, fact: .value))
+                    looks(at: type)
                     return perhaps(held: Held.thing(type), there: type >= 0)
                 }
                 plan.graph.typeNameOf(line: thing) = .present(let type) -> return perhaps(held: Held.text(type), there: true)
@@ -1585,10 +1610,12 @@ construct Runner {
             }
             question = .receiver -> {
                 let receiver: plan.graph.receiverOf(of: thing)
+                looks(at: receiver)
                 return perhaps(held: Held.thing(receiver), there: receiver >= 0)
             }
             question = .output -> {
                 let output: plan.graph.declarationOf(type: plan.held(holder: thing, fact: .gives))
+                looks(at: output)
                 return perhaps(held: Held.thing(output), there: output >= 0)
             }
             question = .body -> return perhaps(held: Held.body(thing), there: plan.graph.hasBody(of: thing))
@@ -1668,6 +1695,7 @@ construct Runner {
         let target: Int
         let application: Int
         applied: application
+        strayed: false
         emitted: Array<Emitted>()
         state given: [macro_]
         state values: [Held.thing(target)]

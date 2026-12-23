@@ -259,6 +259,8 @@ function sameValues {
 
 construct Lander {
     binding graph: Graph
+    // What is known of bodies from the text before.
+    state bodies: Bodies()
     state quotes: Array<Quote>()
     // Those that only a body gives.
     state inner: Array<Quote>()
@@ -296,6 +298,10 @@ construct Lander {
         for round in 0..<most {
             let to: graph.things.count
             let before: graph.landings.count
+            round = 0 -> {
+                for thing in graph.appliesAt { apply(application: thing) }
+                from: graph.pastWritten
+            }
             for thing in from..<to {
                 graph.facts.read(at: thing) = .applies -> apply(application: thing)
             }
@@ -381,11 +387,7 @@ construct Lander {
                 let next: graph.nexts.read(at: line)
                 graph.isWritten(thing: line) & isSpecialized(line: line) -> {
                     fill(declaration: line, by: -1)
-                    for name in 0..<graph.pastWritten {
-                        graph.spells(of: name) = graph.gives.read(at: line) -> {
-                            graph.held(holder: name, fact: .fills) >= 0 -> fill(declaration: line, by: name)
-                        }
-                    }
+                    for name in graph.filled { graph.spells(of: name) = graph.gives.read(at: line) -> fill(declaration: line, by: name) }
                 }
                 line: next
             }
@@ -489,8 +491,10 @@ construct Lander {
         state lines_: Array<Int>()
         type -> lines_: graph.linesOf(declaration: target)
         graph.ledBy(thing: target, word: .function) -> {
-            for line in heldBy(thing: target) {
+            state line: graph.firsts.read(at: target)
+            line >= 0 {
                 graph.held(holder: line, fact: .applies) >= 0 & isParameter(target: line) -> lines_.append(line)
+                line: graph.nexts.read(at: line)
             }
         }
         state at: graph.firsts.read(at: target)
@@ -521,13 +525,28 @@ construct Lander {
         let from: graph.things.count
         application >= settled -> apply(application: application)
         waits -> {
-            let ended: runner.runs(macro_: macro_, target: target, application: application)
+            let known: bodies.place(of: application)
+            let before: runner.problems.count
+            state emitted: Array<Emitted>()
+            state ended: true
+            runner.strangers: bodies.strays
+            known >= 0 -> { emitted: bodies.all.read(at: known).emitted;  runner.strayed: false }
+            known < 0 -> {
+                ended: runner.runs(macro_: macro_, target: target, application: application)
+                emitted: runner.emitted
+                application < bodies.things & runner.strayed -> {
+                    stray(thing: application)
+                    stray(thing: target)
+                }
+                application < bodies.things & macro_ < bodies.things & ended & !runner.strayed & runner.problems.count = before & !emitted.contains { one in one.values.contains { value in !isLasting(held: value) } } ->
+                    bodies.keep(one: Came(application: application, emitted: emitted))
+            }
             !checks -> applied.append(Applied(application: application, macro_: macro_, target: target))
             state all: Array<Quote>()
             state values: Array<Array<Held>>()
             state codes: Array<Array<Int>>()
             state wrong: Problem?.absent
-            for one in runner.emitted {
+            for one in emitted {
                 hasLanded(block: one.block) | wrong = .present -> continue
                 let quote: quoteOf(block: one.block, macro_: macro_)
                 all.append(quote)
@@ -535,13 +554,13 @@ construct Lander {
                 codes.append(Array<Int>())
                 let start: graph.things.count
                 for which in 0..<quote.splices.count {
-                    wrong = .absent -> wrong: wrongAt(splice: quote.splices.read(at: which), held: one.values.read(at: which), application: application, code: $codes)
+                    wrong = .absent -> wrong: wrongAt(splice: quote.splices.read(at: which), held: one.values.read(at: which), application: application, stood: known >= 0, code: $codes)
                 }
                 // What the lines of a text are made of came from here, too.
                 start < graph.things.count -> {
                     graph.landings.append(Landed(first: start, past: graph.things.count, application: application, block: one.block))
                 }
-                wrong = .present -> {
+                wrong = .present & known < 0 -> {
                     // What the body did after that it does not come to.
                     state before: Array<Problem>()
                     for said in 0..<one.said { before.append(runner.problems.read(at: said)) }
@@ -573,8 +592,38 @@ construct Lander {
             graph.word(of: at) = .extension & graph.facts.read(at: at) = .line -> {
                 let type: graph.named(thing: graph.held(holder: at, fact: .of))
                 type >= 0 -> runner.grows(target: type)
+                type >= 0 & runner.strayed & waits & application < bodies.things -> stray(thing: type)
             }
         }
+    }
+
+    // Notes that `thing`, one of the rest, is not the same for each text of
+    // the file. What was kept before that was known may have asked for it.
+    function stray {
+        let thing: Int
+        bodies.strays.contains { one in one = thing } -> return
+        bodies.strays.append(thing)
+        bodies.all: Array<Came>()
+        bodies.places: Array<Int>()
+    }
+
+    // Whether the file's own macro, applied at `by`, gives something to a
+    // declaration of the rest.
+    function given {
+        let by: Int
+        let to: Int
+        to < 0 -> return false
+        return graph.comes(thing: by, from: bodies.source) & !graph.comes(thing: to, from: bodies.source)
+    }
+
+    // Whether a value is the same in a graph with another text: a thing of
+    // the rest of the program is, one that landed is not.
+    function isLasting {
+        let held: Held
+        held = .number | held = .text | held = .real | held = .nothing -> return true
+        held = .thing(let thing) -> return thing < bodies.things
+        held = .choice(let case_, let payload) -> return case_ < bodies.things & !payload.contains { one in !isLasting(held: one) }
+        return false
     }
 
     // Whether `declaration` is held once more for numbers written for it.
@@ -715,6 +764,8 @@ construct Lander {
         let splice: Int
         let held: Held
         let application: Int
+        // Whether it could for the text before.
+        let stood: Bool
         binding code: Array<Array<Int>>
         graph.asksName(splice: splice) -> return Problem?.absent
         let one: graph.things.read(at: splice)
@@ -731,7 +782,7 @@ construct Lander {
         one.fact = .line -> {
             held = .text(let text) -> {
                 state lines_: Array<Int>()
-                let refused: readLines(text: text, path: graph.paths.read(at: graph.occurrence(of: splice).source), to: $lines_)
+                let refused: readLines(text: text, path: graph.paths.read(at: graph.occurrence(of: splice).source), stood: stood, to: $lines_)
                 refused != "" -> return says(at: splice, what: "#\(name) does not read as members: \(refused)")
                 state all: code.read(at: code.count - 1)
                 // How many lines the text has stands before them.
@@ -885,22 +936,25 @@ construct Lander {
     function readLines {
         let text: String
         let path: String
+        let stood: Bool
         binding to: Array<Int>
         let source: Source(text: "construct Spliced {\n" + text + "\n}\n", path: path)
         let from: graph.things.count
         // A text that cannot stand is not read here: alone it says why, first
         // of its pairs, `let a: (1`, which the lines around it would hide.
-        let own: Source(text: text, path: path)
-        let pairs: checkPairs(source: 0, tokens: lexSource(index: $graph.index, source: own, end: text.count).tokens())
-        pairs.count > 0 -> {
-            let one: pairs.read(at: 0)
-            return "\(one.message), at \(one.line):\(one.column) of the text"
-        }
-        state alone: Program()
-        alone.add(source: source)
-        alone.problems.count > 0 -> {
-            let one: alone.problems.read(at: 0)
-            return "\(one.message), at \(one.line - 1):\(one.column) of the text"
+        !stood -> {
+            let own: Source(text: text, path: path)
+            let pairs: checkPairs(source: 0, tokens: lexSource(index: $graph.index, source: own, end: text.count).tokens())
+            pairs.count > 0 -> {
+                let one: pairs.read(at: 0)
+                return "\(one.message), at \(one.line):\(one.column) of the text"
+            }
+            state alone: Program()
+            alone.add(source: source)
+            alone.problems.count > 0 -> {
+                let one: alone.problems.read(at: 0)
+                return "\(one.message), at \(one.line - 1):\(one.column) of the text"
+            }
         }
         let lexed: lexSource(index: $graph.index, source: source, end: source.text.count)
         let unread: readOutline(graph: $graph, path: path, text: source, lexed: lexed)
@@ -984,6 +1038,8 @@ construct Lander {
         let whole: graph.wholes.read(at: graph.occurrence(of: target).source)
         let type: graph.ledBy(thing: target, word: .construct) | graph.ledBy(thing: target, word: .enum)
         let enum_: graph.ledBy(thing: target, word: .enum)
+        // What is given something.
+        state to: [target]
         // `@noted #graph { … }` applies it to all that the block gives.
         for one in heldBy(thing: graph.holders.read(at: quote.block)) {
             graph.facts.read(at: one) != .applies | graph.text(of: graph.applied(at: one)) = "builtin" -> continue
@@ -999,6 +1055,7 @@ construct Lander {
             let word: graph.word(of: line)
             enum_ -> refuseStored(line: line, application: application)
             let extended: { word = .extension -> graph.held(holder: line, fact: .of);  -1 }
+            extended >= 0 -> to.append(graph.named(thing: extended))
             let own: { extended >= 0 -> isSplice(thing: extended - by, of: quote);  false }
             word = .extension & own & type -> {
                 let all: heldBy(thing: line)
@@ -1021,6 +1078,7 @@ construct Lander {
             }
         }
         graph.landings.append(Landed(first: from, past: graph.things.count, application: application, block: quote.block))
+        bodies.things > 0 & application >= bodies.things -> { for one in to { given(by: application, to: one) -> stray(thing: one) } }
     }
 
     // There is no place for what a macro gives a function's parameter.
@@ -1354,10 +1412,14 @@ construct Macros {
 
 function landMacros {
     binding graph: Graph
+    binding kept: Bodies
     let from: 0
+    // Whether what macros say is asked for, and not only what they give.
+    let says: true
     graph.changes()
-    state lander: Lander(graph: $graph)
+    state lander: Lander(graph: $graph, bodies: kept)
     let unsettled: lander.land()
+    kept: lander.bodies
     graph.pastWritten >= 0 -> { for at in graph.pastWritten..<graph.things.count { graph.pair(thing: at) } }
     graph.rests()
     state problems: unsettled
@@ -1367,14 +1429,17 @@ function landMacros {
         // it would be copied at the first thing that lands.
         state runner: Runner(plan: Plan(graph: graph, records: false, listed: false), quiet: true)
         graph: Graph()
-        state bodies: Lander(graph: $runner.plan.graph, quotes: lander.quotes, macros: lander.macros, known: lander.known, waiting: lander.waiting)
+        state bodies: Lander(graph: $runner.plan.graph, quotes: lander.quotes, macros: lander.macros, known: lander.known, waiting: lander.waiting, bodies: lander.bodies)
+        runner.rest: kept.things
+        runner.file: kept.source
         let ready: runner.readies()
         ready -> {
             bodies.run(runner: $runner)
+            kept: bodies.bodies
             runner.plan.graph.rests()
             runner.checks: false
             state laws: Laws(runner: $runner, applied: bodies.applied, from: from)
-            laws.ask()
+            says -> laws.ask()
             for one in laws.problems { !bodies.isSaid(problem: one, in_: runner.problems) -> runner.problems.append(one) }
         }
         for one in runner.problems { problems.append(one) }

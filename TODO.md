@@ -430,12 +430,12 @@ of date; which is George's to say.
   file being written, as far as Range's own errors know it: not what only C
   refuses, and not what a change does wrong to another open file. A folder that
   an `import` brought stays until another file is written in. After a change
-  it lands the macros of the whole program anew where a name needs one, as
-  every `.count` of an Array does: about 45 of the 88 milliseconds until
-  Counter.range has its completion. It offers no keywords, and
+  it lands what the macros of the whole program give anew; only what their
+  bodies came to is kept (Bodies.range). It offers no keywords, and
   nothing after `import`. One expression of very many operators grows with the
   square: `a + a + …` of 4,000 terms takes 0.3 seconds to read and give its
-  colours, one of 50,000 more than 30. Which folders make up Range's own sources is written in build-range and again in
+  colours, one of 50,000 more than 30. Which folders make up Range's own sources
+  is written in build-range and again in
   LanguageServer/OpenProgram.range.
 - The programs the website shows still write the labels of print and
   append, `message` and `value`: src/lib/try/Mandelbrot.range, black-hole-ml-new.ts,

@@ -261,7 +261,7 @@ function rolesOf {
     state roles: Roles(text: text, tokens: tokens, graph: $program.graph)
     roles.writeAll(source: program.last)
     !roles.asks | program.landed -> return roles.coloured
-    program.finish()
+    program.finish(says: false)
     state again: Roles(text: text, tokens: tokens, graph: $program.graph)
     again.writeAll(source: program.last)
     return again.coloured

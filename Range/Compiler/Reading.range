@@ -90,6 +90,10 @@ construct Program {
     // Whether what macros give is there, and whether they settled.
     state landed: false
     state settled: false
+    // Whether what the macros say was asked for too.
+    state said: false
+    // What the bodies of macros came to, for the next text of the last source.
+    state bodies: Bodies()
 
     function add {
         let source: Source
@@ -97,11 +101,22 @@ construct Program {
         for one in readSource(graph: $graph, source: source) { problems.append(one) }
     }
 
-    // Lands what macros give, once, and says whether they settled.
+    // Has what bodies came to for another text of the source added last, as far
+    // as it is so for this one.
+    function keep {
+        let from: Bodies
+        let rest: GraphIndex
+        bodies: from.carried(now: graph.names(whole: graph.wholes.read(at: last)), rest: rest)
+    }
+
+    // Lands what macros give, once, and says whether they settled. For what
+    // names mean, what the macros say is not asked for.
     function finish {
+        let says: true
         landed -> return settled
         landed: true
-        let macros: landMacros(graph: $graph, from: graph.wholes.read(at: last))
+        said: says
+        let macros: landMacros(graph: $graph, kept: $bodies, from: graph.wholes.read(at: last), says: says)
         for one in macros.problems {
             // One of a number that does not fit its type leaves the rest of
             // the program to be asked.

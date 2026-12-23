@@ -101,6 +101,10 @@ construct Graph {
     // for each the next that extends the same; -1 for none (extend).
     state extended: Array<Int>()
     state extendedNext: Array<Int>()
+    // The names the sources write with something between < >.
+    state filled: Array<Int>()
+    // Where they apply a macro.
+    state appliesAt: Array<Int>()
     // The first line of any source that gives a spelling's name, by the
     // spelling: one for macros, which only `@` reads, and one for the rest.
     state tops: Array<Int>()
