@@ -342,15 +342,11 @@ run macro-labels 12 "" "$(case_file macro-labels 'macro sized: Construct {
 @main { return Plate().size() }')"
 # A macro that writes a call reads what each input is labelled with.
 run macro-member-label 9 "" "$(case_file macro-member-label 'macro copied: Construct {
-    state given: ""
-    for member in #Construct.members {
-        member != Derived -> {
-            let label: { member.label = .present(let written) -> written + ": ";  "" }
-            given: given + { given = "" -> "";  ", " } + label + member.name
-        }
+    let given: #Construct.members.filter { member in member != Derived }.map { member in
+        member.label = .present(let label) -> return #graph { #label: #member }
+        return #graph { #member }
     }
-    let code: "function copy { return \(#Construct.name)(" + given + ") }"
-    #graph { extension #Construct.name { #code } }
+    #graph { extension #Construct.name { function copy { return #Construct.name(#given) } } }
 }
 @copied
 construct Trip {
@@ -2559,16 +2555,16 @@ macro c: Construct {
 }
 @a @b @c construct A { }
 @main { return 0 }'
-# What a text gives is known once it is given.
+# What a piece of code gives is known once it is given.
 reject macro-order-meets "@a asks for 'x', which @b gives, and each waits for the other: neither can run first" \
     'macro a: Construct {
     let has: #Construct.functions.contains { f in f.name = "x" }
-    let code: "function y { return 1 }"
+    let code: #graph { function y { return 1 } }
     #graph { extension #Construct.name { #code } }
 }
 macro b: Construct {
     let has: #Construct.functions.contains { f in f.name = "y" }
-    let code: "function x { return 1 }"
+    let code: #graph { function x { return 1 } }
     #graph { extension #Construct.name { #code } }
 }
 @a @b construct A { }
@@ -2576,7 +2572,7 @@ macro b: Construct {
 reject macro-order-half-written "@b asks for 'y', which @a gives, and each waits for the other: neither can run first" \
     'macro a: Construct {
     let has: #Construct.functions.contains { f in f.name = "x" }
-    let code: "function y { return 1 }"
+    let code: #graph { function y { return 1 } }
     #graph { extension #Construct.name { #code } }
 }
 macro b: Construct {
@@ -2784,6 +2780,32 @@ reject piece-none-as-label "a name is written here, and #p stands for code with 
     'macro kit: Construct {
     let p: #graph { 5 }
     #graph { extension #Construct.name { function f { return Pair(#p: 1, b: 2).b } } }
+}
+@kit
+construct Pair { let a: Int; let b: Int }
+@main { print("\(Pair(a: 1, b: 2).f())") }'
+# A text is no code: that is written in #graph { … }.
+reject text-as-code "'#t' is a text, not code: write the code in #graph { … }" \
+    'macro kit: Construct {
+    let t: "let c: 5"
+    let p: #graph { #t }
+    #graph { extension #Construct.name { #p;  function f { return c } } }
+}
+@kit
+construct Pair { let a: Int; let b: Int }
+@main { print("\(Pair(a: 1, b: 2).f())") }'
+reject texts-as-code "'#p' is a list of texts, not code: write each, as in #p.map { one in #graph { #one } }" \
+    'macro kit: Construct {
+    let p: ["a", "b"]
+    #graph { extension #Construct.name { function f { let x: #p;  return x.count } } }
+}
+@kit
+construct Pair { let a: Int; let b: Int }
+@main { print("\(Pair(a: 1, b: 2).f())") }'
+reject text-as-a-type "Element of 'Array' is a type, and a value is written: name the type, without quotes" \
+    'macro kit: Construct {
+    let t: "Int"
+    #graph { extension #Construct.name { let d: Array<Element: #t>() } }
 }
 @kit
 construct Pair { let a: Int; let b: Int }

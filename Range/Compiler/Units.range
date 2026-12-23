@@ -12,8 +12,7 @@
 // Where two units give one name, each declaration gives a spelling of its own,
 // larger'View and larger'program, which no source can write, and the written
 // one means what is found from where it stands. So all that asks by the
-// spelling a declaration gives tells them apart. A macro that makes text of a
-// declaration writes the spelling it gives, and the text is read back so.
+// spelling a declaration gives tells them apart.
 
 construct Unit {
     let name: String
@@ -26,10 +25,8 @@ construct Unit {
     state imports: Array<Int>()
 }
 
-// What a source knows besides what its unit does: the units it imports, and
-// for a text that a macro builds the source it lands in, -1 for any other.
+// What a source knows besides what its unit does: the units it imports.
 construct Sight {
-    let lands: -1
     state sees: Array<Int>()
 }
 
@@ -212,8 +209,7 @@ extension Graph {
     }
 
     // How near what `unit` declares is to a word of `source`, more for nearer,
-    // and 0 for what is not seen there. A text that a macro builds is of the
-    // macro's unit, and what is not there is looked for where it lands.
+    // and 0 for what is not seen there.
     function distance {
         let unit: Int
         let source: Int
@@ -225,13 +221,8 @@ extension Graph {
     function nearness {
         let unit: Int
         let source: Int
-        let lands: { source < sights.count -> sights.read(at: source).lands;  -1 }
         unit = unitAt(source: source) -> return 7
         sees(source: source, unit: unit) -> return 6
-        lands >= 0 -> {
-            unit = unitAt(source: lands) -> return 5
-            sees(source: lands, unit: unit) -> return 4
-        }
         unit = 0 -> return 2
         unit > 1 -> { units.read(at: unit).provided -> return 3 }
         return 0
@@ -713,16 +704,5 @@ extension Graph {
             moved: true
         }
         gives.write(at: line, value: own(spelled: given, ofMacro: ofMacro, unit: unit))
-    }
-
-    // Says that the text read last is one that a macro of the source `by`
-    // built, for what stands in the source `to`.
-    function built {
-        let by: Int
-        let to: Int
-        units.count = 0 -> return
-        unitsOf.count < paths.count { unitsOf.append(unitAt(source: by)) }
-        sights.count < paths.count { sights.append(Sight()) }
-        sights.write(at: paths.count - 1, value: Sight(lands: to, sees: sights.read(at: by).sees))
     }
 }

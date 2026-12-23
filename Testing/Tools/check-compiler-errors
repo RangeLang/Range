@@ -156,11 +156,14 @@ with ThreadPoolExecutor(workers) as pool:
     # The `on` that a generic function returns is a literal, and binds nothing.
     compile_["the words of @power"] = language + ["Testing/Compiler/Literal/%s.range" % part for part in ("PowerLanguage", "Power")]
     wrong += [said for said in pool.map(silent, compile_.items()) if said]
-# What is wrong in the text a macro builds stands in the macro's file, once however often it is applied.
+# What is wrong in a piece of code stands in the macro's file, once however often it is applied.
 built = work.name + "/built.range"
 with open(built, "w") as program:
     program.write("""macro gives: Construct {
-    let code: "@nothere function who { return 1 }\\n@neither function other { return 2 }"
+    let code: #graph {
+        @nothere function who { return 1 }
+        @neither function other { return 2 }
+    }
     #graph { extension #Construct.name { #code } }
 }
 @gives construct A { let n: 1 }
@@ -171,7 +174,7 @@ for mode in "--now", "--means", "--check-only":
     status, text = run([compiler, mode] + language + [built])
     said = [error for error in errors(text) if "/built.range:" in error[0]]
     if status != 65 or [error[2] for error in said] != ["no macro '%s' in the loaded sources" % name for name in ("nothere", "neither")]:
-        wrong.append("%s over a text with macros that are missing ended with %s:\n%s" % (mode, status, text[:1000]))
+        wrong.append("%s over a piece of code with macros that are missing ended with %s:\n%s" % (mode, status, text[:1000]))
 # Two files. One that is not read whole may declare what the other names, so its
 # own error is all that is said; and a file of the language that is missing is
 # said by each name of it.
@@ -193,7 +196,7 @@ for first, second, lacks, says in (
     said = [error[1:] for error in errors(text) if folder in error[0]]
     if status != (65 if says else 66) or said != says or os.path.exists(folder + "/made"):
         wrong.append("'%s' beside '%s' ended with %s:\n%s" % (first, second, status, text[:1000]))
-# What a macro gives, as a block and as a text: what is wrong in it is said for
+# What a macro gives, as a block and as a piece of code: what is wrong in it is said for
 # each type it is applied to where the type matters, once where not.
 given_ = work.name + "/given.range"
 with open(given_, "w") as program:
@@ -208,24 +211,23 @@ macro block: Construct {
         derived half: missingToo
     } }
 }
-macro text: Construct {
-    let code: "function word { return nothingHere }\\nfunction total { let n: Int;  return n + \\"a\\" }"
+macro piece: Construct {
+    let code: #graph { function word { return nothingHere };  function total { let n: Int;  return n + "a" } }
     #graph { extension #Construct.name { #code } }
 }
 @block construct A { let n: 1 }
 @block construct B { let n: 1 }
-@text construct C { let n: 1 }
-@text construct D { let n: 1 }
+@piece construct C { let n: 1 }
+@piece construct D { let n: 1 }
 @main { return 0 }
 """)
 range_ = sorted((error[0].split(".range:")[1], error[2].replace(work.name, "").replace("/private/given", "/given"))
                 for error in errors(run([compiler, "--means"] + language + [given_])[1]))
 if range_ != [
+    ("13:102", "operator '+' requires matching types; found Int<bits: 64, signed: true> and String; in the code @piece emits for C at /given.range:18"),
+    ("13:47", "no declaration for 'nothingHere' in the loaded sources"),
     ("16:1", "@block emits 'n', which is declared more than once in this block; first emitted by @block at /given.range:16"),
     ("17:1", "@block emits 'n', which is declared more than once in this block; first emitted by @block at /given.range:17"),
-    ("2:24", "no declaration for 'nothingHere' in the loaded sources"),
-    ("3:40", "operator '+' requires matching types; found Int<bits: 64, signed: true> and String; in the code @text emits for C at /given.range:18"),
-    ("3:40", "operator '+' requires matching types; found Int<bits: 64, signed: true> and String; in the code @text emits for D at /given.range:19"),
     ("4:32", "no declaration for 'notThere' in the loaded sources"),
     ("5:46", "operator '+' requires matching types; found Int<bits: 64, signed: true> and String; in the code @block emits for A at /given.range:16"),
     ("5:46", "operator '+' requires matching types; found Int<bits: 64, signed: true> and String; in the code @block emits for B at /given.range:17"),

@@ -81,21 +81,12 @@ construct Errors {
         state function_: at
         word(of: function_) != .function & function_ >= 0 { function_: holder(of: function_) }
         function_ < 0 -> return ""
-        let application: giver(of: function_)
+        let application: graph.giver(of: function_)
         application < 0 -> return ""
         let target: holder(of: application)
         let place: graph.occurrence(of: target)
         let named_: { isType(thing: target) | word(of: target) = .function -> name(of: target);  "block" }
         return "; in the code @\(text(of: graph.applied(at: application))) emits for \(named_) at \(graph.paths.read(at: place.source)):\(place.line)"
-    }
-
-    // The application whose macro gave `of`, or -1. A text is read before
-    // what it stands in lands, and lands with it.
-    function giver {
-        let of: Int
-        graph.isWritten(thing: of) -> return -1
-        for one in graph.landings { of < one.past & one.application >= 0 -> return one.application }
-        return -1
     }
 
     // Says `message` at `token`, of `thing`. After what is said of types
@@ -131,24 +122,10 @@ construct Errors {
         return declaration
     }
 
-    // The application that brought a declaration, or -1: the lines of a text
-    // are brought whole, and what is in them is the text's.
-    function broughtBy {
-        let declaration: Int
-        graph.isWritten(thing: declaration) -> return -1
-        let whole: isType(thing: holder(of: declaration)) | isWhole(thing: holder(of: declaration))
-        whole -> return giver(of: declaration)
-        let landing: graph.landing(of: declaration)
-        landing < 0 -> return -1
-        let block: graph.landings.read(at: landing).block
-        graph.occurrence(of: block).source != graph.occurrence(of: declaration).source -> return -1
-        return giver(of: declaration)
-    }
-
     // Where a declaration is seen, or the macro that gives it is applied.
     function broughtAt {
         let declaration: Int
-        let application: broughtBy(declaration: declaration)
+        let application: graph.giver(of: declaration)
         application >= 0 -> return application
         return seenAt(declaration: declaration)
     }
@@ -157,7 +134,7 @@ construct Errors {
         let second: Int
         let first: Int
         let scope: String
-        let application: broughtBy(declaration: second)
+        let application: graph.giver(of: second)
         let whose: { application >= 0 -> "@\(text(of: graph.applied(at: application))) emits ";  "" }
         let which: { application >= 0 -> ", which";  "" }
         say(at: broughtAt(declaration: second), category: "duplicate",
@@ -167,7 +144,7 @@ construct Errors {
     // Where the first of two is, as the second's message says it.
     function origin {
         let declaration: Int
-        let application: broughtBy(declaration: declaration)
+        let application: graph.giver(of: declaration)
         let one: graph.occurrence(of: broughtAt(declaration: declaration))
         let how: { application >= 0 -> "emitted by @\(text(of: graph.applied(at: application)))";  "declared" }
         return "first \(how) at \(graph.paths.read(at: one.source)):\(one.line)"

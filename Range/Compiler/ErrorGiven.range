@@ -22,14 +22,10 @@ extension Errors {
         let one: Occurrence
         let category: String
         let message: String
-        state application: giver(of: thing)
-        application >= 0 & !graph.isWritten(thing: application) { application: giver(of: application) }
+        state application: graph.giver(of: thing)
+        application >= 0 & !graph.isWritten(thing: application) { application: graph.giver(of: application) }
         application < 0 -> return
-        let path: shortPath(path: graph.paths.read(at: one.source))
-        let text: !graph.isWritten(thing: graph.wholes.read(at: one.source))
-        // Lines are counted within a text a macro builds, not in its file.
-        let where: { text -> "in a text \(path) builds";  "at \(path):\(one.line):\(one.column)" }
-        let said: "\(message), \(where)"
+        let said: "\(message), at \(shortPath(path: graph.paths.read(at: one.source))):\(one.line):\(one.column)"
         for at in 0..<given.count {
             state before: given.read(at: at)
             before.application != application -> continue
@@ -75,7 +71,7 @@ extension Errors {
             landing.application < 0 | landing.block < 0 -> continue
             graph.occurrence(of: landing.block).source != opened -> continue
             state application: landing.application
-            application >= 0 & !graph.isWritten(thing: application) { application: giver(of: application) }
+            application >= 0 & !graph.isWritten(thing: application) { application: graph.giver(of: application) }
             application < 0 -> continue
             graph.occurrence(of: application).source = opened -> continue
             for thing in landing.first..<landing.past {

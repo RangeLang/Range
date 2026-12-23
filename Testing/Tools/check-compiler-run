@@ -449,8 +449,11 @@ macro told: Construct {
     let named: { first = .present -> first.name;  "nothing" }
     let some: said != ""
     let fewer: 0 - #Construct.members.count
-    let code: "function told { return \"" + said + "\" }\nfunction reads { return \"" + reads + "\" }\nfunction calls { return \"" + calls + named + "\" }"
-    #graph { extension #Construct.name { #code
+    let called: calls + named
+    #graph { extension #Construct.name {
+        function told { return #said }
+        function reads { return #reads }
+        function calls { return #called }
         function some { return #some }
         function fewer { return #fewer } } }
 }
@@ -502,8 +505,7 @@ cat > "$work_root/ask2.range" <<'ASK'
 macro reads: Construct {
     state reads: ""
     for name in #Construct.readNames { reads: reads + name + " " }
-    let code: "function reads { return \"" + reads + "\" }"
-    #graph { extension #Construct.name { #code } }
+    #graph { extension #Construct.name { function reads { return #reads } } }
 }
 enum Way { case north;  case on: Int }
 @reads

@@ -126,23 +126,6 @@ Decided by George on 2026-12-23, being built:
   compiler, which would say whether that is right, was not at hand.
 - `@…` in a call's error tells a program's own macro from a namesake by counting
   spellings (`ErrorCalls.range`), not by the one that is meant.
-- A macro makes code of code. It picks members, and puts them where they
-  belong: a list of them where one value stands, each on its own among the
-  inputs of a call. `#graph { … }` is a value, so that a list of such does too:
-
-      let integers: #Construct.members.filter { member in member.type = Int }
-      #graph { extension #Construct.name { derived total: #integers.sum() } }
-
-      return #Construct.name(#Construct.members.map { member in #graph { #member: #member + other.#member } })
-
-  A `member.type` is the type, also where none is written, `state count: 0`;
-  today it is a text, "Int", and absent there. Proposed by Claude: `#` reads as
-  far as the macro has the answer, `.name`, `.count`, `.filter`, and the rest
-  is code, `.sum()`.
-  A text is never code: it is spliced only where a text stands, and refused
-  elsewhere. Seven macros of the language and of View are to be turned over
-  first. Proposed by Claude: a name made up of a text stays, `derived #name`,
-  where it is one word.
 - `Optional<Int>` asked of what may be absent runs until memory is full; it has
   to end, in an error or an answer:
 

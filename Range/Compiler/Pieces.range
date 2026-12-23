@@ -353,8 +353,6 @@ extension Lander {
         let held: Held
         let pieces: Array<Held>
         let application: Int
-        let stood: Bool
-        binding code: Array<Array<Int>>
         let fact: graph.facts.read(at: place)
         let name: spelled(splice: splice)
         let list: { held = .slots -> true;  false }
@@ -377,7 +375,7 @@ extension Lander {
                 for which in 0..<splices.count {
                     let inner: splices.read(at: which)
                     let alone: graph.facts.read(at: inner) = .line & graph.holders.read(at: inner) = block
-                    let wrong: wrongAt(splice: inner, place: { alone -> place;  inner }, held: values.read(at: which), application: application, stood: stood, code: $code)
+                    let wrong: wrongAt(splice: inner, place: { alone -> place;  inner }, held: values.read(at: which), application: application)
                     wrong = .present -> return wrong
                 }
             }
@@ -478,6 +476,15 @@ extension Lander {
         held = .text(let text) -> { isWord(text: text) -> return text }
         held = .thing(let thing) -> { graph.gives.read(at: thing) >= 0 -> return graph.nameOf(thing: thing) }
         return declared(by: held)
+    }
+
+    // Whether `held` is a list of texts, with one in it.
+    function isTexts {
+        let held: Held
+        held = .made(_, let fields) -> {
+            for field in fields { field = .slots(let count, let all) & count > 0 -> { all.read(at: 0) = .text(_) -> return true } }
+        }
+        return false
     }
 
     // How many declarations pieces hold, as a message says it.

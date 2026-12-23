@@ -153,21 +153,6 @@ range_refuses 'enum E { case 3 }' '15: expected a name after case in E'
 range_refuses 'function f { return "a \(1 +) b" }' '29: expected a value'
 range_refuses 'function f { return "a \(1 2) b" }' '28: trailing tokens in interpolation'
 range_refuses 'function f { return "a \([1, 2) b" }' "31: expected ',' between values or ']'"
-# Text a macro builds is read and refused as a file is, and its places are in it.
-text_refuses() {
-    local status=0
-    printf 'macro build: Construct { let text: "%s"; #graph { extension #Construct.name { #text } } }\n@build construct Box { }\n@main { return 0 }\n' "$1" > "$probe"
-    "$compiler" --quiet -o "$work_root/built" "${language_sources[@]}" "$probe" 2> "$work_root/error" || status=$?
-    [[ $status == 65 ]] && grep -Eq "#text does not read as members: $2" "$work_root/error" \
-        || fail "built text $1 exited $status: $(cat "$work_root/error")"
-}
-text_refuses 'let a: (1' "this '\(' is never closed, at 1:8 of the text"
-text_refuses 'let a: 1)' "this '\)' closes nothing, at 1:9 of the text"
-text_refuses 'function f { return 1' "this '{' is never closed, at 1:12 of the text"
-text_refuses 'function f { g { h {' "this '{' is never closed, at 1:12 of the text"
-text_refuses 'function f { return 1 } }' "this '}' closes nothing, at 1:25 of the text"
-text_refuses 'let a: [1,]' "this ',' separates two items; none follows it, at 1:10 of the text"
-text_refuses 'let a: 1, 2' "declarations on one line are separated by ';', at 1:9 of the text"
 printf 'construct Broken<bits: > {}\n' > "$probe"
 
 directory="$work_root/source directory"

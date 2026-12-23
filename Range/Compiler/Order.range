@@ -6,8 +6,8 @@
 //     @asks @gives construct A { }     @asks sees what @gives gives
 //
 // What a macro asks for and could give is read off its lines, before it runs.
-// What stands at `#code` or `let #name` could be anything. Those that wait for
-// each other by names that are written are an error; where only a `#code` has
+// What stands at `#pieces` or `let #name` could be anything. Those that wait for
+// each other by names that are written are an error; where only a `#pieces` has
 // them wait, they run as they are written, and what each gave is held against
 // what the other asked for.
 

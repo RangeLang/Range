@@ -740,6 +740,12 @@ extension Errors {
         let meant: graph.means(thing: name)
         let label: held(holder: pair, fact: .place)
         label < 0 | meant < 0 -> return
+        // `Array<Element: "Int">`, which is no Int.
+        let slot: graph.parameterNamed(declaration: meant, spelled: graph.spells(of: label))
+        slot >= 0 & graph.isLiteral(value: value) & graph.isParameter(thing: { slot >= 0 -> slot;  0 }) -> {
+            say(at: value, message: "\(text(of: label)) of '\(text(of: name))' is a type, and a value is written: name the type, without quotes")
+            return
+        }
         // `times<n: k>`, where k is a line; an n it is given itself stays open.
         word(of: meant) = .function & isRead(value: value) -> {
             say(at: value, message: "generic \(text(of: label)) of '\(text(of: name))' requires a literal value")

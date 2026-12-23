@@ -2,9 +2,6 @@
 construct Source {
     let text: String
     let path: ""
-    // Whether a macro built it: it can hold names that no source can write,
-    // larger'View (Units.range).
-    let built: false
     function byte {
         let at: Int
         at < text.count -> return text.byte(at: at)
@@ -294,15 +291,7 @@ construct Scanner {
             }
             nameStart(byte: c) -> {
                 cursor < end & (nameStart(byte: here()) | digit(byte: here())) { advance() }
-                state past: cursor
-                source.built & cursor + 1 < end & here() = "'" & nameStart(byte: source.byte(at: cursor + 1)) -> {
-                    advance()
-                    cursor < end & (nameStart(byte: here()) | digit(byte: here())) { advance() }
-                    // Part of a longer name, Make in `Make\(#Construct.name)`,
-                    // it is no declaration's any more.
-                    index.position(of: source, start: offset, length: cursor - offset) >= 0 -> past: cursor
-                }
-                let spells: index.spelling(of: source, start: offset, length: past - offset)
+                let spells: index.spelling(of: source, start: offset, length: cursor - offset)
                 hand(offset: offset, line: startLine, column: startColumn, word: index.word(at: spells), spells: spells)
                 continue
             }

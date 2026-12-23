@@ -296,10 +296,6 @@ construct Lander {
     // The rounds end when one lands nothing: a macro may land what applies
     // another.
     derived most: 16
-    // The lines that the texts of the block being landed are, one text after
-    // the other, and where those of the next begin.
-    state texts: Array<Int>()
-    state nextText: 0
     // The first thing that `landings` does not say yet who gave.
     state noted: 0
 
@@ -582,21 +578,14 @@ construct Lander {
             !checks -> applied.append(Applied(application: application, macro_: macro_, target: target))
             state all: Array<Quote>()
             state values: Array<Array<Held>>()
-            state codes: Array<Array<Int>>()
             state wrong: Problem?.absent
             for one in emitted {
                 hasLanded(block: one.block) | wrong = .present -> continue
                 let quote: quoteOf(block: one.block, macro_: macro_)
                 all.append(quote)
                 values.append(one.values)
-                codes.append(Array<Int>())
-                let start: graph.things.count
                 for which in 0..<quote.splices.count {
-                    wrong = .absent -> wrong: wrongAt(splice: quote.splices.read(at: which), held: one.values.read(at: which), application: application, stood: known >= 0, code: $codes)
-                }
-                // What the lines of a text are made of came from here, too.
-                start < graph.things.count -> {
-                    graph.landings.append(Landed(first: start, past: graph.things.count, application: application, block: one.block))
+                    wrong = .absent -> wrong: wrongAt(splice: quote.splices.read(at: which), held: one.values.read(at: which), application: application)
                 }
                 wrong = .present & known < 0 -> {
                     // What the body did after that it does not come to.
@@ -616,7 +605,7 @@ construct Lander {
             let lands: wrong = .absent & ended & !nowhere
             lands -> {
                 for at in 0..<all.count {
-                    land(quote: all.read(at: at), application: application, target: target, values: values.read(at: at), code: codes.read(at: at))
+                    land(quote: all.read(at: at), application: application, target: target, values: values.read(at: at))
                 }
                 graph.ran.append(application)
             }
@@ -802,20 +791,16 @@ construct Lander {
     }
 
     // Why what `splice` stands for cannot be written there, or absent when it
-    // can. The text of a `#code` among the lines of a construct is read here,
-    // and its lines are added to `code`, one after the other.
+    // can.
     function wrongAt {
         let splice: Int
         // Where it lands, for the `#member` that is all of a piece.
         let place: -1
         let held: Held
         let application: Int
-        // Whether it could for the text before.
-        let stood: Bool
-        binding code: Array<Array<Int>>
         graph.asksName(splice: splice) | graph.live(splice: splice) >= 0 -> return Problem?.absent
         let where: { place < 0 -> splice;  place }
-        pieces(held: held) = .present(let all) -> return wrongPieces(splice: splice, place: where, held: held, pieces: all, application: application, stood: stood, code: $code)
+        pieces(held: held) = .present(let all) -> return wrongPieces(splice: splice, place: where, held: held, pieces: all, application: application)
         let one: graph.things.read(at: splice)
         let name: graph.text(of: graph.held(holder: splice, fact: .name))
         let holder: graph.word(of: graph.holders.read(at: { one.holder >= 0 -> one.holder;  0 }))
@@ -828,21 +813,14 @@ construct Lander {
             return says(at: splice, what: "#\(name) names a member only when it holds text")
         }
         graph.facts.read(at: where) = .line -> {
-            held = .text(let text) -> {
-                state lines_: Array<Int>()
-                let refused: readLines(text: text, path: graph.paths.read(at: graph.occurrence(of: splice).source), stood: stood, to: $lines_)
-                graph.built(by: graph.occurrence(of: splice).source, to: graph.occurrence(of: graph.holders.read(at: application)).source)
-                refused != "" -> return says(at: splice, what: "#\(name) does not read as members: \(refused)")
-                state all: code.read(at: code.count - 1)
-                // How many lines the text has stands before them.
-                all.append(lines_.count)
-                for line in lines_ { all.append(line) }
-                code.write(at: code.count - 1, value: all)
-                return Problem?.absent
-            }
-            return says(at: splice, what: "#\(name) stands for members only when it holds text")
+            let what: { held = .text(_) -> "a text, not code";  isTexts(held: held) -> "a list of texts, not code";  "no code" }
+            return misplaced(at: splice, application: application, what: "'\(spelled(splice: splice))' is \(what): write the code in #graph { … }")
         }
         held = .text(_) -> return Problem?.absent
+        isTexts(held: held) -> {
+            let name: spelled(splice: splice)
+            return misplaced(at: splice, application: application, what: "'\(name)' is a list of texts, not code: write each, as in \(name).map { one in #graph { #one } }")
+        }
         held = .number(_) | held = .sized(_, _) -> return Problem?.absent
         floating(held: held) = .present(let real) -> {
             let text: "\(real)"
@@ -972,55 +950,6 @@ construct Lander {
         append(holder: holder, thing: thing)
     }
 
-    // Adds the things of a text that is read as the lines of a construct, what
-    // `#code` stands for, and gives why it cannot be, or "". The text is a
-    // source of its own, by the name of the file whose macro made it.
-    function readLines {
-        let text: String
-        let path: String
-        let stood: Bool
-        binding to: Array<Int>
-        let source: Source(text: "construct Spliced {\n" + text + "\n}\n", path: path, built: true)
-        let from: graph.things.count
-        // A text that cannot stand is not read here: alone it says why, first
-        // of its pairs, `let a: (1`, which the lines around it would hide.
-        !stood -> {
-            let own: Source(text: text, path: path, built: true)
-            let pairs: checkPairs(source: 0, tokens: lexSource(index: $graph.index, source: own, end: text.count).tokens())
-            pairs.count > 0 -> {
-                let one: pairs.read(at: 0)
-                return "\(one.message), at \(one.line):\(one.column) of the text"
-            }
-            state alone: Program()
-            alone.add(source: source)
-            alone.problems.count > 0 -> {
-                let one: alone.problems.read(at: 0)
-                return "\(one.message), at \(one.line - 1):\(one.column) of the text"
-            }
-        }
-        let lexed: lexSource(index: $graph.index, source: source, end: source.text.count)
-        let unread: readOutline(graph: $graph, path: path, text: source, lexed: lexed)
-        for thing in from..<graph.things.count {
-            graph.gives.append(graph.spells(of: graph.givenBy(thing: thing)))
-            graph.alike.append(-1)
-        }
-        graph.spellings()
-        unread.at >= 0 -> return unread.message
-        let whole: graph.wholes.read(at: graph.wholes.count - 1)
-        let holder: graph.firsts.read(at: whole)
-        state line: graph.firsts.read(at: holder)
-        line >= 0 {
-            graph.facts.read(at: line) = .line -> to.append(line)
-            line: graph.nexts.read(at: line)
-        }
-        // Nothing of the text is a declaration of the program.
-        state none: graph.things.read(at: whole)
-        none.first: -1
-        none.last: -1
-        graph.puts(at: whole, thing: none)
-        return ""
-    }
-
     // Whether `text` can be the name of a line.
     function isWord {
         let text: String
@@ -1041,12 +970,9 @@ construct Lander {
         let application: Int
         let target: Int
         let values: Array<Held>()
-        let code: Array<Int>()
         let from: graph.things.count
         copy(first: quote.first, past: quote.past)
         let by: from - quote.first
-        texts: code
-        nextText: 0
         noted: from
         state lives: Array<Int>()
         fills(quote: quote, by: by, application: application, target: target, values: values, lives: $lives)
@@ -1141,16 +1067,8 @@ construct Lander {
                 spell(thing: at, text: graph.text(of: name), at: graph.things.read(at: at).token, word: graph.word(of: name), value: LiteralValue.none)
             }
             held = .text(let text) -> {
-                let line: lands = .line
                 isNamePlace(splice: splice) -> named(at: at, text: text)
-                !line & !isNamePlace(splice: splice) -> string(at: at, text: text)
-                line -> {
-                    let count: texts.read(at: nextText)
-                    state lines_: Array<Int>()
-                    for place in nextText + 1..<nextText + 1 + count { lines_.append(texts.read(at: place)) }
-                    nextText: nextText + 1 + count
-                    replace(thing: at, by: lines_)
-                }
+                !isNamePlace(splice: splice) -> string(at: at, text: text)
             }
             let several: lands = .line | lands = .with
             let list: { held = .slots -> !several;  false }

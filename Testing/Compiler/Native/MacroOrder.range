@@ -30,16 +30,16 @@ macro first: Construct {
 }
 @third @second @first construct Row { }
 
-// Both could give anything by their text, and neither gives what the other
+// Both could give anything by their piece of code, and neither gives what the other
 // asks for.
 macro left: Construct {
     let has: #Construct.functions.contains { f in f.name = "right" }
-    let code: { has -> "function left { return 100 }";  "function left { return 1 }" }
+    let code: { has -> #graph { function left { return 100 } };  #graph { function left { return 1 } } }
     #graph { extension #Construct.name { #code } }
 }
 macro other: Construct {
     let has: #Construct.functions.contains { f in f.name = "gone" }
-    let code: { has -> "function some { return 100 }";  "function some { return 2 }" }
+    let code: { has -> #graph { function some { return 100 } };  #graph { function some { return 2 } } }
     #graph { extension #Construct.name { #code } }
 }
 @left @other construct Texts { }

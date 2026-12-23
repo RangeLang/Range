@@ -5,8 +5,8 @@
 //
 // `<` and `>` are left out: they also compare, and the tokens alone do not
 // say which. A source whose lexing failed is left to that failure. The
-// tokens inside a string's \( ) are not kept, so they are not checked, and
-// neither is text a macro builds: Outline.range refuses those.
+// tokens inside a string's \( ) are not kept, so they are not checked:
+// Outline.range refuses those.
 
 // Checks the pairs of one source from its tokens, and gives what
 // is wrong with them: anything refuses the source. Where the lines say it

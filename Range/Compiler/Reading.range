@@ -20,7 +20,7 @@ function readSource {
 }
 
 // The same of what the lexer found, without the checks of its tokens alone
-// and without its names: text a macro built is read so.
+// and without its names.
 function readLines {
     binding graph: Graph
     let source: Source
@@ -84,8 +84,7 @@ construct Program {
     // What macros warn of, what says more of one of those, and what the
     // macros of a type say of a number written for it.
     state warnings: Array<Problem>()
-    // The source added last. Text a macro gives as code is read as one more
-    // when it lands, so this is not the last of the graph's.
+    // The source added last.
     state last: -1
     // Whether what macros give is there, and whether they settled.
     state landed: false

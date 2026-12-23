@@ -286,13 +286,13 @@ echo '@project construct Given {}' > "$work/Given/Project.range"
 macros='macro asks: Construct {
     #graph { extension #Construct.name { function f { return age + "a" };  function g { return notThere } } }
 }
-macro text: Construct {
-    let code: "function k { return nope }"
+macro piece: Construct {
+    let code: #graph { function k { return nope } }
     #graph { extension #Construct.name { #code } }
 }'
 applied='@asks construct Tom { let age: 4 }
 @asks construct Ann { let age: 4 }
-@text construct Kim { let age: 4 }'
+@piece construct Kim { let age: 4 }'
 echo "$macros" > "$work/Given/Macros/Asks.range"
 echo "$applied" > "$work/Given/Main.range"
 hears() {
@@ -311,8 +311,8 @@ hears Main.range "$applied" <<END
 the code @asks gives Tom is wrong: operator '+' requires matching types; found $type and String, at Macros/Asks.range:2:66, and 1 more
 1:1-5
 the code @asks gives Ann is wrong: operator '+' requires matching types; found $type and String, at Macros/Asks.range:2:66, and 1 more
-2:1-5
-the code @text gives Kim is wrong: no declaration for 'nope' in the loaded sources, in a text Macros/Asks.range builds
+2:1-6
+the code @piece gives Kim is wrong: no declaration for 'nope' in the loaded sources, at Macros/Asks.range:5:44
 END
 # A folder that is imported is there, though no construct has its name.
 hears Reads.range $'import JSON\n@main { let one: JSON.nothing;  return notHere }' <<END
@@ -326,6 +326,8 @@ operator '+' requires matching types; found $type and String; in the code @asks 
 no declaration for 'notThere' in the loaded sources
 1:65-66
 operator '+' requires matching types; found $type and String; in the code @asks emits for Ann at Given/Main.range:2
+4:43-47
+no declaration for 'nope' in the loaded sources
 END
 # A module below knows its own names, and the one above those of what it
 # imports.

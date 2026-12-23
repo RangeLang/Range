@@ -19,7 +19,7 @@ extension Errors {
     // `#integers.sum()` for a target without integers.
     function emptyList {
         let at: Int
-        let application: giver(of: at)
+        let application: graph.giver(of: at)
         let target: { application >= 0 -> holder(of: application);  -1 }
         // `#integers`, as the macro writes it.
         let there: graph.occurrence(of: at)

@@ -66,7 +66,7 @@ extension Plan {
     }
 
     // Whether what is written in `block`, or in an extension there, may be
-    // that field or function: `#code` may be anything.
+    // that field or function: `#pieces` may be anything.
     function mayGive {
         let block: Int
         let spelled: Int
