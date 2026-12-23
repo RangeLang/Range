@@ -87,6 +87,8 @@ extension Graph {
         followed: Array<Int>()
         applications: Array<Int>()
         meant: Array<Int>()
+        computed: Array<Int>()
+        computedKnown: false
         names: Array<Int>()
         calls: Array<Int>()
         wished: Array<Int>()

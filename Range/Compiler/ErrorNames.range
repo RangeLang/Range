@@ -394,6 +394,11 @@ extension Errors {
             usesValue(call: whole, type: type)
             return
         }
+        word(of: found) = .derived & !called -> {
+            let why: whyValue(run: found, type: type)
+            why != "" -> say(at: dot, message: why)
+            return
+        }
         found < 0 & mayHave(declaration: type, spelled: graph.spells(of: name)) -> return
         word(of: type) = .enum -> {
             let said: typeText(reach: reach)
@@ -426,12 +431,16 @@ extension Errors {
         state used: "the value it is called on"
         state found: false
         for one in graph.touched(by: run, type: type) {
-            one.root = -1 & !found -> {
+            let first: { one.path.count > 0 -> one.path.read(at: 0);  -1 }
+            // What a derived value uses is said of itself.
+            let nothing: one.path.count = 1 & graph.isComputed(line: first) & { graph.isComputed(line: first) -> graph.use(function_: first, type: type) = .nothing;  false }
+            one.root = -1 & !found & !nothing -> {
                 found: true
                 one.path.count > 0 -> used: "'\(name(of: one.path.read(at: 0)))'"
                 one.path.count = 0 & word(of: type) = .enum -> used: "'\(name(of: type))'"
             }
         }
+        word(of: run) = .derived -> return "'\(name(of: run))' uses \(used), so it is read of \(a) \(name(of: type)), not of '\(name(of: type))' itself"
         return "'\(name(of: run))' uses \(used), so it is called on \(a) \(name(of: type)), not on '\(name(of: type))' itself"
     }
 

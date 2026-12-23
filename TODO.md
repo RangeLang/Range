@@ -80,8 +80,10 @@ Decided by George on 2026-12-23, being built:
   and a question about what is missing is answered when all that could add it
   have run; two that wait for each other so are an error. Today `@one @two`
   and `@two @one`, that each give a `who` where there is none, differ.
-- `@caseIterable` gives an enum `Way.cases`, written in Range. It takes the
-  place of `counted` on the website, which is then released.
+- `@caseIterable` gives an enum `Way.cases`: it runs where the program writes
+  the macro, and goes into the language once own names are in. It takes the
+  place of `counted` on the website, which is then released. `every()` and the
+  built-in `Way.names` go then.
 - A leading dot is enough wherever the type is known: `now: .right`,
   `return .absent`, `[Way.left, .right]`. Today it is as an input of a call,
   `turn(.left)`, and in a test.

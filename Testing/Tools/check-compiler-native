@@ -399,6 +399,7 @@ run identity-references 42 "" Testing/Compiler/Native/IdentityReferences.range
 run value-generics 42 "" Testing/Compiler/Native/ValueGenerics.range
 run found-types 42 "" Testing/Compiler/Native/FoundTypes.range
 run found-calls 42 "" Testing/Compiler/Native/FoundCalls.range
+run enum-derived 42 "" Testing/Compiler/Native/EnumDerived.range
 run asked-again 42 "" Testing/Compiler/Native/AskedAgain.range
 run macro-applications 42 "" Testing/Compiler/Native/MacroApplications.range
 run macro-arguments 42 "" Testing/Compiler/Native/MacroArguments.range
@@ -2049,6 +2050,13 @@ macro counted: Construct {
 for expected in "gives three" "gives four"; do
     grep -Fq "$expected" "$work_root/log" || fail "a macro on #graph did not reach a line: $expected"
 done
+reject cases-of-values "@listed cannot list the cases of 'Side': 'box' holds a value" \
+    'macro listed: Enum { #graph { extension #Enum.name { derived cases: #Enum.cases } } }
+@listed enum Side { case left;  case box: { let side: Int } }
+@main { for one in Side.cases { print("\(one)") };  return 0 }'
+reject enum-derived-of-value "'isLeft' uses 'Side', so it is read of a Side, not of 'Side' itself" \
+    'enum Side { case left;  case right;  derived isLeft: Side = .left }
+@main { let a: Side.isLeft;  return 0 }'
 reject graph-lands-enum "@stored gives enum 'Side' the stored member 'n'; an enum's values are its cases" \
     'macro stored: Enum { #graph { state n: 0 } }
 @stored enum Side { case left, right }

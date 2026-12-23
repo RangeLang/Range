@@ -30,6 +30,52 @@ construct NodeWriter {
     // of its values.
     state shaped: false
 
+    // Whether `value`, `cases` or `Way.cases.count`, reads a derived value
+    // that is written as a function.
+    function readsComputed {
+        let value: Int
+        !landed -> return false
+        state at: value
+        at >= 0 & word(at: at) = .dot {
+            graph.isComputed(line: graph.means(thing: held(by: at, fact: .name))) -> return true
+            at: held(by: at, fact: .of)
+        }
+        at < 0 -> return false
+        return word(at: at).isName() & { word(at: at).isName() -> graph.isComputed(line: graph.means(thing: at));  false }
+    }
+
+    // `node`, which reads what `name` means, or a call of it.
+    function reading {
+        let node: Int
+        let name: Int
+        let at: Int
+        !landed -> return node
+        !graph.isComputed(line: graph.means(thing: name)) -> return node
+        let result: node(kind: "call", at: at)
+        link(node: result, slot: "a", child: node)
+        return result
+    }
+
+    // `derived cases: [Way.left]` as `function cases { return [Way.left] }`.
+    function computed {
+        let at: Int
+        let attrs: Int
+        let receiver: String
+        let name: held(by: at, fact: .name)
+        let value: held(by: at, fact: .value)
+        let result: node(kind: "function", at: name, name: text(at: name))
+        link(node: result, slot: "c", child: attrs)
+        receiver != "" -> compilerType(reader: reader, node: result, name: receiver)
+        let one: thing(at: value)
+        let body: make(kind: "block", at: one.from)
+        extent(node: body, from: one.from, until: one.until)
+        let given: node(kind: "return", at: value)
+        link(node: given, slot: "a", child: expression(at: value))
+        append(to: body, item: given)
+        compilerEndBody(reader: reader, owner: result, body: body)
+        return result
+    }
+
     // The nodes of one source, whose lines `whole` holds.
     function unit {
         let whole: Int
@@ -430,7 +476,7 @@ construct NodeWriter {
             compilerMark(node: read, mark: "read")
             optional >= 0 -> compilerMark(node: read, mark: "optional")
             fills(node: read, at: at)
-            return read
+            return reading(node: read, name: at, at: at)
         }
         let base: held(by: at, fact: .of)
         let name: held(by: at, fact: .name)
@@ -449,6 +495,7 @@ construct NodeWriter {
             left != 0 -> link(node: result, slot: "a", child: left)
             fills(node: result, at: at)
             one.fact = .of -> sought(node: result, name: name, call: one.holder)
+            base >= 0 -> return reading(node: result, name: name, at: at)
             return result
         }
         word = .dollar -> {
@@ -765,7 +812,7 @@ construct NodeWriter {
         let path: graph.typePath(of: value)
         let from: thing(at: value).from
         let start: graph.spelling(at: from).byte(at: 0)
-        graph.word(at: from) = .openParen & word != .arrow -> return 0
+        graph.word(at: from) = .openParen & word != .arrow | readsComputed(value: value) -> return 0
         macro & !bound & word != .at & (start < "A" | start > "Z") -> return 0
         !bound & !spliced & word != .at & word != .arrow & path = "" -> return 0
         // `@many` alone names no type a call could fill.
@@ -814,7 +861,7 @@ construct NodeWriter {
         let one: thing(at: value)
         let called: word(at: value) = .openParen & held(by: value, fact: .of) >= 0
         let head: { called -> held(by: value, fact: .of); value }
-        let simple: word(at: head).isName() | word(at: head) = .at
+        let simple: word(at: head).isName() & !readsComputed(value: head) | word(at: head) = .at
         simple & one.from = thing(at: head).token & (one.last < 0 | !thing(at: one.last).trailing) -> {
             typed(node: result, at: head)
             called -> {
@@ -1143,7 +1190,7 @@ construct NodeWriter {
                 continue
             }
             word.holdsValue() -> {
-                append(to: owner, item: member(at: at, attrs: attrs))
+                append(to: owner, item: { landed & graph.isComputed(line: at) -> computed(at: at, attrs: attrs, receiver: receiver);  member(at: at, attrs: attrs) })
                 continue
             }
             graph.word(at: from) = .hash & compilerSyntaxCount(node: attrs) = 0 -> {

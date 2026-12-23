@@ -1299,7 +1299,7 @@ construct Forms {
                 continue
             }
             graph.word(at: from) = .macro & top & !graph.isName(at: from + 1) -> { nameless(position: from + 1);  return }
-            kind = .end | kind = .enum -> { misplaced(position: from, owner: of, top: top);  return }
+            kind = .end | kind = .enum & word != .derived -> { misplaced(position: from, owner: of, top: top);  return }
             word.holdsValue() -> {
                 labelled(at: at, input: word != .derived & !applies(at: at, name: "builtin") & !applies(at: at, name: "many"))
                 member(at: at)

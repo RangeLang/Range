@@ -1,0 +1,42 @@
+// An enum's cases, given by a macro as a list: `Way.cases` is read through
+// the type's name. An enum has derived values, of its value and of none.
+macro caseIterable: Enum {
+    #graph {
+        extension #Enum.name { derived cases: #Enum.cases }
+    }
+}
+
+@caseIterable
+enum Way { case left;  case right }
+
+@caseIterable
+enum Size { case small: 1;  case big: 20
+    derived isBig: Size = .big
+    derived half: { isBig -> 10;  0 }
+    derived most: cases.count
+    function count { let mine: cases;  return mine.count + cases.count }
+}
+
+construct Road {
+    @caseIterable
+    enum Lane { case slow;  case fast;  case bus }
+    derived lanes: Lane.cases.count
+    derived twice: lanes * 2
+    let length: 1
+}
+
+macro counts: Construct {
+    let n: Way.cases.count
+    #graph { extension #Construct.name { function many { return #n } } }
+}
+@counts construct Counted { }
+
+function lanes { let all: Road.Lane.cases;  return all.count }
+
+@main {
+    for way in Way.cases { print("\(way)") }
+    let sizes: Size.cases
+    print("\(sizes.count) \(Size.big.isBig) \(Size.small.isBig) \(Size.big.half) \(Size.small.most) \(Size.small.count())")
+    print("\(lanes()) \(Road.lanes) \(Road.twice) \(Road().twice) \(Counted.many()) \(Way.left.cases.count)")
+    return 40 + Way.cases.count
+}

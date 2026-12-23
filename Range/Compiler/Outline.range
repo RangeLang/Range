@@ -123,7 +123,7 @@ function misplacedMessage {
     let word: Word
     let name: String
     let found: String
-    word = .enum -> return "an enum holds its names, each led by case, as in case north, and functions; found '\(found)'"
+    word = .enum -> return "an enum holds its names, each led by case, as in case north, derived values and functions; found '\(found)'"
     return "expected a member declaration in construct \({ name = "" -> "extension"; name }), found '\(found)'"
 }
 

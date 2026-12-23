@@ -764,10 +764,30 @@ construct Lander {
         let question: { graph.word(of: splice) = .dot -> questionCalled(field: name);  Question.none }
         question.isList() & graph.word(of: graph.held(holder: splice, fact: .of)) = .hash -> {
             let all: graph.answers(question: question, of: graph.holders.read(at: application))
+            question = .cases -> {
+                for case_ in all { carries(case_: case_) -> return cannotList(application: application, case_: case_) }
+                return Problem?.absent
+            }
             return says(at: splice, what: "cannot splice a list of \(all.count) declarations")
         }
         held = .made(_, _) -> return says(at: splice, what: "cannot splice a compile-time construct value")
         return Problem?.present(notRun(at: splice, what: "writing this value in a #graph"))
+    }
+
+    // Whether `case_` is made with a value, as `case some: Int` is and
+    // `case north: 1` is not.
+    function carries {
+        let case_: Int
+        let value: graph.held(holder: case_, fact: .value)
+        return value >= 0 & !graph.isLiteral(value: value)
+    }
+
+    function cannotList {
+        let application: Int
+        let case_: Int
+        let of: graph.nameOf(thing: graph.holders.read(at: application))
+        return Problem?.present(graph.problem(at: graph.sign(application: application),
+            message: "@\(graph.text(of: graph.applied(at: application))) cannot list the cases of '\(of)': '\(graph.nameOf(thing: case_))' holds a value"))
     }
 
     function says {
@@ -934,6 +954,7 @@ construct Lander {
             let splice: quote.splices.read(at: which)
             let at: splice + by
             graph.asksName(splice: splice) -> { name(splice: splice, by: by, target: target);  continue }
+            asksCases(splice: splice) -> { cases(at: at, of: target);  continue }
             let held: values.read(at: which)
             held = .number(let n) -> number(at: at, n: n)
             held = .sized(let n, _) -> number(at: at, n: n)
@@ -1014,11 +1035,12 @@ construct Lander {
                 + "'\(graph.nameOf(thing: target))' of '\(holder)' would land is not decided"))
     }
 
-    // An enum's values are its cases: it is given functions and types.
+    // An enum's values are its cases: it is given functions, derived values
+    // and types.
     function refuseStored {
         let line: Int
         let application: Int
-        graph.facts.read(at: line) != .line | !graph.word(of: line).holdsValue() -> return
+        graph.facts.read(at: line) != .line | !graph.word(of: line).holdsValue() | graph.word(of: line) = .derived -> return
         for one in refused { one.application = application -> return }
         let macro_: graph.text(of: graph.applied(at: application))
         let to: graph.nameOf(thing: graph.holders.read(at: application))
@@ -1167,6 +1189,26 @@ construct Lander {
         }
         spell(thing: at, text: "-", at: place, word: Word.minus, value: LiteralValue.none)
         inner(of: at, fact: Fact.right, text: byteRegion(text: text, from: 1, to: text.count), word: word, value: value)
+    }
+
+    // Whether `splice` is `#Enum.cases`.
+    function asksCases {
+        let splice: Int
+        graph.word(of: splice) != .dot | graph.word(of: graph.held(holder: splice, fact: .of)) != .hash -> return false
+        return questionCalled(field: graph.text(of: graph.held(holder: splice, fact: .name))) = .cases
+    }
+
+    // `#Enum.cases` is the list of them: `[Way.left, Way.right]`.
+    function cases {
+        let at: Int
+        let of: Int
+        spell(thing: at, text: "[", at: graph.things.read(at: at).token, word: Word.openBracket, value: LiteralValue.none)
+        for case_ in graph.answers(question: .cases, of: of) {
+            let one: graph.things.count
+            inner(of: at, fact: Fact.with, text: ".", word: Word.dot, value: LiteralValue.none)
+            inner(of: one, fact: Fact.of, text: graph.nameOf(thing: of), word: Word.name, value: LiteralValue.none)
+            inner(of: one, fact: Fact.name, text: graph.nameOf(thing: case_), word: Word.name, value: LiteralValue.none)
+        }
     }
 
     // The float that `held` is, as wide as Float, so that its digits say all

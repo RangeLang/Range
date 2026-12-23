@@ -88,7 +88,7 @@ extension Plan {
         keeps.count <= line { keeps.append(-2) }
         keeps.read(at: line) != -2 -> return keeps.read(at: line)
         keeps.write(at: line, value: -1)
-        !keeping | optional < 0 | present < 0 | absent < 0 | !graph.isMember(line: line) -> return -1
+        !keeping | optional < 0 | present < 0 | absent < 0 | !graph.isMember(line: line) | graph.isComputed(line: line) -> return -1
         let owner: ownerOf(function_: line)
         !graph.ledBy(thing: owner, word: .construct) | isPlain(declaration: owner) -> return -1
         graph.quoted(thing: line) & !graph.isGivenBy(thing: owner) | graph.describes(type: owner) | !costs(line: line) -> return -1

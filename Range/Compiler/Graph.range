@@ -133,6 +133,9 @@ construct Graph {
     // then. So is whether a macro of a declaration has code that did not
     // land, and where in `unlabelledKept` its lines without a label stand.
     state still: false
+    // The derived values a type's name reads, once that is asked (Uses.range).
+    state computed: Array<Int>()
+    state computedKnown: false
     state meant: Array<Int>()
     state names: Array<Int>()
     state calls: Array<Int>()

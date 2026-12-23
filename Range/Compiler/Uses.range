@@ -289,9 +289,16 @@ extension Graph {
             places.roots.read(at: one.place) != -1 -> continue
             one.way.writes -> return Use.changes
             one.way.maybe -> is: Use.unsaid
-            is = .nothing -> is: Use.reads
+            // A derived value of its own is read by what that touches.
+            is = .nothing & !isOwnDerived(place: one.place) -> is: Use.reads
         }
         return is
+    }
+
+    function isOwnDerived {
+        let place: Int
+        let path: places.paths.read(at: place)
+        return path.count = 1 & { path.count = 1 -> isComputed(line: path.read(at: 0));  false }
     }
 
     // Whether `function_` writes the binding `line` that it takes.
@@ -900,6 +907,57 @@ extension Graph {
             around: holders.read(at: around)
         }
         return -1
+    }
+
+    // Whether the derived value `line` is worked out where it is read, and
+    // kept by no value: one of an enum, and in a construct one that is read
+    // through the type's name, `Way.cases`, with those of its own it reads.
+    function isComputed {
+        let line: Int
+        !ledBy(thing: line, word: .derived) -> return false
+        !isMember(line: line) -> return false
+        let type: typeAround(thing: line)
+        ledBy(thing: type, word: .enum) -> return true
+        !still | type < 0 -> return false
+        !computedKnown -> gatherComputed()
+        for one in computed { one = line -> return true }
+        return false
+    }
+
+    function gatherComputed {
+        computedKnown: true
+        state spelled: Array<Bool>()
+        for line in 0..<things.count {
+            ledBy(thing: line, word: .derived) -> {
+                spelled.count <= gives.read(at: line) { spelled.append(false) }
+                spelled.write(at: gives.read(at: line), value: true)
+            }
+        }
+        for dot in 0..<things.count {
+            word(of: dot) != .dot -> continue
+            let name: held(holder: dot, fact: .name)
+            let of: held(holder: dot, fact: .of)
+            let says: { name >= 0 -> spells(of: name);  -1 }
+            says < 0 | says >= spelled.count | of < 0 -> continue
+            !spelled.read(at: says) -> continue
+            let type: { word(of: of) = .dot -> held(holder: of, fact: .name);  of }
+            isTypeName(at: type) -> computes(name: name)
+        }
+        state at: 0
+        at < computed.count {
+            state reads: Array<Int>()
+            addReads(at: computed.read(at: at), to: $reads)
+            for name in reads { computes(name: name) }
+            at: at + 1
+        }
+    }
+
+    function computes {
+        let name: Int
+        let line: means(thing: name)
+        !ledBy(thing: line, word: .derived) -> return
+        !isMember(line: line) | computed.contains { one in one = line } -> return
+        computed.append(line)
     }
 
     // Adds that the place at `at` is read or written, and what its derived
