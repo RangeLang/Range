@@ -1,0 +1,98 @@
+// What a program changes, against what may be changed (Errors.range):
+//
+//     let a: Counter();  a.add()       'add' changes its receiver, which must
+//                                      be declared with state
+//
+// What a call does with the value it runs on is asked of Uses.range. Nothing
+// is said where the program does not say it.
+
+extension Errors {
+    function changes {
+        let thing: Int
+        let word: word(of: thing)
+        word = .dot -> { lends(dot: thing);  return }
+        word = .openParen | word = .openBrace -> {
+            held(holder: thing, fact: .of) >= 0 -> changed(call: thing)
+        }
+    }
+
+    // ---- what is changed is a state
+
+    // A call that changes the value it runs on needs one that can change: a
+    // state, or what a binding leads to. One that is derived is worked out
+    // anew each time it is read.
+    function changed {
+        let call: Int
+        let of: held(holder: call, fact: .of)
+        word(of: of) != .dot -> return
+        let start: starts(at: held(holder: of, fact: .of))
+        start = .state | start = .unsaid -> return
+        !mayChange(call: call) -> return
+        !graph.changesSurely(call: call) -> return
+        let run: text(of: held(holder: of, fact: .name))
+        start = .derived(let line) -> {
+            say(at: call, message: "'\(run)' changes its receiver, and '\(name(of: line))' is derived from other values; it is not changed")
+            return
+        }
+        say(at: call, message: "'\(run)' changes its receiver, which must be declared with state")
+    }
+
+    // Whether what `call` runs is of a type that has anything to change: a
+    // String or a Point of two lets has not, and is most of what is called.
+    function mayChange {
+        let call: Int
+        let run: graph.called(call: call)
+        word(of: run) != .function -> return true
+        let type: graph.typeAround(thing: run)
+        type < 0 | !isType(thing: type) -> return true
+        for member in members(of: type) { word(of: member) = .state | word(of: member) = .binding -> return true }
+        return false
+    }
+
+    // `panel.body`, where body is derived and lends a state of the panel:
+    // `derived body: Toggle(on: $lit)`. Reading it asks for what a call that
+    // changes the panel does.
+    function lends {
+        let dot: Int
+        let line: named(thing: held(holder: dot, fact: .name))
+        line < 0 -> return
+        word(of: line) != .derived | !graph.isMember(line: line) -> return
+        let start: starts(at: held(holder: dot, fact: .of))
+        start = .state | start = .unsaid -> return
+        graph.use(function_: line, type: graph.typeAround(thing: line)) != .changes -> return
+        say(at: dot, message: "'\(name(of: line))' binds its receiver's state, so the receiver must be declared with state")
+    }
+
+    // What the place written at `at`, `a.left.count`, begins at.
+    function starts {
+        let at: Int
+        state here: at
+        state derived_: -1
+        here >= 0 {
+            let dot: word(of: here) = .dot
+            // What a call gives, or a literal, is no place.
+            !dot & (!word(of: here).isName() | held(holder: here, fact: .fills) >= 0) -> break
+            let line: named(thing: { dot -> held(holder: here, fact: .name);  here })
+            line < 0 -> return Start.unsaid
+            isType(thing: line) | word(of: line) = .macro -> return Start.unsaid
+            word(of: line) = .binding & derived_ < 0 -> return Start.state
+            word(of: line) = .derived -> derived_: line
+            !dot -> {
+                derived_ >= 0 -> break
+                word(of: line) = .state -> return Start.state
+                return Start.fixed
+            }
+            here: held(holder: here, fact: .of)
+        }
+        here < 0 -> return Start.unsaid
+        derived_ >= 0 -> return Start.derived(derived_)
+        return Start.fixed
+    }
+}
+
+// Where a place begins: at a state or a binding, at what does not change, at
+// a derived line, or the program does not say.
+enum Start {
+    case state, fixed, unsaid
+    case derived: Int
+}

@@ -411,6 +411,7 @@ construct Errors {
         word = .dollar -> dollarAlone(dollar: thing)
         word = .not | word.binds() >= 0 & word != .equal & word != .unequal & word != .upTo -> operator(at: thing)
         word.binds() >= 0 -> ofOperator(at: thing)
+        changes(thing: thing)
         lines(of: thing)
     }
 
