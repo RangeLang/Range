@@ -146,7 +146,8 @@ extension Errors {
         flows.find()
         state derived_: Array<Int>()
         let from: first()
-        for at in from..<graph.things.count {
+        for at in flows.runs {
+            at < from -> continue
             let word: word(of: at)
             let derives: word = .derived & graph.gives.read(at: at) >= 0
             derives -> derived_.append(value: at)
@@ -200,7 +201,7 @@ extension Errors {
                 return true
             }
         }
-        state at: graph.things.read(at: thing).first
+        state at: graph.firsts.read(at: thing)
         at >= 0 {
             derives(line: line, in: at, writes: writes, flows: $flows) -> return true
             at: next(of: at)
@@ -344,7 +345,7 @@ extension Errors {
             return isBound(value: held(holder: line, fact: .value), deep: deep + 1)
         }
         word = .function | word = .openBrace & held(holder: value, fact: .takes) >= 0 -> return false
-        state at: graph.things.read(at: value).first
+        state at: graph.firsts.read(at: value)
         at >= 0 {
             let its: fact(of: at)
             its != .name & its != .place & its != .fills -> { isBound(value: at, deep: deep + 1) -> return true }

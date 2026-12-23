@@ -14,31 +14,37 @@ extension Flows {
     // functions outside, and of each function that calls one so named. What a
     // call runs is then asked only where its name is one of them.
     function findOutside {
-        state callers: Array<Array<Int>>()
+        // Who calls a name, by the name: its last caller in `links`, each with
+        // the one before it.
+        state callers: Array<Int>()
+        state links: Array<Asking>()
         state found: Array<Int>()
         for each in 0..<graph.index.spellings.count {
             leading.append(value: false)
-            callers.append(value: Array<Int>())
+            callers.append(value: -1)
         }
-        for at in 0..<graph.things.count {
-            word(of: at) = .function & graph.gives.read(at: at) >= 0 -> {
+        for at in runs {
+            let name: graph.gives.read(at: at)
+            word(of: at) = .function & name >= 0 -> {
                 !isProvided(function_: at) | graph.isMember(line: at) | graph.applies(declaration: at, name: "pure") -> continue
-                let name: graph.gives.read(at: at)
                 !leading.read(at: name) -> { leading.write(at: name, value: true);  found.append(value: name) }
             }
-            !isCall(thing: at) -> continue
+        }
+        for at in calls {
             let name: spelled(call: at)
             name < 0 -> continue
-            state around: graph.things.read(at: at).holder
-            around >= 0 & !(word(of: around) = .function & graph.gives.read(at: around) >= 0) { around: graph.things.read(at: around).holder }
+            state around: graph.holders.read(at: at)
+            around >= 0 & !(word(of: around) = .function & graph.gives.read(at: around) >= 0) { around: graph.holders.read(at: around) }
             around < 0 -> continue
-            state all: callers.read(at: name)
-            all.append(value: graph.gives.read(at: around))
-            callers.write(at: name, value: all)
+            links.append(value: Asking(flow: graph.gives.read(at: around), before: callers.read(at: name)))
+            callers.write(at: name, value: links.count - 1)
         }
         state next_: 0
         next_ < found.count {
-            for caller in callers.read(at: found.read(at: next_)) {
+            state at: callers.read(at: found.read(at: next_))
+            at >= 0 {
+                let caller: links.read(at: at).flow
+                at: links.read(at: at).before
                 !leading.read(at: caller) -> { leading.write(at: caller, value: true);  found.append(value: caller) }
             }
             next_: next_ + 1
@@ -84,7 +90,7 @@ extension Flows {
                 found >= 0 -> return found
             }
         }
-        state at: graph.things.read(at: thing).first
+        state at: graph.firsts.read(at: thing)
         at >= 0 {
             word(of: at) != .function -> {
                 let found: outside(in: at, type: type)

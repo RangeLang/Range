@@ -1158,8 +1158,11 @@ extension Graph {
             !word(of: of).isName() -> return all
             let run: functionOwn(call: call, type: type)
             ledBy(thing: run, word: .function) -> {
-                let owner: typeAround(thing: run)
-                all.append(value: Callee(function_: run, type: { owner < 0 | !isMember(line: run) -> type;  owner }))
+                // One of no type does the same whoever calls it: `print`.
+                let holder: things.read(at: run).holder
+                let alone: { holder >= 0 -> things.read(at: holder).holder < 0;  true }
+                let owner: { alone -> -1;  typeAround(thing: run) }
+                all.append(value: Callee(function_: run, type: { !alone & (owner < 0 | !isMember(line: run)) -> type;  owner }))
             }
             return all
         }
