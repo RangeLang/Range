@@ -64,11 +64,12 @@ extension Plan {
     }
 
     // Whether a function or a closure is called in `thing`: `Point(x: 1)` and
-    // `.on(3)` make a value.
+    // `.on(3)` make a value, `[1, 2]` calls what puts one more in a list.
     function callsIn {
         let thing: Int
         thing < 0 -> return false
         let word: word(of: thing)
+        word = .openBracket -> return true
         (word = .openParen | word = .openBrace) & held(holder: thing, fact: .of) >= 0 -> {
             let called: graph.called(call: thing)
             !graph.ledBy(thing: called, word: .construct) & !graph.ledBy(thing: called, word: .enum) & !graph.ledBy(thing: called, word: .case) -> return true
