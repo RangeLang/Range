@@ -126,6 +126,9 @@ extension Graph {
         return targeted(hash: of) >= 0 & (field = "name" | field = "fileStem")
     }
 
+    // The application whose macro gave `of`, or -1.
+    function giver { let of: Int;  let at: landing(of: of);  at < 0 -> return -1;  return landings.read(at: at).application }
+
     // Whether a macro gave `thing`.
     function isGivenBy { let thing: Int;  let at: landing(of: thing);  at < 0 -> return false;  return landings.read(at: at).application >= 0 }
 

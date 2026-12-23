@@ -369,6 +369,7 @@ construct Errors {
         let word: word(of: thing)
         fact(of: thing) = .applies & graph.isWritten(thing: thing) -> applies(call: thing)
         // What a macro is, and what it is given, is known as it runs.
+        word = .macro & fact(of: thing) = .line -> twiceApplied(to: thing)
         word = .macro | word = .hash | fact(of: thing) = .applies | isFilledAgain(thing: thing) -> return
         asking: thing
         // Most things are names and what is written of itself.

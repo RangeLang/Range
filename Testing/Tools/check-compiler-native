@@ -1942,6 +1942,21 @@ macro sized: Construct { let width: Int }
 @sized(width: 2)
 construct Point { let x: Int;  let y: Int }
 @main { return 0 }"
+# A macro that asks its target's values is asked again for each Pair<T, n: 3>
+# there is, and sees what it saw the first time: not the line it gave itself.
+own_line='macro lined: Construct {
+    let extra: #Construct.members.first { member in member.name = "extra" }
+    let n: #Construct.generics.first { generic in generic.name = "n" }
+    extra = .present -> diagnostic(message: "there is an extra already")
+    n = .present & n.value > 2 -> diagnostic(message: "n is too big")
+    let two: 2
+    #graph { extension #Construct.name { let extra: #two } }
+}
+@lined construct Pair<T, n: 1> { let first: T }'
+run law-own-line 42 "" "$(case_file law-own-line "$own_line
+@main { let pair: Pair<Int, n: 2>(first: 40);  return pair.first + pair.extra }")"
+reject law-own-line-refused "Pair<T: Bool, n: 3> does not satisfy @lined" "$own_line
+@main { let pair: Pair<Bool, n: 3>(first: true);  return pair.extra }"
 # A macro applies to a declaration once, whatever its arguments: a second
 # application is an error where it is attached, written on the declaration,
 # on an extension of it, or emitted by another macro, before either runs.
@@ -1958,6 +1973,9 @@ construct Twice { let n: Int;  function = { let other: Twice;  return true } }
 extension Twice {}
 @main { return 0 }'
 grep -Fq "twice-extension.range:1:1; a macro applies once per declaration" "$work_root/log" || fail "twice-extension named no first application"
+reject twice-literal "@literal is already applied to 'm' at" \
+    '@literal(pattern: "a") @literal(pattern: "b") macro m: Construct {}
+@main { return 0 }'
 reject twice-arguments "@sized is already applied to 'Point'" \
     'macro sized: Construct { let width: Int }
 macro sized: Construct { let atLeast: Int }

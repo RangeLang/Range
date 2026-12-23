@@ -1542,6 +1542,9 @@ construct Runner {
             }
             step.does = .counts_ -> {
                 listed: plan.graph.answers(question: question, of: thing)
+                // A law asks what its macro asked: without the lines that
+                // this very application gave.
+                rule.type >= 0 -> listed: listed.filter { one in plan.graph.giver(of: one) != applied }
                 return Held.number(listed.count)
             }
             question.isList() -> {
