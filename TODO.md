@@ -249,9 +249,11 @@ Macros:
 - `#Function.output` is absent for a function with a body.
 
 Lifetimes of values holding bindings:
-- Through a binding parameter a function keeps only what its let
-  parameters hold, not what another binding names or its receiver holds.
-- Through a binding member nothing is kept.
+- Range asks each call what it is given, and C's typing only the types: it
+  still refuses what is right, `lend(into: $kept, n: $count)` with two states
+  of one block, or a derived that only reads through a `$`.
+- `--now` does not run a function that puts a `$` of its receiver's own state
+  into a place it is given.
 - `state stepper: Stepper(quantity: $count)` beside `state count` is
   refused; `derived stepper: …` works.
 - A kept derived result is not kept when it reads through a held binding.
@@ -340,8 +342,7 @@ of date; which is George's to say.
   for generic values, cases and the names of an enum (`nativeLeaf`).
 - `Errors.range` says what is wrong with a program, asked of the graph before
   it runs (`--now`, `--means`), in C's words. Of the programs a compile
-  refuses, `check-compiler-errors` counts how many Range does; next are
-  what a derived reaches and what a binding outlives. Two types that differ
+  refuses, `check-compiler-errors` counts how many Range does. Two types that differ
   only between `< >`, as in `Int<bits: 8> + Int`, are not compared yet, nor is
   what `@main` returns (`fitsIn`, `wanted`). Beside C it does not see that
   `Int` and `Int<bits: 64>` in two functions of one name are the same. C says nothing of a slot and a line of one name,

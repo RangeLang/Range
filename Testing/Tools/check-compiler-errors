@@ -32,18 +32,12 @@ from concurrent.futures import ThreadPoolExecutor
 
 # The programs that Range does not refuse yet, and should.
 LEFT = """
-    binding-array-deeper binding-array-loop binding-array-returned binding-captured binding-given-binding
-    binding-given-deeper binding-given-local binding-given-member binding-given-passed-on
-    binding-given-receiver binding-given-returned binding-held-returned binding-derived-returned
-    binding-receiver-returned binding-returned binding-shelf-returned binding-state-member-copied
-    binding-state-member-deeper binding-state-member-method binding-state-member-nested
-    binding-state-member-own binding-state-member-returned binding-written-through byte-two-bytes
-    case-off-macro-value case-values-macro-time constraint-foreign constraint-literal-shared constraint-splice
-    conversion-float-to-int entry-slot-type environment-not-marked filter-narrowed float-too-large gpu-only
-    macro-case-unreachable macro-effect-type macro-field macro-local-type macro-mismatch
-    macro-narrowing-shadow macro-narrowing-state macro-target macro-type-member macro-value-own-type
-    narrows-foreign narrows-type narrows-written outcome-in-macro outcome-nothing print-interpolation
-    result-through-another-type type-call-parameter waiting
+    byte-two-bytes case-off-macro-value case-values-macro-time constraint-foreign constraint-literal-shared
+    constraint-splice conversion-float-to-int entry-slot-type environment-not-marked filter-narrowed
+    float-too-large gpu-only macro-case-unreachable macro-effect-type macro-field macro-local-type
+    macro-mismatch macro-narrowing-shadow macro-narrowing-state macro-target macro-type-member
+    macro-value-own-type narrows-foreign narrows-type narrows-written outcome-in-macro outcome-nothing
+    print-interpolation result-through-another-type type-call-parameter waiting
 """.split()
 
 # What C alone refuses, and why Range does not.
@@ -51,6 +45,12 @@ there = "the test says that the value is there, so Range reads it as what it hol
 machine = "a limit of C, and no rule of the language: "
 ALONE = {
     "closure-recursion": "C puts a function that takes a closure in the place of each call, so none can reach itself; Range has no such limit",
+    # A binding may be kept where what it binds lasts as long. A call is asked
+    # of what it is given; C refuses the function, whoever calls it.
+    "binding-given-binding": "a call that gives 'form' and 'n' says which of the two ends first",
+    "binding-given-receiver": "a call says whether 'form' ends before the value it is called on",
+    "binding-state-member-own": "a value may bind a state of its own; what copies it further out is refused",
+    "binding-written-through": "both states are of one block",
     "equality-negation-narrows-nothing": there,
     "narrowing-negated": there,
     "float-generic-argument": machine + "a float as a value generic is not implemented",
@@ -198,6 +198,8 @@ with ThreadPoolExecutor(workers) as pool:
     }
     for path in sorted(glob.glob("Testing/Compiler/Native/*.range")):
         compile_[path] = language + [path]
+    # The `on` that a generic function returns is a literal, and binds nothing.
+    compile_["the words of @power"] = language + ["Testing/Compiler/Literal/%s.range" % part for part in ("PowerLanguage", "Power")]
     wrong += [said for said in pool.map(silent, compile_.items()) if said]
 # The text a macro builds is a source C does not know: what is wrong there
 # stands in the macro's file, once however often it is applied.
@@ -361,6 +363,35 @@ FOLLOWED = [
     ("a: 1;  derived d: again(n: a);  derived e: say(n: a);  return d + e",
      "'d' is derived; it cannot call 'again', which reaches 'print'; 'e' is derived; it cannot call 'say', which reaches 'print'"),
 ]
+OUTLIVES = "this value holds a binding to '%s' and cannot outlive it"
+FOLLOWED += [
+    # A call says what ends first.
+    ("a: 1;  state h: Holder(inner: Stepper(quantity: $a));  lend(into: $h, n: $a);  return h.inner.bump()", ""),
+    ("a: 1;  state h: Holder(inner: Stepper(quantity: $a));  a > 0 -> { state b: 1;  lend(into: $h, n: $b) };  return 0", OUTLIVES % "b"),
+    ("a: 1;  state h: Holder(inner: Stepper(quantity: $a));  a > 0 -> { state b: 1;  h.put(s: Stepper(quantity: $b)) };  return 0", OUTLIVES % "b"),
+    # A value that binds its own state stays where it is.
+    ("a: 1;  state o: Own(held: Stepper(quantity: $a));  o.own();  return o.held.bump()", ""),
+    ("a: 1;  state p: Own(held: Stepper(quantity: $a));  a > 0 -> { state o: p;  o.own();  p: o };  return 0",
+     "'o' holds a binding and cannot outlive the state it binds"),
+    # What is copied out of a place binds what the value there does.
+    ("a: 1;  state first: Stepper(quantity: $a);  let k: Keeper(kept: $first);  k.keep(s: Stepper(quantity: $a));  return first.bump()", ""),
+    ("a: 1;  return copied(a: $a).bump()", ""),
+    # Closures, and the one of two that ends.
+    ("a: 1;  state k: Stepper(quantity: $a);  with(body: { s in k: s;  return 1 });  return k.bump()",
+     "'s' holds a binding and cannot outlive the state it binds"),
+    ("a: 1;  let all: [1, 2].map { x in state b: x;  return Stepper(quantity: $b) };  return all.count",
+     "this value holds a binding and cannot outlive the state it binds"),
+    ("a: 1;  state t: Two(a: Stepper(quantity: $a), b: Stepper(quantity: $a));  a > 0 -> { state b: 2;  t: Two(a: Stepper(quantity: $a), b: Stepper(quantity: $b)) };  return 0",
+     OUTLIVES % "b"),
+]
+SHARED += """construct Holder { state inner: Stepper;  function put { let s: Stepper;  inner: s } }
+construct Own { state mine: 0;  state held: Stepper;  function own { held: Stepper(quantity: $mine) } }
+construct Keeper { binding kept: Stepper;  function keep { let s: Stepper;  kept: s } }
+construct Two { let a: Stepper;  let b: Stepper }
+function lend { binding into: Holder;  binding n: Int;  into.inner: Stepper(quantity: $n) }
+function copied { binding a: Int;  state first: Stepper(quantity: $a);  let k: Keeper(kept: $first);  return k.kept }
+function with { let body: (Stepper) -> Int;  state n: 0;  return body(Stepper(quantity: $n)) }
+"""
 for body, expected in FOLLOWED:
     with open(bound, "w") as program:
         program.write(SHARED + "@main { state " + body + " }\n")

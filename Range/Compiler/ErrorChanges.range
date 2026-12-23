@@ -140,7 +140,7 @@ extension Errors {
     // ---- a derived line gives a value and does nothing else
 
     // What is asked of the whole program, where nothing else is wrong: what
-    // its derived lines do.
+    // its derived lines do, and what holds a binding to what is gone.
     function flows {
         state flows: Flows(graph: $graph)
         flows.find()
@@ -163,6 +163,9 @@ extension Errors {
             let value: held(holder: line, fact: .value)
             derives(line: line, in: value, writes: true, flows: $flows) -> continue
             derives(line: line, in: value, writes: false, flows: $flows)
+        }
+        for flow in flows.flows {
+            for one in flow.outlived { one.value >= from -> outlives(one: one) }
         }
     }
 
@@ -299,6 +302,52 @@ extension Errors {
             return "call '\(name)', which reaches '\(name(of: found))'"
         }
         return ""
+    }
+
+    // ---- what is bound lasts as long as what holds it
+
+    // A binding is where a state stands. What holds one is put only where it
+    // ends with that state, or before.
+    function outlives {
+        let one: Outlived
+        let name: { word(of: one.value) = .name -> text(of: one.value);  "" }
+        let at: { word(of: holder(of: one.at)) = .return -> holder(of: one.at);  one.at }
+        one.lead.root = -2 -> {
+            say(at: at, message: "what \({ name = "" -> "this value";  "'" + name + "'" }) binds here cannot be told, so it cannot be kept")
+            return
+        }
+        let who: { name = "" -> "this value";  "'\(name)'" }
+        // `o` that binds a state of its own is copied to where that is gone.
+        let own: name != "" & named(thing: one.value) = one.lead.root
+        own | one.lead.at < 0 | !isBound(value: one.value, deep: 0) -> {
+            say(at: at, message: "\(who) holds a binding and cannot outlive the state it binds")
+            return
+        }
+        say(at: at, message: "\(who) holds a binding to '\(writtenText(at: one.lead.at))' and cannot outlive it")
+    }
+
+    // Whether the `$` of what `value` binds can be read from it, or from the
+    // lines it names.
+    function isBound {
+        let value: Int
+        let deep: Int
+        value < 0 | deep > 16 -> return false
+        let word: word(of: value)
+        word = .dollar -> return true
+        word = .name -> {
+            let line: named(thing: value)
+            line < 0 -> return false
+            !word(of: line).holdsValue() -> return false
+            return isBound(value: held(holder: line, fact: .value), deep: deep + 1)
+        }
+        word = .function | word = .openBrace & held(holder: value, fact: .takes) >= 0 -> return false
+        state at: graph.things.read(at: value).first
+        at >= 0 {
+            let its: fact(of: at)
+            its != .name & its != .place & its != .fills -> { isBound(value: at, deep: deep + 1) -> return true }
+            at: next(of: at)
+        }
+        return false
     }
 }
 

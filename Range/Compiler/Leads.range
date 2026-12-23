@@ -35,6 +35,14 @@ construct Stored {
     let what: Lead
 }
 
+// What a value put at a place, or given back, binds that ends before it.
+construct Outlived {
+    // Where it is put, the value, and what that leads to.
+    let at: Int
+    let value: Int
+    let lead: Lead
+}
+
 // A call or an assignment in a derived line that writes, through a binding,
 // what stands outside that line.
 construct Through {
@@ -64,6 +72,7 @@ construct Flow {
     state wanted: false
     // What it gives the closures it takes, `into` being their line.
     state feeds: Array<Stored>()
+    state outlived: Array<Outlived>()
     // The last of those that asked this one, to be gone over again when it
     // grows: a place in `askings`, or -1.
     state asker: -1
@@ -356,7 +365,7 @@ construct Flows {
             return
         }
         let value: held(holder: at, fact: .value)
-        for lead in leads(value: value) { store(into: Lead(root: at, deep: 0, at: -1), what: lead) }
+        for lead in leads(value: value) { store(into: Lead(root: at, deep: 0, at: -1), what: lead, at: value, value: value) }
     }
 
     // Whether what `line` holds is said by who calls the function: `let by: Int`.
@@ -381,14 +390,15 @@ construct Flows {
         let all: places(at: place)
         graph.spot(at: place, type: one.type).through -> { for each in all { wrote(place: each, at: at) } }
         let given: leads(value: value)
-        for each in all { for lead in given { store(into: each, what: lead) } }
+        for each in all { for lead in given { store(into: each, what: lead, at: at, value: value) } }
     }
 
     // What the function gives back, `value`.
     function given {
         let back: Int
         for lead in leads(value: back) {
-            !isOwn(lead: lead) & lead.root != -2 & add(lead: lead, to: $one.gives) -> grew: true
+            isOwn(lead: lead) | lead.root = -2 -> { outlived(at: back, value: back, lead: lead);  continue }
+            add(lead: lead, to: $one.gives) -> grew: true
         }
     }
 
@@ -405,13 +415,16 @@ construct Flows {
     function store {
         let into: Lead
         let what: Lead
+        let at: Int
+        let value: Int
         let own: isOwn(lead: what) | what.root = -2
         into.root = -2 -> return
         isOwn(lead: into) -> {
             hold(line: into.root, lead: what)
+            own & !isAlive(place: what, line: into.root) -> outlived(at: at, value: value, lead: what)
             return
         }
-        own -> return
+        own -> { outlived(at: at, value: value, lead: what);  return }
         into.deep = 0 -> hold(line: into.root, lead: what)
         for before in one.stores { before.into.same(other: into) & before.what.same(other: what) -> return }
         one.stores.append(value: Stored(into: into, what: what))
@@ -435,6 +448,14 @@ construct Flows {
         return true
     }
 
+    function outlived {
+        let at: Int
+        let value: Int
+        let lead: Lead
+        for before in one.outlived { before.value = value -> return }
+        one.outlived.append(value: Outlived(at: at, value: value, lead: lead))
+    }
+
     // `place` is written through a binding, by what stands at `at`.
     function wrote {
         let place: Lead
@@ -446,6 +467,15 @@ construct Flows {
             through.append(value: Through(derived_: deriving, at: at))
         }
         !isOwn(lead: place) & add(lead: place, to: $one.writes) -> grew: true
+    }
+
+    // Whether `place` lasts as long as `line` does: it is written in the block
+    // around that, or one further out.
+    function isAlive {
+        let place: Lead
+        let line: Int
+        place.root < 0 -> return false
+        return graph.isInside(thing: line, holder: graph.things.read(at: place.root).holder)
     }
 
     function unsaid { return [Lead(root: -2, deep: 0, at: -1)] }
@@ -537,7 +567,9 @@ construct Flows {
     function named {
         let name: Int
         let line: graph.line(of: name, type: one.type)
-        line < 0 -> return unsaid()
+        // The `on` of `function closed<T: @power> { …;  return on }` is a
+        // literal, whatever T is, and binds nothing.
+        line < 0 -> { graph.readsWord(spelled: graph.spells(of: name)) -> return Array<Lead>();  return unsaid() }
         !graph.isMember(line: line) -> {
             word(of: line) = .let & held(holder: line, fact: .value) < 0 -> return tested(let_: line)
             return contents(of: Lead(root: line, deep: 0, at: -1))
@@ -710,10 +742,12 @@ construct Flows {
             let does: doing(function_: callee.function_, type: callee.type)
             wants & !does.wanted -> want(callee: callee)
             for each in does.stores {
+                let given: { each.what.root >= 0 -> graph.filling(line: each.what.root, function_: callee.function_, call: call);  -1 }
+                let value: { given >= 0 -> given;  call }
                 let what: there(lead: each.what, function_: callee.function_, call: call, on: on)
                 what.count = 0 -> continue
                 for into in there(lead: each.into, function_: callee.function_, call: call, on: on) {
-                    for lead in what { store(into: into, what: lead) }
+                    for lead in what { store(into: into, what: lead, at: value, value: value) }
                 }
             }
             for each in does.writes {
@@ -812,7 +846,7 @@ construct Flows {
             for lead in what { feed(closure: name, lead: lead) }
             return
         }
-        for place in into { for lead in what { store(into: place, what: lead) } }
+        for place in into { for lead in what { store(into: place, what: lead, at: call, value: call) } }
     }
 
     // ---- which values hold bindings
