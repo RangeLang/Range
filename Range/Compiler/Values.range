@@ -169,11 +169,13 @@ extension Plan {
     //     derived b: a + a
     //     derived c: b + b
     //
-    // Among a function's lines it is given those it reads.
+    // Among a function's lines it is given those it reads. While a construct
+    // is made its fields are no function's yet, and all is put in place.
     function derivedRead {
         let line: Int
         let at: Int
         let into: Int
+        laying < 0 -> return derived(line: line, into: into)
         let member: graph.isMember(line: line)
         !member -> {
             let kept_: hereAt(line: line)
@@ -526,7 +528,8 @@ extension Plan {
             let line: lines_.read(at: place)
             let between: graph.things.read(at: line).fact = .takes
             between -> named(name: line, written: written, into: first + place)
-            !between -> bring(from: { place >= shape(of: declaration).stored -> nowhere();  constant(held: Held.nothing) }, into: first + place, thing: at)
+            !between & place < shape(of: declaration).stored -> bring(from: constant(held: Held.nothing), into: first + place, thing: at)
+            place >= shape(of: declaration).stored -> empties(place: first + place, on: kindAsWritten(thing: written), field: place, thing: at)
         }
         step(does: Does.makes, a: first, b: lines_.count, makes: take(count: 1), thing: declaration, kind: kindAsWritten(thing: written))
     }
@@ -602,7 +605,7 @@ extension Plan {
             between -> named(name: line, written: call, into: first + place)
             !given & !between -> {
                 place = shape.many -> bring(from: constant(held: Held.slots(count: 0, held: Array<Held>())), into: first + place, thing: at)
-                place >= shape.stored -> bring(from: nowhere(), into: first + place, thing: at)
+                place >= shape.stored -> empties(place: first + place, on: is_, field: place, thing: at)
                 place != shape.many & place < shape.stored -> {
                     standsOn: is_
                     laying: -1

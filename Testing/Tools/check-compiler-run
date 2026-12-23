@@ -1812,6 +1812,20 @@ for name in KeptDerived KeptDerivedPaths KeptLocals; do
     "$compiler" --check-derived --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/$name.range" > "$work_root/out" 2>&1 || status=$?
     [[ "$status" = 42 ]] || fail "--check-derived --now of $name.range gave $status: $(tail -1 "$work_root/out")"
 done
+# One made in a function of its own type: its derived read its own fields.
+cat > "$work_root/early.range" <<'PROGRAM'
+construct Early {
+    state a: 1
+    derived double: slow(a)
+    derived twice: double + double
+    let seen: double + twice
+    function other { let n: double;  let e: Early(a: 7);  return "\(e.seen) \(e.double) \(e.twice) \(n)" }
+}
+function slow { let _ n: Int;  return n * 10 }
+@main { state e: Early(a: 3);  print(message: "\(e.seen) \(e.other()) \(e.double)") }
+PROGRAM
+early="$("$compiler" --check-derived --now "${language_sources[@]}" "$work_root/early.range" 2>&1)" || fail "--now of a construct made in its own function gave: $early"
+[[ "$early" = "90 210 70 140 30 30" ]] || fail "--now of a construct made in its own function gave: $early"
 # A type that another language reads is its fields and nothing else.
 cat > "$work_root/outside.range" <<'PROGRAM'
 @metal(name: "Ink") construct Ink { let red: Float;  derived dark: half(red) }

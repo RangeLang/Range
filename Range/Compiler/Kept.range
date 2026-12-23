@@ -351,7 +351,7 @@ extension Plan {
     // Makes room for the derived `line` of a function, where it is kept.
     function keepsHere {
         let line: Int
-        !keeping | optional < 0 | present < 0 | absent < 0 | !costs(line: line) | refersIn(thing: held(holder: line, fact: .value)) -> return
+        !keeping | laying < 0 | optional < 0 | present < 0 | absent < 0 | !costs(line: line) | refersIn(thing: held(holder: line, fact: .value)) -> return
         !isKeepable(kind: kindAsWritten(thing: line)) -> return
         state roots: Array<Int>()
         state reads: Array<Int>()
@@ -396,6 +396,16 @@ extension Plan {
     }
 
     function empties { let place: Int;  let kind: Int;  let thing: Int;  step(does: Does.copies, a: nowhere(), makes: place, thing: thing, kind: kind) }
+
+    // The same for the field at `field` of a value of the kind `on` that is
+    // being made.
+    function empties {
+        let place: Int
+        let on: Int
+        let field: Int
+        let thing: Int
+        empties(place: place, kind: { on >= 0 -> kindsOfFields(kind: on).read(at: field);  -1 }, thing: thing)
+    }
 
     // ---- a write
 
