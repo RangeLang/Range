@@ -270,6 +270,8 @@ extension Graph {
         word = .at -> return macroReads(macro_: macroAt(applied: face), literal: literal)
         let type: follow(thing: face)
         type < 0 -> return false
+        // `T: Int | T<bits: 8>` limits T by itself: no literal is one of it.
+        isParameter(thing: reaches.read(at: type).thing) -> return false
         return readsLiteral(type: reaches.read(at: type).thing, value: literal)
     }
 

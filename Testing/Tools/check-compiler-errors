@@ -436,6 +436,7 @@ for program, at, says in [
     ('@literal { "["; x; ","; y; "]" } construct Two { let x: Int;  let y: Int }\nfunction f { let p: Two;  return p.x }\n@main { return f(p: [1]) }', "3:21", "a Two literal takes 2 values; found 1"),
     ('@default @literal { "["; items.separated(by: ","); "]" } construct Bad<T> { let items: Array<T> }\n@main { let list: [1];  return 0 }', "2:19",
      "a list without an expected collection needs exactly one @default bracket literal; found 2"),
+    ("function first<T> { let or other: T;  true -> return [1];  return other };  @main { let x: first(or: 1);  return 0 }", "1:47", "'first' returns T at one.range:1:60 and Array<Element: Int<bits: 64, signed: true>> at one.range:1:47; the returns of a function give one type; in first<T>"),
 ]:
     ONE[program] = (at, says)
 for program, expected in ONE.items():

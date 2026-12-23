@@ -35,7 +35,12 @@ extension Graph {
         // The Int of `Int?` is what its `?` stands after, and that of an Int
         // given where an Int? is asked is what is given.
         word = .question -> return bare(thing: holders.read(at: it.written))
-        it.thing = optional() -> return follow(thing: it.written)
+        // `.present(7)` is one itself, and what it holds is asked below.
+        it.thing = optional() -> {
+            let one: follow(thing: it.written)
+            one < 0 -> return one
+            reaches.read(at: one).thing != it.thing | reaches.read(at: one).written != it.written -> return one
+        }
         word = .openBracket -> return element(list: it.written)
         isCases(thing: it.written) -> return reach(thing: it.written, written: -1)
         let given: argument(name: name, of: it.written)

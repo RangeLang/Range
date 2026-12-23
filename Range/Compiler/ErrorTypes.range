@@ -281,8 +281,9 @@ extension Errors {
         // The T of the function that `value` stands in is every type it may
         // be: a 0 is one where each of those reads it.
         isOwnOpen(reach: wanted, at: value) -> {
-            graph.isWritten(value: value) | graph.isGiven(value: value) -> return graph.reads(type: graph.reaches.read(at: wanted).thing, value: value)
+            graph.isWritten(value: value) -> return graph.reads(type: graph.reaches.read(at: wanted).thing, value: value)
             word(of: value) = .openBracket & held(holder: graph.reaches.read(at: wanted).thing, fact: .value) < 0 -> return false
+            graph.casesName(value: value) >= 0 & held(holder: graph.reaches.read(at: wanted).thing, fact: .value) < 0 -> return false
             is_ >= 0 & !graph.isGiven(value: value) -> { isType(thing: graph.reaches.read(at: is_).thing) -> return false }
         }
         // A closure is the call's to say.
