@@ -48,8 +48,11 @@ extension Errors {
         truth < 0 | one & gives < 0 -> return
         let tells: { gives >= 0 -> graph.reaches.read(at: gives).thing = holder(of: truth);  false }
         one & tells -> return
-        say(at: application, category: "", message: "@narrows applies to a parameter that takes a closure of one argument returning \(name(of: holder(of: truth))), as in (Element) -> \(name(of: holder(of: truth))); '\(name(of: line))' of '\(name(of: run))' does not")
+        sayAt(token: markOf(application: application), thing: application, category: "", message: "@narrows applies to a parameter that takes a closure of one argument returning \(name(of: holder(of: truth))), as in (Element) -> \(name(of: holder(of: truth))); '\(name(of: line))' of '\(name(of: run))' does not")
     }
+
+    // The `@` of an application.
+    function markOf { let application: Int;  return graph.things.read(at: graph.applied(at: application)).from - 1 }
 
     // `kept<Banana>({ x in x = Apple })`: what the closure finds is another.
     function narrowsElse {

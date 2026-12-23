@@ -54,7 +54,19 @@ extension Graph {
     }
 
     // Whether what stands beside `value` says what it is: 5, `2 * 3`, [5].
-    function isLight { let value: Int;  return isGiven(value: value) | isWritten(value: value) }
+    // The n of [n] says what that is.
+    function isLight {
+        let value: Int
+        word(of: value) = .openBracket -> {
+            state item: held(holder: value, fact: .with)
+            item >= 0 {
+                !isLight(value: item) & casesName(value: item) < 0 -> return false
+                item: nexts.read(at: item)
+            }
+            return true
+        }
+        return isGiven(value: value) | isWritten(value: value)
+    }
 
     // The name of the case `.red` or `.on(3)` gives, -1 for any other value.
     function casesName {

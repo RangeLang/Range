@@ -1,0 +1,58 @@
+// A function where a value stands, what is called and is no function, and a
+// return that gives nothing (Errors.range):
+//
+//     let m: mirror(p: print)          'print' is a function; call it
+//     n(message: "a")                  'n' is not a function
+//     "a"(message: "b")                call target is not a function
+//     function f { n > 3 -> return;  return 1 }     return requires Int<…>
+
+extension Errors {
+    // `name` means the function `meant`.
+    function uncalled {
+        let name: Int
+        let meant: Int
+        word(of: meant) != .function -> return
+        let as: fact(of: name)
+        let around: word(of: holder(of: name))
+        let calls: as = .of & around != .dot
+        calls | as = .place | as = .fills | as = .takes | as = .gives | as = .target | as = .applies -> return
+        say(at: name, message: "'\(text(of: name))' is a function; call it")
+    }
+
+    // What `call` calls, where that is a value and no closure.
+    function calledValue {
+        let call: Int
+        let of: held(holder: call, fact: .of)
+        let word: word(of: of)
+        graph.isLiteral(value: of) | word = .openBracket -> {
+            sayAt(token: graph.things.read(at: call).from, thing: call, category: "type", message: "call target is not a function")
+            return
+        }
+        !word.isName() -> return
+        graph.called(call: call) >= 0 -> return
+        let meant: named(thing: of)
+        meant < 0 -> return
+        !word(of: meant).holdsValue() | statesType(value: of) -> return
+        let reach: graph.follow(thing: meant)
+        reach < 0 -> return
+        !isType(thing: graph.reaches.read(at: reach).thing) -> return
+        say(at: call, message: "'\(text(of: of))' is not a function")
+    }
+
+    // `return` alone, where a function, a closure or @main gives something.
+    function givesBack {
+        let return_: Int
+        // `.return` is a name.
+        fact(of: return_) != .line & fact(of: return_) != .outcome -> return
+        held(holder: return_, fact: .value) >= 0 | inMacro -> return
+        state wanted: graph.wantedOf(return_: return_)
+        wanted < 0 -> wanted: exits(from: return_)
+        wanted < 0 -> return
+        graph.isNothing(reach: wanted) -> return
+        let type: graph.reaches.read(at: wanted).thing
+        // A Void, which holds nothing, needs no value.
+        word(of: type) = .construct & !members(of: type).contains { one in word(of: one).holdsValue() } -> return
+        let asked: typeText(reach: wanted)
+        asked != "" -> say(at: return_, message: "return requires \(asked)")
+    }
+}

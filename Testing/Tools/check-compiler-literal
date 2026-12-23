@@ -64,7 +64,7 @@ for mode in ordinary sanitized; do
     # A literal rule's argument is typed as any application's: labeled as
     # the parameter is.
     status=0
-    "$compiler" "$core" "$fixtures/Label.range" > "$work_root/out" 2> "$work_root/error" || status=$?
+    "$compiler" Range/Language/{Functions,Grammar,Macros,Types} "$fixtures/Label.range" > "$work_root/out" 2> "$work_root/error" || status=$?
     [[ "$status" == 65 && ! -s "$work_root/out" ]] || fail "$mode unlabeled literal rule compiled"
     grep -Fq "Label.range:1:10: error[type]: argument 1 of '@literal' requires label 'pattern'" "$work_root/error" \
         || fail "$mode literal rule label was not checked"

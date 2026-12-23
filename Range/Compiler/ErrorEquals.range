@@ -195,7 +195,8 @@ extension Errors {
         dot < 0 | word(of: dot) != .dot -> return false
         let of: held(holder: dot, fact: .of)
         of < 0 | !word(of: of).isName() -> return false
-        return graph.isParameter(thing: named(thing: of))
+        let meant: named(thing: of)
+        return meant >= 0 & graph.isParameter(thing: meant)
     }
 
     // A T that is a Folder is no Folder: `T.size()` has no value for a size

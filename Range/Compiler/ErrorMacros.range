@@ -12,6 +12,12 @@
 extension Errors {
     function macroBody {
         let macro_: Int
+        unread(macro_: macro_)
+        state at: held(holder: macro_, fact: .applies)
+        at >= 0 {
+            fact(of: at) = .applies -> check(thing: at)
+            at: next(of: at)
+        }
         !hasTarget(macro_: macro_) -> return
         inMacro: true
         state line: held(holder: macro_, fact: .line)
@@ -20,6 +26,24 @@ extension Errors {
             line: next(of: line)
         }
         inMacro: false
+    }
+
+    // `@literal(pattern: "[")`: a rule that cannot be read reads nothing.
+    function unread {
+        let macro_: Int
+        let given: graph.givenTo(macro_: "literal", of: macro_)
+        given < 0 -> return
+        let written: held(holder: given, fact: .text)
+        written < 0 | held(holder: given, fact: .part) >= 0 -> {
+            say(at: given, category: "", message: "literal pattern requires a non-interpolated string")
+            return
+        }
+        state pattern: Pattern(written: graph.said(of: written), literal: "")
+        pattern.reads() = .failed(let why) -> {
+            state application: written
+            application >= 0 & fact(of: application) != .applies { application: holder(of: application) }
+            application >= 0 -> sayAt(token: markOf(application: application), thing: macro_, category: "", message: "invalid literal regex: \(why)")
+        }
     }
 
     // A macro is for one kind of declaration, or for all that apply a macro:
@@ -83,8 +107,11 @@ extension Errors {
         }
         let kind: graph.tops.read(at: graph.spells(of: target))
         !isType(thing: kind) -> return
-        graph.within(declaration: kind, spelled: spelled) >= 0 -> return
-        quoted -> {
+        let line: graph.within(declaration: kind, spelled: spelled)
+        // `@builtin let target` says what may be written, and is no field.
+        let told: { line >= 0 -> graph.applies(declaration: line, name: "builtin");  false }
+        line >= 0 & !told -> return
+        quoted | told -> {
             plainly(at: dot, message: "\(name(of: kind)) has no member '\(text(of: name))'")
             return
         }

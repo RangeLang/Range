@@ -51,8 +51,21 @@ extension Errors {
     // and names without quotes, are the macro's own to read.
     function applies {
         let call: Int
-        let macro_: graph.called(call: call)
-        word(of: macro_) != .macro | graph.applies(declaration: macro_, name: "builtin") -> return
+        // Of two of one name, one for constructs and one for macros, the one
+        // that is for what stands here, whatever it is given.
+        let run: graph.called(call: call)
+        let macro_: { run >= 0 -> run;  macroFor(call: call) }
+        word(of: macro_) != .macro -> return
+        graph.applies(declaration: macro_, name: "builtin") -> {
+            // `@literal(pattern: "[0-9]+") construct Digits { }`
+            let on: holder(of: call)
+            let text: { isType(thing: on) & call = graph.applying(macro_: "literal", to: on) -> held(holder: graph.givenTo(macro_: "literal", of: on), fact: .text);  -1 }
+            text >= 0 -> sayAt(token: markOf(application: call), thing: call, category: "", message: "@literal on a construct needs a pattern block; a regex targets a macro")
+            // The block of a construct's pattern has no label.
+            let bare: isType(thing: on)
+            !bare & untargeted(macro_: macro_, by: on) < 0 & !severalFor(macro_: macro_, call: call) -> slotsOf(call: call, run: macro_)
+            return
+        }
         untargeted(macro_: macro_, by: holder(of: call)) >= 0 | severalFor(macro_: macro_, call: call) -> return
         state item: held(holder: call, fact: .with)
         item >= 0 {
@@ -71,6 +84,22 @@ extension Errors {
             }
             item: next(of: item)
         }
+    }
+
+    // The macro `call` names that is for what it stands at, or -1.
+    function macroFor {
+        let call: Int
+        let spelled: graph.spells(of: graph.applied(at: call))
+        let kind: graph.describing(thing: holder(of: call))
+        spelled < 0 | kind < 0 -> return -1
+        for whole in graph.wholes {
+            state line: graph.firsts.read(at: whole)
+            line >= 0 {
+                graph.gives.read(at: line) = spelled & graph.ledBy(thing: line, word: .macro) -> { isFor(macro_: line, kind: kind) -> return line }
+                line: next(of: line)
+            }
+        }
+        return -1
     }
 
     // Whether two macros of one name are for what `call` stands at, and take

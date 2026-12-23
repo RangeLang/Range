@@ -114,6 +114,7 @@ extension Errors {
         let meant: named(thing: name)
         meant >= 0 -> {
             isType(thing: meant) | graph.isParameter(thing: meant) -> typeRead(name: name, type: meant)
+            uncalled(name: name, meant: meant)
             return
         }
         word(of: around) = .extension -> {
@@ -629,12 +630,21 @@ extension Errors {
         let spelled: Int
         state at: held(holder: applied, fact: .applies)
         at >= 0 {
-            let applies: { fact(of: at) = .applies -> !graph.hasRun(application: at);  false }
+            let applies: { fact(of: at) = .applies -> !gave(application: at);  false }
             let macro_: { applies -> graph.macroAt(applied: at);  -1 }
             applies & macro_ < 0 -> return true
             macro_ >= 0 -> { writes(at: macro_, spelled: spelled) -> return true }
             at: next(of: at)
         }
+        return false
+    }
+
+    // Whether all that `application` gives has landed.
+    function gave {
+        let application: Int
+        graph.hasRun(application: application) -> return true
+        for one in graph.stopped { one = application -> return false }
+        for one in graph.landings { one.application = application -> return true }
         return false
     }
 

@@ -59,12 +59,20 @@ extension Errors {
         let other: graph.reaches.read(at: b).thing
         lacks(type: one) | lacks(type: other) -> return true
         isLiteralType(declaration: one) & isLiteralType(declaration: other) -> return false
+        // Of two macros that both apply neither is chosen, and one like
+        // @default, which C runs, is no type.
+        state shared: -1
         state at: held(holder: one, fact: .applies)
         at >= 0 {
-            fact(of: at) = .applies -> { appliesBy(declaration: other, spelled: graph.spells(of: graph.applied(at: at))) -> return true }
+            let macro_: { fact(of: at) = .applies -> graph.macroAt(applied: at);  -1 }
+            let spelled: { macro_ >= 0 & !graph.applies(declaration: macro_, name: "builtin") -> graph.gives.read(at: macro_);  -1 }
+            spelled >= 0 & spelled != shared & appliesBy(declaration: other, spelled: spelled) -> {
+                shared >= 0 -> return false
+                shared: spelled
+            }
             at: next(of: at)
         }
-        return false
+        return shared >= 0
     }
 
     // A function whose every return gives what it itself returns gives

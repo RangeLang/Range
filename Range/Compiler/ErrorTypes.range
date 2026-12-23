@@ -566,19 +566,56 @@ extension Errors {
         let first: held(holder: list, fact: .with)
         state wanted: graph.wanted(at: item)
         wanted < 0 -> {
-            graph.wanted(at: list) >= 0 | item = first -> return
-            wanted: typeOf(value: first)
-            // Values of one macro, `[Apple(), Banana()]`, make a list of it.
-            let is_: typeOf(value: item)
-            wanted < 0 | is_ < 0 -> return
-            !isLiteralType(declaration: graph.reaches.read(at: wanted).thing) | !isLiteralType(declaration: graph.reaches.read(at: is_).thing) -> return
-            graph.fitsIn(wanted: is_, value: first) != 0 -> return
+            graph.wanted(at: list) >= 0 -> return
+            // The first that is more than a literal says what they are.
+            state says: first
+            says >= 0 & isLight(value: says) { says: next(of: says) }
+            says < 0 -> says: first
+            item != says -> likeOthers(item: item, list: list, wanted: typeOf(value: says))
+            return
         }
         fits(wanted: wanted, value: item) -> return
+        fitted(value: item, wanted: wanted, what: "value \(placeIn(list: list, item: item)) of this list")
+    }
+
+    function placeIn {
+        let list: Int
+        let item: Int
         state place: 1
-        state before: first
+        state before: held(holder: list, fact: .with)
         before != item & before >= 0 { place: place + 1;  before: next(of: before) }
-        fitted(value: item, wanted: wanted, what: "value \(place) of this list")
+        return place
+    }
+
+    // Whether what `value` is depends on what is asked for: `1`, `[1]`, `.on`.
+    function isLight {
+        let value: Int
+        return graph.isLight(value: value) | graph.casesName(value: value) >= 0 | held(holder: value, fact: .takes) >= 0
+    }
+
+    // `[Way.left, Apple()]`: what an item is against what the others are.
+    // Values of one macro, `[Apple(), Banana()]`, make a list of that, and the
+    // items of `[[1], ["a"]]` are asked one by one.
+    function likeOthers {
+        let item: Int
+        let list: Int
+        let wanted: Int
+        wanted < 0 -> return
+        let one: within(reach: wanted)
+        word(of: item) = .openBracket & graph.readsList(type: graph.reaches.read(at: one).thing) -> {
+            let holds: graph.elementOf(reach: one)
+            state inner: held(holder: item, fact: .with)
+            inner >= 0 {
+                likeOthers(item: inner, list: item, wanted: holds)
+                inner: next(of: inner)
+            }
+            return
+        }
+        let is_: typeOf(value: item)
+        is_ < 0 -> { graph.casesName(value: item) < 0 -> return }
+        is_ >= 0 -> { shares(a: wanted, b: is_) -> return }
+        let apart: { isLight(value: item) -> !fits(wanted: wanted, value: item);  differs(a: wanted, b: is_) }
+        apart -> fitted(value: item, wanted: wanted, what: "value \(placeIn(list: list, item: item)) of this list")
     }
 
     // `n: true` of `times<n: true>(…)`.

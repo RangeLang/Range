@@ -157,10 +157,10 @@ for how in "--now" "-o $work_root/typo"; do
     ran="$("$compiler" $how "${language_sources[@]}" "$work_root/typo.range" 2>&1)" || status=$?
     [[ "$status" = 65 && "$ran" = *"typo.range:1:2: error[undeclared]: no macro 'documnt' in the loaded sources"$'\n'*"typo.range:2:57: error[undeclared]: no declaration for 'missing' in the loaded sources"* && "$(grep -c 'error\[' <<< "$ran")" = 2 ]] || fail "a missing macro gave $status: $ran"
 done
-printf 'function one { return 1 }\n@main { print(message: "on");  let f: one;  print(message: "past") }\n' > "$work_root/refused.range"
+printf '@extern(symbol: "getpid") function own { -> Int<bits: 32> }\n@main { print(message: "on");  let f: own();  print(message: "past") }\n' > "$work_root/refused.range"
 status=0
 ran="$("$compiler" --now "${language_sources[@]}" "$work_root/refused.range")" || status=$?
-[[ "$status" = 70 && "$ran" = $'on\n'*'refused.range:2:39: not run yet: a function given as a value' ]] || fail "--now of a function as a value gave $status: $ran"
+[[ "$status" = 70 && "$ran" = $'on\n'*'refused.range:2:42: not run yet: '"'own', which C does" ]] || fail "--now of what C does gave $status: $ran"
 # What never ends, or goes wrong, stops with a message where the program does:
 # calls that never return, and a value past its type. Each run has ten seconds.
 within() { perl -e 'alarm 10; exec @ARGV' "$@"; }

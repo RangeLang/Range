@@ -149,7 +149,7 @@ extension Graph {
         let said: wantedOf(list: list, item: at)
         said >= 0 | word(of: list) != .openBracket -> return said
         state other: held(holder: list, fact: .with)
-        other >= 0 & (other = at | isWritten(value: other)) { other: nexts.read(at: other) }
+        other >= 0 & (other = at | isLight(value: other)) { other: nexts.read(at: other) }
         other >= 0 -> return element(list: list)
         asks(at: list) = -2 -> return -2
         return -1

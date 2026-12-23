@@ -188,13 +188,15 @@ function compilePaths {
         state errors: Errors(graph: $graph)
         let problems: errors.ask()
         say(problems: problems, paths: graph.paths)
-        problems.count > 0 | hasErrors(problems: macros.problems) -> {
+        let fails: problems.count > 0 | hasErrors(problems: macros.problems)
+        fails -> {
             // The names still mean what they do.
             mode = .means -> graph.listMeanings()
             !compiles -> return 65
             compiles: false
         }
-        !compiles -> say(problems: left_, paths: graph.paths)
+        // What an error stands in cannot be run either.
+        !fails & !compiles -> say(problems: left_, paths: graph.paths)
         runs & left_.count > 0 -> return 70
     }
     runs -> {

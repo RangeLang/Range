@@ -441,6 +441,7 @@ construct Errors {
         (word = .openParen | word = .openBrace) & held(holder: thing, fact: .of) >= 0 -> {
             making(call: thing)
             needed(call: thing)
+            calledValue(call: thing)
             givenTo(call: thing)
         }
         word = .extension -> {
@@ -456,6 +457,7 @@ construct Errors {
         }
         word = .dot -> dotted(dot: thing)
         word = .dollar -> dollarAlone(dollar: thing)
+        word = .return -> givesBack(return_: thing)
         let joins: word.binds() >= 0
         word = .not | joins & word != .equal & word != .unequal & word != .upTo -> operator(at: thing)
         joins -> ofOperator(at: thing)
