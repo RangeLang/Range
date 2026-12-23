@@ -224,8 +224,8 @@ function listRoles {
 }
 
 // The tokens of a text as it is being written. What cannot be read, such as
-// an é in a name, is passed over; after a quote that nothing closes yet,
-// reading goes on with the next line.
+// an é in a name, is passed over, and so is the line of a `///` that nothing
+// closes yet.
 function tokensOf {
     let text: Source
     let known: GraphIndex
@@ -234,19 +234,19 @@ function tokensOf {
     let end: text.text.count
     state scanner: Scanner(source: text, end: end, cursor: 0, line: 1)
     scanner.tokens(index: $index)
-    true {
-        state next: -1
-        state line: 0
-        scanner.failure = .present(let failure) -> { next: failure.offset;  line: failure.line }
-        next < 0 -> break
-        scanner.cursor < end -> {
-            scanner: Scanner(source: text, end: end, cursor: scanner.cursor + 1, line: scanner.line, column: scanner.column + 1, row: scanner.row)
-            scanner.tokens(index: $index)
-            continue
+    !isLexed(tokens: scanner.row) {
+        state next: scanner.cursor + 1
+        state line: scanner.line
+        state column: scanner.column + 1
+        scanner.cursor >= end & scanner.failure = .present(let failure) -> {
+            next: failure.offset
+            next < end & text.byte(at: next) != "\n" { next: next + 1 }
+            next >= end -> break
+            next: next + 1
+            line: failure.line + 1
+            column: 1
         }
-        next < end & text.byte(at: next) != "\n" { next: next + 1 }
-        next >= end -> break
-        scanner: Scanner(source: text, end: end, cursor: next + 1, line: line + 1, row: scanner.row)
+        scanner: Scanner(source: text, end: end, cursor: next, line: line, column: column, row: scanner.row)
         scanner.tokens(index: $index)
     }
     return scanner.row

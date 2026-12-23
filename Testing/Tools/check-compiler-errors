@@ -386,6 +386,21 @@ if "not run yet" in text or range_ != [
     ("13:24", "value 2 of this list requires Int<bits: 8, signed: true>; found Float<bits: 64>"),
     ("14:21", "value 2 of this list requires Int<bits: 64, signed: true>; found Array<Element: Int<bits: 64, signed: true>>")]:
     wrong.append("of lists, Range says %s" % text[:1500])
+# A string left open ends with its line: of each source its first is said, and
+# what stands on the lines after it keeps its meaning.
+open_ = work.name + "/open.range"
+with open(open_, "w") as program:
+    program.write("""@main {
+    let a: "one
+    let b: "two \\(a
+    let word: 1
+    return word
+}
+""")
+status, text = run([compiler, "--uses"] + language + [open_])
+said = [(error[0].split(".range:")[1], error[2]) for error in errors(text)]
+if status != 65 or said != [("2:12", "this '\"' is not closed on its line")]:
+    wrong.append("of a string left open, Range says %s" % text[-1000:])
 # What is bound is followed to where it stands. C goes by the types, and by
 # where a `$` is given: it refuses the first two of these, which write nothing.
 bound = work.name + "/bound.range"

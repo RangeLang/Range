@@ -38,7 +38,8 @@ construct LexFailure {
 
 // What is read on its own: the whole source, or what one \( ) of a string
 // holds, whose string's next one is at `next`, -1 after the last. Its tokens
-// end at its end, or at the failure that stopped it.
+// end at its end, or at the failure that stopped it: `failure` is the first
+// thing wrong with it, and one string left open does not stop it.
 construct Span {
     let start: Int
     let end: Int
@@ -47,6 +48,22 @@ construct Span {
     let next: -1
     state tokens: Array<Token>()
     state failure: LexFailure?.absent
+
+    // Its tokens and an end: where the reading stopped, if it did.
+    function ended {
+        state all: tokens
+        isLexed(tokens: all) -> return all
+        failure = .present(let failure) -> {
+            state place: Token(offset: failure.offset, length: 0, line: failure.line, column: failure.column, word: Word.end)
+            // The failure may be of a string before the last token.
+            all.count > 0 -> {
+                let last: all.read(at: all.count - 1)
+                last.offset >= failure.offset -> place: Token(offset: last.offset + last.length, length: 0, line: last.line, column: last.column + last.length, word: Word.end)
+            }
+            all.append(value: place)
+        }
+        return all
+    }
 }
 
 // A source as the lexer leaves it: its spans, the whole of it first.
@@ -56,7 +73,8 @@ construct Lexed {
     // The source's own tokens, each string one of them.
     function tokens { return spans.read(at: 0).tokens }
 
-    // What stopped the span that starts first among those not read whole.
+    // What is wrong with the span that starts first among those that something
+    // is wrong with.
     function failure {
         state first: -1
         for at in 0..<spans.count {
@@ -161,75 +179,77 @@ construct Scanner {
         return Result<Void, LexFailure>.done(Void())
     }
 
+    // Says what is wrong, unless something before it is.
+    function refuse { let problem: LexFailure;  failure = .absent -> failure: LexFailure?.present(problem) }
+
+    // Whether the line goes on here. A text ends on the line it begins on.
+    function onLine { return cursor < end & here() != "\n" }
+
+    // Passes the value of a \( ) up to its `)`, past strings of its own, or
+    // up to the end of the line that lacks it.
+    function interpolated {
+        state depth: 0
+        onLine() {
+            let inner: here()
+            inner = "(" -> depth: depth + 1
+            inner = ")" & depth = 0 -> return
+            inner = ")" -> depth: depth - 1
+            advance()
+            inner = "\"" -> {
+                onLine() & here() != "\"" {
+                    here() = "\\" -> advance()
+                    onLine() -> advance()
+                }
+                onLine() -> advance()
+            }
+        }
+    }
+
     // A string from its opening quote to its closing one, past escapes and
-    // past \( ) with strings of its own inside, or gives the failure when it
-    // is left open.
+    // past \( ) with strings of its own inside. One that its line leaves open
+    // is refused, and read as closed there: the lines after it stand.
     function string {
         binding index: GraphIndex
         let offset: Int
         let startLine: Int
         let startColumn: Int
-        advance()
         state nested: Array<Span>()
-        cursor < end {
+        advance()
+        true {
+            !onLine() -> {
+                refuse(problem: LexFailure(message: "this '\"' is not closed on its line",
+                    offset: offset, length: 1, line: startLine, column: startColumn))
+                break
+            }
             let c: here()
-            c = "\"" -> {
-                advance()
-                let first: known + spans.count
-                hand(offset: offset, line: startLine, column: startColumn, word: Word.string,
-                     spells: index.spelling(of: source, start: offset, length: cursor - offset), inside: { nested.count > 0 -> first;  -1 })
-                for at in 0..<nested.count {
-                    let span: nested.read(at: at)
-                    spans.append(value: Span(start: span.start, end: span.end, line: span.line, column: span.column,
-                        next: { at + 1 < nested.count -> first + at + 1;  -1 }))
-                }
-                return Result<Void, LexFailure>.done(Void())
-            }
-            c = "\\" -> {
-                cursor + 1 >= end -> {
-                    return Result<Void, LexFailure>.failed(LexFailure(message: "unterminated escape in string literal",
-                        offset: offset, length: 0, line: startLine, column: startColumn))
-                }
-                source.byte(at: cursor + 1) = "(" -> {
-                    advance()
-                    advance()
-                    let start: cursor
-                    let innerLine: line
-                    let innerColumn: column
-                    state depth: 0
-                    cursor < end {
-                        let inner: here()
-                        inner = "(" -> depth: depth + 1
-                        inner = ")" & depth = 0 -> break
-                        inner = ")" -> depth: depth - 1
-                        inner = "\"" -> {
-                            advance()
-                            cursor < end & here() != "\"" {
-                                here() = "\\" -> advance()
-                                advance()
-                            }
-                        }
-                        advance()
-                    }
-                    cursor >= end -> {
-                        return Result<Void, LexFailure>.failed(LexFailure(message: "unterminated string interpolation",
-                            offset: offset, length: 0, line: startLine, column: startColumn))
-                    }
-                    nested.append(value: Span(start: start, end: cursor, line: innerLine, column: innerColumn))
-                    advance()
-                    continue
-                }
-                advance()
-                advance()
-                continue
-            }
+            let openColumn: column
             advance()
+            c = "\"" -> break
+            c != "\\" | !onLine() -> continue
+            let escaped: here()
+            advance()
+            escaped != "(" -> continue
+            let start: cursor
+            let innerColumn: column
+            interpolated()
+            nested.append(value: Span(start: start, end: cursor, line: line, column: innerColumn))
+            onLine() -> { advance();  continue }
+            refuse(problem: LexFailure(message: "this '\\(' is not closed on its line",
+                offset: start - 2, length: 2, line: line, column: openColumn))
+            break
         }
-        return Result<Void, LexFailure>.failed(LexFailure(message: "unterminated string literal",
-            offset: offset, length: 0, line: startLine, column: startColumn))
+        let first: known + spans.count
+        hand(offset: offset, line: startLine, column: startColumn, word: Word.string,
+             spells: index.spelling(of: source, start: offset, length: cursor - offset), inside: { nested.count > 0 -> first;  -1 })
+        for at in 0..<nested.count {
+            let span: nested.read(at: at)
+            spans.append(value: Span(start: span.start, end: span.end, line: span.line, column: span.column,
+                next: { at + 1 < nested.count -> first + at + 1;  -1 }))
+        }
     }
 
-    // Every token of the span, then its end. A failure ends the span.
+    // Every token of the span, then its end. A failure ends the span, but
+    // that of a string, which ends its line.
     function tokens {
         binding index: GraphIndex
         cursor < end {
@@ -243,7 +263,7 @@ construct Scanner {
             let startLine: line
             let startColumn: column
             c = "\"" -> {
-                string(index: $index, offset: offset, startLine: startLine, startColumn: startColumn) = .failed(let problem) -> { failure: LexFailure?.present(problem);  return }
+                string(index: $index, offset: offset, startLine: startLine, startColumn: startColumn)
                 continue
             }
             // 0x then hexadecimal digits: an integer written in base 16, as in
@@ -278,20 +298,20 @@ construct Scanner {
             // `==`, `&&` and `||` are no Range symbols; they are lexed whole
             // so the diagnostic points at them, and never accepted.
             (c = "=" | c = "&" | c = "|") & cursor + 1 < end & source.byte(at: cursor + 1) = c -> {
-                failure: LexFailure?.present(LexFailure(message: "unexpected '\(source.slice(start: offset, length: 2))'",
+                refuse(problem: LexFailure(message: "unexpected '\(source.slice(start: offset, length: 2))'",
                     offset: offset, length: 2, line: startLine, column: startColumn))
                 return
             }
             let symbol: index.symbol(of: source, start: offset, end: end)
             let word: index.word(at: symbol)
             word = .lineComment | word = .blockComment -> {
-                comment(word: word) = .failed(let problem) -> { failure: LexFailure?.present(problem);  return }
+                comment(word: word) = .failed(let problem) -> { refuse(problem: problem);  return }
                 continue
             }
             word = .name -> {
                 state past: offset + 1
                 past < end & source.byte(at: past) >= 128 & source.byte(at: past) < 192 { past: past + 1 }
-                failure: LexFailure?.present(LexFailure(message: "unexpected character '\(source.slice(start: offset, length: past - offset))'",
+                refuse(problem: LexFailure(message: "unexpected character '\(source.slice(start: offset, length: past - offset))'",
                     offset: offset, length: past - offset, line: startLine, column: startColumn))
                 return
             }

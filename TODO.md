@@ -80,8 +80,8 @@ Decided by George on 2026-12-23, being built:
 - A macro takes names as a list, `names: ["x", "y"]`; the type `Names`, which
   no source declares, goes.
 - `print("hi")` and `list.append(3)` have no label.
-- A text ends on the line it begins on, and a name stands on the line of its
-  dot; a chain with the dot first on each line stays.
+- A name stands on the line of its dot; a chain with the dot first on each
+  line stays.
 - Zed starts `range lsp`; the Python server goes once George is happy with it.
 - A program names its files from the project's folder on, not by a path of the
   computer it was built on.

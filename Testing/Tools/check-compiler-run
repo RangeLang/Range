@@ -91,7 +91,7 @@ status=0
 printf 'let name: "open\n' > "$work_root/open.range"
 status=0
 ran="$("$compiler" --now "$work_root/open.range" 2>&1)" || status=$?
-[[ "$status" = 65 && "$ran" = *'open.range:1:11: unterminated string literal' ]] || fail "--now of an open string gave $status: $ran"
+[[ "$status" = 65 && "$ran" = *"open.range:1:11: this '\"' is not closed on its line" ]] || fail "--now of an open string gave $status: $ran"
 cat > "$work_root/run.range" <<'RUNS'
 enum Phase { case idle, loaded: { let items: Int;  let from: String } }
 construct Box {

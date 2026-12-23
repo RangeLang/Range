@@ -14,7 +14,8 @@ function readSource {
     let found: checkTokens(index: graph.index, source: place, text: source, tokens: lexed.tokens())
     let read: readLines(graph: $graph, source: source, lexed: { found.count = 0 -> lexed;  whole(lexed: lexed) })
     graph.indexNames()
-    found.count > 0 -> return found
+    // The rest may follow from a string that its line leaves open.
+    found.count > 0 & lexed.failure() = .absent -> return found
     return read
 }
 
@@ -63,12 +64,7 @@ function checkTokens {
 function whole {
     let lexed: Lexed
     state whole: lexed.spans.read(at: 0)
-    !isLexed(tokens: whole.tokens) -> {
-        whole.failure = .present(let failure) -> {
-            whole.tokens.append(value: Token(offset: failure.offset, length: 0, line: failure.line, column: failure.column, word: Word.end))
-        }
-    }
-    whole.tokens: mended(tokens: whole.tokens).tokens
+    whole.tokens: mended(tokens: whole.ended()).tokens
     state result: lexed
     result.spans.write(at: 0, value: whole)
     return result

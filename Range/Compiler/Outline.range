@@ -673,7 +673,9 @@ construct Outliner {
     function quoted {
         let token: graph.occurrences.read(at: at)
         let whole: take()
-        let close: token.offset + token.length - 1
+        // One that its line leaves open has no closing quote.
+        let end: token.offset + token.length
+        let close: { token.length > 1 & text.byte(at: end - 1) = "\"" -> end - 1;  end }
         state cursor: token.offset + 1
         state inside: token.inside
         inside >= 0 {
@@ -684,10 +686,7 @@ construct Outliner {
             let around: within
             within: Within.interpolation
             at: graph.occurrences.count
-            for inner in span.tokens { graph.add(token: inner, text: text) }
-            // Where its reading failed it ends.
-            span.failure = .present(let failure) -> graph.add(token: Token(offset: failure.offset, length: failure.length,
-                line: failure.line, column: failure.column, word: Word.end), text: text)
+            for inner in span.ended() { graph.add(token: inner, text: text) }
             graph.pairUp(from: at)
             to: graph.occurrences.count - 1
             hold(holder: whole, fact: .part, held: value(level: 0))
@@ -695,7 +694,7 @@ construct Outliner {
             at: outerAt
             to: outerTo
             within: around
-            cursor: span.end + 1
+            cursor: { span.end < close -> span.end + 1;  close }
             inside: span.next
         }
         cursor < close | graph.firsts.read(at: whole) < 0 -> hold(holder: whole, fact: .text, held: piece(of: token, from: cursor, to: close))

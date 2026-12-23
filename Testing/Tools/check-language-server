@@ -114,9 +114,9 @@ change "$box" $'\nconstruct Crate {}'
 jump 1:13 "$box" 1 10 15
 answered
 change "$main" $'@main { let word: "a\n    word: word }'
-jump 1:11
+jump 1:11 "$main" 0 12 16                 # a quote left open ends with its line
 tell textDocument/didClose "{\"textDocument\":{\"uri\":\"$box\"}}"
-jump 1:11
+jump 1:11 "$main" 0 12 16
 # Lines being written, a call and a block left open among them, leave the
 # others what they mean.
 answered
@@ -168,12 +168,12 @@ open "$in" '@main { let one: Apple() }'
 jump 0:19 "file://$work/New/Apple.range" 0 10 15
 in="$main"
 # Texts that were never saved, with their colours: around an é, which no
-# name has, and up to a quote that nothing closes.
+# name has, and of a string that nothing closes.
 open untitled:1 $'// é\n@flat construct A { let é: 1 }\nlet n: "é😀'
 colours untitled:1
 open untitled:2 $'/// é😀 /// let n: "é😀" + 1\nlet'
 colours untitled:2
-answers "{\"jsonrpc\":\"2.0\",\"id\":$((asked-1)),\"result\":{\"data\":[1,0,1,6,0,0,1,4,6,0,0,5,9,11,0,0,10,1,0,3,0,2,1,16,0,0,2,3,11,0,0,5,1,16,0,0,2,1,13,0,0,2,1,16,0,1,0,3,11,0,0,4,1,8,3,0,1,1,16,0]}}"
+answers "{\"jsonrpc\":\"2.0\",\"id\":$((asked-1)),\"result\":{\"data\":[1,0,1,6,0,0,1,4,6,0,0,5,9,11,0,0,10,1,0,3,0,2,1,16,0,0,2,3,11,0,0,5,1,16,0,0,2,1,13,0,0,2,1,16,0,1,0,3,11,0,0,4,1,8,3,0,1,1,16,0,0,2,4,14,0]}}"
 answers "{\"jsonrpc\":\"2.0\",\"id\":$asked,\"result\":{\"data\":[0,12,3,11,0,0,4,1,8,3,0,1,1,16,0,0,2,5,14,0,0,6,1,15,0,0,2,1,13,0,1,0,3,11,0]}}"
 ask textDocument/unknown '{}'
 answers "{\"jsonrpc\":\"2.0\",\"id\":$asked,\"error\":{\"code\":-32601,\"message\":\"Range does not know 'textDocument/unknown'\"}}"
@@ -224,7 +224,7 @@ wrong="file://$work/Wrong.range"
 open "$wrong" '@main { return 0 }'
 errors=0
 for text in '@main { return 0' '@main { return 1 ] }' '@main { return (1 } )' '@main { let a: 1;; let b: 2;' '@main { f(a: 1 b: 2)  g(c 1) }' \
-    $'@main {\n    let a: "b\n    return 0 }' $'\n@main { let é: 1 }' $'@main {\n    let a: 1 +\n    return a\n}' 'construct { }' \
+    $'@main {\n    let a: "b\n    return 0 }' $'@main {\n    print(message: "a \\(1)\n    return 0 }' $'@main {\n    let a: "b \\(1 + "c")\n    return a }' $'\n@main { let é: 1 }' $'@main {\n    let a: 1 +\n    return a\n}' 'construct { }' \
     '@main { return { 1 } }' '@main { return "\(1 }" }' 'enum Side { left }' '/// open' $'@main {\n    print(message: "a"\n    return 0\n}' $'@main {\n    let a:\n    let b: 1\n    return b\n}' \
     '@main { return missing }' $'construct Crate { let width: Wide }\n@main { return 0 }' \
     '@main { let n: 1;  n: 2;  return n }' '@main { break;  return 0 }' '@pretty construct Crate { let width: 1 }' $'construct Crate {}\nconstruct Crate {}' \
@@ -249,6 +249,7 @@ for text in '@main { return 0' '@main { return 1 ] }' '@main { return (1 } )' '@
         said="${BASH_REMATCH[6]}" kind="${BASH_REMATCH[5]}" severity=error
         [[ "${BASH_REMATCH[3]}" == 1 ]] || severity=warning
         said="${said//\\\"/\"}"
+        said="${said//\\\\/\\}"
         echo "$((BASH_REMATCH[1]+1)):$((BASH_REMATCH[2]+1)): ${kind:+$severity[$kind]: }$said"
     done < <(sed -e 's/^.*"diagnostics":\[//' -e 's/\]}}$//' -e $'s/{"range":{/\\\n/g' <<< "$heard" | grep '"start"' | sed 's/,$//') > "$work/told"
     cmp -s "$work/compiled" "$work/told" || fail "of $text an editor is told: $(cat "$work/told"); a compile says: $(cat "$work/compiled")"
