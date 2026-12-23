@@ -23,21 +23,23 @@ macro list: Construct {
   size = .absent -> diagnostic("list: the target has no value generic of that name")
   size.value < 1 -> diagnostic("list: a list holds at least one member")
   names.count < size.value -> diagnostic("list: \(#Construct.name) has more members than names: this list holds at most \(names.count); a longer one is a @list of its own with more names")
-  state sums: ""
-  state differences: ""
-  state products: ""
-  for index in 0..<size.value {
-    let name: names.read(at: index)
-    #graph { let #name: #of }
-    let comma: { index = 0 -> "";  ", " }
-    sums: sums + comma + name + ": " + name + " + other." + name
-    differences: differences + comma + name + ": " + name + " - other." + name
-    products: products + comma + name + ": " + name + " * by"
+  let members: names.slice(at: 0..<Int(size.value)).map { name in #graph { let #name: #of } }
+  #graph {
+    #members
+    extension #Construct.name {
+      function + {
+        let other: #Construct.name
+        return #Construct.name(#members.map { member in #graph { #member: #member + other.#member } })
+      }
+      function - {
+        let other: #Construct.name
+        return #Construct.name(#members.map { member in #graph { #member: #member - other.#member } })
+      }
+      @gpu
+      function scaled {
+        let by: #of
+        return #Construct.name(#members.map { member in #graph { #member: #member * by } })
+      }
+    }
   }
-  let type: "\(#Construct.name)"
-  let held: "\(of)"
-  state math: "function + { let other: " + type + ";  return " + type + "(" + sums + ") }\n"
-  math: math + "function - { let other: " + type + ";  return " + type + "(" + differences + ") }\n"
-  math: math + "@gpu\nfunction scaled { let by: " + held + ";  return " + type + "(" + products + ") }"
-  #graph { extension #Construct.name { #math } }
 }
