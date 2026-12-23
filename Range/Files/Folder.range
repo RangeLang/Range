@@ -3,7 +3,7 @@
 //
 //     let pictures: disk.file<Folder>(at: "Pictures")
 //     pictures.read() = .done(let folder) -> {
-//         for one in folder.files { print(message: one.name) }
+//         for one in folder.files { print(one.name) }
 //         for inner in folder.folders { … }
 //     }
 @document

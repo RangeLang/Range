@@ -58,17 +58,17 @@ function demand {
 
 @main {
     state fruits: Array<@fruit>()
-    fruits.append(value: Apple(grams: 100, color: "red"))
-    fruits.append(value: Banana(grams: 120, length: 12))
-    fruits.append(value: Apple(grams: 150, color: "green"))
+    fruits.append(Apple(grams: 100, color: "red"))
+    fruits.append(Banana(grams: 120, length: 12))
+    fruits.append(Apple(grams: 150, color: "green"))
     let found: lookup(name: "x")
     found = .absent -> return 1
     let other: lookup(name: "y")
     other = .present -> return 2
-    print(message: "both \(both(a: Int?.present(3), b: Int?.present(4))) \(both(a: Int?.present(3), b: Int?.absent))")
-    print(message: "box \(measure(box: Box(size: Int?.present(5)))) \(measure(box: Box(size: Int?.absent)))")
+    print("both \(both(a: Int?.present(3), b: Int?.present(4))) \(both(a: Int?.present(3), b: Int?.absent))")
+    print("box \(measure(box: Box(size: Int?.present(5)))) \(measure(box: Box(size: Int?.absent)))")
     state xs: Array<Int>()
-    xs.append(value: 2);  xs.append(value: 9);  xs.append(value: 4)
-    print(message: "first \(first(xs: xs, limit: 3)) demand \(demand(o: Int?.present(6)))")
+    xs.append(2);  xs.append(9);  xs.append(4)
+    print("first \(first(xs: xs, limit: 3)) demand \(demand(o: Int?.present(6)))")
     return found + apples(fruits: fruits) + 1
 }

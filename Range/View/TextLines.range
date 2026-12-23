@@ -25,7 +25,7 @@ function wrapped {
     at < text.count {
         let byte: text.byte(at: at)
         byte = "\n" -> {
-            pieces.append(value: Piece(from: start, to: at))
+            pieces.append(Piece(from: start, to: at))
             at: at + 1
             start: at
             space: at
@@ -37,7 +37,7 @@ function wrapped {
         let wide: advance(text: text, at: at, typeface: typeface, size: size)
         wrap & along + wide > width & at > start -> {
             let end: { space > start & byte != " " -> space;  at }
-            pieces.append(value: Piece(from: start, to: end))
+            pieces.append(Piece(from: start, to: end))
             along: { end = space -> along - upTo;  0.0 }
             start: end
             space: end
@@ -48,7 +48,7 @@ function wrapped {
         byte = " " -> { space: next;  upTo: along }
         at: next
     }
-    pieces.append(value: Piece(from: start, to: text.count))
+    pieces.append(Piece(from: start, to: text.count))
     return pieces
 }
 

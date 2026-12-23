@@ -24,7 +24,7 @@ function second<Element> {
     state rest: Array<Element>()
     state skipped: false
     for x in xs {
-        skipped -> rest.append(value: x)
+        skipped -> rest.append(x)
         skipped: true
     }
     return first(xs: rest)
@@ -44,7 +44,7 @@ function repeated<Element> {
     state xs: Array<Element>()
     times > 0 -> {
         xs: repeated(value: value, times: times - 1)
-        xs.append(value: value)
+        xs.append(value)
     }
     return xs
 }
@@ -75,7 +75,7 @@ function times<n: Int> { let value: Int;  return value * n }
 function filled<Element, size: Int> {
     let value: Element
     state xs: Array<Element>()
-    for i in 0..<size { xs.append(value: value) }
+    for i in 0..<size { xs.append(value) }
     return xs
 }
 function chosen<flag: Bool, small: Int<bits: 8>> {
@@ -91,8 +91,8 @@ construct Grid<width: Int> {
 
 @main {
     state numbers: Array<Int>()
-    numbers.append(value: 7)
-    numbers.append(value: 8)
+    numbers.append(7)
+    numbers.append(8)
     first(xs: numbers) != 7 | second(xs: numbers) != 8 -> return 1
     first(xs: Array<Int>()) != .absent -> return 2
     pick(a: 1, b: 2, flag: true) != 1 | pick(a: 1, b: 2, flag: false) != 2 -> return 3
@@ -109,12 +109,12 @@ construct Grid<width: Int> {
     let none: nothing<Int>()
     none != .absent -> return 11
     state box: Box<Int>()
-    box.items.append(value: 5)
-    box.items.append(value: 5)
+    box.items.append(5)
+    box.items.append(5)
     box.head() != 5 | box.written() != 5 | box.tally(value: 5) != 2 -> return 12
     state named: Box<String>()
     named.head() != .absent -> return 13
-    named.items.append(value: "x")
+    named.items.append("x")
     named.written() != "x" -> return 14
     scaled(n: 5) != 10 | scaled<factor: 3>(n: 5) != 15 | scaled<factor: -1>(n: 5) != -5 -> return 15
     times<n: 4>(value: 2) != 8 -> return 16

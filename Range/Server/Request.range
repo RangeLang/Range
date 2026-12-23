@@ -67,7 +67,7 @@ construct Reader {
     state scanned: 0
     state head: Head?.absent
 
-    function take { let more: Array<Byte>;  for byte in more { bytes.append(value: byte) } }
+    function take { let more: Array<Byte>;  for byte in more { bytes.append(byte) } }
 
     // Whether the head is read, its body is not all here, and the client
     // waits for a word before sending it.
@@ -150,7 +150,7 @@ function readHead {
         colon = stop | !isName(bytes: bytes, at: at..<colon) -> return Result<Head, Int>.failed(400)
         let name: textIn(bytes: bytes, at: at..<colon)
         let value: textIn(bytes: bytes, at: trimmed(bytes: bytes, at: colon + 1..<stop))
-        headers.append(value: Header(name: name, value: value))
+        headers.append(Header(name: name, value: value))
         sameName(a: name, b: "host") -> hosts: hosts + 1
         // Only a length says where a body ends. Two lengths, or a length that
         // is not a plain number, are how requests are smuggled.
@@ -259,6 +259,6 @@ function textIn {
 function bytesOf {
     let text: String
     state bytes: Array<Byte>()
-    for at in 0..<text.count { bytes.append(value: text.byte(at: at)) }
+    for at in 0..<text.count { bytes.append(text.byte(at: at)) }
     return bytes
 }

@@ -6,7 +6,7 @@ enum Light { case red, amber, green }
 function twice { let n: Int;  return n + n }
 
 // No return gives a value: no result, so a call is a statement.
-function note { let n: Int;  print(message: "note \(n)") }
+function note { let n: Int;  print("note \(n)") }
 
 // A literal takes the type the other returns give: Int<bits: 8> here.
 function clamp {
@@ -82,7 +82,7 @@ construct Money {
     let wide: seven()
     wide + 9223372036854775800 != 9223372036854775807 -> return 3
     state xs: Array<Int>()
-    xs.append(value: 4)
+    xs.append(4)
     found(xs: xs, wanted: 4) != 4 | found(xs: xs, wanted: 5) != .absent -> return 4
     either(first: true, maybe: Int?.absent) != 1 | either(first: false, maybe: Int?.absent) != .absent -> return 5
     next(l: Light.red) != .green | next(l: Light.green) != .amber | next(l: Light.amber) != .red -> return 6

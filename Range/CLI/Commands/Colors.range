@@ -21,13 +21,13 @@ function colors {
         for one in [["zedDark", "#282C33"], ["zedLight", "#FAFAFA"], ["web", "#FFFFFF"], ["webPanel", "#F2F5F9"]] {
             paletteFor(background: one.read(at: 1)) = .present(let palette) -> all: all.with(name: one.read(at: 0), value: palette)
         }
-        print(message: writeJSON(value: all, wide: true))
+        print(writeJSON(value: all, wide: true))
         return 0
     }
     arguments.count = 4 & arguments.read(at: 2) = "zed" -> return zedTheme(path: arguments.read(at: 3))
     arguments.count != 3 -> { usage();  return 64 }
     paletteFor(background: arguments.read(at: 2)) = .present(let palette) -> {
-        print(message: writeJSON(value: palette, wide: true))
+        print(writeJSON(value: palette, wide: true))
         return 0
     }
     reportError(message: "a background is written #RRGGBB")

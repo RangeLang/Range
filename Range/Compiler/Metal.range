@@ -60,7 +60,7 @@ construct Metal {
         binding all: Array<Int>
         state line: within
         line >= 0 {
-            word(of: line) = .function -> { isStage(function_: line) | has(declaration: line, macro_: "gpu") -> all.append(value: line) }
+            word(of: line) = .function -> { isStage(function_: line) | has(declaration: line, macro_: "gpu") -> all.append(line) }
             word(of: line) = .construct | word(of: line) = .enum -> {
                 // One that is filled once more for each size is only the
                 // pattern of those.
@@ -68,7 +68,7 @@ construct Metal {
                 for one in plan.graph.fillings { one.of = line -> filled: true }
                 !filled -> {
                     for own in plan.graph.linesOf(declaration: line) {
-                        word(of: own) = .function -> { isStage(function_: own) | has(declaration: own, macro_: "gpu") -> all.append(value: own) }
+                        word(of: own) = .function -> { isStage(function_: own) | has(declaration: own, macro_: "gpu") -> all.append(own) }
                     }
                 }
             }
@@ -86,7 +86,7 @@ construct Metal {
         for one in plan.graph.fillings {
             one.thing = type -> {
                 state sizes: Array<Int>()
-                for n in one.values { sizes.append(value: plan.kindMade(of: -1, size: n, given: Array<Int>())) }
+                for n in one.values { sizes.append(plan.kindMade(of: -1, size: n, given: Array<Int>())) }
                 on: plan.kindMade(of: type, size: -1, given: sizes)
             }
         }
@@ -103,7 +103,7 @@ construct Metal {
         let one: plan.graph.occurrence(of: at)
         // A function that runs with two types is written twice.
         for before in problems { before.source = one.source & before.line = one.line & before.column = one.column & before.message = what -> return "" }
-        problems.append(value: Problem(source: one.source, line: one.line, column: one.column, length: one.length, category: "gpu", message: what))
+        problems.append(Problem(source: one.source, line: one.line, column: one.column, length: one.length, category: "gpu", message: what))
         return ""
     }
 
@@ -213,7 +213,7 @@ construct Metal {
         let name: name(of: declaration)
         let called: plan.graph.called(declaration: declaration, exact: false)
         for one in done { one = declaration -> return name }
-        done.append(value: declaration)
+        done.append(declaration)
         let shape: plan.shape(of: declaration)
         shape.many >= 0 -> return refuse(at: at, what: "\(called) has no layout GPU code can hold")
         state so: "struct \(name) {"
@@ -470,7 +470,7 @@ construct Metal {
         state kinds: Array<Int>()
         for line in lines_ {
             let given: givenFor(line: line, call: call, declaration: function_)
-            kinds.append(value: { given >= 0 -> kind(of: given);  -1 })
+            kinds.append({ given >= 0 -> kind(of: given);  -1 })
         }
         let own: plan.ownKinds(function_: function_, call: call, given: lines_, are: kinds)
         return plan.want(function_: function_, given: lines_, of: type, on: { type >= 0 -> on;  -1 }, own: own)
@@ -628,8 +628,8 @@ construct Metal {
             }
         }
         for before in done { before = is -> return true }
-        done.append(value: is)
-        open.append(value: is)
+        done.append(is)
+        open.append(is)
         let was: function_
         let around: owner
         let laying: plan.laying

@@ -62,7 +62,7 @@ construct TerminalZoom {
                         limit: smaller(a: camera.limit, b: fewest + 60), block: camera.block)
                 }
                 fewest: smaller(a: fewest, b: steps)
-                grid.append(value: steps)
+                grid.append(steps)
             }
         }
         rows: Array<String>()
@@ -73,9 +73,9 @@ construct TerminalZoom {
                 let steps: grid.read(at: row * 72 + column)
                 let n: steps - fewest
                 let shade: { steps = camera.limit | n >= 60 -> 5; n > 20 -> 4; n > 10 -> 3; n > 6 -> 2; n > 3 -> 1; 0 }
-                bytes.append(value: palette.byte(at: shade))
+                bytes.append(palette.byte(at: shade))
             }
-            rows.append(value: byteStorage(bytes: bytes, length: bytes.count))
+            rows.append(byteStorage(bytes: bytes, length: bytes.count))
         }
     }
 }
@@ -150,7 +150,7 @@ construct TerminalPreview {
         rows: Array<String>()
         for row in 0..<28 {
             let from: end - length + row * 72
-            rows.append(value: cut(text: pending, from: from, to: from + 72))
+            rows.append(cut(text: pending, from: from, to: from + 72))
         }
         pending: cut(text: pending, from: end, to: pending.count)
     }
@@ -172,12 +172,12 @@ extension Introduction {
             program & index = 1 -> {
                 let code: Code(text: trimmed(text: samples.program.text), syntax: samples.program.syntax,
                     style: style, size: size, width: span - 32.0, padding: 0.0)
-                for row in code.codeRows(lineHeight: leading) { rows.append(value: row) }
+                for row in code.codeRows(lineHeight: leading) { rows.append(row) }
             }
             program & index > 0 & index < lines.count - 1 -> continue
             let line: lines.read(at: index)
             for piece in wrapped(text: line, typeface: style.fonts.geistMono, size: size, width: span - 32.0) {
-                rows.append(value: Stack(height: .fixed(points: leading)) {
+                rows.append(Stack(height: .fixed(points: leading)) {
                     words(value: cut(text: line, from: piece.from, to: piece.to), style: style,
                         color: ink.ink, size: size, face: .geistMono)
                 })
@@ -193,7 +193,7 @@ extension Introduction {
         let titles: ["Get Range", "Build it, about ten seconds", "Write a program"]
         state steps: Array<@view>()
         for index in 0..<commands.count {
-            steps.append(value: Stack(gap: 6.0) {
+            steps.append(Stack(gap: 6.0) {
                 Stack(axis: .x, alignment: .center, width: .fixed(points: span)) {
                     words(value: titles.read(at: index), style: style, color: ink.ink, size: 13.0, face: .geist)
                     room()
@@ -205,7 +205,7 @@ extension Introduction {
         let columns: style.fonts.geistMono.line(value: "@", size: 1.0).width * 72.0
         let size: smaller(a: Length(13.0), b: span / columns)
         let width: columns * size
-        steps.append(value: Stack(width: .fixed(points: span), alignment: .center, gap: 18.0) {
+        steps.append(Stack(width: .fixed(points: span), alignment: .center, gap: 18.0) {
             Stack(width: .fixed(points: width)) {
                 framed(style: style, radius: 4.0, edge: ink.line, fill: ink.card,
                     content: TerminalPicture(span: width, size: size))
@@ -240,7 +240,7 @@ extension Progress {
             let bounds: fonts.geistMono.line(value: terminalZoom.rows.read(at: 0), size: size)
             for row in 0..<28 {
                 let start: frame.position + Position(x: 0.0, y: Length(row) * size * 1.25 + (size * 1.25 - bounds.height) * 0.5)
-                result.append(value: Placed(id: faceId(face: .geistMono), frame: Frame(position: start, size: bounds),
+                result.append(Placed(id: faceId(face: .geistMono), frame: Frame(position: start, size: bounds),
                     color: light.ink, corners: rounded(radius: 0.0), z: 0.0, clip: clip, lens: Looking?.absent,
                     words: terminalZoom.rows.read(at: row), letters: size))
             }

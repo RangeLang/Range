@@ -26,7 +26,7 @@ extension Introduction {
         let color: Color
         state glyphs: Array<@view>()
         for i in 0..<Letters.places(of: value).count {
-            glyphs.append(value: words(value: lettersCut(text: value, from: i, to: i + 1),
+            glyphs.append(words(value: lettersCut(text: value, from: i, to: i + 1),
                 style: style, color: color, size: size, face: face))
         }
         return Stack(axis: .x, gap: size * spacing, glyphs)
@@ -64,8 +64,8 @@ function codeLine {
     let shown: Int
     let line: file.lines.read(at: index)
     state pieces: Array<@view>()
-    pieces.append(value: Stack<axis: Axis.x>(width: Sizing.fixed(points: 28.0), [room(), words(value: "\(index + 1)", style: style, color: shades.faint, size: 11.0, face: Face.code)]))
-    pieces.append(value: Rectangle(width: .fixed(points: codeGutter() - 28.0), color: Colors.clear()))
+    pieces.append(Stack<axis: Axis.x>(width: Sizing.fixed(points: 28.0), [room(), words(value: "\(index + 1)", style: style, color: shades.faint, size: 11.0, face: Face.code)]))
+    pieces.append(Rectangle(width: .fixed(points: codeGutter() - 28.0), color: Colors.clear()))
     // Which letters of the line are in sight, counted from its start.
     state letters: 0
     for stretch in stretchesOf(file: file, index: index) {
@@ -75,7 +75,7 @@ function codeLine {
         letters: letters + count
         visible = "" -> { letters > skipped + shown -> break;  continue }
         let ink: stretch.ink(shades: shades)
-        pieces.append(value: words(value: visible, style: style, color: ink.color, size: 13.0, face: { ink.heavy -> Face.strongCode;  Face.code }))
+        pieces.append(words(value: visible, style: style, color: ink.color, size: 13.0, face: { ink.heavy -> Face.strongCode;  Face.code }))
     }
     return Stack(axis: .x, alignment: .center, height: .fixed(points: codeHeight()), pieces)
 }

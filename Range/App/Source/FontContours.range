@@ -41,14 +41,14 @@ extension FontPreview {
         let blue: style.shades.blue
         let soft: style.shades.soft
         state tools: Array<@view>()
-        tools.append(value: toolbarAction(id: skeletonMode(), label: "Skeleton", style: style,
+        tools.append(toolbarAction(id: skeletonMode(), label: "Skeleton", style: style,
             ink: { guides & !outline -> blue; soft }))
-        tools.append(value: toolbarAction(id: outlineMode(), label: "Outline", style: style,
+        tools.append(toolbarAction(id: outlineMode(), label: "Outline", style: style,
             ink: { guides & outline -> blue; soft }))
-        tools.append(value: toolbarAction(id: surfaceMode(), label: "Surface", style: style,
+        tools.append(toolbarAction(id: surfaceMode(), label: "Surface", style: style,
             ink: { !guides -> blue; soft }))
-        tools.append(value: room())
-        guides & outline -> tools.append(value: toolbarAction(id: combMode(), label: "Curvature", style: style,
+        tools.append(room())
+        guides & outline -> tools.append(toolbarAction(id: combMode(), label: "Curvature", style: style,
             ink: { comb -> blue; soft }))
         return Stack(axis: .x, width: .fill(weight: 1.0), tools)
     }
@@ -73,10 +73,10 @@ extension FontPreview {
         let rounding: font().roundness
         state points: Array<Position>()
         for edge in loop.edges() {
-            points.append(value: outlinePosition(grid: edge.from, width: edge.startWidth, size: size,
+            points.append(outlinePosition(grid: edge.from, width: edge.startWidth, size: size,
                 style: style, roundness: rounding))
         }
-        points.append(value: points.read(at: 0))
+        points.append(points.read(at: 0))
         return points
     }
 
@@ -87,8 +87,8 @@ extension FontPreview {
         for loop in boundaries() {
             let points: projected(loop: loop, size: size)
             for i in 1..<points.count {
-                data.append(value: points.read(at: i - 1).vector)
-                data.append(value: points.read(at: i).vector)
+                data.append(points.read(at: i - 1).vector)
+                data.append(points.read(at: i).vector)
             }
         }
         data.write(at: 0, value: Vector(x: Float<bits: 32>(data.count), y: 0.0))
@@ -118,14 +118,14 @@ extension FontPreview {
                     let curvature: 2.0 * (a.x * b.y - a.y * b.x) / divisor
                     let reach: clamp(value: curvature * 820.0, low: -30.0, high: 30.0)
                     let tip: here + Position(x: Length(chord.y * reach / span), y: Length(-chord.x * reach / span))
-                    layers.append(value: Path(size: size, points: [here, tip], stroke: 0.9, color: color.with(alpha: 0.55)))
+                    layers.append(Path(size: size, points: [here, tip], stroke: 0.9, color: color.with(alpha: 0.55)))
                 }
             }
-            layers.append(value: Path(size: size, points: points, stroke: 1.35, color: color))
+            layers.append(Path(size: size, points: points, stroke: 1.35, color: color))
             for j in 0..<loop.anchors.count {
                 let a: loop.anchors.read(at: j)
                 let at: outlinePosition(grid: a.point, width: a.width, size: size, style: parameters(), roundness: font().roundness)
-                layers.append(value: knob(id: fontNode() + i * 100 + j * 3, at: at, color: color, hollow: i > 0))
+                layers.append(knob(id: fontNode() + i * 100 + j * 3, at: at, color: color, hollow: i > 0))
             }
         }
         return layers
@@ -147,7 +147,7 @@ extension FontPreview {
             let old: corrections.read(at: i)
             old.loop = loop & old.index = index -> { corrections.write(at: i, value: edit); return true }
         }
-        corrections.append(value: edit)
+        corrections.append(edit)
         return true
     }
 

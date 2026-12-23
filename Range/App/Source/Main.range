@@ -13,7 +13,7 @@ construct Range {
         environmentAddress(name: "RANGE_PICTURE").value = 0 & activateRange() -> return 0
         let folder: wordAfter(arguments: arguments, option: "--folder")
         folder != "" & !isFolder(path: folder) -> {
-            print(message: "There is no folder at \(folder)")
+            print("There is no folder at \(folder)")
             return 66
         }
         let start: initialDirectory(folder: folder)

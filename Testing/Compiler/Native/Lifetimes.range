@@ -3,7 +3,7 @@ function filled {
     state xs: Array<Int>()
     state i: 0
     i < n {
-        xs.append(value: i)
+        xs.append(i)
         i: i + 1
     }
     return xs
@@ -25,7 +25,7 @@ function grid {
     state g: Array<Array<Int>>()
     state r: 0
     r < rows {
-        g.append(value: filled(n: r))
+        g.append(filled(n: r))
         r: r + 1
     }
     return g
@@ -37,7 +37,7 @@ function grid {
     round < 200 {
         state a: filled(n: 50)
         state b: a
-        b.append(value: 1)
+        b.append(1)
         a: b
         state g: grid(rows: 6)
         state h: g

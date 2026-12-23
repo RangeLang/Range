@@ -56,15 +56,15 @@ construct Editable {
             focused & end > start -> {
                 let left: editor.distance(text: text, row: index, to: start)
                 let right: editor.distance(text: text, row: index, to: end)
-                children.append(value: Rectangle(width: Sizing.fixed(points: right - left), height: Sizing.fixed(points: editor.high),
+                children.append(Rectangle(width: Sizing.fixed(points: right - left), height: Sizing.fixed(points: editor.high),
                     color: highlight, translation: Position<points: 3>(x: left, y: y, z: 0.0)))
             }
             let value: { text = "" -> placeholder; displayedLine(text: text, line: line) }
-            children.append(value: Text(value: value, size: size, color: { text = "" -> faint; ink },
+            children.append(Text(value: value, size: size, color: { text = "" -> faint; ink },
                 translation: Position<points: 3>(x: 0.0, y: y, z: 0.0)))
             focused & index = row & editor.anchor = editor.caret -> {
                 let x: editor.distance(text: text, row: row, to: editor.caret)
-                children.append(value: Rectangle(width: Sizing.fixed(points: 2.0), height: Sizing.fixed(points: editor.high - 2.0),
+                children.append(Rectangle(width: Sizing.fixed(points: 2.0), height: Sizing.fixed(points: editor.high - 2.0),
                     color: accent, translation: Position<points: 3>(x: x, y: y + 1.0, z: 0.0)))
             }
         }

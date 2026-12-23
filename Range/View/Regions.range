@@ -20,7 +20,7 @@ extension Drawing {
         frame.size.width <= 0.0 | frame.size.height <= 0.0 -> return
         region = .value(let color) -> {
             let first: quads.count
-            quads.append(value: Quad(position: frame.position, size: frame.size, color: color))
+            quads.append(Quad(position: frame.position, size: frame.size, color: color))
             add(run: DrawingRun(sheet: -1, first: first, count: 1))
             return
         }

@@ -53,7 +53,7 @@ function keeping {
     let look: Look
     let looks: Array<Look>
     state result: Array<Look>()
-    for each in looks { each.id != look.id -> result.append(value: each) }
-    result.append(value: look)
+    for each in looks { each.id != look.id -> result.append(each) }
+    result.append(look)
     return result
 }

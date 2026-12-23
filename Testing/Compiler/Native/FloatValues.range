@@ -16,33 +16,33 @@ macro fruit: Construct { #graph { extension #Construct.name { function mass { re
 @main {
     let p: Pair(a: 0.1, b: -0.1, c: 7)
     let r: Pair(a: 0.1, b: -0.1, c: 7)
-    print(message: "pair \(p.a) \(p.b) \(p.c) \(p = r)")
+    print("pair \(p.a) \(p.b) \(p.c) \(p = r)")
     state narrow: Array<Float<bits: 32>>()
-    narrow.append(value: 0.1)
-    narrow.append(value: 1.5)
-    for x in narrow { print(message: "narrow \(x)") }
-    print(message: "scaled \(Scaled().scale) \(Scaled().twice)")
+    narrow.append(0.1)
+    narrow.append(1.5)
+    for x in narrow { print("narrow \(x)") }
+    print("scaled \(Scaled().scale) \(Scaled().twice)")
     state c: Counter()
     c.bump()
-    print(message: "counter \(c.amount)")
+    print("counter \(c.amount)")
     state lvl: 1.5
     state g: Gauge(level: $lvl)
     g.raise()
-    print(message: "binding \(lvl)")
-    print(message: "generic \(offset(a: 1.0)) \(offset(a: Float<bits: 32>(0.25)))")
-    print(message: "choice \(pick(on: true)) \(pick(on: false))")
+    print("binding \(lvl)")
+    print("generic \(offset(a: 1.0)) \(offset(a: Float<bits: 32>(0.25)))")
+    print("choice \(pick(on: true)) \(pick(on: false))")
     let m: maybe(on: true)
-    print(message: "optional \(m = 1.5) \(maybe(on: false) = 1.5)")
-    m = .present(let v) -> print(message: "held \(v)")
+    print("optional \(m = 1.5) \(maybe(on: false) = 1.5)")
+    m = .present(let v) -> print("held \(v)")
     state fruits: Array<@fruit>()
-    fruits.append(value: Apple())
-    fruits.append(value: Pear(weight: 3.5))
+    fruits.append(Apple())
+    fruits.append(Pear(weight: 3.5))
     state total: 0.0
     for f in fruits { total: total + f.mass() }
-    print(message: "fruits \(total)")
-    print(message: "same \(1.5 = 1.50) \(007.50) \(Float<bits: 64>(1.0) = Float(1.0))")
+    print("fruits \(total)")
+    print("same \(1.5 = 1.50) \(007.50) \(Float<bits: 64>(1.0) = Float(1.0))")
     state s: 2.5
     s: -s
-    print(message: "neg \(s) \(-s) \(-(-1.5))")
+    print("neg \(s) \(-s) \(-(-1.5))")
     return 42
 }

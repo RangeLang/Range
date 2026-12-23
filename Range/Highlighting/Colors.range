@@ -41,25 +41,25 @@ construct SyntaxInk {
 // labels) at 4.5:1, the least for text.
 function roles {
     state all: Array<SyntaxInk>()
-    all.append(value: SyntaxInk(name: "plain", hue: 265.0, chroma: 0.02, contrast: 12.0, declared: 12.0, weight: 400, italic: false))
-    all.append(value: SyntaxInk(name: "function", hue: 85.0, chroma: 0.14, contrast: 8.0, declared: 11.0, weight: 400, italic: false))
-    all.append(value: SyntaxInk(name: "method", hue: 140.0, chroma: 0.14, contrast: 8.0, declared: 11.0, weight: 400, italic: false))
-    all.append(value: SyntaxInk(name: "property", hue: 165.0, chroma: 0.13, contrast: 8.0, declared: 11.0, weight: 400, italic: false))
-    all.append(value: SyntaxInk(name: "variable", hue: 255.0, chroma: 0.06, contrast: 8.0, declared: 11.0, weight: 400, italic: false))
-    all.append(value: SyntaxInk(name: "parameter", hue: 255.0, chroma: 0.06, contrast: 8.0, declared: 11.0, weight: 400, italic: false))
-    all.append(value: SyntaxInk(name: "enumMember", hue: 265.0, chroma: 0.02, contrast: 8.0, declared: 11.0, weight: 400, italic: false))
-    all.append(value: SyntaxInk(name: "keyword", hue: 262.0, chroma: 0.22, contrast: 5.0, declared: 7.0, weight: 700, italic: false))
-    all.append(value: SyntaxInk(name: "type", hue: 188.0, chroma: 0.13, contrast: 5.0, declared: 7.0, weight: 400, italic: false))
-    all.append(value: SyntaxInk(name: "typeParameter", hue: 292.0, chroma: 0.2, contrast: 5.0, declared: 7.0, weight: 400, italic: false))
-    all.append(value: SyntaxInk(name: "string", hue: 60.0, chroma: 0.18, contrast: 5.0, declared: 7.0, weight: 400, italic: false))
-    all.append(value: SyntaxInk(name: "number", hue: 288.0, chroma: 0.24, contrast: 5.0, declared: 7.0, weight: 400, italic: false))
-    all.append(value: SyntaxInk(name: "boolean", hue: 40.0, chroma: 0.18, contrast: 5.0, declared: 7.0, weight: 400, italic: false))
-    all.append(value: SyntaxInk(name: "macro", hue: 296.0, chroma: 0.22, contrast: 5.0, declared: 7.0, weight: 600, italic: false))
-    all.append(value: SyntaxInk(name: "decorator", hue: 325.0, chroma: 0.24, contrast: 5.0, declared: 7.0, weight: 400, italic: false))
-    all.append(value: SyntaxInk(name: "operator", hue: 225.0, chroma: 0.13, contrast: 4.5, declared: 7.0, weight: 400, italic: false))
-    all.append(value: SyntaxInk(name: "comment", hue: 248.0, chroma: 0.03, contrast: 4.5, declared: 7.0, weight: 400, italic: true))
-    all.append(value: SyntaxInk(name: "punctuation", hue: 258.0, chroma: 0.02, contrast: 4.5, declared: 7.0, weight: 400, italic: false))
-    all.append(value: SyntaxInk(name: "label", hue: 258.0, chroma: 0.02, contrast: 4.5, declared: 7.0, weight: 400, italic: false))
+    all.append(SyntaxInk(name: "plain", hue: 265.0, chroma: 0.02, contrast: 12.0, declared: 12.0, weight: 400, italic: false))
+    all.append(SyntaxInk(name: "function", hue: 85.0, chroma: 0.14, contrast: 8.0, declared: 11.0, weight: 400, italic: false))
+    all.append(SyntaxInk(name: "method", hue: 140.0, chroma: 0.14, contrast: 8.0, declared: 11.0, weight: 400, italic: false))
+    all.append(SyntaxInk(name: "property", hue: 165.0, chroma: 0.13, contrast: 8.0, declared: 11.0, weight: 400, italic: false))
+    all.append(SyntaxInk(name: "variable", hue: 255.0, chroma: 0.06, contrast: 8.0, declared: 11.0, weight: 400, italic: false))
+    all.append(SyntaxInk(name: "parameter", hue: 255.0, chroma: 0.06, contrast: 8.0, declared: 11.0, weight: 400, italic: false))
+    all.append(SyntaxInk(name: "enumMember", hue: 265.0, chroma: 0.02, contrast: 8.0, declared: 11.0, weight: 400, italic: false))
+    all.append(SyntaxInk(name: "keyword", hue: 262.0, chroma: 0.22, contrast: 5.0, declared: 7.0, weight: 700, italic: false))
+    all.append(SyntaxInk(name: "type", hue: 188.0, chroma: 0.13, contrast: 5.0, declared: 7.0, weight: 400, italic: false))
+    all.append(SyntaxInk(name: "typeParameter", hue: 292.0, chroma: 0.2, contrast: 5.0, declared: 7.0, weight: 400, italic: false))
+    all.append(SyntaxInk(name: "string", hue: 60.0, chroma: 0.18, contrast: 5.0, declared: 7.0, weight: 400, italic: false))
+    all.append(SyntaxInk(name: "number", hue: 288.0, chroma: 0.24, contrast: 5.0, declared: 7.0, weight: 400, italic: false))
+    all.append(SyntaxInk(name: "boolean", hue: 40.0, chroma: 0.18, contrast: 5.0, declared: 7.0, weight: 400, italic: false))
+    all.append(SyntaxInk(name: "macro", hue: 296.0, chroma: 0.22, contrast: 5.0, declared: 7.0, weight: 600, italic: false))
+    all.append(SyntaxInk(name: "decorator", hue: 325.0, chroma: 0.24, contrast: 5.0, declared: 7.0, weight: 400, italic: false))
+    all.append(SyntaxInk(name: "operator", hue: 225.0, chroma: 0.13, contrast: 4.5, declared: 7.0, weight: 400, italic: false))
+    all.append(SyntaxInk(name: "comment", hue: 248.0, chroma: 0.03, contrast: 4.5, declared: 7.0, weight: 400, italic: true))
+    all.append(SyntaxInk(name: "punctuation", hue: 258.0, chroma: 0.02, contrast: 4.5, declared: 7.0, weight: 400, italic: false))
+    all.append(SyntaxInk(name: "label", hue: 258.0, chroma: 0.02, contrast: 4.5, declared: 7.0, weight: 400, italic: false))
     return all
 }
 
@@ -93,8 +93,8 @@ function hex {
 // Names where they are used keep their own kind's colour.
 function declarations {
     state levels: Array<SyntaxInk>()
-    levels.append(value: SyntaxInk(name: "0", hue: 188.0, chroma: 0.14, contrast: 5.0, declared: 5.0, weight: 700, italic: false))
-    levels.append(value: SyntaxInk(name: "1", hue: 188.0, chroma: 0.11, contrast: 6.5, declared: 6.5, weight: 600, italic: false))
-    levels.append(value: SyntaxInk(name: "2", hue: 188.0, chroma: 0.08, contrast: 8.0, declared: 8.0, weight: 600, italic: false))
+    levels.append(SyntaxInk(name: "0", hue: 188.0, chroma: 0.14, contrast: 5.0, declared: 5.0, weight: 700, italic: false))
+    levels.append(SyntaxInk(name: "1", hue: 188.0, chroma: 0.11, contrast: 6.5, declared: 6.5, weight: 600, italic: false))
+    levels.append(SyntaxInk(name: "2", hue: 188.0, chroma: 0.08, contrast: 8.0, declared: 8.0, weight: 600, italic: false))
     return levels
 }

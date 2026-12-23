@@ -115,10 +115,10 @@ extension Plan {
         writes >= 0 -> madeAt.write(at: row(of: writes), value: moment)
         moment > latest -> latest: moment
         ends -> settle()
-        moments.append(value: moment)
+        moments.append(moment)
         let silent: does = .prints | does = .warns | does = .stops | does = .slotWrites | does = .resizes
         let makes: { step.makes >= 0 & !silent -> "\(called.read(at: row(of: step.makes))) = ";  "" }
-        said.append(value: makes + {
+        said.append(makes + {
             does = .adds & word = .string -> "\(one) + \(placeNamed(place: step.b))"
             does = .adds & word = .upTo -> "\(one) + 1"
             does = .adds & word.isName() -> "\(one) + 1"
@@ -201,7 +201,7 @@ extension Plan {
         let of: Int
         let layout: wanted.read(at: of).laid
         let one: laid.read(at: layout)
-        print(message: "\(graph.place(of: one.function_)) \(titleOf(call: of))")
+        print("\(graph.place(of: one.function_)) \(titleOf(call: of))")
         let end: { layout + 1 < laid.count -> laid.read(at: layout + 1).first;  steps.count }
         for at in one.first..<end {
             let step: steps.read(at: at)
@@ -210,7 +210,7 @@ extension Plan {
                 step.does = .unless | step.does = .whenever -> " to \(step.b - one.first + 1)"
                 -> ""
             }
-            print(message: "  \(at - one.first + 1)  at \(moments.read(at: at))  \(said.read(at: at))\(to)")
+            print("  \(at - one.first + 1)  at \(moments.read(at: at))  \(said.read(at: at))\(to)")
         }
     }
 
@@ -263,11 +263,11 @@ extension Plan {
             state all: Array<Int>()
             state at: lastWanted.read(at: thing)
             at >= 0 {
-                all.append(value: at)
+                all.append(at)
                 at: wanted.read(at: at).next
             }
             for place in 0..<all.count { list(of: all.read(at: all.count - 1 - place)) }
-            all.count = 0 -> print(message: "\(graph.place(of: thing)) \(nameOf(declaration: thing)), for which no type is asked")
+            all.count = 0 -> print("\(graph.place(of: thing)) \(nameOf(declaration: thing)), for which no type is asked")
         }
     }
 }

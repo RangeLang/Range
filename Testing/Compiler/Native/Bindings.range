@@ -28,7 +28,7 @@ construct Small { binding cell: Int<bits: 8>;  function down { cell: cell - 50 }
 // A binding to a value holding blocks writes it in place.
 construct Names {
     binding list: Array<String>
-    function add { let name: String;  list.append(value: name) }
+    function add { let name: String;  list.append(name) }
     function reset { list: Array<String>() }
 }
 
@@ -47,40 +47,40 @@ construct Counter {
     state amount: 3
     let stepper: Stepper(quantity: $amount)
     stepper.bump()
-    print(message: "\(amount)")
+    print("\(amount)")
 
     state cart: Cart()
     let counted: Stepper(quantity: $cart.count)
     counted.bump()
     counted.bump()
-    print(message: "count \(cart.count) start \(counted.start) double \(counted.double) read \(counted.quantity)")
+    print("count \(cart.count) start \(counted.start) double \(counted.double) read \(counted.quantity)")
     counted.quantity: 10
-    print(message: "count \(cart.count)")
+    print("count \(cart.count)")
     let pair: Pair(value: $cart.count)
     pair.bumpTwice()
-    print(message: "count \(cart.count)")
+    print("count \(cart.count)")
     let again: Stepper(quantity: $counted.quantity)
     again.bump()
-    print(message: "count \(cart.count)")
+    print("count \(cart.count)")
 
     state tiny: Int<bits: 8>(20)
     let small: Small(cell: $tiny)
     small.down()
-    print(message: "tiny \(tiny)")
+    print("tiny \(tiny)")
     small.down()
-    print(message: "tiny \(tiny)")
+    print("tiny \(tiny)")
 
     let names: Names(list: $cart.names)
     names.add(name: "a")
     names.add(name: "b")
-    print(message: "names \(cart.names.count)")
+    print("names \(cart.names.count)")
     names.reset()
-    print(message: "names \(cart.names.count)")
+    print("names \(cart.names.count)")
 
     state sum: 0
     state counter: Counter(total: $sum)
     counter.tick()
     counter.link()
-    print(message: "own \(counter.own) sum \(sum)")
+    print("own \(counter.own) sum \(sum)")
     return 42
 }

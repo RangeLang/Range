@@ -129,7 +129,7 @@ says: @pure is reserved for primitive functions in the language library
 @pure @extern function external { return Int }
 
 says: @pure is reserved for primitive functions in the language library
-@pure function noisy { print(message: "side effect") }
+@pure function noisy { print("side effect") }
 
 fine:
 $light; macro probe: Enum { #Enum.cases.count != 3 -> diagnostic(message: "count"); let first: { #Enum.cases.first() = .present(let c) & c.name = "red" -> c;  -> diagnostic(message: "first") }; let last: { #Enum.cases.last() = .present(let c) & c.name = "blue" -> c;  -> diagnostic(message: "last") }; let green: #Enum.cases.first { c in c.name = "green" }; green = .absent -> diagnostic(message: "missing green");  green.name != "green" -> diagnostic(message: "named"); #Enum.cases.first { c in c.name = "purple" } != .absent -> diagnostic(message: "purple"); #Enum.cases.filter { c in c.name = "blue" }.count != 1 -> diagnostic(message: "filter"); let mapped: { #Enum.cases.map { c in c.name }.last() = .present(let n) & n = "blue" -> n;  -> diagnostic(message: "map") } }; @probe extension Light {}

@@ -90,12 +90,12 @@ extension Graph {
             return seen(one: own, outer: by)
         }
         state functions: Array<Int>()
-        for line in lines { word(of: line) = .function -> functions.append(value: line) }
+        for line in lines { word(of: line) = .function -> functions.append(line) }
         functions.count = 0 -> return -1
         let does: ofValues(functions: functions, call: call)
         does < 0 -> return -1
         let own: follow(thing: does)
-        reaches.append(value: Reach(thing: does, written: call, asked: by))
+        reaches.append(Reach(thing: does, written: call, asked: by))
         return seen(one: own, outer: reaches.count - 1)
     }
 
@@ -130,7 +130,7 @@ extension Graph {
         type < 0 -> return -1
         let thing: reaches.read(at: type).thing
         isParameter(thing: thing) -> {
-            reaches.append(value: Reach(thing: at, written: -1, inner: type, outer: by))
+            reaches.append(Reach(thing: at, written: -1, inner: type, outer: by))
             return reaches.count - 1
         }
         let gives_: { isFaced(reach: type) -> faced(face: thing, spelled: spelled, call: call, by: type)
@@ -161,7 +161,7 @@ extension Graph {
 
     function gatherApplications {
         for at in 0..<gives.count {
-            facts.read(at: at) = .applies & (word(of: holders.read(at: at)) = .construct | word(of: holders.read(at: at)) = .enum) -> applications.append(value: at)
+            facts.read(at: at) = .applies & (word(of: holders.read(at: at)) = .construct | word(of: holders.read(at: at)) = .enum) -> applications.append(at)
         }
     }
 
@@ -190,7 +190,7 @@ extension Graph {
         let spelled: Int
         state all: functionsOf(declaration: declaration, spelled: spelled)
         let line: within(declaration: declaration, spelled: spelled)
-        line >= 0 & all.count = 0 -> all.append(value: line)
+        line >= 0 & all.count = 0 -> all.append(line)
         return all
     }
 
@@ -221,7 +221,7 @@ extension Graph {
         binding to: Array<Int>
         state line: firstGiving(holder: holder, spelled: spelled)
         line >= 0 {
-            word(of: line) != .macro & facts.read(at: line) = .line -> to.append(value: line)
+            word(of: line) != .macro & facts.read(at: line) = .line -> to.append(line)
             line: nextGiving(thing: line)
         }
     }

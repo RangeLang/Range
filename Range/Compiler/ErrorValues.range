@@ -1,7 +1,7 @@
 // Values that are not there to be used, and cases asked for or made with
 // what they do not hold:
 //
-//     1 + print(message: "a")         an operand of '+' needs a value; 'print' gives none
+//     1 + print("a")                  an operand of '+' needs a value; 'print' gives none
 //     e = .loaded(let a, let b)       case 'loaded' has 1 payload fields; the pattern matches 2
 //     Token.end(3)                    case 'end' has no payload; write Token.end
 //     Light(.on)                      an enum value is written Light.on, …

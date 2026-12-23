@@ -12,7 +12,7 @@ construct Cart {
         return name
     }
     function add {
-        items.append(value: 1)
+        items.append(1)
         return items.count
     }
     function tail { let with: String;  return name + with }
@@ -22,14 +22,14 @@ function both { let a: String;  let b: String;  return a + "|" + b }
 function count { let xs: Array<Int>;  let n: Int;  return xs.count * 10 + n }
 @main {
     state cart: Cart()
-    print(message: both(a: cart.name, b: cart.rename()))
+    print(both(a: cart.name, b: cart.rename()))
     // A derived result read as an argument is the result at that point.
-    print(message: both(a: cart.asked, b: cart.rename()))
-    print(message: "\(count(xs: cart.items, n: cart.add()))")
-    print(message: cart.name + cart.rename())
-    print(message: { cart.name = cart.rename() -> "equal";  "differ" })
+    print(both(a: cart.asked, b: cart.rename()))
+    print("\(count(xs: cart.items, n: cart.add()))")
+    print(cart.name + cart.rename())
+    print({ cart.name = cart.rename() -> "equal";  "differ" })
     state other: Cart()
-    print(message: other.tail(with: other.rename()))
-    print(message: "\(other.sized(with: other.add()))")
+    print(other.tail(with: other.rename()))
+    print("\(other.sized(with: other.add()))")
     return 42
 }

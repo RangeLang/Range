@@ -26,7 +26,7 @@ function nested {
     let n: Int
     n > 0 -> {
         n > 100 -> "huge"
-        print(message: "positive")
+        print("positive")
     }
     -> "other"
 }
@@ -55,9 +55,9 @@ function total { let n: Int;  -> twice(n: n) }
 // nothing leaves a construct that gives nothing.
 function report {
     let n: Int
-    n > 10 -> return print(message: "big")
-    n > 5 -> return print(message: "medium")
-    -> return print(message: "small")
+    n > 10 -> return print("big")
+    n > 5 -> return print("medium")
+    -> return print("small")
 }
 
 // The action that carries on, beside an outcome: an action with no
@@ -65,11 +65,11 @@ function report {
 function grows {
     state count: 0
     let capacity: 2
-    count = capacity -> print(message: "full")
+    count = capacity -> print("full")
     count = 0 -> count: 2
-    count = capacity -> print(message: "full now")
-    -> { count: count + 1;  print(message: "three") }
-    -> print(message: "carried on")
+    count = capacity -> print("full now")
+    -> { count: count + 1;  print("three") }
+    -> print("carried on")
     count = 99 -> 0
     return count
 }
@@ -94,9 +94,9 @@ function label {
 @main {
     size(n: 11) != "big" | size(n: 6) != "medium" | size(n: 1) != "small" -> return 1
     state xs: Array<Int>()
-    xs.append(value: 1)
-    xs.append(value: 20)
-    xs.append(value: 30)
+    xs.append(1)
+    xs.append(20)
+    xs.append(30)
     firstBig(xs: xs) != 20 -> return 2
     state none: Array<Int>()
     firstBig(xs: none) != 0 -> return 3

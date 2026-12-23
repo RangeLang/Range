@@ -198,7 +198,7 @@ extension ScrollCamera {
             let size: { horizontal -> Size(width: track, height: gutter); Size(width: gutter, height: track) }
             let start: origin + { horizontal -> Position(x: along, y: gap); Position(x: gap, y: along) }
             let thumb: { horizontal -> Size(width: length, height: width); Size(width: width, height: length) }
-            result.append(value: ScrollBar(owner: id, horizontal: horizontal, track: Frame(position: origin, size: size),
+            result.append(ScrollBar(owner: id, horizontal: horizontal, track: Frame(position: origin, size: size),
                 thumb: Frame(position: start, size: thumb), travel: travel, limit: maximum))
         }
         return result

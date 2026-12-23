@@ -30,7 +30,7 @@ function earlierPinsPath { return homeFolder() + "/Library/Application Support/F
 function startingPins {
     state pins: Array<DirectoryEntry>()
     let range: homeFolder() + "/Documents/Range"
-    isFolder(path: range) -> pins.append(value: DirectoryEntry(name: range, folder: true))
+    isFolder(path: range) -> pins.append(DirectoryEntry(name: range, folder: true))
     return pins
 }
 
@@ -40,7 +40,7 @@ extension Directory {
         pins: Array<DirectoryEntry>()
         for path in [pinsPath(), earlierPinsPath()] {
             readFile(path: path) = .present(let kept) -> {
-                for line in linesOf(text: kept) { line != "" -> pins.append(value: DirectoryEntry(name: line, folder: isFolder(path: line))) }
+                for line in linesOf(text: kept) { line != "" -> pins.append(DirectoryEntry(name: line, folder: isFolder(path: line))) }
                 return
             }
         }
@@ -60,9 +60,9 @@ extension Directory {
         state found: false
         for pin in pins {
             pin.name = at -> { found: true; continue }
-            kept.append(value: pin)
+            kept.append(pin)
         }
-        !found -> kept.append(value: DirectoryEntry(name: at, folder: isFolder(path: at)))
+        !found -> kept.append(DirectoryEntry(name: at, folder: isFolder(path: at)))
         pins: kept
         state lines: ""
         for pin in pins { lines: lines + pin.name + "\n" }

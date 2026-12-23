@@ -22,7 +22,7 @@ construct BrowserWatch {
         let file: open(path: path, mode: 16809984)
         file < 0 -> return
         waiting.watch(file: file)
-        files.append(value: file)
+        files.append(file)
     }
 }
 

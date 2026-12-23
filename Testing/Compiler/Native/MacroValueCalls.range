@@ -7,7 +7,7 @@ macro shape: Construct {
         extension #Construct.name {
             function label { let prefix: String;  return prefix + name() }
             function scaled { let by: Int;  let extra: 0;  return area() * by + extra }
-            function describe { let times: Int;  print(message: "\(name()) \(area() * times)") }
+            function describe { let times: Int;  print("\(name()) \(area() * times)") }
             function doubled { return asShape(shape: twice()) }
         }
     }
@@ -54,8 +54,8 @@ function pick {
     pick(wide: false).label(prefix: "a ") != "a square" -> return 5
 
     state shapes: Array<@shape>()
-    shapes.append(value: Square(side: 3))
-    shapes.append(value: Bar(width: 4, title: "four"))
+    shapes.append(Square(side: 3))
+    shapes.append(Bar(width: 4, title: "four"))
     state names: ""
     state areas: 0
     state doubles: 0

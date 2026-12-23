@@ -43,6 +43,6 @@ function tagged {
     n + 1 != 41 | s.count != 1 -> return 6
     let t: tagged(label: "hi")
     t != "[hi]" | t.count != 4 -> return 7
-    print(message: "\(t) \(tagged(label: "x")) \(b) \(s)")
+    print("\(t) \(tagged(label: "x")) \(b) \(s)")
     return 42
 }

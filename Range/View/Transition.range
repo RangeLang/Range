@@ -76,14 +76,14 @@ construct Motions {
             item.arrives <= 0.0 -> continue
             let key: MotionKey(id: item.id, path: item.path)
             there.contains { known in known.matches(other: key) } | coming.contains { motion in motion.key.matches(other: key) } -> continue
-            arrived.contains { known in known.matches(other: key) } -> { there.append(value: key); continue }
+            arrived.contains { known in known.matches(other: key) } -> { there.append(key); continue }
             state began: to
             for motion in arriving { motion.key.matches(other: key) -> began: motion.began }
             // A minute is longer than any transition, and small enough to be exact.
             let progress: Float<bits: 32>(clamp(value: to - began, low: 0, high: 60000)) / 1000.0 / item.arrives
             moved: true
-            progress >= 1.0 -> { there.append(value: key); continue }
-            coming.append(value: Motion(key: key, began: began, progress: progress))
+            progress >= 1.0 -> { there.append(key); continue }
+            coming.append(Motion(key: key, began: began, progress: progress))
         }
         return Advance(motions: Motions(tracked: true, arriving: coming, arrived: there), moved: moved | there.count != arrived.count)
     }

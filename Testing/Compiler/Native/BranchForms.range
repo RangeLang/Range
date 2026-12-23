@@ -24,7 +24,7 @@ function forms {
         total: 20
         total: total + 2
     }
-    n = 3 -> print(message: "three")
+    n = 3 -> print("three")
     n = 4 -> { n > 3 -> total: 4 }
     n = 5 -> note(total: total)
     return total
@@ -117,7 +117,7 @@ function pick {
 function made {
     let n: Int
     state xs: Array<Int>()
-    for i in 0..<n { xs.append(value: i) }
+    for i in 0..<n { xs.append(i) }
     return xs
 }
 
@@ -149,7 +149,7 @@ function partial {
     forms(n: 0) != 100 | forms(n: 1) != 1 | forms(n: 2) != 22 -> return 1
     forms(n: 3) != 0 | forms(n: 4) != 4 | forms(n: 5) != 0 | forms(n: 6) != 0 -> return 2
     state xs: Array<Int>()
-    for i in 1..<8 { xs.append(value: i) }
+    for i in 1..<8 { xs.append(i) }
     loop(xs: xs) != 1 + 3 + 4 -> return 3
     measure(s: Shape.circle(radius: 4)) + measure(s: Shape.square(side: 11)) != 1004 -> return 4
     measure(s: Shape.group(xs)) != 7 | measure(s: Shape.nothing) != 0 -> return 5
@@ -176,14 +176,14 @@ function partial {
     nested(a: true, b: true) != 1 | nested(a: true, b: false) != 2 -> return 17
     nested(a: false, b: true) != 3 | nested(a: false, b: false) != 4 -> return 18
     state ys: Array<Int>()
-    for i in 1..<12 { ys.append(value: i) }
+    for i in 1..<12 { ys.append(i) }
     partial(xs: ys) != 1 + 2 + 4 + 5 + 6 + 7 + 8 -> return 19
     // for with a case test and a filter in its condition.
     state shapes: Array<Shape>()
-    shapes.append(value: Shape.group(made(n: 2)))
-    shapes.append(value: Shape.nothing)
-    shapes.append(value: Shape.group(made(n: 5)))
-    shapes.append(value: Shape.circle(radius: 1))
+    shapes.append(Shape.group(made(n: 2)))
+    shapes.append(Shape.nothing)
+    shapes.append(Shape.group(made(n: 5)))
+    shapes.append(Shape.circle(radius: 1))
     state counted: 0
     for s in shapes { s = .group(let items) & items.count > 3 -> { counted: counted + items.count } }
     for s in shapes { s = .group -> { counted: counted + 100 } }

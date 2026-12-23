@@ -8,7 +8,7 @@ function expect {
     let wanted: Int
     let line: String
     got = wanted -> return 0
-    print(message: "\(line): \(got), not \(wanted)")
+    print("\(line): \(got), not \(wanted)")
     return 1
 }
 

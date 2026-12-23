@@ -3,7 +3,7 @@
 // what is wrong is noticed far below. How far the lines are moved in says
 // where the closer it lacks belongs, and which closer closes nothing:
 //
-//     print(message: name      this '(' is never closed: the next line begins
+//     print(name               this '(' is never closed: the next line begins
 //     let next: 2              no further in than print does
 //
 // Pairs.range says it so, and an editor, which still asks what the names
@@ -27,7 +27,7 @@ construct Mended {
     function closeLast {
         let last: tokens.read(at: tokens.count - 1)
         let word: open.read(at: open.count - 1).token.word.closer()
-        tokens.append(value: Token(offset: last.offset + last.length, length: 0, line: last.line, column: last.column + last.length, word: word))
+        tokens.append(Token(offset: last.offset + last.length, length: 0, line: last.line, column: last.column + last.length, word: word))
         open.remove(at: open.count - 1)
     }
 
@@ -46,7 +46,7 @@ construct Mended {
         }
         left < from & after < 0 & word != .end -> {
             after: at
-            for one in left..<from { wrong.append(value: open.read(at: one).token) }
+            for one in left..<from { wrong.append(open.read(at: one).token) }
         }
         for one in left..<from { closeLast() }
     }
@@ -73,15 +73,15 @@ construct Mended {
                 // is of an opener that is not written.
                 let stray: { opener < 0 -> true;  first & open.read(at: opener).indent < token.column }
                 stray -> {
-                    after < 0 -> { after: at;  wrong.append(value: token) }
+                    after < 0 -> { after: at;  wrong.append(token) }
                     continue
                 }
                 open.count - 1 > opener { closeLast() }
                 indent: open.read(at: opener).indent
                 open.remove(at: opener)
             }
-            word.opens() -> open.append(value: Opened(token: token, indent: indent))
-            tokens.append(value: token)
+            word.opens() -> open.append(Opened(token: token, indent: indent))
+            tokens.append(token)
         }
     }
 }

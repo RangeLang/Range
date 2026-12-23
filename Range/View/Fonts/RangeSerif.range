@@ -17,14 +17,14 @@ function serifSegments {
         edge.from.x != edge.to.x | absolute(of: edge.to.y - edge.from.y) < 2.0 -> continue
         for p in [edge.from, edge.to] {
             p.y > 0.1 & p.y < 7.9 -> continue
-            result.append(value: ProfileEdge(from: Vector(x: larger(a: 0.0, b: p.x - 1.0), y: p.y),
+            result.append(ProfileEdge(from: Vector(x: larger(a: 0.0, b: p.x - 1.0), y: p.y),
                 to: Vector(x: smaller(a: 6.0, b: p.x + 1.0), y: p.y), heights: nib))
         }
     }
     // These stems belong to cubic skeletons, not the grid fallback.
-    code = 97 | code = 110 -> result.append(value: ProfileEdge(from: Vector(x: 4.24, y: 7.94),
+    code = 97 | code = 110 -> result.append(ProfileEdge(from: Vector(x: 4.24, y: 7.94),
         to: Vector(x: 6.0, y: 7.94), heights: nib))
-    code = 110 -> result.append(value: ProfileEdge(from: Vector(x: 0.0, y: 7.94),
+    code = 110 -> result.append(ProfileEdge(from: Vector(x: 0.0, y: 7.94),
         to: Vector(x: 1.65, y: 7.94), heights: nib))
     return result
 }

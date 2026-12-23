@@ -91,7 +91,7 @@ function stretched {
         state here: 0
         left > 0 -> {
             let to: { left < line.count -> left;  line.count }
-            row.append(value: Stretch(from: 0, to: to, role: leftRole, depth: -1))
+            row.append(Stretch(from: 0, to: to, role: leftRole, depth: -1))
             here: to
             left: { left > line.count -> left - line.count - 1;  0 }
         }
@@ -108,7 +108,7 @@ function stretched {
             comment: gap.comment
             let to: { from + length < line.count -> from + length;  line.count }
             let depth: { parts.count > 5 -> numberAt(text: parts.read(at: 5), from: 0, to: 18);  -> -1 }
-            row.append(value: Stretch(from: from, to: to, role: parts.read(at: 3), depth: depth))
+            row.append(Stretch(from: from, to: to, role: parts.read(at: 3), depth: depth))
             here: to
             from + length > line.count -> {
                 left: from + length - line.count - 1
@@ -117,7 +117,7 @@ function stretched {
         }
         let gap: gapped(line: line, from: here, to: line.count, comment: comment, row: row)
         comment: gap.comment
-        result.append(value: gap.row)
+        result.append(gap.row)
     }
     return result
 }
@@ -142,21 +142,21 @@ function gapped {
             let end: find(part: "///", text: line, from: here)
             let stop: { end = .present(let at) & at < to -> at + 3;  to }
             end = .present(let at) & at < to -> inside: false
-            result.append(value: Stretch(from: here, to: stop, role: "comment", depth: -1))
+            result.append(Stretch(from: here, to: stop, role: "comment", depth: -1))
             here: stop
             continue
         }
         let begins: find(part: "//", text: line, from: here)
         let start: { begins = .present(let at) & at < to -> at;  to }
-        start > here -> result.append(value: Stretch(from: here, to: start, role: "", depth: -1))
+        start > here -> result.append(Stretch(from: here, to: start, role: "", depth: -1))
         here: start
         start = to -> break
         !startsAt(part: "///", text: line, at: start) -> {
-            result.append(value: Stretch(from: start, to: to, role: "comment", depth: -1))
+            result.append(Stretch(from: start, to: to, role: "comment", depth: -1))
             here: to
             continue
         }
-        result.append(value: Stretch(from: start, to: start + 3, role: "comment", depth: -1))
+        result.append(Stretch(from: start, to: start + 3, role: "comment", depth: -1))
         here: start + 3
         inside: true
     }

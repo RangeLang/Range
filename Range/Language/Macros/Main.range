@@ -3,7 +3,7 @@
 // A program has one; sources with none compile every function and run nothing.
 //
 //   @main {
-//       print(message: "ready")
+//       print("ready")
 //   }
 //
 // @main targets Block, as any macro may: a top-level block is a declaration

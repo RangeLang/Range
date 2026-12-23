@@ -110,10 +110,10 @@ construct Directory {
             let name: textFrom(string: sendInteger(to: sorted, message: selector(name: "objectAtIndex:"), value: index))
             name = "" | (!hidden & starts(text: name, with: ".")) | !named(text: name, part: filter) -> continue
             let entry: DirectoryEntry(name: name, folder: isFolder(path: path + "/" + name))
-            order = 0 & !entry.folder -> { files.append(value: entry); continue }
-            entries.append(value: entry)
+            order = 0 & !entry.folder -> { files.append(entry); continue }
+            entries.append(entry)
         }
-        for file in files { entries.append(value: file) }
+        for file in files { entries.append(file) }
     }
 
     // Chooses an entry for the inspector: what it is, its size, and the
@@ -137,7 +137,7 @@ construct Directory {
                 preview.count >= previewLines() -> break
                 let name: textFrom(string: sendInteger(to: sorted, message: selector(name: "objectAtIndex:"), value: i))
                 name = "" | (!hidden & starts(text: name, with: ".")) -> continue
-                preview.append(value: name)
+                preview.append(name)
             }
             return
         }

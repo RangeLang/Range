@@ -106,7 +106,7 @@ extension Plan {
         let count: Int
         let all: graph.functionsOf(declaration: declaration, spelled: graph.index.spelling(of: word))
         state some: Array<Int>()
-        for one in all { !graph.isBuiltinLine(line: one) & openLines(function_: one).count = count -> some.append(value: one) }
+        for one in all { !graph.isBuiltinLine(line: one) & openLines(function_: one).count = count -> some.append(one) }
         some.count = 0 -> return -1
         return graph.ofValues(functions: some, call: at)
     }
@@ -179,7 +179,7 @@ extension Plan {
             state with: { call -> held(holder: form, fact: .with);  -1 }
             with < 0 -> return
             state fails: Array<Int>()
-            fails.append(value: step(does: Does.unless, a: makes, thing: form))
+            fails.append(step(does: Does.unless, a: makes, thing: form))
             state place: 0
             with >= 0 {
                 let inner: { word(of: with) = .colon -> held(holder: with, fact: .value);  with }
@@ -191,7 +191,7 @@ extension Plan {
                     bound -> put(thing: first, place: into)
                     !bound -> {
                         tests(of: into, form: inner, makes: makes)
-                        fails.append(value: step(does: Does.unless, a: makes, thing: inner))
+                        fails.append(step(does: Does.unless, a: makes, thing: inner))
                     }
                 }
                 place: place + 1

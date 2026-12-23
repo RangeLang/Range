@@ -33,7 +33,7 @@ function serveSecurely {
     let listening: secureListener(started: started, port: port, certificate: certificate, key: key)
     listening = .failed(let problem) -> { complain(message: problem);  return 1 }
     listening = .done(let listener) -> {
-        print(message: "listening on https://127.0.0.1:\(listener.port)")
+        print("listening on https://127.0.0.1:\(listener.port)")
         return answerClients(listener: listener, limits: limits, answer: answer)
     }
 }

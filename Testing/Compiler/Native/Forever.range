@@ -35,19 +35,19 @@ function rowOver {
 
 @main {
     state xs: Array<Int>()
-    xs.append(value: 3)
-    xs.append(value: 8)
+    xs.append(3)
+    xs.append(8)
     firstEven(xs: xs) != 8 -> return 1
     state none: Array<Int>()
-    none.append(value: 5)
+    none.append(5)
     firstEven(xs: none) != -1 -> return 2
     state rows: Array<Array<Int>>()
-    rows.append(value: xs)
-    rows.append(value: none)
+    rows.append(xs)
+    rows.append(none)
     state big: Array<Int>()
-    big.append(value: 40)
-    big.append(value: 40)
-    rows.append(value: big)
+    big.append(40)
+    big.append(40)
+    rows.append(big)
     rowOver(rows: rows, limit: 50) != 2 -> return 3
     rowOver(rows: rows, limit: 500) != -1 -> return 4
     return 42

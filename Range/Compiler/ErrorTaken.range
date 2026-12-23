@@ -21,7 +21,7 @@ extension Errors {
     // What `run` takes.
     function taking {
         let run: Int
-        takenAt.count < graph.things.count { takenAt.append(value: -1) }
+        takenAt.count < graph.things.count { takenAt.append(-1) }
         let known: takenAt.read(at: run)
         known >= 0 -> return taken.read(at: known)
         let made: word(of: run) = .construct
@@ -34,14 +34,14 @@ extension Errors {
         state asks: Array<Int>()
         state binds: false
         for line in lines {
-            labels.append(value: graph.labelOf(line: line))
-            needed.append(value: !made | isRequired(line: line))
-            asks.append(value: asked(line: line))
+            labels.append(graph.labelOf(line: line))
+            needed.append(!made | isRequired(line: line))
+            asks.append(asked(line: line))
             word(of: line) = .binding -> binds: true
         }
         let all: Taken(quiet: quiet, lines: lines, labels: labels, needed: needed, asks: asks, binds: binds)
         takenAt.write(at: run, value: taken.count)
-        taken.append(value: all)
+        taken.append(all)
         return all
     }
 

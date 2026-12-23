@@ -6,11 +6,11 @@ function wire {
     state bytes: Array<Byte>()
     for at in 0..<text.count {
         text.byte(at: at) = "~" -> {
-            bytes.append(value: 13)
-            bytes.append(value: 10)
+            bytes.append(13)
+            bytes.append(10)
             continue
         }
-        bytes.append(value: text.byte(at: at))
+        bytes.append(text.byte(at: at))
     }
     return bytes
 }
@@ -46,10 +46,10 @@ function shown { let response: Response;  let withBody: true;  return written(re
 @main {
     let asked: slowly(text: "POST /a%20b?x=1&y=2 HTTP/1.1~Host: here~X-Note: \t two words ~content-length: 5~~hello")
     asked = .present(let request) -> {
-        print(message: "\(request.method) \(request.path) \(request.query) \(request.headers.count)")
-        request.header(named: "x-note") = .present(let note) -> print(message: "[\(note)]")
+        print("\(request.method) \(request.path) \(request.query) \(request.headers.count)")
+        request.header(named: "x-note") = .present(let note) -> print("[\(note)]")
         request.header(named: "missing") = .present -> return 1
-        request.text() = .present(let body) -> print(message: "\(body)")
+        request.text() = .present(let body) -> print("\(body)")
     }
     asked = .absent -> return 2
 
@@ -62,7 +62,7 @@ function shown { let response: Response;  let withBody: true;  return written(re
                  "GET / HTTP/1.1\nHost: a\n\n", "GET /\0 HTTP/1.1~Host: a~~", "GET / HTTP/1.1~~", "GET / HTTP/1.1~Host: a~Host: b~~",
                  "GET / HTTP/1.1~Host: a~ b: c~~", "GET / HTTP/1.1~Host: a~b : c~~", "GET / HTTP/1.1~Host: a~b~~", "GET / HTTP/1.1~Host: a~: c~~"] {
         status(text: text) != 400 -> {
-            print(message: "\(status(text: text)): \(text)")
+            print("\(status(text: text)): \(text)")
             return 6
         }
     }

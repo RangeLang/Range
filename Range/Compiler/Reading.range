@@ -94,7 +94,7 @@ construct Program {
     function add {
         let source: Source
         last: graph.paths.count
-        for one in readSource(graph: $graph, source: source) { problems.append(value: one) }
+        for one in readSource(graph: $graph, source: source) { problems.append(one) }
     }
 
     // Lands what macros give, once, and says whether they settled.
@@ -106,8 +106,8 @@ construct Program {
             // One of a number that does not fit its type leaves the rest of
             // the program to be asked.
             let whole: one.severity = .error & one.category != "law"
-            whole -> problems.append(value: one)
-            !whole & one.severity != .printed & one.severity != .notRun -> warnings.append(value: one)
+            whole -> problems.append(one)
+            !whole & one.severity != .printed & one.severity != .notRun -> warnings.append(one)
         }
         settled: macros.settled
         return settled
@@ -125,9 +125,9 @@ construct Program {
         whole & all.count = 0 -> {
             state errors: Errors(graph: $graph, opened: last, folders: folders)
             all: errors.ask()
-            for one in errors.atApplications() { all.append(value: one) }
+            for one in errors.atApplications() { all.append(one) }
         }
-        for one in warnings { all.append(value: one) }
+        for one in warnings { all.append(one) }
         return all.filter { one in one.source = last }
     }
 }

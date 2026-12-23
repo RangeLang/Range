@@ -6,7 +6,7 @@ macro fruit: Construct {
         extension #Construct.name {
             function weight { return mass() }
             function heavier { let than: Int;  return mass() > than }
-            function show { print(message: "mass \(mass())") }
+            function show { print("mass \(mass())") }
         }
     }
 }
@@ -16,7 +16,7 @@ macro fruit: Enum {
         extension #Enum.name {
             function weight { return mass() }
             function heavier { let than: Int;  return mass() > than }
-            function show { print(message: "mass \(mass())") }
+            function show { print("mass \(mass())") }
         }
     }
 }
@@ -80,10 +80,10 @@ function largest {
 
     // An Array<@fruit> holds them all, in order.
     state fruits: Array<@fruit>()
-    fruits.append(value: apple)
-    fruits.append(value: banana)
-    fruits.append(value: Cherry.single)
-    fruits.append(value: Apple(grams: 90, color: "green"))
+    fruits.append(apple)
+    fruits.append(banana)
+    fruits.append(Cherry.single)
+    fruits.append(Apple(grams: 90, color: "green"))
     state weights: 0
     for fruit in fruits { weights: weights + fruit.weight() }
     weights != 360 -> return 13
@@ -94,6 +94,6 @@ function largest {
     !(head = .present & head = apple & head = Apple) -> return 15
     // A function without a result is called on whichever type the value holds.
     big.show()
-    print(message: "fruits \(fruits.count)")
+    print("fruits \(fruits.count)")
     return 42
 }

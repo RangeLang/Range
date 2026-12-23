@@ -58,10 +58,10 @@ extension Graph {
         let thing: Int
         thing < 0 -> return -1
         followed.count < things.count {
-            followed.append(value: -3)
-            opened.append(value: -1)
-            leans.append(value: notLeaned)
-            stale.append(value: false)
+            followed.append(-3)
+            opened.append(-1)
+            leans.append(notLeaned)
+            stale.append(false)
         }
         let open: opened.read(at: thing)
         let known: followed.read(at: thing)
@@ -108,7 +108,7 @@ extension Graph {
         opened.write(at: thing, value: -1)
         changed: changed | changedAround | other
         leans.write(at: thing, value: leaned)
-        known = -3 -> leaning.append(value: thing)
+        known = -3 -> leaning.append(thing)
         before < leaned -> leaned: before
         waiting: waited | found = -2
         found < 0 -> return -1
@@ -161,7 +161,7 @@ extension Graph {
         state others: Array<Int>()
         for one in leaning {
             leans.read(at: one) < deep -> {
-                others.append(value: one)
+                others.append(one)
                 continue
             }
             let known: { stale.read(at: one) -> -3;  followed.read(at: one) = -2 -> -1;  followed.read(at: one) }
@@ -175,7 +175,7 @@ extension Graph {
     function reach {
         let thing: Int
         let written: Int
-        reaches.append(value: Reach(thing: thing, written: written))
+        reaches.append(Reach(thing: thing, written: written))
         return reaches.count - 1
     }
 
@@ -193,7 +193,7 @@ extension Graph {
         }
         // `Int`, with nothing to fill, is the same from everywhere.
         it.written >= 0 & word(of: it.written).isName() -> { held(holder: it.written, fact: .fills) < 0 -> return one }
-        reaches.append(value: Reach(thing: it.thing, written: -1, inner: one, outer: outer))
+        reaches.append(Reach(thing: it.thing, written: -1, inner: one, outer: outer))
         return reaches.count - 1
     }
 
@@ -444,8 +444,8 @@ extension Graph {
         word(of: value) = .openBrace -> return valuesOf(block: value)
         state parts: Array<Int>()
         let left: held(holder: value, fact: .left)
-        left >= 0 -> parts.append(value: left)
-        parts.append(value: held(holder: value, fact: .right))
+        left >= 0 -> parts.append(left)
+        parts.append(held(holder: value, fact: .right))
         return parts
     }
 
@@ -645,7 +645,7 @@ extension Graph {
         state line: held(holder: enum_, fact: .line)
         line >= 0 {
             let says: { word(of: line) = .case -> held(holder: line, fact: .value);  -1 }
-            says >= 0 -> { isLiteral(value: says) -> all.append(value: says) }
+            says >= 0 -> { isLiteral(value: says) -> all.append(says) }
             line: nexts.read(at: line)
         }
         return all
@@ -674,7 +674,7 @@ extension Graph {
             opened.read(at: call) < 0 -> follow(thing: call)
             call < sought.count -> sought_: sought.read(at: call)
         }
-        reaches.append(value: Reach(thing: function_, written: call, asked: asked, sought: sought_))
+        reaches.append(Reach(thing: function_, written: call, asked: asked, sought: sought_))
         return reaches.count - 1
     }
 
@@ -695,7 +695,7 @@ extension Graph {
         let call: Int
         let run: Int
         !isOpenCall(call: call, run: run) -> return
-        sought.count < things.count { sought.append(value: -1) }
+        sought.count < things.count { sought.append(-1) }
         // The 2.0 of `scale(by: 2.0) * vector` says nothing of the vector.
         let up: things.read(at: call)
         let side: up.fact = .left | up.fact = .right

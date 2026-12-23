@@ -32,7 +32,7 @@ construct Box<Element> {
         box.put(value: first)
         return box
     }
-    function put { let value: Element;  held.append(value: value);  return held.count }
+    function put { let value: Element;  held.append(value);  return held.count }
 }
 
 construct Grid<width: Int> {

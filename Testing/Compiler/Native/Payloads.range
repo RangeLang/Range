@@ -14,7 +14,7 @@ construct Lexer {
     function push {
         let token: Token
         last: token
-        seen.append(value: token)
+        seen.append(token)
     }
 }
 

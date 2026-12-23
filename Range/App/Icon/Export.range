@@ -1,7 +1,7 @@
 // Lay out the artwork once. Only the pixel scale changes across macOS icon sizes.
 @main {
     let arguments: Array<String>
-    arguments.count != 2 -> { print(message: "usage: icon <folder>"); return 64 }
+    arguments.count != 2 -> { print("usage: icon <folder>"); return 64 }
     state renderer: renderer2D()
     let size: Size(width: 1024.0, height: 1024.0)
     let placed: layout(root: Icon(), size: size, looks: Array<Look>(), within: nothingProvided())
@@ -11,7 +11,7 @@
             let path: "\(arguments.read(at: 1))/icon_\(side)x\(side)\(suffix).png"
             let scale: Float<bits: 32>(side * density) / 1024.0
             !savePicture(renderer: $renderer, placed: placed, size: size, path: path, scale: scale, transparent: true) -> {
-                print(message: "The icon could not be written at \(path)")
+                print("The icon could not be written at \(path)")
                 return 1
             }
         }

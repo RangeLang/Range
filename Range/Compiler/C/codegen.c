@@ -5197,7 +5197,7 @@ static void nativeFlushText(Native *native, int fd, const char *text, size_t *le
  * bytes. What is known before run, the literal parts and the values known
  * with them, is written as the evaluator writes it, each run of it at once.
  * Every value is worked out before the first byte is written: in
- * `print(message: "a \(said(n: 1))")`, what said prints comes before the a. */
+ * `print("a \(said(n: 1))")`, what said prints comes before the a. */
 static void nativeWriteMessage(Native *native, int fd, const char *prefix, RangeNode *message)
 {
     int literal = message->kind == RangeNodeString;

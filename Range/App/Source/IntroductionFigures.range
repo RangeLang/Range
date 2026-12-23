@@ -111,7 +111,7 @@ extension Progress {
             let inverse: 1.0 / (Float<bits: 32>(span) * 0.24 * bloom)
             let ramp: Ramp(end: Colors.white().with(alpha: 0.0), x: inverse,
                 u: -Float<bits: 32>(head) * inverse, radial: 1.0, blend: 2.0)
-            result.append(value: Placed(id: 0, frame: frame, color: Colors.white(), ramp: ramp,
+            result.append(Placed(id: 0, frame: frame, color: Colors.white(), ramp: ramp,
                 corners: rounded(radius: frame.size.height * 0.5), z: 0.0, clip: clip, lens: Looking?.absent, owner: sideLens()))
         }
     }
@@ -179,7 +179,7 @@ construct FigureSweep {
             let a: points.read(at: i)
             let b: points.read(at: (i + 1) % count)
             let path: Path(size: size, points: [a, b], stroke: rhythmStroke(), color: accent)
-            still -> { parts.append(value: path); continue }
+            still -> { parts.append(path); continue }
             // Unroll the perimeter onto this edge, continuing the light
             // through the vertex instead of across the polygon's interior.
             let offset: head - Float<bits: 32>(i)
@@ -192,7 +192,7 @@ construct FigureSweep {
                 Length((b - a).vector.length() * smaller(a: Float<bits: 32>(1.0), b: lap * 0.18 * bloom))
             }
             let radius: reach / smaller(a: size.width, b: size.height)
-            parts.append(value: path.fill(with: Gradient(from: Colors.white(), to: accent,
+            parts.append(path.fill(with: Gradient(from: Colors.white(), to: accent,
                 axis: .radial, center: origin, radius: radius)))
         }
     }
@@ -226,7 +226,7 @@ extension Progress {
             state parts: Array<@view>()
             state points: Array<Position>()
             for i in 0..<labels.count {
-                points.append(value: corners.read(at: i).scaled(by: scale))
+                points.append(corners.read(at: i).scaled(by: scale))
                 let anchor: anchors.read(at: i)
                 let at: anchor.scaled(by: scale)
                 let name: labels.read(at: i)
@@ -235,7 +235,7 @@ extension Progress {
                 let inset: { anchor.x > 160.0 -> span; anchor.x = 160.0 -> span * 0.5; Length(0.0) }
                 let lit: { reducedMotion -> Float<bits: 32>(0.0); sweep.light(corner: i) }
                 let tint: between(from: light.ink.with(alpha: 0.52), to: accent, at: lit)
-                parts.append(value: Stack(x: at.x - inset, y: at.y - size) {
+                parts.append(Stack(x: at.x - inset, y: at.y - size) {
                     words(value: name, style: style, color: tint, size: size, face: .geistMono)
                 })
             }
@@ -274,7 +274,7 @@ extension Progress {
             state points: Array<Position>()
             for i in 0..<3 {
                 let angle: Float<bits: 32>(i) * 2.094395 - turn * 1.047198
-                points.append(value: center + Position(x: scale * Length(127.017 * sine(of: angle)),
+                points.append(center + Position(x: scale * Length(127.017 * sine(of: angle)),
                     y: -scale * Length(cosine(of: angle) * cosine(of: pitch) * 127.017)))
             }
             let style: Style(fonts: fonts, shades: light)
@@ -305,7 +305,7 @@ extension Progress {
                         sweep.reflection(points: points, corner: corner, scale: scale, height: distance * (1.0 - mid)) }
                     let alpha: edges * (0.08 + 0.92 * base)
                     let ink: between(from: accent, to: Colors.white(), at: shine)
-                    parts.append(value: Path(size: clip.size, points: [tip + delta.scaled(by: from),
+                    parts.append(Path(size: clip.size, points: [tip + delta.scaled(by: from),
                         tip + delta.scaled(by: to)], stroke: stroke, color: ink.with(alpha: alpha)))
                     let gap: { i < gaps.count -> gaps.read(at: i); 6 }
                     start: start + Length(5 + gap)
@@ -314,8 +314,8 @@ extension Progress {
             sweep.draw(points: points, size: clip.size,
                 accent: accent, still: reducedMotion, macroScale: scale, parts: $parts)
             macroOpacity > 0.0 -> {
-                points.append(value: tip)
-                parts.append(value: Stack(x: tip.x - stroke * 0.5, y: tip.y - stroke * 0.5,
+                points.append(tip)
+                parts.append(Stack(x: tip.x - stroke * 0.5, y: tip.y - stroke * 0.5,
                     width: .fixed(points: stroke), height: .fixed(points: stroke),
                     boundary: Capsule(), color: accent.with(alpha: macroOpacity)))
             }
@@ -329,7 +329,7 @@ extension Progress {
                 let size: scale * 10.0
                 let span: fonts.geistMono.line(value: name, size: size).width
                 let tint: { i = 3 -> accent.with(alpha: macroOpacity); caption }
-                parts.append(value: Stack(x: at.x - span * 0.5, y: at.y - size) {
+                parts.append(Stack(x: at.x - span * 0.5, y: at.y - size) {
                     words(value: name, style: style, color: tint, size: size, face: .geistMono)
                 })
             }
@@ -375,7 +375,7 @@ extension Viewport {
                 let y: top - window.position.y
                 let enter: skyEase(value: Float<bits: 32>(y / (clip.size.height * 0.09)))
                 let leave: skyEase(value: Float<bits: 32>((window.size.height - y) / (clip.size.height * 0.5)))
-                result.append(value: translated(item: line, by: by, clip: visible, opacity: enter * leave))
+                result.append(translated(item: line, by: by, clip: visible, opacity: enter * leave))
             }
         }
     }
@@ -476,8 +476,8 @@ construct MapDrawing {
             let y: radial * cp - dz * sp
             let depth: (radial * sp + dz * cp) / 600.0
             let perspective: 1.0 / (1.0 - depth * magnification * 0.18)
-            points.append(value: origin + Position(x: scale * Length(x * perspective), y: scale * Length(y * perspective)))
-            depths.append(value: depth)
+            points.append(origin + Position(x: scale * Length(x * perspective), y: scale * Length(y * perspective)))
+            depths.append(depth)
         }
         // References run between the modules themselves. Range is the
         // title in the middle, not a junction.
@@ -509,7 +509,7 @@ construct MapDrawing {
             let overlap: bounds.overlap(with: visible)
             overlap.size.width <= 0.0 | overlap.size.height <= 0.0 -> continue
             let light: (0.3 + strength * 0.6) * reveal
-            result.append(value: Placed(id: 0, shader: "fiberPixel", frame: bounds,
+            result.append(Placed(id: 0, shader: "fiberPixel", frame: bounds,
                 color: Colors.hex(value: 0x83BFFF).with(alpha: light),
                 ramp: Ramp(end: Color(red: exit.x, green: exit.y, blue: 0.0, alpha: 0.0),
                     u: axis.x, v: axis.y, radial: handle.x, blend: handle.y,
@@ -543,20 +543,20 @@ construct MapDrawing {
                 }
                 !occupied -> break
             }
-            labels.append(value: Frame(position: start - Position(x: 8.0, y: 2.0),
+            labels.append(Frame(position: start - Position(x: 8.0, y: 2.0),
                 size: Size(width: bounds.width + 16.0, height: bounds.height + 4.0)))
-            result.append(value: Placed(id: 0, frame: Frame(position: start - Position(x: 4.0, y: 1.0),
+            result.append(Placed(id: 0, frame: Frame(position: start - Position(x: 4.0, y: 1.0),
                 size: Size(width: bounds.width + 8.0, height: bounds.height + 2.0)),
                 color: Colors.hex(value: 0x080B16).with(alpha: 0.9 * opacity), corners: rounded(radius: 4.0), z: 0.0,
                 clip: visible, lens: Looking?.absent))
-            result.append(value: Placed(id: faceId(face: .strongGeistMono), frame: Frame(position: start, size: bounds),
+            result.append(Placed(id: faceId(face: .strongGeistMono), frame: Frame(position: start, size: bounds),
                 color: Colors.white().with(alpha: opacity), corners: rounded(radius: 0.0), z: 0.0, clip: visible,
                 words: node.name, letters: size, lens: Looking?.absent))
         }
         let size: smaller(a: Length(12.0), b: stage.size.width / 32.0)
         let bounds: style.fonts.geistMono.line(value: caption, size: size)
         let start: stage.position + Position(x: (stage.size.width - bounds.width) * 0.5, y: h * 0.92)
-        result.append(value: Placed(id: faceId(face: .geistMono), frame: Frame(position: start, size: bounds),
+        result.append(Placed(id: faceId(face: .geistMono), frame: Frame(position: start, size: bounds),
             color: Colors.white().with(alpha: easedProgress(of: (reveal - 0.92) / 0.08)), corners: rounded(radius: 0.0), z: 0.0,
             clip: visible, words: caption, letters: size, lens: Looking?.absent))
     }
@@ -579,7 +579,7 @@ function mapDrawing {
             let level: numberAt(text: fields.read(at: 1), from: 0, to: 18)
             fields.count = 3 -> {
                 parent >= 0 & parent < nodes.count & level >= 0 & level < nodes.count ->
-                    links.append(value: MapLink(a: parent, b: level, count: numberAt(text: fields.read(at: 2), from: 0, to: 18)))
+                    links.append(MapLink(a: parent, b: level, count: numberAt(text: fields.read(at: 2), from: 0, to: 18)))
                 continue
             }
             fields.count < 5 | parent < 0 | (level != 0 & parent >= nodes.count) -> return MapDrawing()
@@ -587,9 +587,9 @@ function mapDrawing {
                 nodes.read(at: parent).color }
             level = 1 -> module: module + 1
             fields.count = 6 & fields.read(at: 5) = "View" -> viewIndex: nodes.count
-            childCounts.append(value: 0)
+            childCounts.append(0)
             level > 0 -> childCounts.write(at: parent, value: childCounts.read(at: parent) + 1)
-            nodes.append(value: MapNode(parent: parent, level: level, color: color,
+            nodes.append(MapNode(parent: parent, level: level, color: color,
                 x: Float<bits: 32>(numberAt(text: fields.read(at: 2), from: 0, to: 18) - 500),
                 y: Float<bits: 32>(numberAt(text: fields.read(at: 3), from: 0, to: 18) - 500),
                 z: Float<bits: 32>(numberAt(text: fields.read(at: 4), from: 0, to: 18) - 500),
@@ -634,10 +634,10 @@ extension Introduction {
                 let angle: Float<bits: 32>(i) * 6.2831853 / 96.0
                 let x: Length(orbit) * 168.0 + rx * Length(cosine(of: angle))
                 let y: ry * Length(sine(of: angle))
-                points.append(value: Position(x: (197.0 + x * 0.96126 + y * 0.27564) * scale,
+                points.append(Position(x: (197.0 + x * 0.96126 + y * 0.27564) * scale,
                     y: (170.0 - x * 0.27564 + y * 0.96126) * scale))
             }
-            layers.append(value: Path(size: size, points: points, stroke: scale, color: ink.blue))
+            layers.append(Path(size: size, points: points, stroke: scale, color: ink.blue))
         }
         let names: ["Universe", "Star", "Planet", "Moon", "mass", "radius", "LuminousMaterial", "color", "brightness"]
         let xs: [230, 197, 359, 410, 73, 170, 322, 254, 386]
@@ -649,18 +649,18 @@ extension Introduction {
             let x: Length(xs.read(at: i)) * scale
             let y: Length(ys.read(at: i)) * scale
             let parent: parents.read(at: i)
-            parent != i -> layers.append(value: Path(size: size, points: [Position(x: x, y: y),
+            parent != i -> layers.append(Path(size: size, points: [Position(x: x, y: y),
                 Position(x: Length(xs.read(at: parent)) * scale, y: Length(ys.read(at: parent)) * scale)],
                 stroke: scale, color: ink.blue.with(alpha: 0.45)))
             let radius: Length(radii.read(at: i)) * scale
             let point: Stack(axis: .z, x: x - radius, y: y - radius, width: .fixed(points: radius * 2.0),
                 height: .fixed(points: radius * 2.0), boundary: Capsule(), color: ink.blue)
-            i = 1 | i = 6 -> layers.append(value: point.fill(with: RadialLight(color: Colors.hex(value: 0xFFAC62))))
-            i != 1 & i != 6 -> layers.append(value: point)
+            i = 1 | i = 6 -> layers.append(point.fill(with: RadialLight(color: Colors.hex(value: 0xFFAC62))))
+            i != 1 & i != 6 -> layers.append(point)
             let label: names.read(at: i)
             let letterSize: 14.0 * scale
             let length: style.fonts.geistMono.line(value: label, size: letterSize).width
-            layers.append(value: Stack(x: x - length * 0.5, y: (Length(labels.read(at: i)) - 8.0) * scale) {
+            layers.append(Stack(x: x - length * 0.5, y: (Length(labels.read(at: i)) - 8.0) * scale) {
                 words(value: label, style: style, color: ink.ink, size: letterSize, face: .geistMono)
             })
         }

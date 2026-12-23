@@ -43,7 +43,7 @@ extension Errors {
         let made: word = .openParen | word = .openBrace
         word != .name & word != .question & !made -> return -1
         written >= graph.things.count -> return -1
-        keys.count < graph.things.count { keys.append(value: -2) }
+        keys.count < graph.things.count { keys.append(-2) }
         let known: keys.read(at: written)
         known != -2 -> return known
         let key: {
@@ -98,7 +98,7 @@ extension Errors {
         for one in forms {
             named(thing: one) = named(thing: form) & means(one: held(holder: one, fact: .fills), other: first) -> return graph.things.count * 2 + one
         }
-        forms.append(value: form)
+        forms.append(form)
         return graph.things.count * 2 + form
     }
 
@@ -155,7 +155,7 @@ extension Errors {
         let one: Int
         let other: Int
         let fits: Bool
-        pairings.count = 0 -> { for each in 0..<1024 { pairings.append(value: Pairing(does: -2, one: -2, other: -2, fits: false)) } }
+        pairings.count = 0 -> { for each in 0..<1024 { pairings.append(Pairing(does: -2, one: -2, other: -2, fits: false)) } }
         pairings.write(at: placeOf(does: does, one: one, other: other), value: Pairing(does: does, one: one, other: other, fits: fits))
     }
 

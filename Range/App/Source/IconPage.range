@@ -139,13 +139,13 @@ function iconSources {
     let style: Style
     let width: Length
     state cards: Array<@view>()
-    cards.append(value: gapOf(height: 4.0))
+    cards.append(gapOf(height: 4.0))
     for index in 0..<sources.parts.count {
         let part: sources.parts.read(at: index)
-        cards.append(value: iconPart(part: part, index: index, span: sources.spans.read(at: index),
+        cards.append(iconPart(part: part, index: index, span: sources.spans.read(at: index),
             file: sources.files.read(at: part.file), style: style, width: width))
     }
-    cards.append(value: gapOf(height: 4.0))
+    cards.append(gapOf(height: 4.0))
     return Stack(gap: 20.0, width: .fixed(points: width), cards)
 }
 
@@ -184,10 +184,10 @@ construct IconRows {
                     index: span.from + row, skipped: span.indent, shown: shown)
                 line: layout(root: root, size: Size(width: width, height: codeHeight()), looks: Array<Look>(), within: within)
             }
-            next.append(value: line)
+            next.append(line)
             let at: origin + Position(x: 0.0, y: Length(row) * codeHeight())
             for item in line {
-                item.visible -> result.append(value: translated(item: item, by: at, clip: clip))
+                item.visible -> result.append(translated(item: item, by: at, clip: clip))
             }
         }
         first: sight.lower
@@ -212,10 +212,10 @@ construct IconSources {
         let root: iconSourceRoot()
         root = "" -> return
         for path in iconSourcePaths() {
-            files.append(value: openFile(folder: root, path: path, highlighter: highlighter))
+            files.append(openFile(folder: root, path: path, highlighter: highlighter))
         }
         for part in parts {
-            spans.append(value: spanOf(lines: files.read(at: part.file).lines, marker: part.marker))
+            spans.append(spanOf(lines: files.read(at: part.file).lines, marker: part.marker))
         }
     }
 
@@ -262,8 +262,8 @@ extension Progress {
             control
         }
         state columns: Array<@view>()
-        columns.append(value: preview)
-        pane > 0.0 -> columns.append(value: Stack(padding: 20.0, width: Sizing.fixed(points: pane + 56.0), height: .fill(weight: 1.0), [
+        columns.append(preview)
+        pane > 0.0 -> columns.append(Stack(padding: 20.0, width: Sizing.fixed(points: pane + 56.0), height: .fill(weight: 1.0), [
             Scroll<axis: .y>(id: sideLens()) { iconSources(sources: icons, style: style, width: pane) }]))
         return Stack(axis: .x, width: .fill(weight: 1.0), height: .fill(weight: 1.0), color: light.card, columns)
     }

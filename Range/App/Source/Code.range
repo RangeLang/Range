@@ -95,12 +95,12 @@ construct Code {
                     let word: Text(value: value, color: ink.color, onDark: alternate, size: size,
                         id: faceId(face: face), frameSize: bounds)
                     span.depth = 0 & span.role = "function" -> {
-                        parts.append(value: FunctionName(content: Stack([word])))
+                        parts.append(FunctionName(content: Stack([word])))
                         continue
                     }
-                    parts.append(value: word)
+                    parts.append(word)
                 }
-                rows.append(value: Stack(axis: .x, height: .fixed(points: high), parts))
+                rows.append(Stack(axis: .x, height: .fixed(points: high), parts))
             }
         }
         return rows

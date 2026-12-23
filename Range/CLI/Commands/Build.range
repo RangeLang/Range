@@ -25,7 +25,7 @@ function compile {
     let request: Compilation
     let language: compilerLanguage()
     state inputs: toolchainFolders(language: language)
-    inputs.append(value: source)
+    inputs.append(source)
     state whole: request
     whole.folders: platformFolder(language: language)
     return compileSources(request: whole, inputs: inputs, first: 0)

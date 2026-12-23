@@ -28,7 +28,7 @@ construct SegmentedPicker {
         for i in 0..<options.count {
             let value: options.read(at: i)
             let chosen: value = selection
-            parts.append(value: Stack(axis: .z, id: firstID + i, alignment: .center) {
+            parts.append(Stack(axis: .z, id: firstID + i, alignment: .center) {
                 label(value, chosen)
             }.frame(width: segmentWidth, height: segmentHeight)
                 .shape(as: ContinuousRectangle(radius: 7.0))

@@ -206,7 +206,7 @@ with open(built, "w") as program:
 }
 @gives construct A { let n: 1 }
 @gives construct B { let n: 1 }
-@main { print(message: "\\(A().who())") }
+@main { print("\\(A().who())") }
 """)
 for mode in "--now", "--means", "--check-only":
     status, text = run([compiler, mode] + language + [built])
@@ -348,7 +348,7 @@ function empty<T> { return T?.absent }
     let b: empty()
     let c: missing.other
     let d: far(n: 1)
-    let e: print(message: "a")
+    let e: print("a")
     return 0
 }
 """)
@@ -407,7 +407,7 @@ with open(dotted, "w") as program:
     program.write("""@main {
     let word: "a"
     let size: word.
-    print(message: word)
+    print(word)
     return 1
 }
 """)
@@ -422,7 +422,7 @@ STEPPER = "construct Stepper { binding quantity: Int;  function bump { quantity:
 SHARED = STEPPER + """function read { binding x: Int;  return x }
 function pass { binding x: Int;  return read(x: $x) }
 construct Pair { let one: Stepper;  let n: Int;  function next { return one.bump() };  function plain { return n } }
-function say { let n: Int;  n > 3 -> return again(n: n - 1);  print(message: "x");  return n }
+function say { let n: Int;  n > 3 -> return again(n: n - 1);  print("x");  return n }
 function again { let n: Int;  return say(n: n) }
 """
 FOLLOWED = [

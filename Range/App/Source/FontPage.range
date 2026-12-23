@@ -98,7 +98,7 @@ construct FontPreview {
         for index in 0..<controls.count {
             let control: controls.read(at: index)
             let value: values.read(at: index)
-            rows.append(value: Stack(width: .fixed(points: cell), gap: 4.0) {
+            rows.append(Stack(width: .fixed(points: cell), gap: 4.0) {
                 row {
                     words(value: control.title, style: style, color: light.ink, size: 14.0)
                     room()

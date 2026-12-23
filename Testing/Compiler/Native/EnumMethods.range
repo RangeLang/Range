@@ -113,6 +113,6 @@ construct Walker {
     !maybe.isPresent() | none.isPresent() -> return 10
     let lit: Light.on(Light.Color.green)
     lit.color() != .green | lit.color().swapped() != .red | Light.off.color() != .red -> return 11
-    print(message: "\(d.opposite()) \(t.sum())")
+    print("\(d.opposite()) \(t.sum())")
     return 42
 }

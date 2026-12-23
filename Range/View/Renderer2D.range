@@ -260,7 +260,7 @@ function quads {
     let placed: Array<Placed>
     state result: Array<Quad>()
     for each in byDepth(placed: placed) {
-        each.visible & each.words = "" -> result.append(value: each.quad(span: CutSpan()))
+        each.visible & each.words = "" -> result.append(each.quad(span: CutSpan()))
     }
     return result
 }
@@ -345,7 +345,7 @@ construct Drawing {
                 return
             }
         }
-        runs.append(value: run)
+        runs.append(run)
     }
 }
 
@@ -390,7 +390,7 @@ construct Renderer2D {
         shader = "" -> return Address(value: 0)
         for entry in fragments { entry.shader = shader -> return entry.handle }
         let handle: drawingPipeline(device: device, library: library, vertex: "quadVertex", fragment: shader)
-        fragments.append(value: FragmentPipeline(shader: shader, handle: handle))
+        fragments.append(FragmentPipeline(shader: shader, handle: handle))
         return handle
     }
 
@@ -405,7 +405,7 @@ construct Renderer2D {
         for each in byDepth(placed: placed) {
             !each.visible -> continue
             let start: result.cuts.count
-            for edge in each.cuts { result.cuts.append(value: edge) }
+            for edge in each.cuts { result.cuts.append(edge) }
             let span: CutSpan(first: Int<bits: 32>(cutBase + start), end: Int<bits: 32>(cutBase + result.cuts.count))
             !each.glyphs.isEmpty() -> {
                 // One run for the entire path, even when every glyph has a
@@ -422,7 +422,7 @@ construct Renderer2D {
                     let down: middle.y + Float<bits: 32>((typeface.ascent - typeface.descent) * glyph.size) * 0.5
                     let center: each.frame.position + glyph.center +
                         Position(x: Length(along * glyph.axis.x - down * glyph.axis.y), y: Length(along * glyph.axis.y + down * glyph.axis.x))
-                    result.quads.append(value: Quad(position: center - Position(x: Length(ink.x * 0.5), y: Length(ink.y * 0.5)),
+                    result.quads.append(Quad(position: center - Position(x: Length(ink.x * 0.5), y: Length(ink.y * 0.5)),
                         size: Size(width: Length(ink.x), height: Length(ink.y)), contour: Float<bits: 32>(5 + glyph.letter),
                         angle: Angle(radians: atan2f(y: glyph.axis.y, x: glyph.axis.x)), color: glyph.color, clip: each.clip, span: span))
                 }
@@ -431,7 +431,7 @@ construct Renderer2D {
             }
             each.words = "" -> {
                 let first: result.quads.count
-                result.quads.append(value: each.quad(span: span))
+                result.quads.append(each.quad(span: span))
                 result.add(run: DrawingRun(sheet: -1, first: first, count: 1, pipeline: pipelineFor(shader: each.shader), samples: each.samples))
                 continue
             }
@@ -444,7 +444,7 @@ construct Renderer2D {
                 !glyph.edges.isEmpty() -> {
                     let origin: Position(x: at + Length(glyph.low.x * size), y: Length(stand + glyph.low.y * size))
                     let ink: (glyph.high - glyph.low).scaled(by: size)
-                    result.quads.append(value: Quad(position: origin, size: Size(width: Length(ink.x), height: Length(ink.y)),
+                    result.quads.append(Quad(position: origin, size: Size(width: Length(ink.x), height: Length(ink.y)),
                         contour: Float<bits: 32>(5 + letter), color: each.color,
                         ramp: each.ramp.starting(at: origin, relativeTo: each.frame.position), clip: each.clip, span: span))
                 }

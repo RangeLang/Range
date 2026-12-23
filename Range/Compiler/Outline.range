@@ -1085,7 +1085,7 @@ construct Outliner {
     function build {
         let end: graph.occurrences.count - 1
         let whole: thing(token: end)
-        graph.wholes.append(value: whole)
+        graph.wholes.append(whole)
         lines(holder: whole, close: end, of: Within.declarations)
         return Unread(at: unread.at, place: unread.place, message: unread.message, past: past)
     }
@@ -1124,7 +1124,7 @@ extension Graph {
     function listOutline {
         let stopped: Int
         listHeld(holder: wholes.read(at: wholes.count - 1), indent: "")
-        stopped >= 0 -> print(message: "\(place(at: stopped)) unread \(spelling(at: stopped))")
+        stopped >= 0 -> print("\(place(at: stopped)) unread \(spelling(at: stopped))")
     }
 
     function listHeld {
@@ -1132,7 +1132,7 @@ extension Graph {
         let indent: String
         state at: firsts.read(at: holder)
         at >= 0 {
-            print(message: "\(place(of: at)) \(indent)\(facts.read(at: at)) \(text(of: at))")
+            print("\(place(of: at)) \(indent)\(facts.read(at: at)) \(text(of: at))")
             listHeld(holder: at, indent: "\(indent)  ")
             at: nexts.read(at: at)
         }

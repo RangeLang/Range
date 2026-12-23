@@ -37,8 +37,8 @@ construct OrbitPoint {
         let block: Int
         real.count < block + 6 -> {
             for _ in real.count..<block + 6 {
-                real.append(value: 0)
-                imaginary.append(value: 0)
+                real.append(0)
+                imaginary.append(0)
             }
         }
         let at: block + 2
@@ -72,8 +72,8 @@ construct OrbitPoint {
                 x: x + a * real.read(at: i - j) - b * imaginary.read(at: i - j)
                 y: y + 2 * a * imaginary.read(at: i - j)
             }
-            next.real.append(value: x)
-            next.imaginary.append(value: y)
+            next.real.append(x)
+            next.imaginary.append(y)
         }
         next.normalize()
         return next
@@ -102,7 +102,7 @@ construct OrbitPoint {
         state skip: 0
         for _ in 0..<limit {
             let p: z.approximate()
-            path.append(value: p)
+            path.append(p)
             p.x * p.x + p.y * p.y > 4.0 -> break
             slope.z >= 2.0 & skip < limit - 1 -> {
                 slope: perturb(z: p, d: slope, offset: Vector(x: 1.0, y: 0.0))

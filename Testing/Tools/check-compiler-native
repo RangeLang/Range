@@ -97,11 +97,11 @@ run copy-on-write 42 "" Testing/Compiler/Native/CopyOnWrite.range
 # Range writes over read, write and resize.
 run array-editing 42 "" Testing/Compiler/Native/ArrayEditing.range
 run remove-outside 134 "no element at 1: count is 1" \
-    "$(case_file remove-outside '@main { state xs: Array<Int>(); xs.append(value: 1); xs.remove(at: 1); return 0 }')"
+    "$(case_file remove-outside '@main { state xs: Array<Int>(); xs.append(1); xs.remove(at: 1); return 0 }')"
 run drop-outside 134 "no element at 1: count is 1" \
-    "$(case_file drop-outside '@main { state xs: Array<Int>(); xs.append(value: 1); xs.drop(at: 1); return 0 }')"
+    "$(case_file drop-outside '@main { state xs: Array<Int>(); xs.append(1); xs.drop(at: 1); return 0 }')"
 run slice-outside 134 "no element at 1: count is 1" \
-    "$(case_file slice-outside '@main { state xs: Array<Int>(); xs.append(value: 1); let s: xs.slice(at: 0..<2); return s.count }')"
+    "$(case_file slice-outside '@main { state xs: Array<Int>(); xs.append(1); let s: xs.slice(at: 0..<2); return s.count }')"
 run slice-backwards 134 "slice(at:) begins at 1, past its end 0" \
     "$(case_file slice-backwards '@main { let xs: [1, 2];  return xs.slice(at: 1..<0).count }')"
 # read and write stop past the last element, not past the last slot, at the
@@ -120,12 +120,12 @@ run read-text 134 "no element at 1: count is 1" \
 run read-values 134 "no element at 1: count is 1" "$(case_file read-values 'macro fruit: Construct {}
 @fruit construct Apple { let mass: 1 }
 @fruit construct Banana { let mass: 2 }
-@main { state list: Array<@fruit>();  list.append(value: Apple());  list.append(value: Banana())
+@main { state list: Array<@fruit>();  list.append(Apple());  list.append(Banana())
     list.remove(at: 0);  list.read(at: 1) = Apple -> return 1
     return 0 }')"
 run self-calls 42 "" Testing/Compiler/Native/SelfCalls.range
 run built-place 42 "" Testing/Compiler/Native/BuiltPlace.range
-run written-whole 134 "WrittenWhole.range:22:38: no element at 9: count is 1" Testing/Compiler/Native/WrittenWhole.range
+run written-whole 134 "WrittenWhole.range:22:29: no element at 9: count is 1" Testing/Compiler/Native/WrittenWhole.range
 [[ "$(cat "$work_root/stdout")" == $'said 1\nsaid 2\n1 2\ntext 3\nsaid 4\nside\na <3> 4 right 3.0\nab1 4 ab1! 5\nn1 3 n1!\ntext 5\n<5>\nsaid 6\nsaid 7\nsaid 8\nin 6 15\nsaid 9' ]] \
     || fail "a message whose parts print gave: $(cat "$work_root/stdout")"
 run let-call-place 134 ".range:3:28: no element at 9: count is 1" "$(case_file let-call-place 'extension Array {
@@ -485,7 +485,7 @@ run partitioned 42 "" Testing/Compiler/Native/Partitioned.range
     for i in {1..69}; do echo "    let part$i: Part$i()"; done
     echo '    let last: Part70()'
     echo '}'
-    echo '@main { state pages: Array<@page>(); pages.append(value: Article()); return pages.read(at: 0).answer() }'
+    echo '@main { state pages: Array<@page>(); pages.append(Article()); return pages.read(at: 0).answer() }'
 } > "$work_root/wide-page.range"
 run wide-page 42 "" "$work_root/wide-page.range"
 # One function over 2 MB of code. A trap's branch and a text's address reach
@@ -501,7 +501,7 @@ long_function() {
     [[ "${3:-}" != guarded ]] || echo '    first = 0 -> {'
     for i in $(seq 3000); do echo "    total: (total * 3 + a.read(at: $((i % 3))) + $((i % 7))) % 1000003"; done
     [[ "${3:-}" != guarded ]] || echo '    }'
-    echo '    print(message: "late text \(total)")'
+    echo '    print("late text \(total)")'
     echo '    total: total + a.read(at: last)'
     echo '    return total % 200'
     echo '}'
@@ -591,13 +591,13 @@ printf '%s\n' "local: hi" "hello, world" "ababab ab! ababab?" | cmp -s - "$work_
 # array and a recursive enum; a let holding one is built once and read in place.
 run known-blocks 0 "" "$(case_file known-blocks 'enum Tree { case leaf: Int, node: { let _: Tree;  let _: Tree } }
 function sum { let t: Tree;  t = .leaf(let v) -> return v;  t = .node(let a, let b) -> return sum(t: a) + sum(t: b) }
-function words { state ws: Array<String>();  ws.append(value: "one");  ws.append(value: "two");  return ws }
+function words { state ws: Array<String>();  ws.append("one");  ws.append("two");  return ws }
 @main {
     let ws: words()
     state copy: ws
     copy.write(at: 0, value: "three")
     let tree: Tree.node(Tree.leaf(ws.count), Tree.node(Tree.leaf(3), Tree.leaf(4)))
-    print(message: "\(ws.read(at: 0)) \(copy.read(at: 0)) \(words().count) \(sum(t: tree))")
+    print("\(ws.read(at: 0)) \(copy.read(at: 0)) \(words().count) \(sum(t: tree))")
     return 0
 }')"
 [[ "$(cat "$work_root/stdout")" == "one three 2 9" ]] || fail "known blocks printed: $(cat "$work_root/stdout")"
@@ -608,12 +608,12 @@ function words { state ws: Array<String>();  ws.append(value: "one");  ws.append
 run type-names 0 "" "$(case_file type-names '@main {
     let all: Direction.names
     let second: all.read(at: 1)
-    second = .south -> print(message: "second is south")
-    for d in Direction.names { print(message: "\(d)") }
+    second = .south -> print("second is south")
+    for d in Direction.names { print("\(d)") }
     state more: Compass.names
-    more.append(value: Compass.west)
+    more.append(Compass.west)
     let picked: Pick.names
-    print(message: "\(all.count) \(counted(xs: Direction.names)) \(more.count) \(Compass.names.count) \(Bool.names.read(at: 0)) \(picked = .names)")
+    print("\(all.count) \(counted(xs: Direction.names)) \(more.count) \(Compass.names.count) \(Bool.names.read(at: 0)) \(picked = .names)")
     return 0
 }
 function counted { let xs: Array<Direction>;  return xs.count }
@@ -627,7 +627,7 @@ run comments 0 "" "$(case_file comments '///
 a comment over lines: } ( " let
 ///
 @main { /// between /// let n: 6 / 2 // to the line end
-    print(message: "\(n) // not /// a comment")
+    print("\(n) // not /// a comment")
     return 0
 }
 /// the last one ///')"
@@ -645,7 +645,7 @@ if command -v leaks > /dev/null; then
     done
 fi
 run slot-bounds 134 "no element at 1: count is 1" "$(case_file slot-bounds \
-    '@main { state xs: Array<Int>(); xs.append(value: 1); return xs.read(at: 1) }')"
+    '@main { state xs: Array<Int>(); xs.append(1); return xs.read(at: 1) }')"
 run strings 7 "" "$(case_file strings '@main { let greeting: "hello"; return 7 }')"
 run byte-bounds 134 "byte index is outside the bytes" "$(case_file byte-bounds \
     '@main { let s: String("hi"); let b: s.byte(at: 2); return 0 }')"
@@ -905,7 +905,7 @@ run grad-late-parameter 134 "a parameter is made before anything is recorded" "$
 float_traps='function divide { let a: Float;  let b: Float;  return a / b }
 function huge { state x: 1.5; state i: 0; i < 3000 { x: x * 2.0; i: i + 1 }; return x }'
 run float-divide 134 "division by zero in '/'" "$(case_file float-divide "$float_traps
-@main { print(message: \"before\"); let a: divide(a: 15.0, b: 0.0); print(message: \"after\"); return 0 }")"
+@main { print(\"before\"); let a: divide(a: 15.0, b: 0.0); print(\"after\"); return 0 }")"
 [[ "$(cat "$work_root/stdout")" == "before" ]] || fail "float-divide went on: $(cat "$work_root/stdout")"
 run float-divide-negative 134 "division by zero in '/'" "$(case_file float-divide-negative "$float_traps
 @main { let a: divide(a: 15.0, b: -0.0); return 0 }")"
@@ -924,13 +924,13 @@ construct Mixed { let whole: Int;  let part: Float }
 function read { let text: String;  return reads(text: text, end: Place(value: 0)) }'
 run float-given 42 "" "$(case_file float-given "$given
 @main {
-    print(message: \"\(read(text: \"inf\")) \(read(text: \"-inf\") - 1.0) \(read(text: \"2.5\"))\")
-    print(message: \"\(cexp(of: Pair(real: 0.0, other: 0.0)).real) \(mixed(a: 4607182418800017408, b: 9223372036854775807).part)\")
+    print(\"\(read(text: \"inf\")) \(read(text: \"-inf\") - 1.0) \(read(text: \"2.5\"))\")
+    print(\"\(cexp(of: Pair(real: 0.0, other: 0.0)).real) \(mixed(a: 4607182418800017408, b: 9223372036854775807).part)\")
     return 42
 }")"
 [[ "$(cat "$work_root/stdout")" == "inf -inf 2.5"$'\n'"1.0 1.0" ]] || fail "floats C gives printed: $(cat "$work_root/stdout")"
 run float-given-nan 134 ".range:8:48: result of 'reads' is not a number in Float<bits: 64>" "$(case_file float-given-nan "$given
-@main { print(message: \"\(read(text: \"nan\"))\");  return 0 }")"
+@main { print(\"\(read(text: \"nan\"))\");  return 0 }")"
 run float-given-unread 134 ".range:9:14: result of 'reads' is not a number" "$(case_file float-given-unread "$given
 @main { reads(text: \"nan\", end: Place(value: 0));  return 0 }")"
 run float-given-short 134 "result of 'short' is not a number in Float<bits: 32>" "$(case_file float-given-short "$given
@@ -1000,7 +1000,7 @@ float_macro='macro scaled: Construct {
     let by: Float
     let doubled: by * 2.0
     let quarter: by / 4.0
-    print(message: "doubled \(doubled) \(by = 0.25) \(doubled > 0.0)")
+    print("doubled \(doubled) \(by = 0.25) \(doubled > 0.0)")
     #graph {
         extension #Construct.name {
             function factor { return #doubled }
@@ -1013,7 +1013,7 @@ construct Tenth { }
 @scaled(by: -0.25)
 construct Negative { }
 @main {
-    print(message: "\(Tenth().factor()) \(Tenth().small()) \(Negative().factor())")
+    print("\(Tenth().factor()) \(Tenth().small()) \(Negative().factor())")
     return 0
 }'
 run float-macro-values 0 "" "$(case_file float-macro-values "$float_macro")"
@@ -1098,7 +1098,7 @@ reject continue-outside "'continue' is only allowed inside a loop" \
     'function f { let b: Bool;  b -> continue;  return 0 }
 @main { return f(b: true) }'
 reject branch-falls-through "a branch of a block given as a value yields a value or diverges; this block ends without return, break, continue, or a call that never returns" \
-    'function f { let n: Int;  let m: { n > 0 -> n;  -> { print(message: "no");  print(message: "again") } }; return m }
+    'function f { let n: Int;  let m: { n > 0 -> n;  -> { print("no");  print("again") } }; return m }
 @main { return f(n: 1) }'
 # print, diagnostic, and warning are ordinary builtin functions: calls with
 # labels, typed as any call is. diagnostic returns Never, an enum without
@@ -1106,10 +1106,10 @@ reject branch-falls-through "a branch of a block given as a value yields a value
 # block given as a value; a call of print yields nothing, so it cannot.
 run diagnostic-branch 134 "diagnostic-branch.range:1:49: n must be positive" "$(case_file diagnostic-branch \
     'function f { let n: Int;  let m: { n > 0 -> n;  diagnostic(message: "n must be positive") }; return m }
-@main { print(message: "\(f(n: 2))"); return f(n: 0) }')"
+@main { print("\(f(n: 2))"); return f(n: 0) }')"
 [[ "$(cat "$work_root/stdout")" == "2" ]] || fail "diagnostic branch printed: $(cat "$work_root/stdout")"
 reject print-branch "a branch of a block given as a value yields a value or diverges; 'print' returns no value" \
-    'function f { let n: Int;  let m: { n > 0 -> n;  print(message: "no") }; return m }
+    'function f { let n: Int;  let m: { n > 0 -> n;  print("no") }; return m }
 @main { return f(n: 1) }'
 # Any function whose result type has no values never returns, so every path
 # of its body ends in such a call, and nothing constructs a value of it.
@@ -1118,7 +1118,7 @@ run never-branch 134 "never-branch.range:3:54: stopped at 3" "$(case_file never-
     n = 1 -> diagnostic(message: "stopped at one");  diagnostic(message: "stopped at \(n)")
 }
 function pick { let n: Int;  n > 5 -> n;  stop(n: n) }
-@main { print(message: "\(pick(n: 6))"); let v: pick(n: 3); print(message: "after"); return v }')"
+@main { print("\(pick(n: 6))"); let v: pick(n: 3); print("after"); return v }')"
 [[ "$(cat "$work_root/stdout")" == "6" ]] || fail "never branch printed: $(cat "$work_root/stdout")"
 # A construct whose returns give no value and whose every path ends in a call
 # that never returns gives that call's type, Never: a call of it diverges. One
@@ -1126,7 +1126,7 @@ function pick { let n: Int;  n > 5 -> n;  stop(n: n) }
 run never-inferred 134 "never-inferred.range:2:30: one" "$(case_file never-inferred 'function stop { let n: Int;  n = 1 -> diagnostic(message: "one") }
 function halt { let n: Int;  diagnostic(message: "one") }
 function pick { let n: Int;  n > 5 -> n;  halt(n: n) }
-@main { stop(n: 2); print(message: "\(pick(n: 6))"); return pick(n: 1) }')"
+@main { stop(n: 2); print("\(pick(n: 6))"); return pick(n: 1) }')"
 [[ "$(cat "$work_root/stdout")" == "6" ]] || fail "never inferred printed: $(cat "$work_root/stdout")"
 reject never-not-inferred "a branch of a block given as a value yields a value or diverges; 'stop' returns no value" \
     'function stop { let n: Int;  n = 1 -> diagnostic(message: "one") }
@@ -1239,10 +1239,10 @@ function absurd { let n: Never;  return 1 }
 construct Box<T> { let value: T }
 function open { let b: Box<Never>;  return 0 }
 @main { let o: Outcome.done(7); o = .done(let v) -> return v;  return 0 }')"
-reject print-label "argument 1 of 'print' requires label 'message'" '@main { print(text: "hi"); return 0 }'
-reject print-arguments "'print' takes 1 arguments; 2 supplied" '@main { print(message: "hi", message: "again"); return 0 }'
+reject print-label "argument 1 of 'print' takes no label: 'message' is declared with '_' before it" '@main { print(text: "hi"); return 0 }'
+reject print-arguments "'print' takes 1 arguments; 2 supplied" '@main { print("hi", message: "again"); return 0 }'
 reject print-interpolation "an interpolated value is an integer, a float, a case without payloads, or a string; this one is Array<Element: Int<bits: 64, signed: true>>" \
-    '@main { let xs: Array<Int>(); print(message: "\(xs)"); return 0 }'
+    '@main { let xs: Array<Int>(); print("\(xs)"); return 0 }'
 # At run, warning writes its message to standard error, located at the call
 # and marked a warning, and the program continues.
 run warning-run 0 "warning-run.range:3:15: warning: 3 is low" "$(case_file warning-run 'function check {
@@ -1250,7 +1250,7 @@ run warning-run 0 "warning-run.range:3:15: warning: 3 is low" "$(case_file warni
     n < 10 -> warning(message: "\(n) is low")
     return n
 }
-@main { print(message: "ran"); return check(n: 3) - 3 }')"
+@main { print("ran"); return check(n: 3) - 3 }')"
 [[ "$(cat "$work_root/stdout")" == "ran" && "$(wc -l < "$work_root/stderr")" -eq 1 ]] \
     || fail "warning at run wrote: $(cat "$work_root/stdout") / $(cat "$work_root/stderr")"
 reject effect-attribute "'@print' applies to the declaration written after it, and none follows" '@main { @print("hi") return 0 }'
@@ -1833,7 +1833,7 @@ reject uncomparable-element "'=' cannot compare Bag: field 'items' is Raw, and f
 # Demand-driven: an Array's `=`, and its element's '=', exist only when
 # such arrays are compared, so an array of an uncomparable type compiles.
 run uncompared-element 7 "" "$(case_file uncompared-element "$raw
-@main { state xs: Array<Bag>(); xs.append(value: Bag(items: Raw())); return 6 + xs.count }")"
+@main { state xs: Array<Bag>(); xs.append(Bag(items: Raw())); return 6 + xs.count }")"
 # @equatable checks a written '=' in Range; the operator rules check the rest.
 reject equality-label "the parameter of Bad's '=' must be labeled 'other', as in '= { let other: Bad;  return … }'; it is labeled 'value'" \
     '@equatable
@@ -2137,7 +2137,7 @@ for condition in 'where(n) | n > 3' '!where(n)'; do
             let all: Array<Int>
             @narrows(to: Kept) let where: (Int) -> Bool
     state result: Array<Kept>()
-    for n in all { $condition -> result.append(value: n) }
+    for n in all { $condition -> result.append(n) }
     return result
 }
 @main { return 0 }"
@@ -2263,9 +2263,9 @@ reject comparison-statement "comparison-statement.range:1:32: the result of this
 # Text known before run is written as it reads; an interpolated string of
 # known values is filled in.
 run known-text 0 "" "$(case_file known-text 'construct Tag { let name: String;  let size: Int }
-@main { let tag: Tag(name: "box", size: 3);  state n: 4;  print(message: "\(tag.name) holds \(tag.size), then \(n)");  return 0 }')"
+@main { let tag: Tag(name: "box", size: 3);  state n: 4;  print("\(tag.name) holds \(tag.size), then \(n)");  return 0 }')"
 [[ "$(cat "$work_root/stdout")" == "box holds 3, then 4" ]] || fail "known text printed: $(cat "$work_root/stdout")"
-run known-interpolation 0 "" "$(case_file known-interpolation '@main { let k: 7;  let label: "k is \(k)";  print(message: label);  return 0 }')"
+run known-interpolation 0 "" "$(case_file known-interpolation '@main { let k: 7;  let label: "k is \(k)";  print(label);  return 0 }')"
 [[ "$(cat "$work_root/stdout")" == "k is 7" ]] || fail "known interpolation printed: $(cat "$work_root/stdout")"
 # Equality code is emitted on demand: only for the types a program compares
 # (here Point), never for types it only declares or constructs.
@@ -2589,13 +2589,13 @@ reject slot-unfilled "'ask' takes 1 arguments; 0 supplied" \
 @main { return ask() }'
 reject let-unknown "'ask' has no open slot or let named 'colour'" \
     'function ask { let text: String;  let greeting: "hi ";  return greeting + text }
-@main { print(message: ask(text: "G", colour: "red")); return 0 }'
+@main { print(ask(text: "G", colour: "red")); return 0 }'
 reject let-type "argument 'greeting' of 'ask' requires String; found Int<bits: 64, signed: true>" \
     'function ask { let text: String;  let greeting: "hi ";  return greeting + text }
-@main { print(message: ask(text: "G", greeting: 5)); return 0 }'
+@main { print(ask(text: "G", greeting: 5)); return 0 }'
 reject let-order "argument 'text' of 'ask' is out of order: arguments follow the order of the lines of its body" \
     'function ask { let text: String;  let greeting: "hi ";  return greeting + text }
-@main { print(message: ask(greeting: "yo ", text: "G")); return 0 }'
+@main { print(ask(greeting: "yo ", text: "G")); return 0 }'
 reject let-state "'total' is a state of 'tally'; a call fills an open slot or replaces a let" \
     'function tally { let by: Int;  state total: 0;  total: total + by;  return total }
 @main { return tally(by: 1, total: 5) }'
@@ -2651,7 +2651,7 @@ reject derived-calls-changing "'double' is derived; it cannot call 'bump', which
 }
 @main { state c: Cart(); return c.double }'
 reject derived-changes-value "'size' is derived; it cannot write 'xs' by calling 'append'" \
-    '@main { state xs: Array<Int>(); derived size: xs.append(value: 1); return 0 }'
+    '@main { state xs: Array<Int>(); derived size: xs.append(1); return 0 }'
 run derived-local-writes 0 "" "$(case_file derived-local-writes 'function count { let xs: Array<Int>;  let _ where: (Int) -> Bool;  return 0 }
 @main { state xs: Array<Int>(); derived seen: count(xs: xs) { x in state n: 0;  n: n + 1;  return x > n }; return seen }')"
 # Nor does it perform an effect: it calls no top-level @builtin or @extern
@@ -2662,7 +2662,7 @@ reject derived-prints "'shown' is derived; it cannot call 'print', which writes 
 construct Cart {
     state count: 0
     derived shown: apply(n: count) { x in
-        print(message: "x")
+        print("x")
         return x
     }
 }
@@ -2678,7 +2678,7 @@ reject derived-local-warns "'d' is derived; it cannot call 'warning', which writ
     return d
 }'
 reject derived-reaches-print "'total' is derived; it cannot call 'outer', which reaches 'print'" \
-    'function note { let n: Int;  print(message: "n \(n)");  return n }
+    'function note { let n: Int;  print("n \(n)");  return n }
 function outer { let n: Int;  return note(n: n) + 1 }
 construct Cart {
     state count: 0
@@ -2822,7 +2822,7 @@ run unused-values 7 "" "$(case_file unused-values 'construct Book { let author: 
 function three { return 3 }
 function count { let xs: Array<Int>;  return xs.filter { x in x > 1 }.count }
 function nothing { return }
-function shout { let text: String;  print(message: text) }
+function shout { let text: String;  print(text) }
 function bump { binding count: Int;  count: count + 1 }
 function positive { let n: Int;  n < 0 -> diagnostic(message: "negative");  return n }
 construct Counter {
@@ -2846,7 +2846,7 @@ construct Counter {
     bump(count: $m)
     positive(n: n)
     c.add()
-    xs.append(value: 1)
+    xs.append(1)
     return 7
 }')"
 grep -Fq "unused-values.range:18:5: warning[unused]: this value is used by nothing; related: after '->' a value is the outcome, as in n > 10 -> \"big\", and a block given as a value yields one (2 uses in this source)" "$work_root/log" \
@@ -2891,7 +2891,7 @@ function pair { let a: Light;  let b: Bool
 reject case-missing "case-missing.range:2:10: error[type]: 'describe' returns String, and returns nothing for '.yellow'" \
     'enum Light { case red, yellow, green }
 function describe { let light: Light;  light = .red -> "stop";  light = .green -> "go" }
-@main { print(message: describe(light: Light.red)) }'
+@main { print(describe(light: Light.red)) }'
 reject case-missing-pair "'pair' returns Int<bits: 64, signed: true>, and returns nothing for 'a = .yellow & b = .false', 'a = .yellow & b = .true'" \
     'enum Light { case red, yellow, green }
 function pair { let a: Light;  let b: Bool;  a = .red & b = .true -> 1;  a = .red & b = .false -> 2;  a = .green -> 3 }
@@ -2906,7 +2906,7 @@ reject end-reached "'sign' returns Int<bits: 64, signed: true>, and its end can 
 @main { return sign(n: 1) }'
 reject end-reached-loop "'first' returns Int<bits: 64, signed: true>, and its end can be reached without returning" \
     'function first { let xs: Array<Int>;  for x in xs { return x } }
-@main { state xs: Array<Int>();  xs.append(value: 1);  return first(xs: xs) }'
+@main { state xs: Array<Int>();  xs.append(1);  return first(xs: xs) }'
 # A block given as a value: what it refuses.
 reject value-block-open "a block given as a value yields on every path; its last line has no condition" \
     '@main { let n: 3;  let x: { n > 0 -> 1 };  return x }'
@@ -2951,15 +2951,15 @@ reject outcome-in-macro "outcome-in-macro.range:1:47: error[type]: this function
 reject outcome-in-main "outcome-in-main.range:1:29: error[type]: return requires Int<bits: 64, signed: true>; found String" \
     '@main { let n: 1;  n > 0 -> "x";  return 0 }'
 reject outcome-nothing "outcome-nothing.range:1:50: error[type]: return requires Int<bits: 64, signed: true>; 'print' gives no value" \
-    'function f { let n: Int;  n > 0 -> return 1;  -> print(message: "x") }
+    'function f { let n: Int;  n > 0 -> return 1;  -> print("x") }
 @main { return f(n: 1) }'
 reject argument-nothing "argument-nothing.range:2:16: error[type]: argument 'n' of 'one' requires Int<bits: 64, signed: true>; 'print' gives no value" \
     'function one { let n: Int;  return n }
-@main { one(n: print(message: "x"));  return 0 }'
+@main { one(n: print("x"));  return 0 }'
 reject let-nothing "let-nothing.range:1:16: error[type]: 'x' needs a value; 'print' gives none" \
-    '@main { let x: print(message: "x");  return 0 }'
+    '@main { let x: print("x");  return 0 }'
 reject list-nothing "list-nothing.range:1:17: error[type]: value 1 of this list needs a value; 'print' gives none" \
-    '@main { let x: [print(message: "x")];  return 0 }'
+    '@main { let x: [print("x")];  return 0 }'
 reject list-empty "list-empty.range:1:16: error[type]: '[ ]' holds no value to take a type from; an empty collection is made by its type, as in Array<Int>()" \
     '@main { let x: [];  return 0 }'
 reject list-mixed "list-mixed.range:1:20: error[type]: value 2 of this list requires Int<bits: 64, signed: true>; found String" \
@@ -2971,7 +2971,7 @@ reject list-not-expected "argument 'of' of 'text' requires String; found Array<E
     'function text { let of: String;  return of.count }
 @main { return text(of: [1]) }'
 reject list-derived-effect "'loud' is derived; it cannot call 'say', which reaches 'print'" \
-    'function say { let n: Int;  print(message: "x");  return n }
+    'function say { let n: Int;  print("x");  return n }
 construct Noted { let a: Int;  derived loud: [say(n: a)] }
 @main { return Noted(a: 1).loud.count }'
 reject list-last-comma "list-last-comma.range:1:18: error[separators]: this ',' separates two items; none follows it" \
@@ -2979,13 +2979,13 @@ reject list-last-comma "list-last-comma.range:1:18: error[separators]: this ',' 
 reject list-label "list-label.range:1:18: expected ',' between values or ']', found ':'" \
     '@main { let x: [a: 1];  return 0 }'
 reject return-nothing "return-nothing.range:1:16: error[type]: return requires Int<bits: 64, signed: true>; 'print' gives no value" \
-    '@main { return print(message: "x") }'
+    '@main { return print("x") }'
 reject value-block-after-otherwise "value-block-after-otherwise.range:1:49: a line with no condition ends its block; nothing follows it" \
     '@main { let n: 3;  let x: { n > 0 -> 1;  -> 2;  3 };  return x }'
 # Only a branch that never falls through narrows, only by what its failing
 # condition proves, only a stable value, and only within its block.
 reject leaving-falls-through "'+' is not declared on Optional<Wrapped: Int<bits: 64, signed: true>>" \
-    'function f { let o: Int?;  o = .absent -> print(message: "none"); return o + 1 }
+    'function f { let o: Int?;  o = .absent -> print("none"); return o + 1 }
 @main { return 0 }'
 reject leaving-and "'+' is not declared on Optional<Wrapped: Int<bits: 64, signed: true>>" \
     'function f { let o: Int?;  let flag: Bool;  o = .absent & flag -> return 1; return o + 1 }
@@ -3047,7 +3047,7 @@ actions='macro action: Construct { #graph { extension #Construct.name { function
 @action construct Twice { let by: Int; function perform { let x: Int; return x * by } }
 construct Button { let pressed: @action }
 construct Form { state pressed: @action; function set { let to: @action; pressed: to } }
-function keep { binding into: Array<Button>; let b: Button; into.append(value: b) }
+function keep { binding into: Array<Button>; let b: Button; into.append(b) }
 function keepOn { binding into: Array<Button>; let b: Button; keep(into: $into, b: b) }
 function give { binding form: Form; let a: @action; form.pressed: a }'
 run binding-state-member 42 "" "$(case_file binding-state-member "$actions"'
@@ -3136,22 +3136,22 @@ construct Keeper { binding kept: Stepper;  function keep { let s: Stepper;  kept
 # A collection holds values that hold bindings, and then holds them itself:
 # what is stored in it binds nothing declared deeper than the collection.
 run binding-array 5 "" "$(case_file binding-array "$stepper
-@main { state amount: 3; state xs: Array<Stepper>(); xs.append(value: Stepper(quantity: \$amount)); xs.append(value: Stepper(quantity: \$amount))
+@main { state amount: 3; state xs: Array<Stepper>(); xs.append(Stepper(quantity: \$amount)); xs.append(Stepper(quantity: \$amount))
     for x in xs { x.bump() }
     return amount }")"
 reject binding-array-deeper "this value holds a binding to 'inner' and cannot outlive it" \
     "$stepper
 @main { state amount: 3; state xs: Array<Stepper>()
-    amount > 0 -> { state inner: 4; xs.append(value: Stepper(quantity: \$inner)) }
+    amount > 0 -> { state inner: 4; xs.append(Stepper(quantity: \$inner)) }
     return 0 }"
 reject binding-array-loop "'y' holds a binding and cannot outlive the state it binds" \
     "$stepper
 @main { state amount: 3; state xs: Array<Stepper>()
-    amount > 0 -> { state inner: 4; let ys: [Stepper(quantity: \$inner)]; for y in ys { xs.append(value: y) } }
+    amount > 0 -> { state inner: 4; let ys: [Stepper(quantity: \$inner)]; for y in ys { xs.append(y) } }
     return 0 }"
 reject binding-array-returned "'xs' holds a binding and cannot outlive the state it binds" \
     "$stepper
-function make { state amount: 3; state xs: Array<Stepper>(); for i in 0..<2 { xs.append(value: Stepper(quantity: \$amount)) }; return xs }
+function make { state amount: 3; state xs: Array<Stepper>(); for i in 0..<2 { xs.append(Stepper(quantity: \$amount)) }; return xs }
 @main { let s: make(); return 0 }"
 # A macro array holds bound things of different types; a type test narrows
 # each. A method and a derived member bind their receiver's state, which a
@@ -3165,11 +3165,11 @@ construct Panel {
     state lit: true
     state weight: 7
     function shelf { return Shelf { Toggle(on: $lit); Dial(value: $weight); Label(words: "hi") } }
-    function rows { state xs: Array<@thing>(); xs.append(value: Toggle(on: $lit)); return xs }
+    function rows { state xs: Array<@thing>(); xs.append(Toggle(on: $lit)); return xs }
     derived body: Shelf { Toggle(on: $lit); Dial(value: $weight) }
     derived listed: Shelf(rows())
 }
-function toggles { let from: Array<@thing>; state kept: Array<@thing>(); for t in from { t = Toggle -> kept.append(value: t) }; return kept }
+function toggles { let from: Array<@thing>; state kept: Array<@thing>(); for t in from { t = Toggle -> kept.append(t) }; return kept }
 function quiet { let shelf: Shelf; for t in shelf.things { t = Toggle -> t.reset() }; return 1 }'
 run binding-macro-array 42 "" "$(case_file binding-macro-array "$things"'
 @main {
@@ -3218,7 +3218,7 @@ reject binding-held-written "'next' is derived; it cannot call 'bump', which wri
 @main { state count: 0; let s: Stepper(quantity: $count); derived next: s.bump(); return next }'
 # An operand is a value: a call that gives nothing is none.
 quiet='function quiet { let n: Int }'
-reject operand-nothing "an operand of '+' needs a value; 'print' gives none" '@main { return 1 + print(message: "x") }'
+reject operand-nothing "an operand of '+' needs a value; 'print' gives none" '@main { return 1 + print("x") }'
 reject operand-nothing-left "an operand of '+' needs a value; 'quiet' gives none" "$quiet
 @main { let a: quiet(n: 1) + 2; return 0 }"
 reject operand-nothing-compared "an operand of '<' needs a value; 'quiet' gives none" "$quiet
@@ -3373,7 +3373,7 @@ run block-taken 42 "" "$(case_file block-taken 'macro twice: Block { #graph { fu
 @main { return doubled() }')"
 reject block-untaken "nothing runs this block: @test takes nothing from it, and only @main runs a block as it is" \
     'macro test: Block { }
-@test { print(message: "ran"); return 0 }
+@test { print("ran"); return 0 }
 @main { return 0 }'
 reject graph-macros-nothing "macros written on #graph { } apply to each of its lines, and this one has none" \
     'macro empty: Construct { @builtin #graph { } }
@@ -3416,7 +3416,7 @@ function shared { state a: Node?.absent; state i: 0
     shared() != 99999 -> return 3
     state xs: Array<Node?>()
     state i: 0
-    i < 3 { state h: Node?.absent; state j: 0; j < 100000 { h: Node(value: j, next: h); j: j + 1 }; xs.append(value: h); i: i + 1 }
+    i < 3 { state h: Node?.absent; state j: 0; j < 100000 { h: Node(value: j, next: h); j: j + 1 }; xs.append(h); i: i + 1 }
     return 42
 }')"
 # A type written twice is said alone, the language's own types included.
@@ -3468,7 +3468,7 @@ reject label-first "argument 1 of 'grow' requires label 'by'" \
 reject label-first-input "argument 1 of 'Point' requires label 'x'" \
     'construct Point { let x: Int;  let y: 0 }
 @main { let p: Point(1);  return p.x }'
-reject label-print "argument 1 of 'print' requires label 'message'" '@main { print("hi"); return 0 }'
+reject label-warning "argument 1 of 'warning' requires label 'message'" '@main { warning("hi"); return 0 }'
 reject label-closure "argument 2 of 'apply' requires label 'by'" \
     'function apply { let to: Int;  let by: (Int) -> Int;  return by(to) }
 @main { return apply(to: 1) { n in n } }'
@@ -3615,7 +3615,7 @@ core=("${full[@]}")
 # A macro reads a reflection element's name as its own field; compiled code
 # has no declarations, and Array has no name lookup of its own.
 reject named-removed "argument 1 of 'first' takes no label: 'where' is declared with '_' before it" \
-    '@main { state xs: Array<Int>(); xs.append(value: 3); xs.first(named: "a") = .present(let v) -> return v;  return 0 }'
+    '@main { state xs: Array<Int>(); xs.append(3); xs.first(named: "a") = .present(let v) -> return v;  return 0 }'
 # A function another language provides is called by its name: integers go
 # and come back as C passes them, and a narrower result is read at its width.
 # A program written without a linker finds the function in libSystem.
@@ -3694,27 +3694,27 @@ construct Quad { let x: Float<bits: 32>;  let y: Float<bits: 32>;  let size: Flo
     state none: Array<Int<bits: 8>>()
     write(descriptor: 1, bytes: none, count: 0) != 0 -> return 1
     state bytes: Array<Int<bits: 8>>()
-    bytes.append(value: 104)
-    bytes.append(value: 105)
-    bytes.append(value: 10)
+    bytes.append(104)
+    bytes.append(105)
+    bytes.append(10)
     write(descriptor: 1, bytes: bytes, count: 3) != 3 -> return 2
     state pairs: Array<Pair>()
-    pairs.append(value: Pair(low: 1, high: -2))
-    pairs.append(value: Pair(low: 300, high: 4))
+    pairs.append(Pair(low: 1, high: -2))
+    pairs.append(Pair(low: 300, high: 4))
     state halves: Array<Int<bits: 16>>()
-    halves.append(value: 1)
-    halves.append(value: -2)
-    halves.append(value: 300)
-    halves.append(value: 4)
+    halves.append(1)
+    halves.append(-2)
+    halves.append(300)
+    halves.append(4)
     samePairs(pairs: pairs, halves: halves, count: 8) != 0 -> return 3
     halves.write(at: 3, value: 5)
     samePairs(pairs: pairs, halves: halves, count: 8) = 0 -> return 4
     state quads: Array<Quad>()
-    quads.append(value: Quad(x: 0.5, y: 1.5, size: 2.5))
+    quads.append(Quad(x: 0.5, y: 1.5, size: 2.5))
     state floats: Array<Float<bits: 32>>()
-    floats.append(value: 0.5)
-    floats.append(value: 1.5)
-    floats.append(value: 2.5)
+    floats.append(0.5)
+    floats.append(1.5)
+    floats.append(2.5)
     sameFloats(floats: floats, quads: quads, count: 12) != 0 -> return 5
     return 42
 }')"
@@ -3747,7 +3747,7 @@ function paint {
     return dim(color: corner.tint, by: { corner.place.x < 0.5 & !(corner.place.y > 0.5) -> 0.5;  saturate(value: corner.place.z) })
 }
 @main {
-    print(message: metalSource())
+    print(metalSource())
     return 0
 }')"
 printf '%s\n' '#include <metal_stdlib>' 'using namespace metal;' \
@@ -3776,9 +3776,9 @@ run gpu-on-cpu 42 "" Range/{Gpu,Core} "$(case_file gpu-on-cpu 'import Math
     let a: Vector(x: 3.0, y: -4.0)
     let b: (a + a * a - Vector(x: 1.0, y: 1.0)).scaled(by: 0.5) / Vector(x: 2.0, y: 4.0)
     let c: Vector<dimensions: 4>(x: 1.0, y: -2.0, z: 3.0, w: -4.0)
-    print(message: "\(a.length()) \(a.absolute().x) \(a.larger(than: b).y) \(b.x) \(b.y) \(-a.x)")
-    print(message: "\(c.xy.y) \(c.zw.x) \(c.smaller(than: c.scaled(by: -1.0)).w) \(clamp(value: 1.5, low: 0.0, high: 1.0)) \(saturate(value: -0.5))")
-    print(message: "\(sine(of: 0.0)) \(cosine(of: 0.0)) \(squareRoot(of: 2.25)) \(absolute(of: -0.5))")
+    print("\(a.length()) \(a.absolute().x) \(a.larger(than: b).y) \(b.x) \(b.y) \(-a.x)")
+    print("\(c.xy.y) \(c.zw.x) \(c.smaller(than: c.scaled(by: -1.0)).w) \(clamp(value: 1.5, low: 0.0, high: 1.0)) \(saturate(value: -0.5))")
+    print("\(sine(of: 0.0)) \(cosine(of: 0.0)) \(squareRoot(of: 2.25)) \(absolute(of: -0.5))")
     log<base: 2>(of: 0.5) != -1.0 | Math.log<base: 3>(of: 9.0) != 2.0 -> return 1
     truncated(of: 1.75) != 1 | truncated(of: -1.75) != -1 -> return 2
     floor(of: -0.25) != -1.0 | floor(of: -2.0) != -2.0 | floor(of: 1.75) != 1.0 -> return 3
@@ -3800,7 +3800,7 @@ function shade {
     return Vector<dimensions: 4>(x: spot.color.red, y: spot.color.green, z: spot.color.blue, w: spot.color.alpha * spot.x)
 }
 @main {
-    print(message: metalSource())
+    print(metalSource())
     return 0
 }')"
 for line in 'struct Color { float red; float green; float blue; float alpha; };' 'struct Spot { float x; Color color; };'; do
@@ -3821,7 +3821,7 @@ function tone {
     return Vector<dimensions: 4>(x: level, y: level, z: level, w: 1.0)
 }
 @main {
-    print(message: metalSource())
+    print(metalSource())
     return 0
 }')"
 printf '%s\n' '#include <metal_stdlib>' 'using namespace metal;' \
@@ -3848,7 +3848,7 @@ function tone {
     return Vector<dimensions: 4>(x: level, y: level, z: level, w: 1.0)
 }
 @main {
-    print(message: metalSource())
+    print(metalSource())
     return 0
 }')"
 printf '%s\n' '#include <metal_stdlib>' 'using namespace metal;' \
@@ -3869,7 +3869,7 @@ printf '%s\n' '#include <metal_stdlib>' 'using namespace metal;' \
 # What GPU code may not do is reported where it is written.
 reject gpu-effect "'print' has an effect, and GPU code has none" \
     '@gpu
-function tell { let value: Float<bits: 32>;  print(message: "on the GPU");  return value }
+function tell { let value: Float<bits: 32>;  print("on the GPU");  return value }
 @main { return 0 }' Range/{Gpu,Core}
 reject gpu-recursion "GPU code does not recurse; 'down' calls itself through this call" \
     '@gpu
@@ -3886,7 +3886,7 @@ function shade {
     i < 3 { total: total + weights.read(at: Int(i)); i: i + 1 }
     return Vector<dimensions: 4>(x: total, y: samplePoint.point.y, z: 0.0, w: 1.0)
 }
-@main { print(message: metalSource()); return 0 }')"
+@main { print(metalSource()); return 0 }')"
 grep -Fq 'SamplePoint samplePoint [[stage_in]], constant float *weights [[buffer(0)]]' "$work_root/stdout" || fail "fragment buffer signature"
 grep -Fq 'while (i < 3)' "$work_root/stdout" || fail "fragment buffer loop"
 reject gpu-stage-twice "a fragment stage takes only one vertex result" \
@@ -3914,7 +3914,7 @@ function shade {
     log<base: 2>(of: x) != x -> return 2
     absolute(of: log<base: 2>(of: 0.75) + 0.4150375) > 0.000001 -> return 3
     absolute(of: log<base: 10>(of: 1000.0) - 3.0) > 0.000001 -> return 4
-    print(message: metalSource())
+    print(metalSource())
     return 42
 }')"
 [[ $(grep -c '^float Math_log_instance' "$work_root/stdout") == 2 ]] || fail "log instances"
@@ -3925,7 +3925,7 @@ run log-invalid-base 134 "log: the base must be at least 2" Range/{Gpu,Core} "$(
 run log-invalid-input 134 "log: the argument must be positive" Range/{Gpu,Core} "$(case_file log-invalid-input \
     '@main { let value: Math.log<base: 2>(of: 0.0); return 0 }')"
 reject gpu-helper-effect "'print' has an effect, and GPU code has none" \
-    'function tell { print(message: "not allowed"); return 1 }
+    'function tell { print("not allowed"); return 1 }
 @gpu function callHelper { return tell() }
 @main { return 0 }' Range/{Gpu,Core}
 reject gpu-wide "GPU code holds 32-bit floats and integers; this is Float" \
@@ -4028,9 +4028,9 @@ construct Board { state space: Plane();  @environment gap: Gap;  function click 
 run arguments-own 1 "" "$(case_file arguments-own '@main { return argumentCount() }')"
 run arguments-outside 134 "arguments-outside.range:1:27: argument position is outside the arguments" \
     "$(case_file arguments-outside '@main { let word: argument(at: 5);  return word.count }')"
-printf '%s\n' '@main {' '    let all: arguments()' '    all.count < 3 -> { print(message: "usage");  return 1 }' \
-    '    let command: argument(at: 1)' '    command = "build" -> { print(message: "building \(argument(at: 2)) of \(all.count)");  return 0 }' \
-    '    print(message: "unknown \(command)")' '    return 2' '}' > "$work_root/command.range"
+printf '%s\n' '@main {' '    let all: arguments()' '    all.count < 3 -> { print("usage");  return 1 }' \
+    '    let command: argument(at: 1)' '    command = "build" -> { print("building \(argument(at: 2)) of \(all.count)");  return 0 }' \
+    '    print("unknown \(command)")' '    return 2' '}' > "$work_root/command.range"
 for mode in --as-written ""; do
     "$compiler" $mode -o "$work_root/command" "${core[@]}" "$work_root/command.range" > /dev/null 2> "$work_root/log" \
         || fail "command $mode did not compile: $(grep -v 'warning\[' "$work_root/log")"
@@ -4046,8 +4046,8 @@ grep -q ' 0 leaks for 0 total leaked bytes' "$work_root/leaks" || fail "reading 
 programs=$((programs + 1))
 # The entry block's open slot: a top line that states a type alone is given
 # what the program was started with. It has one, of the type arguments gives.
-printf '%s\n' '@main {' '    let arguments: Array<String>' '    arguments.count < 3 -> { print(message: "usage");  return 1 }' \
-    '    let command: arguments.element(at: 1)' '    command = .present(let word) & word = "build" -> { print(message: "building \(argument(at: 2))");  return 0 }' \
+printf '%s\n' '@main {' '    let arguments: Array<String>' '    arguments.count < 3 -> { print("usage");  return 1 }' \
+    '    let command: arguments.element(at: 1)' '    command = .present(let word) & word = "build" -> { print("building \(argument(at: 2))");  return 0 }' \
     '    return arguments.count' '}' > "$work_root/slot.range"
 for mode in --as-written ""; do
     "$compiler" $mode -o "$work_root/slot" "${core[@]}" "$work_root/slot.range" > /dev/null 2> "$work_root/log" \
@@ -4084,7 +4084,7 @@ done
 # gives an address; a Range function C calls takes the value itself, an
 # address, a byte count and the block that owns the bytes.
 printf '%s\n' '@extern function greet { let name: String;  return String }' 'function length { let text: String;  return text.count }' \
-    '@main { let greeting: greet(name: "Range");  print(message: greeting);  return greeting.count }' > "$work_root/text.range"
+    '@main { let greeting: greet(name: "Range");  print(greeting);  return greeting.count }' > "$work_root/text.range"
 printf '%s\n' '#include <stdio.h>' 'struct Text { const char *bytes; long count; void *block; };' 'long length(struct Text text);' \
     'const char *greet(const char *name) {' '    static char buffer[64];' '    struct Text given = {name, 5, 0};' \
     '    snprintf(buffer, sizeof buffer, "hello %s, %ld", name, length(given));' '    return buffer;' '}' > "$work_root/text.c"

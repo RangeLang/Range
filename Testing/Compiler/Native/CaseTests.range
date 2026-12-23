@@ -120,10 +120,10 @@ enum Message {
 
     // A for filter reads cases too, and binds for the body.
     state messages: Array<Message>()
-    messages.append(value: Message.text("hello"))
-    messages.append(value: Message.pair("ab", "cde"))
-    messages.append(value: Message.empty)
-    messages.append(value: Message.text("x"))
+    messages.append(Message.text("hello"))
+    messages.append(Message.pair("ab", "cde"))
+    messages.append(Message.empty)
+    messages.append(Message.text("x"))
     state total: 0
     for m in messages { m = .text(let s) & s.count > 1 -> { total: total + s.count } }
     total != 5 -> return 19

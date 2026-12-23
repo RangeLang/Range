@@ -113,7 +113,7 @@ extension Errors {
             for whole in graph.wholes {
                 state line: graph.firsts.read(at: whole)
                 line >= 0 {
-                    graph.ledBy(thing: line, word: .macro) -> { graph.givers.read(at: graph.gives.read(at: line)) > 1 -> namesakes.append(value: line) }
+                    graph.ledBy(thing: line, word: .macro) -> { graph.givers.read(at: graph.gives.read(at: line)) > 1 -> namesakes.append(line) }
                     line: next(of: line)
                 }
             }
@@ -201,7 +201,7 @@ extension Errors {
         for function_ in graph.fitting(first: first, call: call) {
             let takes: graph.taking(function_: function_, call: call)
             takes = 1 -> return
-            takes = 2 -> all.append(value: function_)
+            takes = 2 -> all.append(function_)
         }
         all.count < 2 -> return
         let one: all.read(at: 0)
@@ -377,7 +377,7 @@ extension Errors {
                 let replaces: top >= 0 & !isSlot(thing: top)
                 state fits: replaces
                 !replaces -> {
-                    filled.append(value: item)
+                    filled.append(item)
                     fits: filled.count <= open.count
                     fits -> fits: open.read(at: filled.count - 1) = top
                 }
@@ -511,7 +511,7 @@ extension Errors {
             let word: word(of: line)
             // `@environment spacing: Spacing` has no word before it.
             word = .let | word = .state | word = .binding | word = .colon & graph.gives.read(at: line) >= 0 -> {
-                !isHeldByC(line: line) & !graph.applies(declaration: line, name: "many") -> to.append(value: line)
+                !isHeldByC(line: line) & !graph.applies(declaration: line, name: "many") -> to.append(line)
             }
             line: next(of: line)
         }
@@ -572,7 +572,7 @@ extension Errors {
                 }
                 line < 0 & inside >= 0 -> {
                     sayLabel(item: item, place: place + 1, callee: said, line: inside)
-                    given.append(value: inside)
+                    given.append(inside)
                     place: place + 1
                     item: next(of: item)
                     continue
@@ -588,7 +588,7 @@ extension Errors {
                 let missing: { line < 0 -> labelMissing(item: item, inputs: inputs, given: given);  -1 }
                 missing >= 0 -> {
                     sayLabel(item: item, place: place + 1, callee: said, line: missing)
-                    given.append(value: missing)
+                    given.append(missing)
                     place: place + 1
                     item: next(of: item)
                     continue
@@ -602,7 +602,7 @@ extension Errors {
             refused != "" -> sayItem(item: item, message: refused)
             refused = "" -> {
                 for one in given { one = line -> sayItem(item: item, message: "'\(calledName(line: line))' is supplied twice") }
-                given.append(value: line)
+                given.append(line)
                 passes(item: item, line: line, generic: false)
             }
             place: place + 1

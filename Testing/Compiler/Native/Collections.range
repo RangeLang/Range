@@ -8,10 +8,10 @@ construct Message {
 
 @main {
     state xs: Array<Int>()
-    xs.append(value: 3)
-    xs.append(value: 8)
-    xs.append(value: 1)
-    xs.append(value: 6)
+    xs.append(3)
+    xs.append(8)
+    xs.append(1)
+    xs.append(6)
     let big: xs.filter { x in x > 4 }
     big.count != 2 | big.read(at: 1) != 6 -> return 1
     let none: xs.filter { x in x > 100 }.isEmpty()
@@ -29,20 +29,20 @@ construct Message {
     largest != 8 -> return 9
     // Nested: the inner closure reads the outer one's parameter.
     state ys: Array<Int>()
-    ys.append(value: 6)
-    ys.append(value: 3)
+    ys.append(6)
+    ys.append(3)
     let common: xs.filter { x in ys.contains { y in y = x } }
     common.count != 2 -> return 10
     state mail: Array<Message>()
-    mail.append(value: Message(unread: true, size: 10, subject: "hello"))
-    mail.append(value: Message(unread: false, size: 20, subject: "old"))
-    mail.append(value: Message(unread: true, size: 30, subject: "news"))
+    mail.append(Message(unread: true, size: 10, subject: "hello"))
+    mail.append(Message(unread: false, size: 20, subject: "old"))
+    mail.append(Message(unread: true, size: 30, subject: "news"))
     let unread: mail.filter { m in m.unread }
     let bytes: unread.reduce(initial: 0) { total, m in total + m.size }
     bytes != 40 -> return 11
     let subjects: mail.map { m in m.subject }
     subjects.read(at: 2) != "news" -> return 12
     let labels: mail.map { m in { m.unread -> "new";  "read" } }
-    print(message: "\(labels.read(at: 0)) \(labels.read(at: 1)) \(subjects.count)")
+    print("\(labels.read(at: 0)) \(labels.read(at: 1)) \(subjects.count)")
     return 42
 }

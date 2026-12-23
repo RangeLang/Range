@@ -108,17 +108,17 @@ construct Places {
         let found: slots.read(at: slot)
         found >= 0 -> return found
         state path: Array<Int>()
-        up >= 0 -> { path: paths.read(at: up);  path.append(value: line) }
+        up >= 0 -> { path: paths.read(at: up);  path.append(line) }
         let root: { up >= 0 -> roots.read(at: up);  line }
         slots.write(at: slot, value: roots.count)
-        roots.append(value: root)
-        depths.append(value: path.count)
-        paths.append(value: path)
-        ups.append(value: up)
-        lines.append(value: line)
-        said.append(value: 0)
-        below.append(value: 0)
-        marks.append(value: -1)
+        roots.append(root)
+        depths.append(path.count)
+        paths.append(path)
+        ups.append(up)
+        lines.append(line)
+        said.append(0)
+        below.append(0)
+        marks.append(-1)
         return roots.count - 1
     }
 
@@ -138,7 +138,7 @@ construct Places {
     function widen {
         let room: { slots.count = 0 -> 1024;  slots.count * 2 }
         slots: Array<Int>()
-        for each in 0..<room { slots.append(value: -1) }
+        for each in 0..<room { slots.append(-1) }
         for one in 0..<roots.count {
             let slot: slotOf(line: lines.read(at: one), up: ups.read(at: one))
             slots.write(at: slot, value: one)
@@ -155,8 +155,8 @@ construct Places {
                 way.says(other: other) -> same: same.or(1.shiftedLeft(by: other.number))
                 way.whole & way.reaches(other: other) -> inner: inner.or(1.shiftedLeft(by: other.number))
             }
-            sameAs.append(value: same)
-            moreThan.append(value: inner)
+            sameAs.append(same)
+            moreThan.append(inner)
         }
     }
 
@@ -167,7 +167,7 @@ construct Places {
             for writes in [false, true] {
                 for maybe in [false, true] {
                     for beyond in [false, true] {
-                        for whole in [false, true] { all.append(value: Way(writes: writes, whole: whole, maybe: maybe, beyond: beyond, lent: lent)) }
+                        for whole in [false, true] { all.append(Way(writes: writes, whole: whole, maybe: maybe, beyond: beyond, lent: lent)) }
                     }
                 }
             }
@@ -425,7 +425,7 @@ extension Graph {
             later = during & word(of: value) != .dollar -> touch(in_: value, type: type, into: $all)
             during & word(of: value) = .dollar -> {
                 let place: spot(at: held(holder: value, fact: .of), type: type)
-                all.append(value: Touch(root: place.root, path: place.path, writes: true, whole: false, maybe: true, at: value))
+                all.append(Touch(root: place.root, path: place.path, writes: true, whole: false, maybe: true, at: value))
             }
             for one in all {
                 one.beyond -> return true
@@ -547,7 +547,7 @@ extension Graph {
         // First: a call on `usings` has it as it is before this adds to it.
         let at: worked(of: by, type: type)
         state all: Array<Touch>()
-        for one in usings.read(at: at).touches { all.append(value: touchOf(touched: one, at: -1)) }
+        for one in usings.read(at: at).touches { all.append(touchOf(touched: one, at: -1)) }
         return all
     }
 
@@ -564,12 +564,12 @@ extension Graph {
     function worked {
         let of: Int
         let type: Int
-        usedAt.count < things.count { usedAt.append(value: -1) }
+        usedAt.count < things.count { usedAt.append(-1) }
         state at: usedAt.read(at: of)
         at >= 0 & usings.read(at: at).type != type { at: usings.read(at: at).next }
         at < 0 -> {
             at: usings.count
-            usings.append(value: Uses(of: of, type: type, next: usedAt.read(at: of)))
+            usings.append(Uses(of: of, type: type, next: usedAt.read(at: of)))
             usedAt.write(at: of, value: at)
         }
         let it: usings.read(at: at)
@@ -660,7 +660,7 @@ extension Graph {
         }
         let left: outside(of: its.of, all: all)
         left.count = 0 -> return false
-        for one in left { its.touches.append(value: one) }
+        for one in left { its.touches.append(one) }
         usings.write(at: to, value: its)
         return true
     }
@@ -695,7 +695,7 @@ extension Graph {
         kept.had: its.touches.count
         state now: usings.read(at: useNow)
         now.link: useLinks.count
-        useLinks.append(value: kept)
+        useLinks.append(kept)
         usings.write(at: useNow, value: now)
     }
 
@@ -716,7 +716,7 @@ extension Graph {
             let taken: gone & word(of: one.root) = .binding
             !gone | taken -> {
                 let place: placeOf(root: one.root, path: one.path)
-                left.append(value: Touched(place: place, way: wayOf(touch: one)))
+                left.append(Touched(place: place, way: wayOf(touch: one)))
             }
         }
         return left
@@ -826,7 +826,7 @@ extension Graph {
             let led: word(of: line)
             led != .let & led != .state & led != .derived & led != .binding & led != .colon -> return nowhere()
             state path: left.path
-            path.append(value: line)
+            path.append(line)
             let reach: { led = .derived -> follow(thing: of);  -1 }
             return Spot(root: left.root, path: path, known: true, derived_: { led = .derived -> line;  -1 },
                         within: { reach >= 0 -> reaches.read(at: reach).thing;  -1 }, through: led = .binding)
@@ -842,7 +842,7 @@ extension Graph {
         let derived_: { led = .derived -> line;  -1 }
         isMember(line: line) -> {
             state path: Array<Int>()
-            path.append(value: line)
+            path.append(line)
             return Spot(root: -1, path: path, known: true, derived_: derived_, within: type, through: led = .binding)
         }
         // `binding x: $a.count` is that place under another name.
@@ -923,7 +923,7 @@ extension Graph {
         place.derived_ >= 0 -> {
             let within_: { place.within >= 0 -> place.within;  type }
             state before: Array<Int>()
-            for each in 0..<place.path.count - 1 { before.append(value: place.path.read(at: each)) }
+            for each in 0..<place.path.count - 1 { before.append(place.path.read(at: each)) }
             let on: Spot(root: place.root, path: before, known: true, derived_: -1, within: -1, through: false)
             let its: worked(of: place.derived_, type: within_)
             follows(link: UseLink(to: its, call: -1, type: type, on: on, place: placeOf(root: on.root, path: on.path), at: at,
@@ -975,7 +975,7 @@ extension Graph {
         places.frame != useFrame -> gather(touches: to)
         places.isSaid(place: touched.place, way: touched.way) -> return
         places.says(place: touched.place, way: touched.way)
-        to.append(value: touchOf(touched: touched, at: at))
+        to.append(touchOf(touched: touched, at: at))
     }
 
     // Marks what `touches` say, those of the run that is worked out now.
@@ -1139,12 +1139,12 @@ extension Graph {
         let call: Int
         let type: Int
         !still -> return calleesOf(call: call, type: type)
-        calleesAt.count < things.count { calleesAt.append(value: -1) }
+        calleesAt.count < things.count { calleesAt.append(-1) }
         let at: calleesAt.read(at: call)
         at >= 0 -> { calleesKept.read(at: at).type = type -> return calleesKept.read(at: at).all }
         let all: calleesOf(call: call, type: type)
         calleesAt.write(at: call, value: calleesKept.count)
-        calleesKept.append(value: Callees(type: type, all: all))
+        calleesKept.append(Callees(type: type, all: all))
         return all
     }
 
@@ -1162,7 +1162,7 @@ extension Graph {
                 let holder: things.read(at: run).holder
                 let alone: { holder >= 0 -> things.read(at: holder).holder < 0;  true }
                 let owner: { alone -> -1;  typeAround(thing: run) }
-                all.append(value: Callee(function_: run, type: { !alone & (owner < 0 | !isMember(line: run)) -> type;  owner }))
+                all.append(Callee(function_: run, type: { !alone & (owner < 0 | !isMember(line: run)) -> type;  owner }))
             }
             return all
         }
@@ -1175,7 +1175,7 @@ extension Graph {
         let owner: { ledBy(thing: run, word: .function) -> typeAround(thing: run);  -1 }
         let its: { owner >= 0 -> owner;  ledBy(thing: kind, word: .construct) | ledBy(thing: kind, word: .enum) -> kind;  -1 }
         ledBy(thing: run, word: .function) & its >= 0 -> {
-            all.append(value: Callee(function_: run, type: its))
+            all.append(Callee(function_: run, type: its))
             return all
         }
         kind < 0 -> return all
@@ -1187,7 +1187,7 @@ extension Graph {
             !ledBy(thing: first, word: .function) -> return Array<Callee>()
             let its: chosen(first: first, call: call)
             its < 0 -> return Array<Callee>()
-            all.append(value: Callee(function_: its, type: one))
+            all.append(Callee(function_: its, type: one))
         }
         return all
     }
@@ -1197,14 +1197,14 @@ extension Graph {
     function kinds {
         let of: Int
         binding into: Array<Int>
-        ledBy(thing: of, word: .construct) | ledBy(thing: of, word: .enum) -> { into.append(value: of);  return }
+        ledBy(thing: of, word: .construct) | ledBy(thing: of, word: .enum) -> { into.append(of);  return }
         word(of: of) = .macro -> {
             applications.count = 0 -> gatherApplications()
             for at in applications {
                 macroAt(applied: at) != of -> continue
                 let holder: holders.read(at: at)
                 let type: { word(of: holder) = .extension -> tops.read(at: spells(of: held(holder: holder, fact: .of)));  holder }
-                type >= 0 -> into.append(value: type)
+                type >= 0 -> into.append(type)
             }
             return
         }
@@ -1243,7 +1243,7 @@ extension Graph {
                     line: nexts.read(at: line)
                 }
                 names != "" -> said: said + ", writes" + names
-                print(message: said)
+                print(said)
             }
         }
     }

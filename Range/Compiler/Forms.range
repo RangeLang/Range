@@ -479,8 +479,8 @@ construct Forms {
             for name in other { !has(names: one, at: name) -> oneSided(name: name) }
             for name in one { !has(names: other, at: name) -> oneSided(name: name) }
             for name in one {
-                made.append(value: name)
-                seen.append(value: name)
+                made.append(name)
+                seen.append(name)
             }
             return
         }
@@ -495,13 +495,13 @@ construct Forms {
                 let label: held(by: item, fact: .place)
                 let one: { label < 0 -> item;  held(by: item, fact: .value) }
                 state before: seen
-                for name in own { before.append(value: name) }
+                for name in own { before.append(name) }
                 word(at: one) = .let -> {
                     let name: held(by: one, fact: .name)
                     !joined -> refuse(position: thing(at: name).token,
                         message: "'let \(text(at: name))' binds a name only in a case test that '&' or '|' joins into the condition")
                     has(names: before, at: name) -> refuse(position: thing(at: name).token, message: "'\(text(at: name))' is bound twice in this condition")
-                    own.append(value: name)
+                    own.append(name)
                 }
                 let called: { word(at: one) = .openParen -> held(by: one, fact: .of);  -1 }
                 let inner: word(at: called) = .dot & (held(by: called, fact: .of) < 0 | !word(at: base).isName())
@@ -509,8 +509,8 @@ construct Forms {
                 item: thing(at: item).next
             }
             for name in own {
-                made.append(value: name)
-                seen.append(value: name)
+                made.append(name)
+                seen.append(name)
             }
             return
         }

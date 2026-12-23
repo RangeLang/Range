@@ -19,7 +19,7 @@ construct Counter {
     function on { let _ change: (Int) -> Int;  return after(change) }
     function many { let by: Int;  state i: 0
         i < by { i: i + 1;  count: count + i }
-        notes.append(value: count);  return notes.count }
+        notes.append(count);  return notes.count }
 }
 construct Pair {
     state left: Counter();  state right: Counter()
@@ -40,14 +40,14 @@ enum Way { case north;  case south
 function one { let x: Array<Int>;  let _ change: (Int) -> Int;  state gave: 0;  gave: change(1);  return x.count }
 function pass { let x: Int;  let _ change: (Int) -> Int;  return change(x) }
 function lists { let a: Array<Int>;  let b: Int;  let c: Int; return a.count * 100 + b * 10 + c }
-function grow { binding list: Array<Int>;  list.append(value: 1);  return list.count }
+function grow { binding list: Array<Int>;  list.append(1);  return list.count }
 construct Stepper { binding quantity: Int;  function step { quantity: quantity + 5;  return quantity } }
 function make { binding x: Int;  return Stepper(quantity: $x) }
 
 function after { let k: Int;  state a: Counter(count: k);  let r: a.after { n in a.count: a.count + 5;  return n };  return r * 100 + a.count }
 function whole { let k: Int;  state a: Counter(count: k);  let r: a.after { n in a: Counter(count: 50);  return n };  return r * 100 + a.count }
 function calls { let k: Int;  state a: Counter(count: k);  let r: a.after { n in return a.bump() };  return r * 100 + a.count }
-function noted { let k: Int;  state a: Counter(count: k);  let r: a.noted { n in a.notes.append(value: 9);  return n };  return r * 100 + a.notes.count }
+function noted { let k: Int;  state a: Counter(count: k);  let r: a.noted { n in a.notes.append(9);  return n };  return r * 100 + a.notes.count }
 function plus { let k: Int;  state a: Counter(count: k);  let r: a.plus(by: a.bump());  return r * 100 + a.count }
 function take { let k: Int;  state a: Counter(count: k);  let r: a.take(by: a.bump());  return r * 100 + a.count }
 function binds { let k: Int;  state a: Counter(count: k);  let r: a.with(other: $a.count);  return r * 100 + a.count }
@@ -63,34 +63,34 @@ function small { let k: Int;  state s: Small(x: k);  let r: s.move(by: pass(x: 2
 function shifts { let k: Int;  state s: Small(x: k);  let r: s.shift(by: pass(x: 2) { n in s.x: 10;  return n });  return r * 100 + s.x }
 function looks { let k: Int;  state s: Small(x: k);  let r: s.look(by: pass(x: 2) { n in s.x: 10;  return n });  return r * 100 + s.x }
 function way { let k: Int;  state w: Way.north;  let r: w.after { n in w: Way.south;  return n };  return r * 100 + { w = .south -> 2;  1 } }
-function given { let k: Int;  state n: [k];  let r: one(x: n) { v in n.append(value: 3);  return v };  return r * 100 + n.count }
+function given { let k: Int;  state n: [k];  let r: one(x: n) { v in n.append(3);  return v };  return r * 100 + n.count }
 function later { let k: Int;  state n: [k];  let r: lists(a: n, b: grow(list: $n), c: n.count);  return r }
 function through { let k: Int;  state a: Counter(count: k);  let s: make(x: $a.count);  let r: a.plus(by: s.step());  return r * 100 + a.count }
 function within { let k: Int;  state a: Counter(count: k);  let r: a.after { n in pass(x: n) { m in a.count: a.count + m;  return m } };  return r * 100 + a.count }
 @main {
     let k: { arguments().count > 50 -> 4;  3 }
-    print(message: "after \(after(k: 3)) \(after(k: k)) 308")
-    print(message: "whole \(whole(k: 3)) \(whole(k: k)) 350")
-    print(message: "calls \(calls(k: 3)) \(calls(k: k)) 308")
-    print(message: "noted \(noted(k: 3)) \(noted(k: k)) 203")
-    print(message: "plus \(plus(k: 3)) \(plus(k: k)) 1108")
-    print(message: "take \(take(k: 3)) \(take(k: k)) 1616")
-    print(message: "binds \(binds(k: 3)) \(binds(k: k)) 308")
-    print(message: "sibling \(sibling(k: 3)) \(sibling(k: k)) 30707")
-    print(message: "handed \(handed(k: 3)) \(handed(k: k)) 309")
-    print(message: "large \(large(k: 3)) \(large(k: k)) 415")
-    print(message: "part \(part(k: 3)) \(part(k: k)) 3808")
-    print(message: "other \(other(k: 3)) \(other(k: k)) 664")
-    print(message: "held \(held(k: 3)) \(held(k: k)) 1616")
-    print(message: "swaps \(swaps(k: 3)) \(swaps(k: k)) 11819")
-    print(message: "outer \(outer(k: 3)) \(outer(k: k)) 301")
-    print(message: "small \(small(k: 3)) \(small(k: k)) 1212")
-    print(message: "shifts \(shifts(k: 3)) \(shifts(k: k)) 123712")
-    print(message: "looks \(looks(k: 3)) \(looks(k: k)) 510")
-    print(message: "way \(way(k: 3)) \(way(k: k)) 102")
-    print(message: "given \(given(k: 3)) \(given(k: k)) 102")
-    print(message: "later \(later(k: 3)) \(later(k: k)) 122")
-    print(message: "through \(through(k: 3)) \(through(k: k)) 1108")
-    print(message: "within \(within(k: 3)) \(within(k: k)) 306")
+    print("after \(after(k: 3)) \(after(k: k)) 308")
+    print("whole \(whole(k: 3)) \(whole(k: k)) 350")
+    print("calls \(calls(k: 3)) \(calls(k: k)) 308")
+    print("noted \(noted(k: 3)) \(noted(k: k)) 203")
+    print("plus \(plus(k: 3)) \(plus(k: k)) 1108")
+    print("take \(take(k: 3)) \(take(k: k)) 1616")
+    print("binds \(binds(k: 3)) \(binds(k: k)) 308")
+    print("sibling \(sibling(k: 3)) \(sibling(k: k)) 30707")
+    print("handed \(handed(k: 3)) \(handed(k: k)) 309")
+    print("large \(large(k: 3)) \(large(k: k)) 415")
+    print("part \(part(k: 3)) \(part(k: k)) 3808")
+    print("other \(other(k: 3)) \(other(k: k)) 664")
+    print("held \(held(k: 3)) \(held(k: k)) 1616")
+    print("swaps \(swaps(k: 3)) \(swaps(k: k)) 11819")
+    print("outer \(outer(k: 3)) \(outer(k: k)) 301")
+    print("small \(small(k: 3)) \(small(k: k)) 1212")
+    print("shifts \(shifts(k: 3)) \(shifts(k: k)) 123712")
+    print("looks \(looks(k: 3)) \(looks(k: k)) 510")
+    print("way \(way(k: 3)) \(way(k: k)) 102")
+    print("given \(given(k: 3)) \(given(k: k)) 102")
+    print("later \(later(k: 3)) \(later(k: k)) 122")
+    print("through \(through(k: 3)) \(through(k: k)) 1108")
+    print("within \(within(k: 3)) \(within(k: k)) 306")
     return 42
 }

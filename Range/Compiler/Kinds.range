@@ -43,8 +43,8 @@ extension Plan {
         state open: false
         of >= 0 -> open: graph.facts.read(at: of) = .takes | graph.isOpen(thing: of)
         for one in given { one >= 0 -> { kinds.read(at: one).open -> open: true } }
-        kinds.append(value: Kind(of: of, size: size, given: given, open: open, next: last))
-        fieldKinds.append(value: Array<Int>())
+        kinds.append(Kind(of: of, size: size, given: given, open: open, next: last))
+        fieldKinds.append(Array<Int>())
         let made: kinds.count - 1
         of < 0 -> lastValue: made
         of >= 0 -> lastKind.write(at: of, value: made)
@@ -62,7 +62,7 @@ extension Plan {
         let kind: Int
         kind < 0 | optional < 0 -> return -1
         state given: Array<Int>()
-        given.append(value: kind)
+        given.append(kind)
         return kindMade(of: optional, size: -1, given: given)
     }
 
@@ -70,7 +70,7 @@ extension Plan {
     function kindReached {
         let reach: Int
         reach < 0 -> return -1
-        reachKinds.count <= reach { reachKinds.append(value: -2) }
+        reachKinds.count <= reach { reachKinds.append(-2) }
         reachKinds.read(at: reach) = -2 -> {
             // A type that holds itself has no end.
             reachKinds.write(at: reach, value: -1)
@@ -97,7 +97,7 @@ extension Plan {
                 graph.isParameter(thing: name) -> one: kindReached(reach: filled)
                 !graph.isParameter(thing: name) -> one: valueFilled(name: name, by: reach)
                 one < 0 -> return -1
-                given.append(value: one)
+                given.append(one)
             }
             name: nameAfter(name: name)
         }
@@ -114,13 +114,13 @@ extension Plan {
             let own: graph.follow(thing: taken)
             let from: graph.seen(one: own, outer: reach)
             let one: kindReached(reach: from)
-            given.append(value: one)
+            given.append(one)
             taken: next(of: taken)
         }
         let gives_: graph.follow(thing: held(holder: type, fact: .gives))
         let from: graph.seen(one: gives_, outer: reach)
         let last: kindReached(reach: from)
-        given.append(value: last)
+        given.append(last)
         // Every type of a closure is one that takes and gives some.
         arrow < 0 -> arrow: type
         return kindMade(of: arrow, size: -1, given: given)
@@ -201,7 +201,7 @@ extension Plan {
         state given: Array<Int>()
         for one in it.given {
             let filled: kindFilled(kind: one, on: on, by: by)
-            given.append(value: filled)
+            given.append(filled)
         }
         return kindMade(of: it.of, size: it.size, given: given)
     }
@@ -316,7 +316,7 @@ extension Plan {
         let first: Int
         let count: Int
         state all: Array<Int>()
-        for place in 0..<count { all.append(value: kindOf(place: first + place)) }
+        for place in 0..<count { all.append(kindOf(place: first + place)) }
         return all
     }
 
@@ -335,7 +335,7 @@ extension Plan {
                 let said: { all.count < given.count -> given.read(at: all.count);  -1 }
                 let open: { said >= 0 -> kinds.read(at: said).of = name;  true }
                 let found: { open -> shownBy(name: name, lines_: lines_, are: are);  said }
-                all.append(value: { found >= 0 -> found;  said })
+                all.append({ found >= 0 -> found;  said })
             }
             name: nameAfter(name: name)
         }
@@ -391,7 +391,7 @@ extension Plan {
                 from >= 0 & graph.isParameter(thing: name) -> one: kindReached(reach: graph.filled(name: name, by: from))
                 from >= 0 & !graph.isParameter(thing: name) -> one: valueFilled(name: name, by: from)
                 one: kindFilled(kind: one, on: standsOn, by: laying)
-                all.append(value: one)
+                all.append(one)
             }
             name: nameAfter(name: name)
         }
@@ -443,7 +443,7 @@ extension Plan {
             let one: kindOfLine(line: line, of: kind)
             // One that is not kept here takes little room.
             let keeps_: { graph.ledBy(thing: line, word: .derived) -> isKept(which: keptAt(line: line), on: kind);  false }
-            all.append(value: { !graph.ledBy(thing: line, word: .derived) -> one;  keeps_ -> kindKept(kind: one);  kindKept(kind: kindOfTruths()) })
+            all.append({ !graph.ledBy(thing: line, word: .derived) -> one;  keeps_ -> kindKept(kind: one);  kindKept(kind: kindOfTruths()) })
         }
         fieldKinds.write(at: kind, value: all)
         return all
@@ -654,8 +654,8 @@ extension Plan {
         graph.facts.read(at: step.thing) = .sequence -> return
         let said: kindAsWritten(thing: step.thing)
         kind < 0 -> {
-            untold.append(value: step)
-            said >= 0 -> print(message: "\(graph.place(of: step.thing)): '\(text(of: step.thing))' is not known, and the graph says \(kindNamed(kind: said))")
+            untold.append(step)
+            said >= 0 -> print("\(graph.place(of: step.thing)): '\(text(of: step.thing))' is not known, and the graph says \(kindNamed(kind: said))")
             return
         }
         said < 0 -> { silent: silent + 1;  return }
@@ -664,7 +664,7 @@ extension Plan {
         does = .member & !isSettled(kind: kind) & isSettled(kind: said) -> return
         said != kind -> {
             differing: differing + 1
-            print(message: "\(graph.place(of: step.thing)): '\(text(of: step.thing))' is \(kindNamed(kind: kind)), and the graph says \(kindNamed(kind: said))")
+            print("\(graph.place(of: step.thing)): '\(text(of: step.thing))' is \(kindNamed(kind: kind)), and the graph says \(kindNamed(kind: said))")
         }
     }
 
@@ -693,12 +693,12 @@ extension Plan {
         for step in steps {
             step.does = .refuses -> {
                 loose: loose + 1
-                print(message: "\(graph.place(of: step.thing)): not run yet: \(refusals.read(at: step.a))")
+                print("\(graph.place(of: step.thing)): not run yet: \(refusals.read(at: step.a))")
             }
         }
         state unsaid: 0
         for step in untold { !givesNothing(step: step) -> unsaid: unsaid + 1 }
-        print(message: "\(loose) steps are not run yet, and \(mixed) places hold two kinds")
-        print(message: "\(laid.count) functions, \(steps.count) steps, \(kinds.count) kinds; \(compared) places as the graph says but for \(differing), \(silent) it does not say, \(untold.count - unsaid) give nothing, \(unsaid) not known")
+        print("\(loose) steps are not run yet, and \(mixed) places hold two kinds")
+        print("\(laid.count) functions, \(steps.count) steps, \(kinds.count) kinds; \(compared) places as the graph says but for \(differing), \(silent) it does not say, \(untold.count - unsaid) give nothing, \(unsaid) not known")
     }
 }

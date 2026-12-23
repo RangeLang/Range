@@ -51,7 +51,7 @@ macro matching: Construct {
     let left: @nominal
     let right: @nominal
     left != right -> diagnostic(message: "\(left) is not \(right)")
-    print(message: "\(#Construct.name) holds \(left)")
+    print("\(#Construct.name) holds \(left)")
 }
 
 @holding(type: Array<Int>)
@@ -68,7 +68,7 @@ construct Small { let tag: Int }
     let line: Line(a: 1, b: 2, c: 3)
     let holder: Holder(tag: 1, inner: Box(value: 2))
     state items: Array<Int>()
-    items.append(value: 7)
+    items.append(7)
     let bag: Bag(tag: 2, inner: items)
     let byte: Small(tag: 3, inner: 127)
     byte.inner != 127 -> return 1

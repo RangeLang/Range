@@ -44,7 +44,7 @@ function say {
     let paths: Array<String>
     for one in problems {
         one.severity = .printed | one.severity = .notRun -> {
-            print(message: one.message)
+            print(one.message)
             continue
         }
         let kind: { one.category = "" -> "";  "\(one.severity.word())[\(one.category)]: " }

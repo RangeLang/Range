@@ -23,8 +23,8 @@ enum Outcome {
 function mutate {
     let store: Store
     state changed: store
-    changed.values.append(value: 4294967297)
-    changed.values.append(value: 5)
+    changed.values.append(4294967297)
+    changed.values.append(5)
     let replaced: changed.replace(index: 1, value: 42)
     replaced != 42 -> return Envelope(store: store)
     return Envelope(store: changed)
@@ -54,7 +54,7 @@ function sameBefore {
     state same: 0
     for turn in 0..<5 {
         v = v.map { c in
-            v.count < 30 -> v.append(value: c)
+            v.count < 30 -> v.append(c)
             return c
         } -> same: same + 1
     }

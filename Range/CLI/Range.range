@@ -14,15 +14,15 @@
 // checks its own words, and its status is the command's.
 
 function usage {
-    print(message: "usage: range build <file-or-folder> [-o program]")
-    print(message: "       range run [--now] <file-or-folder> [words for the program...]")
-    print(message: "       range version")
-    print(message: "       range doctor")
-    print(message: "       range install app")
-    print(message: "       range colors ['#RRGGBB' | zed <base-theme.json>]")
-    print(message: "       range highlight <file>")
-    print(message: "       range lsp")
-    print(message: "       range [compiler options] <files-or-folders...>")
+    print("usage: range build <file-or-folder> [-o program]")
+    print("       range run [--now] <file-or-folder> [words for the program...]")
+    print("       range version")
+    print("       range doctor")
+    print("       range install app")
+    print("       range colors ['#RRGGBB' | zed <base-theme.json>]")
+    print("       range highlight <file>")
+    print("       range lsp")
+    print("       range [compiler options] <files-or-folders...>")
 }
 
 @main {

@@ -71,7 +71,7 @@ macro collection: Construct {
             // @insertion, and C finds it by that role, not by its name.
             @insertion
             function append {
-                let value: Element
+                let _ value: Element
                 count = capacity -> {
                     capacity: { capacity = 0 -> 1;  capacity * 2 }
                     resize(to: capacity)
@@ -99,7 +99,7 @@ macro collection: Construct {
                 at.lower < 0 -> diagnostic(message: "no element at \(at.lower): count is \(count)")
                 at.upper > count -> diagnostic(message: "no element at \(at.upper - 1): count is \(count)")
                 state result: #Construct.name()
-                for index in at { result.append(value: read(at: index)) }
+                for index in at { result.append(read(at: index)) }
                 return result
             }
 
@@ -122,7 +122,7 @@ macro collection: Construct {
                 state index: 0
                 index < count {
                     let element: read(at: index)
-                    where(element) -> result.append(value: element)
+                    where(element) -> result.append(element)
                     index: index + 1
                 }
                 return result
@@ -152,7 +152,7 @@ macro collection: Construct {
                 state result: Array<Result>()
                 state index: 0
                 index < count {
-                    result.append(value: transform(read(at: index)))
+                    result.append(transform(read(at: index)))
                     index: index + 1
                 }
                 return result

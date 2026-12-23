@@ -32,7 +32,7 @@ enum JSON {
         for at in 0..<slots.count {
             slots.read(at: at).name = name -> { slots.write(at: at, value: JSONSlot(name: name, value: value));  return JSON.object(slots) }
         }
-        slots.append(value: JSONSlot(name: name, value: value))
+        slots.append(JSONSlot(name: name, value: value))
         return JSON.object(slots)
     }
 
@@ -153,7 +153,7 @@ construct JSONReader {
         space()
         next() = "]" -> { at: at + 1;  return JSON.list(held) }
         !broken {
-            held.append(value: value(depth: depth + 1))
+            held.append(value(depth: depth + 1))
             space()
             let after: next()
             at: at + 1
@@ -176,7 +176,7 @@ construct JSONReader {
             space()
             next() != ":" -> return fail()
             at: at + 1
-            slots.append(value: JSONSlot(name: name, value: value(depth: depth + 1)))
+            slots.append(JSONSlot(name: name, value: value(depth: depth + 1)))
             space()
             let after: next()
             at: at + 1
@@ -194,12 +194,12 @@ construct JSONReader {
         at < text.count { text.byte(at: at) = "\"" | text.byte(at: at) = "\\" -> break;  at: at + 1 }
         next() = "\"" -> { at: at + 1;  return byteRegion(text: text, from: start, to: at - 1) }
         state bytes: Array<Byte>()
-        for index in start..<at { bytes.append(value: text.byte(at: index)) }
+        for index in start..<at { bytes.append(text.byte(at: index)) }
         at < text.count {
             let byte: text.byte(at: at)
             at: at + 1
             byte = "\"" -> return byteStorage(bytes: bytes, length: bytes.count)
-            byte != "\\" -> { bytes.append(value: byte);  continue }
+            byte != "\\" -> { bytes.append(byte);  continue }
             let escaped: next()
             at: at + 1
             escaped = "u" -> {
@@ -214,7 +214,7 @@ construct JSONReader {
                 bytes: encoded(code: code, after: bytes)
                 continue
             }
-            bytes.append(value: { escaped = "n" -> "\n";  escaped = "t" -> "\t";  escaped = "r" -> 13;  escaped = "b" -> 8;  escaped = "f" -> 12;  escaped })
+            bytes.append({ escaped = "n" -> "\n";  escaped = "t" -> "\t";  escaped = "r" -> 13;  escaped = "b" -> 8;  escaped = "f" -> 12;  escaped })
         }
         broken: true
         return ""
@@ -244,18 +244,18 @@ function encoded {
     let code: Int
     let after: Array<Byte>
     state bytes: after
-    code < 0x80 -> { bytes.append(value: Byte(code));  return bytes }
-    code < 0x800 -> bytes.append(value: Byte(0xC0 + code / 64))
+    code < 0x80 -> { bytes.append(Byte(code));  return bytes }
+    code < 0x800 -> bytes.append(Byte(0xC0 + code / 64))
     code >= 0x800 & code < 0x10000 -> {
-        bytes.append(value: Byte(0xE0 + code / 4096))
-        bytes.append(value: Byte(0x80 + code / 64 % 64))
+        bytes.append(Byte(0xE0 + code / 4096))
+        bytes.append(Byte(0x80 + code / 64 % 64))
     }
     code >= 0x10000 -> {
-        bytes.append(value: Byte(0xF0 + code / 262144))
-        bytes.append(value: Byte(0x80 + code / 4096 % 64))
-        bytes.append(value: Byte(0x80 + code / 64 % 64))
+        bytes.append(Byte(0xF0 + code / 262144))
+        bytes.append(Byte(0x80 + code / 4096 % 64))
+        bytes.append(Byte(0x80 + code / 64 % 64))
     }
-    bytes.append(value: Byte(0x80 + code % 64))
+    bytes.append(Byte(0x80 + code % 64))
     return bytes
 }
 
@@ -276,12 +276,12 @@ construct JSONWriter {
     // How many lists and objects the value being written is in.
     state depth: 0
 
-    function put { let text: String;  for at in 0..<text.count { bytes.append(value: text.byte(at: at)) } }
+    function put { let text: String;  for at in 0..<text.count { bytes.append(text.byte(at: at)) } }
 
     // A new line, as far in as the value on it is deep.
     function line {
         !wide -> return
-        bytes.append(value: "\n")
+        bytes.append("\n")
         for _ in 0..<depth { put(text: "  ") }
     }
 
@@ -292,31 +292,31 @@ construct JSONWriter {
         value = .number(let written) -> put(text: written)
         value = .text(let said) -> string(text: said)
         value = .list(let held) -> {
-            bytes.append(value: "[")
+            bytes.append("[")
             depth: depth + 1
             for at in 0..<held.count {
-                at > 0 -> bytes.append(value: ",")
+                at > 0 -> bytes.append(",")
                 line()
                 write(value: held.read(at: at))
             }
             depth: depth - 1
             held.count > 0 -> line()
-            bytes.append(value: "]")
+            bytes.append("]")
         }
         value = .object(let slots) -> {
-            bytes.append(value: "{")
+            bytes.append("{")
             depth: depth + 1
             for at in 0..<slots.count {
-                at > 0 -> bytes.append(value: ",")
+                at > 0 -> bytes.append(",")
                 line()
                 string(text: slots.read(at: at).name)
-                bytes.append(value: ":")
-                wide -> bytes.append(value: " ")
+                bytes.append(":")
+                wide -> bytes.append(" ")
                 write(value: slots.read(at: at).value)
             }
             depth: depth - 1
             slots.count > 0 -> line()
-            bytes.append(value: "}")
+            bytes.append("}")
         }
     }
 
@@ -324,27 +324,27 @@ construct JSONWriter {
     // byte that is no part of a character is written as the one for that.
     function string {
         let text: String
-        bytes.append(value: "\"")
+        bytes.append("\"")
         // How many bytes of a character are still to come.
         state goesOn: 0
         for at in 0..<text.count {
             let byte: text.byte(at: at)
-            byte = "\"" | byte = "\\" -> bytes.append(value: "\\")
+            byte = "\"" | byte = "\\" -> bytes.append("\\")
             byte >= 128 -> {
-                goesOn > 0 -> { goesOn: goesOn - 1;  bytes.append(value: byte);  continue }
+                goesOn > 0 -> { goesOn: goesOn - 1;  bytes.append(byte);  continue }
                 let step: UTF8.next(text: text, at: at)
                 step.code < 0 -> put(text: "\\ufffd")
-                step.code >= 0 -> { goesOn: step.width - 1;  bytes.append(value: byte) }
+                step.code >= 0 -> { goesOn: step.width - 1;  bytes.append(byte) }
                 continue
             }
-            byte >= 32 -> { bytes.append(value: byte);  continue }
+            byte >= 32 -> { bytes.append(byte);  continue }
             byte = "\n" -> { put(text: "\\n");  continue }
             byte = "\t" -> { put(text: "\\t");  continue }
             put(text: "\\u00")
-            bytes.append(value: digit(of: Int(byte) / 16))
-            bytes.append(value: digit(of: Int(byte) % 16))
+            bytes.append(digit(of: Int(byte) / 16))
+            bytes.append(digit(of: Int(byte) % 16))
         }
-        bytes.append(value: "\"")
+        bytes.append("\"")
     }
 
     function digit { let of: Int;  return Byte({ of < 10 -> 48 + of;  87 + of }) }

@@ -16,7 +16,7 @@ compiler="$work_root/range"
 cat > "$work_root/words.range" <<'WORDS'
 @main {
     let arguments: Array<String>
-    for word in arguments { print(message: "[\(word)]") }
+    for word in arguments { print("[\(word)]") }
     return 42
 }
 WORDS
@@ -38,7 +38,7 @@ result=0
 # with the folders written out.
 mkdir "$work_root/Notes"
 echo '@project construct Notes { import JSON }' > "$work_root/Notes/Project.range"
-echo '@main { print(message: writeJSON(value: JSON.text("two"))) }' > "$work_root/Notes/Main.range"
+echo '@main { print(writeJSON(value: JSON.text("two"))) }' > "$work_root/Notes/Main.range"
 for run in "run" "run --now" "--now $REPO_ROOT/Range/Language $REPO_ROOT/Range/Core $REPO_ROOT/Range/Gpu"; do
     result=0
     TMPDIR="$work_root" "$compiler" $run "$work_root/Notes" > "$work_root/out" 2>&1 || result=$?
@@ -325,17 +325,17 @@ refuses() {
     grep -Fq "warns.range:$2" "$work_root/warns-log" || fail "$1 lacks '$2': $(grep 'warns.range' "$work_root/warns-log")"
     [[ "$(grep -c 'warns.range' "$work_root/warns-log")" == "${4:-1}" ]] || fail "$1 said more than its pair errors: $(grep 'warns.range' "$work_root/warns-log")"
 }
-refuses unclosed-paren "2:20: error[pairs]: this '}' does not close the '(' at 1:14" '@main { print(message: "on"\n                   }\n'
+refuses unclosed-paren "2:20: error[pairs]: this '}' does not close the '(' at 1:14" '@main { print("on"\n                   }\n'
 refuses unclosed-brace "1:7: error[pairs]: this '{' is never closed" '@main { let n: 1\n'
 refuses extra-closer "2:1: error[pairs]: this '}' closes nothing" '@main { let n: 1 }\n}\n'
 refuses wrong-closer "1:22: error[pairs]: this ']' does not close the '(' at 1:16" '@main { let n: (1 + 2] }\n'
-refuses unclosed-twice "1:14: error[pairs]: this '(' is never closed" '@main { print(message: "on"\n' 2
+refuses unclosed-twice "1:14: error[pairs]: this '(' is never closed" '@main { print("on"\n' 2
 # Where the lines say it earlier than the count does: how far they are moved in.
-refuses line-unclosed "3:10: error[pairs]: this '(' is never closed" '@main {\n    let n: 1\n    print(message: "on"\n    return n\n}\n'
+refuses line-unclosed "3:10: error[pairs]: this '(' is never closed" '@main {\n    let n: 1\n    print("on"\n    return n\n}\n'
 refuses line-unclosed-both "3:16: error[pairs]: this '(' is never closed" '@main {\n    let n: 1\n    return wide(of: high(n\n}\n' 2
-refuses block-unclosed "2:14: error[pairs]: this '{' is never closed" '@main {\n    1 > 2 -> {\n        print(message: "on")\n    return 1\n}\n'
+refuses block-unclosed "2:14: error[pairs]: this '{' is never closed" '@main {\n    1 > 2 -> {\n        print("on")\n    return 1\n}\n'
 refuses block-headless "4:5: error[pairs]: this '}' closes nothing" 'construct A {\n    function\n        return 1\n    }\n    let b: 1\n}\n'
-refuses head-over-lines "5:14: error[pairs]: this '(' is never closed" 'function f {\n    1 > 2 & 2 > 1\n        | 3 > 4 -> {\n        print(message: "a")\n        print(message: "b"\n    }\n}\n'
+refuses head-over-lines "5:14: error[pairs]: this '(' is never closed" 'function f {\n    1 > 2 & 2 > 1\n        | 3 > 4 -> {\n        print("a")\n        print("b"\n    }\n}\n'
 # What a line lacks at its end is said there, not of the line after it.
 refuses value-missing "2:10: expected a value after ':'" '@main {\n    let a:\n    let b: 1\n    return b\n}\n'
 refuses operand-missing "2:14: expected a value after '+'" '@main {\n    let a: 1 +\n    return a\n}\n'
@@ -344,39 +344,39 @@ refuses name-missing "2:5: expected a name after 'let'" '@main {\n    let\n    l
 # dot first on each line goes on, past comments.
 refuses dot-last "3:19: expected a name after '.'" '@main {\n    let word: "a"\n    let size: word.\n    let b: 1\n    return b\n}\n'
 refuses dot-before-name "2:18: expected a name after '.'" '@main {\n    let size: "a".\n        count\n    return size\n}\n'
-refuses dot-in-brackets "2:23: expected a name after '.'" '@main {\n    print(message: "a".  // the name\n        description)\n    return 1\n}\n'
+refuses dot-in-brackets "2:14: expected a name after '.'" '@main {\n    print("a".  // the name\n        description)\n    return 1\n}\n'
 refuses dot-of-case "3:16: expected a name after '.'" 'enum Side { case left, right }\n@main {\n    let s: Side.\n    return 1\n}\n'
 refuses dot-alone "4:9: expected a name after '.'" 'enum Side { case left, right }\n@main {\n    let s: Side.left\n    s = .\n        left -> return 1\n    return 0\n}\n'
 warns dot-first "" 'construct Cat {\n    let n: 1\n    function eats { let more: Int;  return Cat(n: n + more) }\n}\n@main {\n    let n: Cat()\n        .eats(more: 1)\n        // and\n        .eats(more: 2)\n\n        /// again ///\n        .n\n    return n\n}\n'
 refuses colon-missing "2:11: expected ':' after 'i'" '@main {\n    state i\n    state j: 1\n    return j\n}\n'
 # A string ends on the line it begins on, and so does a \( ) in one. What
 # follows from one left open, such as the `(` around it, is not said.
-refuses string-open "2:20: this '\"' is not closed on its line" '@main {\n    print(message: "on)\n    return 1\n}\n'
+refuses string-open "2:11: this '\"' is not closed on its line" '@main {\n    print("on)\n    return 1\n}\n'
 refuses string-over-lines "2:12: this '\"' is not closed on its line" '@main {\n    let a: "one\n    two"\n    return 1\n}\n'
 refuses string-escaped-end "2:12: this '\"' is not closed on its line" '@main {\n    let a: "one\\\n    return 1\n}\n'
 refuses string-at-end "1:16: this '\"' is not closed on its line" '@main { let a: "'
-refuses interpolation-open "2:23: this '\\(' is not closed on its line" '@main {\n    print(message: "a \\(1 + 2")\n    return 1\n}\n'
+refuses interpolation-open "2:14: this '\\(' is not closed on its line" '@main {\n    print("a \\(1 + 2")\n    return 1\n}\n'
 refuses interpolation-over-lines "2:14: this '\\(' is not closed on its line" '@main {\n    let a: "a\\(1 +\n        2)"\n    return 1\n}\n'
-warns balanced "" '@main { let n: (1 + 2);  print(message: "} ) ] \\(n + (1)) {") }\n'
+warns balanced "" '@main { let n: (1 + 2);  print("} ) ] \\(n + (1)) {") }\n'
 # The separator check (Separators.range) decides too: a `,` or a `;` with
 # nothing before it or nothing after it refuses the source. A `;` joins what
 # is on its own line. A missing separator is said when the source is read.
-refuses comma-last "1:27: error[separators]: this ',' separates two items; none follows it" '@main { print(message: "a",) }\n'
-refuses comma-first "1:15: error[separators]: this ',' separates two items; none comes before it" '@main { print(, message: "a") }\n'
+refuses comma-last "1:18: error[separators]: this ',' separates two items; none follows it" '@main { print("a",) }\n'
+refuses comma-first "1:15: error[separators]: this ',' separates two items; none comes before it" '@main { print(, "a") }\n'
 refuses comma-twice "1:30: error[separators]: this ',' separates two items; none comes before it" 'enum Side { case left, right,, up }\n'
 # Interpolation spans bypass the source-wide separator check, so reading a
 # list refuses a dangling separator there too.
-refuses list-in-string "1:30: no ',' after the last of the values" '@main { print(message: "\\([1,])") }\n'
-refuses semicolon-last "1:17: error[separators]: this ';' separates two things on one line; none follows it" '@main { let n: 1;\n  print(message: "a") }\n'
+refuses list-in-string "1:21: no ',' after the last of the values" '@main { print("\\([1,])") }\n'
+refuses semicolon-last "1:17: error[separators]: this ';' separates two things on one line; none follows it" '@main { let n: 1;\n  print("a") }\n'
 refuses semicolon-first "1:8: error[separators]: this ';' separates two things on one line; none comes before it" '@main {; let n: 1 }\n'
-warns separated "" 'enum Side { case left, right }\n@main { let n: 1;  print(message: ", ; \\(n)") }\n'
+warns separated "" 'enum Side { case left, right }\n@main { let n: 1;  print(", ; \\(n)") }\n'
 # The name check (Adjacent.range): two things on one line, each a name, a
 # number or a string, have a symbol between them. A reserved name is seen
 # with the name after it, and a macro's name with what it applies to.
 refuses argument-unjoined "1:23: error[names]: this 'b' follows '1' with no symbol between them" '@main { return f(a: 1 b: 2) }\n'
 refuses statement-unjoined "1:18: error[names]: this 'let' follows '1' with no symbol between them" '@main { let a: 1 let b: 2 }\n'
 refuses word-unjoined "1:12: error[names]: this 'c' follows 'if' with no symbol between them" '@main { if c { return 1 } }\n'
-refuses string-unjoined "1:29: error[names]: this 'a' follows '\"on\"' with no symbol between them" '@main { print(message: "on" a) }\n'
+refuses string-unjoined "1:20: error[names]: this 'a' follows '\"on\"' with no symbol between them" '@main { print("on" a) }\n'
 warns joined "" '@flat construct Box { let n: Int }\n@main { state n: 1;  for i in 0..<3 { n: n + i }\n  return n }\n'
 # The compiler compiles with no source of the command, Range/CLI.
 (cd "$REPO_ROOT" && "$compiler" --quiet --object -o "$work_root/compiler.o" "${language_sources[@]}" Range/{Core,Files,Gpu,Compiler,Highlighting/Roles.range}) > "$work_root/compiled" 2>&1 \
@@ -474,7 +474,7 @@ function walk { let list: Array<Int>
         + Int<bits: 8>.max }
     true { break }
     let lifted: combine(a: -1) { a, b in 100 + { a = 1 -> { return 7 };  b } }
-    phase = .failed(reason: let r, code: _) -> print(message: "got \(r) of \(total)")
+    phase = .failed(reason: let r, code: _) -> print("got \(r) of \(total)")
     -> "done"
 }
 enum Round { case circle: { let radius: Float }, none }
@@ -1255,9 +1255,9 @@ function each<T: @doc> { let of: T;  let file: File<T>(path: 1);  return file.re
     Way.Mark(at: 2).at.half()
     Outer.Inner.five().n.half()
     let disk: Disk()
-    disk.file<Page>(at: 1).read() = .done(let page) -> { print(message: "\(page.text)") }
-    File<Total>(path: 1).again() = .done(let total) -> { print(message: "\(total.sum)") }
-    each(of: Page()) = .done(let page) -> { print(message: "\(page.text)") }
+    disk.file<Page>(at: 1).read() = .done(let page) -> { print("\(page.text)") }
+    File<Total>(path: 1).again() = .done(let total) -> { print("\(total.sum)") }
+    each(of: Page()) = .done(let page) -> { print("\(page.text)") }
     return 0
 }
 PROGRAM
@@ -1289,12 +1289,12 @@ named.range:24:26 half means named.range:1:17
 named.range:26:10 file means named.range:18:18
 named.range:26:28 read means named.range:15:5
 named.range:26:38 done means named.range:9:24
-named.range:26:81 text means named.range:11:23
+named.range:26:72 text means named.range:11:23
 named.range:27:26 again means named.range:16:5
 named.range:27:37 done means named.range:9:24
-named.range:27:82 sum means named.range:12:24
+named.range:27:73 sum means named.range:12:24
 named.range:28:25 done means named.range:9:24
-named.range:28:68 text means named.range:11:23
+named.range:28:59 text means named.range:11:23
 MEANT
 
 # What a macro gives on a condition is known once its body is run: size() in
@@ -1442,7 +1442,7 @@ cat > "$work_root/patterns.range" <<'PATTERNS'
     at < arguments.count {
         state pattern: Pattern(written: arguments.read(at: at), literal: arguments.read(at: at + 1))
         let reads: pattern.reads()
-        print(message: { reads = .failed(let why) -> why;  reads = .done(true) -> "yes";  "no" })
+        print({ reads = .failed(let why) -> why;  reads = .done(true) -> "yes";  "no" })
         at: at + 2
     }
     return 0

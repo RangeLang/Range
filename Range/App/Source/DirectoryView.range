@@ -35,7 +35,7 @@ extension Directory {
         for index in 0..<names.count {
             let chosen: { index = 3 -> hidden; order = index }
             let ink: { chosen -> style.shades.blue; style.shades.ink }
-            items.append(value: Stack(axis: .x, id: sortChoice() + index, gap: 9.0, alignment: .center,
+            items.append(Stack(axis: .x, id: sortChoice() + index, gap: 9.0, alignment: .center,
                 width: .fill(weight: 1.0), height: .fixed(points: 32.0), boundary: ContinuousRectangle(radius: 7.0),
                 color: { focus = index -> style.shades.tint; Colors.clear() }, [
                     gapOf(height: 1.0), words(value: names.read(at: index), style: style, color: ink, size: 14.0),
@@ -59,7 +59,7 @@ extension Directory {
             let entry: entries.read(at: index)
             let label: fitted(text: entry.name, typeface: style.fonts.plain, size: 14.0, width: wide - 12.0)
             let chose: index = chosen
-            tiles.append(value: FileTile(id: entryButton() + index) {
+            tiles.append(FileTile(id: entryButton() + index) {
                 TileWell(chosen: chose, color: style.shades.line) { entryIcon(entry: entry, style: style) }
                 TilePill(chosen: chose, color: style.shades.blue) {
                     words(value: label, style: style, color: { chose -> Colors.white(); style.shades.ink }, size: 14.0)
@@ -89,11 +89,11 @@ extension Progress {
     function browserTools {
         let style: Style
         state items: Array<@view>()
-        items.append(value: Stack(axis: .x, id: sortButton(), gap: 8.0, alignment: .center, height: .fixed(points: 28.0)) {
+        items.append(Stack(axis: .x, id: sortButton(), gap: 8.0, alignment: .center, height: .fixed(points: 28.0)) {
             words(value: sortNames().read(at: directory.order), style: style, color: light.ink, size: 13.0)
             Chevron(direction: .down, color: light.soft)
         })
-        browserSpan() >= 410.0 -> items.append(value: finder.box(style: style, scale: scrolls.scale))
+        browserSpan() >= 410.0 -> items.append(finder.box(style: style, scale: scrolls.scale))
         return toolbarItems(items)
     }
 
@@ -101,16 +101,16 @@ extension Progress {
         let style: Style
         state tools: Array<@view>()
         directory.chosen >= 0 & directory.app >= 0 ->
-            tools.append(value: toolbarAction(id: openAppButton(),
+            tools.append(toolbarAction(id: openAppButton(),
                 label: "Open in Range", style: style, ink: light.blue))
-        canRunPreview() -> tools.append(value: toolbarAction(id: runPreviewButton(),
+        canRunPreview() -> tools.append(toolbarAction(id: runPreviewButton(),
             label: { previewRun.running(path: directory.inspected()) -> "Stop Preview"; "Run Preview" },
             style: style, ink: light.blue))
-        tools.append(value: Stack(id: pinToggle(), axis: .z, alignment: .center, width: .fixed(points: 28.0), height: .fixed(points: 28.0)) {
+        tools.append(Stack(id: pinToggle(), axis: .z, alignment: .center, width: .fixed(points: 28.0), height: .fixed(points: 28.0)) {
             PinSymbol(ink: light.blue, pinned: directory.pinned(at: directory.inspected()))
         })
         directory.chosen >= 0 ->
-            tools.append(value: toolbarAction(id: closeId(), label: "Close", style: style, ink: light.blue))
+            tools.append(toolbarAction(id: closeId(), label: "Close", style: style, ink: light.blue))
         return toolbarItems(tools)
     }
 
@@ -121,8 +121,8 @@ extension Progress {
         // where it is when Back comes and goes.
         let available: browserSpan() - 48.0 - 34.0
         state parts: Array<@view>()
-        !back -> parts.append(value: Rectangle(width: .fixed(points: 28.0), height: .fixed(points: 34.0), color: Colors.clear()))
-        back -> parts.append(value: Stack(axis: .z, id: parentButton(), alignment: .center,
+        !back -> parts.append(Rectangle(width: .fixed(points: 28.0), height: .fixed(points: 34.0), color: Colors.clear()))
+        back -> parts.append(Stack(axis: .z, id: parentButton(), alignment: .center,
             width: .fixed(points: 28.0), height: .fixed(points: 34.0)) {
             Chevron(direction: .back, color: light.blue)
         })
@@ -130,7 +130,7 @@ extension Progress {
             let lens: directory.input.view(width: available - 20.0, placeholder: "Folder name", style: TextStyle(typeface: fonts.plain, size: 24.0, high: 30.0,
                 ink: light.ink, faint: light.faint, accent: light.blue,
                 highlight: { light.dark -> Colors.hex(value: 0x244774); Colors.hex(value: 0xBDD9FF) }), id: pathLens(), scale: scrolls.scale)
-            parts.append(value: Bordered(id: pathButton(), radius: 9.0,
+            parts.append(Bordered(id: pathButton(), radius: 9.0,
                 edge: { directory.message = "" -> light.blue; light.bad }, surface: light.card, height: .fixed(points: 34.0)) {
                 Stack(axis: .z, alignment: .center, width: .fill(weight: 1.0), height: .fill(weight: 1.0), [lens])
             })
@@ -140,12 +140,12 @@ extension Progress {
             let showBranch: repository.branch != "" & repository.folder = directory.path
             let label: fitted(text: repository.label(), typeface: fonts.plain, size: 13.0, width: available * 0.4)
             let name: fitted(text: title, typeface: fonts.strong, size: 24.0, width: { showBranch -> available * 0.6 - 36.0; available })
-            parts.append(value: Stack(axis: .x, id: pathButton(), alignment: .center, height: .fixed(points: 34.0)) {
+            parts.append(Stack(axis: .x, id: pathButton(), alignment: .center, height: .fixed(points: 34.0)) {
                 words(value: name, style: style, color: light.ink, size: 24.0, face: Face.strong)
             })
             showBranch -> {
-                parts.append(value: room())
-                parts.append(value: Stack(axis: .x, id: branchButton(), gap: 6.0, alignment: .center, height: .fixed(points: 28.0)) {
+                parts.append(room())
+                parts.append(Stack(axis: .x, id: branchButton(), gap: 6.0, alignment: .center, height: .fixed(points: 28.0)) {
                     words(value: label, style: style, color: light.blue, size: 13.0)
                     Chevron(direction: .down, color: light.blue)
                 })
@@ -170,11 +170,11 @@ extension Progress {
         }
         let total: { directory.entries.count = 1 -> "1 item"; "\(directory.entries.count) items" }
         state parts: Array<@view>()
-        parts.append(value: header)
-        parts.append(value: contents)
+        parts.append(header)
+        parts.append(contents)
         // A file's trouble shows in the inspector when it is the one chosen.
-        directory.message != "" & !(inspecting & directory.chosen >= 0) -> parts.append(value: words(value: directory.message, style: style, color: light.bad, size: 13.0))
-        parts.append(value: row([
+        directory.message != "" & !(inspecting & directory.chosen >= 0) -> parts.append(words(value: directory.message, style: style, color: light.bad, size: 13.0))
+        parts.append(row([
             NavigationPathView(path: directory.path, style: style, width: width - 144.0).view(),
             room(), words(value: total, style: style, color: light.faint, size: 13.0)]))
         return Stack(padding: 24.0, gap: 14.0, width: .fill(weight: 1.0), height: .fill(weight: 1.0), parts)
@@ -206,8 +206,8 @@ construct DirectoryInspector {
             width: .fill(weight: 1.0), height: high, parts())
             .transition(duration: 0.18) { view in view.position(x: 14.0, y: 0.0) }
         state children: Array<@view>()
-        children.append(value: content)
-        chosen & source = .present(let file) -> children.append(value: sourceLens(file: file, style: style))
+        children.append(content)
+        chosen & source = .present(let file) -> children.append(sourceLens(file: file, style: style))
         return Stack(width: .fill(weight: 1.0), height: .fill(weight: 1.0), children)
     }
 
@@ -217,37 +217,37 @@ construct DirectoryInspector {
         let inner: width - 40.0
         state parts: Array<@view>()
         !chosen -> {
-            parts.append(value: room())
-            parts.append(value: words(value: "No selection", style: style, color: light.faint, size: 14.0))
-            parts.append(value: room())
+            parts.append(room())
+            parts.append(words(value: "No selection", style: style, color: light.faint, size: 14.0))
+            parts.append(room())
             return parts
         }
         let entry: directory.entries.read(at: directory.chosen)
         source = .present -> {
-            previewError != "" -> parts.append(value: words(value: fitted(text: previewError, typeface: fonts.plain,
+            previewError != "" -> parts.append(words(value: fitted(text: previewError, typeface: fonts.plain,
                 size: 13.0, width: inner), style: style, color: light.bad, size: 13.0))
-            parts.append(value: words(value: fitted(text: entry.name, typeface: fonts.strong, size: 17.0, width: inner), style: style, color: light.ink, size: 17.0, face: Face.strong))
-            parts.append(value: words(value: directory.kind + ", " + directory.facts, style: style, color: light.soft, size: 13.0))
+            parts.append(words(value: fitted(text: entry.name, typeface: fonts.strong, size: 17.0, width: inner), style: style, color: light.ink, size: 17.0, face: Face.strong))
+            parts.append(words(value: directory.kind + ", " + directory.facts, style: style, color: light.soft, size: 13.0))
             return parts
         }
-        parts.append(value: gapOf(height: 10.0))
-        parts.append(value: Stack(axis: .z, alignment: .center, width: .fill(weight: 1.0), [entryIcon(entry: entry, style: style)]))
-        parts.append(value: gapOf(height: 4.0))
-        parts.append(value: words(value: fitted(text: entry.name, typeface: fonts.strong, size: 17.0, width: inner), style: style, color: light.ink, size: 17.0, face: Face.strong))
+        parts.append(gapOf(height: 10.0))
+        parts.append(Stack(axis: .z, alignment: .center, width: .fill(weight: 1.0), [entryIcon(entry: entry, style: style)]))
+        parts.append(gapOf(height: 4.0))
+        parts.append(words(value: fitted(text: entry.name, typeface: fonts.strong, size: 17.0, width: inner), style: style, color: light.ink, size: 17.0, face: Face.strong))
         let about: { directory.facts = "" -> directory.kind; directory.kind + ", " + directory.facts }
-        parts.append(value: words(value: about, style: style, color: light.soft, size: 13.0))
-        directory.message != "" -> parts.append(value: words(value: fitted(text: directory.message, typeface: fonts.plain, size: 13.0, width: inner), style: style, color: light.bad, size: 13.0))
+        parts.append(words(value: about, style: style, color: light.soft, size: 13.0))
+        directory.message != "" -> parts.append(words(value: fitted(text: directory.message, typeface: fonts.plain, size: 13.0, width: inner), style: style, color: light.bad, size: 13.0))
         !directory.preview.isEmpty() -> {
-            parts.append(value: gapOf(height: 6.0))
-            parts.append(value: Rectangle(width: .fill(weight: 1.0), height: .fixed(points: 1.0), color: light.line))
-            parts.append(value: gapOf(height: 6.0))
+            parts.append(gapOf(height: 6.0))
+            parts.append(Rectangle(width: .fill(weight: 1.0), height: .fixed(points: 1.0), color: light.line))
+            parts.append(gapOf(height: 6.0))
             // As many lines as the column has room for.
             let fit: rowBelow(value: (height - 300.0) / 16.0)
             state shown: 0
             for line in directory.preview {
                 shown >= fit -> break
                 shown: shown + 1
-                parts.append(value: words(value: fitted(text: line, typeface: fonts.plain, size: 13.0, width: inner), style: style, color: light.soft, size: 13.0))
+                parts.append(words(value: fitted(text: line, typeface: fonts.plain, size: 13.0, width: inner), style: style, color: light.soft, size: 13.0))
             }
         }
         return parts

@@ -193,8 +193,8 @@ function fontContours {
     let strokes: rangeCurves(code: code)
     state loops: rangeContours(strokes: strokes)
     serifs -> {
-        loops.append(value: serifFoot(at: strokes.read(at: 0).knots.read(at: 1).point))
-        loops.append(value: serifFoot(at: strokes.read(at: 2).knots.read(at: 1).point))
+        loops.append(serifFoot(at: strokes.read(at: 0).knots.read(at: 1).point))
+        loops.append(serifFoot(at: strokes.read(at: 2).knots.read(at: 1).point))
     }
     return loops
 }
@@ -246,14 +246,14 @@ function rangeSegments {
     let code: Int
     state edges: Array<ProfileEdge>()
     for stroke in rangeCurves(code: code) {
-        for edge in stroke.segments() { edges.append(value: edge) }
+        for edge in stroke.segments() { edges.append(edge) }
     }
     !edges.isEmpty() -> return edges
     let pen: rangeSkeleton(code: code)
     state at: 0
     at + 3 < pen.count {
         pen.byte(at: at) = " " -> { at: at + 1; continue }
-        pen.byte(at: at + 2) != " " -> edges.append(value: ProfileEdge(
+        pen.byte(at: at + 2) != " " -> edges.append(ProfileEdge(
             from: Vector(x: Float<bits: 32>(Int(pen.byte(at: at)) - 48), y: Float<bits: 32>(Int(pen.byte(at: at + 1)) - 48)),
             to: Vector(x: Float<bits: 32>(Int(pen.byte(at: at + 2)) - 48), y: Float<bits: 32>(Int(pen.byte(at: at + 3)) - 48))))
         at: at + 2

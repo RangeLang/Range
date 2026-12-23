@@ -31,13 +31,13 @@ function turn {
     h.facing: Direction.south
     copy.facing != .east -> return 4
     state xs: Array<Direction>()
-    xs.append(value: Direction.south)
-    xs.append(value: turn(d: Direction.south))
-    xs.append(value: turn(d: xs.read(at: 1)))
+    xs.append(Direction.south)
+    xs.append(turn(d: Direction.south))
+    xs.append(turn(d: xs.read(at: 1)))
     xs.read(at: 1) != .west | xs.read(at: 2) != .north -> return 5
     state d: Direction.west
     d: turn(d: d)
     d != .north -> return 6
-    print(message: "\(a) \(b) \(xs.read(at: 1)) \(h.fallback)")
+    print("\(a) \(b) \(xs.read(at: 1)) \(h.fallback)")
     return 42
 }

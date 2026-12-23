@@ -98,10 +98,10 @@ construct Nest<T: Nest<Int> | Int> { let inner: T }
     greet(a: Dog(name: "rex")) != 2 -> return 5
     kept(value: Money(cents: 4)).cents != 4 -> return 6
     state wide: Array<Int>()
-    wide.append(value: 40)
-    wide.append(value: 2)
+    wide.append(40)
+    wide.append(2)
     state narrow: Array<Int<bits: 8>>()
-    narrow.append(value: 3)
+    narrow.append(3)
     sum(values: wide) != 42 | sum(values: narrow) != 3 | negative<Int<bits: 8>>() != -1 -> return 7
     twice(a: 21) != 42 | twice(a: 1.5) != 3.0 -> return 8
     let half: Float<bits: 32>(0.5)

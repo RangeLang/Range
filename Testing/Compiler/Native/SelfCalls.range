@@ -80,7 +80,7 @@ construct Walk {
         let before: Int
         let it: steps.read(at: of)
         state all: seen
-        all.append(value: it.number + before)
+        all.append(it.number + before)
         it.next.count = 0 -> return all
         return gather(of: it.next.read(at: 0), seen: all, before: of)
     }
@@ -90,11 +90,11 @@ construct Walk {
         state before: 0
         state all: Array<Int>()
         steps.read(at: at).next.count > 0 {
-            all.append(value: steps.read(at: at).number + before)
+            all.append(steps.read(at: at).number + before)
             before: at
             at: steps.read(at: at).next.read(at: 0)
         }
-        all.append(value: steps.read(at: at).number + before)
+        all.append(steps.read(at: at).number + before)
         return all
     }
 }

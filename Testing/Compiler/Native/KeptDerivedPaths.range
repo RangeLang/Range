@@ -59,7 +59,7 @@ construct Tree {
         let times: Int
         state i: 0
         i < times {
-            values.append(value: i)
+            values.append(i)
             i: i + 1
         }
     }
@@ -85,60 +85,60 @@ function peek { let tree: Tree;  return tree.top + tree.all }
 function check {
     let tree: Tree
     let label: String
-    print(message: "\(label) top \(tree.top) sum \(tree.branch.sum) twice \(tree.branch.leaf.twice) spare \(tree.branch.spare.twice) all \(tree.all) kind \(tree.kind)")
-    print(message: tree.branch.leaf.word)
+    print("\(label) top \(tree.top) sum \(tree.branch.sum) twice \(tree.branch.leaf.twice) spare \(tree.branch.spare.twice) all \(tree.all) kind \(tree.kind)")
+    print(tree.branch.leaf.word)
 }
 
 @main {
     state tree: Tree()
-    print(message: "start top \(tree.top) sum \(tree.branch.sum) twice \(tree.branch.leaf.twice) spare \(tree.branch.spare.twice) all \(tree.all) kind \(tree.kind)")
-    print(message: tree.branch.leaf.word)
+    print("start top \(tree.top) sum \(tree.branch.sum) twice \(tree.branch.leaf.twice) spare \(tree.branch.spare.twice) all \(tree.all) kind \(tree.kind)")
+    print(tree.branch.leaf.word)
     tree.grow()
-    print(message: "grow top \(tree.top) sum \(tree.branch.sum) twice \(tree.branch.leaf.twice) spare \(tree.branch.spare.twice) all \(tree.all) kind \(tree.kind)")
-    print(message: tree.branch.leaf.word)
+    print("grow top \(tree.top) sum \(tree.branch.sum) twice \(tree.branch.leaf.twice) spare \(tree.branch.spare.twice) all \(tree.all) kind \(tree.kind)")
+    print(tree.branch.leaf.word)
     tree.branch.grow()
-    print(message: "branch.grow top \(tree.top) sum \(tree.branch.sum) twice \(tree.branch.leaf.twice) spare \(tree.branch.spare.twice) all \(tree.all) kind \(tree.kind)")
-    print(message: tree.branch.leaf.word)
+    print("branch.grow top \(tree.top) sum \(tree.branch.sum) twice \(tree.branch.leaf.twice) spare \(tree.branch.spare.twice) all \(tree.all) kind \(tree.kind)")
+    print(tree.branch.leaf.word)
     tree.branch.leaf.bump()
-    print(message: "leaf.bump top \(tree.top) sum \(tree.branch.sum) twice \(tree.branch.leaf.twice) spare \(tree.branch.spare.twice) all \(tree.all) kind \(tree.kind)")
-    print(message: tree.branch.leaf.word)
+    print("leaf.bump top \(tree.top) sum \(tree.branch.sum) twice \(tree.branch.leaf.twice) spare \(tree.branch.spare.twice) all \(tree.all) kind \(tree.kind)")
+    print(tree.branch.leaf.word)
     tree.branch.leaf.n: 9
-    print(message: "assign top \(tree.top) sum \(tree.branch.sum) twice \(tree.branch.leaf.twice) spare \(tree.branch.spare.twice) all \(tree.all) kind \(tree.kind)")
-    print(message: tree.branch.leaf.word)
+    print("assign top \(tree.top) sum \(tree.branch.sum) twice \(tree.branch.leaf.twice) spare \(tree.branch.spare.twice) all \(tree.all) kind \(tree.kind)")
+    print(tree.branch.leaf.word)
     tree.branch.poke()
-    print(message: "poke top \(tree.top) sum \(tree.branch.sum) twice \(tree.branch.leaf.twice) spare \(tree.branch.spare.twice) all \(tree.all) kind \(tree.kind)")
-    print(message: tree.branch.leaf.word)
+    print("poke top \(tree.top) sum \(tree.branch.sum) twice \(tree.branch.leaf.twice) spare \(tree.branch.spare.twice) all \(tree.all) kind \(tree.kind)")
+    print(tree.branch.leaf.word)
     tree.branch.trade()
-    print(message: "trade top \(tree.top) sum \(tree.branch.sum) twice \(tree.branch.leaf.twice) spare \(tree.branch.spare.twice) all \(tree.all) kind \(tree.kind)")
-    print(message: tree.branch.leaf.word)
+    print("trade top \(tree.top) sum \(tree.branch.sum) twice \(tree.branch.leaf.twice) spare \(tree.branch.spare.twice) all \(tree.all) kind \(tree.kind)")
+    print(tree.branch.leaf.word)
     swap(a: $tree.branch.leaf, b: $tree.branch.spare)
-    print(message: "swap top \(tree.top) sum \(tree.branch.sum) twice \(tree.branch.leaf.twice) spare \(tree.branch.spare.twice) all \(tree.all) kind \(tree.kind)")
-    print(message: tree.branch.leaf.word)
+    print("swap top \(tree.top) sum \(tree.branch.sum) twice \(tree.branch.leaf.twice) spare \(tree.branch.spare.twice) all \(tree.all) kind \(tree.kind)")
+    print(tree.branch.leaf.word)
     swap(a: $tree.branch.leaf.n, b: $tree.branch.spare.n)
-    print(message: "swap n top \(tree.top) sum \(tree.branch.sum) twice \(tree.branch.leaf.twice) spare \(tree.branch.spare.twice) all \(tree.all) kind \(tree.kind)")
-    print(message: tree.branch.leaf.word)
+    print("swap n top \(tree.top) sum \(tree.branch.sum) twice \(tree.branch.leaf.twice) spare \(tree.branch.spare.twice) all \(tree.all) kind \(tree.kind)")
+    print(tree.branch.leaf.word)
     tree.branch.fresh()
-    print(message: "fresh top \(tree.top) sum \(tree.branch.sum) twice \(tree.branch.leaf.twice) spare \(tree.branch.spare.twice) all \(tree.all) kind \(tree.kind)")
-    print(message: tree.branch.leaf.word)
+    print("fresh top \(tree.top) sum \(tree.branch.sum) twice \(tree.branch.leaf.twice) spare \(tree.branch.spare.twice) all \(tree.all) kind \(tree.kind)")
+    print(tree.branch.leaf.word)
     tree.fill(times: 4)
-    print(message: "fill top \(tree.top) sum \(tree.branch.sum) twice \(tree.branch.leaf.twice) spare \(tree.branch.spare.twice) all \(tree.all) kind \(tree.kind)")
-    print(message: tree.branch.leaf.word)
-    tree.values.append(value: 100)
-    print(message: "append top \(tree.top) sum \(tree.branch.sum) twice \(tree.branch.leaf.twice) spare \(tree.branch.spare.twice) all \(tree.all) kind \(tree.kind)")
-    print(message: tree.branch.leaf.word)
+    print("fill top \(tree.top) sum \(tree.branch.sum) twice \(tree.branch.leaf.twice) spare \(tree.branch.spare.twice) all \(tree.all) kind \(tree.kind)")
+    print(tree.branch.leaf.word)
+    tree.values.append(100)
+    print("append top \(tree.top) sum \(tree.branch.sum) twice \(tree.branch.leaf.twice) spare \(tree.branch.spare.twice) all \(tree.all) kind \(tree.kind)")
+    print(tree.branch.leaf.word)
     tree.each { i in i + 1 }
-    print(message: "each top \(tree.top) sum \(tree.branch.sum) twice \(tree.branch.leaf.twice) spare \(tree.branch.spare.twice) all \(tree.all) kind \(tree.kind)")
-    print(message: tree.branch.leaf.word)
+    print("each top \(tree.top) sum \(tree.branch.sum) twice \(tree.branch.leaf.twice) spare \(tree.branch.spare.twice) all \(tree.all) kind \(tree.kind)")
+    print(tree.branch.leaf.word)
     tree.branch.leaf.set(to: 1)
-    print(message: "set top \(tree.top) sum \(tree.branch.sum) twice \(tree.branch.leaf.twice) spare \(tree.branch.spare.twice) all \(tree.all) kind \(tree.kind)")
-    print(message: tree.branch.leaf.word)
+    print("set top \(tree.top) sum \(tree.branch.sum) twice \(tree.branch.leaf.twice) spare \(tree.branch.spare.twice) all \(tree.all) kind \(tree.kind)")
+    print(tree.branch.leaf.word)
 
     state account: Account()
-    print(message: "shown \(account.shown)")
+    print("shown \(account.shown)")
     account.take(from: $tree.branch.leaf.n)
-    print(message: "shown \(account.shown)")
-    print(message: "take top \(tree.top) sum \(tree.branch.sum) twice \(tree.branch.leaf.twice) spare \(tree.branch.spare.twice) all \(tree.all) kind \(tree.kind)")
-    print(message: tree.branch.leaf.word)
+    print("shown \(account.shown)")
+    print("take top \(tree.top) sum \(tree.branch.sum) twice \(tree.branch.leaf.twice) spare \(tree.branch.spare.twice) all \(tree.all) kind \(tree.kind)")
+    print(tree.branch.leaf.word)
 
     // Read, write and read again in one expression and in a loop.
     state round: 0
@@ -149,31 +149,31 @@ function check {
         total: total + peek(tree: tree)
         round: round + 1
     }
-    print(message: "total \(total)")
+    print("total \(total)")
 
     // A copy, an array of copies, and a replaced value.
     let before: tree
     tree.grow()
     state trees: Array<Tree>()
-    trees.append(value: before)
-    trees.append(value: tree)
+    trees.append(before)
+    trees.append(tree)
     for each in trees { check(tree: each, label: "each") }
     tree: Tree()
-    print(message: "new top \(tree.top) sum \(tree.branch.sum) twice \(tree.branch.leaf.twice) spare \(tree.branch.spare.twice) all \(tree.all) kind \(tree.kind)")
-    print(message: tree.branch.leaf.word)
+    print("new top \(tree.top) sum \(tree.branch.sum) twice \(tree.branch.leaf.twice) spare \(tree.branch.spare.twice) all \(tree.all) kind \(tree.kind)")
+    print(tree.branch.leaf.word)
     tree.branch: before.branch
-    print(message: "branch top \(tree.top) sum \(tree.branch.sum) twice \(tree.branch.leaf.twice) spare \(tree.branch.spare.twice) all \(tree.all) kind \(tree.kind)")
-    print(message: tree.branch.leaf.word)
+    print("branch top \(tree.top) sum \(tree.branch.sum) twice \(tree.branch.leaf.twice) spare \(tree.branch.spare.twice) all \(tree.all) kind \(tree.kind)")
+    print(tree.branch.leaf.word)
 
     // A closure reads a result of one tree while the call it is given to
     // writes what another's is computed from.
     tree: Tree()
     let other: tree
-    print(message: "before \(tree.top)")
+    print("before \(tree.top)")
     feed(total: $tree.branch.leaf.n, times: 3) { i in other.top }
-    print(message: "fed \(tree.branch.leaf.n) \(tree.top)")
+    print("fed \(tree.branch.leaf.n) \(tree.top)")
 
     state leaf: Leaf?.present(Leaf(n: 3))
-    leaf = .present(let inner) -> print(message: "inner \(inner.twice) \(inner.word)")
+    leaf = .present(let inner) -> print("inner \(inner.twice) \(inner.word)")
     return 42
 }

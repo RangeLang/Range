@@ -18,7 +18,7 @@ construct GlyphOutline {
         from = to -> return
         low: low.smaller(than: from).smaller(than: to)
         high: high.larger(than: from).larger(than: to)
-        edges.append(value: GlyphEdge(from: from, to: to))
+        edges.append(GlyphEdge(from: from, to: to))
     }
 
     // Split a cubic at its midpoint until the control polygon is close
@@ -106,29 +106,29 @@ extension Typeface {
         let device: Address
         state data: Array<Vector<dimensions: 4>>()
         let slots: 2 * RangeSheet.count()
-        for i in 0..<Letters.count() + slots { data.append(value: Vector<dimensions: 4>(x: 0.0, y: 0.0, z: 0.0, w: 0.0)) }
+        for i in 0..<Letters.count() + slots { data.append(Vector<dimensions: 4>(x: 0.0, y: 0.0, z: 0.0, w: 0.0)) }
         for slot in 0..<slots {
             let start: data.count
             hasRangeOutline(code: RangeSheet.code(slot: slot)) -> {
                 for loop in RangeSheet.contours(slot: slot) {
                     for edge in loop.edges() {
-                        data.append(value: Vector<dimensions: 4>(x: edge.from.x, y: edge.from.y, z: edge.to.x, w: edge.to.y))
-                        data.append(value: Vector<dimensions: 4>(x: edge.startWidth.x, y: edge.startWidth.y, z: edge.endWidth.x, w: edge.endWidth.y))
+                        data.append(Vector<dimensions: 4>(x: edge.from.x, y: edge.from.y, z: edge.to.x, w: edge.to.y))
+                        data.append(Vector<dimensions: 4>(x: edge.startWidth.x, y: edge.startWidth.y, z: edge.endWidth.x, w: edge.endWidth.y))
                     }
                 }
                 data.write(at: Letters.count() + slot, value: Vector<dimensions: 4>(x: Float<bits: 32>(start), y: Float<bits: 32>(data.count), z: 2.0, w: 0.0))
                 continue
             }
             for edge in RangeSheet.segments(slot: slot) {
-                data.append(value: Vector<dimensions: 4>(x: edge.from.x, y: edge.from.y, z: edge.to.x, w: edge.to.y))
-                data.append(value: edge.heights)
+                data.append(Vector<dimensions: 4>(x: edge.from.x, y: edge.from.y, z: edge.to.x, w: edge.to.y))
+                data.append(edge.heights)
             }
             data.write(at: Letters.count() + slot, value: Vector<dimensions: 4>(x: Float<bits: 32>(start), y: Float<bits: 32>(data.count), z: 1.0, w: 0.0))
         }
         for i in 0..<glyphs.count {
             let glyph: glyphs.read(at: i)
             let start: data.count
-            for edge in glyph.edges { data.append(value: glyph.normalized(edge: edge)) }
+            for edge in glyph.edges { data.append(glyph.normalized(edge: edge)) }
             data.write(at: i, value: Vector<dimensions: 4>(x: Float<bits: 32>(start), y: Float<bits: 32>(data.count), z: 0.0, w: 0.0))
         }
         return uploadEdges(to: device, message: selector(name: "newBufferWithBytes:length:options:"), edges: data, length: data.count * 16, options: 0)

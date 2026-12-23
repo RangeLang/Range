@@ -2,7 +2,7 @@
 function version {
     let arguments: Array<String>
     arguments.count != 2 -> { usage();  return 64 }
-    print(message: commandVersion())
+    print(commandVersion())
     return 0
 }
 

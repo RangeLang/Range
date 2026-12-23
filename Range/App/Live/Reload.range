@@ -41,13 +41,13 @@ construct Reload {
         compiler = "" -> compiler: programFolder() + "/range-compiler"
         root = "" -> { report(status: " · Missing source"); return }
         directory: opened(path: root + "/Source")
-        directory < 0 -> { report(status: " · Watch failed"); print(message: "Range could not watch " + root); return }
+        directory < 0 -> { report(status: " · Watch failed"); print("Range could not watch " + root); return }
         waiting.watch(file: directory)
         watchSources(waiting: $waiting)
         stamp: signature()
         host: hostSignature()
         report(status: "")
-        print(message: "Range[\(getpid())] watching \(root)/Source/Appearance.range")
+        print("Range[\(getpid())] watching \(root)/Source/Appearance.range")
         changed(waiting: $waiting, files: true)
     }
 
@@ -83,11 +83,11 @@ construct Reload {
         child = .present(let job) -> {
             job.running() -> return false
             let built: job.result()
-            built = .failed(let said) -> print(message: "Range kept the previous appearance.\n" + said)
+            built = .failed(let said) -> print("Range kept the previous appearance.\n" + said)
             child: Program?.absent
             let current: latest = building
             let loaded: { current & built = .done(let output) -> accept(output: output);  false }
-            current & built = .done & !loaded -> print(message: "Range kept the previous appearance. Check both color values.")
+            current & built = .done & !loaded -> print("Range kept the previous appearance. Check both color values.")
             current -> {
                 loaded -> generation: generation + 1
                 report(status: { loaded -> ""; " · Reload failed" })
@@ -97,9 +97,9 @@ construct Reload {
         latest = "" | latest = building -> return false
         building: latest
         let job: start(path: root + "/Live/build-module", words: [compiler], folder: root, input: building)
-        job.task.value = 0 -> { job.finish(); report(status: " · Build failed"); print(message: "Range could not start the module build."); return false }
+        job.task.value = 0 -> { job.finish(); report(status: " · Build failed"); print("Range could not start the module build."); return false }
         child: Program?.present(job)
-        print(message: "Range[\(getpid())] building with process \(askInteger(to: job.task, message: selector(name: "processIdentifier")))")
+        print("Range[\(getpid())] building with process \(askInteger(to: job.task, message: selector(name: "processIdentifier")))")
         return false
     }
 
@@ -107,19 +107,19 @@ construct Reload {
     function sourcePaths {
         state paths: Array<String>()
         for name in folderNames(path: root + "/Source") {
-            ends(text: name, with: ".range") & name != "Appearance.range" & name != "Static.range" -> paths.append(value: root + "/Source/" + name)
+            ends(text: name, with: ".range") & name != "Appearance.range" & name != "Static.range" -> paths.append(root + "/Source/" + name)
         }
-        paths.append(value: root + "/Live/Reload.range")
-        paths.append(value: root + "/Live/Extern.range")
-        paths.append(value: root + "/Live/Module.c")
+        paths.append(root + "/Live/Reload.range")
+        paths.append(root + "/Live/Extern.range")
+        paths.append(root + "/Live/Module.c")
         for folder in [root + "/Examples", root + "/Examples/Mandelbrot"] {
             for name in folderNames(path: folder) {
-                ends(text: name, with: ".range") -> paths.append(value: folder + "/" + name)
+                ends(text: name, with: ".range") -> paths.append(folder + "/" + name)
             }
         }
         let view: parentOf(path: root) + "/View"
         for folder in viewFolders(view: view) {
-            for name in folderNames(path: folder) { ends(text: name, with: ".range") -> paths.append(value: folder + "/" + name) }
+            for name in folderNames(path: folder) { ends(text: name, with: ".range") -> paths.append(folder + "/" + name) }
         }
         return paths
     }
@@ -152,14 +152,14 @@ construct Reload {
         for each in sources { close(file: each) }
         sources: Array<Int<bits: 32>>()
         state paths: sourcePaths()
-        paths.append(value: root + "/Examples")
-        paths.append(value: root + "/Examples/Mandelbrot")
-        for folder in viewFolders(view: parentOf(path: root) + "/View") { paths.append(value: folder) }
+        paths.append(root + "/Examples")
+        paths.append(root + "/Examples/Mandelbrot")
+        for folder in viewFolders(view: parentOf(path: root) + "/View") { paths.append(folder) }
         for path in paths {
             let source: opened(path: path)
             source < 0 -> continue
             waiting.watch(file: source)
-            sources.append(value: source)
+            sources.append(source)
         }
     }
 
@@ -174,7 +174,7 @@ construct Reload {
         rebuilding = .present(let job) -> {
             job.running() -> return false
             let built: job.result()
-            built = .failed(let said) -> print(message: "Range kept running: the build failed.\n" + said)
+            built = .failed(let said) -> print("Range kept running: the build failed.\n" + said)
             rebuilding: Program?.absent
             let current: signature() = stamp
             let installed: {
@@ -197,7 +197,7 @@ construct Reload {
         rebuilding: Program?.present(job)
         details: "Live \(generation) · PID \(getpid()) · Building"
         failed: false
-        print(message: "Range[\(getpid())] building browser generation")
+        print("Range[\(getpid())] building browser generation")
         return false
     }
 
@@ -212,7 +212,7 @@ construct Reload {
         for index in 1..<given.count {
             skip -> { skip: false; continue }
             starts(text: given.read(at: index), with: "--resume-") -> { skip: true; continue }
-            words.append(value: given.read(at: index))
+            words.append(given.read(at: index))
         }
         for location in locations {
             let page: {
@@ -222,7 +222,7 @@ construct Reload {
                 location.page = .introduction -> "introduction"
                 "files"
             }
-            for word in ["--resume-page", page, "--resume-folder", location.folder] { words.append(value: word) }
+            for word in ["--resume-page", page, "--resume-folder", location.folder] { words.append(word) }
         }
         start(path: root + "/Live/relaunch", words: words, folder: "/", input: "")
     }
@@ -257,7 +257,7 @@ function viewFolders {
         for name in folderNames(path: folder) {
             starts(text: name, with: ".") -> continue
             let path: folder + "/" + name
-            isFolder(path: path) & resolved(path: path) = path -> folders.append(value: path)
+            isFolder(path: path) & resolved(path: path) = path -> folders.append(path)
         }
         index: index + 1
     }

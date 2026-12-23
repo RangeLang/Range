@@ -23,7 +23,7 @@ function checkSeparators {
         // Before it: the source's start, an opener or another separator.
         let before: wordOf(tokens: tokens, at: at - 1)
         before = .end | before.opens() | before = .comma | before = .semicolon -> {
-            found.append(value: Problem(source: source, line: token.line, column: token.column, length: token.length, category: "separators",
+            found.append(Problem(source: source, line: token.line, column: token.column, length: token.length, category: "separators",
                 message: "this '\(word.value())' separates \(joins); none comes before it"))
             continue
         }
@@ -31,7 +31,7 @@ function checkSeparators {
         // own line: the next line's first token does not follow it.
         let next: tokens.read(at: at + 1)
         next.word = .end | next.word.closes() | next.word = .more | word = .semicolon & next.line != token.line -> {
-            found.append(value: Problem(source: source, line: token.line, column: token.column, length: token.length, category: "separators",
+            found.append(Problem(source: source, line: token.line, column: token.column, length: token.length, category: "separators",
                 message: "this '\(word.value())' separates \(joins); none follows it"))
         }
     }

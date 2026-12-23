@@ -25,7 +25,7 @@ function sharedToolbar {
     let heading: titleOrigin(shown: shown, name: title)
     heading.x > edge & heading.y >= 0.0 & heading.y < scene.controls.height -> return false
     state dividers: [edge]
-    scene.page = .files & scene.inspectorSpan() > 0.0 -> dividers.append(value: scene.width - scene.inspectorSpan() - 1.0)
+    scene.page = .files & scene.inspectorSpan() > 0.0 -> dividers.append(scene.width - scene.inspectorSpan() - 1.0)
     state left: Length(0.0)
     for right in dividers {
         !shown.contains { item in

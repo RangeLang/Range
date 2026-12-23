@@ -60,7 +60,7 @@ construct Span {
                 let last: all.read(at: all.count - 1)
                 last.offset >= failure.offset -> place: Token(offset: last.offset + last.length, length: 0, line: last.line, column: last.column + last.length, word: Word.end)
             }
-            all.append(value: place)
+            all.append(place)
         }
         return all
     }
@@ -102,7 +102,7 @@ function lexSource {
         span.tokens: scanner.row
         span.failure: scanner.failure
         lexed.spans.write(at: at, value: span)
-        for inner in scanner.spans { lexed.spans.append(value: inner) }
+        for inner in scanner.spans { lexed.spans.append(inner) }
         at: at + 1
     }
     return lexed
@@ -129,7 +129,7 @@ construct Scanner {
         let word: Word
         let spells: Int
         let inside: -1
-        row.append(value: Token(offset: offset, length: cursor - offset, line: line, column: column, word: word, inside: inside, spells: spells))
+        row.append(Token(offset: offset, length: cursor - offset, line: line, column: column, word: word, inside: inside, spells: spells))
     }
 
     function here { return source.byte(at: cursor) }
@@ -232,7 +232,7 @@ construct Scanner {
             let start: cursor
             let innerColumn: column
             interpolated()
-            nested.append(value: Span(start: start, end: cursor, line: line, column: innerColumn))
+            nested.append(Span(start: start, end: cursor, line: line, column: innerColumn))
             onLine() -> { advance();  continue }
             refuse(problem: LexFailure(message: "this '\\(' is not closed on its line",
                 offset: start - 2, length: 2, line: line, column: openColumn))
@@ -243,7 +243,7 @@ construct Scanner {
              spells: index.spelling(of: source, start: offset, length: cursor - offset), inside: { nested.count > 0 -> first;  -1 })
         for at in 0..<nested.count {
             let span: nested.read(at: at)
-            spans.append(value: Span(start: span.start, end: span.end, line: span.line, column: span.column,
+            spans.append(Span(start: span.start, end: span.end, line: span.line, column: span.column,
                 next: { at + 1 < nested.count -> first + at + 1;  -1 }))
         }
     }

@@ -64,9 +64,9 @@ function either {
     either(a: 5, b: 1) != -1 -> return 13
     // A for filter narrows the element for the body.
     state names: Array<String?>()
-    names.append(value: "Ada")
-    names.append(value: String?.absent)
-    names.append(value: "Grace")
+    names.append("Ada")
+    names.append(String?.absent)
+    names.append("Grace")
     state letters: 0
     for name in names { name = .present -> { letters: letters + name.count } }
     letters != 8 -> return 14

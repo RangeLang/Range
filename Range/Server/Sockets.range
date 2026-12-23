@@ -33,7 +33,7 @@ construct Listener {
         !secure -> client: acceptSocket(descriptor: descriptor, address: Address(value: 0), size: Address(value: 0))
         secure -> {
             state number: Array<Int<bits: 32>>()
-            number.append(value: -1)
+            number.append(-1)
             // 0x80: without waiting.
             receiveNumber(descriptor: descriptor, number: number, count: 4, flags: 0x80) = 4 -> client: number.read(at: 0)
         }
@@ -59,21 +59,21 @@ function listenLocally {
     setOption(descriptor: descriptor, level: 0xffff, option: 4, value: [1], size: 4)
     // C's struct sockaddr_in: its size, 2 for IPv4, the port, the address.
     state address: Array<Byte>()
-    address.append(value: 16)
-    address.append(value: 2)
-    address.append(value: Byte(port / 256))
-    address.append(value: Byte(port % 256))
-    address.append(value: 127)
-    address.append(value: 0)
-    address.append(value: 0)
-    address.append(value: 1)
-    for rest in 0..<8 { address.append(value: 0) }
+    address.append(16)
+    address.append(2)
+    address.append(Byte(port / 256))
+    address.append(Byte(port % 256))
+    address.append(127)
+    address.append(0)
+    address.append(0)
+    address.append(1)
+    for rest in 0..<8 { address.append(0) }
     bindSocket(descriptor: descriptor, address: address, size: 16) != 0 | listenSocket(descriptor: descriptor, waiting: 128) != 0 -> {
         closeSocket(descriptor: descriptor)
         return Result<Listener, String>.failed(problem)
     }
     state size: Array<Int<bits: 32>>()
-    size.append(value: 16)
+    size.append(16)
     socketAddress(descriptor: descriptor, address: address, size: size)
     let given: Int(address.read(at: 2)) * 256 + Int(address.read(at: 3))
     return Result<Listener, String>.done(Listener(descriptor: descriptor, port: Int<bits: 32>(given), secure: false))

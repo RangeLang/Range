@@ -54,11 +54,11 @@ function moons {
     state samples: Array<Sample>()
     for i in 0..<each {
         let on: direction(angle: 3.141592653589793 * Float(i) / Float(each - 1))
-        samples.append(value: Sample(
+        samples.append(Sample(
             x: on.cosine + noise(spread: spread, random: $random),
             y: on.sine + noise(spread: spread, random: $random),
             side: -1.0))
-        samples.append(value: Sample(
+        samples.append(Sample(
             x: 1.0 - on.cosine + noise(spread: spread, random: $random),
             y: 0.5 - on.sine + noise(spread: spread, random: $random),
             side: 1.0))
@@ -100,7 +100,7 @@ function judge {
     let samples: moons(each: 50, spread: 0.1, random: $random)
     state graph: Graph()
     let model: network(sizes: [2, 16, 16, 1], graph: $graph, random: $random)
-    print(message: "\(graph.parameterCount) parameters, \(samples.count) samples")
+    print("\(graph.parameterCount) parameters, \(samples.count) samples")
 
     for step in 0..<100 {
         graph.clear()
@@ -109,10 +109,10 @@ function judge {
         graph.backward(from: result.loss)
         // The rate falls from 1 to 0.1.
         graph.descend(rate: 1.0 - 0.9 * Float(step) / 100.0)
-        step % 10 = 0 -> print(message: "step \(step): loss \(graph.number(of: result.loss)), \(result.right) of \(samples.count) right")
+        step % 10 = 0 -> print("step \(step): loss \(graph.number(of: result.loss)), \(result.right) of \(samples.count) right")
     }
 
     graph.clear()
     let result: judge(model: model, samples: samples, graph: $graph)
-    print(message: "trained: loss \(graph.number(of: result.loss)), \(result.right) of \(samples.count) right")
+    print("trained: loss \(graph.number(of: result.loss)), \(result.right) of \(samples.count) right")
 }

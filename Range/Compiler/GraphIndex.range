@@ -23,12 +23,12 @@ construct GraphIndex {
     // Holds every word that is written one way; a name, a number, a string
     // and the source's end are not.
     function holdReserved {
-        for _ in 0..<256 { longest.append(value: 0);  alone.append(value: -1) }
+        for _ in 0..<256 { longest.append(0);  alone.append(-1) }
         for word in Word.end.every() {
             let written: word.value()
             written = "" -> continue
             let at: spelling(text: written)
-            words.append(value: word)
+            words.append(word)
             !word.isSymbol() -> continue
             let first: Int(written.byte(at: 0))
             longest.read(at: first) < written.count -> longest.write(at: first, value: written.count)
@@ -77,8 +77,8 @@ construct GraphIndex {
         let at: position(of: of, start: start, length: length)
         at >= 0 -> return at
         let bucket: bucketOf(text: of, start: start, length: length)
-        spellings.append(value: of.slice(start: start, length: length))
-        before.append(value: starts.read(at: bucket))
+        spellings.append(of.slice(start: start, length: length))
+        before.append(starts.read(at: bucket))
         starts.write(at: bucket, value: spellings.count - 1)
         return spellings.count - 1
     }
@@ -118,7 +118,7 @@ construct GraphIndex {
     function spread {
         let buckets: { starts.count = 0 -> 128;  starts.count * 4 }
         starts: Array<Int>()
-        for bucket in 0..<buckets { starts.append(value: -1) }
+        for bucket in 0..<buckets { starts.append(-1) }
         for at in 0..<spellings.count {
             let text: spellings.read(at: at)
             let bucket: bucketOf(text: Source(text: text), start: 0, length: text.count)

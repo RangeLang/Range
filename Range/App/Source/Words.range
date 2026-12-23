@@ -69,12 +69,12 @@ function split {
     state at: 0
     at < text.count {
         text.byte(at: at) = by -> {
-            pieces.append(value: cut(text: text, from: start, to: at))
+            pieces.append(cut(text: text, from: start, to: at))
             start: at + 1
         }
         at: at + 1
     }
-    pieces.append(value: cut(text: text, from: start, to: text.count))
+    pieces.append(cut(text: text, from: start, to: text.count))
     return pieces
 }
 
@@ -105,9 +105,9 @@ function joined {
     let between: String
     state bytes: Array<Byte>()
     for index in 0..<pieces.count {
-        index > 0 -> { for at in 0..<between.count { bytes.append(value: between.byte(at: at)) } }
+        index > 0 -> { for at in 0..<between.count { bytes.append(between.byte(at: at)) } }
         let piece: pieces.read(at: index)
-        for at in 0..<piece.count { bytes.append(value: piece.byte(at: at)) }
+        for at in 0..<piece.count { bytes.append(piece.byte(at: at)) }
     }
     return textOf(bytes: bytes)
 }

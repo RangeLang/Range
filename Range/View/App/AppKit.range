@@ -221,7 +221,7 @@ extension NativeWindow {
             let local: askRect(to: button, message: selector(name: "bounds"))
             let rect: convertedRect(to: button, message: selector(name: "convertRect:toView:"), bounds: local, view: content)
             let y: { flipped -> rect.y - bounds.y; bounds.y + bounds.height - rect.y - rect.height }
-            frames.append(value: Frame(position: Position(x: Length(nearestSingle(of: rect.x - bounds.x)), y: Length(nearestSingle(of: y))),
+            frames.append(Frame(position: Position(x: Length(nearestSingle(of: rect.x - bounds.x)), y: Length(nearestSingle(of: y))),
                 size: Size(width: Length(nearestSingle(of: rect.width)), height: Length(nearestSingle(of: rect.height)))))
         }
         return frames

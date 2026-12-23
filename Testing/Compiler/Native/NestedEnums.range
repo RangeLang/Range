@@ -107,11 +107,11 @@ function expressions {
     evaluate(e: scaled) != -12 -> return 2
     evaluate(e: Expr.scaled(by: Expr.Factor.double, of: Expr.number(21))) != 42 -> return 3
     state body: Array<Statement>()
-    body.append(value: Statement.print(scaled))
-    body.append(value: Statement.print(Expr.number(50)))
+    body.append(Statement.print(scaled))
+    body.append(Statement.print(Expr.number(50)))
     state inner: Array<Statement>()
-    inner.append(value: Statement.print(one))
-    body.append(value: Statement.block(inner))
+    inner.append(Statement.print(one))
+    body.append(Statement.block(inner))
     run(s: Statement.block(body)) != 39 -> return 4
     return 42
 }

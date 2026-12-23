@@ -82,7 +82,7 @@ function sha256 {
     // bytes, filling whole 64-byte blocks.
     let total: (size + 9 + 63) / 64 * 64
     state w: Array<Int>()
-    for slot in 0..<64 { w.append(value: 0) }
+    for slot in 0..<64 { w.append(0) }
     state block: 0
     block < total {
         for i in 0..<16 {
@@ -140,10 +140,10 @@ function sha256 {
     }
     state digest: Array<Byte>()
     for word in h {
-        digest.append(value: Byte(word / 16777216))
-        digest.append(value: Byte(word / 65536 % 256))
-        digest.append(value: Byte(word / 256 % 256))
-        digest.append(value: Byte(word % 256))
+        digest.append(Byte(word / 16777216))
+        digest.append(Byte(word / 65536 % 256))
+        digest.append(Byte(word / 256 % 256))
+        digest.append(Byte(word % 256))
     }
     return digest
 }

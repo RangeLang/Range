@@ -136,7 +136,7 @@ construct Roles {
         let at: Int
         let role: String
         let declaration: false
-        coloured.append(value: Coloured(token: tokens.read(at: at), role: role, declaration: declaration, depth: depth))
+        coloured.append(Coloured(token: tokens.read(at: at), role: role, declaration: declaration, depth: depth))
     }
 
     // What a symbol is: `->` leads a branch, as a keyword does; brackets and
@@ -184,7 +184,7 @@ construct Roles {
         // token read twice is what it was the second time (Outline.range).
         state thingAt: Array<Int>()
         state lists: Array<Bool>()
-        for _ in first..<last + 1 { thingAt.append(value: -1);  lists.append(value: false) }
+        for _ in first..<last + 1 { thingAt.append(-1);  lists.append(false) }
         for thing in whole..<graph.things.count {
             !graph.isWritten(thing: thing) -> break
             let one: graph.things.read(at: thing)
@@ -218,8 +218,8 @@ function listRoles {
     let roles: Array<Coloured>
     for one in roles {
         let place: "\(one.token.line) \(one.token.column) \(one.token.length) \(one.role)"
-        one.declaration -> print(message: "\(place) declaration \(one.depth)")
-        !one.declaration -> print(message: place)
+        one.declaration -> print("\(place) declaration \(one.depth)")
+        !one.declaration -> print(place)
     }
 }
 

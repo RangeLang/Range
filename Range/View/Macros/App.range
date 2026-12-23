@@ -22,7 +22,7 @@ macro app: Construct {
             for window in application.body {
                 window.scenes.count != 1 -> diagnostic(message: "a Window needs one scene")
                 window.width <= 0.0 | window.height <= 0.0 -> diagnostic(message: "a Window needs positive width and height")
-                windows.append(value: window)
+                windows.append(window)
             }
             windows.isEmpty() -> diagnostic(message: "an app needs at least one window")
             return application.launch(windows: windows)

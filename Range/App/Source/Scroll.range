@@ -86,7 +86,7 @@ function translated {
         // Custom fragments read the rectangular clip, not the quad mask
         // buffer. Keep their nested viewport when the page scrolls.
         visible: visible.overlap(with: moved)
-        edges.append(value: Cut(frame: moved,
+        edges.append(Cut(frame: moved,
             corners: edge.corners, eased: edge.eased, contour: edge.contour))
     }
     return Placed(path: item.path, id: item.id, backdrop: item.backdrop, linkURL: item.linkURL, frame: Frame(position: item.frame.position + by, size: item.frame.size),
@@ -102,7 +102,7 @@ extension Progress {
         state thingDepth: 0
         for item in placed {
             item.lens = .present -> {
-                item.visible -> view.fixed.append(value: item)
+                item.visible -> view.fixed.append(item)
                 item.id = -1 -> continue
                 item.id = pathLens() -> { directory.input.editor.scroll.frame: item.frame; continue }
                 item.id = searchLens() -> { finder.field.editor.scroll.frame: item.frame; continue }
@@ -112,11 +112,11 @@ extension Progress {
                 let inset: { page = .introduction & item.id = sideLens() -> Length(0.0); scrolls.inset(id: item.id) }
                 area.fitWithBars(bounds: bounds, content: item.extent, gutter: inset)
                 scrolls.keep(view: area)
-                view.areas.append(value: area.id)
+                view.areas.append(area.id)
                 continue
             }
             page = .icon & item.owner = sideLens() & item.id <= iconRowsID() -> {
-                view.cards.append(value: IconRows(index: iconRowsID() - item.id, frame: item.frame,
+                view.cards.append(IconRows(index: iconRowsID() - item.id, frame: item.frame,
                     syntax: light.syntax(background: item.backdrop)))
                 continue
             }
@@ -144,11 +144,11 @@ extension Progress {
                             state colors: Array<Color>()
                             state onSky: Array<Color>()
                             for letter in strip {
-                                colors.append(value: letter.syntax.ink(shades: light.own()).color)
-                                onSky.append(value: letter.syntax.ink(shades: source.sky.own()).color)
+                                colors.append(letter.syntax.ink(shades: light.own()).color)
+                                onSky.append(letter.syntax.ink(shades: source.sky.own()).color)
                             }
-                            view.stripInk.append(value: colors)
-                            view.stripSky.append(value: onSky)
+                            view.stripInk.append(colors)
+                            view.stripSky.append(onSky)
                         }
                     }
                 }
@@ -159,7 +159,7 @@ extension Progress {
                 }
                 item.path.slots.count <= fileDepth -> fileDepth: 0
                 fileDepth > 0 -> {
-                    item.visible -> view.processorLines.append(value: item)
+                    item.visible -> view.processorLines.append(item)
                     continue
                 }
                 kind = "FunctionName" & view.functionName = .absent ->
@@ -169,12 +169,12 @@ extension Progress {
                 kind = "TerminalPicture" -> view.terminal: Frame?.present(item.frame)
                 kind = "DeclarationMap" -> view.map: Frame?.present(item.frame)
                 kind = "IdentityTrack" -> view.identityTrack: Frame?.present(item.frame)
-                kind = "TriangleStage" | kind = "MembersStage" -> view.figures.append(value: item)
+                kind = "TriangleStage" | kind = "MembersStage" -> view.figures.append(item)
                 kind = "MacroStage" -> { view.macroStage: Frame?.present(item.frame); view.macroPath: item.path }
             }
             !item.visible & item.id <= 0 & item.linkURL = "" -> continue
-            item.owner = 0 | item.owner = -1 | item.owner = pathLens() | item.owner = searchLens() -> { view.fixed.append(value: item); continue }
-            view.sliding.append(value: item)
+            item.owner = 0 | item.owner = -1 | item.owner = pathLens() | item.owner = searchLens() -> { view.fixed.append(item); continue }
+            view.sliding.append(item)
         }
         page = .introduction -> view.fall: ballFall(size: scrolls.files.frame.size, hole: view.hole, anchor: view.functionName)
         viewport: view
@@ -194,7 +194,7 @@ extension Progress {
             // so 34 puts it 4 points from that line.
             let margin: { reserved > 0.0 -> reserved; id = directoryLens() -> Length(34.0); width - clip.position.x - clip.size.width }
             page != .introduction | id != sideLens() -> {
-                for bar in area.bars(gutter: margin) { viewport.bars.append(value: bar) }
+                for bar in area.bars(gutter: margin) { viewport.bars.append(bar) }
             }
             area.id = directoryLens() -> {
                 let width: clip.size.width
@@ -211,7 +211,7 @@ extension Progress {
                 let shift: trace.screen(at: Position(x: 0.0, y: Length(sight.lower) * tileHeight()))
                 for item in viewport.tiles {
                     item.id <= 0 & !item.visible -> continue
-                    result.append(value: translated(item: item, by: shift, clip: clip))
+                    result.append(translated(item: item, by: shift, clip: clip))
                 }
                 continue
             }
@@ -223,7 +223,7 @@ extension Progress {
                     // Leave room for ink extending beyond the font metrics.
                     top > clip.position.y + clip.size.height + item.letters -> continue
                     top + item.frame.size.height + item.letters < clip.position.y -> continue
-                    result.append(value: translated(item: item, by: shift, clip: clip))
+                    result.append(translated(item: item, by: shift, clip: clip))
                 }
                 page = .introduction -> {
                     let elapsed: { reducedMotion -> 0; milliseconds() - orbitStart }
@@ -292,16 +292,16 @@ extension Progress {
                         let root: codeLine(file: file, style: style, shades: viewport.syntax, index: index, skipped: skipped, shown: shown)
                         line: layout(root: root, size: Size(width: clip.size.width, height: high), looks: Array<Look>(), within: within)
                     }
-                    lines.append(value: line)
+                    lines.append(line)
                     let shift: trace.screen(at: Position(x: across, y: Length(index) * high))
                     for item in line {
                         !item.visible -> continue
                         item.words != "" & item.frame.position.x >= gutter -> {
                             let moved: Position(x: shift.x + Length(skipped) * letter - across, y: shift.y)
-                            result.append(value: translated(item: item, by: moved, clip: ink))
+                            result.append(translated(item: item, by: moved, clip: ink))
                             continue
                         }
-                        result.append(value: translated(item: item, by: shift, clip: clip))
+                        result.append(translated(item: item, by: shift, clip: clip))
                     }
                 }
                 viewport.first: sight.lower
@@ -309,7 +309,7 @@ extension Progress {
                 viewport.lines: lines
             }
         }
-        for bar in viewport.bars { result.append(value: bar.placed(color: light.blue)) }
+        for bar in viewport.bars { result.append(bar.placed(color: light.blue)) }
         directory.choosing -> {
             let style: Style(fonts: fonts, shades: light)
             let dropdown: Dropdown(anchor: sortButton(), dismiss: dismissSort(), width: 190.0)

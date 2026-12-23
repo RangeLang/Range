@@ -53,7 +53,7 @@ extension FontPreview {
         // and splitting any run gives it a new, editable cubic handle.
         state runs: Array<ProfileStroke>()
         for edge in rangeSegments(code: code) {
-            runs.append(value: ProfileStroke(knots: [StrokeKnot(x: edge.from.x, y: edge.from.y),
+            runs.append(ProfileStroke(knots: [StrokeKnot(x: edge.from.x, y: edge.from.y),
                 StrokeKnot(x: edge.to.x, y: edge.to.y)]))
         }
         return runs
@@ -67,8 +67,8 @@ extension FontPreview {
         for stroke in strokes {
             let path: stroke.ribbon(size: size.vector, style: parameters(), roundness: font().roundness)
             for i in 1..<path.count {
-                data.append(value: path.read(at: i - 1))
-                data.append(value: path.read(at: i))
+                data.append(path.read(at: i - 1))
+                data.append(path.read(at: i))
             }
         }
         data.write(at: 0, value: Vector(x: Float<bits: 32>(data.count), y: font().roundness))
@@ -85,17 +85,17 @@ extension FontPreview {
         let style: Style
         let compact: Bool
         state items: Array<@view>()
-        items.append(value: words(value: "Inspector", style: style, color: style.shades.ink, size: 14.0, face: .strong))
-        items.append(value: room())
-        items.append(value: toolbarAction(id: zoomOutFont(), label: "-", style: style, ink: style.shades.blue))
-        items.append(value: toolbarAction(id: fitFont(), label: "\(lroundf(of: camera.scale * 100.0))%", style: style, ink: style.shades.ink))
-        items.append(value: toolbarAction(id: zoomInFont(), label: "+", style: style, ink: style.shades.blue))
-        items.append(value: toolbarAction(id: orbitFont(), label: { camera.orbit -> "Edit"; "3D" }, style: style, ink: style.shades.blue))
+        items.append(words(value: "Inspector", style: style, color: style.shades.ink, size: 14.0, face: .strong))
+        items.append(room())
+        items.append(toolbarAction(id: zoomOutFont(), label: "-", style: style, ink: style.shades.blue))
+        items.append(toolbarAction(id: fitFont(), label: "\(lroundf(of: camera.scale * 100.0))%", style: style, ink: style.shades.ink))
+        items.append(toolbarAction(id: zoomInFont(), label: "+", style: style, ink: style.shades.blue))
+        items.append(toolbarAction(id: orbitFont(), label: { camera.orbit -> "Edit"; "3D" }, style: style, ink: style.shades.blue))
         camera.orbit -> return Stack(axis: .x, alignment: .center, width: .fill(weight: 1.0), items)
         !hasRangeOutline(code: selected) | (guides & !outline) ->
-            items.append(value: toolbarAction(id: fontTangents(), label: { tangents -> "Thickness"; "Bézier" },
+            items.append(toolbarAction(id: fontTangents(), label: { tangents -> "Thickness"; "Bézier" },
                 style: style, ink: style.shades.blue))
-        !hasRangeOutline(code: selected) -> items.append(value: toolbarAction(id: fontGuides(),
+        !hasRangeOutline(code: selected) -> items.append(toolbarAction(id: fontGuides(),
             label: { guides -> "Hide guides"; "Show guides" }, style: style, ink: style.shades.blue))
         let rule: { compact -> aLayout(of: Wrap()); aLayout(of: AlongAxis(axis: .x)) }
         let letters: Stack(axis: .x, alignment: .center, width: .fill(weight: 1.0), gap: 2.0, placement: rule, items)
@@ -152,17 +152,17 @@ extension FontPreview {
         let ink: { guides -> style.shades.ink.with(alpha: 0.10); style.shades.ink }
         state layers: Array<@view>()
         let outlined: hasRangeOutline(code: selected)
-        outlined -> layers.append(value: contourProof(size: size, ink: ink))
-        !outlined -> layers.append(value: proof(strokes: strokes, size: size, ink: ink))
+        outlined -> layers.append(contourProof(size: size, ink: ink))
+        !outlined -> layers.append(proof(strokes: strokes, size: size, ink: ink))
         guides & outline & outlined -> {
-            for layer in contourGuides(size: size, style: style) { layers.append(value: layer) }
+            for layer in contourGuides(size: size, style: style) { layers.append(layer) }
         }
         guides -> {
             for line in metricLines() {
                 let at: rangePoint(grid: Vector(x: 0.0, y: line.y), size: size.vector, style: parameters())
-                layers.append(value: Path(size: size, stroke: 1.0, color: style.shades.line,
+                layers.append(Path(size: size, stroke: 1.0, color: style.shades.line,
                     points: [Position(x: -4000.0, y: Length(at.y)), Position(x: size.width + 4000.0, y: Length(at.y))]))
-                layers.append(value: Stack(axis: .z, x: size.width + 20.0, y: Length(at.y) - 15.0,
+                layers.append(Stack(axis: .z, x: size.width + 20.0, y: Length(at.y) - 15.0,
                     [words(value: line.name, style: style, color: style.shades.soft, size: 11.0)]))
             }
             for i in 0..<strokes.count {
@@ -172,36 +172,36 @@ extension FontPreview {
                 let edges: stroke.segments()
                 for n in 0..<edges.count {
                     let edge: edges.read(at: n)
-                    points.isEmpty() -> points.append(value: boardPoint(grid: edge.from, size: size))
-                    points.append(value: boardPoint(grid: edge.to, size: size))
+                    points.isEmpty() -> points.append(boardPoint(grid: edge.from, size: size))
+                    points.append(boardPoint(grid: edge.to, size: size))
                 }
-                layers.append(value: Path(size: size, points: points, stroke: 1.3, color: blue))
+                layers.append(Path(size: size, points: points, stroke: 1.3, color: blue))
                 for j in 0..<stroke.knots.count {
                     let knot: stroke.knots.read(at: j)
                     let center: boardPoint(grid: knot.point, size: size)
                     let id: fontNode() + i * 100 + j * 3
                     !outlined & focusKnot / 100 = i & focusKnot % 100 / 3 = j ->
-                        layers.append(value: Rectangle(width: .fixed(points: 20.0), height: .fixed(points: 20.0),
+                        layers.append(Rectangle(width: .fixed(points: 20.0), height: .fixed(points: 20.0),
                             boundary: Circle(), color: blue.with(alpha: 0.24)).position(x: center.x - 10.0, y: center.y - 10.0))
                     tangents -> {
                         let last: !stroke.closed & j + 1 = stroke.knots.count
                         let control: { last -> knot.point - knot.approach; knot.point + knot.departure }
                         let tip: boardPoint(grid: control, size: size)
                         knot.handle.length() > 0.0 -> {
-                            layers.append(value: Path(size: size, points: [center, tip], stroke: 1.0, color: blue))
-                            layers.append(value: knob(id: id + 1, at: tip, color: blue, hollow: true))
+                            layers.append(Path(size: size, points: [center, tip], stroke: 1.0, color: blue))
+                            layers.append(knob(id: id + 1, at: tip, color: blue, hollow: true))
                         }
-                        layers.append(value: knob(id: id, at: center, color: blue))
+                        layers.append(knob(id: id, at: center, color: blue))
                         continue
                     }
                     let arm: normalArm(stroke: stroke, index: j, size: size)
                     let unit: arm.scaled(by: Length(1.0 / larger(a: 0.0001, b: arm.vector.length())))
                     let inner: center + arm.scaled(by: Length(knot.inside)) + unit.scaled(by: 10.0)
                     let outer: center - arm.scaled(by: Length(knot.outside)) - unit.scaled(by: 10.0)
-                    layers.append(value: Path(size: size, points: [inner, outer], stroke: 1.0, color: blue))
-                    layers.append(value: knob(id: id + 1, at: inner, color: blue, hollow: true))
-                    layers.append(value: knob(id: id + 2, at: outer, color: blue, hollow: true))
-                    layers.append(value: knob(id: id, at: center, color: blue))
+                    layers.append(Path(size: size, points: [inner, outer], stroke: 1.0, color: blue))
+                    layers.append(knob(id: id + 1, at: inner, color: blue, hollow: true))
+                    layers.append(knob(id: id + 2, at: outer, color: blue, hollow: true))
+                    layers.append(knob(id: id, at: center, color: blue))
                 }
             }
         }
@@ -320,7 +320,7 @@ extension FontPreview {
         for k in 0..<edits.count {
             edits.read(at: k).code = selected -> { edits.write(at: k, value: edit); return true }
         }
-        edits.append(value: edit)
+        edits.append(edit)
         return true
     }
 }

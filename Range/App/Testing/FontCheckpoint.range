@@ -12,8 +12,8 @@
     arguments.count <= 1 -> {
         preview.values: [400, 500, -250, 520, 130, 1000, 0]
         preview.selected: 88
-        preview.edits.append(value: LetterEdit(code: 97, strokes: rangeCurves(code: 97)))
-        preview.corrections.append(value: ContourEdit(loop: 1, index: 4, shift: Vector(x: 0.125, y: -0.3)))
+        preview.edits.append(LetterEdit(code: 97, strokes: rangeCurves(code: 97)))
+        preview.corrections.append(ContourEdit(loop: 1, index: 4, shift: Vector(x: 0.125, y: -0.3)))
         before: preview.checkpointText()
         preview.reset()
     }

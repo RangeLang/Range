@@ -39,7 +39,7 @@ extension Plan {
         let place: held(holder: written, fact: .of)
         !isPlace(thing: place) | !isRooted(place: place) -> { refuse(at: written, what: "a binding to this");  return }
         refers(place: place, into: into)
-        mayWrite(dollar: written) -> lending.append(value: place)
+        mayWrite(dollar: written) -> lending.append(place)
     }
 
     function namesOf {
@@ -79,7 +79,7 @@ extension Plan {
         state open: Array<Int>()
         state line: graph.firsts.read(at: function_)
         line >= 0 {
-            isOpen(line: line) -> open.append(value: line)
+            isOpen(line: line) -> open.append(line)
             line: next(of: line)
         }
         state lines_: Array<Int>()
@@ -93,7 +93,7 @@ extension Plan {
                 return Array<Int>()
             }
             isOpen(line: found) -> filled: filled + 1
-            lines_.append(value: found)
+            lines_.append(found)
             with: next(of: with)
         }
         filled != open.count -> {
@@ -115,7 +115,7 @@ extension Plan {
         state with: held(holder: call, fact: .with)
         with >= 0 {
             let written: written(with: with)
-            all.append(value: -1)
+            all.append(-1)
             isClosure(thing: written) -> {
                 let at: closure(of: written)
                 all.write(at: all.count - 1, value: at)
@@ -212,7 +212,7 @@ extension Plan {
         state all: Array<Int>()
         for line in given {
             let own: graph.lineAs(declaration: function_, line: line)
-            own >= 0 -> all.append(value: own)
+            own >= 0 -> all.append(own)
         }
         return all
     }
@@ -227,7 +227,7 @@ extension Plan {
             // What it may have written of what it was given with `$`.
             let given: lending
             lending: Array<Int>()
-            for at in 0..<from { lending.append(value: given.read(at: at)) }
+            for at in 0..<from { lending.append(given.read(at: at)) }
             for at in from..<given.count { clearsLent(place: given.read(at: at)) }
         }
         return makes
@@ -273,7 +273,7 @@ extension Plan {
         state lines_: linesFor(function_: meant, call: call)
         lines_.count != givenCount(call: call) -> return nothing
         let names: valueNames(of: meant)
-        for name in names { lines_.append(value: name) }
+        for name in names { lines_.append(name) }
         graph.isBuiltinLine(line: meant) | applies(declaration: meant, name: "extern") -> {
             graph.isBuiltinLine(line: meant) & nameOf(declaration: meant) = "metalSource" -> return bring(from: constant(held: Held.text(metal)), into: into, thing: call)
             let does: { graph.isBuiltinLine(line: meant) -> primitive(line: meant);  apart -> Does.outside;  Does.refuses }
@@ -489,7 +489,7 @@ extension Plan {
         let spelled: Int
         let call: Int
         state functions: Array<Int>()
-        for line in graph.faceLines(face: face, spelled: spelled) { graph.ledBy(thing: line, word: .function) -> functions.append(value: line) }
+        for line in graph.faceLines(face: face, spelled: spelled) { graph.ledBy(thing: line, word: .function) -> functions.append(line) }
         functions.count = 0 -> return -1
         return graph.ofValues(functions: functions, call: call)
     }

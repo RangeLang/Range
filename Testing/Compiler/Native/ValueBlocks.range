@@ -40,17 +40,17 @@ function next {
 function twice { let n: Int;  return n * 2 }
 
 @main {
-    print(message: "\(label(n: 0)) \(label(n: -4)) \(label(n: 9))")
-    print(message: "\(size(phase: Phase.loaded(7))) \(size(phase: Phase.failed(reason: "x", code: 3))) \(size(phase: Phase.loading))")
-    print(message: "\(sign(n: 500)) \(sign(n: 5)) \(sign(n: -5)) \(sign(n: 0))")
-    print(message: "\(next(found: 4)) \(next(found: Int?.absent))")
+    print("\(label(n: 0)) \(label(n: -4)) \(label(n: 9))")
+    print("\(size(phase: Phase.loaded(7))) \(size(phase: Phase.failed(reason: "x", code: 3))) \(size(phase: Phase.loading))")
+    print("\(sign(n: 500)) \(sign(n: 5)) \(sign(n: -5)) \(sign(n: 0))")
+    print("\(next(found: 4)) \(next(found: Int?.absent))")
 
     state counter: Counter()
     let before: counter.label
     counter.count: 1
     let middle: counter.label
     counter.count: 5
-    print(message: "\(before) \(middle) \(counter.label)")
+    print("\(before) \(middle) \(counter.label)")
 
     // As an argument, an operand, and the value of an assignment.
     state total: 0

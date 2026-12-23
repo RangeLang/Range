@@ -80,8 +80,8 @@ construct SystemFont {
             let glyph: { raw = 0 | Int(raw) >= count -> fallback; raw }
             let advance: glyphAdvance(to: font, message: selector(name: "advancementForCGGlyph:"), glyph: glyph)
             let invisible: (code >= 127 & code <= 159) | (code >= 8203 & code <= 8207)
-            widths.append(value: { invisible -> Length(0.0); Length(nearestSingle(of: advance.width / size)) })
-            glyphs.append(value: { invisible -> GlyphOutline(); outline(glyph: glyph, font: font) })
+            widths.append({ invisible -> Length(0.0); Length(nearestSingle(of: advance.width / size)) })
+            glyphs.append({ invisible -> GlyphOutline(); outline(glyph: glyph, font: font) })
         }
         return Typeface(ascent: Length(nearestSingle(of: askFloat(to: font, message: selector(name: "ascender")) / size)),
             descent: Length(nearestSingle(of: -askFloat(to: font, message: selector(name: "descender")) / size)), widths: widths, glyphs: glyphs)

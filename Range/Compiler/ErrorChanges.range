@@ -150,7 +150,7 @@ extension Errors {
             at < from -> continue
             let word: word(of: at)
             let derives: word = .derived & graph.gives.read(at: at) >= 0
-            derives -> derived_.append(value: at)
+            derives -> derived_.append(at)
             let runs: word = .function & graph.gives.read(at: at) >= 0 | derives & graph.isMember(line: at)
                 | word = .openBrace & holder(of: at) >= 0 & isWhole(thing: { holder(of: at) >= 0 -> holder(of: at);  0 })
             !runs -> continue

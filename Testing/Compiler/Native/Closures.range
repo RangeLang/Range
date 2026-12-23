@@ -43,7 +43,7 @@ construct Counter {
     state items: Array<Int>()
     function add {
         let value: Int
-        items.append(value: value)
+        items.append(value)
     }
     function each {
         let _ body: (Int) -> Void
@@ -75,10 +75,10 @@ construct Box<T> {
 
 @main {
     state xs: Array<Int>()
-    xs.append(value: 3)
-    xs.append(value: 8)
-    xs.append(value: 1)
-    xs.append(value: 6)
+    xs.append(3)
+    xs.append(8)
+    xs.append(1)
+    xs.append(6)
     // Labeled and trailing; a closure reads the caller's let.
     let limit: 4
     count(xs: xs, { x in x > limit }) != 2 -> return 1
@@ -137,10 +137,10 @@ construct Box<T> {
     c.absorb()
     c.total != 13 -> return 11
     state box: Box<String>()
-    box.items.append(value: "a")
-    box.items.append(value: "bb")
+    box.items.append("a")
+    box.items.append("bb")
     let long: box.matching { s in s.count > 1 }
     long != 1 -> return 12
-    print(message: "calls: \(calls), pairs: \(pairs)")
+    print("calls: \(calls), pairs: \(pairs)")
     return 42
 }

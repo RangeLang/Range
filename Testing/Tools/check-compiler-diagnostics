@@ -55,7 +55,7 @@ assert '@collection' not in active and 'by its name' not in active, active
 assert "no C primitive is implemented for builtin macro 'iteration'" not in active, active
 assert "no C primitive is implemented for builtin macro 'insertion'" not in active, active
 # Reflection lists are built through the @insertion role, never by a name.
-assert 'append(value:)' not in active, active
+assert 'append(' not in active, active
 assert "no C primitive is implemented for builtin macro 'interval'" not in active, active
 # Array<Element> declares a type parameter, so Array<Member> resolves;
 # @boolean and @string declare Bool and String the way @integer declares Int;

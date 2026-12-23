@@ -31,14 +31,14 @@ function changes {
 
 function carriesOn {
     let x: Float
-    x < 0.0 -> print(message: "action")
+    x < 0.0 -> print("action")
     return x
 }
 
 function reported {
     let x: Float<bits: 32>
     let note: String
-    print(message: note)
+    print(note)
     x >= 0.0 -> x
     -> -x
 }

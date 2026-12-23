@@ -208,10 +208,10 @@ enum Direction {
 
     // A for filter reads cases too, binds for the body, and narrows.
     state messages: Array<Message>()
-    messages.append(value: Message.text("hello"))
-    messages.append(value: Message.pair("ab", "cde"))
-    messages.append(value: Message.empty)
-    messages.append(value: Message.text("x"))
+    messages.append(Message.text("hello"))
+    messages.append(Message.pair("ab", "cde"))
+    messages.append(Message.empty)
+    messages.append(Message.text("x"))
     state total: 0
     for m in messages { m = .text(let s) & s.count > 1 -> { total: total + s.count } }
     total != 5 -> return 24
@@ -223,9 +223,9 @@ enum Direction {
     !Message.pair("a", "b").wordy() | Message.empty.wordy() -> return 28
 
     state names: Array<String?>()
-    names.append(value: "abc")
-    names.append(value: String?.absent)
-    names.append(value: "de")
+    names.append("abc")
+    names.append(String?.absent)
+    names.append("de")
     state letters: 0
     for name in names { name = .present -> { letters: letters + name.count } }
     letters != 5 -> return 29

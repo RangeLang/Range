@@ -9,7 +9,7 @@ function trimFold {
     let spine: Vector
     binding reversal: Int
     let n: rail.count
-    n = 0 -> { rail.append(value: point); return }
+    n = 0 -> { rail.append(point); return }
     let start: rail.read(at: n - 1)
     let d: point - start
     d.x * spine.x + d.y * spine.y < 0.0 & reversal < 0 -> reversal: n
@@ -25,7 +25,7 @@ function trimFold {
                 let u: (r.x * d.y - r.y * d.x) / det
                 t >= 0.0 & t <= 1.0 & u >= 0.0 & u <= 1.0 -> {
                     rail.count > j { rail.remove(at: rail.count - 1) }
-                    rail.append(value: start + d.scaled(by: t))
+                    rail.append(start + d.scaled(by: t))
                     reversal: -1
                     break
                 }
@@ -34,7 +34,7 @@ function trimFold {
         }
     }
     n - reversal > 16 -> reversal: -1
-    rail.append(value: point)
+    rail.append(point)
 }
 
 // One shared cross-section at every sample, rather than a new pen cap
@@ -49,10 +49,10 @@ extension ProfileStroke {
         edges.isEmpty() -> return path
         state points: Array<Vector>()
         for edge in edges {
-            points.append(value: rangePoint(grid: edge.from, size: size, style: style))
+            points.append(rangePoint(grid: edge.from, size: size, style: style))
         }
         let last: edges.count - 1
-        !closed -> points.append(value: rangePoint(grid: edges.read(at: last).to, size: size, style: style))
+        !closed -> points.append(rangePoint(grid: edges.read(at: last).to, size: size, style: style))
         state other: Array<Vector>()
         state leftFold: -1
         state rightFold: -1
@@ -72,21 +72,21 @@ extension ProfileStroke {
             trimFold(rail: $other, point: p - normal.scaled(by: radius * h.y), spine: a, reversal: $rightFold)
         }
         let end: other.count - 1
-        closed -> path.append(value: path.read(at: 0))
+        closed -> path.append(path.read(at: 0))
         !closed -> {
             for p in terminalFace(from: path.read(at: path.count - 1), to: other.read(at: end), face: endFace, roundness: roundness) {
-                path.append(value: p)
+                path.append(p)
             }
         }
-        for i in 0..<other.count { path.append(value: other.read(at: end - i)) }
+        for i in 0..<other.count { path.append(other.read(at: end - i)) }
         // On a ring the return bridge exactly cancels the outward bridge.
-        closed -> path.append(value: other.read(at: end))
+        closed -> path.append(other.read(at: end))
         !closed -> {
             for p in terminalFace(from: other.read(at: 0), to: path.read(at: 0), face: startFace, roundness: roundness) {
-                path.append(value: p)
+                path.append(p)
             }
         }
-        path.append(value: path.read(at: 0))
+        path.append(path.read(at: 0))
         return path
     }
 }
@@ -111,7 +111,7 @@ function terminalFace {
         let x: cosine(of: angle)
         let y: sine(of: angle)
         let scale: roundness + (1.0 - roundness) / larger(a: absolute(of: x), b: y)
-        points.append(value: center + (arm.scaled(by: x) + forward.scaled(by: y)).scaled(by: scale))
+        points.append(center + (arm.scaled(by: x) + forward.scaled(by: y)).scaled(by: scale))
     }
     return points
 }

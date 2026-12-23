@@ -43,9 +43,9 @@ construct Imports {
             let folder: "\(beside)/\(graph.text(of: name))"
             let declared: declares(graph: $graph, spelled: spelled)
             let there: isFolder(path: folder)
-            there -> graph.foldersNamed.append(value: spelled)
-            !declared & !there -> { left.append(value: name);  continue }
-            answered.append(value: spelled)
+            there -> graph.foldersNamed.append(spelled)
+            !declared & !there -> { left.append(name);  continue }
+            answered.append(spelled)
             !declared -> bring(folder: folder)
         }
         waiting: left
@@ -53,7 +53,7 @@ construct Imports {
         sources.count > read -> return true
         for name in left {
             let at: graph.occurrence(of: name)
-            problems.append(value: Problem(source: at.source, line: at.line, column: at.column, length: at.length, category: "undeclared",
+            problems.append(Problem(source: at.source, line: at.line, column: at.column, length: at.length, category: "undeclared",
                 message: "no declaration for '\(graph.text(of: name))' to import, and there is no folder \(graph.text(of: name)) beside the language's"))
         }
         return false
@@ -82,7 +82,7 @@ construct Imports {
         let importing: Int
         state name: graph.firsts.read(at: importing)
         name >= 0 {
-            graph.facts.read(at: name) = .name -> waiting.append(value: name)
+            graph.facts.read(at: name) = .name -> waiting.append(name)
             name: graph.nexts.read(at: name)
         }
     }
@@ -110,11 +110,11 @@ construct Imports {
 
     function bring {
         let folder: String
-        folders.append(value: folder)
+        folders.append(folder)
         state found: Sources()
         found.collect(path: folder) = .failed(let why) -> { failure: why;  return }
         for path in found.ordered() {
-            !sources.contains { one in one = path } -> sources.append(value: path)
+            !sources.contains { one in one = path } -> sources.append(path)
         }
     }
 }

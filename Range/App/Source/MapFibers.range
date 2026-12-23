@@ -167,14 +167,14 @@ extension MapDrawing {
         // way it came, half the way its children go. Siblings then run
         // together before they part, and a tip continues its own arc.
         state pull: Array<Vector>()
-        for i in 0..<nodes.count { pull.append(value: Vector(x: 0.0, y: 0.0)) }
+        for i in 0..<nodes.count { pull.append(Vector(x: 0.0, y: 0.0)) }
         for i in 1..<nodes.count {
             let parent: nodes.read(at: i).parent
             let chord: (points.read(at: i) - points.read(at: parent)).vector
             pull.write(at: parent, value: pull.read(at: parent) + chord.scaled(by: 1.0 / larger(a: chord.length(), b: 0.001)))
         }
         state flow: Array<Vector>()
-        flow.append(value: Vector(x: 0.0, y: 0.0))
+        flow.append(Vector(x: 0.0, y: 0.0))
         for i in 1..<nodes.count {
             let node: nodes.read(at: i)
             let chord: (points.read(at: i) - points.read(at: node.parent)).vector
@@ -185,7 +185,7 @@ extension MapDrawing {
                 node.parent = 0 -> along
                 along.scaled(by: 2.0) - flow.read(at: node.parent) }
             let size: next.length()
-            flow.append(value: { size < 0.2 -> along; next.scaled(by: 1.0 / size) })
+            flow.append({ size < 0.2 -> along; next.scaled(by: 1.0 / size) })
         }
         // Back to front in depth slices. The ramp origin carries the
         // projected axis so all visible fibers share one draw run.
@@ -213,7 +213,7 @@ extension MapDrawing {
                 let frame: Frame(position: start, size: size)
                 let overlap: frame.overlap(with: clip)
                 overlap.size.width <= 0.0 | overlap.size.height <= 0.0 -> continue
-                result.append(value: Placed(id: 0, shader: "fiberPixel", frame: frame,
+                result.append(Placed(id: 0, shader: "fiberPixel", frame: frame,
                     color: node.color.with(alpha: fiberLight(node: node, depth: depth)),
                     ramp: Ramp(end: Color(red: exit.x, green: exit.y, blue: 0.0, alpha: 0.0),
                         u: axis.x, v: axis.y, radial: handle.x, blend: handle.y,

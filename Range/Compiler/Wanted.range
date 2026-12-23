@@ -67,7 +67,7 @@ extension Graph {
         let at: Int
         at < 0 -> return -1
         !still -> return asksThere(at: at)
-        wished.count < things.count { wished.append(value: -3) }
+        wished.count < things.count { wished.append(-3) }
         let known: wished.read(at: at)
         known != -3 -> return known
         let before: leaned
@@ -110,7 +110,7 @@ extension Graph {
             return follow(thing: held(holder: holder, fact: .place))
         }
         fact = .outcome -> {
-            // `n > 0 -> rest.append(value: n)` is run, whatever it gives.
+            // `n > 0 -> rest.append(n)` is run, whatever it gives.
             let runs: isRun(value: at) & (nexts.read(at: holder) >= 0 | held(holder: holder, fact: .condition) >= 0)
             runs & isStep(thing: holder) -> return -1
             return asks(at: holder)

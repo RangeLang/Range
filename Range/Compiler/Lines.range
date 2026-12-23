@@ -173,8 +173,8 @@ extension Plan {
             return
         }
         (word = .break | word = .continue) & loops = 0 -> { refuse(at: line, what: "'\(text(of: line))' outside a loop");  return }
-        word = .break -> { breaks.append(value: step(does: Does.goes, thing: line));  return }
-        word = .continue -> { continues.append(value: step(does: Does.goes, thing: line));  return }
+        word = .break -> { breaks.append(step(does: Does.goes, thing: line));  return }
+        word = .continue -> { continues.append(step(does: Does.goes, thing: line));  return }
         word = .arrow -> {
             let past: branch(line: line)
             outcome(line: line)
@@ -245,7 +245,7 @@ extension Plan {
         settle()
         loops: loops + 1
         let condition: held(holder: loop, fact: .condition)
-        breaks.append(value: step(does: Does.unless, a: value(of: condition), thing: condition))
+        breaks.append(step(does: Does.unless, a: value(of: condition), thing: condition))
         lines(of: loop)
         continues: landAll(all: continues, from: continues_)
         goBack(start: start, loop: loop, breaks_: breaks_)
@@ -284,7 +284,7 @@ extension Plan {
         let holds: take(count: 1)
         range -> {
             step(does: Does.isLess, a: at, b: end, makes: more, thing: sequence)
-            breaks.append(value: step(does: Does.unless, a: more, thing: sequence))
+            breaks.append(step(does: Does.unless, a: more, thing: sequence))
             step(does: Does.copies, a: at, makes: holds, thing: element)
         }
         // What is walked over gives the value at 0, 1, 2, … by its function
@@ -295,7 +295,7 @@ extension Plan {
             step(does: Does.copies, a: at, makes: asked, thing: sequence)
             applied(does: Does.elements, on: end, given: asked, makes: one, thing: sequence)
             step(does: Does.isThat, a: one, b: present, makes: more, thing: sequence)
-            breaks.append(value: step(does: Does.unless, a: more, thing: sequence))
+            breaks.append(step(does: Does.unless, a: more, thing: sequence))
             step(does: Does.part, a: one, b: 0, makes: holds, thing: element, to: present)
         }
         put(thing: element, place: holds)

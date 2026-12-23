@@ -19,7 +19,7 @@ construct Machine {
     function others {
         state found: Array<String>()
         for library in libraries {
-            library != "" & !found.contains { known in known = library } -> found.append(value: library)
+            library != "" & !found.contains { known in known = library } -> found.append(library)
         }
         return found
     }
@@ -39,22 +39,22 @@ construct Machine {
 
 function readMachine {
     state code: Array<Byte>()
-    for at in 0..<machineSize() { code.append(value: Byte(machineByte(at: at))) }
+    for at in 0..<machineSize() { code.append(Byte(machineByte(at: at))) }
     state useAt: Array<Int>()
     state useSymbol: Array<Int>()
     for index in 0..<machineUseCount() {
-        useAt.append(value: machineUseAt(index: index))
-        useSymbol.append(value: machineUseSymbol(index: index))
+        useAt.append(machineUseAt(index: index))
+        useSymbol.append(machineUseSymbol(index: index))
     }
     state symbols: Array<String>()
     state libraries: Array<String>()
     for index in 0..<machineSymbolCount() {
-        symbols.append(value: machineSymbol(index: index))
+        symbols.append(machineSymbol(index: index))
         let library: {
             machineHasLibrary(index: index) = 0 -> ""
             machineLibrary(index: index)
         }
-        libraries.append(value: library)
+        libraries.append(library)
     }
     return Machine(code: code, useAt: useAt, useSymbol: useSymbol, symbols: symbols, libraries: libraries)
 }
@@ -69,7 +69,7 @@ construct Image {
 
     function put8 {
         let value: Int
-        bytes.append(value: Byte(value % 256))
+        bytes.append(Byte(value % 256))
     }
 
     function put16 {
@@ -106,13 +106,13 @@ construct Image {
 
     function putBytes {
         let more: Array<Byte>
-        for byte in more { bytes.append(value: byte) }
+        for byte in more { bytes.append(byte) }
     }
 
     // A string and the zero byte that ends it.
     function putText {
         let text: String
-        for at in 0..<text.count { bytes.append(value: text.byte(at: at)) }
+        for at in 0..<text.count { bytes.append(text.byte(at: at)) }
         put8(value: 0)
     }
 
@@ -125,7 +125,7 @@ construct Image {
                 at < name.count -> name.byte(at: at)
                 Byte(0)
             }
-            bytes.append(value: byte)
+            bytes.append(byte)
         }
     }
 
@@ -274,14 +274,14 @@ construct Layout {
         out.put32(value: fixupsSize)
         // LC_LOAD_DYLINKER, 0xE.
         state dylinker: Array<Int>()
-        dylinker.append(value: 12)
+        dylinker.append(12)
         out.pathCommand(command: 14, words: dylinker, path: "/usr/lib/dyld")
         // LC_LOAD_DYLIB, 0xC: the path at offset 24, timestamp 2, versions 1.0.
         state dylib: Array<Int>()
-        dylib.append(value: 24)
-        dylib.append(value: 2)
-        dylib.append(value: 65536)
-        dylib.append(value: 65536)
+        dylib.append(24)
+        dylib.append(2)
+        dylib.append(65536)
+        dylib.append(65536)
         out.pathCommand(command: 12, words: dylib, path: "/usr/lib/libSystem.B.dylib")
         for library in machine.others() { out.pathCommand(command: 12, words: dylib, path: library) }
         // LC_BUILD_VERSION, 0x32: macOS, 14.0 (0x000E0000), no tools.
@@ -326,7 +326,7 @@ construct Layout {
         names.put8(value: 0)
         state nameOffsets: Array<Int>()
         for symbol in machine.symbols {
-            nameOffsets.append(value: names.size())
+            nameOffsets.append(names.size())
             names.putText(text: symbol)
         }
         let startsOffset: 32
@@ -383,7 +383,7 @@ function identifierOf {
     state start: 0
     for at in 0..<path.count { path.byte(at: at) = "/" -> start: at + 1 }
     state name: Array<Byte>()
-    for at in start..<path.count { name.append(value: path.byte(at: at)) }
+    for at in start..<path.count { name.append(path.byte(at: at)) }
     return name
 }
 
@@ -524,8 +524,8 @@ function writeObject {
     state exports: Array<String>()
     state offsets: Array<Int>()
     for index in 0..<machineExportCount() {
-        exports.append(value: machineExportSymbol(index: index))
-        offsets.append(value: machineExportOffset(index: index))
+        exports.append(machineExportSymbol(index: index))
+        offsets.append(machineExportOffset(index: index))
     }
     // The header; LC_SEGMENT_64 with one section; LC_BUILD_VERSION;
     // LC_SYMTAB; LC_DYSYMTAB.
@@ -541,11 +541,11 @@ function writeObject {
     strings.put8(value: 0)
     state names: Array<Int>()
     for name in exports {
-        names.append(value: strings.size())
+        names.append(strings.size())
         strings.putText(text: name)
     }
     for name in machine.symbols {
-        names.append(value: strings.size())
+        names.append(strings.size())
         strings.putText(text: name)
     }
     strings.pad(alignment: 8)

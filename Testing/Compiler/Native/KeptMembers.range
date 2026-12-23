@@ -16,7 +16,7 @@ construct Maker {
 enum Way { case west, east }
 
 extension Maker {
-    function calls { let step: Int;  let from: lists.count;  lists.append(value: [step]);  return from }
+    function calls { let step: Int;  let from: lists.count;  lists.append([step]);  return from }
     function bare { let by: Int;  let was: deep;  deep: deep + by;  return was }
     function word { let on: true;  let way: Way.west;  let by: Int;  on & way = .west -> return by;  return 0 }
     function again {

@@ -55,7 +55,7 @@ function replaced {
     state from: 0
     from <= text.count {
         let at: { find(part: part, text: text, from: from) = .present(let found) -> found;  -> -1 }
-        pieces.append(value: cut(text: text, from: from, to: { at < 0 -> text.count;  at }))
+        pieces.append(cut(text: text, from: from, to: { at < 0 -> text.count;  at }))
         at < 0 -> { from = 0 -> return text;  break }
         from: at + part.count
     }

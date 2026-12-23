@@ -1,8 +1,8 @@
 // What asking for something gives: it, or why not. `Problem` is whatever says
 // why, an enum of what can go wrong, a status or a text:
 //
-//     notes.read() = .done(let text) -> print(message: text)
-//     notes.read() = .failed(let problem) -> print(message: problem.message())
+//     notes.read() = .done(let text) -> print(text)
+//     notes.read() = .failed(let problem) -> print(problem.message())
 //
 // Where there is nothing to say but that there is none, it is a `Value?`.
 enum Result<Value, Problem> {

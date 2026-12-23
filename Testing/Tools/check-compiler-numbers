@@ -52,7 +52,7 @@ SAID = """function same<T> { let _ of: T;  return of }
     let b: same(Byte(7))
     let l: same(Length(0.5))
     let x: %s
-    print(message: "\\(%s)")
+    print("\\(%s)")
     return 0
 }
 """

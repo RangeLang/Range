@@ -372,7 +372,7 @@ extension Graph {
         state values: Array<Int>()
         state at: held(holder: list, fact: .with)
         at >= 0 {
-            values.append(value: at)
+            values.append(at)
             at: nexts.read(at: at)
         }
         return agreed(values: values)

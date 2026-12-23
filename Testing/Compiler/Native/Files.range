@@ -23,7 +23,7 @@ function names { let of: Array<File<String>>;  state all: "";  for one in of { a
 
 @extern(symbol: "setenv") function setHome { let name: String;  let value: String;  let replaces: Int<bits: 32>;  return Int<bits: 32> }
 
-function wrong { let what: String;  print(message: "wrong: \(what)");  return 1 }
+function wrong { let what: String;  print("wrong: \(what)");  return 1 }
 
 // Whether a path is written as one below the scratch folder.
 function ours {
@@ -37,7 +37,7 @@ function ours {
 // Bytes that are no text, a zero byte among them.
 function raw {
     state bytes: Array<Byte>()
-    for at in 0..<300000 { bytes.append(value: Byte(at % 256)) }
+    for at in 0..<300000 { bytes.append(Byte(at % 256)) }
     return byteStorage(bytes: bytes, length: bytes.count)
 }
 
@@ -68,47 +68,47 @@ function raw {
     let bytes: place.file<String>(at: "bytes")
     bytes.write(value: raw()) = .failed -> return wrong(what: "write bytes")
     bytes.read() != .done(raw()) -> return wrong(what: "read bytes")
-    bytes.facts() = .done(let facts) & facts.size = 300000 & facts.kind = .file & !facts.link & facts.changed > 1700000000.0 -> print(message: "facts")
+    bytes.facts() = .done(let facts) & facts.size = 300000 & facts.kind = .file & !facts.link & facts.changed > 1700000000.0 -> print("facts")
 
     // A type of one's own.
     let settings: place.file<Settings>(at: "settings")
     settings.write(value: Settings(theme: "dark", size: 3)) = .failed -> return wrong(what: "write settings")
-    settings.read() = .done(let found) -> print(message: "\(found.theme) \(found.size)")
-    place.file<Settings>(at: "notes.txt").read() = .failed(let problem) -> print(message: problem.message())
+    settings.read() = .done(let found) -> print("\(found.theme) \(found.size)")
+    place.file<Settings>(at: "notes.txt").read() = .failed(let problem) -> print(problem.message())
 
     // A folder is a file that holds files.
     place.read() = .done(let folder) -> {
-        print(message: names(of: folder.files))
+        print(names(of: folder.files))
         for inner in folder.folders {
-            inner.read() = .done(let more) -> print(message: "\(inner.name): \(more.folders.count) \(more.files.count)")
+            inner.read() = .done(let more) -> print("\(inner.name): \(more.folders.count) \(more.files.count)")
         }
     }
 
     // Each problem. `given` holds what the check made: files and folders
     // nobody may read or write, and links.
     let given: disk.file<Folder>(at: "\(scratch())/given")
-    place.file<String>(at: "one").read() = .failed(let problem) -> print(message: problem.message())
-    place.file<Folder>(at: "bytes").read() = .failed(let problem) -> print(message: problem.message())
-    place.file<String>(at: "one").write(value: "x") = .failed(let problem) -> print(message: problem.message())
-    disk.makeFolder(at: bytes.path) = .failed(let problem) -> print(message: problem.message())
-    place.file<Folder>(at: "one").remove() = .failed(let problem) -> print(message: problem.message())
-    notes.move(to: bytes.path) = .failed(let problem) -> print(message: problem.message())
-    notes.copy(to: bytes.path) = .failed(let problem) -> print(message: problem.message())
-    given.file<String>(at: "sealed").read() = .failed(let problem) -> print(message: problem.message())
-    place.file<Folder>(at: "one").copy(to: "\(deep.path)/three") = .failed(let problem) -> print(message: problem.message())
+    place.file<String>(at: "one").read() = .failed(let problem) -> print(problem.message())
+    place.file<Folder>(at: "bytes").read() = .failed(let problem) -> print(problem.message())
+    place.file<String>(at: "one").write(value: "x") = .failed(let problem) -> print(problem.message())
+    disk.makeFolder(at: bytes.path) = .failed(let problem) -> print(problem.message())
+    place.file<Folder>(at: "one").remove() = .failed(let problem) -> print(problem.message())
+    notes.move(to: bytes.path) = .failed(let problem) -> print(problem.message())
+    notes.copy(to: bytes.path) = .failed(let problem) -> print(problem.message())
+    given.file<String>(at: "sealed").read() = .failed(let problem) -> print(problem.message())
+    place.file<Folder>(at: "one").copy(to: "\(deep.path)/three") = .failed(let problem) -> print(problem.message())
 
-    given.file<String>(at: "fixed").write(value: "x") = .failed(let problem) -> print(message: problem.message())
-    given.file<String>(at: "shut/new").write(value: "x") = .failed(let problem) -> print(message: problem.message())
-    given.file<String>(at: "none/new").write(value: "x") = .failed(let problem) -> print(message: problem.message())
-    disk.file<Folder>(at: "\(place.path)/new").write(value: Folder()) = .failed(let problem) -> print(message: problem.message())
+    given.file<String>(at: "fixed").write(value: "x") = .failed(let problem) -> print(problem.message())
+    given.file<String>(at: "shut/new").write(value: "x") = .failed(let problem) -> print(problem.message())
+    given.file<String>(at: "none/new").write(value: "x") = .failed(let problem) -> print(problem.message())
+    disk.file<Folder>(at: "\(place.path)/new").write(value: Folder()) = .failed(let problem) -> print(problem.message())
 
     // Links: written through, and never followed out of a folder.
-    given.read() = .done(let folder) -> print(message: "\(names(of: folder.files))and \(names(of: folder.others))")
+    given.read() = .done(let folder) -> print("\(names(of: folder.files))and \(names(of: folder.others))")
     let link: given.file<String>(at: "link")
     link.write(value: "through") = .failed(let problem) -> return wrong(what: "write a link: \(problem.message())")
     given.file<String>(at: "real").read() != .done("through") -> return wrong(what: "through a link")
-    link.facts() = .done(let facts) & facts.link & facts.size = 7 -> print(message: "still a link")
-    given.file<String>(at: "nowhere").write(value: "x") = .failed(let problem) -> print(message: problem.message())
+    link.facts() = .done(let facts) & facts.link & facts.size = 7 -> print("still a link")
+    given.file<String>(at: "nowhere").write(value: "x") = .failed(let problem) -> print(problem.message())
 
     // Taking away a folder takes a link in it, not what the link leads to.
     let held: place.file<Folder>(at: "held")
@@ -121,7 +121,7 @@ function raw {
     // names a scratch one here, and the one on record is only asked about.
     let home: Folder.home()
     !ours(path: home.path) -> return wrong(what: "home is not in the scratch folder")
-    home.remove(whole: true) = .failed(let problem) -> print(message: problem.message())
+    home.remove(whole: true) = .failed(let problem) -> print(problem.message())
     home.exists() = false -> return wrong(what: "home")
     for one in [FileSystem.recordedHome(), Files.folder(of: FileSystem.recordedHome()), "/System/Volumes/Data", "/", "."] {
         FileSystem.mayGo(at: one) != .failed(FileProblem.notAllowed) -> return wrong(what: "\(one) may go")
@@ -149,7 +149,7 @@ function raw {
     !ours(path: bytes.path) -> return wrong(what: "bytes")
     bytes.remove() = .failed | bytes.exists() -> return wrong(what: "remove")
     bytes.remove() != .failed(FileProblem.missing) -> return wrong(what: "remove again")
-    place.resolved() = .done(let real) -> print(message: real.name)
+    place.resolved() = .done(let real) -> print(real.name)
 
     // All of it goes, once it is sure that it is ours.
     !ours(path: place.path) | place.name != "place" -> return wrong(what: "place")

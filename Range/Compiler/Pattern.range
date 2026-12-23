@@ -68,7 +68,7 @@ construct Pattern {
         let any: sees(mark: "*")
         !any & !sees(mark: "+") | refusal != "" -> return last
         state seen: Array<Bool>()
-        for place in 0..<literal.count + 1 { seen.append(value: false) }
+        for place in 0..<literal.count + 1 { seen.append(false) }
         any -> { for place in from { seen.write(at: place, value: true) } }
         // Once more from each place not seen before, until there is none.
         last.count > 0 {
@@ -76,7 +76,7 @@ construct Pattern {
             for place in last {
                 seen.read(at: place) -> continue
                 seen.write(at: place, value: true)
-                fresh.append(value: place)
+                fresh.append(place)
             }
             at: start
             last: one(from: fresh)
@@ -84,7 +84,7 @@ construct Pattern {
         }
         at: past + 1
         state ends: Array<Int>()
-        for place in 0..<seen.count { seen.read(at: place) -> ends.append(value: place) }
+        for place in 0..<seen.count { seen.read(at: place) -> ends.append(place) }
         return ends
     }
 
@@ -109,7 +109,7 @@ construct Pattern {
             place = literal.count -> continue
             let byte: literal.byte(at: place)
             let fits: { set -> holds(start: start + 1, end: at - 1, byte: byte);  mark = "." -> true;  byte = written.byte(at: at - 1) }
-            fits -> ends.append(value: place + 1)
+            fits -> ends.append(place + 1)
         }
         return ends
     }
@@ -182,7 +182,7 @@ construct Pattern {
         left < a.count | right < b.count {
             let one: { left < a.count -> a.read(at: left);  literal.count + 1 }
             let other: { right < b.count -> b.read(at: right);  literal.count + 1 }
-            all.append(value: { one < other -> one;  other })
+            all.append({ one < other -> one;  other })
             one <= other -> left: left + 1
             other <= one -> right: right + 1
         }

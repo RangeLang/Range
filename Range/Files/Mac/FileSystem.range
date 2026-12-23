@@ -154,17 +154,17 @@ construct FileSystem {
             name = "." | name = ".." -> continue
             let kind: whole(at: entry, from: 20, size: 1)
             let path: Files.joined(folder: at, name: name)
-            kind = 8 -> { files.append(value: path);  continue }
-            kind = 4 -> { folders.append(value: path);  continue }
+            kind = 8 -> { files.append(path);  continue }
+            kind = 4 -> { folders.append(path);  continue }
             // A link, a device, or a disk that does not say.
             let there: facts(at: path)
             there = .done(let found) & found.kind = .file -> {
-                files.append(value: path)
-                found.link -> links.append(value: path)
+                files.append(path)
+                found.link -> links.append(path)
                 continue
             }
-            there = .done(let found) & found.kind = .folder & !found.link -> { folders.append(value: path);  continue }
-            others.append(value: path)
+            there = .done(let found) & found.kind = .folder & !found.link -> { folders.append(path);  continue }
+            others.append(path)
         }
         return Result<Folder, FileProblem>.done(Folder(
             files: Files.sorted(names: files).map { path in File<String>(path: path) },
@@ -333,7 +333,7 @@ construct FileSystem {
         let from: Int
         let size: Int
         state bytes: Array<Byte>()
-        for _ in 0..<size { bytes.append(value: 0) }
+        for _ in 0..<size { bytes.append(0) }
         systemCopyOut(into: bytes, from: Address(value: at.value + Int<bits: 64, signed: false>(from)), count: size)
         state number: 0
         for back in 0..<size { number: number * 256 + Int(bytes.read(at: size - 1 - back)) }

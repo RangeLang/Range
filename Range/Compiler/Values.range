@@ -124,7 +124,7 @@ extension Plan {
                 givesValue(thing: outcome) -> {
                     !faced -> value(of: outcome, into: makes)
                     faced -> bring(from: value(of: outcome), into: makes, thing: outcome)
-                    ends.append(value: step(does: Does.goes, thing: outcome))
+                    ends.append(step(does: Does.goes, thing: outcome))
                 }
                 past >= 0 -> land(from: past)
                 sure: past < 0 & givesValue(thing: outcome)
@@ -220,7 +220,7 @@ extension Plan {
         state all: Array<Int>()
         let written: held(holder: line, fact: .value)
         // Of `derived b: a` the name is all there is.
-        written >= 0 & word(of: written) = .name -> all.append(value: written)
+        written >= 0 & word(of: written) = .name -> all.append(written)
         written >= 0 -> graph.addReads(at: written, to: $all)
         return all
     }
@@ -240,7 +240,7 @@ extension Plan {
         binding given: Array<Int>
         binding seen: Array<Int>
         seen.contains { one in one = line } -> return true
-        seen.append(value: line)
+        seen.append(line)
         refersIn(thing: held(holder: line, fact: .value)) -> return false
         for name in readsOf(line: line) {
             let meant: meaning(of: name)
@@ -250,7 +250,7 @@ extension Plan {
                 !gathers(line: meant, given: $given, seen: $seen) -> return false
                 // Where it is kept, it is kept for those that read it too.
                 let kept_: (hereAt(line: meant) >= 0 | isPlaced(thing: meant)) & !given.contains { one in one = meant }
-                kept_ -> given.append(value: meant)
+                kept_ -> given.append(meant)
                 continue
             }
             !isPlaced(thing: meant) | given.contains { one in one = meant } | graph.isInside(thing: meant, holder: line) -> continue
@@ -259,7 +259,7 @@ extension Plan {
             let is_: kindOf(place: placed.read(at: meant))
             let says: kindAsWritten(thing: meant)
             is_ >= 0 & is_ != says -> return false
-            given.append(value: meant)
+            given.append(meant)
         }
         return true
     }
@@ -288,8 +288,8 @@ extension Plan {
             at: at + 1
             meant = line -> return true
             !graph.ledBy(thing: meant, word: .derived) | seen.contains { one in one = meant } -> continue
-            seen.append(value: meant)
-            for name in readsOf(line: meant) { open.append(value: name) }
+            seen.append(meant)
+            for name in readsOf(line: meant) { open.append(name) }
         }
         return false
     }
@@ -303,7 +303,7 @@ extension Plan {
         for one in inside { one = line -> return refuse(at: line, what: "a value that needs itself") }
         inside.count = 0 & needsItself(line: line) -> return refuse(at: line, what: "a value that needs itself")
         let makes: space(into: into)
-        inside.append(value: line)
+        inside.append(line)
         value(of: written, into: makes)
         inside: kept(all: inside, count: inside.count - 1)
         return makes
@@ -563,7 +563,7 @@ extension Plan {
             let place: placeOf(line: graph.lineFilled(declaration: declaration, item: with), shape: shape)
             place < 0 -> return refuse(at: with, what: "this value, whose line is not found")
             given(written: written, into: first + place)
-            filled.append(value: place)
+            filled.append(place)
             with: next(of: with)
         }
         // `[1, 2]` where an Array<Float> is asked for is that one.
@@ -580,7 +580,7 @@ extension Plan {
             }
             !graph.isMany(capture: capture) -> value(of: item, into: first + place)
             item: { graph.isMany(capture: capture) -> -1;  next(of: item) }
-            filled.append(value: place)
+            filled.append(place)
         }
         captures.count > 0 & item >= 0 -> return refuse(at: item, what: "a value past those this list takes")
         let said: { wanted >= 0 -> wanted;  kindAsWritten(thing: at) }
@@ -589,11 +589,11 @@ extension Plan {
         state places: Array<Int>()
         state layouts_: Array<Int>()
         for line in shape.lines {
-            places.append(value: placed.read(at: line))
-            layouts_.append(value: placedIn.read(at: line))
+            places.append(placed.read(at: line))
+            layouts_.append(placedIn.read(at: line))
         }
         putFields(declaration: declaration, first: first)
-        inside.append(value: declaration)
+        inside.append(declaration)
         state on: standsOn
         state laying_: laying
         for place in 0..<count {
@@ -634,7 +634,7 @@ extension Plan {
         kind >= 0 -> { kinds.read(at: kind).of != declaration | !kinds.read(at: kind).open -> return kind }
         state lines_: Array<Int>()
         let all: shape(of: declaration).lines
-        for line in all { lines_.append(value: -1) }
+        for line in all { lines_.append(-1) }
         for place in filled { lines_.write(at: place, value: all.read(at: place)) }
         let given: inferred(holder: declaration, given: { kind >= 0 -> kinds.read(at: kind).given;  Array<Int>() }, lines_: lines_, are: kindsAt(first: first, count: lines_.count))
         for one in given { one < 0 -> return kind }

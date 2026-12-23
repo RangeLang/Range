@@ -5,14 +5,14 @@ function glyphTile { return 3000 }
 // Reading order is independent of the font sheet's storage order.
 function glyphOrder {
     state codes: Array<Int>()
-    for code in 65..<91 { codes.append(value: code) }
-    for code in 97..<123 { codes.append(value: code) }
-    for code in 48..<58 { codes.append(value: code) }
+    for code in 65..<91 { codes.append(code) }
+    for code in 97..<123 { codes.append(code) }
+    for code in 48..<58 { codes.append(code) }
     for code in 33..<127 {
         code >= 65 & code <= 90 -> continue
         code >= 97 & code <= 122 -> continue
         code >= 48 & code <= 57 -> continue
-        codes.append(value: code)
+        codes.append(code)
     }
     return codes
 }
@@ -25,10 +25,10 @@ construct GlyphPair {
 
 function glyphPairs {
     state pairs: Array<GlyphPair>()
-    for code in 65..<91 { pairs.append(value: GlyphPair(large: code, small: code + 32)) }
+    for code in 65..<91 { pairs.append(GlyphPair(large: code, small: code + 32)) }
     for code in glyphOrder() {
         code >= 65 & code <= 90 | code >= 97 & code <= 122 -> continue
-        pairs.append(value: GlyphPair(large: code))
+        pairs.append(GlyphPair(large: code))
     }
     return pairs
 }
@@ -65,19 +65,19 @@ extension FontPreview {
             let paired: pair.small != 0
             let big: smaller(a: cell * 0.56, b: (cell * { paired -> Length(0.5); Length(0.8) }) / face.width)
             state layers: Array<@view>()
-            layers.append(value: Stack(axis: .z, x: { paired -> cell * 0.30 - big * face.width * 0.5; (cell - big * face.width) * 0.5 },
+            layers.append(Stack(axis: .z, x: { paired -> cell * 0.30 - big * face.width * 0.5; (cell - big * face.width) * 0.5 },
                 y: (cell - big) * 0.5, [tileGlyph(code: pair.large, height: big, ink: { chosen -> Colors.white(); light.ink })]))
             paired -> {
                 let lower: selected = pair.small
                 let corner: cell * 0.44
                 let small: smaller(a: corner * 0.62, b: corner * 0.8 / face.width)
-                layers.append(value: Stack(axis: .z, alignment: .center, id: glyphTile() + pair.small,
+                layers.append(Stack(axis: .z, alignment: .center, id: glyphTile() + pair.small,
                     x: cell - corner, y: cell - corner,
                     width: .fixed(points: corner), height: .fixed(points: corner), boundary: ContinuousRectangle(radius: 4.0),
                     color: { lower -> light.blue; chosen -> light.blue; light.page },
                     [tileGlyph(code: pair.small, height: small, ink: { lower -> Colors.white(); chosen -> Colors.white().with(alpha: 0.6); light.soft })]))
             }
-            tiles.append(value: Stack(axis: .z, alignment: .start, id: glyphTile() + pair.large,
+            tiles.append(Stack(axis: .z, alignment: .start, id: glyphTile() + pair.large,
                 width: .fixed(points: cell), height: .fixed(points: cell),
                 boundary: ContinuousRectangle(radius: 6.0), color: { chosen -> light.blue; light.page },
                 layers))

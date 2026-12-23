@@ -98,14 +98,14 @@ function resumedLocations {
         option = "--resume-page" -> { page: value; index: index + 2; continue }
         option = "--resume-file" -> {
             let folder: parentOf(path: value)
-            isFolder(path: folder) -> locations.append(value: BrowserLocation(folder: folder, page: .files, file: nameOf(path: value)))
+            isFolder(path: folder) -> locations.append(BrowserLocation(folder: folder, page: .files, file: nameOf(path: value)))
             index: index + 2
             continue
         }
         option = "--resume-folder" -> {
             let folder: { isFolder(path: value) -> value; fallback }
             let target: { page = "files" -> Page.files; page = "icon" -> Page.icon; page = "font" -> Page.font; page = "introduction" -> Page.introduction; Page.examples }
-            locations.append(value: BrowserLocation(folder: folder, page: target, example: { target = .examples -> page; "" }))
+            locations.append(BrowserLocation(folder: folder, page: target, example: { target = .examples -> page; "" }))
             index: index + 2
             continue
         }
@@ -273,9 +273,9 @@ function run {
         let location: { resumed.isEmpty() -> initial; resumed.read(at: index) }
         state scene: restoreScene(spec: spec, settings: settings, fonts: drawn.fonts(), location: location)
         // A live reload can remove the open example. Keep its folder open.
-        location.example != "" & scene.page != .examples & resumed.isEmpty() -> { print(message: "Unknown example: \(location.example)"); return 64 }
+        location.example != "" & scene.page != .examples & resumed.isEmpty() -> { print("Unknown example: \(location.example)"); return 64 }
         environmentAddress(name: "RANGE_PICTURE").value != 0 -> return takePicture(app: scene, renderers: drawn, path: environmentText(name: "RANGE_PICTURE"))
-        active.append(value: openBrowser(spec: spec, scene: scene, drawn: drawn, index: active.count, waiting: $watching))
+        active.append(openBrowser(spec: spec, scene: scene, drawn: drawn, index: active.count, waiting: $watching))
     }
     showSetup | (resumed.isEmpty() & !inBackground() & setup.firstLaunch()) -> setup.window.reveal(first: false)
     state reload: Reload()
@@ -373,7 +373,7 @@ construct BrowserSession {
                         nextEvent(app: app, take: true)
                         let spec: windows.read(at: 0)
                         state scene: browserScene(spec: spec, settings: settings, fonts: drawn.fonts(), folder: item.stage.scene.directory.path)
-                        active.append(value: openBrowser(spec: spec, scene: scene, drawn: drawn, index: serial, waiting: $watching))
+                        active.append(openBrowser(spec: spec, scene: scene, drawn: drawn, index: serial, waiting: $watching))
                         serial: serial + 1
                     }
                     command != "n" & next(event: event, window: item.window, stage: $item.stage, waiting: $watching) -> item.behind: true
@@ -617,7 +617,7 @@ function scroll {
             let trace: area.trace(scale: stage.scene.scrolls.scale)
             state target: ""
             id = codeLens() & stage.scene.opened = .present(let file) & trace.row(at: at, height: codeHeight(), count: file.lines.count) = .present(let index) -> target: " line \(index + 1)"
-            trace.content(at: at) = .present(let point) -> print(message: "scroll \(id) screen(\(at.x),\(at.y)) content(\(point.x),\(point.y)) offset(\(before.x),\(before.y)) -> (\(area.offset.x),\(area.offset.y))" + target)
+            trace.content(at: at) = .present(let point) -> print("scroll \(id) screen(\(at.x),\(at.y)) content(\(point.x),\(point.y)) offset(\(before.x),\(before.y)) -> (\(area.offset.x),\(area.offset.y))" + target)
         }
         !moved -> return false
         stage.scene.moving: true

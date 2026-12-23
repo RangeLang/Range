@@ -1,6 +1,6 @@
 // What running a function does outside the program:
 //
-//     function say { let n: Int;  print(message: "x");  return n }
+//     function say { let n: Int;  print("x");  return n }
 //     function twice { let n: Int;  return say(n: n) * 2 }
 //
 //     derived shown: twice(n: count)       'twice' reaches 'print'
@@ -20,14 +20,14 @@ extension Flows {
         state links: Array<Asking>()
         state found: Array<Int>()
         for each in 0..<graph.index.spellings.count {
-            leading.append(value: false)
-            callers.append(value: -1)
+            leading.append(false)
+            callers.append(-1)
         }
         for at in runs {
             let name: graph.gives.read(at: at)
             word(of: at) = .function & name >= 0 -> {
                 !isProvided(function_: at) | graph.isMember(line: at) | graph.applies(declaration: at, name: "pure") -> continue
-                !leading.read(at: name) -> { leading.write(at: name, value: true);  found.append(value: name) }
+                !leading.read(at: name) -> { leading.write(at: name, value: true);  found.append(name) }
             }
         }
         for at in calls {
@@ -36,7 +36,7 @@ extension Flows {
             state around: graph.holders.read(at: at)
             around >= 0 & !(word(of: around) = .function & graph.gives.read(at: around) >= 0) { around: graph.holders.read(at: around) }
             around < 0 -> continue
-            links.append(value: Asking(flow: graph.gives.read(at: around), before: callers.read(at: name)))
+            links.append(Asking(flow: graph.gives.read(at: around), before: callers.read(at: name)))
             callers.write(at: name, value: links.count - 1)
         }
         state next_: 0
@@ -45,7 +45,7 @@ extension Flows {
             at >= 0 {
                 let caller: links.read(at: at).flow
                 at: links.read(at: at).before
-                !leading.read(at: caller) -> { leading.write(at: caller, value: true);  found.append(value: caller) }
+                !leading.read(at: caller) -> { leading.write(at: caller, value: true);  found.append(caller) }
             }
             next_: next_ + 1
         }
@@ -116,7 +116,7 @@ extension Flows {
         it.outside != -2 -> return it.outside
         it.outside: -1
         flows.write(at: at, value: it)
-        searched.append(value: at)
+        searched.append(at)
         state found: -1
         state line: held(holder: run, fact: .line)
         line >= 0 & found < 0 {

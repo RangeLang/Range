@@ -116,30 +116,30 @@ extension Progress {
         let split: contentWidth() >= 900.0 & sample.kind != .language
         let preview: sample.kind != .language & (split | !gallery.showSource)
         state tools: Array<@view>()
-        tools.append(value: exampleArrow(id: previousExample(), ink: light.ink))
-        tools.append(value: exampleArrow(id: nextExample(), ink: light.ink))
-        !split & sample.kind != .language -> tools.append(value: toolbarAction(id: exampleSource(),
+        tools.append(exampleArrow(id: previousExample(), ink: light.ink))
+        tools.append(exampleArrow(id: nextExample(), ink: light.ink))
+        !split & sample.kind != .language -> tools.append(toolbarAction(id: exampleSource(),
             label: { preview -> "Source"; "Preview" }, style: style, ink: light.ink))
         let name: nameOf(path: sample.files.read(at: gallery.file))
         preview -> {
             let dark: sample.kind = .preview
-            columns.append(value: WindowColumn(line: light.line, toolbarColor: light.page,
+            columns.append(WindowColumn(line: light.line, toolbarColor: light.page,
                 tools: exampleToolbar(title: sample.title, style: style, actions: tools)) {
                 Stack(id: previewID(), width: .fill(weight: 1.0), height: .fill(weight: 1.0),
                     color: { dark -> Colors.hex(value: 0x171C28); Colors.white() })
             })
             !split -> return
-            columns.append(value: Separator(color: light.line))
+            columns.append(Separator(color: light.line))
             let empty: Array<@view>()
             tools: empty
         }
         state content: Array<@view>()
-        content.append(value: gapOf(height: 12.0))
+        content.append(gapOf(height: 12.0))
         opened = .present(let file) -> {
-            file.there -> content.append(value: sourceLens(file: file, style: style))
-            !file.there -> content.append(value: words(value: "Could not read \(name)", style: style, color: light.faint))
+            file.there -> content.append(sourceLens(file: file, style: style))
+            !file.there -> content.append(words(value: "Could not read \(name)", style: style, color: light.faint))
         }
-        columns.append(value: WindowColumn(line: light.line, toolbarColor: light.page,
+        columns.append(WindowColumn(line: light.line, toolbarColor: light.page,
             tools: exampleToolbar(title: name, style: style, actions: tools), content))
     }
 }
@@ -157,7 +157,7 @@ function examples {
     let files: PreviewFiles().names()
     state result: Array<Example>()
     for name in files {
-        result.append(value: Example(title: name, kind: .preview, files: [name + ".range"]))
+        result.append(Example(title: name, kind: .preview, files: [name + ".range"]))
     }
     for sample in [
         Example(title: "Mandelbrot", kind: .mandelbrot, files: ["Mandelbrot/Mandelbrot.range", "Mandelbrot/Orbit.range",
@@ -166,7 +166,7 @@ function examples {
         Example(title: "Moons", kind: .language, files: ["Moons/Moons.range", "Moons/Project.range",
             "Moons/Grad/Grad.range", "Moons/Grad/Network.range", "Moons/Grad/Math.range"]),
         Example(title: "Server", kind: .language, files: ["Server/Server.range", "Server/Project.range"])
-    ] { result.append(value: sample) }
+    ] { result.append(sample) }
     return result
 }
 
@@ -199,7 +199,7 @@ construct Gallery {
         showSource: false
         let sample: examples().read(at: index)
         sample.kind = .drift -> started: milliseconds()
-        sample.kind = .preview -> stages.append(value: PreviewFiles().open(file: sample.title).initialStage(typeface: typeface))
+        sample.kind = .preview -> stages.append(PreviewFiles().open(file: sample.title).initialStage(typeface: typeface))
     }
 
     function input {
@@ -235,7 +235,7 @@ construct Gallery {
             let fragment: { kind = .drift -> drift(size: size, elapsed: now - started); fractal.preview(size: size) }
             let root: windowRoot(body: fragment, within: nothingProvided())
             local: layout(root: root, size: size, looks: Array<Look>(), within: nothingProvided())
-            kind = .mandelbrot -> { for line in ascii.lines { local.append(value: line) } }
+            kind = .mandelbrot -> { for line in ascii.lines { local.append(line) } }
         }
         let origin: bounds.position
         !stages.isEmpty() -> {
@@ -251,7 +251,7 @@ construct Gallery {
         for item in local {
             !item.visible -> continue
             let clip: Frame(position: item.clip.position + origin, size: item.clip.size)
-            result.append(value: translated(item: item, by: origin, clip: bounds.overlap(with: clip)))
+            result.append(translated(item: item, by: origin, clip: bounds.overlap(with: clip)))
         }
     }
 }

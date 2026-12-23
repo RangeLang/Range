@@ -14,7 +14,7 @@ function total {
     !xs.isEmpty() -> return 1
     state i: 1
     i <= 100 {
-        xs.append(value: i)
+        xs.append(i)
         i: i + 1
     }
     xs.count != 100 -> return 2
@@ -26,8 +26,8 @@ function total {
     state none: Array<Int>()
     none.first() != .absent -> return 8
     state bytes: Array<Int<bits: 8>>()
-    bytes.append(value: -128)
-    bytes.append(value: 127)
+    bytes.append(-128)
+    bytes.append(127)
     bytes.read(at: 0) + bytes.read(at: 1) != -1 -> return 6
     return 42
 }

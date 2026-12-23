@@ -83,14 +83,14 @@ extension Graph {
             let fact: facts.read(at: inner)
             let word: word(of: holder)
             fact = .right & (word = .and | word = .or) ->
-                all.append(value: Finding(test: held(holder: holder, fact: .left), holds: word = .and))
+                all.append(Finding(test: held(holder: holder, fact: .left), holds: word = .and))
             let condition: held(holder: holder, fact: .condition)
-            condition >= 0 & condition != inner -> all.append(value: Finding(test: condition, holds: true))
+            condition >= 0 & condition != inner -> all.append(Finding(test: condition, holds: true))
             fact = .line -> {
                 state before: held(holder: holder, fact: .line)
                 before >= 0 & before != inner {
                     word(of: before) = .arrow & leaves(outcome: held(holder: before, fact: .outcome)) ->
-                        all.append(value: Finding(test: held(holder: before, fact: .condition), holds: false))
+                        all.append(Finding(test: held(holder: before, fact: .condition), holds: false))
                     before: nexts.read(at: before)
                 }
             }

@@ -52,31 +52,31 @@ function at { let x: Length;  let y: Length;  return Input.click(at: Position(x:
 @main {
     // A is at 33 among the characters.
     state widths: Array<Length>()
-    for place in 0..<Letters.count() { widths.append(value: { place = 33 -> 1.0;  0.5 }) }
+    for place in 0..<Letters.count() { widths.append({ place = 33 -> 1.0;  0.5 }) }
     let typeface: Typeface(ascent: 0.75, descent: 0.25, widths: widths)
     state stage: Stage<Counter>(scene: Counter(), size: Size(width: 200.0, height: 100.0), typeface: typeface)
-    print(message: shown(placed: stage.placed))
-    print(message: "add \(stage.answer(input: at(x: 60.0, y: 50.0))) \(stage.scene.count)")
-    print(message: shown(placed: stage.placed))
-    print(message: "beside \(stage.answer(input: at(x: 150.0, y: 90.0))) \(stage.scene.count)")
-    print(message: "up \(stage.answer(input: Input.key(pressed: Key.up))) \(stage.scene.count)")
-    print(message: shown(placed: stage.placed))
-    print(message: "take \(stage.answer(input: at(x: 15.0, y: 50.0))) \(stage.scene.count)")
-    print(message: "typed \(stage.answer(input: Input.key(pressed: Key.text(typed: "0")))) \(stage.scene.count)")
-    print(message: "scroll \(stage.answer(input: Input.scroll(at: Position(x: 5.0, y: 5.0), by: Position(x: 0.0, y: -9.0))))")
+    print(shown(placed: stage.placed))
+    print("add \(stage.answer(input: at(x: 60.0, y: 50.0))) \(stage.scene.count)")
+    print(shown(placed: stage.placed))
+    print("beside \(stage.answer(input: at(x: 150.0, y: 90.0))) \(stage.scene.count)")
+    print("up \(stage.answer(input: Input.key(pressed: Key.up))) \(stage.scene.count)")
+    print(shown(placed: stage.placed))
+    print("take \(stage.answer(input: at(x: 15.0, y: 50.0))) \(stage.scene.count)")
+    print("typed \(stage.answer(input: Input.key(pressed: Key.text(typed: "0")))) \(stage.scene.count)")
+    print("scroll \(stage.answer(input: Input.scroll(at: Position(x: 5.0, y: 5.0), by: Position(x: 0.0, y: -9.0))))")
     stage.size: Size(width: 300.0, height: 100.0)
-    print(message: shown(placed: stage.placed))
+    print(shown(placed: stage.placed))
     state still: Stage<Still>(scene: Still(), size: Size(width: 10.0, height: 10.0))
-    print(message: "still \(still.answer(input: Input.key(pressed: Key.enter)))")
+    print("still \(still.answer(input: Input.key(pressed: Key.enter)))")
 
     // Text is bytes; letters are not: e with an accent, a dash and a quote
     // each take one place, and what View does not draw is a question mark.
     state places: ""
     for place in Letters.places(of: "Aé–’😀~") { places: places + "\(place):\(Letters.character(at: place)) " }
-    print(message: places)
-    print(message: "\(typeface.line(value: "AAb", size: 10.0).width) \(Typeface().line(value: "AAb", size: 10.0).width)")
+    print(places)
+    print("\(typeface.line(value: "AAb", size: 10.0).width) \(Typeface().line(value: "AAb", size: 10.0).width)")
     // Views made from values, one under another.
     let cards: [1, 2, 3].map { n in aView(of: Text(value: "\(n)", size: 10.0)) }
-    print(message: shown(placed: layout(root: Stack(children: cards), size: Size(width: 50.0, height: 50.0), looks: Array<Look>(), within: nothingProvided())))
+    print(shown(placed: layout(root: Stack(children: cards), size: Size(width: 50.0, height: 50.0), looks: Array<Look>(), within: nothingProvided())))
     return 42
 }

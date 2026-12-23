@@ -77,10 +77,10 @@ function code {
     again(of: 12) != .done(3) | again(of: 6) != .failed("3 is odd") | again(of: 5) != .failed("5 is odd") -> return 5
 
     check(size: 3) = .failed | check(size: 0) != .failed(Trouble.none) -> return 6
-    check(size: 12) = .failed(.tooBig(let size)) & size = 12 -> print(message: "too big: \(size)")
+    check(size: 12) = .failed(.tooBig(let size)) & size = 12 -> print("too big: \(size)")
 
     state all: Array<Result<Int, String>>()
-    for size in 1..<7 { all.append(value: half(of: size)) }
+    for size in 1..<7 { all.append(half(of: size)) }
     state sum: 0
     state said: ""
     for one in all {
@@ -88,7 +88,7 @@ function code {
         one = .failed(let problem) -> said: "\(said)\(problem); "
     }
     sum != 6 -> return 7
-    print(message: said)
+    print(said)
     all.write(at: 0, value: Result<Int, String>.done(36))
     all.read(at: 0) != .done(36) -> return 8
 

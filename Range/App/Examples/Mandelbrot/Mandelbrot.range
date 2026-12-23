@@ -206,7 +206,7 @@ construct Mandelbrot {
                 let x: scanCenter.x + scanHalf.x * Float<bits: 32>(col - 24) / 24.0
                 let point: Vector(x: x, y: y)
                 let count: escape(at: point)
-                grid.append(value: count)
+                grid.append(count)
                 fewest: smaller(a: fewest, b: count)
             }
         }

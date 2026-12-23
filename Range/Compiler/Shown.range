@@ -127,17 +127,17 @@ extension Errors {
         let head: "\(word.value()) \(name(of: line))\({ one.angles >= 0 -> asWritten(from: one.angles, to: one.pastAngles);  "" })\({ target >= 0 -> ": \(text(of: target))";  "" })"
         state lines: Array<String>()
         word = .function | word = .macro -> {
-            for slot in inputs(of: line) { lines.append(value: lineShown(line: slot, within: true)) }
+            for slot in inputs(of: line) { lines.append(lineShown(line: slot, within: true)) }
             let gives: { word = .function -> kindShown(reach: graph.follow(thing: line));  "" }
-            gives != "" & gives != "Void" -> lines.append(value: "return \(gives)")
+            gives != "" & gives != "Void" -> lines.append("return \(gives)")
         }
         word = .construct | word = .enum -> {
             state cases: ""
             for member in members(of: line) {
                 word(of: member) = .case -> cases: cases + { cases = "" -> "case ";  ", " } + caseShown(case_: member)
-                (word(of: member).holdsValue() | word(of: member) = .colon) & isNamed(line: member) -> lines.append(value: lineShown(line: member, within: true))
+                (word(of: member).holdsValue() | word(of: member) = .colon) & isNamed(line: member) -> lines.append(lineShown(line: member, within: true))
             }
-            cases != "" -> lines.append(value: cases)
+            cases != "" -> lines.append(cases)
         }
         lines.count = 0 -> return "\(head) { }"
         state row: ""
@@ -176,12 +176,12 @@ extension Errors {
         let of: Int
         let word: word(of: of)
         state all: Array<Int>()
-        word = .construct -> { for line in inputLines(type: of) { isNamed(line: line) -> all.append(value: line) };  return all }
+        word = .construct -> { for line in inputLines(type: of) { isNamed(line: line) -> all.append(line) };  return all }
         word = .case -> {
             let holds: held(holder: of, fact: .value)
             state slot: { word(of: holds) = .openBrace -> held(holder: holds, fact: .line);  -1 }
             slot >= 0 {
-                all.append(value: slot)
+                all.append(slot)
                 slot: next(of: slot)
             }
             return all
@@ -190,7 +190,7 @@ extension Errors {
         line >= 0 {
             let value: held(holder: line, fact: .value)
             word(of: line) != .let & word(of: line) != .binding -> break
-            word(of: line) = .binding | graph.isType(value: value) | value >= 0 & isPlain(value: value) -> all.append(value: line)
+            word(of: line) = .binding | graph.isType(value: value) | value >= 0 & isPlain(value: value) -> all.append(line)
             line: next(of: line)
         }
         return all

@@ -47,11 +47,11 @@ function first<T> { let _ of: Array<T>;  let or other: T;  of.count = 0 -> retur
 
 @main {
     let trip: Trip(to: "home").faster(by: 1)
-    print(message: trip.told())
-    print(message: shown(3, of: 4))
+    print(trip.told())
+    print(shown(3, of: 4))
     let plain: Shelf(gap: 5) { 4;  5 }
     let named: Shelf("new", [1, 2, 3], gap: 1)
-    print(message: "\(plain.title) \(plain.books.count) \(named.title) \(named.books.count) \(counted(10, [7, 8], 2))")
+    print("\(plain.title) \(plain.books.count) \(named.title) \(named.books.count) \(counted(10, [7, 8], 2))")
     let length: Length(4).plus(Length(1))
     state counter: Counter()
     counter.add(2)

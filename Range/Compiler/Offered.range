@@ -81,13 +81,13 @@ construct Offers {
         let says: String
         let spelled: errors.graph.index.position(of: Source(text: writes), start: 0, length: writes.count)
         spelled >= 0 -> {
-            rounds.count <= spelled { rounds.append(value: 0) }
+            rounds.count <= spelled { rounds.append(0) }
             let before: rounds.read(at: spelled)
             before != 0 & before != round -> return
             before = round -> { for one in all { one.label = label -> return } }
             rounds.write(at: spelled, value: round)
         }
-        all.append(value: Offer(is: is, label: label, writes: writes, says: says))
+        all.append(Offer(is: is, label: label, writes: writes, says: says))
     }
 
     // Offers what `line` declares: a function with the labels a call of it
@@ -178,7 +178,7 @@ construct Offers {
         let word: word(of: face)
         word = .or | word = .and | word = .equal -> {
             all: faces(face: held(holder: face, fact: .left))
-            word != .equal -> { for one in faces(face: held(holder: face, fact: .right)) { !all.contains { other in other = one } -> all.append(value: one) } }
+            word != .equal -> { for one in faces(face: held(holder: face, fact: .right)) { !all.contains { other in other = one } -> all.append(one) } }
             return all
         }
         word = .at -> return faces(face: errors.graph.macroAt(applied: face))
@@ -197,7 +197,7 @@ construct Offers {
             return all
         }
         let type: errors.graph.follow(thing: face)
-        type >= 0 -> { for line in errors.members(of: errors.graph.reaches.read(at: type).thing) { errors.isNamed(line: line) -> all.append(value: errors.graph.gives.read(at: line)) } }
+        type >= 0 -> { for line in errors.members(of: errors.graph.reaches.read(at: type).thing) { errors.isNamed(line: line) -> all.append(errors.graph.gives.read(at: line)) } }
         return all
     }
 
@@ -207,7 +207,7 @@ construct Offers {
         state line: held(holder: of, fact: .line)
         line >= 0 {
             let spelled: errors.graph.gives.read(at: line)
-            word(of: line) != .extension & errors.isNamed(line: line) -> { !to.contains { one in one = spelled } -> to.append(value: spelled) }
+            word(of: line) != .extension & errors.isNamed(line: line) -> { !to.contains { one in one = spelled } -> to.append(spelled) }
             line: next(of: line)
         }
     }
@@ -225,7 +225,7 @@ construct Offers {
         state choice: Choice(lists: true, any: true)
         word = .function -> errors.graph.weigh(first: run, call: call, to: $choice)
         state several: choice.all
-        several.count = 0 -> several.append(value: run)
+        several.count = 0 -> several.append(run)
         state values: false
         state optional: Array<Int>()
         for one in several {
@@ -245,7 +245,7 @@ construct Offers {
                 other != item -> {
                     let line: errors.graph.lineFilled(declaration: one, item: other)
                     line < 0 -> fits: false
-                    line >= 0 -> given.append(value: line)
+                    line >= 0 -> given.append(line)
                     line >= 0 & !past -> after: line
                     line >= 0 & past & before < 0 -> before: line
                 }
@@ -257,7 +257,7 @@ construct Offers {
                 word = .function & (after >= 0 & line < after | before >= 0 & line > before) -> continue
                 errors.graph.labelOf(line: line) < 0 -> { values: true;  continue }
                 errors.waits(line: line) -> { label(line: line);  continue }
-                optional.append(value: line)
+                optional.append(line)
             }
         }
         for line in optional { label(line: line) }
@@ -415,7 +415,7 @@ construct Offers {
         state taken: held(holder: by, fact: .takes)
         taken >= 0 {
             fact(of: taken) != .takes -> break
-            !types | errors.graph.isParameter(thing: taken) -> all.append(value: taken)
+            !types | errors.graph.isParameter(thing: taken) -> all.append(taken)
             taken: next(of: taken)
         }
         return all
@@ -428,7 +428,7 @@ construct Offers {
         state lines: Array<Int>()
         state one: held(holder: block, fact: .line)
         one >= 0 & one != line {
-            word(of: one).holdsValue() | word(of: one) = .function -> lines.append(value: one)
+            word(of: one).holdsValue() | word(of: one) = .function -> lines.append(one)
             one: next(of: one)
         }
         for at in 0..<lines.count { offer(line: lines.read(at: lines.count - 1 - at)) }
@@ -490,11 +490,11 @@ construct Offers {
             }
             at = own -> same: same + 1
             same > most -> most: same
-            shared.append(value: same)
+            shared.append(same)
         }
         state all: Array<Int>()
         for less in 0..<most + 1 {
-            for at in 0..<shared.count { shared.read(at: at) = most - less -> all.append(value: errors.graph.wholes.read(at: at)) }
+            for at in 0..<shared.count { shared.read(at: at) = most - less -> all.append(errors.graph.wholes.read(at: at)) }
         }
         return all
     }

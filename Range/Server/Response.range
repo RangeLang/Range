@@ -63,7 +63,7 @@ function written {
     for header in response.headers { addLine(to: $bytes, text: "\(header.name): \(header.value)") }
     addLine(to: $bytes, text: "Connection: close")
     addLine(to: $bytes, text: "")
-    !bare & withBody -> { for byte in response.body { bytes.append(value: byte) } }
+    !bare & withBody -> { for byte in response.body { bytes.append(byte) } }
     return bytes
 }
 
@@ -95,7 +95,7 @@ function isLine {
 function addLine {
     binding to: Array<Byte>
     let text: String
-    for at in 0..<text.count { to.append(value: text.byte(at: at)) }
-    to.append(value: 13)
-    to.append(value: 10)
+    for at in 0..<text.count { to.append(text.byte(at: at)) }
+    to.append(13)
+    to.append(10)
 }

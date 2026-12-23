@@ -14,7 +14,7 @@ function gate {
 function touched {
     let count: Int
     let result: Bool
-    print(message: "touched \(count)")
+    print("touched \(count)")
     return result
 }
 

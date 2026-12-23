@@ -34,7 +34,7 @@ construct Made {
         folder: folderOf(path: path)
         let near: folder
         folder != "" {
-            projectName(folder: folder, sources: sources) != .absent -> { own.append(value: folder);  break }
+            projectName(folder: folder, sources: sources) != .absent -> { own.append(folder);  break }
             isThere(path: "\(folder)/Language/Grammar") -> {
                 language: "\(folder)/Language"
                 own: ofRange(platform: folder, path: path)
@@ -56,7 +56,7 @@ construct Made {
     function add {
         let root: String
         !isThere(path: root) | roots.contains { one in one = root } -> return false
-        roots.append(value: root)
+        roots.append(root)
         return true
     }
 }
@@ -146,7 +146,7 @@ construct OpenProgram {
             more -> { read(file: file, open: open);  return }
         }
         // A compile asks for no folder once a source is refused.
-        made.known & whole.problems.count = 0 -> { for one in imports.problems { whole.problems.append(value: one) } }
+        made.known & whole.problems.count = 0 -> { for one in imports.problems { whole.problems.append(one) } }
         whole.graph.rests()
     }
 
@@ -169,7 +169,7 @@ construct OpenProgram {
         for path in found.ordered() {
             path = file.source.path -> continue
             state typed: false
-            for one in open { one.source.path = path -> { typed: true;  now.append(value: KeptText(source: one.source, changed: 0.0, size: 0, version: one.version)) } }
+            for one in open { one.source.path = path -> { typed: true;  now.append(KeptText(source: one.source, changed: 0.0, size: 0, version: one.version)) } }
             typed -> continue
             state changed: 0.0
             state size: -1
@@ -181,9 +181,9 @@ construct OpenProgram {
             kept >= 0 -> {
                 let before: texts.read(at: kept)
                 next: kept + 1
-                before.changed = changed & before.size = size & before.version = 0 -> { now.append(value: before);  continue }
+                before.changed = changed & before.size = size & before.version = 0 -> { now.append(before);  continue }
             }
-            sources.read(path: path) = .done(let text) -> now.append(value: KeptText(source: text, changed: changed, size: size, version: 0))
+            sources.read(path: path) = .done(let text) -> now.append(KeptText(source: text, changed: changed, size: size, version: 0))
         }
         return now
     }
@@ -333,7 +333,7 @@ function commentAbove {
         text.byte(at: at) = " " -> at: at + 1
         state end: at
         end < text.text.count & text.byte(at: end) != "\n" { end: end + 1 }
-        lines.append(value: text.slice(start: at, length: end - at))
+        lines.append(text.slice(start: at, length: end - at))
         from: from - 1
     }
     state all: ""

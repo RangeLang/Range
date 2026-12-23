@@ -36,7 +36,7 @@ function layered {
     let values: Array<@environment>
     let over: Array<@environment>
     state result: values
-    for each in over { result.append(value: each) }
+    for each in over { result.append(each) }
     return result
 }
 

@@ -64,7 +64,7 @@ function folderNames {
     state names: Array<String>()
     found.value = 0 -> return names
     for index in 0..<askInteger(to: found, message: selector(name: "count")) {
-        names.append(value: textFrom(string: sendInteger(to: found, message: selector(name: "objectAtIndex:"), value: index)))
+        names.append(textFrom(string: sendInteger(to: found, message: selector(name: "objectAtIndex:"), value: index)))
     }
     return names
 }

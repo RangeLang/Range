@@ -60,13 +60,13 @@ extension Plan {
             which < 0 -> return
             // A field that is a binding is where its state is.
             graph.ledBy(thing: shape(of: declaration).lines.read(at: which), word: .binding) -> return
-            path.append(value: which)
+            path.append(which)
             at: of
         }
         !isRooted(place: at) -> return
         state down: Array<Int>()
-        for place in 0..<path.count { down.append(value: path.read(at: path.count - 1 - place)) }
-        roots.append(value: Root(first: from, past: steps.count, place: placed.read(at: meaning(of: at)), bound: isBound(name: at), path: down))
+        for place in 0..<path.count { down.append(path.read(at: path.count - 1 - place)) }
+        roots.append(Root(first: from, past: steps.count, place: placed.read(at: meaning(of: at)), bound: isBound(name: at), path: down))
     }
 
     // Which of `roots` the step `at` runs on, or -1.

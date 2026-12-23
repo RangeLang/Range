@@ -31,10 +31,10 @@ function isTrue { let word: Word;  word = .true -> return true;  return false }
         at = 5 -> break
         all: all + spelled(word: word(at: at)) + " "
     }
-    print(message: all)
+    print(all)
     state agreed: true
     !isTrue(word: Word.true) | isTrue(word: Word.false) -> agreed: false
-    print(message: "\(agreed) \(true) \(Word.false = .false)")
+    print("\(agreed) \(true) \(Word.false = .false)")
     all != "return for in true break " | agreed != true -> return 1
     return 42
 }

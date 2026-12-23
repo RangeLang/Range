@@ -57,7 +57,7 @@ construct Laws {
     state open: Array<OpenLiteral>()
 
     function ask {
-        for spelling in runner.plan.graph.index.spellings { fitting.append(value: -1) }
+        for spelling in runner.plan.graph.index.spellings { fitting.append(-1) }
         for thing in from..<runner.plan.graph.things.count {
             let word: runner.plan.word(of: thing)
             word = .integer | word = .float | word = .string | word = .minus -> literal(at: thing)
@@ -95,7 +95,7 @@ construct Laws {
         let at: Int
         let name: Int
         for one in open { one.at = at & one.name = name -> return }
-        open.append(value: OpenLiteral(at: at, name: name))
+        open.append(OpenLiteral(at: at, name: name))
     }
 
     function type {
@@ -192,12 +192,12 @@ construct Laws {
         rule.literal != .nothing & rule.line >= 0 -> {
             for one in known.reads {
                 let what: runs(one: one, rule: rule)
-                what != "" -> said.append(value: what)
+                what != "" -> said.append(what)
             }
         }
         state whole: known
-        whole.words.append(value: word)
-        whole.said.append(value: said)
+        whole.words.append(word)
+        whole.said.append(said)
         ruled.write(at: which, value: whole)
         return said
     }
@@ -230,7 +230,7 @@ construct Laws {
     // -1 for one that is not known here, the T of a function.
     function ruledBy {
         let reach: Int
-        places.count <= reach { places.append(value: -2) }
+        places.count <= reach { places.append(-2) }
         let known: places.read(at: reach)
         known != -2 -> return known
         let found: ruledAt(reach: reach)
@@ -248,10 +248,10 @@ construct Laws {
         for made in applied {
             made.target != of -> continue
             let what: runs(one: made, rule: Rule(type: reach))
-            runner.rule.read -> one.reads.append(value: made)
-            !runner.rule.read & what != "" -> one.always.append(value: what)
+            runner.rule.read -> one.reads.append(made)
+            !runner.rule.read & what != "" -> one.always.append(what)
         }
-        ruled.append(value: one)
+        ruled.append(one)
         return ruled.count - 1
     }
 
@@ -264,12 +264,12 @@ construct Laws {
         let ended: runner.runs(macro_: one.macro_, target: one.target, application: one.application)
         // What it prints and warns of was said where the type is declared.
         state before: Array<Problem>()
-        for place in 0..<said { before.append(value: runner.problems.read(at: place)) }
+        for place in 0..<said { before.append(runner.problems.read(at: place)) }
         runner.problems: before
         ended | runner.failed < 0 -> return ""
         let at: runner.plan.graph.place(of: runner.failed)
         runner.lacks -> {
-            problems.append(value: runner.plan.graph.problem(at: runner.plan.graph.things.read(at: runner.failed).token, severity: .notRun,
+            problems.append(runner.plan.graph.problem(at: runner.plan.graph.things.read(at: runner.failed).token, severity: .notRun,
                 message: "\(at): not run yet: \(runner.reason)"))
             return ""
         }
@@ -282,6 +282,6 @@ construct Laws {
         let what: String
         let one: runner.plan.graph.problem(at: runner.plan.graph.things.read(at: at).from, category: "law", message: what)
         problems.contains { other in other.source = one.source & other.line = one.line & other.column = one.column & other.message = what } -> return
-        problems.append(value: one)
+        problems.append(one)
     }
 }

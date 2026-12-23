@@ -66,11 +66,11 @@ function longest {
 @main {
     state xs: Array<Int>()
     first(xs: xs) = .present -> return 1
-    xs.append(value: 1)
-    xs.append(value: 2)
-    xs.append(value: 3)
-    xs.append(value: 4)
-    xs.append(value: 5)
+    xs.append(1)
+    xs.append(2)
+    xs.append(3)
+    xs.append(4)
+    xs.append(5)
     let f: { first(xs: xs) = .present(let f) -> f;  -> return 2 }
     f != 1 -> return 3
     double(maybe: Int?.present(4)) != 8 | double(maybe: Int?.absent) != -1 -> return 4
@@ -79,9 +79,9 @@ function longest {
     filtered(xs: xs) != 4 -> return 7
     strict(n: 1) != 10 | strict(n: 3) != 3 -> return 8
     state groups: Array<Array<Int>>()
-    groups.append(value: xs)
+    groups.append(xs)
     state empty: Array<Int>()
-    groups.append(value: empty)
+    groups.append(empty)
     longest(groups: groups) != 5 -> return 9
     return 42
 }

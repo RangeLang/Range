@@ -462,7 +462,7 @@ function checkIntroduction {
         for item in article {
             item.words = "" -> continue
             item.frame.position.x < scene.sidebarWidth() | item.frame.position.x + item.frame.size.width > width -> {
-                print(message: "Outside the article: \(item.words) at \(item.frame.position.x) with width \(item.frame.size.width) in \(width)")
+                print("Outside the article: \(item.words) at \(item.frame.position.x) with width \(item.frame.size.width) in \(width)")
                 return 58
             }
         }
@@ -563,7 +563,7 @@ function checkIntroduction {
                 graph.nodes.isEmpty() | graph.links.isEmpty() -> return 113
                 state fibers: Array<Placed>()
                 for item in overview {
-                    item.shader = "fiberPixel" -> fibers.append(value: item)
+                    item.shader = "fiberPixel" -> fibers.append(item)
                 }
                 fibers.count < 1000 -> return 117
                 !fibers.contains { item in
@@ -589,7 +589,7 @@ function checkIntroduction {
                             let overlap: label.overlap(with: item.frame)
                             overlap.size.width > 0.0 & overlap.size.height > 0.0 -> return 115
                         }
-                        labels.append(value: item.frame)
+                        labels.append(item.frame)
                     }
                 }
                 labels.count < 3 -> return 116
@@ -760,7 +760,7 @@ function checkExamples {
             // A dense patch beats one isolated candidate at the center.
             // Its central interior sample and zero are both ineligible.
             state grid: Array<Int>()
-            for _ in 0..<1813 { grid.append(value: 192) }
+            for _ in 0..<1813 { grid.append(192) }
             grid.write(at: 18 * 49 + 24, value: 10)
             for row in 16..<21 {
                 for col in 30..<35 {

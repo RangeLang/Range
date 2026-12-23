@@ -51,7 +51,7 @@ construct Font {
         state children: Array<@view>()
         let style: instance()
         for letter in Letters.places(of: value) {
-            children.append(value: FontLetter(letter: letter, font: style).frame(
+            children.append(FontLetter(letter: letter, font: style).frame(
                 width: size * advance(letter: letter), height: size).fill(color: color))
         }
         return Stack(axis: .x, gap: size * tracking, children)

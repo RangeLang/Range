@@ -152,15 +152,15 @@ extension Errors {
         let other: alternatives(limit: held(holder: limit, fact: .right))
         state all: Array<Array<Int>>()
         word = .or -> {
-            for each in one { all.append(value: each) }
-            for each in other { all.append(value: each) }
+            for each in one { all.append(each) }
+            for each in other { all.append(each) }
             return all
         }
         for first in one {
             for second in other {
                 state both: first
-                for each in second { both.append(value: each) }
-                all.append(value: both)
+                for each in second { both.append(each) }
+                all.append(both)
             }
         }
         return all

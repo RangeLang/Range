@@ -11,11 +11,11 @@ macro children: Construct {
     for index in 0..<names.count {
         let name: names.read(at: index)
         #graph { state #name: #of }
-        trace -> print(message: "state \(name): \(of)")
+        trace -> print("state \(name): \(of)")
         index > 0 -> code: code + ", "
         code: code + "aView(of: " + name + ")"
     }
     code: code + "] }"
-    trace -> print(message: code)
+    trace -> print(code)
     #graph { extension #Construct.name { #code } }
 }

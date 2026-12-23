@@ -68,7 +68,7 @@ construct MandelbrotGrid {
                 let dx: (Length(column) + 0.5) * cell.width - width * 0.5
                 let point: snapshot.center + Vector(x: Float<bits: 32>(dx), y: Float<bits: 32>(dy)).scaled(by: step)
                 let count: snapshot.escape(at: point)
-                counts.append(value: count)
+                counts.append(count)
                 minimum: smaller(a: minimum, b: count)
             }
             budget > 0 & row + 1 < rows & milliseconds() - began >= budget -> return
@@ -79,10 +79,10 @@ construct MandelbrotGrid {
         for row in 0..<rows {
             state bytes: Array<Byte>()
             for column in 0..<columns {
-                bytes.append(value: glyph(count: counts.read(at: row * columns + column), minimum: minimum, limit: snapshot.limit))
+                bytes.append(glyph(count: counts.read(at: row * columns + column), minimum: minimum, limit: snapshot.limit))
             }
             let position: Position(x: origin.x, y: origin.y + Length(row) * cell.height)
-            lines.append(value: Placed(id: face, frame: Frame(position: position, size: Size(width: width, height: cell.height)),
+            lines.append(Placed(id: face, frame: Frame(position: position, size: Size(width: width, height: cell.height)),
                 clip: frame, corners: zero, z: 0.0, color: Colors.hex(value: 0xA8DFFB),
                 words: byteStorage(bytes: bytes, length: columns), letters: points))
         }

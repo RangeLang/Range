@@ -62,8 +62,8 @@ construct Sound {
 
     function word {
         let n: Int
-        bytes.append(value: Byte(n % 256))
-        bytes.append(value: Byte(n / 256 % 256))
+        bytes.append(Byte(n % 256))
+        bytes.append(Byte(n / 256 % 256))
     }
 
     function number {
@@ -74,7 +74,7 @@ construct Sound {
 
     function tag {
         let name: String
-        for at in 0..<4 { bytes.append(value: name.byte(at: at)) }
+        for at in 0..<4 { bytes.append(name.byte(at: at)) }
     }
 
     // A one-shot holds the caller until it finishes, even in a CLI program.

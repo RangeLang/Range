@@ -71,11 +71,11 @@ function checkScroll {
     let step: Position(x: 0.0, y: -1.0)
     wheelMotion(by: step, precise: true) != step | wheelMotion(by: step, precise: false).y != -Length(24.0) -> return 41
     stage.scene.directory.path: "/"
-    for index in 0..<40 { stage.scene.directory.entries.append(value: DirectoryEntry(name: "File \(index)", folder: false)) }
+    for index in 0..<40 { stage.scene.directory.entries.append(DirectoryEntry(name: "File \(index)", folder: false)) }
     stage.scene.directory.chosen: 0
     state file: OpenedFile(path: "Test.range")
     for index in 0..<300 {
-        file.lines.append(value: "line \(index) a long row of text with enough columns to move past the right edge of the window and back")
+        file.lines.append("line \(index) a long row of text with enough columns to move past the right edge of the window and back")
     }
     file.widest: longestLine(lines: file.lines)
     stage.scene.opened: OpenedFile?.present(file)

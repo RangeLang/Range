@@ -43,8 +43,8 @@ function dials {
     p = q -> { }
     p != q -> return 6
     state xs: Array<Point>()
-    xs.append(value: p)
-    xs.append(value: Point(x: 2, y: 2))
+    xs.append(p)
+    xs.append(Point(x: 2, y: 2))
     state total: 0
     for e in xs { total: total + e.sum();  p: e }
     total != 12 -> return 7

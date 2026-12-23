@@ -49,7 +49,7 @@ construct UTF8 {
         state at: 0
         at < of.count {
             let step: next(text: of, at: at)
-            result.append(value: { step.code < 0 -> 65533; step.code })
+            result.append({ step.code < 0 -> 65533; step.code })
             at: at + step.width
         }
         return result
@@ -72,12 +72,12 @@ construct UTF8 {
         at < of.count {
             let step: next(text: of, at: at)
             whitespace(code: step.code) -> {
-                at > start -> result.append(value: byteRegion(text: of, from: start, to: at))
+                at > start -> result.append(byteRegion(text: of, from: start, to: at))
                 start: at + step.width
             }
             at: at + step.width
         }
-        start < at -> result.append(value: byteRegion(text: of, from: start, to: at))
+        start < at -> result.append(byteRegion(text: of, from: start, to: at))
         return result
     }
 
@@ -91,13 +91,13 @@ construct UTF8 {
         at < of.count {
             let byte: of.byte(at: at)
             byte = 10 | byte = 13 -> {
-                result.append(value: byteRegion(text: of, from: start, to: at))
+                result.append(byteRegion(text: of, from: start, to: at))
                 byte = 13 & at + 1 < of.count & of.byte(at: at + 1) = 10 -> at: at + 1
                 start: at + 1
             }
             at: at + 1
         }
-        start < at -> result.append(value: byteRegion(text: of, from: start, to: at))
+        start < at -> result.append(byteRegion(text: of, from: start, to: at))
         return result
     }
 }

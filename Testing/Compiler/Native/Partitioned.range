@@ -29,21 +29,21 @@ function weights {
 function spots {
     let n: Int
     state xs: Array<Int>()
-    for i in 0..<n { xs.append(value: i) }
+    for i in 0..<n { xs.append(i) }
     return xs
 }
 
 @main {
     state fruits: Array<@fruit>()
-    fruits.append(value: Apple(grams: 1))
-    fruits.append(value: Banana(grams: 2, spots: spots(n: 3)))
-    fruits.append(value: Apple(grams: 3))
-    fruits.append(value: Banana(grams: 4, spots: spots(n: 1)))
-    fruits.append(value: Apple(grams: 5))
-    fruits.append(value: Cherry(grams: 6, pit: true))
-    fruits.append(value: Apple(grams: 7))
-    fruits.append(value: Apple(grams: 8))
-    fruits.append(value: Apple(grams: 9))
+    fruits.append(Apple(grams: 1))
+    fruits.append(Banana(grams: 2, spots: spots(n: 3)))
+    fruits.append(Apple(grams: 3))
+    fruits.append(Banana(grams: 4, spots: spots(n: 1)))
+    fruits.append(Apple(grams: 5))
+    fruits.append(Cherry(grams: 6, pit: true))
+    fruits.append(Apple(grams: 7))
+    fruits.append(Apple(grams: 8))
+    fruits.append(Apple(grams: 9))
     kinds(fruits: fruits) != 121213111 -> return 1
     weights(fruits: fruits) != 123456789 -> return 2
 
@@ -63,14 +63,14 @@ function spots {
     fruits.remove(at: 1)
     fruits.remove(at: 0)
     kinds(fruits: fruits) != 3212111 | weights(fruits: fruits) != 1452789 -> return 7
-    fruits.append(value: Banana(grams: 3, spots: spots(n: 4)))
+    fruits.append(Banana(grams: 3, spots: spots(n: 4)))
     kinds(fruits: fruits) != 32121112 | weights(fruits: fruits) != 14527893 -> return 8
     let third: fruits.read(at: 3)
     !(third = Banana & third.spots.count = 2) -> return 9
 
     // Equality is element by element, whatever the blocks hold.
     state again: Array<@fruit>()
-    for fruit in fruits { again.append(value: fruit) }
+    for fruit in fruits { again.append(fruit) }
     again != fruits -> return 10
     again.write(at: 0, value: Apple(grams: 1))
     again = fruits -> return 11
@@ -78,16 +78,16 @@ function spots {
 
     // Removing every element empties every block.
     !fruits.isEmpty() { fruits.remove(at: fruits.count - 1) }
-    fruits.append(value: Cherry(grams: 5, pit: true))
+    fruits.append(Cherry(grams: 5, pit: true))
     kinds(fruits: fruits) != 3 | weights(fruits: fruits) != 5 -> return 13
     weights(fruits: before) != 123456789 -> return 14
 
     // Many of each, in turn.
     state many: Array<@fruit>()
     for i in 0..<300 {
-        i % 3 = 0 -> { many.append(value: Apple(grams: 1));  continue }
-        i % 3 = 1 -> { many.append(value: Banana(grams: 2, spots: spots(n: 1)));  continue }
-        many.append(value: Cherry(grams: 3, pit: false))
+        i % 3 = 0 -> { many.append(Apple(grams: 1));  continue }
+        i % 3 = 1 -> { many.append(Banana(grams: 2, spots: spots(n: 1)));  continue }
+        many.append(Cherry(grams: 3, pit: false))
     }
     state total: 0
     for fruit in many { total: total + fruit.weight() }

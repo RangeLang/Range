@@ -60,7 +60,7 @@ extension Stack {
     function children {
         let _ transform: (@view) -> @view
         state items: Array<@view>()
-        for child in children { items.append(value: transform(child)) }
+        for child in children { items.append(transform(child)) }
         return configured(horizontal: width, vertical: height, requested: frameSize, items: items)
     }
 

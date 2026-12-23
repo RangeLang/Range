@@ -18,8 +18,8 @@ construct NavigationPathView {
         state widths: Array<Length>()
         for index in 0..<crumbs.count {
             let name: crumbs.read(at: index).name
-            labels.append(value: words(value: name, style: style, color: { index = crumbs.count - 1 -> style.shades.soft; style.shades.faint }, size: 13.0))
-            widths.append(value: style.fonts.plain.line(value: name, size: 13.0).width)
+            labels.append(words(value: name, style: style, color: { index = crumbs.count - 1 -> style.shades.soft; style.shades.faint }, size: 13.0))
+            widths.append(style.fonts.plain.line(value: name, size: 13.0).width)
         }
         return Stack<axis: .x>(gap: 8.0, alignment: .center,
             pathParts(labels: labels, widths: widths, width: width, chevron: style.shades.faint, firstId: crumbButton()))

@@ -12,7 +12,7 @@ function f { let n: Int;  return n * 2 }
     let c: f(n: 3) + 1
     c != 7 -> return 3
     state xs: Array<Int>()
-    xs.append(value: 4)
+    xs.append(4)
     let d: xs.count = 1
     !d -> return 4
     let e: Int(5)
@@ -22,7 +22,7 @@ function f { let n: Int;  return n * 2 }
     let h: Array<Int>().count + 1
     h != 1 -> return 7
     state ys: Array<Array<Int>>()
-    ys.append(value: Array<Int>())
+    ys.append(Array<Int>())
     ys.count != 1 -> return 8
     let k: 3 < 4 = true
     !k -> return 9

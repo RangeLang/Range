@@ -5,6 +5,6 @@ import Files, Knob, Outer, Math
 
 @main {
     let disk: FileSystem()
-    print(message: "\(turned()), \(disk.file<String>(at: "a/b.txt").name)")
+    print("\(turned()), \(disk.file<String>(at: "a/b.txt").name)")
     return larger(a: 42, b: 7)
 }

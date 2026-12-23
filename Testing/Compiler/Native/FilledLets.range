@@ -36,7 +36,7 @@ function noisy {
 
 function loud {
     let number: Int
-    print(message: "computed \(number)")
+    print("computed \(number)")
     return number
 }
 
@@ -47,15 +47,15 @@ function sum {
 }
 
 @main {
-    print(message: ask(text: "George"))
-    print(message: ask(text: "George", greeting: "yo "))
+    print(ask(text: "George"))
+    print(ask(text: "George", greeting: "yo "))
     let greeter: Greeter()
-    print(message: greeter.greet())
-    print(message: greeter.greet(greeting: "hey "))
-    print(message: "\(pick(first: 3)) \(pick(first: 3, chosen: 4)) \(pick(first: "a", chosen: "b"))")
-    print(message: "\(scaled(value: 4)) \(scaled(value: 4, doubled: 1))")
-    print(message: "\(noisy(value: 7))")
-    print(message: "\(noisy())")
-    print(message: "\(sum()) \(sum(b: 5))")
+    print(greeter.greet())
+    print(greeter.greet(greeting: "hey "))
+    print("\(pick(first: 3)) \(pick(first: 3, chosen: 4)) \(pick(first: "a", chosen: "b"))")
+    print("\(scaled(value: 4)) \(scaled(value: 4, doubled: 1))")
+    print("\(noisy(value: 7))")
+    print("\(noisy())")
+    print("\(sum()) \(sum(b: 5))")
     return 42
 }

@@ -14,7 +14,7 @@ function tokenModifiers { return ["declaration", "depth0", "depth1", "depth2"] }
 function listJSON {
     let names: Array<String>
     state list: Array<JSON>()
-    for name in names { list.append(value: JSON.text(name)) }
+    for name in names { list.append(JSON.text(name)) }
     return JSON.list(list)
 }
 
@@ -56,7 +56,7 @@ construct LanguageServer {
             }
             !messages.ended & (waiting.count = 0 | !messages.rests(milliseconds: 0)) {
                 let one: messages.next()
-                !messages.ended -> waiting.append(value: one)
+                !messages.ended -> waiting.append(one)
             }
             waiting.count = 0 -> break
             let came: waiting.remove(at: first())
@@ -191,7 +191,7 @@ construct LanguageServer {
         versions: versions + 1
         let kept: OpenText(address: address, source: Source(text: text.words(), path: path), version: versions, counted: counted, marked: { at >= 0 -> open.read(at: at).marked;  false })
         at >= 0 -> open.write(at: at, value: kept)
-        at < 0 -> open.append(value: kept)
+        at < 0 -> open.append(kept)
         ahead: address
     }
 
@@ -224,7 +224,7 @@ construct LanguageServer {
         let file: open.read(at: at)
         problems.count = 0 & !file.marked -> return
         state list: Array<JSON>()
-        for one in problems { list.append(value: marked(problem: one, text: file.source)) }
+        for one in problems { list.append(marked(problem: one, text: file.source)) }
         let what: JSON.object([JSONSlot(name: "uri", value: JSON.text(file.address)), JSONSlot(name: "version", value: file.counted), JSONSlot(name: "diagnostics", value: JSON.list(list))])
         messages.send(message: JSON.object([JSONSlot(name: "jsonrpc", value: JSON.text("2.0")), JSONSlot(name: "method", value: JSON.text("textDocument/publishDiagnostics")), JSONSlot(name: "params", value: what)]))
         open.write(at: at, value: OpenText(address: file.address, source: file.source, version: file.version, counted: file.counted, marked: problems.count > 0))
@@ -244,8 +244,8 @@ construct LanguageServer {
         // 1 is an error, 2 a warning, and 3 what says more of another.
         let severity: { problem.severity = .warning -> "2";  problem.severity = .note -> "3";  "1" }
         state slots: [JSONSlot(name: "range", value: range), JSONSlot(name: "severity", value: JSON.number(severity)), JSONSlot(name: "source", value: JSON.text("range"))]
-        problem.category != "" -> slots.append(value: JSONSlot(name: "code", value: JSON.text(problem.category)))
-        slots.append(value: JSONSlot(name: "message", value: JSON.text(problem.message)))
+        problem.category != "" -> slots.append(JSONSlot(name: "code", value: JSON.text(problem.category)))
+        slots.append(JSONSlot(name: "message", value: JSON.text(problem.message)))
         return JSON.object(slots)
     }
 
@@ -282,7 +282,7 @@ construct LanguageServer {
             // No token goes past its line's end.
             state end: byte
             end < byte + one.token.length & text.byte(at: end) != "\n" { end: end + 1 }
-            for number in [lines, unit - previous, unitsIn(text: text, from: byte, to: end), type, marks] { data.append(value: JSON.number("\(number)")) }
+            for number in [lines, unit - previous, unitsIn(text: text, from: byte, to: end), type, marks] { data.append(JSON.number("\(number)")) }
             line: one.token.line
             previous: unit
         }
@@ -348,8 +348,8 @@ construct LanguageServer {
             let number: "\(10000 + list.count)"
             state slots: [JSONSlot(name: "label", value: JSON.text(one.label)), JSONSlot(name: "kind", value: JSON.number("\(offerKind(offer: one))")),
                 JSONSlot(name: "insertText", value: JSON.text(one.writes)), JSONSlot(name: "filterText", value: JSON.text(one.writes)), JSONSlot(name: "sortText", value: JSON.text(number))]
-            one.says != "" -> slots.append(value: JSONSlot(name: "detail", value: JSON.text(one.says)))
-            list.append(value: JSON.object(slots))
+            one.says != "" -> slots.append(JSONSlot(name: "detail", value: JSON.text(one.says)))
+            list.append(JSON.object(slots))
         }
         return JSON.list(list)
     }

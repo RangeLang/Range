@@ -105,16 +105,16 @@ construct Renderers {
             from < ordered.count {
                 let each: ordered.read(at: from)
                 kindOf(id: each.id) != kind -> break
-                stretch.append(value: each)
+                stretch.append(each)
                 from: from + 1
             }
             let drawn: drawn(kind: kind, placed: stretch, scale: scale, cutBase: result.cuts.count)
-            for edge in drawn.cuts { result.cuts.append(value: edge) }
+            for edge in drawn.cuts { result.cuts.append(edge) }
             for run in drawn.runs {
                 result.add(run: DrawingRun(sheet: { run.sheet < 0 -> -1; kind }, first: run.first + result.quads.count,
                     count: run.count, pipeline: run.pipeline, samples: run.samples))
             }
-            for quad in drawn.quads { result.quads.append(value: quad) }
+            for quad in drawn.quads { result.quads.append(quad) }
         }
         return result
     }
@@ -144,7 +144,7 @@ construct Renderers {
     function whole {
         state all: plain
         for renderer in others {
-            for sheet in renderer.sheets { all.sheets.append(value: sheet) }
+            for sheet in renderer.sheets { all.sheets.append(sheet) }
         }
         return all
     }

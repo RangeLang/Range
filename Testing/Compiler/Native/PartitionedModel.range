@@ -21,16 +21,16 @@ function made {
     let grams: Int
     state made: Array<@fruit>()
     kind = 1 -> {
-        made.append(value: Apple(grams: grams))
+        made.append(Apple(grams: grams))
         return made.read(at: 0)
     }
     kind = 2 -> {
         state peel: Array<Int>()
-        peel.append(value: grams)
-        made.append(value: Banana(grams: grams, peel: peel))
+        peel.append(grams)
+        made.append(Banana(grams: grams, peel: peel))
         return made.read(at: 0)
     }
-    made.append(value: Cherry(grams: grams))
+    made.append(Cherry(grams: grams))
     return made.read(at: 0)
 }
 
@@ -58,8 +58,8 @@ function same {
         // One of four steps: chosen once, before any of them changes the model.
         let action: { choice < 4 | model.count = 0 -> 1;  choice < 7 -> 2;  choice < 9 -> 3;  4 }
         action = 1 -> {
-            fruits.append(value: made(kind: kind, grams: grams))
-            model.append(value: kind * 1000 + grams)
+            fruits.append(made(kind: kind, grams: grams))
+            model.append(kind * 1000 + grams)
         }
         action = 2 -> {
             let at: random.integer(below: model.count)
@@ -78,6 +78,6 @@ function same {
         !same(fruits: fruits, model: model) -> return step % 200 + 1
         !same(fruits: saved, model: savedModel) -> return 250
     }
-    print(message: "count \(model.count)")
+    print("count \(model.count)")
     return 42
 }

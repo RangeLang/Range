@@ -27,7 +27,7 @@ extension Plan {
             let one: sizes.read(at: at)
             one.of = declaration & one.bits = bits & one.signed = (signed = 1) -> return at
         }
-        sizes.append(value: Width(of: declaration, bits: bits, signed: signed = 1, float: float))
+        sizes.append(Width(of: declaration, bits: bits, signed: signed = 1, float: float))
         return sizes.count - 1
     }
 

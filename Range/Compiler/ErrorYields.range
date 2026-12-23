@@ -2,7 +2,7 @@
 // what is asked for (Errors.range):
 //
 //     { flag -> Circle(r: 1);  Loose(s: 2) }        the branches of a block given as a value yield one type; …
-//     { n > 0 -> n;  print(message: "no") }         … 'print' returns no value
+//     { n > 0 -> n;  print("no") }                  … 'print' returns no value
 //     xs.count { a, b in a > b }                    this closure takes 2 parameters; (Int) -> Bool takes 1
 //     function loop { let n: Int;  return loop(n: n + 1) }     'loop' has no result to take
 
@@ -102,7 +102,7 @@ extension Errors {
             word(of: run) != .function -> return false
             run = function_ -> continue
             seen.contains { one in one = run } -> return false
-            seen.append(value: run)
+            seen.append(run)
             !returnsTo(function_: function_, of: run, seen: $seen) -> return false
         }
         return true
@@ -261,7 +261,7 @@ extension Errors {
         let in_: Int
         binding to: Array<Int>
         in_ < 0 -> return
-        word(of: in_) = .let & graph.gives.read(at: in_) >= 0 -> { to.append(value: in_);  return }
+        word(of: in_) = .let & graph.gives.read(at: in_) >= 0 -> { to.append(in_);  return }
         state at: graph.firsts.read(at: in_)
         at >= 0 {
             word(of: at) != .openBrace -> bound(in_: at, to: $to)

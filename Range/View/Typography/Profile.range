@@ -46,10 +46,10 @@ construct ProfileStroke {
         state result: Array<StrokeKnot>()
         for i in 0..<knots.count {
             let k: knots.read(at: i)
-            result.append(value: StrokeKnot(x: k.x, y: k.y, dx: k.dx, dy: k.dy, inside: k.inside, outside: k.outside,
+            result.append(StrokeKnot(x: k.x, y: k.y, dx: k.dx, dy: k.dy, inside: k.inside, outside: k.outside,
                 incoming: { i = next -> k.incoming * 0.5; k.incoming },
                 outgoing: { i = at -> k.outgoing * 0.5; k.outgoing }, slope: k.slope))
-            i = at -> result.append(value: StrokeKnot(x: mid.x, y: mid.y, dx: tangent.x, dy: tangent.y,
+            i = at -> result.append(StrokeKnot(x: mid.x, y: mid.y, dx: tangent.x, dy: tangent.y,
                 inside: widths.x, outside: widths.y, slope: slope))
         }
         return ProfileStroke(knots: result, closed: closed, startFace: startFace, endFace: endFace)
@@ -76,7 +76,7 @@ construct ProfileStroke {
                     + (a.departure.scaled(by: u) - b.approach.scaled(by: t)).scaled(by: 3.0 * u * t)
                 let depth: a.profile.scaled(by: 1.0 - blend) + b.profile.scaled(by: blend)
                     + (left.scaled(by: u) - right.scaled(by: t)).scaled(by: 3.0 * u * t)
-                previous != next -> result.append(value: ProfileEdge(from: previous, to: next,
+                previous != next -> result.append(ProfileEdge(from: previous, to: next,
                     heights: Vector<dimensions: 4>(x: height.x, y: height.y, z: depth.x, w: depth.y)))
                 previous: next
                 height: depth

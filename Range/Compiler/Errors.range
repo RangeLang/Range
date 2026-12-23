@@ -112,7 +112,7 @@ construct Errors {
                 graph.paths.read(at: before.source) = graph.paths.read(at: one.source) -> return
             }
         }
-        problems.append(value: Problem(source: one.source, line: one.line, column: one.column, length: one.length,
+        problems.append(Problem(source: one.source, line: one.line, column: one.column, length: one.length,
             category: category, message: whole))
     }
 
@@ -241,7 +241,7 @@ construct Errors {
         state all: Array<Int>()
         state at: graph.extending(declaration: type)
         at >= 0 {
-            all.append(value: graph.extensions.read(at: at))
+            all.append(graph.extensions.read(at: at))
             at: graph.extendedNext.read(at: at)
         }
         return all
@@ -263,7 +263,7 @@ construct Errors {
         binding to: Array<Int>
         state line: held(holder: holder, fact: .line)
         line >= 0 {
-            fact(of: line) = .line & !isFilledAgain(thing: line) -> to.append(value: line)
+            fact(of: line) = .line & !isFilledAgain(thing: line) -> to.append(line)
             line: next(of: line)
         }
     }
@@ -303,7 +303,7 @@ construct Errors {
         state line: held(holder: function_, fact: .line)
         line >= 0 {
             let value: held(holder: line, fact: .value)
-            isSlot(thing: line) -> all.append(value: line)
+            isSlot(thing: line) -> all.append(line)
             word(of: line) = .let & word(of: value).isName() -> { named(thing: value) < 0 -> unknown: true }
             line: next(of: line)
         }
@@ -332,14 +332,14 @@ construct Errors {
     // Asks every thing of the sources, and of those before the open one only
     // whether the program starts there.
     function things {
-        for at in 0..<graph.index.spellings.count { local.append(value: false) }
+        for at in 0..<graph.index.spellings.count { local.append(false) }
         for at in 0..<graph.things.count {
-            meanings.append(value: -2)
-            backs.append(value: Going.unsure)
-            fitting.append(value: false)
+            meanings.append(-2)
+            backs.append(Going.unsure)
+            fitting.append(false)
             let given: graph.gives.read(at: at)
             given >= 0 -> { word(of: at).holdsValue() -> local.write(at: given, value: true) }
-            word(of: at) = .extension & fact(of: holder(of: at)) = .block -> { word(of: holder(of: holder(of: at))) = .hash -> quotedExtensions.append(value: at) }
+            word(of: at) = .extension & fact(of: holder(of: at)) = .block -> { word(of: holder(of: holder(of: at))) = .hash -> quotedExtensions.append(at) }
         }
         findNevers()
         let from: first()
@@ -361,7 +361,7 @@ construct Errors {
             line >= 0 {
                 word(of: line) = .function & graph.applies(declaration: line, name: "builtin") -> {
                     let given: graph.follow(thing: line)
-                    given >= 0 -> { graph.isNothing(reach: given) -> nevers.append(value: graph.reaches.read(at: given).thing) }
+                    given >= 0 -> { graph.isNothing(reach: given) -> nevers.append(graph.reaches.read(at: given).thing) }
                 }
                 line: next(of: line)
             }
@@ -581,7 +581,7 @@ construct Errors {
     function derivedFromItself {
         let line: Int
         state path: Array<Int>()
-        path.append(value: line)
+        path.append(line)
         !leadsTo(goal: line, from: held(holder: line, fact: .value), path: $path) -> return
         path.count = 1 -> {
             // Among lines that run, it is read before its declaration.
@@ -614,7 +614,7 @@ construct Errors {
         meant = goal -> return true
         word(of: meant) = .derived & holder(of: meant) = holder(of: goal) -> {
             for one in path { one = meant -> return false }
-            path.append(value: meant)
+            path.append(meant)
             leadsTo(goal: goal, from: held(holder: meant, fact: .value), path: $path) -> return true
             path.remove(at: path.count - 1)
         }
@@ -923,7 +923,7 @@ construct Errors {
         state line: held(holder: in_, fact: .line)
         line >= 0 {
             let leaves: coverage.leaving(line: line, breaking: breaking) = .leaves
-            leaves | run.count > 0 & word(of: line) = .return -> run.append(value: line)
+            leaves | run.count > 0 & word(of: line) = .return -> run.append(line)
             !leaves -> {
                 run.count > 1 -> sayHandled(branches: run, coverage: $coverage)
                 run: Array<Int>()

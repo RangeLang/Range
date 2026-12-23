@@ -5,10 +5,10 @@ function doctor {
     arguments.count != 2 -> { usage();  return 64 }
     let language: compilerLanguage()
     let view: platformFolder(language: language) + "/View"
-    print(message: commandVersion())
-    print(message: "Compiler: \(compilerProgram())")
-    print(message: "Language: \(language)")
-    print(message: "View: \(view)")
+    print(commandVersion())
+    print("Compiler: \(compilerProgram())")
+    print("Language: \(language)")
+    print("View: \(view)")
     let folders: toolchainFolders(language: language)
     for path in folders {
         access(path: "\(path)/.", mode: 5) != 0 -> {
@@ -21,6 +21,6 @@ function doctor {
         reportError(message: "Toolchain check failed. Check that the compiler, Language and View came from the same build.")
         return status
     }
-    print(message: "OK: the compiler checked Language and View.")
+    print("OK: the compiler checked Language and View.")
     return 0
 }

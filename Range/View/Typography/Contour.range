@@ -61,7 +61,7 @@ construct Contour {
                     + first.scaled(by: 0.5 * t * t * back) + last.scaled(by: 0.5 * u * u * cube)
                 let next: a.width.scaled(by: 1.0 - blend) + b.width.scaled(by: blend)
                     + a.widthVelocity.scaled(by: leaving) - b.widthVelocity.scaled(by: arriving)
-                result.append(value: ContourEdge(from: previous, to: point, startWidth: width, endWidth: next))
+                result.append(ContourEdge(from: previous, to: point, startWidth: width, endWidth: next))
                 previous: point
                 width: next
             }

@@ -47,41 +47,41 @@ function count {
     state cart: Cart()
     cart.add()
     cart.add()
-    print(message: "count \(cart.count) double \(cart.double)")
+    print("count \(cart.count) double \(cart.double)")
 
     state r: Rect()
     let fixed: Rect()
     r.grow()
     r.grow()
-    print(message: "area \(r.area) double \(r.double) report \(r.report()) twice \(r.twice) initial \(r.initial)")
-    print(message: "corner \(r.corner.x) \(r.corner.y)")
-    print(message: r.name)
-    print(message: "\(r.size) \(fixed.size) \(fixed.area)")
+    print("area \(r.area) double \(r.double) report \(r.report()) twice \(r.twice) initial \(r.initial)")
+    print("corner \(r.corner.x) \(r.corner.y)")
+    print(r.name)
+    print("\(r.size) \(fixed.size) \(fixed.area)")
 
     // Locals: each read computes the value again from the current state.
     state base: 10
     derived total: base + r.area
     derived further: total * 2
-    print(message: "total \(total) further \(further)")
+    print("total \(total) further \(further)")
     base: 20
-    print(message: "total \(total) further \(further)")
+    print("total \(total) further \(further)")
 
     state xs: Array<Int>()
-    xs.append(value: 5)
-    xs.append(value: 50)
+    xs.append(5)
+    xs.append(50)
     derived large: count(xs: xs) { x in x > total }
-    print(message: "large \(large)")
+    print("large \(large)")
     base: -10
-    print(message: "large \(large)")
+    print("large \(large)")
 
     // Inputs known before run fold; a let's derived value is known too.
     let side: 4
     derived square: side * side
-    print(message: "square \(square) fixed \(fixed.double)")
+    print("square \(square) fixed \(fixed.double)")
 
     state b: Box<Int>()
-    print(message: "box \(b.size) \(b.empty)")
-    b.items.append(value: 3)
-    print(message: "box \(b.size) \(b.empty)")
+    print("box \(b.size) \(b.empty)")
+    b.items.append(3)
+    print("box \(b.size) \(b.empty)")
     return 42
 }

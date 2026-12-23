@@ -34,18 +34,18 @@ function nothing {
 }
 @main {
     state fruits: Array<@fruit>()
-    fruits.append(value: Apple(grams: 100, color: "red"))
-    fruits.append(value: Banana(grams: 120, length: 12))
-    fruits.append(value: Apple(grams: 150, color: "green"))
+    fruits.append(Apple(grams: 100, color: "red"))
+    fruits.append(Banana(grams: 120, length: 12))
+    fruits.append(Apple(grams: 150, color: "green"))
     state score: tally(fruits: fruits)
-    print(message: "tally \(score)")
+    print("tally \(score)")
     let phase: Phase.loaded(items: 7)
     phase = .loaded(let items) & items > 3 -> score: score + items
     phase = .idle -> score: 0
     score > 20 -> { score: score + 10;  score: score + 3 }
     score = 41 -> score: score + 1
-    print(message: "signs \(sign(n: -5)) \(sign(n: 0)) \(sign(n: 9)) \(nothing(ready: true)) \(nothing(ready: false))")
+    print("signs \(sign(n: -5)) \(sign(n: 0)) \(sign(n: 9)) \(nothing(ready: true)) \(nothing(ready: false))")
     let evens: fruits.filter { f in f = Apple }
-    print(message: "apples \(evens.count)")
+    print("apples \(evens.count)")
     return score
 }

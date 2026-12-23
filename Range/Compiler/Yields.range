@@ -118,7 +118,7 @@ extension Graph {
         state line: held(holder: block, fact: .line)
         line >= 0 {
             let outcome: { word(of: line) = .arrow -> held(holder: line, fact: .outcome);  line }
-            isValue(outcome: outcome) -> values.append(value: outcome)
+            isValue(outcome: outcome) -> values.append(outcome)
             line: nexts.read(at: line)
         }
         return values
@@ -135,10 +135,10 @@ extension Graph {
             let word: word(of: line)
             let outcome: { word = .arrow -> held(holder: line, fact: .outcome);  line }
             let given: held(holder: outcome, fact: .value)
-            word(of: outcome) = .return & given >= 0 -> values.append(value: given)
+            word(of: outcome) = .return & given >= 0 -> values.append(given)
             word = .arrow -> {
                 let runs: isRun(value: outcome) & (nexts.read(at: line) >= 0 | held(holder: line, fact: .condition) >= 0)
-                isValue(outcome: outcome) & !runs -> values.append(value: outcome)
+                isValue(outcome: outcome) & !runs -> values.append(outcome)
             }
             word = .for -> gather(block: held(holder: line, fact: .block), values: $values)
             word(of: outcome) = .openBrace & held(holder: outcome, fact: .of) < 0 -> gather(block: outcome, values: $values)

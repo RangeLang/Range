@@ -8,9 +8,9 @@ macro checkText: Construct {
 
 function snapshot {
     state raw: Array<Byte>()
-    raw.append(value: 65)
-    raw.append(value: 0)
-    raw.append(value: 66)
+    raw.append(65)
+    raw.append(0)
+    raw.append(66)
     let decoded: UTF8.decode(bytes: raw)
     raw.write(at: 0, value: 67)
     return decoded

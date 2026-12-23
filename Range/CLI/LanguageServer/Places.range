@@ -76,7 +76,7 @@ function pathOf {
         let byte: address.byte(at: at)
         let high: { byte = "%" & at + 2 < address.count -> hexValue(byte: address.byte(at: at + 1));  -1 }
         let low: { high >= 0 -> hexValue(byte: address.byte(at: at + 2));  -1 }
-        bytes.append(value: { low >= 0 -> Byte(high * 16 + low);  byte })
+        bytes.append({ low >= 0 -> Byte(high * 16 + low);  byte })
         at: { low >= 0 -> at + 3;  at + 1 }
     }
     return byteStorage(bytes: bytes, length: bytes.count)
@@ -100,10 +100,10 @@ function addressOf {
         let byte: path.byte(at: at)
         let plain: byte >= "a" & byte <= "z" | byte >= "A" & byte <= "Z" | byte >= "0" & byte <= "9"
                  | byte = "/" | byte = "-" | byte = "_" | byte = "." | byte = "~"
-        plain -> { bytes.append(value: byte);  continue }
-        bytes.append(value: "%")
-        bytes.append(value: digits.byte(at: Int(byte) / 16))
-        bytes.append(value: digits.byte(at: Int(byte) % 16))
+        plain -> { bytes.append(byte);  continue }
+        bytes.append("%")
+        bytes.append(digits.byte(at: Int(byte) / 16))
+        bytes.append(digits.byte(at: Int(byte) % 16))
     }
     return "file://\(byteStorage(bytes: bytes, length: bytes.count))"
 }

@@ -71,7 +71,7 @@ function zedTheme {
                 for one in base.at(name: "themes").values() {
                     one.at(name: "appearance").words() = { dark -> "dark";  "light" } -> {
                         zedColours(base: one.at(name: "style"), dark: dark) = .present(let style) ->
-                            themes.append(value: JSON.object([JSONSlot(name: "name", value: JSON.text({ dark -> "Range Codability Dark";  "Range Codability Light" })),
+                            themes.append(JSON.object([JSONSlot(name: "name", value: JSON.text({ dark -> "Range Codability Dark";  "Range Codability Light" })),
                                 JSONSlot(name: "appearance", value: one.at(name: "appearance")), JSONSlot(name: "style", value: style)]))
                     }
                 }
@@ -79,7 +79,7 @@ function zedTheme {
         }
     }
     themes.count != 2 -> { reportError(message: "\(path) is no theme of Zed's, dark and light");  return 66 }
-    print(message: writeJSON(value: JSON.object([JSONSlot(name: "$schema", value: JSON.text("https://zed.dev/schema/themes/v0.2.0.json")),
+    print(writeJSON(value: JSON.object([JSONSlot(name: "$schema", value: JSON.text("https://zed.dev/schema/themes/v0.2.0.json")),
         JSONSlot(name: "name", value: JSON.text("Range Codability")), JSONSlot(name: "author", value: JSON.text("Range Team")), JSONSlot(name: "themes", value: JSON.list(themes))]), wide: true))
     return 0
 }

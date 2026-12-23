@@ -49,7 +49,7 @@ construct NodeWriter {
         state all: Array<Int>()
         state line: held(by: whole, fact: .line)
         line >= 0 {
-            thing(at: line).fact = .line & (landed | graph.isWritten(thing: line)) -> all.append(value: line)
+            thing(at: line).fact = .line & (landed | graph.isWritten(thing: line)) -> all.append(line)
             line: thing(at: line).next
         }
         return all
@@ -61,7 +61,7 @@ construct NodeWriter {
         state all: Array<Int>()
         state item: held(by: at, fact: .applies)
         item >= 0 {
-            thing(at: item).fact = .applies & (landed | graph.isWritten(thing: item)) -> all.append(value: item)
+            thing(at: item).fact = .applies & (landed | graph.isWritten(thing: item)) -> all.append(item)
             item: thing(at: item).next
         }
         return all
@@ -93,8 +93,8 @@ construct NodeWriter {
         inMacro: macro_
         giver: outer
         compilerGiver(reader: reader, node: outer)
-        givers.append(value: application)
-        giverNodes.append(value: node)
+        givers.append(application)
+        giverNodes.append(node)
         return node
     }
 

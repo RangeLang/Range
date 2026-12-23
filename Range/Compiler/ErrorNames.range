@@ -39,7 +39,7 @@ extension Errors {
             state before: false
             for one in asked { isOnePlace(a: one, b: token) -> before: true }
             before -> continue
-            asked.append(value: token)
+            asked.append(token)
             let other: graph.tops.read(at: graph.spells(of: name))
             let called: "'\(text(of: name))'"
             kind >= 0 -> {

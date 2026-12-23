@@ -50,7 +50,7 @@ extension Graph {
         state all: Array<Int>()
         word(of: declaration) = .macro | isParameter(thing: declaration) -> {
             let face: { word(of: declaration) = .macro -> declaration;  held(holder: declaration, fact: .value) }
-            for line in faceLines(face: face, spelled: spelled) { word(of: line) = .function -> all.append(value: line) }
+            for line in faceLines(face: face, spelled: spelled) { word(of: line) = .function -> all.append(line) }
             return all
         }
         addFunctions(holder: declaration, spelled: spelled, to: $all)
@@ -68,7 +68,7 @@ extension Graph {
         binding to: Array<Int>
         state line: firstGiving(holder: holder, spelled: spelled)
         line >= 0 {
-            word(of: line) = .function & facts.read(at: line) = .line -> to.append(value: line)
+            word(of: line) = .function & facts.read(at: line) = .line -> to.append(line)
             line: nextGiving(thing: line)
         }
     }
@@ -111,7 +111,7 @@ extension Graph {
         let function_: Int
         let call: Int
         binding to: Choice
-        to.lists -> { to.all.append(value: function_);  return }
+        to.lists -> { to.all.append(function_);  return }
         to.fits: to.fits + 1
         to.fits = 1 -> { to.first: function_;  return }
         to.sures > 1 -> return

@@ -58,7 +58,7 @@ construct Sources {
         inside = .done(let held) -> {
             for one in held.files {
                 one.ending != ".range" -> continue
-                !held.links.contains { link in link.path = one.path } -> { paths.append(value: Files.joined(folder: real, name: one.name));  continue }
+                !held.links.contains { link in link.path = one.path } -> { paths.append(Files.joined(folder: real, name: one.name));  continue }
                 let added: add(file: one)
                 added = .failed -> return added
             }
@@ -79,7 +79,7 @@ construct Sources {
         let file: File<String>
         let real: file.resolved()
         real = .failed(let problem) -> return unloaded(path: file.path, why: problem.message())
-        real = .done(let found) -> paths.append(value: found.path)
+        real = .done(let found) -> paths.append(found.path)
         return Result<Void, String>.done(Void())
     }
 
@@ -93,7 +93,7 @@ construct Sources {
     function ordered {
         state unique: Array<String>()
         for path in Files.sorted(names: paths) {
-            unique.count = 0 | unique.read(at: unique.count - 1) != path -> unique.append(value: path)
+            unique.count = 0 | unique.read(at: unique.count - 1) != path -> unique.append(path)
         }
         return unique
     }

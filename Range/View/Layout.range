@@ -59,7 +59,7 @@ construct Clip {
         state path: cuts
         let radii: edge.corners
         edge.contour != 0.0 | radii.topLeft > 0.0 | radii.topRight > 0.0 | radii.bottomLeft > 0.0 | radii.bottomRight > 0.0 ->
-            path.append(value: edge)
+            path.append(edge)
         return Clip(frame: frame.overlap(with: edge.frame), cuts: path)
     }
 }
@@ -144,7 +144,7 @@ construct ViewPath {
         let index: Int
         let name: String
         state next: slots
-        next.append(value: index)
+        next.append(index)
         return ViewPath(slots: next, kind: name)
     }
 }
@@ -317,7 +317,7 @@ function fit {
         let below: found.childEnvironment()
         for child in leaf.children {
             let address: path.child(index: children.count, name: child.viewKind())
-            children.append(value: fit(view: child, within: below, path: address, room: inner))
+            children.append(fit(view: child, within: below, path: address, room: inner))
         }
     }
     leaf = Lens -> {
@@ -325,7 +325,7 @@ function fit {
         let seen: Size(width: { leaf.axes.x -> unbounded().width; own.width }, height: { leaf.axes.y -> unbounded().height; own.height })
         for child in leaf.children {
             let address: path.child(index: children.count, name: child.viewKind())
-            children.append(value: fit(view: child, within: below, path: address, room: seen))
+            children.append(fit(view: child, within: below, path: address, room: seen))
         }
     }
     state width: Length(0.0)
@@ -463,12 +463,12 @@ function place {
     let inside: { leaf.clips -> clip.intersect(edge: edge); clip }
     leaf = Rectangle -> {
         let behind: { leaf.id != 0 -> nearest(within: found.within, like: LocalLight()).background; Colors.clear() }
-        result.append(value: Placed(path: fitted.path, id: leaf.id, backdrop: behind, frame: edge.frame, color: color, ramp: ramp, shader: shader, samples: samples, corners: edge.corners,
+        result.append(Placed(path: fitted.path, id: leaf.id, backdrop: behind, frame: edge.frame, color: color, ramp: ramp, shader: shader, samples: samples, corners: edge.corners,
             eased: edge.eased, contour: edge.contour, z: z, clip: clip.frame, cuts: clip.cuts, lens: Looking?.absent, owner: owner))
         return result
     }
     leaf = Text -> {
-        result.append(value: Placed(path: fitted.path, id: leaf.id, frame: shown, color: color, ramp: ramp, corners: rounded(radius: 0.0), z: z, clip: inside.frame, cuts: inside.cuts,
+        result.append(Placed(path: fitted.path, id: leaf.id, frame: shown, color: color, ramp: ramp, corners: rounded(radius: 0.0), z: z, clip: inside.frame, cuts: inside.cuts,
             lens: Looking?.absent, owner: owner, words: leaf.value, onDark: leaf.onDark,
             letters: leaf.size * Length(smaller(a: transform.scale.x, b: transform.scale.y))))
         return result
@@ -481,7 +481,7 @@ function place {
             down: larger(a: down, b: child.size.height)
         }
         let behind: nearest(within: found.childEnvironment(), like: LocalLight()).background
-        result.append(value: Placed(path: fitted.path, id: leaf.id, backdrop: behind, frame: shown, color: color, ramp: ramp, corners: edge.corners,
+        result.append(Placed(path: fitted.path, id: leaf.id, backdrop: behind, frame: shown, color: color, ramp: ramp, corners: edge.corners,
             eased: edge.eased, contour: edge.contour, z: z, clip: clip.frame, cuts: clip.cuts,
             lens: Looking?.present(leaf.look), owner: owner, extent: Size(width: across, height: down)))
         // Its space, as it looks: a point p of the space goes to the
@@ -512,7 +512,7 @@ function place {
         result: strokePath(origin: frame.position, transform: transform, stack: leaf, path: path, placed: result)
     }
     leaf.stroke = .absent -> {
-        result.append(value: Placed(path: fitted.path, id: leaf.id, linkURL: leaf.linkURL, frame: edge.frame, color: color, ramp: ramp, shader: shader, samples: samples, corners: edge.corners,
+        result.append(Placed(path: fitted.path, id: leaf.id, linkURL: leaf.linkURL, frame: edge.frame, color: color, ramp: ramp, shader: shader, samples: samples, corners: edge.corners,
             eased: edge.eased, contour: edge.contour, z: z, clip: clip.frame, cuts: clip.cuts,
             arrives: leaf.transition.duration, lens: Looking?.absent, owner: owner))
     }
@@ -577,13 +577,13 @@ function byDepth {
         state at: sorted.count
         at > 0 & sorted.read(at: at - 1).z > each.z { at: at - 1 }
         at = sorted.count -> {
-            sorted.append(value: each)
+            sorted.append(each)
             continue
         }
         state next: Array<Placed>()
         for index in 0..<sorted.count {
-            index = at -> next.append(value: each)
-            next.append(value: sorted.read(at: index))
+            index = at -> next.append(each)
+            next.append(sorted.read(at: index))
         }
         sorted: next
     }

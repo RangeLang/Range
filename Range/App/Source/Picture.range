@@ -21,7 +21,7 @@ function takePicture {
     }
     environmentAddress(name: "RANGE_FRAMES").value != 0 -> return timeFrames(stage: $stage, renderers: $drawn)
     saveDrawing(renderers: $drawn, placed: stage.scene.viewport.shown, size: stage.size, path: path) -> return 0
-    print(message: "The picture could not be written at \(path)")
+    print("The picture could not be written at \(path)")
     return 1
 }
 
@@ -96,7 +96,7 @@ function timeFrames {
         tell(to: commands, message: "waitUntilCompleted")
         let d: clock_gettime_nsec_np(clock: 8)
         state only: Array<Placed>()
-        for item in stage.scene.viewport.shown { item.shader = "fiberPixel" -> only.append(value: item) }
+        for item in stage.scene.viewport.shown { item.shader = "fiberPixel" -> only.append(item) }
         let e: clock_gettime_nsec_np(clock: 8)
         let alone: renderers.drawing(placed: only, scale: scale)
         whole: renderers.whole()
@@ -116,8 +116,8 @@ function timeFrames {
     }
     tell(to: texture, message: "release")
     let unit: frames * 1000
-    print(message: "\(marks) marks, \(fibers) fibers, \(width)x\(height) pixels\n")
-    print(message: "project \(project / unit) us, batch \(batch / unit) us, gpu \(gpu / unit) us\n")
-    print(message: "fibers alone: batch \(fiberBatch / unit) us, gpu \(fiberGpu / unit) us\n")
+    print("\(marks) marks, \(fibers) fibers, \(width)x\(height) pixels\n")
+    print("project \(project / unit) us, batch \(batch / unit) us, gpu \(gpu / unit) us\n")
+    print("fibers alone: batch \(fiberBatch / unit) us, gpu \(fiberGpu / unit) us\n")
     return 0
 }

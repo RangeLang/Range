@@ -12,9 +12,9 @@ function toolchainFolders {
     let language: String
     state paths: Array<String>()
     for folder in ["Functions", "Grammar", "Macros", "Types"] {
-        paths.append(value: "\(language)/\(folder)")
+        paths.append("\(language)/\(folder)")
     }
     let platform: platformFolder(language: language)
-    for folder in ["Core", "Gpu", "View"] { paths.append(value: "\(platform)/\(folder)") }
+    for folder in ["Core", "Gpu", "View"] { paths.append("\(platform)/\(folder)") }
     return paths
 }

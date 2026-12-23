@@ -46,7 +46,7 @@ function presentWindows {
         let native: spec.open(index: active.count)
         let pane: paneOf(window: native.window, device: renderer.device)
         native.reveal(first: active.isEmpty())
-        active.append(value: PresentedWindow(native: native, pane: pane, frame: frame))
+        active.append(PresentedWindow(native: native, pane: pane, frame: frame))
     }
     !active.isEmpty() {
         let pool: objc_autoreleasePoolPush()

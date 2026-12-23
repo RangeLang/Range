@@ -15,7 +15,7 @@ function chosen<Kept> {
     state result: Array<Kept>()
     for index in 0..<all.count {
         let element: all.read(at: index)
-        where(element) -> result.append(value: element)
+        where(element) -> result.append(element)
     }
     return result
 }
@@ -27,10 +27,10 @@ function chosenNames<Kept> {
     state result: Array<Kept>()
     for index in 0..<all.count {
         let element: all.read(at: index)
-        index >= 0 & where(element) & index < 100 -> result.append(value: element)
+        index >= 0 & where(element) & index < 100 -> result.append(element)
     }
     state again: Array<Kept>()
-    for name in all { where(name) -> { again.append(value: name) } }
+    for name in all { where(name) -> { again.append(name) } }
     again.count != result.count -> return again
     return result
 }
@@ -45,22 +45,22 @@ function firstKept<Kept> {
 @main {
     // Array<@fruit> keeps one block per type; the result keeps only Apples.
     state all: Array<@fruit>()
-    all.append(value: Apple(grams: 100, color: "red"))
-    all.append(value: Banana(grams: 120, length: 12))
-    all.append(value: Apple(grams: 150, color: "green"))
-    all.append(value: Banana(grams: 90, length: 9))
+    all.append(Apple(grams: 100, color: "red"))
+    all.append(Banana(grams: 120, length: 12))
+    all.append(Apple(grams: 150, color: "green"))
+    all.append(Banana(grams: 90, length: 9))
     let apples: chosen(all: all) { fruit in fruit = Apple }
     let bananas: chosen(all: all) { fruit in fruit = Banana & fruit.length > 10 }
     let heavy: chosen(all: all) { fruit in fruit.weight() > 110 }
     state names: Array<String?>()
-    names.append(value: "ab")
-    names.append(value: String?.absent)
-    names.append(value: "cde")
+    names.append("ab")
+    names.append(String?.absent)
+    names.append("cde")
     let present: chosenNames(all: names) { name in name = .present }
     state numbers: Array<Int>()
-    numbers.append(value: 2)
-    numbers.append(value: 7)
+    numbers.append(2)
+    numbers.append(7)
     let big: firstKept(all: numbers) { n in n > 5 }
-    print(message: "\(apples.count) \(apples.read(at: 0).color) \(apples.read(at: 1).grams) \(bananas.read(at: 0).length) \(heavy.count) \(present.count) \(present.read(at: 1).count)")
+    print("\(apples.count) \(apples.read(at: 0).color) \(apples.read(at: 1).grams) \(bananas.read(at: 0).length) \(heavy.count) \(present.count) \(present.read(at: 1).count)")
     big = .present(let b) -> return b + 35;  return 1
 }

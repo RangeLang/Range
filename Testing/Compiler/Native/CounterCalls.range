@@ -48,24 +48,24 @@ construct Counter {
     // is there once the call is over.
     state first: Counter()
     let one: first.after { n in first.count: first.count + 5 }
-    print(message: "after, the closure assigns count:   \(one), then count is \(first.count)")     // 3, 8
+    print("after, the closure assigns count:   \(one), then count is \(first.count)")     // 3, 8
 
     // The same when the change is made by a function.
     state second: Counter()
     let two: second.after { n in second.bump() }
-    print(message: "after, the closure calls bump:      \(two), then count is \(second.count)")    // 3, 8
+    print("after, the closure calls bump:      \(two), then count is \(second.count)")    // 3, 8
 
     // The counter is read before what the call is given: 3 + 8.
     state third: Counter()
     let three: third.plus(by: third.bump())
-    print(message: "plus(by: bump()):                   \(three), then count is \(third.count)")   // 11, 8
+    print("plus(by: bump()):                   \(three), then count is \(third.count)")   // 11, 8
 
     // ---- a function that changes
 
     // What it is given comes first, then it has the counter: 8 + 8.
     state fourth: Counter()
     let four: fourth.add(by: fourth.bump())
-    print(message: "add(by: bump()):                    \(four), then count is \(fourth.count)")   // 16, 16
+    print("add(by: bump()):                    \(four), then count is \(fourth.count)")   // 16, 16
 
     // While `grow` runs, nothing else touches its counter, not even to read
     // it. These do not compile:
@@ -77,7 +77,7 @@ construct Counter {
     state fifth: Counter()
     let before: fifth.count
     let five: fifth.grow { n in before }
-    print(message: "grow, count read before the call:   \(five), then count is \(fifth.count)")    // 6, 6
+    print("grow, count read before the call:   \(five), then count is \(fifth.count)")    // 6, 6
 
     // Another variable is always fine.
     state sixth: Counter()
@@ -86,6 +86,6 @@ construct Counter {
         calls: calls + 1
         return n
     }
-    print(message: "grow, the closure changes another:  \(six), then count is \(sixth.count)")     // 6, 6
+    print("grow, the closure changes another:  \(six), then count is \(sixth.count)")     // 6, 6
     return 42
 }

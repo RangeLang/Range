@@ -8,7 +8,7 @@
 //     let b: graph.parameter(number: 2.0)
 //     let c: graph.record(value: a * b + b.power(by: 3.0))
 //     graph.backward(from: c)
-//     print(message: "\(graph.number(of: c)) \(graph.gradient(of: a))")
+//     print("\(graph.number(of: c)) \(graph.gradient(of: a))")
 //
 // Range copies values and has no shared references, so a value cannot hold
 // the values it came from and be changed through them. The computation is
@@ -131,8 +131,8 @@ construct Graph {
     function added {
         let operation: Step.Operation
         let number: Float
-        steps.append(value: Step(operation: operation, number: number))
-        gradients.append(value: 0.0)
+        steps.append(Step(operation: operation, number: number))
+        gradients.append(0.0)
         return steps.count - 1
     }
 

@@ -57,16 +57,16 @@ function orElse {
 }
 
 @main {
-    print(message: ask(text: "George"))
+    print(ask(text: "George"))
     state counter: Counter()
     let before: counter.bumped(by: 3)
     state total: 1
     bump(count: $total, by: 4)
     state xs: Array<Int>()
-    xs.append(value: 3)
-    xs.append(value: 8)
+    xs.append(3)
+    xs.append(8)
     let found: first(xs: xs, where: { x in x > 5 })
     let eight: orElse(value: found, other: 0)
-    print(message: "\(before) \(counter.count) \(total) \(eight) \(shade(color: Light.Color.red)) \(shade(color: Light.Color.green)) \(late(more: 5)) \(orElse(value: Int?.absent, other: 9))")
+    print("\(before) \(counter.count) \(total) \(eight) \(shade(color: Light.Color.red)) \(shade(color: Light.Color.green)) \(late(more: 5)) \(orElse(value: Int?.absent, other: 9))")
     return 42
 }

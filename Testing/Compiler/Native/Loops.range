@@ -11,7 +11,7 @@ function make {
     state xs: Array<Int>()
     state i: 0
     i < n {
-        xs.append(value: i)
+        xs.append(i)
         i: i + 1
     }
     return xs
@@ -37,7 +37,7 @@ function sum {
     state rows: Array<Array<Int>>()
     state i: 0
     i < 6 {
-        rows.append(value: make(n: i))
+        rows.append(make(n: i))
         i: i + 1
     }
     state total: 0
@@ -53,9 +53,9 @@ function sum {
             row.count = 5 -> break
         }
         state shapes: Array<Shape>()
-        shapes.append(value: Shape.group(make(n: 3)))
-        shapes.append(value: Shape.nothing)
-        shapes.append(value: Shape.group(make(n: 4)))
+        shapes.append(Shape.group(make(n: 3)))
+        shapes.append(Shape.nothing)
+        shapes.append(Shape.group(make(n: 4)))
         for s in shapes {
             s = .group(let items) -> {
                 items.count = 3 -> continue
@@ -69,10 +69,10 @@ function sum {
     total != 20 * 114 -> return 4
 
     state maybes: Array<Int?>()
-    maybes.append(value: Int?.present(1))
-    maybes.append(value: Int?.absent)
-    maybes.append(value: Int?.present(4))
-    maybes.append(value: Int?.present(9))
+    maybes.append(Int?.present(1))
+    maybes.append(Int?.absent)
+    maybes.append(Int?.present(4))
+    maybes.append(Int?.present(9))
     state found: 0
     for m in maybes {
         m = .present(let v) -> {
@@ -85,11 +85,11 @@ function sum {
 
     // Changing the collection in the body does not change the iteration.
     state ys: Array<Int>()
-    ys.append(value: 1)
-    ys.append(value: 2)
+    ys.append(1)
+    ys.append(2)
     state visits: 0
     for y in ys {
-        ys.append(value: y)
+        ys.append(y)
         visits: visits + 1
     }
     visits != 2 | ys.count != 4 -> return 6

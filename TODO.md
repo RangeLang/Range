@@ -85,7 +85,6 @@ Decided by George on 2026-12-23, being built:
 - A leading dot is enough wherever the type is known: `now: .right`,
   `return .absent`, `[Way.left, .right]`. Today it is as an input of a call,
   `turn(.left)`, and in a test.
-- `print("hi")` and `list.append(3)` have no label.
 - Zed starts `range lsp`; the Python server goes once George is happy with it.
 - A program names its files from the project's folder on, not by a path of the
   computer it was built on.
@@ -108,7 +107,7 @@ Wrong results or silence:
   100,000 steps tried at compile time run out, and 2.7 GB where several such
   calls are made. Probably each `append` copies the array and no copy is let
   go until the evaluation ends; not checked.
-  `function f { state xs: Array<Int>();  state i: 0;  i < 5 { xs.append(value: i);  i: i + 0 };  return xs }`
+  `function f { state xs: Array<Int>();  state i: 0;  i < 5 { xs.append(i);  i: i + 0 };  return xs }`
   `@main { return f().count }`
 - An optional that is known to be there, asked once more:
 
@@ -422,6 +421,11 @@ of date; which is George's to say.
   square: `a + a + …` of 4,000 terms takes 0.3 seconds to read and give its
   colours, one of 50,000 more than 30. Which folders make up Range's own sources is written in build-range and again in
   LanguageServer/OpenProgram.range.
+- The programs the website shows still write the labels of print and
+  append, `message` and `value`: src/lib/try/Mandelbrot.range, black-hole-ml-new.ts,
+  black-hole-view-source.ts and thing/source.ts. They change with a release: the
+  Range that is downloaded today wants them, and their colours lie by
+  column in src/lib/generated/code-roles.json.
 - Two samples in the website's `code-pieces.ts`, lines 69 and 90, still say
   `Float<bits: 32>(value: 1.0)`: write `Float<bits: 32>(1.0)`, the value has
   no label.

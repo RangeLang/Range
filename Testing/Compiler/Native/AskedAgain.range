@@ -33,9 +33,9 @@ function pairs {
 }
 
 @main {
-    print(message: "\(over(a: Int?.absent)) \(over(a: 5)) \(over(a: 2))")
-    print(message: "\(plain(a: Int?.absent)) \(plain(a: 5)) \(plain(a: 2))")
-    print(message: "\(held(box: Box(size: Int?.absent))) \(held(box: Box(size: 5))) \(held(box: Box(size: 2)))")
-    print(message: "\(pairs(pair: Pair?.absent)) \(pairs(pair: Pair(a: 5))) \(pairs(pair: Pair(a: 2)))")
+    print("\(over(a: Int?.absent)) \(over(a: 5)) \(over(a: 2))")
+    print("\(plain(a: Int?.absent)) \(plain(a: 5)) \(plain(a: 2))")
+    print("\(held(box: Box(size: Int?.absent))) \(held(box: Box(size: 5))) \(held(box: Box(size: 2)))")
+    print("\(pairs(pair: Pair?.absent)) \(pairs(pair: Pair(a: 5))) \(pairs(pair: Pair(a: 2)))")
     return 42
 }

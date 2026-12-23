@@ -17,14 +17,14 @@ construct Button {
     function contentRow {
         state parts: Array<@view>()
         icon = .present(let symbol) -> {
-            style.expanded & !style.iconOnly -> parts.append(value:
+            style.expanded & !style.iconOnly -> parts.append(
                 Stack(axis: .z, alignment: .center, width: .fixed(points: style.column)) { symbol })
-            !style.expanded | style.iconOnly -> parts.append(value: symbol)
+            !style.expanded | style.iconOnly -> parts.append(symbol)
         }
         let centered: style.iconOnly & icon = .present
         !centered -> {
-            children.isEmpty() -> parts.append(value: Text(value: title, size: size, color: ink))
-            for child in children { parts.append(value: child) }
+            children.isEmpty() -> parts.append(Text(value: title, size: size, color: ink))
+            for child in children { parts.append(child) }
         }
         !style.expanded -> return Stack(axis: { parts.count = 1 -> Axis.z; Axis.x }, id: id, padding: 10.0, gap: style.gap,
             alignment: .center, parts).shape(as: RoundedRectangle(radius: style.radius))

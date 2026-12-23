@@ -30,7 +30,7 @@ function describe {
 }
 @main {
     state xs: Array<Int>()
-    xs.append(value: 3); xs.append(value: 9)
+    xs.append(3); xs.append(9)
     describe(maybe: find(xs: xs, wanted: 9)) != 9 -> return 1
     describe(maybe: find(xs: xs, wanted: 4)) != -1 -> return 2
     describe(maybe: 12) != 12 -> return 3
@@ -47,8 +47,8 @@ function describe {
     s != 5 -> return 9
     heading(up: true) != .north | heading(up: false) != .absent -> return 10
     state names: Array<String?>()
-    names.append(value: "Ada")
-    names.append(value: String?.absent)
+    names.append("Ada")
+    names.append(String?.absent)
     state count: 0
     for name in names { name = .present -> { count: count + 1 } }
     count != 1 -> return 11

@@ -43,11 +43,11 @@ function kept { let fruits: Array<@fruit>;  let _ test: (@fruit) -> Bool;  retur
 @main {
     // The elements live in partitioned storage, one block per type.
     state fruits: Array<@fruit>()
-    fruits.append(value: Apple(grams: 100, color: "red"))
-    fruits.append(value: Banana(grams: 120, length: 12))
-    fruits.append(value: Apple(grams: 150, color: "green"))
-    fruits.append(value: Banana(grams: 90, length: 9))
-    fruits.append(value: Apple(grams: 80, color: "gold"))
+    fruits.append(Apple(grams: 100, color: "red"))
+    fruits.append(Banana(grams: 120, length: 12))
+    fruits.append(Apple(grams: 150, color: "green"))
+    fruits.append(Banana(grams: 90, length: 9))
+    fruits.append(Apple(grams: 80, color: "gold"))
 
     let apples: fruits.filter { fruit in fruit = Apple }
     let red: fruits.filter { fruit in fruit = Apple & fruit.color = "red" }
@@ -59,16 +59,16 @@ function kept { let fruits: Array<@fruit>;  let _ test: (@fruit) -> Bool;  retur
     let ripe: apples.filter { apple in apple.grams > 90 }
 
     state names: Array<String?>()
-    names.append(value: "ab")
-    names.append(value: String?.absent)
-    names.append(value: "cde")
+    names.append("ab")
+    names.append(String?.absent)
+    names.append("cde")
     let present: names.filter { name in name = .present }
 
     state numbers: Array<Int>()
-    for n in 0..<10 { numbers.append(value: n) }
+    for n in 0..<10 { numbers.append(n) }
     let even: numbers.filter { n in n % 2 = 0 }
 
-    print(message: "\(colors(apples: apples)) \(red.read(at: 0).grams) \(long.read(at: 0).length) \(either.count) \(heavy.count) \(passed.count) \(colors(apples: ripe))")
-    print(message: "\(lengths(names: present)) \(present.read(at: 1)) \(even.count) \(even.read(at: 4))")
+    print("\(colors(apples: apples)) \(red.read(at: 0).grams) \(long.read(at: 0).length) \(either.count) \(heavy.count) \(passed.count) \(colors(apples: ripe))")
+    print("\(lengths(names: present)) \(present.read(at: 1)) \(even.count) \(even.read(at: 4))")
     return apples.count + present.count + even.count + 32
 }

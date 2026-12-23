@@ -23,7 +23,7 @@ function size {
     s = .group(let xs) & xs.count > 2 -> return 1000
     s = .group(let xs) -> {
         state copy: xs
-        copy.append(value: 1)
+        copy.append(1)
         return copy.count
     }
     return 0
@@ -47,12 +47,12 @@ function pick {
     state round: 0
     round < 100 {
         state xs: Array<Int>()
-        xs.append(value: 1)
+        xs.append(1)
         let g: Shape.group(xs)
         size(s: g) != 2 -> return 1
         xs.count != 1 -> return 2
-        xs.append(value: 2)
-        xs.append(value: 3)
+        xs.append(2)
+        xs.append(3)
         size(s: Shape.group(xs)) != 1000 -> return 3
         size(s: g) != 2 -> return 4
         round: round + 1

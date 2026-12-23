@@ -45,7 +45,7 @@ extension Errors {
         let head: "'=' cannot compare \(typeText(reach: type)): \(why)"
         let whole: { around = "" -> head;  "\(head); in \(around)" }
         toldApart.contains { one in one = "\(at) \(whole)" } -> return
-        toldApart.append(value: "\(at) \(whole)")
+        toldApart.append("\(at) \(whole)")
         around = "" -> { say(at: at, message: whole);  return }
         say(at: at, message: "\(whole), specialized at \(standing(thing: site))", type: false)
     }
@@ -62,7 +62,7 @@ extension Errors {
         let generic: held(holder: thing, fact: .takes) >= 0
         !generic -> {
             alike.contains { one in one = thing } | underway.contains { one in one = thing } -> return ""
-            underway.append(value: thing)
+            underway.append(thing)
         }
         let lines: members(of: thing)
         for line in lines {
@@ -93,7 +93,7 @@ extension Errors {
             let why: apart(type: is_, site: site, deep: deep + 1)
             why != "" -> return "field '\(name(of: line))' is \(typeText(reach: is_)), and \(why)"
         }
-        !generic -> alike.append(value: thing)
+        !generic -> alike.append(thing)
         return ""
     }
 
@@ -102,7 +102,7 @@ extension Errors {
         state all: Array<Int>()
         state at: held(holder: of, fact: .line)
         at >= 0 {
-            all.append(value: at)
+            all.append(at)
             at: next(of: at)
         }
         return all
@@ -168,18 +168,18 @@ extension Errors {
             let run: graph.called(call: one)
             run < 0 -> continue
             state all: [graph.asking(function_: run, call: one)]
-            for outer in outers { all.append(value: outer) }
+            for outer in outers { all.append(outer) }
             within(function_: run, outers: all, around: around, site: site, deep: deep + 1)
         }
     }
 
     function comparing {
         let run: Int
-        compares.count < graph.things.count { compares.append(value: -1) }
+        compares.count < graph.things.count { compares.append(-1) }
         let known: compares.read(at: run)
         known >= 0 -> return comparings.read(at: known).things
         compares.write(at: run, value: comparings.count)
-        comparings.append(value: Comparing(function_: run))
+        comparings.append(Comparing(function_: run))
         let at: comparings.count - 1
         state all: Array<Int>()
         !isProvided(function_: run) -> openTests(in_: run, to: $all)
@@ -218,7 +218,7 @@ extension Errors {
         why = "" -> return
         let whole: "\(why); in \(around)"
         toldApart.contains { one in one = "\(dot) \(whole)" } -> return
-        toldApart.append(value: "\(dot) \(whole)")
+        toldApart.append("\(dot) \(whole)")
         say(at: dot, message: "\(whole), specialized at \(standing(thing: site))", type: false)
     }
 
@@ -234,13 +234,13 @@ extension Errors {
                 let type: typeOf(value: left)
                 let thing: { type >= 0 -> graph.reaches.read(at: type).thing;  -1 }
                 let open: thing >= 0 & (graph.isParameter(thing: thing) | isType(thing: thing) & held(holder: thing, fact: .takes) >= 0 & !isLiteralType(declaration: thing))
-                open -> { !namesCase(value: left) & !namesCase(value: right) -> to.append(value: in_) }
+                open -> { !namesCase(value: left) & !namesCase(value: right) -> to.append(in_) }
             }
         }
-        isOfOpen(call: in_) -> to.append(value: in_)
+        isOfOpen(call: in_) -> to.append(in_)
         word = .openParen & held(holder: in_, fact: .of) >= 0 & !isOfOpen(call: in_) -> {
             let run: graph.called(call: in_)
-            run >= 0 -> { isOpenRun(run: run) & comparing(run: run).count > 0 -> to.append(value: in_) }
+            run >= 0 -> { isOpenRun(run: run) & comparing(run: run).count > 0 -> to.append(in_) }
         }
         state at: graph.firsts.read(at: in_)
         at >= 0 {

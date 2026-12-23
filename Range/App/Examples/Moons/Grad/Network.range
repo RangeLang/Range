@@ -23,7 +23,7 @@ construct Neuron {
 
     function parameters {
         state all: weights
-        all.append(value: bias)
+        all.append(bias)
         return all
     }
 }
@@ -41,7 +41,7 @@ construct Layer {
 
     function parameters {
         state all: Array<Value>()
-        for neuron in neurons { for parameter in neuron.parameters() { all.append(value: parameter) } }
+        for neuron in neurons { for parameter in neuron.parameters() { all.append(parameter) } }
         return all
     }
 }
@@ -62,7 +62,7 @@ construct Network {
     // Every weight and bias, layer by layer.
     function parameters {
         state all: Array<Value>()
-        for layer in layers { for parameter in layer.parameters() { all.append(value: parameter) } }
+        for layer in layers { for parameter in layer.parameters() { all.append(parameter) } }
         return all
     }
 }
@@ -74,7 +74,7 @@ function neuron {
     binding graph: Graph
     binding random: Random
     state weights: Array<Value>()
-    for _ in 0..<inputs { weights.append(value: graph.parameter(number: random.between(low: -1.0, high: 1.0))) }
+    for _ in 0..<inputs { weights.append(graph.parameter(number: random.between(low: -1.0, high: 1.0))) }
     return Neuron(weights: weights, bias: graph.parameter(number: 0.0), bends: bends)
 }
 
@@ -89,9 +89,9 @@ function network {
     for at in 1..<sizes.count {
         state neurons: Array<Neuron>()
         for _ in 0..<sizes.read(at: at) {
-            neurons.append(value: neuron(inputs: sizes.read(at: at - 1), bends: at < sizes.count - 1, graph: $graph, random: $random))
+            neurons.append(neuron(inputs: sizes.read(at: at - 1), bends: at < sizes.count - 1, graph: $graph, random: $random))
         }
-        layers.append(value: Layer(neurons: neurons))
+        layers.append(Layer(neurons: neurons))
     }
     return Network(layers: layers)
 }

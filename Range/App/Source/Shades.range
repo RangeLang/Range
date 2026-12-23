@@ -40,10 +40,10 @@ construct Shades {
         state roles: Array<Ink>()
         state declared: Array<Ink>()
         for item in day.roles {
-            roles.append(value: item.adapt(other: night.role(name: item.name), on: light, amount: amount))
+            roles.append(item.adapt(other: night.role(name: item.name), on: light, amount: amount))
         }
         for index in 0..<day.declared.count {
-            declared.append(value: day.declared.read(at: index).adapt(other: night.declaration(depth: index), on: light, amount: amount))
+            declared.append(day.declared.read(at: index).adapt(other: night.declaration(depth: index), on: light, amount: amount))
         }
         return SyntaxPalette(roles: roles, declared: declared,
             ink: AdaptiveColor(light: day.ink, dark: night.ink).interpolate(on: light, amount: amount),
@@ -87,10 +87,10 @@ function syntaxPalette {
     state roles: Array<Ink>()
     state declared: Array<Ink>()
     palette.at(name: "roles") = .object(let slots) -> {
-        for slot in slots { roles.append(value: Ink(name: slot.name, color: hexColor(text: slot.value.at(name: "use").at(name: "hex").words()), heavy: weighs(value: slot.value.at(name: "weight")))) }
+        for slot in slots { roles.append(Ink(name: slot.name, color: hexColor(text: slot.value.at(name: "use").at(name: "hex").words()), heavy: weighs(value: slot.value.at(name: "weight")))) }
     }
     for level in palette.at(name: "declared").values() {
-        declared.append(value: Ink(name: "", color: hexColor(text: level.at(name: "colour").at(name: "hex").words()), heavy: weighs(value: level.at(name: "weight"))))
+        declared.append(Ink(name: "", color: hexColor(text: level.at(name: "colour").at(name: "hex").words()), heavy: weighs(value: level.at(name: "weight"))))
     }
     return SyntaxPalette(roles: roles, declared: declared,
         ink: Colors.hex(value: { dark -> 0xEFEFEF; 0x191919 }),

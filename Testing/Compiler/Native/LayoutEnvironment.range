@@ -50,18 +50,18 @@ construct Board {
 
     function parts {
         state deep: Array<@view>()
-        deep.append(value: Probe(id: 3))
+        deep.append(Probe(id: 3))
         state middle: Array<@view>()
-        middle.append(value: Probe(id: 2))
-        middle.append(value: Within(given: Measure(points: 3.0), inside: deep))
-        middle.append(value: Probe(id: 4))
+        middle.append(Probe(id: 2))
+        middle.append(Within(given: Measure(points: 3.0), inside: deep))
+        middle.append(Probe(id: 4))
         state doubled: Array<@view>()
-        doubled.append(value: Probe(id: 6))
+        doubled.append(Probe(id: 6))
         state all: Array<@view>()
-        all.append(value: Probe(id: 1))
-        all.append(value: Within(given: Measure(points: 9.0), inside: middle))
-        all.append(value: Probe(id: 5))
-        all.append(value: Doubling(inner: doubled))
+        all.append(Probe(id: 1))
+        all.append(Within(given: Measure(points: 9.0), inside: middle))
+        all.append(Probe(id: 5))
+        all.append(Doubling(inner: doubled))
         return all
     }
 }
@@ -131,24 +131,24 @@ function localColors {
     let none: Array<Look>()
     // Nothing above: the default.
     state alone: Array<@view>()
-    alone.append(value: Probe(id: 1))
-    print(message: widths(placed: layout(root: Stack(alone), size: Size(width: 40.0, height: 40.0), looks: none, within: nothingProvided())))
+    alone.append(Probe(id: 1))
+    print(widths(placed: layout(root: Stack(alone), size: Size(width: 40.0, height: 40.0), looks: none, within: nothingProvided())))
 
     state board: Board()
     let first: shown(scene: board, looks: none)
-    print(message: widths(placed: first))
+    print(widths(placed: first))
     // The stack in the outer Within fits its widest probe, the 9.
-    for each in first { each.id = 0 -> print(message: "\(each.frame.position.y) \(each.frame.size.width) \(each.frame.size.height)") }
+    for each in first { each.id = 0 -> print("\(each.frame.position.y) \(each.frame.size.width) \(each.frame.size.height)") }
     board.respond(id: 1)
-    print(message: widths(placed: shown(scene: board, looks: none)))
+    print(widths(placed: shown(scene: board, looks: none)))
 
     // A lens's own look, and then the one kept for it.
     state inside: Array<@view>()
-    inside.append(value: Depth(id: 8))
+    inside.append(Depth(id: 8))
     let lens: Lens(id: 30, focus: Position(x: 0.0, y: 4.0), inside)
-    print(message: widths(placed: layout(root: lens, size: Size(width: 40.0, height: 40.0), looks: none, within: nothingProvided())))
+    print(widths(placed: layout(root: lens, size: Size(width: 40.0, height: 40.0), looks: none, within: nothingProvided())))
     state looks: Array<Look>()
-    looks.append(value: Look(id: 30, focus: Position(x: 0.0, y: 11.0), magnification: 1.0))
-    print(message: widths(placed: layout(root: lens, size: Size(width: 40.0, height: 40.0), looks: looks, within: nothingProvided())))
+    looks.append(Look(id: 30, focus: Position(x: 0.0, y: 11.0), magnification: 1.0))
+    print(widths(placed: layout(root: lens, size: Size(width: 40.0, height: 40.0), looks: looks, within: nothingProvided())))
     return 42
 }

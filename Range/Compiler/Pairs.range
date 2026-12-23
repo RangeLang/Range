@@ -39,10 +39,10 @@ function countPairs {
     state found: Array<Problem>()
     for token in tokens {
         let word: token.word
-        word.opens() -> open.append(value: token)
+        word.opens() -> open.append(token)
         !word.closes() -> continue
         open.count = 0 -> {
-            found.append(value: Problem(source: source, line: token.line, column: token.column, length: token.length, category: "pairs",
+            found.append(Problem(source: source, line: token.line, column: token.column, length: token.length, category: "pairs",
                 message: "this '\(word.value())' closes nothing"))
             continue
         }
@@ -51,12 +51,12 @@ function countPairs {
             open.remove(at: open.count - 1)
             continue
         }
-        found.append(value: Problem(source: source, line: token.line, column: token.column, length: token.length, category: "pairs",
+        found.append(Problem(source: source, line: token.line, column: token.column, length: token.length, category: "pairs",
             message: "this '\(word.value())' does not close the '\(opener.word.value())' at \(opener.line):\(opener.column)"))
         return found
     }
     for opener in open {
-        found.append(value: Problem(source: source, line: opener.line, column: opener.column, length: opener.length, category: "pairs",
+        found.append(Problem(source: source, line: opener.line, column: opener.column, length: opener.length, category: "pairs",
             message: "this '\(opener.word.value())' is never closed"))
     }
     return found

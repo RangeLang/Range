@@ -70,12 +70,12 @@ construct Stepper {
     derived total: slow(n: base)
     // Reads a kept result; a write to base marks both.
     derived further: slow(n: total + 1)
-    print(message: "\(total) \(total) \(further) \(further) first")
+    print("\(total) \(total) \(further) \(further) first")
     base: 5
-    print(message: "\(total) \(further) assigned")
+    print("\(total) \(further) assigned")
     bump(value: $base)
-    print(message: "\(total) \(further) bumped")
-    print(message: "\(reads(value: $base)) \(total) read")
+    print("\(total) \(further) bumped")
+    print("\(reads(value: $base)) \(total) read")
 
     // A closure that writes a local, and a call that writes one between runs
     // of the closure it is given.
@@ -83,39 +83,39 @@ construct Stepper {
         base: base + i
         return total
     }
-    print(message: "\(last) \(total) closure")
+    print("\(last) \(total) closure")
     let before: total
     each(total: $base, times: 2) { i in before }
-    print(message: "\(base) \(total) each")
+    print("\(base) \(total) each")
 
     // A value of a construct: any write along its path marks the local.
     state cart: Cart()
     derived shown: slow(n: cart.doubled + 100)
-    print(message: "\(shown) \(shown) cart")
+    print("\(shown) \(shown) cart")
     cart.add()
-    print(message: "\(shown) add")
+    print("\(shown) add")
     cart.count: 7
-    print(message: "\(shown) count")
+    print("\(shown) count")
     bump(value: $cart.count)
-    print(message: "\(shown) through")
+    print("\(shown) through")
     cart: Cart()
-    print(message: "\(shown) replaced")
-    print(message: "\(cart.twice()) \(cart.scaled(by: 3)) methods")
+    print("\(shown) replaced")
+    print("\(cart.twice()) \(cart.scaled(by: 3)) methods")
 
     // Results that hold storage, replaced and released.
     state first: "a"
     state numbers: Array<Int>()
     derived label: join(a: first, b: "!")
     derived evens: even(xs: numbers)
-    print(message: label)
-    print(message: label)
+    print(label)
+    print(label)
     first: "b"
-    print(message: label)
-    numbers.append(value: 2)
-    numbers.append(value: 3)
-    print(message: "\(evens.count) \(evens.count) evens")
-    numbers.append(value: 4)
-    print(message: "\(evens.count) evens")
+    print(label)
+    numbers.append(2)
+    numbers.append(3)
+    print("\(evens.count) \(evens.count) evens")
+    numbers.append(4)
+    print("\(evens.count) evens")
 
     // Declared in a loop: each pass starts with no result kept.
     state round: 0
@@ -129,15 +129,15 @@ construct Stepper {
         sum: sum + stepped
         round: round + 1
     }
-    print(message: "\(sum) loop")
+    print("\(sum) loop")
 
     // A state held by a binding member is written where this body does not
     // see it, so a local reading it is computed on each read.
     state held: 0
     let stepper: Stepper(quantity: $held)
     derived twice: slow(n: held)
-    print(message: "\(twice) \(twice) held")
+    print("\(twice) \(twice) held")
     stepper.bump()
-    print(message: "\(twice) held")
+    print("\(twice) held")
     return 42
 }

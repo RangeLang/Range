@@ -28,7 +28,7 @@ function serve {
     let listening: listenLocally(port: port)
     listening = .failed(let problem) -> { complain(message: problem);  return 1 }
     listening = .done(let listener) -> {
-        print(message: "listening on http://127.0.0.1:\(listener.port)")
+        print("listening on http://127.0.0.1:\(listener.port)")
         return answerClients(listener: listener, limits: limits, answer: answer)
     }
 }
@@ -94,11 +94,11 @@ function answerClients {
         // client's time running out. With `clients` open, new ones wait.
         let accepting: !resting & clients.count < limits.clients
         state watched: Array<Watched>()
-        watched.append(value: Watched(descriptor: { accepting -> listener.descriptor;  -1 }, asked: toRead(), found: 0))
+        watched.append(Watched(descriptor: { accepting -> listener.descriptor;  -1 }, asked: toRead(), found: 0))
         let start: now()
         state wait: { resting -> 100;  -1 }
         for client in clients {
-            watched.append(value: Watched(descriptor: client.descriptor, asked: client.wants(), found: 0))
+            watched.append(Watched(descriptor: client.descriptor, asked: client.wants(), found: 0))
             let left: { client.until > start -> client.until - start;  0 }
             wait < 0 | left < wait -> wait: left
         }
@@ -137,7 +137,7 @@ function answerClients {
                 client.phase = .asking & client.reader.bytes.count > 0 -> client.reply(response: failure(status: 408), withBody: true, limits: limits)
                 client.phase = .asking | time >= client.until -> open: false
             }
-            open -> kept.append(value: client)
+            open -> kept.append(client)
             !open -> closeSocket(descriptor: client.descriptor)
         }
         clients: kept
@@ -145,7 +145,7 @@ function answerClients {
         accepting & watched.read(at: 0).found != 0 -> {
             let descriptor: listener.accept()
             resting: descriptor < 0
-            descriptor >= 0 -> clients.append(value: Client(descriptor: descriptor, reader: Reader(limits: limits), until: time + limits.asking))
+            descriptor >= 0 -> clients.append(Client(descriptor: descriptor, reader: Reader(limits: limits), until: time + limits.asking))
         }
     }
     return 1

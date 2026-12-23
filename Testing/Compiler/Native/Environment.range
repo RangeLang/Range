@@ -135,8 +135,8 @@ construct Stage {
     Viewer().spacing.gap != 12 -> return 4
 
     state all: Array<@environment>()
-    all.append(value: Theme(dark: 5))
-    all.append(value: Spacing(gap: 12))
+    all.append(Theme(dark: 5))
+    all.append(Spacing(gap: 12))
     state total: 0
     for each in all {
         each = Spacing -> total: total + each.gap

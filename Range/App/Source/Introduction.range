@@ -87,8 +87,8 @@ function introductionSky {
     let paper: Shades
     state roles: Array<Ink>()
     state declared: Array<Ink>()
-    for ink in paper.day.roles { roles.append(value: skyInk(ink: ink)) }
-    for ink in paper.day.declared { declared.append(value: skyInk(ink: ink)) }
+    for ink in paper.day.roles { roles.append(skyInk(ink: ink)) }
+    for ink in paper.day.declared { declared.append(skyInk(ink: ink)) }
     return paletteShades(dark: true, accent: AccentPair().value(dark: true), day: paper.day,
         night: SyntaxPalette(ink: Colors.white(), faint: Colors.hex(value: 0x9C9C9C), roles: roles, declared: declared))
 }
@@ -164,7 +164,7 @@ construct Introduction {
                 word = "macro" | word = "metaprogramming." | word = "@codable." | word = "#fields.map" |
                 word = "Let" | word = "State" | word = "#target.name" | word = "66." |
                 word = "first," | word = "second" | word = "third."
-            parts.append(value: words(value: word, style: style, color: { accent -> ink.blue; ink.ink },
+            parts.append(words(value: word, style: style, color: { accent -> ink.blue; ink.ink },
                 size: size, face: .reading))
         }
         return Stack(gap: font.width(letter: 0, size: size), width: .fixed(points: span), parts).layout(by: flow)
@@ -242,7 +242,7 @@ construct Introduction {
             let line: lines.read(at: i)
             let member: i > 0 & i + 1 < lines.count
             state parts: Array<@view>()
-            member -> parts.append(value: Rectangle(width: .fixed(points: ch * size * 1.7),
+            member -> parts.append(Rectangle(width: .fixed(points: ch * size * 1.7),
                 height: .fixed(points: 1.0), color: Colors.clear()))
             i < tokens.count -> {
                 for token in tokens.read(at: i) {
@@ -255,12 +255,12 @@ construct Introduction {
                     let sky: { member -> samples.sky.soft; token.ink(shades: samples.sky.own()).color }
                     for j in 0..<Letters.places(of: value).count {
                         let letter: lettersCut(text: value, from: j, to: j + 1)
-                        parts.append(value: Text(value: letter, size: size, color: tint, onDark: Color?.present(sky),
+                        parts.append(Text(value: letter, size: size, color: tint, onDark: Color?.present(sky),
                             id: faceId(face: face), frameSize: Size(width: advance * size, height: size * 1.15)))
                     }
                 }
             }
-            rows.append(value: Stack(axis: .x, width: .fixed(points: span), height: .fixed(points: size * 1.15), parts))
+            rows.append(Stack(axis: .x, width: .fixed(points: span), height: .fixed(points: size * 1.15), parts))
         }
         return Stack(width: .fixed(points: span), rows)
     }

@@ -28,7 +28,7 @@ function checkAdjacent {
         before.word.leads() | token.word = .in | led = .at | led.holdsValue() & before.word = .name & token.word = .name -> continue
         let first: text.slice(start: before.offset, length: before.length)
         let second: text.slice(start: token.offset, length: token.length)
-        found.append(value: Problem(source: source, line: token.line, column: token.column, length: token.length, category: "names",
+        found.append(Problem(source: source, line: token.line, column: token.column, length: token.length, category: "names",
             message: "this '\(second)' follows '\(first)' with no symbol between them"))
     }
     return found

@@ -96,7 +96,7 @@ extension Graph {
     function literal {
         let thing: Int
         let spelled: spells(of: thing)
-        literals.count < index.spellings.count { literals.append(value: -3) }
+        literals.count < index.spellings.count { literals.append(-3) }
         let known: literals.read(at: spelled)
         known != -3 -> { known < 0 -> return -1;  return reach(thing: known, written: thing) }
         !ruled -> readRules()
@@ -151,7 +151,7 @@ extension Graph {
                     let pattern: pattern(macro_: macro_)
                     pattern >= 0 -> {
                         let said: said(of: pattern)
-                        rules.append(value: LiteralRule(pattern: said, type: line))
+                        rules.append(LiteralRule(pattern: said, type: line))
                     }
                     at: nexts.read(at: at)
                 }
@@ -215,7 +215,7 @@ extension Graph {
         pattern < 0 -> return all
         state at: held(holder: pattern, fact: .with)
         at >= 0 {
-            held(holder: at, fact: .text) < 0 -> all.append(value: at)
+            held(holder: at, fact: .text) < 0 -> all.append(at)
             at: nexts.read(at: at)
         }
         all.count = 1 & roleWithin(declaration: type, name: "insertion") >= 0 -> { isMany(capture: all.read(at: 0)) -> return Array<Int>() }

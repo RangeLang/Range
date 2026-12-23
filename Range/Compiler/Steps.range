@@ -345,31 +345,31 @@ construct Plan {
     // their case: a condition could then never hold.
     function begin {
         !(hasCase(word: .true) & hasCase(word: .false)) -> {
-            print(message: "nothing gives 'true' and 'false' a meaning: the language's sources, Range/Language, are read with a program")
+            print("nothing gives 'true' and 'false' a meaning: the language's sources, Range/Language, are read with a program")
             return false
         }
         grows()
         for whole in graph.wholes { findRoles(of: whole) }
         true_: graph.words.read(at: graph.index.spelling(of: Word.true))
-        constants.append(value: Held.nothing)
-        constants.append(value: truth(of: true))
-        constants.append(value: truth(of: false))
-        constants.append(value: Held.number(0))
-        constants.append(value: Held.number(1))
-        constants.append(value: Held.text(""))
+        constants.append(Held.nothing)
+        constants.append(truth(of: true))
+        constants.append(truth(of: false))
+        constants.append(Held.number(0))
+        constants.append(Held.number(1))
+        constants.append(Held.text(""))
         return true
     }
 
     // Makes room for what is known of each thing.
     function grows {
         for thing in known.count..<graph.things.count {
-            known.append(value: -2)
-            lastKind.append(value: -1)
-            lastWanted.append(value: -1)
-            placed.append(value: -1)
-            placedIn.append(value: -1)
-            shaped.append(value: -1)
-            graph.ledBy(thing: thing, word: .construct) | graph.ledBy(thing: thing, word: .enum) -> types.append(value: thing)
+            known.append(-2)
+            lastKind.append(-1)
+            lastWanted.append(-1)
+            placed.append(-1)
+            placedIn.append(-1)
+            shaped.append(-1)
+            graph.ledBy(thing: thing, word: .construct) | graph.ledBy(thing: thing, word: .enum) -> types.append(thing)
             graph.ledBy(thing: thing, word: .binding) -> { graph.ledBy(thing: graph.holders.read(at: thing), word: .construct) -> bindings: true }
         }
     }
@@ -465,9 +465,9 @@ construct Plan {
         listed -> {
             let row: row(of: place)
             called.count <= row {
-                called.append(value: "")
-                madeAt.append(value: 0)
-                readAt.append(value: 0)
+                called.append("")
+                madeAt.append(0)
+                readAt.append(0)
             }
             called.write(at: row, value: name)
             madeAt.write(at: row, value: 0)
@@ -497,7 +497,7 @@ construct Plan {
 
     function constant {
         let held: Held
-        constants.append(value: held)
+        constants.append(held)
         return -constants.count
     }
 
@@ -519,7 +519,7 @@ construct Plan {
             holds(place: makes, kind: made)
             checks -> check(kind: made, step: one)
         }
-        steps.append(value: one)
+        steps.append(one)
         listed -> say(step: steps.read(at: steps.count - 1))
         return steps.count - 1
     }
@@ -536,14 +536,14 @@ construct Plan {
         let place: Int
         let kind: Int
         let row: row(of: place)
-        kindAt.count <= row { kindAt.append(value: -1) }
+        kindAt.count <= row { kindAt.append(-1) }
         let was: { apart & kind >= 0 -> kindAt.read(at: row);  -1 }
         was >= 0 & was != kind -> {
             // A place for a @fruit that holds an Apple is one for a @fruit.
             isOneOf(kind: kind, face: was) -> return
             isOneOf(kind: was, face: kind) -> { kindAt.write(at: row, value: kind);  return }
             mixed: mixed + 1
-            checks -> print(message: "\(graph.place(of: wanted.read(at: laying).function_)): a place for \(kindNamed(kind: kindAt.read(at: row))) and \(kindNamed(kind: kind))")
+            checks -> print("\(graph.place(of: wanted.read(at: laying).function_)): a place for \(kindNamed(kind: kindAt.read(at: row))) and \(kindNamed(kind: kind))")
         }
         kindAt.write(at: row, value: kind)
     }
@@ -551,7 +551,7 @@ construct Plan {
     function refuse {
         let at: Int
         let what: String
-        refusals.append(value: what)
+        refusals.append(what)
         step(does: Does.refuses, a: refusals.count - 1, thing: at)
         return nothing
     }
@@ -563,7 +563,7 @@ construct Plan {
         let what: String
         let into: Int
         let makes: space(into: into)
-        refusals.append(value: what)
+        refusals.append(what)
         step(does: Does.refuses, a: refusals.count - 1, makes: makes, thing: at, kind: kindAsWritten(thing: at))
         return makes
     }
@@ -589,7 +589,7 @@ construct Plan {
         let all: Array<Int>
         let count: Int
         state some: Array<Int>()
-        for at in 0..<count { some.append(value: all.read(at: at)) }
+        for at in 0..<count { some.append(all.read(at: at)) }
         return some
     }
 
@@ -671,7 +671,7 @@ construct Plan {
         state all: Array<Int>()
         state with: held(holder: application, fact: .with)
         with >= 0 {
-            all.append(value: graph.lineFilled(declaration: macro_, item: with))
+            all.append(graph.lineFilled(declaration: macro_, item: with))
             with: next(of: with)
         }
         return all
@@ -695,7 +695,7 @@ construct Plan {
             one.on = is_ & one.of = of & one.own = own & one.given = given -> return at
             at: one.next
         }
-        wanted.append(value: Wanted(function_: function_, given: given, of: of, on: is_, own: own, in_: { in_ >= 0 -> in_;  function_ }, next: lastWanted.read(at: function_)))
+        wanted.append(Wanted(function_: function_, given: given, of: of, on: is_, own: own, in_: { in_ >= 0 -> in_;  function_ }, next: lastWanted.read(at: function_)))
         lastWanted.write(at: function_, value: wanted.count - 1)
         return wanted.count - 1
     }
@@ -808,10 +808,10 @@ construct Plan {
         // What @main gives is said by what it returns alone.
         let own: { compares -> kindOfTruths();  each | applied | word(of: function_) = .openBrace -> -1;  kindReached(reach: graph.follow(thing: function_)) }
         let said: kindFilled(kind: own, on: standsOn, by: at)
-        checks & said < 0 & gives_ = -2 -> print(message: "\(graph.place(of: function_)): what '\(nameOf(declaration: function_))' gives is not known")
+        checks & said < 0 & gives_ = -2 -> print("\(graph.place(of: function_)): what '\(nameOf(declaration: function_))' gives is not known")
         state held: Array<Int>()
-        apart -> { for row in 0..<fields + most { held.append(value: { row < kindAt.count -> kindAt.read(at: row);  -1 }) } }
-        laid.append(value: Laid(function_: function_, given: given, of: declaration, fields: fields, first: start, places: most,
+        apart -> { for row in 0..<fields + most { held.append({ row < kindAt.count -> kindAt.read(at: row);  -1 }) } }
+        laid.append(Laid(function_: function_, given: given, of: declaration, fields: fields, first: start, places: most,
             writes: changes, gives: { said >= 0 -> said;  gives_ >= 0 -> gives_;  -1 }, kinds: held))
         one.laid: laid.count - 1
         wanted.write(at: at, value: one)

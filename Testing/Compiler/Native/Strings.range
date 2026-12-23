@@ -25,12 +25,12 @@ function kind {
 }
 @main {
     let s: String("hi")
-    print(message: "local: \(s)")
+    print("local: \(s)")
     let empty: String()
     empty.count != 0 | empty != "" -> return 1
     s.count != 2 | s != "hi" | s = "ho" -> return 2
     let g: greet(name: "world")
-    print(message: g)
+    print(g)
     g.count != 12 | g != "hello, world" -> return 3
     vowels(s: g) != 3 -> return 4
     s.byte(at: 0) != 104 -> return 5
@@ -39,7 +39,7 @@ function kind {
     state joined: ""
     round < 3 {
         joined: joined + "ab"
-        words.append(value: joined + "!")
+        words.append(joined + "!")
         round: round + 1
     }
     joined != "ababab" | words.read(at: 1) != "abab!" -> return 6
@@ -52,6 +52,6 @@ function kind {
     kind(s: "yes") != 1 | kind(s: "n" + "o") != 0 | kind(s: "maybe") != -1 -> return 10
     let maybe: String?.present("z")
     maybe != "z" -> return 11
-    print(message: "\(joined) \(words.read(at: 0)) \(n.name)")
+    print("\(joined) \(words.read(at: 0)) \(n.name)")
     return 42
 }

@@ -99,7 +99,7 @@ construct AlongAxis {
         let inside: Frame
         state result: Array<Frame>()
         axis = .z -> {
-            for child in space.children { result.append(value: space.alignedChild(child: child, cell: inside)) }
+            for child in space.children { result.append(space.alignedChild(child: child, cell: inside)) }
             return result
         }
         let row: axis = .x
@@ -129,7 +129,7 @@ construct AlongAxis {
                 row -> Frame(position: Position(x: at, y: inside.position.y + offset), size: Size(width: along, height: across))
                 Frame(position: Position(x: inside.position.x + offset, y: at), size: Size(width: across, height: along))
             }
-            result.append(value: placedFrame)
+            result.append(placedFrame)
             at: at + along + space.gap
         }
         return result
@@ -193,7 +193,7 @@ construct Grid {
         for index in 0..<space.children.count {
             let at: Position(x: Length(index % wide) * (width + space.gap), y: Length(index / wide) * (height + space.gap))
             let cell: Frame(position: inside.position + at, size: Size(width: width, height: height))
-            result.append(value: space.alignedChild(child: space.children.read(at: index), cell: cell))
+            result.append(space.alignedChild(child: space.children.read(at: index), cell: cell))
         }
         return result
     }
@@ -239,8 +239,8 @@ construct Wrap {
                 let cost: costs.read(at: count - index - 1) + opened * opened * (opened + 0.25)
                 gaps = 0 | cost < best -> { best: cost; chosen: index + 1 }
             }
-            costs.append(value: best)
-            ends.append(value: chosen)
+            costs.append(best)
+            ends.append(chosen)
         }
         return ends
     }
@@ -282,7 +282,7 @@ construct Wrap {
             for index in start..<end {
                 let size: space.children.read(at: index).size
                 let top: y + aligned(alignment: space.alignment, length: high, size: size.height)
-                result.append(value: Frame(position: Position(x: x, y: top), size: size))
+                result.append(Frame(position: Position(x: x, y: top), size: size))
                 x: x + size.width + gap
             }
             y: y + high + between
@@ -307,7 +307,7 @@ construct Wrap {
         let inside: Frame
         state result: Array<Frame>()
         for frame in lines(space: space, width: inside.size.width, placing: true) {
-            result.append(value: Frame(position: inside.position + frame.position, size: frame.size))
+            result.append(Frame(position: inside.position + frame.position, size: frame.size))
         }
         return result
     }
