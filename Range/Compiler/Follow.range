@@ -364,12 +364,6 @@ extension Graph {
             readsLiteral(type: reaches.read(at: asked).thing, value: thing) -> return asked
             asked: unwrapped(reach: asked)
         }
-        // The 1 of `[1, small]` is what small is.
-        let around: things.read(at: thing).holder
-        word(of: around) = .openBracket & things.read(at: thing).fact = .with -> {
-            let beside: element(list: around)
-            beside >= 0 -> { readsLiteral(type: reaches.read(at: beside).thing, value: thing) -> return beside }
-        }
         return literal(thing: thing)
     }
 

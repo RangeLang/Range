@@ -112,17 +112,7 @@ construct Metal {
     // The kind of what is written at `of`, in the function being written.
     function kind {
         let of: Int
-        let own: plan.kindAsWritten(thing: of)
-        !plan.isLiteral(of: of) -> return own
-        // The 0.5 of `Float<bits: 32>(0.5)` is one of 32 bits.
-        state whole: of
-        plan.graph.things.read(at: whole).fact = .left | plan.graph.things.read(at: whole).fact = .right { whole: plan.graph.things.read(at: whole).holder }
-        !plan.isLiteral(of: whole) | !plan.converts(value: whole) -> return own
-        let up: plan.graph.things.read(at: whole).holder
-        let made: plan.kindAsWritten(thing: { word(of: up) = .colon -> plan.graph.things.read(at: up).holder;  up })
-        !plan.isSettled(kind: own) | !plan.isSettled(kind: made) -> return own
-        isFloat(kind: own) = isFloat(kind: made) -> return made
-        return own
+        return plan.kindAsWritten(thing: of)
     }
 
     function isFloat { let kind: Int;  let size: plan.kinds.read(at: kind).size;  size < 0 -> return false;  return plan.sizes.read(at: size).float }
@@ -278,7 +268,7 @@ construct Metal {
     function isOptional {
         let of: Int
         word(of: of).isName() | word(of: of) = .dot -> { plan.graph.isThere(path: of) -> return true }
-        let asked: plan.asked(at: of)
+        let asked: plan.graph.asks(at: of)
         asked < 0 -> return false
         plan.depth(reach: asked) = 0 -> return false
         let kind: kind(of: of)

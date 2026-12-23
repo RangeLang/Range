@@ -114,7 +114,7 @@ construct Graph {
     // Whether nothing changes any more: not while a source's names are
     // indexed, nor while macros land. What is asked then is kept by its
     // thing: what a name means, and what is asked for where a value stands;
-    // -2 before it is asked. So is whether a macro of a declaration has code
+    // before it is asked -2, and for the second, which has more to say, -3. So is whether a macro of a declaration has code
     // that did not land.
     state still: false
     state meant: Array<Int>()

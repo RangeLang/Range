@@ -240,8 +240,9 @@ construct Plan {
     // In the order of their steps, where one does.
     state roots: Array<Root>()
 
-    // What stands on the left of the written number that is laid out next, in
-    // `total(of: all) != 42`: the kind of it, or -1.
+    // What stands on the left of the written number that is laid out next: its
+    // kind, or -1. Only that of `size.value` in a macro is asked, of which the
+    // graph says nothing.
     state beside: -1
 
     // The macro whose inputs are laid out next, for the one that is applied.
@@ -628,11 +629,7 @@ construct Plan {
             // `of: Float<bits: 32>` for `let of: @nominal` is that type.
             let type: word(of: held(holder: line, fact: .value)) = .at & typeNamed(type: given) >= 0
             type -> bring(from: constant(held: Held.thing(given)), into: first + place, thing: given)
-            // The 3 of `by: 3` is one as the line says it is.
-            let asked: { type -> -1;  kindAsWritten(thing: line) }
-            beside: { asked >= 0 -> { kinds.read(at: asked).size >= 0 -> asked;  -1 };  -1 }
             !type -> value(of: given, into: first + place)
-            beside: -1
         }
         let makes: take(count: 1)
         step(does: Does.makes, a: first, b: lines_.count, makes: makes, thing: applying)

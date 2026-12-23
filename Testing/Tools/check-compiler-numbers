@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+"""Checks the rule for what a written number is, as Range/Compiler/
+Wanted.range says it at its top, by programs that print one sum each.
+
+    check-compiler-numbers [compiler] [--sums count] [--list same|alone|refused]
+
+The sums are those named here, and `count` made at random of written numbers
+and of values of one type. Each runs from the graph, --now, and is compiled.
+What C compiles must do the same from the graph. What C refuses, for its rule
+differs, is refused by Range too, or gives what the sum comes to. The check
+fails when Range refuses a sum that C compiles, gives another value, or runs
+fewer than those it did.
+"""
+import collections
+import ctypes
+import math
+import os
+import random
+import re
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+os.chdir(root)
+words = sys.argv[1:]
+count = 120
+if "--sums" in words:
+    at = words.index("--sums")
+    count = int(words[at + 1])
+    del words[at:at + 2]
+kind_ = ""
+if "--list" in words:
+    at = words.index("--list")
+    kind_ = words[at + 1]
+    del words[at:at + 2]
+work = tempfile.TemporaryDirectory(prefix="range-compiler-numbers.")
+sources = ["Range/Language/" + folder for folder in ("Functions", "Grammar", "Macros", "Types")] + ["Range/Core", "Range/Gpu"]
+library = ctypes.CDLL("/usr/lib/libproc.dylib")
+
+# What the sums are made of, and what Range is told of it. `f` is a Float of 32
+# bits, `w` of 64, `i` an Int of 32 bits, `n` of 64, `b` a Byte, `l` a Length.
+SAID = """function same<T> { let _ of: T;  return of }
+@main {
+    let f: same(Float<bits: 32>(0.25))
+    let w: same(Float(0.25))
+    let i: same(Int<bits: 32>(2))
+    let n: same(2)
+    let b: same(Byte(7))
+    let l: same(Length(0.5))
+    let x: %s
+    print(message: "\\(%s)")
+    return 0
+}
+"""
+VALUES = {"f": 0.25, "w": 0.25, "i": 2, "n": 2, "b": 7, "l": 0.5}
+
+# What each is, and how what it gives is printed.
+MADE = {"Length(%s)": "Float<bits: 64>(x)", "Float<bits: 32>(%s)": "x", "Float(%s)": "x", "Int<bits: 32>(%s)": "x", "Int(%s)": "x"}
+SUMS = """1.0 - f; 2.0 * 3.0 - f; f - 1.0; 1.0 - w; 2.0 * 3.0 - w; 1.0 - f * 2.0; 1.0 - 2.0 * f; 1.0 - (0.5 - f)
+(1.0 - 0.1) * (f + 0.3); 1.0 - l; 2.0 * 0.1 - l; 0.1 + 0.2; 2 * w; 2 * 3 * f; 1 + n; 2 * 3 + n; 1 + i; 2 * 3 + i; 100 * 3 - 200
+-1.0 - f; -(1.0 - f); 1.0 - { f < 1.0 -> 0.5;  f }; { f < 1.0 -> 0.5;  f } - 1.0; 7; 0.1; -2.5"""
+ALONE = """{ f < 1.0 -> 1.0;  f }; { f < 1.0 -> f;  1.0 }; { f > 1.0 -> 1.0;  f < 0.1 -> 2.0;  f }
+{ f < 1.0 -> 2.0 * 3.0;  f }; { f < 1.0 -> -1.0;  f }; { f > 9.0 -> 1.0;  2.0 }; { f < 1.0 -> { f < 0.1 -> 2.0;  1.0 };  f }
+same({ f < 1.0 -> 1.0;  f }); { f < 1.0 -> 1.0;  f } * 2.0; 2.0 * { f < 1.0 -> 1.0;  f }; { b > 3 -> 9;  b }; { f < 1.0 -> 1;  f }
+[1.0, f].read(at: 0); [f, 1.0].read(at: 1); [2.0 * 3.0, f].read(at: 0); 2 * 3 + 1; 2.0 * 0.25
+1.0 < f; 2.0 * 3.0 < f; f < 2.0 * 3.0; 2 * 3 < b; b < 2 * 3; f = 0.5 - 0.25; 2 * 3 != n; Byte(100 * 3 - 200); Byte(200); same(2) * 3"""
+# How many of those run, and how many of these C compiles too.
+RUN, SAME = 110, 79
+
+
+class Usage(ctypes.Structure):
+    _fields_ = [("uuid", ctypes.c_uint8 * 16)] + [(name, ctypes.c_uint64) for name in (
+        "user", "system", "package", "interrupt", "pageins", "wired", "resident", "footprint", "start", "exit")]
+
+
+def run(given, seconds=20, megabytes=1500):
+    """The status and what is written, or 'time' or 'memory' for a run past its limit."""
+    with tempfile.TemporaryFile() as written:
+        process = subprocess.Popen(given, stdin=subprocess.DEVNULL, stdout=written, stderr=written, start_new_session=True)
+        began, stopped, usage = time.time(), "", Usage()
+        while process.poll() is None:
+            library.proc_pid_rusage(process.pid, 0, ctypes.byref(usage))
+            if usage.footprint > megabytes << 20:
+                stopped = "memory"
+            elif time.time() - began > seconds:
+                stopped = "time"
+            if stopped:
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                process.wait()
+                break
+            time.sleep(0.005)
+        written.seek(0)
+        return stopped or process.returncode, written.read(1 << 16).decode(errors="replace")
+
+
+def listed(text):
+    return [one.strip() for line in text.split("\n") for one in re.split(r";(?! )|; (?! )", line) if one.strip()]
+
+
+def worth(sum_):
+    """What the sum comes to, by Python: a block is its first branch that holds."""
+    one = re.sub(r"\b(?:same|Length|Float(?:<bits: 32>)?|Int(?:<bits: 32>)?|Byte)\(", "(", sum_)
+    one = re.sub(r"\]\.read\(at: (\d)\)", r"][\1]", one)
+    while "{" in one:
+        inner = re.search(r"\{([^{}]*)\}", one)
+        said = ""
+        for branch in inner[1].split(";"):
+            test, arrow, value = branch.rpartition("->")
+            said += "(%s) if (%s) else " % (value, test) if arrow else "(%s)" % value
+        one = one[:inner.start()] + "(" + said + ")" + one[inner.end():]
+    return eval(re.sub(r"(?<![<>!=])=(?!=)", "==", one), {"__builtins__": {}}, dict(VALUES))
+
+
+def chance(seed):
+    """One sum of written numbers and values of one type."""
+    pick = random.Random(seed)
+    name = pick.choice("fwin")
+    real = name in "fw"
+
+    def part(depth):
+        if depth == 0 or pick.random() < .2:
+            if pick.random() < .6:
+                return str(pick.randint(1, 9)) + (".%d" % pick.randint(0, 9) if real else "")
+            return pick.choice([name, name, "same(%s)" % name])
+        return "(%s %s %s)" % (part(depth - 1), pick.choice("+-*+-*/" if real else "+-*"), part(depth - 1))
+
+    one, other = part(3), part(2)
+    return pick.choice([
+        one, "same(%s)" % one, "{ %s > 1%s -> %s;  %s }" % (name, ".0" if real else "", one, other),
+        "%s %s %s" % (one, pick.choice(["<", "=", ">=", "!="]), other), "Float<bits: 32>(%s)" % one, "Float(%s)" % one])
+
+
+def alike(printed, sum_):
+    try:
+        value = worth(sum_)
+    except ZeroDivisionError:
+        return True
+    if isinstance(value, bool):
+        return printed == str(value).lower()
+    try:
+        # A Float of 32 bits holds seven digits.
+        return math.isclose(float(printed), value, rel_tol=1e-4, abs_tol=1e-4)
+    except ValueError:
+        return False
+
+
+def ask(given):
+    at, (sum_, shown) = given
+    name = "%s/%d" % (work.name, at)
+    with open(name + ".range", "w") as program:
+        program.write(SAID % (sum_, shown))
+    now, said = run([compiler, "--now"] + sources + [name + ".range"])
+    made, why = run([compiler, "--quiet", "-o", name] + sources + [name + ".range"])
+    if "time" in (now, made) or "memory" in (now, made) or now < 0 or now == 134 and name + ".range:" not in said:
+        return "wrong", "%s: --now ended with %s, compiling with %s: %s" % (sum_, now, made, said[-300:])
+    if made == 0:
+        status, printed = run([name])
+        os.remove(name)
+        if (status, printed) == (now, said):
+            return "same", ""
+        return "wrong", "%s: compiled it gives %s, %s, and --now %s, %s" % (sum_, status, printed.strip(), now, said.strip())
+    if now != 0:
+        return "refused", ""
+    if alike(said.strip(), sum_):
+        return "alone", ""
+    return "wrong", "%s: C refuses it, and --now gives %s" % (sum_, said.strip())
+
+
+compiler = os.path.abspath(words[0]) if words else work.name + "/range"
+if not words:
+    subprocess.run(["Range/Compiler/Tools/build-range", compiler], check=True)
+sums = [(made % one, shown) for made, shown in MADE.items() for one in listed(SUMS)] + [(one, "x") for one in listed(ALONE)]
+named = len(sums)
+sums += [(chance(seed), "x") for seed in range(count)]
+with ThreadPoolExecutor(min(8, os.cpu_count() or 1)) as pool:
+    answers = list(pool.map(ask, enumerate(sums)))
+wrong = [why for kind, why in answers if kind == "wrong"]
+ran = sum(kind in ("same", "alone") for kind, _ in answers[:named])
+if ran < RUN:
+    wrong.append("%d of the sums named here run; it was %d" % (ran, RUN))
+same = sum(kind == "same" for kind, _ in answers[:named])
+if same < SAME:
+    wrong.append("%d of the sums named here do the same compiled; it was %d" % (same, SAME))
+for (sum_, _), (kind, _) in zip(sums, answers):
+    if kind == kind_:
+        print(sum_)
+for said in wrong:
+    print("compiler numbers: " + said, file=sys.stderr)
+counts = collections.Counter(kind for kind, _ in answers)
+print("compiler numbers: %d sums: %d the same compiled and from the graph, %d that only C refuses, %d both do"
+      % (len(sums), counts["same"], counts["alone"], counts["refused"]))
+sys.exit(1 if wrong else 0)

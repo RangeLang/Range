@@ -982,7 +982,7 @@ asked.range:16:54 green means asked.range:1:19
 asked.range:16:63 red means asked.range:1:26
 asked.range:17:26 red waits
 asked.range:18:24 x means asked.range:2:19
-asked.range:18:34 red waits
+asked.range:18:34 red means asked.range:1:26
 asked.range:18:46 shade means asked.range:2:32
 asked.range:19:17 red waits
 asked.range:19:23 green waits

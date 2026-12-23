@@ -1,113 +1,13 @@
-// What is asked for where a value stands, and what is found there: the 5 of
-// `let x: Int? 5` is an Int, and is put in an optional.
+// How many optionals what is asked for (Wanted.range) and what is there are in:
+// the 5 of `let x: Int? 5` is an Int, and is put in one.
 
 extension Plan {
-    // What the value at `at` is asked to be, as a place in graph.reaches: -1
-    // where the program does not say, and -2 where nothing is asked, as in
-    // `let x: 5`. Beside others, `[1, n]`, `{ a -> 1;  n }` or `2 * 3 + n`, it
-    // is what they are.
-    function asked {
-        let at: Int
-        let up: graph.things.read(at: at)
-        let word: word(of: up.holder)
-        // `[1, 2].count`, `for n in [1, 2]` and "\(5)".
-        up.fact = .part | up.fact = .of | up.fact = .sequence -> return -2
-        up.fact = .value & word.holdsValue() -> return -2
-        up.fact = .left | up.fact = .right -> {
-            let other: held(holder: up.holder, fact: { up.fact = .left -> Fact.right;  Fact.left })
-            other < 0 -> return asked(at: up.holder)
-            isLiteral(of: other) -> {
-                // The n of `n / 2` is an Int where the whole is asked for as an Int?.
-                word = .plus | word = .minus | word = .times | word = .over | word = .percent -> {
-                    let whole: asked(at: up.holder)
-                    whole < 0 -> return whole
-                    return innermost(reach: whole)
-                }
-                return -2
-            }
-        }
-        converts(value: at) -> {
-            // `Float<bits: 32>(0.1 + 0.2)` adds two of 32 bits, and
-            // `Byte(100 * 3 - 200)` is worked out as an Int.
-            let made: { isLiteral(of: at) & !graph.isNumber(value: at) -> graph.madeOf(value: at);  -1 }
-            made >= 0 -> { sizeOf(reach: made) >= 0 -> { sizes.read(at: sizeOf(reach: made)).float & graph.reads(type: graph.reaches.read(at: made).thing, value: at) -> return made } }
-            return -2
-        }
-        up.fact = .line & isLiteral(of: at) & graph.isStep(thing: at) -> return -2
-        // A line of `n > 0 -> { bag.fill() }` is run, whatever it gives.
-        up.fact = .line & word = .openBrace & held(holder: up.holder, fact: .takes) < 0 -> { graph.isStep(thing: at) -> return -1 }
-        let wanted: graph.wanted(at: at)
-        wanted >= 0 -> return wanted
-        // Those of `(1 + 2) < some(n: 3)` are what they are alone.
-        up.fact = .left & isLiteral(of: at) -> return graph.plain(value: at)
-        up.fact = .with & isList(thing: up.holder) -> return askedBeside(at: at, block: up.holder)
-        // `skipped -> rest.append(value: x)` is run, whatever it gives.
-        up.fact = .outcome & graph.isRun(value: at) & graph.isStep(thing: up.holder) -> return -1
-        // What @main gives is the program's status, an Int: `return 7`, or the
-        // 7 of `n > 0 -> 7`.
-        let gives: { up.fact = .outcome -> graph.isStep(thing: up.holder);  up.fact = .value & word = .return }
-        gives -> { isMain(line: up.holder) -> return -2 }
-        up.fact = .outcome -> return asked(at: up.holder)
-        up.fact = .line & word = .openBrace & held(holder: up.holder, fact: .takes) < 0 -> {
-            let whole: asked(at: up.holder)
-            whole = -2 -> return graph.follow(thing: up.holder)
-            return whole
-        }
-        return -1
-    }
-
-    // Whether a line is one of @main's own, in no function or closure.
-    function isMain {
-        let line: Int
-        state around: graph.things.read(at: line).holder
-        around >= 0 {
-            word(of: around) = .function | isClosure(thing: around) -> return false
-            word(of: around) = .openBrace & applies(declaration: around, name: "main") -> return true
-            around: graph.things.read(at: around).holder
-        }
-        return false
-    }
-
-    // What the others of a list are, where nothing asks for a kind of list.
-    function askedBeside {
-        let at: Int
-        let block: Int
-        let whole: asked(at: block)
-        whole >= 0 -> {
-            // The -3 of `[p1, [-3]]` is what p1 holds.
-            let list: innermost(reach: whole)
-            let thing: graph.reaches.read(at: list).thing
-            let name: held(holder: thing, fact: .takes)
-            thing = graph.listed() & name >= 0 -> return graph.filled(name: name, by: list)
-        }
-        whole != -2 -> return -1
-        state other: graph.things.read(at: block).first
-        state only: true
-        other >= 0 {
-            !isLiteral(of: other) & word(of: other) != .string & other != at -> {
-                only: false
-                let one: graph.follow(thing: other)
-                one >= 0 -> return one
-            }
-            other: next(of: other)
-        }
-        only -> return -2
-        return -1
-    }
-
     // How many optionals a reach is, one in the other, and what is in them.
     function depth {
         let reach: Int
         let inner: graph.unwrapped(reach: reach)
         inner < 0 -> { graph.reaches.read(at: reach).thing = optional -> return 1;  return 0 }
         return depth(reach: inner) + 1
-    }
-
-    function innermost {
-        let reach: Int
-        let inner: graph.unwrapped(reach: reach)
-        inner < 0 -> return reach
-        return innermost(reach: inner)
     }
 
     // How many optionals are asked for, by one who gives a value of the kind

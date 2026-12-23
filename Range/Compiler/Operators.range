@@ -243,7 +243,7 @@ extension Plan {
     // Whether the case `form` names is one of what an optional holds.
     function isHeldCase {
         let form: Int
-        let reach: asked(at: form)
+        let reach: graph.asks(at: form)
         reach < 0 -> return false
         let written: { word(of: form) = .openParen -> held(holder: form, fact: .of);  form }
         let enum_: graph.enumOf(reach: reach, case_: spells(of: held(holder: written, fact: .name)))

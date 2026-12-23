@@ -13,7 +13,7 @@ extension Graph {
         state nothing: -1
         state waits: false
         for value in values {
-            isGiven(value: value) | casesName(value: value) >= 0 -> continue
+            isLight(value: value) | casesName(value: value) >= 0 -> continue
             let before: waiting
             waiting: false
             let one: follow(thing: value)
@@ -31,7 +31,7 @@ extension Graph {
         waits & !late & found < 0 -> { waiting: true;  return -1 }
         let typed: found >= 0 & !late
         for value in values {
-            typed | !isGiven(value: value) -> continue
+            typed | !isLight(value: value) -> continue
             let one: plain(value: value)
             found < 0 -> found: one
             !same(a: found, b: one) -> return unsaid()
@@ -52,6 +52,9 @@ extension Graph {
         }
         return found
     }
+
+    // Whether what stands beside `value` says what it is: 5, `2 * 3`, [5].
+    function isLight { let value: Int;  return isGiven(value: value) | isWritten(value: value) }
 
     // The name of the case `.red` or `.on(3)` gives, -1 for any other value.
     function casesName {

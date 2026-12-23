@@ -107,20 +107,16 @@ extension Plan {
         let of: Int
         let held: Held
         let into: Int
-        let reach: asked(at: of)
+        let reach: graph.asks(at: of)
         let text: held = .text(_)
         let from: constant(held: held)
-        let near: { !text & beside >= 0 -> kinds.read(at: beside).size;  -1 }
         // The 1 of `size.value < 1` in a macro is one as it is written.
         let written: isOfWritten(kind: beside)
         beside: -1
         written & reach = -1 -> return bring(from: from, into: into, thing: of)
-        near >= 0 & !isAskedWidth(reach: reach) -> {
-            sizes.read(at: near).float | held = .number(_) -> return fitted(from: from, held: held, size: near, into: into, at: of)
-        }
         reach = -1 & !text -> return refuse(at: of, what: "a number whose width is not known here")
         reach < 0 -> return bring(from: from, into: into, thing: of)
-        let base: innermost(reach: reach)
+        let base: graph.innermost(reach: reach)
         let said: kindHere(reach: reach)
         let is_: kindInnermost(of: said)
         let thing: { is_ >= 0 -> kinds.read(at: is_).of;  graph.reaches.read(at: base).thing }
@@ -168,20 +164,6 @@ extension Plan {
 
     // ---- one made from another
 
-    // Whether `value` is what a number is made of: the 2 of `Float(2)`.
-    function converts {
-        let value: Int
-        let up: graph.things.read(at: value)
-        let item: { up.fact = .value & word(of: up.holder) = .colon -> up.holder;  value }
-        let with: graph.things.read(at: item)
-        with.fact != .with | held(holder: with.holder, fact: .of) < 0 -> return false
-        let filled: kindNamedBy(thing: held(holder: with.holder, fact: .of))
-        filled >= 0 -> return kinds.read(at: filled).size >= 0
-        let run: graph.called(call: with.holder)
-        !graph.ledBy(thing: run, word: .construct) -> return false
-        return sizeOf(declaration: run, type: -1) != -1
-    }
-
     // A place that holds a value of the `T` between the < > of what is laid
     // out, or -1.
     function sampleOf {
@@ -197,22 +179,13 @@ extension Plan {
         return -1
     }
 
-    // Whether what is asked for says how wide a number is.
-    function isAskedWidth {
-        let reach: Int
-        reach < 0 -> return reach = -2
-        let is_: kindInnermost(of: kindHere(reach: reach))
-        is_ >= 0 -> return !graph.isParameter(thing: kinds.read(at: is_).of)
-        return sizeOf(reach: innermost(reach: reach)) != -2 & !graph.isParameter(thing: graph.reaches.read(at: innermost(reach: reach)).thing)
-    }
-
     // Holds what is at `from`, the value written at `of`, in as many
     // optionals as are asked for there and it has not.
     function promoted {
         let of: Int
         let from: Int
         let into: Int
-        let reach: asked(at: of)
+        let reach: graph.asks(at: of)
         reach < 0 -> return from
         let literal: isLiteral(of: of) | word(of: of) = .string
         let is_: kindOf(place: from)
@@ -242,6 +215,9 @@ extension Plan {
         size < 0 -> return refuse(at: at, what: "making \(nameOf(declaration: declaration)), whose width is not written here")
         let float: sizes.read(at: size).float
         let with: held(holder: call, fact: .with)
+        // The 0.1 of `Float<bits: 32>(0.1)` is asked to be one.
+        let given: { with >= 0 & word(of: with) = .colon -> held(holder: with, fact: .value);  with }
+        graph.asks(at: given) >= 0 -> return value(of: given, into: into)
         let makes: space(into: into)
         with < 0 -> {
             let line: lineOf(declaration: declaration, spelled: graph.index.spelling(text: "value"))
@@ -250,7 +226,6 @@ extension Plan {
             step(does: Does.fits, a: value(of: written), b: size, makes: makes, thing: at)
             return makes
         }
-        let given: { word(of: with) = .colon -> held(holder: with, fact: .value);  with }
         let from: value(of: given)
         let bare: { word(of: given) = .minus & held(holder: given, fact: .left) < 0 -> held(holder: given, fact: .right);  given }
         let same: word(of: bare) = { float -> Word.float;  Word.integer } | word(of: given) = .string

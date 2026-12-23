@@ -24,7 +24,7 @@ extension Plan {
         let of: Int
         let into: -1
         of < 0 -> return refuse(at: of, what: "a value that is not written")
-        let reach: asked(at: of)
+        let reach: graph.asks(at: of)
         reach >= 0 -> {
             depth(reach: reach) > 0 | depthAsked(reach: reach, given: 0) > 0 -> {
                 let from: promoted(of: of, from: plain(of: of), into: into)
@@ -359,10 +359,10 @@ extension Plan {
         let into: Int
         state declaration: graph.listed()
         declaration < 0 -> return refuse(at: of, what: "a list, which no construct is written as")
-        let reach: asked(at: of)
+        let reach: graph.asks(at: of)
         reach >= 0 -> {
             // Finding the innermost may add it to the reaches, so that comes first.
-            let inner: innermost(reach: reach)
+            let inner: graph.innermost(reach: reach)
             let said: kindHere(reach: reach)
             let is_: kindInnermost(of: said)
             let one: { is_ >= 0 -> kinds.read(at: is_).of;  graph.reaches.read(at: inner).thing }

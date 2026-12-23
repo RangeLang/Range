@@ -496,7 +496,7 @@ extension Plan {
     function kindWanted {
         let at: Int
         let of: Int
-        state is_: kindHere(reach: asked(at: at))
+        state is_: kindHere(reach: graph.asks(at: at))
         is_ >= 0 {
             let it: kinds.read(at: is_)
             it.of = of -> return is_

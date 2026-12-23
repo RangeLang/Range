@@ -1,6 +1,20 @@
 // What is asked for where a value stands: an Int? for the 5 of `return 5` in a
 // function that gives one, a Byte for that of `Pixel(red: 5)`. What a written
 // number, a case, `.red`, or a list is, goes by it.
+//
+// A written number is
+//
+//     what stands beside it        the 1.0 of `1.0 - level`, `level < 1.0`,
+//                                  `[1.0, level]` and
+//                                  `{ level > 1.0 -> 1.0;  level }`
+//     or what is asked of it       `return 1.0`, `Pixel(red: 5)`,
+//                                  `gap: 8.0`, `Float<bits: 32>(0.1)`
+//     or what it is alone          an Int or a Float: `let x: 5`
+//
+// where the type can be written so, and otherwise what it is alone. Written
+// numbers together are one: the 2.0, the 3.0 and the 1.0 of
+// `2.0 * 3.0 - 1.0 - level` are what level is. Nothing else says what one is:
+// the steps, the kinds and what is wrong all ask `asks`.
 
 extension Graph {
     // What is asked of `item`, one of the values a call is given: the line
@@ -42,100 +56,161 @@ extension Graph {
 
     // What is asked for where `at` stands, a value: an Int? for the 5 of
     // `return 5` in a function that gives one, a Byte for that of
-    // `Pixel(red: 5)`, and what the other side is for a compared one. -1
-    // where nothing is, as in `let x: 5`, or where the program does not say.
-    function wanted {
+    // `Pixel(red: 5)`, and what the other side is for a compared one. -2
+    // where nothing is, as in `let x: 5`, and -1 where the program does not
+    // say.
+    function asks {
         let at: Int
         at < 0 -> return -1
-        !still -> return wish(at: at)
-        wished.count < things.count { wished.append(value: -2) }
+        !still -> return asksThere(at: at)
+        wished.count < things.count { wished.append(value: -3) }
         let known: wished.read(at: at)
-        known != -2 -> return known
+        known != -3 -> return known
         let before: leaned
         leaned: notLeaned
-        state found: wish(at: at)
+        state found: asksThere(at: at)
         leaned = notLeaned -> wished.write(at: at, value: found)
         before < leaned -> leaned: before
         return found
     }
 
-    function wish {
+    // The same, and -1 where nothing is asked either.
+    function wanted {
+        let at: Int
+        let found: asks(at: at)
+        found < 0 -> return -1
+        return found
+    }
+
+    function asksThere {
         let at: Int
         let up: things.read(at: at)
         let holder: up.holder
         holder < 0 -> return -1
         let word: word(of: holder)
-        up.fact = .left -> {
-            let right: held(holder: holder, fact: .right)
-            let written: isWritten(value: right)
-            // The 15 of `15 + 32768` is what the sum is asked to be, and so
-            // is the `2 * n` of `2 * n + 1`.
-            word.binds() >= 4 & (written | isWritten(value: at) & !isLiteral(value: at)) -> return wantedOf(sum: holder, part: at)
-            isWritten(value: at) & (written | !isLiteral(value: at)) -> return -1
-            return follow(thing: right)
+        up.fact = .left | up.fact = .right -> return asksOperand(at: at, operator: holder)
+        // `[1, 2].count`, `for n in [1, 2]` and "\(5)".
+        up.fact = .part | up.fact = .of | up.fact = .sequence -> return -2
+        up.fact = .with -> {
+            word = .openBracket | word = .openBrace & held(holder: holder, fact: .of) < 0 -> return asksItem(at: at, list: holder)
+            isMadeOf(item: at) -> return asksNumber(at: at, call: holder)
+            return slot(item: at)
         }
-        up.fact = .right -> {
-            let left: held(holder: holder, fact: .left)
-            // `-5` is what 5 is.
-            left < 0 -> return wanted(at: holder)
-            // The `n * 2` of `1 + n * 2` too, but not that of
-            // `Length(1.0 + n * 2.0)`, a Length made of what n is: there the
-            // 1.0 is what n is.
-            let lone: { word(of: left) = .integer | word(of: left) = .float -> madeOf(value: holder) >= 0;  false }
-            word.binds() >= 4 & isWritten(value: left) & !isWritten(value: at) & !lone -> return wantedOf(sum: holder, part: left)
-            return beside(operator: holder, left: left)
-        }
-        up.fact = .with & (word = .openBracket | word = .openBrace & held(holder: holder, fact: .of) < 0) -> return wantedOf(list: holder, item: at)
-        up.fact = .with -> return slot(item: at)
-        up.fact = .value & word = .return -> return wantedOf(return_: holder)
-        up.fact = .value & word = .colon -> {
+        up.fact = .value -> {
+            word.holdsValue() -> return -2
+            word = .return -> return wantedOf(return_: holder)
+            word != .colon -> return -1
             let pair: things.read(at: holder)
+            pair.fact = .with & isMadeOf(item: holder) -> return asksNumber(at: at, call: pair.holder)
             pair.fact = .with -> return slot(item: holder)
             pair.fact = .fills -> return follow(thing: labelled(thing: held(holder: holder, fact: .place)))
             return follow(thing: held(holder: holder, fact: .place))
         }
         up.fact = .outcome -> {
+            // `n > 0 -> rest.append(value: n)` is run, whatever it gives.
             let runs: isRun(value: at) & (things.read(at: holder).next >= 0 | held(holder: holder, fact: .condition) >= 0)
             runs & isStep(thing: holder) -> return -1
-            return wanted(at: holder)
+            return asks(at: holder)
         }
         up.fact != .line -> return -1
-        let branch: word(of: at) = .arrow
-        word = .function -> { branch -> return follow(thing: holder);  return -1 }
-        word != .openBrace -> return -1
-        let around: things.read(at: holder)
-        around.trailing & held(holder: holder, fact: .takes) < 0 -> return wantedOf(list: holder, item: at)
-        !branch & up.next >= 0 -> return -1
-        held(holder: holder, fact: .takes) >= 0 -> return wantedOf(return_: at)
-        around.fact = .block -> { branch -> return wantedOf(return_: holder);  return -1 }
-        return wanted(at: holder)
+        return asksLine(at: at, block: holder)
     }
 
-    // What `sum` is asked to be, `part` on its left too: the Float of
-    // `Float(2.5 * 3.0 + n)`, and -1 where `part` cannot be that, as the
-    // `2 + 1` of `Float((2 + 1) * n)` cannot, or `sum` is an Int that a
-    // number of another width is made of.
-    function wantedOf {
-        let sum: Int
-        let part: Int
-        let made: madeOf(value: sum)
-        state whole: -1
-        made < 0 -> whole: wanted(at: sum)
-        made >= 0 -> { applies(declaration: reaches.read(at: made).thing, name: "float") -> whole: made }
-        whole < 0 | !isWritten(value: part) -> return whole
-        reads(type: reaches.read(at: whole).thing, value: part) -> return whole
+    // One side of an operator is what the other is. Two that are written
+    // are together what is asked of the whole.
+    function asksOperand {
+        let at: Int
+        let operator: Int
+        let left: held(holder: operator, fact: .left)
+        // `-5` is what 5 is.
+        left < 0 -> return asks(at: operator)
+        let other: { left = at -> held(holder: operator, fact: .right);  left }
+        !isWritten(value: other) -> {
+            left = at -> return follow(thing: other)
+            return beside(operator: operator, left: left)
+        }
+        // `n * 2` in `Length(n * 2)` is made a Length: nothing is asked of n.
+        word(of: operator).binds() < 4 | !isWritten(value: at) & isMadeOf(item: operator) -> return -2
+        let whole: asks(at: operator)
+        whole < 0 -> return whole
+        // The n of `n / 2` is an Int where an Int? is asked for.
+        return innermost(reach: whole)
+    }
+
+    // An item of a list is what the list asked for there holds, or else what
+    // the others are.
+    function asksItem {
+        let at: Int
+        let list: Int
+        let said: wantedOf(list: list, item: at)
+        said >= 0 | word(of: list) != .openBracket -> return said
+        state other: held(holder: list, fact: .with)
+        other >= 0 & (other = at | isWritten(value: other)) { other: things.read(at: other).next }
+        other >= 0 -> return element(list: list)
+        asks(at: list) = -2 -> return -2
         return -1
     }
 
-    // The number that is made of `value`: the Byte of `Byte(n + 1)`, or -1.
-    function madeOf {
-        let value: Int
-        let up: things.read(at: value)
-        up.fact != .with | word(of: up.holder) != .openParen -> return -1
+    // What a number is made of: the `0.1 + 0.2` of `Float<bits: 32>(0.1 + 0.2)`
+    // is that Float, the 3 of `Byte(3)` a Byte, and nothing is asked of the 2
+    // of `Float(2)`.
+    function asksNumber {
+        let at: Int
+        let call: Int
+        !isWritten(value: at) -> return -2
+        // `Byte(100 * 3 - 200)` is worked out as an Int, and that made a Byte.
+        !isNumber(value: at) & !applies(declaration: called(call: call), name: "float") -> return -2
+        let made: follow(thing: call)
+        made < 0 -> return -1
+        reads(type: reaches.read(at: made).thing, value: at) -> return made
+        return -2
+    }
+
+    // Whether a number is made of `item`: the n of `Byte(n)` and `T(n)`.
+    function isMadeOf {
+        let item: Int
+        let up: things.read(at: item)
+        up.fact != .with | word(of: up.holder) != .openParen -> return false
         let made: called(call: up.holder)
-        !ledBy(thing: made, word: .construct) -> return -1
-        applies(declaration: made, name: "integer") | applies(declaration: made, name: "float") -> return follow(thing: up.holder)
-        return -1
+        made < 0 -> return false
+        isParameter(thing: made) -> return true
+        !ledBy(thing: made, word: .construct) -> return false
+        return applies(declaration: made, name: "integer") | applies(declaration: made, name: "float")
+    }
+
+    // What a line of `block` is asked to be: a step gives what the function
+    // does, a branch of a value what the value is asked to be, or else what
+    // the other branches are.
+    function asksLine {
+        let at: Int
+        let block: Int
+        let branch: word(of: at) = .arrow
+        // `2 * 3` on a line of its own.
+        isWritten(value: at) & isStep(thing: at) -> return -2
+        word(of: block) = .function -> { branch -> return follow(thing: block);  return -1 }
+        word(of: block) != .openBrace -> return -1
+        let takes: held(holder: block, fact: .takes) >= 0
+        things.read(at: block).trailing & !takes -> return wantedOf(list: block, item: at)
+        !branch & things.read(at: at).next >= 0 -> return -1
+        takes -> return wantedOf(return_: at)
+        isStep(thing: at) -> {
+            branch -> return wantedOf(return_: at)
+            // The last line of `n > 0 -> { bag.fill() }` is run, and that of a
+            // block a closure ends with is given.
+            things.read(at: block).fact = .line -> return asks(at: block)
+            return -1
+        }
+        let whole: asks(at: block)
+        whole = -2 & !isWritten(value: block) -> return follow(thing: block)
+        return whole
+    }
+
+    // What `reach` is without the optionals around it.
+    function innermost {
+        let reach: Int
+        let inner: unwrapped(reach: reach)
+        inner < 0 -> return reach
+        return innermost(reach: inner)
     }
 
     // What an operator asks of its right side: what its function takes, the
@@ -208,6 +283,8 @@ extension Graph {
         state around: things.read(at: return_).holder
         around >= 0 {
             word(of: around) = .function -> return follow(thing: around)
+            // What @main gives is the program's status, an Int as it is written.
+            word(of: around) = .openBrace & applies(declaration: around, name: "main") -> return -2
             word(of: around) = .openBrace & held(holder: around, fact: .takes) >= 0 -> {
                 let type: wanted(at: around)
                 type < 0 -> return -1
