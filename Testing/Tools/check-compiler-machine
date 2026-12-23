@@ -70,6 +70,23 @@ status=0
 "$work_root/small" || status=$?
 [[ "$status" == 42 ]] || fail "what it writes gives $status"
 
+# With no @main an object is a library, whose functions C calls by their names,
+# but not one of two that have the same; and a program is nothing to run.
+cat > "$work_root/library.range" <<'PROGRAM'
+function double { let n: Int;  return n * 2 }
+function half { let n: Int;  return n / 2 }
+function half { let x: Float;  return x / 2.0 }
+PROGRAM
+printf '%s\n' 'long twice(long n) __asm__("_double");' 'int main(void) { return (int)twice(21); }' > "$work_root/caller.c"
+asked 0 "" --by-range --quiet --object -o "$work_root/library.o" "${core[@]}" "$work_root/library.range"
+[[ "$(nm "$work_root/library.o" | awk '$3 == "_double" || $3 == "_half" { print $3 }')" == _double ]] || fail "a library gives C: $(nm "$work_root/library.o")"
+clang "$work_root/library.o" "$work_root/caller.c" -o "$work_root/caller"
+status=0
+"$work_root/caller" || status=$?
+[[ "$status" == 42 ]] || fail "a library that C calls gives $status"
+asked 66 "no block applies @main, so no program was written" --by-range -o "$work_root/none" "${core[@]}" "$work_root/library.range"
+[[ ! -e "$work_root/none" ]] || fail "a program without @main was written"
+
 # The GPU reads an Ink, which is its fields and nothing else; a Spot that
 # holds one keeps what is derived of it.
 cat > "$work_root/ink.range" <<'PROGRAM'

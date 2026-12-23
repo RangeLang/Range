@@ -310,13 +310,13 @@ construct Settler {
     function typesOf {
         let face: Int
         faces.count > 0 -> { for at in 0..<faces.count { faces.read(at: at) = face -> return facesOf.read(at: at) } }
-        let name: plan.nameOf(declaration: face)
+        let giving: plan.graph.gives.read(at: face)
         state all: Array<Int>()
         for type in 0..<plan.graph.things.count {
             !plan.graph.ledBy(thing: type, word: .construct) & !plan.graph.ledBy(thing: type, word: .enum) -> continue
             // `@scene construct #name` in a macro is what others are made of.
             plan.graph.quoted(thing: type) & !plan.graph.isGivenBy(thing: type) -> continue
-            plan.applies(declaration: type, name: name) & plan.held(holder: type, fact: .takes) < 0 -> all.append(type)
+            plan.graph.applies(declaration: type, giving: giving) & plan.held(holder: type, fact: .takes) < 0 -> all.append(type)
         }
         faces.append(face)
         facesOf.append(all)

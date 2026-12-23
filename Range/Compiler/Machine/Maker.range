@@ -466,13 +466,16 @@ construct Maker {
         let live: ""
         !settler.plan.begin() -> return 65
         let main: settler.plan.main_()
-        main < 0 -> { reportError(message: "no block applies @main");  return 64 }
+        // Without one an object is a library, whose `main` C has, and a
+        // program is nothing to run: 66, and no file.
+        let runs: main >= 0
+        !runs & !object -> { reportError(message: "no block applies @main, so no program was written");  return 66 }
         settler.checks -> settler.plan.checks: true
-        let laid: settler.plan.lay(function_: main, given: Array<Int>(), declaration: -1)
+        let laid: { runs -> settler.plan.lay(function_: main, given: Array<Int>(), declaration: -1);  -1 }
         let replaces: { live = "" -> -1;  replaced(name: live) }
         settler.failed -> return 70
         replaces >= 0 -> settler.replaces(laid: replaces)
-        settler.settle(laid: laid)
+        runs -> settler.settle(laid: laid)
         // What a running program keeps is freed by the one after it: what its
         // blocks are of has the same place in the table of both.
         let tick: { replaces >= 0 -> settler.settle(laid: replaces);  -1 }
@@ -485,7 +488,7 @@ construct Maker {
         // Those whose steps stand in place of every call of them are not made.
         state begins: Array<Int>()
         for one in settler.all { begins.append(-1) }
-        state wanted: [0]
+        state wanted: { runs -> [0];  Array<Int>() }
         for one in entered { wanted.append(one) }
         tick >= 0 -> wanted.append(tick)
         state next: 0
@@ -495,7 +498,7 @@ construct Maker {
             begins.read(at: which) >= 0 -> continue
             begins.write(at: which, value: code.words.count)
             // For whoever samples the program: each function by its name.
-            object & which != 0 -> {
+            object & (which != 0 | !runs) -> {
                 exports.append("\(nameOf(which: which)).\(which)")
                 offsets.append(4 * code.words.count)
             }
@@ -506,7 +509,7 @@ construct Maker {
             for at in from..<calls_.count { wanted.append(calls_.read(at: at).to) }
             for at in coded..<codes.count { wanted.append(codes.read(at: at).to) }
         }
-        object -> { exports.append("_main");  offsets.append(0) }
+        object & runs -> { exports.append("_main");  offsets.append(0) }
         for one in entered {
             exports.append("_" + nameOf(which: one))
             offsets.append(4 * code.words.count)
