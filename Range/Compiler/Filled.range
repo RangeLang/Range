@@ -424,12 +424,11 @@ extension Graph {
         state name: held(holder: thing, fact: .takes)
         name >= 0 & things.read(at: name).fact = .takes {
             let type: isParameter(thing: name)
-            let written: reaches.read(at: reach).written
-            let given: { !type & written >= 0 -> argument(name: name, of: written);  -1 }
+            let given: { type -> -1;  valueFilled(name: name, by: reach) }
             let without: headValue(name: name)
             state value: ""
             type -> value: described(reach: filled(name: name, by: reach), exact: exact, within: within + 1)
-            !type -> value: literal(at: { given >= 0 -> given;  without })
+            !type & given != -2 -> value: literal(at: { given >= 0 -> given;  without })
             value = "" -> return ""
             type | within > 0 | value != literal(at: without) -> own: true
             so: so + { so = "" -> "<";  ", " } + index.spellings.read(at: gives.read(at: name)) + ": " + value
@@ -438,6 +437,29 @@ extension Graph {
         let head: called(declaration: thing, exact: exact)
         !own -> return head
         return head + so + ">"
+    }
+
+    // What fills `bits` where `by` was reached, the 8 of an Int<bits: 8> that
+    // a call takes; -1 where nothing does, -2 where it is the name of
+    // another that nothing fills, and -3 for the `Int` that Int's own lines
+    // write, which is whatever they are asked of.
+    function valueFilled {
+        let name: Int
+        let by: Int
+        by < 0 -> return -1
+        let it: reaches.read(at: by)
+        it.inner < 0 -> {
+            it.written < 0 -> return -3
+            return argument(name: name, of: it.written)
+        }
+        let own: valueFilled(name: name, by: it.inner)
+        own = -3 & it.outer >= 0 -> { reaches.read(at: it.outer).thing = it.thing -> return valueFilled(name: name, by: it.outer) }
+        let meant: { own >= 0 -> { word(of: own).isName() -> named(thing: own);  -1 };  -1 }
+        meant < 0 -> return own
+        things.read(at: meant).fact != .takes -> return own
+        let from: valueFilled(name: meant, by: it.outer)
+        from < 0 -> return -2
+        return from
     }
 
     // What is written at `at` where it is one word: a number, a string, a

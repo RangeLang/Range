@@ -34,6 +34,13 @@ construct Rule {
     state read: false
 }
 
+// The 300 of `function big<T: @integer> { …;  return 300 }`: a T, whatever
+// that is where big is called.
+construct OpenLiteral {
+    let at: Int
+    let name: Int
+}
+
 construct Laws {
     binding runner: Runner
     let applied: Array<Applied>
@@ -44,6 +51,7 @@ construct Laws {
     // was wrong with it.
     state fitting: Array<Int>()
     state problems: Array<Problem>()
+    state open: Array<OpenLiteral>()
 
     function ask {
         for spelling in runner.plan.graph.index.spellings { fitting.append(value: -1) }
@@ -52,6 +60,39 @@ construct Laws {
             word = .integer | word = .float | word = .string | word = .minus -> literal(at: thing)
             word.isName() & runner.plan.held(holder: thing, fact: .fills) >= 0 -> type(at: thing)
         }
+        open.count > 0 -> openOnes()
+    }
+
+    // Asks each open literal of all that the program fills its T with.
+    function openOnes {
+        for call in 0..<runner.plan.graph.things.count {
+            let word: runner.plan.word(of: call)
+            word != .openParen & word != .openBrace | runner.plan.graph.quoted(thing: call) -> continue
+            let does: runner.plan.graph.called(call: call)
+            runner.plan.graph.ledBy(thing: does, word: .function) -> { let from: runner.plan.graph.asking(function_: does, call: call) }
+            does >= 0 & !runner.plan.graph.ledBy(thing: does, word: .function) -> { let made: runner.plan.graph.follow(thing: call) }
+        }
+        state next: 0
+        next < open.count {
+            let one: open.read(at: next)
+            next: next + 1
+            let holder: runner.plan.graph.things.read(at: one.name).holder
+            for reach in 0..<runner.plan.graph.reaches.count {
+                runner.plan.graph.reaches.read(at: reach).thing != holder -> continue
+                let type: runner.plan.graph.filled(name: one.name, by: reach)
+                type < 0 -> continue
+                let of: runner.plan.graph.reaches.read(at: type).thing
+                runner.plan.graph.isParameter(thing: of) -> keepOpen(at: one.at, name: of)
+                runner.plan.graph.ledBy(thing: of, word: .construct) -> says(literal: one.at, reach: type)
+            }
+        }
+    }
+
+    function keepOpen {
+        let at: Int
+        let name: Int
+        for one in open { one.at = at & one.name = name -> return }
+        open.append(value: OpenLiteral(at: at, name: name))
     }
 
     function type {
@@ -110,15 +151,26 @@ construct Laws {
         let reach: made(at: at)
         reach < 0 -> return
         let one: runner.plan.graph.reaches.read(at: reach)
+        runner.plan.graph.isParameter(thing: one.thing) -> { keepOpen(at: at, name: one.thing);  return }
         !runner.plan.graph.ledBy(thing: one.thing, word: .construct) -> return
-        let spelled: runner.plan.spells(of: number)
+        says(literal: at, reach: reach)
+    }
+
+    // Says what the macros of the type at `reach` say of the literal at
+    // `literal`.
+    function says {
+        let literal: Int
+        let reach: Int
+        let signed: runner.plan.word(of: literal) = .minus
+        let one: runner.plan.graph.reaches.read(at: reach)
+        let spelled: runner.plan.spells(of: { signed -> runner.plan.held(holder: literal, fact: .right);  literal })
         let plain: !signed & one.written < 0 & one.inner < 0
         plain & fitting.read(at: spelled) = one.thing -> return
         let which: ruledBy(reach: reach)
         which < 0 -> return
-        for said in ruled.read(at: which).always { say(at: at, what: said) }
-        let all: saidOf(literal: at, word: { signed -> -1 - spelled;  spelled }, which: which, reach: reach)
-        for said in all { say(at: at, what: said) }
+        for said in ruled.read(at: which).always { say(at: literal, what: said) }
+        let all: saidOf(literal: literal, word: { signed -> -1 - spelled;  spelled }, which: which, reach: reach)
+        for said in all { say(at: literal, what: said) }
         plain & all.count = 0 & ruled.read(at: which).always.count = 0 -> fitting.write(at: spelled, value: one.thing)
     }
 
@@ -216,6 +268,8 @@ construct Laws {
     function say {
         let at: Int
         let what: String
-        problems.append(value: runner.plan.graph.problem(at: runner.plan.graph.things.read(at: at).from, category: "law", message: what))
+        let one: runner.plan.graph.problem(at: runner.plan.graph.things.read(at: at).from, category: "law", message: what)
+        problems.contains { other in other.source = one.source & other.line = one.line & other.column = one.column & other.message = what } -> return
+        problems.append(value: one)
     }
 }

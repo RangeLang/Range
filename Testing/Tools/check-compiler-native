@@ -1970,6 +1970,12 @@ reject twice-emitted "@equatable is already applied to 'Array' at" \
 extension Array {}
 @main { return 0 }'
 grep -Fq "a macro applies once per declaration; @collection emits it again" "$work_root/log" || fail "twice-emitted named no emitter"
+# What a macro gives another type to apply is applied there.
+run given-applies 7 "" "$(case_file given-applies 'macro greets: Construct { #graph { function hi { return 7 } } }
+macro giving: Construct { #graph { @greets extension Other {} } }
+construct Other { let n: Int }
+@giving construct Tom { let a: 1 }
+@main { let a: Other(n: 1);  return a.hi() }')"
 # What #graph holds lands in the declaration the macro is applied to: values,
 # functions and nested types alike, with bare names resolving there. Each
 # target has its own; `extension Other { … }` in #graph still gives elsewhere.
@@ -2375,6 +2381,8 @@ reject constraint-literal-shared "constraint-literal-shared.range:1:76 and Int<b
 reject constraint-literal-law "constraint-literal-law.range:1:83: error[law]: Int<bits: 8, signed: true> does not satisfy @integer" \
     'function big<T: @integer> { let t: T;  let keep: Bool;  keep -> return t;  return 300 }
 @main { let x: big(t: Int<bits: 8>(1), keep: false); return 0 }'
+reject constraint-literal-member "constraint-literal-member.range:1:84: error[law]: Byte<bits: 8, signed: false> does not satisfy @integer"     'construct Box<T: @integer> { let item: T;  function other { item = 1 -> return item;  return 302 } }
+@main { let b: Box<Byte>(item: Byte(2));  let d: b.other();  return 0 }'
 # A builtin is its name and what it takes (builtins.c).
 reject builtin-slots "no C primitive is implemented for builtin function 'print'" \
     '@builtin function print { return Int }

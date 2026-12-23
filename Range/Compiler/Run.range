@@ -1600,7 +1600,7 @@ construct Runner {
         }
         let type: plan.graph.reaches.read(at: rule.type)
         let ofType: plan.graph.things.read(at: of).fact = .takes & plan.graph.things.read(at: of).holder = type.thing
-        let given: { ofType & type.written >= 0 -> plan.graph.argument(name: of, of: type.written);  -1 }
+        let given: { ofType -> plan.graph.valueFilled(name: of, by: rule.type);  -1 }
         // Without a literal, a body that reads what a line holds is one that
         // may say more of a literal.
         !ofType & rule.line < 0 -> rule.read: true

@@ -287,39 +287,60 @@ construct Lander {
     // `@equatable extension Point { … }` applies it to Point.
     function join {
         for at in 0..<graph.extensions.count {
-            let extension_: graph.extensions.read(at: at)
-            let spelled: graph.spells(of: graph.held(holder: extension_, fact: .of))
-            // `extension { … }`, half written.
-            spelled < 0 -> continue
-            let type: graph.tops.read(at: spelled)
-            !graph.ledBy(thing: type, word: .construct) & !graph.ledBy(thing: type, word: .enum) -> continue
-            for one in heldBy(thing: extension_) {
-                graph.things.read(at: one).fact != .applies -> continue
-                let from: graph.things.count
-                let first: lowest(of: one)
-                copy(first: first, past: highest(of: one) + 1)
-                graph.landings.append(value: Landed(first: from, past: graph.things.count, application: -1, block: -1))
-                join(application: from + one - first, declaration: type)
-            }
+            let from: graph.things.count
+            join(extension_: graph.extensions.read(at: at), by: -1)
+            graph.things.count > from -> graph.landings.append(value: Landed(first: from, past: graph.things.count, application: -1, block: -1))
         }
     }
 
-    // One that is applied already is not applied again.
+    // What `extension_` applies, written or given by the macro applied at
+    // `by`, its type applies.
+    function join {
+        let extension_: Int
+        let by: Int
+        let spelled: graph.spells(of: graph.held(holder: extension_, fact: .of))
+        // `extension { … }`, half written.
+        spelled < 0 -> return
+        let type: graph.tops.read(at: spelled)
+        !graph.ledBy(thing: type, word: .construct) & !graph.ledBy(thing: type, word: .enum) -> return
+        for one in heldBy(thing: extension_) {
+            graph.things.read(at: one).fact != .applies -> continue
+            let from: graph.things.count
+            let first: lowest(of: one)
+            copy(first: first, past: highest(of: one) + 1)
+            join(application: from + one - first, declaration: type, by: by)
+        }
+    }
+
+    // One that is applied already is refused, at the macro that gives it, the
+    // one applied at `by`, or else where it stands.
     function join {
         let application: Int
         let declaration: Int
-        !isApplied(declaration: declaration, name: graph.spells(of: graph.applied(at: application))) -> append(holder: declaration, thing: application)
+        let by: Int
+        let name: graph.applied(at: application)
+        let first: applying(declaration: declaration, name: graph.spells(of: name))
+        first < 0 -> { append(holder: declaration, thing: application);  return }
+        graph.text(of: name) = "builtin" | graph.text(of: name) = "extern" -> return
+        let again: { by >= 0 -> "; @\(graph.text(of: graph.applied(at: by))) emits it again";  "" }
+        let one: graph.problem(at: graph.sign(application: { by >= 0 -> by;  application }), application: application, category: { by >= 0 -> "macro-validation";  "resolution" },
+            message: "@\(graph.text(of: name)) is already applied to '\(graph.nameOf(thing: declaration))' at "
+                + "\(graph.place(at: graph.sign(application: first))); a macro applies once per declaration\(again)")
+        // What is filled more than once is written in one place.
+        refused.contains { other in other.line = one.line & other.source = one.source & other.message = one.message } -> return
+        refused.append(value: one)
     }
 
-    function isApplied {
+    // Where the macro called `name` is applied to `declaration`, or -1.
+    function applying {
         let declaration: Int
         let name: Int
         state at: graph.things.read(at: declaration).first
         at >= 0 {
-            graph.things.read(at: at).fact = .applies -> { graph.spells(of: graph.applied(at: at)) = name -> return true }
+            graph.things.read(at: at).fact = .applies -> { graph.spells(of: graph.applied(at: at)) = name -> return at }
             at: graph.things.read(at: at).next
         }
-        return false
+        return -1
     }
 
     // ---- filled declarations
@@ -352,7 +373,7 @@ construct Lander {
         at >= 0 {
             graph.things.read(at: at).fact = .applies -> {
                 let macro_: graph.macroAt(applied: at)
-                macro_ >= 0 -> { isApplied(declaration: macro_, name: graph.index.spelling(text: "specializes")) -> return true }
+                macro_ >= 0 -> { applying(declaration: macro_, name: graph.index.spelling(text: "specializes")) >= 0 -> return true }
             }
             at: graph.things.read(at: at).next
         }
@@ -931,11 +952,12 @@ construct Lander {
                     enum_ -> refuseStored(line: inner, application: application)
                     graph.things.read(at: inner).fact = .line -> append(holder: target, thing: inner)
                 }
-                for inner in all { graph.things.read(at: inner).fact = .applies -> join(application: inner, declaration: target) }
+                for inner in all { graph.things.read(at: inner).fact = .applies -> join(application: inner, declaration: target, by: application) }
             }
             word = .extension & !(own & type) -> {
                 append(holder: whole, thing: line)
                 graph.extend(line: line)
+                join(extension_: line, by: application)
             }
             word != .extension & type & word != .openBrace -> append(holder: target, thing: line)
             word != .extension & !(type & word != .openBrace) -> {

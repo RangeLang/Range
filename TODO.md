@@ -332,10 +332,7 @@ of date; which is George's to say.
   always those of the language (`@gpu`, `@environment`) and what checks a
   written number. Next: Range says those errors, then macros.c, shapes.c, the
   macro half of evaluator.c, `--test-old-macros` and `check-compiler-macros`
-  go. A macro another macro
-  applies again is refused by a compile only, and so is a number that does not
-  fit the T a generic function is called with, `big<T: @integer>` that returns
-  300 (Laws.range).
+  go.
 - `Errors.range` says what is wrong with a program, asked of the graph before
   it runs (`--now`, `--means`), in C's words. Of the programs a compile
   refuses, `check-compiler-errors` counts how many Range does; next are
