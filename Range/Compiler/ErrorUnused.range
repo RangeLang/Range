@@ -74,8 +74,8 @@ extension Errors {
     // ---- a loop that never ends
 
     // A loop runs again while its condition holds, so its block changes what
-    // that reads, or leaves. A call may change anything, and what a derived
-    // value or a binding leads to is not said by its name.
+    // that reads, or leaves. What it changes, itself or by what it calls, is
+    // asked of Uses.range; what it writes through a binding may be anything.
     function endless {
         let loop: Int
         let condition: held(holder: loop, fact: .condition)
@@ -83,21 +83,99 @@ extension Errors {
         isGiven(block: loop) -> return
         state coverage: Coverage(graph: $graph, backs: $backs, nevers: nevers)
         coverage.breaksOut(of: loop) | coverage.returnsIn(of: loop) -> return
-        state reads: Array<Int>()
-        !fixedBut(in_: condition, names: $reads) -> return
+        state names: 0
+        !fixedBut(in_: condition, names: $names) -> return
+        let type: graph.typeAround(thing: loop)
+        let reads: touches(in_: condition, type: type)
+        state seen: Array<Callee>()
         state line: held(holder: loop, fact: .line)
         line >= 0 {
-            mayWrite(any: reads, in_: line) -> return
+            // `true { serve() }` is meant to go on.
+            names = 0 & calls(in_: line) | mayEnd(in_: line, type: type, seen: $seen) -> return
+            for one in touches(in_: line, type: type) {
+                one.maybe | one.beyond | one.lent -> return
+                one.writes -> { for read in reads { isOf(place: read, other: one) -> return } }
+            }
             line: next(of: line)
         }
         warn(at: condition, category: "loop", message: "this loop never ends: its block changes nothing its condition reads, and nothing in it leaves; related: '->' runs its action once, when the condition holds")
     }
 
+    // What working out `in_` reads and writes.
+    function touches {
+        let in_: Int
+        let type: Int
+        state all: Array<Touch>()
+        graph.useFrames: graph.useFrames + 1
+        graph.useFrame: graph.useFrames
+        graph.touch(in_: in_, type: type, into: $all)
+        return all
+    }
+
+    // Whether one of two places is in the other, or both are one.
+    function isOf {
+        let place: Touch
+        let other: Touch
+        place.root != other.root -> return false
+        for at in 0..<place.path.count { at < other.path.count & { at < other.path.count -> place.path.read(at: at) != other.path.read(at: at);  false } -> return false }
+        return true
+    }
+
+    function calls {
+        let in_: Int
+        (word(of: in_) = .openParen | word(of: in_) = .openBrace) & held(holder: in_, fact: .of) >= 0 -> return true
+        state at: graph.firsts.read(at: in_)
+        at >= 0 {
+            calls(in_: at) -> return true
+            at: next(of: at)
+        }
+        return false
+    }
+
+    // Whether what `in_` calls may end the program: a function that never
+    // comes back, one of another language, or one the program does not say.
+    function mayEnd {
+        let in_: Int
+        let type: Int
+        binding seen: Array<Callee>
+        let word: word(of: in_)
+        word = .function | word = .construct | word = .enum -> return false
+        word = .at | word = .hash -> return true
+        (word = .openParen | word = .openBrace) & held(holder: in_, fact: .of) >= 0 -> {
+            let run: graph.called(call: in_)
+            run < 0 -> return true
+            let makes: isType(thing: run) | word(of: run) = .case
+            let all: { makes -> Array<Callee>();  graph.callees(call: in_, type: type) }
+            !makes & all.count = 0 -> return true
+            for callee in all {
+                graph.applies(declaration: callee.function_, name: "extern") -> return true
+                isProvided(function_: callee.function_) -> {
+                    let gives: graph.follow(thing: in_)
+                    gives >= 0 -> { graph.isNothing(reach: gives) -> return true }
+                    continue
+                }
+                seen.contains { one in one.function_ = callee.function_ & one.type = callee.type } -> continue
+                seen.append(callee)
+                state line: held(holder: callee.function_, fact: .line)
+                line >= 0 {
+                    mayEnd(in_: line, type: callee.type, seen: $seen) -> return true
+                    line: next(of: line)
+                }
+            }
+        }
+        state at: graph.firsts.read(at: in_)
+        at >= 0 {
+            mayEnd(in_: at, type: type, seen: $seen) -> return true
+            at: next(of: at)
+        }
+        return false
+    }
+
     // Whether `in_` gives the same until one of the lines it names is
-    // changed, and those lines.
+    // changed, and how many it names.
     function fixedBut {
         let in_: Int
-        binding names: Array<Int>
+        binding names: Int
         let word: word(of: in_)
         word = .openParen | word = .openBrace | word = .at | word = .hash | word = .dollar -> return false
         word.isName() & fact(of: in_) != .label -> {
@@ -105,7 +183,7 @@ extension Errors {
             line < 0 -> return false
             // `Row { 3 }` in a list makes a Row.
             word(of: line) = .derived | word(of: line) = .binding | word(of: line) = .function | isType(thing: line) -> return false
-            names.append(line)
+            word(of: line).holdsValue() -> names: names + 1
         }
         state at: graph.firsts.read(at: in_)
         at >= 0 {
@@ -113,25 +191,6 @@ extension Errors {
             at: next(of: at)
         }
         return true
-    }
-
-    function mayWrite {
-        let any: Array<Int>
-        let in_: Int
-        let word: word(of: in_)
-        (word = .openParen | word = .openBrace) & held(holder: in_, fact: .of) >= 0 | word = .at | word = .hash | word = .dollar -> return true
-        isAssignment(thing: in_) -> {
-            let line: named(thing: rootOf(place: held(holder: in_, fact: .place)))
-            line < 0 -> return true
-            word(of: line) = .binding -> return true
-            any.contains { one in one = line } -> return true
-        }
-        state at: graph.firsts.read(at: in_)
-        at >= 0 {
-            mayWrite(any: any, in_: at) -> return true
-            at: next(of: at)
-        }
-        return false
     }
 
     // `total: n` where it runs, and not a label or a member.
