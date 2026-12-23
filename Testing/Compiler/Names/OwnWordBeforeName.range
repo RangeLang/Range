@@ -1,0 +1,5 @@
+// exits 42
+import Panels
+@literal(pattern: "on|off") macro switch: Enum {}
+@switch enum Switch { case off;  case on }
+@main { let is: on;  is = off -> return 1;  return 42 }

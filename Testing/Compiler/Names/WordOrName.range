@@ -1,0 +1,3 @@
+// says 'on' is in Panels and in Charts, and both are imported here
+import Charts, Panels
+@main { let is: on;  return 1 }

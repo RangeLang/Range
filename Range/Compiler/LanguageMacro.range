@@ -11,11 +11,11 @@ enum LanguageMacro {
     case test: "test", expect: "expect"
     case gpu: "gpu", vertex: "vertex", fragment: "fragment", vertexIndex: "vertexIndex", instanceIndex: "instanceIndex"
     case buffer: "buffer", position: "position", flat: "flat", metal: "metal"
-    // Written in Range. What applies one is what a number, a text or a project
-    // is to the compiler.
-    case integer: "integer", float: "float", character: "character", string: "string", project: "project"
+    // Written in Range. What applies one is what a number, a condition, a text
+    // or a project is to the compiler.
+    case boolean: "boolean", integer: "integer", float: "float", character: "character", string: "string", project: "project"
 
     function isWritten {
-        return LanguageMacro = .integer | LanguageMacro = .float | LanguageMacro = .character | LanguageMacro = .string | LanguageMacro = .project
+        return LanguageMacro = .boolean | LanguageMacro = .integer | LanguageMacro = .float | LanguageMacro = .character | LanguageMacro = .string | LanguageMacro = .project
     }
 }

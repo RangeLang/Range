@@ -47,7 +47,7 @@ extension Errors {
         let type: held(holder: line, fact: .value)
         let takes: { word(of: type) = .arrow -> held(holder: type, fact: .takes);  -1 }
         let one: { takes >= 0 -> next(of: takes) < 0 | fact(of: next(of: takes)) != .takes;  false }
-        let truth: graph.words.read(at: graph.index.spelling(text: Word.true.value()))
+        let truth: graph.truth(of: true)
         let gives: { word(of: type) = .arrow -> graph.follow(thing: held(holder: type, fact: .gives));  -1 }
         truth < 0 | one & gives < 0 -> return
         let tells: { gives >= 0 -> graph.reaches.read(at: gives).thing = holder(of: truth);  false }

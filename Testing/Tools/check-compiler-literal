@@ -21,17 +21,11 @@ cp -R Range/Language/{Functions,Grammar,Macros,Types} "$language/"
 cp "$fixtures/PowerLanguage.range" "$language/Macros/Power.range"
 Range/Compiler/Tools/build-range "$work_root/power" --language "$language"
 power_core=("$language/Functions" "$language/Grammar" "$language/Macros" "$language/Types")
-# Waiting (TODO.md): a program has no word literals yet but true and false, and
-# says so.
-status=0; power=pass
+status=0
 "$work_root/power" -o "$work_root/power-program" "${power_core[@]}" "$fixtures/Power.range" \
-    > "$work_root/out" 2> "$work_root/error" || status=$?
-if [[ "$status" == 70 ]] && grep -Fq "not compiled yet: 'on', whose meaning is not found" "$work_root/error"; then power=waiting
-else
-    [[ "$status" == 0 ]] || fail "a second word literal did not compile: $(cat "$work_root/error")"
-    "$work_root/power-program" || status=$?
-    [[ "$status" == 42 ]] || fail "a second word literal exited $status"
-fi
+    > "$work_root/out" 2> "$work_root/error" || fail "a second word literal did not compile: $(cat "$work_root/error")"
+"$work_root/power-program" || status=$?
+[[ "$status" == 42 ]] || fail "a second word literal exited $status"
 printf 'function f { return idle }\n@main { return 0 }\n' > "$work_root/idle.range"
 status=0
 "$work_root/power" -o "$work_root/idle" "${power_core[@]}" "$work_root/idle.range" > "$work_root/out" 2> "$work_root/error" || status=$?
@@ -89,4 +83,4 @@ reject_list 'expected a quoted comma between captures'
 printf '%s\n' '@literal { "["; x; ","; y; "]" } construct Pair { let x: Int; let y: Int }' \
     'function read { let p: Pair; return p.x }' '@main { return read(p: [1]) }' > "$lists"
 reject_list 'a Pair literal takes 2 values; found 1'
-echo "compiler literal: patterns=pass rejections=$rejections word-enums=pass lists=pass second-word-literal=$power"
+echo "compiler literal: patterns=pass rejections=$rejections word-enums=pass lists=pass second-word-literal=pass"

@@ -71,7 +71,7 @@ construct Coverage {
             let condition: held(holder: thing, fact: .condition)
             condition < 0 -> return going(block: thing, breaking: breaking, deep: deep)
             // A loop that always runs ends only where it leaves.
-            word(of: condition) = .true & !breaksOut(of: thing) -> return Going.leaves
+            graph.isTruth(thing: condition, of: true) & !breaksOut(of: thing) -> return Going.leaves
             return Going.on
         }
         word = .arrow -> {
@@ -242,7 +242,7 @@ construct Coverage {
     function isForm {
         let value: Int
         let word: word(of: value)
-        word.isName() -> return graph.words.read(at: graph.spells(of: value)) >= 0
+        word.isName() -> return graph.isWord(thing: value)
         word = .dot -> {
             let of: held(holder: value, fact: .of)
             return of < 0 | graph.isType(value: of)

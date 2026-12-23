@@ -279,6 +279,7 @@ construct Plan {
     state absent: -1
     state present: -1
     state true_: -1
+    state false_: -1
     // Whether a construct holds a binding.
     state bindings: false
     // In the order of their steps, where one does.
@@ -354,16 +355,16 @@ construct Plan {
     // What metalSource() gives (Metal.range).
     let metal: ""
 
-    // Gives false, and says why, when no source gives `true` and `false`
-    // their case: a condition could then never hold.
+    // Gives false, and says why, when no source says what a condition is.
     function begin {
-        !(hasCase(word: .true) & hasCase(word: .false)) -> {
-            print("nothing gives 'true' and 'false' a meaning: the language's sources, Range/Language, are read with a program")
+        true_: graph.truth(of: true)
+        false_: graph.truth(of: false)
+        true_ < 0 | false_ < 0 -> {
+            print("no one enum applies @boolean, which says what a condition is: the language's sources, Range/Language, are read with a program")
             return false
         }
         grows()
         for whole in graph.wholes { findRoles(of: whole) }
-        true_: graph.words.read(at: graph.index.spelling(of: Word.true))
         constants.append(Held.nothing)
         constants.append(truth(of: true))
         constants.append(truth(of: false))
@@ -429,8 +430,6 @@ construct Plan {
             line: next(of: line)
         }
     }
-
-    function hasCase { let word: Word;  return graph.words.read(at: graph.index.spelling(of: word)) >= 0 }
 
     // The places of nothing, true, false, 0, 1 and "".
     derived nothing: -1
@@ -627,11 +626,10 @@ construct Plan {
         return Does.refuses
     }
 
-    // The case `true` or `false` means: Bool's.
+    // The case that stands for yes or for no: Bool's.
     function truth {
         let of: Bool
-        let case_: graph.words.read(at: graph.index.spelling(of: { of -> Word.true;  Word.false }))
-        return Held.choice(case_: case_, payload: Array<Held>())
+        return Held.choice(case_: { of -> true_;  false_ }, payload: Array<Held>())
     }
 
     function onBits {

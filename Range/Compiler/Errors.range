@@ -465,9 +465,10 @@ construct Errors {
         word = .extension -> {
             let of: held(holder: thing, fact: .of)
             // `extension true`: a word names no type.
-            of >= 0 & (word(of: of) = .true | word(of: of) = .false) -> say(at: of, category: "resolution", message: "extension of undeclared '\(text(of: of))'")
+            graph.isWord(thing: of) -> say(at: of, category: "resolution", message: "extension of undeclared '\(text(of: of))'")
         }
         typed(thing: thing)
+        graph.gives.read(at: thing) >= 0 & word != .case -> takesWord(thing: thing)
         // A word of the language can be a name: `.break`.
         word.isName() -> {
             read(name: thing)
@@ -475,7 +476,7 @@ construct Errors {
         }
         word = .dot -> dotted(dot: thing)
         // `(Int) -> true` names a value where a type is asked for.
-        word = .true | word = .false -> {
+        graph.isWord(thing: thing) -> {
             (fact(of: thing) = .gives | fact(of: thing) = .takes) & word(of: holder(of: thing)) = .arrow -> undeclared(name: thing, called: "'\(text(of: thing))'")
         }
         word = .dollar -> dollarAlone(dollar: thing)
@@ -875,7 +876,7 @@ construct Errors {
         // The type `true` is a case of has them, and joins the tests of a
         // condition with them.
         word(of: name) = .and | word(of: name) = .or -> {
-            let truth: graph.words.read(at: graph.index.spelling(text: Word.true.value()))
+            let truth: graph.truth(of: true)
             truth >= 0 & holder(of: truth) != owner -> say(at: name, message: "'\(written)' is reserved for Bool logic; \(name(of: owner)) cannot declare it")
         }
     }
@@ -1139,7 +1140,7 @@ construct Errors {
     function valueText {
         let at: Int
         let word: word(of: at)
-        word = .integer | word = .true | word = .false -> return text(of: at)
+        word = .integer | graph.isWord(thing: at) -> return text(of: at)
         word = .minus & held(holder: at, fact: .left) < 0 -> {
             let of: valueText(at: held(holder: at, fact: .right))
             of = "" -> return ""

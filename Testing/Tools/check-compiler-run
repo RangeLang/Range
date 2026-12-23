@@ -216,13 +216,13 @@ stops 134 '9: no 3' '@main { diagnostic("no \(3)");  return 2 }'
 stops 134 '43: no element at 3: count is 3' '@main { state t: [1, 2, 3];  return t.read(at: 3) }'
 stops 70 "56: not run yet: reading a slot that nothing filled" '@main { state t: [1, 2, 3];  t.count: 4;  return t.read(at: 3) }'
 stops 65 "16: a number is written with at most 63 bits: 9223372036854775807 is the largest" '@main { return 9223372036854775808 }'
-# Without the language's sources nothing says what `true` is: said once, and
+# Without the language's sources nothing says what a condition is: said once, and
 # nothing runs.
 printf '@main { print("ran");  for n in 0..<3 { };  return 0 }\n' > "$work_root/alone.range"
 for option in --now --record --steps; do
     status=0
     ran="$(within "$compiler" "$option" "$work_root/alone.range" 2>&1)" || status=$?
-    [[ "$status" = 65 && "$ran" = "nothing gives 'true' and 'false' a meaning: the language's sources, Range/Language, are read with a program" ]] \
+    [[ "$status" = 65 && "$ran" = "no one enum applies @boolean, which says what a condition is: the language's sources, Range/Language, are read with a program" ]] \
         || fail "$option without the language gave $status: $ran"
 done
 # What flows from place to place in the steps is what the graph says stands

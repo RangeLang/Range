@@ -124,6 +124,11 @@ extension Graph {
     function literal {
         let thing: Int
         let spelled: spells(of: thing)
+        isWord(thing: thing) -> {
+            let case_: plainCase(word: thing)
+            case_ < 0 -> return -1
+            return reach(thing: holders.read(at: case_), written: -1)
+        }
         literals.count < index.spellings.count { literals.append(-3) }
         let known: literals.read(at: spelled)
         known != -3 -> { known < 0 -> return -1;  return reach(thing: known, written: thing) }

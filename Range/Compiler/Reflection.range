@@ -257,7 +257,7 @@ extension Graph {
         let led: word(of: of)
         // `return n`, `state n: 2` and the `let n` of `.on(let n)`; `true`
         // is no name of anything.
-        let leads: led = .let | led = .true | led = .false | (fact = .line | fact = .outcome) & led != .name
+        let leads: led = .let | isWord(thing: of) | (fact = .line | fact = .outcome) & led != .name
         led.isName() & !leads & value & text(of: of) != "_" -> to.append(of)
         addReads(at: of, to: $to)
     }
@@ -271,7 +271,7 @@ extension Graph {
         value < 0 -> return -1
         let called: word(of: value) = .openParen & held(holder: value, fact: .of) >= 0
         let head: { called -> held(holder: value, fact: .of);  value }
-        !word(of: head).isName() & word(of: head) != .at | word(of: head) = .true | word(of: head) = .false -> return -1
+        !word(of: head).isName() & word(of: head) != .at | isWord(thing: head) -> return -1
         called -> { things.read(at: things.read(at: value).last).trailing -> return -1 }
         return head
     }

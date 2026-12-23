@@ -255,7 +255,7 @@ extension Errors {
     function onlyReads {
         let value: Int
         let word: word(of: value)
-        word = .integer | word = .float | word = .true | word = .false -> return true
+        word = .integer | word = .float | graph.isWord(thing: value) -> return true
         word = .string -> return held(holder: value, fact: .part) < 0
         word = .dot -> {
             let of: held(holder: value, fact: .of)

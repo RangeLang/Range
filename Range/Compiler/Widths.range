@@ -45,8 +45,8 @@ extension Plan {
                 let said: held(holder: at, fact: .value)
                 let from: { given >= 0 -> given;  word(of: said) = .equal -> held(holder: said, fact: .right);  said }
                 word(of: from) = .integer -> return number(of: from)
-                word(of: from) = .true -> return 1
-                word(of: from) = .false -> return 0
+                graph.isTruth(thing: from, of: true) -> return 1
+                graph.isTruth(thing: from, of: false) -> return 0
                 return -1
             } }
             at: next(of: at)

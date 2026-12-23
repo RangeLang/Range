@@ -282,7 +282,7 @@ of date; which is George's to say.
   value is copied by itself; a
   value of a macro type (`@fruit`) that a generic type applies; a construct of
   more than 16 bytes that C gives back; a ninth input, or a list of texts, given
-  to C; words as literals other than `true` and `false`. As a macro runs,
+  to C. As a macro runs,
   `m.value = .present(1)` is not asked yet.
 - A linked program has no names of its functions and no unwind tables, so `sample` and a crash report show numbers. An object
   made by Range names each function.

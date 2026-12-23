@@ -170,7 +170,6 @@ extension Plan {
         word = .integer -> return kindMade(of: -1, size: number(of: value), given: Array<Int>())
         word = .minus & held(holder: value, fact: .left) < 0 ->
             return kindMade(of: -1, size: -number(of: held(holder: value, fact: .right)), given: Array<Int>())
-        word = .true | word = .false -> return kindPlain(of: graph.words.read(at: spells(of: value)))
         word = .dot -> {
             let of: { word(of: type) = .equal -> held(holder: type, fact: .left);  type }
             let bare: held(holder: value, fact: .of) < 0

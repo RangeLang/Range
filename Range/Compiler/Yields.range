@@ -175,7 +175,7 @@ extension Graph {
     function isLiteral {
         let value: Int
         let word: word(of: value)
-        return isNumber(value: value) | word = .string | word = .true | word = .false
+        return isNumber(value: value) | word = .string | isWord(thing: value)
     }
 
     // Whether it is `5` or `-0.5`: one written number.

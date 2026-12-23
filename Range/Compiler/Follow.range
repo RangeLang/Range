@@ -354,6 +354,7 @@ extension Graph {
             return yielded(block: thing)
         }
         !word.isName() -> return operated(at: thing)
+        isWord(thing: thing) -> return literalThere(thing: thing)
         // The `topLeft` of `children.topLeft` is what the dot is, which knows
         // what children holds.
         let around: holders.read(at: thing)
@@ -452,7 +453,6 @@ extension Graph {
         let negative: word(of: value) = .minus
         let digits: { negative -> held(holder: value, fact: .right);  value }
         let word: word(of: digits)
-        word = .true | word = .false -> return follow(thing: digits)
         return literal(thing: digits)
     }
 
@@ -825,8 +825,8 @@ extension Graph {
             return reach(thing: interval_, written: at)
         }
         // Every two things of one kind can be compared, whether or not
-        // they declare `=`: what that gives is what `true` is.
-        word = .equal | word = .unequal -> return follow(thing: words.read(at: index.spelling(text: Word.true.value())))
+        // they declare `=`: what that gives is what a condition is.
+        word = .equal | word = .unequal -> return follow(thing: truth(of: true))
         held(holder: at, fact: .right) < 0 -> return -1
         let of: follow(thing: operand(of: at))
         of < 0 -> return -1

@@ -3,7 +3,8 @@
 @literal(pattern: "on|off|idle")
 macro power: Enum {}
 
-@power
+// Breaker, of a program, reads `on` too: without anything asked it is Power's.
+@default @power
 enum Power {
     case off
     case on

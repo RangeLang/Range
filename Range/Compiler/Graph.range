@@ -144,6 +144,8 @@ construct Graph {
     // The case a word means on its own, by the spelling: -1 for none, -2
     // when several enums read it and none is the default.
     state words: Array<Int>()
+    // Every case that a word means, for a word of two enums or of two units.
+    state wordCases: Array<Int>()
     // What following each thing gave (Follow.range), by the thing: the
     // position of its reach, -3 before it is asked, -1 when the program does
     // not say.
@@ -239,6 +241,7 @@ construct Graph {
     // The enum `T?` is, -2 before it is asked.
     state optional_: -2
     state interval_: -2
+    state boolean_: -2
     // Things that lean on each other (follow). `opened` is how deep one still
     // being followed stands, -1 for the rest; `leaned` the farthest out that
     // an answer leaned on, notLeaned for none; `leaning` those that wait

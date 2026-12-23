@@ -147,12 +147,14 @@ extension Plan {
     function nameValue {
         let of: Int
         let into: Int
-        let word: word(of: of)
         held(holder: of, fact: .optional) >= 0 -> return refuse(at: of, what: "optionals")
-        let meant: meaning(of: of)
+        // The `on` of a T is a case of what T is there.
+        let is_: { graph.isWord(thing: of) & graph.isShared(word: of) -> kindAsWritten(thing: of);  -1 }
+        let there: { is_ >= 0 -> kinds.read(at: is_).of;  -1 }
+        let meant: { graph.ledBy(thing: there, word: .enum) -> graph.caseNamed(enum_: there, spelled: spells(of: of));  meaning(of: of) }
         meant < 0 -> return refuse(at: of, what: "'\(text(of: of))', whose meaning is not found")
-        graph.words.read(at: spells(of: of)) = meant & word = .true -> return bring(from: yes, into: into, thing: of)
-        graph.words.read(at: spells(of: of)) = meant & word = .false -> return bring(from: no, into: into, thing: of)
+        meant = true_ -> return bring(from: yes, into: into, thing: of)
+        meant = false_ -> return bring(from: no, into: into, thing: of)
         graph.ledBy(thing: meant, word: .case) ->
             return bring(from: constant(held: Held.choice(case_: meant, payload: Array<Held>())), into: into, thing: of)
         graph.ledBy(thing: meant, word: .derived) -> return derivedRead(line: meant, at: of, into: into)

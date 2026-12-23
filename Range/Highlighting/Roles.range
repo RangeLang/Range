@@ -130,6 +130,12 @@ construct Roles {
         return Named(role: { calls -> "function";  "variable" })
     }
 
+    // Whether the graph has a word that is a value spelled as `token` is.
+    function isWord {
+        let token: Token
+        return token.spells < graph.words.count & { token.spells < graph.words.count -> graph.words.read(at: token.spells) != -1;  false }
+    }
+
     // ---- writing
 
     function write {
@@ -158,7 +164,10 @@ construct Roles {
         let word: word(at: at)
         let fact: { thing < 0 -> Fact.none;  graph.facts.read(at: thing) }
         let given: word = .name | fact = .name | fact = .label | fact = .place
-        !given & (word = .true | word = .false) -> { write(at: at, role: "boolean");  return }
+        // `true`, or a word that a type of the program reads. In a line half
+        // written its spelling says it.
+        let says: { thing < 0 -> word = .name & isWord(token: tokens.read(at: at));  graph.isWord(thing: thing) }
+        says -> { write(at: at, role: "boolean");  return }
         !given | text.slice(start: tokens.read(at: at).offset, length: tokens.read(at: at).length) = "_" -> { write(at: at, role: "keyword");  return }
         let known: { thing < 0 -> Named(role: "");  named(thing: thing) }
         thing >= 0 & known.role = "" -> asks: true

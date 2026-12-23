@@ -1,0 +1,5 @@
+// exits 42
+// The program's own name goes before a word of what it imports.
+import Charts
+function on { return 2 }
+@main { return on() + bars(power: Power.on) }

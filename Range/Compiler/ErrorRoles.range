@@ -61,8 +61,8 @@ extension Errors {
             graph.pattern(macro_: macro_) >= 0 -> {
                 for whole in graph.wholes {
                     state line: held(holder: whole, fact: .line)
-                    line >= 0 & line != type {
-                        isType(thing: line) & graph.applies(declaration: line, macro_: .default) -> {
+                    line >= 0 {
+                        line != type & isType(thing: line) & isTold(one: type, other: line) & graph.applies(declaration: line, macro_: .default) -> {
                             applies(type: line, macro_: macro_) -> {
                                 say(at: at, category: "resolution", message: "literal macro '\(name(of: macro_))' has two defaults: '\(name(of: line))' and '\(name(of: type))' both apply @default")
                                 return
@@ -70,7 +70,6 @@ extension Errors {
                         }
                         line: next(of: line)
                     }
-                    line = type -> return
                 }
             }
             at: next(of: at)
@@ -94,7 +93,7 @@ extension Errors {
     function compares {
         let function_: Int
         let type: Int
-        let truth: graph.words.read(at: graph.index.spelling(text: Word.true.value()))
+        let truth: graph.truth(of: true)
         let gives: graph.follow(thing: function_)
         truth < 0 -> return
         gives < 0 -> {

@@ -1,0 +1,3 @@
+// exits 42
+import Charts
+@main { let power: on;  power = off -> return 1;  return bars(power: on) + bars(power: off) + bars(power: .off) }

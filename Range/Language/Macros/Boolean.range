@@ -4,6 +4,7 @@ macro boolean: Enum {
   let yes: #Enum.cases.first { entry in entry.name = "true" }
   no = .absent -> diagnostic("Enum must declare case false")
   yes = .absent -> diagnostic("Enum must declare case true")
+  #Enum.cases.first() = .present(let first) & first.name != "false" -> diagnostic("Enum must declare case false before case true")
 
   // A literal of an enum is the case with the same text: `true` is `.true`,
   // read once, and needs no context because the pattern above names this enum.

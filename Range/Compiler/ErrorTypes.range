@@ -31,7 +31,7 @@ extension Errors {
         fact = .value -> {
             word = .return -> {
                 // What a primitive gives says a type by its name alone.
-                isProvided(function_: holder(of: around)) & (word(of: thing) = .true | word(of: thing) = .false) -> {
+                isProvided(function_: holder(of: around)) & graph.isWord(thing: thing) -> {
                     undeclared(name: thing, called: "'\(text(of: thing))'")
                     return
                 }
@@ -702,7 +702,7 @@ extension Errors {
     function ofCondition {
         let value: Int
         let around: Int
-        let truth: graph.words.read(at: graph.index.spelling(text: Word.true.value()))
+        let truth: graph.truth(of: true)
         truth < 0 -> return
         let is_: typeOf(value: value)
         is_ < 0 -> return

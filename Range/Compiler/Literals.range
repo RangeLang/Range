@@ -1,0 +1,122 @@
+// Words that are values: `true`, or the `on` of
+//
+//     @literal(pattern: "on|off")  macro power: Enum {}
+//     @power enum Power { case off;  case on }
+//
+// A word that such a rule reads is the case of that name, for Bool as for an
+// enum of a program: the compiler knows none of them. Where it stands says
+// whether it is meant:
+//
+//     let lamp: on          the case, as nothing else here is called `on`
+//     sign.on, f(on: 3)     the member, the input
+//     let on: 4             a name nearer by goes before the word, as before
+//                           any other
+//     function on { … }     goes before the `on` of a library that is
+//                           imported; beside a Power of the same program it
+//                           is refused, as any name for `true` is, which is
+//                           the language's (ErrorNames.range)
+//
+// Of two enums that read one word, what is asked for there says which it is.
+// Where nothing is, the program's own goes before one that is imported, and
+// the one that applies @default before another.
+
+extension Graph {
+    // Whether `thing` is a word that stands for a case, not for a name that
+    // is declared nearer.
+    function isWord {
+        let thing: Int
+        thing < 0 -> return false
+        wordsAt.read(at: thing) != .name -> return false
+        words.read(at: spells(of: thing)) = -1 | facts.read(at: thing) = .name | facts.read(at: thing) = .label | gives.read(at: thing) >= 0 -> return false
+        labels(thing: thing) -> return false
+        let case_: plainCase(word: thing)
+        return case_ != -1 & { case_ = -2 -> named(thing: thing) < 0;  named(thing: thing) = case_ }
+    }
+
+    // The cases that the word `word` may mean where it stands: of enums that
+    // are known there.
+    function casesKnown {
+        let word: Int
+        let spelled: spells(of: word)
+        return wordCases.filter { one in gives.read(at: one) = spelled & isSeen(declaration: holders.read(at: one), name: word) }
+    }
+
+    // Whether several enums read it, so that what is asked for there counts.
+    function isShared { let word: Int;  return casesKnown(word: word).count > 1 }
+
+    // The case that `word` is where nothing says what is asked for: -1 where
+    // it is none, -2 where it could be two.
+    function plainCase {
+        let word: Int
+        words.read(at: spells(of: word)) = -1 -> return -1
+        state all: casesKnown(word: word)
+        let own: unitAt(source: occurrence(of: word).source)
+        for unit in [0, own] {
+            let its: all.filter { one in unitAt(source: occurrence(of: one).source) = unit }
+            its.count > 0 -> { all: its;  break }
+        }
+        all.count = 0 -> return -1
+        all.count = 1 -> return all.read(at: 0)
+        for one in all { isDefault(enum_: holders.read(at: one)) -> return one }
+        return -2
+    }
+
+    // Whether the word goes before what else is called so there: always where
+    // that is nothing or a case, and before what stands at the top of a source
+    // or is lent by an import where the word's enum is the nearer of the two.
+    function goesBefore {
+        let case_: Int
+        let declaration: Int
+        let at: Int
+        declaration < 0 -> return true
+        word(of: declaration) = .case -> return true
+        units.count = 0 | !isAtTop(declaration: declaration, from: at) -> return false
+        return nearness(of: case_, from: at) > nearness(of: declaration, from: at)
+    }
+
+    function isAtTop {
+        let declaration: Int
+        let from: Int
+        return holders.read(at: holders.read(at: declaration)) < 0 | lent(from: from, spelled: spells(of: from)) = declaration
+    }
+
+    function nearness {
+        let of: Int
+        let from: Int
+        return nearness(unit: unitAt(source: occurrence(of: of).source), source: occurrence(of: from).source)
+    }
+
+    // The case that the word `thing` is there, or -1.
+    function wordCase {
+        let thing: Int
+        !isShared(word: thing) -> return plainCase(word: thing)
+        let is_: follow(thing: thing)
+        let type: { is_ >= 0 -> reaches.read(at: is_).thing;  -1 }
+        word(of: type) != .enum -> return -1
+        return caseNamed(enum_: type, spelled: spells(of: thing))
+    }
+
+    // The enum of what a condition is, Bool: the one with @boolean, whose
+    // macro asks that its first case is the one for no.
+    function boolean {
+        boolean_ = -2 -> boolean_: role(macro_: .boolean, word: .enum)
+        return boolean_
+    }
+
+    // Its case for yes, or for no; -1 without the language's sources.
+    function truth {
+        let of: Bool
+        let enum_: boolean()
+        enum_ < 0 -> return -1
+        state at: firsts.read(at: enum_)
+        state skips: of
+        at >= 0 {
+            ledBy(thing: at, word: .case) -> { !skips -> return at;  skips: false }
+            at: nexts.read(at: at)
+        }
+        return -1
+    }
+
+    // Whether `thing` is written as the word for yes, `true`, or for no.
+    function isTruth { let thing: Int;  let of: Bool;  return isWord(thing: thing) & wordCase(thing: thing) = truth(of: of) }
+}

@@ -873,6 +873,13 @@ reject bitwise-float "Float<bits: 64> has no function 'and'" \
     '@main { let f: 1.5;  let g: f.and(f);  return 0 }'
 reject bitwise-mixed "argument 'other' of 'xor' requires Int<bits: 8, signed: true>; found Int<bits: 64, signed: true>" \
     '@main { let a: Int<bits: 8>(3);  let b: 7;  let c: a.xor(b);  return 0 }'
+# Words that types of the program read as values, as Bool does `true`.
+alone words 42 "$(cat Testing/Compiler/Native/Words.range)"
+reject words-two "'on' is a value of Power and of Breaker, and nothing here says which: write Power.on, or apply @default to the one it is alone" \
+    '@literal(pattern: "on|off") macro power: Enum {}
+@power enum Power { case off;  case on }
+@power enum Breaker { case on;  case off }
+@main { let a: on;  return 0 }'
 reject register-read-only "has no function 'write'" \
     '@main { let r: InputRegister<Byte>(address: 0); r.write(value: 1) }' Range/Embedded
 reject register-write-only "has no function 'read'" \
@@ -1557,11 +1564,11 @@ reject literal-no-payload "case 'true' has no payload; write true" \
 reject literal-dotted-context "literal-dotted-context.range:1:21: error[type]: nothing here says which enum '.true' belongs to; write 'Bool.true'" \
     'function f { let c: .true; return c }
 @main { return 0 }'
-# The literal is never a name: a declaration spelled like it is not read, and it names no type.
-reject literal-shadow "literal-shadow.range:1:42: error[type]: '+' is not declared on Bool" \
+# The literal is never a name: nothing can be called so, and it names no type.
+reject literal-shadow "literal-shadow.range:1:18: error[resolution]: 'true' is a value of Bool in the language, and nothing else can be called that" \
     'function f { let true: Int;  return true + 1 }
 @main { return 0 }'
-reject literal-shadow-local "literal-shadow-local.range:1:41: error[type]: '+' is not declared on Bool" \
+reject literal-shadow-local "literal-shadow-local.range:1:18: error[resolution]: 'false' is a value of Bool in the language, and nothing else can be called that" \
     'function f { let false: 1; return false + 1 }
 @main { return 0 }'
 reject literal-not-a-type "no declaration for 'true' in the loaded sources" \

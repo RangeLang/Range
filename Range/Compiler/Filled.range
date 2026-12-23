@@ -505,7 +505,7 @@ extension Graph {
         let word: word(of: at)
         numberAt(thing: at) = .present(let number) -> return "\(number)"
         word = .dot -> { held(holder: at, fact: .of) < 0 -> return text(of: held(holder: at, fact: .name));  return "" }
-        word = .float | word = .true | word = .false -> return text(of: at)
+        word = .float | isWord(thing: at) -> return text(of: at)
         firsts.read(at: at) < 0 & word = .string -> return text(of: at)
         return ""
     }

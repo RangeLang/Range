@@ -169,7 +169,7 @@ extension Errors {
             }
         }
         // Without the language's sources there is no `true` either.
-        found = 0 & graph.words.read(at: graph.index.spelling(text: Word.true.value())) < 0 -> return
+        found = 0 & graph.truth(of: true) < 0 -> return
         found != 1 -> say(at: at, category: "undeclared", message: "'..<' needs exactly one construct applying @interval; found \(found)")
     }
 }

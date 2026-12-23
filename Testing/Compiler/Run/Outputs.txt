@@ -173,6 +173,8 @@ KeptDerivedPaths|fed 3 7
 KeptDerivedPaths|KeptDerivedPaths.range:36:5: computed twice
 KeptDerivedPaths|KeptDerivedPaths.range:37:5: computed word
 KeptDerivedPaths|inner 6 big
+Words=42
+Words|north on
 bytes=134
 bytes!Range/Language/Types/String.range: byte index is outside the bytes
 call=0

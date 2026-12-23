@@ -1,0 +1,2 @@
+// says no declaration for 'on' in the loaded sources
+@main { let is: on;  return 1 }

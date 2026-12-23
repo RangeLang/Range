@@ -177,7 +177,7 @@ extension Errors {
 
     function needsTruth {
         let line: Int
-        let truth: graph.words.read(at: graph.index.spelling(text: Word.true.value()))
+        let truth: graph.truth(of: true)
         let is_: typeOf(value: line)
         truth < 0 | is_ < 0 -> return
         let type: graph.reaches.read(at: is_).thing

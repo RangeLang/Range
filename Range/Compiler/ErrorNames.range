@@ -119,6 +119,59 @@ extension Errors {
         return type = kind | !graph.describes(type: type)
     }
 
+    // ---- a name that is taken
+
+    // `let true: 3`, and `function on` beside a Power of the same program. A
+    // case may be called so: it is what the word reads.
+    function takesWord {
+        let thing: Int
+        let spelled: graph.gives.read(at: thing)
+        graph.words.read(at: spelled) = -1 -> return
+        let called: held(holder: thing, fact: .name)
+        let at: { called >= 0 -> called;  thing }
+        for case_ in graph.wordCases {
+            graph.gives.read(at: case_) != spelled -> continue
+            let text: "'\(graph.index.spellings.read(at: spelled))' is a value of \(name(of: holder(of: case_)))"
+            graph.isOfLanguage(word: case_) -> { say(at: at, category: "resolution", message: "\(text) in the language, and nothing else can be called that");  return }
+            word(of: thing) = .macro | !isWhole(thing: holder(of: thing)) -> continue
+            graph.unitAt(source: graph.occurrence(of: case_).source) != graph.unitAt(source: graph.occurrence(of: thing).source) -> continue
+            say(at: at, category: "duplicate", message: "\(text), \(origin(declaration: case_)): call one of the two something else")
+            return
+        }
+    }
+
+    // `on`, a value of a Power that is imported from one place and a function
+    // from another.
+    function isOfWord {
+        let name: Int
+        let meant: Int
+        let case_: { fact(of: name) != .name & graph.isWritten(thing: name) & !graph.labels(thing: name) -> graph.plainCase(word: name);  -1 }
+        case_ < 0 | graph.units.count = 0 | word(of: meant) = .case -> return false
+        let one: graph.unitAt(source: graph.occurrence(of: case_).source)
+        let other: graph.unitAt(source: graph.occurrence(of: meant).source)
+        one = other | !graph.isAtTop(declaration: meant, from: name) -> return false
+        graph.nearness(of: case_, from: name) != graph.nearness(of: meant, from: name) -> return false
+        say(at: name, category: "resolution", message: "'\(text(of: name))' is in \(graph.units.read(at: other).name) and in \(graph.units.read(at: one).name), and both are imported here")
+        return true
+    }
+
+    // `on`, a value of two enums, where nothing says which is asked for.
+    function ofSeveral {
+        let word: Int
+        !graph.isWord(thing: word) -> return false
+        !graph.isShared(word: word) -> return false
+        graph.wordCase(thing: word) >= 0 -> return false
+        // The `on` of a T is a case of what T is there.
+        let is_: graph.follow(thing: word)
+        is_ >= 0 -> return false
+        let called: graph.casesKnown(word: word).map { one in holder(of: one) }
+        called.count < 2 -> return false
+        let one: name(of: called.read(at: 0))
+        let other: name(of: called.read(at: 1))
+        say(at: word, category: "type", message: "'\(text(of: word))' is a value of \(one) and of \(other), and nothing here says which: write \(one).\(text(of: word)), or apply @default to the one it is alone")
+        return true
+    }
+
     // ---- a name alone
 
     function names {
@@ -135,10 +188,11 @@ extension Errors {
         }
         // `1<T>` gives nothing a type, and is 1.
         as = .fills & !word(of: around).isName() & word(of: around) != .dot -> return
+        ofSeveral(word: name) -> return
         let meant: named(thing: name)
         meant >= 0 & graph.isWritten(thing: name) -> {
             !graph.isSeen(declaration: meant, name: name) -> { undeclared(name: name, called: "'\(text(of: name))'");  return }
-            isOfTwo(name: name, meant: meant) -> return
+            isOfTwo(name: name, meant: meant) | isOfWord(name: name, meant: meant) -> return
             ofTwoSpaces(name: name, meant: meant)
         }
         meant < 0 -> { isOfTwo(name: name, meant: meant) -> return }

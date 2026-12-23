@@ -3,3 +3,7 @@ construct Button { let bars: Int }
 construct Series { let n: Int;  function button { return Button(bars: n) } }
 function aView { let of: Series;  return of.n }
 macro view: Function { #graph { extension Series { function marked { return 1 } } } }
+// `on` and `off` are values where Charts is imported.
+@literal(pattern: "on|off") macro power: Enum {}
+@power enum Power { case off;  case on }
+function bars { let power: Power;  power = on -> return 40;  return 1 }

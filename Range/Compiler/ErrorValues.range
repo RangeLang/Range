@@ -237,7 +237,7 @@ extension Errors {
         let called: word(of: form) = .openParen
         let dot: { called -> held(holder: form, fact: .of);  form }
         let name: { word(of: dot) = .dot -> held(holder: dot, fact: .name);  dot }
-        let case_: { word(of: name).isName() | word(of: name) = .true | word(of: name) = .false -> named(thing: name);  -1 }
+        let case_: { word(of: name).isName() -> named(thing: name);  -1 }
         word(of: case_) != .case -> return
         deep | called & binds(form: form) -> ofOther(case_: case_, whole: form, subject: subject, shown: text(of: name))
         !called -> return
@@ -258,9 +258,8 @@ extension Errors {
         let of: held(holder: call, fact: .of)
         of < 0 -> return
         // `true(1)`: a word that is a case.
-        let word: word(of: of)
-        word = .true | word = .false -> {
-            let case_: graph.words.read(at: graph.spells(of: of))
+        graph.isWord(thing: of) -> {
+            let case_: graph.wordCase(thing: of)
             case_ >= 0 -> caseHolds(case_: case_, named: of, whole: call)
             return
         }
@@ -300,7 +299,7 @@ extension Errors {
         let value: Int
         let name: graph.casesName(value: value)
         name >= 0 -> return name
-        word(of: value) = .true | word(of: value) = .false -> return value
+        graph.isWord(thing: value) -> return value
         return -1
     }
 

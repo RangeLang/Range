@@ -1,0 +1,47 @@
+// Words that types of this program read: `on` of two, `north` of one.
+@literal(pattern: "on|off|idle")
+macro power: Enum {}
+@power
+enum Power { case off;  case on }
+@power
+enum Breaker { case on;  case tripped;  case off }
+@literal(pattern: "north|south")
+macro way: Enum {}
+@equatable @way
+enum Way { case north;  case south }
+
+construct Lamp {
+    state power: Power.off
+    // A member of a name that is a word elsewhere.
+    state idle: 3
+    let north: 4
+    function turned { power: on;  return power = on }
+    function reads { return idle + north }
+}
+construct Sized<way: north> { function isUp { return way = north } }
+function number { let p: Power;  p = on -> return 1;  return 2 }
+function number { let b: Breaker;  b = on -> return 10;  b = off -> return 30;  return 20 }
+function maybe { let p: Power?;  p = .present(on) -> return 1;  p = .present(off) -> return 2;  return 3 }
+function given { let cold: Bool;  let p: Power;  cold -> return off;  return p }
+function either { let b: Bool;  let way: { b -> north;  south };  return way }
+function first<T: @power> { let of: T;  of = on -> return of;  return on }
+function south_ { let on: Int;  let off: on * 2;  return off + on }
+function list { return [north, south, north] }
+function covers { let w: Way;  w = north -> return 1;  w = south -> return 2 }
+@main {
+    state lamp: Lamp()
+    let turned: lamp.turned()
+    !turned -> return 1
+    lamp.reads() != 7 | lamp.north != 4 -> return 2
+    lamp.power = off -> return 3
+    maybe(p: on) + maybe(p: off) * 10 + maybe(p: .absent) * 100 != 321 -> return 4
+    number(p: given(cold: true, p: on)) != 2 -> return 5
+    either(b: true) != north | either(b: false) = north -> return 6
+    first(of: Breaker.off) != Breaker.on | first(of: Power.off) != Power.on -> return 7
+    south_(on: 4) != 12 -> return 8
+    let ways: list()
+    ways.count != 3 | ways.read(at: 1) != south -> return 9
+    covers(w: south) != 2 | covers(w: north) != 1 -> return 10
+    Sized().isUp() & !Sized<way: south>().isUp() -> { print("\(Way.north) \(lamp.power)");  return 42 }
+    return 11
+}

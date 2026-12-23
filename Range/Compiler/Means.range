@@ -94,6 +94,7 @@ extension Graph {
         moved: true
         pairUp(landed: 0)
         for whole in wholes { indexLines(of: whole) }
+        wordCases: Array<Int>()
         for whole in wholes {
             state line: firsts.read(at: whole)
             line >= 0 {
@@ -278,6 +279,12 @@ extension Graph {
         }
     }
 
+    // Whether the case `word` is the language's own, which nothing hides.
+    function isOfLanguage {
+        let word: Int
+        return unitAt(source: occurrence(of: word).source) = 0
+    }
+
     // The text of the pattern a macro for enums reads its words by, or -1:
     // the "true|false" of @literal(pattern: "true|false").
     function wordPattern {
@@ -303,6 +310,7 @@ extension Graph {
             let reads: ledBy(thing: at, word: .case) & asked.reads() = .done(true)
             reads -> {
                 let known: words.read(at: given)
+                !wordCases.contains { one in one = at } -> wordCases.append(at)
                 known = -1 | isDefault(enum_: enum_) -> words.write(at: given, value: at)
                 known >= 0 & known != at & !isDefault(enum_: enum_) & !isDefault(enum_: holders.read(at: known)) ->
                     words.write(at: given, value: -2)
@@ -1079,6 +1087,7 @@ extension Graph {
         // The `to` of `let to place: String` is of that line.
         facts.read(at: thing) = .label -> return holders.read(at: thing)
         let first: named(thing: thing)
+        isWord(thing: thing) -> { isShared(word: thing) -> return wordCase(thing: thing) }
         first < 0 -> return -1
         let call: callOf(thing: thing)
         call < 0 -> return first
@@ -1133,9 +1142,10 @@ extension Graph {
         let thing: Int
         let holder: holders.read(at: thing)
         facts.read(at: thing) != .name -> {
-            let word: words.read(at: spells(of: thing))
-            word >= 0 -> return word
+            let word: plainCase(word: thing)
+            word >= 0 & isOfLanguage(word: word) -> return word
             let found: lookup(from: thing, spelled: spells(of: thing))
+            word >= 0 & goesBefore(case_: word, declaration: found, at: thing) -> return word
             // `Array<User>` asks for a type, whatever a `let User` near it holds.
             facts.read(at: thing) = .fills & word(of: found).holdsValue() -> { typeCalled(spelled: seen(name: thing)) >= 0 -> return top(name: thing) }
             return found

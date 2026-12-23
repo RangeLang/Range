@@ -64,9 +64,6 @@ function nested {
     return 0
 }
 
-// The name is never read: it stays the literal.
-function shadowed { let true: Int;  return true }
-
 // A value generic holds it, as one specialization.
 construct Tagged<on: true> {
     let weight: Int
@@ -114,7 +111,6 @@ macro decided: Construct {
     not(b: true) | !not(b: false) | !flipped(b: Bool.true) | flipped(b: false) -> return 10
     !promoted(o: true) | promoted(o: Bool.false) | promoted(o: Bool?.absent) -> return 11
     nested(s: Slot.flag(Bool.true)) != 1 | nested(s: Slot.flag(false)) != 0 -> return 12
-    !shadowed(true: 0) -> return 13
     // A literal stands in a let with Bool as its type, and is what state holds.
     c = false | !(c = .true) | s = true -> return 14
     s: true

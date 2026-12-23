@@ -452,7 +452,8 @@ while IFS= read -r -d '' file; do files+=("$file"); done < <(
 
 # --means says which thing each name means (Means.range), from the trees of
 # all the sources: outward from where it stands, then the sources' lines,
-# then what its source imports.
+# then what its source imports. Bool is the program's own here, not the
+# language's, so a `true` declared nearer goes before its case.
 mkdir "$work_root/means"
 cat > "$work_root/means/a.range" <<'MEANT'
 import Tools
@@ -501,7 +502,7 @@ a.range:11:14 found open
 a.range:11:23 present waits
 a.range:11:44 found means a.range:11:31
 a.range:11:57 found means a.range:11:31
-a.range:11:65 true means b.range:2:34
+a.range:11:65 true means a.range:9:17
 a.range:13:18 Box means a.range:3:1
 a.range:13:22 Int means b.range:3:1
 a.range:13:27 width means a.range:4:5

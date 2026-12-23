@@ -57,11 +57,11 @@ extension Graph {
     // Whether `thing` is one that the sources write: not landed.
     function isWritten { let thing: Int;  return thing < pastWritten | pastWritten < 0 }
 
-    // Whether bodies can be run: of a language that is being written, `true`,
-    // `false`, a case of the enum that `T?` is or the Element of an
+    // Whether bodies can be run: of a language that is being written, a case
+    // of Bool, one of the enum that `T?` is or the Element of an
     // `Array<Element>` may be missing.
     function canRun {
-        for word in [Word.true, Word.false] { words.read(at: index.spelling(of: word)) < 0 -> return false }
+        truth(of: true) < 0 | truth(of: false) < 0 -> return false
         let list: listed()
         list >= 0 & held(holder: list, fact: .takes) < 0 -> return false
         let optional: optional()

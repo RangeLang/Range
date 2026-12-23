@@ -1,0 +1,5 @@
+// says OwnNameAndWord.range:4:10: error[duplicate]: 'on' is a value of Switch, first declared at
+@literal(pattern: "on|off") macro switch: Enum {}
+@switch enum Switch { case off;  case on }
+function on { return 2 }
+@main { return on() }
