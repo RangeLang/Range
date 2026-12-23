@@ -155,6 +155,10 @@ ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/N
 status=0
 ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/MacroOrder.range" 2>&1)" || status=$?
 [[ "$status" = 42 && "$ran" = $'32 32 0\n3 1 2 1 2\n51' ]] || fail "--now of macro-order gave $status: $ran"
+# What a T has to apply gives its cases, and a macro has inputs with a default.
+status=0
+ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/MacroCases.range" 2>&1)" || status=$?
+[[ "$status" = 42 && "$ran" = $'2 3 3\n22\n33\nleft\n64 1 3 8 2 6 7' ]] || fail "--now of macro-cases gave $status: $ran"
 # A value without a label fills the first line that hides its own and has
 # nothing yet, beside a line with a value of its own and in a case.
 printf 'enum Phase { case failed: { let _: Int;  let at: Int } }\nfunction sum { let a: 1;  let _ b: Int;  return a * 10 + b }\nconstruct Trip { let to place: 1;  let _ days: Int }\nextension Trip { let _ legs: Array<Int>() }\n@main { let t: Trip(4) { 1; 2 };  Phase.failed(5, at: 6) = .failed(let n, at: let m) -> return sum(a: 2, 3) + sum(3) + t.days + t.legs.count - n + m;  return 0 }\n' > "$work_root/unlabelled.range"

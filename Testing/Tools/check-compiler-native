@@ -421,6 +421,7 @@ run found-types 42 "" Testing/Compiler/Native/FoundTypes.range
 run found-calls 42 "" Testing/Compiler/Native/FoundCalls.range
 run leading-dot 42 "" Testing/Compiler/Native/LeadingDot.range
 run enum-derived 42 "" Testing/Compiler/Native/EnumDerived.range
+run macro-cases 42 "" Testing/Compiler/Native/MacroCases.range
 run macro-order 42 "" Testing/Compiler/Native/MacroOrder.range
 run asked-again 42 "" Testing/Compiler/Native/AskedAgain.range
 run macro-applications 42 "" Testing/Compiler/Native/MacroApplications.range
@@ -2530,6 +2531,26 @@ macro b: Construct {
 }
 @a @b construct A { }
 @main { return 0 }'
+reject constraint-cases "'count' requires T: @caseIterable; Plain does not apply @caseIterable" \
+    'macro caseIterable: Enum { #graph { extension #Enum.name { derived cases: #Enum.cases } } }
+@caseIterable enum Way { case left;  case right }
+@caseIterable enum Size { case small: 1;  case big: 20;  case huge: 30 }
+enum Plain { case a;  case b }
+function count<T: @caseIterable> { let _ one: T;  return T.cases.count }
+@main { return count(Plain.a) }'
+reject constraint-cases-in-a-body "@odd cannot be a constraint: a #graph block it always emits splices #Enum.cases, which depends on the target" \
+    'macro odd: Enum { #graph { extension #Enum.name { function many { return #Enum.cases.count } } } }
+@odd enum Way { case left;  case right }
+function count<T: @odd> { let one: T;  return one.many() }
+@main { return Way.left.many() }'
+reject macro-input-type "argument 'bits' of '@sized' requires Int<bits: 64, signed: true>; found String" \
+    'macro sized: Construct { let bits: 64;  #graph { extension #Construct.name { function size { return #bits } } } }
+@sized(bits: "x") construct A {}
+@main { return A.size() }'
+reject macro-input-name "'@sized' has no open slot or let named 'bots'" \
+    'macro sized: Construct { let bits: 64;  #graph { extension #Construct.name { function size { return #bits } } } }
+@sized(bots: 3) construct B {}
+@main { return B.size() }'
 reject constraint-foreign "@collection cannot be a constraint: its 'elements' names Element, which each target declares for itself" \
     'function size<C: @collection> { let c: C;  return c.count }
 @main { return 0 }'
