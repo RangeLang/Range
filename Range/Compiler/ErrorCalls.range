@@ -16,6 +16,7 @@ extension Errors {
         let run: graph.called(call: call)
         run < 0 -> { undecided(call: call);  return }
         let word: word(of: run)
+        word = .function -> comparesIn(run: run, call: call)
         word = .function | word = .construct -> {
             ofLimits(call: call, run: run)
             isWellGiven(call: call, run: run) -> return

@@ -38,6 +38,20 @@ extension Errors {
         say(at: seenAt(declaration: insertion), message: "@insertion function '\(name(of: insertion))' of '\(name(of: type))' must take \(what)")
     }
 
+    // `for x in 5`: what is gone through has a function that gives the next.
+    function goesThrough {
+        let for_: Int
+        let sequence: held(holder: for_, fact: .sequence)
+        sequence < 0 -> return
+        let is_: typeOf(value: sequence)
+        is_ < 0 -> return
+        let type: graph.reaches.read(at: is_).thing
+        !isType(thing: type) | lacks(type: type) -> return
+        for line in members(of: type) { word(of: line) = .function & graph.applies(declaration: line, name: "iteration") -> return }
+        let found: typeText(reach: is_)
+        found != "" -> say(at: sequence, message: "'for … in' cannot iterate \(found): it declares no @iteration function")
+    }
+
     // A literal is of one type where nothing asks for another.
     function onlyDefault {
         let type: Int

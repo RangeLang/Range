@@ -40,6 +40,13 @@ construct Errors {
     // What each function and construct takes, by its thing (ErrorTaken.range).
     state taken: Array<Taken>()
     state takenAt: Array<Int>()
+    // What functions compare that only a call says, the types known to be
+    // compared by what they hold or being asked, and what was said of it (ErrorEquals.range).
+    state comparings: Array<Comparing>()
+    state compares: Array<Int>()
+    state alike: Array<Int>()
+    state underway: Array<Int>()
+    state toldApart: Array<String>()
 
     // ---- saying it
 
@@ -433,6 +440,7 @@ construct Errors {
         word = .not | joins & word != .equal & word != .unequal & word != .upTo -> operator(at: thing)
         joins -> ofOperator(at: thing)
         word = .or -> oneBinding(either: thing)
+        word = .for -> goesThrough(for_: thing)
         word = .let -> givesBinding(let_: thing)
         changes(thing: thing)
         lines(of: thing)
@@ -1013,6 +1021,18 @@ construct Errors {
         return "\(name(of: thing))<\(inside)>"
     }
 
+    // The Int<bits: 8> that a line of Int was reached through, by itself or by
+    // the call of a function of it; or -1.
+    function askedOf {
+        let type: Int
+        let by: Int
+        by < 0 -> return -1
+        let one: graph.reaches.read(at: by)
+        one.thing = type -> return by
+        word(of: one.thing) = .function & one.asked >= 0 -> { graph.reaches.read(at: one.asked).thing = type -> return one.asked }
+        return -1
+    }
+
     // What fills `bits` in the Int<bits: 8> that `by` reached, as it is
     // written, or what it is when nothing does.
     function valueOf {
@@ -1022,9 +1042,8 @@ construct Errors {
         it.inner >= 0 -> {
             // The Int that Int's own `+` gives is the one it is asked of.
             let own: graph.reaches.read(at: it.inner)
-            own.written < 0 & own.inner < 0 & it.outer >= 0 -> {
-                graph.reaches.read(at: it.outer).thing = own.thing -> return valueOf(name: name, by: it.outer)
-            }
+            let whose: { own.written < 0 & own.inner < 0 -> askedOf(type: own.thing, by: it.outer);  -1 }
+            whose >= 0 -> return valueOf(name: name, by: whose)
             let inner: valueOf(name: name, by: it.inner)
             // A name there is filled by what that was reached through.
             let meant: { word(of: inner) = .name -> named(thing: inner);  -1 }

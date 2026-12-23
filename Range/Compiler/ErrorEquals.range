@@ -1,0 +1,211 @@
+// What `=` compares. A type without a `=` of its own is compared by what it
+// holds, each in turn (Errors.range):
+//
+//     s = t        '=' cannot compare Stepper: field 'quantity' of Stepper is a binding, which the structural '=' does not compare
+//     same(a: s, b: t)     the same at the `a = b` in same<T>, which is asked of each T it is called with
+
+// The tests in a function that compare what only a call says, and the calls
+// there of functions with such tests.
+construct Comparing {
+    let function_: Int
+    state things: Array<Int>()
+}
+
+extension Errors {
+    // The `=` or `!=` at `at`, whose sides fit. A case that is asked for,
+    // `p = .nowhere`, needs no `=`.
+    function compared {
+        let at: Int
+        let left: Int
+        let type: Int
+        namesCase(value: left) | namesCase(value: held(holder: at, fact: .right)) -> return
+        underway: Array<Int>()
+        cannotCompare(at: at, type: type, around: "", site: at)
+    }
+
+    function namesCase {
+        let value: Int
+        let of: { word(of: value) = .openParen -> held(holder: value, fact: .of);  value }
+        of < 0 | word(of: of) != .dot -> return false
+        let name: held(holder: of, fact: .name)
+        name < 0 -> return false
+        let meant: named(thing: name)
+        return meant >= 0 & word(of: meant) = .case
+    }
+
+    function cannotCompare {
+        let at: Int
+        let type: Int
+        // The call that said what is compared, and what it made it be.
+        let around: String
+        let site: Int
+        let deep: 0
+        let why: apart(type: type, site: site, deep: deep)
+        why = "" -> return
+        let head: "'=' cannot compare \(typeText(reach: type)): \(why)"
+        let whole: { around = "" -> head;  "\(head); in \(around)" }
+        toldApart.contains { one in one = "\(at) \(whole)" } -> return
+        toldApart.append(value: "\(at) \(whole)")
+        around = "" -> { say(at: at, message: whole);  return }
+        say(at: at, message: "\(whole), specialized at \(standing(thing: site))", type: false)
+    }
+
+    // Why `type` cannot be compared, or "".
+    function apart {
+        let type: Int
+        let site: Int
+        let deep: Int
+        type < 0 | deep > 8 -> return ""
+        let thing: graph.reaches.read(at: type).thing
+        !isType(thing: thing) -> return ""
+        isLiteralType(declaration: thing) | lacks(type: thing) -> return ""
+        let generic: held(holder: thing, fact: .takes) >= 0
+        !generic -> {
+            alike.contains { one in one = thing } | underway.contains { one in one = thing } -> return ""
+            underway.append(value: thing)
+        }
+        let lines: members(of: thing)
+        for line in lines {
+            word(of: line) = .function & word(of: held(holder: line, fact: .name)) = .equal -> {
+                generic & !isProvided(function_: line) -> within(function_: line, outers: [type], around: typeText(reach: type), site: site, deep: deep + 1)
+                return ""
+            }
+        }
+        let of: typeText(reach: type)
+        for line in lines {
+            let word: word(of: line)
+            word = .case -> {
+                state place: 0
+                let holds: held(holder: line, fact: .value)
+                let fields: { holds(case_: line) = 0 -> Array<Int>();  word(of: holds) = .openBrace -> heldLines(of: holds);  [holds] }
+                for field in fields {
+                    let is_: graph.seen(one: graph.follow(thing: field), outer: type)
+                    let why: apart(type: is_, site: site, deep: deep + 1)
+                    let named: { graph.gives.read(at: field) >= 0 -> name(of: field);  "\(place)" }
+                    why != "" -> return "payload field '\(named)' of case '\(name(of: line))' is \(typeText(reach: is_)), and \(why)"
+                    place: place + 1
+                }
+            }
+            word != .let & word != .state & word != .binding -> continue
+            graph.applies(declaration: line, name: "many") -> return "field '\(name(of: line))' of \(of) is @many storage, which the structural '=' does not compare"
+            word = .binding -> return "field '\(name(of: line))' of \(of) is a binding, which the structural '=' does not compare"
+            let is_: graph.seen(one: graph.follow(thing: line), outer: type)
+            let why: apart(type: is_, site: site, deep: deep + 1)
+            why != "" -> return "field '\(name(of: line))' is \(typeText(reach: is_)), and \(why)"
+        }
+        !generic -> alike.append(value: thing)
+        return ""
+    }
+
+    function heldLines {
+        let of: Int
+        state all: Array<Int>()
+        state at: held(holder: of, fact: .line)
+        at >= 0 {
+            all.append(value: at)
+            at: next(of: at)
+        }
+        return all
+    }
+
+    // What a call of `run` says the T of it are is compared there.
+    function comparesIn {
+        let run: Int
+        let call: Int
+        isOpenRun(run: run) & comparing(run: run).count > 0 -> {
+            let from: graph.asking(function_: run, call: call)
+            underway: Array<Int>()
+            state around: ""
+            held(holder: run, fact: .takes) >= 0 -> around: filledText(run: run, by: from)
+            around = "" -> around: typeText(reach: graph.reaches.read(at: from).asked)
+            within(function_: run, outers: [from], around: around, site: call, deep: 0)
+        }
+    }
+
+    // Whether what `run` works on is only known where it is called.
+    function isOpenRun {
+        let run: Int
+        word(of: run) != .function -> return false
+        held(holder: run, fact: .takes) >= 0 -> return true
+        let type: owner(line: run)
+        return type >= 0 & held(holder: { type >= 0 -> type;  0 }, fact: .takes) >= 0
+    }
+
+    // `same<T: Bag>`.
+    function filledText {
+        let run: Int
+        let by: Int
+        state inside: ""
+        state taken: held(holder: run, fact: .takes)
+        taken >= 0 {
+            fact(of: taken) != .takes -> break
+            let said: { graph.isParameter(thing: taken) -> typeText(reach: graph.filled(name: taken, by: by));  "" }
+            said != "" -> inside: inside + { inside = "" -> "";  ", " } + "\(name(of: taken)): \(said)"
+            taken: next(of: taken)
+        }
+        return "\(name(of: run))<\(inside)>"
+    }
+
+    function within {
+        let function_: Int
+        // What it was reached through, from the inside out.
+        let outers: Array<Int>
+        let around: String
+        let site: Int
+        let deep: Int
+        deep > 8 -> return
+        for one in comparing(run: function_) {
+            word(of: one) = .equal | word(of: one) = .unequal -> {
+                state type: typeOf(value: held(holder: one, fact: .left))
+                for outer in outers { type: graph.seen(one: type, outer: outer) }
+                cannotCompare(at: one, type: type, around: around, site: site, deep: deep + 1)
+                continue
+            }
+            let run: graph.called(call: one)
+            run < 0 -> continue
+            state all: [graph.asking(function_: run, call: one)]
+            for outer in outers { all.append(value: outer) }
+            within(function_: run, outers: all, around: around, site: site, deep: deep + 1)
+        }
+    }
+
+    function comparing {
+        let run: Int
+        compares.count < graph.things.count { compares.append(value: -1) }
+        let known: compares.read(at: run)
+        known >= 0 -> return comparings.read(at: known).things
+        compares.write(at: run, value: comparings.count)
+        comparings.append(value: Comparing(function_: run))
+        let at: comparings.count - 1
+        state all: Array<Int>()
+        !isProvided(function_: run) -> openTests(in_: run, to: $all)
+        comparings.write(at: at, value: Comparing(function_: run, things: all))
+        return all
+    }
+
+    function openTests {
+        let in_: Int
+        binding to: Array<Int>
+        let word: word(of: in_)
+        word = .hash -> return
+        word = .equal | word = .unequal -> {
+            let left: held(holder: in_, fact: .left)
+            let right: held(holder: in_, fact: .right)
+            left >= 0 & right >= 0 & graph.casesName(value: right) < 0 & graph.casesName(value: left) < 0 -> {
+                let type: typeOf(value: left)
+                let thing: { type >= 0 -> graph.reaches.read(at: type).thing;  -1 }
+                let open: thing >= 0 & (graph.isParameter(thing: thing) | isType(thing: thing) & held(holder: thing, fact: .takes) >= 0 & !isLiteralType(declaration: thing))
+                open -> { !namesCase(value: left) & !namesCase(value: right) -> to.append(value: in_) }
+            }
+        }
+        word = .openParen & held(holder: in_, fact: .of) >= 0 -> {
+            let run: graph.called(call: in_)
+            run >= 0 -> { isOpenRun(run: run) & comparing(run: run).count > 0 -> to.append(value: in_) }
+        }
+        state at: graph.things.read(at: in_).first
+        at >= 0 {
+            fact(of: at) != .applies & fact(of: at) != .takes -> openTests(in_: at, to: $to)
+            at: next(of: at)
+        }
+    }
+}

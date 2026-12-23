@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
-"""Checks what Range says is wrong with a program (Range/Compiler/
-Errors.range) against what C says.
+"""Checks who says what is wrong with a program: Range (Range/Compiler/
+Errors.range), or only C, because Range is silent.
 
-    check-compiler-errors [compiler] [--list same|silent|waiting|alone|other|crash]
+    check-compiler-errors [compiler] [--list range|silent|waiting|alone|crash]
 
 The programs are those check-compiler-native expects to be refused, its
-`reject` lines. Each is compiled, which C refuses, and given to --now, which
-Range refuses. The check fails when Range says anything C does not, at C's
-place and in C's words; when a run crashes or does not end; and when fewer
-programs than SAME are refused as C refuses them. Then --means reads
+`reject` lines, which hold the words. Each is compiled, which one of the two
+refuses, and given to --now, which Range alone has to refuse. The check fails
+when a run crashes or does not end, and when Range does not refuse a program
+that LEFT does not name: LEFT may only get shorter. Then --means reads
 programs that compile, the compiler, the app and the server among them, and
-must say nothing.
+must say nothing: what Range says ends a compile, so an error it is wrong
+about stops a right program.
 
-    same       Range refuses it, and all it says C says
+    range      Range says what is wrong
     silent     Range runs it, though it is wrong
     waiting    Range does not run something in it yet
     alone      C alone refuses it, for a reason of its own (ALONE)
@@ -29,11 +30,41 @@ import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-SAME = 521
+# The programs that Range does not refuse yet, and should.
+LEFT = """
+    binding-array-deeper binding-array-loop binding-array-returned binding-captured binding-given-binding
+    binding-given-deeper binding-given-local binding-given-member binding-given-passed-on
+    binding-given-receiver binding-given-returned binding-held-returned binding-derived-returned
+    binding-receiver-returned binding-returned binding-shelf-returned binding-state-member-copied
+    binding-state-member-deeper binding-state-member-method binding-state-member-nested
+    binding-state-member-own binding-state-member-returned binding-written-through byte-two-bytes
+    case-off-macro-value case-values-macro-time constraint-foreign constraint-literal-shared constraint-splice
+    conversion-float-to-int entry-slot-type environment-not-marked filter-narrowed float-too-large gpu-only
+    macro-case-unreachable macro-effect-type macro-field macro-local-type macro-mismatch
+    macro-narrowing-shadow macro-narrowing-state macro-target macro-type-member macro-value-own-type
+    narrows-foreign narrows-type narrows-written outcome-in-macro outcome-nothing print-interpolation
+    result-through-another-type type-call-parameter waiting
+""".split()
 
 # What C alone refuses, and why Range does not.
+there = "the test says that the value is there, so Range reads it as what it holds"
+machine = "a limit of C, and no rule of the language: "
 ALONE = {
     "closure-recursion": "C puts a function that takes a closure in the place of each call, so none can reach itself; Range has no such limit",
+    "equality-negation-narrows-nothing": there,
+    "narrowing-negated": there,
+    "float-generic-argument": machine + "a float as a value generic is not implemented",
+    "float-generic-default": machine + "a float as a value generic is not implemented",
+    "float-generic-function": machine + "a float as a value generic is not implemented",
+    "fixed-values-one-type": machine + "a value of a macro type that a generic type applies is not implemented",
+    "macro-value-generic": machine + "a value of a macro type that a generic type applies is not implemented",
+    "macro-value-value-generic": machine + "a value of a macro type that a generic type applies is not implemented",
+    "macro-value-mutating": machine + "a call that changes a value of a macro type is not implemented",
+    "builtin-logical": machine + "C has no primitive for it",
+    "builtin-slots": machine + "C has no primitive for it",
+    "register-width": machine + "C has no primitive for it",
+    "provided-collection-text": machine + "C does not pass such a value to another language yet",
+    "provided-large": machine + "C does not pass such a value to another language yet",
 }
 
 root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -128,36 +159,19 @@ def ask(program):
     sources = language + folders + ["%s/%s.range" % (work.name, name)]
     status, text = run([compiler, "-o", "%s/%s" % (work.name, name)] + sources)
     if status in ("time", "memory") or status < 0:
-        return name, "crash", "C: %s" % status
+        return name, "crash", "a compile: %s" % status
     if status != 65:
         # These two are refused with sources a `reject` line does not name.
         return name, "unused", ""
-    expected, written = errors(text), text.split("\n")
+    first = (errors(text) or [("", "", "")])[0][2]
     status, text = run([compiler, "--now"] + sources)
     if status in ("time", "memory") or status < 0:
-        return name, "crash", str(status)
+        return name, "crash", "--now: %s" % status
     if status == 65:
-        said = errors(text)
-        more = [error for error in said if error not in expected and not repeats(error, expected)
-                # C knows no place for this one, and Range does.
-                and "compiler: %s: %s" % error[1:] not in written]
-        if said and not more:
-            # Where a macro stops, C goes on to say what then is not there,
-            # often in files that are right; Range says why the macro stopped.
-            stopped = any(error[1] == "error[macro-validation]" for error in said)
-            if stopped and any(error not in said and not repeats(error, said) for error in expected):
-                stops.append(name)
-            return name, "same", said[0][2]
-        return name, "other", "Range: %s\n  C: %s" % ((more or [text])[0], (expected or [""])[0])
+        return name, "range", first
     if name in ALONE:
         return name, "alone", ALONE[name]
-    first = expected[0][2] if expected else ""
     return name, "waiting" if "not run yet" in text else "silent", first
-
-
-def repeats(error, expected):
-    """Whether C said the same of an earlier place in the source."""
-    return any(error[1:] == other[1:] and error[0].split(":")[0] == other[0].split(":")[0] for other in expected)
 
 
 def silent(program):
@@ -172,7 +186,7 @@ def silent(program):
 compiler = os.path.abspath(words[0]) if words else work.name + "/range"
 if not words:
     subprocess.run(["Range/Compiler/Tools/build-range", compiler], check=True)
-wrong, stops = [], []
+wrong = []
 with ThreadPoolExecutor(workers) as pool:
     given = list(pool.map(ask, programs().items()))
     base = language + ["Range/Core", "Range/Gpu"]
@@ -202,8 +216,8 @@ for mode in "--now", "--means", "--check-only":
     said = [error for error in errors(text) if "/built.range:" in error[0]]
     if status != 65 or [error[2] for error in said] != ["no macro '%s' in the loaded sources" % name for name in ("nothere", "neither")]:
         wrong.append("%s over a text with macros that are missing ended with %s:\n%s" % (mode, status, text[:1000]))
-# What a macro gives, as a block and as a text: Range says of it what C says,
-# for each type it is applied to where the type matters, once where not.
+# What a macro gives, as a block and as a text: what is wrong in it is said for
+# each type it is applied to where the type matters, once where not.
 given_ = work.name + "/given.range"
 with open(given_, "w") as program:
     program.write("""function takes { let of: Int;  return of }
@@ -227,14 +241,24 @@ macro text: Construct {
 @text construct D { let n: 1 }
 @main { return 0 }
 """)
-range_, c = (errors(run([compiler, mode] + language + [given_])[1]) for mode in ("--means", "--check-only"))
-# C goes on after two of these to say what follows from them, which tells
-# nobody anything.
-follows = re.compile("values of @default are not implemented|derived '[a-z]+' needs the expression it is computed from")
-wrongs = {re.sub(r":\d+$", "", error[0]) for error in range_}
-c = [error for error in c if not (follows.match(error[2]) and re.sub(r":\d+$", "", error[0]) in wrongs)]
-if len(c) != 13 or sorted(range_) != sorted(c):
-    wrong.append("of what a macro gives, Range says\n  %s\nand C\n  %s" % ("\n  ".join(map(str, range_)), "\n  ".join(map(str, c))))
+range_ = sorted((error[0].split(".range:")[1], error[2].replace(work.name, "").replace("/private/given", "/given"))
+                for error in errors(run([compiler, "--means"] + language + [given_])[1]))
+if range_ != [
+    ("16:1", "@block emits 'n', which is declared more than once in this block; first emitted by @block at /given.range:16"),
+    ("17:1", "@block emits 'n', which is declared more than once in this block; first emitted by @block at /given.range:17"),
+    ("2:24", "no declaration for 'nothingHere' in the loaded sources"),
+    ("3:40", "operator '+' requires matching types; found Int<bits: 64, signed: true> and String; in the code @text emits for C at /given.range:18"),
+    ("3:40", "operator '+' requires matching types; found Int<bits: 64, signed: true> and String; in the code @text emits for D at /given.range:19"),
+    ("4:32", "no declaration for 'notThere' in the loaded sources"),
+    ("5:46", "operator '+' requires matching types; found Int<bits: 64, signed: true> and String; in the code @block emits for A at /given.range:16"),
+    ("5:46", "operator '+' requires matching types; found Int<bits: 64, signed: true> and String; in the code @block emits for B at /given.range:17"),
+    ("6:42", "argument 'of' of 'takes' requires Int<bits: 64, signed: true>; found String; in the code @block emits for A at /given.range:16"),
+    ("6:42", "argument 'of' of 'takes' requires Int<bits: 64, signed: true>; found String; in the code @block emits for B at /given.range:17"),
+    ("8:58", "'both' returns Int<bits: 64, signed: true> at /given.range:8:47 and String at /given.range:8:58; the returns of a function give one type; in the code @block emits for A at /given.range:16"),
+    ("8:58", "'both' returns Int<bits: 64, signed: true> at /given.range:8:47 and String at /given.range:8:58; the returns of a function give one type; in the code @block emits for B at /given.range:17"),
+    ("9:9", "no declaration for 'missingToo' in the loaded sources"),
+]:
+    wrong.append("of what a macro gives, Range says\n  %s" % "\n  ".join(map(str, range_)))
 # The name of a type is no value of it, in its own functions neither.
 named = work.name + "/named.range"
 with open(named, "w") as program:
@@ -347,12 +371,14 @@ counts = collections.Counter(kind for _, kind, _ in given)
 for name, kind, why in given:
     if kind == listed:
         print("%s: %s" % (name, why))
-    if kind in ("other", "crash"):
-        wrong.append("%s: %s\n  %s" % (name, "Range refuses it in other words than C" if kind == "other" else "it crashed", why))
-if counts["same"] < SAME:
-    wrong.append("%d programs are refused as C refuses them; it was %d" % (counts["same"], SAME))
+    if kind == "crash":
+        wrong.append("%s crashed\n  %s" % (name, why))
+    if kind in ("silent", "waiting") and name not in LEFT:
+        wrong.append("%s: only C says what is wrong, and LEFT does not name it: %s" % (name, why))
+    if kind in ("range", "alone") and name in LEFT:
+        print("compiler errors: %s is refused by Range, or C's alone: take it out of LEFT" % name)
 for said in wrong:
     print("compiler errors: " + said, file=sys.stderr)
-print("compiler errors: %d programs: %d refused as C refuses them, %d of these with more from C that follows from a macro that stopped, %d run though wrong, %d wait for something not run yet, %d C alone refuses; %d compile and nothing is said of them"
-      % (len(given), counts["same"], len(stops), counts["silent"], counts["waiting"], counts["alone"], len(compile_) - sum("compiles" in said for said in wrong)))
+print("compiler errors: %d programs: Range refuses %d; C alone %d, where Range is silent, %d, where it does not run something yet, and %d for reasons of its own; %d compile and nothing is said of them"
+      % (len(given), counts["range"], counts["silent"], counts["waiting"], counts["alone"], len(compile_) - sum("compiles" in said for said in wrong)))
 sys.exit(1 if wrong else 0)

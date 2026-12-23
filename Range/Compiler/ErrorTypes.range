@@ -235,8 +235,8 @@ extension Errors {
             inner: graph.reaches.read(at: inner.inner)
         }
         inner.written < 0 -> {
-            outer < 0 -> return true
-            return graph.reaches.read(at: outer).thing != inner.thing | isOwn(reach: outer)
+            let whose: askedOf(type: inner.thing, by: outer)
+            return whose < 0 | isOwn(reach: whose)
         }
         return word(of: inner.written) = .name & held(holder: inner.written, fact: .fills) < 0 & isWithin(thing: inner.written, type: inner.thing)
     }
@@ -531,7 +531,10 @@ extension Errors {
         one < 0 | other < 0 -> return
         let wanted: { compares -> one;  graph.beside(operator: at, left: left) }
         wanted < 0 -> return
-        fits(wanted: wanted, value: right) -> return
+        fits(wanted: wanted, value: right) -> {
+            compares -> compared(at: at, left: left, type: one)
+            return
+        }
         lacksOne(reach: one) | lacksOne(reach: other) -> return
         let same: compares | graph.same(a: wanted, b: one)
         same & fits(wanted: other, value: left) -> return

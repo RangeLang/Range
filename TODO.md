@@ -29,6 +29,9 @@ before that date is in git history.
   `takesNames` in Reflection.range stands in for the same. Proposed by
   Claude, not accepted: an ordinary list, `let names: Array<String>` and
   `names: ["x", "y"]`.
+- Whether a construct finds its T from its values. `Box(of: 1)` is refused,
+  "'Box' requires generic T", and is written `Box<Int>(of: 1)`; a function
+  finds it, `id(1)`, and so does a type in Swift. It would save the `<Int>`.
 - Stored closures. Today a closure runs only inside the call it is passed
   to, and `let pressed: () -> Void` is refused. Written by hand it works:
 
