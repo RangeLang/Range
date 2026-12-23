@@ -4624,6 +4624,22 @@ reject_project Album "$projects/Album/Other.range:1:26: error[undeclared]: Holds
 echo '@project construct Second {}' > "$projects/Album/Other.range"
 reject_project Album "$projects/Album/Other.range:1:20: error[resolution]: a folder has one project, and this one has 'Album' already"
 rm "$projects/Album/Other.range"
+# A project says how wide an Int is, in the modules it imports too, whatever
+# their own project says; what writes 64 bits has them.
+for run in run "run --now"; do
+    "$work_root/range" $run "$projects/Narrow" > "$work_root/stdout" 2> "$work_root/log" && actual=0 || actual=$?
+    [[ "$actual" != 0 && "$(cat "$work_root/stdout")" == "narrow 3 lines 8000000000 6 2147483647" ]] \
+        && grep -Fq "Shapes/Area.range:2:48: result of '+' does not fit Int<bits: 32, signed: true>" "$work_root/log" \
+        || fail "a project with an Int of 32 bits exited $actual and wrote: $(cat "$work_root/stdout" "$work_root/log")"
+done
+programs=$((programs + 1))
+echo 'function other { return 3000000000 }' > "$projects/Narrow/Other.range"
+reject_project Narrow "$projects/Narrow/Other.range:1:25: error[law]: Int<bits: 32, signed: true> does not satisfy @integer"
+echo 'function other { return Narrow().int }' > "$projects/Narrow/Other.range"
+reject_project Narrow "Narrow has no member 'int'; 'let int' says how wide an Int is in Narrow, and is no value"
+rm "$projects/Narrow/Other.range"
+sed -i '' 's/bits: 32/bits: 7/' "$projects/Narrow/Project.range"
+reject_project Narrow "$projects/Narrow/Project.range:4:14: error[type]: a project's int is Int<bits: 32> or Int<bits: 64>"
 # A file imports the same way, and one that is refused says only that.
 actual=0
 "$work_root/range" run "$projects/Alone.range" > "$work_root/stdout" 2> "$work_root/log" || actual=$?
@@ -4633,7 +4649,7 @@ programs=$((programs + 1))
 printf 'import Fils\n@main { let disk: FileSystem();  return 0 }\n' > "$projects/Wrong.range"
 reject_project Wrong.range "$projects/Wrong.range:1:8: error[undeclared]: no declaration for 'Fils' to import, and no module is called so in the project, beside it or beside the language"
 [[ $(grep -c "error\[" "$work_root/log") == 1 ]] || fail "a wrong import reported more than itself: $(cat "$work_root/log")"
-reject_project Extra "project Extra declares 'version'; it says its 'icon', its 'identifier' and what it imports"
+reject_project Extra "project Extra declares 'version'; it says its 'icon', its 'identifier', its 'int' and what it imports"
 reject_project Nameless "Nameless/Project.range:2:2: error[resolution]: no macro 'project' targets Block"
 # A release is range beside Language and View, and works wherever it is put:
 # the folder range was built for is gone here, and range is run by a link.

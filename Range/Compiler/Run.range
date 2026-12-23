@@ -1641,7 +1641,13 @@ construct Runner {
         does = .isThat -> return truth(of: isThat(held: a, step: step))
         does = .turns -> return truth(of: !holds(held: a, at: step.thing))
         does = .shows -> return Held.text(shown(held: a, at: step.thing))
-        does = .length -> { a = .text(let text) -> return Held.number(text.count) }
+        does = .length -> { a = .text(let text) -> {
+            !isWide & text.count > 2147483647 -> {
+                trap(at: step.thing, what: "the value does not fit \(plan.sizeNamed(size: plan.plain))")
+                return Held.nothing
+            }
+            return Held.number(text.count)
+        } }
         does = .part -> { a = .choice(_, let payload) -> { step.b < payload.count -> return payload.read(at: step.b) } }
         does = .negates -> {
             a = .number(let n) -> {

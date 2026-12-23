@@ -529,6 +529,7 @@ extension Graph {
         let imported: Array<Imported>
         units: [Unit(name: "Language"), Unit(name: "program")]
         for path in paths { unitsOf.append(unitOf(path: path, roots: roots));  sights.append(Sight()) }
+        takeInt()
         for one in imported {
             let source: occurrence(of: one.name).source
             let unit: { one.folder = "" -> -1;  unitIn(folder: one.folder) }

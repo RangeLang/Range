@@ -277,6 +277,8 @@ construct Plan {
     // `sizes`: the Int that is written without < >, as Language/Types/Int.range
     // declares it. Whatever asks how wide an Int is asks here.
     state plain: -1
+    // An address and the count of a text are 64 bits, however wide an Int is.
+    state words: -1
     state sizes: Array<Width>()
     state interval: -1
     state optional: -1
@@ -422,6 +424,11 @@ construct Plan {
                     applies(declaration: line, macro_: .integer) -> {
                         numbers: line
                         plain: sizeOf(declaration: line, type: -1)
+                        words: plain
+                        plain >= 0 & sizes.read(at: plain).bits != 64 -> {
+                            words: sizes.count
+                            sizes.append(Width(of: line, bits: 64, signed: true, float: false))
+                        }
                     }
                     applies(declaration: line, macro_: .string) -> texts: line
                     applies(declaration: line, macro_: .float) -> floats: line

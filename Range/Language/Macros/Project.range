@@ -6,11 +6,14 @@
 //     construct Notes {
 //         let icon: NotesIcon()
 //         let identifier: "com.example.notes"
+//         let int: Int<bits: 32>
 //     }
 //
 // The program is named Notes (CLI/Project.range), which Notes().name says to
 // the program itself. NotesIcon is a view, and the identifier is what a Mac
-// knows the app by: "range.Notes" where none is written. Server is a library beside
+// knows the app by: "range.Notes" where none is written. `int` says how wide an Int is in everything compiled with
+// Notes, 64 bits where it is not written (Compiler/ProjectInt.range); it is no
+// member, so Notes() asks for none. Server is a library beside
 // the language, and Shapes the module whose own project is in a folder below
 // this one's or beside it. Both are compiled with it, as when a file imports
 // one for itself (Compiler/Imports.range). A project has a name: @project
@@ -21,7 +24,7 @@ macro project: Construct {
     #graph { extension #Construct.name { let name: "\(#name)" } }
     for member in #Construct.members {
         member.name = "icon" | member.name = "identifier" -> continue
-        diagnostic("project \(name) declares '\(member.name)'; it says its 'icon', its 'identifier' and what it imports, as in '@project(imports: [Files, Server])'")
+        diagnostic("project \(name) declares '\(member.name)'; it says its 'icon', its 'identifier', its 'int' and what it imports, as in '@project(imports: [Files, Server])'")
     }
     !#Construct.members.contains { member in member.name = "identifier" } -> {
         let identifier: "range.\(name)"

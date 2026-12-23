@@ -499,7 +499,7 @@ extension Errors {
         found >= 0 & !runs & !taken_ -> { say(at: dot, message: "'\(name(of: thing)).\(text(of: name))' is a function; call it");  return }
         !runs & !taken_ & mayHave(declaration: thing, spelled: spelled) -> return
         ofPresent(dot: dot, name: name, of: of, reach: left, called: called) -> return
-        say(at: dot, message: "\(type) has no \({ called -> "function";  "member" }) '\(text(of: name))'")
+        say(at: dot, message: "\(type) has no \({ called -> "function";  "member" }) '\(text(of: name))'\(ofProjectInt(project: thing, spelled: spelled))")
     }
 
     // `ada.friend.name`, where friend is a Person?: a Person has a name, and

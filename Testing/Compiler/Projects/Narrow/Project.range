@@ -1,0 +1,5 @@
+@project(imports: [Shapes])
+construct Narrow {
+    let identifier: "narrow"
+    let int: Int<bits: 32>
+}

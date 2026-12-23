@@ -330,6 +330,7 @@ construct Errors {
             addLines(holder: whole, to: $all)
             sameSignatures(functions: all)
         }
+        projectInts()
         opened >= 0 -> givenElsewhere()
         asksTests()
         expected()

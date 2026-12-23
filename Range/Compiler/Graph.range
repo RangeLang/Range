@@ -126,6 +126,8 @@ construct Graph {
     state beside: ""
     // The modules that are found (Modules.range), those not imported too.
     state modules: Modules()
+    // What projects say an Int is (ProjectInt.range).
+    state projectInts: Array<ProjectInt>()
     state unitsOf: Array<Int>()
     state sights: Array<Sight>()
     state homes: Array<Int>()

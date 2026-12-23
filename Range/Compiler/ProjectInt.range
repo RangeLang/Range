@@ -1,0 +1,110 @@
+// How wide a plain Int is, where the program's project says so:
+//
+//     @project
+//     construct Notes {
+//         let int: Int<bits: 32>
+//     }
+//
+// Everything that is compiled with Notes has that Int, a library's too, and
+// what needs 64 bits writes them: `Int<bits: 64>`. Of several projects the
+// outermost counts, since what it imports is compiled for it.
+//
+// The width stands in one place, the `bits: 64` of Language/Types/Int.range,
+// and is written anew there, before anything asks for it. The line of the
+// project is no member of it: Notes() asks for none and Notes().int is none.
+construct ProjectInt {
+    // The line, or -1 where the project says none.
+    let line: Int
+    let project: Int
+    let spelled: Int
+    // Whether it says a width that an Int can have.
+    let isWidth: Bool
+}
+
+extension Graph {
+    function takeInt {
+        state found: -1
+        for whole in wholes {
+            unitAt(source: occurrence(of: whole).source) != 1 -> continue
+            let project: project(whole: whole)
+            project < 0 -> continue
+            let isOuter: found < 0 | folderOf(path: pathOf(thing: project)).count < { found < 0 -> 0;  folderOf(path: pathOf(thing: found)).count }
+            isOuter -> found: project
+        }
+        for whole in wholes {
+            let project: project(whole: whole)
+            project >= 0 -> takeInt(project: project, counts: project = found)
+        }
+    }
+
+    function pathOf { let thing: Int;  return paths.read(at: occurrence(of: thing).source) }
+
+    // Takes the line out of `project`, and its width where that one counts.
+    function takeInt {
+        let project: Int
+        let counts: Bool
+        state before: -1
+        state line: firsts.read(at: project)
+        line >= 0 {
+            facts.read(at: line) = .line & word(of: line).holdsValue() & text(of: held(holder: line, fact: .name)) = "int" -> break
+            before: line
+            line: nexts.read(at: line)
+        }
+        line < 0 -> return
+        let spelled: gives.read(at: line)
+        let type: held(holder: line, fact: .value)
+        let numbers: plainInt()
+        let bits: { numbers >= 0 -> held(holder: numbers, fact: .takes);  -1 }
+        bits < 0 | spelled < 0 -> return
+        let written: argument(name: bits, of: type)
+        let count: { value(of: written) = .number(let n) -> n;  0 }
+        let isWidth: word(of: line) = .let & top(name: type) = numbers & (count = 32 | count = 64) & nexts.read(at: { written >= 0 -> holders.read(at: written);  type }) < 0
+        projectInts.append(ProjectInt(line: line, project: project, spelled: spelled, isWidth: isWidth))
+        unpair(thing: line, spelled: spelled)
+        gives.write(at: line, value: -1)
+        state thing: things.read(at: { before >= 0 -> before;  project })
+        before >= 0 -> thing.next: nexts.read(at: line)
+        before < 0 -> thing.first: nexts.read(at: line)
+        puts(at: { before >= 0 -> before;  project }, thing: thing)
+        !counts | !isWidth -> return
+        let said: held(holder: bits, fact: .value)
+        let own: { word(of: said) = .equal -> held(holder: said, fact: .right);  said }
+        let token: things.read(at: own).token
+        let one: occurrences.read(at: token)
+        occurrences.write(at: token, value: Occurrence(source: one.source, word: one.word, offset: one.offset, length: one.length, line: one.line, column: one.column, spells: spells(of: written), inside: one.inside, value: one.value))
+        values.write(at: one.value, value: LiteralValue.number(count))
+        puts(at: own, thing: things.read(at: own))
+        changes()
+    }
+
+    // The construct that a whole number is when nothing says which.
+    function plainInt {
+        for whole in wholes {
+            state line: firsts.read(at: whole)
+            line >= 0 {
+                word(of: line) = .construct & applies(declaration: line, macro_: .default) & applies(declaration: line, macro_: .integer) -> return line
+                line: nexts.read(at: line)
+            }
+        }
+        return -1
+    }
+}
+
+extension Errors {
+    // `let int: Int<bits: 7>` in a project.
+    function projectInts {
+        for one in graph.projectInts {
+            !one.isWidth -> say(at: held(holder: one.line, fact: .value), message: "a project's int is Int<bits: 32> or Int<bits: 64>")
+        }
+    }
+
+    // What is said of `Notes().int`, or "".
+    function ofProjectInt {
+        let project: Int
+        let spelled: Int
+        for one in graph.projectInts {
+            one.project = project & one.spelled = spelled -> return "; 'let int' says how wide an Int is in \(name(of: project)), and is no value"
+        }
+        return ""
+    }
+}

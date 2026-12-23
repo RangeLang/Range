@@ -1,0 +1,4 @@
+@project
+construct Shapes {
+    let int: Int<bits: 64>
+}

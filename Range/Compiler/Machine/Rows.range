@@ -313,6 +313,11 @@ extension Maker {
             row(does: Does.takesText, a: at, b: 1, makes: 2, thing: thing, to: -1)
             return
         }
+        // The count of a text is an Int, or the program stops.
+        does = .length & settler.plan.words != settler.plan.plain -> {
+            row(does: Does.converts, a: word(place: step.a), b: settler.plan.plain, makes: word(place: step.makes), thing: thing, to: settler.plan.words)
+            return
+        }
         does = .length -> { row(does: Does.copies, a: word(place: step.a), makes: word(place: step.makes), thing: thing);  return }
         does = .byteAt -> {
             let at: word(place: step.b)
