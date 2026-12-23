@@ -4,9 +4,8 @@
 # kept copy beside this script, range.tar.xz, which keep-range makes. With no
 # output path, write .build/range in this repo.
 #
-# --language <folder> fixes another folder as the language's sources, the
-# folder C reads as the language's own; the Range half is compiled with
-# this repository's.
+# --language <folder> fixes another folder as the language's sources
+# (Compiler/Installed.range); the program is compiled with this repository's.
 # --with <range> compiles the Range half with that program.
 # --half <file> writes the compiled Range half there too, for the C tests.
 set -euo pipefail
@@ -47,8 +46,9 @@ ln -s "$LANGUAGE" "$work/kept/Language"
 kept="$SCRIPT_DIR/range.tar.xz"
 if [[ -n "$with" ]]; then cp "$with" "$work/kept/range"; else tar -xJf "$kept" -C "$work/kept"; fi
 find "$LANGUAGE"/{Functions,Grammar,Macros,Types} "$PLATFORM"/{Core,Files,Gpu,JSON,Highlighting,Compiler,CLI} \
-    -type f -name '*.range' -print0 > "$work/sources"
-files=()
+    -type f -name '*.range' ! -name BuiltLanguage.range -print0 > "$work/sources"
+echo "function builtLanguage { return \"$language\" }" > "$work/BuiltLanguage.range"
+files=("$work/BuiltLanguage.range")
 while IFS= read -r -d '' file; do files+=("$file"); done < "$work/sources"
 
 # The Range half and each C file, side by side.

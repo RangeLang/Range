@@ -1,0 +1,33 @@
+// Where the running `range` is, and the language's sources it compiles a
+// program with.
+
+// The path of the running program, its links followed, or "".
+function compilerProgram {
+    state into: Array<Byte>()
+    for each in 0..<4096 { into.append(0) }
+    state room: [Int<bits: 32>(4096)]
+    programPlace(into: into, room: room) != 0 -> return ""
+    state length: 0
+    length < 4096 & into.read(at: { length < 4096 -> length;  0 }) != 0 { length: length + 1 }
+    FileSystem.resolved(at: byteStorage(bytes: into, length: length)) = .done(let real) -> return real
+    return ""
+}
+
+// The folder of the language's sources: `Language` beside the running
+// program, so an unpacked release works wherever it is put (Tools/package-range)
+// and the kept copy reads this repository's (Tools/build-range), or else the
+// folder fixed when the program was built.
+function compilerLanguage {
+    let beside: "\(folderOf(path: compilerProgram()))/Language"
+    builtLanguage() = "Language" | hasTypes(folder: beside) -> {
+        FileSystem.resolved(at: beside) = .done(let real) -> return real
+        return beside
+    }
+    return builtLanguage()
+}
+
+function hasTypes {
+    let folder: String
+    FileSystem.facts(at: "\(folder)/Types") = .done(let there) -> return there.kind = .folder
+    return false
+}

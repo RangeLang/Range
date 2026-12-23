@@ -9,7 +9,7 @@
 // applies the macros and types the sources, and gives how many errors there
 // are; compilerWrite writes the program, whose metalSource() is the text given
 // to compilerMetal.
-@extern function compilerBegin { let imports: Int; let quiet: Int; let listing: Int; let checkOnly: Int }
+@extern function compilerBegin { let language: String; let imports: Int; let quiet: Int; let listing: Int }
 @extern function compilerEnd { return Int }
 @extern function compilerReader { let path: String; return Int }
 @extern function compilerParse { let reader: Int; let tree: Int; let text: String; let size: Int; let show: Int }
@@ -32,10 +32,6 @@
 // Counts an error that Range has written itself (Problem.range), so that the
 // compilation ends as refused.
 @extern function compilerCountError { }
-
-// The folder of the language's own sources: the one beside the running
-// program, or else the one fixed when the compiler was built.
-@extern function compilerLanguage { return String }
 
 // Writing a source's nodes (materialize.c). Only the bridge
 // knows the layout of a node or its flags.
@@ -104,6 +100,9 @@
 
 // Says why the file at machinePath() could not be written.
 @extern function machineUnwritten { let why: String }
+
+// libSystem: where the running program is; how long that is goes in and out.
+@extern(symbol: "_NSGetExecutablePath") function programPlace { let into: Array<Byte>;  let room: Array<Int<bits: 32>>;  return Int<bits: 32> }
 
 // libSystem: whether a path can be reached.
 @extern function access { let path: String;  let mode: Int<bits: 32>;  return Int<bits: 32> }

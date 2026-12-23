@@ -1,0 +1,3 @@
+// The folder of the language's sources that this program was built with.
+// Tools/build-range compiles its own words in place of these.
+function builtLanguage { return "Range/Language" }

@@ -212,7 +212,7 @@ extension Plan {
         let into: Int
         let kind: Int
         let size: { kind >= 0 -> kinds.read(at: kind).size;  sizeOf(declaration: declaration, type: { call >= 0 -> held(holder: call, fact: .of);  -1 }) }
-        size < 0 -> return refuse(at: at, what: "making \(nameOf(declaration: declaration)), whose width is not written here")
+        size < 0 -> return refuse(at: at, what: "making \(nameOf(declaration: declaration)), whose width is none that Range has, or is not written here")
         let float: sizes.read(at: size).float
         let with: held(holder: call, fact: .with)
         // The 0.1 of `Float<bits: 32>(0.1)` is asked to be one.

@@ -397,6 +397,7 @@ construct Errors {
         word = .macro & graph.isWritten(thing: thing) -> { for line in heldLines(of: thing) { unnamed(line: line) } }
         fact(of: thing) = .applies & graph.isWritten(thing: thing) -> applies(call: thing)
         word = .macro & fact(of: thing) = .line -> twiceApplied(to: thing)
+        fact(of: thing) = .line & graph.isWritten(thing: thing) -> declared(line: thing)
         word = .macro -> {
             macroBody(macro_: thing)
             return
@@ -413,6 +414,7 @@ construct Errors {
             word = .name -> {
                 read(name: thing)
                 names(name: thing)
+                storageRead(name: thing)
                 passed(name: thing)
             }
             !inMacro -> unusedValue(thing: thing)
@@ -1292,7 +1294,7 @@ construct Errors {
             assignedIn(at: at, target: target)
             return
         }
-        graph.isLiteral(value: target) | word(of: target) = .openBracket -> {
+        graph.isLiteral(value: target) | word(of: target) = .openBracket | word(of: target) = .openParen | word(of: target).binds() >= 0 -> {
             say(at: at, category: "not-implemented", message: "assignment to this target is not implemented")
             return
         }

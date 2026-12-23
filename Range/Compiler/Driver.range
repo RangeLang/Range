@@ -46,12 +46,12 @@ function listSpan {
 // Each invocation asks for one result. Only native compilation has
 // output options.
 enum CompilerMode {
-    case native, tree, lexed, outline, means, uses, now, record, steps, kinds, machine
+    case native, tree, lexed, outline, means, uses, now, record, steps, kinds, machine, check
     case literal: { let name: String; let input: String }
 
     // Whether it asks for a run, by Range's own runner, for what it is made
-    // of, or for its machine code, made from that.
-    function runs { return CompilerMode = .now | CompilerMode = .record | CompilerMode = .steps | CompilerMode = .kinds | CompilerMode = .machine }
+    // of, for its machine code, made from that, or whether it could be asked.
+    function runs { return CompilerMode = .check | CompilerMode = .now | CompilerMode = .record | CompilerMode = .steps | CompilerMode = .kinds | CompilerMode = .machine }
 
     // Whether it asks for a program, not for each source alone.
     function isWhole { return runs() | CompilerMode = .native | CompilerMode = .means | CompilerMode = .uses }
@@ -67,7 +67,6 @@ construct Compilation {
     state object: 0
     state quiet: 0
     state listing: 0
-    state checkOnly: 0
     // Whether a program made by Range stops where a block is lost, or let go
     // twice: for our tests.
     state holders: false
@@ -97,7 +96,7 @@ function parseText {
 function compileRequest {
     let request: Compilation
     let paths: Array<String>
-    compilerBegin(imports: { request.folders = "" -> 0;  1 }, quiet: request.quiet, listing: request.listing, checkOnly: request.checkOnly)
+    compilerBegin(language: compilerLanguage(), imports: { request.folders = "" -> 0;  1 }, quiet: request.quiet, listing: request.listing)
     // Whether a source did not lex to its end: it can still be listed.
     state failed: false
     let status: compilePaths(request: request, paths: paths, failed: $failed)
@@ -210,6 +209,7 @@ function compilePaths {
         let metal: writeMetal(graph: $graph)
         say(problems: metal.problems, paths: graph.paths)
         metal.problems.count > 0 -> return 65
+        mode = .check -> return 0
         state plan: Plan(graph: graph, records: mode = .record, listed: mode = .steps, apart: mode = .machine, metal: metal.text,
             doubts: request.checking != 0, traces: request.tracing != 0)
         graph: Graph()

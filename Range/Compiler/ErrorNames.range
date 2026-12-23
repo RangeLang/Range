@@ -108,11 +108,13 @@ extension Errors {
     }
 
     // Whether `macro m: Enum` is for `kind`; so is one whose target is none
-    // of the grammar's, which C has words for.
+    // of the grammar's, which has words of its own, and one the language does
+    // itself without a target, `@builtin macro default`.
     function isFor {
         let macro_: Int
         let kind: Int
         let target: held(holder: macro_, fact: .target)
+        target < 0 -> return graph.applies(declaration: macro_, name: "builtin")
         !word(of: target).isName() -> return true
         let type: graph.top(name: target)
         return type = kind | !graph.describes(type: type)

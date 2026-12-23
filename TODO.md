@@ -327,13 +327,11 @@ of date; which is George's to say.
   the language; then C goes in a few large cuts.
 - Range's own machine code (`Range/Compiler/Machine`) makes every program
   the checks run, the app and `range` itself. C's is made only where a check
-  asks for it with `--by-c`, to compare, until it goes. C still answers
-  `--check-only`, `range check` and `range doctor`.
+  asks for it with `--by-c`, to compare, until it goes.
 - What Range's machine code does not make yet, and says so at its place: a
   float as a value generic of a construct (`C<s: 2.5>`); a value of a macro
   type (`@fruit`) that a generic type applies; a construct of more than 16
-  bytes, or a ninth input, given to C by value; words as literals other than `true` and `false`;
-  a `@builtin` that has nothing behind it. As a macro runs,
+  bytes, or a ninth input, given to C by value; words as literals other than `true` and `false`. As a macro runs,
   `m.value = .present(1)` is not asked yet.
 - `import SpA, SpB` of two constructs that both have `pick`: a bare `pick()`
   means SpA's without a word. C refuses it, Range refuses it only of two

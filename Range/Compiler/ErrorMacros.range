@@ -53,7 +53,7 @@ extension Errors {
         let macro_: Int
         let target: held(holder: macro_, fact: .target)
         target < 0 -> return true
-        held(holder: target, fact: .fills) >= 0 -> {
+        held(holder: target, fact: .fills) >= 0 | held(holder: target, fact: .optional) >= 0 -> {
             say(at: macro_, category: "", message: "macro target requires one declaration type")
             return false
         }

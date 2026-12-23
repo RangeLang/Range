@@ -3,12 +3,9 @@
 #define _XOPEN_SOURCE 700
 #include "compiler.h"
 #include "graph.h"
-#include <limits.h>
-#include <mach-o/dyld.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
 
 /* The compiler, driven one step at a time by its Range driver
  * (Range/Compiler/Driver.range): Range reads each source into nodes, and C
@@ -16,7 +13,7 @@
 static struct {
     RangeArena arena;
     RangeReader reader;
-    int imports, quiet, listing, checkOnly;
+    int imports, quiet, listing;
     RangeNode **units;
     const char **paths, **texts;
     size_t unitCount, pathCount, capacity; /* a unit comes after its path, so one capacity is both's */
@@ -24,6 +21,12 @@ static struct {
     SourceReport report;
     Typer *typer;
 } compilation;
+
+#ifndef RANGE_LANGUAGE_DIR
+#define RANGE_LANGUAGE_DIR "Range/Language"
+#endif
+static const char *languageFolder = RANGE_LANGUAGE_DIR;
+const char *rangeLanguage(void) { return languageFolder; }
 
 /* Ends the compilation: what it allocated is freed. */
 long compilerEnd(void)
@@ -37,13 +40,13 @@ long compilerEnd(void)
     return status;
 }
 
-void compilerBegin(long imports, long quiet, long listing, long checkOnly)
+void compilerBegin(const char *language, long imports, long quiet, long listing)
 {
     compilation.imports = imports;
     compilation.quiet = quiet;
     compilation.listing = listing;
-    compilation.checkOnly = checkOnly;
     rangeArenaInit(&compilation.arena);
+    languageFolder = rangeArenaIntern(&compilation.arena,language,strlen(language));
     rangeGraphInitTypes(&compilation.arena);
 }
 
@@ -186,7 +189,7 @@ long compilerWrite(const char *output, const char *liveEntry, long asWritten,
     Typer *typer = compilation.typer;
     size_t unitCount = compilation.unitCount, errors = report->errors + (size_t)compilation.failures;
     int quiet = compilation.quiet;
-    int written = typer && !errors && !compilation.checkOnly &&
+    int written = typer && !errors &&
         emitNative(report,typer,output,asWritten,checking,tracing,object,*liveEntry ? liveEntry : NULL);
     if (typer) diagnoseWritten(typer);
     writeSourceDiagnostics(report,stderr);
@@ -197,7 +200,6 @@ long compilerWrite(const char *output, const char *liveEntry, long asWritten,
         else fprintf(stderr,"compilation failed: %zu error%s, %zu C implementation warnings\n",errors,errors == 1 ? "" : "s",report->warnings);
         return 65;
     }
-    if (compilation.checkOnly) return 0;
     if (quiet) {
         if (!written) fprintf(stderr,"checked %zu sources; no block applies @main, so no program was written\n",unitCount);
         return written ? 0 : 66;
@@ -205,50 +207,6 @@ long compilerWrite(const char *output, const char *liveEntry, long asWritten,
     if (written) fprintf(stderr,"wrote %s; %zu C implementation warnings\n",output,report->warnings);
     else fprintf(stderr,"checked %zu sources; no block applies @main, so no executable was written; %zu C implementation warnings\n",unitCount,report->warnings);
     return 0;
-}
-
-#ifndef RANGE_LANGUAGE_DIR
-#define RANGE_LANGUAGE_DIR "Range/Language"
-#endif
-
-const char *compilerProgram(void)
-{
-    static char real[PATH_MAX];
-    char program[PATH_MAX];
-    uint32_t size = sizeof(program);
-    if (_NSGetExecutablePath(program, &size) || !realpath(program, real)) return "";
-    return real;
-}
-
-/* The folder holding the language's sources, which the range command compiles a
- * program with: `Language` beside the running program, links followed, so an
- * unpacked release works wherever it is put (Tools/package-range) and the kept
- * copy reads this repository's (Tools/build-range), or else the folder fixed
- * when the compiler was built. */
-const char *compilerLanguage(void)
-{
-    static char found[PATH_MAX];
-    if (*found) return found;
-    const char *real = compilerProgram();
-    struct stat status;
-    if (*real) {
-        const char *slash = strrchr(real, '/');
-        if (slash) {
-            int length = snprintf(found, sizeof(found), "%.*s/Language", (int)(slash - real), real);
-            char types[PATH_MAX];
-            if (length > 0 && (size_t)length < sizeof(found)
-                && (!strcmp(RANGE_LANGUAGE_DIR, "Language") ||
-                    ((size_t)snprintf(types, sizeof(types), "%s/Types", found) < sizeof(types)
-                     && !stat(types, &status) && S_ISDIR(status.st_mode)))) {
-                // A source is known by its path with its links followed.
-                char folder[PATH_MAX];
-                if (realpath(found, folder)) snprintf(found, sizeof(found), "%s", folder);
-                return found;
-            }
-        }
-    }
-    snprintf(found, sizeof(found), "%s", RANGE_LANGUAGE_DIR);
-    return found;
 }
 
 /* Macro-built declarations are read as files are; Range asks for the text. */

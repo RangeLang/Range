@@ -119,7 +119,7 @@ macro assess: Construct { let b: true; let v: { b = .true -> 1;  b = .false -> 2
 says: a branch of a block given as a value yields a value or diverges
 macro assess: Construct { let b: true; let v: { b = .true -> { let x: 1 };  1 } }; @assess construct Parcel {}
 
-later: 'nothing', which Range does not do yet
+says: no primitive is implemented for builtin function 'nothing'
 @builtin function nothing { return Int }; @main { return nothing() }
 
 says: no declaration for 'leaked' in the loaded sources
@@ -155,8 +155,177 @@ macro clash: Construct { let name: 1; #graph { construct Clash { let value: #nam
 says: @counted emits 'count', which is declared more than once in Tally
 macro counted: Construct { #graph { let count: 0 } }; @counted construct Tally { let count: 1 }
 
-later: the slots of Plain
+says: builtin function 'resize' is about the slots of a @many member, and Plain has none
 construct Plain { @builtin function resize { let to: Int } }; @main { state plain: Plain();  plain.resize(to: 3);  return 0 }
 
 says: stop
 macro partial: Construct { let size: 1; #graph { let value: #size }; #graph { let owner: 1 }; diagnostic("stop") }; @partial construct Box {}
+
+says: 'other' is read before its declaration
+macro forward: Construct { let value: other;  let other: #Construct.name }
+@forward construct Example {}
+
+says: field 'unknown' is not declared by @type Construct
+macro unknown: Construct { let value: #Construct.unknown }
+@unknown construct Example {}
+
+says: Optional<Wrapped: Block> has no member 'unknown'
+macro unknown: Macro { let value: #Macro.body.unknown }
+@unknown macro example: Construct {}
+
+says: field 'body' is not declared by @type Construct
+macro mark: Construct { let old: #Construct.body }
+
+says: field 'members' is not declared by @type Function
+macro mark: Function { false -> { let bad: #Function.members } }
+
+says: ambiguous graph macro 'mark' for target Construct
+macro mark: Construct {}
+macro mark: Construct {}
+@mark construct Box {}
+
+says: no macro 'mark' targets Construct
+macro mark: Function {}
+@mark construct Box {}
+
+says: no macro 'mark' targets Construct
+macro mark {}
+@mark construct Box {}
+
+says: no macro 'grow' targets Let
+macro grow: State {}
+construct Box { @grow let items: 0 }
+
+says: ambiguous graph macro 'describe' for target State
+macro describe: @member {}
+macro describe: State {}
+construct Box { @describe state a: 1 }
+
+fine:
+macro grow: State {}
+macro describe: @member {}
+construct Box { @grow state items: 0;  @describe let a: 1;  @describe binding b: Int }
+
+says: unknown macro target type 'Missing'
+macro mark: Missing {}
+
+says: macro target requires one declaration type
+macro mark: Array<Construct> {}
+
+says: macro target requires one declaration type
+macro mark: Construct? {}
+
+says: unknown macro type '@missing'
+macro describe: @missing {}
+
+says: '#members' names nothing here; in macro code, # with the type the macro is for, as in #Construct, is the declaration it is attached to
+macro mark: Construct { let old: #members }
+
+says: invalid literal regex: a literal's pattern has a '[' that nothing closes
+@literal(pattern: "[") macro invalid: Construct {}
+
+says: literal pattern requires a non-interpolated string
+@literal(pattern: 64) macro invalid: Construct {}
+
+says: @literal on a construct needs a pattern block; a regex targets a macro
+@literal(pattern: "[0-9]+") construct Invalid {}
+
+says: argument 1 of '@literal' requires label 'pattern'
+@literal(regex: "[0-9]+") macro labeled: Construct {}
+
+says: literal macro 'integer' has two defaults: 'Int' and 'Other' both apply @default
+@integer @default construct Other { let value: 0 }
+
+says: no macro 'absent' in the loaded sources
+@absent construct Broken {}
+
+says: no declaration for 'NotDefined' in the loaded sources
+@absent construct Broken {}
+construct Independent { let member: NotDefined }
+
+says: second application failed
+macro first: Construct { diagnostic("first application failed") }
+macro second: Construct { diagnostic("second application failed") }
+@first construct First {}
+@second construct Second {}
+
+says: every member of the @environment thing 'Spacing' needs a default; 'gap' has none
+@environment
+construct Spacing { let gap: Int }
+
+says: every member of the @environment thing 'Spacing' needs a default; 'gap' has none
+@environment
+construct Spacing { state gap: Int }
+@main { let s: Spacing(gap: 1); return 0 }
+
+says: every member of the @environment thing 'Spacing' needs a default; 'gap' has none
+@environment
+construct Spacing { }
+extension Spacing { let gap: Int }
+
+says: every member of the @environment thing 'Spacing' needs a default; 'gap' has none
+@environment
+construct Spacing { }
+macro add: Construct { true -> { #graph { extension Spacing { let gap: Int } } } }
+@add construct Later {}
+
+says: project Broken declares 'Nested'
+@project construct Broken { construct Nested {} }
+
+// What nobody can do is said where it is declared, and what is there once is
+// not declared twice (ErrorDeclared.range).
+
+says: no primitive is implemented for builtin macro 'example'
+@builtin macro example: Construct
+
+says: no primitive is implemented for builtin function 'teleport'
+@builtin function teleport { let to: Int }
+
+says: no primitive is implemented for builtin function 'print'
+construct Pen { @builtin function print { let message: String } }
+
+says: no primitive is implemented for builtin function 'print'
+@builtin function print { let message: String;  let times: Int }
+
+says: no primitive is implemented for builtin function '+' of Point
+construct Point { let x: 1;  @builtin function + { let other: Point;  return Point } }
+
+says: no primitive is implemented for builtin member 'weight'
+construct Point { @builtin let weight: Int }
+
+says: Twice has two @many members, 'a' and 'b'; a list has one
+construct Twice { @many state a: Int;  @many state b: Int }
+
+says: Twice says twice how many slots are filled: one state applies @filled
+construct Twice { @many state a: Int;  @filled state n: 0;  @filled state m: 0 }
+
+says: @filled says how many slots of a @many member are filled, and None has none
+construct None { @filled state n: 0 }
+
+says: 'slots' holds @many storage and is not a value
+construct Row { @many state slots: Int;  function all { let every: slots;  return 1 } }
+
+says: '?' is one type, and two apply @optional: Optional and Maybe
+@optional enum Maybe<T> { case none, some: T }
+
+says: 0 is read by Int and by Other, and both apply @default: one of them says what it is on its own
+@literal(pattern: "[0-9]+") macro other: Construct {}
+@other @default construct Other { let value: 0 }
+
+fine:
+@literal(pattern: "[0-9]+") macro other: Construct {}
+@other construct Other { let value: 0 }
+
+says: 'half' takes no type arguments
+function half { let of: Int;  return of / 2 }
+@main { return half<Int>(of: 4) }
+
+says: assignment to this target is not implemented
+function three { return 3 }
+@main { three(): 4 }
+
+says: assignment to this target is not implemented
+@main { 1 + 2: 4 }
+
+later: making Int, whose width is none that Range has, or is not written here
+@main { let wide: Int<bits: 128>(1);  print("\(wide)") }

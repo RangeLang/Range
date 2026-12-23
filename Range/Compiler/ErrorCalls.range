@@ -119,16 +119,14 @@ extension Errors {
                 }
             }
         }
-        let own: graph.spells(of: held(holder: macro_, fact: .target))
-        state others: 0
-        for line in namesakes { graph.gives.read(at: line) = graph.gives.read(at: macro_) & graph.spells(of: held(holder: line, fact: .target)) = own -> others: others + 1 }
-        others < 2 -> return false
         let kind: graph.describing(thing: holder(of: call))
         kind < 0 -> return false
         state found: 0
         for line in namesakes {
             graph.gives.read(at: line) = graph.gives.read(at: macro_) & graph.fits(function_: line, call: call) -> {
-                graph.top(name: held(holder: line, fact: .target)) = kind -> found: found + 1
+                // `macro describe: @member` is for a State, too.
+                let target: held(holder: line, fact: .target)
+                graph.top(name: target) = kind | word(of: target) = .at & isOfKind(target: target, kind: kind) -> found: found + 1
             }
         }
         found < 2 -> return false
@@ -295,8 +293,11 @@ extension Errors {
             names: true
             taken: next(of: taken)
         }
-        !names -> return
         state at: firstFilled(call: call)
+        !names -> {
+            at >= 0 & word(of: run) = .function -> sayItem(item: at, message: "'\(name(of: run))' takes no type arguments")
+            return
+        }
         state place: 0
         at >= 0 {
             fact(of: at) != .fills -> return

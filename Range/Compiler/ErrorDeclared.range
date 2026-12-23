@@ -1,0 +1,181 @@
+// What is declared in a way that nobody can do, or twice where one is asked
+// for (Errors.range):
+//
+//     @builtin function teleport { return Int }      no primitive is implemented for builtin function 'teleport'
+//     @many state a: Int;  @many state b: Int        Twice has two @many members, 'a' and 'b'; a list has one
+//     @optional enum Maybe<T> { … }                  '?' is one enum, and two apply @optional: Optional and Maybe
+//
+// It is said at the declaration, called or not.
+
+extension Errors {
+    function declared {
+        let line: Int
+        isType(thing: line) -> {
+            slotsOnce(type: line)
+            for name in ["optional", "interval"] { onlyOne(type: line, role: name) }
+            graph.applies(declaration: line, name: "default") -> readsAlone(type: line)
+        }
+        graph.applies(declaration: line, name: "builtin") -> provided(line: line)
+    }
+
+    // ---- what the language does itself
+
+    // The macros the language does itself: what each is for is in
+    // Range/Language/Macros.
+    function builtinMacros {
+        return ["literal", "many", "filled", "optional", "iteration", "insertion", "interval", "main", "default", "environment", "specializes",
+            "narrows", "pure", "extern", "builtin", "test", "expect", "gpu", "vertex", "fragment", "vertexIndex", "instanceIndex", "buffer",
+            "position", "flat", "metal"]
+    }
+
+    // The functions, each with how many values it takes: those of no type,
+    // those of a list's slots, and those of a number or a text.
+    function builtinFunctions {
+        return ["print 1", "warning 1", "diagnostic 1", "argumentCount 0", "argument 1", "byteStorage 2", "byteRegion 3", "volatileLoad 1",
+            "volatileStore 2", "metalSource 0"]
+    }
+    function slotFunctions { return ["resize 1", "read 1", "write 2"] }
+    function valueFunctions {
+        return ["byte 1", "and 1", "or 1", "xor 1", "inverted 0", "shiftedLeft 1", "shiftedRight 1", "rotatedLeft 1", "rotatedRight 1"]
+    }
+
+    function provided {
+        let line: Int
+        let word: word(of: line)
+        let name: { word = .function -> text(of: held(holder: line, fact: .name));  name(of: line) }
+        let at: seenAt(declaration: line)
+        word = .macro -> {
+            !builtinMacros().contains { one in one = name } -> undone(at: at, what: "macro '\(name)'")
+            return
+        }
+        let type: owner(line: line)
+        word.holdsValue() -> {
+            type >= 0 & (graph.describes(type: type) | name = "count" & isLiteralType(declaration: type)) -> return
+            undone(at: at, what: "member '\(name)'")
+            return
+        }
+        // What Metal has is its own to do.
+        word != .function | graph.applies(declaration: line, name: "metal") -> return
+        word(of: held(holder: line, fact: .name)).namesFunction() -> {
+            type < 0 | name = "=" | isLiteralType(declaration: type) | word(of: type) = .enum -> return
+            undone(at: at, what: "function '\(name)' of \(name(of: type))")
+            return
+        }
+        state unknown: false
+        let called: "\(name) \(slots(function_: line, unknown: $unknown).count)"
+        type >= 0 & slotFunctions().contains { one in one = called } -> {
+            slotted(type: type, role: "many").count = 0 -> say(at: at, category: "builtin", message: "builtin function '\(name)' is about the slots of a @many member, and \(name(of: type)) has none")
+            return
+        }
+        type >= 0 -> {
+            isLiteralType(declaration: type) & valueFunctions().contains { one in one = called } -> return
+        }
+        type < 0 & builtinFunctions().contains { one in one = called } -> return
+        undone(at: at, what: "function '\(name)'")
+    }
+
+    function undone {
+        let at: Int
+        let what: String
+        say(at: at, category: "not-implemented", message: "no primitive is implemented for builtin \(what)")
+    }
+
+    // ---- once, where one is asked for
+
+    // The members of `type` that apply the macro `role`.
+    function slotted {
+        let type: Int
+        let role: String
+        return members(of: type).filter { line in word(of: line).holdsValue() & graph.applies(declaration: line, name: role) }
+    }
+
+    function slotsOnce {
+        let type: Int
+        let many: slotted(type: type, role: "many")
+        let filled: slotted(type: type, role: "filled")
+        many.count > 1 -> say(at: seenAt(declaration: many.read(at: 1)), category: "builtin",
+            message: "\(name(of: type)) has two @many members, '\(name(of: many.read(at: 0)))' and '\(name(of: many.read(at: 1)))'; a list has one")
+        filled.count > 1 -> say(at: seenAt(declaration: filled.read(at: 1)), category: "builtin",
+            message: "\(name(of: type)) says twice how many slots are filled: one state applies @filled")
+        filled.count > 0 & many.count = 0 -> say(at: seenAt(declaration: filled.read(at: 0)), category: "builtin",
+            message: "@filled says how many slots of a @many member are filled, and \(name(of: type)) has none")
+    }
+
+    // `T?` is the one enum with @optional, and `0..<9` the one construct
+    // with @interval.
+    function onlyOne {
+        let type: Int
+        let role: String
+        !graph.applies(declaration: type, name: role) -> return
+        let sign: { role = "optional" -> "?";  "..<" }
+        for whole in graph.wholes {
+            for other in heldLines(of: whole) {
+                isType(thing: other) & other != type & graph.applies(declaration: other, name: role) & isTold(one: type, other: other) -> {
+                    say(at: seenAt(declaration: type), category: "resolution", message: "'\(sign)' is one type, and two apply @\(role): \(name(of: other)) and \(name(of: type))")
+                    return
+                }
+            }
+        }
+    }
+
+    // Of two that cannot both be, the one the language does not have, or the
+    // later one.
+    function isTold {
+        let one: Int
+        let other: Int
+        let own: isOfLanguage(declaration: one)
+        own != isOfLanguage(declaration: other) -> return !own
+        return one > other
+    }
+    function isOfLanguage { let declaration: Int;  return graph.unitAt(source: graph.occurrence(of: declaration).source) = 0 }
+
+    // `7` is read by the rules of two types with @default: said at the type,
+    // with the first literal that both read.
+    function readsAlone {
+        let type: Int
+        state own: Array<String>()
+        for rule in graph.rules { rule.type = type -> own.append(rule.pattern) }
+        for at in 0..<graph.literals.count {
+            graph.literals.read(at: at) != -2 -> continue
+            state reading: Array<Int>()
+            for rule in graph.rules {
+                state pattern: Pattern(written: rule.pattern, literal: graph.index.spellings.read(at: at))
+                pattern.reads() = .done(true) -> {
+                    // Two that apply one macro are told already (ErrorRoles.range).
+                    rule.type = type | !own.contains { one in one = rule.pattern } -> reading.append(rule.type)
+                }
+            }
+            !reading.contains { one in one = type } -> continue
+            for other in reading {
+                other != type & isTold(one: type, other: other) -> {
+                    say(at: seenAt(declaration: type), category: "resolution",
+                        message: "\(graph.index.spellings.read(at: at)) is read by \(name(of: other)) and by \(name(of: type)), and both apply @default: one of them says what it is on its own")
+                    return
+                }
+            }
+        }
+    }
+
+    // Whether `@member`, a macro's target, is one that the kind applies.
+    function isOfKind {
+        let target: Int
+        let kind: Int
+        let macro_: graph.macroAt(applied: target)
+        return macro_ >= 0 & applies(type: kind, macro_: { macro_ >= 0 -> macro_;  0 })
+    }
+
+    // ---- where it is used
+
+    // `let all: slots` in a type with `@many state slots: Int`: the slots are
+    // reached only by the builtin functions.
+    function storageRead {
+        let name: Int
+        let around: holder(of: name)
+        let dotted: fact(of: name) = .name & word(of: around) = .dot
+        !dotted & (fact(of: name) = .name | !graph.reads(thing: name) | graph.labels(thing: name)) -> return
+        let meant: { dotted -> graph.means(thing: name);  named(thing: name) }
+        meant < 0 -> return
+        word(of: meant).holdsValue() & graph.applies(declaration: meant, name: "many") ->
+            say(at: name, message: "'\(name(of: meant))' holds @many storage and is not a value")
+    }
+}

@@ -69,7 +69,7 @@ static RangeNode *resolveMacroDeclaration(Resolver *vm, RangeNode *attribute,
 
 static const char *languagePath(const RangeNode *node)
 {
-    const char *root = compilerLanguage();
+    const char *root = rangeLanguage();
     size_t length = strlen(root);
     return node->path && !strncmp(node->path,root,length) ? node->path + length : "";
 }
@@ -88,7 +88,7 @@ static int languagePrimitive(const RangeNode *node)
     if (node->kind != RangeNodeFunction || !(node->flags & (RangeFlagBuiltin | RangeFlagExtern))
         || node->emittedBy || !node->path) return 0;
     if (isLanguageNode(node)) return 1;
-    const char *root = compilerLanguage();
+    const char *root = rangeLanguage();
     const char *last = strrchr(root,'/');
     size_t prefix = last ? (size_t)(last - root + 1) : 0;
     return !strncmp(node->path,root,prefix) && !strncmp(node->path + prefix,"Core/",5);

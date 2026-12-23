@@ -40,7 +40,7 @@ extension Compilation {
                 break
             }
             word = "--quiet" -> { quiet: 1; continue }
-            word = "--check-only" -> { mode: CompilerMode.native;  checkOnly: 1; continue }
+            word = "--check-only" -> { mode: CompilerMode.check; continue }
             word = "--resolved" -> { mode: CompilerMode.native;  listing: 1; continue }
             word = "--as-written" -> { mode: CompilerMode.native;  asWritten: 1; continue }
             word = "--check-derived" -> { checking: 1; continue }

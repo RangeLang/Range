@@ -355,8 +355,7 @@ int nativeKnownName(struct Native *native, RangeNode *declaration, RangeValue *o
 int emitNative(SourceReport *report, Typer *typer, const char *path, int asWritten, int checking, int tracing, int object, const char *live);
 
 /* The folder of the language's own sources (compiler.c). */
-const char *compilerLanguage(void);
-const char *compilerProgram(void);
+const char *rangeLanguage(void);
 /* Text a macro built, read by Range as a file is (compiler.c). */
 RangeNode *compilerParseText(RangeArena *arena, const char *path, const char *text, size_t length,
                              char *error, size_t errorSize);
