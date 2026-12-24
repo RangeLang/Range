@@ -530,7 +530,9 @@ for program, at, says in [
     # A copy of a value that binds its own state would write the first.
     ("construct Stepper { binding quantity: Int }\nconstruct Own { state mine: 0;  state held: Stepper;  function own { held: Stepper(quantity: $mine) } }", "2:74", "this value holds a binding to 'mine' and cannot outlive it"),
     # A binding that is turned to another state, and what ends first.
-    (PERSON + '@main { state ada: Person(name: "A");  ada.friend.name: "B" }', "3:50", "'ada.friend' may be absent: its 'name' is not written here, only read after a test, as in ada.friend = .present(friend) -> friend.name"),
+    (PERSON + '@main { state ada: Person(name: "A");  ada.friend.name: "B" }', "3:50", "'ada.friend' may be absent: its 'name' is written after a test, as in ada.friend = .present(friend) -> $friend.name: …"),
+    (PERSON + '@main { let ada: Person?.present(Person(name: "A"));  ada.name: "B" }', "3:58", "'ada' may be absent: its 'name' is not written here, only read after a test, as in ada = .present -> ada.name"),
+    (PERSON + 'extension Person { function grows { name: name + "!" } }\n@main { state ada: Person(name: "A");  ada.friend.grows() }', "4:50", "'ada.friend' may be absent: its 'grows' is read after a test, as in ada.friend = .present(friend) -> $friend.grows(…)"),
     (PERSON + '@main { let ada: Person?;  print(ada.name) }', "3:37", "'ada' may be absent: its 'name' is read after a test, as in ada = .present -> ada.name"),
     (PERSON + '@main { print([Person(name: "A")].first().name) }', "3:42", "this may be absent: its 'name' is read after a test, as in … = .present(found) -> found.name"),
     (PERSON + '@main { let ada: Person?;  print(ada.nmae) }', "3:37", "Person? has no member 'nmae'"),

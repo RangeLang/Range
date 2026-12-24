@@ -16,6 +16,8 @@ construct Unwrapping {
     let is_: String
     let form: String
     let one: String
+    // Whether what it holds never changes.
+    let stays: Bool
 }
 
 extension Errors {
@@ -634,13 +636,18 @@ extension Errors {
         what < 0 -> return false
         let type: graph.reaches[what].thing
         !isType(thing: type) -> return false
-        graph.within(declaration: type, spelled: graph.spells(of: name)) < 0 -> return false
+        let line: graph.within(declaration: type, spelled: graph.spells(of: name))
+        line < 0 -> return false
         state whole: dot
         word(of: holder(of: whole)) = .dot { whole: holder(of: whole) }
         let up: holder(of: whole)
         let written: word(of: up) = .colon & held(holder: up, fact: .place) = whole
         let test: unwrapping(value: of)
-        say(at: dot, message: "\(test.is_) may be absent: its '\(text(of: name))' is \({ written -> "not written here, only ";  "" })read after a test, as in \(test.form) -> \(test.one).\(text(of: name))\({ called -> "(…)";  "" })")
+        // What a test found is changed there with a `$`, but not that of a let.
+        let changes: !test.stays & (written | called & word(of: line) = .function & $graph.writesItself(function_: line, type: type, line: -1))
+        let how: { written -> { changes -> "written";  "not written here, only read" };  "read" }
+        let after: "\({ changes -> "$";  "" })\(test.one).\(text(of: name))\({ called -> "(…)";  changes -> ": …";  "" })"
+        say(at: dot, message: "\(test.is_) may be absent: its '\(text(of: name))' is \(how) after a test, as in \(test.form) -> \(after)")
         return true
     }
 
@@ -655,7 +662,7 @@ extension Errors {
         let place: { plain -> writtenText(at: value);  "…" }
         let stays: $graph.stays(path: value)
         let one: { stays -> place;  plain & word(of: value) = .dot -> text(of: held(holder: value, fact: .name));  newName(besides: place) }
-        return Unwrapping(is_: { plain -> "'\(place)'";  "this" }, form: "\(place) = .present\({ stays -> "";  "(\(one))" })", one: one)
+        return Unwrapping(is_: { plain -> "'\(place)'";  "this" }, form: "\(place) = .present\({ stays -> "";  "(\(one))" })", one: one, stays: stays)
     }
 
     // A name that a message gives to what a test finds.
