@@ -151,21 +151,51 @@ construct Transform {
     }
 }
 
-// A structural address within a layout root. Use the slot in the original
-// children, not the order a layout selects them or the order they paint in.
-// This identifies a position, not a data item moved to a different slot.
+// Which view one is within a layout root: for each view that it stands in, down
+// from there, a number that says which of the children it is, by the call that
+// made it (known). It is not its place among them, which moves when one before
+// it comes or goes.
 construct ViewPath {
     let slots: Array<Int>()
     let kind: ""
+    // The bodies down from there, by the calls that made them: a view can be the
+    // body of another.
+    let bodies: 0
 
     function child {
-        let index: Int
+        let known: Int
         let name: String
         state next: slots
-        next.append(index)
+        next.append(known)
         return ViewPath(slots: next, kind: name)
     }
+    // That of its body, or of what a primitive has below it.
+    function body { let madeBy: 1;  return ViewPath(slots: slots, kind: kind, bodies: (bodies * 31 + madeBy) % 144115188075855859) }
+
+    // A number for each of `children` in there: the call that made it, and past
+    // that how many of the same call stand before it, as in
+    // `people.each { person in Row(person) }`. What the root holds, the view a
+    // window shows, is known by its place, whatever call made it.
+    function known {
+        let _ children: Array<@view>
+        slots.isEmpty() -> return children.map { _, at in at }
+        state calls: Array<Int>()
+        state next: Array<Int>()
+        return children.map { child in
+            let madeBy: child.viewMadeBy()
+            state at: 0
+            at < calls.count & calls[at] != madeBy { at: at + 1 }
+            at = calls.count -> { calls.append(madeBy);  next.append(bodies + madeBy) }
+            next[at]: next[at] + 1
+            next[at] - 1
+        }
+    }
 }
+
+// The call that leaves an input out, as a number: the same each time that
+// call is made, and in the program as it is changed, as long as the call is in
+// it (Compiler/Meaning/ThisCall.range).
+@pure @builtin function thisCall { return Int<bits: 64> }
 
 // A primitive view where layout put it in the window, with what drawing and
 // clicks need of it.
@@ -242,8 +272,6 @@ construct Asked {
 construct Above {
     let within: nothingProvided()
     let path: ViewPath()
-    // How many bodies down from there.
-    let bodies: 0
     // The most it may take.
     let room: unbounded()
     let paint: Paint?
@@ -272,7 +300,8 @@ construct Above {
         let frameSize requested: Asked
         let takes click: Bool
         let reads local: Bool
-        return Above(within: provided, path: path, bodies: bodies + 1, room: room, paint: { paint = .present -> paint; fillPaint(value: coating) }, moved: moved + translation,
+        let madeBy: Int
+        return Above(within: provided, path: path.body(madeBy: madeBy), room: room, paint: { paint = .present -> paint; fillPaint(value: coating) }, moved: moved + translation,
             growth: Magnification(x: growth.x * magnification.x, y: growth.y * magnification.y, z: growth.z * magnification.z),
             rule: { rule = .present -> rule; placement }, boundary: { boundary = .present -> boundary; edge },
             clips: { boundary = .present -> clips; cut }, frameSize: frameSize.or(requested),
@@ -306,11 +335,11 @@ construct Above {
         let like: KindOf<View>
         let view: String
         nearest(within: within, like: Looks()).states.each { one in
-            one.slots = path.slots & one.bodies = bodies & (one.kind = KindOf<View> | one.kind = KindBefore & one.view = view) -> return one
+            one.slots = path.slots & one.bodies = path.bodies & (one.kind = KindOf<View> | one.kind = KindBefore & one.view = view) -> return one
         }
         return kept(as: like, view: view, states: Array<@held>())
     }
-    function kept { let as: @viewKind;  let view: String;  let states: Array<@held>;  return Kept(slots: path.slots, bodies: bodies, kind: as, view: view, states: states) }
+    function kept { let as: @viewKind;  let view: String;  let states: Array<@held>;  return Kept(slots: path.slots, bodies: path.bodies, kind: as, view: view, states: states) }
 
     // What a view that reads `layout` is told of it.
     function geometry { box = .present(known) -> return known;  return LocalLayout(proposal: room) }
@@ -330,7 +359,8 @@ construct Above {
         let moved by: Position<points: 3>(x: 0.0, y: 0.0, z: 0.0)
         let growth grown: growth
         let children: Array<Fitted>()
-        return Fitted(path: path, size: held(size: size, across: across, down: down), room: room,
+        // The view stands there itself, whichever body of it this is.
+        return Fitted(path: ViewPath(slots: path.slots, kind: path.kind), size: held(size: size, across: across, down: down), room: room,
             across: frameSize.across(or: across), down: frameSize.down(or: down), asked: frameSize,
             moved: moved + by, growth: grown, reads: reads, children: children)
     }
@@ -361,7 +391,7 @@ construct Above {
         let focus: Position(x: 0.0, y: 0.0)
         let magnification: Float<bits: 32>(1.0)
         let look: looks().value(name: "look", at: 0, own: Look(focus: focus, magnification: magnification))
-        return Looking(bodies: bodies, axes: axes, zoom: zoom, focus: look.focus, magnification: look.magnification)
+        return Looking(axes: axes, zoom: zoom, focus: look.focus, magnification: look.magnification)
     }
     function looks { return kept(like: KindOf<Looking>(), view: "Looking") }
 
@@ -398,13 +428,15 @@ construct Fitted {
     let growth: Magnification
     let reads: Bool
     let children: Array<Fitted>
+    // Its place among the children of what it stands in.
+    state place: 0
     function sizing { let x: Bool;  x -> return across;  return down }
     // It with another size, or sized in another way.
     function with {
         let size own: size
         let across wide: across
         let down high: down
-        return Fitted(path: path, size: own, room: room, across: wide, down: high, asked: asked, moved: moved, growth: growth, reads: reads, children: children)
+        return Fitted(path: path, size: own, room: room, across: wide, down: high, asked: asked, moved: moved, growth: growth, reads: reads, children: children, place: place)
     }
 }
 
@@ -550,9 +582,12 @@ function fitChildren {
     let below: Above
     let room: Size
     state result: Array<Fitted>()
-    children.each { one in
+    let known: path.known(children)
+    children.each { one, at in
         state child: one
-        result.append(child.viewFits(above: below.under(path: path.child(index: result.count, name: child.viewKind()), room: room)))
+        state fitted: child.viewFits(above: below.under(path: path.child(known: known[at], name: child.viewKind()), room: room))
+        fitted.place: at
+        result.append(fitted)
     }
     return result
 }
@@ -574,8 +609,12 @@ function tapChild {
     binding states: Array<Kept>
     let depth: path.slots.count
     depth >= target.count -> return false
-    state child: children[target[depth]]
-    let own: path.child(index: target[depth], name: child.viewKind())
+    let known: path.known(children)
+    state at: 0
+    at < known.count & known[at] != target[depth] { at: at + 1 }
+    at = known.count -> return false
+    state child: children[at]
+    let own: path.child(known: known[at], name: child.viewKind())
     return child.viewTaps(target: target, above: below.under(path: own, box: laid.box(of: own)), laid: laid, scrolled: scrolled, states: $states)
 }
 

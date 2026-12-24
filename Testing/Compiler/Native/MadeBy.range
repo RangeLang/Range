@@ -1,0 +1,75 @@
+import View
+
+// A view is known by the call that made it: what was done in it stays with it
+// while one above it comes and goes.
+@view construct Field {
+    let name: String
+    state typed: 0
+    derived body: Text("\(name)\(typed)")
+    function click { typed: typed + 1 }
+}
+@view construct Card { let name: String;  derived body: Stack { Field(name: name) } }
+
+@view construct Married { let on: Bool;  derived body: Space { on -> Field(name: "spouse");  Field(name: "street") }.layout(Column()) }
+// The same with something said of each, and with each in a view of its own.
+@view construct Said { let on: Bool;  derived body: Stack { on -> Field(name: "a").padding(1).clipped();  Field(name: "b").padding(1).clipped();  Field(name: "c").position(x: 0).bold().grows() } }
+@view construct Cards { let on: Bool;  derived body: Stack { on -> Stack(gap: 1) { Field(name: "in") }.opacity(to: 1.0);  Stack(gap: 1) { Field(name: "in") }.opacity(to: 1.0);  Stack<axis: .x>(gap: 0) { Card(name: "card") } } }
+// One view with another name.
+@view construct Named { let on: Bool;  derived body: Stack { Field(name: { on -> "one";  "other" }) } }
+// The body itself is one or the other, and what is in it.
+@view construct Either { let on: Bool;  derived body: { on -> Card(name: "left");  Card(name: "right") } }
+function field { let name: String;  return Field(name: name) }
+function given { let name: String;  let madeBy: thisCall();  return Field(name: name, madeBy: madeBy) }
+// The call in `field` is one, so what it makes is numbered; `given` gives its own call on.
+@view construct Made { let on: Bool;  derived body: Stack { on -> field(name: "x");  field(name: "y") } }
+@view construct Known { let on: Bool;  derived body: Stack { on -> given(name: "x");  given(name: "y") } }
+@view construct Twice { let on: Bool;  derived body: Stack { let card: Card(name: "same");  on -> Text("-");  card;  card } }
+@view construct Each { let on: Bool;  derived body: Stack { on -> Text("-");  ["p", "q"].each { name in Field(name: name) };  Field(name: "r") } }
+@view construct Looks { let on: Bool;  derived body: Stack { on -> Text("-");  Space { Stack(height: .fixed(points: 300)) { Field(name: "low") } }.frame(width: 100, height: 50) } }
+
+function words<S: @view> {
+    let on: Stage<S>
+    state all: ""
+    on.placed.each { one in one.words != "" -> all: all + one.words + "@\(one.frame.position.y) " }
+    return all
+}
+function clicks<S: @view> {
+    binding stage: Stage<S>
+    let word: String
+    stage.placed.each { one in one.words = word -> { $stage.answer(input: .click(at: one.frame.position + Position(x: 1, y: 1)));  return } }
+    print("no \(word)")
+}
+// Clicks each of `at` with the first line away, then has it come, go and come.
+function shows<S: @view> {
+    let clicks at: Array<String>
+    let named: Array<String>()
+    let _ view: (Bool) -> S
+    state stage: Stage<S>(view: view(false), size: Size(width: 200, height: 200))
+    at.each { word in clicks(stage: $stage, word: word) }
+    state all: words(on: stage)
+    [true, false, true].each { on in
+        stage.view: view(on)
+        stage.advance(to: 0)
+        all: all + "| " + words(on: stage)
+        on -> named.each { word in clicks(stage: $stage, word: word) }
+    }
+    print(all)
+}
+
+@main {
+    shows(clicks: ["street0", "street1"], named: ["spouse0"]) { on in Married(on: on) }
+    shows(clicks: ["b0", "c0"], named: ["a0"]) { on in Said(on: on) }
+    shows(clicks: ["in0", "card0"]) { on in Cards(on: on) }
+    shows(clicks: ["other0"]) { on in Named(on: on) }
+    shows(clicks: ["right0"], named: ["left0"]) { on in Either(on: on) }
+    shows(clicks: ["y0"]) { on in Made(on: on) }
+    shows(clicks: ["y0"]) { on in Known(on: on) }
+    shows(clicks: ["same0"]) { on in Twice(on: on) }
+    shows(clicks: ["q0", "r0"]) { on in Each(on: on) }
+    state looks: Stage<Looks>(view: Looks(on: false), size: Size(width: 200, height: 200))
+    looks.answer(input: .scroll(at: Position(x: 5, y: 5), by: Position(x: 0, y: -20)))
+    looks.view: Looks(on: true)
+    looks.advance(to: 0)
+    print(words(on: looks))
+    return 42
+}

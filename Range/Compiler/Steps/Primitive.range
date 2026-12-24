@@ -39,6 +39,8 @@ function primitiveCalled {
     name = "argument" -> return Primitive(on: .nothing, takes: 1, does: .tellsWord)
     name = "byteStorage" -> return Primitive(on: .nothing, takes: 2, does: .joins)
     name = "byteRegion" -> return Primitive(on: .nothing, takes: 3, does: .cuts)
+    // The value of an input that a call leaves out (Meaning/ThisCall.range).
+    name = "thisCall" -> return Primitive(on: .nothing, takes: 0, does: .whence)
     // The text for the GPU, which is known before the program runs.
     name = "metalSource" -> return Primitive(on: .nothing, takes: 0, does: .copies)
     name = "resize" -> return Primitive(on: .slots, takes: 1, does: .resizes)

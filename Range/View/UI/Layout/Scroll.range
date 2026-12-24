@@ -17,5 +17,6 @@ function Scroll<axis: Axis> {
     let height: Sizing.fill(weight: 1.0)
     let zoom: Zoom(lower: 0.25, upper: 8.0)
     let _ children: Array<@view>()
-    return Scroll(axis: axis, width: width, height: height, zoom: zoom, children)
+    let madeBy: thisCall()
+    return Scroll(axis: axis, width: width, height: height, zoom: zoom, children, madeBy: madeBy)
 }

@@ -15,14 +15,14 @@ import View, Next
     function wears {
         let _ above: Above
         return above.wearing(within: viewWithin(above: above), coating: coating, translation: translation, magnification: magnification,
-            placement: placement, boundary: boundary, clips: clips, frameSize: frameSize, takes: on = .press, reads: false)
+            placement: placement, boundary: boundary, clips: clips, frameSize: frameSize, takes: on = .press, reads: false, madeBy: view.viewMadeBy())
     }
     function ownFits { let above: Above;  state inner: view;  return inner.viewFits(above: wears(above)) }
     function ownPlaces {
         binding into: Placing
         let above: Above
         let at: Place
-        $into.sounds.append(Sounding(slots: above.path.slots, bodies: above.bodies, sound: sound, on: on, frame: at.shown(), clip: at.clip.frame))
+        $into.sounds.append(Sounding(slots: above.path.slots, bodies: above.path.bodies, sound: sound, on: on, frame: at.shown(), clip: at.clip.frame))
         state inner: view
         inner.viewPlaces(into: $into, above: wears(above), at: at)
     }
@@ -45,7 +45,7 @@ extension Elsewhere {
         let of view: @view
         let on: Moment
         let translation: Position<points: 3>
-        return Heard(view, sound: Elsewhere(sound: sound, places: places), on: on, translation: translation)
+        return Heard(view, sound: Elsewhere(sound: sound, places: places), on: on, translation: translation, madeBy: view.viewMadeBy())
     }
 }
 

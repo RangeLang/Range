@@ -43,7 +43,7 @@ extension Stack {
         let items: Array<@view>
         return Stack(axis: axis, placement: placement, linkURL: linkURL, padding: padding, gap: gap, alignment: alignment,
             width: horizontal, height: vertical, x: x, y: y, z: z, flatten: flatten, boundary: boundary, stroke: stroke, inset: inset, clips: clips,
-            color: color, coating: coating, items, translation: translation, magnification: magnification, transition: transition, frameSize: requested, worn: worn)
+            color: color, coating: coating, items, translation: translation, magnification: magnification, transition: transition, frameSize: requested, worn: worn, madeBy: madeBy)
     }
 
     // Transform only the immediate children, in their original order.
@@ -87,14 +87,14 @@ extension Stack {
         let inner: Frame(position: here.frame.position + Position(x: padding, y: padding), size: roomInside(room: here.frame.size, padding: padding))
         let below: beneath(above: own)
         // The room to measure them in need not be what they get at last, so a
-        // rule chooses among them again: a child is known by its slot.
+        // rule chooses among them again: a child has its place with it.
         let rule: own.distribution(axis: axis)
         let chosen: rule.selectedChildren(space: LayoutSpace(gap: gap, alignment: alignment, children: here.children, room: inner.size))
         let frames: rule.distributed(space: chosen, inside: inner)
         frames.count != chosen.children.count -> diagnostic("A layout must give one frame per child")
         frames.each { frame, index in
             let one: chosen.children[index]
-            place(into: $into, view: children[one.path.slots[one.path.slots.count - 1]], fitted: one, above: below,
+            place(into: $into, view: children[one.place], fitted: one, above: below,
                 at: Place(frame: frame, outer: here.outer, depth: here.depth, clip: inside, inLens: here.inLens, flatten: flatten))
         }
     }
@@ -105,7 +105,8 @@ extension Stack {
         let laid: Placing
         let scrolled: Array<Scrolled>
         binding states: Array<Kept>
-        return tapChild(of: children, target: target, path: above.path, below: beneath(above: viewWears(above: above)), laid: laid, scrolled: scrolled, states: $states)
+        let own: viewWears(above: above)
+        return tapChild(of: children, target: target, path: own.path, below: beneath(above: own), laid: laid, scrolled: scrolled, states: $states)
     }
 
     function inset { let by: Length; return drawn(across: x, down: y, inside: by, ink: color, moving: transition) }
@@ -132,6 +133,7 @@ function Stack<axis: Axis> {
     let translation: Position<points: 3>(x: 0.0, y: 0.0, z: 0.0)
     let magnification: Magnification()
     let _ children: Array<@view>()
+    let madeBy: thisCall()
     return Stack(axis: axis, padding: padding, gap: gap, alignment: alignment,
-        width: width, height: height, x: x, y: y, z: z, flatten: flatten, boundary: boundary, inset: inset, clips: clips, color: color, coating: coating, children, translation: translation, magnification: magnification)
+        width: width, height: height, x: x, y: y, z: z, flatten: flatten, boundary: boundary, inset: inset, clips: clips, color: color, coating: coating, children, translation: translation, magnification: magnification, madeBy: madeBy)
 }

@@ -116,6 +116,8 @@ enum Does {
     case notes, expects
     // What the language declares @builtin, on `a`, given the places from `b`.
     case prints, warns, stops, counts, tellsWord
+    // No step: what is written there says it.
+    case whence
     // `slotLifts` takes the one at `b` out of its slot, which has none while it
     // is changed, to the place after `b`, from where slotWrites puts it back.
     case resizes, slotReads, slotWrites, slotLifts

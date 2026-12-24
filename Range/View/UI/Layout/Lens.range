@@ -122,8 +122,6 @@ construct Lens {
 // in it: `@environment lens: Looking` reads the nearest lens's.
 @environment
 construct Looking {
-    // How many bodies down from its place it is kept (Kept.range).
-    let bodies: 0
     let axes: Axes()
     // Whether its focus is a state of the program (Space.seen).
     let bound: false
@@ -139,7 +137,7 @@ construct Looking {
         let reach: Position
         let size: Size
         let last: Position(x: larger(reach.x - size.width / Length(magnification), 0.0), y: larger(reach.y - size.height / Length(magnification), 0.0))
-        return Looking(bodies: bodies, axes: axes, zoom: zoom, focus: held(focus: focus, last: last), magnification: magnification, last: last, bound: bound)
+        return Looking(axes: axes, zoom: zoom, focus: held(focus: focus, last: last), magnification: magnification, last: last, bound: bound)
     }
 
     // Its look after a scroll of `by` points, along the axes it allows:

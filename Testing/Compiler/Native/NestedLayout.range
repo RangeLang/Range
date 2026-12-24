@@ -83,13 +83,13 @@ function placedIn {
     single[1].frame.position.x != 38.0 -> return 23
 
     // Reflow changes geometry, not the inside address. Selection keeps
-    // the index of the chosen alternative, even when it alone is placed.
+    // the address of the chosen alternative, even when it alone is placed.
     let inside: Stack { flow }
     let tight: placedIn(root: inside, size: area)
     let roomy: placedIn(root: inside, size: Size(width: 160.0, height: 100.0))
     let point: targetAt(placed: tight, point: Position(x: 2.0, y: 34.0), kind: "Rectangle")
-    point.path.slots.count != 2 | point.path.slots[1] != 2 -> return 24
-    roomy[4].path.slots[1] != 2 -> return 25
+    point.path.slots.count != 2 | point.path != tight[4].path | point.path = tight[3].path -> return 24
+    roomy[4].path != tight[4].path -> return 25
     let alternative: Stack { tile; word }.layout(by: FirstFit())
     let chosen: placedIn(root: alternative, size: Size(width: 30.0, height: 50.0))
     chosen[1].path.slots[0] != 1 -> return 26

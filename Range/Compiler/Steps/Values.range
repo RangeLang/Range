@@ -675,7 +675,7 @@ extension Plan {
                     standsOn: is_
                     laying: -1
                     graph.isLoose(line: line) -> unbinds(line: line, into: first + place, kind: kindBound(line: line, kind: kindOfLine(line: line, of: is_)), thing: at)
-                    !graph.isLoose(line: line) -> leftOut(line: line, place: first + place)
+                    !graph.isLoose(line: line) -> leftOut(line: line, place: first + place, call: at)
                     standsOn: on
                     laying: laying_
                 }
@@ -712,7 +712,10 @@ extension Plan {
     function leftOut {
         let line: Int
         let place: Int
+        // What makes the construct, where that is known.
+        let call: -1
         let written: held(holder: line, fact: .value)
+        call >= 0 & graph.asksCall(line: line) -> { bring(from: whence(call: call), into: place, thing: line);  return }
         startsAbsent(type: written) -> {
             bring(from: constant(held: Held.choice(case_: absent, payload: Array<Held>())), into: place, thing: line)
             return

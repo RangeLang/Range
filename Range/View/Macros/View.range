@@ -107,7 +107,7 @@ macro view: Construct {
                 #restored
                 #again
                 state viewInner: aView(of: #inner)
-                return viewInner.viewFits(above: viewWears(above: viewAbove))
+                return viewInner.viewFits(above: viewWears(above: viewAbove, madeBy: viewInner.viewMadeBy()))
             }
             function ownPlaces {
                 binding into viewInto: Placing
@@ -118,7 +118,7 @@ macro view: Construct {
                 #asks
                 #again
                 state viewInner: aView(of: #inner)
-                viewInner.viewPlaces(into: $viewInto, above: viewWears(above: viewAbove), at: viewAt)
+                viewInner.viewPlaces(into: $viewInto, above: viewWears(above: viewAbove, madeBy: viewInner.viewMadeBy()), at: viewAt)
             }
             function ownTaps {
                 let target viewTarget: Array<Int>
@@ -129,7 +129,7 @@ macro view: Construct {
                 #restored
                 #again
                 state viewInner: aView(of: #inner)
-                let viewTook: viewInner.viewTaps(target: viewTarget, above: viewWears(above: viewAbove), laid: viewLaid, scrolled: viewScrolled, states: $viewStates) | (viewScrolled.isEmpty() & #clicked)
+                let viewTook: viewInner.viewTaps(target: viewTarget, above: viewWears(above: viewAbove, madeBy: viewInner.viewMadeBy()), laid: viewLaid, scrolled: viewScrolled, states: $viewStates) | (viewScrolled.isEmpty() & #clicked)
                 viewTook -> {
                     #changed.map { member in #graph { #member: viewAgain.#member } }
                     #keeps
@@ -168,10 +168,10 @@ macro view: Construct {
     // stands in, which is moved in its place. A function of one of these names
     // that a view has itself, as a Space does, stays its own.
     !methods.contains { method in method.name = "padding" } -> #graph {
-        extension #Construct.name { function padding { let _ room: Length;  return Space([still()], padding: room, translation: translation) } }
+        extension #Construct.name { function padding { let _ room: Length;  return Space([still()], padding: room, translation: translation, madeBy: madeBy) } }
     }
     !methods.contains { method in method.name = "clipped" } -> #graph {
-        extension #Construct.name { function clipped { return Space([still()], cut: true, translation: translation) } }
+        extension #Construct.name { function clipped { return Space([still()], cut: true, translation: translation, madeBy: madeBy) } }
     }
     // So is where it is seen from, and then how large it is to be is said of that
     // Space, in whichever order the two are written.
@@ -179,7 +179,7 @@ macro view: Construct {
         extension #Construct.name {
             function seen {
                 binding from viewEye: Position
-                return Space([still(frameSize: Asked())], eye: .present(Eye(at: $viewEye)), translation: translation).resized(requested: frameSize)
+                return Space([still(frameSize: Asked())], eye: .present(Eye(at: $viewEye)), translation: translation, madeBy: madeBy).resized(requested: frameSize)
             }
         }
     }
@@ -209,6 +209,11 @@ macro view: Construct {
             let boundary: @shape?
             let clips: false
             let coating: @fill?
+            // The call in the program that made it, which it is known by among
+            // the children of what it stands in (Layout.range). What is said of
+            // it with a dot gives it on.
+            let madeBy: thisCall()
+            function viewMadeBy { return madeBy }
             // What is said of the view with a dot, for all that is in it, the
             // first said first (Text.range).
             let worn: Array<@environment>()
@@ -236,7 +241,7 @@ macro view: Construct {
             }
             function link {
                 let navigation: String
-                return Stack(axis: .z, linkURL: navigation, boundary: boundary, translation: translation, [still()])
+                return Stack(axis: .z, linkURL: navigation, boundary: boundary, translation: translation, [still()], madeBy: madeBy)
             }
             function position {
                 let x: Length(0.0)
@@ -266,8 +271,9 @@ macro view: Construct {
             // What comes down to its body.
             function viewWears {
                 let above viewAbove: Above
+                let madeBy viewInnerMadeBy: 1
                 return viewAbove.wearing(within: providing(into: viewWithin(above: viewAbove)), coating: coating, translation: translation, magnification: magnification,
-                    placement: placement, boundary: boundary, clips: clips, frameSize: frameSize, takes: viewTakes(), reads: viewReads())
+                    placement: placement, boundary: boundary, clips: clips, frameSize: frameSize, takes: viewTakes(), reads: viewReads(), madeBy: viewInnerMadeBy)
             }
             // What its parent calls: one name for every view, which the branches
             // above write or a primitive has.

@@ -37,6 +37,10 @@ import View, Sound
     function click { count: count + 1 }
 }
 @view construct Lines { state lines: 1;  derived body: Space { Text("one").sound(Hum(Float(lines)), on: .seen).frame(width: 100, height: 100) } }
+// What was done in the one below, and how loud it is by now, stays with it while
+// one above it comes and goes.
+@view construct Field { let name: String;  state typed: 0;  derived body: Text("\(name)\(typed)");  function click { typed: typed + 1 } }
+@view construct Married { let on: Bool;  derived body: Space { on -> Field(name: "spouse").sound(Hum(0.5));  Field(name: "street").sound(Hum(1.0)) }.layout(Column()) }
 
 function stage<S: @view> { let _ view: S;  return Stage<@view>(view: view, size: Size(width: 100, height: 100)) }
 function scroll { binding _ stage: Stage<@view>;  let y: Length;  $stage.answer(input: .scroll(at: Position(x: 50, y: 50), by: Position(x: 0, y: -y))) }
@@ -119,5 +123,19 @@ function thousandths { let _ one: Float;  return Math.nearestWhole(one * 1000.0)
     state counts: ""
     [0..<24].each { _ in hears(ears: $again, presses);  counts: counts + " \(again.playing.count)" }
     print(counts)
+
+    // 5. Lines that come and go.
+    state lines: deaf()
+    state married: stage(Married(on: false))
+    click($married, y: married.placed[1].frame.center().y)
+    [false, true, false, true].each { on in
+        married.view: Married(on: on)
+        married.advance(to: 0)
+        hears(ears: $lines, married)
+        state says: ""
+        married.placed.each { one in one.words != "" -> says: says + one.words + " " }
+        lines.playing.each { one in says: says + "\(thousandths(one.its.loud)) " }
+        print(says)
+    }
     return 42
 }

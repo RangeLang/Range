@@ -111,11 +111,14 @@ says says 4 '3 true Ann has 5 5p0p1p2p3 \[31\] \[+\] \[a 0 none\] \[b 2 b2\]'
 # A type that is another one begins anew, and alone.
 change 's/state age: 1/state age: 1;  state tall: true/;  s/state times: 0/state times: 0.5/;  s/times \+ 1/times + 1.0/;  s/case apple, plum/case plum/;  s/Fruit.apple/Fruit.plum("q")/'
 says says 5 '4 true Ann has 2 2qp4 \[41\] \[+\] \[a 0.5 none\] \[b 0.5 b2\]'
+# Lines above, in the same view and in another one, move no view.
+change 's/Button \{ count/Text("new");  Button { count/;  s/^(\@view construct Counter)/\@view construct Above { derived body: Row(name: "c") }\n$1/m'
+says says 6 '5 true Ann has 3 3qp4p5 \[51\] \[new\] \[+\] \[a 0.5 none\] \[b 0.5 b2\]'
 # A mistake stops the program; it begins again with the next save.
 change 's/print\(so\)/print([so][turn])/'
 says errors 3 '*the program has stopped*'
 change 's/\[so\]\[turn\]/so/'
-says says 6 '0 true Ann has 2 2qp0 \[10\] \[+\] \[a 0.5 none\] \[b 0.5 none\]'
+says says 7 '0 true Ann has 2 2qp0 \[10\] \[new\] \[+\] \[a 0.5 none\] \[b 0.5 none\]'
 # It ends as the program does, and leaves nothing behind.
 change 's/return 3/return 4/;  s/waits < 2000/waits < 1/'
 status=0;  wait "$running" || status=$?;  running=""

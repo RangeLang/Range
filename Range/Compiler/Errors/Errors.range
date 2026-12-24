@@ -541,6 +541,8 @@ construct Errors {
             making(call: thing)
             needed(call: thing)
             calledValue(call: thing)
+            $graph.isThisCall(call: thing) & !(fact(of: thing) = .value & graph.isLeftOut(line: holder(of: thing))) ->
+                say(at: thing, message: "'\(text(of: held(holder: thing, fact: .of)))()' is the call that leaves an input out: it is written as the whole value of one, as in let madeBy: thisCall()")
             !inMacro -> runsPieces(call: thing)
             givenTo(call: thing)
         }

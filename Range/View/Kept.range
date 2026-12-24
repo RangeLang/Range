@@ -1,7 +1,7 @@
 // A view that stands inside of another is made again each time the body of that
 // is, and keeps its states all the same: after a click in it the stage keeps
-// them, by where the view stands and of what type it is, and hands them down
-// the tree. As long as nothing was clicked in it, it has the states that it was
+// them, by the calls in the program that made the view and those it stands in
+// (ViewPath) and by its type, and hands them down the tree. As long as nothing was clicked in it, it has the states that it was
 // written with. One that is not placed any more is forgotten, and begins anew
 // when it comes back. Where a lens looks is kept the same way (Above.looking).
 //
@@ -24,7 +24,7 @@ macro viewKind: Construct {}
 // is not kept: it can hold a binding to its parent, which is made again.
 construct Kept {
     let slots: Array<Int>
-    // How many bodies down from there it is: a view can be the body of another.
+    // The bodies down from there (ViewPath).
     let bodies: Int
     let kind: @viewKind
     let view: String

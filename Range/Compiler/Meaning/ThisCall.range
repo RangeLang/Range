@@ -1,0 +1,85 @@
+// The call that leaves an input out, as the value the input has then:
+//
+//     construct Field { let name: String;  let madeBy: thisCall() }
+//
+//     married -> Field(name: "Spouse")
+//     Field(name: "Street")               another madeBy than the one above
+//
+// It is a number for that call, by what it calls, what it stands in, and how
+// many such stand before it there. Nothing of where it is in its file counts,
+// so it is the same in the program as it is changed, as long as the call is
+// there. It is written nowhere but as the whole value of an input.
+
+extension Graph {
+    // Whether `line` leaves it to the call that leaves it out:
+    // `let madeBy: thisCall()`.
+    function asksCall { let line: Int;  return isThisCall(call: held(holder: line, fact: .value)) }
+
+    function isThisCall {
+        let call: Int
+        word(of: call) != .openParen -> return false
+        let run: called(call: call)
+        ledBy(thing: run, word: .function) & isBuiltinLine(line: run) -> {
+            primitiveCalled(name: text(of: held(holder: run, fact: .name))) = .present(one) -> return one.does = .whence
+        }
+        return false
+    }
+
+    // Whether a call may leave `line` out: one of a construct or a function.
+    function isLeftOut {
+        let line: Int
+        facts[line] != .line -> return false
+        let holder: holders[line]
+        let whole: word(of: holder) = .construct | word(of: holder) = .extension
+        return whole & word(of: line) = .state | (whole | word(of: holder) = .function) & word(of: line) = .let
+    }
+
+    function callNumber {
+        let of: Int
+        // What a closure that is held does stands in a construct of its own
+        // (Macros/Closures.range); the closure was where that is made.
+        let raised: word(of: of) = .construct & index.isApart(spells: gives[of])
+        raised -> { [0..<things.count].each { at in word(of: at) = .openParen & spells(of: held(holder: at, fact: .of)) = gives[of] -> return callNumber(of: at) } }
+        state around: holders[of]
+        // `@main { … }` has no name: its calls stand in the source.
+        holders[around] >= 0 & !isNamed(thing: around) { around: holders[around] }
+        let name: nameCounted(of: of)
+        state before: 0
+        countNamed(name: name, in_: around, until: of, to: $before)
+        let whole: { holders[around] >= 0 -> callNumber(of: around);  0 }
+        // What stands first counts for the most: two calls of a name are far apart.
+        state number: 0
+        let written: "\(before) \(name) in \(whole)"
+        [0..<written.count].each { at in number: (number * 31 + Int(written.byte(at: at))) % 144115188075855859 }
+        return number
+    }
+
+    function isNamed { let thing: Int;  return gives[thing] >= 0 | word(of: thing) = .extension }
+
+    // What a declaration is called, or what a call calls.
+    function nameCounted {
+        let of: Int
+        gives[of] >= 0 -> return calledBy(spelled: gives[of])
+        let called: held(holder: of, fact: .of)
+        called < 0 -> return text(of: of)
+        word(of: called) = .dot -> return text(of: held(holder: called, fact: .name))
+        return text(of: called)
+    }
+
+    // Counts what is called `name` in `in_`, up to `until`, and gives whether
+    // that was come to.
+    function countNamed {
+        let name: String
+        let in_: Int
+        let until: Int
+        binding to: Int
+        state at: firsts[in_]
+        at >= 0 {
+            at = until -> return true
+            (isNamed(thing: at) | held(holder: at, fact: .of) >= 0) & nameCounted(of: at) = name -> $to: to + 1
+            !isNamed(thing: at) -> { countNamed(name: name, in_: at, until: until, to: $to) -> return true }
+            at: nexts[at]
+        }
+        return false
+    }
+}

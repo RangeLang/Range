@@ -379,6 +379,10 @@ heard|90: false 0 0 0 0 0 0 0
 heard|true
 heard|1000 2
 heard| 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 1 1 1 0 0
+heard|street1 250 
+heard|spouse0 street1 438 250 
+heard|street1 578 188 
+heard|spouse0 street1 684 391 
 held=42
 held|6
 held|39
@@ -534,6 +538,17 @@ macro-stands|40 400
 macro-stands|2 1
 macro-stands|2 9
 macro-stands|3 1
+made-by=42
+made-by|street2@90.625 | spouse0@81.25 street2@100.0 | street2@90.625 | spouse0@81.25 street2@100.0 
+made-by|b1@81.25 c1@101.0 | a0@70.875 b1@91.625 c1@111.375 | b1@81.25 c1@101.0 | a0@70.875 b1@91.625 c1@111.375 
+made-by|in1@81.25 card1@100.0 | in0@71.875 in1@90.625 card1@109.375 | in1@81.25 card1@100.0 | in0@71.875 in1@90.625 card1@109.375 
+made-by|other1@90.625 | one1@90.625 | other1@90.625 | one1@90.625 
+made-by|right1@90.625 | left0@90.625 | right0@90.625 | left0@90.625 
+made-by|y1@90.625 | x1@81.25 y0@100.0 | y1@90.625 | x1@81.25 y0@100.0 
+made-by|y1@90.625 | x0@81.25 y1@100.0 | y1@90.625 | x0@81.25 y1@100.0 
+made-by|same1@81.25 same0@100.0 | -@71.875 same1@90.625 same0@109.375 | same1@81.25 same0@100.0 | -@71.875 same1@90.625 same0@109.375 
+made-by|p0@71.875 q1@90.625 r1@109.375 | -@62.5 p0@81.25 q1@100.0 r1@118.75 | p0@71.875 q1@90.625 r1@109.375 | -@62.5 p0@81.25 q1@100.0 r1@118.75 
+made-by|-@65.625 low0@84.375 
 main-ends=0
 main-ends|a
 main-ends-loops=0
@@ -869,6 +884,11 @@ text-inside=134
 text-inside!Language/Types/String.range: byte 1 is inside a character
 text-outside=134
 text-outside!Language/Types/String.range: no byte at 8: count is 3
+this-call=42
+this-call|3 false true 7
+this-call|true true
+this-call|true false true true
+this-call|true false
 too-deep=134
 too-deep!too-deep.range:1:1: calls go too deep, in 'down'
 too-deep-blocks=134

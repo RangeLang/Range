@@ -13,8 +13,10 @@ extension Plan {
         let names: Array<Int>()
         // What the function reads of the one it is written in (Around.range).
         let around: Array<Int>()
+        // What the function leaves to this call (Meaning/ThisCall.range).
+        let told: Array<Int>()
         let count: givenCount(call: call)
-        let first: take(count: count + names.count + around.count)
+        let first: take(count: count + names.count + around.count + told.count)
         state place: first
         state with: held(holder: call, fact: .with)
         with >= 0 {
@@ -36,9 +38,34 @@ extension Plan {
             !refers -> bring(from: placed[line], into: place, thing: call)
             place: place + 1
         }
+        told.each { line in
+            bring(from: whence(call: call), into: place, thing: line)
+            place: place + 1
+        }
         frees(from: place)
         caught(thing: call, from: first, count: count)
         return first
+    }
+
+    // What `thisCall()` is for `call`, 64 bits wide.
+    function whence {
+        let call: Int
+        let number: graph.callNumber(of: call)
+        return constant(held: { words = plain -> Held.number(number);  Held.sized(value: number, size: words) })
+    }
+
+    // The lines of `function_` that are `thisCall()` and that `given` are not.
+    function toldLines {
+        let function_: Int
+        let given: Array<Int>
+        state all: Array<Int>()
+        !graph.ledBy(thing: function_, word: .function) -> return all
+        state line: graph.firsts[function_]
+        line >= 0 {
+            word(of: line) = .let & graph.asksCall(line: line) & !given.contains { one in one = line } -> all.append(line)
+            line: next(of: line)
+        }
+        return all
     }
 
     // One of them: `$total` is where total is.
@@ -359,10 +386,12 @@ extension Plan {
         let around: readAround(function_: meant)
         refusals != refused -> return nothing
         around.each { line in lines_.append(line) }
+        let told: toldLines(function_: meant, given: lines_)
         !fills & (graph.isBuiltinLine(line: meant) | applies(declaration: meant, macro_: .extern)) -> {
             let does: { graph.isBuiltinLine(line: meant) -> primitive(line: meant);  apart -> Does.outside;  Does.refuses }
             // metalSource() is there before the program runs.
             does = .copies -> return bring(from: constant(held: Held.text(metal)), into: into, thing: call)
+            does = .whence -> return refuse(at: call, what: "'\(nameOf(declaration: meant))' anywhere but as the value of an input that a call leaves out", into: into)
             does = .refuses | owner >= 0 & onBits(does: does) -> {
                 let whose: { graph.isBuiltinLine(line: meant) -> "Range does not do yet";  "C does" }
                 return refuse(at: call, what: "'\(nameOf(declaration: meant))', which \(whose)", into: into)
@@ -389,6 +418,7 @@ extension Plan {
             step(does: does, a: on, b: first, makes: makes, thing: call)
             return makes
         }
+        told.each { line in lines_.append(line) }
         let own: owner = owns & fieldsOf(declaration: owner) > 0 & filled < 0
         // `Folder.home()`: one that uses none of its type's fields.
         !own & fieldsOf(declaration: owner) > 0 & graph.use(function_: meant, type: owner) != .nothing ->
@@ -406,7 +436,7 @@ extension Plan {
         let says: between & (!own | held(holder: left, fact: .fills) >= 0)
         says -> typeAlone(declaration: owner, written: left, at: call)
         before & !says -> itself(at: call, into: take(count: 1))
-        let first: arguments_(call: call, closures: all, names: names, around: around)
+        let first: arguments_(call: call, closures: all, names: names, around: around, told: told)
         let on: {
             filled >= 0 -> filled
             left >= 0 -> kindCalledOn(left: left, function_: meant, call: call, given: lines_, first: first)
@@ -499,7 +529,10 @@ extension Plan {
             value(of: left, into: owner)
             frees(from: owner + 1)
         }
-        let first: arguments_(call: call, closures: all)
+        let run: graph.called(call: call)
+        state told: toldLines(function_: run, given: Array<Int>())
+        told.count > 0 -> told: toldLines(function_: run, given: linesFor(function_: run, call: call))
+        let first: arguments_(call: call, closures: all, told: told)
         late -> {
             let mark: top
             value(of: left, into: owner)
@@ -508,7 +541,7 @@ extension Plan {
         }
         changes -> owner: lifted(place: left, into: lifts)
         let from: steps.count
-        calls(owner: owner, name: name, call: call, first: first, makes: makes)
+        calls(owner: owner, name: name, call: call, first: first, makes: makes, told: told)
         quits.after: steps.count
         roots(left: left, from: from)
         // What it gives may lead to where the element is only now.
@@ -567,12 +600,13 @@ extension Plan {
         let call: Int
         let first: Int
         let makes: Int
+        let told: Array<Int>
         let is_: kindOf(place: owner)
         !isSettled(kind: is_) -> {
             let shared: { isFace(kind: is_) -> faceFunction(face: kinds[is_].of, spelled: spells(of: name), call: call);  -1 }
             let lines_: { shared >= 0 -> linesFor(function_: shared, call: call);  Array<Int>() }
             shared < 0 | lines_.count != givenCount(call: call) -> { refuse(at: name, what: "calling '\(text(of: name))' of this value");  return }
-            runs(function_: shared, does: Does.asks, owner: owner, given: lines_, first: first, makes: makes, thing: call)
+            runs(function_: shared, does: Does.asks, owner: owner, given: lines_ + linesAs(function_: shared, given: told), first: first, makes: makes, thing: call)
             return
         }
         let line: calledOf(declaration: kinds[is_].of, spelled: graph.member(type: kinds[is_].of, name: name))
@@ -582,7 +616,7 @@ extension Plan {
         let given: linesFor(function_: function_, call: call)
         given.count != givenCount(call: call) -> return
         valueNames(of: function_).count > 0 -> { refuse(at: name, what: "a value between < > of this function");  return }
-        runs(function_: function_, does: Does.asks, owner: owner, given: given, first: first, makes: makes, thing: call)
+        runs(function_: function_, does: Does.asks, owner: owner, given: given + linesAs(function_: function_, given: told), first: first, makes: makes, thing: call)
     }
 
     // The step for `function_` on what is in `owner`: what the language

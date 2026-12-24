@@ -146,6 +146,6 @@ construct Stage<S: @view> {
         let on: Placed
         let from: Looking
         let to: Look
-        return Kept(slots: on.path.slots, bodies: from.bodies, kind: KindOf<Looking>(), view: "Looking", states: [Held(name: "look", value: to)])
+        return Kept(slots: on.path.slots, bodies: on.path.bodies, kind: KindOf<Looking>(), view: "Looking", states: [Held(name: "look", value: to)])
     }
 }

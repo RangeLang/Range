@@ -71,7 +71,7 @@ extension Page {
                 let kind: item.path.kind
                 kind = "GraphTrack" -> {
                     view.graphCenter: local.y + item.frame.size.height * 0.5
-                    view.chipPath: item.path.child(index: 0, name: "GraphChip")
+                    view.chipPath: item.path.child(known: 0, name: "GraphChip")
                 }
                 kind = "CollapsePoint" -> view.collapse: local.y + item.frame.size.height * 0.5
                 kind = "ColorExample" -> view.colorCenter: local.y + item.frame.size.height * 0.5
