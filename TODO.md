@@ -8,10 +8,9 @@ before that date is in git history.
 
 ## Being decided
 
-- The numbers go by which a click was known, `id:`, `click { let id: Int }` and
-  `respond(id:)`: `Button { count: count + 1 }` needs none. The app's Set Up still reads
-  them. After that a Lens keeps where it looks by its place, as a view keeps its states
-  (View/Kept.range), and `Scroll(id: 1)` is `Scroll`.
+- A Lens is to keep where it looks by its place, as a view keeps its states
+  (View/Kept.range): `Scroll(id: 1)` is `Scroll` then, and the numbers go from Text, Stack,
+  `Look`, `Looking` and `MotionKey` too. A click needs none any more.
 - A row of a list keeps its states by its place, so when the list is put in another
   order the states stay where they were. SwiftUI asks for an `id` there; Range has no word
   for it yet.
@@ -235,9 +234,6 @@ Wrong results or silence:
 - A compiled program loses a list that a closure in the same body writes,
   `Stack { Press { views.append(Text("v")) };  Stack(views) }`: "no element at 0: count is
   0", where `--now` is right. Being repaired.
-- `state act: () -> Void` in a view that stands in another is kept after a click, and
-  what it binds is gone by then: it writes where nothing is, and nothing is said. With
-  `let act`, the usual way, it is right. Being repaired.
 - `Array<Int>(count: 3)` compiles and says that it holds 3, with nothing in it;
   so does `list.count: 9`. The first read stops: "no element at 0: count is 0".
 - A body that holds a binding to its own view is not refused where the program has a
