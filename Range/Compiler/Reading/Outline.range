@@ -293,8 +293,10 @@ construct Outliner {
             labelsBlock(at: p) -> { p: graph.past(at: p + 2);  continue }
             word(at: p) = .arrow | word(at: p) = .colon -> return p
             // After an operator a `{ }` is the value it takes: `100 + { … }`.
-            // One with another after it, `Row { a } label: { b }`, is a call's.
-            word(at: p) = .openBrace & !graph.closure(at: p) & (p = from | !word(at: p - 1).leavesOpen()) & !labelsBlock(at: graph.past(at: p)) -> return p
+            // One with another after it, `Row { a } label: { b }`, is a call's,
+            // and so is one that goes on, `Row { a }.padding(8)`.
+            let past: graph.past(at: p)
+            word(at: p) = .openBrace & !graph.closure(at: p) & (p = from | !word(at: p - 1).leavesOpen()) & !labelsBlock(at: past) & (past >= to | word(at: past) != .dot) -> return p
             word(at: p).opens() -> {
                 p: graph.past(at: p)
                 continue

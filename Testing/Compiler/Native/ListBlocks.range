@@ -56,5 +56,13 @@ function firstBig { let from: Array<Int>
     print("\(bytes { b > 2 -> 200;  "A" }) \(count { [1..<4].each { n in n } }) \(count { 1;  2;  3 })")
     print("\(firstBig(from: [1, 12])) \(firstBig(from: [1, 2, 3])) \(firstBig(from: Array<Int>()))")
     print("\(Room { b > 2 -> 1;  2 }.things.count) \(Room { n in n * 2 }.things.count)")
+    // A block that goes on with a dot is a value's, first on its line too.
+    i < 4 + Room { 1;  2 }.things.count { i: i + 1 }
+    held {
+        Room { 1;  2;  3 }.things.count
+        i > 5 -> i
+        Room { i > 5 -> 1 }
+            .things.count + 10
+    }
     return 42
 }
