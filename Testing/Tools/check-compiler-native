@@ -5076,6 +5076,7 @@ printf '%s\n' "1:1.0 " "1:5.0 2:9.0 3:3.0 4:9.0 5:5.0 6:10.0 " "0.0 40.0 40.0" "
     "1:7.0 2:9.0 3:3.0 4:9.0 5:7.0 6:14.0 " "30:40.0 8:4.0 " "30:40.0 8:11.0 " \
     | cmp -s - "$work_root/stdout" || fail "layout environment printed: $(cat "$work_root/stdout")"
 run region-drawing 42 "" Range/{Core,Gpu} Testing/Compiler/Native/RegionDrawing.range
+run edges 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Edges.range
 run damage 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Damage.range
 run glyphs 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Glyphs.range
 run taps 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Taps.range

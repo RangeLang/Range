@@ -81,8 +81,10 @@ construct SpaceBall {
     let viewport: Frame
     let time: Float<bits: 32>
     let drift: Vector
-    derived body: Fragment(shader: "spacePixel", samples: field()).frame(side: radius * 2.0)
-        .position(x: center.x - radius, y: center.y - radius)
+    // A point around it, as it covers a little of the pixels it touches.
+    derived around: circle().frame.inset(by: Position(x: -1.0, y: -1.0))
+    derived body: Fragment(shader: "spacePixel", samples: field()).frame(side: around.size.width)
+        .position(x: around.position.x, y: around.position.y)
 
     function field {
         let mid: viewport.position + Position(x: viewport.size.width * 0.5, y: viewport.size.height * 0.5)
@@ -103,7 +105,7 @@ construct SpaceBall {
         let sky: Shades
         binding result: Array<Placed>
         let edge: circle()
-        let bounds: edge.frame.overlap(with: clip)
+        let bounds: around.overlap(with: clip)
         bounds.size.width <= 0.0 | bounds.size.height <= 0.0 -> return
         let count: result.count
         $result.append(Placed(path: ViewPath(kind: viewKind()), id: 0, frame: bounds,

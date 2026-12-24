@@ -1,0 +1,38 @@
+import View
+
+@extern(symbol: "memcpy") function copyOut { let into: Array<Byte>;  let from: Address;  let count: Int<bits: 64> }
+
+// What ends between pixels covers its share of the last one, whether or not
+// it reaches that pixel's middle. Drawn at one pixel a point into a texture
+// that can be read; the shares are far from where a chip rounds.
+@main {
+    // A computer without a graphics chip draws no picture to look at.
+    MTLCreateSystemDefaultDevice().value = 0 -> return 42
+    let white: Colors.white()
+    let clip: Frame(position: Position(x: 20.0, y: 2.0), size: Size(width: 10.4, height: 10.0))
+    let own: Frame(position: Position(x: 40.0, y: 2.0), size: Size(width: 10.4, height: 10.0))
+    let quads: [
+        // A circle from 4.25 to 14.25, its middle in the middle of row 8.
+        Quad(position: Position(x: 4.25, y: 3.5), size: Size(width: 10.0, height: 10.0), contour: 1.0, color: white),
+        // Cut at 30.4 by its clip, and one that ends at 50.4 as its clip does.
+        Quad(position: clip.position, size: Size(width: 18.0, height: 10.0), color: white, clip: clip),
+        Quad(position: own.position, size: own.size, color: white, clip: own)]
+    let size: Size(width: 64.0, height: 16.0)
+    let pool: objc_autoreleasePoolPush()
+    let renderer: renderer2D()
+    let texture: pictureTexture(device: renderer.device, width: 64, height: 16, shared: true)
+    let commands: renderer.draw(drawing: Drawing(quads: quads, runs: [DrawingRun(sheet: -1, first: 0, count: 3)]),
+        surface: Surface(texture: texture, size: size, scale: 1.0, transparent: true))
+    tell(to: commands, message: "commit")
+    tell(to: commands, message: "waitUntilCompleted")
+    // Row 8, four bytes a pixel, the last its alpha.
+    state row: Array<Byte>()
+    for _ in 0..<256 { row.append(0) }
+    copyOut(into: row, from: Address(value: tell(to: tell(to: texture, message: "buffer"), message: "contents").value + 2048), count: 256)
+    function near { let x: Int;  let share: Int;  let found: Int(row[x * 4 + 3]);  return found >= share - 3 & found <= share + 3 }
+    !near(x: 3, share: 0) | !near(x: 4, share: 191) | !near(x: 9, share: 255) | !near(x: 14, share: 64) | !near(x: 15, share: 0) -> return 1
+    !near(x: 19, share: 0) | !near(x: 20, share: 255) | !near(x: 30, share: 102) | !near(x: 31, share: 0) -> return 2
+    !near(x: 39, share: 0) | !near(x: 40, share: 255) | !near(x: 50, share: 102) | !near(x: 51, share: 0) -> return 3
+    objc_autoreleasePoolPop(pool: pool)
+    return 42
+}

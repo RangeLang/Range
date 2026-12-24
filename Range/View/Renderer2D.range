@@ -71,6 +71,11 @@ construct Corner {
 // strip. The corner is set out from the quad's center, turned by its angle,
 // and mapped from points in the window to clip space, where x runs from -1
 // to 1 rightward and y from -1 to 1 upward.
+//
+// `viewport` holds the window's size and the quad's margin, both in points:
+// half a pixel, as a pixel is drawn only if its middle lies in the quad, and
+// a round shape covers a little of some whose middle it does not reach.
+// What the corner says of its place in the quad goes on into the margin.
 @vertex
 function quadVertex {
     @vertexIndex let corner: Int<bits: 32, signed: false>
@@ -80,7 +85,7 @@ function quadVertex {
     let quad: quads[Int(instance)]
     let size: Vector(x: Float<bits: 32>(quad.size.width), y: Float<bits: 32>(quad.size.height))
     let unit: Vector(x: Float<bits: 32>(corner % 2), y: Float<bits: 32>(corner / 2))
-    let local: (unit - Vector(x: 0.5, y: 0.5)) * size
+    let local: (unit - Vector(x: 0.5, y: 0.5)) * (size + viewport[1].scaled(by: 2.0))
     let c: cosine(quad.angle.radians)
     let s: sine(quad.angle.radians)
     let turned: Vector(x: local.x * c - local.y * s, y: local.x * s + local.y * c)
@@ -181,8 +186,8 @@ function shapeOutside {
 
 // Colors one pixel of a quad: its distance outside the rounded rectangle,
 // rounded by the radius of the corner it is nearest, says how much of the
-// pixel the quad covers, and that thins the color's alpha at the edge. A
-// pixel outside the quad's clip is not covered, and its cut thins it.
+// pixel the quad covers, and that thins the color's alpha at the edge. The
+// quad's clip and its cuts thin it as well.
 @fragment
 function quadFragment {
     let corner: Corner
@@ -193,7 +198,8 @@ function quadFragment {
     let outside: shapeOutside(local: local, halfSize: corner.halfSize, radius: nearestRadius(local: local, radii: corner.radii), eased: corner.eased, contour: corner.contour)
     // A pixel across, in points: the edge is as soft whichever way it runs.
     let pixel: larger(pixelChange(of: corner.point.x), 0.0001)
-    state coverage: saturate(0.5 - outside / pixel)
+    // What is thinner than a pixel covers no more of one than it is thick.
+    state coverage: saturate(smaller(0.5 - outside / pixel, smaller(corner.halfSize.x, corner.halfSize.y) * 2.0 / pixel))
     let p: corner.point
     state mask: Float<bits: 32>(1.0)
     // The first observation is the glyph itself; subsequent ones are
@@ -249,8 +255,11 @@ function quadFragment {
         }
         index: index + 1
     }
-    let clipped: { p.x < corner.clip.x | p.y < corner.clip.y | p.x > corner.clip.z | p.y > corner.clip.w -> Float<bits: 32>(0.0)
-        coverage * mask }
+    // Its clip is soft over a pixel too. What ends where its clip ends is
+    // cut by one line, not by two: the smaller share, not their product.
+    let c: corner.clip
+    let within: smaller(smaller(p.x - c.x, c.z - p.x), smaller(p.y - c.y, c.w - p.y))
+    let clipped: smaller(coverage * mask, saturate(smaller(0.5 + within / pixel, smaller(c.z - c.x, c.w - c.y) / pixel)))
     return blendedPixel(pixel: fillPixel(start: corner.color, end: corner.finish, coordinates: corner.coordinates, mode: corner.mode, coverage: clipped), mode: corner.mode)
 }
 
@@ -482,7 +491,6 @@ construct Renderer2D {
         let commands: tell(to: queue, message: "commandBuffer")
         let encoder: sendAddress(to: commands, message: selector(name: "renderCommandEncoderWithDescriptor:"), value: pass)
         mask.width > 0 -> sendScissor(to: encoder, message: selector(name: "setScissorRect:"), rect: [mask])
-        sendVectors(to: encoder, message: selector(name: "setVertexBytes:length:atIndex:"), vectors: [surface.size.vector], length: 8, index: 1)
         // Each list goes to the GPU once, whole; a run starts at its first.
         let nothing: Address(value: 0)
         let quads: {
@@ -496,6 +504,11 @@ construct Renderer2D {
         let bind: selector(name: "setFragmentBuffer:offset:atIndex:")
         sendWithIntegers(to: encoder, message: bind, object: sheets[0], first: 0, second: 2)
         sendWithIntegers(to: encoder, message: bind, object: sheets[0], first: 0, second: 3)
+        // A program's own fragment gives a color wherever it is asked, so
+        // only our own is asked past a quad's side.
+        let half: 0.5 / surface.scale
+        let ours: [surface.size.vector, Vector(x: half, y: half)]
+        let theirs: [surface.size.vector, Vector(x: 0.0, y: 0.0)]
         // Restore the window background inside the scissor before replaying
         // all layers in order, including translucent and overlapping ones.
         mask.width > 0 -> {
@@ -503,6 +516,7 @@ construct Renderer2D {
                 color: Color(red: 0.11, green: 0.11, blue: 0.13))
             sendAddress(to: encoder, message: selector(name: "setRenderPipelineState:"), value: quadPipeline)
             sendQuads(to: encoder, message: selector(name: "setVertexBytes:length:atIndex:"), quads: [background], length: Int<bits: 64>(quadSize()), options: 0)
+            sendVectors(to: encoder, message: selector(name: "setVertexBytes:length:atIndex:"), vectors: theirs, length: 16, index: 1)
             sendDraw(to: encoder, message: selector(name: "drawPrimitives:vertexStart:vertexCount:instanceCount:baseInstance:"),
                 primitive: 4, start: 0, vertices: 4, instances: 1, first: 0)
         }
@@ -511,6 +525,7 @@ construct Renderer2D {
             sendWithIntegers(to: encoder, message: bind, object: sheets[larger(0, run.sheet)], first: 0, second: 2)
             let pipeline: { run.pipeline.value != 0 -> run.pipeline; quadPipeline }
             sendAddress(to: encoder, message: selector(name: "setRenderPipelineState:"), value: pipeline)
+            sendVectors(to: encoder, message: selector(name: "setVertexBytes:length:atIndex:"), vectors: { run.pipeline.value != 0 -> theirs; ours }, length: 16, index: 1)
             !run.samples.isEmpty() -> {
                 let data: sendVectors(to: device, message: selector(name: "newBufferWithBytes:length:options:"), vectors: run.samples, length: Int<bits: 64>(run.samples.count * 8), index: 0)
                 sendWithIntegers(to: encoder, message: bind, object: data, first: 0, second: 1)
@@ -550,7 +565,7 @@ construct Renderer2D {
         let quad: Quad(position: Position(x: 0.0, y: 0.0), size: Size(width: Length(row), height: Length(height)), color: Colors.white())
         sendQuads(to: encoder, message: selector(name: "setVertexBytes:length:atIndex:"), quads: [quad], length: Int<bits: 64>(quadSize()), options: 0)
         sendVectors(to: encoder, message: selector(name: "setVertexBytes:length:atIndex:"),
-            vectors: [Vector(x: Float<bits: 32>(width), y: Float<bits: 32>(height))], length: 8, index: 1)
+            vectors: [Vector(x: Float<bits: 32>(width), y: Float<bits: 32>(height)), Vector(x: 0.0, y: 0.0)], length: 16, index: 1)
         sendWithIntegers(to: encoder, message: selector(name: "setFragmentBuffer:offset:atIndex:"), object: tell(to: from, message: "buffer"), first: 0, second: 0)
         sendDraw(to: encoder, message: selector(name: "drawPrimitives:vertexStart:vertexCount:instanceCount:baseInstance:"), primitive: 4, start: 0, vertices: 4, instances: 1, first: 0)
         tell(to: encoder, message: "endEncoding")
