@@ -1291,14 +1291,14 @@ construct Settler {
             let first: asHanded(from: from, laid: laid, thing: thing)
             first != from -> { calls(wanted: wanted, on: on, own: own, from: first, makes: makes, thing: thing);  return }
         }
-        one.whole -> {
-            let first: asAsked(from: from, asks: one.kinds, count: one.lines, thing: thing)
-            first != from -> { calls(wanted: wanted, on: on, own: own, from: first, makes: makes, thing: thing);  return }
-        }
+        let asked: { one.whole -> one.kinds;  askedBy(layout: plan.laid.read(at: laid)) }
+        let made: asAsked(from: from, asks: asked, count: one.lines, thing: thing)
+        made != from -> { calls(wanted: wanted, on: on, own: own, from: made, makes: makes, thing: thing);  return }
+        failed -> return
         for at in 0..<one.lines {
             let is_: places.read(at: from + at)
-            let asked_: { one.whole -> one.kinds.read(at: at);  is_ }
-            is_ != asked_ & !isAddress(kind: asked_) & !isClosure(kind: asked_) -> refuse(at: thing, what: "\(named(kind: asked_)) given \(named(kind: is_))")
+            let asked_: asked.read(at: at)
+            is_ != asked_ & (one.whole | asked_ >= 0) & !isAddress(kind: asked_) & !isClosure(kind: asked_) -> refuse(at: thing, what: "\(named(kind: asked_)) given \(named(kind: is_))")
         }
         makes >= 0 & one.gives >= 0 -> {
             places.read(at: makes) < 0 -> places.write(at: makes, value: one.gives)
@@ -1367,6 +1367,15 @@ construct Settler {
             one.binds.read(at: at) & given.read(at: at) = from + at -> takesBack(bound: bounds.read(at: boundOf(place: from + at)), from: from + at, thing: thing, took: true)
         }
         late -> copies(from: gives, makes: makes, thing: thing)
+    }
+
+    // The kinds of what a function is given that is being settled itself, as
+    // it is laid out: `total(one: Pear())` in a `total` that takes a @fruit.
+    function askedBy {
+        let layout: Laid
+        state asked: Array<Int>()
+        for row in layout.fields..<layout.fields + layout.given.count { asked.append({ row < layout.kinds.count -> kind(of: layout.kinds.read(at: row));  -1 }) }
+        return asked
     }
 
     // The fields of what `one` is called on, one after the other from the

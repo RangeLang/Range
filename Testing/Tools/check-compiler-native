@@ -432,6 +432,7 @@ run macro-lists 42 "" Testing/Compiler/Native/MacroLists.range
 run macro-pieces 42 "" Testing/Compiler/Native/MacroPieces.range
 run macro-spliced-types 42 "" Testing/Compiler/Native/MacroSplicedTypes.range
 run macro-worked-out 42 "" Testing/Compiler/Native/MacroWorkedOut.range
+run given-again 42 "" Testing/Compiler/Native/GivenAgain.range
 run macro-holds 42 "" Testing/Compiler/Native/MacroHolds.range
 run functions-inside 42 "" Testing/Compiler/Native/FunctionsInside.range
 run macro-stands 42 "" Testing/Compiler/Native/MacroStands.range

@@ -1,0 +1,51 @@
+// What a function gives itself is made what it takes, as what another gives
+// it is: a Pear a @fruit, and one that may be absent a @fruit?.
+macro fruit: Construct { #graph { extension #Construct.name { function mass { return own() } } } }
+@fruit construct Pear { let k: Int;  function own { return 10 + k } }
+@fruit construct Fig { let k: String;  let more: Int;  function own {
+    more = 0 -> return 5
+    return weigh(one: Pear(k: more)) + weigh(one: Fig(k: k, more: more - 1))
+} }
+
+function weigh { let one: @fruit;  return one.mass() }
+function total {
+    let one: @fruit
+    let n: Int
+    n = 0 -> return one.mass()
+    n = 2 -> return total(one: Fig(k: "abc", more: 1), n: n - 1)
+    return total(one: Pear(k: n), n: { n = 3 -> 0;  n - 1 })
+}
+// One that may be absent, and through another function.
+function maybe {
+    let one: @fruit?
+    let n: Int
+    n = 0 -> { one = .present(let it) -> return it.mass();  return 7 }
+    n = 1 -> return maybe(one: Pear(k: 5), n: 0)
+    n = 2 -> return other(one: Fig(k: "", more: 0), n: 0)
+    return maybe(one: .absent, n: 0)
+}
+function other { let one: @fruit?;  let n: Int;  n > 3 -> return other(one: Pear(k: 1), n: 0);  return maybe(one: one, n: n) }
+function late { let one: Int?;  let n: Int;  n = 0 -> { one = .present(let it) -> return it;  return 100 };  n = 1 -> return late(one: 7, n: 0);  return late(one: .absent, n: 0) }
+// On a value, in a list, and by a closure.
+construct Scale {
+    state seen: 0
+    function weighs {
+        let one: @fruit
+        let n: Int
+        seen: seen + one.mass()
+        n = 0 -> return seen
+        return weighs(one: Pear(k: 0), n: n - 1)
+    }
+}
+function all { let of: Array<@fruit>;  let n: Int;  n = 0 -> { state sum: 0;  for one in of { sum: sum + one.mass() };  return sum };  return all(of: [Pear(k: n), Fig(k: "", more: 0)], n: 0) }
+function by { let n: Int;  let _ makes: (Int) -> @fruit;  n = 0 -> return makes(n).mass();  return by(n: n - 1) { at in Fig(k: "", more: at) } }
+
+@main {
+    print("\(total(one: Pear(k: 1), n: 0)) \(total(one: Pear(k: 1), n: 1)) \(total(one: Pear(k: 1), n: 2)) \(total(one: Pear(k: 1), n: 3))")
+    print("\(weigh(one: Fig(k: "abc", more: 3)))")
+    print("\(maybe(one: .absent, n: 0)) \(maybe(one: .absent, n: 1)) \(maybe(one: .absent, n: 2)) \(maybe(one: Pear(k: 1), n: 3)) \(other(one: .absent, n: 9))")
+    print("\(late(one: 1, n: 0)) \(late(one: 1, n: 1)) \(late(one: 1, n: 2))")
+    state scale: Scale()
+    print("\(scale.weighs(one: Fig(k: "", more: 0), n: 2)) \(all(of: [Pear(k: 1)], n: 0)) \(all(of: [Pear(k: 1)], n: 3)) \(by(n: 0) { at in Pear(k: at) }) \(by(n: 3) { at in Pear(k: at) })")
+    return 42
+}
