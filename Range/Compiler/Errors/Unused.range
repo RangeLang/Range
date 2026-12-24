@@ -35,7 +35,9 @@ extension Errors {
             asked.append(spelled)
             uses(in_: branch, spelled: spelled) -> continue
             let said: text(of: name)
-            warn(at: name, message: "'\(said)' is bound but never used; write the pattern without 'let \(said)'")
+            let alone: graph.isAlone(let_: holder(of: name))
+            alone & called(already: holder(of: name)) >= 0 -> continue
+            warn(at: name, message: "'\(said)' is bound but never used; \({ alone -> "write '_' in its place";  "write the pattern without 'let \(said)'" })")
         }
     }
 

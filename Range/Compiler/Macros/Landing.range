@@ -1479,6 +1479,7 @@ function landMacros {
     let from: 0
     // Whether what macros say is asked for, and not only what they give.
     let says: true
+    graph.bindAlone()
     graph.changes()
     state lander: Lander(graph: $graph, bodies: kept)
     let unsettled: lander.land()

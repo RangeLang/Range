@@ -195,6 +195,8 @@ run enum-methods 42 "" Testing/Compiler/Native/EnumMethods.range
 [[ "$(cat "$work_root/stdout")" == "south 15" ]] || fail "enum methods printed: $(cat "$work_root/stdout")"
 run subjects 42 "" Testing/Compiler/Native/Subjects.range
 run case-tests 42 "" Testing/Compiler/Native/CaseTests.range
+# A name alone in a case test is a new one; a word, and what a call is given, is read.
+run names-alone 0 "" Testing/Compiler/Native/NamesAlone.range
 run case-comparisons 42 "" Testing/Compiler/Native/CaseComparisons.range
 run case-literals 42 "" Testing/Compiler/Native/CaseLiterals.range
 run word-cases 42 "" Testing/Compiler/Native/WordCases.range
@@ -1686,27 +1688,27 @@ function f { let v: @fruit;  return v = .Apple }
 @main { return 0 }'
 # A form of a case binds or compares, not both.
 coded='enum Coded { case failed: { let reason: String;  let code: Int }, pair: { let _: Coded;  let _: Int }, done }'
-reject form-mixed "a case form binds or compares, not both: bind 'code' with let and test it with &" \
+reject form-mixed "a case form binds or compares, not both: give 'code' a name and test that with &" \
     "$coded
 function f { let a: Coded;  a = .failed(reason: let r, code: 0) -> return r.count;  return 0 }
 @main { return 0 }"
-reject form-mixed-typed "a case form binds or compares, not both: bind 'code' with let and test it with &" \
+reject form-mixed-typed "a case form binds or compares, not both: give 'code' a name and test that with &" \
     "$coded
 function f { let a: Coded;  a = Coded.failed(reason: let r, code: 0) -> return r.count;  return 0 }
 @main { return 0 }"
-reject form-mixed-ignored "a case form binds or compares, not both: bind this field with let and test it with &" \
+reject form-mixed-ignored "a case form binds or compares, not both: give this field a name and test that with &" \
     "$coded
 function f { let a: Coded;  return a = .failed(_, 0) }
 @main { return 0 }"
-reject form-mixed-negated "a case form binds or compares, not both: bind this field with let and test it with &" \
+reject form-mixed-negated "a case form binds or compares, not both: give this field a name and test that with &" \
     "$coded
 function f { let a: Coded;  return a != .pair(_, 0) }
 @main { return 0 }"
-reject form-mixed-nested "a case form binds or compares, not both: bind 'code' with let and test it with &" \
+reject form-mixed-nested "a case form binds or compares, not both: give 'code' a name and test that with &" \
     "$coded
 function f { let a: Coded;  a = .pair(.failed(reason: let r, code: 0), _) -> return r.count;  return 0 }
 @main { return 0 }"
-reject form-mixed-receiver "a case form binds or compares, not both: bind 'code' with let and test it with &" \
+reject form-mixed-receiver "a case form binds or compares, not both: give 'code' a name and test that with &" \
     'enum Coded { case failed: { let reason: String;  let code: Int }, done
     function f { Coded = .failed(reason: let r, code: 0) -> return r.count;  return 0 } }
 @main { return 0 }'
@@ -1814,9 +1816,9 @@ reject narrowing-shadow "narrowing-shadow.range:1:45: error[type]: 'x' is alread
     'function f { let x: Int?;  x = .present(let x) -> return x;  return 0 }
 @main { return f(x: 1) }'
 # A state can change in the action, and a call is computed again: neither narrows.
-reject narrowing-state "'s' may be absent: '+' is asked of it after a test, as in s = .present(let s) -> s + …" \
+reject narrowing-state "'s' may be absent: '+' is asked of it after a test, as in s = .present(found) -> found + …" \
     '@main { state s: Int?.absent;  s: 3;  s = .present -> return s + 1;  return 0 }'
-reject narrowing-call "this may be absent: '+' is asked of it after a test, as in … = .present(let one) -> one + …" \
+reject narrowing-call "this may be absent: '+' is asked of it after a test, as in … = .present(found) -> found + …" \
     'function g { return Int?.present(3) }
 @main { g() = .present -> return g() + 1;  return 0 }'
 # Under `!`, on one side of `|`, and left of the test, nothing is narrowed.
@@ -1915,7 +1917,7 @@ reject macro-narrowing-shadow "'on' is already narrowed to the payload here; rel
 @named
 enum Light { case on, off }
 @main { return 0 }'
-reject macro-narrowing-state "'on' may be absent: its 'name' is read after a test, as in on = .present(let on) -> on.name" \
+reject macro-narrowing-state "'on' may be absent: its 'name' is read after a test, as in on = .present(found) -> found.name" \
     'macro named: Enum {
     state on: #Enum.cases.first { c in c.name = "on" }
     on = .present -> warning("\(on.name)")
@@ -3821,11 +3823,11 @@ reject leaving-falls-through "'o' may be absent: '+' is asked of it after a test
 reject leaving-and "'o' may be absent: '+' is asked of it after a test, as in o = .present -> o + …" \
     'function f { let o: Int?;  let flag: Bool;  o = .absent & flag -> return 1; return o + 1 }
 @main { return 0 }'
-reject leaving-state "'s' may be absent: '+' is asked of it after a test, as in s = .present(let s) -> s + …" \
+reject leaving-state "'s' may be absent: '+' is asked of it after a test, as in s = .present(found) -> found + …" \
     'function f { let o: Int?;  state s: o; s = .absent -> return 1; return s + 1 }
 @main { return 0 }'
 # What a binding is bound to may change as a state may.
-reject leaving-binding "'s' may be absent: '+' is asked of it after a test, as in s = .present(let s) -> s + …" \
+reject leaving-binding "'s' may be absent: '+' is asked of it after a test, as in s = .present(found) -> found + …" \
     'function f { binding s: Int?; s = .absent -> return 1; return s + 1 }
 @main { return 0 }'
 reject leaving-inner-block "'o' may be absent: '+' is asked of it after a test, as in o = .present -> o + …" \

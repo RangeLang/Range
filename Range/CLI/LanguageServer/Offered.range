@@ -10,7 +10,8 @@
 //     Array<I          types
 //     total + w        the names that can be seen there, the nearest first
 //
-// Nothing is offered where a new name is chosen, `let w`.
+// Nothing is offered where a new name is chosen, `let w`; in `.box(w` a label
+// or a word can stand as well.
 
 // One of them: what an editor lists, and what it writes.
 construct Offer {
@@ -50,6 +51,10 @@ construct Offers {
             word(of: around) = .dot -> afterDot(dot: around)
             word(of: around) = .at -> macros(applied: around)
             word(of: around) = .extension -> { types: true;  top() }
+            word(of: around) = .let & errors.graph.isAlone(let_: around) -> {
+                fact(of: around) = .with -> { let values: labels(item: around, call: holder(of: around)) }
+                words()
+            }
             return
         }
         // A closure's name, and one between the < > of a declaration.
@@ -477,6 +482,11 @@ construct Offers {
                 errors.isType(thing: space) -> members(of: space, by: -1, type: true)
             }
         }
+        words()
+    }
+
+    // The words that mean a case, as `true`.
+    function words {
         for case_ in errors.graph.words { case_ >= 0 -> offer(is: .case, label: errors.name(of: case_), writes: errors.name(of: case_), says: errors.name(of: holder(of: case_))) }
     }
 

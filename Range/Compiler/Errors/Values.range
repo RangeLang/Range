@@ -259,20 +259,20 @@ extension Errors {
     }
 
     // `size = .present(let size)`: size is what the optional holds there
-    // anyway, and one name cannot be both.
+    // anyway, and one name cannot be both. Says whether `let_` is such a one.
     function bindsAgain {
-        let test: Int
+        let let_: Int
+        let form: holder(of: let_)
+        let test: holder(of: form)
         let left: held(holder: test, fact: .left)
-        let form: held(holder: test, fact: .right)
-        word(of: left) != .name | word(of: form) != .openParen -> return
+        fact(of: form) != .right | word(of: test) != .equal | graph.gives.read(at: let_) != graph.spells(of: left) | word(of: left) != .name -> return false
         let line: named(thing: left)
-        graph.mayChange(line: line) -> return
+        graph.mayChange(line: line) -> return false
         let own: graph.follow(thing: line)
-        own < 0 -> return
-        graph.unwrapped(reach: own) < 0 | graph.casesName(value: form) < 0 -> return
-        let item: held(holder: form, fact: .with)
-        word(of: item) != .let | graph.gives.read(at: item) != graph.spells(of: left) -> return
-        say(at: held(holder: item, fact: .name), message: "'\(text(of: left))' is already narrowed to the payload here; related: a test of an optional value for its present case narrows that value")
+        own < 0 -> return false
+        graph.unwrapped(reach: own) < 0 | graph.casesName(value: form) < 0 -> return false
+        say(at: held(holder: let_, fact: .name), message: "'\(text(of: left))' is already narrowed to the payload here; related: a test of an optional value for its present case narrows that value")
+        return true
     }
 
     // The form after `=` in a test, and each value it holds.

@@ -53,12 +53,12 @@ construct Span {
     function ended {
         state all: tokens
         isLexed(tokens: all) -> return all
-        failure = .present(let failure) -> {
-            state place: Token(offset: failure.offset, length: 0, line: failure.line, column: failure.column, word: Word.end)
+        failure = .present(let stop) -> {
+            state place: Token(offset: stop.offset, length: 0, line: stop.line, column: stop.column, word: Word.end)
             // The failure may be of a string before the last token.
             all.count > 0 -> {
                 let last: all.read(at: all.count - 1)
-                last.offset >= failure.offset -> place: Token(offset: last.offset + last.length, length: 0, line: last.line, column: last.column + last.length, word: Word.end)
+                last.offset >= stop.offset -> place: Token(offset: last.offset + last.length, length: 0, line: last.line, column: last.column + last.length, word: Word.end)
             }
             all.append(place)
         }

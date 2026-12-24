@@ -67,6 +67,12 @@ construct Thing {
     state trailing: false
 }
 
+// What is wrong with where a test binds the name of `let_`.
+construct Doubt {
+    let let_: Int
+    let message: String
+}
+
 construct Graph {
     state index: GraphIndex()
     state paths: Array<String>()
@@ -94,6 +100,12 @@ construct Graph {
     // The thing that holds each source's lines, the first of its things.
     state wholes: Array<Int>()
 
+    // The names that stand alone in a case test, `.failed(reason)`, each the
+    // `let` it is read as, until all is read and shows which bind
+    // (Meaning/Means.range); and what is wrong with where they stand, said of
+    // those that do.
+    state alone: Array<Int>()
+    state doubted: Array<Doubt>()
     // The states a macro stands before (Macros/Stands.range).
     state stood: Array<Stood>()
 

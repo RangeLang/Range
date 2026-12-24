@@ -151,6 +151,10 @@ construct Outliner {
     state failed: -1
     // The first thing read of a line that was a part of one before it.
     state past: -1
+    // Whether the value being read is asked for, `a = .done(at)`, and whether
+    // the items are what such a case holds.
+    state asks: false
+    state asked: false
 
     function word { let at: Int;  return graph.word(at: at) }
     function isName { let at: Int;  return graph.isName(at: at) }
@@ -424,6 +428,7 @@ construct Outliner {
             binds < level -> break
             let whole: take()
             hold(holder: whole, fact: .left, held: left)
+            asks: graph.word(of: whole) = .equal
             hold(holder: whole, fact: .right, held: value(level: binds + 1))
             left: whole
             binds = 3 & at < to & word(at: at) = .upTo -> stop(message: "'..<' does not chain; parenthesize one interval")
@@ -434,6 +439,8 @@ construct Outliner {
 
     // A value with what leads it: `-a`, `!a`, `$a`.
     function single {
+        let asked: asks
+        asks: false
         at >= to -> return valueless()
         word(at: at) = .dollar -> {
             let whole: take()
@@ -449,7 +456,7 @@ construct Outliner {
             hold(holder: whole, fact: .right, held: single())
             return whole
         }
-        return followed(value: first())
+        return followed(value: first(), asked: asked)
     }
 
     // The token past the `#name` or `#member.name` at `at`, all of it the
@@ -478,6 +485,7 @@ construct Outliner {
     // Reads what follows a value: `< >`, `?`, `.name`, `( )` and a closure.
     function followed {
         let value: Int
+        let asked: false
         state whole: value
         at < to & whole >= 0 {
             word(at: at) = .less & listed(at: at) -> {
@@ -504,7 +512,7 @@ construct Outliner {
             word(at: at) = .openParen -> {
                 let called: thing(token: at)
                 hold(holder: called, fact: .of, held: whole)
-                items(holder: called, fact: .with, close: graph.closing(at: at))
+                items(holder: called, fact: .with, close: graph.closing(at: at), asked: asked & graph.word(of: whole) = .dot)
                 whole: called
                 continue
             }
@@ -605,6 +613,7 @@ construct Outliner {
         let holder: Int
         let fact: Fact
         let close: Int
+        let asked name: false
         let outer: to
         let around: within
         let angled: word(at: at) = .less
@@ -641,6 +650,7 @@ construct Outliner {
         at: at + 1
         to: close
         at < to {
+            asked: name
             hold(holder: holder, fact: fact, held: item())
             at < to -> {
                 word(at: at) = .comma -> {
@@ -708,8 +718,17 @@ construct Outliner {
     }
 
     // A value, or the name a case test gives what the case holds:
-    // `.failed(let reason)`.
+    // `.failed(reason)`, or `.failed(let reason)`. A name alone may turn out
+    // to be read, as `true` is (Meaning/Means.range).
     function given {
+        let alone: isName(at: at) & (at + 1 = to | word(at: at + 1) = .comma) & graph.spelling(at: at) != "_"
+        asked & alone & word(at: at) != .let -> {
+            let whole: made(word: .let)
+            hold(holder: whole, fact: .name, held: take())
+            graph.alone.append(whole)
+            return whole
+        }
+        asks: asked
         word(at: at) != .let -> return value(level: 0)
         let whole: take()
         !isName(at: at) -> return valueless(named: true)

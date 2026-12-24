@@ -159,6 +159,13 @@ change "$main" $'@main {\n    let all: [Turn.left, .]\n    let one: { 2 > 1 -> .
 offers 1:26 left right
 offers 2:25 left right
 answered
+# A name alone in a case test is a new one, and beside it a word can stand.
+change "$main" $'@main {\n    let one: Int?.absent\n    one = .present(held) & held > 1 -> return held\n    return 0\n}'
+offers 2:20 'false Bool' 'true Bool'
+shows 2:20 "${code}let held: Int$over"
+jump 2:20 "$main" 2 19 23
+jump 2:28 "$main" 2 19 23
+answered
 # What stands in a block given as a value.
 change "$main" $'@main {\n    let far: {\n        let box: Crate(held: 4)\n        box.width > 1 -> { let other: box.width;  other }\n        box.\n    }\n    return far\n}'
 offers 4:12 'held Int' 'width Int' 'twice() Int' 'wider(by:) Int'

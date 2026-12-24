@@ -412,7 +412,6 @@ construct Errors {
         runs(thing: thing) -> reached(in_: thing)
         word = .equal | word = .unequal -> {
             mixed(test: thing)
-            word = .equal -> bindsAgain(test: thing)
             asksOther(form: held(holder: thing, fact: .right), subject: followed(value: held(holder: thing, fact: .left)), deep: false)
         }
         (word = .openParen | word = .openBrace) & held(holder: thing, fact: .of) >= 0 -> {
@@ -449,6 +448,7 @@ construct Errors {
         word = .for -> goesThrough(for_: thing)
         line & word = .colon -> aroundIt(line: thing)
         word = .let -> givesBinding(let_: thing)
+        word = .let & !line -> { !bindsAgain(let_: thing) & graph.isAlone(let_: thing) -> alone(let_: thing) }
         changes(thing: thing)
         lines(of: thing)
     }
@@ -1111,6 +1111,55 @@ construct Errors {
 
     // ---- case tests
 
+    // The condition that `thing` is part of, or -1.
+    function condition {
+        let around thing: Int
+        state at: thing
+        fact(of: at) != .condition { fact(of: at) = .line -> return -1;  at: holder(of: at) }
+        return at
+    }
+
+    // The value that is called already what `let_` names in a case test, limit
+    // in `shape = .circle(limit)`; -1 for none.
+    function called {
+        let already let_: Int
+        // Another test of the same condition binds it as well, or twice.
+        let condition: condition(around: let_)
+        let meant: graph.lookup(from: { condition >= 0 -> holder(of: condition);  let_ }, spelled: graph.gives.read(at: let_))
+        let word: word(of: meant)
+        meant < 0 | word = .function | word = .construct | word = .enum | word = .case | graph.isParameter(thing: meant) -> return -1
+        // What a macro writes does not know what else is there where it lands.
+        let by: graph.giver(of: let_)
+        by >= 0 & graph.giver(of: meant) != by | isLater(meant: meant, at: let_) -> return -1
+        return meant
+    }
+
+    // `shape = .circle(limit)` binds a new limit, so who means the one that is
+    // there compares with it.
+    function alone {
+        let let_: Int
+        let name: held(holder: let_, fact: .name)
+        called(already: let_) >= 0 -> {
+            let said: text(of: name)
+            let given: { fact(of: let_) = .value -> holder(of: let_);  let_ }
+            let call: holder(of: given)
+            let new: newName(besides: said)
+            // `.failed(_, found)`: the others it holds are left.
+            state holds: ""
+            state item: held(holder: call, fact: .with)
+            item >= 0 {
+                holds != "" -> holds: holds + ", "
+                holds: holds + { item = given -> new;  "_" }
+                item: next(of: item)
+            }
+            let compares: ".\(text(of: held(holder: held(holder: call, fact: .of), fact: .name)))(\(holds)) & \(new) = \(said)"
+            say(at: name, message: "'\(said)' is a value already, and a name in a pattern is a new one: choose another, or compare, as in \({ condition(around: let_) >= 0 -> compares;  "{ … = \(compares) -> true;  false }" })")
+            return
+        }
+        let token: graph.things.read(at: let_).token
+        for one in graph.doubted { isOnePlace(a: graph.things.read(at: one.let_).token, b: token) -> { say(at: name, category: "", message: one.message);  return } }
+    }
+
     // `.failed(reason: let r, code: 0)` would bind one and compare the
     // other: a test does one of them.
     function mixed {
@@ -1123,7 +1172,7 @@ construct Errors {
         !binds | compared < 0 -> return
         let label: held(holder: compared, fact: .place)
         let field: { label >= 0 -> "'\(text(of: label))'";  "this field" }
-        say(at: { label >= 0 -> label;  compared }, message: "a case form binds or compares, not both: bind \(field) with let and test it with &")
+        say(at: { label >= 0 -> label;  compared }, message: "a case form binds or compares, not both: give \(field) a name and test that with &")
     }
 
     function parts {

@@ -1,0 +1,68 @@
+// A name alone in a case test is a new one for what is found there, at any
+// depth: `shape = .circle(size)`. A word, `true` or one the program declares
+// further down, is read, and so is what a call that asks for no case is given.
+enum Shape { case circle: Int, box: { let width: Int;  let height: Int }, none }
+enum Read { case done: Shape?, failed: { let why: String;  let at: Int } }
+
+function size {
+    let of shape: Shape
+    shape = .circle(size) & size > 10 -> return size
+    shape = .box(width, height: high) & width > 1 -> return width * high
+    shape = Shape.circle(n) | shape = .box(n, _) -> return n
+    return 0
+}
+
+function said {
+    let read: Read
+    read = .done(.present(.circle(at))) & at > 3 -> return "circle at \(at)"
+    read = .done(.present(shape)) -> return "size \(size(of: shape))"
+    read = .failed(why, at) -> { why = "far" & at > 3 -> return "far off";  return "\(why) at \(at)" }
+    return "nothing"
+}
+
+construct Tools { function larger { let _ a: Int;  let _ b: Int;  a > b -> return a;  return b } }
+
+function words {
+    let flag: Bool?
+    let lamp: Lamp?
+    let a: Int
+    let b: Int
+    let tools: Tools()
+    let same: flag = .present(true)
+    flag = .present(false) | lamp = .present(lit) -> return "false or lit"
+    a = tools.larger(a, b) -> return "a, \(same)"
+    return "b, \(same)"
+}
+
+// Nothing can be named by `!=`, so it compares with limit, as a value in ( ) does.
+function alike {
+    let shape: Shape
+    let limit: Int
+    shape = .circle((limit)) -> return "one of \(limit)"
+    shape != .circle(limit) -> return "none of \(limit)"
+    return "never"
+}
+
+macro sized: Construct {
+    #graph { extension #Construct.name { function fits { let shape: Shape;  shape = .circle(width) -> return width < 5;  return false } } }
+}
+@sized construct Hole { let width: Int }
+
+@main {
+    let circle: Shape.circle(7)
+    print("\(size(of: .circle(12))) \(size(of: .box(width: 2, height: 3))) \(size(of: .box(width: 1, height: 3))) \(size(of: circle)) \(size(of: .none))")
+    print(said(read: .done(.present(circle))))
+    print(said(read: .done(.present(.circle(3)))))
+    print(said(read: .failed(why: "far", at: 4)))
+    print(said(read: .failed(why: "near", at: 4)))
+    print(said(read: .done(.absent)))
+    print(words(flag: .present(false), lamp: .absent, a: 1, b: 2))
+    print(words(flag: .present(true), lamp: .present(lit), a: 1, b: 2))
+    print(words(flag: .present(true), lamp: .present(dark), a: 3, b: 2))
+    print(words(flag: .absent, lamp: .absent, a: 1, b: 2))
+    print("\(alike(shape: circle, limit: 7)), \(alike(shape: circle, limit: 8))")
+    print("\(Hole(width: 9).fits(shape: circle)) \(Hole(width: 9).fits(shape: .circle(4)))")
+}
+
+@literal(pattern: "lit|dark") macro lamp: Enum {}
+@lamp enum Lamp { case lit, dark }

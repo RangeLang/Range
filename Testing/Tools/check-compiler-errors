@@ -402,12 +402,25 @@ r = "construct R { let w: Int;  derived double: w * 2 }\n"
 phase = "enum Phase { case failed: { let reason: String;  let code: Int };  case none }\n"
 cards = "macro shown: Construct { }\nconstruct Pin { let n: Int }\n@shown construct Card { let n: Int }\nconstruct Row { let _ all: Array<@shown> }\n"
 cats = 'construct Cat { function says { let times: Int;  return "meow" } }\nconstruct Bird { function says { let times: String;  return "tweet" } }\n'
+shape = "enum Shape { case circle: Int;  case box: { let width: Int;  let height: Int };  case none }\n"
 local = " names no macro local declared before this #graph block; # with the type the macro is for, as in #Construct, is the declaration it is attached to"
 ONE = {
     # A function is no value.
     "function one { return 1 }\n@main { let f: one;  return 0 }": ("2:16", "'one' is a function; call it"),
 }
 for program, at, says in [
+    # A name alone in a case test is a new one, and no value is called so.
+    (shape + "function f { let s: Shape;  let limit: Int;  s = .circle(limit) -> return 1;  return 0 }", "2:58", "'limit' is a value already, and a name in a pattern is a new one: choose another, or compare, as in .circle(found) & found = limit"),
+    (shape + "function f { let s: Shape;  let found: Int;  s = .box(_, height: found) -> return 1;  return 0 }", "2:66", "'found' is a value already, and a name in a pattern is a new one: choose another, or compare, as in .box(_, other) & other = found"),
+    (shape + "construct Lens { let look: Int;  function f { let s: Shape;  let is: s = .circle(look);  return is } }", "2:82", "'look' is a value already, and a name in a pattern is a new one: choose another, or compare, as in { … = .circle(found) & found = look -> true;  false }"),
+    (shape + "function f { let s: Shape;  for one in [1] { s = .circle(one) -> return one };  return 0 }", "2:58", "'one' is a value already, and a name in a pattern is a new one: choose another, or compare, as in .circle(found) & found = one"),
+    (shape + "function f { let s: Shape;  let is: s = .circle(n);  return is }", "2:49", "'n' binds a name only in the condition of a branch"),
+    (shape + "function f { let s: Shape;  !(s = .circle(n)) -> return 1;  return 0 }", "2:43", "a negated test binds nothing; 'n' is under a negation"),
+    (shape + "function f { let s: Shape;  s = .box(n, n) -> return n;  return 0 }", "2:41", "'n' is bound twice in this condition"),
+    (shape + "function f { let s: Shape;  s = .circle(n) | s = .none -> return 1;  return 0 }", "2:41", "'n' is bound on one side of '|' only; both sides bind the same names"),
+    (shape + "function f { let s: Shape;  s = .box(n) -> return n;  return 0 }", "2:31", "case 'box' has 2 payload fields; the pattern matches 1"),
+    (shape + "function f { let s: Shape;  s = .box(n, height: 4) -> return n;  return 0 }", "2:41", "a case form binds or compares, not both: give 'height' a name and test that with &"),
+    (shape + "macro m: Construct { #graph { extension #Construct.name { function f { let s: Shape;  let a: 3;  s = .circle(a) -> return 1;  return 0 } } } }\n@m construct Box { let b: 1 }", "2:110", "'a' is a value already, and a name in a pattern is a new one: choose another, or compare, as in .circle(found) & found = a; in the code @m emits for Box at 3:4"),
     ("function f { let e: Int?;  return 1 }\n@main { return f(e: [1]) }", "2:21", "argument 'e' of 'f' requires Int?; found Array<Int>"),
     ("function f { let e: Int?;  return 1 }\n@main { let e: Int?.present(3);  return f(e: { true -> e;  [1] }) }", "2:60", "the branches of a block given as a value yield one type; this one yields Array<Int>, an earlier one Int?"),
     ("macro toy: Construct { #graph { extension #Construct.name { let width: 3;  function kind { return own() };  function own { } } } }\n@toy construct Plain { let b: 1 }\nfunction ask { let of: @toy;  return of.kind() }\n@main { print(\"\\(ask(of: Plain()))\");  return 0 }", "4:18", "a value is needed here; 'ask' gives none"),
@@ -508,16 +521,16 @@ for program, at, says in [
     ("function f { let xs: Array<Int>;  let ys: xs.filter { x in .count = 1 };  return ys.count }", "1:60", "nothing here says which enum '.count' belongs to; write the enum's name before the dot"),
     # What a derived value was found to be may change before it is read again.
     ("@main { state a: [1];  a.append(2);  derived found: a.first();  found = .absent -> return 1;  a: Array<Int>();  return found + 1 }", "1:126",
-     "'found' may be absent: '+' is asked of it after a test, as in found = .present(let found) -> found + …"),
+     "'found' may be absent: '+' is asked of it after a test, as in found = .present(other) -> other + …"),
     ("function helper { #graph { };  return 0 }", "1:19", "#graph is written only in a macro's body"),
     ('@pure function noisy { print("a") }', "1:1", "@pure is reserved for primitive functions in the language library"),
     ('@literal(pattern: "off|idle") macro power: Enum {}\n@power enum Power { case off }\nfunction f { return idle }', "3:21", "Power has no case 'idle'"),
     # A copy of a value that binds its own state would write the first.
     ("construct Stepper { binding quantity: Int }\nconstruct Own { state mine: 0;  state held: Stepper;  function own { held: Stepper(quantity: $mine) } }", "2:74", "this value holds a binding to 'mine' and cannot outlive it"),
     # A binding that is turned to another state, and what ends first.
-    (PERSON + '@main { state ada: Person(name: "A");  ada.friend.name: "B" }', "3:50", "'ada.friend' may be absent: its 'name' is not written here, only read after a test, as in ada.friend = .present(let friend) -> friend.name"),
+    (PERSON + '@main { state ada: Person(name: "A");  ada.friend.name: "B" }', "3:50", "'ada.friend' may be absent: its 'name' is not written here, only read after a test, as in ada.friend = .present(friend) -> friend.name"),
     (PERSON + '@main { let ada: Person?;  print(ada.name) }', "3:37", "'ada' may be absent: its 'name' is read after a test, as in ada = .present -> ada.name"),
-    (PERSON + '@main { print([Person(name: "A")].first().name) }', "3:42", "this may be absent: its 'name' is read after a test, as in … = .present(let one) -> one.name"),
+    (PERSON + '@main { print([Person(name: "A")].first().name) }', "3:42", "this may be absent: its 'name' is read after a test, as in … = .present(found) -> found.name"),
     (PERSON + '@main { let ada: Person?;  print(ada.nmae) }', "3:37", "Person? has no member 'nmae'"),
     (PERSON + '@main { state ada: Person(name: "A");  true -> { state inner: Person(name: "I");  ada.friend: $inner } }', "3:93", "'inner' ends before 'ada', so 'ada.friend' cannot be bound to it"),
     (PERSON + 'function meet { binding who: Person;  binding other: Person;  who.friend: $other };  @main { state ada: Person(name: "A");  true -> { state inner: Person(name: "I");  meet(who: $ada, other: $inner) } }', "3:191", "'inner' ends before 'ada', which would be bound to it"),
@@ -722,6 +735,7 @@ for program, expected in [
 # What is only warned of, and the program that has nothing of it.
 for program, warnings_ in [
     ("function f { let n: Int?;  n = .present(let v) -> return 1;  return 0 }", ["1:45: warning[unused]: 'v' is bound but never used; write the pattern without 'let v'"]),
+    ("function f { let n: Int?;  n = .present(v) -> return 1;  return 0 }", ["1:41: warning[unused]: 'v' is bound but never used; write '_' in its place"]),
     ("function f { let n: Int?;  n = .present(let v) & v > 1 -> return 1;  n = .present(let w) -> return w;  return 0 }", []),
     ("function f { let n: Int;  state i: 0;  state k: 0;  i < n { k: k + 1 };  return k }", ["1:55: warning[loop]: this loop never ends"]),
     ('function f { state i: 0;  i < 3 { print("round") } }', ["1:29: warning[loop]: this loop never ends"]),

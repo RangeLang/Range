@@ -43,9 +43,9 @@ construct Lens {
     // The lens with the look kept for it, if any.
     function looking {
         let looks: Array<Look>
-        lookFor(id: id, looks: looks) = .present(let look) ->
-            return Lens(frameSize: frameSize, coating: coating, boundary: boundary, clips: clips, id: id, axes: axes, zoom: zoom, focus: look.focus, stops: stops, width: width, height: height, children,
-                translation: translation, magnification: uniform(by: look.magnification))
+        lookFor(id: id, looks: looks) = .present(let kept) ->
+            return Lens(frameSize: frameSize, coating: coating, boundary: boundary, clips: clips, id: id, axes: axes, zoom: zoom, focus: kept.focus, stops: stops, width: width, height: height, children,
+                translation: translation, magnification: uniform(by: kept.magnification))
         return Lens(frameSize: frameSize, coating: coating, boundary: boundary, clips: clips, id: id, axes: axes, zoom: zoom, focus: focus, stops: stops, width: width, height: height, children,
             translation: translation, magnification: magnification)
     }

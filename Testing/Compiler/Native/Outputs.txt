@@ -331,6 +331,19 @@ macro-stands|2 9
 macro-stands|3 1
 minimum-quotient=134
 minimum-quotient!minimum-quotient.range:2:54: result of '/' does not fit Int
+names-alone=0
+names-alone|12 6 1 7 0
+names-alone|circle at 7
+names-alone|size 3
+names-alone|far off
+names-alone|near at 4
+names-alone|nothing
+names-alone|false or lit
+names-alone|false or lit
+names-alone|a, true
+names-alone|b, false
+names-alone|one of 7, none of 8
+names-alone|false true
 narrow-negation=134
 narrow-negation!narrow-negation.range:1:46: result of '-' does not fit Int<bits: 8>
 narrow-overflow=134

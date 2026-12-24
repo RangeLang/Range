@@ -499,7 +499,7 @@ construct Runner {
         }
         let n: { held = .number(let n) -> n;  held = .sized(let n, _) -> n;  0 }
         // Past the largest Int, as an unsigned one may be.
-        let past: { held = .sized(let n, let size) -> n < 0 & !plan.sizes.read(at: size).signed;  false }
+        let past: { held = .sized(let whole, let of) -> whole < 0 & !plan.sizes.read(at: of).signed;  false }
         held != .number(_) & held != .sized(_, _) -> {
             refuse(at: at, what: "making \(name) of this value")
             return Held.nothing
@@ -1390,9 +1390,9 @@ construct Runner {
             }
         }
         does = .cuts -> {
-            read(place: from) = .text(let text) & read(place: from + 1) = .number(let start) & read(place: from + 2) = .number(let end) -> {
-                start < 0 | end < start | end > text.count -> { trap(at: thing, what: "byte region is outside the storage");  return Held.nothing }
-                return Held.text(byteRegion(text: text, from: start, to: end))
+            read(place: from) = .text(let text) & read(place: from + 1) = .number(let start) & read(place: from + 2) = .number(let past) -> {
+                start < 0 | past < start | past > text.count -> { trap(at: thing, what: "byte region is outside the storage");  return Held.nothing }
+                return Held.text(byteRegion(text: text, from: start, to: past))
             }
         }
         does = .joins -> {

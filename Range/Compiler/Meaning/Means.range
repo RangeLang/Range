@@ -296,6 +296,66 @@ extension Graph {
         }
     }
 
+    // Whether `let_` is a name alone, `.failed(reason)`, and no `let reason`.
+    function isAlone {
+        let let_: Int
+        let name: held(holder: let_, fact: .name)
+        return word(of: let_) = .let & name >= 0 & occurrence(of: let_).offset = occurrence(of: { name < 0 -> let_;  name }).offset
+    }
+
+    // A name alone in a case test is a new one, unless it is a word, as `true`
+    // is, or no case is asked for: `n = math.larger(a)`. Those are read, and
+    // which they are shows once every source is there.
+    function bindAlone {
+        state read: Array<Int>()
+        for one in alone { !bindsAlone(let_: one) -> read.append(one) }
+        alone: Array<Int>()
+        for one in read {
+            let name: held(holder: one, fact: .name)
+            let spelled: gives.read(at: one)
+            // The name stands where the `let` did, which nothing holds now.
+            state whole: things.read(at: holders.read(at: one))
+            state before: -1
+            state at: whole.first
+            at != one { before: at;  at: nexts.read(at: at) }
+            unpair(thing: one, spelled: spelled)
+            state let_: things.read(at: one)
+            state its: things.read(at: name)
+            its.fact: let_.fact
+            its.holder: let_.holder
+            its.next: let_.next
+            whole.first = one -> whole.first: name
+            whole.last = one -> whole.last: name
+            puts(at: let_.holder, thing: whole)
+            before >= 0 -> {
+                state last: things.read(at: before)
+                last.next: name
+                puts(at: before, thing: last)
+            }
+            puts(at: name, thing: its)
+            let_.fact: .none
+            let_.first: -1
+            let_.next: -1
+            puts(at: one, thing: let_)
+            gives.write(at: one, value: -1)
+        }
+    }
+
+    // Whether it binds: each call around it, up to the `=`, asks for a case.
+    function bindsAlone {
+        let let_: Int
+        plainCase(word: held(holder: let_, fact: .name)) != -1 -> return false
+        state at: let_
+        facts.read(at: at) != .right {
+            facts.read(at: at) = .value -> at: holders.read(at: at)
+            at: holders.read(at: at)
+            let dot: held(holder: at, fact: .of)
+            word(of: dot) != .dot -> return false
+            held(holder: dot, fact: .of) >= 0 & word(of: named(thing: held(holder: dot, fact: .name))) != .case -> return false
+        }
+        return word(of: holders.read(at: at)) = .equal
+    }
+
     // Whether the case `word` is the language's own, which nothing hides.
     function isOfLanguage {
         let word: Int

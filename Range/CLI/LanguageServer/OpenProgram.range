@@ -421,6 +421,8 @@ extension Program {
             !graph.isWritten(thing: thing) -> break
             let one: graph.occurrence(of: thing)
             !one.word.isName() | one.offset > offset | one.offset + one.length < offset -> continue
+            // `.present(friend)` is read as a `let` there, of that name.
+            graph.isAlone(let_: thing) -> continue
             one.offset + one.length > offset -> return thing
             before: thing
         }
