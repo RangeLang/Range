@@ -116,23 +116,23 @@ before that date is in git history.
   in 100 less. Not worth it: macros as machine code, for a small program would
   take longer and tests need the runner; the routines of the machine code
   written in Range, five times slower.
-- `fruits.each { fruit in … }` takes the place of `for` (George, 2026-12-24). It is
-  there. Being built is the place as a second name, `fruits.each { fruit, at in … }`.
-  Then our own loops become `each`, 1,909 of them, and `for` is refused, with how to
+- `fruits.each { fruit in … }` takes the place of `for` (George, 2026-12-24), and
+  `fruits.each { fruit, at in … }` where the place is wanted. Both are there. Next our
+  own loops become `each`, 1,909 of them, and `for` is refused, with how to
   write it. To see to on the way: a type with @iteration has no `each`; a closure
   that leaves a function which runs itself is "not compiled yet"; a program's own
   `each` on Array clashes with the language's; `map`, `filter` and `count` of a span
   make the list first; Zed's grammar does not know `...`. Of the 850 loops over
   numbers some 500 go through a list, and many of them count only for that.
-- A program that is changed while it runs (George, 2026-12-24), as the music is, on
-  the web too, by a "runtime graph diff"; and a type of view that comes in while it
-  runs, with nothing erased. Proposed by Claude: the graph of before and that of now
-  are compared by the names of things; a function that changed is exchanged, what
-  uses it is worked out again, as a derived is when a state changes, and the rest
-  runs on. A new view gets the next number, and only what handles every view is
-  built again; for that the program carries Range with it. On the web Range has to
-  run first: it writes machine code for ARM, and WebAssembly is missing. Asked of
-  George: whether each state keeps its value, while its name and type stay.
+- A program that is changed while it runs, by a "runtime graph diff", "like how
+  Svelte HMR works" (George, 2026-12-24), as the music is; and a type of view that
+  comes in while it runs, with nothing erased. Decided: each state keeps its value,
+  and what the new program writes to it is a write as any other; the web waits.
+  Proposed by Claude: the graph of before and that of now are compared by the names
+  of things; a function that changed is exchanged, what uses it is worked out again,
+  as a derived is when a state changes, and the rest runs on. A new view gets the
+  next number, and only what handles every view is built again; for that the program
+  carries Range with it.
 - Sound (George, 2026-12-24): a modifier of the view it belongs to, louder as
   that scrolls into the window, with something that sets it off and maths of
   one's own; then a place in the app where a changed line changes what is
@@ -155,7 +155,8 @@ before that date is in git history.
   with places, and of four dimensions a cut is shown. Decided (George,
   2026-12-24): a space holds things, and `Space { point in … }` gives each point a
   colour. He wants one thing behind views, shaders, Blender's nodes and Gaussian
-  splats. Proposed by Claude, asked of him: everything one sees is a Space, filled
+  splats. Settled as the direction (George, 2026-12-24), to be tried on whole
+  programs, the file browser and the font app first: everything one sees is a Space, filled
   with things or with a colour for each point, and each thing in it is a Space
   again. Very many points are things in an `each`, `[0..<60000].each { n in
   Dot(star(n)).position(orbit(n)) }`, a splat is a small Space whose colour fades from
@@ -173,18 +174,31 @@ before that date is in git history.
   handles it, Text its size, a Space the place of what is in it. Put off by George
   (2026-12-24) until all else is settled.
 - Gestures are a library of their own, not for View alone (George, 2026-12-24): a
-  gesture knows only points and times. View's button is built on the first of them,
-  a tap. How a view is given one is a modifier, and waits with them.
-- Icons, "like SF Symbols but for Range" (George, 2026-12-24): `Icon(.plus)`,
-  View/UI/Symbols/Icon.range. A colour one can see through is brighter where two
-  strokes cross, as in every Path of more than one segment. The app has an `Icon` of
-  its own, its artwork. Chevron, MagnifyingGlass, RingSymbol, FolderSymbol, PageSymbol and
-  ChatSymbol are to be names of Icon: a circle as a stroke and round corners are missing.
-- What Range shows first is its introduction, all of it in Range, and the app is to be
-  only that (George, 2026-12-24): no files, no fonts; later perhaps installing, and a
-  window about Range with a link to GitHub. There is no hurry. The website's has
+  gesture knows only points and times, and a point may have three numbers, so that
+  a hand over a chip like the MGC3130 is read as a finger is. View's button is
+  built on the first of them, a tap. How a view is given one is a modifier, and
+  waits with them.
+- Icons, "like SF Symbols but for Range" (George, 2026-12-24): `Icon(.plus)` and
+  `weight: .bold`, View/UI/Symbols/Icon.range. The enum in it goes: a program has to be
+  able to add its own. Proposed by Claude, asked of him: an icon is a value as a
+  colour is, `Icons.plus`, `Icons.plus.weight(.bold)`, and one of a program's own is
+  `extension Icons { derived menu: Icon { Line(5, 7).to(19, 7);  … } }`. The order of a line
+  is that of the pen, for one that draws itself later, which he wants, and more than
+  one colour. Text takes its weight as a number and is to take a `Weight` too.
+  A colour one can see through is brighter where two strokes cross, as in every Path
+  of more than one segment. The app has an `Icon` of its own, its artwork. Chevron,
+  MagnifyingGlass, RingSymbol, FolderSymbol, PageSymbol and ChatSymbol are to be names
+  of Icon: a circle as a stroke and round corners are missing.
+- What Range shows first is its introduction, all of it in Range (George,
+  2026-12-24). The app is split: Range is only that page, over the whole window, with
+  its icon, About and Set Up, and is being cut to it; a file browser and an app that
+  makes fonts are programs of their own among the examples, written anew on the new
+  buttons (ff3f60c4 has what they are written from). The website's page has
   changed since, and has its song, where the app plays one chord. Nothing goes out
-  before he says so. Asked of him: whether the rest of the app goes now.
+  before he says so.
+- The Mandelbrot dives for a minute, 281 trillion times, as each doubling asks for 16
+  steps more at each point. Taking many steps at once, where a point is still close
+  to the one followed exactly (bilinear approximation), would let it go far deeper.
 Decided by George on 2026-12-23, being built:
 - A program's `@vertex` or `@fragment` named as one of View's is not told apart
   from it: two of the name `quadFragment` stand in the text for the GPU, and
@@ -224,6 +238,11 @@ Refused, and should work:
 - `{ Way.right }` given where `() -> Way` is asked for: it is read as a block
   with a value, not as a closure. It belongs to how a closure with no
   parameters is written.
+- `let s: { Stack { Text(value: "a") } }`, a block whose last line makes something
+  of a block, says "'Stack' names a type, not a value", with a modifier after it too.
+- A closure that names its inputs and has no line, `xs.map { a in }`, stops the
+  compiler: "no element at -1". One of the wrong type, handed on by its name to
+  `each`, is only "not compiled yet: Int given String".
 - A function for one type a generic is given, `extension File<Folder> { … }`:
   "extension requires a declaration name". So `write(value: Folder())` on a
   File<Folder> compiles, and answers `.isFolder` when it runs.
@@ -354,8 +373,11 @@ Integer bit functions:
   named or left to wait by which is asked first (13 of 18,000 made-up
   programs); no such value can be built. The
   text a macro builds is read into a graph of its own, which ends with it.
-- Two blocks after a call, `both(1) { a in a + 1 } { b in b * 10 }`: "not compiled
-  yet: 'first', which nothing filled", inside of `both`.
+- A second block after a call says by its label what it is for, `f { … } by: { … }`.
+  Zed colours the label only once the language server answers (RangeZed,
+  src/scanner.c 326: `labels` is true only after `(`, `<` or a comma).
+- A name in code for the graphics chip that is a word of Metal, `let signed`, `half`,
+  stops the program only when it starts: "the shaders did not compile".
 - As a value, a call's block that names no input cannot `return`:
   `p.go { return 1 }` is read, `let r: p.go { return 1 }` is refused with
   "values on one line are separated by ';'".
