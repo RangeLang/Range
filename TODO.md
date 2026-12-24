@@ -8,12 +8,10 @@ before that date is in git history.
 
 ## Being decided
 
-- A button takes an action and a label, as in SwiftUI (George, 2026-12-24),
-  `Button { count: count + 1 } label: { Icon(.plus) }`, and no number. That a value
-  holds a closure is there (Compiler/Macros/Closures.range), and a view takes its own
-  clicks, `function click` without an input, wherever it stands. Being built: the
-  button. After that a view inside of another keeps its states by its place, and the
-  numbers go, `id:`, `click { let id: Int }` and `respond(id:)`.
+- A view inside of another keeps its states by its place, as in SwiftUI: being built.
+  Two `Counter()` beside each other forget what was clicked, for only the view a window
+  shows is kept. After that the numbers go by which a click was known, `id:`,
+  `click { let id: Int }` and `respond(id:)`: `Button { count: count + 1 }` needs none.
 - Of a closure that is held, missing: one that takes or gives a `T` of the type it
   stands in, `construct Row<T> { let row: (T) -> Int }`; and what a condition around
   it found, `p.f = .present { … }`, is not known in it. A block after a call is by
@@ -232,8 +230,6 @@ Wrong results or silence:
   so does `list.count: 9`. The first read stops: "no element at 0: count is 0".
 - A body that holds a binding to its own view is not refused where the program has a
   view with a type between < >, `Row<Content: @view>`.
-- `@main { n > 3 -> { return 0 };  print("a") }` prints `a` and stops with 134 as it comes
-  to its end; `--now` ends with 0. Being repaired.
 - In a program linked with C (`--object`), a function
   outside a type that is named as one of the C library's, such as `close`, is
   run in its place by all that C, and nothing is said.
@@ -476,9 +472,8 @@ Still in shell, in this order:
 
 ## View and app
 
-- Views are known by hand-written ids: a click is given to the scene with a
-  number, and no view hears of its own, so a view that holds a binding or an
-  action (ViewBinding.range) is told by the scene.
+- A Text has no weight (`size:` and `color:` only), and its line is higher than its
+  letters: a large number over two buttons stands 12 points low by eye, as in SwiftUI.
 - Differing view types meet as `@view` in a block's branches, a function's
   returns and a list's values. Not yet: a list begun with one type and
   appended with another (`state columns: [preview]`) must be made as
