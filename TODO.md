@@ -2,7 +2,8 @@
 
 Open work only. Each line was checked against the compiler and tests on
 2026-12-24, those on the website, the introduction, tooling and the release on
-2026-12-21. What is built is in the source and tests, not here. The file
+2026-12-21. Read in the source only, not tried: the 16 MB function, the two files
+of C, the names that wait, what is timed or counted, what a window does. What is built is in the source and tests, not here. The file
 before that date is in git history.
 
 ## Being decided
