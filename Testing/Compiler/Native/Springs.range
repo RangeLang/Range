@@ -1,0 +1,158 @@
+// A view with a spring gets where it is moved to by and by. Each is asked where
+// it stands, without a window, in pictures 16 and 5 milliseconds apart.
+import View
+
+@view construct Dot { state count: 0;  derived body: Text("\(count)");  function click { count: count + 1 } }
+@view construct Asks { derived body: Text("\(Math.nearestWhole(Float(Float<bits: 32>(layout.width))))") }
+@view construct Block { derived body: Rectangle(color: Colors.red()) }
+@view construct One {
+    let to: Position()
+    let side: Length(20)
+    let spring: Spring(stiffness: 60, damping: 14)
+    let there: true
+    derived body: Space { there -> Dot().frame(side: side).position(x: to.x, y: to.y).animation(spring) }.grows()
+}
+// A block that fills it, a text that says how wide it is told to be, and one
+// that is grown.
+@view construct Sized {
+    let side: Length(100)
+    derived body: Space {
+        Space { Block().grows() }.frame(width: side, height: 50).animation(Spring(stiffness: 60, damping: 14))
+        Asks().frame(width: side, height: 10).animation(Spring(stiffness: 60, damping: 14))
+        Large(by: 2, at: side).animation(Spring(stiffness: 60, damping: 14))
+        Large(by: 0, at: side).animation(Spring(stiffness: 60, damping: 14))
+    }.grows()
+}
+@view construct Large { let by: Float<bits: 32>;  let at: Length;  derived body: Rectangle(color: Colors.blue(), translation: Position<points: 3>(x: at, y: 100, z: 0), magnification: uniform(by: by)).frame(side: 10) }
+// On a page that is scrolled, and in a panel that jumps.
+@view construct Page {
+    let x: Length(0)
+    let panel: Length(0)
+    derived body: Space {
+        Space { Dot().frame(side: 20).position(x: x).animation(Spring(stiffness: 60, damping: 14)) }.frame(width: 200, height: 1000).position(x: panel)
+    }.grows()
+}
+// Lines that come and go, each with a spring.
+@view construct Lines {
+    let names: Array<String>
+    derived body: Space { names.contains { name in name = "a" } -> line("a");  names.contains { name in name = "b" } -> line("b");  line("c") }.layout(Column())
+    function line { let _ name: String;  let madeBy: thisCall();  return Text(name, madeBy: madeBy).frame(width: 50, height: 20).animation(Spring(stiffness: 60, damping: 14)) }
+}
+
+function stage<S: @view> { let _ view: S;  return Stage<S>(view: view, size: Size(width: 200, height: 200)) }
+// Where the last of what is placed is, or the one that says `word`.
+function last<S: @view> { let _ on: Stage<S>;  return on.placed[on.placed.count - 1].frame }
+function says { let _ frame: Frame;  return "\(hundredths(frame.position.x)) \(hundredths(frame.position.y)) \(hundredths(frame.size.width))" }
+function hundredths { let _ of: Length;  return Math.nearestWhole(Float(Float<bits: 32>(of)) * 100.0) }
+// Takes it on by `count` pictures, `apart` milliseconds each, or until it rests.
+function goes<S: @view> {
+    binding _ stage: Stage<S>
+    let from: Int
+    let count: Int
+    let apart: 16
+    [1..<count + 1].each { at in !$stage.advance(to: Int<bits: 64>(from + at * apart)) -> return }
+}
+// Lets it be placed, and says its new view after a long sleep, from 100000 on.
+function moved<S: @view> {
+    let _ view: S
+    let to: S
+    state it: stage(view)
+    it.advance(to: 0)
+    it.advance(to: 16)
+    it.moving -> print("it moves at first")
+    it.view: to
+    it.advance(to: 100000)
+    return it
+}
+
+@main {
+    // 1. The same places, however many pictures there are: a wave that dies out,
+    // one that hardly does, none, and the point between.
+    [Spring(stiffness: 60, damping: 14), Spring(stiffness: 60, damping: 2), Spring(stiffness: 60, damping: 40), Spring(stiffness: 49, damping: 14)].each { spring in
+        let from: One(spring: spring)
+        let to: One(to: Position(x: 100, y: 40), side: 60, spring: spring)
+        state slow: moved(from, to: to)
+        state fast: moved(from, to: to)
+        state all: ""
+        state apart: Length(0)
+        [0..<4].each { at in
+            goes($slow, from: 100000 + at * 80, count: 5)
+            goes($fast, from: 100000 + at * 80, count: 16, apart: 5)
+            apart: Math.larger(apart, Math.larger((last(slow).position - last(fast).position).length, Length(Math.absolute(Float<bits: 32>(last(slow).size.width - last(fast).size.width)))))
+            all: all + says(last(slow)) + "  "
+        }
+        print("\(all)\(apart < 0.01)")
+        // At rest it is exactly where it is written, and sleeps.
+        goes($slow, from: 200000, count: 100, apart: 100)
+        print("\(last(slow) = Frame(position: Position(x: 100, y: 40), size: Size(width: 60, height: 60))) \(slow.moving) \(slow.advance(to: 300000))")
+    }
+
+    // 2. Moved again on its way it keeps its speed: it goes on a little first.
+    state again: moved(One(), to: One(to: Position(x: 100)))
+    goes($again, from: 100000, count: 10)
+    state way: "\(hundredths(last(again).position.x))"
+    again.forget()
+    again.view: One()
+    [10..<14].each { at in goes($again, from: 100000 + at * 16, count: 1);  way: way + " \(hundredths(last(again).position.x))" }
+    print(way)
+    // After a pause it goes on from about there.
+    again.advance(to: 900000)
+    print("\(hundredths(last(again).position.x))")
+    // A click goes to where it is drawn.
+    let drawn: last(again).center()
+    print("\(again.answer(input: .click(at: drawn))) \(again.placed[again.placed.count - 1].words) \(again.answer(input: .click(at: Position(x: 190, y: 5))))")
+    goes($again, from: 900000, count: 100, apart: 100)
+    print("\(says(last(again))) \(again.placed[again.placed.count - 1].words) \(again.moving)")
+
+    // 3. What is in it has the size it has on its way, and is told so; one that is
+    // grown is that about its center; one of no size stays none.
+    state sized: moved(Sized(), to: Sized(side: 20))
+    [0, 10, 100].each { count in
+        goes($sized, from: 100000, count: count, apart: { count = 100 -> 100;  16 })
+        state all: ""
+        sized.placed.each { one in
+            one.words != "" -> all: all + "\"\(one.words)\" "
+            one.color.alpha > 0.0 & one.words = "" -> all: all + says(one.frame) + "  "
+        }
+        print(all)
+    }
+
+    // 4. A page that is scrolled takes it along, and so does a panel that jumps.
+    state page: moved(Page(), to: Page(x: 100))
+    goes($page, from: 100000, count: 10)
+    let before: last(page)
+    page.answer(input: .scroll(at: Position(x: 50, y: 50), by: Position(x: 0, y: -30)))
+    print("\(says(before)) | \(says(last(page)))")
+    page.view: Page(x: 100, panel: 50)
+    print(says(last(page)))
+    goes($page, from: 100160, count: 100, apart: 100)
+    page.view: Page(x: 100)
+    print("\(says(last(page))) \(page.moving)")
+
+    // 5. Gone and back it is where it is written at once, also when another
+    // came as it went.
+    state gone: moved(One(), to: One(there: false))
+    gone.view: One(to: Position(x: 70))
+    print("\(says(last(gone)))")
+    gone.advance(to: 100100)
+    gone.advance(to: 100116)
+    print("\(says(last(gone))) \(gone.moving)")
+
+    // 6. Lines that come and go: those that stay move up and down, the one that
+    // comes is there.
+    state lines: stage(Lines(names: ["b"]))
+    lines.advance(to: 0)
+    lines.advance(to: 16)
+    [["a", "b"], ["a"], ["b"]].each { names, at in
+        lines.view: Lines(names: names)
+        let from: 100000 * (at + 1)
+        lines.advance(to: Int<bits: 64>(from))
+        [0, 10, 100].each { count in
+            goes($lines, from: from, count: count, apart: { count = 100 -> 100;  16 })
+            state all: ""
+            lines.placed.each { one in one.words != "" -> all: all + "\(one.words) \(hundredths(one.frame.position.y))  " }
+            print("\(all)\(lines.moving)")
+        }
+    }
+    return 42
+}

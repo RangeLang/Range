@@ -1,0 +1,153 @@
+// A view with a spring gets where it is moved to by and by:
+//
+//     Ball().frame(side: 40).position(x: x, y: y).animation(Spring(stiffness: 60, damping: 14))
+//
+// What pulls it is `stiffness` times how far it still has to go, less
+// `damping` times how fast it is, for a mass of 1. It is about where it stands
+// in what it is in, and how large it is there: what moves that carries it along.
+// The first time it is placed it is where it is written.
+
+import Math
+
+// What takes a view where it is moved to.
+macro motion: Construct {}
+
+@motion construct Spring {
+    let stiffness: Float
+    let damping: Float
+
+    // `way` at `time`, on its way to `next`. More than a quarter of a
+    // second without a picture was a pause, and counts as one picture.
+    function taking {
+        let _ way: Way
+        let to next: Vector<dimensions: 4>
+        let at time: Int<bits: 64>
+        let passed: { !way.going | time < way.since -> 0;  time - way.since > 250 -> 16;  time - way.since }
+        let now: moved(off: way.off + way.to - next, speed: way.speed, by: Float(passed) / 1000.0)
+        // At rest: what is left cannot take it a hundredth of a point away.
+        let far: Float(now.off.length())
+        let fast: Float(now.speed.length())
+        fast * fast + stiffness * far * far <= stiffness * 0.0001 -> return Way(to: next)
+        return Way(to: next, off: now.off, speed: now.speed, since: time, going: time > way.since | way.going & time = way.since)
+    }
+
+    // The exact answer of its equation `time` seconds on, for one that is
+    // `off` from where it goes.
+    function moved {
+        let off: Vector<dimensions: 4>
+        let speed: Vector<dimensions: 4>
+        let by time: Float
+        let slows: damping * 0.5
+        let swings: stiffness - slows * slows
+        let rate: Math.squareRoot(Math.absolute(swings))
+        let less: Math.exponential(-(slows * time))
+        // How much is left of where it was, and what its speed adds: a wave that
+        // dies out, or two parts that do, or where the two meet neither.
+        state stays: less
+        state goes: less * time
+        rate * time > 0.000001 -> {
+            swings > 0.0 -> { stays: less * Math.cosine(rate * time);  goes: less * Math.sine(rate * time) / rate }
+            swings < 0.0 -> {
+                let slow: Math.exponential((rate - slows) * time)
+                let fast: Math.exponential(-((rate + slows) * time))
+                stays: (slow + fast) * 0.5
+                goes: (slow - fast) * 0.5 / rate
+            }
+        }
+        return Way(to: off, off: off.scaled(by: nearestSingle(of: stays + slows * goes)) + speed.scaled(by: nearestSingle(of: goes)),
+            speed: speed.scaled(by: nearestSingle(of: stays - slows * goes)) - off.scaled(by: nearestSingle(of: stiffness * goes)))
+    }
+}
+
+// A view on its way: where it goes, x, y, width and height, how far from that
+// it is, and how fast. It is kept as the states of a view are (Kept.range).
+construct Way {
+    let to: Vector<dimensions: 4>
+    let off: Vector<dimensions: 4>(x: 0.0, y: 0.0, z: 0.0, w: 0.0)
+    let speed: Vector<dimensions: 4>(x: 0.0, y: 0.0, z: 0.0, w: 0.0)
+    // The time this is of, in milliseconds: one at rest has none. It goes from the
+    // first picture after it was moved, as the program may have slept before.
+    let since: never()
+    let going: false
+    derived rests: since = never()
+}
+function never { return Int<bits: 64>(9223372036854775807) }
+
+// The view in it, on its way: as large as that is, for what it stands in. As it
+// is written for any S, a program where nothing has a spring has none of it.
+@view construct Sprung<S> {
+    let _ view: @view
+    let spring: S
+    derived body: view
+
+    function ownFits { let above: Above;  state inner: view;  return inner.viewFits(above: viewWears(above: above, madeBy: view.viewMadeBy())) }
+    function ownPlaces {
+        binding into: Placing
+        let above: Above
+        let at: Place
+        // It reads its box, so it is told where it stands in what it is in.
+        let layout: above.geometry()
+        let to: Vector<dimensions: 4>(x: Float<bits: 32>(layout.frame.position.x), y: Float<bits: 32>(layout.frame.position.y),
+            z: Float<bits: 32>(layout.width), w: Float<bits: 32>(layout.height))
+        let kept: above.kept(like: KindOf<Sprung<S>>(), view: "Sprung")
+        let was: kept.value(name: "way", at: 0, own: Way(to: to))
+        let way: spring.taking(was, to: to, at: nearest(within: above.within, like: Time()).milliseconds)
+        $into.kept.append(above.kept(as: KindOf<Sprung<S>>(), view: "Sprung", states: [Held(name: "way", value: way)]))
+        // At rest it is laid out once more, for that to be kept.
+        kept.isEmpty() | !was.rests | !way.rests -> $into.moves: true
+        let own: viewWears(above: above, madeBy: view.viewMadeBy())
+        state inner: view
+        way.rests -> { inner.viewPlaces(into: $into, above: own, at: at);  return }
+        // All in it is laid out in the size it has now, wherever that is.
+        let by: Position(x: Length(way.off.x), y: Length(way.off.y))
+        let size: Size(width: larger(layout.width + Length(way.off.z), 0.0), height: larger(layout.height + Length(way.off.w), 0.0))
+        let box: layout.moved(to: Frame(position: layout.frame.position + by, size: size), window: layout.window)
+        let there: at.moved(to: Frame(position: at.frame.position + by, size: size), fitted: inner.viewFits(above: own.inside(box: box)))
+        let seen: box.moved(to: box.frame, window: there.shown())
+        $into.boxes[into.boxes.count - 1]: Boxed(slots: above.path.slots, box: seen)
+        inner.viewPlaces(into: $into, above: own.inside(box: seen), at: there)
+    }
+    function ownTaps {
+        let target: Array<Int>
+        let above: Above
+        let laid: Placing
+        let scrolled: Array<Scrolled>
+        binding states: Array<Kept>
+        state inner: view
+        return inner.viewTaps(target: target, above: viewWears(above: above, madeBy: view.viewMadeBy()), laid: laid, scrolled: scrolled, states: $states)
+    }
+}
+
+extension LocalLayout {
+    function moved { let to: Frame;  let window: Frame;  return LocalLayout(proposal: proposal, placed: true, intrinsic: intrinsic, frame: to, window: window, viewport: viewport) }
+}
+
+extension Above {
+    // What comes down to a view that is as large as `box`, whatever it asks.
+    function inside {
+        let box: LocalLayout
+        return Above(within: within, path: path, room: box.size, paint: paint, moved: moved, growth: growth, rule: rule, boundary: boundary, clips: clips,
+            frameSize: Asked(width: .fixed(points: box.width), height: .fixed(points: box.height)), takes: takes, reads: reads, box: .present(box))
+    }
+}
+
+extension Place {
+    // It with the view in another frame, grown about the center of that.
+    function moved {
+        let to: Frame
+        let fitted: Fitted
+        let by: to.center() - frame.center()
+        return Place(frame: to, depth: depth, clip: clip, inLens: inLens, children: fitted.children, unmoved: unmoved,
+            outer: Transform(scale: outer.scale, parentOrigin: to.position, viewport: outer.viewport,
+                shift: outer.shift + Vector(x: regrown(by: by.x, scale: outer.scale.x, growth: fitted.growth.x), y: regrown(by: by.y, scale: outer.scale.y, growth: fitted.growth.y))))
+    }
+}
+// What the shift of one that is grown gains where its center moves; one of no
+// size is seen nowhere.
+function regrown {
+    let by: Length
+    let scale: Float<bits: 32>
+    let growth: Float<bits: 32>
+    growth = 0.0 -> return Float<bits: 32>(0.0)
+    return Float<bits: 32>(by) * (scale / growth - scale)
+}

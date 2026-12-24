@@ -10,7 +10,11 @@
 // screen shows; when none is, the program sleeps until something happens.
 // The stage provides it (App/Stage.range).
 @environment
-construct Time { let seconds: Float<bits: 32>(0.0) }
+construct Time {
+    let seconds: Float<bits: 32>(0.0)
+    // The same, exact also after days.
+    let milliseconds: Int<bits: 64>(0)
+}
 
 // What @view says for each member a view reads: whether what is placed `into`
 // depends on the time. Only a view that asks for the time makes it so.

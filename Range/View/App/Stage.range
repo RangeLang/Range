@@ -81,8 +81,9 @@ construct Stage<S: @view> {
         return view.viewTaps(target: path.slots, above: below.under(path: own, box: laid.box(of: own)), laid: laid, scrolled: scrolled, states: $kept)
     }
 
-    // Forgets what is kept of the views that are not placed any more.
-    function forget { !kept.isEmpty() & laid.kept.count != kept.count -> kept: laid.kept }
+    // Forgets what is kept of the views that are not placed any more, and keeps
+    // how far those on their way are (Spring.range).
+    function forget { laid.moves | laid.kept.count != kept.count -> kept: laid.kept }
 
     // Whether a view is still on its way, or one that is seen asks for the
     // time: the window asks for another frame only then.
@@ -94,11 +95,11 @@ construct Stage<S: @view> {
     // drawn.
     function advance {
         let to: Int<bits: 64>
-        forget()
         let next: motions.advanced(placed: placed, to: to)
-        next.moved -> motions: next.motions
         let moves: laid.moves
-        moves -> time: Time(seconds: nearestSingle(of: Float(to) / 1000.0))
+        forget()
+        next.moved -> motions: next.motions
+        moves -> time: Time(seconds: nearestSingle(of: Float(to) / 1000.0), milliseconds: to)
         return next.moved | moves
     }
 

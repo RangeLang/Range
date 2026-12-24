@@ -995,6 +995,36 @@ split-body|true page a 11 100 7 8 +1 +2 b 9 100 7 8 +1 +2 a
 split-body|true page a 11 100 7 8 +1 +2 b 11 100 7 8 +1 +2 a
 split-body|true page! a 11 100 7 8 +1 +2 b 11 100 7 8 +1 +2 a
 split-body|2
+springs=42
+springs|1326 531 2531  3701 1480 3480  5885 2354 4354  7519 3008 5008  true
+springs|true false false
+springs|1765 706 2706  6098 2439 4439  11132 4453 6453  15033 6013 8013  true
+springs|true false false
+springs|820 328 2328  1881 752 2752  2834 1133 3133  3675 1470 3470  true
+springs|true false false
+springs|1089 436 2436  3083 1233 3233  5005 2002 4002  6551 2620 4620  true
+springs|true false false
+springs|3701 4101 4365 4516 4575
+springs|4559
+springs|true 1 false
+springs|0 0 2000 1 false
+springs|0 0 10000  "100" 9500 9500 2000  2500 10500 0  
+springs|0 0 7039  "70" 6539 9500 2000  2500 10500 0  
+springs|0 0 2000  "20" 1500 9500 2000  2500 10500 0  
+springs|3701 0 2000 | 3701 -3000 2000
+springs|8701 -3000 2000
+springs|10000 -3000 2000 false
+springs|7000 0 2000
+springs|7000 0 2000 false
+springs|a 7000  b 7000  c 9000  true
+springs|a 7000  b 7740  c 9740  true
+springs|a 7000  b 9000  c 11000  false
+springs|a 8000  c 12000  true
+springs|a 8000  c 11260  true
+springs|a 8000  c 10000  false
+springs|b 8000  c 10000  false
+springs|b 8000  c 10000  false
+springs|b 8000  c 10000  false
 step-overflow=134
 step-overflow!step-overflow.range:1:70: result of '+' does not fit Int
 step-underflow=134
