@@ -20,7 +20,7 @@ cd "$REPO_ROOT"
 # there is no git, and all that lies there does.
 files="$(git ls-files Examples 2> /dev/null || true)"
 [[ -n "$files" ]] || files="$(find Examples -type f)"
-examples="$(tr '\n' '\0' <<< "$files" | xargs -0 grep -ls '^@main' | cut -d/ -f1-2 | sort -u || true)"
+examples="$(tr '\n' '\0' <<< "$files" | xargs -0 grep -lsE '^@(main|app) ' | cut -d/ -f1-2 | sort -u || true)"
 [[ -n "$examples" ]] || { echo "examples: there is none" >&2; exit 1; }
 
 mkdir "$work/built" "$work/wrong"

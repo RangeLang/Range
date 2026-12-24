@@ -81,11 +81,14 @@ function pearlColor {
     return Vector<dimensions: 4>(x: sum.x, y: sum.y, z: sum.z, w: 1)
 }
 
+// As large as its window. A round takes 12 seconds.
 @view construct Pearls {
-    let time: Float<bits: 32>;  let size: Size
-    derived high: Float<bits: 32>(size.height)
-    derived body: Fragment(shader: "pearls", samples: [Vector(x: time, y: 1.0 / high)],
-        coordinates: Ramp(x: 1.0 / high, y: 1.0 / high, u: -0.5 * Float<bits: 32>(size.width) / high, v: -0.5)).frame(width: size.width, height: size.height)
+    @environment time: Time
+    derived rounds: time.seconds / 12
+    // Before it has its place it has no height.
+    derived pixel: 1 / Float<bits: 32>(larger(layout.height, 1))
+    derived body: Fragment(shader: "pearls", samples: [Vector(x: rounds - floor(rounds), y: pixel)],
+        coordinates: Ramp(x: pixel, y: pixel, u: -0.5 * Float<bits: 32>(layout.width) * pixel, v: -0.5))
 }
 
-@main { return moving(title: "Indra's pearls", width: 1040.0, height: 1040.0, seconds: 12) { time, size in Pearls(time: time, size: size) } }
+@app construct IndrasPearlApp { derived body: Window("Indra's pearls", width: 1040, height: 1040) { Pearls() } }

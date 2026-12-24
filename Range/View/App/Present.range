@@ -8,7 +8,8 @@
 // with RANGE_SCROLL set to "dy", one scroll by dy points in its middle, down
 // where dy is less than 0, as a wheel tells it.
 // With RANGE_PICTURE set to a path, the first window, after those, is drawn
-// into a PNG there and none opens.
+// into a PNG there and none opens; with RANGE_TIME set to "2.5", as it is
+// after so many seconds.
 //
 // An @app does this with its body; a program with a @main of its own says
 //
@@ -42,6 +43,7 @@ function shows {
         stage.motions: Motions(tracked: true, arrived: before.arrived)
         stage.read(renderer: $renderer)
         open.isEmpty() -> {
+            stage.time: Time(seconds: startingTime())
             startingClick() = .present(point) -> stage.answer(input: Input.click(at: point))
             startingScroll() = .present(down) -> stage.answer(input: Input.scroll(
                 at: Position(x: spec.width * 0.5, y: spec.height * 0.5), by: Position(x: 0.0, y: down)))
@@ -57,7 +59,7 @@ function shows {
         let native: { before.window.value != 0 -> spec.goesOn(before: before);  spec.open(index: open.count) }
         let pane: paneOf(window: native.window, device: renderer.device)
         before.window.value = 0 -> native.reveal(first: open.isEmpty())
-        open.append(OpenWindow(native: native, size: spec.size(), pane: pane, stage: stage))
+        open.append(OpenWindow(native: native, size: spec.size(), pane: pane, began: before.began, stage: stage))
     }
     // The next program shows fewer.
     state more: windowBefore(index: open.count)
@@ -65,7 +67,7 @@ function shows {
     !open.isEmpty() {
         isFollowed() -> {
             open.each { one, at in
-                let all: WindowBefore(window: one.native.window, size: one.size, arrived: one.stage.motions.arrived, kept: one.stage.left())
+                let all: WindowBefore(window: one.native.window, size: one.size, began: one.began, arrived: one.stage.motions.arrived, kept: one.stage.left())
                 leave(name: "window\(at)", value: all)
             }
             renderer.release()
@@ -107,10 +109,10 @@ function shows {
     return false
 }
 
-// What the program before left of its window `index`, or nothing.
+// What the program before left of its window `index`, or nothing: it opens now.
 function windowBefore {
     let index: Int
-    let none: WindowBefore(window: Address(value: 0), size: Size(width: 0.0, height: 0.0), arrived: Array<ViewPath>(), kept: Array<KeptBefore>())
+    let none: WindowBefore(window: Address(value: 0), size: Size(width: 0.0, height: 0.0), began: milliseconds(), arrived: Array<ViewPath>(), kept: Array<KeptBefore>())
     return left(name: "window\(index)", own: none)
 }
 
@@ -127,6 +129,9 @@ construct OpenWindow {
     // As the program says it, however large it was made since.
     let size: Size
     state pane: Pane
+    // When it opened, in milliseconds: the program that takes this one's place
+    // goes on from there.
+    let began: Int<bits: 64>
     state stage: Stage<@view>
     // Whether the window shows something older than its view, and the
     // pixels a point had when it was drawn.
@@ -140,7 +145,7 @@ construct OpenWindow {
         !native.isOpen() -> return false
         let size: pane.size()
         size != stage.size -> { stage.size: size; behind: true }
-        stage.advance(to: milliseconds()) -> behind: true
+        stage.advance(to: milliseconds() - began) -> behind: true
         pane.scale() != density -> { density: pane.scale(); behind: true }
         behind -> {
             stage.read(renderer: $renderer)
@@ -283,6 +288,23 @@ function startingScroll {
     }
     negative -> amount: -amount
     return Length?.present(Length(amount))
+}
+
+// The seconds RANGE_TIME names, "3" or "2.5", or 0.
+function startingTime {
+    let given: { environmentText(name: "RANGE_TIME") = .present(text) -> text;  "" }
+    state digits: 0
+    state parts: 1
+    state broken: false
+    [0..<given.count].each { at in
+        let byte: Int(given.byte(at: at))
+        byte = 46 -> broken: true
+        byte >= 48 & byte <= 57 -> {
+            digits: digits * 10 + byte - 48
+            broken -> parts: parts * 10
+        }
+    }
+    return nearestSingle(of: Float(digits) / Float(parts))
 }
 
 // The point RANGE_CLICK names, "x,y" in whole points, or none.

@@ -20,9 +20,11 @@ construct Stage<S: @view> {
     // How far each view with a transition is (Transition.range).
     state motions: Motions(tracked: true)
     state typefaces: Typefaces()
+    // How long it has been shown, as of the last picture that needed it.
+    state time: Time()
 
-    // What is provided to the view: the typefaces.
-    function within { return layered(values: [typefaces], over: nothingProvided()) }
+    // What is provided to the view: the typefaces and the time.
+    function within { return layered(values: [typefaces, time], over: nothingProvided()) }
 
     derived laid: placing(view: windowRoot(view: view), in: Frame(position: Position(x: 0.0, y: 0.0), size: size), within: around())
     derived placed: laid.placed
@@ -78,19 +80,22 @@ construct Stage<S: @view> {
     // Forgets what is kept of the views that are not placed any more.
     function forget { !kept.isEmpty() & laid.kept.count != kept.count -> kept: laid.kept }
 
-    // Whether a view is still on its way: the window asks for another
-    // frame only then.
-    derived moving: !motions.arriving.isEmpty()
+    // Whether a view is still on its way, or one that is seen asks for the
+    // time: the window asks for another frame only then.
+    derived moving: !motions.arriving.isEmpty() | laid.moves
 
-    // Takes the views with a transition as far as they are at `to`, in
-    // milliseconds, and gives whether any moved. When nothing has a transition,
-    // nothing is written, so nothing is worked out or drawn.
+    // Takes the views with a transition, and those that ask for the time, as far
+    // as they are at `to`, in milliseconds since it is shown, and gives whether any
+    // moved. When there are none, nothing is written, so nothing is worked out or
+    // drawn.
     function advance {
         let to: Int<bits: 64>
         forget()
         let next: motions.advanced(placed: placed, to: to)
         next.moved -> motions: next.motions
-        return next.moved
+        let moves: laid.moves
+        moves -> time: Time(seconds: nearestSingle(of: Float(to) / 1000.0))
+        return next.moved | moves
     }
 
     // Keeps where the lens under a point looks now, if that is somewhere else: a

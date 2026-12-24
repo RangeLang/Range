@@ -49,7 +49,7 @@ macro view: Construct {
     // member it reads filled.
     let stored: #Construct.members.filter { member in member != Derived }
     let provides: #Construct.members.filter { member in member.provided = .present & member.environment = .absent }
-    let reading: #Construct.members.contains { member in member.environment = .present }
+    let asked: #Construct.members.filter { member in member.environment = .present }
     // Only a body that mentions layout needs a placement pass. A view
     // with a field of its own by that name retains its ordinary meaning.
     let local: #Construct.readNames.contains { name in name = "layout" } & !#Construct.members.contains { member in member.name = "layout" }
@@ -72,6 +72,7 @@ macro view: Construct {
             !viewKept.isEmpty() -> takesOwn(states: viewKept)
         }
     }
+    let asks: asked.map { member in #graph { viewAsks(into: $viewInto, for: #member, at: viewAt) } }
     let stands: { states.isEmpty() -> #graph { };  #graph { !viewKept.isEmpty() -> $viewInto.kept.append(viewKept) } }
     let keeps: {
         states.isEmpty() -> #graph { }
@@ -89,10 +90,10 @@ macro view: Construct {
     // A view that reads is worked out as a copy of itself, and what a click
     // changes in the copy goes back into the view. What stands here is named
     // as no member of a view is by chance.
-    let reads: local | reading
+    let reads: local | !asked.isEmpty()
     let again: {
         local -> #graph { state viewAgain: #Construct.name(#filled, layout: viewAbove.geometry()) }
-        reading -> #graph { state viewAgain: #Construct.name(#filled) }
+        !asked.isEmpty() -> #graph { state viewAgain: #Construct.name(#filled) }
         #graph { }
     }
     let inner: { reads -> #graph { viewAgain.body };  #graph { body } }
@@ -114,6 +115,7 @@ macro view: Construct {
                 let at viewAt: Place
                 #restored
                 #stands
+                #asks
                 #again
                 state viewInner: aView(of: #inner)
                 viewInner.viewPlaces(into: $viewInto, above: viewWears(above: viewAbove), at: viewAt)

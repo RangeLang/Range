@@ -40,6 +40,15 @@ construct Frame {
         return Frame(position: Position(x: left, y: top), size: Size(width: larger(right - left, 0.0), height: larger(bottom - top, 0.0)))
     }
 
+    // Whether any of `other` lies inside, also where that has no size.
+    function meets {
+        let _ other: Frame
+        let end: position + Position(x: size.width, y: size.height)
+        let to: other.position + Position(x: other.size.width, y: other.size.height)
+        return size.width > 0.0 & size.height > 0.0 & other.position.x < end.x & other.position.y < end.y
+            & (to.x > position.x | other.position.x >= position.x) & (to.y > position.y | other.position.y >= position.y)
+    }
+
     // Whether `point` lies inside.
     function holds {
         let point: Position
@@ -464,6 +473,8 @@ construct Place {
     let flatten: false
     // How what is in it fits, once it is where the view itself is.
     let children: Array<Fitted>()
+    // Whether the view would be seen where its stack has it, before it is moved.
+    let unmoved: false
 
     // Where the view itself is: moved by its offset and grown by its
     // magnification about its center, with its own z.
@@ -475,7 +486,7 @@ construct Place {
         // Grown about the frame's center: p goes to center + (p - center) * scale.
         let center: own.position.vector + own.size.scaled(by: 0.5).vector
         let local: Vector(x: center.x - center.x * growth.x, y: center.y - center.y * growth.y)
-        return Place(frame: own, depth: depth + moved.z, clip: clip, inLens: inLens, children: by.children,
+        return Place(frame: own, depth: depth + moved.z, clip: clip, inLens: inLens, children: by.children, unmoved: isSeen(),
             outer: Transform(scale: Vector(x: outer.scale.x * growth.x, y: outer.scale.y * growth.y),
                 parentOrigin: own.position, viewport: outer.viewport,
                 shift: Vector(x: outer.scale.x * local.x + outer.shift.x, y: outer.scale.y * local.y + outer.shift.y)))
@@ -483,6 +494,10 @@ construct Place {
 
     // Its frame in the window.
     function shown { return outer.applied(to: frame) }
+
+    // Whether it can be seen there, not scrolled away. One that its own position
+    // takes out of sight still counts: the time may bring it back.
+    function isSeen { return unmoved | clip.frame.meets(shown()) }
 }
 
 // The box a view that reads `layout` got, by its path.
@@ -495,6 +510,8 @@ construct Placing {
     state boxes: Array<Boxed>()
     // What is kept of the views that stand here.
     state kept: Array<Kept>()
+    // Whether one that is seen asks for the time (Time.range).
+    state moves: false
 
     // The box of the view at `path`, if it reads `layout`.
     function box {

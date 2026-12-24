@@ -1,0 +1,18 @@
+// How long the window has been open. A view that asks for it moves:
+//
+//     @view
+//     construct Pulse {
+//         @environment time: Time
+//         derived body: Text("Range").font(size: 40.0 + 4.0 * Length(sine(time.seconds)))
+//     }
+//
+// As long as such a view is seen the window is drawn anew for each picture the
+// screen shows; when none is, the program sleeps until something happens.
+// The stage provides it (App/Stage.range).
+@environment
+construct Time { let seconds: Float<bits: 32>(0.0) }
+
+// What @view says for each member a view reads: whether what is placed `into`
+// depends on the time. Only a view that asks for the time makes it so.
+function viewAsks<T: @environment> { binding into: Placing;  let for: T;  let at: Place }
+function viewAsks { binding into: Placing;  let for: Time;  let at: Place;  at.isSeen() -> $into.moves: true }

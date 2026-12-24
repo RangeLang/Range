@@ -5150,6 +5150,14 @@ run scrolls 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Scrolls.range
 run space-of-things 42 "" Range/{Core,Gpu} Testing/Compiler/Native/SpaceOfThings.range
 # Room and size, said of any view with a dot.
 run sizes-of-views 42 "" Range/{Core,Gpu} Testing/Compiler/Native/SizesOfViews.range
+# A view that asks for the time moves as long as it is seen, and one that does not never.
+run moves 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Moves.range
+printf '%s\n' "0: true true 0.0" "1: true true 1.0" "2: true true 2.0" "0: false false still" \
+    "1: false false still" "2: false false still" "0: true true -55.0" "1: true true 45.0" \
+    "2: true true 145.0" "0: true true" "1: true true late" "2: true true late" \
+    "1: true true 1.0 30.0" "2: false false 1.0 30.0" "3: true true 3.0 30.0" "4: false false still" \
+    "5: true true 5.0" \
+    | cmp -s - "$work_root/stdout" || fail "views that move printed: $(cat "$work_root/stdout")"
 reject nested-keeps "nested-keeps.range:3:65: error[type]: this value holds a binding to 'n' and cannot outlive it, as 'act' does, a state of Odd: write 'let act' where it need not be kept" 'import View
 @view construct Odd { state act: () -> Void;  derived body: Text("own");  function click { act() } }
 @view construct Parent { state n: 0;  derived body: Stack { Odd { n: n + 1 };  Text("n\(n)") } }

@@ -1,0 +1,59 @@
+// A view that asks for the time is another one for each picture, and only as
+// long as it is seen: then the stage says it is moving, and else the program
+// sleeps.
+import View
+
+@view construct Clock {
+    @environment time: Time
+    derived body: Text("\(time.seconds)").frame(width: 40, height: 20)
+}
+@view construct Still {
+    @environment direction: StackDirection
+    derived body: Text("still").frame(width: 40, height: 20)
+}
+// Its own position takes it across, from outside and back out.
+@view construct Ball {
+    @environment time: Time
+    derived body: Rectangle(color: Colors.red()).frame(side: 10).position(x: Length(time.seconds) * 100 - 100, y: 0)
+}
+// It has no size before a second is over.
+@view construct Late {
+    @environment time: Time
+    derived body: Space({ time.seconds < 1 -> Array<@view>();  [aView(of: Text("late"))] })
+}
+@view construct Switched {
+    state on: false
+    derived body: Space({ on -> [aView(of: Clock())];  [aView(of: Still())] }).frame(width: 100, height: 100)
+    function click { on: !on }
+}
+function page { return Space { Clock();  Rectangle(color: Colors.red()).frame(width: 40, height: 300) }.layout(Column()) }
+
+function stage { let _ view: @view;  return Stage<@view>(view: view, size: Size(width: 100, height: 100)) }
+// Whether a picture is asked for, whether it moves, and what is there.
+function at {
+    let _ seconds: Int
+    binding stage: Stage<@view>
+    state all: "\(seconds): \($stage.advance(to: Int<bits: 64>(seconds * 1000))) \(stage.moving)"
+    stage.placed.each { one in one.words != "" -> all: all + " \(one.words)";  one.color = Colors.red() -> all: all + " \(one.frame.position.x)" }
+    print(all)
+}
+
+@main {
+    [aView(of: Clock()), aView(of: Still()), aView(of: Ball()), aView(of: Late())].each { view in
+        state stage: stage(view)
+        [0..<3].each { second in at(second, stage: $stage) }
+    }
+    // Scrolled away it sleeps; back in sight it shows the time that is then.
+    state page: stage(page())
+    at(1, stage: $page)
+    page.answer(input: .scroll(at: Position(x: 50, y: 50), by: Position(x: 0, y: -60)))
+    at(2, stage: $page)
+    page.answer(input: .scroll(at: Position(x: 50, y: 50), by: Position(x: 0, y: 60)))
+    at(3, stage: $page)
+    // One that comes with a click.
+    state switched: stage(Switched())
+    at(4, stage: $switched)
+    switched.answer(input: .click(at: Position(x: 5, y: 5)))
+    at(5, stage: $switched)
+    return 42
+}

@@ -64,4 +64,4 @@ construct Kept {
 // The states of one view, left by the program before, and a window with those
 // of all that are in it.
 construct KeptBefore { let slots: Array<Int>;  let bodies: Int;  let view: String;  let states: Array<Left> }
-construct WindowBefore { let window: Address;  let size: Size;  let arrived: Array<ViewPath>;  let kept: Array<KeptBefore> }
+construct WindowBefore { let window: Address;  let size: Size;  let began: Int<bits: 64>;  let arrived: Array<ViewPath>;  let kept: Array<KeptBefore> }
