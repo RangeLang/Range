@@ -160,7 +160,7 @@ extension Maker {
         code.move(into: 1, from: 26)
         code.loadNext(into: 9, at: 26)
         code.add(into: 1, a: 1, b: 9)
-        code.loadNext(into: 2, at: 1)
+        code.loadNext(into: 2, at: 1, by: 8)
         code.write(into: 0, number: 2)
         runSystem(name: "_write")
     }

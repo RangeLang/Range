@@ -289,25 +289,28 @@ extension Maker {
         turns: Array<Turn>()
     }
 
-    // The texts of the source that the function reads, as blocks.
+    // The texts of the source that the function reads, as blocks. One that
+    // stands in reach is not written again: an address goes back 1 MB, and in
+    // a large function only on.
     function placeLiterals {
-        state placed: Array<Bound>()
         literalsAt.each { one in
-            state at: -1
-            placed.each { other in other.to = one.to -> at: other.from }
-            at < 0 -> {
-                at: code.words.count
-                placed.append(Bound(from: at, to: one.to))
-                let whole: texts[one.to]
+            let at: placedAt[one.to]
+            at < 0 | one.from - at > 262000 | code.isLarge & at < one.from -> {
                 code.put(0)
                 code.put(0x8000)
-                code.put(whole.count)
-                code.put(0)
-                placesBytes(of: whole)
+                places(text: one.to)
             }
-            code.landText(from: one.from, target: at)
+            code.landText(from: one.from, target: placedAt[one.to] - 2)
         }
         literalsAt: Array<Bound>()
+    }
+
+    function places {
+        let text: Int
+        placedAt[text]: code.words.count
+        code.put(texts[text].count)
+        code.put(0)
+        placesBytes(of: texts[text])
     }
 
     function placesBytes {
@@ -988,7 +991,7 @@ extension Maker {
         code.loadNext(into: 1, at: 19)
         code.subtractWritten(into: 16, a: 19, number: 4)
         code.add(into: 1, a: 1, b: 16)
-        code.loadNext(into: 2, at: 1)
+        code.loadNext(into: 2, at: 1, by: 8)
         code.write(into: 0, number: 2)
         runSystem(name: "_write")
         code.subtractWritten(into: 22, a: 22, number: 1)

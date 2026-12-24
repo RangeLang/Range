@@ -675,6 +675,13 @@ done
 run strings-native 42 "" Testing/Compiler/Native/Strings.range
 printf '%s\n' "local: hi" "hello, world" "ababab ab! ababab?" | cmp -s - "$work_root/stdout" \
     || fail "strings printed: $(cat "$work_root/stdout")"
+# A text that two functions read and a message begins with stands once.
+long="a long text $(printf '%0900d' 0)"
+run one-text 42 "" "$(case_file one-text "function first { return \"$long\" }
+function second { let _ n: Int;  n > 1 -> print(\"$long\\(n)\");  return \"$long\" }
+@main { first() = second(2) -> return 42;  return 0 }")"
+[[ "$(cat "$work_root/stdout")" == "${long}2" ]] || fail "one-text printed: $(cat "$work_root/stdout")"
+[[ "$(grep -ao "$long" "$work_root/one-text" | wc -l)" -eq 1 ]] || fail "a text of the source stands more than once in the program"
 # A known value holding blocks is built from its image where it is used: an
 # array and a recursive enum; a let holding one is built once and read in place.
 run known-blocks 0 "" "$(case_file known-blocks 'enum Tree { case leaf: Int, node: { let _: Tree;  let _: Tree } }

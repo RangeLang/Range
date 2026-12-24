@@ -144,6 +144,8 @@ construct Maker {
     // Where the last text of each sum of its bytes is, and the one before it.
     state heads: Array<Int>()
     state nexts: Array<Int>()
+    // Where in the code each stands last, or -1: how many bytes, a 0 and those.
+    state placedAt: Array<Int>()
     state jumps: Array<Bound>()
     state calls_: Array<Bound>()
     // Where a word is made that says where a function is.
@@ -210,6 +212,7 @@ construct Maker {
         nexts.append(heads[sum % 16384])
         heads[sum % 16384]: texts.count
         texts.append(of)
+        placedAt.append(-1)
         return texts.count - 1
     }
 

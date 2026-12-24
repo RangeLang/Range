@@ -153,7 +153,7 @@ construct Code {
     function storePair { let one: Int;  let two: Int;  let at: Int;  let offset: Int;  put(0xA9000000 + field(offset, bits: 7, of: "stp", scale: 8, signed: true) * 32768 + registerBits(two) * 1024 + registerBits(at) * 32 + registerBits(one)) }
     // One byte, and one of 4 with its sign, after which `at` is 4 further.
     function storeByte { let from: Int;  let at: Int;  put(0x39000000 + registerBits(at) * 32 + registerBits(from)) }
-    function loadNext { let into: Int;  let at: Int;  put(0xB8804400 + registerBits(at) * 32 + registerBits(into)) }
+    function loadNext { let into: Int;  let at: Int;  let by: 4;  put(0xB8800400 + by * 4096 + registerBits(at) * 32 + registerBits(into)) }
 
     // ---- floats
     //

@@ -198,7 +198,7 @@ extension Maker {
         code.loadNext(into: 1, at: 19)
         code.subtractWritten(into: 16, a: 19, number: 4)
         code.add(into: 1, a: 1, b: 16)
-        code.loadNext(into: 2, at: 1)
+        code.loadNext(into: 2, at: 1, by: 8)
         code.write(into: 0, number: 2)
         runSystem(name: "_write")
         code.subtractWritten(into: 20, a: 20, number: 1)
@@ -222,7 +222,7 @@ extension Maker {
         code.subtractWritten(into: 16, a: 16, number: 4)
         hush()
         code.move(into: 1, from: 16)
-        code.loadNext(into: 2, at: 1)
+        code.loadNext(into: 2, at: 1, by: 8)
         code.write(into: 0, number: to)
         runSystem(name: "_write")
         wake()
@@ -379,18 +379,9 @@ extension Maker {
         shared.each { one in code.land(from: one.from, target: entries[one.to]) }
         placeTable()
         placePlaces()
-        // The texts, each how many bytes it has and those.
-        state at: Array<Int>()
-        texts.each { text in
-            at.append(code.words.count)
-            code.put(text.count)
-            state word: 0
-            [0..<text.count].each { byte in
-                word: word + Int(text.byte(at: byte)).shiftedLeft(by: 8 * (byte % 4))
-                byte % 4 = 3 | byte = text.count - 1 -> { code.put(word);  word: 0 }
-            }
-        }
-        formatsAt.each { one in code.landAddress(from: one.from, target: at[one.to] + 1) }
-        textsAt.each { one in code.words[one.from]: 4 * (at[one.to] - one.from) }
+        // The texts that these read and no function has as a block.
+        [formatsAt, textsAt].each { all in all.each { one in placedAt[one.to] < 0 -> places(text: one.to) } }
+        formatsAt.each { one in code.landAddress(from: one.from, target: placedAt[one.to] + 2) }
+        textsAt.each { one in code.words[one.from]: (4 * (placedAt[one.to] - one.from)).and(0xFFFFFFFF) }
     }
 }
