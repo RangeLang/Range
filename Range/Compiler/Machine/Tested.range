@@ -73,7 +73,13 @@ extension Maker {
     }
 
     // From here on the code is of `thing`.
-    function stands { let thing: Int;  thing >= 0 -> rowsAt.append(Bound(from: code.words.count, to: thing)) }
+    function stands {
+        let thing: Int
+        thing < 0 -> return
+        rowsAt.count > 0 -> { rowsAt[rowsAt.count - 1].to = thing -> return }
+        code.parts(at: code.words.count)
+        rowsAt.append(Bound(from: code.words.count, to: thing))
+    }
 
     // ---- what the code keeps
 

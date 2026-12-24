@@ -403,7 +403,7 @@ extension Maker {
                 return fetch(word: block, spare: 17)
             }
         }
-        reached.from = block & reached.to = at & reachedAt = code.words.count & !landings[row] -> return 16
+        reached.from = block & reached.to = at & reachedAt = code.made & !landings[row] -> return 16
         let from: fetch(word: block, spare: 17)
         let which: fetch(word: at, spare: 14)
         state by: 0
@@ -439,10 +439,12 @@ extension Maker {
         home >= firstFloat -> {
             code.loadFloat(into: home - firstFloat, at: from, offset: offset, wide: spot.bytes = 8)
             reached: Bound(from: row.a, to: row.b)
-            reachedAt: { there -> code.words.count;  -1 }
+            reachedAt: { there -> code.made;  -1 }
             return
         }
         let made: { home >= 0 & home < 32 -> home;  15 }
+        // Who holds it is counted after it is stored.
+        spot.element >= 0 -> code.parts(at: code.words.count)
         code.loadSized(into: made, at: from, offset: offset, bytes: spot.bytes, signed: spot.signed)
         home < 0 -> storeWord(from: made, word: row.makes)
         state stays: there
@@ -457,7 +459,7 @@ extension Maker {
             !settler.checks & spot.element != kindOfBytes() -> holds(register: made)
         }
         reached: Bound(from: row.a, to: row.b)
-        reachedAt: { stays -> code.words.count;  -1 }
+        reachedAt: { stays -> code.made;  -1 }
     }
 
     function saves {
@@ -475,7 +477,7 @@ extension Maker {
         home >= firstFloat -> code.storeFloat(from: home - firstFloat, at: to, offset: offset, wide: spot.bytes = 8)
         home < firstFloat -> code.storeSized(from: fetch(word: word, spare: 15), at: to, offset: offset, bytes: spot.bytes)
         reached: Bound(from: block, to: which)
-        reachedAt: { to = 16 & element = 16 & offset = 16 + spot.offset -> code.words.count;  -1 }
+        reachedAt: { to = 16 & element = 16 & offset = 16 + spot.offset -> code.made;  -1 }
     }
 
     // Makes a text of its pieces, one after the other, in x14 and x15. The

@@ -169,6 +169,8 @@ run recursion 42 "" Testing/Compiler/Native/Recursion.range
 run forever 42 "" Testing/Compiler/Native/Forever.range
 run nested-enums 42 "" Testing/Compiler/Native/NestedEnums.range
 run shared-cases 0 "" Testing/Compiler/Native/SharedCases.range
+# Values of one word up to forty, copied two and four words at a time.
+run neighbours 0 "" Testing/Compiler/Native/Neighbours.range
 run bound-inside 42 "" Testing/Compiler/Native/BoundInside.range
 "$compiler" --now "${core[@]}" Testing/Compiler/Native/BoundInside.range > "$work_root/now" 2>&1 || true
 cmp -s "$work_root/now" "$work_root/stdout" || fail "--now of bindings inside of values printed: $(cat "$work_root/now")"

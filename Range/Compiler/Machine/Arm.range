@@ -50,7 +50,9 @@ enum Test {
 construct Code {
     state words: Array<Int>()
 
-    function put { let _ bits: Int;  words.append(bits) }
+    // How many were put, of which fewer are left (`reach`).
+    state made: 0
+    function put { let _ bits: Int;  made: made + 1;  words.append(bits) }
 
     // What did not fit in an instruction, the first of it: no program is
     // written then (Maker.range).
@@ -72,6 +74,80 @@ construct Code {
         return (number / scale).and(1.shiftedLeft(by: bits) - 1)
     }
     function registerBits { let _ number: Int;  number < 0 | number > 31 -> { misfit = "" -> misfit: "there is no register \(number)" };  return number.and(31) }
+
+    // Neighbours in memory go together, two or four words at once, when what
+    // loads and stores them stands side by side from this word on: past the
+    // last that something goes to. Only in the rows of a function: what is
+    // written by hand stays as it is.
+    let never: 1.shiftedLeft(by: 62)
+    state joinsFrom: never
+    function parts { let at: Int;  at > joinsFrom -> joinsFrom: at }
+
+    // Puts an instruction that loads or stores.
+    function reach {
+        let _ bits: Int
+        put(bits)
+        copies(load: 0x3E5) -> copies(load: 0xF7)
+        pairs()
+    }
+
+    // `ldr x16`, `str x16`, and the same 8 bytes on, are one of q31 each, and
+    // two of those, 16 bytes apart, one of q30 and q31. Nothing reads x14 to
+    // x17 after they are stored. The second is now read before the first is
+    // written, so they may not lie over each other by one: that is seen where
+    // both have one base, and what is not in the frame is never in it.
+    function copies {
+        // The upper 10 bits of the load; those of the store are one less.
+        let load: Int
+        let first: words.count - 4
+        first < joinsFrom -> return false
+        let from: words[first]
+        let to: words[first + 1]
+        from / 0x400000 != load | to / 0x400000 != load - 1 | words[first + 2] != from + 1024 | words[first + 3] != to + 1024 -> return false
+        let one: from.and(31)
+        let a: (from / 32).and(31)
+        let b: (to / 32).and(31)
+        let read: (from / 1024).and(4095)
+        let written: (to / 1024).and(4095)
+        a = b & written = read + 1 | a != b & a != 31 & b != 31 | to.and(31) != one -> return false
+        let wide: load = 0xF7
+        !wide & (one < 14 | one > 17 | one = a | one = b | !isWide(offset: read) | !isWide(offset: written)) | wide & (read > 63 | written > 63) -> return false
+        words.count: first
+        put({ wide -> 0xAD407C1E + read * 32768;  wideAt(offset: read) + 0x400000 } + a * 32)
+        put({ wide -> 0xAD007C1E + written * 32768;  wideAt(offset: written) } + b * 32)
+        return true
+    }
+    // Whether 16 bytes are reached `offset` times 8 bytes on, and `str q31` there.
+    function isWide { let offset: Int;  return offset % 2 = 0 | offset < 32 }
+    function wideAt { let offset: Int;  offset % 2 = 0 -> return 0x3D80001F + offset / 2 * 1024;  return 0x3C80001F + offset * 32768 }
+
+    // Two loads or two stores of neighbours are one of both.
+    function pairs {
+        let first: words.count - 2
+        first < joinsFrom -> return
+        let one: words[first]
+        let two: words[first + 1]
+        let kind: one / 0x400000
+        let offset: (one / 1024).and(4095)
+        let other: (two / 1024).and(4095)
+        two / 0x400000 != kind | (one / 32).and(31) != (two / 32).and(31) | offset - other != 1 & other - offset != 1 | offset > 63 & other > 63 -> return
+        // By their upper 10 bits: x, w, d and s, each stored or loaded.
+        let bits: {
+            kind / 2 = 0x1F2 -> 0xA9000000
+            kind / 2 = 0x172 -> 0x29000000
+            kind / 2 = 0x1FA -> 0x6D000000
+            kind / 2 = 0x17A -> 0x2D000000
+            0
+        }
+        let loads: kind % 2 = 1
+        // The second is not read where the first was loaded to.
+        bits = 0 | loads & (one.and(31) = two.and(31) | one.and(31) = (one / 32).and(31)) -> return
+        let turned: other < offset
+        let least: { turned -> other;  offset }
+        least > 63 -> return
+        words.count: first
+        put(bits + { loads -> 0x400000;  0 } + least * 32768 + { turned -> one;  two }.and(31) * 1024 + { turned -> two;  one }.and(1023))
+    }
 
     // `into` from the registers a and b, as most are laid out.
     function three {
@@ -146,8 +222,8 @@ construct Code {
     }
 
     // The 8 bytes at `at` and `offset`, a multiple of 8.
-    function load { let into: Int;  let at: Int;  let offset: Int;  put(0xF9400000 + field(offset, bits: 12, of: "ldr", scale: 8) * 1024 + registerBits(at) * 32 + registerBits(into)) }
-    function store { let from: Int;  let at: Int;  let offset: Int;  put(0xF9000000 + field(offset, bits: 12, of: "str", scale: 8) * 1024 + registerBits(at) * 32 + registerBits(from)) }
+    function load { let into: Int;  let at: Int;  let offset: Int;  reach(0xF9400000 + field(offset, bits: 12, of: "ldr", scale: 8) * 1024 + registerBits(at) * 32 + registerBits(into)) }
+    function store { let from: Int;  let at: Int;  let offset: Int;  reach(0xF9000000 + field(offset, bits: 12, of: "str", scale: 8) * 1024 + registerBits(at) * 32 + registerBits(from)) }
     // Two registers side by side.
     function loadPair { let one: Int;  let two: Int;  let at: Int;  let offset: Int;  put(0xA9400000 + field(offset, bits: 7, of: "ldp", scale: 8, signed: true) * 32768 + registerBits(two) * 1024 + registerBits(at) * 32 + registerBits(one)) }
     function storePair { let one: Int;  let two: Int;  let at: Int;  let offset: Int;  put(0xA9000000 + field(offset, bits: 7, of: "stp", scale: 8, signed: true) * 32768 + registerBits(two) * 1024 + registerBits(at) * 32 + registerBits(one)) }
@@ -180,8 +256,8 @@ construct Code {
     // The nearest float to a number, and the whole part of a float.
     function numberToFloat { let into: Int;  let from: Int;  let wide: Bool;  let signed: Bool;  put({ signed -> 0x9E220000;  0x9E230000 } + kind(wide: wide) + registerBits(from) * 32 + registerBits(into)) }
     function floatToNumber { let into: Int;  let from: Int;  let wide: Bool;  let signed: Bool;  put({ signed -> 0x9E380000;  0x9E390000 } + kind(wide: wide) + registerBits(from) * 32 + registerBits(into)) }
-    function loadFloat { let into: Int;  let at: Int;  let offset: Int;  let wide: Bool;  put({ wide -> 0xFD400000 + field(offset, bits: 12, of: "ldr of floats", scale: 8) * 1024;  0xBD400000 + field(offset, bits: 12, of: "ldr of floats", scale: 4) * 1024 } + registerBits(at) * 32 + registerBits(into)) }
-    function storeFloat { let from: Int;  let at: Int;  let offset: Int;  let wide: Bool;  put({ wide -> 0xFD000000 + field(offset, bits: 12, of: "str of floats", scale: 8) * 1024;  0xBD000000 + field(offset, bits: 12, of: "str of floats", scale: 4) * 1024 } + registerBits(at) * 32 + registerBits(from)) }
+    function loadFloat { let into: Int;  let at: Int;  let offset: Int;  let wide: Bool;  reach({ wide -> 0xFD400000 + field(offset, bits: 12, of: "ldr of floats", scale: 8) * 1024;  0xBD400000 + field(offset, bits: 12, of: "ldr of floats", scale: 4) * 1024 } + registerBits(at) * 32 + registerBits(into)) }
+    function storeFloat { let from: Int;  let at: Int;  let offset: Int;  let wide: Bool;  reach({ wide -> 0xFD000000 + field(offset, bits: 12, of: "str of floats", scale: 8) * 1024;  0xBD000000 + field(offset, bits: 12, of: "str of floats", scale: 4) * 1024 } + registerBits(at) * 32 + registerBits(from)) }
     function loadFloats { let one: Int;  let two: Int;  let at: Int;  let offset: Int;  put(0x6D400000 + field(offset, bits: 7, of: "ldp of floats", scale: 8, signed: true) * 32768 + registerBits(two) * 1024 + registerBits(at) * 32 + registerBits(one)) }
     function storeFloats { let one: Int;  let two: Int;  let at: Int;  let offset: Int;  put(0x6D000000 + field(offset, bits: 7, of: "stp of floats", scale: 8, signed: true) * 32768 + registerBits(two) * 1024 + registerBits(at) * 32 + registerBits(one)) }
 
@@ -198,7 +274,7 @@ construct Code {
 
     // Where these go is `target`, a position in `words`; one not known yet is
     // 0, and given to `land`.
-    function away { let target: Int;  target = 0 -> return 0;  return target - words.count }
+    function away { let target: Int;  target = 0 -> return 0;  parts(at: target);  return target - words.count }
     function go { let target: Int;  put(0x14000000 + field(away(target: target), bits: 26, of: "b, bl", signed: true)) }
     function call { let target: Int;  put(0x94000000 + field(away(target: target), bits: 26, of: "b, bl", signed: true)) }
     // In a large one, a test of what is not known yet turns round and goes
@@ -236,7 +312,7 @@ construct Code {
         let bytes: Int
         let signed: Bool
         let by: { bytes = 8 -> 3;  bytes = 4 -> 2;  bytes = 2 -> 1;  0 }
-        put(0x39000000 + by * 0x40000000 + { signed & bytes < 8 -> 0x800000;  0x400000 } + field(offset, bits: 12, of: "ldr, str by size", scale: bytes) * 1024 + registerBits(at) * 32 + registerBits(into))
+        reach(0x39000000 + by * 0x40000000 + { signed & bytes < 8 -> 0x800000;  0x400000 } + field(offset, bits: 12, of: "ldr, str by size", scale: bytes) * 1024 + registerBits(at) * 32 + registerBits(into))
     }
     function storeSized {
         let from: Int
@@ -244,7 +320,7 @@ construct Code {
         let offset: Int
         let bytes: Int
         let by: { bytes = 8 -> 3;  bytes = 4 -> 2;  bytes = 2 -> 1;  0 }
-        put(0x39000000 + by * 0x40000000 + field(offset, bits: 12, of: "ldr, str by size", scale: bytes) * 1024 + registerBits(at) * 32 + registerBits(from))
+        reach(0x39000000 + by * 0x40000000 + field(offset, bits: 12, of: "ldr, str by size", scale: bytes) * 1024 + registerBits(at) * 32 + registerBits(from))
     }
 
     // The address of what stands at `target`, less than 1 MB away.
@@ -273,6 +349,7 @@ construct Code {
     function land {
         let from: Int
         let target: Int
+        parts(at: target)
         let was: words[from]
         // The `b` behind a test.
         isLarge & was / 0x4000000 != 5 & was / 0x4000000 != 37 -> { land(from: from + 1, target: target);  return }

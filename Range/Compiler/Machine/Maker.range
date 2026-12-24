@@ -255,12 +255,15 @@ construct Maker {
         // that a test and the address of a text reach: a row takes a few of them,
         // and about two for each word it reads or makes.
         code.isLarge: { state about: 0;  rows.each { row in about: about + 8 + 4 * (readCount(row: row) + madeCount(row: row)) };  about > 200000 }
+        code.joinsFrom: code.words.count
         rows.each { row, at in
+            landings[at] -> code.parts(at: code.words.count)
             starts.append(code.words.count)
             skip > 0 -> { skip: skip - 1;  continue }
             settler.tests -> stands(thing: row.thing)
             skip: put(row: row, at: at)
         }
+        code.joinsFrom: code.never
         starts.append(code.words.count)
         jumps.each { jump in code.land(from: jump.from, target: starts[jump.to]) }
         placeStops()

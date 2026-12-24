@@ -1,0 +1,152 @@
+// Neighbouring words are copied two or four at a time: values of one word up
+// to forty come out as they went in, wherever they stand and whatever lies
+// beside them.
+construct One { state a: 0 }
+construct Two { state a: 0;  state b: 0 }
+construct Three { state a: 0;  state b: 0;  state c: 0 }
+construct Five { state a: 0;  state b: 0;  state c: 0;  state d: 0;  state e: 0 }
+construct Sixteen { state one: One();  state five: Five();  state three: Three();  state more: Five();  state two: Two() }
+construct Forty { state first: Sixteen();  state three: Three();  state second: Sixteen();  state five: Five() }
+// Bytes, numbers of 32 bits, floats and texts between them.
+construct Mixed {
+    state byte: Byte(0)
+    state three: Three()
+    state short: Int<bits: 32>(0)
+    state next: Int<bits: 32>(0)
+    state half: Float<bits: 32>(0.0)
+    state other: Float<bits: 32>(0.0)
+    state real: 0.0
+    state wide: 0.0
+    state name: ""
+    state two: Two()
+    state on: false
+    state words: Array<Int>()
+}
+construct Holder { state before: 0;  state forty: Forty();  state mixed: Mixed();  state list: Array<Three>() }
+
+function one { let _ n: Int;  return One(a: n) }
+function two { let _ n: Int;  return Two(a: n, b: n + 1) }
+function three { let _ n: Int;  return Three(a: n, b: n + 1, c: n + 2) }
+function five { let _ n: Int;  return Five(a: n, b: n + 1, c: n + 2, d: n + 3, e: n + 4) }
+function sixteen { let _ n: Int;  return Sixteen(one: one(n), five: five(n + 1), three: three(n + 6), more: five(n + 9), two: two(n + 14)) }
+function forty { let _ n: Int;  return Forty(first: sixteen(n), three: three(n + 16), second: sixteen(n + 19), five: five(n + 35)) }
+function mixed {
+    let _ n: Int
+    return Mixed(byte: Byte(n), three: three(n + 1), short: Int<bits: 32>(0 - n), next: Int<bits: 32>(n), half: Float<bits: 32>(0.5), other: Float<bits: 32>(1.25),
+        real: Float(n) + 0.25, wide: Float(n) + 0.75, name: "name \(n)", two: two(n + 4), on: n % 2 = 1, words: [n, n + 1])
+}
+
+function said { let _ of: One;  return "\(of.a)" }
+function said { let _ of: Two;  return "\(of.a) \(of.b)" }
+function said { let _ of: Three;  return "\(of.a) \(of.b) \(of.c)" }
+function said { let _ of: Five;  return "\(of.a) \(of.b) \(of.c) \(of.d) \(of.e)" }
+function said { let _ of: Sixteen;  return "\(said(of.one)) \(said(of.five)) \(said(of.three)) \(said(of.more)) \(said(of.two))" }
+function said { let _ of: Forty;  return "\(said(of.first)) | \(said(of.three)) | \(said(of.second)) | \(said(of.five))" }
+function said {
+    let _ of: Mixed
+    return "\(of.byte) \(said(of.three)) \(of.short) \(of.next) \(of.half) \(of.other) \(of.real) \(of.wide) \(of.name) \(said(of.two)) \(of.on) \(of.words[0]) \(of.words[1])"
+}
+
+// The words of a list moved on, back, taken out and changed over.
+function moved<T> {
+    let _ list: Array<T>
+    let new: T
+    state all: list
+    all.append(new)
+    all[1]: all[0]
+    let held: all[2]
+    all[2]: all[0]
+    all[0]: held
+    let gone: all.remove(at: 1)
+    all.append(gone)
+    return all
+}
+function changes<T> { binding a: T;  binding b: T;  let held: a;  $a: b;  $b: held }
+function same<T> { let _ value: T;  let _ again: T;  return again }
+
+// Each is written before the next is read.
+construct Trail {
+    state five: five(1)
+    state forty: forty(100)
+    state row: forty(10)
+    function on { five.b: five.a;  five.c: five.b;  five.d: five.c;  five.e: five.d }
+    // The first of two neighbours is left out, or not.
+    function takes { let first: Bool;  first -> row.first: forty.first;  row.three: forty.three;  !first -> row.second: forty.second;  row.five: forty.five }
+    function back { five.a: five.b;  five.b: five.c;  five.c: five.d;  five.d: five.e }
+}
+// A part of a value goes where another part stands.
+construct Window {
+    state low: three(1)
+    state middle: Three()
+    state high: three(7)
+    function turn { let held: low;  low: high;  middle: held;  high: middle }
+}
+// More than the registers of a call have room for.
+function many { let a: Three;  let b: Mixed;  let c: Five;  let d: Sixteen;  return "\(said(a)) / \(said(b)) / \(said(c)) / \(said(d))" }
+function chosen { let _ first: Bool;  let a: Forty;  let b: Forty;  first -> return a;  return b }
+// What a branch leaves out stays, though its neighbour is copied after it.
+construct Eighteen { state sixteen: Sixteen();  state two: Two() }
+construct Halves { state low: Eighteen();  state high: Eighteen() }
+function eighteen { let _ n: Int;  return Eighteen(sixteen: sixteen(n), two: two(n + 16)) }
+function half {
+    let _ first: Bool
+    let from: Halves
+    state to: Halves()
+    first -> to.low: from.low
+    to.high: from.high
+    return "\(said(to.low.sixteen)) \(said(to.low.two)) | \(said(to.high.sixteen)) \(said(to.high.two))"
+}
+function some {
+    let _ n: Int
+    binding to: Forty
+    n > 6 -> some(n - 7, to: $to)
+    n > 3 -> $to.five.a: n
+    $to.five.b: n
+    n < 3 -> $to.five.d: n
+    $to.five.e: n
+    n > 5 -> $to.first: to.second
+}
+
+@main {
+    moved([one(1), one(2), one(3)], new: one(4)).each { one in print(said(one)) }
+    moved([two(1), two(3), two(5)], new: two(7)).each { one in print(said(one)) }
+    moved([three(1), three(4), three(7)], new: three(10)).each { one in print(said(one)) }
+    moved([five(1), five(6), five(11)], new: five(16)).each { one in print(said(one)) }
+    moved([sixteen(100), sixteen(200), sixteen(300)], new: sixteen(400)).each { one in print(said(one)) }
+    moved([forty(100), forty(200), forty(300)], new: forty(400)).each { one in print(said(one)) }
+    moved([mixed(1), mixed(20), mixed(40)], new: mixed(60)).each { one in print(said(one)) }
+
+    state a: forty(1)
+    state b: forty(500)
+    changes(a: $a, b: $b)
+    changes(a: $a.first, b: $b.second)
+    changes(a: $a.three, b: $a.first.three)
+    changes(a: $a.second.five, b: $b.five)
+    print(said(a))
+    print(said(b))
+    print(said(same(a, chosen(true, a: b, b: a))))
+
+    state holder: Holder(before: 1, forty: forty(1), mixed: mixed(7), list: [three(1), three(4)])
+    holder.forty.second.five: five(900)
+    holder.mixed.three: holder.forty.first.three
+    holder.mixed.two.b: 77
+    holder.forty.three: holder.mixed.three
+    holder.list[1]: holder.forty.three
+    let kept: holder
+    holder.forty.first: sixteen(700)
+    changes(a: $holder.mixed.three, b: $holder.forty.second.three)
+    [holder, kept].each { one in print("\(one.before) \(said(one.forty)) \(said(one.mixed)) \(said(one.list[0])) \(said(one.list[1]))") }
+
+    state trail: Trail()
+    trail.back()
+    print(said(trail.five))
+    trail.on()
+    print(said(trail.five))
+    [false, true].each { first in trail.row: forty(10);  trail.takes(first: first);  print(said(trail.row)) }
+    state window: Window()
+    window.turn()
+    print("\(said(window.low)) \(said(window.middle)) \(said(window.high))")
+    print(many(a: three(1), b: mixed(9), c: five(20), d: sixteen(30)))
+    [false, true].each { first in print(half(first, from: Halves(low: eighteen(100), high: eighteen(200)))) }
+    [1, 4, 6, 9].each { n in state to: forty(10);  some(n, to: $to);  print(said(to)) }
+}
