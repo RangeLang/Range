@@ -452,7 +452,7 @@ extension Plan {
     function isList {
         let thing: Int
         word(of: thing) = .openBracket -> return true
-        return word(of: thing) = .openBrace & graph.things[thing].trailing & held(holder: thing, fact: .takes) < 0
+        return word(of: thing) = .openBrace & graph.things[thing].trailing & held(holder: thing, fact: .takes) < 0 & held(holder: thing, fact: .line) < 0
     }
 
     // `[1, 2]`: the construct that is written so, or the one asked for there

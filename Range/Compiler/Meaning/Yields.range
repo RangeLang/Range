@@ -204,11 +204,12 @@ extension Graph {
         return word(of: one) != .construct | held(holder: one, fact: .line) >= 0 | held(holder: one, fact: .applies) >= 0
     }
 
-    // Whether `block` is lines alone, `{ … }`: no loop, no closure, no call.
+    // Whether `block` is lines alone, `{ … }`: no loop, no closure, no call,
+    // and no list of values after one.
     function isLines {
         let block: Int
         return word(of: block) = .openBrace & held(holder: block, fact: .of) < 0 & held(holder: block, fact: .takes) < 0
-            & held(holder: block, fact: .condition) < 0 & !things[{ block >= 0 -> block;  0 }].trailing
+            & held(holder: block, fact: .condition) < 0 & (held(holder: block, fact: .line) >= 0 | !things[{ block >= 0 -> block;  0 }].trailing)
     }
 
     // `n < 9 { … }`

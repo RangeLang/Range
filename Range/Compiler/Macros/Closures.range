@@ -53,8 +53,8 @@ extension Graph {
     // Has each `{ … }` that names nothing be a closure where one is asked for,
     // and no list and no value.
     function closes {
-        !asksForNone() -> return
         [0..<things.count].each { at in wordsAt[at] = .openBrace & isCall(loop: at) -> calls(loop: at) }
+        !asksForNone() -> return
         state all: Array<Int>()
         wordsAt.each { word, at in
             word != .openBrace -> continue
@@ -91,7 +91,8 @@ extension Graph {
     }
 
     // Whether `loop`, written as one, is a call that a closure ends, `twice {
-    // count: count + 1 }`: its test runs what asks for one.
+    // count: count + 1 }`, or a list, `Stack(gap: 2) { Text("a") }`: its test
+    // runs what asks for one.
     function isCall {
         let loop: Int
         let head: held(holder: loop, fact: .condition)
@@ -104,7 +105,8 @@ extension Graph {
         }
         !ledBy(thing: run_, word: .function) & !ledBy(thing: run_, word: .construct) -> return false
         let line: trailed(declaration: run_, closure: false, call: { calls_ -> head;  -1 })
-        word(of: held(holder: line, fact: .value)) != .arrow -> return false
+        line < 0 -> return false
+        word(of: held(holder: line, fact: .value)) != .arrow & !isList(line: line) -> return false
         state item: held(holder: head, fact: .with)
         calls_ & item >= 0 {
             lineFilled(declaration: run_, item: item) = line -> return false

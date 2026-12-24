@@ -617,6 +617,11 @@ run closures 42 "" Testing/Compiler/Native/Closures.range
 [[ "$(cat "$work_root/stdout")" == "calls: 4, pairs: 3" ]] || fail "closures printed: $(cat "$work_root/stdout")"
 # What a block may do: its last line, `return`, `continue`, `break`, and `each`.
 run blocks 42 "" Testing/Compiler/Native/Blocks.range
+# A block that fills a list: what a condition, a loop or a closure in it gives.
+run list-blocks 42 "" Testing/Compiler/Native/ListBlocks.range
+printf '%s\n' "> fruits: fig and plum 13 in all a lot" "> fruits: none 0 in all not much" "> 1 2" "> 0 1 2 30" "> 5 6 7 9" "here" \
+    "> 11 21 12 22 5 5 6 7" "> 0 2 3" "> 1" "> 3" ">" "> 2 1" "6 13" "2 3 3" "> 1 2 3" ">" "> 0" "12 1 0" "2 0" \
+    | cmp -s - "$work_root/stdout" || fail "list blocks printed: $(cat "$work_root/stdout")"
 # What holds a closure: a construct, a case, a list and an optional.
 run held 42 "" Testing/Compiler/Native/Held.range
 # A binding beside a closure or a value whose type is a macro.
@@ -3887,6 +3892,12 @@ reject list-nothing "list-nothing.range:1:17: error[type]: a value is needed her
     '@main { let x: [print("x")];  return 0 }'
 reject list-empty "list-empty.range:1:16: error[type]: '[ ]' holds no value to take a type from; an empty collection is made by its type, as in Array<Int>()" \
     '@main { let x: [];  return 0 }'
+reject list-block-other "list-block-other.range:2:35: error[type]: a line of this list requires Int; found String" \
+    'function count { let _ all: Array<Int>;  return all.count }
+@main { return count { 1 > 0 -> { "a";  2 } } }'
+reject list-block-wide "list-block-wide.range:2:33: error[law]: 300 does not fit Byte" \
+    'function count { let _ all: Array<Byte>;  return all.count }
+@main { return count { 1 > 0 -> 300 } }'
 reject list-mixed "list-mixed.range:1:20: error[type]: value 2 of this list requires Int; found String" \
     '@main { let x: [1, "two"];  return 0 }'
 reject joined-lists-mixed "joined-lists-mixed.range:1:48: error[type]: operator '+' requires matching types; found Array<Int> and Array<String>" \

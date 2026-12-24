@@ -260,7 +260,8 @@ extension Graph {
             return 0
         }
         closure & unwrapped(reach: wanted) >= 0 -> return fitsIn(wanted: unwrapped(reach: wanted), value: value)
-        closure -> return 0
+        // `Stack { none -> Text("a") }`
+        closure -> { things[value].trailing & namesNone(block: value) & roleWithin(declaration: thing, macro_: .insertion) >= 0 -> return 3;  return 0 }
         let case_: casesName(value: value)
         case_ >= 0 -> {
             enumOf(reach: wanted, case_: spells(of: case_)) >= 0 -> return 4

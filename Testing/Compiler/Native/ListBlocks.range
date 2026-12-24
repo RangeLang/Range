@@ -1,0 +1,60 @@
+// A block that fills a list runs as any block does, and what a line of it
+// gives is added to the list: behind a condition, in a loop, and in a closure
+// that is only run. It is so for a list of one's own as for an Array.
+macro shape: Construct { }
+@shape construct Dot { }
+@shape construct Bar { let long: Int }
+enum Way { case on, off;  case of: Int }
+construct Fruit { let name: String;  let price: Int }
+construct Basket<Item> { state items: Array<Item>()
+    @insertion function put { let item: Item;  items.append(item) }
+}
+function said { let _ all: Array<String>;  print(all.reduce(initial: ">") { so, one in so + " " + one }) }
+function held { let _ basket: Basket<Int>;  said(basket.items.map { one in "\(one)" }) }
+function count { let _ all: Array<Int>;  return all.count }
+function long { let _ all: Array<@shape>
+    return all.map { one in { one = Bar -> one.long;  0 } }.reduce(initial: 0) { so, one in so + one }
+}
+function ways { let _ all: Array<Way?>;  return all.filter { one in one = .absent }.count * 10 + all.count }
+function bytes { let _ all: Array<Byte>;  return all.count }
+// Without a name for what it takes a block is no `(Int) -> Int`.
+construct Room { let _ things: Array<Int>();  let color: ((Int) -> Int)? }
+function twice { let _ does: () -> Void;  does();  does() }
+function ran { let _ does: () -> Void;  does();  return 7 }
+function fruits { let all: Array<Fruit>
+    said {
+        "fruits:"
+        all.isEmpty() -> "none"
+        all.each { fruit, at in
+            at > 0 -> "and"
+            fruit.name
+        }
+        let sum: all.map { fruit in fruit.price }.reduce(initial: 0) { so, one in so + one }
+        "\(sum) in all"
+        { sum > 10 -> "a lot";  "not much" }
+    }
+}
+function firstBig { let from: Array<Int>
+    held { from.each { n in n > 9 -> return n;  n } }
+    held { from.count > 2 -> return 1;  0 }
+    return 0
+}
+@main {
+    fruits(all: [Fruit(name: "fig", price: 4), Fruit(name: "plum", price: 9)])
+    fruits(all: Array<Fruit>())
+    held { 1;  2 }
+    held { state n: 0;  n < 3 { n;  n: n + 1 };  n * 10 }
+    held { 1 > 0 -> { let a: 5;  a;  a > 4 -> { 6;  7 } };  1 < 0 -> 8;  9 }
+    held { [1, 2].each { a in [10, 20].each { b in a + b } };  print("here");  twice { 5 };  ran { 6 } }
+    held { [0..<6].each { n in n = 1 -> continue;  n = 4 -> break;  n } }
+    state i: 0
+    i < 9 { i: i + 1;  held { i = 2 -> continue;  i = 4 -> break;  i } }
+    held { 1 < 0 -> 1 }
+    held { count { 1 > 0 -> 1;  2 };  count { 3 } }
+    let b: 3
+    print("\(long { Dot();  b > 2 -> Bar(long: b);  [1, 2].each { n in Bar(long: n) } }) \(ways { b > 2 -> .on;  .absent;  b > 2 -> .of(b);  b > 3 -> .off })")
+    print("\(bytes { b > 2 -> 200;  "A" }) \(count { [1..<4].each { n in n } }) \(count { 1;  2;  3 })")
+    print("\(firstBig(from: [1, 12])) \(firstBig(from: [1, 2, 3])) \(firstBig(from: Array<Int>()))")
+    print("\(Room { b > 2 -> 1;  2 }.things.count) \(Room { n in n * 2 }.things.count)")
+    return 42
+}

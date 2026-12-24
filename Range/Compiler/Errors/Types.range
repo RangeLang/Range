@@ -719,6 +719,9 @@ extension Errors {
             }
         }
         word = .function | word = .macro -> {
+            // What a line of a block that fills a list gives (Macros/Things.range).
+            let adds: word = .function & !graph.isWritten(thing: call) & graph.giver(of: call) < 0 & graph.applies(declaration: run, macro_: .insertion)
+            adds -> { given(value: value, wanted: wanted, what: "a line of this list");  return }
             given(value: value, wanted: wanted, what: "argument '\(calledName(line: line))' of '\({ word = .macro -> "@";  "" })\(name(of: run))'")
             return
         }

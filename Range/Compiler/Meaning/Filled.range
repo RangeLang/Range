@@ -298,7 +298,15 @@ extension Graph {
         let trailing: things[item].trailing
         // One that is a construct by now stands there as the call that makes it.
         let closure: held(holder: item, fact: .takes) >= 0 | word(of: item) = .openParen
-        trailing -> return trailed(declaration: declaration, closure: closure, call: holders[item])
+        trailing -> {
+            let line: trailed(declaration: declaration, closure: closure, call: holders[item])
+            // `Space { none -> Text("a") }` is no `(Position) -> Color`: that
+            // one names what it takes.
+            let asks: line < 0 | held(holder: held(holder: line, fact: .value), fact: .takes) >= 0
+            let list: { asks & word(of: item) = .openBrace & closure & namesNone(block: item) -> trailed(declaration: declaration, closure: false, call: holders[item]);  -1 }
+            list >= 0 -> return list
+            return line
+        }
         let hidden: unlabelled(declaration: declaration)
         let place: unlabelledBefore(item: item)
         place >= hidden.count -> return -1

@@ -502,6 +502,12 @@ for program, at, says in [
     ("construct Counter { state count: 0;  function after { let _ work: (Int) -> Void;  work(1);  return } }\n@main { state first: Counter();  let one: first.after { n in first.count: first.count + 5 };  print(\"\\(one)\");  return 0 }", "2:48", "a value is needed here; 'after' gives none"),
     ("function each { let _ f: (Int) -> Int;  return f(1) }\n@main { return each({ true -> 1;  2 }) }", "2:21", "argument 'f' of 'each' requires (Int) -> Int; found Int"),
     ("function each { let _ f: (Int) -> Int;  return f(1) }\n@main { return each { 2 } }", "2:21", "a trailing list needs a collection input with one @insertion function"),
+    # A block that fills a list: what a line of it gives, wherever it stands.
+    ("function count { let _ all: Array<Int>;  return all.count }\n@main { return count { 1 > 0 -> \"a\";  2 } }", "2:33", "a line of this list requires Int; found String"),
+    ("function count { let _ all: Array<Int>;  return all.count }\n@main { return count { [1, 2].each { n in n > 1 -> 2.5 } } }", "2:52", "a line of this list requires Int; found Float"),
+    ("function count { let _ all: Array<Int>;  return all.count }\n@main { return count { state n: 0;  n < 3 { n: n + 1;  true } } }", "2:56", "a line of this list requires Int; found Bool"),
+    ("function count { let _ all: Array<Int>;  return all.count }\n@main { return count { 1 > 0 -> other() } }", "2:33", "no declaration for 'other' in the loaded sources"),
+    ("function count { let _ all: Array<Int>;  return all.count }\n@main { return count { 1 > 0 -> 1;  break } }", "2:37", "'break' is only allowed inside a loop"),
     ("construct Row { let _ inside: Array<Int>();  let label: 0 }\n@main { return Row { 1 } lable: { 2 }.label }", "2:26", "Row has no input 'lable'"),
     ("construct Row { let _ inside: Array<Int>();  let label: 0 }\n@main { return Row { 1 } label: { 2 } label: { 3 }.label }", "2:39", "'label' is supplied twice"),
     ("function pick { let _ where: (Int) -> Bool;  let or: Int;  where(1) -> return 1;  return or }\n@main { return pick { n in n > 4 } by: { 2 } }", "2:36", "argument 2 of 'pick' requires label 'or'"),

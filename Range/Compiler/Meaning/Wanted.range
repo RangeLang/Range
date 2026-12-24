@@ -275,7 +275,6 @@ extension Graph {
         word(of: block) = .function -> { branch -> return follow(thing: block);  return -1 }
         word(of: block) != .openBrace -> return -1
         let takes: held(holder: block, fact: .takes) >= 0
-        things[block].trailing & !takes -> return wantedOf(list: block, item: at)
         !branch & nexts[at] >= 0 -> return -1
         takes -> return wantedOf(closure: block)
         isStep(thing: at) -> {

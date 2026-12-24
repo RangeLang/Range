@@ -1,0 +1,137 @@
+// A block that fills a list and does more than name what is in it:
+//
+//     Stack {
+//         Text("Fruits")
+//         none -> Text("none yet")
+//         fruits.each { fruit in Text(fruit.name) }
+//     }
+//
+// It runs as any block does, and what a line of it gives is added to the
+// list. So it is written as the block that says that:
+//
+//     Stack({
+//         state all: Array<@view>()
+//         all.append(Text("Fruits"))
+//         none -> all.append(Text("none yet"))
+//         fruits.each { fruit in all.append(Text(fruit.name)) }
+//         all
+//     })
+//
+// What is given where a closure is only run, `(Fruit) -> Void`, is added each
+// time that is. One whose lines are values alone stays the list it is.
+
+// Has the blocks that stand after a call be what they are there: a closure,
+// or what fills a list.
+function closesBlocks {
+    binding graph: Graph
+    $graph.closes()
+    state lander: Lander(graph: $graph)
+    lander.gathers()
+}
+
+// Such a block, what it is asked to be, and what in it is added.
+construct Gathered {
+    let block: Int
+    let type: Int
+    let adds: Array<Int>
+}
+
+extension Graph {
+    // Whether `block`, which names nothing, stands after a call that a list
+    // fills there, and is not written as what it does yet.
+    function fillsList {
+        let block: Int
+        word(of: block) != .openBrace | !things[block].trailing | facts[block] != .with | !namesNone(block: block) -> return false
+        held(holder: block, fact: .takes) < 0 & held(holder: block, fact: .line) >= 0 -> return false
+        let line: lineFilled(declaration: called(call: holders[block]), item: block)
+        return line >= 0 & word(of: held(holder: line, fact: .value)) != .arrow & isList(line: line)
+    }
+
+    function namesNone { let block: Int;  let name: held(holder: block, fact: .takes);  return name < 0 | word(of: name) = .arrow }
+
+    // Finds what of `thing`, a line or what a branch does, is added to the
+    // list that the block around it fills.
+    function addsOf {
+        let thing: Int
+        binding to: Array<Int>
+        let word: word(of: thing)
+        word = .arrow -> { addsOf(thing: held(holder: thing, fact: .outcome), to: $to);  return }
+        thing < 0 | gives[thing] >= 0 -> return
+        // `{ a -> x;  y }` is one value, and the lines behind an arrow are
+        // lines of the block.
+        let lines_: isLines(block: thing)
+        lines_ & facts[thing] != .outcome -> { valuesOf(block: thing).contains { one in !isOnlyRun(value: one) } -> $to.append(thing);  return }
+        lines_ | isLoop(line: thing) -> { addsIn(block: thing, to: $to);  return }
+        !isValue(outcome: thing) -> return
+        state item: held(holder: thing, fact: .with)
+        item >= 0 {
+            let closure: { word(of: item) = .colon -> held(holder: item, fact: .value);  item }
+            word(of: closure) = .openBrace & held(holder: closure, fact: .takes) >= 0 & !fillsList(block: closure) -> { !isAsked(closure: closure) & !isHeld(closure: closure) -> addsIn(block: closure, to: $to) }
+            item: nexts[item]
+        }
+        isOnlyRun(value: thing) -> return
+        let is_: follow(thing: thing)
+        is_ >= 0 -> { isNothing(reach: is_) -> return }
+        $to.append(thing)
+    }
+
+    function addsIn {
+        let block: Int
+        binding to: Array<Int>
+        state line: firsts[block]
+        line >= 0 {
+            facts[line] = .line | facts[line] = .with -> addsOf(thing: line, to: $to)
+            line: nexts[line]
+        }
+    }
+}
+
+extension Lander {
+    // Writes each such block so.
+    function gathers {
+        state all: Array<Gathered>()
+        [0..<graph.things.count].each { at in
+            !$graph.fillsList(block: at) -> continue
+            state adds: Array<Int>()
+            $graph.addsIn(block: at, to: $adds)
+            // Values alone, each a line.
+            let own: heldBy(thing: at).filter { one in graph.facts[one] != .takes }
+            own = adds & graph.held(holder: at, fact: .takes) < 0 -> continue
+            let type: $graph.wanted(at: at)
+            // `first { 1;  2 }`, whose T nothing else says, is refused later.
+            type >= 0 & $graph.elementOf(reach: type) >= 0 -> all.append(Gathered(block: at, type: type, adds: adds))
+        }
+        all.count = 0 -> return
+        let from: graph.things.count
+        all.each { one in gather(one: one) }
+        [from..<graph.things.count].each { at in $graph.pair(thing: at) }
+        graph.closers.count < graph.occurrences.count { $graph.closers.append(-1) }
+        $graph.rests()
+    }
+
+    function gather {
+        let one: Gathered
+        let block: one.block
+        let lines_: heldBy(thing: block).filter { line in graph.facts[line] != .takes }
+        holds(holder: block, all: Array<Int>())
+        lines_ = one.adds -> { lines_.each { line in append(holder: block, thing: line, by: .with) };  return }
+        let spelled: $graph.index.apart(text: "all")
+        let all: declared(of: block, word: .state, spelled: spelled)
+        $graph.spellings()
+        let empty: made(of: all, fact: .value, text: "(", word: .openParen)
+        typed(at: made(of: empty, fact: .of, text: "_", word: .name), reach: one.type)
+        lines_.each { line in append(holder: block, thing: line, by: .line) }
+        let adds: graph.roleWithin(declaration: graph.reaches[one.type].thing, macro_: .insertion)
+        let label: graph.labelOf(line: $graph.opened(declaration: adds))
+        one.adds.each { value in
+            let call: instead(of: value, text: "(", word: .openParen)
+            let dot: made(of: call, fact: .of, text: ".", word: .dot)
+            tells(name: made(of: dot, fact: .of, text: "all", word: .name), line: all)
+            tells(name: made(of: dot, fact: .name, text: graph.nameOf(thing: adds), word: .name), line: adds)
+            let item: { label < 0 -> call;  made(of: call, fact: .with, text: ":", word: .colon) }
+            label >= 0 -> made(of: item, fact: .place, text: graph.index.spellings[label], word: .name)
+            append(holder: item, thing: value, by: { label < 0 -> .with;  .value })
+        }
+        tells(name: made(of: block, fact: .line, text: "all", word: .name), line: all)
+    }
+}

@@ -302,7 +302,7 @@ construct Errors {
     // are indexed and what macros give has landed. What a call is given of
     // what it is changing is asked where nothing else is wrong.
     function ask {
-        $graph.closes()
+        closesBlocks(graph: $graph)
         macros()
         things()
         !hasErrors(problems: problems) -> keeps()
@@ -591,7 +591,10 @@ construct Errors {
                     inClosure(leaving: thing, closure: around)
                     return
                 }
-                fact(of: around) = .with | held(holder: around, fact: .of) >= 0 -> return
+                // `Stack { …;  break }` leaves what the Stack stands in.
+                let list: { held(holder: around, fact: .of) >= 0 -> inner;  around }
+                let fills: graph.things[list].trailing & held(holder: list, fact: .line) >= 0
+                !fills & (fact(of: around) = .with | held(holder: around, fact: .of) >= 0) -> return
             }
             word(of: around) = .function | isWhole(thing: around) -> {
                 say(at: thing, message: "'\(text(of: thing))' is only allowed inside a loop")
@@ -1425,7 +1428,7 @@ construct Errors {
             around: holder(of: inner)
         }
         around != block -> return false
-        return graph.things[inner].from <= graph.things[meant].from
+        return inner = meant | graph.things[inner].from < graph.things[meant].from
     }
 
     function read {

@@ -1359,6 +1359,8 @@ construct Lander {
         let at: Int
         let reach: Int
         let thing: graph.reaches[reach].thing
+        // `@view`, which no one name is.
+        graph.word(of: thing) = .macro -> { spell(thing: at, text: "@", at: graph.things[at].token, word: Word.at, value: LiteralValue.number(reach));  return }
         names(at: at, thing: thing)
         state name: graph.held(holder: thing, fact: .takes)
         name >= 0 & graph.facts[name] = .takes {
@@ -1533,6 +1535,8 @@ function landMacros {
                 runner.plan.graph.rests()
             }
             runner.checks: false
+            // The 300 of a block that fills a list of Bytes is one.
+            says -> { closesBlocks(graph: $runner.plan.graph);  runner.plan.grows() }
             state laws: Laws(runner: $runner, applied: bodies.applied, from: from)
             says -> laws.ask()
             laws.problems.each { one in !bodies.isSaid(problem: one, in_: runner.problems) -> runner.problems.append(one) }
