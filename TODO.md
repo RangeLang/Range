@@ -142,8 +142,12 @@ Decided by George on 2026-12-23, being built:
   declaration it is applied to; what it asks of another, `of.members`, is
   answered with what is there when its turn comes: `@counts(of: B)`
   on A does not see what a `@counts(of: C)` on B, after it, gives to B.
-- `return` stays for now. To settle with it: the last line of a block given as a value gives it,
-  `let a: { let b: 2;  b * 3 }`, where a function's needs `return b * 3`. And a
+- Bits of an integer keep their functions, `flags.and(4)`, for `flags & 4 = 4`
+  would read as `flags & (4 = 4)`; a shift by a negative number stops the
+  program.
+- `return` stays for now. To settle with it: the last line of a block given as
+  a value gives it, `let a: { let b: 2;  b * 3 }`, where a function's needs
+  `return b * 3`. And a
   call in a branch is only run in a function, `function f { let n: Int;
   n > 3 -> double(n: n);  return n }`, where in a block given as a value it is
   what the block gives, `{ n > 3 -> double(n: n);  n }`.
