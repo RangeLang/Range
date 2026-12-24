@@ -8,40 +8,38 @@ construct SoftBox {
 
 @view
 construct PairOfTiles {
-    let first: Int
-    derived second: first + 1
     derived body: Stack {
-        Rectangle(id: first)
-        Rectangle(id: second)
+        Rectangle()
+        Rectangle()
     }
 }
 
 @main {
     let inner: Stack {
-        Stack(id: 7).frame(side: 100.0).fill(with: Solid(color: Colors.white()))
+        Stack().frame(side: 100.0).fill(with: Solid(color: Colors.white()))
     }.frame(side: 100.0).shape(as: SoftBox())
     let root: Stack { inner }.frame(side: 100.0).shape(as: Circle()).position(x: 10.0, y: 5.0)
     let size: Size(width: 100.0, height: 100.0)
     let placed: layout(root: root, size: size, looks: Array<Look>(), within: nothingProvided())
     placed.count != 3 -> return 1
     placed[2].cuts.count != 2 -> return 2
-    hit(placed: placed, point: Position(x: 60.0, y: 55.0)) != 7 -> return 3
-    hit(placed: placed, point: Position(x: 16.0, y: 11.0)) != 0 -> return 4
+    !placed[2].admits(point: Position(x: 60.0, y: 55.0)) -> return 3
+    placed[2].admits(point: Position(x: 16.0, y: 11.0)) -> return 4
     let open: Stack { inner }.frame(side: 100.0).shape(as: Circle(), clip: false)
     let free: layout(root: open, size: size, looks: Array<Look>(), within: nothingProvided())
-    hit(placed: free, point: Position(x: 6.0, y: 6.0)) != 7 -> return 5
-    hit(placed: free, point: Position(x: 0.0, y: 0.0)) != 0 -> return 6
-    let pair: PairOfTiles(first: 21).layout(by: AlongAxis(axis: .x)).shape(as: Circle())
+    !free[2].admits(point: Position(x: 6.0, y: 6.0)) -> return 5
+    free[2].admits(point: Position(x: 0.0, y: 0.0)) -> return 6
+    let pair: PairOfTiles().layout(by: AlongAxis(axis: .x)).shape(as: Circle())
         .position(x: 10.0, y: 5.0).fill(with: Solid(color: Colors.white()))
     let tiles: layout(root: pair, size: size, looks: Array<Look>(), within: nothingProvided())
     !tiles[0].visible -> return 7
-    hit(placed: tiles, point: Position(x: 35.0, y: 55.0)) != 21 -> return 8
-    hit(placed: tiles, point: Position(x: 85.0, y: 55.0)) != 22 -> return 9
-    hit(placed: tiles, point: Position(x: 15.0, y: 10.0)) != 0 -> return 10
-    let dot: Rectangle(id: 8).shape(as: Circle())
+    !tiles[1].admits(point: Position(x: 35.0, y: 55.0)) -> return 8
+    !tiles[2].admits(point: Position(x: 85.0, y: 55.0)) -> return 9
+    tiles[1].admits(point: Position(x: 15.0, y: 10.0)) -> return 10
+    let dot: Rectangle().shape(as: Circle())
     let circle: layout(root: dot, size: size, looks: Array<Look>(), within: nothingProvided())
-    hit(placed: circle, point: Position(x: 5.0, y: 5.0)) != 0 -> return 11
-    hit(placed: circle, point: Position(x: 50.0, y: 50.0)) != 8 -> return 12
+    circle[0].admits(point: Position(x: 5.0, y: 5.0)) -> return 11
+    !circle[0].admits(point: Position(x: 50.0, y: 50.0)) -> return 12
     let custom: SoftBox().frame(width: 21.0, height: 10.0)
     let fixed: custom.viewFits(above: Above())
     fixed.size.width != 21.0 | fixed.size.height != 10.0 -> return 19

@@ -5,7 +5,7 @@
 construct Stack {
     let axis: Axis.y
     let linkURL: ""
-    // What a click on the stack reports; 0 for one that takes no clicks.
+    // What it is found by among the placed ones.
     let id: 0
     let padding: Length(0.0)
     let gap: Length(0.0)

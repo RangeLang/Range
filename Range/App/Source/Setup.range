@@ -33,15 +33,18 @@ construct RangeTools {
     }
 }
 
-function setupCard {
-    let style: Style
-    let ready: Bool
-    let notice: String
-    let ink: style.shades
-    let title: { ready -> "Range is installed"; "Set up Range for Terminal" }
-    let detail: { ready -> "Paste the command in Terminal to run Mandelbrot."; "Build and run Range programs from your shell." }
-    let note: { ready -> "The command adds ~/.local/bin to PATH for this session."; "Links ~/.local/bin/range to this app. No administrator required." }
-    return Stack(alignment: .center, color: ink.card) {
+@view
+construct SetupCard {
+    let window: NativeWindow
+    let tools: RangeTools
+    state style: Style
+    state ready: false
+    state notice: ""
+    derived ink: style.shades
+    derived title: { ready -> "Range is installed"; "Set up Range for Terminal" }
+    derived detail: { ready -> "Paste the command in Terminal to run Mandelbrot."; "Build and run Range programs from your shell." }
+    derived note: { ready -> "The command adds ~/.local/bin to PATH for this session."; "Links ~/.local/bin/range to this app. No administrator required." }
+    derived body: Stack(alignment: .center, width: .fill(weight: 1.0), height: .fill(weight: 1.0), color: ink.card) {
         gapOf(height: 46.0)
         RangeIcon(side: 88.0)
         gapOf(height: 18.0)
@@ -59,93 +62,81 @@ function setupCard {
         words(value: notice, style: style, color: { ready -> ink.blue; ink.bad }, size: 13.0)
         gapOf(height: 20.0)
         Stack(axis: .x, gap: 12.0) {
-            setupButton(id: 1, title: { ready -> "Done"; "Not Now" }, color: ink.tint, ink: ink.blue, width: 108.0)
-            setupButton(id: 2, title: { ready -> "Copy Command"; "Install Range" }, color: ink.blue, ink: Colors.white(), width: 158.0)
+            SetupButton(title: { ready -> "Done"; "Not Now" }, color: ink.tint, ink: ink.blue, width: 108.0) { close() }
+            SetupButton(title: { ready -> "Copy Command"; "Install Range" }, color: ink.blue, ink: Colors.white(), width: 158.0) { proceed() }
         }
+    }
+
+    function key { let pressed: Key;  pressed = .escape -> close();  pressed = .enter -> proceed() }
+    function close { tell(to: window.window, message: "close") }
+
+    // Installs the command, or copies one to try it with.
+    function proceed {
+        ready -> notice: { copyText(value: tools.example()) -> "Command copied"; "Could not copy the command." }
+        !ready -> notice: { tools.install() = .failed(problem) -> problem;  "" }
     }
 }
 
-// The panel reads which one was clicked by its number (`handle`).
-function setupButton {
-    let id: Int
+@view
+construct SetupButton {
     let title: String
     let color: Color
     let ink: Color
     let width: Length
-    return Stack(axis: .z, id: id, alignment: .center) { Text(title, color: ink) }
+    let action: () -> Void
+    derived body: Stack(axis: .z, alignment: .center) { Text(title, color: ink) }
         .shape(as: RoundedRectangle(radius: 8.0)).fill(color: color).frame(width: width, height: 40.0)
+    function click { action() }
 }
 
 construct SetupPanel {
     let window: NativeWindow
     state pane: Pane
-    let tools: RangeTools
-    state ready: false
-    state notice: ""
-    state placed: Array<Placed>()
+    state stage: Stage<SetupCard>
     state density: Float(0.0)
-    state dark: false
 
     function firstLaunch {
+        let tools: stage.view.tools
         let defaults: tell(to: classNamed(name: "NSUserDefaults"), message: "standardUserDefaults")
         return tools.available() & !tools.installed() &
             askOf(to: defaults, message: selector(name: "boolForKey:"), value: text(value: "RangeSetupShown")) = 0
-    }
-
-    function layoutCard {
-        let drawn: Renderers
-        let night: Bool
-        let accents: AccentPair()
-        let style: Style(fonts: drawn.fonts(), shades: paletteShades(dark: night, accent: accents.value(dark: night)))
-        return layout(root: setupCard(style: style, ready: ready, notice: notice), size: pane.size(),
-            looks: Array<Look>(), within: layered(values: [drawn.plain.typeface], over: nothingProvided()))
     }
 
     function draw {
         binding drawn: Renderers
         let look: String
         let accents: AccentPair
-        !window.isOpen() -> { density: 0.0; notice: ""; return false }
+        !window.isOpen() -> { density: 0.0; stage.view.notice: ""; return false }
         let scale: pane.scale()
         let night: looksDark(look: look)
-        scale = density & night = dark -> return false
-        ready: tools.installed()
-        placed: layoutCard(drawn: drawn, night: night, accents: accents)
-        !show(pane: $pane, renderers: $drawn, placed: placed) -> return true
+        scale = density & night = stage.view.style.shades.dark -> return false
+        stage.size: pane.size()
+        stage.view.style: Style(fonts: drawn.fonts(), shades: paletteShades(dark: night, accent: accents.value(dark: night)))
+        stage.view.ready: stage.view.tools.installed()
+        !show(pane: $pane, renderers: $drawn, placed: stage.placed) -> return true
         let defaults: tell(to: classNamed(name: "NSUserDefaults"), message: "standardUserDefaults")
         let key: text(value: "RangeSetupShown")
         askOf(to: defaults, message: selector(name: "boolForKey:"), value: key) = 0 ->
             sendTwo(to: defaults, message: selector(name: "setObject:forKey:"), first: text(value: "YES"), second: key)
         density: scale
-        dark: night
         return false
     }
 
     function handle {
         let event: Address
         windowCommand(event: event) = "w" -> { tell(to: window.window, message: "close"); return }
-        let input: window.inputFor(event: event)
-        let action: {
-            input = .click(at) -> hit(placed: placed, point: at, positiveOnly: true)
-            input = .key(key) & key = .escape -> 1
-            input = .key(key) & key = .enter -> 2
-            0
-        }
-        action = 1 -> tell(to: window.window, message: "close")
-        action != 2 -> return
-        density: 0.0
-        ready -> {
-            notice: { copyText(value: tools.example()) -> "Command copied"; "Could not copy the command." }
-            return
-        }
-        notice: { tools.install() = .failed(problem) -> problem;  "" }
+        stage.answer(input: window.inputFor(event: event)) -> density: 0.0
     }
 }
 
 function setupPanel {
     let app: Address
-    let device: Address
+    let drawn: Renderers
+    let night: Bool
     let window: utilityWindow(app: app, title: "Set Up Range", width: 500.0, height: 406.0)
+    let pane: paneOf(window: window.window, device: drawn.plain.device)
     let tools: RangeTools(home: homeFolder(), folder: resourceFolder() + "/Toolchain")
-    return SetupPanel(window: window, pane: paneOf(window: window.window, device: device), tools: tools, ready: tools.installed())
+    let style: Style(fonts: drawn.fonts(), shades: paletteShades(dark: night, accent: AccentPair().value(dark: night)))
+    let card: SetupCard(window: window, tools: tools, style: style, ready: tools.installed())
+    return SetupPanel(window: window, pane: pane, stage: Stage<SetupCard>(view: card, size: pane.size(), typeface: drawn.plain.typeface))
 }

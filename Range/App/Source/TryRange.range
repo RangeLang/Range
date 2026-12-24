@@ -265,13 +265,12 @@ extension Page {
 // A shape with a line around it, and something on it.
 function framed {
     let style: Style
-    let id: 0
     let radius: Length(14.0)
     let edge: Color
     let fill: Color
     let height: Sizing.fit
     let content: @view
-    return Stack<axis: Axis.z>(id: id, width: Sizing.fill(weight: 1.0), height: height, [
+    return Stack<axis: Axis.z>(width: Sizing.fill(weight: 1.0), height: height, [
         Rectangle(color: edge, corners: rounded(radius: radius), eased: continuous()),
         Stack(padding: 1.0, width: Sizing.fill(weight: 1.0), height: Sizing.fill(weight: 1.0), [Rectangle(color: fill, corners: rounded(radius: radius - 1.0), eased: continuous())]),
         content

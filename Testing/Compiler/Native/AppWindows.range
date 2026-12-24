@@ -10,8 +10,8 @@ import View
 @view
 construct Tally {
     state count: 0
-    derived body: Stack(id: 1, width: .fill(weight: 1.0), height: .fill(weight: 1.0))
-    function click { let id: Int; count: count + id }
+    derived body: Stack(width: .fill(weight: 1.0), height: .fill(weight: 1.0))
+    function click { count: count + 1 }
     function key { let pressed: Key; pressed = .up -> count: count + 1 }
 }
 

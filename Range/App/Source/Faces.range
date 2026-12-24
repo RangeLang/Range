@@ -4,9 +4,8 @@
 // the app keeps one for each face and puts what they draw together in one
 // Drawing, which View's renderer then draws as it draws its own.
 //
-// A Text has no word for its face, so it is said by its id: a text that
-// takes no clicks has an id nothing else has, below zero, and `ids` are left
-// out where a click is looked up.
+// A Text has no word for its face, so it is said by its id: one nothing
+// else has, below zero.
 
 enum Face { case plain, strong, code, reading, geist, geistMono, strongGeistMono, boldGeistMono }
 

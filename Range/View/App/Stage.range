@@ -29,18 +29,17 @@ construct Stage<S: @view> {
     function around { return layered(values: [Looks(kept: looks, states: kept), motions], over: within()) }
 
     // Hands the view what happened, and gives whether anything may have
-    // been written. A click goes to the view's `click`, a key to its `key`,
-    // and a scroll or a pinch to the innermost lens under it. A click on
-    // nothing, a click or a key the view does not take and a scroll over no
-    // lens write nothing, so nothing is worked out or drawn after them.
+    // been written. A click opens the link it is on, or else goes to the
+    // view it is on that has a `click`, a key to the shown view's `key`, and
+    // a scroll or a pinch to the innermost lens under it. A click on nothing,
+    // a key the view does not take and a scroll over no lens write nothing,
+    // so nothing is worked out or drawn after them.
     function answer {
         let input: Input
         forget()
         input = .click(at) -> {
             let target: targetAt(placed: placed, point: at)
             target.linkURL != "" -> { openWebLink(navigation: target.linkURL); return true }
-            let id: target.id
-            id != 0 & view.respond(id: id) -> return true
             return target.takes & tap(at: target.path)
         }
         input = .key(pressed) -> return view.press(key: pressed)

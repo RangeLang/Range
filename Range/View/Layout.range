@@ -154,8 +154,6 @@ construct ViewPath {
 // A primitive view where layout put it in the window, with what drawing and
 // clicks need of it.
 construct Placed {
-    // Virtual content is drawn later, outside its original environment.
-    let backdrop: Colors.clear()
     let path: ViewPath()
     // Whether one of the views it stands in takes a click on it.
     let takes: false
@@ -332,10 +330,9 @@ construct Above {
         let edge: Cut
         let id: Int
         let color: Color
-        let backdrop: Colors.clear()
         let linkURL: ""
         let arrives: Float<bits: 32>(0.0)
-        return Placed(path: path, takes: takes, id: id, backdrop: backdrop, linkURL: linkURL, frame: edge.frame, color: ink(color: color), ramp: ramp(size: edge.frame.size),
+        return Placed(path: path, takes: takes, id: id, linkURL: linkURL, frame: edge.frame, color: ink(color: color), ramp: ramp(size: edge.frame.size),
             shader: { paint = .present(fill) -> fill.shader; "" }, samples: { paint = .present(fill) -> fill.samples; Array<Vector>() },
             corners: edge.corners, eased: edge.eased, contour: edge.contour, z: at.depth, clip: at.clip.frame, cuts: at.clip.cuts,
             arrives: arrives, lens: Looking?.absent, owner: at.owner)

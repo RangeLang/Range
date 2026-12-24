@@ -28,9 +28,10 @@ function pick {
 
 @view
 construct Layers {
+    function click { }
     derived body: Stack<axis: .z>(x: 2.0, y: 3.0) {
-        Stack(id: 1, width: .fill(weight: 1.0), height: .fill(weight: 1.0), z: 3.0, boundary: Circle(), color: Colors.red()) {}
-        Stack(id: 2, width: .fill(weight: 1.0), height: .fill(weight: 1.0), boundary: Diamond(), color: Colors.white())
+        Stack(width: .fill(weight: 1.0), height: .fill(weight: 1.0), z: 3.0, boundary: Circle(), color: Colors.red()) {}
+        Stack(width: .fill(weight: 1.0), height: .fill(weight: 1.0), boundary: Diamond(), color: Colors.white())
     }
 }
 
@@ -83,9 +84,9 @@ construct OffsetRows {
     let placed: layout(root: Layers(), size: Size(width: 80.0, height: 40.0), looks: Array<Look>(), within: nothingProvided())
     placed.count != 3 | placed[0].z != 0.0 -> return 3
     placed[1].frame.position != Position(x: 2.0, y: 3.0) | placed[1].z != 3.0 -> return 4
-    hit(placed: placed, point: Position(x: 42.0, y: 23.0)) != 1 -> return 5
-    hit(placed: placed, point: Position(x: 10.0, y: 23.0)) != 2 -> return 6
-    hit(placed: placed, point: Position(x: 3.0, y: 4.0)) != 0 -> return 7
+    targetAt(placed: placed, point: Position(x: 42.0, y: 23.0)).path.slots != [0] -> return 5
+    targetAt(placed: placed, point: Position(x: 10.0, y: 23.0)).path.slots != [1] -> return 6
+    !targetAt(placed: placed, point: Position(x: 3.0, y: 4.0)).path.slots.isEmpty() -> return 7
     let visible: quads(placed: placed)
     visible.count != 2 | visible[0].contour != 2.0 | visible[1].contour != 1.0 -> return 8
     let pill: Stack(axis: .x, x: 3.0, y: 4.0, translation: Position<points: 3>(x: 1.0, y: 2.0, z: 7.0)).shape(as: Capsule())

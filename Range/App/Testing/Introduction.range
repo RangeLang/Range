@@ -6,7 +6,23 @@
     !checkFontAxes() -> return 110
     let code: checkCode(fonts: drawn.fonts())
     code != 0 -> return code
+    !checkSetup(drawn: drawn) -> return 112
     return checkIntroduction(drawn: drawn)
+}
+
+// The buttons of the setup card, where there is nothing to install.
+function checkSetup {
+    let drawn: Renderers
+    let none: Address(value: 0)
+    let card: SetupCard(window: NativeWindow(window: none, app: none), tools: RangeTools(home: "", folder: ""),
+        style: Style(fonts: drawn.fonts(), shades: paletteShades(dark: true, accent: AccentPair().value(dark: true))))
+    state stage: Stage<SetupCard>(view: card, size: Size(width: 500.0, height: 406.0), typeface: drawn.plain.typeface)
+    stage.answer(input: .click(at: Position(x: 5.0, y: 5.0))) -> return false
+    for word in ["Not Now", "Install Range"] {
+        stage.view.notice != "" -> return false
+        for one in stage.placed { one.words = word & !stage.answer(input: .click(at: one.frame.center())) -> return false }
+    }
+    return stage.placed.contains { one in one.words = "The command is missing from this app. Reinstall Range." }
 }
 
 // Where a word stands, or -1.

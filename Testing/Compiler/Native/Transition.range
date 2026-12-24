@@ -6,11 +6,11 @@ import Math, View
 @view
 construct Panel {
     state open: false
-    function click { let id: Int; id = 1 -> open: !open }
+    function click { open: !open }
     derived body: Stack(width: .fill(weight: 1.0), height: .fill(weight: 1.0), { open -> [toggle(), card()]; [toggle()] })
 }
 
-function toggle { return aView(of: Stack(id: 1, width: .fixed(points: 20.0), height: .fixed(points: 20.0), color: Colors.white())) }
+function toggle { return aView(of: Stack(width: .fixed(points: 20.0), height: .fixed(points: 20.0), color: Colors.white())) }
 function card {
     let mark: Rectangle(id: 3, width: .fixed(points: 10.0), height: .fixed(points: 10.0), color: Colors.white())
     return aView(of: Stack(id: 2, width: .fixed(points: 100.0), height: .fixed(points: 40.0), color: Colors.white()) { mark }

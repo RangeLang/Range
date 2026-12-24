@@ -64,11 +64,10 @@ function run {
     let app: tell(to: classNamed(name: "NSApplication"), message: "sharedApplication")
     state drawn: renderers()
     state about: aboutPanel(app: app, device: drawn.plain.device)
-    state setup: setupPanel(app: app, device: drawn.plain.device)
+    state setup: setupPanel(app: app, drawn: drawn, night: looksDark(look: look))
     environmentText(name: "RANGE_PICTURE") = .present(path) -> {
         !showSetup -> return takePicture(stage: pageStage(spec: spec, look: look, drawn: drawn), renderers: drawn, path: path)
-        let placed: setup.layoutCard(drawn: drawn, night: looksDark(look: look))
-        saveDrawing(renderers: $drawn, placed: placed, size: setup.pane.size(), path: path) -> return 0
+        saveDrawing(renderers: $drawn, placed: setup.stage.placed, size: setup.stage.size, path: path) -> return 0
         return 1
     }
     installRangeMenu(app: app, panel: about.window.window, setup: setup.window.window)

@@ -43,7 +43,7 @@ construct Page {
         targetAt(placed: viewport.shown, point: at, kind: "GraphChip").path.kind != "" -> { toggleSound(); return true }
         targetAt(placed: viewport.shown, point: at, kind: "RunInTerminal").path.kind != "" -> { runInTerminal(); return true }
         commandAt(point: at) = .present(command) -> return copyText(value: command + "\n")
-        let target: targetAt(placed: viewport.shown, point: at, positiveOnly: true)
+        let target: targetAt(placed: viewport.shown, point: at)
         target.linkURL = "" -> return false
         openWebLink(navigation: target.linkURL)
         return true

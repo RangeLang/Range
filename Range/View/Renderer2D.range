@@ -288,10 +288,9 @@ function quads {
 }
 
 // Look up the highest target under a point. Later siblings win ties.
-// Reject by id, depth and bounds before evaluating a curved edge. No
+// Reject by what it takes, depth and bounds before evaluating a curved edge. No
 // temporary array or depth sort is needed.
 construct HitTarget {
-    let id: 0
     let takes: false
     let linkURL: ""
     let path: ViewPath()
@@ -300,31 +299,23 @@ construct HitTarget {
 function targetAt {
     let placed: Array<Placed>
     let point: Position
-    let positiveOnly: false
-    // A component can be picked by its structural path even without an
-    // action number. Ordinary clicks still ignore decoration.
+    // A component can be picked by its structural path even when it takes no
+    // clicks. Ordinary clicks still ignore decoration.
     let kind: ""
     state winner: HitTarget()
     state depth: Length(0.0)
     state found: false
     for each in placed {
         kind != "" & each.path.kind != kind -> continue
-        kind = "" & each.linkURL = "" & !each.takes & (each.id = 0 | (positiveOnly & each.id < 0)) -> continue
+        kind = "" & each.linkURL = "" & !each.takes -> continue
         found & each.z < depth -> continue
         each.admits(point: point) -> {
-            winner: HitTarget(id: each.id, takes: each.takes, linkURL: each.linkURL, path: each.path)
+            winner: HitTarget(takes: each.takes, linkURL: each.linkURL, path: each.path)
             depth: each.z
             found: true
         }
     }
     return winner
-}
-
-function hit {
-    let placed: Array<Placed>
-    let point: Position
-    let positiveOnly: false
-    return targetAt(placed: placed, point: point, positiveOnly: positiveOnly).id
 }
 
 // The innermost lens under `point` in the window, as it looked, which a

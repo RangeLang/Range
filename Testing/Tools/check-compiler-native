@@ -4996,7 +4996,7 @@ reject gpu-only "'pixelChange' has a value only in GPU code" \
 # deepest view first; a badge moved by its position and lifted in z, drawn
 # last and hit first; a stack grown by its scale about its center, its child
 # with it; a camera at zoom 2 that doubles what is drawn and takes clicks
-# back through its inverse; a view answering clicks through respond; a
+# back through its inverse; a view counting clicks; a
 # lens that looks at magnification 2 and one that scrolls down only: a
 # sideways scroll leaves its focus, its children move by it, are cut to its
 # frame and are hit inside it; and two nested lenses scrolling apart.
@@ -5007,7 +5007,7 @@ printf '%s\n' "0 0.0 0.0 200.0 100.0" "1 10.0 10.0 180.0 20.0" "0 10.0 40.0 180.
     "0 18.0 86.0 6.0 4.0" "0 26.0 82.0 20.0 8.0" "0 26.0 82.0 20.0 8.0" "5 31.0 84.0 10.0 4.0" \
     "8" "3 0 1 0 5" "0 0.0 0.0 40.0 40.0 z 0.0" "7 4.0 -2.0 10.0 10.0 z 1.0" \
     "8 0.0 0.0 40.0 40.0 z 0.0" "10.0 7 8" "0 0.0 0.0 40.0 40.0 r 0.0" "0 0.0 0.0 40.0 40.0 r 0.0" \
-    "6 10.0 10.0 20.0 20.0 r 4.0" "10.0 40.0 6 20 1.5" "2" "lens 10 false true" \
+    "6 10.0 10.0 20.0 20.0 r 4.0" "10.0 40.0 6 0 1.5" "2" "lens 10 false true" \
     "0.0 20.0" "0 0.0 0.0 40.0 100.0 clip -1000000.0 2000000.0" "10 0.0 0.0 40.0 50.0 clip -1000000.0 2000000.0" "0 0.0 -20.0 40.0 60.0 clip 0.0 50.0" \
     "11 0.0 -20.0 40.0 30.0 clip 0.0 50.0" "12 0.0 10.0 40.0 30.0 clip 0.0 50.0" "11 12 10 0" "2 0.0 50.0" \
     "30 0.0 0.0 40.0 60.0 clip -1000000.0 2000000.0" "31 0.0 10.0 40.0 30.0 clip 0.0 60.0" "41 0.0 5.0 40.0 30.0 clip 10.0 30.0" \

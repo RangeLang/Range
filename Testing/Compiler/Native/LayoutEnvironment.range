@@ -46,7 +46,7 @@ construct Depth {
 @view
 construct Board {
     state width: Measure(points: 5.0)
-    function click { let id: Int;  width: Measure(points: 7.0) }
+    function click { width: Measure(points: 7.0) }
     derived body: Stack(parts())
 
     function parts {
@@ -106,7 +106,6 @@ function localColors {
         item.id = 0 -> continue
         seen: seen + 1
         item.id = 1 & item.color.red != 0.0 -> return 1
-        item.id = 2 & item.backdrop.red != 0.5 -> return 2
         item.id = 3 & item.color.red != 0.5 -> return 3
         item.id = 4 & item.color.red != 1.0 -> return 4
     }
@@ -140,7 +139,7 @@ function localColors {
     print(widths(placed: first))
     // The stack in the outer Within fits its widest probe, the 9.
     for each in first { each.id = 0 -> print("\(each.frame.position.y) \(each.frame.size.width) \(each.frame.size.height)") }
-    board.respond(id: 1)
+    board.click()
     print(widths(placed: shown(view: board, looks: none)))
 
     // A lens's own look, and then the one kept for it.

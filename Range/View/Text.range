@@ -18,7 +18,7 @@ construct Text {
     let color: Colors.white()
     // Optional alternate ink when a dark surface crosses this line.
     let onDark: Color?.absent
-    // What a click on it reports; 0 for text that takes no clicks.
+    // What it is found by among the placed ones.
     let id: 0
     derived body: Stack()
 

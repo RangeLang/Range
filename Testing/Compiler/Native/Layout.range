@@ -6,7 +6,7 @@
 // laid out as its body. Then a badge moved by its position and lifted in z;
 // a view grown by its magnification about its center, its child with it; a
 // lens at magnification 2, which doubles what it shows; a view, whose
-// click is answered through @view's respond; a lens that scrolls down
+// clicks are counted; a lens that scrolls down
 // only: a sideways scroll leaves its focus, kept by its id, its children
 // move by it, are cut to its frame, and are hit only inside it; and two
 // nested lenses, each with a focus of its own.
@@ -28,17 +28,25 @@ construct Card {
 @view
 construct Tally {
     state count: 0
-    function click { let id: Int;  id = 9 -> count: count + 1 }
-    derived body: Rectangle(id: 9, color: Colors.white())
+    function click { count: count + 1 }
+    derived body: Rectangle(color: Colors.white())
 }
 
-// Answers a click on any view: `respond` is what @view gives every one.
-function answer<S: @view> {
-    let view: S
-    let at: Position
-    state current: view
-    current.respond(id: hit(placed: layout(root: current, size: Size(width: 10.0, height: 10.0), looks: Array<Look>(), within: nothingProvided()), point: at))
-    return current
+// Takes a click on anything in it.
+@view
+construct Pressed {
+    let _ inside: @view
+    function click { }
+    derived body: inside
+}
+
+// The id of what a click at a point is on; 0 for one that has none.
+function hit {
+    let placed: Array<Placed>
+    let point: Position
+    let path: targetAt(placed: placed, point: point).path
+    for each in placed { each.takes & each.path.slots = path.slots -> return each.id }
+    return 0
 }
 
 @main {
@@ -60,7 +68,7 @@ function answer<S: @view> {
     parts.append(Stack<axis: Axis.x>(gap: 10.0, width: Sizing.fill(weight: 1.0), height: Sizing.fill(weight: 1.0), cards))
     parts.append(Stack(axis: Axis.x, gap: 2.0, alignment: Alignment.end, squares))
     let root: Stack<axis: Axis.y>(padding: 10.0, gap: 10.0, parts)
-    let placed: layout(root: root, size: Size(width: 200.0, height: 100.0), looks: none, within: nothingProvided())
+    let placed: layout(root: Pressed(root), size: Size(width: 200.0, height: 100.0), looks: none, within: nothingProvided())
     for each in placed { print(describe(each: each)) }
     print("\(quads(placed: placed).count)")
     print("\(hit(placed: placed, point: Position(x: 100.0, y: 60.0))) \(hit(placed: placed, point: Position(x: 61.0, y: 43.0))) \(hit(placed: placed, point: Position(x: 70.0, y: 15.0))) \(hit(placed: placed, point: Position(x: 5.0, y: 5.0))) \(hit(placed: placed, point: Position(x: 41.0, y: 86.0)))")
@@ -71,7 +79,7 @@ function answer<S: @view> {
     lifted.append(Rectangle(id: 7, width: Sizing.fixed(points: 10.0), height: Sizing.fixed(points: 10.0), color: Colors.red(),
         translation: Position<points: 3>(x: 4.0, y: -2.0, z: 1.0)))
     lifted.append(Card(id: 8, weight: 1.0))
-    let raised: layout(root: Stack(axis: Axis.z, lifted), size: Size(width: 40.0, height: 40.0), looks: none, within: nothingProvided())
+    let raised: layout(root: Pressed(Stack(axis: Axis.z, lifted)), size: Size(width: 40.0, height: 40.0), looks: none, within: nothingProvided())
     for each in raised { print("\(describe(each: each)) z \(each.z)") }
     let drawn: quads(placed: raised)
     print("\(drawn[drawn.count - 1].size.width) \(hit(placed: raised, point: Position(x: 8.0, y: 2.0))) \(hit(placed: raised, point: Position(x: 20.0, y: 20.0)))")
@@ -88,17 +96,18 @@ function answer<S: @view> {
     // A lens looking from 5, 5 at magnification 2 onto that stack: the
     // grown child, 20 by 20 at 10, 10 in the lens's space, is drawn 40 by
     // 40 at 10, 10, cut to the lens; a click at 21, 21 lands on it, one at
-    // 2, 2 on the lens itself.
+    // 2, 2 on the stack around it.
     state zoomedIn: Array<@view>()
     zoomedIn.append(Stack(axis: Axis.z, alignment: Alignment.center, width: Sizing.fixed(points: 40.0), height: Sizing.fixed(points: 40.0), framed))
-    let zoomed: layout(root: Lens(id: 20, focus: Position(x: 5.0, y: 5.0), zoomedIn, magnification: uniform(by: 2.0)), size: Size(width: 40.0, height: 40.0), looks: none, within: nothingProvided())
+    let zoomed: layout(root: Pressed(Lens(id: 20, focus: Position(x: 5.0, y: 5.0), zoomedIn, magnification: uniform(by: 2.0))), size: Size(width: 40.0, height: 40.0), looks: none, within: nothingProvided())
     let big: quads(placed: zoomed)
     let shownChild: big[big.count - 1]
     print("\(shownChild.position.x) \(shownChild.size.width) \(hit(placed: zoomed, point: Position(x: 21.0, y: 21.0))) \(hit(placed: zoomed, point: Position(x: 2.0, y: 2.0))) \(Size(width: 30.0, height: 20.0).aspect)")
 
-    // A view answers a click through respond.
-    let tally: answer(view: answer(view: Tally(), at: Position(x: 5.0, y: 5.0)), at: Position(x: 5.0, y: 5.0))
-    print("\(tally.count)")
+    // Each click on a view runs its `click`.
+    state tally: Stage<Tally>(view: Tally(), size: Size(width: 10.0, height: 10.0))
+    for _ in 0..<2 { tally.answer(input: .click(at: Position(x: 5.0, y: 5.0))) }
+    print("\(tally.view.count)")
 
     // A lens 40 by 50 that scrolls down only, over a column of two 30 point
     // notes. A scroll of 30 across and -20 down moves its focus 20 down and
@@ -118,7 +127,7 @@ function answer<S: @view> {
         looks: keeping(look: lens.scrolled(by: Position(x: 30.0, y: -20.0)), looks: looks)
     }
     print("\(looks[0].focus.x) \(looks[0].focus.y)")
-    let throughLens: layout(root: Stack(lensed), size: Size(width: 40.0, height: 100.0), looks: looks, within: nothingProvided())
+    let throughLens: layout(root: Pressed(Stack(lensed)), size: Size(width: 40.0, height: 100.0), looks: looks, within: nothingProvided())
     for each in throughLens { print("\(describe(each: each)) clip \(each.clip.position.y) \(each.clip.size.height)") }
     print("\(hit(placed: throughLens, point: Position(x: 5.0, y: 5.0))) \(hit(placed: throughLens, point: Position(x: 5.0, y: 20.0))) \(hit(placed: throughLens, point: Position(x: 5.0, y: 45.0))) \(hit(placed: throughLens, point: Position(x: 5.0, y: -5.0)))")
     let shownNotes: quads(placed: throughLens)

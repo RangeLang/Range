@@ -25,8 +25,7 @@ construct Rectangle {
         let above: Above
         let at: Place
         let own: viewWears(above: above)
-        $into.placed.append(own.quad(at: at, edge: own.edge(at: at, inset: inset, corners: corners, eased: eased), id: id, color: color,
-            backdrop: { id != 0 -> nearest(within: own.within, like: LocalLight()).background; Colors.clear() }))
+        $into.placed.append(own.quad(at: at, edge: own.edge(at: at, inset: inset, corners: corners, eased: eased), id: id, color: color))
     }
 
     function ownTaps { let target: Array<Int>;  let above: Above;  let laid: Placing;  binding states: Array<Kept>;  return false }
