@@ -189,6 +189,18 @@ macro collection: Construct {
                 return result
             }
 
+            // The same with the place of each: `fruits.map { fruit, at in at > 0 }`.
+            function map<Result> {
+                let _ transform: (Element, Int) -> Result
+                state result: Array<Result>()
+                state index: 0
+                index < count {
+                    result.append(transform(read(at: index), index))
+                    index: index + 1
+                }
+                return result
+            }
+
             // `initial` combined with each element in order, as in
             // combine(combine(initial, first), second).
             function reduce<Result> {

@@ -58,6 +58,8 @@ function places {
     [[1, 2], [3]].each { row, down in row.each { n, across in print("\(down),\(across) \(n)") } }
     state marks: Marks();  print("\(marks.upTo(most: 1)) \(marks.upTo(most: 9)) \(marks.upTo(most: 2)) \(marks.xs.count)")
     givesOne { n in print("one \(n)") };  givesTwo { n, at in print("two \(n) \(at)") }
+    let long: ["fig", "pear"].map { fruit, at in at > 0 };  print("\(long[0]) \(long[1])")
+    for one in ["a", "b"].map { a, at in at = 0 -> "first";  "\(a)\(at)" } { print(one) }
 }
 // A macro's closures follow the same rules.
 macro told: Construct {

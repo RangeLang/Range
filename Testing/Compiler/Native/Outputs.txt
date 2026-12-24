@@ -87,6 +87,9 @@ blocks|one 7
 blocks|one 8
 blocks|two 7 0
 blocks|two 8 1
+blocks|false true
+blocks|first
+blocks|b1
 blocks|m1
 bitwise-negative=134
 bitwise-negative!bitwise-negative.range:1:72: 'shiftedLeft' by a negative count
