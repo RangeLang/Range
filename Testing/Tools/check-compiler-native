@@ -422,6 +422,11 @@ run friends-further 42 "" Testing/Compiler/Native/FriendsFurther.range
 run bindings-turned 42 "" Testing/Compiler/Native/BindingsTurned.range
 # A `$` before what a line or a call changes through a binding.
 run dollar 42 "" Testing/Compiler/Native/Dollar.range
+# A `$` before what a test found: it is changed where it stands, as long as that is there.
+run found 42 "" Testing/Compiler/Native/Found.range
+run found-further 42 "" Testing/Compiler/Native/FoundFurther.range
+run found-lost 134 ".range:1:142: 'size' is not there any more: what held it is not '.circle' now" \
+    "$(case_file found-lost 'enum Shape { case circle: Int, none };  @main { state shape: Shape.circle(3);  shape = .circle(size) -> { shape: .none;  print("\(size)");  $size: 4 } }')"
 # A function's binding parameter is the state passed with $, read and written in place.
 run binding-parameters 42 "" Testing/Compiler/Native/BindingParameters.range
 printf '%s\n' "amount 4" "amount 6 read 12 scaled 18" "count 1 names 2" "count 0 names 0 kept 2" "point 11 0" "tiny -30" \

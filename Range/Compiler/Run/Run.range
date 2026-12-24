@@ -1079,12 +1079,22 @@ construct Runner {
         let held: Held
         held = .at(let place, let path) -> {
             state found: now.read(at: place)
-            for field in path {
-                let inner: found
-                found: { inner = .made(_, let fields) -> fields.read(at: field);  Held.nothing }
-            }
+            for field in path { found: heldAt(held: found, field: field) }
             found = .nothing -> return targetOut(place: place, path: path)
             return found
+        }
+        return Held.nothing
+    }
+
+    // What a value holds as `field`: one of its fields, or of what its case
+    // holds, counted among all that those of its enum do.
+    function heldAt {
+        let held: Held
+        let field: Int
+        held = .made(_, let fields) -> return fields.read(at: field)
+        held = .choice(let case_, let payload) -> {
+            let at: field - plan.firstHeld(case_: case_)
+            at >= 0 & at < payload.count -> return payload.read(at: at)
         }
         return Held.nothing
     }
@@ -1109,8 +1119,7 @@ construct Runner {
         now.read(at: place) = .nothing -> return true
         state found: now.read(at: place)
         for field in path {
-            let inner: found
-            found: { inner = .made(_, let fields) -> fields.read(at: field);  Held.nothing }
+            found: heldAt(held: found, field: field)
             found = .nothing -> return true
         }
         return false
@@ -1204,6 +1213,15 @@ construct Runner {
             fields.write(at: which, value: within(held: inner, path: path, from: from + 1, value: value))
             return Held.made(of: of, fields: fields)
         }
+        held = .choice(let case_, let payload) -> {
+            state all: payload
+            let which: path.read(at: from) - plan.firstHeld(case_: case_)
+            which < 0 | which >= all.count -> return held
+            let inner: all.read(at: which)
+            all.write(at: which, value: Held.nothing)
+            all.write(at: which, value: within(held: inner, path: path, from: from + 1, value: value))
+            return Held.choice(case_: case_, payload: all)
+        }
         return Held.nothing
     }
 
@@ -1213,8 +1231,8 @@ construct Runner {
         let step: Step
         let from: read(place: step.a)
         let there: target(held: from)
-        there = .made(_, let fields) -> {
-            let inner: fields.read(at: step.to)
+        there != .nothing -> {
+            let inner: heldAt(held: there, field: step.to)
             inner = .at -> return inner
             from = .at(let place, let path) -> {
                 state longer: path
@@ -1601,6 +1619,7 @@ construct Runner {
             puts(held: inner, value: value)
             return
         }
+        now.read(at: on) = .choice(_, _) -> { inCase(on: on, step: step);  return }
         inner = .nothing & step.does != .puts -> { refuse(at: step.thing, what: "a state that a call is changing");  return }
         step.does = .lifts -> {
             now.write(at: at(of: step.makes), value: fieldAt(place: on, which: which))
@@ -1617,8 +1636,23 @@ construct Runner {
     function fieldAt {
         let place: Int
         let which: Int
-        now.read(at: place) = .made(_, let fields) -> return fields.read(at: which)
-        return Held.nothing
+        return heldAt(held: now.read(at: place), field: which)
+    }
+
+    // The same for what the case at `on` holds.
+    function inCase {
+        let on: Int
+        let step: Step
+        let takes: step.does = .lifts
+        let value: { takes -> Held.nothing;  read(place: step.b) }
+        takes -> {
+            now.write(at: at(of: step.makes), value: fieldAt(place: on, which: step.to))
+            takesOut(from: on, path: [step.to], into: at(of: step.makes))
+        }
+        step.does = .puts -> { putsIn(into: at(of: step.b));  now.write(at: at(of: step.b), value: Held.nothing) }
+        let whole: now.read(at: on)
+        now.write(at: on, value: Held.nothing)
+        now.write(at: on, value: within(held: whole, path: [step.to], from: 0, value: value))
     }
 
     // ---- the record

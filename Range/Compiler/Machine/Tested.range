@@ -279,7 +279,7 @@ extension Maker {
             face -> return field(number, of: whole, first: first, at: at, room: $room)
             state case_: settler.plan.graph.things.read(at: whole.of).first
             case_ >= 0 & { settler.plan.graph.ledBy(thing: case_, word: .case) -> settler.number(case_: case_) != number;  true } { case_: settler.plan.next(of: case_) }
-            for place in 0..<settler.heldBy(case_: case_) { all.append(field(settler.firstHeld(case_: case_) + place, of: whole, first: first, at: at, room: $room)) }
+            for place in 0..<settler.plan.heldBy(case_: case_) { all.append(field(settler.plan.firstHeld(case_: case_) + place, of: whole, first: first, at: at, room: $room)) }
             return Held.choice(case_: case_, payload: all)
         }
         for place in 0..<whole.fields.count { all.append(field(place, of: whole, first: first, at: at, room: $room)) }

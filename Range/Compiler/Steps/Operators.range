@@ -60,7 +60,10 @@ extension Plan {
         let turned: { graph.isNumber(value: left) -> graph.asks(at: left) = -1;  false }
         let after: { turned -> value(of: right);  -1 }
         turned -> beside: { holdsWritten(place: after) -> kindOf(place: after);  -1 }
+        let before: catching
+        word = .equal & graph.isDollared(form: right) -> catches(test: of)
         let a: likened(from: leftOf(left: left, right: right), like: after, at: left)
+        catching: before
         beside: -1
         unfound: -1
         word = .equal | word = .unequal -> {

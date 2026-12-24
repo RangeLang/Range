@@ -136,6 +136,70 @@ float-tree-root=134
 float-tree-root!float-tree-root.range:3:41: result of '-' is not a number in Float
 float-zero-zero=134
 float-zero-zero!float-zero-zero.range:1:58: division by zero in '/'
+found=42
+found|Benny
+found|Benny
+found|6 Benny! Benny!
+found|4
+found|105
+found|105
+found|3 9
+found|9 2 4
+found|8
+found|16
+found|1
+found|16
+found|10 20
+found|202
+found|0 5
+found|0 5
+found|6
+found|6
+found|Cleo Max
+found|6
+found|6
+found|Benny Benny!
+found|Zoe
+found|Zoe?
+found|Zoe?!
+found|false false true
+found|0
+found|n3
+found|7
+found|deep
+found|deep
+found|20
+found|wx?
+found|6
+found|3
+found|5
+found|4 changed 16 3
+found|5
+found|20 10
+found|20 10 50 9 1
+found|1
+found|77 78
+found|3
+found|4
+found|255
+found-further=42
+found-further|15 10
+found-further|15 30
+found-further|true
+found-further|8
+found-further|true
+found-further|long text that is not short
+found-further|1 2
+found-further|4 3
+found-further|6
+found-further|2 3
+found-further|3.0
+found-further|9
+found-further|100
+found-further|6
+found-lost=134
+found-lost|3
+found-lost!found-lost.range:1:142: 'size' is not there any more: what held it is not '.circle' now
 friends=42
 friends|Ben
 friends|Benjamin

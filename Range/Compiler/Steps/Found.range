@@ -1,0 +1,151 @@
+// The steps to what a test found, where it stands (Meaning/Found.range):
+//
+//     ada.friend = .present(friend) -> $friend.name: "Benny"
+//
+// What a case holds is one more field on the way: it is taken out and put
+// back as one of a construct is (Bindings.range), after the question whether
+// it is still that case. The name's own value follows what is written there.
+
+extension Plan {
+    // A step on `part` of the case that is in `from`, as on a field. Stops
+    // where what is in `asks` is not that case any more.
+    function inCase {
+        let does: Does
+        let part: Int
+        let from: Int
+        let asks: -1
+        let b: 0
+        let makes: -1
+        let case_: graph.caseOf(part: part)
+        !graph.ledBy(thing: case_, word: .case) -> { refuse(at: part, what: "writing what this test found");  return }
+        asks >= 0 -> {
+            let same: take(count: 1)
+            step(does: Does.isThat, a: asks, b: case_, makes: same, thing: part)
+            let past: step(does: Does.whenever, a: same, thing: part)
+            gone(part: part)
+            land(from: past)
+        }
+        let place: graph.placeIn(part: part)
+        let is_: kindOfPart(of: kindOf(place: from), step: Step(does: Does.part, a: from, b: place, makes: -1, thing: part, to: case_))
+        step(does: does, a: from, b: b, makes: makes, thing: part, kind: is_, to: firstHeld(case_: case_) + place)
+    }
+
+    function gone {
+        let part: Int
+        let name: held(holder: part, fact: .name)
+        step(does: Does.stops, a: constant(held: Held.text("\({ name >= 0 -> "'\(text(of: name))'";  "what was found" }) is not there any more: what held it is not '.\(nameOf(declaration: graph.caseOf(part: part)))' now")), thing: writes)
+    }
+
+    // How many values a case holds; one with a value of its own, `heavy: 10`,
+    // holds none.
+    function heldBy {
+        let case_: Int
+        !graph.ledBy(thing: case_, word: .case) -> return 0
+        let held: held(holder: case_, fact: .value)
+        held < 0 -> return 0
+        word(of: held) != .openBrace -> { graph.isType(value: held) -> return 1;  return 0 }
+        state count: 0
+        state line: graph.firsts.read(at: held)
+        line >= 0 {
+            isField(line: line) -> count: count + 1
+            line: next(of: line)
+        }
+        return count
+    }
+
+    // Among all that the cases of an enum hold, the first that `case_` does.
+    function firstHeld {
+        let case_: Int
+        state count: 0
+        state at: graph.firsts.read(at: graph.holders.read(at: case_))
+        at != case_ {
+            count: count + heldBy(case_: at)
+            at: next(of: at)
+        }
+        return count
+    }
+
+    // ---- through what may be bound to nothing
+
+    // Whether `part` is what a binding was found to be bound to.
+    function isOfLoose { let part: Int;  let line: looseLine(place: graph.holding(part: part));  return line >= 0 & graph.saysOptional(line: line) }
+
+    // Puts at `into` where the Person is that `ada.friend` was found bound to:
+    // a Person, or what a Person? holds.
+    function leadsTo {
+        let part: Int
+        let into: Int
+        let from: binder(place: graph.holding(part: part))
+        let is_: kindOf(place: from)
+        let within_: kindWithin(place: from)
+        let to: take(count: 1)
+        let there: take(count: 1)
+        let first: boundAs(case_: boundValue, from: from, there: there, thing: part)
+        step(does: Does.builds, a: there, b: 1, makes: to, thing: boundValue, kind: is_)
+        let end: step(does: Does.goes, thing: part)
+        land(from: first)
+        let maybe: take(count: 1)
+        let second: boundAs(case_: boundOptional, from: from, there: maybe, thing: part)
+        let what: take(count: 1)
+        step(does: Does.follows, a: maybe, makes: what, thing: part, kind: kindOptional(kind: within_))
+        let inner: take(count: 1)
+        inCase(does: Does.narrows, part: part, from: maybe, asks: what, makes: inner)
+        step(does: Does.builds, a: inner, b: 1, makes: to, thing: boundValue, kind: is_)
+        let other: step(does: Does.goes, thing: part)
+        land(from: second)
+        gone(part: part)
+        land(from: end)
+        land(from: other)
+        step(does: Does.part, a: to, b: 0, makes: into, thing: part, to: boundValue)
+    }
+
+    // ---- the name's own value
+
+    // `$size: 4`
+    function assigns {
+        let part: Int
+        let from: Int
+        let place: Int
+        writes: place
+        isOfLoose(part: part) -> {
+            let there: take(count: 1)
+            leadsTo(part: part, into: there)
+            step(does: Does.stores, a: there, b: from, thing: place)
+        }
+        !isOfLoose(part: part) -> {
+            let outer: graph.holding(part: part)
+            let owner: lifted(place: outer, into: lifts(place: outer))
+            inCase(does: Does.changes, part: part, from: owner, asks: owner, b: from)
+            putBack(place: outer, from: owner)
+        }
+        renews(part: part, from: from)
+        tell(place: from, thing: place)
+    }
+
+    // The name is what is at `from` from here on, where anything reads it.
+    function renews { let part: Int;  let from: Int;  isRead(part: part) -> bring(from: from, into: placed.read(at: part), thing: part) }
+    function isRead { let part: Int;  return word(of: part) = .let & graph.reads(let_: part, in_: graph.holders.read(at: graph.condition(of: part))) }
+
+    // ---- which place it was
+
+    // `rows[at] = .present(row)`: another `at` later is another place. So what
+    // stood between the [ ] when it was tested is kept beside what was found,
+    // and so is what `ada.friend` was bound to.
+    function catches {
+        let test: Int
+        catching: true
+        state at: held(holder: test, fact: .left)
+        at >= 0 & graph.found(place: at) < 0 {
+            let element: graph.isElement(call: at)
+            let loose_: !element & looseLine(place: at) >= 0
+            element | loose_ -> put(thing: at, place: take(count: { element -> givenCount(call: at);  1 }))
+            loose_ -> return
+            at: { element -> graph.indexed(element: at);  held(holder: at, fact: .of) }
+        }
+    }
+
+    // What `thing`, on the way to what is tested, is given or bound to stands
+    // from `from` on.
+    function caught { let thing: Int;  let from: Int;  let count: Int;  catching & isPlaced(thing: thing) -> copies(from: from, makes: placed.read(at: thing), count: count) }
+    function copies { let from: Int;  let makes: Int;  let count: Int;  for at in 0..<count { step(does: Does.copies, a: from + at, makes: makes + at) } }
+}

@@ -172,6 +172,8 @@ extension Plan {
     // itself for a name, and a copy of it for a field.
     function binder {
         let place: Int
+        // What it was bound to when a test found something there.
+        !catching & isPlaced(thing: place) -> return placed.read(at: place)
         word(of: place) != .dot -> {
             !isPlaced(name: place) -> return refuse(at: place, what: "'\(text(of: place))', which is not in this function")
             return placed.read(at: meaning(of: place))
@@ -205,6 +207,7 @@ extension Plan {
         let line: Int
         let into: Int
         let thing: Int
+        caught(thing: thing, from: from, count: 1)
         let makes: space(into: into)
         let within_: kindWithin(place: from)
         let mark: top

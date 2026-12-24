@@ -475,6 +475,12 @@ extension Plan {
     // A call was given `$place` and may have written it.
     function clearsLent {
         let place: Int
+        let part: graph.found(place: place)
+        part >= 0 -> {
+            isRead(part: part) -> putBack(place: place, from: lifted(place: place, into: lifts(place: place)), clears: false)
+            clearsLent(place: graph.holding(part: part))
+            return
+        }
         word(of: place) != .dot -> { !isBound(name: place) -> clearsName(line: meaning(of: place));  return }
         clearsAlong(place: place) -> {
             let left: held(holder: place, fact: .of)
@@ -528,7 +534,7 @@ extension Plan {
     // back: a name, or a field of one, that no test found to be another kind.
     function isStored {
         let thing: Int
-        thing < 0 | graph.isThere(path: thing) -> return false
+        thing < 0 | graph.found(place: thing) >= 0 | graph.isThere(path: thing) -> return false
         word(of: thing) = .dot -> {
             let left: held(holder: thing, fact: .of)
             left < 0 | !isStored(thing: left) -> return false

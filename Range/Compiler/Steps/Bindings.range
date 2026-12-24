@@ -7,6 +7,7 @@ extension Plan {
     function isPlace {
         let thing: Int
         thing < 0 -> return false
+        graph.around(found: thing) >= 0 -> return isPlace(thing: graph.around(found: thing))
         graph.isElement(call: thing) -> return isPlace(thing: graph.indexed(element: thing))
         word(of: thing) = .dot -> {
             let left: held(holder: thing, fact: .of)
@@ -29,6 +30,17 @@ extension Plan {
         looseLine(place: place) >= 0 -> {
             // Only one that is always bound is given on as a plain one.
             step(does: Does.part, a: binder(place: place), b: 0, makes: into, thing: place, to: boundValue)
+            return
+        }
+        let part: graph.found(place: place)
+        part >= 0 -> {
+            word(of: part) = .let -> writes: place
+            isOfLoose(part: part) -> { leadsTo(part: part, into: into);  return }
+            let whole: take(count: 1)
+            refers(place: graph.holding(part: part), into: whole)
+            let now: take(count: 1)
+            step(does: Does.follows, a: whole, makes: now, thing: part)
+            inCase(does: Does.narrows, part: part, from: whole, asks: now, makes: into)
             return
         }
         word(of: place) = .dot -> {
@@ -66,7 +78,7 @@ extension Plan {
             at: of
         }
         // `rows[0]` is back in rows when the call has ended (lifted).
-        graph.isElement(call: at) | !isRooted(place: at) -> return
+        graph.isWithinElement(place: at) | !isRooted(place: at) -> return
         state down: Array<Int>()
         for place in 0..<path.count { down.append(path.read(at: path.count - 1 - place)) }
         roots.append(Root(first: from, past: steps.count, place: placed.read(at: meaning(of: at)), bound: isBound(name: at), path: down))
@@ -89,6 +101,8 @@ extension Plan {
     // Whether the name a place begins with has a place here.
     function isRooted {
         let place: Int
+        let part: graph.found(place: place)
+        part >= 0 -> return (word(of: part) != .let | isPlaced(thing: part)) & isRooted(place: graph.holding(part: part))
         word(of: place) = .dot -> return isRooted(place: held(holder: place, fact: .of))
         graph.isElement(call: place) -> return isRooted(place: graph.indexed(element: place))
         return isPlaced(name: place)
@@ -99,6 +113,8 @@ extension Plan {
         let place: Int
         // Where its state is, and that state.
         looseLine(place: place) >= 0 -> return 2
+        let part: graph.found(place: place)
+        part >= 0 -> { isOfLoose(part: part) -> return 2;  return dots(place: graph.holding(part: part)) + 1 }
         word(of: place) = .dot -> return dots(place: held(holder: place, fact: .of)) + 1
         // What stands between its [ ], and the element.
         graph.isElement(call: place) -> return dots(place: graph.indexed(element: place)) + givenCount(call: place) + 1
@@ -119,16 +135,21 @@ extension Plan {
     function indexes {
         let place: Int
         let into: Int
+        let part: graph.found(place: place)
+        part >= 0 -> { !isOfLoose(part: part) -> indexes(place: graph.holding(part: part), into: into);  return }
         word(of: place) = .dot -> indexes(place: held(holder: place, fact: .of), into: into)
         !graph.isElement(call: place) -> return
         indexes(place: graph.indexed(element: place), into: into)
         state at: into + dots(place: graph.indexed(element: place))
+        // Where a test found something in it, that is said already.
+        !catching & isPlaced(thing: place) -> { copies(from: placed.read(at: place), makes: at, count: givenCount(call: place));  return }
         state with: held(holder: place, fact: .with)
         with >= 0 {
             value(of: written(with: with), into: at)
             at: at + 1
             with: next(of: with)
         }
+        caught(thing: place, from: at - givenCount(call: place), count: givenCount(call: place))
     }
 
     // Reads the element `place` of what is in `of`, or puts back the one that
@@ -145,7 +166,7 @@ extension Plan {
         let count: givenCount(call: place)
         state lines_: linesFor(function_: reader, call: place)
         !back & graph.isBuiltinLine(line: reader) & graph.isBuiltinLine(line: writer) -> {
-            runs(function_: reader, does: Does.slotLifts, owner: of, given: lines_, first: first, makes: first + count, thing: place)
+            runs(function_: reader, does: Does.slotLifts, owner: of, given: lines_, first: first, makes: first + count, thing: { !catching & isPlaced(thing: place) -> writes;  place })
             return
         }
         // A run begins at what it is given, so that stands last.
@@ -169,6 +190,20 @@ extension Plan {
             step(does: Does.part, a: binder(place: place), b: 0, makes: into, thing: place, to: boundValue)
             step(does: Does.borrows, a: into, makes: into + 1, thing: place)
             return into + 1
+        }
+        let part: graph.found(place: place)
+        part >= 0 -> {
+            word(of: part) = .let -> writes: place
+            isOfLoose(part: part) -> {
+                leadsTo(part: part, into: into)
+                step(does: Does.borrows, a: into, makes: into + 1, thing: place)
+                return into + 1
+            }
+            let outer: graph.holding(part: part)
+            let from: lifted(place: outer, into: into)
+            let makes: into + dots(place: outer)
+            inCase(does: Does.lifts, part: part, from: from, asks: from, makes: makes)
+            return makes
         }
         isBound(name: place) -> {
             step(does: Does.borrows, a: placed.read(at: meaning(of: place)), makes: into, thing: place)
@@ -197,6 +232,16 @@ extension Plan {
         looseLine(place: place) >= 0 -> {
             clears -> tell(place: from, thing: place)
             step(does: Does.restores, a: from - 1, b: from, thing: place)
+            return
+        }
+        let part: graph.found(place: place)
+        part >= 0 -> {
+            renews(part: part, from: from)
+            isOfLoose(part: part) -> { step(does: Does.restores, a: from - 1, b: from, thing: place);  return }
+            let outer: graph.holding(part: part)
+            let within: { dots(place: outer) > 0 -> from - 1;  placed.read(at: meaning(of: outer)) }
+            inCase(does: Does.puts, part: part, from: within, b: from)
+            putBack(place: outer, from: within, clears: clears)
             return
         }
         graph.isElement(call: place) -> {

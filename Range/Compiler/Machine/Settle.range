@@ -315,7 +315,7 @@ construct Settler {
         !plan.graph.ledBy(thing: of, word: .enum) -> return plan.kindsOfFields(kind: by)
         state case_: plan.graph.things.read(at: of).first
         case_ >= 0 {
-            for place in 0..<heldBy(case_: case_) { all.append(plan.kindInCase(case_: case_, place: place, of: by)) }
+            for place in 0..<plan.heldBy(case_: case_) { all.append(plan.kindInCase(case_: case_, place: place, of: by)) }
             case_: plan.next(of: case_)
         }
         return all
@@ -354,7 +354,7 @@ construct Settler {
     // The number that says `of` of a value of `kind`, a case or which type;
     // and the first of the fields it holds.
     function number { let of: Int;  let kind: Int;  isFace(of: kinds.read(at: kind).of) -> return of;  return number(case_: of) }
-    function firstHeld { let of: Int;  let kind: Int;  isFace(of: kinds.read(at: kind).of) -> return of;  return firstHeld(case_: of) }
+    function firstHeld { let of: Int;  let kind: Int;  isFace(of: kinds.read(at: kind).of) -> return of;  return plan.firstHeld(case_: of) }
 
     // Where what stands side by side from `from` on is as `kinds` ask for it:
     // there, or in places of its own, where an Apple given as a @fruit is
@@ -445,42 +445,13 @@ construct Settler {
         return isFace(of: kinds.read(at: places.read(at: one.lines)).of)
     }
 
-    // How many values the case holds; one with a value of its own, `heavy:
-    // 10`, holds none.
-    function heldBy {
-        let case_: Int
-        !plan.graph.ledBy(thing: case_, word: .case) -> return 0
-        let held: plan.held(holder: case_, fact: .value)
-        held < 0 -> return 0
-        plan.word(of: held) != .openBrace -> { plan.graph.isType(value: held) -> return 1;  return 0 }
-        state count: 0
-        state line: plan.graph.things.read(at: held).first
-        line >= 0 {
-            plan.isField(line: line) -> count: count + 1
-            line: plan.next(of: line)
-        }
-        return count
-    }
-
-    // Where a case is among those of its enum, and in `fields` the first of
-    // what it holds.
+    // Where a case is among those of its enum.
     function number {
         let case_: Int
         state count: 0
         state at: plan.graph.things.read(at: plan.graph.things.read(at: case_).holder).first
         at != case_ {
             plan.graph.ledBy(thing: at, word: .case) -> count: count + 1
-            at: plan.next(of: at)
-        }
-        return count
-    }
-
-    function firstHeld {
-        let case_: Int
-        state count: 0
-        state at: plan.graph.things.read(at: plan.graph.things.read(at: case_).holder).first
-        at != case_ {
-            count: count + heldBy(case_: at)
             at: plan.next(of: at)
         }
         return count
@@ -919,7 +890,7 @@ construct Settler {
         does = .likes -> { add(does: Does.fits, a: a, b: kinds.read(at: of(place: b)).size, makes: makes, thing: thing);  return }
         does = .part -> {
             step.to < 0 -> { refuse(at: thing, what: "a part of a value whose type is not found");  return }
-            let field: firstHeld(case_: step.to) + step.b
+            let field: plan.firstHeld(case_: step.to) + step.b
             let kind_: fieldOf(kind: of(place: a), field: field)
             isAddress(kind: kind_) -> {
                 let word: new(kind: kind_)
@@ -958,7 +929,7 @@ construct Settler {
         }
         does = .builds -> {
             let is_: { of(place: makes) >= 0 -> kinds.read(at: of(place: makes)).fields;  Array<Int>() }
-            let first: firstHeld(case_: thing)
+            let first: plan.firstHeld(case_: thing)
             is_.count >= first + step.b -> { for at in 0..<step.b {
                 isAddress(kind: is_.read(at: first + at)) & boundOf(place: a + at) >= 0 -> finds(bound: bounds.read(at: boundOf(place: a + at)), into: a + at, thing: thing)
             } }
@@ -1208,7 +1179,7 @@ construct Settler {
         state case_: plan.graph.things.read(at: whole.of).first
         state first: 0
         case_ >= 0 {
-            let count: heldBy(case_: case_)
+            let count: plan.heldBy(case_: case_)
             count > 0 -> {
                 let isIt: new(kind: truths())
                 add(does: Does.isThat, a: a, makes: isIt, thing: thing, to: case_)

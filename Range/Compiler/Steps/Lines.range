@@ -71,6 +71,12 @@ extension Plan {
         let lifted_: Int
         let line: looseLine(place: place)
         line >= 0 -> { writesBound(place: place, line: line, from: from);  tell(place: from, thing: place);  return }
+        let part: graph.found(place: place)
+        part >= 0 -> {
+            !isPlace(thing: place) | !isRooted(place: place) -> { refuse(at: place, what: "writing '\(text(of: place))'");  return }
+            assigns(part: part, from: from, place: place)
+            return
+        }
         word(of: place) = .dot -> {
             let left: held(holder: place, fact: .of)
             isWorkedOut(place: place) -> { field(does: Does.changes, of: value(of: left), b: from, makes: -1, name: held(holder: place, fact: .name));  return }
@@ -174,7 +180,7 @@ extension Plan {
             let place: held(holder: line, fact: .place)
             let written: held(holder: line, fact: .value)
             graph.isTurn(at: line) -> { turns(place: place, to: held(holder: written, fact: .of));  return }
-            word(of: place).isName() & isPlace(thing: place) -> {
+            word(of: place).isName() & graph.found(place: place) < 0 & isPlace(thing: place) -> {
                 isPlaced(name: place) & !isBound(name: place) -> {
                     let into: placed.read(at: meaning(of: place))
                     value(of: written, into: into)

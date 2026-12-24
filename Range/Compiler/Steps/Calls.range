@@ -37,6 +37,7 @@ extension Plan {
             place: place + 1
         }
         frees(from: place)
+        caught(thing: call, from: first, count: count)
         return first
     }
 

@@ -491,6 +491,7 @@ construct Outliner {
         state one: graph.things.read(at: changes)
         one.dollar: dollar
         graph.puts(at: changes, thing: one)
+        graph.dollars.append(changes)
     }
 
     // The token past the `#name` or `#member.name` at `at`, all of it the

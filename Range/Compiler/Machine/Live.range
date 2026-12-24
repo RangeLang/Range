@@ -65,7 +65,7 @@ extension Maker {
             let enum_: settler.plan.graph.ledBy(thing: whole.of, word: .enum)
             state case_: { enum_ -> settler.plan.graph.things.read(at: whole.of).first;  -1 }
             case_ >= 0 {
-                settler.plan.held(holder: case_, fact: .name) >= 0 -> so: so + "\(settler.plan.nameOf(declaration: case_)):\(settler.number(case_: case_)):\(settler.heldBy(case_: case_)),"
+                settler.plan.held(holder: case_, fact: .name) >= 0 -> so: so + "\(settler.plan.nameOf(declaration: case_)):\(settler.number(case_: case_)):\(settler.plan.heldBy(case_: case_)),"
                 case_: settler.plan.next(of: case_)
             }
             !face & !enum_ -> { for line in settler.plan.shape(of: whole.of).lines { so: so + settler.plan.nameOf(declaration: line) + "," } }

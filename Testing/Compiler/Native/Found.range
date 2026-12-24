@@ -1,0 +1,122 @@
+// `$friend` is the place where a test found friend: what is written there
+// changes Cleo herself, whom Ada's friend is bound to. friend alone is what
+// was found, and what is written through it from here on.
+construct Pet { state age: Int;  function birthday { age: age + 1 } }
+construct Person { state name: String;  binding friend: Person?;  state pet: Pet?;  function greet { name: name + "!";  return name.count } }
+enum Shape { case circle: Int, box: { let width: Int;  let height: Int }, items: Array<Int>, none }
+enum Answer { case failed: String, done: Shape? }
+construct Holder {
+    state shape: Shape
+    function grow { shape = .circle(size) -> { $size: size * 2;  return size };  return 0 }
+}
+function grow { binding n: Int;  n: n + 100 }
+function through { binding shape: Shape;  shape = .box(width, height: high) -> { $high: width + high;  $width: 0;  print("\(width) \(high)") } }
+
+construct Friend { state name: String;  binding friend: Friend?;  derived loud: name + "!" }
+enum Tree<T> { case leaf: T;  case fork: { let left: Array<Tree<T>>;  let note: String } }
+enum Mood { case calm: Int, wild: String }
+construct Room { binding mood: Mood;  function up { mood = .calm(n) -> $n: n + 1 } }
+construct Big { state a: 1;  state b: 2;  state c: "c";  state d: [1, 2];  state e: 5;  state f: 6;  derived sum: a + b + e + f }
+enum Held { case big: Big, two: { let one: Big;  let other: Big }, no }
+construct Count { state n: 0;  function next { n: n + 1;  return n - 1 } }
+macro raised: Construct { #graph { extension #Construct.name { function raise { mood = .calm(level) -> $level: level * 3 } } } }
+@raised construct Cell { state mood: Mood }
+construct Deck {
+    state held: Held
+    derived total: { held = .big(big) -> big.a + big.b;  0 }
+    function bump { held = .big(big) -> { $big.a: big.a + 1;  $big.d.append(big.a) } }
+}
+function put { binding text: String;  text: text + "?" }
+function swap { binding a: Big;  binding b: Big;  let was: a;  a: b;  b: was }
+function leave { binding tree: Tree<Int>;  tree = .leaf(value) -> { value > 2 -> { $value: 0;  return true };  $value: value + 1 };  return false }
+
+function further {
+    state cleo: Friend?.present(Friend(name: "Cleo"))
+    state ada: Friend(name: "Ada", friend: $cleo)
+    ada.friend = .present(friend) -> { $friend.name: "Benny";  print("\(friend.name) \(friend.loud)") }
+    ada.friend = .present(friend) -> { $friend: Friend(name: "Zoe");  print(friend.name);  put(text: $friend.name);  print(friend.name) }
+    cleo = .present(one) -> print(one.loud)
+    state tree: Tree<Int>.leaf(1)
+    print("\(leave(tree: $tree)) \(leave(tree: $tree)) \(leave(tree: $tree))")
+    tree = .leaf(value) -> print("\(value)")
+    tree: .fork(left: [.leaf(1), .leaf(2)], note: "n")
+    tree = .fork(left, note) -> { $left[1]: .leaf(7);  $left.append(.leaf(3));  $note: note + "\(left.count)";  print(note) }
+    tree = .fork(left, _) -> { left[1] = .leaf(v) -> print("\(v)");  $left[0]: .fork(left: Array<Tree<Int>>(), note: "inner") }
+    tree = .fork(left, _) -> { left[0] = .fork(_, text) -> { $text: "deep";  print(text) } }
+    tree = .fork(left, _) -> { left[0] = .fork(_, text) -> print(text) }
+    state mood: Mood.calm(1)
+    let room: Room(mood: $mood)
+    room.up()
+    room.mood = .calm(n) -> $n: n * 10
+    mood = .calm(n) -> print("\(n)")
+    mood: .wild("w")
+    mood = .wild(text) -> { $text: text + "x";  put(text: $text) }
+    mood = .wild(text) -> print(text)
+    state cell: Cell(mood: .calm(2))
+    cell.raise()
+    cell.mood = .calm(n) -> print("\(n)")
+    state deck: Deck(held: .big(Big()))
+    print("\(deck.total)")
+    deck.bump()
+    deck.bump()
+    print("\(deck.total)")
+    deck.held = .big(big) -> { $big.c: "changed";  print("\(big.d.count) \(big.c) \(big.sum) \(big.d[3])") }
+    print("\(deck.total)")
+    state two: Held.two(one: Big(a: 10), other: Big(a: 20))
+    two = .two(one, other) -> { swap(a: $one, b: $other);  print("\(one.a) \(other.a)");  $one.b: 50;  $other.d[0]: 9 }
+    two = .two(one, other) -> print("\(one.a) \(other.a) \(one.b) \(other.d[0]) \(one.d[0])")
+    state rows: [Held.big(Big()), Held.no]
+    state count: Count()
+    rows[count.next()] = .big(big) -> { $big.a: 77;  $big.e: 78 }
+    print("\(count.n)")
+    rows[0] = .big(big) -> print("\(big.a) \(big.e)")
+    let once: { rows[0] = .big(big) & big.a = 77 -> { $big.a: 3;  big.a };  0 }
+    print("\(once)")
+    state maybe: Int?.present(3)
+    maybe = .present(n) -> $n: n + 1
+    maybe = .present(n) & n = 4 -> { maybe: .absent;  print("\(n)") }
+    state byte: Byte?.present(3)
+    byte = .present(b) -> { $b: 255;  print("\(b)") }
+}
+
+@main {
+    state cleo: Person(name: "Cleo")
+    state ada: Person(name: "Ada", friend: $cleo)
+    ada.friend = .present(friend) -> { $friend.name: "Benny";  print(friend.name) }
+    print(cleo.name)
+    ada.friend = .present(friend) -> { let n: $friend.greet();  print("\(n) \(friend.name) \(cleo.name)") }
+
+    state shape: Shape.circle(3)
+    shape = .circle(size) -> { $size: 4;  print("\(size)");  $size: size + 1;  grow(n: $size);  print("\(size)") }
+    shape = .circle(size) -> print("\(size)")
+    shape: .items([1, 2])
+    shape = .items(items) -> { $items.append(4);  $items[0]: 9;  print("\(items.count) \(items[0])") }
+    shape = .items(items) -> print("\(items[0]) \(items[1]) \(items[2])")
+    state answer: Answer.done(.present(.circle(7)))
+    answer = .done(.present(.circle(size))) -> $size: size + 1
+    answer = .done(.present(.circle(size))) -> print("\(size)")
+    state people: [Person(name: "Zoe", pet: .present(Pet(age: 1))), Person(name: "Max", pet: .present(Pet(age: 5)))]
+    state at: 1
+    people[at].pet = .present(pet) -> { at: 0;  $pet.birthday();  $pet.age: pet.age + 10;  print("\(pet.age)") }
+    for one in people { one.pet = .present(pet) -> print("\(pet.age)") }
+    state holder: Holder(shape: .circle(5))
+    print("\(holder.grow()) \(holder.grow())")
+    holder.shape = .circle(size) -> $size: 1
+    holder.shape = .circle(size) -> grow(n: $size)
+    print("\(holder.grow())")
+    state box: Shape.box(width: 2, height: 3)
+    through(shape: $box)
+    box = .box(a, b) -> print("\(a) \(b)")
+    ada.pet: .present(Pet(age: 3))
+    state max: Person(name: "Max", friend: $ada)
+    max.friend = .present(friend) -> { friend.pet = .present(pet) -> { $pet.age: pet.age * 2;  print("\(pet.age)") } }
+    ada.pet = .present(pet) -> print("\(pet.age)")
+    ada.friend = .present(friend) -> { ada.friend: $max;  $friend.name: "Cleo";  print("\(cleo.name) \(max.name)") }
+    shape: .circle(0)
+    true { shape = .circle(n) -> { n = 3 -> break;  $n: n + 1 } }
+    shape = .circle(n) -> { [1, 2].each { x in $n: n + x };  print("\(n)") }
+    shape = .circle(n) -> print("\(n)")
+    further()
+    return 42
+}
+extension Array { function each { let _ run: (Element) -> Void;  for one in 0..<count { run(read(at: one)) } } }

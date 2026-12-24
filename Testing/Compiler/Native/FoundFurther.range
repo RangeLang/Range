@@ -1,0 +1,35 @@
+// More of what `$` changes where a test found it: in a type's own function, for a
+// T, and with a call that is given it.
+enum Shape { case circle: Int, items: Array<Int>, none }
+construct Pet { state age: Int;  function birthday { age: age + 1;  return age } }
+construct Vault { let shape: Shape;  state other: Shape.circle(1);  derived twice: { other = .circle(n) -> n * 2;  0 }
+  function set { let _ n: Int;  other = .circle(old) -> { $old: n;  return old + twice };  return 0 } }
+function first<T> { binding found: T?;  let _ to: T;  found = .present(one) -> { $one: to;  return true };  return false }
+function pick { binding shape: Shape;  let one: { shape = .items(all) & all.count > 1 -> { $all.append(9);  $all.remove(at: 0) };  0 };  return one }
+function add { let _ n: Int;  binding to: Array<Int>;  to.append(n) }
+@main {
+    state vault: Vault(shape: .none)
+    print("\(vault.set(5)) \(vault.twice)")
+    vault.other = .circle(n) -> { $n: n + vault.twice;  print("\(n) \(vault.twice)") }
+    state a: Int?.present(3)
+    print("\(first(found: $a, 8))")
+    a = .present(n) -> print("\(n)")
+    state s: String?.present("x")
+    print("\(first(found: $s, "long text that is not short"))")
+    s = .present(t) -> print(t)
+    state shape: Shape.items([1, 2])
+    print("\(pick(shape: $shape)) \(pick(shape: $shape))")
+    shape = .items(all) -> { add(5, to: $all);  add(all.count, to: $all);  print("\(all.count) \(all[all.count - 1])") }
+    shape = .items(all) -> { for one in all { one > 5 -> $all.append(one + 1) };  print("\(all.count)") }
+    state pets: [Pet?.present(Pet(age: 1)), .absent]
+    for at in 0..<pets.count { pets[at] = .present(pet) -> { print("\($pet.birthday()) \($pet.birthday())") } }
+    let half: Float?.present(1.5)
+    state real: half
+    real = .present(x) -> { $x: x * 2.0;  print("\(x)") }
+    let kept: shape
+    shape = .items(all) -> $all[0]: 100
+    kept = .items(all) -> print("\(all[0])")
+    shape = .items(all) -> print("\(all[0])")
+    shape = .items(all) & all.count > 2 | shape = .items(all) -> print("\(all.count)")
+    return 42
+}

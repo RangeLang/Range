@@ -108,6 +108,11 @@ construct Graph {
     // those that do.
     state alone: Array<Int>()
     state doubted: Array<Doubt>()
+    // What has a `$` in front, how many of these were looked at, and by the
+    // `let` of a test whether what it found is among them (Meaning/Found.range).
+    state dollars: Array<Int>()
+    state dollarsSeen: 0
+    state dollared: Array<Bool>()
     // The states a macro stands before (Macros/Stands.range).
     state stood: Array<Stood>()
 
@@ -507,6 +512,7 @@ construct Graph {
         let at: occurrences.read(at: thing.token)
         wordsAt.append(at.word)
         spellsAt.append(at.spells)
+        thing.dollar >= 0 | at.word = .dollar -> dollars.append(things.count - 1)
     }
 
     // Puts `thing` where another stood.
@@ -535,13 +541,13 @@ construct Graph {
     // What stands before the [ ] of one.
     function indexed { let element: Int;  return held(holder: held(holder: element, fact: .of), fact: .of) }
 
-    // Whether `place` is something in an element, and not where a binding in
-    // it leads.
+    // Whether `place` is something in an element, or in what a test found, and
+    // not where a binding in it leads.
     function isWithinElement {
         let place: Int
         state here: place
         word(of: here) = .dot & !isThroughBinding(dot: here) { here: held(holder: here, fact: .of) }
-        return isElement(call: here)
+        return isElement(call: here) | found(place: here) >= 0
     }
 
     // Whether `place`, `total` or `ada.friend.name`, is reached through a
@@ -550,7 +556,7 @@ construct Graph {
         let place: Int
         word(of: place) = .dot -> return isThroughBinding(dot: place) | isElsewhere(place: held(holder: place, fact: .of))
         isElement(call: place) -> return isElsewhere(place: indexed(element: place))
-        return word(of: place).isName() & ledBy(thing: named(thing: place), word: .binding)
+        return word(of: place).isName() & (ledBy(thing: named(thing: place), word: .binding) | found(place: place) >= 0)
     }
 
     function isThroughBinding { let dot: Int;  return word(of: dot) = .dot & ledBy(thing: named(thing: held(holder: dot, fact: .name)), word: .binding) }

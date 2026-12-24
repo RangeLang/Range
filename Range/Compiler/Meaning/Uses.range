@@ -856,6 +856,15 @@ extension Graph {
             let all: spot(at: indexed(element: at), type: type)
             return Spot(root: all.root, path: all.path, known: all.known, derived_: all.derived_, within: all.within, through: all.through, element: true)
         }
+        let tested: around(found: at)
+        tested >= 0 -> {
+            let all: spot(at: tested, type: type)
+            all.root = -2 | all.derived_ >= 0 | all.through | !all.known | all.element -> return all
+            let line: lineOf(part: found(place: at))
+            state path: all.path
+            line >= 0 -> path.append(line)
+            return Spot(root: all.root, path: path, known: line >= 0, derived_: -1, within: -1, through: false)
+        }
         word != .name -> return nowhere()
         let line: line(of: at, type: type)
         line < 0 -> return nowhere()

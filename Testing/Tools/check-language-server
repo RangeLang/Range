@@ -187,6 +187,13 @@ jump 3:37 "$main" 1 12 17
 jump 8:7 "$main" 6 12 17
 jump 8:13 "$box" 7 13 18
 answered
+# So can what a test found in a state, but not what it found in a let.
+change "$main" $'@main {\n    state one: Int?.present(3)\n    let two: one\n    one = .present(held) -> { $held: held + 1;  $ }\n    two = .present(held) -> { $ }\n}'
+offers 3:49 'held Int' 'one Int?'
+offers 4:31 'one Int?'
+shows 3:32 "${code}let held: Int$over"
+jump 3:32 "$main" 3 19 23
+answered
 change "$main" $'@ construct Tin { let side: Turn }\n// @\n@main { return "." }'
 offers 1:4
 offers 2:17

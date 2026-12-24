@@ -334,6 +334,12 @@ construct Plan {
     // it is read as it is, and not as what a test before found in it.
     state unfound: -1
 
+    // Whether what is tested is laid out, and what leads there is kept
+    // (Found.range).
+    state catching: false
+    // The name with a `$` that says which place is asked for.
+    state writes: -1
+
     // The macro whose inputs are laid out next, for the one that is applied.
     state applying: -1
 
@@ -595,7 +601,7 @@ construct Plan {
         let place: Int
         placed.write(at: thing, value: place)
         placedIn.write(at: thing, value: laid.count)
-        listed -> called.write(at: row(of: place), value: graph.calledBy(spelled: graph.gives.read(at: thing)))
+        listed & graph.gives.read(at: thing) >= 0 -> called.write(at: row(of: place), value: graph.calledBy(spelled: graph.gives.read(at: thing)))
     }
 
     function isPlaced { let thing: Int;  return thing >= 0 & placedIn.read(at: thing) = laid.count }

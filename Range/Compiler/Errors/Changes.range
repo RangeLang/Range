@@ -55,7 +55,25 @@ extension Errors {
             say(at: call, message: "'\(run)' changes its receiver, and '\(name(of: line))' is derived from other values; it is not changed")
             return
         }
+        let element: graph.isElement(call: call)
+        start = .found -> { needsDollar(at: call, written: writtenText(at: { element -> call;  of }) + { element -> ": …";  "(…)" });  return }
         say(at: call, message: "'\(run)' changes its receiver, which must be declared with state")
+    }
+
+    // ---- what a test found
+
+    function needsDollar { let at: Int;  let written: String;  say(at: at, message: "this changes what a test found only with a $ in front, as in $\(written)") }
+
+    // `a = .circle(n) | b = .circle(n) -> $n: 1`: which of them n was found
+    // in is not said.
+    function twice {
+        let name: Int
+        let let_: graph.found(place: name)
+        let_ < 0 -> return
+        state all: Array<Int>()
+        lets(in_: graph.condition(of: let_), to: $all)
+        all.filter { one in graph.spells(of: one) = graph.spells(of: name) }.count > 1 ->
+            say(at: name, message: "'\(text(of: name))' is found in one of two places here, so $\(text(of: name)) does not say which is changed: test them in two branches")
     }
 
     // ---- a `$` before what is changed somewhere else
@@ -112,6 +130,7 @@ extension Errors {
         let at: Int
         state here: place
         here >= 0 {
+            graph.around(found: here) >= 0 -> { here: graph.around(found: here);  continue }
             let element: graph.isElement(call: here)
             let reader: { element -> graph.called(call: here);  -1 }
             reader >= 0 & graph.elementWriter(call: here) < 0 -> {
@@ -132,7 +151,7 @@ extension Errors {
 
     function bindsElement {
         let run: String
-        return "'\(run)' binds its receiver's state, and an element is none of its own: put it in a state first"
+        return "'\(run)' binds its receiver's state, and what stands in a list, or in a case, is none of its own: put it in a state first"
     }
 
     // Whether what `call` runs is of a type that has anything to change: a
@@ -170,6 +189,7 @@ extension Errors {
         state derived_: -1
         here >= 0 {
             let dot: word(of: here) = .dot
+            graph.around(found: here) >= 0 -> { here: graph.around(found: here);  continue }
             // What stands in a list is changed where that is.
             graph.isElement(call: here) -> { here: graph.indexed(element: here);  continue }
             // What a call gives, or a literal, is no place.
@@ -182,6 +202,7 @@ extension Errors {
             !dot -> {
                 derived_ >= 0 -> break
                 word(of: line) = .state -> return Start.state
+                word(of: line) = .let & (fact(of: line) = .with | fact(of: line) = .value) -> { starts(at: graph.holding(part: line)) = .state -> return Start.found }
                 return Start.fixed
             }
             here: held(holder: here, fact: .of)
@@ -325,7 +346,7 @@ extension Errors {
     function rootOf {
         let place: Int
         state at: place
-        word(of: at) = .dot { at: held(holder: at, fact: .of) }
+        word(of: at) = .dot | graph.around(found: at) >= 0 { at: { word(of: at) = .dot -> held(holder: at, fact: .of);  graph.around(found: at) } }
         at >= 0 & word(of: at).isName() -> return at
         return -1
     }
@@ -515,9 +536,9 @@ extension Errors {
     }
 }
 
-// Where a place begins: at a state or a binding, at what does not change, at
-// a derived line, or the program does not say.
+// Where a place begins: at a state or a binding, at what a test found in one,
+// at what does not change, at a derived line, or the program does not say.
 enum Start {
-    case state, fixed, unsaid
+    case state, found, fixed, unsaid
     case derived: Int
 }

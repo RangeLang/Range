@@ -583,12 +583,28 @@ extension Errors {
         statePassed(dollar: dollar)
     }
 
+    // Whether what is given the `$` holds it on: a value that is made with it,
+    // or a binding that is turned to it.
+    function staysBound {
+        let dollar: Int
+        let around: holder(of: dollar)
+        graph.isTurn(at: around) -> return true
+        let call: { fact(of: dollar) = .value -> holder(of: around);  around }
+        let run: graph.called(call: call)
+        return word(of: run) = .construct | word(of: run) = .case
+    }
+
     // What `$cart.count` names is a state, and every step to it is.
     function statePassed {
         let dollar: Int
         state step: held(holder: dollar, fact: .of)
         step >= 0 {
             let member: word(of: step) = .dot
+            graph.around(found: step) >= 0 -> {
+                staysBound(dollar: dollar) -> { say(at: dollar, message: "\(dollarText(dollar: dollar)) is there as long as what holds it is still that case, so nothing can stay bound to it");  return }
+                step: graph.around(found: step)
+                continue
+            }
             !member & !word(of: step).isName() -> { say(at: dollar, message: "$ binds to a state; this is an expression");  return }
             let line: named(thing: { member -> held(holder: step, fact: .name);  step })
             line < 0 -> return

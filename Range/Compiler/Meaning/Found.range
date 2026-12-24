@@ -1,0 +1,141 @@
+// What a test found, where it stands: in
+//
+//     ada.friend = .present(friend) -> $friend.name: "Benny"
+//
+// friend alone is what was found, a value. `$friend` is the place it was
+// found in: what `ada.friend` holds as `.present`, one step on from there, as
+// `.name` is one step on from ada. A place is walked outward from its last
+// name; here it goes on from the name to the case around it, and from the
+// first case to what was tested.
+
+extension Graph {
+    // The part of a test that `place` is: the `let` of a name that stands for
+    // where it was found, or a case in another, the `.present(size)` of
+    // `.done(.present(size))`. -1 for any other place.
+    function found {
+        let place: Int
+        findDollared()
+        dollared.count = 0 -> return -1
+        word(of: place) = .openParen -> {
+            facts.read(at: place) = .with | facts.read(at: place) = .value -> return place
+            return -1
+        }
+        !word(of: place).isName() -> return -1
+        let line: named(thing: place)
+        line >= 0 & isDollared(let_: line) -> { standsFor(name: place) -> return line }
+        return -1
+    }
+
+    // What the part of a test that `place` is, is a part of: the case around
+    // it, or what was tested. -1 for any other place.
+    function around { let found place: Int;  let part: found(place: place);  part < 0 -> return -1;  return holding(part: part) }
+
+    function holding {
+        let part: Int
+        let form: formOf(part: part)
+        facts.read(at: form) = .right -> return held(holder: holders.read(at: form), fact: .left)
+        return form
+    }
+
+    // The case a test asks for that holds `part`, `.box(width, height: high)`.
+    function formOf { let part: Int;  return holders.read(at: itemOf(part: part)) }
+    function itemOf { let part: Int;  facts.read(at: part) = .value -> return holders.read(at: part);  return part }
+
+    // Which case that is, the how many of its values `part` is, and the line
+    // that says so: the case itself where it holds one with no name.
+    function caseOf { let part: Int;  return named(thing: held(holder: held(holder: formOf(part: part), fact: .of), fact: .name)) }
+    function placeIn {
+        let part: Int
+        state place: 0
+        state at: held(holder: formOf(part: part), fact: .with)
+        at != itemOf(part: part) { place: place + 1;  at: nexts.read(at: at) }
+        return place
+    }
+    function lineOf {
+        let part: Int
+        let holds: held(holder: caseOf(part: part), fact: .value)
+        word(of: holds) != .openBrace -> return caseOf(part: part)
+        state at: held(holder: holds, fact: .line)
+        for _ in 0..<placeIn(part: part) { at >= 0 -> at: nexts.read(at: at) }
+        return at
+    }
+
+    // Whether the name `let_` gives in a test stands somewhere with a `$`, or
+    // for what another such was found in: `friend.pet = .present(pet) ->
+    // $pet.age: 3`. Only then is anything asked of places here.
+    function isDollared { let let_: Int;  return let_ < dollared.count & dollared.read(at: let_) }
+
+    // Whether `form`, the case a test asks for, gives such a name.
+    function isDollared {
+        let form: Int
+        isDollared(let_: form) -> return true
+        state at: firsts.read(at: form)
+        at >= 0 {
+            isDollared(form: at) -> return true
+            at: nexts.read(at: at)
+        }
+        return false
+    }
+
+    // Looks at each `$` there is, once.
+    function findDollared {
+        dollarsSeen < dollars.count {
+            let whole: dollars.read(at: dollarsSeen)
+            dollarsSeen: dollarsSeen + 1
+            state at: { word(of: whole) = .colon -> held(holder: whole, fact: .place);  whole }
+            at >= 0 {
+                held(holder: at, fact: .of) >= 0 { at: held(holder: at, fact: .of) }
+                let line: { word(of: at).isName() -> named(thing: at);  -1 }
+                !ledBy(thing: line, word: .let) -> break
+                facts.read(at: line) = .line | isDollared(let_: line) -> break
+                at: line
+                at >= 0 & facts.read(at: at) != .right { at: holders.read(at: at) }
+                at < 0 -> break
+                dollared.count <= line { dollared.append(false) }
+                dollared.write(at: line, value: true)
+                at: held(holder: holders.read(at: at), fact: .left)
+            }
+        }
+    }
+
+    // Whether `name` stands for the place: it has a `$` in front, or a test
+    // finds something in there.
+    function standsFor {
+        let name: Int
+        state at: name
+        state calls: false
+        things.read(at: at).dollar < 0 & facts.read(at: at) = .of {
+            at: holders.read(at: at)
+            word(of: at) != .dot & !isElement(call: at) -> calls: true
+        }
+        !calls & facts.read(at: at) = .left & word(of: holders.read(at: at)) = .equal -> return true
+        facts.read(at: at) = .place -> at: holders.read(at: at)
+        return word(of: at) = .dollar | things.read(at: at).dollar >= 0
+    }
+
+    // Whether the value of `let_` is read in `in`, the branch of its test: by
+    // its name alone, or for what a binding in it is bound to.
+    function reads {
+        let let_: Int
+        let in_: Int
+        word(of: in_).isName() & spells(of: in_) = gives.read(at: let_) & facts.read(at: in_) != .name & named(thing: in_) = let_ -> {
+            found(place: in_) < 0 -> return true
+            state at: in_
+            facts.read(at: at) = .of { at: holders.read(at: at);  isThroughBinding(dot: at) -> return true }
+        }
+        state inner: firsts.read(at: in_)
+        inner >= 0 {
+            reads(let_: let_, in_: inner) -> return true
+            inner: nexts.read(at: inner)
+        }
+        return false
+    }
+
+    // The condition that gives `let_`.
+    function condition {
+        let of let_: Int
+        state at: let_
+        holders.read(at: at) >= 0 & facts.read(at: at) != .condition { at: holders.read(at: at) }
+        return at
+    }
+}

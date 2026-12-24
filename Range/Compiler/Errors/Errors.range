@@ -374,6 +374,7 @@ construct Errors {
                 names(name: thing)
                 storageRead(name: thing)
                 passed(name: thing)
+                twice(name: thing)
             }
             !inMacro -> unusedValue(thing: thing)
             lines(of: thing)
@@ -1314,6 +1315,8 @@ construct Errors {
         let meant: named(thing: target)
         meant < 0 -> return
         let written: text(of: target)
+        graph.found(place: target) >= 0 -> { through(place: target, at: at, target: target);  return }
+        starts(at: target) = .found -> { needsDollar(at: at, written: "\(written): …");  return }
         isLater(meant: meant, at: target) -> {
             say(at: at, message: "'\(written)' is assigned before its declaration")
             return
@@ -1370,8 +1373,19 @@ construct Errors {
         // changed, but where the binding is turned to another state, or may be
         // let go (Steps/Loose.range).
         let itself: word(of: member) = .binding & (graph.isTurn(at: at) | graph.isLoose(line: member) & mayBeAbsent(value: held(holder: at, fact: .value)))
-        state root: { itself -> held(holder: target, fact: .of);  target }
+        through(place: { itself -> held(holder: target, fact: .of);  target }, at: at, target: target, quiet: itself & !graph.isTurn(at: at))
+    }
+
+    // Whether each name on the way to `place` can be changed.
+    function through {
+        let place: Int
+        let at: Int
+        let target: Int
+        // Whether nothing is said of what a call gave.
+        let quiet: false
+        state root: place
         true {
+            graph.around(found: root) >= 0 -> { root: graph.around(found: root);  continue }
             graph.isElement(call: root) -> {
                 isUnwritten(place: root, at: at) -> return
                 root: graph.indexed(element: root)
@@ -1383,11 +1397,12 @@ construct Errors {
             let through: graph.means(thing: name)
             through < 0 | word(of: through) = .binding -> return
             let kind: kindOf(meant: through)
+            kind != "" & !dotted & starts(at: root) = .found -> { needsDollar(at: at, written: "\(writtenText(at: target)): …");  return }
             kind != "" -> say(at: at, message: "cannot assign through \(kind) '\(text(of: name))'")
             !dotted -> return
             root: held(holder: root, fact: .of)
         }
-        itself & !graph.isTurn(at: at) -> return
-        word(of: root) = .openParen | word(of: root) = .openBrace -> say(at: at, message: "'\(text(of: held(holder: target, fact: .name)))' is assigned in a value a call gave, which nothing keeps: assign to a state, or to members from one")
+        quiet -> return
+        word(of: root) = .openParen | word(of: root) = .openBrace -> say(at: at, message: "'\(text(of: { word(of: target) = .dot -> held(holder: target, fact: .name);  target }))' is assigned in a value a call gave, which nothing keeps: assign to a state, or to members from one")
     }
 }
