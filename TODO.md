@@ -75,7 +75,13 @@ before that date is in git history.
             ada.friend: .present(copy)
         }
 
-    Proposed by Claude: `.present(binding one) -> one.name: "Benny"`.
+    George (2026-12-24) wants no word in a pattern, only a name, and what it
+    is depends on what is done with it. Proposed by Claude: read, it is what
+    was found; written, the thing itself changes, `ada.friend =
+    .present(friend) -> friend.name: "Benny"`; `let` goes from patterns. To
+    decide: a name that is already there compares today, `shape =
+    .circle(limit)`, in 7 places of ours, where over 800 give a new one. To be
+    refused, and written `shape = .circle(size) & size = limit`.
   - A binding a function is given, `binding who: Person?`, is not turned, nor
     let go: `who: .absent` is refused where `who` was given a Person.
   - A list of friends.
@@ -118,13 +124,28 @@ before that date is in git history.
   74 places where macros are run.
 - The compiler, 35,262 lines of code, was read as a whole on 2026-12-24.
   Proposed by Claude, each tried on a copy that gave the same output: 233 loops
-  written by hand become `for item in graph.items(of: call, .with)`, 448 lines
+  written by hand become `for item in graph.items(of: call, .with)` (or what
+  takes the place of `for`, below), 448 lines
   fewer, and a check takes 3.5 in 100 longer once a function with @iteration of
   up to 60 steps is put in place of its call (`isShort`, Machine/Settle.range);
   `facts`, `holders`, `firsts` and `nexts` of the graph go, 15 MB less; a list
   begins with room for 4, and a build takes 3 in 100 less. Not worth it: macros
   as machine code, for a small program would take longer and tests need the
   runner; the routines of the machine code written in Range, five times slower.
+- Whether `for` goes (George, 2026-12-24): going through a collection is
+  something a collection can do. It was taken out in July, for `each`, `map` and
+  `filter`, and came back in October. Proposed by Claude: a block after a
+  collection runs once for each, `fruits { fruit in … }`, `1..<4 { n in … }`, as a
+  block after a condition repeats while that holds. It stays a loop, with
+  `break`, `continue` and `return`, and a collection what has @iteration. Such a
+  line is refused today. The price: `graph.items(of: call) { item in … }` is a loop
+  because `items` gives a collection, and does not say so.
+- Sound (George, 2026-12-24): first a sound at a piece of UI, louder as that
+  scrolls into the window; then a place in the app where a changed line changes
+  what is playing, as in Strudel; and something around it, such as a scale, for
+  every note. Proposed by Claude, being sketched: a sound is a function of
+  time, as a picture is one of a point, `function wave { let time: Float;  … }`, and
+  larger sounds are made of smaller ones, as views are.
 - How UI is written: a discussion of its own, says George (2026-12-22). Until
   then View and the app change only where the language does. What he has said
   of it (2026-12-23): View is too big and says the same thing in many ways, and
