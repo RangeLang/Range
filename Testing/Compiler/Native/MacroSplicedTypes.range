@@ -1,0 +1,122 @@
+// A type that a macro says, wherever one is written in what it gives:
+// `Array<#Construct.name>`, `#member.type?`, `(#first.type) -> #first.type`.
+enum Problem { case missing, torn }
+construct Both<A, B> { let one: A;  let other: B }
+
+macro kept: Construct {
+    #graph {
+        extension #Construct.name {
+            derived none: Array<#Construct.name>()
+            derived maybe: #Construct.name?.absent
+            derived itself: #Construct.name?.present(#Construct.name(name: name, pages: pages, note: note))
+
+            function read {
+                let there: Bool
+
+                there -> return Result<#Construct.name, Problem>.done(#Construct.name(name: name, pages: pages, note: note))
+                return Result<#Construct.name, Problem>.failed(.missing)
+            }
+
+            function longer {
+                let than: #Construct.name?
+
+                than = .present(let one) -> { one.pages > pages -> return one.name }
+                return name
+            }
+
+            function paired { let all: Array<Both<#Construct.name, Array<#Construct.name>>>;  return all.count }
+        }
+    }
+}
+
+macro listed: Construct {
+    for member in #Construct.members {
+        let list: member.name + "List"
+        #graph {
+            extension Shelf {
+                state #list: Array<#member.type>()
+                state #member: #member.type?
+            }
+        }
+    }
+}
+
+macro worked: Construct {
+    let first: #Construct.members.read(at: 0)
+    let last: #Construct.members.read(at: 2)
+    let list: #graph { Array<#first.type> }
+    let draft: #Construct.name + "Draft"
+    let fields: #Construct.members.filter { member in member = Let }.map { member in #graph { state #member: #member.type? } }
+
+    #graph {
+        construct #draft { #fields }
+        enum Kept { case one: #first.type;  case several: Array<#first.type>;  case none }
+        extension #Construct.name {
+            function turned { let _ by: (#first.type) -> #first.type;  return by(#first) }
+            function nested { return Array<Array<#first.type>>() }
+            function several { let of: Array<#list>;  return of.count }
+            function piece { let of: #list?;  of = .present(let all) -> return all.count;  return 0 }
+            function change { binding one: #first.type;  one: #first }
+            function drafted { let from: #draft?;  return Array<#draft>().count + { from = .present -> 1;  0 } }
+            function notes { let all: Array<#last.type>;  return all.count }
+        }
+    }
+}
+
+construct Shelf { let of: String }
+
+@kept
+@listed
+construct Book {
+    let name: String
+    let pages: Int
+    let note: String?
+}
+
+@worked
+construct Song {
+    let name: String
+    let pages: Int
+    let note: String?
+}
+
+@main {
+    let book: Book(name: "Dune", pages: 412, note: .absent)
+    let short: Book(name: "Emma", pages: 90, note: "good")
+    book.none.count != 0 | book.maybe != .absent | book.itself = .absent -> return 1
+    let there: { book.read(there: true) = .done(let one) -> one.name;  "" }
+    there != "Dune" -> return 2
+    book.read(there: false) != .failed(.missing) -> return 3
+    short.longer(than: book) != "Dune" | short.longer(than: .absent) != "Emma" -> return 4
+    book.paired(all: [Both(one: book, other: [short, book])]) != 1 -> return 5
+
+    state shelf: Shelf(of: "books")
+    shelf.nameList.append("Dune")
+    shelf.noteList.append(.absent)
+    shelf.noteList.append("good")
+    shelf.nameList.count != 1 | shelf.pagesList.count != 0 | shelf.noteList.count != 2 -> return 6
+    // The `?` of a String? is one more: nothing said, or that there is none.
+    shelf.name != .absent | shelf.note != .absent -> return 7
+    shelf.name: "Emma"
+    shelf.note: .present(.absent)
+    shelf.name != .present("Emma") | shelf.note = .absent | shelf.note != .present(.absent) -> return 8
+    shelf.note: "good"
+    shelf.note != .present(.present("good")) -> return 9
+
+    let song: Song(name: "Aria", pages: 2, note: .absent)
+    song.turned { one in one + "!" } != "Aria!" | song.nested().count != 0 -> return 10
+    song.several(of: [["a"], ["b", "c"]]) != 2 -> return 11
+    song.piece(of: ["a", "b"]) != 2 | song.piece(of: .absent) != 0 -> return 12
+    state called: "none"
+    song.change(one: $called)
+    called != "Aria" -> return 13
+    state draft: Song.SongDraft()
+    draft.pages != .absent -> return 14
+    draft.pages: 3
+    draft.pages != .present(3) | song.drafted(from: draft) != 1 | song.drafted(from: .absent) != 0 -> return 15
+    song.notes(all: [.absent, "good", "bad"]) != 3 -> return 16
+    let some: Song.Kept.several(["a", "b"])
+    let many: { some = .several(let all) -> all.count;  0 }
+    many != 2 | Song.Kept.one("a") = .none -> return 17
+    return 42
+}

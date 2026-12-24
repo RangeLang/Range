@@ -430,6 +430,7 @@ run macro-made 42 "" Testing/Compiler/Native/MacroMade.range
 run macro-types 42 "" Testing/Compiler/Native/MacroTypes.range
 run macro-lists 42 "" Testing/Compiler/Native/MacroLists.range
 run macro-pieces 42 "" Testing/Compiler/Native/MacroPieces.range
+run macro-spliced-types 42 "" Testing/Compiler/Native/MacroSplicedTypes.range
 run macro-stands 42 "" Testing/Compiler/Native/MacroStands.range
 run macro-cases 42 "" Testing/Compiler/Native/MacroCases.range
 run macro-order 42 "" Testing/Compiler/Native/MacroOrder.range
@@ -2752,6 +2753,74 @@ reject macro-own-name "no declaration for 'period' in Color; the macro's own is 
     'macro cyclic: State { let period: Int;  #graph { binding #State.name: #State.value % period } }
 construct Color { @cyclic(period: 360) state hue: Int }
 @main { return Color(hue: 3).hue }'
+# Where a type is written, a macro says a type.
+typed='macro odd: Construct {
+    let count: #Construct.members.count
+    let first: #Construct.members.read(at: 0)
+    let word: "My Book"
+    let list: #Construct.members.map { member in #graph { #member } }
+    let three: #graph { 3 }'
+on_book='}
+@odd
+construct Book { let name: String }
+@main { let book: Book(name: "a") }'
+reject spliced-type-number "a type is written here, and '#count' is a number" "$typed
+    #graph { extension #Construct.name { derived all: Array<#count>() } }
+$on_book"
+reject spliced-type-number-optional "a type is written here, and '#count' is a number" "$typed
+    #graph { extension #Construct.name { function f { let other: #count?;  return 1 } } }
+$on_book"
+reject spliced-type-text "a type is written here, and '#word' is \"My Book\"" "$typed
+    #graph { extension #Construct.name { derived all: Array<#word>() } }
+$on_book"
+reject spliced-type-list "a type is written here, and '#Construct.members' is a list" "$typed
+    #graph { extension #Construct.name { derived all: Array<#Construct.members>() } }
+$on_book"
+reject spliced-type-pieces "a type is written here, and '#list' is a list" "$typed
+    #graph { extension #Construct.name { derived all: Array<#list>() } }
+$on_book"
+reject spliced-type-piece "a type is written where this goes, and '3' is none" "$typed
+    #graph { extension #Construct.name { derived all: Array<#three>() } }
+$on_book"
+reject spliced-type-member "'name' names a value, not a type" "$typed
+    #graph { extension #Construct.name { derived all: Array<#first>() } }
+$on_book"
+reject spliced-type-filled "'Book' takes no generic arguments" "$typed
+    #graph { extension #Construct.name { derived all: Array<#Construct.name<Int>>() } }
+$on_book"
+reject spliced-type-outside "expected a name, found '#'" "$typed
+    let none: Array<#Construct.name>()
+$on_book"
+reject spliced-type-alone "derived 'all' needs the expression it is computed from" "$typed
+    #graph { extension #Construct.name { derived all: #Construct.name? } }
+$on_book"
+reject spliced-case-value "every name of Way has a fixed value, or none does" "$typed
+    #graph { enum Way { case left: #count;  case right } }
+$on_book"
+# Where a type is written, no value stands.
+value_type='enum Way { case left, right }
+function greet { return 1 }
+construct Book { let name: String }
+@main { let one: 3;  let book: Book(name: "a")'
+reject value-as-type "'one' names a value, not a type" "$value_type;  let all: Array<one>() }"
+reject value-as-type-optional "'one' names a value, not a type" "$value_type }
+function f { let one: 3;  let other: one?;  return 1 }"
+reject function-as-type "'greet' names a function, not a type" "$value_type;  let all: Array<greet>() }"
+reject case-as-type "'Way.left' names a value, not a type" "$value_type;  let all: Array<Way.left>() }"
+reject value-as-closure-type "'greet' names a function, not a type" "$value_type }
+function f { let does: (Int) -> greet;  return 1 }"
+reject value-as-binding-type "'greet' names a function, not a type" "$value_type }
+function f { binding other: greet;  return 1 }"
+reject value-as-limit "'greet' names a function, not a type; in f<T>" "$value_type }
+function f<T: Int | greet> { let other: T;  return 1 }"
+# A case holds a type that stands in another.
+run case-nested-type 7 "" "$(case_file case-nested-type 'construct Book { let name: String;  construct Draft { let pages: Int } }
+enum Kept { case one: Book.Draft;  case none }
+@main {
+    let kept: Kept.one(Book.Draft(pages: 7))
+    kept = .one(let draft) -> return draft.pages
+    return 0
+}')"
 # What a piece of code says has to fit where it lands.
 reject piece-two-values "one value is written where this goes, and it holds 2 lines" \
     'macro kit: Construct {

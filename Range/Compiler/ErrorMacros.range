@@ -104,7 +104,7 @@ extension Errors {
             word(of: inner) = .dot & word(of: held(holder: inner, fact: .of)) = .hash -> field(dot: inner, quoted: true)
             word(of: inner) = .hash & held(holder: inner, fact: .block) < 0 -> local(hash: inner)
             let of: { word(of: inner) = .dot -> held(holder: inner, fact: .of);  -1 }
-            word(of: of) = .dot -> { word(of: held(holder: of, fact: .of)) = .hash -> ofField(dot: inner, field: of) }
+            word(of: of) = .dot & !graph.isTyped(splice: of) -> { word(of: held(holder: of, fact: .of)) = .hash -> ofField(dot: inner, field: of) }
             quotedReads(at: inner)
             inner: next(of: inner)
         }

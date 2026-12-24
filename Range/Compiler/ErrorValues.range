@@ -199,8 +199,15 @@ extension Errors {
     // `case light: 1, heavy: "a"`: `value` gives one type.
     function fixed {
         let enum_: Int
+        let values: graph.fixedValues(enum_: enum_)
+        // What the sources write was asked as it was read (Forms.range).
+        let bare: { values.count > 0 & !graph.isWritten(thing: enum_) -> graph.linesOf(declaration: enum_).filter { line in word(of: line) = .case };  Array<Int>() }
+        bare.count > values.count -> {
+            say(at: values.read(at: values.count - 1), message: "every name of \(name(of: enum_)) has a fixed value, or none does")
+            return
+        }
         state first: -1
-        for value in graph.fixedValues(enum_: enum_) {
+        for value in values {
             let is_: typeOf(value: value)
             is_ < 0 -> return
             first < 0 -> first: is_

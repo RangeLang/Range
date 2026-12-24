@@ -563,7 +563,7 @@ construct Outliner {
         let at: Int
         return isName(at: at) | word(at: at) = .integer | word(at: at) = .float | word(at: at) = .less | word(at: at) = .more
              | word(at: at) = .comma | word(at: at) = .dot | word(at: at) = .question | word(at: at) = .colon
-             | word(at: at) = .at
+             | word(at: at) = .at | word(at: at) = .hash
     }
 
     // Reads the list whose opener is at `at` up to its closer: each item a
@@ -632,7 +632,7 @@ construct Outliner {
         p < to & depth > 0 {
             let found: word(at: p)
             let before: word(at: p - 1)
-            let starts: found.isName() | found = .at
+            let starts: found.isName() | found = .at | found = .hash
             before = .less & found = .more -> return stop(message: "\(list.value()) cannot be empty", place: p)
             before = .comma & found = .more -> return stop(message: "no ',' after the last of the \(list.value())", place: p)
             !isName(at: p) & before = .at -> return stop(message: "expected a name, found '@'", place: p - 1)
@@ -642,7 +642,7 @@ construct Outliner {
                 !starts & found != .dot & found != .integer & found != .float -> return stop(message: "unexpected '\(graph.spelling(at: p))' in expression", place: p)
             }
             let goes: found = .less | found = .more | found = .comma | found = .dot | found = .question | found = .colon | before = .less | before = .comma
-                    | before = .at | before = .dot | before = .colon | before = .or | before = .and | before = .equal
+                    | before = .at | before = .hash | before = .dot | before = .colon | before = .or | before = .and | before = .equal
                     | members & (found = .or | found = .and | found = .equal)
             !goes -> return stop(message: apart(within: list, word: found, found: graph.spelling(at: p)), place: p)
             found = .less -> depth: depth + 1

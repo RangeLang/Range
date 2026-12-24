@@ -133,10 +133,11 @@ extension Graph {
         binding to: Array<Int>
         word(of: at) = .macro -> return
         let from: { known -> reckonedFrom(thing: at);  word(of: at) = .dot | word(of: at) = .hash -> spliceUnder(thing: at);  -1 }
-        from >= 0 -> { to.append(at);  return }
+        from >= 0 -> to.append(at)
         state inner: firsts.read(at: at)
         inner >= 0 {
-            addSplices(at: inner, known: known, to: $to)
+            // Of a splice only what stands between its < > is code.
+            from < 0 | facts.read(at: inner) = .fills -> addSplices(at: inner, known: known, to: $to)
             inner: nexts.read(at: inner)
         }
     }
@@ -352,11 +353,7 @@ construct Lander {
         let type: graph.top(name: graph.held(holder: extension_, fact: .of))
         !graph.ledBy(thing: type, word: .construct) & !graph.ledBy(thing: type, word: .enum) -> return
         for one in heldBy(thing: extension_) {
-            graph.facts.read(at: one) != .applies -> continue
-            let from: graph.things.count
-            let first: lowest(of: one)
-            copy(first: first, past: highest(of: one) + 1)
-            join(application: from + one - first, declaration: type, by: by)
+            graph.facts.read(at: one) = .applies -> join(application: again(thing: one), declaration: type, by: by)
         }
     }
 
@@ -791,6 +788,9 @@ construct Lander {
         return one.fact = .of & (graph.word(of: one.holder) = .extension | graph.word(of: one.holder) = .openParen)
     }
 
+    // Whether a type stands at `splice`: `Array<#one>`, `#one?`, `#one<Int>`.
+    function isTypePlace { let splice: Int;  return graph.isTypePlace(thing: splice) | graph.isTyped(splice: splice) }
+
     // Why what `splice` stands for cannot be written there, or absent when it
     // can.
     function wrongAt {
@@ -805,6 +805,12 @@ construct Lander {
         let one: graph.things.read(at: splice)
         let name: graph.text(of: graph.held(holder: splice, fact: .name))
         let holder: graph.word(of: graph.holders.read(at: { one.holder >= 0 -> one.holder;  0 }))
+        isTypePlace(splice: where) -> {
+            held = .thing(_) | held = .type(_) -> return Problem?.absent
+            held = .text(let text) & place < 0 -> { isWord(text: text) -> return Problem?.absent }
+            let what: { held = .text(let text) -> "is \"\(text)\"";  held = .number(_) | held = .sized(_, _) | held = .real(_) | held = .short(_, _) -> "is a number";  "is none" }
+            return misplaced(at: splice, application: application, what: "a type is written here, and '\(spelled(splice: splice))' \(what)")
+        }
         isNamePlace(splice: splice) -> {
             held = .text(let text) -> {
                 isWord(text: text) -> return Problem?.absent
@@ -986,11 +992,7 @@ construct Lander {
         for one in heldBy(thing: graph.holders.read(at: quote.block)) {
             graph.facts.read(at: one) != .applies | graph.isCalled(applied: one, macro_: .builtin) -> continue
             for line in heldBy(thing: quote.block + by) {
-                graph.facts.read(at: line) != .line -> continue
-                let first: lowest(of: one)
-                let at: graph.things.count
-                copy(first: first, past: highest(of: one) + 1)
-                append(holder: line, thing: at + one - first)
+                graph.facts.read(at: line) = .line -> append(holder: line, thing: again(thing: one))
             }
         }
         for line in heldBy(thing: quote.block + by) {
@@ -1068,8 +1070,9 @@ construct Lander {
                 spell(thing: at, text: graph.text(of: name), at: graph.things.read(at: at).token, word: graph.word(of: name), value: LiteralValue.none)
             }
             held = .text(let text) -> {
-                isNamePlace(splice: splice) -> named(at: at, text: text)
-                !isNamePlace(splice: splice) -> string(at: at, text: text)
+                let names: isNamePlace(splice: splice) | isTypePlace(splice: splice)
+                names -> named(at: at, text: text)
+                !names -> string(at: at, text: text)
             }
             let several: lands = .line | lands = .with
             let list: { held = .slots -> !several;  false }
@@ -1134,6 +1137,23 @@ construct Lander {
             graph.gives.append(graph.gives.read(at: at))
             graph.alike.append(-1)
         }
+    }
+
+    // Holds `thing` and all in it once more, after all others, and gives the
+    // place of that. What landed in it can stand far from it.
+    function again {
+        let thing: Int
+        let made: graph.things.count
+        state one: graph.things.read(at: thing)
+        one.holder: -1
+        one.next: -1
+        one.first: -1
+        one.last: -1
+        graph.adds(thing: one)
+        graph.gives.append(graph.gives.read(at: thing))
+        graph.alike.append(-1)
+        for inner in heldBy(thing: thing) { append(holder: made, thing: again(thing: inner)) }
+        return made
     }
 
     // What `thing` holds, as it stands before any of it is held elsewhere.
@@ -1330,8 +1350,14 @@ construct Lander {
             }
             name: graph.nexts.read(at: name)
         }
-        graph.held(holder: at, fact: .fills) < 0 -> return
+        angles(at: at)
+    }
+
+    // Says that `at` is written with < >, where it holds what stands there.
+    function angles {
+        let at: Int
         state one: graph.things.read(at: at)
+        one.angles >= 0 | graph.held(holder: at, fact: .fills) < 0 -> return
         one.angles: one.token
         one.pastAngles: one.token + 1
         graph.puts(at: at, thing: one)
@@ -1342,30 +1368,35 @@ construct Lander {
     function written {
         let at: Int
         let thing: Int
+        // Without the `?` after it.
+        let bare: false
         graph.gives.read(at: thing) >= 0 -> {
             names(at: at, thing: thing)
             return
         }
-        let first: lowest(of: thing)
-        let by: graph.things.count - first
-        copy(first: first, past: highest(of: thing) + 1)
-        letGo(of: at)
-        let there: graph.things.read(at: at)
-        state one: graph.things.read(at: thing + by)
-        for inner in heldBy(thing: thing + by) {
-            state held: graph.things.read(at: inner)
-            held.holder: at
-            graph.puts(at: inner, thing: held)
+        // `#member.type?` of a String? is an Optional<String>?.
+        let twice: !bare & graph.held(holder: at, fact: .optional) >= 0 & graph.held(holder: thing, fact: .optional) >= 0
+        twice -> {
+            names(at: at, thing: graph.optional())
+            let made: graph.things.count
+            inner(of: at, fact: Fact.fills, text: "#", word: Word.hash, value: LiteralValue.none)
+            written(at: made, thing: thing, bare: true)
+            angles(at: at)
+            return
         }
+        let after: letGo(of: at)
+        let there: graph.things.read(at: at)
+        state one: graph.things.read(at: thing)
         one.fact: there.fact
         one.holder: there.holder
         one.next: there.next
+        one.first: -1
+        one.last: -1
         graph.puts(at: at, thing: one)
+        for held in heldBy(thing: thing) { !bare | graph.facts.read(at: held) != .optional -> append(holder: at, thing: again(thing: held)) }
+        for held in after { append(holder: at, thing: held) }
+        angles(at: at)
         graph.gives.write(at: at, value: graph.gives.read(at: thing))
-        state gone: graph.things.read(at: thing + by)
-        gone.first: -1
-        gone.last: -1
-        graph.puts(at: thing + by, thing: gone)
     }
 
     // Has what holds `thing` hold the things `by` there in its place.
@@ -1390,7 +1421,7 @@ construct Lander {
     }
 
     // Puts `thing` at an occurrence of its own, at the place of the one at
-    // `at`, and lets go of what it held.
+    // `at`, and lets go of what it held, but for what goes on after it.
     function spell {
         let thing: Int
         let text: String
@@ -1405,24 +1436,29 @@ construct Lander {
         graph.occurrences.append(Occurrence(source: there.source, word: word, offset: there.offset, length: there.length,
             line: there.line, column: there.column, spells: spells, inside: -1, value: { says -> graph.values.count - 1;  -1 }))
         let one: graph.things.read(at: thing)
-        letGo(of: thing)
+        let after: letGo(of: thing)
         graph.puts(at: thing, thing: Thing(token: graph.occurrences.count - 1, fact: one.fact,
             holder: one.holder, first: -1, last: -1, next: one.next, from: one.from, until: one.until))
+        for inner in after { append(holder: thing, thing: inner) }
+        angles(at: thing)
     }
 
-    // Nothing holds what `of` holds any more, nor what that does.
+    // Nothing holds what `of` holds any more, nor what that does. Gives what
+    // goes on after the type that a macro says, the `?` of `#member.type?` and
+    // what stands in its < >: that is for what the type becomes to hold.
     function letGo {
         let of: Int
-        state held: graph.firsts.read(at: of)
-        held >= 0 {
-            letGo(of: held)
+        state after: Array<Int>()
+        for held in heldBy(thing: of) {
+            let fact: graph.facts.read(at: held)
+            fact = .optional | fact = .fills -> after.append(held)
+            fact != .optional & fact != .fills -> { let _: letGo(of: held) }
             state gone: graph.things.read(at: held)
-            let next: gone.next
             gone.holder: -1
             gone.next: -1
             graph.puts(at: held, thing: gone)
-            held: next
         }
+        return after
     }
 }
 

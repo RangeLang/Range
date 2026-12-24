@@ -463,7 +463,7 @@ for program, at, says in [
     ("function q { let b: Bool<Never>;  return 0 }", "1:26", "'Bool' takes no generic arguments"),
     ("@main { let u: Int<Int>();  return 0 }", "1:20", "'Int' takes 0 type arguments; 1 supplied"),
     ("@main { let v: Int<bits: 64, sized: 2>(3);  return 0 }", "1:30", "'Int' has no generic named 'sized'"),
-    ("function apply { let body: (warning) -> Int;  return 3 }", "1:29", "no declaration for 'warning' in the loaded sources"),
+    ("function apply { let body: (warning) -> Int;  return 3 }", "1:29", "'warning' names a function, not a type"),
     ("@extern function getenv { @extern let name: String;  return String }", "1:27", "unresolved graph macro 'extern'"),
     ('enum Weight { case light: 1, heavy: "a" }', "1:37", "the values of an enum's cases are of one type; this one is String, an earlier one " + whole),
     ("function first { let _ where: (Int) -> Bool;  return 1 }\nfunction h { return first(7) }", "2:27", "argument 'where' of 'first' requires (" + whole + ") -> Bool; found " + whole),

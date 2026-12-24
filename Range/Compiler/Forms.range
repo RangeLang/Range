@@ -67,6 +67,9 @@ construct Forms {
     // What the macro around it is for, as Construct.
     state target: ""
     state inMacro: false
+    // Whether it is in a `#graph { }`, whose names and types a macro can say:
+    // `Array<#Construct.name>`.
+    state emits: false
     // Whether it is in a condition, whose case tests bind names, and under
     // a negation there.
     state binds: false
@@ -254,6 +257,7 @@ construct Forms {
             typeAt(at: gives)
             return
         }
+        emits & graph.isSpliced(of: at) -> { valueAt(at: at, type: true);  return }
         typeName(at: at) = "" & !graph.isMany(type: at) -> { typeless(at: at, functions: functions);  return }
         fills(at: { graph.isMany(type: at) -> held(by: at, fact: .value);  at })
     }
@@ -317,13 +321,16 @@ construct Forms {
     }
     function valueAt {
         let at: Int
+        // Whether a type stands there, which a macro says.
+        let type: false
         at < 0 -> { missing();  return }
         let one: thing(at: at)
         let word: word(at: at)
         // `?` belongs to a type qualifying a case, as in Int?.absent. A
         // standalone optional belongs where a type stands.
         let optional: held(by: at, fact: .optional)
-        optional >= 0 & (!word.isName() | graph.word(at: thing(at: optional).token + 1) != .dot) -> {
+        let named: word.isName() | emits & graph.isSpliced(of: at)
+        optional >= 0 & !type & (!named | graph.word(at: thing(at: optional).token + 1) != .dot) -> {
             optioned(at: at, position: thing(at: optional).token)
             return
         }
@@ -378,8 +385,12 @@ construct Forms {
             let block: held(by: at, fact: .block)
             block < 0 -> return
             spelling != "graph" -> { refuse(position: thing(at: block).token, message: "only #graph opens emitted code");  return }
-            graph.isPiece(hash: at) -> { piece(of: block);  return }
-            declarations(of: block, lead: at)
+            let outer: emits
+            emits: true
+            let isPiece: graph.isPiece(hash: at)
+            isPiece -> piece(of: block)
+            !isPiece -> declarations(of: block, lead: at)
+            emits: outer
             return
         }
         word = .at | base >= 0 & (word = .openParen | word = .openBrace) & word(at: base) = .at -> { macro(at: at, applied: false);  return }
@@ -816,7 +827,7 @@ construct Forms {
         let bound: word(at: at) = .binding
         let macro: word(at: owner) = .macro
         let word: word(at: value)
-        let spliced: inMacro & !macro & graph.isSpliced(of: value)
+        let spliced: emits & !macro & graph.isSpliced(of: value)
         let from: thing(at: value).from
         let start: graph.spelling(at: from).byte(at: 0)
         graph.word(at: from) = .openParen & word != .arrow -> {
@@ -828,12 +839,12 @@ construct Forms {
         // `@many` alone names no type a call could fill.
         graph.isMany(type: value) & held(by: value, fact: .value) < 0 & !bound -> return false
         word != .arrow & graph.word(at: pastType(at: from)) = .arrow -> { typeless(at: value, functions: true);  return true }
-        spliced -> valueAt(at: value)
-        !spliced -> typeAt(at: value, slot: true)
+        typeAt(at: value, slot: true)
         return true
     }
     function typed {
         let at: Int
+        emits & graph.isSpliced(of: at) -> { valueAt(at: at, type: true);  return }
         typeName(at: at) = "" & !graph.isMany(type: at) -> { typeless(at: at);  return }
         fills(at: { graph.isMany(type: at) -> held(by: at, fact: .value);  at })
     }
@@ -873,7 +884,7 @@ construct Forms {
             made -> given(at: value)
             return
         }
-        valueAt(at: value)
+        valueAt(at: value, type: emits & graph.isSpliced(of: value))
     }
 
     // The lines of a block that runs. `owner` is the function or the macro
@@ -899,7 +910,6 @@ construct Forms {
                 gives -> { refuse(position: one.token, message: "a block C or a library implements names one type it gives");  return }
                 type < 0 -> { nameless(position: one.token + 1);  return }
                 gives: true
-                inMacro & graph.isSpliced(of: type) -> { valueAt(at: type);  continue }
                 typeAt(at: type)
                 continue
             }
@@ -1129,6 +1139,8 @@ construct Forms {
         state line: held(by: enum_, fact: .line)
         line >= 0 {
             word(at: line) = .case -> {
+                // What a macro says is known where it lands.
+                emits & graph.isSpliced(of: held(by: line, fact: .value)) -> return
                 count: count + 1
                 isFixed(value: held(by: line, fact: .value)) -> {
                     fixed: fixed + 1
@@ -1145,8 +1157,12 @@ construct Forms {
     function isFixed {
         let value: Int
         value < 0 -> return false
-        let grouped: word(at: value) = .openBrace & held(by: value, fact: .of) < 0
-        return !grouped & !word(at: value).isName() & word(at: value) != .at
+        let word: word(at: value)
+        word.isName() | word = .at | word = .openBrace & held(by: value, fact: .of) < 0 -> return false
+        word != .dot | graph.typePath(of: value) = "" -> return !(emits & graph.isSpliced(of: value))
+        // `Book.Draft` is a type that stands in another.
+        let start: text(at: held(by: value, fact: .name)).byte(at: 0)
+        return start < "A" | start > "Z"
     }
 
     function case_ {

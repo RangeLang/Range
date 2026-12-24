@@ -205,8 +205,12 @@ extension Errors {
         }
         meant < 0 -> { isOfTwo(name: name, meant: meant) -> return }
         meant >= 0 -> {
-            isType(thing: meant) | graph.isParameter(thing: meant) -> typeRead(name: name, type: meant)
-            isType(thing: meant) | graph.isParameter(thing: meant) -> typeFilled(name: name, type: meant)
+            let type: isType(thing: meant) | graph.isParameter(thing: meant)
+            type -> typeRead(name: name, type: meant)
+            type -> typeFilled(name: name, type: meant)
+            // `<T: Int | name>` limits T to types.
+            let limits: (as = .left | as = .right) & (word(of: around) = .or | word(of: around) = .and) & isLimit(thing: name)
+            !type & (graph.isTypePlace(thing: name) | limits) -> { noType(at: name, meant: meant);  return }
             uncalled(name: name, meant: meant)
             return
         }
@@ -414,6 +418,14 @@ extension Errors {
         returned | given | held_ | as = .left | as = .right | as = .condition & isRunning(thing: name) -> noValue(name: name)
     }
 
+    // What is written at `at` stands where a type does, and names a value.
+    function noType {
+        let at: Int
+        let meant: Int
+        let what: { word(of: meant) = .function -> "a function";  word(of: meant) = .macro -> "a macro";  "a value" }
+        say(at: at, message: "'\(writtenText(at: at))' names \(what), not a type")
+    }
+
     // `name` stands where a value does, and names a type.
     function noValue { let name: Int;  say(at: name, message: "'\(text(of: name))' names a type, not a value") }
 
@@ -458,6 +470,7 @@ extension Errors {
         // Most names are found, and stand as they can.
         let found_: named(thing: name)
         let meant: word(of: found_)
+        !called & found_ >= 0 & graph.isTypePlace(thing: dot) -> { !isType(thing: found_) & !graph.isParameter(thing: found_) -> { noType(at: dot, meant: found_);  return } }
         meant = .function & called -> {
             graph.quoted(thing: found_) -> ofItsOwn(dot: dot, name: name, function_: found_)
             graph.quoted(thing: found_) -> { ofSome(dot: dot, name: name, of: of) -> return }

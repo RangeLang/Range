@@ -100,7 +100,8 @@ extension Graph {
         return from >= 0
     }
 
-    // The `#name` that `thing`, `#name.a.b()`, begins with, or -1.
+    // The `#name` that `thing`, `#name.a.b()`, begins with, or -1. What goes
+    // on after a type, `#Construct.name?.absent`, is code.
     function spliceUnder {
         let thing: Int
         state at: thing
@@ -110,7 +111,28 @@ extension Graph {
         }
         at < 0 -> return -1
         held(holder: at, fact: .block) >= 0 -> return -1
+        state under: thing
+        under != at {
+            under: held(holder: under, fact: .of)
+            isTyped(splice: under) -> return -1
+        }
         return at
+    }
+
+    // Whether a type is written with what a macro says: a `?` or `< >` stands
+    // after it, `#member.type?`.
+    function isTyped { let splice: Int;  return held(holder: splice, fact: .optional) >= 0 | held(holder: splice, fact: .fills) >= 0 }
+
+    // Whether only a type can stand where `thing` does: between the < > of
+    // one, before a `?`, for a binding, after `@many`, and in what a closure
+    // takes and gives.
+    function isTypePlace {
+        let thing: Int
+        let fact: facts.read(at: thing)
+        fact = .fills | held(holder: thing, fact: .optional) >= 0 -> return true
+        let around: holders.read(at: thing)
+        fact = .value -> return ledBy(thing: around, word: .binding) | isMany(type: around)
+        return (fact = .takes | fact = .gives) & word(of: around) = .arrow
     }
 
     // The same where all of `thing` is the macro's to answer, or -1.
@@ -358,6 +380,8 @@ extension Lander {
         let list: { held = .slots -> true;  false }
         let several: fact = .line | fact = .with
         list & fact = .line & pieces.contains { one in one = .thing(_) } -> return misplaced(at: splice, application: application, what: "\(name) stands for declarations, and lines are written here: say what to write for each, as in \(spelled(splice: splice)).map { one in #graph { … } }")
+        let typed: isTypePlace(splice: splice)
+        typed & list -> return misplaced(at: splice, application: application, what: "a type is written here, and '\(name)' is a list")
         isNamePlace(splice: splice) -> {
             pieces.count = 1 & declared(by: { pieces.count = 1 -> pieces.read(at: 0);  held }) != "" -> return Problem?.absent
             return misplaced(at: splice, application: application, what: "a name is written here, and \(name) stands for code with \(declarations(in: pieces)): one gives the name")
@@ -395,6 +419,8 @@ extension Lander {
         lines_.count != 1 -> return misplaced(at: block, application: application, what: "one value is written where this goes, and it holds \(lines_.count) lines")
         let line: lines_.read(at: 0)
         let word: graph.word(of: line)
+        isTypePlace(splice: place) & !word.isName() & word != .dot & word != .at & word != .hash ->
+            return misplaced(at: line, application: application, what: "a type is written where this goes, and '\(graph.text(of: line))' is none")
         let given: graph.facts.read(at: place) = .with & graph.word(of: graph.holders.read(at: place)) != .openBracket
         word = .colon & given -> return Problem?.absent
         // `first -> #does`: what a branch does need not be a value.
@@ -563,6 +589,8 @@ extension Lander {
                 }
             }
         }
+        // `#list?`: what goes on after the type is written stays.
+        graph.isTyped(splice: at) & all.count = 1 -> { written(at: at, thing: all.read(at: 0));  return }
         replace(thing: at, by: all, as: graph.facts.read(at: at))
     }
 
