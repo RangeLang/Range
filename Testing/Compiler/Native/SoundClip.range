@@ -1,0 +1,17 @@
+import View
+
+// Rendering needs neither a window nor an audio device.
+@main {
+    let clip: soundClip(milliseconds: 1) { t in
+        t = 0.0 -> Float<bits: 32>(2)
+        Float<bits: 32>(-2)
+    }
+    let bytes: clip.bytes
+    bytes.count != 140 -> return 1
+    bytes[0] != "R" | bytes[4] != 132 -> return 2
+    bytes[24] != 128 | bytes[25] != 187 -> return 3
+    bytes[40] != 96 -> return 4
+    bytes[44] != 255 | bytes[45] != 127 -> return 5
+    bytes[46] != 1 | bytes[47] != 128 -> return 6
+    return 42
+}

@@ -1,0 +1,2 @@
+// What `import Sound` names (Language/Macros/Project.range).
+@project construct Sound {}

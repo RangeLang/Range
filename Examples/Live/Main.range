@@ -1,6 +1,6 @@
 // Plays a piece of music while it is being changed. Each time a file of it is
 // saved, `range run` starts it again beside the one that is heard, and it takes
-// over from that where the music is (Sounds/Turn.range). One that does not
+// over from that where the music is (Range/Sound/Turn.range). One that does not
 // compile, or stops before it is heard, changes nothing.
 
 construct Stage {

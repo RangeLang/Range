@@ -2,21 +2,21 @@
 @sound construct Groove {
     // Beats in a minute, and the lowest note.
     let tempo: 120.0
-    let key: Key(pitch: 55.0, steps: minor())
+    let key: Scale(pitch: 55.0, steps: minor())
     derived beat: 60.0 / tempo
 
     derived body: Together {
-        Row(step: beat / 4.0, rhythm("x.x. ..x. x... .o..", Drum())).loud(0.26)
-         Row(step: beat / 4.0, rhythm(".o.. ..x. ..x. o..o", Hat())).loud(0.05).side(0.3)
-         Row(step: beat / 2.0, tune([1, 0, 1, 0, 0, 1, 3, 5, 6, 0, 6, 7, 0, 5, 4, 0], in: key) { pitch in Bass(pitch: pitch) }).loud(0.13)
-         Row(step: beat / 2.0, tune([8, 0, 10, 12, 0, 10, 0, 9, 8, 0, 10, 13, 0, 12, 0, 0], in: key) { pitch in Pluck(pitch:  2 * pitch) })
+        Loop(every: beat / 4.0, rhythm("x.x. ..x. x... .o..", Drum())).loud(0.26)
+         Loop(every: beat / 4.0, rhythm(".o.. ..x. ..x. o..o", Hat())).loud(0.05).side(0.3)
+         Loop(every: beat / 2.0, tune([1, 0, 1, 0, 0, 1, 3, 5, 6, 0, 6, 7, 0, 5, 4, 0], in: key) { pitch in Bass(pitch: pitch) }).loud(0.13)
+         Loop(every: beat / 2.0, tune([8, 0, 10, 12, 0, 10, 0, 9, 8, 0, 10, 13, 0, 12, 0, 0], in: key) { pitch in Pluck(pitch:  2 * pitch) })
              .loud(0.08).side(-0.2).again(every: 0.75 * beat, times: 3, softer: 0.4)
     }
 }
 
 // How each of them sounds. `fading(time / 0.2)`: a larger number rings longer.
 @sound construct Drum {
-    function wave { let time: Float;  return sine(46.0 * time - 3.0 * fading(time / 0.035)) * rising(time / 0.003) * fading(time / 0.2) }
+    function wave { let time: Float;  return tone(46.0 * time - 3.0 * fading(time / 0.035)) * rising(time / 0.003) * fading(time / 0.2) }
 }
 
 @sound construct Hat {
@@ -28,13 +28,13 @@
     function wave {
         let time: Float
         let swings: pitch * time
-        return (sine(swings) + 0.6 * sine(2.0 * swings) + 0.3 * sine(3.0 * swings)) * rising(time / 0.01) * fading(time / 0.4)
+        return (tone(swings) + 0.6 * tone(2.0 * swings) + 0.3 * tone(3.0 * swings)) * rising(time / 0.01) * fading(time / 0.4)
     }
 }
 
 @sound construct Pluck {
     let pitch: Float
-    function wave { let time: Float;  return (sine(pitch * time) + 0.4 * sine(2.0 * pitch * time) * fading(time / 0.15)) * rising(time / 0.004) * fading(time / 0.45) }
+    function wave { let time: Float;  return (tone(pitch * time) + 0.4 * tone(2.0 * pitch * time) * fading(time / 0.15)) * rising(time / 0.004) * fading(time / 0.45) }
 }
 
 @main {

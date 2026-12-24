@@ -1,7 +1,7 @@
 // A mono clip made in Range. The closure runs once per sample, with time
 // in seconds. Playback never calls Range from the system's audio thread.
 //
-//     let note: sound(milliseconds: 500) { t in
+//     let note: soundClip(milliseconds: 500) { t in
 //         0.04 * Math.sine(1382.3008 * t) * Math.sine(6.2831853 * t)
 //     }
 //     note.play()
@@ -20,7 +20,7 @@ construct SoundLoop {
     state playing: false
 
     function start {
-        let clip: Sound
+        let clip: SoundClip
         stop()
         player: clip.startPlayer(repeating: true)
         playing: true
@@ -57,7 +57,7 @@ construct SoundLoop {
 }
 
 // A little-endian PCM wave, so AVAudioPlayer can read it entirely in memory.
-construct Sound {
+construct SoundClip {
     state bytes: Array<Byte>()
 
     function word {
@@ -110,13 +110,13 @@ construct Sound {
     }
 }
 
-function sound {
+function soundClip {
     let milliseconds: Int
     let _ sample: (Float<bits: 32>) -> Float<bits: 32>
     // The RIFF size is an unsigned 32-bit count: 36 + 96 bytes per ms.
     milliseconds <= 0 | milliseconds > 44739242 -> diagnostic("Sound duration is outside the PCM wave range")
     let count: milliseconds * 48
-    state clip: Sound()
+    state clip: SoundClip()
     clip.tag(name: "RIFF")
     clip.number(n: 36 + count * 2)
     clip.tag(name: "WAVE")

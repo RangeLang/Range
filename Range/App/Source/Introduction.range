@@ -14,7 +14,7 @@ extension Page {
         rhythm.resume() -> return
         // Two seconds, whole cycles at both ends. The phrase's pitches
         // are D, F sharp and A. Scroll sets the level; the ball sets pan.
-        let phrase: sound(milliseconds: 2000) { t in
+        let phrase: soundClip(milliseconds: 2000) { t in
             let angle: t * 6.2831853
             let beat: sine(angle)
             let chord: sine(angle * 147.0) + sine(angle * 185.0) + sine(angle * 220.0)

@@ -55,7 +55,7 @@ codesign --force --sign - "$tools/range"
 VERSION="$("$tools/range" version)"
 VERSION="${VERSION#Range }"
 cp -R "${CORE[@]}" "$tools/Language/"
-cp -R "$PLATFORM"/{Core,Files,Gpu,JSON,Next,View,Server} "$tools/"
+cp -R "$PLATFORM"/{Core,Files,Gpu,JSON,Next,View,Server,Sound} "$tools/"
 # What "Set Up Range…" has one run first.
 cp -R "$SCRIPT_DIR/Examples/Mandelbrot" "$tools/"
 library="$PLATFORM"

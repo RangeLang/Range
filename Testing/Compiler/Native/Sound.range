@@ -1,17 +1,61 @@
+import Sound
 import View
 
-// Rendering needs neither a window nor an audio device.
+// What the library works out, asked for by its numbers and not by a
+// loudspeaker. View is imported beside it: no name that both programs write
+// stands in the other's way.
+
+// As loud as it says for a thousandth of a second.
+@sound construct Knock {
+    let _ height: Float
+    function wave { let time: Float;  time < 0.001 -> return height;  return 0.0 }
+}
+
+// As loud as it says, for ever.
+@sound construct Hum {
+    let _ height: Float
+    function wave { let time: Float;  return height }
+}
+
+@view construct Page { derived body: Space { Text("one");  Text("two") }.layout(Row(gap: 4.0)) }
+
+// Five thousandths of a second of a sound, the first of them at `from`.
+function heard {
+    let _ sound: @sound
+    let from: 0.0
+    state work: Worked(count: 240, fade: 24, at: Math.nearestWhole(from * 48000.0))
+    return work.next(sound)
+}
+
+// What the left ear hears in the middle of each thousandth of a second.
+function knocks {
+    let _ sound: @sound
+    let from: 0.0
+    let stretch: heard(sound, from: from)
+    return [0..<5].map { at in stretch.left[24 + at * 48] }
+}
+
 @main {
-    let clip: sound(milliseconds: 1) { t in
-        t = 0.0 -> Float<bits: 32>(2)
-        Float<bits: 32>(-2)
-    }
-    let bytes: clip.bytes
-    bytes.count != 140 -> return 1
-    bytes[0] != "R" | bytes[4] != 132 -> return 2
-    bytes[24] != 128 | bytes[25] != 187 -> return 3
-    bytes[40] != 96 -> return 4
-    bytes[44] != 255 | bytes[45] != 127 -> return 5
-    bytes[46] != 1 | bytes[47] != 128 -> return 6
+    knocks(Together { Knock(0.25);  Knock(0.5);  Knock(0.125).at(0.002) }) != [0.75, 0.0, 0.125, 0.0, 0.0] -> return 1
+    knocks(Beats(every: 0.002) { Knock(0.5);  Rest();  Knock(0.25) }) != [0.5, 0.0, 0.0, 0.0, 0.25] -> return 2
+    knocks(Knock(0.5).loud(0.5)) != [0.25, 0.0, 0.0, 0.0, 0.0] -> return 3
+    knocks(Knock(1.0).again(every: 0.002, times: 3, softer: 0.5)) != [1.0, 0.0, 0.5, 0.0, 0.25] -> return 4
+    let right: heard(Hum(0.5).side(1.0))
+    right.left[100] != 0.0 | right.right[100] != 0.5 -> return 5
+    // Three steps are 0.003 seconds: its hundredth round is over at 0.3.
+    knocks(Loop(every: 0.001, rhythm("x.o", Knock(1.0))), from: 0.3) != [1.0, 0.0, 0.5, 1.0, 0.0] -> return 6
+    let scale: Scale(pitch: 110.0)
+    scale.pitch(of: 1) != 110.0 | scale.pitch(of: 8) != 220.0 -> return 7
+    Math.absolute(tone(0.25) - 1.0) > 0.000001 | Math.absolute(tone(1.0)) > 0.000001 -> return 8
+
+    // From one stretch to the next it is faded, here for 24 samples, and
+    // what stays as it is is not heard to change.
+    state work: Worked(count: 240, fade: 24)
+    work.next(Hum(1.0))
+    let same: work.next(Hum(1.0))
+    same.left[0] != 1.0 | Math.absolute(same.left[12] - 1.0) > 0.000001 -> return 9
+    let gone: work.next(Rest())
+    gone.left[0] != 1.0 | gone.left[12] != 0.5 | gone.left[24] != 0.0 -> return 10
+    Page().body.held.count != 2 -> return 11
     return 42
 }

@@ -1,4 +1,4 @@
 // range run Examples/Live Examples/Groove     plays it while you change it
 // range run Examples/Groove                   plays it
 // range run Examples/Groove groove.wav        writes 20 seconds of it to a file
-@project(imports: [Sounds]) construct Beat {}
+@project(imports: [Sound]) construct Beat {}

@@ -14,7 +14,7 @@ trap 'rm -rf "$work_root"' EXIT
 work_root="$(cd "$work_root" && pwd -P)"
 names="$REPO_ROOT/Testing/Compiler/Names"
 mkdir "$work_root/Range"
-cp -R "$REPO_ROOT"/Range/{Language,Core,Gpu,Next,View,JSON,Files,Server} "$names"/{Charts,Drips,Leaky,Panels} "$work_root/Range/"
+cp -R "$REPO_ROOT"/Range/{Language,Core,Gpu,Next,View,JSON,Files,Server,Sound} "$names"/{Charts,Drips,Leaky,Panels} "$work_root/Range/"
 "$REPO_ROOT/Range/Compiler/Tools/build-range" "$work_root/compiler" --language "$work_root/Range/Language" > /dev/null
 count=0
 for source in "$names"/*.range; do

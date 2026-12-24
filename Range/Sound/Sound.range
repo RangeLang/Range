@@ -5,7 +5,7 @@
 //
 //     @sound construct Bell {
 //         let pitch: Float
-//         function wave { let time: Float;  return sine(pitch * time) * fading(time / 0.5) }
+//         function wave { let time: Float;  return tone(pitch * time) * fading(time / 0.5) }
 //     }
 //     @sound construct Two { derived body: Together { Bell(pitch: 220.0);  Bell(pitch: 330.0).at(1.5) } }
 //
@@ -55,8 +55,8 @@ macro sound: Construct {
 }
 
 // What a wave is made of, each a function of one number. A tone, one swing for
-// every whole: `sine(220.0 * time)` swings 220 times a second.
-function sine { let _ swings: Float;  return Math.sine(6.283185307179586 * swings) }
+// every whole: `tone(220.0 * time)` swings 220 times a second.
+function tone { let _ swings: Float;  return Math.sine(6.283185307179586 * swings) }
 
 // A rush: at every whole a number from -1 to 1 that follows no rule one could
 // hear, and between two of them the way from one to the next.
@@ -98,14 +98,14 @@ construct Place {
     function fills { binding to: Stretch;  let at: Place;  sounds.each { sound in sound.adds(to: $to, at: at) } }
 }
 
-// Sounds one after another, each on its beat.
-@sound construct Line {
-    let beat: Float
+// Sounds one after another, each on its beat: `Beats(every: 0.9) { a;  b;  Rest() }`.
+@sound construct Beats {
+    let every: Float
     let _ sounds: Array<@sound>
     function fills {
         binding to: Stretch
         let at: Place
-        [0..<sounds.count].each { index in sounds[index].adds(to: $to, at: Place(at: beat * Float(index)).inside(of: at)) }
+        [0..<sounds.count].each { index in sounds[index].adds(to: $to, at: Place(at: every * Float(index)).inside(of: at)) }
     }
 }
 

@@ -98,7 +98,7 @@ function sendWithIntegers { let to: Address;  let message: Address;  let object:
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
 function sendDraw { let to: Address;  let message: Address;  let primitive: Int<bits: 64>;  let start: Int<bits: 64>;  let vertices: Int<bits: 64>;  let instances: Int<bits: 64>;  let first: Int<bits: 64>;  return Address }
 
-// Sound: dataWithBytes:length:, and setPan: and setVolume:.
+// SoundClip: dataWithBytes:length:, and setPan: and setVolume:.
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
 function copySoundBytes { let to: Address;  let message: Address;  let bytes: Array<Byte>;  let size: Int<bits: 64>;  return Address }
 

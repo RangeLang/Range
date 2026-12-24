@@ -15,7 +15,7 @@ import View
         return 1
     }
     // Whole cycles in four seconds, including the slow swell at the seam.
-    let drone: sound(milliseconds: 4000) { t in
+    let drone: soundClip(milliseconds: 4000) { t in
         let phase: t * 6.2831853
         let low: Math.sine(phase * 112.0)
         let high: Math.sine(phase * 223.75) + Math.sine(phase * 282.5)

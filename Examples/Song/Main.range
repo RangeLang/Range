@@ -12,7 +12,7 @@ enum Note {
     function wave {
         let time: Float
         let swings: note.value() * time
-        return 0.2 * sine(swings) * fading(time / 1.1) + 0.07 * sine(2.76 * swings) * fading(time / 0.3)
+        return 0.2 * tone(swings) * fading(time / 1.1) + 0.07 * tone(2.76 * swings) * fading(time / 0.3)
     }
 }
 
@@ -34,8 +34,8 @@ enum Note {
         let _ swings: Float
         state all: 0.0
         state loud: 1.0
-        [1..<9].each { tone in
-            all: all + loud * sine(swings * Float(tone)) / Float(tone)
+        [1..<9].each { number in
+            all: all + loud * tone(swings * Float(number)) / Float(number)
             loud: loud * depth
         }
         return all
@@ -46,7 +46,7 @@ enum Note {
     binding depth: Float
     derived identity: Bell(.e).side(-0.5)
     derived value: Bell(.a).side(0.5)
-    derived line: Line(beat: 0.9) { identity;  value;  Rest();  identity;  identity.loud(0.6);  value;  Rest();  Rest() }
+    derived line: Beats(every: 0.9) { identity;  value;  Rest();  identity;  identity.loud(0.6);  value;  Rest();  Rest() }
     derived body: Together {
         Strings(pitch: 55.0, lasts: 18.0, depth: $depth)
         line.again(every: 7.2, times: 2).again(every: 0.3, times: 4, softer: 0.4)

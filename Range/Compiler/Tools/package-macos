@@ -19,7 +19,7 @@ mkdir -p "$toolchain/Language" "$root/private/etc/paths.d"
 printf '%s\n' /Library/Range > "$root/private/etc/paths.d/Range"
 "$repo/Range/App/build-range-app" "$work"
 bundled="$work/Range.app/Contents/Resources/Toolchain"
-cp -R "$bundled"/{range,Language,Core,Files,Gpu,Next,View,Server} "$repo/LICENSE" "$repo/NOTICE" "$toolchain/"
+cp -R "$bundled"/{range,Language,Core,Files,Gpu,Next,View,Server,Sound} "$repo/LICENSE" "$repo/NOTICE" "$toolchain/"
 install -m 755 "$tools/install-app" "$toolchain/install-app"
 ditto -c -k --keepParent "$work/Range.app" "$toolchain/Range.app.zip"
 pkgbuild --root "$root" --identifier org.rangelang.toolchain --version "$2" \

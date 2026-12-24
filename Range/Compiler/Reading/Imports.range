@@ -273,7 +273,7 @@ construct TwoProjects {
 
 // The libraries that come with the language, each a folder beside it: those
 // that are imported, and those that are there without.
-function libraryNames { return ["Server", "View"] }
+function libraryNames { return ["Server", "Sound", "View"] }
 function givenLibraries { return ["Core", "Gpu", "Files", "JSON"] }
 
 function isIn {
