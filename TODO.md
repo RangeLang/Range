@@ -8,22 +8,14 @@ before that date is in git history.
 
 ## Being decided
 
-- Stored closures. Today a closure runs only inside the call it is passed
-  to, and `let pressed: () -> Void` is refused. Written by hand it works:
-
-      macro action: Construct { #graph { extension #Construct.name { function run { perform() } } } }
-      @action construct Add { binding total: Int; let by: Int; function perform { $total: total + by } }
-      construct Button { let pressed: @action }
-
-      state total: 40
-      let button: Button(pressed: Add(total: $total, by: 2))
-      button.pressed.run()        // total is 42
-
-  Proposed by Claude, not accepted: `Button(pressed: { $total: total + 2 })`
-  is that, written for you. `() -> Void` holds any closure written for it,
-  as a tag and the captured values; a `state` is captured as a binding and
-  a `let` as a copy. To decide: whether this is the model, and how a
-  closure with no parameters is written, since `Shelf { … }` is also a block.
+- A value that holds a closure (George, 2026-12-24): a button takes an action and
+  a label, as in SwiftUI, `Button { count: count + 1 } label: { Icon(.plus) }`, and no
+  number. Being built: `let action: () -> Void` in a construct holds any closure
+  written for it, as a number that says which and what it uses from around it, a
+  `state` bound and a `let` copied; `{ … }` is a closure where `() -> T` is asked
+  for; and a call may have a second block, by its label. After that View: a click
+  finds its button by the place in the tree, a `Window` takes any view, `@scene` and
+  `Plane` go, and a view inside of another keeps its states by its place.
 - Accepted, not built: holding is one fact read from both ends. A construct
   lists its `members`; a member has no way to name what holds it. `parent`
   is `members` read from the other end, on every kind of declaration
@@ -75,21 +67,11 @@ before that date is in git history.
   - A binding a function is given, `binding who: Person?`, is not turned, nor
     let go: `who: .absent` is refused where `who` was given a Person.
   - A list of friends.
-- A name for the value a function is called on. In a function of Array nothing
-  names the list itself, so `read(at: 0)` has no `[ ]` there, and a function of a
-  construct cannot hand itself on, "'Counter' names a type, not a value"; a
-  modifier of View copies a dozen members for want of it. `self` bothers George
-  (2026-12-24), and the type's own name, as one of an enum says it today, clashes
-  with what it means elsewhere, he says: `let copy: Way` in a function of Way is
-  an input. Proposed by Claude: one names it oneself, as a block names what it is
-  given, `construct Person { person in … $party.append(person) … }`,
-  `extension Array { list in … list[1] … }`, enums too.
-- A name in a pattern is always a new one, so `shape = .circle(limit)` is refused
-  where `limit` is a value already, and written `shape = .circle(size) & size =
-  limit`, or `.circle((limit))`. Proposed by Claude, asked of George.
-- A whole number that is written out is a Float where one is asked, `2 * pitch`,
-  `half(of: 3)` (George, 2026-12-24): decided, being built. An Int that has a name
-  stays an Int and is written `Float(count)`.
+- The value a function is called on is `#Person` in a function of Person, as `#View`
+  is the view at hand in a macro for views; `#Array[1]`, and `#Way = .west` in an enum,
+  for `Way` alone is the type (George, 2026-12-24: "we'll have to see"). Being
+  built. After it `Way = .west` goes, `read(at: 0)` in Array is `#Array[0]`, and a
+  modifier of View need not copy a dozen members.
 - What an enum says of a case: `way.name` and `way.value`, for
   `enum Way { case west: "w";  … }`, in place of the `value()` that the compiler makes.
   Proposed by Claude. The list of the cases is decided, below.
@@ -134,15 +116,23 @@ before that date is in git history.
   in 100 less. Not worth it: macros as machine code, for a small program would
   take longer and tests need the runner; the routines of the machine code
   written in Range, five times slower.
-- `fruits.each { fruit in … }` takes the place of `for` (George, 2026-12-24):
-  decided, being built. `break`, `continue` and `return` do in the block what they
-  do in a loop, `return` always leaves the function it is written in, and any
-  block gives its last line. In a list a span stands for its numbers, as George
-  wrote it: `[1..<4].each { n in … }`, `[1...100]`, `[0, 5..<8]`, with no list made
-  where it is only gone through; `...` is new. `for` goes when `each` is as fast.
-  Asked of George: a second name for the place, `fruits.each { fruit, at in … }`.
-  Of our 850 loops over numbers some 500 go through a list, and many of them count
-  only for that.
+- `fruits.each { fruit in … }` takes the place of `for` (George, 2026-12-24). It is
+  there. Being built is the place as a second name, `fruits.each { fruit, at in … }`.
+  Then our own loops become `each`, 1,909 of them, and `for` is refused, with how to
+  write it. To see to on the way: a type with @iteration has no `each`; a closure
+  that leaves a function which runs itself is "not compiled yet"; a program's own
+  `each` on Array clashes with the language's; `map`, `filter` and `count` of a span
+  make the list first; Zed's grammar does not know `...`. Of the 850 loops over
+  numbers some 500 go through a list, and many of them count only for that.
+- A program that is changed while it runs (George, 2026-12-24), as the music is, on
+  the web too, by a "runtime graph diff"; and a type of view that comes in while it
+  runs, with nothing erased. Proposed by Claude: the graph of before and that of now
+  are compared by the names of things; a function that changed is exchanged, what
+  uses it is worked out again, as a derived is when a state changes, and the rest
+  runs on. A new view gets the next number, and only what handles every view is
+  built again; for that the program carries Range with it. On the web Range has to
+  run first: it writes machine code for ARM, and WebAssembly is missing. Asked of
+  George: whether each state keeps its value, while its name and type stay.
 - Sound (George, 2026-12-24): a modifier of the view it belongs to, louder as
   that scrolls into the window, with something that sets it off and maths of
   one's own; then a place in the app where a changed line changes what is
@@ -164,10 +154,13 @@ before that date is in git history.
   looks from, `Walk().seen(from: $eye)`, as a camera is; a maze is many things
   with places, and of four dimensions a cut is shown. Decided (George,
   2026-12-24): a space holds things, and `Space { point in … }` gives each point a
-  colour. Asked of him: very many points are a thing of their own that stands in
-  a space, `Points(60000) { n, time in Dot(…) }`. For that, code for the graphics
-  chip has to take a closure, a default and a derived member, and View has to let
-  one name a vertex stage and hand it what it needs.
+  colour. He wants one thing behind views, shaders, Blender's nodes and Gaussian
+  splats. Proposed by Claude, asked of him: everything one sees is a Space, filled
+  with things or with a colour for each point, and each thing in it is a Space
+  again. Very many points are things in an `each`, `[0..<60000].each { n in
+  Dot(star(n)).position(orbit(n)) }`, a splat is a small Space whose colour fades from
+  its middle, a node is a line of code. For that, code for the graphics chip has to
+  take a closure, a default and a derived member, and `break`.
 - How UI is written: a discussion of its own, says George (2026-12-22). Until
   then View and the app change only where the language does. What he has said
   of it (2026-12-23): View is too big and says the same thing in many ways, and
@@ -177,11 +170,21 @@ before that date is in git history.
   view. How modifiers work is to be talked about first: is a member marked, does
   a macro say how a modifier is handled (George, 2026-12-24)? Proposed by Claude:
   a member marked `@modifier` may be given after the dot, and whoever declares it
-  handles it, Text its size, a Space the place of what is in it. Asked of George:
-  what `Text("Hi").padding(10).color(red).padding(10).color(blue)` draws.
-- What Range shows first is its introduction, all of it in Range (George,
-  2026-12-24). The app draws it, with one chord; the website's has its song.
-  Nothing goes out before he says so.
+  handles it, Text its size, a Space the place of what is in it. Put off by George
+  (2026-12-24) until all else is settled.
+- Gestures are a library of their own, not for View alone (George, 2026-12-24): a
+  gesture knows only points and times. View's button is built on the first of them,
+  a tap. How a view is given one is a modifier, and waits with them.
+- Icons, "like SF Symbols but for Range" (George, 2026-12-24): `Icon(.plus)`,
+  View/UI/Symbols/Icon.range. A colour one can see through is brighter where two
+  strokes cross, as in every Path of more than one segment. The app has an `Icon` of
+  its own, its artwork. Chevron, MagnifyingGlass, RingSymbol, FolderSymbol, PageSymbol and
+  ChatSymbol are to be names of Icon: a circle as a stroke and round corners are missing.
+- What Range shows first is its introduction, all of it in Range, and the app is to be
+  only that (George, 2026-12-24): no files, no fonts; later perhaps installing, and a
+  window about Range with a link to GitHub. There is no hurry. The website's has
+  changed since, and has its song, where the app plays one chord. Nothing goes out
+  before he says so. Asked of him: whether the rest of the app goes now.
 Decided by George on 2026-12-23, being built:
 - A program's `@vertex` or `@fragment` named as one of View's is not told apart
   from it: two of the name `quadFragment` stand in the text for the GPU, and
@@ -212,6 +215,9 @@ Wrong results or silence:
   run in its place by all that C, and nothing is said.
 
 Refused, and should work:
+- A whole number where a Float is asked: `Float(1 / 2)` is 0.0, where `1 / 2 * pitch` is
+  half of the pitch; a function that calls itself and gives `1` beside; `reduce(0, …)`
+  over Floats.
 - `keep(a: [1, 2], b: n)` of `function keep<T> { let a: Array<T>;  let b: T }`,
   where n is an Int<bits: 8>: "not compiled yet". T is taken from the list
   first, whose numbers could be of 8 bits.
