@@ -96,13 +96,3 @@ function outlinePoint {
     return Vector(x: size.x * 0.5 + across * (1.0 - absolute(lean))
         + (0.5 - y / size.y) * size.x * lean, y: y)
 }
-
-function outlinePosition {
-    let grid: Vector
-    let width: Vector
-    let size: Size
-    let style: Vector<dimensions: 4>
-    let roundness: Float<bits: 32>
-    let p: outlinePoint(grid: grid, width: width, size: size.vector, style: style, roundness: roundness)
-    return Position(x: Length(p.x), y: Length(p.y))
-}

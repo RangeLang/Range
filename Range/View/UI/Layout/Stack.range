@@ -16,8 +16,6 @@ construct Stack {
     let y: Length(0.0)
     let z: Length(0.0)
     let flatten: false
-    // The AlignmentLine it stands on, by name; "" for none (Alignment.range).
-    let line: ""
     let stroke: Stroke?
     // How far inside its frame the shape is drawn, on every side; outside
     // it when negative. Layout and the children keep the frame.
@@ -52,7 +50,7 @@ extension Stack {
         let requested: Size?
         let items: Array<@view>
         return Stack(axis: axis, placement: placement, id: id, linkURL: linkURL, padding: padding, gap: gap, alignment: alignment,
-            width: horizontal, height: vertical, x: x, y: y, z: z, flatten: flatten, line: line, boundary: boundary, stroke: stroke, inset: inset, clips: clips,
+            width: horizontal, height: vertical, x: x, y: y, z: z, flatten: flatten, boundary: boundary, stroke: stroke, inset: inset, clips: clips,
             color: color, coating: coating, items, translation: translation, magnification: magnification, transition: transition, frameSize: requested)
     }
 
@@ -81,7 +79,6 @@ function Stack<axis: Axis> {
     let y: Length(0.0)
     let z: Length(0.0)
     let flatten: false
-    let line: ""
     let boundary: aShape(of: Box())
     let inset: Length(0.0)
     let clips: false
@@ -91,5 +88,5 @@ function Stack<axis: Axis> {
     let magnification: Magnification()
     let _ children: Array<@view>()
     return Stack(axis: axis, id: id, padding: padding, gap: gap, alignment: alignment,
-        width: width, height: height, x: x, y: y, z: z, flatten: flatten, line: line, boundary: boundary, inset: inset, clips: clips, color: color, coating: coating, children, translation: translation, magnification: magnification)
+        width: width, height: height, x: x, y: y, z: z, flatten: flatten, boundary: boundary, inset: inset, clips: clips, color: color, coating: coating, children, translation: translation, magnification: magnification)
 }

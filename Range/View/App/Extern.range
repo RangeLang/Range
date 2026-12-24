@@ -17,9 +17,6 @@ function objc_getAssociatedObject { let object: Address; let key: Address; retur
 function sendText { let to: Address;  let message: Address;  let text: String;  return Address }
 
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function sendRect { let to: Address;  let message: Address;  let rect: Rect;  return Address }
-
-@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
 function askOf { let to: Address;  let message: Address;  let value: Address;  return Int<bits: 8, signed: false> }
 
 // A message whose answer is text, such as an NSString's UTF8String: its

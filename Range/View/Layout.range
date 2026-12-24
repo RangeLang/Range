@@ -413,14 +413,7 @@ function place {
     let found: fitted.found
     let moved: { flatten -> Position<points: 3>(x: 0.0, y: 0.0, z: 0.0); found.moved }
     let growth: found.growth
-    // A stack on a line starts where the line is, counted back through its
-    // stacks' transform, and is as wide as the line when the line has a width.
-    state stood: given
-    found.leaf = Stack & found.leaf.line != "" & lineNamed(name: found.leaf.line, within: found.within) = .present(line) -> {
-        stood: Frame(position: Position(x: (line.x - Length(outer.shift.x)) / Length(outer.scale.x), y: given.position.y),
-            size: Size(width: { line.width > 0.0 -> line.width; given.size.width }, height: given.size.height))
-    }
-    let frame: Frame(position: stood.position + Position(x: moved.x, y: moved.y), size: stood.size)
+    let frame: Frame(position: given.position + Position(x: moved.x, y: moved.y), size: given.size)
     // Grown about the frame's center: p goes to center + (p - center) * scale.
     let center: frame.position.vector + frame.size.scaled(by: 0.5).vector
     let local: Vector(x: center.x - center.x * growth.x, y: center.y - center.y * growth.y)
@@ -438,7 +431,7 @@ function place {
         let box: LocalLayout(proposal: reader.proposal, placed: true, intrinsic: fitted.size,
             frame: localFrame, window: shown, viewport: viewport)
         let content: fit(view: reader.source, within: reader.within, path: fitted.path, room: frame.size, allocation: box)
-        return place(fitted: content, given: stood, outer: outer, depth: depth, clip: clip,
+        return place(fitted: content, given: given, outer: outer, depth: depth, clip: clip,
             placed: result, owner: owner, flatten: flatten)
     }
     // A stack's or a rectangle's shape is drawn `inset` inside its frame.

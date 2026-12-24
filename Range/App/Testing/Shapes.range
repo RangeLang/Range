@@ -42,20 +42,6 @@ construct PairOfTiles {
     let circle: layout(root: dot, size: size, looks: Array<Look>(), within: nothingProvided())
     hit(placed: circle, point: Position(x: 5.0, y: 5.0)) != 0 -> return 11
     hit(placed: circle, point: Position(x: 50.0, y: 50.0)) != 8 -> return 12
-    // Modifiers on children in a derived trailing list stay on that child.
-    let ring: RingSymbol(ink: Colors.black(), ground: Colors.white())
-    let rings: layout(root: Stack { ring }, size: size, looks: Array<Look>(), within: nothingProvided())
-    rings.count != 4 -> return 13
-    let outer: rings[2]
-    let center: rings[3]
-    outer.contour != 1.0 | outer.frame.size.width != 17.0 | outer.color != Colors.black() -> return 14
-    center.contour != 1.0 | center.frame.size.height != 9.0 | center.color != Colors.white() -> return 15
-    center.frame.position.x != 4.0 | center.frame.position.y != 4.0 -> return 16
-    let chat: ChatSymbol(ink: Colors.black(), ground: Colors.white()).frame(width: 32.0, height: 20.0).position(x: 3.0, y: 1.0)
-    let bubbles: layout(root: Stack { chat }, size: size, looks: Array<Look>(), within: nothingProvided())
-    bubbles[1].frame.size.width != 32.0 | bubbles[1].frame.size.height != 20.0 -> return 17
-    let tip: bubbles[3]
-    tip.frame.position.x != 5.0 | tip.frame.position.y != 10.0 | tip.contour != 2.0 -> return 18
     let custom: SoftBox().frame(width: 21.0, height: 10.0)
     let fixed: fit(view: custom, within: nothingProvided())
     fixed.size.width != 21.0 | fixed.size.height != 10.0 -> return 19

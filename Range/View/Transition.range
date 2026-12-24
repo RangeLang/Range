@@ -120,7 +120,7 @@ extension Stack {
         let ink: Color
         let moving: Transition
         return Stack(axis: axis, placement: placement, id: id, linkURL: linkURL, padding: padding, gap: gap, alignment: alignment,
-            width: width, height: height, x: across, y: down, z: z, flatten: flatten, line: line, boundary: boundary, stroke: stroke, inset: inside, clips: clips,
+            width: width, height: height, x: across, y: down, z: z, flatten: flatten, boundary: boundary, stroke: stroke, inset: inside, clips: clips,
             color: ink, coating: coating, children, translation: translation, magnification: magnification, transition: moving, frameSize: frameSize)
     }
 

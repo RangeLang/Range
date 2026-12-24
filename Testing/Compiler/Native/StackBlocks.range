@@ -115,22 +115,12 @@ construct OffsetRows {
     let moved: files.layout(by: OffsetRows(shift: 4.0))
     let shifted: layout(root: moved, size: Size(width: 88.0, height: 30.0), looks: Array<Look>(), within: nothingProvided())
     shifted[1].frame.position.x != 4.0 -> return 19
-    let anchor: Placed(id: 22, frame: Frame(position: Position(x: 57.0, y: 80.0), size: Size(width: 30.0, height: 14.0)),
-        color: Colors.red(), corners: rounded(radius: 0.0), z: 17.0, clip: unclipped(), lens: Looking?.absent)
-    let menu: Dropdown(anchor: 22, dismiss: 23, width: 45.0)
-    let panel: Rectangle(id: 24, height: .fixed(points: 30.0), color: Colors.white())
-    let overlay: menu.present(content: panel, above: [anchor], size: Size(width: 90.0, height: 100.0), within: nothingProvided())
-    hit(placed: overlay, point: Position(x: 75.0, y: 81.0)) != 23 -> return 20
-    hit(placed: overlay, point: Position(x: 45.0, y: 55.0)) != 24 -> return 21
     // The nearest stack supplies its direction, including a runtime layout.
     let line: Separator(color: Colors.red())
     let vertical: Stack { line; Stack { line } }.layout(by: AlongAxis(axis: .x))
     let dividers: quads(placed: layout(root: vertical, size: Size(width: 90.0, height: 40.0), looks: Array<Look>(), within: nothingProvided()))
     dividers[0].size.width != 1.0 | dividers[0].size.height != 40.0 -> return 22
     dividers[1].size.height != 1.0 -> return 23
-    let back: Chevron(direction: .back, color: Colors.red())
-    let glyph: quads(placed: layout(root: back, size: Size(width: 12.0, height: 18.0), looks: Array<Look>(), within: nothingProvided()))
-    glyph.count != 2 | glyph[0].contour != 4.0 | glyph[1].contour != 3.0 -> return 24
     // A minus is the bar of a plus, and begins on a whole point though its
     // row puts it between two.
     let icons: Stack(axis: .z, x: 0.3, y: 0.3) { Icon(.plus, size: 16.0); Icon(.minus, size: 16.0); Icon(.up, size: 16.0) }

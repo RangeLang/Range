@@ -1,5 +1,0 @@
-// Present after projection. The anchor has already moved with its lens.
-// The overlay occupies window space and never changes the stack's fit.
-macro presentation: Construct {
-    #graph { extension #Construct.name { function arrangement { return plan } } }
-}
