@@ -961,15 +961,17 @@ construct Plan {
         return laid.count - 1
     }
 
-    // Calls `function_` of C with what all its lines hold by now.
+    // Calls `function_` of C with what all its lines hold by now. What a
+    // binding is to is taken from where it is, and put back as C left it.
     function provides {
         let function_: Int
         let lines_: graph.handedLines(function_: function_)
         let first: take(count: lines_.count)
-        lines_.each { line, at in bring(from: placed[line], into: first + at, thing: line) }
+        lines_.each { line, at in step(does: { word(of: line) = .binding -> Does.borrows;  Does.copies }, a: placed[line], makes: first + at, thing: line) }
         let gives: kindReached(reach: graph.follow(thing: function_))
         let makes: { gives >= 0 -> take(count: 1);  nothing }
         step(does: Does.outside, b: first, makes: makes, thing: function_, kind: gives, to: function_)
+        lines_.each { line, at in word(of: line) = .binding -> step(does: Does.restores, a: placed[line], b: first + at, thing: line) }
         leave(from: makes, thing: function_)
     }
 

@@ -149,7 +149,7 @@ extension Maker {
             }
             [0..<lines_].each { at in
                 meet(a: shareOf(place: step.b + at, of: of), b: span) -> {
-                    let binds: { does = .outside -> false;  settler.all[step.to].binds[at] }
+                    let binds: settler.isLentAt(step: step, at: at)
                     binds -> return 2
                     most_: 1
                 }
@@ -294,8 +294,8 @@ extension Maker {
                     writes_ -> changed[which]: true
                 }
             }
-            does = .calls | does = .asks -> {
-                [0..<count].each { line in settler.all[step.to].binds[line] -> { index[step.b + line] >= 0 -> changed[index[step.b + line]]: true } }
+            does = .calls | does = .asks | does = .outside -> {
+                [0..<count].each { line in settler.isLentAt(step: step, at: line) -> { index[step.b + line] >= 0 -> changed[index[step.b + line]]: true } }
             }
         }
         // In the order they are made: what one is a part of is known then.

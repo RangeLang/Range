@@ -345,9 +345,14 @@ extension Plan {
         let owner: ownerOf(function_: meant)
         state lines_: linesFor(function_: meant, call: call)
         lines_.count != givenCount(call: call) -> return nothing
-        // C has no values of its own for what is not given: it is then called
-        // from a function that works them out (provides).
-        let fills: apart & applies(declaration: meant, macro_: .extern) & lines_.count < graph.handedLines(function_: meant).count
+        // C has no values of its own for what is not given, and no bindings: it
+        // is then called from a function that has them (provides).
+        state fills: false
+        apart & applies(declaration: meant, macro_: .extern) -> {
+            let handed: graph.handedLines(function_: meant)
+            fills: lines_.count < handed.count
+            handed.each { line in graph.ledBy(thing: line, word: .binding) -> fills: true }
+        }
         let names: valueNames(of: meant)
         names.each { name in lines_.append(name) }
         let refused: refusals

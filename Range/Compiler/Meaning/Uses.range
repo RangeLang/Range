@@ -629,6 +629,10 @@ extension Graph {
         isBuiltinLine(line: of) -> builtin(line: of, into: $all)
         !isBuiltinLine(line: of) & word(of: of) = .derived -> touch(in_: held(holder: of, fact: .value), type: type, into: $all)
         !isBuiltinLine(line: of) & word(of: of) != .derived -> touch(in_: of, type: type, into: $all)
+        // C writes what it is lent.
+        applies(declaration: of, macro_: .extern) -> { handedLines(function_: of).each { line in
+            word(of: line) = .binding -> add(touch: Touch(root: line, path: Array<Int>(), writes: true, whole: true, maybe: false, at: line), to: $all)
+        } }
         one: usings[at]
         one.touches: outside(of: of, all: all)
         usings[at]: one

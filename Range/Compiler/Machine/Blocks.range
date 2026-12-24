@@ -161,11 +161,15 @@ extension Maker {
             checks(block: row.a)
             let block: fetch(word: row.a, spare: 15)
             let made: into(word: row.makes)
+            // C may be lent a list without a block.
+            let none: { row.b = 1 -> code.words.count;  -1 }
+            none >= 0 -> code.goZero(register: block, target: 0)
             code.load(into: 17, at: block, offset: 0)
             code.asksLowest48(from: 17)
             let from: code.words.count
             code.goWhen(test: Test.other, target: 0)
             turns.append(Turn(from: from, back: code.words.count + { made = block -> 0;  1 }, block: block, into: made))
+            none >= 0 -> code.land(from: none, target: code.words.count)
             code.move(into: made, from: block)
             keep(word: row.makes)
             return true

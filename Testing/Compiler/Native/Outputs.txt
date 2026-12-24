@@ -589,6 +589,8 @@ output|done
 output!Output.range:22:21: count is 5, expected at most 3
 provided-collection=42
 provided-collection|hi
+provided-lent-no-number=134
+provided-lent-no-number!provided-lent-no-number.range:1:27: what 'wipe' wrote is not a number
 provided-text-none=134
 provided-text-none!provided-text-none.range:2:26: 'getenv' gave no text
 random-empty=134

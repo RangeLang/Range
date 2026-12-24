@@ -10,6 +10,8 @@
 //     a larger one       where a copy of it is
 //     a text             where its bytes are, with a 0 after them: a copy
 //     a list             where its first element is, or 0
+//     a `binding`        where a copy of it is, which is read back after the
+//                        call; a list itself, once no other holds it
 //
 // What it gives comes back the same way. It leaves x19 to x28 and d8 to d15
 // as they were, and no other.
@@ -60,13 +62,13 @@ extension Maker {
         return -(strides[kind] + 7) / 8
     }
 
-    // Whether a construct of more than 16 bytes is of numbers alone, and small
-    // enough that an instruction reaches each.
-    function isLarge {
+    // Whether a value is of numbers alone, and small enough that an
+    // instruction reaches each.
+    function isPlain {
         let outside: Int
         let first: spotsOf(kind: outside)
         [0..<parts(kind: outside).count].each { at in spots[first + at].element >= 0 | parts(kind: outside)[at].size < 0 -> return false }
-        return strides[outside] > 16 & strides[outside] <= 4096
+        return parts(kind: outside).count > 0 & strides[outside] <= 4096
     }
 
     function outside {
@@ -88,14 +90,18 @@ extension Maker {
         state gives_: Array<Int>()
         state blocks: Array<Bool>()
         state lent: Array<Int>()
+        // The places C may write, and where the copy of each is.
+        state written: Array<Int>()
+        state copies_: Array<Int>()
         state x: 0
         state d: 0
-        [0..<settler.plan.graph.handedLines(function_: step.to).count].each { line in
+        settler.plan.graph.handedLines(function_: step.to).each { given_, line in
             let place: step.b + line
+            let binds: settler.plan.graph.ledBy(thing: given_, word: .binding)
             let kind: kindAt(place: place, of: of, thing: thing)
             kind < 0 -> { refuse(at: thing, what: "this value given to '\(name)'");  return }
             let it: settler.kinds[kind]
-            it.of = settler.plan.texts -> {
+            it.of = settler.plan.texts & !binds -> {
                 let copy: new()
                 row(does: Does.lends, a: word(place: place), b: word(place: place, at: 1), makes: copy, thing: thing)
                 lent.append(copy)
@@ -109,33 +115,38 @@ extension Maker {
                 let whole: spotsOf(kind: kind)
                 let of_: spots[whole + it.starts[it.many]].element
                 let inner: spotsOf(kind: of_)
-                [0..<parts(kind: of_).count].each { at in spots[inner + at].element >= 0 -> { refuse(at: thing, what: "\(settler.named(kind: kind)) given to '\(name)'");  return } }
-                words_.append(word(place: place, at: it.starts[it.many]))
+                [0..<parts(kind: of_).count].each { at in spots[inner + at].element >= 0 -> { refuse(at: { binds -> given_;  thing }, what: "\(settler.named(kind: kind)) given to '\(name)'");  return } }
+                let block: word(place: place, at: it.starts[it.many])
+                binds -> row(does: Does.owns, a: block, b: 1, makes: block, thing: thing, to: of_)
+                words_.append(block)
                 blocks.append(true)
                 takes.append(x)
                 x: x + 1
                 continue
             }
-            let shape: shapeOutside(kind: kind)
-            shape = 0 & isLarge(outside: kind) -> {
+            let first: spotsOf(kind: kind)
+            let shape: { binds -> 0;  shapeOutside(kind: kind) }
+            // Behind an address a Bool is a byte of C.
+            let truth: binds & kind = settler.truths()
+            truth | shape = 0 & isPlain(outside: kind) -> {
                 state all: new()
                 row(does: Does.lends, a: known(of: strides[kind]), b: known(of: 0), makes: all, thing: thing)
                 [0..<parts(kind: kind).count].each { at in
-                    let cell: spots[spotsOf(kind: kind) + at]
+                    let cell: spots[first + at]
                     let one: given(word: word(place: place, at: at), float: cell.float, thing: thing)
                     let more: new()
-                    row(does: Does.packs, a: all, b: one, makes: more, thing: thing, to: 16384 * (cell.offset + 1) + cell.bytes)
+                    row(does: Does.packs, a: all, b: one, makes: more, thing: thing, to: 16384 * (cell.offset + 1) + { truth -> 1;  cell.bytes })
                     all: more
                 }
                 lent.append(all)
+                binds -> { written.append(place);  copies_.append(all) }
                 words_.append(all)
                 blocks.append(false)
                 takes.append(x)
                 x: x + 1
                 continue
             }
-            shape = 0 -> { refuse(at: thing, what: "\(settler.named(kind: kind)) given to '\(name)'");  return }
-            let first: spotsOf(kind: kind)
+            shape = 0 -> { refuse(at: { binds -> given_;  thing }, what: "\(settler.named(kind: kind)) given to '\(name)'");  return }
             shape > 0 -> {
                 [0..<shape].each { at in
                     let one: given(word: word(place: place, at: at), float: spots[first + at].float, thing: thing)
@@ -206,6 +217,13 @@ extension Maker {
                 row(does: Does.unpacks, a: made[cell.offset / 8], makes: word(place: step.makes, at: at), thing: thing, to: packing(cell: cell))
             }
         }
+        written.each { place, which in
+            let kind: kindAt(place: place, of: of, thing: thing)
+            [0..<parts(kind: kind).count].each { at in
+                let cell: spots[spotsOf(kind: kind) + at]
+                row(does: Does.unpacks, a: copies_[which], makes: word(place: place, at: at), thing: step.to, to: 16384 * (cell.offset + 1) + { cell.signed & cell.float = 0 -> 8192;  0 } + { kind = settler.truths() -> 1;  cell.bytes })
+            }
+        }
         // It may have given one of the copies back.
         lent.each { one in row(does: Does.frees, a: one, thing: thing) }
     }
@@ -244,11 +262,19 @@ extension Maker {
                 code.bitsToFloat(into: 30, from: { one.from > 0 -> 16;  one.register }, wide: wide)
                 in: 30
             }
-            code.compareFloat(a: in, b: in, wide: wide)
-            code.goWhen(test: Test.overflow, target: 0)
-            stop(thing: row.thing, what: "result of '\(settler.plan.nameOf(declaration: outside.function_))' is not a number in \(settler.plan.sizeNamed(size: one.size))")
+            isNumber(float: in, wide: wide, thing: row.thing, what: "result of '\(settler.plan.nameOf(declaration: outside.function_))' is not a number in \(settler.plan.sizeNamed(size: one.size))")
         }
         take(list: listed(from: row.a + row.b, count: row.makes), stands: outside.gives, past: 0, row: at)
+    }
+
+    function isNumber {
+        let float: Int
+        let wide: Bool
+        let thing: Int
+        let what: String
+        code.compareFloat(a: float, b: float, wide: wide)
+        code.goWhen(test: Test.overflow, target: 0)
+        stop(thing: thing, what: what)
     }
 
     // What `@extern(symbol: "write")` says as `name`, or nothing.
@@ -270,11 +296,21 @@ extension Maker {
     }
 
     // A number beside others in one word, or in the memory that `a` says; and
-    // out of the word.
+    // out of there.
     function packs {
         let row: Row
         row.to >= 16384 -> {
             let at: fetch(word: row.a, spare: 14)
+            row.does = .unpacks -> {
+                code.loadSized(into: 16, at: at, offset: row.to / 16384 - 1, bytes: row.to % 8192, signed: row.to / 8192 % 2 = 1)
+                let float: floats[row.makes]
+                float > 0 -> {
+                    code.bitsToFloat(into: 30, from: 16, wide: float = 64)
+                    isNumber(float: 30, wide: float = 64, thing: row.thing, what: "what '\(settler.plan.nameOf(declaration: row.thing))' wrote is not a number")
+                }
+                settles(from: 16, word: row.makes)
+                return
+            }
             code.storeSized(from: fetch(word: row.b, spare: 15), at: at, offset: row.to / 16384 - 1, bytes: row.to % 16384)
             code.move(into: 16, from: at)
             settles(from: 16, word: row.makes)

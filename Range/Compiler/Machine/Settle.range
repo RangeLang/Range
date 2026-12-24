@@ -569,6 +569,14 @@ construct Settler {
         return there
     }
 
+    // Whether the call `step` may write what it is given at `at`.
+    function isLentAt {
+        let step: Step
+        let at: Int
+        step.does = .outside -> return plan.graph.ledBy(thing: plan.graph.handedLines(function_: step.to)[at], word: .binding)
+        return all[step.to].binds[at]
+    }
+
     // Whether it is the line of a binding this function is given.
     function isBound { let place: Int;  let one: all[now];  place < 0 | place >= one.lines -> return false;  return one.binds[place] }
 

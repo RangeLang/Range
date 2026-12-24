@@ -4717,6 +4717,60 @@ construct Box { let x: Float;  let y: Float;  let width: Float;  let height: Flo
     free()
     return 42
 }')"
+# What a `binding` of an outside function is to is lent by its address: C
+# reads and writes it there, and a list is this program's own by then.
+run provided-lent 42 "" "$(case_file provided-lent '@extern function frexp { let x: Float;  binding by: Int<bits: 32>;  return Float }
+@extern function strtol { let text: Address;  binding end: Address;  let base: Int<bits: 32>(10);  return Int }
+@extern function strdup { let text: String;  return Address }
+@extern function free { let block: Address }
+construct Time { state seconds: Int;  state micro: Int<bits: 32> }
+@extern(symbol: "gettimeofday") function now { binding time: Time;  let zone: Address(value: 0);  return Int<bits: 32> }
+@extern function pipe { binding into: Array<Int<bits: 32>>;  return Int<bits: 32> }
+@extern function close { let file: Int<bits: 32>;  return Int<bits: 32> }
+@extern(symbol: "memset") function clear { binding list: Array<Int>;  let with: Int<bits: 32>(0);  let count: Int }
+@extern(symbol: "memset") function set { binding of: Bool;  let with: Int<bits: 32>;  let count: Int(1) }
+function on { binding a: Int<bits: 32>;  return frexp(x: 12.0, by: $a) }
+construct Box { state n: Int<bits: 32>(0);  derived twice: n + n;  function go { return frexp(x: 1024.0, by: $n) } }
+@main {
+    state e: Int<bits: 32>(0)
+    frexp(x: 12.0, by: $e) != 0.75 | e != 4 -> return 1
+    e: 0
+    on(a: $e) != 0.75 | e != 4 -> return 2
+    [1.0, 2.0].each { x in frexp(x: x, by: $e) }
+    e != 2 -> return 3
+    state box: Box()
+    let was: box
+    box.twice != 0 | box.go() != 0.5 | box.twice != 22 | was.n != 0 -> return 4
+    frexp(x: 1.0, by: $box.n)
+    box.twice != 2 -> return 5
+    let text: strdup(text: "77 more")
+    state end: Address(value: 0)
+    strtol(text: text, end: $end) != 77 | end.value != text.value + 2 -> return 6
+    free(block: text)
+    state time: Time(seconds: 0, micro: -1)
+    now(time: $time) != 0 | time.seconds < 1000000 | time.micro < 0 -> return 7
+    state a: [Int<bits: 32>(0), Int<bits: 32>(0)]
+    let b: a
+    pipe(into: $a) != 0 | a[0] < 3 | a[1] <= a[0] | b[0] != 0 | b[1] != 0 -> return 8
+    close(file: a[0]) != 0 | close(file: a[1]) != 0 -> return 9
+    state none: Array<Int>()
+    clear(list: $none, count: 0)
+    none.count != 0 -> return 10
+    state yes: false
+    set(of: $yes, with: 1)
+    !yes -> return 11
+    set(of: $yes, with: 0)
+    yes -> return 12
+    return 42
+}')"
+run provided-lent-no-number 134 "what 'wipe' wrote is not a number" "$(case_file provided-lent-no-number '@extern(symbol: "memset") function wipe { binding of: Float;  let with: Int<bits: 32>;  let count: Int }
+@main { state x: 1.0;  wipe(of: $x, with: 255, count: 8);  return 0 }')"
+later provided-lent-text \
+    '@extern function keep { binding text: String }
+@main { state text: "a";  keep(text: $text);  return 0 }' "provided-lent-text.range:1:25: not compiled yet: String given to 'keep'"
+later provided-lent-optional \
+    '@extern function keep { binding of: Int? }
+@main { state n: Int?.present(3);  keep(of: $n);  return 0 }' "Int? given to 'keep'"
 later provided-own-optional \
     '@extern function labs { let of: Int?.present(3);  return Int }
 @main { return labs() }'
