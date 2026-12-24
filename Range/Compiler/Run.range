@@ -1784,14 +1784,16 @@ construct Runner {
         plan.graph.gather(block: of, values: $values)
         // `print("a")` and `diagnostic("no")` give none.
         values.count = 0 | plan.graph.isEmpty(function_: of, deep: 0) -> return perhaps(held: Held.nothing, there: false)
-        return typeReached(by: of, at: at, unknown: "what '\(plan.graph.nameOf(thing: of))' gives is not known here")
+        return typeReached(by: of, at: at, unknown: "what '\(plan.graph.nameOf(thing: of))' gives is not known here", open: false)
     }
 
-    // The type that what stands at `by` is of, a construct or an enum.
+    // The type that what stands at `by` is of, a construct or an enum. A T is
+    // none where `open` allows it, and not known otherwise.
     function typeReached {
         let by: Int
         let at: Int
         let unknown: String
+        let open: true
         let reach: plan.graph.follow(thing: by)
         let type: { reach >= 0 -> plan.graph.reaches.read(at: reach).thing;  -1 }
         // Of `["a", 2]` not all is known.
@@ -1799,7 +1801,10 @@ construct Runner {
             trap(at: at, what: unknown)
             return Held.nothing
         }
-        !plan.graph.ledBy(thing: type, word: .construct) & !plan.graph.ledBy(thing: type, word: .enum) -> return perhaps(held: Held.nothing, there: false)
+        !plan.graph.ledBy(thing: type, word: .construct) & !plan.graph.ledBy(thing: type, word: .enum) -> {
+            !open -> trap(at: at, what: unknown)
+            return perhaps(held: Held.nothing, there: false)
+        }
         looks(at: type)
         return perhaps(held: Held.type(reach), there: true)
     }
