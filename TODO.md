@@ -66,30 +66,28 @@ before that date is in git history.
     friend. Proposed by Claude: two bindings are equal when they are bound to
     the same state, and in a text a friend is written one step deep, the
     friend's own as `$…`.
-  - `ada.friend.name: "Benny"` is not written. A test gives a copy, which is
-    put back whole:
-
-        ada.friend = .present(let one) -> {
-            state copy: one
-            copy.name: "Benny"
-            ada.friend: .present(copy)
-        }
-
-    George (2026-12-24) wants no word in a pattern, only a name, and in front
-    of what is written through a binding a `$`, everywhere, so that a line
-    without one changes nothing outside: `ada.friend = .present(friend) ->
+  - No word in a pattern, only a name, and in front of what is written through
+    a binding a `$`, everywhere, so that a line without one changes nothing
+    outside (George, 2026-12-24): `ada.friend = .present(friend) ->
     $friend.name: "Benny"`, `$total: total + 1` of a `binding total: Int`, and
-    `$found.append(4)`. So `let` goes from patterns. Being built: both ways are
-    read first, then ours are rewritten, 1,088 patterns and 1,137 lines that
-    get a `$`, then the old way is refused; last, `$friend.name: …` writes the
-    friend that was found. A name that is already there compares today,
-    `shape = .circle(limit)`; it is refused then, and written
-    `shape = .circle(size) & size = limit`. To decide: `ada.friend: .absent`
-    lets go of the friend, and `$ada.friend: .absent` is written into what it is
-    bound to, as everything with a `$` is. Proposed by Claude.
+    `$found.append(4)`. The old way is read too. Left: ours are rewritten,
+    1,088 patterns and 1,137 lines that get a `$`, and then it is refused. To
+    decide, both proposed by Claude: `ada.friend: .absent` lets go of the
+    friend, and `$ada.friend: .absent` is written into what it is bound to, as
+    everything with a `$` is; and where `limit` is a value already,
+    `shape = .circle(limit)` is refused, as it is now, and written
+    `shape = .circle(size) & size = limit`.
+  - What a test found in an element of a list is not handed on, `rows[0] =
+    .circle(n) -> grow(n: $n)`, as `$rows[0]` is not, nor written in a function
+    that stands in the branch: "not compiled yet: writing 'n'".
   - A binding a function is given, `binding who: Person?`, is not turned, nor
     let go: `who: .absent` is refused where `who` was given a Person.
   - A list of friends.
+- A name for the value a function is called on. In a function of Array nothing
+  names the list itself, so `read(at: 0)` has no `[ ]` there; a function of a
+  construct cannot hand itself on, "'Counter' names a type, not a value"; and
+  one of an enum says the type's name for it, `return Way = .left`. Proposed by
+  Claude: `self`, as in `self[0]`, `friends.append(self)`, `self = .left`.
 - What an enum says of a case: `way.name` and `way.value`, for
   `enum Way { case west: "w";  … }`, in place of the `value()` that the compiler makes.
   Proposed by Claude. The list of the cases is decided, below.
@@ -398,7 +396,8 @@ Still in shell, in this order:
   is a Length, not an Area.
 - `Int(f)` of a Float is refused: `Math.nearestWhole`, `floor` and `truncated`
   lead there, the last of 32 bits only. Proposed by Claude: `Int(nearest: f)`,
-  `Int(down: f)` and `Float<bits: 32>(nearest: x)`, which say how they round.
+  `Int(down: f)`, `Int(up: f)` and `Float<bits: 32>(nearest: x)`, which say how
+  they round.
 - Math takes longer than C: a sine 8 nanoseconds where that takes 3, a power 51
   where it takes 7. The compiler asks after each step whether it gave a number,
   makes each constant in a register, and knows no multiply-and-add in one.
