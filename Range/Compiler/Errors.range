@@ -1016,15 +1016,34 @@ construct Errors {
         let block: Int
         state last: held(holder: block, fact: .line)
         next(of: last) >= 0 { last: next(of: last) }
-        // What a call there gives none of is said of that.
         let outcome: { word(of: last) = .arrow -> held(holder: last, fact: .outcome);  last }
-        // A closure is refused as one that is kept.
-        graph.isValue(outcome: outcome) | held(holder: outcome, fact: .takes) >= 0 -> return
+        // What a call there gives none of is said of that, and a closure is
+        // refused as one that is kept.
+        held(holder: last, fact: .condition) < 0 & (graph.isValue(outcome: outcome) | held(holder: outcome, fact: .takes) >= 0) -> return
         graph.valuesOf(block: block).count = 0 -> { say(at: block, message: "no branch of this block given as a value yields a value");  return }
         // `-> { … }` ends the block where that ends.
-        let ends: { graph.isLines(block: outcome) -> outcome;  block }
-        graph.going(block: ends, breaking: isLooping(thing: block), deep: 0) != .on -> return
-        say(at: outcome, message: "a value is needed here; the end of this block can be reached without one")
+        let ends: { graph.isLines(block: outcome) & held(holder: last, fact: .condition) < 0 -> outcome;  block }
+        let breaking: isLooping(thing: block)
+        graph.going(block: ends, breaking: breaking, deep: 0) != .on -> return
+        let missing: missing(in_: ends, breaking: breaking)
+        let what: { missing = "" -> "the end of this block can be reached without one";  "this block gives none for \(missing)" }
+        say(at: last, message: "a value is needed here; \(what)")
+    }
+
+    // The cases that the branches `in_` ends with leave over, or "".
+    function missing {
+        let in_: Int
+        let breaking: Bool
+        state first: -1
+        state line: held(holder: in_, fact: .line)
+        line >= 0 {
+            let leaves: graph.leaving(line: line, breaking: breaking) = .leaves
+            leaves & first < 0 -> first: line
+            !leaves -> first: -1
+            line: next(of: line)
+        }
+        first < 0 -> return ""
+        return graph.missing(from: first, breaking: breaking)
     }
 
     // A function that gives a value gives one on every path.
@@ -1037,16 +1056,7 @@ construct Errors {
         graph.going(block: function_, breaking: false, deep: 0) != .on -> return
         let type: graph.typeShown(reach: graph.follow(thing: function_))
         type = "" -> return
-        // The branches it ends with say what they leave over.
-        state first: -1
-        state line: held(holder: function_, fact: .line)
-        line >= 0 {
-            let leaves: graph.leaving(line: line, breaking: false) = .leaves
-            leaves & first < 0 -> first: line
-            !leaves -> first: -1
-            line: next(of: line)
-        }
-        let missing: { first >= 0 -> graph.missing(from: first, breaking: false);  "" }
+        let missing: missing(in_: function_, breaking: false)
         let what: { missing = "" -> "its end can be reached without returning";  "returns nothing for \(missing)" }
         say(at: seenAt(declaration: function_), message: "'\(name(of: function_))' returns \(type), and \(what)")
     }

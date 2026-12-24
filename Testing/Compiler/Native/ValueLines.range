@@ -60,6 +60,40 @@ macro counted: Construct {
 @counted
 construct Sums {}
 
+enum Shape { case circle: Int;  case square: Int;  case none }
+
+// Branches that take every case need no last value, and one may leave.
+function shown {
+    let shape: Shape
+    let size: {
+        shape = .circle(let radius) -> radius * radius * 3
+        shape = .square(let side) -> side * side
+        shape = .none -> return "nothing"
+    }
+    return "\(size)"
+}
+
+function covered {
+    let shapes: Array<Shape>
+    let wide: Bool
+    state all: ""
+    for shape in shapes {
+        for n in 0..<3 {
+            let next: {
+                n > 0 -> {
+                    shape = .circle(let radius) -> radius + n
+                    shape = .square(let side) -> { n = 2 -> break;  side * 10 }
+                    shape = .none -> continue
+                }
+                wide = true -> 7
+                wide = false -> 8
+            }
+            all: all + " \(next)"
+        }
+    }
+    return all
+}
+
 @main {
     let count: 30
     let label: {
@@ -94,5 +128,7 @@ construct Sums {}
     state count_: 0
     count_ < 3 { count_: { let next: count_ + 1;  next = 2 -> 3;  next } }
     print("\(found = .present(9)) \(count_)")
+    print("\(shown(shape: Shape.circle(2))) \(shown(shape: Shape.square(3))) \(shown(shape: Shape.none))")
+    print(covered(shapes: [Shape.circle(1), Shape.square(2), Shape.none], wide: true))
     return 42
 }

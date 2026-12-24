@@ -586,11 +586,6 @@ construct Forms {
         stopped | !reaches(position: thing(at: at).pastBody - 1) -> return
         thing(at: line).next >= 0 { line: thing(at: line).next }
         let word: word(at: line)
-        word = .arrow & held(by: line, fact: .condition) >= 0 -> {
-            refuse(position: thing(at: at).token,
-                message: "a block given as a value yields on every path; its last line has no condition", noticed: thing(at: at).pastBody)
-            return
-        }
         let loop: word = .openBrace & held(by: line, fact: .condition) >= 0 & !made(at: line)
         let what: { word = .colon -> "an assignment";  word = .for | loop -> "a loop";  word.holdsValue() | word = .function -> "a '\(word.value())'";  "" }
         what != "" -> refuse(position: thing(at: line).token, message: "a value is needed here; \(what) gives none")

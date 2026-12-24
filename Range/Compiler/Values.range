@@ -112,7 +112,11 @@ extension Plan {
         let around: giving
         giving: Giving(into: makes, faced: faced)
         lines(of: of, last: true)
-        !endsGiven(block: of) -> refuse(at: of, what: "a block that gives no value")
+        !endsGiven(block: of) -> {
+            graph.going(block: of, breaking: loops > 0, deep: 0) = .on -> refuse(at: of, what: "a block that gives no value")
+            // Its branches cover every case: nothing comes here.
+            step(does: Does.stops, a: constant(held: Held.text("a block that gave no value")), thing: of)
+        }
         for end in giving.ends { land(from: end) }
         giving: around
         return makes
@@ -123,7 +127,10 @@ extension Plan {
         let block: Int
         state line: held(holder: block, fact: .line)
         line >= 0 & next(of: line) >= 0 { line: next(of: line) }
-        word(of: line) = .arrow -> return held(holder: line, fact: .condition) < 0
+        let outcome: { word(of: line) = .arrow -> held(holder: line, fact: .outcome);  line }
+        word(of: line) = .arrow & held(holder: line, fact: .condition) >= 0 -> return false
+        graph.isLines(block: outcome) -> return endsGiven(block: outcome)
+        word(of: line) = .arrow -> return true
         return word(of: line) = .return | word(of: line) = .break | word(of: line) = .continue | line >= 0 & givesValue(thing: line)
     }
 

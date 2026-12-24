@@ -329,7 +329,7 @@ printf '%s\n' "zero negative positive" "7 3 0" "2 1 -1 0" "5 0" "none one many" 
 # block, in what a call is given after another value was made for it.
 run value-lines 42 "" Testing/Compiler/Native/ValueLines.range
 printf '%s\n' "big 16" "103 2 105" "small 11, big 38" "one! two! two?" \
-    "one! two! three! four! threefour?" "one! two! six! six?" "one one?" "3 of 3 1 of 0 6" "9 2 18 0" "true 3" \
+    "one! two! three! four! threefour?" "one! two! six! six?" "one one?" "3 of 3 1 of 0 6" "9 2 18 0" "true 3" "12 9 nothing" " 7 2 3 7 20 7" \
     | cmp -s - "$work_root/stdout" || fail "value lines printed: $(cat "$work_root/stdout")"
 # A branch of a closure's block that only runs something ends nothing.
 run closure-block-runs 0 "" "$(case_file closure-block-runs 'function each { let _ all: Array<Int>;  let _ do: (Int) -> Void;  for one in all { do(one) } }
@@ -3311,7 +3311,7 @@ reject end-reached-loop "'first' returns Int, and its end can be reached without
     'function first { let xs: Array<Int>;  for x in xs { return x } }
 @main { state xs: Array<Int>();  xs.append(1);  return first(xs: xs) }'
 # A block given as a value: what it refuses.
-reject value-block-open "a block given as a value yields on every path; its last line has no condition" \
+reject value-block-open "value-block-open.range:1:35: error[type]: a value is needed here; the end of this block can be reached without one" \
     '@main { let n: 3;  let x: { n > 0 -> 1 };  return x }'
 reject value-block-empty "'{}' yields no value" '@main { let x: {};  return 0 }'
 reject value-block-let "value-block-let.range:1:42: a value is needed here; a 'let' gives none" \
@@ -3324,6 +3324,15 @@ reject value-block-call "value-block-call.range:1:73: error[type]: a value is ne
     '@main { let n: 3;  let x: { state all: Array<Int>();  n > 9 -> all;  all.append(n) };  return x.count }'
 reject value-block-ends "a value is needed here; the end of this block can be reached without one" \
     '@main { let n: 3;  let x: { n > 9 -> 1;  -> { let m: n * 2;  m > 9 -> m } };  return x }'
+reject value-block-missing "value-block-missing.range:2:95: error[type]: a value is needed here; this block gives none for '.none'" \
+    'enum Shape { case circle: Int;  case square: Int;  case none }
+@main { let shape: Shape.none;  let x: { shape = .circle(let r) -> r;  shape = .square(let s) -> s };  return x }'
+reject value-block-covered "the last line is never reached: the branches above match every value" \
+    'enum Shape { case circle: Int;  case square: Int }
+@main { let shape: Shape.circle(1);  let x: { shape = .circle(let r) -> r;  shape = .square(let s) -> s;  0 };  return x }'
+reject value-block-inner-missing "a value is needed here; this block gives none for '.red'" \
+    'enum Light { case red, green }
+@main { let l: Light.red;  let x: { l = .red -> { l = .green -> 4 };  l = .green -> 5 };  return x }'
 reject value-block-name "no declaration for 'm' in the loaded sources" \
     '@main { let n: 3;  let x: { let m: n;  m };  return x + m }'
 reject value-block-binding "this value holds a binding to 'm' and cannot outlive it" \
