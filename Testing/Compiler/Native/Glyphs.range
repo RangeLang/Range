@@ -1,5 +1,28 @@
 import Math, View
 
+// How far a letter's pixels, 28 to an em, are at most from what 16 times 16
+// points in each of them say: from 0 to 1.
+function farthest {
+    let shape: GlyphOutline
+    let em: Float<bits: 32>(28.0)
+    let size: shape.high - shape.low
+    state most: Float<bits: 32>(0.0)
+    [0..<30].each { row in
+        [0..<30].each { column in
+            let origin: shape.low + Vector(x: Float<bits: 32>(column) - 0.7, y: Float<bits: 32>(row) - 0.6).scaled(by: 1.0 / em)
+            state area: Float<bits: 32>(0.0)
+            shape.edges.each { edge in area: area + edgeArea(from: (edge.from - origin).scaled(by: em), to: (edge.to - origin).scaled(by: em)) }
+            state inside: Float<bits: 32>(0.0)
+            [0..<256].each { i in
+                let step: Vector(x: Float<bits: 32>(i % 16) + 0.5, y: Float<bits: 32>(i / 16) + 0.5).scaled(by: 0.0625 / em)
+                shape.holds(point: (origin + step - shape.low) / size) -> inside: inside + 0.00390625
+            }
+            most: larger(most, absolute(saturate(absolute(area)) - inside))
+        }
+    }
+    return most
+}
+
 @main {
     let size: Size(width: 100.0, height: 100.0)
     let space: ShapeSpace(frame: Frame(position: Position(x: 0.0, y: 0.0), size: size), inset: 0.0, scale: 1.0)
@@ -103,6 +126,14 @@ import Math, View
     let question: glyphs[Letters.places(of: "?")[0]]
     glyphs[Letters.places(of: "‗")[0]] != question -> return 32
     glyphs[Letters.places(of: "é")[0]] = question -> return 33
+    // Strokes that lie over each other, or over themselves, count once, and a
+    // letter without any stays as it is.
+    let heavy: SystemFont.made(weight: .bold)
+    let letters: ["P", "e", "a", "B", "&", "4", "@", "O"].map { one in SystemFont.outline(glyph: glyphs[Letters.places(of: one)[0]], font: heavy) }
+    farthest(shape: letters[0]) < 0.1 | farthest(shape: letters[1]) < 0.1 -> return 34
+    letters.each { one in farthest(shape: one.solid()) > 0.07 -> return 35 }
+    [5..<8].each { i in letters[i].solid().edges.count != letters[i].edges.count -> return 36 }
+    tell(to: heavy, message: "release")
     tell(to: font, message: "release")
     return 42
 }

@@ -43,6 +43,19 @@ construct GlyphOutline {
         curve(from: middle, first: right, second: c, to: to, depth: depth + 1)
     }
 
+    // The outline of the ink alone. Strokes may lie over each other, or over
+    // themselves, and what lies inside must not count twice in a pixel.
+    // Between two neighboring heights no edge begins, ends or crosses another:
+    // there the ink's own edges are those where the winding leaves or
+    // reaches zero.
+    function solid {
+        // Each corner of a closed loop is the beginning of one edge.
+        let heights: ascending(edges.map { edge in Float(edge.from.y) })
+        state bands: InkBands(edges: edges, last: edges.map { _ in -1 })
+        [1..<heights.count].each { i in heights[i - 1] < heights[i] -> bands.band(top: heights[i - 1], bottom: heights[i]) }
+        return GlyphOutline(edges: { bands.covered -> bands.ink();  edges }, low: low, high: high)
+    }
+
     function normalized {
         let edge: GlyphEdge
         let size: (high - low).larger(than: Vector(x: 0.00001, y: 0.00001))
@@ -56,6 +69,100 @@ construct GlyphOutline {
         state winding: Float<bits: 32>(0.0)
         edges.each { edge in winding: winding + crossing(point: point, edge: normalized(edge: edge)) }
         return winding != 0.0
+    }
+}
+
+function ascending {
+    let _ values: Array<Float>
+    state sorted: values
+    [1..<sorted.count].each { i in
+        let value: sorted[i]
+        state at: i
+        at > 0 & sorted[at - 1] > value { sorted[at]: sorted[at - 1];  at: at - 1 }
+        sorted[at]: value
+    }
+    return sorted
+}
+
+// A part of an edge, by its heights.
+construct EdgePart {
+    let edge: Int
+    let top: Float
+    let bottom: Float
+}
+
+// An outline read band by band from the top, and the parts of its edges that
+// bound the ink.
+construct InkBands {
+    let edges: Array<GlyphEdge>
+    state parts: Array<EdgePart>()
+    // The last part of each edge, or -1.
+    state last: Array<Int>()
+    state covered: false
+
+    function across {
+        let edge: Int
+        let y: Float
+        let from: edges[edge].from
+        let to: edges[edge].to
+        y = Float(from.y) -> return Float(from.x)
+        y = Float(to.y) -> return Float(to.x)
+        return Float(from.x) + (y - Float(from.y)) * (Float(to.x) - Float(from.x)) / (Float(to.y) - Float(from.y))
+    }
+
+    function band {
+        let top: Float
+        let bottom: Float
+        let middle: (top + bottom) * 0.5
+        // Its edges from left to right.
+        state row: Array<Int>()
+        state places: Array<Float>()
+        edges.each { edge, i in
+            Float(smaller(edge.from.y, edge.to.y)) > top | Float(larger(edge.from.y, edge.to.y)) < bottom | edge.from.y = edge.to.y -> continue
+            let x: across(edge: i, y: middle)
+            state at: row.count
+            row.append(i)
+            places.append(x)
+            at > 0 & places[at - 1] > x { row[at]: row[at - 1];  places[at]: places[at - 1];  at: at - 1 }
+            row[at]: i
+            places[at]: x
+        }
+        // Two that cross are looked at above and below where they do.
+        [1..<row.count].each { i in
+            [top, bottom].each { end in
+                let past: across(edge: row[i - 1], y: end) - across(edge: row[i], y: end)
+                past < 0.0000001 -> continue
+                let cross: middle + (end - middle) * (places[i] - places[i - 1]) / (places[i] - places[i - 1] + past)
+                cross <= top | cross >= bottom -> continue
+                band(top: top, bottom: cross)
+                band(top: cross, bottom: bottom)
+                return
+            }
+        }
+        state winding: 0
+        row.each { edge in
+            let before: winding
+            winding: winding + { edges[edge].from.y < edges[edge].to.y -> 1;  -1 }
+            before != 0 & winding != 0 -> { covered: true;  continue }
+            let part: last[edge]
+            part >= 0 & parts[part].bottom = top -> { parts[part]: EdgePart(edge: edge, top: parts[part].top, bottom: bottom);  continue }
+            last[edge]: parts.count
+            parts.append(EdgePart(edge: edge, top: top, bottom: bottom))
+        }
+    }
+
+    function point {
+        let edge: Int
+        let y: Float
+        return Vector(x: nearestSingle(of: across(edge: edge, y: y)), y: nearestSingle(of: y))
+    }
+
+    function ink {
+        return parts.map { part in
+            let top: point(edge: part.edge, y: part.top)
+            let bottom: point(edge: part.edge, y: part.bottom)
+            { edges[part.edge].from.y < edges[part.edge].to.y -> GlyphEdge(from: top, to: bottom);  GlyphEdge(from: bottom, to: top) }
+        }
     }
 }
 
@@ -75,7 +182,8 @@ function crossing {
 
 // Integrate the signed area to the left of an edge inside one pixel.
 // Clipping the vertical span first avoids counting a shared vertex twice.
-// Summing areas before saturating keeps overlapping stems solid.
+// The sum over an outline is the ink's own area, as none of it lies over
+// other ink (GlyphOutline.solid).
 @gpu
 function edgeArea {
     let from: Vector
