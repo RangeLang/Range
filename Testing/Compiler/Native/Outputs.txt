@@ -72,6 +72,16 @@ diagnostic-branch|2
 diagnostic-branch!diagnostic-branch.range:1:49: n must be positive
 division-by-zero=134
 division-by-zero!division-by-zero.range:1:54: division by zero in '/'
+dollar=42
+dollar|2
+dollar|two
+dollar|7 11 2
+dollar|8 1
+dollar|1011 11
+dollar|15 1
+dollar|Ada Zoe
+dollar|Ada!
+dollar|2 3 2 32
 drop-outside=134
 drop-outside!Language/Macros/Collection.range: no element at 1: count is 1
 element-changed-outside=134

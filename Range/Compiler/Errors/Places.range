@@ -130,11 +130,12 @@ extension Errors {
     // `a.left.count` as it is written, and `a.copy` for a call.
     function writtenText {
         let at: Int
+        graph.isElement(call: at) -> return "\(writtenText(at: graph.indexed(element: at)))[…]"
         word(of: at) != .dot -> return text(of: at)
         let of: held(holder: at, fact: .of)
         let name: text(of: held(holder: at, fact: .name))
         of < 0 -> return name
-        word(of: of) != .dot & !word(of: of).isName() -> return name
+        word(of: of) != .dot & !word(of: of).isName() & !graph.isElement(call: of) -> return name
         return "\(writtenText(at: of)).\(name)"
     }
 

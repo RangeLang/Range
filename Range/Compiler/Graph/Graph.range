@@ -65,6 +65,8 @@ construct Thing {
     state angles: -1
     state pastAngles: -1
     state trailing: false
+    // The `$` before what a line or a call changes, an occurrence.
+    state dollar: -1
 }
 
 // What is wrong with where a test binds the name of `let_`.
@@ -540,6 +542,15 @@ construct Graph {
         state here: place
         word(of: here) = .dot & !isThroughBinding(dot: here) { here: held(holder: here, fact: .of) }
         return isElement(call: here)
+    }
+
+    // Whether `place`, `total` or `ada.friend.name`, is reached through a
+    // binding, and so stands somewhere else.
+    function isElsewhere {
+        let place: Int
+        word(of: place) = .dot -> return isThroughBinding(dot: place) | isElsewhere(place: held(holder: place, fact: .of))
+        isElement(call: place) -> return isElsewhere(place: indexed(element: place))
+        return word(of: place).isName() & ledBy(thing: named(thing: place), word: .binding)
     }
 
     function isThroughBinding { let dot: Int;  return word(of: dot) = .dot & ledBy(thing: named(thing: held(holder: dot, fact: .name)), word: .binding) }

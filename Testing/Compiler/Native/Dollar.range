@@ -1,0 +1,74 @@
+// `$` stands before what a line or a call changes somewhere else: through a
+// binding a function takes, one that a value holds, and in what a macro gives.
+construct Person { state name: String;  binding friend: Person? }
+construct Counter {
+    state n: 0
+    function next { n: n + 1;  return n }
+    function add { let _ by: Int;  n: n + by }
+}
+// `run` changes the total, and nothing of Add: it is called without `$`.
+construct Add { binding total: Int;  function run { $total: total + 1 } }
+construct Holder {
+    binding counter: Counter
+    state own: 0
+    function go {
+        own: own + 1
+        $counter.add(4)
+        $counter.n: counter.n + 5
+        return $counter.next() * 100 + $counter.next()
+    }
+}
+function fill {
+    binding found: Array<Int>
+    $found.append(4)
+    $found[0]: 7
+    found.count > 3 -> $found.append(5)
+    let first: $found.remove(at: 0)
+    $found[1]: first + found.count
+    $found.remove(at: 0) = 2 -> print("two")
+    print("\(first) \($found.remove(at: 0)) \(found.count)")
+    return twice(n: $found.remove(at: 0))
+}
+function twice { let n: Int;  return n * 2 }
+function rename { binding rows: Array<Person>;  $rows[0].name: rows[0].name + "!" }
+// Whether a member is a state or a binding is no matter to the macro.
+macro grown: Construct {
+    let all: #Construct.members.map { member in #graph { $#member: #member + 1 } }
+    #graph { extension #Construct.name { function grow { #all } } }
+}
+macro counted: Construct {
+    let all: #Construct.members.map { member in #graph { $#member.add(1);  $#member.n: #member.n * 2 } }
+    #graph { extension #Construct.name { function count { #all } } }
+}
+@grown construct Two { state a: 1;  binding b: Int }
+@counted construct Both { state a: Counter();  binding b: Counter }
+
+@main {
+    state sum: 0
+    state add: Add(total: $sum)
+    add.run()
+    $add.total: sum + 1
+    print("\(sum)")
+    state all: [1, 2, 3]
+    print("\(fill(found: $all)) \(all.count)")
+    state counter: Counter()
+    state holder: Holder(counter: $counter)
+    print("\(holder.go()) \(counter.n)")
+    [1, 2].each { by in $holder.counter.add(by) }
+    print("\($holder.counter.next()) \(holder.own)")
+    state ben: Person(name: "Ben")
+    state ada: Person(name: "Ada", friend: $ben)
+    $ada.friend: .present(Person(name: "Zoe"))
+    ada.friend: $ada
+    ada.friend = .present(one) -> print("\(one.name) \(ben.name)")
+    state rows: [ada, ben]
+    rename(rows: $rows)
+    print(rows[0].name)
+    state two: Two(a: 1, b: $sum)
+    two.grow()
+    state both: Both(b: $counter)
+    both.count()
+    print("\(two.a) \(sum) \(both.a.n) \(counter.n)")
+    return 42
+}
+extension Array { function each { let _ run: (Element) -> Void;  for one in 0..<count { run(read(at: one)) } } }

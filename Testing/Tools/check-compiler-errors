@@ -397,6 +397,7 @@ if "not run yet" in text or range_ != [
 # One error each: what a call, an operator, a return or a test is given, what
 # stands between < >, and what is called or assigned and cannot be.
 PERSON = 'construct Person { state name: String;  binding friend: Person? }\nconstruct View { binding current: Person }\n'
+COUNTER = 'construct Counter { state n: 0;  function next { n: n + 1;  return n };  function read { return n } }\n'
 whole, bits, tree = "Int", "Array<Int>", "enum Tree { case leaf: Int;  case node: { let left: Tree;  let right: Tree } }\n"
 r = "construct R { let w: Int;  derived double: w * 2 }\n"
 phase = "enum Phase { case failed: { let reason: String;  let code: Int };  case none }\n"
@@ -546,6 +547,14 @@ for program, at, says in [
     (PERSON + '@main { state ben: Person(name: "B");  Person(name: "Z").friend: $ben }', "3:64", "'friend' is assigned in a value a call gave, which nothing keeps: assign to a state, or to members from one"),
     (PERSON + '@main { state ben: Person(name: "B");  state v: View(current: $ben);  v.current: .absent }', "3:82", "'.absent' names an enum case, but the context expects Person"),
     (PERSON + '@main { state v: View() }', "3:18", "View requires input 'current'"),
+    # A `$` before what is changed where it is, or not at all.
+    (COUNTER + '@main { state k: 1;  $k: 2 }', "2:22", "'k' is a state of this function: it is changed without $"),
+    (COUNTER + '@main { state c: Counter();  $c.n: 4 }', "2:30", "'c' is a state of this function: it is changed without $"),
+    (COUNTER + '@main { state c: Counter();  [1].map { x in $c.n: x;  return x } }', "2:45", "'c' is a state of this function: it is changed without $"),
+    (COUNTER + 'extension Counter { function twice { next();  $n: n + 1 } }', "2:47", "'n' is a state of this type: it is changed without $"),
+    (COUNTER + 'function f { binding c: Counter;  return $c.read() }', "2:42", "'read' does not change 'c': it is called without $"),
+    (COUNTER + 'construct Add { binding total: Counter;  function run { $total.next() } }\n@main { state c: Counter();  state add: Add(total: $c);  $add.run() }', "3:58", "'run' does not change 'add': it is called without $"),
+    (PERSON + '@main { state ben: Person(name: "B");  state ada: Person(name: "A");  $ada.friend: $ben }', "3:71", "'ada' is a state of this function: it is changed without $"),
     # The pattern a construct reads a list by, and the lists.
     ('@literal { "["; x; ","; x; "]" } construct Bad { let x: Int }', "1:25", "@literal captures 'x' twice"),
     ('@literal { "["; missing; "]" } construct Bad { }', "1:17", "@literal on Bad cannot capture 'missing': not a stored input"),

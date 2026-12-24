@@ -17,6 +17,7 @@ extension Errors {
     function changes {
         let thing: Int
         let word: word(of: thing)
+        graph.things.read(at: thing).dollar >= 0 -> needless(at: thing)
         word = .dot -> { lends(dot: thing);  return }
         word = .openParen | word = .openBrace -> {
             held(holder: thing, fact: .of) >= 0 -> { changed(call: thing);  return }
@@ -55,6 +56,53 @@ extension Errors {
             return
         }
         say(at: call, message: "'\(run)' changes its receiver, which must be declared with state")
+    }
+
+    // ---- a `$` before what is changed somewhere else
+
+    // `$count: 1` of a state of one's own, or `$found.contains(3)`, which
+    // changes nothing. In what a macro gives, `$#member: 1` is right whatever
+    // the member is.
+    function needless {
+        let at: Int
+        let dollar: graph.things.read(at: at).dollar
+        graph.word(at: dollar + 1) = .hash -> return
+        let place: held(holder: at, fact: .place)
+        place >= 0 -> { !writesElsewhere(line: at) -> sayOwn(place: place, dollar: dollar);  return }
+        state here: at
+        state called_: -1
+        state own: false
+        here >= 0 {
+            let of: held(holder: here, fact: .of)
+            word(of: here) != .dot & word(of: of) = .dot -> {
+                let use: graph.use(call: here)
+                use = .unsaid | use = .changes & graph.isElsewhere(place: held(holder: of, fact: .of)) -> return
+                use = .changes -> own: true
+                called_: of
+            }
+            here: of
+        }
+        own -> { sayOwn(place: called_, dollar: dollar);  return }
+        sayAt(token: dollar, thing: at, category: "type", message: "'\(text(of: held(holder: called_, fact: .name)))' does not change '\(writtenText(at: held(holder: called_, fact: .of)))': it is called without $")
+    }
+
+    // Whether the line `$total: 1` writes what is somewhere else. One that
+    // turns a binding, `ada.friend: $cleo`, changes what holds that.
+    function writesElsewhere {
+        let line: Int
+        let place: held(holder: line, fact: .place)
+        return graph.isElsewhere(place: { graph.isTurn(at: line) -> held(holder: place, fact: .of);  place })
+    }
+
+    // What cannot be changed at all is told of elsewhere.
+    function sayOwn {
+        let place: Int
+        let dollar: Int
+        state root: place
+        held(holder: root, fact: .of) >= 0 { root: held(holder: root, fact: .of) }
+        let line: named(thing: root)
+        word(of: line) != .state -> return
+        sayAt(token: dollar, thing: place, category: "type", message: "'\(text(of: root))' is a state of this \({ graph.isMember(line: line) -> "type";  "function" }): it is changed without $")
     }
 
     // Whether `place` goes through a [ ] that is only read, and says so at

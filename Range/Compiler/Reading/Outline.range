@@ -37,6 +37,9 @@
 //     #Construct, $n, @flat     # $ @       name; of; name, with
 //     "a\(n)"                  the string  text, part
 //
+// `$total: 1` and `$found.append(4)` are what they are without the `$`: the
+// `:` and the call say where it stands (Thing.dollar).
+//
 // A label binds as a line does, so `by: 2` is a `:` in both. Parentheses
 // around a value hold nothing of their own. Its extent still includes them:
 // macros can ask for the original spelling, including grouping and trivia.
@@ -437,18 +440,23 @@ construct Outliner {
         return left
     }
 
-    // A value with what leads it: `-a`, `!a`, `$a`.
+    // A value with what leads it: `-a`, `!a`, `$a`, `$a.next()`.
     function single {
         let asked: asks
         asks: false
         at >= to -> return valueless()
         word(at: at) = .dollar -> {
-            let whole: take()
+            let dollar: at
+            at: at + 1
             at >= to -> {
                 stop(message: "'$' passes a state to a binding: write $ before its name, as in $amount")
-                return whole
+                return thing(token: dollar)
             }
-            hold(holder: whole, fact: .of, held: followed(value: first()))
+            let named: isNamed(at: at)
+            let place: followed(value: first())
+            named & isAsked(value: place) -> { marks(changes: place, dollar: dollar);  return place }
+            let whole: thing(token: dollar)
+            hold(holder: whole, fact: .of, held: place)
             return whole
         }
         word(at: at) = .not | word(at: at) = .minus -> {
@@ -457,6 +465,32 @@ construct Outliner {
             return whole
         }
         return followed(value: first(), asked: asked)
+    }
+
+    // Whether a name stands at `at`, or a splice that says one.
+    function isNamed { let at: Int;  return isName(at: at) | word(at: at) = .hash }
+
+    // Whether `value` is what a call of something gives, `found.removeLast()`,
+    // and no place that is passed on, as `rows[0].name` is.
+    function isAsked {
+        let value: Int
+        state at: value
+        at >= 0 {
+            let of: graph.held(holder: at, fact: .of)
+            graph.word(of: at) != .dot & graph.word(of: of) = .dot & !graph.isElement(call: at) -> return true
+            at: of
+        }
+        return false
+    }
+
+    // Says that the `$` at `dollar` stands before what `changes` changes.
+    function marks {
+        let changes: Int
+        let dollar: Int
+        changes < 0 -> return
+        state one: graph.things.read(at: changes)
+        one.dollar: dollar
+        graph.puts(at: changes, thing: one)
     }
 
     // The token past the `#name` or `#member.name` at `at`, all of it the
@@ -1115,6 +1149,8 @@ construct Outliner {
         // loop. A brace following a call belongs to the call.
         outcome & word(at: turning) = .openBrace -> return value(level: 0)
         to: turning
+        let dollar: { word(at: at) = .dollar & word(at: turning) = .colon & isNamed(at: at + 1) -> at;  -1 }
+        dollar >= 0 -> at: at + 1
         let left: { at < to -> value(level: 0);  -1 }
         at < to & fresh(at: at) -> {
             to: end
@@ -1141,11 +1177,13 @@ construct Outliner {
             hold(holder: whole, fact: .value, held: value(level: 0))
             hold(holder: left, fact: .with, held: whole)
             extent(whole: left, from: graph.things.read(at: left).from)
+            marks(changes: left, dollar: dollar)
             return left
         }
         word(at: turning) = .colon -> {
             hold(holder: whole, fact: .place, held: left)
             hold(holder: whole, fact: .value, held: value(level: 0))
+            marks(changes: whole, dollar: dollar)
             return whole
         }
         hold(holder: whole, fact: .condition, held: left)

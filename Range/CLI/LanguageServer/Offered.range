@@ -9,6 +9,7 @@
 //     @b construct A   the macros for what it stands before
 //     Array<I          types
 //     total + w        the names that can be seen there, the nearest first
+//     $t               the bindings and states among them
 //
 // Nothing is offered where a new name is chosen, `let w`; in `.box(w` a label
 // or a word can stand as well.
@@ -84,6 +85,9 @@ construct Offers {
         let label: String
         let writes: String
         let says: String
+        // After a `$` stands what can be written, or be passed on.
+        let led: errors.graph.word(at: errors.graph.things.read(at: name).token - 1) = .dollar
+        led & is != .binding & is != .state -> return
         let spelled: errors.graph.index.position(of: Source(text: writes), start: 0, length: writes.count)
         spelled >= 0 -> {
             rounds.count <= spelled { rounds.append(0) }

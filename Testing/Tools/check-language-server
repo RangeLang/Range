@@ -179,6 +179,14 @@ shows 4:18 "${code}let side: Turn$over\\n\\nWhat it is."
 shows 5:10 "${code}function twice { return Int }$over\\n\\nGiven by \`@boxed\`\\n\\nBox.range"
 shows 4:14 "${code}construct Tin { let side: Turn;  state turned: false;  state open: Turn.left }$over\\n\\nWhat it is."
 answered
+# What a `$` stands before: the bindings and states that can be seen there.
+change "$main" $'construct Add {\n    binding total: Int\n    let by: 1\n    function run { let twice: 2;  $total: total + by;  $ }\n}\nfunction fill {\n    binding found: Crate<Int>\n    $found.\n    $found.wider(by: 1)\n}'
+offers 3:56 'total Int'
+offers 7:11 'held Int' 'width Int' 'twice() Int' 'wider(by:) Int'
+jump 3:37 "$main" 1 12 17
+jump 8:7 "$main" 6 12 17
+jump 8:13 "$box" 7 13 18
+answered
 change "$main" $'@ construct Tin { let side: Turn }\n// @\n@main { return "." }'
 offers 1:4
 offers 2:17
@@ -270,7 +278,7 @@ for text in '@main { return 0' '@main { return 1 ] }' '@main { return (1 } )' '@
     '@main { return { 1 } }' '@main { return "\(1 }" }' 'enum Side { left }' '/// open' $'@main {\n    print("a"\n    return 0\n}' $'@main {\n    let a:\n    let b: 1\n    return b\n}' \
     '@main { return missing }' $'construct Crate { let width: Wide }\n@main { return 0 }' \
     '@main { let n: 1;  n: 2;  return n }' '@main { break;  return 0 }' '@pretty construct Crate { let width: 1 }' $'construct Crate {}\nconstruct Crate {}' \
-    $'@main {\n    let a: missing\n    return other\n}' \
+    $'@main {\n    let a: missing\n    return other\n}' '@main { state a: 1;  $a: 2;  return a }' \
     $'macro small: Construct { #Construct.members.count < 2 -> warning("low") }\n@small construct Crate { let width: 1 }\n@main { return 0 }' \
     $'macro small: Construct { diagnostic("no \\(#Construct.name)") }\n@small construct Crate { let width: 1 }\n@main { return 0 }' \
     $'import Fils\n@main { return 0 }' $'import Files, Fils\n@main { return missing }' $'import Fils\n@main { return 0' \
