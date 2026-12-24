@@ -45,7 +45,7 @@ Range/Compiler/Tools/build-range
     display: grid;
     justify-items: center;
     align-self: center;
-    gap: clamp(20px, 3.2vw, 28px);
+    gap: 24px;
     max-width: 100%;
     margin: 0 auto 36px;
     text-align: center;
@@ -76,16 +76,20 @@ Range/Compiler/Tools/build-range
   .terminal {
     display: grid;
     justify-items: center;
-    gap: 10px;
+    gap: 14px;
     max-width: 100%;
-    margin-top: -8px; /* the link's own height leaves room already */
+    margin-top: -20px; /* the link's own height leaves room already */
   }
 
   /* One click marks all four lines. On a narrow window the letters get
-     smaller: the longest line, 54 letters of 0.6em, always fits. */
+     smaller: the longest line, 54 letters of 0.6em, always fits in the box. */
   .terminal pre {
     margin: 0;
-    font: min(13px, calc((100vw - 48px) / 33)) / 1.6 var(--font-geist-mono), monospace;
+    padding: 14px 16px;
+    border-radius: 10px;
+    background: oklch(0.972 0.003 255);
+    color: var(--ink);
+    font: min(13px, calc((100vw - 60px) / 33)) / 1.65 var(--font-geist-mono), monospace;
     letter-spacing: 0;
     text-align: left;
     white-space: pre;
@@ -98,7 +102,7 @@ Range/Compiler/Tools/build-range
   .terminal p {
     margin: 0;
     color: var(--muted);
-    font-size: min(11px, calc((100vw - 48px) / 36));
+    font-size: min(11px, calc((100vw - 60px) / 35));
     line-height: 1.5;
   }
 
