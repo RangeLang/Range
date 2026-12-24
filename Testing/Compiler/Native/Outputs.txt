@@ -74,6 +74,12 @@ division-by-zero=134
 division-by-zero!division-by-zero.range:1:54: division by zero in '/'
 drop-outside=134
 drop-outside!Language/Macros/Collection.range: no element at 1: count is 1
+element-changed-outside=134
+element-changed-outside!element-changed-outside.range:1:36: no element at 2: count is 2
+element-outside=134
+element-outside!element-outside.range:1:42: no element at 3: count is 3
+element-written-outside=134
+element-written-outside!element-written-outside.range:1:35: no element at 3: count is 3
 enum-derived=42
 enum-derived|left
 enum-derived|right

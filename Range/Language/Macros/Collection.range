@@ -28,6 +28,9 @@ macro collection: Construct {
             @builtin function resize { let to: Int }
             @builtin function read { let at: Int;  return Element }
             @builtin function write { let at: Int;  let value: Element }
+            // `names[0]`, and `names[0]: "Ada"`.
+            @builtin function [] { let _ at: Int;  return Element }
+            @builtin function [] { let _ at: Int;  let value: Element }
 
             // Takes the element at `at` out of the slots: the elements after
             // it move down one, and the slot the last one held is left empty,

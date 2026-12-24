@@ -1,0 +1,68 @@
+// fruits[0] reads an element and fruits[1]: … writes one, as read(at:) and
+// write(at:value:) do; what is in an element is changed where it stands.
+macro fruit: Construct { #graph { extension #Construct.name { function eat { bites: bites + 1 };  function left { return size - bites } } } }
+@fruit construct Apple { state bites: 0;  let size: 10 }
+@fruit construct Pear { state bites: 0;  let size: 6;  let name: "p" }
+
+macro named: Construct {
+    let first: #Construct.members[0].name
+    state seen: ["x"]
+    seen[0]: #Construct.members.map { one in one.name }[1]
+    #graph { extension #Construct.name { function names { let list: ["a", "b"];  return list[1] + #first + #seen[0] } } }
+}
+@named construct Pet { let title: "Rex";  let age: 3 }
+
+construct Person {
+    let name: String
+    state age: 36
+    state tags: Array<String>()
+    derived next: age + 1
+    function birthday { age: age + 1 }
+}
+construct Log { state said: "";  function next { let _ word: String;  let _ n: Int;  said: said + word;  return n } }
+function change { binding all: Array<Int>;  all[1]: all[0] + 40;  all[0]: 1 }
+function grow { binding rows: Array<Array<Int>>;  let at: Int;  rows[at].append(9);  rows[at][0]: 8 }
+function put<T> { binding all: Array<T>;  let value: T;  all[0]: value;  return all[all.count - 1] }
+function names { return ["Ada", "Ben"] }
+
+@main {
+    state all: [10, 20, 30]
+    all[1]: all[0] + 5
+    all[0] != 10 | all[1] != 15 | all[all.count - 1] != 30 -> return 1
+    names()[1] != "Ben" | [1, 2, 3][0] != 1 | -all[0] != 0 - 10 -> return 2
+    all.map { one in one * 2 }[2] != 60 | "\(names()[0])!" != "Ada!" -> return 3
+    state people: [Person(name: "Ada"), Person(name: "Ben")]
+    people[0].age: 40
+    people[1].birthday()
+    people[1].tags.append("x")
+    people[1].tags[0]: people[1].tags[0] + "y"
+    people[0].next != 41 | people[1].next != 38 | people[1].tags[0] != "xy" -> return 4
+    state rows: [[1, 2], [3]]
+    let before: rows
+    rows[0][1]: 5
+    rows[rows.count - 1].append(4)
+    grow(rows: $rows, at: 1)
+    rows != [[1, 5], [8, 4, 9]] | before != [[1, 2], [3]] -> return 5
+    change(all: $all)
+    all != [1, 50, 30] -> return 6
+    // From left to right, each once.
+    state log: Log()
+    rows[log.next("a", 0)][log.next("b", 1)]: log.next("c", 6)
+    people[log.next("d", 0)].age: log.next("e", 7)
+    log.said != "abcde" | rows[0][1] != 6 | people[0].age != 7 -> return 7
+    state bowl: Array<@fruit>()
+    bowl.append(Apple())
+    bowl.append(Pear())
+    bowl[1].eat()
+    bowl[0].eat()
+    bowl[0].left() + bowl[1].left() != 14 -> return 8
+    bowl[0]: Pear()
+    bowl[0] != Pear | bowl[0].left() != 6 -> return 9
+    state words: ["a", "b"]
+    put(all: $words, value: "z") != "b" | words[0] != "z" -> return 10
+    state maybe: [Int?.present(4), Int?.absent]
+    maybe[1]: 9
+    maybe[1] = .present(let n) -> { n != 9 -> return 11 }
+    Pet().names() != "btitleage" -> return 12
+    return 42
+}

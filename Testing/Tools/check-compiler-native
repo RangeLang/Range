@@ -97,6 +97,14 @@ run copy-on-write 42 "" Testing/Compiler/Native/CopyOnWrite.range
 run array-editing 42 "" Testing/Compiler/Native/ArrayEditing.range
 # `grid[1, 0]` runs the function `[]` of its type, read and written.
 run own-brackets 42 "" Testing/Compiler/Native/OwnBrackets.range
+# On a list that is read(at:) and write(at:value:), and stops as they do.
+run list-elements 42 "" Testing/Compiler/Native/ListElements.range
+run element-outside 134 ".range:1:42: no element at 3: count is 3" \
+    "$(case_file element-outside '@main { state all: [7, 8, 9];  return all[3] }')"
+run element-written-outside 134 ".range:1:35: no element at 3: count is 3" \
+    "$(case_file element-written-outside '@main { state all: [7, 8, 9];  all[3]: 5;  return 0 }')"
+run element-changed-outside 134 ".range:1:36: no element at 2: count is 2" \
+    "$(case_file element-changed-outside '@main { state all: [[7], [8]];  all[2].append(1);  return 0 }')"
 # A text is cut by the places of its bytes, between two characters.
 run text-outside 134 "no byte at 8: count is 3" \
     "$(case_file text-outside '@main { return "abc".slice(at: 1..<9).count }')"
@@ -838,6 +846,17 @@ reject brackets-apart "a '[' after a blank begins a list; one that reads or chan
 reject brackets-of-nothing "'[]' must be declared on the type whose [ ] it is, in the type or an extension of it" \
     'function [] { let _ at: Int;  return at }
 @main { return 0 }'
+reject element-fixed "'[]' changes its receiver, which must be declared with state" \
+    '@main { let all: [1, 2];  all[0]: 3;  return 0 }'
+reject element-fixed-in "'append' changes its receiver, which must be declared with state" \
+    '@main { let all: [[1], [2]];  all[0].append(3);  return 0 }'
+reject element-at "argument 'at' of '[]' requires Int; found String" \
+    '@main { let all: [1, 2];  return all["a"] }'
+reject element-value "argument 'value' of '[]' requires Int; found String" \
+    '@main { state all: [1, 2];  all[0]: "a";  return 0 }'
+reject element-bound "\$ binds to a state; this is an expression" \
+    'function up { binding n: Int;  n: n + 1 }
+@main { state all: [1, 2];  up(n: $all[0]);  return 0 }'
 # A function changes the value it is called on through any it calls, also one that calls it back.
 reject changes-in-a-circle "'up' changes its receiver, which must be declared with state" \
     'construct Walk {
