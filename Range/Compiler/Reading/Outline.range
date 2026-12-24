@@ -31,6 +31,7 @@
 //     Array<Int>, Int?          Array       fills; optional
 //     [1, 2, 3]                 [           with
 //     Row { a; b }              {           of, with (a list at the same brace)
+//     Row { a } by: { b }       {           as Row(by: { b }) { a }, in the order written
 //     { a, b in … }             {           takes, line
 //     { n = 0 -> 1;  2 }        {           line
 //     (Int) -> Bool             ->          takes, gives
@@ -174,6 +175,13 @@ construct Outliner {
     // the name is the one beside it: `let to place: String`.
     function labels { let at: Int;  return isName(at: at) & (word(at: at + 1) = .name | word(at: at + 1) = .hash) & !fresh(at: at + 1) }
 
+    // Whether the name at `at` says what the block after it is given for, on
+    // the line where a call's block ends: `Button { … } label: { … }`.
+    function labelsBlock {
+        let at: Int
+        return !fresh(at: at) & isName(at: at) & word(at: at - 1) = .closeBrace & word(at: at + 1) = .colon & word(at: at + 2) = .openBrace
+    }
+
     // Whether a value goes on with the token at `at`, first on its line.
     function joins { let at: Int;  return word(at: at).goesOn() | word(at: at) = .openParen & fillsSlots(at: at) }
 
@@ -281,9 +289,11 @@ construct Outliner {
         let to: Int
         state p: from
         p < to {
+            labelsBlock(at: p) -> { p: graph.past(at: p + 2);  continue }
             word(at: p) = .arrow | word(at: p) = .colon -> return p
             // After an operator a `{ }` is the value it takes: `100 + { … }`.
-            word(at: p) = .openBrace & !graph.closure(at: p) & (p = from | !word(at: p - 1).leavesOpen()) -> return p
+            // One with another after it, `Row { a } label: { b }`, is a call's.
+            word(at: p) = .openBrace & !graph.closure(at: p) & (p = from | !word(at: p - 1).leavesOpen()) & !labelsBlock(at: graph.past(at: p)) -> return p
             word(at: p).opens() -> {
                 p: graph.past(at: p)
                 continue
@@ -586,6 +596,19 @@ construct Outliner {
                 hold(holder: called, fact: .with, held: argument)
                 extent(whole: called, from: graph.things[whole].from)
                 whole: called
+                continue
+            }
+            // What follows its block is the call's: `f { … } by: { … }.count`.
+            calls(whole: whole) & labelsBlock(at: at) -> {
+                let label: take()
+                let one: take()
+                let from: at
+                let argument: block()
+                extent(whole: argument, from: from)
+                hold(holder: one, fact: .place, held: label)
+                hold(holder: one, fact: .value, held: argument)
+                hold(holder: whole, fact: .with, held: one)
+                extent(whole: whole, from: graph.things[whole].from)
                 continue
             }
             break

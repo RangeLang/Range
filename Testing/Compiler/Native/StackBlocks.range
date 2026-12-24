@@ -10,6 +10,22 @@ function sum {
     return total
 }
 
+// A block after a call's block, with the name of what it is given for, is
+// that argument of the call: a value, or a closure.
+construct Labelled {
+    let _ values: Array<Int>()
+    let label: 0
+    let scale: 1
+    derived total: (sum(values) + label) * scale
+}
+function pick {
+    let from: Array<Int>
+    let _ where: (Int) -> Bool
+    let otherwise: (Int) -> Int
+    for one in from { where(one) -> return one }
+    return otherwise(from.count)
+}
+
 @view
 construct Layers {
     derived body: Stack<axis: .z>(x: 2.0, y: 3.0) {
@@ -39,6 +55,26 @@ construct OffsetRows {
     let total: sum { numbers.values[0]; numbers.values[1] }
     total != 24 -> return 1
     sum(Numbers { 2; 4 }.values) != 6 -> return 10
+    let named: Labelled { 10; 14 } label: { total = 24 -> 3;  4 } scale: { 2 }
+    let same: Labelled(label: 3, scale: 2) { 10; 14 }
+    named.total != 54 | named.total != same.total -> return 25
+    // What follows the last block is the whole call's, and so is one on a
+    // line of its own.
+    Labelled {
+        1
+        2
+    } label: {
+        3
+    }.total != 6 -> return 26
+    let picked: { total = 24 -> pick(from: [1, 9]) { n in n > 4 } otherwise: { count in count * 100 };  0 }
+    picked != 9 -> return 27
+    for one in Labelled { 5 } scale: { 2 }.values { one != 5 -> return 28 }
+    pick(from: [1, 2]) { n in n > 4 } otherwise: { count in count * 100 } != 200 -> return 29
+    // On a line of its own the name is what the line writes to.
+    state label: 1
+    let plain: Labelled { 5 }
+    label: { 7 }
+    plain.total != 5 | label != 7 -> return 30
     let row: Stack<axis: .x> {
         Text(value: "one")
         Stack { Text(value: "two"); Text(value: "three") }
