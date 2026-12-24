@@ -151,14 +151,13 @@ before that date is in git history.
   note. Proposed by Claude, being sketched: a sound is a function of time, as a
   picture is one of a point, `function wave { let time: Float;  … }`, and larger
   sounds are made of smaller ones, as views are. `Waterfall().sound(Water())`,
-  `Button("Save").sound(Click(), on: .press)`, `Ball().sound(Rolling()) { ball in
-  ball.speed / 10.0 }`. The sounds are there, `import Sound`, with `Loop`, `Beats`, `tone`
-  and `Scale`. Missing for the rest: something done at each frame of
-  `present`; and how a modifier is
-  written outside of View, not as `extension @view { function sound { … } }`,
-  says George, who thinks of another system for modifiers and will tell it.
-  `Place`, `classNamed` and `dlopen` stand in both, so a sound of one's own that says
-  `fills` is refused where View is imported too.
+  `Button("Save").sound(Click(), on: .press)` are there, `import Sound`, with `Loop`,
+  `Beats`, `tone` and `Scale`; nobody has heard them by ear yet. Missing: `Ball().sound(Rolling()) {
+  ball in ball.speed / 10.0 }`; `Space { … }.reverb(0.3)`; a sound that knows the moment
+  before, as a filter does; how a modifier is written outside of View, not as
+  `extension @view { function sound { … } }`, says George, who thinks of another system
+  for modifiers and will tell it. The player ends where nothing is heard, so the first
+  click after that may ring late; headphones that are taken out while it plays were not tried.
 - A space under everything (George, 2026-12-24): `Space` in place of `Stack`,
   `Scroll` and `Lens`, of three dimensions, in which a page is a plane. What can
   be seen or touched goes inside, what cannot comes after it with a dot: the
@@ -223,9 +222,15 @@ before that date is in git history.
   whole window, with its icon, About and Set Up. A file browser and an app that makes
   fonts are to be programs of their own among the examples, written anew on the new
   buttons (3f15e29c has what they are written from), after hot reload, one Space for
-  everything and sound on views (George, 2026-12-24). The website's page has changed
-  since, and has its song, where the app plays one chord. Since the cut only pictures
-  of the app were looked at, not its window. Nothing goes out before he says so.
+  everything and sound on views (George, 2026-12-24), which are there. The website's page
+  has changed since: the app's is older from the macro's code on, and lacks the end and the
+  song. It is to be written anew on View's own window, section by section, each figure
+  with its own sound, `LineFigure().sound(Bass())`, and takes the old one's place when it is
+  whole. It needs of View: texts that wrap, in pieces of different looks and with space
+  between letters; a view that goes where it is moved to by a spring; where another view
+  stands; an opacity and a border; and a place for About and Set Up beside `present`. Since
+  the cut only pictures of the app were looked at, not its window. Nothing goes out before
+  he says so.
 - The Mandelbrot dives for a minute, 281 trillion times, as each doubling asks for 16
   steps more at each point. Taking many steps at once, where a point is still close
   to the one followed exactly (bilinear approximation), would let it go far deeper.
@@ -543,10 +548,13 @@ Still in shell, in this order:
 - A Stack that is all of a window and does not fill it gives a Scroll or a Rectangle
   in it no room, where SwiftUI lets it grow.
 - `Window("…") { … }` takes a list, and stops as it runs unless one view is in it.
-- A view that moves asks for `@environment time: Time`. Examples/Waterfall and Galaxy have
-  loops of their own and do not yet. At most about 60 pictures a second are drawn, also on
-  a screen that shows 120, and a covered window goes on drawing. A view that sounds plays by
-  itself: the Stage is to collect the sounds.
+- A view that moves asks for `@environment time: Time`. Examples/Galaxy has a loop of its
+  own and does not yet. At most about 60 pictures a second are drawn, also on a screen that
+  shows 120, and a covered window goes on drawing.
+- `thisCall()`, the call that leaves an input out as a number, by which a view is known
+  (`let madeBy: thisCall()`), stands in View/Layout.range until the kept copy of `range` knows
+  it, then in Language/Functions. A second `Field(…)` written above a first one while the
+  program runs takes over what was typed there: both are the first `Field` of their body.
 - Went with the file browser (3f15e29c), to be made anew on the new buttons when a
   program needs it: a search box, a segmented picker, a slider, a sidebar, a dropdown.
 - A view that reads `@environment lens: Looking` is built before the lens
