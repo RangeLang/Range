@@ -10,14 +10,18 @@ before that date is in git history.
 
 - A row of a list keeps its states, where it was scrolled to and how far it has come
   in by its place, so when the list is put in another order they stay where they were.
-  SwiftUI asks for an `id` there; Range has no word for it yet.
+  The loop says what a row is known by, not the type (George, 2026-12-24). Proposed by
+  Claude: `people.each { person in Row(person) } by: { person in person.email }` in a
+  body, which takes the place of `Stack(people.map { person in aView(of: Row(person)) })`.
 - Of a closure that is held, missing: one that takes or gives a `T` of the type it
   stands in, `construct Row<T> { let row: (T) -> Int }`; and what a condition around
   it found, `p.f = .present { … }`, is not known in it. A block after a call is by
   itself the last closure of a construct, `Rule { … }`, but of a function only where a
   `_` stands before its name: for a `let act`, `waiting { … }` says "'waiting' is a
-  function; call it", and `list.append { … }` has to be `list.append({ … })`. Proposed
-  by Claude: the same for both. `Rule { true }` for an `(Int) -> Bool` says "Rule has
+  function; call it", and `list.append { … }` has to be `list.append({ … })`. George
+  (2026-12-24): to leave a label out where no `_` says so is wrong, for `Button { … }`
+  too, and Swift's rules are to be followed. Swift does leave it out there, so which of
+  the two it is, is asked of him. `Rule { true }` for an `(Int) -> Bool` says "Rule has
   no other input without a label".
 - Accepted, not built: holding is one fact read from both ends. A construct
   lists its `members`; a member has no way to name what holds it. `parent`
@@ -123,13 +127,17 @@ before that date is in git history.
   take longer and tests need the runner; the routines of the machine code
   written in Range, five times slower.
 - `fruits.each { fruit in … }` takes the place of `for` (George, 2026-12-24), and
-  `fruits.each { fruit, at in … }` where the place is wanted. Both are there. Next our
-  own loops become `each`, 1,909 of them, and `for` is refused, with how to
-  write it. To see to on the way: a type with @iteration has no `each`; a closure
-  that leaves a function which runs itself is "not compiled yet"; a program's own
-  `each` on Array clashes with the language's; `map`, `filter` and `count` of a span
-  make the list first; Zed's grammar does not know `...`. Of the 850 loops over
-  numbers some 500 go through a list, and many of them count only for that.
+  `fruits.each { fruit, at in … }` where the place is wanted. Both are there, and Range
+  itself is written with them, but for four loops. Next `for` is refused, with how to
+  write it, and goes from the tests, the examples and the website. To see to on the way:
+  a line in an `each` cannot give the value of the block it stands in, as `let at: { for
+  i in 0..<3 { list[i] = 5 -> i };  -1 }` does ("the result of this closure requires Void;
+  found Int"), nor of a function without `return`; a type with @iteration has no `each`,
+  as the windows of an `@app` (View/Macros/App.range); a program's own `each` on Array
+  clashes with the language's; `map`, `filter` and `count` of a span make the list first;
+  Zed's grammar does not know `...`. A loop that writes the list it goes through counts,
+  `[0..<all.count].each { at in … }`. To build Range takes 4 in 100 more work than with
+  `for`, since each block is a closure that is written in.
 - A program that is changed while it runs, by a "runtime graph diff", "like how
   Svelte HMR works" (George, 2026-12-24), as the music is; and a type of view that
   comes in while it runs, with nothing erased. Decided: each state keeps its value,
@@ -185,12 +193,12 @@ before that date is in git history.
   built on the first of them, a tap. How a view is given one is a modifier, and
   waits with them.
 - Icons, "like SF Symbols but for Range" (George, 2026-12-24): `Icon(.plus)` and
-  `weight: .bold`, View/UI/Symbols/Icon.range. The enum in it goes: a program has to be
-  able to add its own. Proposed by Claude, asked of him: an icon is a value as a
-  colour is, `Icons.plus`, `Icons.plus.weight(.bold)`, and one of a program's own is
-  `extension Icons { derived menu: Icon { Line(5, 7).to(19, 7);  … } }`. The order of a line
+  `weight: .bold`, View/UI/Symbols/Icon.range. That is fine for now, says George
+  (2026-12-24). A program has to be able to add its own: once everything is a Space, an
+  icon is a small one with lines in it, `extension Icons` adds one, and a macro on the
+  enum, `@iconSet`, sees that each gives an icon. The order of a line
   is that of the pen, for one that draws itself later, which he wants, and more than
-  one colour. A Text is to take a `Weight` too.
+  one colour.
   A colour one can see through is brighter where two strokes cross, as in every Path
   of more than one segment. The app has an `Icon` of its own, its artwork. What View
   drew before went with the file browser (3f15e29c has it) and is to be made anew as
@@ -199,7 +207,8 @@ before that date is in git history.
 - Range is only its introduction, all of it in Range (George, 2026-12-24), over the
   whole window, with its icon, About and Set Up. A file browser and an app that makes
   fonts are to be programs of their own among the examples, written anew on the new
-  buttons (3f15e29c has what they are written from). The website's page has changed
+  buttons (3f15e29c has what they are written from), after hot reload, one Space for
+  everything and sound on views (George, 2026-12-24). The website's page has changed
   since, and has its song, where the app plays one chord. Since the cut only pictures
   of the app were looked at, not its window. Nothing goes out before he says so.
 - The Mandelbrot dives for a minute, 281 trillion times, as each doubling asks for 16
@@ -267,7 +276,8 @@ Refused, and should work:
 - A value that holds a binding, `let s: Stepper(quantity: $a.count)`, reads
   and writes `a` wherever it is used, so a call on `a` that is given `s`
   while it changes `a` is not refused; nor is `a.grow(by: Stepper(quantity: $a.count))`.
-- A function given by its name, `[1, 2].map(twice)`: "'twice' is a function; call it".
+- `[]` where a type is asked for, `all = []` and `[] + all`: "'[ ]' holds no value to take a
+  type from". An enum's cases on both sides, `[.low] = [.high]`, are only "not compiled yet".
 - GPU code calls a function through its type's name, `Folder.home()`, only
   when the type holds nothing, as Math does.
 - A Float that is not a number still comes in through a list C writes into, `memcpy(to: floats, …)`, and out of GPU code.
@@ -290,9 +300,9 @@ Refused, and should work:
 - A constraint of declared types does not share their generic functions
   (`xs.map` on `T: Array<Int> | Array<Float>`).
 - `first(named:)` on `#Construct.members`.
-- Arrays joined with `+`. `$fruits[0]`, an element handed on as a binding: "$
-  binds to a state; this is an expression". `fruits[]` says only "unexpected
-  ']' in expression".
+- `$fruits[0]`, an element handed on as a binding: "$ binds to a state; this is an
+  expression". `fruits[]` says only "unexpected ']' in expression".
+- `all: all + [n]` in a loop copies the list each time, where `append` does not.
 - What a line holds has no type in a macro that asks for it: `for each in
   member.value`, `member.value.read(at: 0)` and `member.value.isEmpty()` are "not
   run yet". Given to a function that says the type it works, `first(all:
@@ -306,6 +316,10 @@ Refused, and should work:
 Messages:
 - The unused-call warning misses a call of a function that fills a list of its
   own, `[1, 2].map { n in n }`.
+- `[1, 2].map(twice)` stays refused (George, 2026-12-24: two ways for one thing, and the
+  label of `twice(n: 1)` would be lost without a word). It says two things, "requires a
+  closure; found Int" and "'twice' is a function; call it", and should say one: to write
+  `{ n in twice(n: n) }`.
 
 Macros:
 - `#graph` in a macro applied to a function lands in the program, not the
@@ -429,7 +443,7 @@ Still in shell, in this order:
 - Put off (George, 2026-12-23): laws, tests with inputs that Range fills
   with values, and says the smallest that fails.
 - Asked of George: whether `"\(list)"` writes any value as a failing test
-  shows it, `[1, 2]` and `Cart(items: ["apple"])`.
+  shows it, `[1, 2]` and `Cart(items: ["apple"])`, in every text or only in `print(list)`.
 
 ## Library
 
@@ -472,9 +486,12 @@ Still in shell, in this order:
 
 ## View and app
 
-- A Text has no weight (`size:` and `color:` only), and its line is higher than its
-  letters: a large number over two buttons stands 12 points low by eye, as in SwiftUI.
-  Its `id` says its face, for the app alone, and goes when it has a font of its own.
+- How a text looks is said with a dot, as in SwiftUI (George, 2026-12-24), next:
+  `Text("Range").font(Font.geist, size: 96).bold()`, on a Stack for every Text in it that
+  says nothing else. A Text's `size:`, `color:` and its `id`, which says its face for the
+  app alone, go. `.geist` without `Font` names only the case of an enum today.
+- A Text's line is higher than its letters: a large number over two buttons stands 12
+  points low by eye, as in SwiftUI.
 - Nobody uses `fitWithBars`, `tracksEnd` and `following` in View/Scroll.range; only a test
   of the app uses `travel`, `follow` and `row` there, and `scrollPath` and `ScrollPath` in
   View/Path.range.
