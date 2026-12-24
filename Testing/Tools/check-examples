@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# The programs in Examples: each builds, and the two that only print say what
+# their own comments say. The others open windows and play sound, so they are
+# never started. With a path, that `range` is asked instead of one built here.
+set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd -P)"
+export LC_ALL=C
+work="$(mktemp -d "${TMPDIR:-/tmp}/range-examples.XXXXXX")"
+work="$(cd "$work" && pwd -P)"
+trap 'rm -rf "$work"' EXIT
+[[ "$(uname -sm)" == "Darwin arm64" ]] || { echo "examples: skipped (needs Apple silicon)"; exit 0; }
+range="${1:-$work/range}"
+[[ $# -gt 0 ]] || "$REPO_ROOT/Range/Compiler/Tools/build-range" "$range" > /dev/null
+[[ "$range" == /* ]] || range="$PWD/$range"
+export range work
+cd "$REPO_ROOT"
+
+# Sketches that are not in the repository do not count. Laid out from a commit
+# there is no git, and all that lies there does.
+files="$(git ls-files Examples 2> /dev/null || true)"
+[[ -n "$files" ]] || files="$(find Examples -type f)"
+examples="$(tr '\n' '\0' <<< "$files" | xargs -0 grep -ls '^@main' | cut -d/ -f1-2 | sort -u || true)"
+[[ -n "$examples" ]] || { echo "examples: there is none" >&2; exit 1; }
+
+mkdir "$work/built" "$work/wrong"
+tr '\n' '\0' <<< "$examples" | xargs -0 -n 1 -P 4 bash -c 'name="$(basename "$1" .range)"
+    "$range" build "$1" -o "$work/built/$name" > "$work/$name.said" 2>&1 ||
+        { echo "examples: $1 does not build:"; cat "$work/$name.said"; } > "$work/wrong/$name"' build
+
+# What a line prints stands in a comment behind it, or alone beneath it.
+for name in Friends MacroPieces; do
+    [[ ! -e "$work/wrong/$name" ]] || continue
+    awk '/^ *\/\// { if (code) { sub(/^ *\/\/ /, ""); print }; next }
+         { code = NF; if (sub(/^.* \/\/ /, "")) print }' "Examples/$name.range" > "$work/$name.wanted"
+    { "$work/built/$name" || echo "ends with $?"; } > "$work/$name.printed" 2>&1
+    diff "$work/$name.wanted" "$work/$name.printed" > "$work/$name.said" ||
+        { echo "examples: $name prints something else (> is what it prints)"; cat "$work/$name.said"; } > "$work/wrong/$name"
+done
+[[ -z "$(ls "$work/wrong")" ]] || { cat "$work/wrong"/* >&2; exit 1; }
+echo "examples: $(wc -l <<< "$examples" | tr -d ' ') build, 2 print what they say"
