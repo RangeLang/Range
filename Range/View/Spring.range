@@ -80,6 +80,27 @@ function never { return Int<bits: 64>(9223372036854775807) }
     let spring: S
     derived body: view
 
+    // What wraps it goes inside, for the wrapped view is what moves:
+    // `.animation(s).padding(4)` is `.padding(4).animation(s)`.
+    function padding { let _ room: Length;  space() = .present(own) -> return again(own.padding(room));  return again(said().padding(room)) }
+    function clipped { space() = .present(own) -> return again(own.clipped());  return again(said().clipped()) }
+    function seen { binding from eye: Position;  space() = .present(own) -> return again(own.seen(from: $eye));  return again(said().seen(from: $eye)) }
+    function link { let navigation: String;  return again(said().link(navigation: navigation)) }
+    function sound<Sound> { let _ sound: Sound;  let on: Moment.seen;  return again(said().sound(sound, on: on)) }
+    function opacity { let _ by: Float<bits: 32>;  return again(said().opacity(by)) }
+    function border { let _ line: Color;  let width: Length(1.0);  return again(said().border(line, width: width)) }
+    function frame { binding into stands: Frame;  return again(said().frame(into: $stands)) }
+    function again { let _ wrapped: @view;  return Sprung(wrapped, spring: spring, translation: translation, madeBy: madeBy) }
+    // A Space has the first three itself, and scrolls by them.
+    function space {
+        view = Space & coating = .absent & placement = .absent & boundary = .absent & worn.isEmpty() -> return Space?.present(view.resized(requested: frameSize))
+        return Space?.absent
+    }
+    // The view in it, with what was said since of its spring.
+    function said {
+        return Drawn(view, width: Length(0.0), coating: coating, placement: placement, boundary: boundary, clips: clips, frameSize: frameSize, worn: worn, madeBy: view.viewMadeBy())
+    }
+
     function ownFits { let above: Above;  state inner: view;  return inner.viewFits(above: viewWears(above: above, madeBy: view.viewMadeBy())) }
     function ownPlaces {
         binding into: Placing

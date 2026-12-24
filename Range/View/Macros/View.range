@@ -195,6 +195,29 @@ macro view: Construct {
             }
         }
     }
+    // What else wraps it. A view that a spring moves has what was said of it, and
+    // wraps that (Spring.range).
+    !methods.contains { method in method.name = "said" } -> #graph {
+        extension #Construct.name {
+            // What it sounds like. How that is heard says the library of sounds
+            // (Sound/Heard.range), and a view that nothing is said of has none of it.
+            function sound<S> {
+                let _ sound: S
+                let on: Moment.seen
+                return sound.loud(Float(1)).heard(of: still(), on: on, translation: translation)
+            }
+            // Drawn less strong, all that is in it, and with a line around it
+            // (Drawn.range).
+            function opacity { let _ by: Float<bits: 32>;  return Drawn(still(), opacity: by, boundary: boundary, clips: clips, translation: translation, madeBy: madeBy) }
+            function border { let _ line: Color;  let width: Length(1.0);  return Drawn(still(), line: line, width: width, boundary: boundary, clips: clips, translation: translation, madeBy: madeBy) }
+            function link {
+                let navigation: String
+                return Stack(axis: .z, linkURL: navigation, boundary: boundary, translation: translation, [still()], madeBy: madeBy)
+            }
+            // Where it stands goes into a state (Into.range).
+            function frame { binding into viewStands: Frame;  return Into(still(), at: $viewStands, translation: translation, madeBy: madeBy) }
+        }
+    }
     #graph {
         extension #Construct.name {
             // Requested size, not the absolute frame assigned during placement.
@@ -203,8 +226,6 @@ macro view: Construct {
             function frame { let width: Length; return resized(requested: Asked(width: .fixed(points: width))) }
             function frame { let height: Length; return resized(requested: Asked(height: .fixed(points: height))) }
             function frame { let side: Length; return frame(width: side, height: side) }
-            // Where it stands goes into a state (Into.range).
-            function frame { binding into viewStands: Frame;  return Into(still(), at: $viewStands, translation: translation, madeBy: madeBy) }
             let translation: Position<points: 3>(x: 0.0, y: 0.0, z: 0.0)
             let magnification: Magnification()
             let placement: @layout?
@@ -240,24 +261,9 @@ macro view: Construct {
                 return restyled(coating: coating, placement: placement, boundary: boundary, clips: clips,
                     translation: Position<points: 3>(x: 0.0, y: 0.0, z: 0.0), frameSize: asked)
             }
-            // What it sounds like. How that is heard says the library of sounds
-            // (Sound/Heard.range), and a view that nothing is said of has none of it.
-            function sound<S> {
-                let _ sound: S
-                let on: Moment.seen
-                return sound.loud(Float(1)).heard(of: still(), on: on, translation: translation)
-            }
-            // Drawn less strong, all that is in it, and with a line around it
-            // (Drawn.range).
-            function opacity { let _ by: Float<bits: 32>;  return Drawn(still(), opacity: by, boundary: boundary, clips: clips, translation: translation, madeBy: madeBy) }
-            function border { let _ line: Color;  let width: Length(1.0);  return Drawn(still(), line: line, width: width, boundary: boundary, clips: clips, translation: translation, madeBy: madeBy) }
             // Where it is moved to it gets by and by (Spring.range). A program that
             // says so of no view has none of it.
-            function animation<S: @motion> { let _ spring: S;  return Sprung<S>(still(), spring: spring, translation: translation, madeBy: madeBy) }
-            function link {
-                let navigation: String
-                return Stack(axis: .z, linkURL: navigation, boundary: boundary, translation: translation, [still()], madeBy: madeBy)
-            }
+            function animation<S: @motion> { let _ spring: S;  return Sprung<S>(still(frameSize: Asked()), spring: spring, translation: translation, frameSize: frameSize, madeBy: madeBy) }
             function position {
                 let x: Length(0.0)
                 let y: Length(0.0)

@@ -1,0 +1,72 @@
+// What is said of a view after its spring is the same as said before: what wraps
+// it moves with it, and is heard where it is now.
+import View, Sound
+
+@sound construct Hum { function wave { let time: Float;  return 1.0 } }
+@view construct Holds { let _ view: @view;  derived body: Space { view }.grows() }
+function spring { return Spring(stiffness: 60, damping: 14) }
+function ball { let x: Length;  return Text("a").frame(side: 20).position(x: x, y: 5) }
+function tall { let x: Length;  return Space { Text("a").frame(width: 20, height: 100) }.frame(width: 20, height: 50).position(x: x) }
+// Whether `after`, which says something of a view that has its spring, is where
+// `before` is, which says it first: after 80, 160 and 240 milliseconds.
+function same {
+    let _ name: String
+    let _ before: (Length) -> @view
+    let _ after: (Length) -> @view
+    state one: moved(before)
+    state other: moved(after)
+    state all: name
+    [1..<4].each { at in
+        one.advance(to: Int<bits: 64>(100000 + at * 80))
+        other.advance(to: Int<bits: 64>(100000 + at * 80))
+        let where: drawn(one)
+        all: all + { where = drawn(other) -> " " + where;  " NOT \(where) BUT \(drawn(other))" }
+    }
+    print(all)
+}
+function moved {
+    let _ view: (Length) -> @view
+    state it: Stage<Holds>(view: Holds(view(0)), size: Size(width: 200, height: 200))
+    it.advance(to: 0)
+    it.advance(to: 16)
+    it.view: Holds(view(100))
+    it.advance(to: 100000)
+    return it
+}
+// What is seen, and heard, of it.
+function drawn {
+    let _ on: Stage<Holds>
+    state all: ""
+    on.placed.each { one, at in at > 1 -> all: all + "\(hundredths(one.frame.position.x)) \(hundredths(one.frame.position.y)),\(hundredths(one.frame.size.width)),\(hundredths(Length(one.color.alpha))),\(hundredths(one.corners.topLeft)),\(hundredths(one.letters)) " }
+    on.laid.sounds.each { one in all: all + "heard \(hundredths(one.frame.position.x)) " }
+    return all
+}
+function hundredths { let _ of: Length;  return Math.nearestWhole(Float(Float<bits: 32>(of)) * 100.0) }
+
+@main {
+    same("padding", { x in ball(x: x).padding(4).animation(spring()) }, { x in ball(x: x).animation(spring()).padding(4) })
+    same("clipped", { x in ball(x: x).clipped().animation(spring()) }, { x in ball(x: x).animation(spring()).clipped() })
+    same("link", { x in ball(x: x).link(navigation: "x").animation(spring()) }, { x in ball(x: x).animation(spring()).link(navigation: "x") })
+    same("sound", { x in ball(x: x).sound(Hum()).animation(spring()) }, { x in ball(x: x).animation(spring()).sound(Hum()) })
+    same("opacity", { x in ball(x: x).opacity(0.5).animation(spring()) }, { x in ball(x: x).animation(spring()).opacity(0.5) })
+    same("border", { x in ball(x: x).border(Colors.red()).animation(spring()) }, { x in ball(x: x).animation(spring()).border(Colors.red()) })
+    state eye: Position()
+    same("seen", { x in ball(x: x).seen(from: $eye).animation(spring()) }, { x in ball(x: x).animation(spring()).seen(from: $eye) })
+    // A Space of less room than it takes has these of its own.
+    same("space padding", { x in tall(x: x).padding(4).animation(spring()) }, { x in tall(x: x).animation(spring()).padding(4) })
+    same("space clipped", { x in tall(x: x).clipped().animation(spring()) }, { x in tall(x: x).animation(spring()).clipped() })
+    state low: Position(y: 30)
+    same("space seen", { x in tall(x: x).seen(from: $low).animation(spring()) }, { x in tall(x: x).animation(spring()).seen(from: $low) })
+    same("all", { x in ball(x: x).bold().shape(as: Capsule()).padding(4).opacity(0.5).border(Colors.red()).animation(spring()) },
+        { x in ball(x: x).animation(spring()).bold().shape(as: Capsule()).padding(4).opacity(0.5).border(Colors.red()) })
+    same("fill", { x in ball(x: x).fill(color: Colors.red()).animation(spring()) }, { x in ball(x: x).animation(spring()).fill(color: Colors.red()) })
+    same("shape", { x in ball(x: x).padding(2).shape(as: RoundedRectangle(radius: 5)).animation(spring()) }, { x in ball(x: x).padding(2).animation(spring()).shape(as: RoundedRectangle(radius: 5)) })
+    same("frame", { x in ball(x: x).frame(side: 20 + x).animation(spring()) }, { x in ball(x: x).animation(spring()).frame(side: 20 + x) })
+    same("color", { x in ball(x: x).color(Colors.red()).animation(spring()) }, { x in ball(x: x).animation(spring()).color(Colors.red()) })
+    same("font", { x in ball(x: x).font(size: 30).animation(spring()) }, { x in ball(x: x).animation(spring()).font(size: 30) })
+    same("position", { x in Text("a").position(x: x).animation(spring()) }, { x in Text("a").animation(spring()).position(x: x) })
+    same("position again", { x in ball(x: 7).position(x: x).animation(spring()) }, { x in ball(x: 7).animation(spring()).position(x: x) })
+    same("grows", { x in ball(x: x).grows().animation(spring()) }, { x in ball(x: x).animation(spring()).grows() })
+    same("layout", { x in Space { Text("a");  Text("b") }.position(x: x).layout(by: Row()).animation(spring()) }, { x in Space { Text("a");  Text("b") }.position(x: x).animation(spring()).layout(by: Row()) })
+    return 42
+}
