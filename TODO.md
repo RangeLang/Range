@@ -209,10 +209,10 @@ Macros:
   target; applied to a parameter it is refused.
 - A macro applying another to its target needs the wrapper
   `extension #Construct.name { … }`.
-- In what a macro gives, `#Construct.name` is not taken as a generic argument
-  or an optional in an expression: `Array<#Construct.name>()`,
-  `Result<#Construct.name, FileProblem>.failed(problem)`,
-  `#Construct.name?.absent`.
+- A piece of code a macro holds cannot be a type of its own or an optional:
+  `let made: #graph { construct Draft { … } }` says "a block that runs declares
+  functions", and `#graph { Int? }` "declarations on one line are separated by
+  ';'". Written in the macro's own `#graph`, both work.
 - `equatable` is written twice, for Construct and Enum: a macro cannot name
   two targets.
 
