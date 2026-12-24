@@ -835,8 +835,15 @@ extension Maker {
             }
             return Array<Piece>()
         }
-        said.read(at: place) >= 0 -> return saids.read(at: said.read(at: place))
-        said.read(at: place) = -2 -> { refuse(at: thing, what: "a text that is read before it is made");  return Array<Piece>() }
+        // Read once, they are taken: `"\(a)\(b)\(c)"` makes one list longer.
+        let at: said.read(at: place)
+        at >= 0 -> {
+            let all: saids.read(at: at)
+            saids.write(at: at, value: Array<Piece>())
+            said.write(at: place, value: -3)
+            return all
+        }
+        at < -1 -> { refuse(at: thing, what: { at = -2 -> "a text that is read before it is made";  "a text that is read twice" });  return Array<Piece>() }
         state first: word(place: place)
         kept -> {
             let count: new()
@@ -1100,6 +1107,10 @@ extension Maker {
     // still a number: `at < n { …;  at: at + 1 }`. The test stands before the
     // loop and at its end, and nothing else makes the word in it.
     function loosen {
+        // How many jumps lead to each row.
+        state enters: Array<Int>()
+        for at in 0..<rows.count + 1 { enters.append(0) }
+        for row in rows { let to: goesTo(row: row);  to >= 0 -> enters.write(at: to, value: enters.read(at: to) + 1) }
         for end in 2..<rows.count {
             let back: rows.read(at: end)
             back.does != .whenever | back.b > end -> continue
@@ -1111,7 +1122,6 @@ extension Maker {
             first.b != below.b & !(first.b < 0 & below.b < 0) -> continue
             state adds: -1
             state count: 0
-            state enters: 0
             for at in start..<end {
                 let row: rows.read(at: at)
                 isMany(row: row) -> { for which in 0..<row.makes { lists.read(at: row.a + row.b + which) = below.a -> count: 2 } }
@@ -1119,8 +1129,7 @@ extension Maker {
                 !isMany(row: row) & row.makes = below.a -> { count: count + 1;  adds: at }
             }
             // Only the loop's own end may lead to its start.
-            for row in rows { row.does = .goes & row.a = start | isTest(does: row.does) & row.b = start -> enters: enters + 1 }
-            count != 1 | enters != 1 -> continue
+            count != 1 | enters.read(at: start) != 1 -> continue
             let row: rows.read(at: adds)
             row.does = .adds & row.a = below.a & row.b < 0 ->
                 { numbers.read(at: -1 - row.b) = 1 -> rows.write(at: adds, value: Row(does: row.does, a: row.a, b: row.b, makes: row.makes, thing: row.thing, to: row.to, fits: true)) }
@@ -1238,9 +1247,8 @@ extension Maker {
             one.base < 0 -> frame: frame + one.count
         }
         firstSlot: frame
-        slots: Array<Int>()
-        besides: Array<Int>()
-        for at in 0..<words { besides.append(-1) }
+        slots: 0
+        takenUntil: [-1, -1]
         for at in 0..<given { home(word: at, wish: standsAt(word: at, at: at), since: $since, has: $has) }
         for at in 0..<rows.count {
             let row: rows.read(at: at)
@@ -1338,26 +1346,41 @@ extension Maker {
         where >= 0 -> gives(register: where, word: word, since: $since, has: $has)
     }
 
-    // A place in the frame for `word`: the one of words that are read no
-    // longer, or not yet made, while it lives, or a new one.
+    // A place in the frame for `word`: the first one whose words are read no
+    // longer, or a new one. Words come in the order they are made, so one that
+    // is read later than `word` is made lives at the same time.
     function slot {
         let word: Int
-        for at in 0..<slots.count {
-            state other: slots.read(at: at)
-            state meets: false
-            other >= 0 & !meets {
-                meets: froms.read(at: other) <= untils.read(at: word) & froms.read(at: word) <= untils.read(at: other)
-                other: besides.read(at: other)
-            }
-            meets -> continue
-            besides.write(at: word, value: slots.read(at: at))
-            slots.write(at: at, value: word)
-            homes.write(at: word, value: -1 - firstSlot - at)
-            return
+        let from: froms.read(at: word)
+        state room: takenUntil.count / 2
+        takenUntil.read(at: 1) >= from -> {
+            // All are taken: twice as many.
+            let before: takenUntil
+            takenUntil: Array<Int>()
+            for at in 0..<room * 4 { takenUntil.append(-1) }
+            for at in 0..<room { takes(place: at, until: before.read(at: room + at)) }
+            room: room * 2
         }
-        slots.append(word)
-        frame: frame + 1
-        homes.write(at: word, value: -frame)
+        state at: 1
+        at < room { at: { takenUntil.read(at: at * 2) < from -> at * 2;  at * 2 + 1 } }
+        at: at - room
+        at = slots -> { slots: slots + 1;  frame: frame + 1 }
+        homes.write(at: word, value: -1 - firstSlot - at)
+        takes(place: at, until: untils.read(at: word))
+    }
+
+    function takes {
+        let place: Int
+        let until: Int
+        state at: takenUntil.count / 2 + place
+        let before: takenUntil.read(at: at)
+        takenUntil.write(at: at, value: { until > before -> until;  before })
+        at > 1 {
+            at: at / 2
+            let one: takenUntil.read(at: at * 2)
+            let other: takenUntil.read(at: at * 2 + 1)
+            takenUntil.write(at: at, value: { one < other -> one;  other })
+        }
     }
 
     function isFree {

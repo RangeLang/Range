@@ -558,13 +558,13 @@ construct Errors {
     function twice {
         let line: Int
         let given: graph.gives.read(at: line)
-        state before: held(holder: holder(of: line), fact: .line)
-        before != line {
-            word(of: before).holdsValue() & graph.gives.read(at: before) = given -> {
+        state before: graph.firstGiving(holder: holder(of: line), spelled: given)
+        before >= 0 & before != line {
+            fact(of: before) = .line & word(of: before).holdsValue() -> {
                 twice(second: line, first: before, scope: "this block")
                 return
             }
-            before: next(of: before)
+            before: graph.nextGiving(thing: before)
         }
     }
 

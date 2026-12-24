@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""What a program costs to compile, as it gets longer.
+
+Twice as long a table, sum or text costs about twice as much, in time and in
+memory. Each kind of program here is written three times, the second twice as
+long as the first and the third twice as long as that, and compiled. What the
+last step added is held against what the one before it did: 2 where the cost
+goes with the length, 4 where it goes with the square of it, and more than 3
+is refused. So what every compile costs counts for nothing.
+
+The clock is not asked, but how many instructions were run, which hardly
+differs from one run to the next. Where the computer does not count them, as
+a virtual one may not, the memory alone is held to this, and the last line
+says so. The third may take at most three times the memory of the second.
+
+    check-compiler-growth                     builds range, every kind
+    check-compiler-growth --with <range> ...  with a compiler that is there
+    check-compiler-growth list texts          these alone
+"""
+import argparse
+import pathlib
+import re
+import subprocess
+import sys
+import tempfile
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+SOURCES = [f"Range/Language/{part}" for part in ("Functions", "Grammar", "Macros", "Types")] + ["Range/Core", "Range/Gpu"]
+MOST = 3.0
+
+
+def table(items, before=""):
+    return f'{before}@main {{ let x: [{", ".join(items)}];  print("\\(x.count)") }}\n'
+
+
+def value(text):
+    return f'@main {{ let n: 5;  let x: {text};  print("\\(x)") }}\n'
+
+
+# Each with the length it is first written in.
+KINDS = {
+    "list": (1000, lambda n: table(str(i) for i in range(n))),
+    "texts": (1000, lambda n: table(f'"word {i}"' for i in range(n))),
+    "records": (500, lambda n: table((f'R(name: "a{i}", size: {i})' for i in range(n)), "construct R { let name: String;  let size: Int }\n")),
+    "nested": (500, lambda n: table(f"[{i}, {i + 1}]" for i in range(n))),
+    "sum": (2000, lambda n: value(" + ".join(["1"] * n))),
+    "strings": (4000, lambda n: '@main { let n: "b";  let x: ' + " + ".join('"a"' if i % 2 else "n" for i in range(n)) + ";  print(x) }\n"),
+    "either": (1000, lambda n: value(" | ".join(f"n = {i}" for i in range(n)))),
+    "lets": (2000, lambda n: "@main {\n    let x0: 0\n" + "".join(f"    let x{i}: x{i - 1} + 1\n" for i in range(1, n)) + f'    print("\\(x{n - 1})")\n}}\n'),
+    "filled": (4000, lambda n: '@main { let n: 5;  print("' + "a\\(n)" * n + '") }\n'),
+    "lines": (2000, lambda n: "@main {\n    state x: 0\n" + "".join(f"    x: x + {i % 7}\n" for i in range(n)) + '    print("\\(x)")\n}\n'),
+    "maps": (200, lambda n: "@main {\n    let x: [1, 2, 3]\n" + "".join(f"    let y{i}: x.map {{ n in n * {i} }}\n" for i in range(n)) + f'    print("\\(y{n - 1}.count)")\n}}\n'),
+}
+
+
+def compiled(compiler, work, name, text):
+    """The millions of instructions and the megabytes that compiling `text` takes."""
+    source = work / f"{name}.range"
+    source.write_text(text)
+    command = ["/usr/bin/time", "-l", compiler, "--quiet", "-o", work / "made", *(ROOT / one for one in SOURCES), source]
+    try:
+        done = subprocess.run(command, capture_output=True, text=True, timeout=120)
+    except subprocess.TimeoutExpired:
+        sys.exit(f"compiler growth: {name} takes more than 120 seconds")
+    if done.returncode != 0:
+        sys.exit(f"compiler growth: {name} does not compile: {(done.stdout + done.stderr)[:600]}")
+    counted = re.search(r"(\d+)\s+instructions retired", done.stderr)
+    memory = re.search(r"(\d+)\s+maximum resident", done.stderr)
+    return int(counted[1]) / 1e6 if counted else 0.0, int(memory[1]) / 1048576
+
+
+def main():
+    words = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    words.add_argument("--with", dest="compiler")
+    words.add_argument("kinds", nargs="*", help=" ".join(KINDS))
+    given = words.parse_args()
+    for kind in given.kinds:
+        if kind not in KINDS:
+            words.error(f"no kind '{kind}': {' '.join(KINDS)}")
+    wrong = []
+    counts = True
+    with tempfile.TemporaryDirectory(prefix="range-compiler-growth.") as folder:
+        work = pathlib.Path(folder)
+        compiler = pathlib.Path(given.compiler).resolve() if given.compiler else work / "range"
+        if not given.compiler:
+            subprocess.run([ROOT / "Range/Compiler/Tools/build-range", compiler], check=True)
+        for kind in given.kinds or KINDS:
+            first, write = KINDS[kind]
+            costs = [compiled(compiler, work, f"{kind}{n}", write(n)) for n in (first, 2 * first, 4 * first)]
+            instructions, memory = zip(*costs)
+            counts = counts and min(instructions) > 0
+            grown = (instructions[2] - instructions[1]) / max(instructions[1] - instructions[0], 1.0) if counts else 0.0
+            taken = memory[2] / memory[1]
+            print(f"{kind:8} {first:5} {2 * first:5} {4 * first:5}: "
+                  + " ".join(f"{one:6.0f}" for one in instructions) + f" M instructions, {grown:.1f}; "
+                  + " ".join(f"{one:4.0f}" for one in memory) + f" MB, {taken:.1f}", flush=True)
+            if grown > MOST:
+                wrong.append(f"{kind}: each step costs {grown:.1f} times the one before it")
+            if taken > MOST:
+                wrong.append(f"{kind}: twice as long takes {taken:.1f} times the memory")
+    for one in wrong:
+        print(f"compiler growth: {one}, where {MOST:.0f} is the most", file=sys.stderr)
+    print(f"compiler growth: {len(given.kinds or KINDS)} kinds of program, {len(wrong)} that grow too fast"
+          + ("" if counts else "; instructions are not counted here, so by the memory alone"))
+    return 1 if wrong else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

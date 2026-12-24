@@ -121,11 +121,16 @@ construct Maker {
     state saved: 0
     state savedFloats: 0
     state frame: 0
-    // From the frame's word `firstSlot` on, by the place: the last word that
-    // has it; and by the word the one that has it, too, at another time.
+    // The words a row reads while its holders are counted, and which of the
+    // blocks are needed when (Holders.range).
+    state tallies: Array<Int>()
+    state needs: Needs(size: 0)
+    // The frame's words from `firstSlot` on, and how many they are.
     state firstSlot: 0
-    state slots: Array<Int>()
-    state besides: Array<Int>()
+    state slots: 0
+    // Until which row each place is taken, as the leaves of a tree in which
+    // each says the soonest of the two below it: `takenUntil.read(at: 1)` of all.
+    state takenUntil: Array<Int>()
     // A home from here on is d0, d1, …
     let firstFloat: 64
     state isLeaf: false
