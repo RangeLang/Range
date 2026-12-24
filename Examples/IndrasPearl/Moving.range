@@ -4,7 +4,7 @@ import View
 function moving<S: @view> {
     let title: String;  let width: Length;  let height: Length;  let seconds: Int
     let _ view: (Float<bits: 32>, Size) -> S
-    let first: view(0.3, Size(width: width, height: height))
+    let first: view(0.0, Size(width: width, height: height))
     environmentText(name: "RANGE_PICTURE") = .present -> return present(Window(title, width: width, height: height) { first })
     state renderer: renderer2D()
     state stage: Stage<S>(view: first, size: Size(width: width, height: height), typeface: renderer.typeface)

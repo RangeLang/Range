@@ -1,37 +1,56 @@
 import Math, View
 
-// Indra's pearls. Circles of radius 1 touch their six neighbours, and in each gap between three of them lies a small one.
-// Every circle is a mirror and holds the whole picture around it, turned inside out. So a point inside a circle is taken
-// to the point it mirrors, and again, until it lies in no circle. Given back: how many mirrors that took, and how large a
-// pixel, `size`, has become by it.
+// Indra's pearls. Seven equal circles, one in the middle and six around it, touch one another and lie in a larger one that
+// touches the six, and in each gap between three circles lies a small one. Every circle is a mirror, the larger one too, and
+// holds what is outside of it turned inside out. So a point inside a circle is taken to the point it mirrors, and again,
+// until it lies in no circle.
+//
+// The middle one, of radius 1, holds the same again, three times smaller, and the one around, of radius 3, is the middle one
+// of seven that are three times larger. So these two need no mirror: a point in the one is taken 3 times further out, a point
+// outside of the other 3 times nearer. That makes it a picture without an end that is never bent.
+construct Circle { let middle: Vector;  let radius: Float<bits: 32> }
+
+// How many mirrors a point takes, and how large a pixel, `size`, becomes by them.
+construct Mirrored { state mirrors: Float<bits: 32>;  state size: Float<bits: 32> }
+
 function mirrored {
     let _ start: Vector;  let size: Float<bits: 32>
-    state at: start
-    state grown: size
-    state count: Float<bits: 32>(0.0)
-    count < 24.0 & grown < 1.0 {
-        // The picture is the same around each large circle, left as right and up as down: only this corner matters.
-        at: fromNearestCircle(at).absolute()
-        let large: larger(at.x * at.x + at.y * at.y, 0.000001)
-        // The middle of the nearest gap. The small circle's radius is 2/√3 - 1, and that squared 0.0239323.
-        let gap: { at.x * 1.7320508 > at.y -> Vector(x: 1.0, y: 0.5773503);  Vector(x: 0.0, y: 1.1547005) }
-        let from: at - gap
-        let small: larger(from.x * from.x + from.y * from.y, 0.000001) / 0.0239323
-        large >= 1.0 & small >= 1.0 -> return Vector(x: count, y: grown)
-        at: { large < 1.0 -> at.scaled(by: 1.0 / large);  gap + from.scaled(by: 1.0 / small) }
-        grown: grown / smaller(large, small)
-        count: count + 1.0
+    // In which seven the point lies. Each seven further in is one mirror more.
+    let ring: floor(binaryLog(larger(start.length(), 0.000001)) / 1.5849625)
+    let first: power(3.0, exponent: -ring)
+    state at: start.scaled(by: first)
+    state found: Mirrored(mirrors: -ring, size: size * first)
+    [0..<24].each { step in
+        found.size >= 1 -> break
+        let far: at.length()
+        let scale: Float<bits: 32>({ far < 1 -> 3.0;  far > 3 -> 1.0 / 3.0;  1.0 })
+        at: at.scaled(by: scale)
+        scale = 1 -> {
+            at: folded(at)
+            // One of the six, or a small one further in or further out.
+            let one: {
+                (at - Vector(x: 2, y: 0)).length() < 1 -> Circle(middle: Vector(x: 2, y: 0), radius: 1)
+                far < 2 -> Circle(middle: Vector(x: 1, y: 0.5773503), radius: 0.1547005)
+                Circle(middle: Vector(x: 2.2911237, y: 1.3227809), radius: 0.3544377)
+            }
+            let from: at - one.middle
+            let inside: larger(from.length() / one.radius, 0.001)
+            inside >= 1 -> break
+            at: one.middle + from.scaled(by: 1 / (inside * inside))
+            found.size: found.size / (inside * inside)
+        }
+        found.size: found.size * scale
+        found.mirrors: found.mirrors + 1
     }
-    return Vector(x: count, y: grown)
+    return found
 }
 
-// The circles lie in rows, 2 apart, and each second row, √3 higher, is moved by 1: that is two grids of rectangles.
-function fromNearestCircle {
-    let _ at: Vector;  let one: fromNearestCorner(at);  let other: fromNearestCorner(at - Vector(x: 1.0, y: 1.7320508))
-    one.length() < other.length() -> return one
-    return other
+// All six sixths are the same, and so are both halves of each: only the angles from 0 to 30 degrees matter.
+function folded {
+    let _ whole: Vector;  let at: whole.absolute()
+    at.y > at.x * 0.5773503 -> return Vector(x: 0.5 * at.x + 0.8660254 * at.y, y: 0.8660254 * at.x - 0.5 * at.y).absolute()
+    return at
 }
-function fromNearestCorner { let _ at: Vector;  return Vector(x: at.x - 2.0 * floor(at.x / 2.0 + 0.5), y: at.y - 3.4641016 * floor(at.y / 3.4641016 + 0.5)) }
 
 // Black in the gaps, then from blue a ninth of the rainbow further with each mirror, and white where there are many, as
 // where two circles touch. What is too small to see is rose.
@@ -46,33 +65,20 @@ function pearlColor {
         + Vector<dimensions: 3>(x: 0.70, y: 0.61, z: 0.63).scaled(by: small)
 }
 
-// Points as complex numbers.
-function times { let _ a: Vector;  let _ b: Vector;  return Vector(x: a.x * b.x - a.y * b.y, y: a.x * b.y + a.y * b.x) }
-function over { let _ a: Vector;  let _ b: Vector;  return times(a, Vector(x: b.x, y: -b.y)).scaled(by: 1.0 / (b.x * b.x + b.y * b.y)) }
-
-// Why it never ends: z -> u/z + 4, a mirror, a turn and a step to another circle, carries the picture onto itself. With
-// u = -1/2 + √3/2 i two points stay where they are, `near` and `far`, for which z*z = 4z + u. In w = (z - near) / (z - far)
-// it is only `w * far/near`: 15 times smaller and 67 degrees round. So after a round we are 15 times nearer and see what
-// we saw at its beginning, through one mirror more.
+// In a round we come 3 times nearer, and see what we saw at its beginning through one mirror more.
 @fragment function pearls {
     let corner: Corner;  @buffer(index: 1) let given: Array<Vector>
-    let time: given[0].x;  let pixel: given[0].y
-    let near: Vector(x: 3.884881, y: 0.2297293);  let far: Vector(x: 4.0, y: 0.0) - near
-    let round: over(far, near);  let turn: time * arcTangent(y: round.y, x: round.x)
-    let view: Vector(x: cosine(turn), y: sine(turn)).scaled(by: 2.0 * power(round.length(), exponent: time))
-    state sum: Vector<dimensions: 3>(x: 0.0, y: 0.0, z: 0.0)
-    state n: Float<bits: 32>(0.0)
+    let time: given[0].x;  let pixel: given[0].y;  let high: 3.5 * power(3.0, exponent: -time)
+    state sum: Vector<dimensions: 3>(x: 0, y: 0, z: 0)
     // Nine points in each pixel, so that edges are smooth.
-    n < 9.0 {
-        let row: floor(n / 3.0)
-        let w: times(view, corner.coordinates + Vector(x: n - 3.0 * row - 1.0, y: row - 1.0).scaled(by: pixel / 3.0))
-        let rest: Vector(x: 1.0 - w.x, y: -w.y)
-        let size: pixel * view.length() * (near - far).length() / larger(rest.x * rest.x + rest.y * rest.y, 0.000001)
-        let found: mirrored(over(near - times(far, w), rest), size: size)
-        sum: sum + pearlColor(mirrors: found.x - time, size: found.y).scaled(by: 1.0 / 9.0)
-        n: n + 1.0
+    [0..<9].each { n in
+        let aside: Vector(x: Float<bits: 32>(n % 3 - 1), y: Float<bits: 32>(n / 3 - 1)).scaled(by: pixel / 3)
+        let at: (corner.coordinates + aside).scaled(by: high)
+        // Across and down change places, so that one of the six stands on top.
+        let found: mirrored(Vector(x: at.y, y: at.x), size: pixel * high)
+        sum: sum + pearlColor(mirrors: found.mirrors - time, size: found.size).scaled(by: 1.0 / 9.0)
     }
-    return Vector<dimensions: 4>(x: sum.x, y: sum.y, z: sum.z, w: 1.0)
+    return Vector<dimensions: 4>(x: sum.x, y: sum.y, z: sum.z, w: 1)
 }
 
 @view construct Pearls {
@@ -82,4 +88,4 @@ function over { let _ a: Vector;  let _ b: Vector;  return times(a, Vector(x: b.
         coordinates: Ramp(x: 1.0 / high, y: 1.0 / high, u: -0.5 * Float<bits: 32>(size.width) / high, v: -0.5)).frame(width: size.width, height: size.height)
 }
 
-@main { return moving(title: "Indra's pearls", width: 1040.0, height: 1040.0, seconds: 16) { time, size in Pearls(time: time, size: size) } }
+@main { return moving(title: "Indra's pearls", width: 1040.0, height: 1040.0, seconds: 12) { time, size in Pearls(time: time, size: size) } }
