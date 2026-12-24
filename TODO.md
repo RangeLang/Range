@@ -152,10 +152,13 @@ before that date is in git history.
   picture is one of a point, `function wave { let time: Float;  … }`, and larger
   sounds are made of smaller ones, as views are. `Waterfall().sound(Water())`,
   `Button("Save").sound(Click(), on: .press)`, `Ball().sound(Rolling()) { ball in
-  ball.speed / 10.0 }`. Missing for it: something done at each frame of
-  `present`; the name `Sound`, which View has for a clip; and how a modifier is
+  ball.speed / 10.0 }`. The sounds are there, `import Sound`, with `Loop`, `Beats`, `tone`
+  and `Scale`. Missing for the rest: something done at each frame of
+  `present`; and how a modifier is
   written outside of View, not as `extension @view { function sound { … } }`,
   says George, who thinks of another system for modifiers and will tell it.
+  `Place`, `classNamed` and `dlopen` stand in both, so a sound of one's own that says
+  `fills` is refused where View is imported too.
 - A space under everything (George, 2026-12-24): `Space` in place of `Stack`,
   `Scroll` and `Lens`, of three dimensions, in which a page is a plane. What can
   be seen or touched goes inside, what cannot comes after it with a dot: the
@@ -174,15 +177,20 @@ before that date is in git history.
   its middle, a node is a line of code. `Space { point, size in Color(…) }` is there, and
   its closure runs on the graphics chip. So is a Space that holds things,
   `Space { … }.layout(Column(gap: 28)).padding(40)`, which scrolls where it has less room
-  than it takes. Not yet: `.padding`, `.frame(width:)`, `.grows()` and `.clipped()` on a view
-  that is no Space; `.seen(from: $eye)`; what only Stack, Scroll and Lens can say, which is a
+  than it takes, and is seen from where a state says, `.seen(from: $eye)`. Not yet: that on
+  any view, `Walk().seen(from: $eye)`; what only Stack, Scroll and Lens can say, which is a
   stroke, an inset, a transition, an opacity, a link, a depth, zooming and looking in all
   directions; and those three gone, with the introduction written anew, which has most of
-  their uses. One that is a little too small for what it holds takes the scroll from the list
-  around it, and where all fits again, the place it was scrolled to is forgotten. A view of
+  their uses. What a space cannot take of a scroll goes on to the one around it at once; it
+  should stay with the one it began in until the fingers leave. A pinch over a Space that
+  stands in a Lens stops at the Space. Where all fits again, the place one was scrolled to is
+  forgotten. A view of
   a program's own called `Row`, `Column`, `Grid` or `Wrap` hides the layout of that name. One
   thing in the middle of another is `.layout(AlongAxis(axis: .z, alignment: .center))`, which
-  has no short name. A thing moved by its own position makes its Space larger.
+  has no short name. A thing moved by its own position makes its Space larger, so one that
+  the eye itself moves, `Sky().position(y: eye.y * 0.5)`, moves the end too, and
+  `eye: Position(y: 100000)` shows nearly empty space. `.layout` after a fill or a room
+  is said of the Space around, which holds one thing, and nothing tells one.
 - How UI is written: a discussion of its own, says George (2026-12-22). Until
   then View and the app change only where the language does. What he has said
   of it (2026-12-23): View is too big and says the same thing in many ways, and
@@ -262,11 +270,9 @@ Refused, and should work:
 - `keep(a: [1, 2], b: n)` of `function keep<T> { let a: Array<T>;  let b: T }`,
   where n is an Int<bits: 8>: "not compiled yet". T is taken from the list
   first, whose numbers could be of 8 bits.
-- `let s: { Stack(axis: .x) { Text("a") } }`, a block whose last line makes something
-  of a block, says "argument 2 of 'Stack' requires label 'linkURL'".
-- A closure that names its inputs and has no line, `xs.map { a in }`, stops the
-  compiler: "no element at -1". One of the wrong type, handed on by its name to
-  `each`, is only "not compiled yet: Int given String".
+- A block with a condition given to a `many<T>`, `many { a -> 1;  2 }`, says "a closure
+  stands where one is asked for".
+- `%` of two Floats.
 - A function for one type a generic is given, `extension File<Folder> { … }`:
   "extension requires a declaration name". So `write(value: Folder())` on a
   File<Folder> compiles, and answers `.isFolder` when it runs.
@@ -499,7 +505,8 @@ Still in shell, in this order:
   one stage, which asks at each point whose turn it is. `Points { n, time in Dot(…) }`,
   one for each corner, is not there.
 - A number as it is written is of 64 bits, which a GPU does not have:
-  `state edge: 1.0` has to be `state edge: Float<bits: 32>(1.0)`. Where a `@gpu` closure
+  `state edge: 1.0` has to be `state edge: Float<bits: 32>(1.0)`, and
+  `let scale: { far < 1 -> 3.0;  1.0 }` beside only 32-bit ones too. Where a `@gpu` closure
   reads such a state the mistake is told at the end of the program and in View's Space,
   not at the name.
 - Mandelbrot navigation samples on the CPU for lack of a GPU output buffer.
@@ -530,20 +537,20 @@ Still in shell, in this order:
   where one concrete type must be read as `@view`: Range has no way to write
   a value's type beside it.
 - The app passes its colors by hand (`ink:`, `style:`). Spacing is `gapOf`, a clear
-  rectangle; only a Space has `.padding`.
+  rectangle. A shape, `Circle()`, is no view: it has no `.padding` and no `.frame(width:)`.
 - About 30 `send…`/`ask…` helpers name one Objective-C message call per
   argument shape; overloads by argument type can make them one name.
 - No rotation, no min or max sizes.
 - A Stack that is all of a window and does not fill it gives a Scroll or a Rectangle
   in it no room, where SwiftUI lets it grow.
 - `Window("…") { … }` takes a list, and stops as it runs unless one view is in it.
-- A view that moves asks the system for the time, and one that sounds plays by itself.
-  Proposed by Claude: a clock in the `@environment`, as the looks are, and the Stage
-  collects the sounds.
+- A view that moves asks for `@environment time: Time`. Examples/Waterfall and Galaxy have
+  loops of their own and do not yet. At most about 60 pictures a second are drawn, also on
+  a screen that shows 120, and a covered window goes on drawing. A view that sounds plays by
+  itself: the Stage is to collect the sounds.
 - Went with the file browser (3f15e29c), to be made anew on the new buttons when a
   program needs it: a search box, a segmented picker, a slider, a sidebar, a dropdown.
-- A `Scroll` at its end does not hand the rest of a scroll to the one around
-  it. A view that reads `@environment lens: Looking` is built before the lens
+- A view that reads `@environment lens: Looking` is built before the lens
   has a size: after the window shrank it has the old focus until the next scroll.
 - 20 `Rectangle(` remain where a stack can be the shape.
 - A letter that a font does not have is drawn as a question mark, `ā` and `č` in
