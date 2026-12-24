@@ -612,7 +612,8 @@ construct Errors {
         let word: word(of: line)
         let value: held(holder: line, fact: .value)
         // `let x`, and nothing more.
-        value < 0 & !inMacro & name(of: line) != "" & !graph.isBuiltinLine(line: line) -> {
+        let quoted: inMacro & word(of: holder(of: line)) != .macro
+        value < 0 & !quoted & name(of: line) != "" & !graph.isBuiltinLine(line: line) -> {
             say(at: line, message: "'\(name(of: line))' needs a type or a value, as in '\(text(of: line)) \(name(of: line)): 0'")
             return
         }

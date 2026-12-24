@@ -211,13 +211,13 @@ extension Errors {
         state line: held(holder: block, fact: .line)
         line >= 0 {
             let value: held(holder: line, fact: .value)
-            let open: word(of: line) = .let & value >= 0 & { value >= 0 -> statesType(value: value) & held(holder: value, fact: .optional) < 0;  false }
+            let open: word(of: line) = .let & value >= 0 & { value >= 0 -> statesType(value: value);  false }
             open -> {
                 let written: $graph.follow(thing: value)
                 is_ >= 0 & written >= 0 -> {
                     let said: $graph.typeShown(reach: is_)
                     let found: $graph.typeShown(reach: written)
-                    said != "" & found != "" & differs(a: is_, b: written, at: line) ->
+                    said != "" & found != "" & found != said ->
                         say(at: line, message: "the entry block's open slot '\(name(of: line))' is given what the program was started with, \(said); it is written \(found)")
                 }
                 return

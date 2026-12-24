@@ -185,7 +185,8 @@ extension Graph {
         reach < 0 -> return
         let type: reaches[reach].thing
         isParameter(thing: type) -> {
-            isFree(parameter: type) -> add(need: Need(of: type, asks: asks, spelled: spelled, value: value, at: at), to: $to)
+            // No limit says how a text writes one.
+            isFree(parameter: type) | asks = .written -> add(need: Need(of: type, asks: asks, spelled: spelled, value: value, at: at), to: $to)
             return
         }
         // `let _ value: Array<Element>` is filled with elements too.

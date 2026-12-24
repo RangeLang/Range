@@ -1546,6 +1546,17 @@ reject print-label "argument 1 of 'print' takes no label: 'message' is declared 
 reject print-arguments "'print' takes 1 arguments; 2 supplied" '@main { print("hi", message: "again"); return 0 }'
 reject print-interpolation "an interpolated value is an integer, a float, a case without payloads, or a string; this one is Array<Int>" \
     '@main { let xs: Array<Int>(); print("\(xs)"); return 0 }'
+shapes='macro shape: Construct { #graph { extension #Construct.name { function area { return side * side } } } }
+@shape construct Square { let side: Int }'
+reject print-open "print-open.range:3:131: error[type]: an interpolated value is an integer, a float, a case without payloads, or a string; this one is @shape" "$shapes
+@main { [Square(side: 2), Square(side: 3)].each { one in state any: Array<@shape>();  any.append(one);  any.each { it in print(\"\\(it)\") } } }"
+reject print-limited "'show' writes its T in a text, and how a Square is written in one is not said" "$shapes
+function show<T: @shape> { let it: T;  print(\"\\(it)\") }
+@main { show(it: Square(side: 2)) }"
+reject print-type "print-type.range:1:18: error[type]: 'Float' names a type, not a value" '@main { print("\(Float)") }'
+reject print-type-own "print-type-own.range:2:18: error[type]: 'Way' names a type, not a value" $'enum Way { case left, right }\n@main { print("\\(Way)") }'
+reject print-derived-nothing "print-derived-nothing.range:2:44: error[type]: a value is needed here; 'clear' gives none" \
+    $'extension Array { function clear { } }\nconstruct Bag { let n: 1;  derived all: [n].clear() }\n@main { print("\\(Bag().all)") }'
 # At run, warning writes its message to standard error, located at the call
 # and marked a warning, and the program continues.
 run warning-run 0 "warning-run.range:3:15: warning: 3 is low" "$(case_file warning-run 'function check {
@@ -3346,6 +3357,20 @@ reject unparenthesized-function "a function type puts its parameter types in par
 reject function-without-result "'Int' names a type, not a value" \
     'function f { let w: (Int);  return 0 }
 @main { return 0 }'
+reject type-assigned "type-assigned.range:2:36: error[type]: 'Cart' names a type, not a value" \
+    $'construct Cart { state count: 0 }\n@main { state cart: Cart();  cart: Cart;  return cart.count }'
+reject type-assigned-field "type-assigned-field.range:2:42: error[type]: 'Int' names a type, not a value" \
+    $'construct Cart { state count: 0 }\n@main { state cart: Cart();  cart.count: Int;  return cart.count }'
+reject type-in-branch "type-in-branch.range:1:27: error[type]: 'Int' names a type, not a value" '@main { let a: { 1 > 0 -> Int;  5 };  return a }'
+reject type-in-closure "type-in-closure.range:1:25: error[type]: 'Int' names a type, not a value" '@main { [1].each { x in Int } }'
+reject type-called "type-called.range:3:18: error[type]: call target is not a function" "$shapes
+@main { let one: @shape(side: 1) }"
+reject macro-line-empty "macro-line-empty.range:1:26: error[type]: 'all' needs a type or a value, as in 'let all: 0'" \
+    $'macro total: Construct { let all\n #graph { } }\n@total construct Cart { let n: 1 }\n@main { return 0 }'
+reject type-given-once "'Int' names a type, not a value" '@main { print(Int) }'
+! grep -Fq "requires String" "$work_root/log" || fail "type-given-once says it twice"
+reject start-optional "start-optional.range:1:9: error[type]: the entry block's open slot 'a' is given what the program was started with, Array<String>; it is written Int?" \
+    '@main { let a: Int?;  return 0 }'
 reject closure-parameters "this closure takes 2 parameters; (Int) -> Bool takes 1" \
     "$take
 @main { state xs: Array<Int>(); return count(xs: xs, { a, b in a > b }) }"
@@ -3370,6 +3395,23 @@ reject closure-argument-type "argument 1 of 'where' requires Int; found Bool" \
 reject closure-argument-count "'where' is (Int) -> Bool: it takes 1 argument; 2 supplied" \
     'function f { let where: (Int) -> Bool;  return where(1, 2) }
 @main { return 0 }'
+event='enum Event { case tap: () -> Void, key: { let code: Int;  let run: (Int) -> Int }, none }'
+reject closure-found-count "closure-found-count.range:2:87: error[type]: 'run' is (Int) -> Int: it takes 1 argument; 0 supplied" "$event
+@main { let e: Event.key(code: 3, run: { n in n });  e = .key(code, run) -> return run();  return 0 }"
+reject closure-case-number "closure-case-number.range:2:26: error[type]: payload field 1 of 'tap' requires () -> Void; found Int" "$event
+@main { let e: Event.tap(3) }"
+reject closure-case-after "closure-case-after.range:2:26: error[type]: the closure that case 'tap' holds is written between ( ), as in tap({ … })" "$event
+@main { let e: Event.tap { 3 } }"
+reject closure-unused-case "closure-unused-case.range:2:25: error[type]: nothing here says which enum '.none' belongs to; write 'Event.none'" "$event
+@main { [1].each { x in .none } }"
+# What nobody uses is only warned of, and the calls in it are made.
+run unused-lists 0 "" "$(case_file unused-lists 'function three { print("three");  return 3 }
+@main {
+    ([[1], [2, 3]] + [[three()]])
+    [1].each { x in x > 5 -> return 16;  [0] }
+    [1, 2].each { x in 1.5 }
+}')"
+[[ "$(cat "$work_root/stdout")" == "three" ]] || fail "unused-lists wrote: $(cat "$work_root/stdout")"
 held='construct Button { let title: "";  let action: () -> Void }
 construct Rule { let holds: (Int) -> Bool }'
 leaves="in a closure that is held has nothing to leave: what it is written in has ended when it runs. What the closure gives is its last line"

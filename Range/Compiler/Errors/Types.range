@@ -327,6 +327,14 @@ extension Errors {
         return $graph.follow(thing: value)
     }
 
+    // Whether `value` is the Int of `n: Int`, which is said of the name
+    // (Names.range).
+    function namesOnly {
+        let value: Int
+        !word(of: value).isName() | !statesType(value: value) -> return false
+        return !isOwnRead(name: value, type: named(thing: value))
+    }
+
     function fitted {
         let value: Int
         let wanted: Int
@@ -338,6 +346,7 @@ extension Errors {
         // Which types a macro nobody declares would have made fit is unknown.
         let is_: typeOf(value: value)
         lacksOne(reach: wanted) | lacksOne(reach: is_) -> return
+        namesOnly(value: value) -> return
         // What is to be said of a closure is said where it is given.
         (word(of: value) = .openBrace | is_ < 0) & word(of: graph.reaches[wanted].thing) = .arrow -> return
         is_ >= 0 -> { let of: graph.reaches[is_].thing;  word(of: of) = .arrow & graph.isSlot(arrow: of) -> return }
@@ -623,14 +632,20 @@ extension Errors {
         let is_: typeOf(value: value)
         is_ < 0 -> return
         let thing: graph.reaches[is_].thing
-        isAsked(of: thing, at: value) -> return
+        isAsked(of: thing, at: value) | namesOnly(value: value) -> return
         let free: graph.isParameter(thing: thing) & held(holder: thing, fact: .value) < 0
-        !free & word(of: thing) != .arrow -> {
-            !isType(thing: thing) | lacks(type: thing) | isLiteralType(declaration: thing) -> return
-            word(of: thing) = .enum & !holdsAny(enum_: thing) -> return
-        }
+        !free & word(of: thing) != .arrow -> { !isUnwritten(type: thing) -> return }
         let found: $graph.typeShown(reach: is_)
         found != "" -> say(at: value, message: "an interpolated value is an integer, a float, a case without payloads, or a string; this one is \(found)")
+    }
+
+    // Whether no text says how a value of `type` is written: a construct, a
+    // case that may hold something, and a @shape, which may be either.
+    function isUnwritten {
+        let type: Int
+        word(of: type) = .macro -> return graph.holdsValues(macro_: type)
+        !isType(thing: type) | lacks(type: type) | isLiteralType(declaration: type) -> return false
+        return word(of: type) != .enum | holdsAny(enum_: type)
     }
 
     function holdsAny {
@@ -662,6 +677,7 @@ extension Errors {
         let item: Int
         let call: Int
         fitting[item] -> return
+        afterCase(item: item, call: call) -> return
         isTrailingList(item: item) -> { listGiven(item: item, call: call);  return }
         // `t = .leaf(n)` asks for a case, and what it binds is anything.
         isAsked(thing: call) -> {
@@ -685,8 +701,9 @@ extension Errors {
             let asks: $graph.typeShown(reach: wanted)
             let found: { isType(thing: graph.reaches[is_].thing) | word(of: graph.reaches[is_].thing) = .arrow -> $graph.typeShown(reach: is_);  "" }
             let line: { word = .function | word = .construct -> $graph.lineFilled(declaration: run, item: item);  -1 }
+            let what: { word = .case -> "payload field \(placeIn(list: call, item: item))";  line >= 0 -> "argument '\(calledName(line: line))'";  "" }
             // What map's closure gives, nothing says beside a 1.5.
-            found != "" & line >= 0 -> say(at: value, message: "argument '\(calledName(line: line))' of '\(name(of: run))' requires \({ asks != "" -> asks;  "a closure" }); found \(found)")
+            found != "" & what != "" -> say(at: value, message: "\(what) of '\(name(of: run))' requires \({ asks != "" -> asks;  "a closure" }); found \(found)")
             return
         }
         // `@holding(type: Int)`: a macro is given a type itself, for `@nominal`.
@@ -731,6 +748,19 @@ extension Errors {
         let made: $graph.typeShown(reach: $graph.follow(thing: held(holder: call, fact: .of)))
         let whole: { made = "" -> $graph.typeShown(reach: $graph.follow(thing: call));  made }
         whole != "" -> given(value: value, wanted: wanted, what: "input '\(calledName(line: line))' of \(whole)")
+    }
+
+    // `Event.tap { 3 }`: the closure a case holds stands between its ( ).
+    function afterCase {
+        let item: Int
+        let call: Int
+        !graph.things[item].trailing -> return false
+        let case_: $graph.called(call: call)
+        word(of: case_) != .case | word(of: held(holder: case_, fact: .value)) != .arrow -> return false
+        let run: text(of: calledName(call: call))
+        // `{ print("a") }` is read as a list, whose value is said to be none.
+        givesNothing(value: held(holder: item, fact: .with)) = "" -> say(at: item, message: "the closure that case '\(run)' holds is written between ( ), as in \(run)({ … })")
+        return true
     }
 
     // The `{ 2 }` of `each { 2 }`, where each takes a closure and no list.

@@ -409,7 +409,7 @@ extension Errors {
         let around: holder(of: name)
         let word: word(of: around)
         // An enum's own functions read their value by its name.
-        let own: word(of: type) = .enum & isWithin(thing: name, type: type)
+        let own: isOwnRead(name: name, type: type)
         as = .left & (word = .equal | word = .unequal) -> {
             !own & word(of: type) = .enum -> say(at: name, message: "'\(text(of: name))' names a type; its receiver is available only in its own functions")
             !own & word(of: type) = .construct & !inMacro -> noValue(name: name)
@@ -439,7 +439,10 @@ extension Errors {
         let given: as = .with & !isMacro(call: around) | as = .value & word = .colon & fact(of: around) = .with & !isMacro(call: holder(of: around))
         let held_: as = .value & word.holdsValue() & grouped & word(of: name) != .openParen
         $graph.asksType(value: name) | joinsTypes(at: around) -> return
-        returned | given | held_ | as = .left | as = .right | as = .condition & isRunning(thing: name) -> noValue(name: name)
+        // `n: Int`, `"\(Int)"`, and `{ n > 0 -> Int;  5 }`.
+        let assigned: as = .value & isAssignment(thing: around) | as = .part
+        let yielded: as = .outcome & !isProvided(function_: holder(of: around)) | as = .line & $graph.isYielded(thing: name)
+        returned | given | held_ | assigned | yielded | as = .left | as = .right | as = .condition & isRunning(thing: name) -> noValue(name: name)
     }
 
     // What is written at `at` stands where a type does, and names a value.
@@ -452,6 +455,9 @@ extension Errors {
 
     // `name` stands where a value does, and names a type.
     function noValue { let name: Int;  say(at: name, message: "'\(text(of: name))' names a type, not a value") }
+
+    // Whether `name`, a type, is read as the value its own function is asked of.
+    function isOwnRead { let name: Int;  let type: Int;  return word(of: type) = .enum & isWithin(thing: name, type: type) }
 
     // Whether what is given at `call` is given to a macro.
     function isMacro { let call: Int;  return word(of: call) = .at | word(of: held(holder: call, fact: .of)) = .at }

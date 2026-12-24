@@ -265,16 +265,17 @@ extension Graph {
         let block: Int
         let branch: word(of: at) = .arrow
         // `2 * 3` on a line of its own.
+        // Of one for `(Int) -> Void` nothing is asked.
+        let takes: held(holder: block, fact: .takes) >= 0 & isAsked(closure: block)
         let own: isStep(thing: at) | !branch & !isLast(line: at)
-        own & isWritten(value: at) -> {
+        own & (isWritten(value: at) | listsOf(value: at).count > 0) -> {
             // The 3 of `{ x in 3 }` is what the closure is asked to give.
-            let gives_: { held(holder: block, fact: .takes) >= 0 & nexts[at] < 0 -> wantedOf(closure: block);  -1 }
+            let gives_: { takes & nexts[at] < 0 -> wantedOf(closure: block);  -1 }
             gives_ < 0 -> return -2
             return gives_
         }
         word(of: block) = .function -> { branch -> return follow(thing: block);  return -1 }
         word(of: block) != .openBrace -> return -1
-        let takes: held(holder: block, fact: .takes) >= 0
         !branch & nexts[at] >= 0 -> return -1
         takes -> return wantedOf(closure: block)
         isStep(thing: at) -> {

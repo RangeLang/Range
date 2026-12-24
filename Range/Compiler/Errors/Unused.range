@@ -205,8 +205,8 @@ extension Errors {
     // ---- a value on a line of its own
 
     // Whether `thing` is a line, or what a branch does, whose value goes
-    // nowhere: not the last of a block that gives one, nor in a closure,
-    // whose one line is its value.
+    // nowhere: not the last of a block that gives one, nor of a closure that
+    // is asked for one.
     function isDropped {
         let thing: Int
         !graph.isWritten(thing: thing) -> return false
@@ -224,7 +224,8 @@ extension Errors {
         state around: block
         around >= 0 {
             let word: word(of: around)
-            word = .macro | word = .hash | held(holder: around, fact: .takes) >= 0 & word = .openBrace -> return false
+            word = .macro | word = .hash -> return false
+            word = .openBrace & held(holder: around, fact: .takes) >= 0 -> return !$graph.isAsked(closure: around) | thing = line & around = block & next(of: line) >= 0
             word = .function -> return true
             around: holder(of: around)
         }

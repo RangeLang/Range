@@ -107,7 +107,7 @@ extension Errors {
         let word: word(of: of)
         // `f(1)(2)`, `{ n > 1 -> 1;  2 }(3)`: what a call gives is no function.
         let made: word = .openParen | word = .openBrace | word.binds() >= 0
-        made | $graph.isLiteral(value: of) | word = .openBracket -> {
+        made | $graph.isLiteral(value: of) | word = .openBracket | word = .at -> {
             sayAt(token: { made -> graph.things[call].token;  graph.things[call].from }, thing: call, category: "type", message: "call target is not a function")
             return
         }

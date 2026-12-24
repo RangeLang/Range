@@ -113,7 +113,7 @@ extension Errors {
         let read: as = .part | as = .of & word != .extension | as = .condition
         !operand & !held_ & !given & !read -> return
         // A derived line that changes what it reads is wrong before that.
-        word = .derived & word(of: held(holder: call, fact: .of)) = .dot -> return
+        word = .derived & word(of: held(holder: call, fact: .of)) = .dot & $graph.changesSurely(call: call) -> return
         valueless(call: call)
     }
 

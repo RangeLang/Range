@@ -118,6 +118,7 @@ extension Errors {
         let within: Int
         of < 0 | within > 8 -> return ""
         let thing: graph.reaches[of].thing
+        asks = .written -> { isUnwritten(type: thing) -> return $graph.typeShown(reach: of);  return "" }
         !isType(thing: thing) | lacks(type: thing) -> return ""
         let answers: graph.answers(type: thing, asks: asks, spelled: spelled)
         answers >= 0 -> {
@@ -129,10 +130,6 @@ extension Errors {
                 inner != "" -> return inner
             }
             return ""
-        }
-        asks = .written -> {
-            isLiteralType(declaration: thing) | word(of: thing) = .enum & !holdsAny(enum_: thing) -> return ""
-            return $graph.typeShown(reach: of)
         }
         asks = .made -> {
             !graph.isNumber(value: value) | graph.applies(declaration: thing, macro_: .integer) | graph.applies(declaration: thing, macro_: .float) -> return ""

@@ -859,7 +859,7 @@ extension Errors {
     function closureOf {
         let call: Int
         let line: Int
-        let reach: $graph.follow(thing: held(holder: line, fact: .value))
+        let reach: $graph.follow(thing: line)
         reach < 0 -> return
         let type: graph.reaches[reach].thing
         word(of: type) != .arrow -> return
