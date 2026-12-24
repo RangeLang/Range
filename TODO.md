@@ -8,14 +8,19 @@ before that date is in git history.
 
 ## Being decided
 
-- A value that holds a closure (George, 2026-12-24): a button takes an action and
-  a label, as in SwiftUI, `Button { count: count + 1 } label: { Icon(.plus) }`, and no
-  number. Being built: `let action: () -> Void` in a construct holds any closure
-  written for it, as a number that says which and what it uses from around it, a
-  `state` bound and a `let` copied; `{ … }` is a closure where `() -> T` is asked
-  for; and a call may have a second block, by its label. After that View: a click
-  finds its button by the place in the tree, a `Window` takes any view, `@scene` and
-  `Plane` go, and a view inside of another keeps its states by its place.
+- A button takes an action and a label, as in SwiftUI (George, 2026-12-24),
+  `Button { count: count + 1 } label: { Icon(.plus) }`, and no number. That a value
+  holds a closure is there (Compiler/Macros/Closures.range). Being built: each view
+  lays itself out, and a click finds it by its place in the tree. After that the
+  button, and that a view inside of another keeps its states by its place.
+- Of a closure that is held, missing: one that takes or gives a `T` of the type it
+  stands in, `construct Row<T> { let row: (T) -> Int }`; and what a condition around
+  it found, `p.f = .present { … }`, is not known in it. A block after a call is by
+  itself the last closure of a construct, `Rule { … }`, but of a function only where a
+  `_` stands before its name: for a `let act`, `waiting { … }` says "'waiting' is a
+  function; call it", and `list.append { … }` has to be `list.append({ … })`. Proposed
+  by Claude: the same for both. `Rule { true }` for an `(Int) -> Bool` says "Rule has
+  no other input without a label".
 - Accepted, not built: holding is one fact read from both ends. A construct
   lists its `members`; a member has no way to name what holds it. `parent`
   is `members` read from the other end, on every kind of declaration
@@ -103,8 +108,8 @@ before that date is in git history.
   too, `for member in #Color.members`, which the compiler would write out, a
   `#` keeping it apart from the type's own names; never a program that carries
   the names of all its types.
-- When the app's own file code, `Directory.range` and `Files.range`, moves to
-  `Range/Files`. George reviews the library in depth then.
+- When the app's own file code, `Files.range`, moves to `Range/Files`. George reviews
+  the library in depth then.
 - The compiler, 35,262 lines of code, was read as a whole on 2026-12-24.
   Proposed by Claude, each tried on a copy that gave the same output: 233 loops
   written by hand become `for item in graph.items(of: call, .with)` (or what
@@ -186,16 +191,16 @@ before that date is in git history.
   is that of the pen, for one that draws itself later, which he wants, and more than
   one colour. Text takes its weight as a number and is to take a `Weight` too.
   A colour one can see through is brighter where two strokes cross, as in every Path
-  of more than one segment. The app has an `Icon` of its own, its artwork. Chevron,
-  MagnifyingGlass, RingSymbol, FolderSymbol, PageSymbol and ChatSymbol are to be names
-  of Icon: a circle as a stroke and round corners are missing.
-- What Range shows first is its introduction, all of it in Range (George,
-  2026-12-24). The app is split: Range is only that page, over the whole window, with
-  its icon, About and Set Up, and is being cut to it; a file browser and an app that
-  makes fonts are programs of their own among the examples, written anew on the new
-  buttons (ff3f60c4 has what they are written from). The website's page has
-  changed since, and has its song, where the app plays one chord. Nothing goes out
-  before he says so.
+  of more than one segment. The app has an `Icon` of its own, its artwork. What View
+  drew before went with the file browser (3f15e29c has it) and is to be made anew as
+  icons: a chevron, a magnifying glass, a ring, a folder, a page, a chat bubble; a
+  circle as a stroke and round corners are missing.
+- Range is only its introduction, all of it in Range (George, 2026-12-24), over the
+  whole window, with its icon, About and Set Up. A file browser and an app that makes
+  fonts are to be programs of their own among the examples, written anew on the new
+  buttons (3f15e29c has what they are written from). The website's page has changed
+  since, and has its song, where the app plays one chord. Since the cut only pictures
+  of the app were looked at, not its window. Nothing goes out before he says so.
 - The Mandelbrot dives for a minute, 281 trillion times, as each doubling asks for 16
   steps more at each point. Taking many steps at once, where a point is still close
   to the one followed exactly (bilinear approximation), would let it go far deeper.
@@ -224,6 +229,11 @@ Decided by George on 2026-12-23, being built:
 Wrong results or silence:
 - `Array<Int>(count: 3)` compiles and says that it holds 3, with nothing in it;
   so does `list.count: 9`. The first read stops: "no element at 0: count is 0".
+- What is written through a binding that a construct holds beside something open, a
+  `let label: @view` or a closure, is lost in the compiled program, or it crashes with
+  status 139; `--now` is right. Being repaired.
+- A body that holds a binding to its own view is not refused where the program has a
+  view with a type between < >, `Row<Content: @view>`.
 - In a program linked with C (`--object`), a function
   outside a type that is named as one of the C library's, such as `close`, is
   run in its place by all that C, and nothing is said.
@@ -235,11 +245,8 @@ Refused, and should work:
 - `keep(a: [1, 2], b: n)` of `function keep<T> { let a: Array<T>;  let b: T }`,
   where n is an Int<bits: 8>: "not compiled yet". T is taken from the list
   first, whose numbers could be of 8 bits.
-- `{ Way.right }` given where `() -> Way` is asked for: it is read as a block
-  with a value, not as a closure. It belongs to how a closure with no
-  parameters is written.
-- `let s: { Stack { Text(value: "a") } }`, a block whose last line makes something
-  of a block, says "'Stack' names a type, not a value", with a modifier after it too.
+- `let s: { Stack(axis: .x) { Text("a") } }`, a block whose last line makes something
+  of a block, says "argument 2 of 'Stack' requires label 'linkURL'".
 - A closure that names its inputs and has no line, `xs.map { a in }`, stops the
   compiler: "no element at -1". One of the wrong type, handed on by its name to
   `each`, is only "not compiled yet: Int given String".
@@ -473,27 +480,32 @@ Still in shell, in this order:
   returns and a list's values. Not yet: a list begun with one type and
   appended with another (`state columns: [preview]`) must be made as
   `Array<@view>()`, and `Array<Stack>` is not taken where `Array<@view>` is
-  wanted. `aView(of:)` remains at seven places in View and its macros,
+  wanted. `aView(of:)` remains at four places in View and its macros,
   where one concrete type must be read as `@view`: Range has no way to write
   a value's type beside it.
-- The app passes `style` by hand (164 `style: style`): text does not read
+- The app passes `style` by hand (39 `style: style`): text does not read
   its font from the environment. Spacing is `gapOf`, a clear rectangle;
   there is no padding modifier.
 - About 30 `send…`/`ask…` helpers name one Objective-C message call per
   argument shape; overloads by argument type can make them one name.
-- `@scene(space: Plane())` does not work. No rotation, no min or max sizes.
-- An alignment line is matched by a String and is a slot of Stack only.
+- No rotation, no min or max sizes.
+- A Stack that is all of a window and does not fill it gives a Scroll or a Rectangle
+  in it no room, where SwiftUI lets it grow.
+- `Window("…") { … }` takes a list, and stops as it runs unless one view is in it.
+- A view that moves asks the system for the time, and one that sounds plays by itself.
+  Proposed by Claude: a clock in the `@environment`, as the looks are, and the Stage
+  collects the sounds.
+- Went with the file browser (3f15e29c), to be made anew on the new buttons when a
+  program needs it: a search box, a segmented picker, a slider, a sidebar, a dropdown.
 - A `Scroll` at its end does not hand the rest of a scroll to the one around
   it. A view that reads `@environment lens: Looking` is built before the lens
   has a size: after the window shrank it has the old focus until the next scroll.
-- 87 `Rectangle(` remain where a stack can be the shape.
+- 20 `Rectangle(` remain where a stack can be the shape.
 - A letter that a font does not have is drawn as a question mark, `ā` and `č` in
-  Source Serif. It could be taken from the system's font, as macOS does.
+  Source Serif, and `−` (U+2212) in a window. It could be taken from the system's
+  font, as macOS does.
 - No `@modifier<@view>` functions: `@view` emits the modifiers.
 - The text editor lacks composed characters, IME and undo.
-- The app keeps its own cameras (Scroll.range) beside View's lenses, and
-  holds `Editable` states.
-- Font edits are kept in a checkpoint file, not saved as a Range source.
 - The introduction's graph layout is JavaScript at build time, and its code
   samples are read from `Website/src/lib/code-pieces.ts`, but for the four
   that only the app still shows, in `App/Introduction/code-pieces.ts`. The
