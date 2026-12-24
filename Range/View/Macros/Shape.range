@@ -13,6 +13,7 @@ macro shape: Construct {
         extension #Construct.name {
             function frame { let width: Length; let height: Length; return shapeView().frame(width: width, height: height) }
             function frame { let side: Length; return shapeView().frame(side: side) }
+            function color { let _ color: Color; return shapeView().color(color) }
             function outline { let space: ShapeSpace; return geometry(inside: space) }
         }
     }

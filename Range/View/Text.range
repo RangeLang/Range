@@ -15,7 +15,8 @@
 @environment construct TextFont { let font: Font() }
 @environment construct TextWeight { let weight: Weight.regular }
 @environment construct TextSize { let size: Length(15.0) }
-@environment construct TextColor { let color: Colors.white() }
+// The color of all that has none of its own: letters, shapes, lines and icons.
+@environment construct Ink { let color: Colors.white();  function unless { let _ own: Color?;  own = .present(given) -> return given;  return color } }
 @environment construct TextTracking { let points: Length(0.0) }
 @environment construct LineSpacing { let points: Length(0.0) }
 @environment construct LineLimit { let lines: 0 }
@@ -177,7 +178,7 @@ construct Text {
                         size: Size(width: part.width + spread * Length(part.spaces), height: (run.typeface.ascent + run.typeface.descent) * run.size)))
                 }
                 $into.placed.append(Placed(path: own.path, takes: own.takes, face: faceWorn(within: look.wears.within), frame: place,
-                    color: look.wears.ink(color: nearest(within: look.wears.within, like: TextColor()).color), ramp: look.wears.ramp(size: frame.size).starting(at: place.position, relativeTo: frame.position),
+                    color: look.wears.ink(color: nearest(within: look.wears.within, like: Ink()).color), ramp: look.wears.ramp(size: frame.size).starting(at: place.position, relativeTo: frame.position),
                     corners: rounded(radius: 0.0), z: here.depth, clip: inside.frame, cuts: inside.cuts, lens: Looking?.absent, inLens: here.inLens, words: part.words, onDark: look.onDark,
                     letters: run.size * scale, tracking: run.tracking * scale, spread: spread * scale))
                 x: x + part.width + spread * Length(part.spaces)
@@ -204,7 +205,7 @@ construct Text {
         let focused: true
         let text: String(value)
         let size: nearest(within: worn, like: TextSize()).size
-        let ink: nearest(within: worn, like: TextColor()).color
+        let ink: nearest(within: worn, like: Ink()).color
         let fitting: TextStyle(typefaces: style.typefaces, face: faceWorn(within: worn), size: size, high: style.high, ink: ink, faint: style.faint, accent: style.accent, highlight: style.highlight)
         let faint: fitting.faint
         let accent: fitting.accent

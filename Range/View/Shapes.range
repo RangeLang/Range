@@ -1,4 +1,4 @@
-// Stack, Rectangle, Text and Lens lay themselves out, each in its own file.
+// Stack, Space, Rectangle, Text, Icon and Lens lay themselves out, each in its own file.
 // Any other view is laid out as its body.
 
 import Math

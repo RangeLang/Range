@@ -5143,6 +5143,8 @@ printf '%s\n' \
     "a true" \
     "b false" \
     | cmp -s - "$work_root/stdout" || fail "fonts wrote $(cat "$work_root/stdout")"
+# What has no color, size or weight of its own takes what is said nearest around it.
+run inks 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Inks.range
 run inset 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Inset.range
 run unlabeled-first 42 "" Testing/Compiler/Native/UnlabeledFirst.range
 run transition 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Transition.range

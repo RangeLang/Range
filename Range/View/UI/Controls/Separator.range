@@ -5,8 +5,9 @@ construct StackDirection { let axis: Axis.y }
 @view
 construct Separator {
     @environment direction: StackDirection
-    let color: Colors.white()
+    @environment ink: Ink
+    let color: Color?
     let thickness: Length(1.0)
     derived body: Stack(width: { direction.axis = .x -> Sizing.fixed(points: thickness); Sizing.fill(weight: 1.0) },
-        height: { direction.axis = .x -> Sizing.fill(weight: 1.0); Sizing.fixed(points: thickness) }, color: color)
+        height: { direction.axis = .x -> Sizing.fill(weight: 1.0); Sizing.fixed(points: thickness) }, color: ink.unless(color))
 }

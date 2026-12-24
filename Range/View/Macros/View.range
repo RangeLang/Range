@@ -223,7 +223,7 @@ macro view: Construct {
             function font { let _ font: Font;  let size: Length;  return saying(TextFont(font: font)).saying(TextSize(size: size)) }
             function fontWeight { let _ weight: Weight;  return saying(TextWeight(weight: weight)) }
             function bold { return fontWeight(.bold) }
-            function color { let _ color: Color;  return saying(TextColor(color: color)) }
+            function color { let _ color: Color;  return saying(Ink(color: color)) }
             // More room after each letter, or less, and between two lines of a text.
             function tracking { let _ points: Length;  return saying(TextTracking(points: points)) }
             function lineSpacing { let _ points: Length;  return saying(LineSpacing(points: points)) }

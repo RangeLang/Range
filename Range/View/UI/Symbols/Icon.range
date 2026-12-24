@@ -4,6 +4,7 @@ import Math
 // as heavy, on a square of 24 by 24.
 //
 //     Icon(.plus)
+//     Icon(.minus).font(size: 32).bold().color(Colors.red())
 //     Icon(.minus, size: 32, weight: .bold, color: Colors.red())
 //
 // A new one is a name, and a line in `strokes`.
@@ -29,35 +30,68 @@ enum IconName {
     }
 }
 
-// As large as a Text of the same `size` beside it in a row, `alignment: .center`:
-// it stands at the middle of the capitals, about as heavy as they are.
+// As large as a Text beside it in a row, `alignment: .center`, of the same color
+// and about as heavy, unless it says its own: it stands at the middle of the
+// capitals.
 @view
 construct Icon {
     let _ name: IconName
-    let size: Length(15.0)
-    let color: Colors.white()
-    let weight: Weight.regular
-    derived body: drawn(at: layout.window.position)
+    let size: Length?
+    let color: Color?
+    let weight: Weight?
+    derived body: Stack()
+
+    function side { let within: Array<@environment>;  size = .present(own) -> return own;  return nearest(within: within, like: TextSize()).size }
+
+    function ownFits {
+        let above: Above
+        let own: viewWears(above: above)
+        let side: side(within: own.within)
+        return own.fitted(size: Size(width: side, height: side))
+    }
 
     // A bar begins on a whole point of the window, so that it covers whole
     // pixels wherever a row puts the icon. All else goes with its middle.
-    function drawn {
-        let at: Position
+    function ownPlaces {
+        binding into: Placing
+        let above: Above
+        let at here: Place
+        let own: viewWears(above: above)
+        let side: side(within: own.within)
+        let heavy: { weight = .present(given) -> given;  nearest(within: own.within, like: TextWeight()).weight }
         // To the half point, which is a pixel of a fine screen, and never
         // so thin that a coarse one leaves it out.
-        let line: weight.line(size: size)
-        let thick: { weight = .points -> line; larger(whole(line * 2) * 0.5, 1.0) }
-        let edge: (size - thick) * 0.5
-        let middle: Position(x: whole(at.x + edge) - at.x + thick * 0.5, y: whole(at.y + edge) - at.y + thick * 0.5)
-        return Stack(axis: .z, name.strokes().map { stroke in
+        let line: heavy.line(size: side)
+        let thick: { heavy = .points -> line; larger(whole(line * 2) * 0.5, 1.0) }
+        let edge: (side - thick) * 0.5
+        let corner: here.shown().position
+        let middle: Position(x: whole(corner.x + edge) - corner.x, y: whole(corner.y + edge + lower(within: own.within) * side) - corner.y) + Position(x: thick * 0.5, y: thick * 0.5)
+        // What is behind it, which a click on it hits.
+        let ground: own.edge(at: here)
+        state quad: own.quad(at: here, edge: ground, color: Colors.clear())
+        $into.placed.append(quad)
+        quad.color: nearest(within: own.within, like: Ink()).unless(color)
+        quad.ramp: Ramp()
+        name.strokes().each { stroke in
             state points: Array<Position>()
             state next: 0
             next < stroke.count {
-                points.append(middle + Position(x: stroke[next] - 12, y: stroke[next + 1] - 12).scaled(by: size / 24))
+                points.append(middle + Position(x: stroke[next] - 12, y: stroke[next + 1] - 12).scaled(by: side / 24))
                 next: next + 2
             }
-            aView(of: Path(size: Size(width: size, height: size), points: points, stroke: thick, color: color))
-        })
+            strokePath(line: Stroke(points: points, weight: thick), at: here, clip: { own.clips -> here.clip.intersect(edge: ground);  here.clip }, quad: quad, placed: $into.placed)
+        }
+    }
+
+    function ownTaps { let target: Array<Int>;  let above: Above;  let laid: Placing;  let scrolled: Array<Scrolled>;  binding states: Array<Kept>;  return false }
+
+    // How far below the middle of a line that of its capitals is, for each point
+    // of its size: for one in a row, not for one alone.
+    function lower {
+        let within: Array<@environment>
+        let face: nearest(within: within, like: Typefaces()).of(faceWorn(within: within))
+        nearest(within: within, like: StackDirection()).axis != .x | face.glyphs.isEmpty() -> return Length(0.0)
+        return (face.ascent - face.descent + Length(face.glyphs[Letters.places(of: "H")[0]].low.y)) * 0.5
     }
 
     function whole { let _ length: Length; return Length(nearestWhole(Float<bits: 32>(length))) }

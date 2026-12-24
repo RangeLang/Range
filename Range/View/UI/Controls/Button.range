@@ -1,7 +1,7 @@
 import Math
 
 // Something to press: it runs its action. Its label stands in the middle of a
-// capsule, which is a circle around an icon.
+// capsule, which is a circle around an icon, in a tenth of the color of its words.
 //
 //     Button("Save") { saved: true }
 //     Button { count: count + 1 } label: { Icon(.plus) }
@@ -10,11 +10,12 @@ construct Button {
     let _ title: ""
     let action: () -> Void
     let label: @view?
+    @environment ink: Ink
     derived body: Stack(axis: .z, alignment: .center, padding: 12) {
         // As high as a line of words, so that all in a row are as high.
         Text("")
         face()
-    }.layout(by: Pill()).shape(as: Capsule()).fill(color: Colors.white().with(alpha: 0.1))
+    }.layout(by: Pill()).shape(as: Capsule()).fill(color: ink.color.with(alpha: ink.color.alpha * 0.1))
 
     function click { action() }
     function face { label = .present(own) -> return own;  return aView(of: Text(title)) }

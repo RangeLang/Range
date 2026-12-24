@@ -1,0 +1,75 @@
+// What has no color, size or weight of its own is drawn in what is said nearest
+// around it, whatever it is: letters, icons, shapes, paths, separators and buttons.
+import View
+
+function named {
+    let _ color: Color
+    let full: color.with(alpha: 1)
+    let name: { full = Colors.blue() -> "blue";  full = Colors.red() -> "red";  full = Color(red: 0.5, green: 0.5, blue: 0.5) -> "gray";  full = Colors.white() -> "white";  "another" }
+    color.alpha = 1 -> return name
+    return "\(name) at \(color.alpha)"
+}
+
+// What is seen of `view`, one after the other: in which color, and how large.
+function shows {
+    let _ name: String
+    let _ view: @view
+    state said: name + ":"
+    Stage(view: view, size: Size(width: 400, height: 100)).placed.each { one in
+        !one.visible -> continue
+        let what: { one.words != "" -> "\(one.words) \(one.letters)";  "\(one.frame.size.width)x\(one.frame.size.height)" }
+        said: said + "  " + what + " " + named(one.color)
+    }
+    print(said)
+}
+
+@view construct Everything {
+    derived body: Space {
+        Text("a")
+        Icon(.minus)
+        Circle().frame(side: 20)
+        Rectangle().frame(side: 10)
+        Path(size: Size(width: 8, height: 8), points: [Position(), Position(x: 8, y: 0)])
+        Separator()
+    }.layout(Row(gap: 8))
+}
+
+@main {
+    let blue: Colors.blue()
+    let red: Colors.red()
+    let gray: Color(red: 0.5, green: 0.5, blue: 0.5)
+    shows("nothing said", Everything())
+    shows("all", Everything().color(blue).font(size: 24).bold())
+    shows("nearer", Space { Everything().color(red);  Icon(.minus).font(size: 48) }.layout(Row()).color(blue).font(size: 24))
+    shows("its own", Space {
+        Icon(.minus, size: 48, weight: .bold, color: red)
+        Rectangle(color: gray).frame(side: 10)
+        Circle().frame(side: 20).fill(color: gray)
+        Separator(color: red)
+        Path(size: Size(width: 8, height: 8), points: [Position(), Position(x: 8, y: 0)], color: red)
+    }.layout(Row()).color(blue).font(size: 24).fontWeight(.thin))
+    shows("on itself", Space { Circle().color(red).frame(side: 9);  Rectangle().color(red).frame(side: 9);  Icon(.minus).color(red).font(size: 48).fontWeight(.points(2)) }.color(blue))
+    shows("size alone", Icon(.minus, size: 48).bold())
+    shows("weight alone", Icon(.minus, weight: .bold).font(size: 48))
+    shows("button", Button("Go") { }.color(blue))
+    shows("button of an icon", Button { } label: { Icon(.minus) }.color(blue.with(alpha: 0.5)).font(size: 24))
+    shows("button, plain", Button("Go") { })
+    // Also through what else is said of a view.
+    shows("drawn", Space { Circle().frame(side: 9).opacity(0.5).padding(2) }.color(blue))
+    shows("moved in", Stack { Rectangle().frame(side: 9);  Icon(.minus) }.color(blue).font(size: 48).transition { away in away.opacity(to: 0) })
+    // A bar in a row lies at the middle of the capitals of the font there, and
+    // alone in the middle of its own square.
+    let tall: Typeface(ascent: 1, descent: 0.2, glyphs: [0..<Letters.count()].map { _ in GlyphOutline(low: Vector(x: 0, y: -0.7), high: Vector(x: 0.5, y: 0)) })
+    let faces: Typefaces(read: [ReadFace(face: Face(), typeface: tall)])
+    [12, 15, 24, 60].each { size in
+        let points: Length(size)
+        let row: Stage(view: Space { Text("H");  Icon(.minus);  Stack { Icon(.minus) } }.layout(Row(alignment: .center)).font(size: points), size: Size(width: 400, height: 100), typefaces: faces)
+        state middles: ""
+        row.placed.each { one in
+            one.words != "" -> middles: middles + "capitals \(one.frame.position.y + points * 0.65)"
+            one.words = "" & one.visible -> middles: middles + "  bar \(one.frame.center().y)"
+        }
+        print("\(size): \(middles)")
+    }
+    return 42
+}

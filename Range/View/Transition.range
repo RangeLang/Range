@@ -105,7 +105,7 @@ extension Stack {
         let moving: Transition
         return Stack(axis: axis, placement: placement, linkURL: linkURL, padding: padding, gap: gap, alignment: alignment,
             width: width, height: height, x: across, y: down, z: z, flatten: flatten, boundary: boundary, stroke: stroke, inset: inside, clips: clips,
-            color: ink, coating: coating, children, translation: translation, magnification: magnification, transition: moving, frameSize: frameSize, madeBy: madeBy)
+            color: ink, coating: coating, children, translation: translation, magnification: magnification, transition: moving, frameSize: frameSize, worn: worn, madeBy: madeBy)
     }
 
     function color { let to: Color; return drawn(across: x, down: y, inside: inset, ink: to, moving: transition) }

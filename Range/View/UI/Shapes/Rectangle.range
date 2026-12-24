@@ -9,7 +9,8 @@ construct Rectangle {
     let eased: Float<bits: 32>(0.0)
     // How far inside its frame it is drawn; outside it when negative.
     let inset: Length(0.0)
-    let color: Colors.white()
+    // Without one it is drawn in the color said around it.
+    let color: Color?
     derived body: Stack()
 
     // It fits in nothing.
@@ -24,7 +25,8 @@ construct Rectangle {
         let above: Above
         let at: Place
         let own: viewWears(above: above)
-        $into.placed.append(own.quad(at: at, edge: own.edge(at: at, inset: inset, corners: corners, eased: eased), color: color))
+        $into.placed.append(own.quad(at: at, edge: own.edge(at: at, inset: inset, corners: corners, eased: eased),
+            color: nearest(within: own.within, like: Ink()).unless(color)))
     }
 
     function ownTaps { let target: Array<Int>;  let above: Above;  let laid: Placing;  let scrolled: Array<Scrolled>;  binding states: Array<Kept>;  return false }

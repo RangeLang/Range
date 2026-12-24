@@ -13,9 +13,10 @@ construct Path {
     let size: Size
     let points: Array<Position>
     let stroke: Length(2.0)
-    let color: Colors.white()
+    let color: Color?
+    @environment ink: Ink
     derived body: Stack(axis: .z, width: .fixed(points: size.width), height: .fixed(points: size.height),
-        stroke: Stroke(points: points, weight: stroke), color: color)
+        stroke: Stroke(points: points, weight: stroke), color: ink.unless(color))
 }
 
 // Map endpoints before measuring the bounds, including when the two axes
