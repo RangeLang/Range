@@ -1,0 +1,96 @@
+// What a block given to a function may do: it gives its last line, `return`
+// leaves the function it is written in, `continue` ends this run of it and
+// `break` the call it was given to. `each` goes over what can be gone through.
+construct Fruit { let name: String;  let bad: false }
+function firstPlum { let fruits: Array<Fruit>
+    fruits.each { fruit in
+        fruit.bad -> continue
+        fruit.name = "stop" -> break
+        fruit.name = "plum" -> return fruit
+        print(fruit.name)
+    }
+    print("end")
+    return Fruit?.absent
+}
+function find { let rows: Array<Array<Int>>;  let what: Int
+    rows.each { row in row.each { n in n = what -> return "found \(what)";  n = 100 -> break;  print("\(n)") } }
+    return "no"
+}
+construct Bag { state items: [1, 2, 3];  state n: 0
+    function changing { let _ run: (Int) -> Void;  n: n + 1;  items.each { x in run(x) };  n: n + 10 }
+    function upTo { let most: Int;  state log: "";  changing { x in x > most -> return x * 100;  log: log + "\(x)" };  print(log);  return -1 }
+}
+construct Cart { state items: ["a", "bb", "ccc"];  derived total: items.reduce(initial: 0) { a, b in a + b.count };  state seen: 0
+    function each { let _ run: (String) -> Void;  for one in items { seen: seen + 1;  run(one) };  seen: seen + 100 }
+    function own { let what: String;  items.each { one in one = what -> return "own \(one)";  items.append(one) };  return "none \(items.count)" }
+}
+construct Shop { state cart: Cart();  state log: Array<String>()
+    function look { let what: String
+        cart.each { one in one = what -> return ["\(one)!", what];  log.append(one) }
+        return log
+    }
+}
+function passes { let xs: Array<Int>;  let _ run: (Int) -> Void;  xs.each { x in run(x) };  print("passed") }
+function twice { let xs: Array<Int>;  let _ run: (Int) -> Void;  passes(xs: xs) { x in run(x * 2) };  passes(xs: xs) { x in x > 1 -> break;  run(x) } }
+function deep { let xs: Array<Int>;  let most: Int
+    twice(xs: xs) { x in  let text: "t\(x)";  x > most -> return text + "?";  print(text) }
+    return "all"
+}
+function none { let xs: Array<Int>;  xs.each { x in x = 2 -> return;  print("n\(x)") };  print("not") }
+function sums { let xs: Array<Int>;  state all: Array<String>()
+    let ys: xs.map { x in  x = 9 -> return ["nine"];  let s: "s\(x)";  all.append(s);  s.count }
+    all.append("\(ys.count)");  return all }
+function loops { let xs: Array<Int>;  state t: 0
+    for k in 0..<3 { xs.each { x in x = 2 -> continue;  for y in 0..<9 { y = x -> break;  t: t + 1 };  x = 3 & k = 1 -> return 1000 + t } ;  k = 2 -> break }
+    return t }
+// A macro's closures follow the same rules.
+macro told: Construct {
+    let made: #Construct.members.map { member in
+        let name: member.name + "Of"
+        member.name = "b" -> #graph { function #name { return 7 } }
+        #graph { function #name { return "\(#member)!" } }
+    }
+    #graph { extension #Construct.name { #made } }
+    #Construct.members.each { member in
+        member.name = "b" -> continue
+        let name: member.name + "Twice"
+        #graph { extension #Construct.name { function #name { return 2 } } }
+    }
+    #Construct.members.each { member in member.name = "c" -> return }
+    diagnostic("no c")
+}
+@told construct Few { let a: Int;  let b: Int;  let c: Int }
+@main {
+    let few: Few(a: 1, b: 2, c: 3)
+    print("\(few.aOf()) \(few.bOf()) \(few.cOf()) \(few.aTwice()) \(few.cTwice())")
+    let all: [Fruit(name: "fig"), Fruit(name: "bad", bad: true), Fruit(name: "pear"), Fruit(name: "plum"), Fruit(name: "x")]
+    firstPlum(fruits: all) = .present(one) -> print("got \(one.name)")
+    firstPlum(fruits: [Fruit(name: "a"), Fruit(name: "stop"), Fruit(name: "plum")]) = .absent -> print("none")
+    let sizes: [1, 5, 20].map { n in  n < 3 -> "small";  n < 10 -> "middle";  "large" }
+    for s in sizes { print(s) }
+    print(find(rows: [[1, 2], [100, 3], [4, 5, 6]], what: 5))
+    print(find(rows: [[1, 2]], what: 5))
+    (1..<4).each { n in n = 2 -> continue;  print("n \(n)") }
+    StringBytes(text: "ab", count: 2).each { b in print("\(b)") }
+    state bag: Bag()
+    print("\(bag.upTo(most: 1)) \(bag.n)")
+    print("\(bag.upTo(most: 9)) \(bag.n)")
+    let long: [3, 4].map { n in
+        let twice: n * 2
+        twice > 6 -> "big"
+        "\(twice)"
+    }
+    print("\(long[0]) \(long[1])")
+    state shop: Shop()
+    for one in shop.look(what: "bb") { print(one) }
+    print("\(shop.cart.seen) \(shop.cart.total) \(shop.log.count)")
+    for one in shop.look(what: "zz") { print(one) }
+    print("\(shop.cart.seen)")
+    state cart: Cart();  print(cart.own(what: "bb"));  print(cart.own(what: "b"));  print("\(cart.total)")
+    print(deep(xs: [1, 2, 3], most: 3));  print(deep(xs: [1, 2, 3], most: 30))
+    none(xs: [1, 2, 3]);  none(xs: [1])
+    for one in sums(xs: [1, 2]) { print(one) };  for one in sums(xs: [1, 9, 2]) { print(one) }
+    print("\(loops(xs: [1, 2, 3])) \(loops(xs: [1, 2]))")
+    [1, 2, 3].each { x in x = 2 -> return 42;  print("m\(x)") }
+    return 0
+}

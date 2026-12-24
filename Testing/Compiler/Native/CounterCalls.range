@@ -84,7 +84,7 @@ construct Counter {
     state calls: 0
     let six: sixth.grow { n in
         calls: calls + 1
-        return n
+        n
     }
     print("grow, the closure changes another:  \(six), then count is \(sixth.count)")     // 6, 6
     return 42

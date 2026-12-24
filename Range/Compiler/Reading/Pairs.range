@@ -37,13 +37,13 @@ function deepest { return 1000 }
 function shallow {
     let tokens: Array<Token>
     state depth: 0
-    return tokens.filter { token in
+    return tokens.filter { token in {
         let word: token.word
         word.closes() -> depth: depth - 1
         let stays: depth < deepest() | depth = deepest() & !word.opens() & !word.closes()
         word.opens() -> depth: depth + 1
-        return stays
-    }
+        stays
+    } }
 }
 
 // What counting them from the source's start finds. A closer that closes

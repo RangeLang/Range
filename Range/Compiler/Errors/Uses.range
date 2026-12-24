@@ -62,13 +62,13 @@ extension Errors {
         return around = line
     }
 
-    // `return` alone, where a function, a closure or @main gives something.
+    // `return` alone, where a function or @main gives something.
     function givesBack {
         let return_: Int
         // `.return` is a name.
         fact(of: return_) != .line & fact(of: return_) != .outcome -> return
         held(holder: return_, fact: .value) >= 0 -> return
-        inMacro & !isInClosure(thing: return_) -> return
+        inMacro -> return
         state wanted: $graph.wantedOf(return_: return_)
         wanted < 0 -> wanted: exits(from: return_)
         wanted < 0 -> return
@@ -77,6 +77,6 @@ extension Errors {
         // A Void, which holds nothing, needs no value.
         word(of: type) = .construct & !members(of: type).contains { one in word(of: one).holdsValue() } -> return
         let asked: $graph.typeShown(reach: wanted)
-        asked != "" -> say(at: return_, message: "return requires \(asked)")
+        asked != "" -> say(at: return_, message: "return requires \(asked)\(meant(return_: return_))")
     }
 }

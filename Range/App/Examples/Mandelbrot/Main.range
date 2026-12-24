@@ -22,7 +22,7 @@ import View
         let phase: t * 6.2831853
         let low: Math.sine(phase * 112.0)
         let high: Math.sine(phase * 223.75) + Math.sine(phase * 282.5)
-        return 0.018 * low + (0.009 + 0.005 * Math.cosine(phase * 0.25)) * high
+        0.018 * low + (0.009 + 0.005 * Math.cosine(phase * 0.25)) * high
     }
     drone.loop() { duration in explore(renderer: renderer) }
     return 0

@@ -234,7 +234,7 @@ extension Graph {
         let own: isStep(thing: at) | !branch & !isLast(line: at)
         own & isWritten(value: at) -> {
             // The 3 of `{ x in 3 }` is what the closure is asked to give.
-            let gives_: { held(holder: block, fact: .takes) >= 0 & held(holder: block, fact: .line) = at & nexts[at] < 0 -> wantedOf(return_: at);  -1 }
+            let gives_: { held(holder: block, fact: .takes) >= 0 & nexts[at] < 0 -> wantedOf(closure: block);  -1 }
             gives_ < 0 -> return -2
             return gives_
         }
@@ -243,9 +243,9 @@ extension Graph {
         let takes: held(holder: block, fact: .takes) >= 0
         things[block].trailing & !takes -> return wantedOf(list: block, item: at)
         !branch & nexts[at] >= 0 -> return -1
-        takes -> return wantedOf(return_: at)
+        takes -> return wantedOf(closure: block)
         isStep(thing: at) -> {
-            branch -> return wantedOf(return_: at)
+            branch -> { let closure: closureAround(thing: at);  closure >= 0 -> return wantedOf(closure: closure);  return wantedOf(return_: at) }
             // The last line of `n > 0 -> { bag.fill() }` is run, and that of a
             // block a closure ends with is given.
             facts[block] = .line -> return asks(at: block)
@@ -253,6 +253,7 @@ extension Graph {
         }
         let of: blockAround(line: at)
         of < 0 | !branch & !isLast(line: at) -> return -1
+        held(holder: of, fact: .takes) >= 0 -> return wantedOf(closure: of)
         let whole: asks(at: of)
         whole = -2 -> {
             !isWritten(value: of) -> return follow(thing: of)
@@ -362,8 +363,7 @@ extension Graph {
         return filled(name: name, by: one)
     }
 
-    // What a `return` is asked to give: what its function does, or what the
-    // closure it stands in is asked to.
+    // What a `return` is asked to give: what its function does.
     function wantedOf {
         let return_: Int
         state around: holders[return_]
@@ -371,17 +371,20 @@ extension Graph {
             word(of: around) = .function -> return follow(thing: around)
             // What @main gives is the program's status, an Int as it is written.
             word(of: around) = .openBrace & applies(declaration: around, macro_: .main) -> return -2
-            word(of: around) = .openBrace & held(holder: around, fact: .takes) >= 0 -> {
-                let type: wanted(at: around)
-                type < 0 -> return -1
-                let thing: reaches[type].thing
-                word(of: thing) != .arrow -> return -1
-                let gives_: follow(thing: held(holder: thing, fact: .gives))
-                return seen(one: gives_, outer: type)
-            }
             around: holders[around]
         }
         return -1
+    }
+
+    // What `closure` is asked to give each time it is run.
+    function wantedOf {
+        let closure: Int
+        let type: wanted(at: closure)
+        type < 0 -> return -1
+        let thing: reaches[type].thing
+        word(of: thing) != .arrow -> return -1
+        let gives_: follow(thing: held(holder: thing, fact: .gives))
+        return seen(one: gives_, outer: type)
     }
 
     // Whether a branch is one of the steps a function runs, not of a block

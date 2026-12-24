@@ -62,7 +62,7 @@ function closing {
         function add { own: own + one }
         add()
         add()
-        return own + extra
+        own + extra
     }
 }
 
@@ -277,7 +277,7 @@ function same {
     state seen: 0
     let add: 5
     run(by: { n in n * 2 + add }, to: 1) != 43 -> return 5
-    let told: run(by: { n in seen: seen + n;  return n + 1 }, to: 1)
+    let told: run(by: { n in seen: seen + n;  n + 1 }, to: 1)
     told != 4 | seen != 6 -> return 6
     state all: [0]
     state count: 0

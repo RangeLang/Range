@@ -36,7 +36,7 @@ function passed { let _ test: (@fruit) -> Bool;  return fruits(xs: kept(test)) }
     // A closure whose body is statements narrows nothing.
     let g: fruits(xs: kept { fruit in
         let heavy: fruit.weight() > 100
-        return heavy
+        heavy
     })
     return a + b + c + d + e + f + g + passed { fruit in fruit = Apple } + 34
 }

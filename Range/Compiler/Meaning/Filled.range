@@ -265,7 +265,7 @@ extension Graph {
     }
 
     // What the closure `{ box in box.item }` gives: its one line, or what
-    // it returns.
+    // its branches and its last line do.
     function closed {
         let closure: Int
         let line: held(holder: closure, fact: .line)
@@ -273,7 +273,7 @@ extension Graph {
         let word: word(of: line)
         let one: nexts[line] < 0 & word != .return & word != .arrow & word != .colon
         one & !isAside(line: line) -> return follow(thing: line)
-        return result(function_: closure)
+        return agreed(values: valuesOf(block: closure))
     }
 
     // The line of what a call runs, makes or is a case of that `item`, one of

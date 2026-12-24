@@ -55,7 +55,7 @@ function openFile {
     // This only offers the Run button. The compiler resolves the block.
     ends(text: path, with: ".range") -> opened.hasPreview: opened.lines.contains { line in
         let code: trimmed(text: line)
-        return starts(text: code, with: "@preview") & (code.count = 8 | blank(byte: code.byte(at: 8)) | code.byte(at: 8) = "{")
+        starts(text: code, with: "@preview") & (code.count = 8 | blank(byte: code.byte(at: 8)) | code.byte(at: 8) = "{")
     }
     opened.widest: longestLine(lines: opened.lines)
     highlighter != "" & ends(text: path, with: ".range") -> opened.roles: Program?.present(start(path: highlighter, words: ["highlight", full], folder: "/", input: ""))

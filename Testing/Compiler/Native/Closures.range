@@ -92,21 +92,21 @@ construct Box<T> {
     state seen: 0
     let big: count(xs: xs) { x in
         seen: seen + x
-        return x > 5
+        x > 5
     }
     seen != 18 | big != 2 -> return 5
-    // Both outcomes and explicit returns leave the closure only.
+    // A branch gives what the closure does, and else its last line.
     let sign: count(xs: xs) { x in
-        x < 2 -> return false
+        x < 2 -> false
         x = 3 -> true
         x = 8 -> true
-        return false
+        false
     }
     sign != 2 -> return 6
-    // A closure that returns Void, with `return` and a loop of its own.
+    // A closure that returns Void, with `continue` and a loop of its own.
     state calls: 0
     repeat(times: 5) { i in
-        i = 3 -> return
+        i = 3 -> continue
         calls: calls + 1
     }
     calls != 4 -> return 7
@@ -128,9 +128,9 @@ construct Box<T> {
         }
     }
     pairs != 3 -> return 9
-    // A return inside a branch of a block given as a value, inside an operand.
-    let lifted: combine(a: 1, b: 2) { a, b in 100 + { a = 1 -> { return 7 };  b } }
-    lifted != 7 -> return 10
+    // A branch of a block given as a value, inside an operand.
+    let lifted: combine(a: 1, b: 2) { a, b in 100 + { a = 1 -> { 7 };  b } }
+    lifted != 107 -> return 10
     state c: Counter()
     c.add(value: 4)
     c.add(value: 9)

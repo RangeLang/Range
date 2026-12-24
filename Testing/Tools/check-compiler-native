@@ -374,8 +374,8 @@ run macro-labels 12 "" "$(case_file macro-labels 'macro sized: Construct {
 # A macro that writes a call reads what each input is labelled with.
 run macro-member-label 9 "" "$(case_file macro-member-label 'macro copied: Construct {
     let given: #Construct.members.filter { member in member != Derived }.map { member in
-        member.label = .present(label) -> return #graph { #label: #member }
-        return #graph { #member }
+        member.label = .present(label) -> #graph { #label: #member }
+        #graph { #member }
     }
     #graph { extension #Construct.name { function copy { return #Construct.name(#given) } } }
 }
@@ -595,6 +595,8 @@ fi
 # Closures: functions that take them are compiled inline, and so are they.
 run closures 42 "" Testing/Compiler/Native/Closures.range
 [[ "$(cat "$work_root/stdout")" == "calls: 4, pairs: 3" ]] || fail "closures printed: $(cat "$work_root/stdout")"
+# What a block may do: its last line, `return`, `continue`, `break`, and `each`.
+run blocks 42 "" Testing/Compiler/Native/Blocks.range
 run collections 42 "" Testing/Compiler/Native/Collections.range
 [[ "$(cat "$work_root/stdout")" == "new read 3" ]] || fail "collections printed: $(cat "$work_root/stdout")"
 # Macros run closures at compile time: a Range function's closure parameter
@@ -614,8 +616,8 @@ macro counted: Enum {
     state seen: 0
     let others: count(cases: #Enum.cases) { c in
         seen: seen + 1
-        c.name = "on" -> return false
-        return true
+        c.name = "on" -> false
+        true
     }
     warning("\(#Enum.name) has \(others) other cases of \(seen)")
 }
@@ -632,7 +634,7 @@ run compile-time-collections 0 "" "$(case_file compile-time-collections 'macro c
     state seen: 0
     let others: #Enum.cases.filter { c in
         seen: seen + 1
-        return c.name != "on"
+        c.name != "on"
     }
     let total: #Enum.cases.reduce(initial: 0) { sum, c in sum + 1 }
     let names: #Enum.cases.map { c in c.name }
@@ -952,13 +954,13 @@ reject alone-reads "alone-reads.range:18:57: error[type]: 'grow' is still changi
 reject alone-calls "'grow' is still changing 'fifth' here, so 'fifth.bump' cannot be used: it changes 'fifth.count'" \
     "$counter"'@main { state fifth: Counter();  fifth.grow { n in fifth.bump() };  return 0 }'
 reject alone-writes "'grow' is still changing 'a' here, so 'a.count' cannot be used; read it before the call" \
-    "$counter"'@main { state a: Counter();  a.grow { n in a.count: a.count + 5;  return n };  return 0 }'
+    "$counter"'@main { state a: Counter();  a.grow { n in a.count: a.count + 5;  n };  return 0 }'
 reject alone-binding "'both' changes 'a', so it cannot be given '\$a.count' as well" \
     "$counter"'@main { state a: Counter();  return a.both(other: $a.count) }'
 reject alone-part "'grow' is still changing 'p.left' here, so 'p.sum' cannot be used: it reads 'p.left.count'" \
     "$counter"'@main { state p: Pair();  return p.left.grow { n in p.sum } }'
 reject alone-holder "'go' is still changing 'p' here, so 'p.left.count' cannot be used" \
-    "$counter"'@main { state p: Pair();  return p.go { n in p.left.count: 1;  return n } }'
+    "$counter"'@main { state p: Pair();  return p.go { n in p.left.count: 1;  n } }'
 reject alone-own "'grow' is still changing this Counter here, so 'bump' cannot be used: it changes 'count'" \
     "$counter"'extension Counter { function inner { return grow { n in bump() } } }
 @main { return 0 }'
@@ -983,11 +985,11 @@ function one { binding x: Int;  let y: Int;  $x: x + y;  return x }
 @main {
     state a: Counter()
     state b: Counter()
-    a.grow { n in b.count: b.count + 1;  return n } != 6 | b.count != 4 -> return 1
+    a.grow { n in b.count: b.count + 1;  n } != 6 | b.count != 4 -> return 1
     state p: Pair()
-    p.left.grow { n in p.right.count: 1;  return n } != 6 | p.right.count != 1 -> return 2
+    p.left.grow { n in p.right.count: 1;  n } != 6 | p.right.count != 1 -> return 2
     a.add(by: a.count) != 12 | a.add(by: a.bump()) != 34 -> return 3
-    a.after { n in a.count: 1;  return n } != 68 | a.count != 1 -> return 4
+    a.after { n in a.count: 1;  n } != 68 | a.count != 1 -> return 4
     state n: 2
     one(x: $n, y: n) != 4 | two(x: $n, y: $a.count) != 1 -> return 5
     outer { v in v } != 6 -> return 6
@@ -3320,7 +3322,7 @@ reject closure-parameters "this closure takes 2 parameters; (Int) -> Bool takes 
 reject closure-result "the result of this closure requires Bool; found Int" \
     "$take
 @main { state xs: Array<Int>(); return count(xs: xs) { x in x + 1 } }"
-reject closure-missing-return "this closure returns Bool: return a value on every path, or make its body one expression" \
+reject closure-missing-value "this closure gives Bool: end every path with a value" \
     "$take
 @main { state xs: Array<Int>(); state n: 0; return count(xs: xs) { x in n: x } }"
 reject closure-argument-label "a closure's arguments take no labels: write where(…) with argument 1 unlabeled" \
@@ -3335,14 +3337,15 @@ reject closure-argument-count "'where' is (Int) -> Bool: it takes 1 argument; 2 
 reject closure-parameter-twice "'x' names two parameters of this closure" \
     'function f { let _ with: (Int, Int) -> Int;  return with(1, 2) }
 @main { return f { x, x in x } }'
-reject closure-break "'break' is only allowed inside a loop; a closure's body does not leave a loop around the closure" \
-    'function each { let _ body: (Int) -> Void;  body(1) }
-@main { state xs: Array<Int>(); for x in xs { each { y in break } }; return 0 }'
+reject closure-break "'break' gives nothing, and 'map' takes a value from each run of this closure" \
+    '@main { let xs: [1, 2].map { x in x > 1 -> break;  x };  return xs.count }'
+reject closure-continue "'continue' gives nothing, and 'map' takes a value from each run of this closure: give one, as its last line does" \
+    '@main { let xs: [1, 2].map { x in x > 1 -> continue;  x };  return xs.count }'
 reject closure-to-value "a closure is an argument for a function-typed parameter, as in xs.filter { x in … }; it runs only while that call runs, so it is not stored, returned, or held in a value" \
     'function f { let value: Int;  return value }
 @main { return f(value: { x in x }) }'
 alone closure-recursion 42 'function again { let n: Int;  let _ body: (Int) -> Int;  n = 0 -> return 0;  return body(n) + again(n: n - 1, body) }
-@main { state seen: 0;  let s: again(n: 8, { x in seen: seen + 1; return x });  return s + seen - 2 }'
+@main { state seen: 0;  let s: again(n: 8, { x in seen: seen + 1; x });  return s + seen - 2 }'
 alone closure-recursion-nothing 42 'function again { let n: Int;  let _ body: (Int) -> Void;  n = 0 -> return;  body(n);  again(n: n - 1, body) }
 @main { state all: 0;  again(n: 3) { x in all: all * 10 + x };  return all - 279 }'
 # Declarations and calls the parser and type checker refuse.
@@ -3402,7 +3405,7 @@ reject derived-writes "'double' is derived; it cannot write 'count'" \
 construct Cart {
     state count: 0
     state xs: Array<Int>()
-    derived double: count(xs: xs) { x in count: count + 1;  return x > 0 }
+    derived double: count(xs: xs) { x in count: count + 1;  x > 0 }
 }
 @main { return 0 }'
 reject derived-calls-changing "'double' is derived; it cannot call 'bump', which changes its receiver" \
@@ -3415,7 +3418,7 @@ reject derived-calls-changing "'double' is derived; it cannot call 'bump', which
 reject derived-changes-value "'size' is derived; it cannot write 'xs' by calling 'append'" \
     '@main { state xs: Array<Int>(); derived size: xs.append(1); return 0 }'
 run derived-local-writes 0 "" "$(case_file derived-local-writes 'function count { let xs: Array<Int>;  let _ where: (Int) -> Bool;  return 0 }
-@main { state xs: Array<Int>(); derived seen: count(xs: xs) { x in state n: 0;  n: n + 1;  return x > n }; return seen }')"
+@main { state xs: Array<Int>(); derived seen: count(xs: xs) { x in state n: 0;  n: n + 1;  x > n }; return seen }')"
 # Nor does it perform an effect: it calls no top-level @builtin or @extern
 # construct, directly or through what it calls. One that never returns, as
 # diagnostic, ends the program as a trap does, and may be called.
@@ -3425,7 +3428,7 @@ construct Cart {
     state count: 0
     derived shown: apply(n: count) { x in
         print("x")
-        return x
+        x
     }
 }
 @main { state c: Cart(); return c.shown }'
@@ -3435,7 +3438,7 @@ reject derived-local-warns "'d' is derived; it cannot call 'warning', which writ
     state a: 1
     derived d: apply(n: a) { x in
         warning("low")
-        return x
+        x
     }
     return d
 }'

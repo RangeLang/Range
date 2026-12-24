@@ -157,6 +157,8 @@ extension Graph {
         calleesKept: Array<Callees>()
         backs: Array<Going>()
         leaving: Array<Going>()
+        returnedSeen: 0
+        farther: Array<Farther>()
         neversFound: false
         needed: Array<FunctionNeeds>()
         neededAt: Array<Int>()

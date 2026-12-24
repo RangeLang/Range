@@ -28,7 +28,6 @@ function named { let name: String;  binding friend: Person;  return Person(name:
 function lone { let name: String;  return Person(name: name) }
 function walk { binding who: Person?;  who = .present(one) -> return one.name;  return "end" }
 
-extension Array { function each { let _ run: (Element) -> Void;  for one in 0..<count { run(read(at: one)) } } }
 
 @main {
     state ben: Person(name: "Ben")

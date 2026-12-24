@@ -425,10 +425,10 @@ construct Forms {
         lines(of: at, closure: true)
         binds: outer
         !reaches(position: thing(at: at).pastBody - 1) -> return
-        // A closure's only line can be the value it gives.
         state line: held(by: at, fact: .line)
-        line >= 0 -> { thing(at: line).next < 0 -> return }
         line >= 0 {
+            // A closure's last line can be the value it gives.
+            thing(at: line).next < 0 -> return
             compared(line: line)
             line: thing(at: line).next
         }

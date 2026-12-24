@@ -18,7 +18,7 @@ extension Progress {
             let angle: t * 6.2831853
             let beat: sine(angle)
             let chord: sine(angle * 147.0) + sine(angle * 185.0) + sine(angle * 220.0)
-            return 0.012 * beat * beat * chord
+            0.012 * beat * beat * chord
         }
         rhythm.start(clip: phrase)
     }

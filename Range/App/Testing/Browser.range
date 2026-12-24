@@ -454,7 +454,7 @@ function checkIntroduction {
         let right: width - (opening.x - scene.sidebarWidth() - 1.0)
         width > 640.0 & !article.contains { item in
             let edge: item.frame.position.x + item.frame.size.width
-            return item.words = "it." & item.frame.position.y = opening.y & edge > right - 0.01 & edge < right + 0.01
+            item.words = "it." & item.frame.position.y = opening.y & edge > right - 0.01 & edge < right + 0.01
         } -> return 68
         stage.scene.viewport.understanding <= opening.y | stage.scene.viewport.horizon <= stage.scene.viewport.understanding -> return 87
         stage.scene.viewport.map = .absent | stage.scene.viewport.processorLines.isEmpty() -> return 88
@@ -568,7 +568,7 @@ function checkIntroduction {
                 fibers.count < 1000 -> return 117
                 !fibers.contains { item in
                     let curve: item.ramp
-                    return Math.absolute(curve.u * curve.blend - curve.v * curve.radial) > 1.0
+                    Math.absolute(curve.u * curve.blend - curve.v * curve.radial) > 1.0
                 } -> return 122
                 state renderer: drawn
                 let batch: renderer.drawing(placed: fibers, scale: 2.0)

@@ -103,7 +103,7 @@ construct Tool {
     fresh(like: Count(text: 1)).text != 7 -> return 16
     Kept<Page>().read().text != "page" | Kept<Total>.read().text != 9 -> return 19
     state n: 1
-    let given: Tool.twice { i in n: n + i;  return n }
+    let given: Tool.twice { i in n: n + i;  n }
     given != 6 | n != 4 -> return 17
     Tool.raise(n: $n) != 5 | n != 5 -> return 18
     return 42

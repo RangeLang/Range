@@ -3,8 +3,8 @@
 // value made so.
 macro copied: Construct {
     let stored: #Construct.members.map { member in
-        member = Binding -> return #graph { #member: $#member }
-        return #graph { #member: #member }
+        member = Binding -> #graph { #member: $#member }
+        #graph { #member: #member }
     }
     #graph { extension #Construct.name {
         function itself { return #Construct.name(#stored) }

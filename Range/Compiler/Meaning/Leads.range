@@ -284,7 +284,7 @@ construct Flows {
             at: next(of: at)
         }
         state values: Array<Int>()
-        graph.gather(block: one.of, values: $values)
+        $graph.gather(block: one.of, values: $values)
         for value in values { mayHold(thing: value) -> one.values.append(value) }
     }
 
@@ -719,10 +719,7 @@ construct Flows {
         word(of: value) = .dollar -> return further(leads: places(at: held(holder: value, fact: .of)), deep: lead.deep)
         lead.deep = 0 -> return all
         word(of: held(holder: lead.root, fact: .value)) = .arrow & word(of: value) = .openBrace -> {
-            state values: Array<Int>()
-            graph.gather(block: value, values: $values)
-            held(holder: value, fact: .line) >= 0 & values.count = 0 -> values: graph.valuesOf(block: value)
-            for each in values { join(leads: leads(value: each), to: $all) }
+            for each in graph.valuesOf(block: value) { join(leads: leads(value: each), to: $all) }
             return further(leads: all, deep: lead.deep - 1)
         }
         word(of: held(holder: lead.root, fact: .value)) = .arrow -> {
@@ -910,7 +907,7 @@ construct Flows {
         let known: holding[run]
         known > 0 -> return known = 2
         state values: Array<Int>()
-        graph.gather(block: run, values: $values)
+        $graph.gather(block: run, values: $values)
         holding[run]: { values.count = 0 -> 2;  1 }
         return values.count = 0
     }

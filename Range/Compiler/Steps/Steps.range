@@ -105,6 +105,9 @@ enum Does {
     // `a` is the first step of a closure and `b` the place of its first
     // name; a call of the one in `a`; and the end of its run, which gives `a`.
     case closes, runs, yields
+    // Leaves the closure and each call that runs it now, up to the function it
+    // is written in, which goes on at the step `a`.
+    case quits
     // Where `a` is; the same, a field further in; what is where `a` says;
     // that taken out of there; `b` put there, or moved back.
     case refers, narrows, follows, borrows, stores, restores
@@ -243,6 +246,18 @@ construct Giving {
     state ends: Array<Int>()
 }
 
+// How the closures of a call leave it: the place for what their `return`s give,
+// and its kind, once one gives something; the steps of these and of each
+// `break`; and the step after the call, or -1.
+construct Quits {
+    let into: -1
+    state gives: false
+    state kind: -1
+    state after: -1
+    state returns: Array<Int>()
+    state breaks: Array<Int>()
+}
+
 construct Plan {
     state graph: Graph
     let records: Bool
@@ -354,6 +369,8 @@ construct Plan {
     // it gives is of another kind than the one before, or of none that is known.
     state gives_: -1
     state inClosure: false
+    // Of the call whose closures are laid out.
+    state quits: Quits()
     state top: 0
     state most: 0
     // Whether each value has a place of its own, so that a place holds one
@@ -689,8 +706,9 @@ construct Plan {
     function land {
         let from: Int
         let was: steps[from]
-        was.does = .goes -> steps[from]: Step(does: was.does, a: steps.count, b: 0, makes: -1, thing: was.thing)
-        was.does != .goes -> steps[from]: Step(does: was.does, a: was.a, b: steps.count, makes: -1, thing: was.thing)
+        let goes: was.does = .goes | was.does = .quits
+        goes -> steps[from]: Step(does: was.does, a: steps.count, b: 0, makes: -1, thing: was.thing)
+        !goes -> steps[from]: Step(does: was.does, a: was.a, b: steps.count, makes: -1, thing: was.thing)
         landed: steps.count
         settle()
     }

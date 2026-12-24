@@ -13,7 +13,7 @@ construct Counter {
         count: count + 1
     }
     function go { down({ n in n * 7 }, left: 3) }
-    function dialled { let dial: Dial(at: $count);  down({ n in dial.up(by: n);  return 0 }, left: 3) }
+    function dialled { let dial: Dial(at: $count);  down({ n in dial.up(by: n);  0 }, left: 3) }
 }
 @main {
     state one: Counter()
@@ -22,13 +22,13 @@ construct Counter {
     one.dialled()
     print("\(one.count)")
     state total: 0
-    one.down({ n in total: total + n;  return n }, left: 4)
+    one.down({ n in total: total + n;  n }, left: 4)
     print("\(one.count) \(total)")
     for name in one.names { print(name) }
     for turn in 0..<3 {
         state here: turn
         let dial: Dial(at: $here)
-        one.down({ n in dial.up(by: n);  here: here * 2;  return here }, left: 2)
+        one.down({ n in dial.up(by: n);  here: here * 2;  here }, left: 2)
         print("\(here) \(one.count)")
     }
 }

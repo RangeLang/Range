@@ -57,7 +57,7 @@ function twice { let _ does: (Int) -> Int;  return does(1) + does(2) }
         book.shut: !book.shut
         book.title: book.title + "."
         book.more.append(10)
-        return book.last
+        book.last
     }
     print("\(given) \(book.small) \(book.half) \(book.open) \(book.name) \(book.list.count) \(book.last) \(book.wide) \(book.shut) \(book.title) \(book.more.count) \(book.nine.h.h.h)")
     return 42

@@ -189,11 +189,12 @@ extension Plan {
         }
         // One expression is what it gives.
         let word: word(of: only)
-        lines_ = 1 & word != .arrow & !graph.isAside(line: only) & givesValue(thing: only) & (word != .openBrace | held(holder: only, fact: .of) >= 0 | givesLast(block: only)) ->
+        let gives_: graph.isAsked(closure: of)
+        lines_ = 1 & gives_ & word != .arrow & !graph.isAside(line: only) & givesValue(thing: only) & (word != .openBrace | held(holder: only, fact: .of) >= 0 | givesLast(block: only)) ->
             leave(from: value(of: only), thing: only)
         steps.count = past + 1 -> {
-            lines(of: of)
-            leave(from: nothing, thing: of)
+            !gives_ -> lines(of: of)
+            leave(from: { gives_ -> blockValue(of: of, into: -1);  nothing }, thing: of)
         }
         inClosure: was
         giving: gives
@@ -253,6 +254,9 @@ extension Plan {
         let into: Int
         call < 0 -> return nothing
         let from: lending.count
+        let closes: givesClosure(call: call)
+        let around: quits
+        closes -> quits: Quits(into: { graph.returnsIn(of: call) -> take(count: 1);  -1 })
         let makes: calledValue(call: call, into: into)
         lending.count > from -> {
             // What it may have written of what it was given with `$`.
@@ -260,6 +264,11 @@ extension Plan {
             lending: Array<Int>()
             for at in 0..<from { lending.append(given[at]) }
             for at in from..<given.count { clearsLent(place: given[at]) }
+        }
+        closes -> {
+            let own: quits
+            quits: around
+            past(call: call, one: own)
         }
         return makes
     }
@@ -300,6 +309,7 @@ extension Plan {
             let all: closures(call: call)
             let first: arguments_(call: call, closures: all)
             step(does: Does.runs, a: placed[meant], b: first, makes: makes, thing: call)
+            quits.after: steps.count
             return makes
         }
         !graph.ledBy(thing: meant, word: .function) -> return refuse(at: name, what: "calling '\(text(of: name))'")
@@ -372,6 +382,7 @@ extension Plan {
         let in_: { outer >= 0 & held(holder: meant, fact: .takes) < 0 -> wanted[outer].in_;  -1 }
         let to: want(function_: meant, given: lines_, of: owner, on: on, own: names_, in_: in_)
         step(does: { before | says -> Does.callsOn;  Does.calls }, a: to, b: first, makes: makes, thing: call, kind: kindGiven(to: to, call: call), to: { own & !before & !says -> 0;  -1 })
+        quits.after: steps.count
         use = .changes | use = .unsaid -> clearsAfter()
         for line in around { word(of: line) = .state & !isGivenPlace(line: line) -> clearsName(line: line) }
         return makes
@@ -450,6 +461,7 @@ extension Plan {
         changes -> owner: lifted(place: left, into: lifts)
         let from: steps.count
         calls(owner: owner, name: name, call: call, first: first, makes: makes)
+        quits.after: steps.count
         roots(left: left, from: from)
         // What it gives may lead to where the element is only now.
         written & graph.isWithinElement(place: left) -> { let is_: kindOf(place: makes);  is_ >= 0 -> { holdsBinding(kind: is_) -> return refuse(at: name, what: "a binding to what stands in an element") } }

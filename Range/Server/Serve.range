@@ -4,12 +4,12 @@
 //     @main {
 //         state visits: 0
 //         return serve(port: 8080) { request in
-//             request.path = "/" -> return page(html: "<h1>Hello</h1>")
+//             request.path = "/" -> page(html: "<h1>Hello</h1>")
 //             request.path = "/count" -> {
 //                 visits: visits + 1
-//                 return plain(text: "\(visits)\n")
+//                 plain(text: "\(visits)\n")
 //             }
-//             return notFound()
+//             notFound()
 //         }
 //     }
 //

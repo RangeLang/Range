@@ -45,7 +45,7 @@ macro kit: Construct {
     let inputs: names.map { member in #graph { let #member: Int } }
     let members: names.map { member in
         let more: "more" + member.name
-        return #graph { state #more: 1 }
+        #graph { state #more: 1 }
     }
     let first: { names.count > 5 -> #graph { 1 };  #graph { 2 + 3 } }
     let wrap: wrapped(code: #graph { 4 })

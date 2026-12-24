@@ -119,4 +119,3 @@ function further {
     further()
     return 42
 }
-extension Array { function each { let _ run: (Element) -> Void;  for one in 0..<count { run(read(at: one)) } } }

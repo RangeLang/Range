@@ -35,13 +35,13 @@ extension Errors {
                     undeclared(name: thing, called: "'\(text(of: thing))'")
                     return
                 }
-                inFunction(thing: around) & !inValue(return_: around) -> return
+                (inFunction(thing: around) | graph.closureAround(thing: around) >= 0 & graph.functionAround(thing: around) >= 0) & !inValue(return_: around) -> return
                 state wanted: $graph.wanted(at: thing)
                 // What `id<Bool, Int>(1)` gives is said of the call.
                 let called: { word(of: thing) = .openParen & held(holder: thing, fact: .of) >= 0 -> $graph.called(call: thing);  -1 }
                 called >= 0 & tooMany(call: thing, run: called) -> return
                 wanted < 0 -> wanted: exits(from: around)
-                given(value: thing, wanted: wanted, what: "return")
+                given(value: thing, wanted: wanted, what: "return", hint: meant(return_: around))
                 return
             }
             let line: fact(of: around) = .line | fact(of: around) = .outcome
@@ -50,7 +50,7 @@ extension Errors {
                 let place: held(holder: around, fact: .place)
                 let last: { word(of: place) = .dot -> held(holder: place, fact: .name);  place }
                 let is_: typeOf(value: thing)
-                fitted(value: thing, wanted: $graph.wanted(at: thing), what: "assignment to '\(text(of: last))'", more: { is_ >= 0 -> beginning(assignment: around, as: is_);  "" })
+                fitted(value: thing, wanted: $graph.wanted(at: thing), what: "assignment to '\(text(of: last))'", hint: { is_ >= 0 -> beginning(assignment: around, as: is_);  "" })
                 return
             }
             word = .colon & fact(of: around) = .fills -> ofGeneric(value: thing, pair: around)
@@ -58,25 +58,37 @@ extension Errors {
         }
         fact = .part -> { written(value: thing);  return }
         fact = .outcome -> {
-            word != .arrow | !graph.isValue(outcome: thing) | !graph.isStep(thing: around) -> return
+            word != .arrow | !graph.isValue(outcome: thing) -> return
+            let closure: $graph.blockAround(line: around)
+            held(holder: closure, fact: .takes) >= 0 -> { ofResult(value: thing, closure: closure);  return }
+            !$graph.isStep(thing: around) -> return
             // A call there is only run, unless the function ends with it.
             graph.isRun(value: thing) & (held(holder: around, fact: .condition) >= 0 | next(of: around) >= 0) -> return
             givesNothing(value: thing) = "" & inFunction(thing: around) -> return
             state wanted: $graph.wanted(at: thing)
             wanted < 0 -> wanted: exits(from: around)
-            given(value: thing, wanted: wanted, what: "return")
+            given(value: thing, wanted: wanted, what: { graph.closureAround(thing: around) >= 0 -> "the result of this closure";  "return" })
             return
         }
-        // `{ x in x > 1 }`: its one line is what it gives.
-        fact = .line & word = .openBrace & held(holder: around, fact: .takes) >= 0 -> {
-            held(holder: around, fact: .line) != thing | next(of: thing) >= 0 | !graph.isValue(outcome: thing) -> return
-            let wanted: $graph.wantedOf(return_: thing)
-            // What gives nothing only runs the line.
-            wanted >= 0 -> { graph.isNothing(reach: wanted) -> return }
-            wanted >= 0 -> given(value: thing, wanted: wanted, what: "the result of this closure")
+        // `{ x in x > 1 }`: its last line is what it gives.
+        fact = .line & word = .openBrace -> {
+            next(of: thing) >= 0 | !graph.isValue(outcome: thing) | !$graph.isLast(line: thing) -> return
+            let closure: $graph.blockAround(line: thing)
+            held(holder: closure, fact: .takes) >= 0 -> ofResult(value: thing, closure: closure)
             return
         }
         fact = .condition -> { ofCondition(value: thing, around: around);  return }
+    }
+
+    // What a line or a branch of `closure` gives. A call that gives nothing is
+    // only run, but as the last line.
+    function ofResult {
+        let value: Int
+        let closure: Int
+        let wanted: $graph.wantedOf(closure: closure)
+        wanted < 0 -> return
+        graph.isNothing(reach: wanted) | holder(of: value) != closure & $graph.isOnlyRun(value: value) -> return
+        given(value: value, wanted: wanted, what: "the result of this closure")
     }
 
     // Whether `return_` leaves from inside a value, `[{ n > 3 -> return 1;  n }]`,
@@ -84,8 +96,9 @@ extension Errors {
     function inValue {
         let return_: Int
         state around: holder(of: return_)
+        graph.closureAround(thing: return_) >= 0 -> return false
         around >= 0 {
-            word(of: around) = .function | held(holder: around, fact: .takes) >= 0 -> return false
+            word(of: around) = .function -> return false
             givesHere(block: around) -> return true
             around: holder(of: around)
         }
@@ -110,7 +123,7 @@ extension Errors {
     function returned {
         let function_: Int
         state values: Array<Int>()
-        graph.gather(block: function_, values: $values)
+        $graph.gather(block: function_, values: $values)
         values.count < 2 -> return
         state first: -1
         for value in values { first < 0 & !$graph.isGiven(value: value) & graph.casesName(value: value) < 0 & typeOf(value: value) >= 0 -> first: value }
@@ -132,7 +145,7 @@ extension Errors {
             let said: $graph.typeShown(reach: one)
             let found: $graph.typeShown(reach: other)
             said = "" | found = "" -> return
-            say(at: at, message: "'\(name(of: function_))' returns \(said) at \(standing(thing: returning(value: first), from: at)) and \(found) at \(standing(thing: at, from: at)); the returns of a function give one type")
+            say(at: at, message: "'\(name(of: function_))' returns \(said) at \(standing(thing: returning(value: first), from: at)) and \(found) at \(standing(thing: at, from: at)); the returns of a function give one type\(meant(return_: { word(of: at) = .return -> at;  returning(value: first) }))")
             return
         }
     }
@@ -190,7 +203,7 @@ extension Errors {
         let run: $graph.called(call: call)
         word(of: run) != .function -> return -1
         state values: Array<Int>()
-        graph.gather(block: run, values: $values)
+        $graph.gather(block: run, values: $values)
         for value in values {
             graph.casesName(value: value) >= 0 -> continue
             let one: typeOf(value: value)
@@ -211,7 +224,7 @@ extension Errors {
             let run: $graph.called(call: value)
             word(of: run) != .function | run = function_ -> return
             state values: Array<Int>()
-            graph.gather(block: run, values: $values)
+            $graph.gather(block: run, values: $values)
             for one in values { word(of: one) != .openParen & typeOf(value: one) < 0 -> ofItself(value: one, function_: function_, type: type) }
             return
         }
@@ -240,7 +253,7 @@ extension Errors {
         // It is said once, of the first of them.
         word(of: run) != .function | run < holder(of: first) -> return false
         state values: Array<Int>()
-        graph.gather(block: run, values: $values)
+        $graph.gather(block: run, values: $values)
         for value in values {
             !$graph.isGiven(value: value) -> continue
             let own: $graph.plain(value: value)
@@ -317,7 +330,7 @@ extension Errors {
         // What a T was said to be before, where that is what asks.
         let by: ""
         // What to write instead, where that is known.
-        let more: ""
+        let hint: ""
         // Which types a macro nobody declares would have made fit is unknown.
         let is_: typeOf(value: value)
         lacksOne(reach: wanted) | lacksOne(reach: is_) -> return
@@ -335,7 +348,7 @@ extension Errors {
         }
         let found: $graph.typeShown(reach: is_)
         found = "" | found = asked -> return
-        say(at: value, message: { by != "" -> "\(by), but \(what) is \(found)";  "\(what) requires \(asked); found \(found)\(more)" })
+        say(at: value, message: { by != "" -> "\(by), but \(what) is \(found)";  "\(what) requires \(asked); found \(found)\(hint)" })
     }
 
     // How to begin `x`, of `state x: 0` and `x: x + 0.5`, so that it can be
@@ -540,9 +553,10 @@ extension Errors {
         let value: Int
         let wanted: Int
         let what: String
+        let hint: ""
         wanted < 0 -> return
         valueless(call: value) | fits(wanted: wanted, value: value) -> return
-        fitted(value: value, wanted: wanted, what: what)
+        fitted(value: value, wanted: wanted, what: what, hint: hint)
     }
 
     // `Float(n)`: a number is made of another, and a text or a truth of none.

@@ -30,7 +30,6 @@ construct Bag {
     function lend { bump(value: $total, by: items.count);  bump(value: $at.x, by: 2) }
 }
 extension Array {
-    function each { let _ body: (Element) -> Void;  for one in 0..<count { body(read(at: one)) } }
     function without { let _ where: (Element) -> Bool;  return filter { one in !where(one) } }
 }
 function bump { binding value: Int;  let by: Int;  $value: (value + by) % 100000 }
@@ -54,7 +53,7 @@ function told { let n: Int;  let _ say: (Int) -> String;  let one: say(n);  retu
 function lead { let of: Reach;  let by: Int;  return of.step(by: by) + of.step(by: 1) }
 function reach { binding n: Int;  binding text: String;  return Reach(n: $n, text: $text) }
 function sum { let of: Array<Int>;  return of.reduce(initial: 0) { a, b in (a + b) % 100000 } }
-function join { let of: Array<String>;  return of.reduce(initial: "") { a, b in a.count > 60 -> return a;  return a + b + "," } }
+function join { let of: Array<String>;  return of.reduce(initial: "") { a, b in a.count > 60 -> a;  a + b + "," } }
 
 function orElse { let value: Int?;  let other: Int;  value = .present(v) -> return v;  return other }
 function numbers { let n: Int;  state all: Array<Int>();  for i in 0..<n { all.append(i * 7 % 10) };  return all }
@@ -66,7 +65,7 @@ function f0 {
     state v2: numbers(n: 2).reduce(initial: v1) { a, b in (a * 3 + b) % 1000 }
     state v3: made(n: 4) { c4 in
         v1: (v1 + c4) % 10000
-        return Point(x: c4, y: v1, name: p0)
+        Point(x: c4, y: v1, name: p0)
     }
     (((sum(of: numbers(n: 8)) % 50 * (p0.count % 50)) - ((v2 - numbers(n: 8).count) % 1000)) % 1000) != sum(of: numbers(n: 6)) -> {
         let v6: v3
@@ -99,19 +98,19 @@ function f0 {
     points(n: 0).each { c25 in v17: v24 }
     state v26: points(n: 5).map { c27 in
         v23.y: three(a: v23, b: moved(point: $v23, by: 3), c: v23)
-        1 = f0(p0: v17) -> return ((v9.x - numbers(n: 8).reduce(initial: v14) { a, b in (a * 3 + b) % 1000 }) % 1000)
-        return ((2 + both(xs: numbers(n: 3)) { c30 in c30 <= c30 }) % 1000)
+        1 = f0(p0: v17) -> ((v9.x - numbers(n: 8).reduce(initial: v14) { a, b in (a * 3 + b) % 1000 }) % 1000)
+        ((2 + both(xs: numbers(n: 3)) { c30 in c30 <= c30 }) % 1000)
     }
     state v31: words(n: 0).map { c32 in v23 }.filter { c33 in v14 < v14 }.map { c34 in points(n: 2).map { c35 in
         v24: v17
-        return v14
+        v14
     }.reduce(initial: v14) { a, b in (a * 3 + b) % 1000 } }
     swap(a: $v24, b: $v17)
     state h36: Lists(all: $v31)
     points(n: 3).each { c37 in v24: "<\(((v14 + v14) % 1000))" }
     let v38: made(n: sum(of: numbers(n: 7))) { c39 in
         twice(value: $v14, by: v9.x)
-        return v9
+        v9
     }
     points(n: 2).each { c41 in v26.count < 30 -> v26.append(sum(of: v31)) }
     let v42: down(value: $v14, n: 5)
@@ -119,18 +118,18 @@ function f0 {
     swap(a: $v31, b: $v26)
     feed(total: $v14, times: 0) { c44 in
         v24.count < 40 -> v24: v24 + "<\(v42)"
-        "<\(orElse(value: v26.first { c45 in 0 = c44 }, other: v43))" != v23.name -> return ((c44 - v42) % 1000)
-        return c44
+        "<\(orElse(value: v26.first { c45 in 0 = c44 }, other: v43))" != v23.name -> ((c44 - v42) % 1000)
+        c44
     }
     v31.count < 30 -> push(all: $v31, n: 5)
     feed(total: $v14, times: 3) { c46 in
         v26.count < 30 -> v26.append((v42 % 50 * (v43 % 50)))
-        (3 <= 0) & ((v42 > c46) & (v43 < c46)) -> return pick(a: v42, b: 0) { c49, c50 in
+        (3 <= 0) & ((v42 > c46) & (v43 < c46)) -> pick(a: v42, b: 0) { c49, c50 in
         v23.y: three(a: v23, b: moved(point: $v23, by: 3), c: v23)
-        c49 = v43 -> return c49
-        return v43
+        c49 = v43 -> c49
+        v43
     }
-        return words(n: 4).count
+        words(n: 4).count
     }
     let v51: h36.put(n: f0(p0: "long text"))
     v23.each { c52 in v23.y: three(a: v23, b: moved(point: $v23, by: 3), c: v23) }

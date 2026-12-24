@@ -5,7 +5,7 @@
     for turn in 0..<5 {
         v = v.map { c in
             v.count < 30 -> v.append(c)
-            return c
+            c
         } -> same: same + 1
     }
     print("\(same) \(v.count)")

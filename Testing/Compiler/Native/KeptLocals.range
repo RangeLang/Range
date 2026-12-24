@@ -81,7 +81,7 @@ construct Stepper {
     // of the closure it is given.
     state last: repeat(times: 2) { i in
         base: base + i
-        return total
+        total
     }
     print("\(last) \(total) closure")
     let before: total

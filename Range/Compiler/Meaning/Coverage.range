@@ -186,7 +186,7 @@ extension Graph {
         state at: firsts[of]
         at >= 0 {
             word(of: at) = .return & facts[at] != .name -> return true
-            word(of: at) != .function & held(holder: at, fact: .takes) < 0 -> { returnsIn(of: at) -> return true }
+            word(of: at) != .function -> { returnsIn(of: at) -> return true }
             at: nexts[at]
         }
         return false

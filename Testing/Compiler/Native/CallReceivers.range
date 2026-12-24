@@ -15,7 +15,7 @@ construct Counter {
     function take { let by: Int;  count: count + by;  return count }
     function plus { let by: Int;  return count + by }
     function with { binding other: Int;  $other: 8;  return count }
-    function twice { let by: Int;  return after { n in count: count + by;  return n } * 100 + count }
+    function twice { let by: Int;  return after { n in count: count + by;  n } * 100 + count }
     function on { let _ change: (Int) -> Int;  return after(change) }
     function many { let by: Int;  state i: 0
         i < by { i: i + 1;  count: count + i }
@@ -44,29 +44,29 @@ function grow { binding list: Array<Int>;  $list.append(1);  return list.count }
 construct Stepper { binding quantity: Int;  function step { $quantity: quantity + 5;  return quantity } }
 function make { binding x: Int;  return Stepper(quantity: $x) }
 
-function after { let k: Int;  state a: Counter(count: k);  let r: a.after { n in a.count: a.count + 5;  return n };  return r * 100 + a.count }
-function whole { let k: Int;  state a: Counter(count: k);  let r: a.after { n in a: Counter(count: 50);  return n };  return r * 100 + a.count }
-function calls { let k: Int;  state a: Counter(count: k);  let r: a.after { n in return a.bump() };  return r * 100 + a.count }
-function noted { let k: Int;  state a: Counter(count: k);  let r: a.noted { n in a.notes.append(9);  return n };  return r * 100 + a.notes.count }
+function after { let k: Int;  state a: Counter(count: k);  let r: a.after { n in a.count: a.count + 5;  n };  return r * 100 + a.count }
+function whole { let k: Int;  state a: Counter(count: k);  let r: a.after { n in a: Counter(count: 50);  n };  return r * 100 + a.count }
+function calls { let k: Int;  state a: Counter(count: k);  let r: a.after { n in a.bump() };  return r * 100 + a.count }
+function noted { let k: Int;  state a: Counter(count: k);  let r: a.noted { n in a.notes.append(9);  n };  return r * 100 + a.notes.count }
 function plus { let k: Int;  state a: Counter(count: k);  let r: a.plus(by: a.bump());  return r * 100 + a.count }
 function take { let k: Int;  state a: Counter(count: k);  let r: a.take(by: a.bump());  return r * 100 + a.count }
 function binds { let k: Int;  state a: Counter(count: k);  let r: a.with(other: $a.count);  return r * 100 + a.count }
 function sibling { let k: Int;  state a: Counter(count: k);  let r: a.twice(by: 4);  return r * 100 + a.count }
-function handed { let k: Int;  state a: Counter(count: k);  let r: a.on { n in a.count: 9;  return n };  return r * 100 + a.count }
+function handed { let k: Int;  state a: Counter(count: k);  let r: a.on { n in a.count: 9;  n };  return r * 100 + a.count }
 function large { let k: Int;  state a: Counter(count: k);  let r: a.many(by: a.many(by: 3));  return r * 100 + a.count }
 function part { let k: Int;  state p: Pair();  p.left.count: k;  let r: p.of(part: p.left.bump());  return r * 100 + p.left.count }
-function other { let k: Int;  state p: Pair();  p.left.count: k;  let r: p.left.add { n in p.right.count: p.right.count + 1;  return n };  return r * 100 + p.left.count * 10 + p.right.count }
+function other { let k: Int;  state p: Pair();  p.left.count: k;  let r: p.left.add { n in p.right.count: p.right.count + 1;  n };  return r * 100 + p.left.count * 10 + p.right.count }
 function held { let k: Int;  state p: Pair();  p.left.count: k;  let r: p.left.take(by: p.left.bump());  return r * 100 + p.left.count }
 function swaps { let k: Int;  state p: Pair();  p.left.count: k;  let r: p.swap(part: p.left.bump());  return r * 100 + p.sum }
-function outer { let k: Int;  state p: Pair();  p.left.count: k;  let r: p.left.after { n in p: Pair();  p.left.count: 1;  return n };  return r * 100 + p.left.count }
-function small { let k: Int;  state s: Small(x: k);  let r: s.move(by: pass(x: 2) { n in s.x: 10;  return n });  return r * 100 + s.x }
-function shifts { let k: Int;  state s: Small(x: k);  let r: s.shift(by: pass(x: 2) { n in s.x: 10;  return n });  return r * 100 + s.x }
-function looks { let k: Int;  state s: Small(x: k);  let r: s.look(by: pass(x: 2) { n in s.x: 10;  return n });  return r * 100 + s.x }
-function way { let k: Int;  state w: Way.north;  let r: w.after { n in w: Way.south;  return n };  return r * 100 + { w = .south -> 2;  1 } }
-function given { let k: Int;  state n: [k];  let r: one(x: n) { v in n.append(3);  return v };  return r * 100 + n.count }
+function outer { let k: Int;  state p: Pair();  p.left.count: k;  let r: p.left.after { n in p: Pair();  p.left.count: 1;  n };  return r * 100 + p.left.count }
+function small { let k: Int;  state s: Small(x: k);  let r: s.move(by: pass(x: 2) { n in s.x: 10;  n });  return r * 100 + s.x }
+function shifts { let k: Int;  state s: Small(x: k);  let r: s.shift(by: pass(x: 2) { n in s.x: 10;  n });  return r * 100 + s.x }
+function looks { let k: Int;  state s: Small(x: k);  let r: s.look(by: pass(x: 2) { n in s.x: 10;  n });  return r * 100 + s.x }
+function way { let k: Int;  state w: Way.north;  let r: w.after { n in w: Way.south;  n };  return r * 100 + { w = .south -> 2;  1 } }
+function given { let k: Int;  state n: [k];  let r: one(x: n) { v in n.append(3);  v };  return r * 100 + n.count }
 function later { let k: Int;  state n: [k];  let r: lists(a: n, b: grow(list: $n), c: n.count);  return r }
 function through { let k: Int;  state a: Counter(count: k);  let s: make(x: $a.count);  let r: a.plus(by: s.step());  return r * 100 + a.count }
-function within { let k: Int;  state a: Counter(count: k);  let r: a.after { n in pass(x: n) { m in a.count: a.count + m;  return m } };  return r * 100 + a.count }
+function within { let k: Int;  state a: Counter(count: k);  let r: a.after { n in pass(x: n) { m in a.count: a.count + m;  m } };  return r * 100 + a.count }
 @main {
     let k: { arguments().count > 50 -> 4;  3 }
     print("after \(after(k: 3)) \(after(k: k)) 308")

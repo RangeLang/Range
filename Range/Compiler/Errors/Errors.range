@@ -455,9 +455,10 @@ construct Errors {
 
     // ---- lines that leave
 
-    // `break` and `continue` leave the loop around them, which a function or
-    // a closure ends. Whether a `{ }` given to a call is a closure without
-    // names is the call's to say.
+    // `break` and `continue` leave the loop around them, which a function
+    // ends. In a closure they end the call it is given to, and this run of it,
+    // where neither gives anything. Whether a `{ }` given to a call is a
+    // closure without names is the call's to say.
     function leaving {
         let thing: Int
         state inner: thing
@@ -467,7 +468,7 @@ construct Errors {
             word(of: around) = .openBrace -> {
                 held(holder: around, fact: .condition) >= 0 & fact(of: inner) = .line -> return
                 held(holder: around, fact: .takes) >= 0 -> {
-                    say(at: thing, message: "'\(text(of: thing))' is only allowed inside a loop; a closure's body does not leave a loop around the closure")
+                    inClosure(leaving: thing, closure: around)
                     return
                 }
                 fact(of: around) = .with | held(holder: around, fact: .of) >= 0 -> return
@@ -862,7 +863,7 @@ construct Errors {
     function provided {
         let function_: Int
         state values: Array<Int>()
-        graph.gather(block: function_, values: $values)
+        $graph.gather(block: function_, values: $values)
         for value in values {
             let of: { word(of: value) = .dot -> held(holder: value, fact: .of);  value }
             let line: { word(of: of).isName() -> named(thing: of);  -1 }
@@ -943,6 +944,32 @@ construct Errors {
         }
     }
 
+    // `xs.map { n in n > 3 -> break;  n }`: what is left has nothing to give.
+    function inClosure {
+        let leaving: Int
+        let closure: Int
+        let call: { word(of: holder(of: closure)) = .colon -> holder(of: holder(of: closure));  holder(of: closure) }
+        let run: $graph.called(call: call)
+        run < 0 -> return
+        let who: "'\(name(of: run))'"
+        let ends: word(of: leaving) = .break
+        $graph.isAsked(closure: closure) -> {
+            say(at: leaving, message: "'\(text(of: leaving))' gives nothing, and \(who) takes a value from each run of this closure\({ ends -> "";  ": give one, as its last line does" })")
+            return
+        }
+        ends & !$graph.isOnlyRun(value: call) -> say(at: leaving, message: "'break' ends \(who) here, and what that gives is asked for: only a call that gives nothing is ended so")
+    }
+
+    // What to say of a `return` whose value would do for the closure it is in.
+    function meant {
+        let return_: Int
+        let closure: graph.closureAround(thing: return_)
+        closure < 0 -> return ""
+        !$graph.isAsked(closure: closure) -> return ""
+        let of: graph.functionAround(thing: return_)
+        return "; a 'return' in a closure leaves \({ of >= 0 -> "'" + name(of: of) + "'";  "@main" }), and what the closure gives is its last line"
+    }
+
     // ---- lines nothing reaches
 
     // Whether `block` is all that a closure does, `m in { m > 0 -> 7;  8 }`.
@@ -958,17 +985,19 @@ construct Errors {
     // after them, or the last line of a block given as a value.
     function reached {
         let in_: Int
-        graph.isLines(block: in_) & graph.blockAround(line: held(holder: in_, fact: .line)) = in_ -> {
+        graph.isLines(block: in_) & $graph.blockAround(line: held(holder: in_, fact: .line)) = in_ -> {
             yields(block: in_)
             branches(block: in_)
         }
+        // What nothing says that a closure gives, its branches say together.
+        held(holder: in_, fact: .takes) >= 0 & word(of: in_) = .openBrace -> { $graph.wanted(at: in_) >= 0 & $graph.wantedOf(closure: in_) < 0 -> branches(block: in_) }
         givesOne(block: in_) -> branches(block: in_, perhaps: true)
         let breaking: isLooping(thing: in_)
         state run: Array<Int>()
         state line: held(holder: in_, fact: .line)
         line >= 0 {
             let leaves: $graph.leaving(line: line, breaking: breaking) = .leaves
-            leaves | run.count > 0 & (word(of: line) = .return | graph.isLast(line: line)) -> run.append(line)
+            leaves | run.count > 0 & (word(of: line) = .return | $graph.isLast(line: line)) -> run.append(line)
             !leaves -> {
                 run.count > 1 -> sayHandled(branches: run)
                 run: Array<Int>()
@@ -994,15 +1023,16 @@ construct Errors {
     function givesHere {
         let block: Int
         let first: { graph.isLines(block: block) -> held(holder: block, fact: .line);  -1 }
-        return first >= 0 & graph.blockAround(line: first) >= 0
+        return first >= 0 & $graph.blockAround(line: first) >= 0
     }
 
-    // Whether a loop runs `thing`, the lines of a block.
+    // Whether a loop runs `thing`, the lines of a block, or a call does.
     function isLooping {
         let thing: Int
         state at: thing
         at >= 0 {
-            word(of: at) = .function | held(holder: at, fact: .takes) >= 0 -> return false
+            word(of: at) = .function -> return false
+            held(holder: at, fact: .takes) >= 0 & word(of: at) = .openBrace -> return true
             word(of: at) = .for | word(of: at) = .openBrace & held(holder: at, fact: .condition) >= 0 -> return true
             at: holder(of: at)
         }
@@ -1049,14 +1079,17 @@ construct Errors {
         let function_: Int
         graph.isBuiltinLine(line: function_) | graph.applies(declaration: function_, macro_: .extern) -> return
         state values: Array<Int>()
-        graph.gather(block: function_, values: $values)
+        $graph.gather(block: function_, values: $values)
         values.count = 0 -> return
         $graph.going(block: function_, breaking: false, deep: 0) != .on -> return
         let type: $graph.typeShown(reach: $graph.follow(thing: function_))
         type = "" -> return
         let missing: missing(in_: function_, breaking: false)
         let what: { missing = "" -> "its end can be reached without returning";  "returns nothing for \(missing)" }
-        say(at: seenAt(declaration: function_), message: "'\(name(of: function_))' returns \(type), and \(what)")
+        // Where one stands in a closure alone, that was meant to give it.
+        state hint: ""
+        for value in values { hint = "" & word(of: holder(of: value)) = .return -> hint: meant(return_: holder(of: value)) }
+        say(at: seenAt(declaration: function_), message: "'\(name(of: function_))' returns \(type), and \(what)\(hint)")
     }
 
     // ---- what stands between < >

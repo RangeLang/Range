@@ -19,7 +19,7 @@ construct Reader {
         let went: tree.walk({ one, deep in
             seen.append("\(deep):" + one.name)
             sum: sum + Float(one.name.count) / 2.0
-            return deep < past
+            deep < past
         }, deep: 0)
         seen.append({ went -> "all";  "not all" })
     }
@@ -28,7 +28,7 @@ function fill {
     binding text: String
     let tree: Tree
     state count: 0
-    tree.walk({ one, deep in $text: text + one.name + ",";  count: count + 1;  return true }, deep: 0)
+    tree.walk({ one, deep in $text: text + one.name + ",";  count: count + 1;  true }, deep: 0)
     $text: text + "\(count)"
 }
 @main {

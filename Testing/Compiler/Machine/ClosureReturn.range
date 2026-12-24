@@ -6,7 +6,7 @@ function told { let n: Int;  let _ say: (Int) -> String;  return say(n) }
     state one: Point(x: 45)
     let two: Point(x: 5, name: told(n: 1) { by in
         one.move(by: by)
-        return ""
+        ""
     })
     print("\(one.x) \(two.x)")
 }

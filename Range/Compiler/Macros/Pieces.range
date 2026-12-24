@@ -61,10 +61,7 @@ extension Graph {
         fact = .line & word(of: block) = .function -> return false
         word(of: block) = .function -> return true
         word(of: block) != .openBrace -> return false
-        held(holder: block, fact: .takes) >= 0 -> {
-            let first: held(holder: block, fact: .line)
-            return fact = .outcome | first = line & nexts[line] < 0
-        }
+        held(holder: block, fact: .takes) >= 0 -> return fact = .outcome | nexts[line] < 0
         held(holder: block, fact: .condition) >= 0 | facts[block] = .block -> return false
         things[block].trailing | held(holder: block, fact: .of) >= 0 -> return true
         fact = .line & nexts[line] >= 0 -> return false

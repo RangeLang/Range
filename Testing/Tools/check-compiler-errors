@@ -437,8 +437,10 @@ for program, at, says in [
     ("construct Box { let v: Int | Bool | String }\n@main { return 0 }", "1:35", "a type is a single name, not several joined by '|'; related: an enum's cases are its alternatives"),
     ("construct Cat { function says { } }\nconstruct Bird { function says { return \"a\" } }\nfunction heard<T: Cat | Bird> { let a: T;  return a.says().count }\n@main { return heard(a: Bird()) + heard(a: Cat()) }", "3:52", "a value is needed here; 'says' of a Cat gives none; in heard<T>"),
     ("macro doc: Construct { #graph { extension #Construct.name { function opened { let at: Int;  return } } } }\n@doc construct Page { let text: 1 }\nfunction read<T: @doc> { let a: T;  let n: a.opened(at: 1);  return 1 }\n@main { return read(a: Page()) }", "3:45", "a value is needed here; 'opened' gives none; in read<T>"),
-    ("@main { let xs: [1, 2].map { n in state t: n;  return };  return xs.count }", "1:28", "the result of this closure is not known: return a value, or make its body one expression"),
-    ("@main { let xs: [1, 2].map { n in let t: n;  print(\"a\") };  return 0 }", "1:28", "the result of this closure is not known: return a value, or make its body one expression"),
+    ("@main { let xs: [1, 2].map { n in state t: n;  t: 3 };  return xs.count }", "1:28", "the result of this closure is not known: end it with a value"),
+    ("@main { let xs: [1, 2].map { n in let t: n;  return t };  return xs.count }", "1:28", "the result of this closure is not known: end it with a value; a 'return' in a closure leaves @main, and what the closure gives is its last line"),
+    ("function big { let xs: Array<Int>;  let ys: xs.filter { n in let m: n + 1;  return m > 3 };  return ys.count > 0 }\n@main { big(xs: [1]);  return 0 }", "1:55", "this closure gives Bool: end every path with a value; a 'return' in a closure leaves 'big', and what the closure gives is its last line"),
+    ("@main { let xs: [1, 2].map { n in let t: n;  print(\"a\") };  return 0 }", "1:46", "a value is needed here; 'print' gives none"),
     ("@main { let xs: [1, 2].map { n in print(\"a\") };  return 0 }", "1:35", "a value is needed here; 'print' gives none"),
     ("function each { let f: (Int) -> Int;  return f(1) }\n@main { return each(f: { n in print(\"a\") }) }", "2:31", "a value is needed here; 'print' gives none"),
     ("@main { derived c: (c);  print(\"\\(c)\");  return 0 }", "1:9", "derived 'c' needs the expression it is computed from"),
@@ -475,7 +477,7 @@ for program, at, says in [
     ("function each { let _ f: (Int) -> Int;  return f(1) }\n@main { return each { 2 } }", "2:21", "a trailing list needs a collection input with one @insertion function"),
     ("macro fruit: Construct { }\n@fruit construct Apple { let n: 1 }\n@fruit construct Pear { let m: 2 }\nfunction pick<T: @fruit> { let a: @fruit;  let b: T;  let x: Bool;  x -> return a;  return b }\n@main { let k: pick(a: Pear(), b: Apple(), x: true);  k = Pear -> return 3;  return 1 }", "4:85", "'pick' returns @fruit at 4:74 and T at 4:85; the returns of a function give one type; in pick<T>"),
     ("function set { binding a: Int;  $a: 2 }\n@main { for one in [1] { set(a: $one) };  return 0 }", "2:33", "$ binds to a state; 'one' is a let"),
-    ("function set { binding a: Int;  $a: 2 }\n@main { [1].map { one in set(a: $one);  return 1 };  return 0 }", "2:33", "$ binds to a state; 'one' is a parameter"),
+    ("function set { binding a: Int;  $a: 2 }\n@main { [1].map { one in set(a: $one);  1 };  return 0 }", "2:33", "$ binds to a state; 'one' is a parameter"),
     ("function set { binding a: Int;  $a: 2 }\n@main { let k: Int?.present(1);  k = .present(v) -> set(a: $v);  return 0 }", "2:60", "$ binds to a state; 'k' is a let"),
     ("import SpA, SpB\nconstruct SpA { function pick { return 1 };  function own { return pick() } }\nconstruct SpB { function pick { return 2 } }\nfunction f { return pick() }", "4:21", "'pick' is in SpA and in SpB, and both are imported here: write SpA.pick or SpB.pick"),
     ("construct Own { let n: Int;  function = { let other: Own;   true } }\n@main { return 0 }", "1:39", "Own's '=' must return Bool; it returns no value"),
@@ -510,7 +512,7 @@ for program, at, says in [
     ('macro fruit: Construct { #graph { extension #Construct.name { function weight { return #a } } } }', "1:88", "#a" + local),
     ('macro fruit: Construct { state b: a;  state a: "";  a != b -> diagnostic(a) }', "1:35", "'a' is read before its declaration"),
     ('macro fruit: Construct { @noted(label: 7) #graph { extension #Construct.name { } } }\nmacro noted: Block { let label: String;  diagnostic(label) }', "1:40", "argument 'label' of '@noted' requires String; found " + whole),
-    ("function count { let _ where: (Int) -> Bool;  return where(1) }\nmacro m: Construct { let a: count { c in\n c = 2 -> return\n return true\n };  a -> warning(\"a\") }", "3:11", "return requires Bool"),
+    ("function count { let _ where: (Int) -> Bool;  return where(1) }\nmacro m: Construct { let a: count { c in\n c = 2 -> 3\n true\n };  a -> warning(\"a\") }", "3:11", "the result of this closure requires Bool; found Int"),
     ("macro m: Construct { #graph { extension #Construct.name { let all: #all } };  let all: 3 }", "1:68", "#all" + local),
     ('macro m: Construct { for member in #Construct.members { member = Derived -> warning(member.nmae) } }', "1:91", "Derived has no member 'nmae'"),
     ('macro m: Construct { for member in #Construct.members { member("a") } }', "1:63", "'member' is not a function"),
@@ -563,7 +565,7 @@ for program, at, says in [
     # A `$` before what is changed where it is, or not at all.
     (COUNTER + '@main { state k: 1;  $k: 2 }', "2:22", "'k' is a state of this function: it is changed without $"),
     (COUNTER + '@main { state c: Counter();  $c.n: 4 }', "2:30", "'c' is a state of this function: it is changed without $"),
-    (COUNTER + '@main { state c: Counter();  [1].map { x in $c.n: x;  return x } }', "2:45", "'c' is a state of this function: it is changed without $"),
+    (COUNTER + '@main { state c: Counter();  [1].map { x in $c.n: x;  x } }', "2:45", "'c' is a state of this function: it is changed without $"),
     (COUNTER + 'extension Counter { function twice { next();  $n: n + 1 } }', "2:47", "'n' is a state of this type: it is changed without $"),
     (COUNTER + 'function f { binding c: Counter;  return $c.read() }', "2:42", "'read' does not change 'c': it is called without $"),
     (COUNTER + 'construct Add { binding total: Counter;  function run { $total.next() } }\n@main { state c: Counter();  state add: Add(total: $c);  $add.run() }', "3:58", "'run' does not change 'add': it is called without $"),
@@ -611,7 +613,7 @@ for program, at, says in [
     ("function first<E> { let xs: Array<E>;  return xs.first() }\n@main { first(xs: \"a\") != .absent -> return 2;  return 0 }", "2:15", "argument 'xs' of 'first' requires Array<E>; found String"),
     ("enum Opt<T> { case none;  case some: T }\nfunction opened<T> { let v: Opt<T>;  let or: T;  v = .some(x) -> return x;  return or }\n@main { let n: opened(v: .some(7), or: \"a\");  return 0 }", "3:40", "type parameter T of 'opened' is Int from an earlier argument, but argument 'or' is String"),
     ("macro doc: Construct { }\n@doc construct A { let t: 1 }\nconstruct Total { let text: 9 }\nconstruct Kept<H: @doc> { function read { return 1 } }\n@main { Kept<Total>.read() != 9 -> return 19;  return 0 }", "5:9", "'Kept' requires H: @doc; Total does not apply @doc"),
-    ("function kept { let _ where: (Int) -> Bool;  return where(1) }\n@main { let g: kept { n in\n    let heavy: n > 1\n    \n    };  return 0 }", "2:21", "this closure returns Bool: return a value on every path, or make its body one expression"),
+    ("function kept { let _ where: (Int) -> Bool;  return where(1) }\n@main { let g: kept { n in\n    let heavy: n > 1\n    \n    };  return 0 }", "2:21", "this closure gives Bool: end every path with a value"),
     ("construct Other { let n: Int }\nmacro gives: Construct { #graph { extension Other { function two { return 2 } } } }\nconstruct Giver { }\n@main { let o: Other(n: 1);  return o.two() }", "4:38", "Other has no function 'two'"),
     ("construct Cat { function says { return 1.5 } }\nconstruct Bird { function says { return \"a\" } }\nfunction heard<T: Cat | Bird> { let a: T;  return a.says().count }\n@main { return heard(a: Cat()) }", "3:59", "Float has no member 'count', and that is what 'says' of a Cat gives; in heard<T>"),
     ("construct Tally { state n: 0;  function up { n: n + 1 } }\nfunction answer<S> { let scene: S;  let current: scene;  current.up();  return 1 }\n@main { return answer(scene: Tally()) }", "2:68", "'up' changes its receiver, which must be declared with state; 'answer' is given a Tally at 3:22; in answer<S>"),
@@ -800,7 +802,7 @@ for program, warnings_ in [
     ('function name { let n: Int;  print("a");  "n is \\(n)" }', ['1:43: warning[unused]: this value is used by nothing; to give it, write return "n is \\(n)"']),
     ("construct Cat { let legs: Int }\nfunction cat { Cat(legs: 4) }", ["2:19: warning[unused]: nothing uses what 'Cat' gives, and the call changes nothing: it writes no state and performs no effect; to give it, write return Cat(legs: 4)"]),
     # One that takes a closure, where the closure does nothing either.
-    ("function twice { let _ f: (Int) -> Int;  return f(f(3)) }\nfunction own { let _ f: (Int) -> Int;  f(3);  twice(f);  twice { n in f(n) };  return 1 }\nfunction f { state all: 0;  twice { n in n };  twice { n in all: all + n;  return n };  twice { n in print(\"a\");  return n };  return all }", ["3:35: warning[unused]: nothing uses what 'twice' gives, and the call changes nothing: it writes no state and performs no effect"]),
+    ("function twice { let _ f: (Int) -> Int;  return f(f(3)) }\nfunction own { let _ f: (Int) -> Int;  f(3);  twice(f);  twice { n in f(n) };  return 1 }\nfunction f { state all: 0;  twice { n in n };  twice { n in all: all + n;  n };  twice { n in print(\"a\");  n };  return all }", ["3:35: warning[unused]: nothing uses what 'twice' gives, and the call changes nothing: it writes no state and performs no effect"]),
     ("function empty { }\nfunction other { empty() }", ["2:23: warning[unused]: nothing uses what 'empty' gives, and the call changes nothing: it writes no state and performs no effect"]),
     ("function three { return 3 }\n@test function counts { let n: 3;  @expect n > 1;  @expect three() = n }", []),
     ("function three { return 3 }\nfunction f { let n: Int;  three();  n > 0 -> three();  return three() }",
@@ -811,7 +813,7 @@ function told { let n: Int;  return say(n: n) }
 function positive { let n: Int;  n < 0 -> diagnostic("negative");  return n }
 function to { binding n: Int;  $n: 3;  return n }
 function each { let _ body: (Int) -> Bool;  return body(1) }
-function f { state c: C();  state n: 1;  state xs: [1];  c.next();  told(n: 1);  positive(n: 2);  to(n: $n);  each { x in n: x;  return true };  xs.append(3);  return n }""", []),
+function f { state c: C();  state n: 1;  state xs: [1];  c.next();  told(n: 1);  positive(n: 2);  to(n: $n);  each { x in n: x;  true };  xs.append(3);  return n }""", []),
     ("construct Counter { state n: 0;  function twice { up(what: $Counter) };  function grow { n: n + 1 } }\nfunction up { binding what: Counter;  $what.grow() }\nfunction f { state c: Counter();  c.twice();  return c.n }", []),
     ("construct Counter { let n: Int;  function made { return Counter(n: 1) } }\nfunction f { return Counter.made().n }", []),
 ]:
@@ -934,9 +936,9 @@ FOLLOWED += [
     ("a: 1;  state first: Stepper(quantity: $a);  let k: Keeper(kept: $first);  k.keep(s: Stepper(quantity: $a));  return first.bump()", ""),
     ("a: 1;  return copied(a: $a).bump()", ""),
     # Closures, and the one of two that ends.
-    ("a: 1;  state k: Stepper(quantity: $a);  with(body: { s in k: s;  return 1 });  return k.bump()",
+    ("a: 1;  state k: Stepper(quantity: $a);  with(body: { s in k: s;  1 });  return k.bump()",
      "'s' holds a binding and cannot outlive the state it binds"),
-    ("a: 1;  let all: [1, 2].map { x in state b: x;  return Stepper(quantity: $b) };  return all.count",
+    ("a: 1;  let all: [1, 2].map { x in state b: x;  Stepper(quantity: $b) };  return all.count",
      "this value holds a binding and cannot outlive the state it binds"),
     ("a: 1;  state t: Two(a: Stepper(quantity: $a), b: Stepper(quantity: $a));  a > 0 -> { state b: 2;  t: Two(a: Stepper(quantity: $a), b: Stepper(quantity: $b)) };  return 0",
      OUTLIVES % "b"),

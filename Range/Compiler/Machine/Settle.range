@@ -812,6 +812,7 @@ construct Settler {
                 let past: plan.steps[at + 1].a
                 closes(first: step.a, end: past, takes: step.b, count: plan.namesOf(closure: step.thing), makes: place(of: step.makes))
                 lands[past - first]: true
+                for one in closures[closures.count - 1].steps { one.does = .quits & one.a >= first & one.a <= end -> lands[one.a - first]: true }
             }
             // Past the last type of a function of a @fruit: it is one of
             // them, so the last is not asked.
@@ -825,8 +826,9 @@ construct Settler {
                 reached: false
                 continue
             }
-            !jumps_ & does != .closes -> one(step: step)
-            reached: does != .goes & does != .closes & does != .yields & does != .leaves & does != .stops & does != .refuses
+            does = .quits -> add(does: does, a: step.a, thing: step.thing)
+            !jumps_ & does != .closes & does != .quits -> one(step: step)
+            reached: does != .goes & does != .quits & does != .closes & does != .yields & does != .leaves & does != .stops & does != .refuses
         }
         to[end - first]: steps.count
         for jump in jumps {
@@ -834,6 +836,12 @@ construct Settler {
             let goes: step.does = .goes
             steps[jump]: Step(does: step.does, a: { goes -> to[step.a - first];  step.a },
                 b: { goes -> 0;  to[step.b - first] }, makes: -1, thing: step.thing)
+        }
+        // A closure stands here by now, and goes on in these steps. One that
+        // goes on around them is left so.
+        for at in 0..<steps.count {
+            let step: steps[at]
+            step.does = .quits & step.a >= first & step.a <= end -> steps[at]: Step(does: Does.goes, a: to[step.a - first], b: 0, makes: -1, thing: step.thing)
         }
     }
 
@@ -1317,8 +1325,11 @@ construct Settler {
         typeIn(kind: { faced -> of(place: on);  -1 }, from: on_) >= 0 -> {
             let known_: new(kind: on_)
             copies(from: on, makes: known_, thing: thing)
+            let before: steps.count
             calls(wanted: wanted, on: known_, own: false, from: from, makes: makes, thing: thing)
+            let after: steps.count
             one.writes -> copies(from: known_, makes: on, thing: thing)
+            past(from: before, after: after, thing: thing)
             return
         }
         let here: one.takesClosure | laid != live & isShort(one: one)
@@ -1358,7 +1369,9 @@ construct Settler {
         // block of its own, which the function has as itself.
         let words: isAny(of: one.fieldByWord) | !own & !here & one.fields > 0 & { !own & !here & one.fields > 0 -> isAny(of: kinds[of(place: value)].apart);  false }
         let first: { words -> apart(one: one, of: value, own: own, thing: thing);  own -> all[now].lines;  -1 }
-        here -> place(one: one, on: value, own: own | words, first: first, given: stands, makes: gives, thing: thing)
+        let before: steps.count
+        state after: before
+        here -> after: place(one: one, on: value, own: own | words, first: first, given: stands, makes: gives, thing: thing)
         !here -> {
             let fields: (own | words) & one.fields > 0
             add(does: { own | words | one.fields = 0 -> Does.calls;  Does.asks }, a: { fields -> first;  value }, b: from, makes: gives, thing: thing, to: which)
@@ -1367,7 +1380,28 @@ construct Settler {
         for at in 0..<one.lines {
             one.binds[at] & given[at] = from + at -> takesBack(bound: bounds[boundOf(place: from + at)], from: from + at, thing: thing, took: true)
         }
+        one.takesClosure -> past(from: before, after: after, thing: thing)
         late -> copies(from: gives, makes: makes, thing: thing)
+    }
+
+    // What the steps from `after` on do once a call has ended is done as well
+    // where a closure leaves it among those from `from` on.
+    function past {
+        let from: Int
+        let after: Int
+        let thing: Int
+        let end: steps.count
+        state on: -1
+        end > after -> { for at in from..<after {
+            let quits: steps[at]
+            quits.does != .quits -> continue
+            on < 0 -> { on: end;  add(does: Does.goes, thing: thing) }
+            let to: steps.count
+            for each in at..<after { steps[each].does = .quits & steps[each].a = quits.a -> steps[each]: Step(does: Does.goes, a: to, b: 0, makes: -1, thing: steps[each].thing) }
+            for each in after..<end { steps.append(steps[each]) }
+            add(does: Does.quits, a: quits.a, thing: quits.thing)
+        } }
+        on >= 0 -> lands(jump: on)
     }
 
     // The kinds of what a function is given that is being settled itself, as
@@ -1526,7 +1560,8 @@ construct Settler {
 
     // Puts the steps of `one` here. What it is given is where the call has
     // it, since a `let` is never written; its fields are the run's own, or
-    // taken out of the value it is called on and put back.
+    // taken out of the value it is called on and put back: from the step that
+    // it gives.
     function place {
         let one: Settled
         let on: Int
@@ -1558,10 +1593,12 @@ construct Settler {
         moves.append(Move(first: lines_, end: lines_ + fields, by: { shared -> mine;  start } - lines_))
         moves.append(Move(first: lines_ + fields, end: one.kinds.count, by: start - lines_))
         puts(all: one.steps, moves: moves, makes: makes, thing: thing)
+        let after: steps.count
         around >= 0 & one.writes -> {
             whole -> add(does: Does.copies, a: start, makes: on, thing: thing)
             !whole -> { for field in 0..<fields { asked_[field] = 2 -> add(does: Does.changes, a: on, b: start + field, thing: thing, to: field) } }
         }
+        return after
     }
 
     // By the field of `one`: 0 where its steps never ask for it, 1 where they
@@ -1623,6 +1660,7 @@ construct Settler {
             let does: step.does
             let a: moved(place: step.a, moves: moves)
             does = .goes -> { jumps.append(steps.count);  add(does: does, a: step.a, thing: step.thing);  continue }
+            does = .quits -> { add(does: does, a: step.a, thing: step.thing);  continue }
             does = .unless | does = .whenever -> { jumps.append(steps.count);  add(does: does, a: a, b: step.b, thing: step.thing);  continue }
             does = .leaves | does = .yields -> {
                 // The end of one that gives a value on every way: never
@@ -1849,7 +1887,7 @@ construct Settler {
         // One this function is given itself: then it takes it so as well.
         state hands: which < -1
         state lends: false
-        !hands -> { for step in closures[which].steps { step.does = .runs -> hands: true;  step.does = .lends -> lends: true } }
+        !hands -> { for step in closures[which].steps { step.does = .quits -> { refuse(at: step.thing, what: "leaving from a closure given to a function that runs itself");  return made };  step.does = .runs -> hands: true;  step.does = .lends -> lends: true } }
         hands -> { handedAt[all[now].laid]: true;  return made }
         lends -> { again: true;  return made }
 
@@ -2006,7 +2044,7 @@ construct Settler {
         state all_: Array<Int>()
         for step in steps {
             let does: step.does
-            does = .goes -> continue
+            does = .goes | does = .quits -> continue
             let many: does = .makes | does = .builds
             let own_: { does = .calls -> all[step.to].fields;  1 }
             for at in 0..<{ many -> step.b;  own_ } { step.a >= 0 & step.a + at < count -> all_.append(step.a + at) }

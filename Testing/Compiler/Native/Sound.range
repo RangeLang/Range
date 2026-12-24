@@ -3,8 +3,8 @@ import View
 // Rendering needs neither a window nor an audio device.
 @main {
     let clip: sound(milliseconds: 1) { t in
-        t = 0.0 -> return Float<bits: 32>(2)
-        return Float<bits: 32>(-2)
+        t = 0.0 -> Float<bits: 32>(2)
+        Float<bits: 32>(-2)
     }
     let bytes: clip.bytes
     bytes.count != 140 -> return 1

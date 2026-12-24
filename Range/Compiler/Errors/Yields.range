@@ -15,7 +15,7 @@ extension Errors {
         let perhaps: false
         state first: -1
         state literal: -1
-        let wanted: within(reach: $graph.wanted(at: block))
+        let wanted: { held(holder: block, fact: .takes) >= 0 -> -1;  within(reach: $graph.wanted(at: block)) }
         for value in graph.valuesOf(block: block) {
             !perhaps & holder(of: value) != block & $graph.isOnlyRun(value: value) -> continue
             perhaps & $graph.follow(thing: value) < 0 -> { givesNothing(value: value) != "" -> return }
@@ -103,7 +103,7 @@ extension Errors {
         let of: Int
         binding seen: Array<Int>
         state values: Array<Int>()
-        graph.gather(block: of, values: $values)
+        $graph.gather(block: of, values: $values)
         values.count = 0 -> return false
         for each in values {
             // `return f(n: n - 1) + 1`: the f says what the `+` is of.
@@ -144,9 +144,10 @@ extension Errors {
         let line: held(holder: closure, fact: .line)
         let word: word(of: line)
         line >= 0 & next(of: line) < 0 & word != .return & word != .arrow & word != .colon & !word.holdsValue() -> return
-        $graph.going(block: closure, breaking: false, deep: 0) != .on -> return
+        let returns: { graph.returnsIn(of: closure) -> meant(in_: closure);  "" }
+        $graph.going(block: closure, breaking: false, deep: 0) != .on & (returns = "" | graph.valuesOf(block: closure).count > 0) -> return
         let gives: $graph.typeShown(reach: result)
-        gives != "" -> say(at: closure, message: "this closure returns \(gives): return a value on every path, or make its body one expression")
+        gives != "" -> say(at: closure, message: "this closure gives \(gives): end every path with a value\(returns)")
     }
 
     // `xs.map { n in print(n) }`: what `closure` gives says what the Result of
@@ -156,16 +157,27 @@ extension Errors {
         let gives: Int
         gives < 0 -> return
         !graph.isParameter(thing: graph.reaches[gives].thing) -> return
-        state values: Array<Int>()
-        graph.gather(block: closure, values: $values)
-        values.count > 0 -> return
-        let line: held(holder: closure, fact: .line)
-        next(of: line) < 0 & graph.isValue(outcome: line) -> {
+        for value in graph.valuesOf(block: closure) { !$graph.isOnlyRun(value: value) -> return }
+        state line: held(holder: closure, fact: .line)
+        next(of: line) >= 0 { line: next(of: line) }
+        graph.isValue(outcome: line) -> {
             valueless(call: line)
             return
         }
         $graph.going(block: closure, breaking: false, deep: 0) = .on | graph.returnsIn(of: closure) ->
-            say(at: closure, message: "the result of this closure is not known: return a value, or make its body one expression")
+            say(at: closure, message: "the result of this closure is not known: end it with a value\(meant(in_: closure))")
+    }
+
+    // The same as `meant(return_:)`, of the first `return` in `in_`.
+    function meant {
+        let in_: Int
+        state at: graph.firsts[in_]
+        at >= 0 {
+            let said: { word(of: at) = .return & fact(of: at) != .name -> meant(return_: at);  word(of: at) = .function -> "";  meant(in_: at) }
+            said != "" -> return said
+            at: next(of: at)
+        }
+        return ""
     }
 
     // `@test { … }`, where nothing the macro gives has the block in it, and no
@@ -233,7 +245,7 @@ extension Errors {
         let from: Int
         state around: holder(of: from)
         around >= 0 & !isWhole(thing: holder(of: around)) {
-            word(of: around) = .function | held(holder: around, fact: .takes) >= 0 -> return -1
+            word(of: around) = .function -> return -1
             around: holder(of: around)
         }
         around < 0 -> return -1

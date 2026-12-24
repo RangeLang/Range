@@ -170,7 +170,7 @@ extension Errors {
         let line: Int
         let around: holder(of: line)
         held(holder: around, fact: .takes) < 0 | held(holder: around, fact: .line) != line | next(of: line) >= 0 -> return
-        let wanted: $graph.wantedOf(return_: line)
+        let wanted: $graph.wantedOf(closure: around)
         wanted < 0 -> return
         !graph.isNothing(reach: wanted) -> say(at: line, message: "'@expect' gives nothing, and this closure gives \($graph.typeShown(reach: wanted)): write that on a line after it")
     }

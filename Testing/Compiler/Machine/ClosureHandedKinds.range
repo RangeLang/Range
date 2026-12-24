@@ -38,5 +38,5 @@ function outer { let list: Array<Int>;  let _ each: (Int) -> Int;  return throug
     print("\(six)")
     for n in outer(list: numbers, { n in n * 2 + more }) { print("\(n)") }
     // In a closure that stands in place, with a state of that one.
-    for text in numbers.map { n in state sum: 0;  even(n: n, { x in sum: sum + x;  return x });  return "\(n) \(sum)" } { print(text) }
+    for text in numbers.map { n in state sum: 0;  even(n: n, { x in sum: sum + x;  x });  "\(n) \(sum)" } { print(text) }
 }

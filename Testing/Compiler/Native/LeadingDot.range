@@ -56,7 +56,7 @@ function which { let one: Side;  return "side" }
     let late: { !big -> Way.left;  .right }
     print("\(told(way: early)) \(told(way: late)) \(held(way: { big -> Way?.absent;  .right }))")
     set(way: $now)
-    print("\(told(way: now)) \(given(f: { on in on -> return .right;  return .left })) \(told(way: id<Way>(v: .left))) \(which(one: .down))")
+    print("\(told(way: now)) \(given(f: { on in on -> .right;  .left })) \(told(way: id<Way>(v: .left))) \(which(one: .down))")
     state maybe: Maybe?.present(.on)
     maybe: .absent
     maybe = .absent -> return 42

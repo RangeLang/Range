@@ -149,6 +149,23 @@ macro collection: Construct {
                 return first(where) = .present
             }
 
+            // Runs `run` with each element, in order, as `for` does its lines:
+            //
+            //     fruits.each { fruit in
+            //         fruit.bad -> continue            // goes on with the next
+            //         fruit.name = "stop" -> break     // ends each
+            //         fruit.name = "plum" -> return fruit // leaves the function around it
+            //         print(fruit.name)
+            //     }
+            function each {
+                let _ run: (Element) -> Void
+                state index: 0
+                index < count {
+                    run(read(at: index))
+                    index: index + 1
+                }
+            }
+
             // Each element transformed, in order, as an Array of the results.
             function map<Result> {
                 let _ transform: (Element) -> Result

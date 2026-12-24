@@ -1046,6 +1046,17 @@ construct Runner {
         return back.at
     }
 
+    // Ends the run of a closure and each call that led to it from the function
+    // it is written in, with what these changed, and goes on there.
+    function quits {
+        let step: Step
+        let home: base
+        state at: yields(gives: Held.nothing)
+        base != home { at: { inClosure -> yields(gives: Held.nothing);  leave(gives: Held.nothing) } }
+        at < 0 -> return at
+        return step.a
+    }
+
     function closes {
         let step: Step
         let count: plan.namesOf(closure: step.thing)
@@ -1717,6 +1728,7 @@ construct Runner {
             return leave(gives: gives)
         }
         does = .runs -> return runs(at: at, step: step)
+        does = .quits -> return quits(step: step)
         does = .yields -> {
             let gives: read(place: step.a)
             plan.records & !plan.graph.isGivenBy(thing: step.thing) -> { gives != .nothing -> note(what: "gives \(plan.written(held: gives))", thing: step.thing) }

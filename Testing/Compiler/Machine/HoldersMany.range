@@ -30,7 +30,6 @@ construct Bag {
     function lend { bump(value: $total, by: items.count);  bump(value: $at.x, by: 2) }
 }
 extension Array {
-    function each { let _ body: (Element) -> Void;  for one in 0..<count { body(read(at: one)) } }
     function without { let _ where: (Element) -> Bool;  return filter { one in !where(one) } }
 }
 function bump { binding value: Int;  let by: Int;  $value: (value + by) % 100000 }
@@ -54,7 +53,7 @@ function told { let n: Int;  let _ say: (Int) -> String;  let one: say(n);  retu
 function lead { let of: Reach;  let by: Int;  return of.step(by: by) + of.step(by: 1) }
 function reach { binding n: Int;  binding text: String;  return Reach(n: $n, text: $text) }
 function sum { let of: Array<Int>;  return of.reduce(initial: 0) { a, b in (a + b) % 100000 } }
-function join { let of: Array<String>;  return of.reduce(initial: "") { a, b in a.count > 60 -> return a;  return a + b + "," } }
+function join { let of: Array<String>;  return of.reduce(initial: "") { a, b in a.count > 60 -> a;  a + b + "," } }
 
 function orElse { let value: Int?;  let other: Int;  value = .present(v) -> return v;  return other }
 function numbers { let n: Int;  state all: Array<Int>();  for i in 0..<n { all.append(i * 7 % 10) };  return all }
@@ -98,8 +97,8 @@ function f0 {
         state v36: v17
         for v39 in 0..<3 {
             points(n: 4).map { c40 in
-        v18.count < 30 -> push(all: $v18, n: 2)
-        return c40
+        v18.count < 30 -> { let _: push(all: $v18, n: 2) }
+        c40
     }.without { c41 in 5 > v34 }.each { c42 in v18.count > 2 -> v18[1]: orElse(value: numbers(n: 5).first { c43 in v13 > v39 }, other: v34) }
             repeat(times: 0) { c44 in v35: join(of: v17) }
         }

@@ -108,17 +108,18 @@ extension Plan {
         let of: Int
         let into: Int
         let makes: space(into: into)
+        let closure: isClosure(thing: of)
         // A Circle here and a Square there are both a @shape, and a @shape?
         // where one of them is `.absent`: each is made as what it is, and
         // then put there.
-        let whole: kindHere(reach: graph.follow(thing: of))
+        let whole: kindHere(reach: { closure -> graph.wantedOf(closure: of);  graph.follow(thing: of) })
         let faced: isOfFace(kind: whole)
         faced -> holds(place: makes, kind: whole)
         let around: giving
         giving: Giving(into: makes, faced: faced)
         lines(of: of, last: true)
         !endsGiven(block: of) -> {
-            graph.going(block: of, breaking: loops > 0, deep: 0) = .on -> refuse(at: of, what: "a block that gives no value")
+            graph.going(block: of, breaking: loops > 0 | inClosure, deep: 0) = .on -> refuse(at: of, what: "a block that gives no value")
             // Its branches cover every case: nothing comes here.
             step(does: Does.stops, a: constant(held: Held.text("a block that gave no value")), thing: of)
         }

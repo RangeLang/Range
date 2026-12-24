@@ -19,6 +19,60 @@ bindings-turned|Ben!? 9 Ben!? 9
 bindings-turned|Ben!? -1 Ben!? -1
 bindings-turned|Ada! 2
 bindings-turned|41 41
+blocks=42
+blocks|1! 7 3! 2 2
+blocks|fig
+blocks|pear
+blocks|got plum
+blocks|a
+blocks|end
+blocks|none
+blocks|small
+blocks|middle
+blocks|large
+blocks|1
+blocks|2
+blocks|4
+blocks|found 5
+blocks|1
+blocks|2
+blocks|no
+blocks|n 1
+blocks|n 3
+blocks|97
+blocks|98
+blocks|200 1
+blocks|123
+blocks|-1 12
+blocks|6 big
+blocks|bb!
+blocks|bb
+blocks|2 6 1
+blocks|a
+blocks|a
+blocks|bb
+blocks|ccc
+blocks|105
+blocks|own bb
+blocks|none 8
+blocks|14
+blocks|t2
+blocks|t4?
+blocks|t2
+blocks|t4
+blocks|t6
+blocks|passed
+blocks|t1
+blocks|all
+blocks|n1
+blocks|n1
+blocks|not
+blocks|s1
+blocks|s2
+blocks|2
+blocks|nine
+blocks|1008 3
+blocks|m1
 bitwise-negative=134
 bitwise-negative!bitwise-negative.range:1:72: 'shiftedLeft' by a negative count
 bitwise-negative-known=134

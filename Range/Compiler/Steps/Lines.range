@@ -128,6 +128,61 @@ extension Plan {
         }
     }
 
+    // `return` in a closure leaves the function around it: what it gives is
+    // kept, and given where the call ends that the closure is given to (past).
+    function returns {
+        let value: Int
+        let line: Int
+        value >= 0 -> {
+            let function_: graph.functionAround(thing: line)
+            let whole: { function_ >= 0 -> kindHere(reach: graph.follow(thing: function_));  -1 }
+            let faced: isOfFace(kind: whole)
+            quits.gives: true
+            faced -> bring(from: value(of: value), into: quits.into, thing: line)
+            !faced -> value(of: value, into: quits.into)
+            quits.kind: { faced -> whole;  kindOf(place: quits.into) }
+        }
+        quits.returns.append(step(does: Does.quits, thing: line))
+    }
+
+    // What follows `call`, whose closures leave it as `one` says. A `break`
+    // goes on where the call has ended. So does a `return`, with what is done
+    // after the call as well, such as putting back what it was called on, and
+    // then leaves.
+    function past {
+        let call: Int
+        let one: Quits
+        let after: { one.after < 0 -> steps.count;  one.after }
+        let end: steps.count
+        for at in one.breaks {
+            land(from: at)
+            steps[at]: Step(does: Does.quits, a: after, b: 0, makes: -1, thing: steps[at].thing)
+        }
+        one.returns.count = 0 -> return
+        let on: step(does: Does.goes, thing: call)
+        for at in one.returns { land(from: at) }
+        let by: steps.count - after
+        for at in after..<end {
+            let each: steps[at]
+            let goes: each.does = .goes | each.does = .quits
+            let tests: each.does = .unless | each.does = .whenever
+            step(does: each.does, a: { goes & each.a >= after -> each.a + by;  each.a }, b: { tests & each.b >= after -> each.b + by;  each.b },
+                 makes: each.makes, thing: each.thing, kind: { each.makes < 0 -> -1;  kindOf(place: each.makes) }, to: each.to)
+        }
+        one.gives -> holds(place: one.into, kind: one.kind)
+        let from: { one.gives -> one.into;  nothing }
+        !inClosure -> leave(from: from, thing: call)
+        inClosure -> {
+            one.gives -> {
+                quits.gives: true
+                bring(from: from, into: quits.into, thing: call)
+                quits.kind: one.kind
+            }
+            quits.returns.append(step(does: Does.quits, thing: call))
+        }
+        land(from: on)
+    }
+
     function lines {
         let of: Int
         // Whether its last line is what a block given as a value gives.
@@ -198,11 +253,17 @@ extension Plan {
         }
         word = .return -> {
             let given: held(holder: line, fact: .value)
+            inClosure -> { returns(value: given, line: line);  return }
             given >= 0 -> leave(from: value(of: given), thing: line)
             given < 0 -> leave(from: nothing, thing: line)
             return
         }
-        (word = .break | word = .continue) & loops = 0 -> { refuse(at: line, what: "'\(text(of: line))' outside a loop");  return }
+        (word = .break | word = .continue) & loops = 0 -> {
+            !inClosure -> refuse(at: line, what: "'\(text(of: line))' outside a loop")
+            inClosure & word = .break -> quits.breaks.append(step(does: Does.quits, thing: line))
+            inClosure & word = .continue -> step(does: Does.yields, a: nothing, thing: line)
+            return
+        }
         word = .break -> { breaks.append(step(does: Does.goes, thing: line));  return }
         word = .continue -> { continues.append(step(does: Does.goes, thing: line));  return }
         word = .arrow -> {

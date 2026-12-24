@@ -18,7 +18,7 @@ function walk { let all: Array<String>;  let _ body: (String) -> Void;  for one 
     print("\(list.count) \(list[3])")
     let kept: list.filter { s in
         list: Array<String>()
-        return s.count > 1
+        s.count > 1
     }
     print("\(list.count) \(kept.count)")
     return 0

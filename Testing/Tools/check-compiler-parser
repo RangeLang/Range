@@ -931,7 +931,7 @@ asked.range:15:11 shade means asked.range:2:32
 asked.range:15:20 red means asked.range:1:26
 asked.range:15:32 all means asked.range:2:51
 asked.range:15:36 count means Collection.range:23:21
-asked.range:16:36 red means asked.range:1:26
+asked.range:16:36 red waits
 asked.range:16:54 green means asked.range:1:19
 asked.range:16:63 red means asked.range:1:26
 asked.range:17:26 red waits

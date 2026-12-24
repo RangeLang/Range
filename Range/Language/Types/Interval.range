@@ -11,4 +11,14 @@ construct Interval {
         lower + at < upper -> return lower + at
         return Int?.absent
     }
+
+    // `(1..<4).each { n in … }`
+    function each {
+        let _ run: (Int) -> Void
+        state at: lower
+        at < upper {
+            run(at)
+            at: at + 1
+        }
+    }
 }

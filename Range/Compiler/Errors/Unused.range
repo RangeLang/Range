@@ -329,7 +329,7 @@ extension Errors {
         binding flows: Flows
         let word: word(of: in_)
         word = .function | word = .construct | word = .enum -> return false
-        word = .at | word = .hash | own & (word = .dollar | isAssignment(thing: in_)) -> return true
+        word = .at | word = .hash | own & (word = .dollar | isAssignment(thing: in_) | word = .return & fact(of: in_) != .name) -> return true
         // What a closure does is asked where it is written. Of one that is
         // given to the function the line stands in, nothing is known.
         own & isClosure(name: in_) -> return true

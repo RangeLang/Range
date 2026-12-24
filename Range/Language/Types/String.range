@@ -63,6 +63,15 @@ construct StringBytes {
         return Byte?.absent
     }
 
+    function each {
+        let _ run: (Byte) -> Void
+        state index: 0
+        index < count {
+            run(read(at: index))
+            index: index + 1
+        }
+    }
+
     function slice {
         let at: Interval
         at.lower < 0 | at.upper < at.lower | at.upper > count ->

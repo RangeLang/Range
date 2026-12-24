@@ -1023,7 +1023,7 @@ extension Errors {
         // `.count * 2`
         word.binds() >= 4 & (fact = .left | fact = .right) -> return $graph.isLiteral(value: held(holder: around, fact: { fact = .left -> .right;  .left }))
         word = .equal | word = .unequal -> return onlyCases(values: [held(holder: around, fact: .left), held(holder: around, fact: .right)])
-        let block: { fact = .line -> graph.blockAround(line: value);  -1 }
+        let block: { fact = .line -> $graph.blockAround(line: value);  -1 }
         list | block >= 0 -> {
             state others: Array<Int>()
             list -> {
@@ -1035,10 +1035,10 @@ extension Errors {
         }
         asks = -2 -> return true
         // The returns of a function that are all so.
-        let function_: { word = .return | word = .arrow | word = .function -> functionAround(thing: value);  -1 }
+        let function_: { word = .return -> graph.functionAround(thing: value);  word = .arrow | word = .function -> functionAround(thing: value);  -1 }
         function_ >= 0 -> {
             state values: Array<Int>()
-            graph.gather(block: function_, values: $values)
+            $graph.gather(block: function_, values: $values)
             return onlyCases(values: values)
         }
         // `id(v: .right)`: the T of what is called is what is asked.

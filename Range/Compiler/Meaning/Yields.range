@@ -174,6 +174,36 @@ extension Graph {
         }
     }
 
+    // The closure that `thing` stands in, -1 where a function is nearer.
+    function closureAround {
+        let thing: Int
+        state around: holders[thing]
+        around >= 0 & word(of: around) != .function {
+            held(holder: around, fact: .takes) >= 0 & word(of: around) = .openBrace -> return around
+            around: holders[around]
+        }
+        return -1
+    }
+
+    // The function that `thing`, a `return`, leaves, also out of a closure; or
+    // -1 in the block of @main or in a macro.
+    function functionAround {
+        let thing: Int
+        state around: holders[thing]
+        around >= 0 & word(of: around) != .function { around: holders[around] }
+        return around
+    }
+
+    // Whether a value is asked of `closure`: not of one for `(Int) -> Void`,
+    // whose lines are only run.
+    function isAsked {
+        let closure: Int
+        let type: wanted(at: closure)
+        let gives_: { type >= 0 -> held(holder: reaches[type].thing, fact: .gives);  -1 }
+        let one: named(thing: gives_)
+        return word(of: one) != .construct | held(holder: one, fact: .line) >= 0 | held(holder: one, fact: .applies) >= 0
+    }
+
     // Whether `block` is lines alone, `{ … }`: no loop, no closure, no call.
     function isLines {
         let block: Int
@@ -184,8 +214,8 @@ extension Graph {
     // `n < 9 { … }`
     function isLoop { let line: Int;  return word(of: line) = .openBrace & held(holder: line, fact: .condition) >= 0 }
 
-    // The block given as a value that a branch of it, `line`, gives to; -1
-    // where the function or the closure around it is what it gives to.
+    // The block given as a value that a branch of it, `line`, gives to, or the
+    // closure; -1 where the function around it is what it gives to, or nothing.
     function blockAround {
         let line: Int
         state at: line
@@ -195,6 +225,7 @@ extension Graph {
             holder < 0 | word(of: holder) = .hash -> return -1
             at: holder
             fact = .outcome | fact = .block -> continue
+            fact = .line & held(holder: holder, fact: .takes) >= 0 & word(of: holder) = .openBrace -> { isAsked(closure: holder) -> return holder;  return -1 }
             fact != .line | !isLines(block: holder) & !isLoop(line: holder) -> return -1
             let as: facts[holder]
             as != .line & as != .outcome & as != .block -> {
@@ -213,6 +244,7 @@ extension Graph {
         facts[at] = .line & nexts[at] < 0 {
             at: holders[at]
             at < 0 -> return false
+            held(holder: at, fact: .takes) >= 0 & word(of: at) = .openBrace -> return isAsked(closure: at)
             !isLines(block: at) -> return false
             facts[at] = .outcome -> return blockAround(line: holders[at]) >= 0
             facts[at] != .line -> return blockAround(line: held(holder: at, fact: .line)) = at
@@ -278,13 +310,22 @@ extension Graph {
             word(of: outcome) = .openBrace & held(holder: outcome, fact: .of) < 0 -> gather(block: outcome, values: $values)
             line: nexts[line]
         }
+        word(of: block) != .function -> return
+        // And what one in a closure does.
+        returnedSeen < returned.count {
+            let one: returned[returnedSeen]
+            returnedSeen: returnedSeen + 1
+            facts[one] != .name & held(holder: one, fact: .value) >= 0 & closureAround(thing: one) >= 0 ->
+                farther.append(Farther(return_: one, function_: functionAround(thing: one)))
+        }
+        for one in farther { one.function_ = block -> $values.append(held(holder: one.return_, fact: .value)) }
     }
 
     // Whether a branch's outcome is a value, not a line that is run.
     function isValue {
         let outcome: Int
         let word: word(of: outcome)
-        word = .return | word = .break | word = .continue | word = .colon | word = .for | outcome < 0 -> return false
+        word = .return | word = .break | word = .continue | word = .colon | word = .for | word.holdsValue() | outcome < 0 -> return false
         isAside(line: outcome) -> return false
         word = .hash -> return held(holder: outcome, fact: .block) < 0 | isPiece(hash: outcome)
         return word != .openBrace | held(holder: outcome, fact: .of) >= 0

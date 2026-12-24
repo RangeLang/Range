@@ -69,6 +69,12 @@ construct Thing {
     state dollar: -1
 }
 
+// A `return` in a closure, and the function it leaves.
+construct Farther {
+    let return_: Int
+    let function_: Int
+}
+
 // What is wrong with where a test binds the name of `let_`.
 construct Doubt {
     let let_: Int
@@ -113,6 +119,12 @@ construct Graph {
     state dollars: Array<Int>()
     state dollarsSeen: 0
     state dollared: Array<Bool>()
+    // Where `return` is written, how many of these were looked at, and those of
+    // them that a closure has, which leave the function around it
+    // (Meaning/Yields.range).
+    state returned: Array<Int>()
+    state returnedSeen: 0
+    state farther: Array<Farther>()
     // The states a macro stands before (Macros/Stands.range).
     state stood: Array<Stood>()
 
@@ -513,6 +525,7 @@ construct Graph {
         wordsAt.append(at.word)
         spellsAt.append(at.spells)
         thing.dollar >= 0 | at.word = .dollar -> dollars.append(things.count - 1)
+        at.word = .return -> returned.append(things.count - 1)
     }
 
     // Puts `thing` where another stood.

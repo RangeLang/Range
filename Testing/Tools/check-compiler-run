@@ -1075,7 +1075,7 @@ function apply { let n: Int;  let _ f: (Int) -> Int;  return f(n) + f(n + 1) }
 function deeper { let n: Int;  let _ f: (Int) -> Int;  n = 0 -> return f(0);  let part: apply(n: n) { x in f(x) * 2 };  return part }
 function down { let n: Int;  n = 0 -> return 0;  state seen: 0;  apply(n: n) { x in
         seen: seen + down(n: n - 1) + x
-        return seen };  return seen }
+        seen };  return seen }
 function make { let n: Int;  state xs: Array<Int>();  for i in 0..<n { xs.append(i) };  return xs }
 @main {
     state bag: Bag()
@@ -1088,8 +1088,8 @@ function make { let n: Int;  state xs: Array<Int>();  for i in 0..<n { xs.append
     let r: apply(n: 5) { x in
         calls: calls + 1
         let ys: make(n: x)
-        x = 5 -> return ys.count * 10
-        return bag.add(n: ys.count)
+        x = 5 -> ys.count * 10
+        bag.add(n: ys.count)
     }
     print("\(r) \(calls) \(bag.items.count)")
     print("\(deeper(n: 3) { x in x * x }) \(down(n: 3))")
@@ -1134,7 +1134,7 @@ construct C { state n: 1;  state names: ["a"]
     function add { let to: Int;  n: n + to;  return n }
     function both { return add(to: up()) }
     function some { let _ f: (Int) -> Int;  state four: 4;  return f(four) * 2 }
-    function own { return some { x in n: n + x;  return n } }
+    function own { return some { x in n: n + x;  n } }
     derived twice: n * 2 }
 construct D { state c: C();  binding out: Int
     function go { $out: out + c.up();  c.names.append("b\(out)");  return c.names.count }
@@ -1315,7 +1315,7 @@ reach='construct P {
   function add { let by: Int;  b: b + by;  return b }
   function take { let _ f: (Int) -> Int;  b: f(b);  return b }
   function plus { let by: Int;  return b + by }
-  function own { return look { n in return bump() } + plus(by: bump()) }
+  function own { return look { n in bump() } + plus(by: bump()) }
 }
 construct H { binding x: Int }
 construct S { state p: P() }
@@ -1328,9 +1328,9 @@ while IFS= read -r text; do
 done <<'REACH'
 print("\(p.mix(other: $p.b)) \(p.b)")
 state h: H(x: $p.b);  print("\(p.mix(other: $h.x)) \(p.b)")
-print("\(on(p: $p) { n in return p.bump() }) \(p.b)")
+print("\(on(p: $p) { n in p.bump() }) \(p.b)")
 print("\(p.own()) \(p.b)")
-print("\(s.p.look { n in return s.p.bump() }) \(s.p.b)")
+print("\(s.p.look { n in s.p.bump() }) \(s.p.b)")
 print("\(p.plus(by: p.bump())) \(p.add(by: p.bump())) \(p.b)")
 REACH
 seen="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root"/reach*.range)" || fail "a call sees its value otherwise than a compiled program: $seen"
@@ -1571,14 +1571,14 @@ construct Frame { state held: @shape;  function size { return held.scaled(by: 2)
 construct Lent { binding x: @shape;  function grow { $x: Square(side: 2) } }
 @main {
     state a: Bag();  state b: 0;  state n: 1;  state p: Pair()
-    a.add { n in a.count: a.count + 5;  return n }
+    a.add { n in a.count: a.count + 5;  n }
     a.add { n in a.count }
-    a.add { n in b: b + 1;  return n }
-    a.after { n in a.count: a.count + 5;  return n }
+    a.add { n in b: b + 1;  n }
+    a.after { n in a.count: a.count + 5;  n }
     a.both(other: $a.count)
     a.with(other: $a.count)
     p.left.add { n in p.sum }
-    p.left.add { n in p.right.count: 1;  return n }
+    p.left.add { n in p.right.count: 1;  n }
     p.go { p.left.count: 1;  return 1 }
     two(x: $n, y: $n)
     wide(x: $a, y: $a.count)
