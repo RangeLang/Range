@@ -1,7 +1,7 @@
 // The steps of a program as a machine takes them. What each place holds,
 // which function a call runs, which field is read: all of that the steps say
-// themselves (Steps.range, Kinds.range). Here is what is left between them
-// and a machine:
+// themselves (Steps/Steps.range, Steps/Kinds.range). Here is what is left
+// between them and a machine:
 //
 //     what a kind is made of, word by word: a Point is two numbers, a list
 //         its counts and where its elements stand
@@ -240,8 +240,9 @@ construct Settler {
                 fields.append(field)
                 starts.append(parts.count)
                 // A value that holds itself has no end: there it is apart.
-                // So is what is kept of a derived where it is large (Kept.range):
-                // a value whose derived is not worked out takes no room for it.
+                // So is what is kept of a derived where it is large
+                // (Steps/Kept.range): a value whose derived is not worked out
+                // takes no room for it.
                 let most: { it.size = -2 -> 16;  wide_ -> 1;  1000000 }
                 let itself: { field >= 0 -> open.read(at: field) | kinds.read(at: field).parts.count > most;  false }
                 apart.append(itself)
@@ -281,7 +282,7 @@ construct Settler {
     }
 
     // Whether `line` is a binding that is one word, where its state is. A loose
-    // one is a value of its own kind (Loose.range).
+    // one is a value of its own kind (Steps/Loose.range).
     function isAddressed { let line: Int;  return plan.graph.ledBy(thing: line, word: .binding) & !plan.graph.isLoose(line: line) }
 
     function kindPlainOf { let known: Int;  return kind(of: kinds.read(at: known).is) }
@@ -320,9 +321,9 @@ construct Settler {
         return all
     }
 
-    // A @fruit is a value of any type that applies the macro (Faces.range):
-    // which of them, and that value, as an enum is which case and what that
-    // holds.
+    // A @fruit is a value of any type that applies the macro
+    // (Meaning/Faces.range): which of them, and that value, as an enum is which
+    // case and what that holds.
     function isFace { let of: Int;  of < 0 -> return false;  return plan.word(of: of) = .macro }
     function isFace { let kind: Int;  kind < 0 -> return false;  return isFace(of: kinds.read(at: kind).of) }
 
@@ -663,8 +664,8 @@ construct Settler {
         state byWord: Array<Bool>()
         state takesClosure: false
         for line in layout.given {
-            // One it keeps for a derived is lent, too (Kept.range).
-            // So is a state around it (Around.range).
+            // One it keeps for a derived is lent, too (Steps/Kept.range).
+            // So is a state around it (Steps/Around.range).
             binds.append(isAddressed(line: line) | plan.graph.ledBy(thing: line, word: .derived) | plan.graph.isStateAround(line: line, function_: layout.function_))
             byWord.append(known_ & { known_ -> knew.read(at: byWord.count);  false })
             line >= 0 -> {

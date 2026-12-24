@@ -1,6 +1,6 @@
 // Emits Array's header members and operations into its target. The slot
 // primitives resize, read, and write are the compiler's to do
-// (Compiler/Primitive.range).
+// (Compiler/Steps/Primitive.range).
 macro collection: Construct {
     // A collection names its element type Element: the code emitted below
     // refers to it, and typing reports a target without one, per specialization

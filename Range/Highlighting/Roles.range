@@ -13,12 +13,12 @@
 // string, operator and punctuation. The roles and their colours are
 // Range/Highlighting/Colors.range.
 //
-// The graph says it (Graph.range): a name that declares is what holds it, and
-// any other what it means (Means.range), in the program the source is a part
-// of. Only where the graph has nothing to say, of a line half written or a
-// name nobody declares, does the spelling: a capital letter begins a type,
-// and `(` follows a function. The tokens inside a string's \( ) are left
-// out.
+// The graph says it (Compiler/Graph/Graph.range): a name that declares is what
+// holds it, and any other what it means (Compiler/Meaning/Means.range), in the
+// program the source is a part of. Only where the graph has nothing to say, of
+// a line half written or a name nobody declares, does the spelling: a capital
+// letter begins a type, and `(` follows a function. The tokens inside a
+// string's \( ) are left out.
 
 // One token with its role; `depth` is asked of a declaration only.
 construct Coloured {
@@ -190,7 +190,8 @@ construct Roles {
         state first: last
         first > 0 & graph.occurrences.read(at: first - 1).source = source { first: first - 1 }
         // The thing at each token, and whether it is a list's `<` or `>`. A
-        // token read twice is what it was the second time (Outline.range).
+        // token read twice is what it was the second time
+        // (Compiler/Reading/Outline.range).
         state thingAt: Array<Int>()
         state lists: Array<Bool>()
         for _ in first..<last + 1 { thingAt.append(-1);  lists.append(false) }
@@ -208,7 +209,8 @@ construct Roles {
             let token: tokens.read(at: at)
             let word: token.word
             read < thingAt.count & graph.occurrences.read(at: first + read).offset < token.offset { read: read + 1 }
-            // A closer put where one is missing stands nowhere (Mending.range).
+            // A closer put where one is missing stands nowhere
+            // (Compiler/Reading/Mending.range).
             read < thingAt.count & graph.occurrences.read(at: first + read).length = 0 & graph.occurrences.read(at: first + read).word != .end { read: read + 1 }
             let known: read < thingAt.count & graph.occurrences.read(at: first + read).offset = token.offset
             let thing: { known -> thingAt.read(at: read);  -1 }

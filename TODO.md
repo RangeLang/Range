@@ -40,18 +40,18 @@ before that date is in git history.
       }
       construct Color { @cyclic(period: 360) state hue: Int }
 
-  Built for a state of a construct (Stands.range). A write keeps the value as
-  given and the read wraps it (George, 2026-12-23), so 370 in a hue of 360 is
-  kept as 370 and read as 10, and equals a hue of 10. Missing: `$color.hue`,
-  which is refused; a binding handed on should read 10 and write as given. So
-  is a function that changes what it is called on, `color.hue.grow()`. No
-  macro is run for a line of a function, which is refused too. The order in
-  which macros are written says nothing, except for two that stand before one
-  state: the nearest works first, so `@cyclic(period: 360) @doubled` is cyclic
-  of doubled.
+  Built for a state of a construct (Compiler/Macros/Stands.range). A write keeps
+  the value as given and the read wraps it (George, 2026-12-23), so 370 in a hue
+  of 360 is kept as 370 and read as 10, and equals a hue of 10. Missing:
+  `$color.hue`, which is refused; a binding handed on should read 10 and write
+  as given. So is a function that changes what it is called on,
+  `color.hue.grow()`. No macro is run for a line of a function, which is refused
+  too. The order in which macros are written says nothing, except for two that
+  stand before one state: the nearest works first, so
+  `@cyclic(period: 360) @doubled` is cyclic of doubled.
 - A friend by a normal `binding friend: Person?` (George, 2026-12-23) works for
   a plain `state`: given, turned with `ada.friend: $cleo`, let go with
-  `.absent` (Compiler/Loose.range). It is the place, as every binding is:
+  `.absent` (Compiler/Steps/Loose.range). It is the place, as every binding is:
   `ben: Person(name: "Zoe")` gives Ada another friend. Open:
   - People in a list. A list moves them, so `$people[1]` is not written yet.
     Proposed by Claude: it is the person who is second now, by a mark that
@@ -123,20 +123,17 @@ before that date is in git history.
   the names of all its types.
 - When the app's own file code, `Directory.range` and `Files.range`, moves to
   `Range/Files`. George reviews the library in depth then.
-- Folders by subject in `Range/Compiler`, where 90 files stand side by side.
-  Proposed by Claude: Graph, Reading, Meaning, Macros, Errors, Steps, Run and
-  Machine. Counted by who calls whom, each asks only those before it, but for
-  74 places where macros are run.
 - The compiler, 35,262 lines of code, was read as a whole on 2026-12-24.
   Proposed by Claude, each tried on a copy that gave the same output: 233 loops
   written by hand become `for item in graph.items(of: call, .with)` (or what
   takes the place of `for`, below), 448 lines
   fewer, and a check takes 3.5 in 100 longer once a function with @iteration of
-  up to 60 steps is put in place of its call (`isShort`, Machine/Settle.range);
-  `facts`, `holders`, `firsts` and `nexts` of the graph go, 15 MB less; a list
-  begins with room for 4, and a build takes 3 in 100 less. Not worth it: macros
-  as machine code, for a small program would take longer and tests need the
-  runner; the routines of the machine code written in Range, five times slower.
+  up to 60 steps is put in place of its call (`isShort`,
+  Compiler/Machine/Settle.range); `facts`, `holders`, `firsts` and `nexts` of
+  the graph go, 15 MB less; a list begins with room for 4, and a build takes 3
+  in 100 less. Not worth it: macros as machine code, for a small program would
+  take longer and tests need the runner; the routines of the machine code
+  written in Range, five times slower.
 - Whether `for` goes (George, 2026-12-24): going through a collection is
   something a collection can do. It was taken out in July, for `each`, `map` and
   `filter`, and came back in October. George thinks it over; nothing changes
@@ -180,7 +177,7 @@ Decided by George on 2026-12-23, being built:
   from it: two of the name `quadFragment` stand in the text for the GPU, and
   nothing is said. Metal's compiler was not at hand.
 - `@…` in a call's error tells a program's own macro from a namesake by counting
-  spellings (`ErrorCalls.range`), not by the one that is meant.
+  spellings (`Compiler/Errors/Calls.range`), not by the one that is meant.
 - Macros resolve as Datalog does. Built for what a macro asks of the
   declaration it is applied to; what it asks of another, `of.members`, is
   answered with what is there when its turn comes: `@counts(of: B)`
@@ -238,7 +235,8 @@ Refused, and should work:
   `@fruit` again; through `F: @fruit` it works.
 - A `Pear?` is not taken where a `@fruit?` is asked, though a Pear is where a `@fruit` is.
 - A derived value that reads a `@fruit` is worked out at each read once a type with
-  names between < > applies the macro: it may hold a binding (Kept.range).
+  names between < > applies the macro: it may hold a binding
+  (Compiler/Steps/Kept.range).
 - What a macro gives under a condition is not known through `T: @document`, though
   every type has it: `use(t: S()) + 1` is "not compiled yet: a number whose width
   is not known here", `use(t: S()) + use(t: R())` "a value whose type is not found". File
@@ -287,16 +285,17 @@ Lifetimes of values holding bindings:
   none.
 
 Integer bit functions:
-- No wrapping add, subtract or multiply; Sha256.range adds in an `Int` and
-  masks, and holds a 32-bit word in an `Int`.
+- No wrapping add, subtract or multiply; Compiler/Machine/Sha256.range adds in
+  an `Int` and masks, and holds a 32-bit word in an `Int`.
 - Not in GPU code: "GPU code is not generic yet; 'and' is".
 
 ## What the compiler still holds
 
 - Names of the language as texts: `bits`, `signed`, `lower`, `upper`, in the
-  sizes of numbers and in `a..<b`. The macros it asks for are LanguageMacro.range,
-  what it does itself is Primitive.range.
-- A message still says "GPU code holds Bool" (Metal.range).
+  sizes of numbers and in `a..<b`. The macros it asks for are
+  Compiler/Graph/LanguageMacro.range, what it does itself is
+  Compiler/Steps/Primitive.range.
+- A message still says "GPU code holds Bool" (Compiler/Machine/Metal.range).
 - Floats are read and written through strtod and snprintf of the system.
 - Two files of C are left, each built by clang: Server/Native/SecureListener.c,
   which speaks TLS for the server through the system's Network framework, and
@@ -331,10 +330,10 @@ Integer bit functions:
   `m.value = .present(1)` is not asked yet.
 - A linked program has no names of its functions and no unwind tables, so `sample` and a crash report show numbers. An object
   made by Range names each function.
-- Names that still wait to be given a meaning (`Means.range`): what a macro gives only
-  when its body is run, `Vector(x: 1)`, and labels of an extern's slots.
-  `arguments` in an `@app` means the function it hides for the same reason.
-  Functions that call each other and give what holds itself,
+- Names that still wait to be given a meaning (`Compiler/Meaning/Means.range`):
+  what a macro gives only when its body is run, `Vector(x: 1)`, and labels of an
+  extern's slots. `arguments` in an `@app` means the function it hides for the
+  same reason. Functions that call each other and give what holds itself,
   `function d { let n: Int;  return Box(item: d(n: n) + b(n: n)) }`, may be
   named or left to wait by which is asked first (13 of 18,000 made-up
   programs); no such value can be built. The
@@ -471,8 +470,8 @@ Still in shell, in this order:
   file being written, but not what a change does wrong to another open file. A folder that
   an `import` brought stays until another file is written in. After a change
   it lands what the macros of the whole program give anew; only what their
-  bodies came to is kept (Bodies.range). It offers no keywords, and
-  nothing after `import`. Which folders make up Range's own sources
+  bodies came to is kept (Compiler/Macros/Bodies.range). It offers no keywords,
+  and nothing after `import`. Which folders make up Range's own sources
   is written in build-range and again in
   LanguageServer/OpenProgram.range.
 - Website samples still show `macro name()`, `<let …>`, bare-name

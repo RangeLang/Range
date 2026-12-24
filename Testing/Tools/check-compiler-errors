@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks what is said of a program that is wrong (Range/Compiler/Errors.range).
+"""Checks what is said of a program that is wrong (Range/Compiler/Errors/Errors.range).
 
     check-compiler-errors [compiler] [--list refused|silent|waiting|crash]
 

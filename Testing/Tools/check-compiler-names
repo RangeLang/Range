@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# A program's own names are the program's (Range/Compiler/Units.range): builds
-# each program of Testing/Compiler/Names with a language that has four more
-# libraries beside it, Charts, Drips, Leaky and Panels, and runs it. The first line of each
-# says what comes of it: "exits 42", or "says" and what is refused.
+# A program's own names are the program's (Range/Compiler/Meaning/Units.range):
+# builds each program of Testing/Compiler/Names with a language that has four
+# more libraries beside it, Charts, Drips, Leaky and Panels, and runs it. The
+# first line of each says what comes of it: "exits 42", or "says" and what is
+# refused.
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd -P)"

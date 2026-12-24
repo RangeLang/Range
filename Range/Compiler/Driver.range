@@ -66,9 +66,10 @@ construct Compilation {
     // Whether a program made by Range stops where a block is lost, or let go
     // twice: for our tests.
     state holders: false
-    // Where the folders stand that an `import` can bring in (Imports.range).
+    // Where the folders stand that an `import` can bring in
+    // (Reading/Imports.range).
     state folders: ""
-    // The modules that the sources are of (Modules.range).
+    // The modules that the sources are of (Reading/Modules.range).
     state modules: Modules()
     // Whether this process becomes the program, where it can.
     state becomes: false

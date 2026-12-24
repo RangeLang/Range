@@ -288,10 +288,10 @@ warns() {
     if [[ -n "$2" ]]; then grep -Fq "warns.range:$2" "$work_root/warns-log" || fail "$1 lacks '$2': $(grep 'warns.range' "$work_root/warns-log")"
     else ! grep -Eq '(warning|error)\[(pairs|separators|names)\]' "$work_root/warns-log" || fail "$1 warned: $(grep -E '(warning|error)\[' "$work_root/warns-log")"; fi
 }
-# The pair check (Pairs.range) decides, from tokens alone: an opener never
-# closed, a closer that closes nothing, and a closer that does not close the
-# opener before it refuse the source before it is read, so the pair error is
-# the only one. Brackets inside a string and inside its \( )
+# The pair check (Compiler/Reading/Pairs.range) decides, from tokens alone: an
+# opener never closed, a closer that closes nothing, and a closer that does not
+# close the opener before it refuse the source before it is read, so the pair
+# error is the only one. Brackets inside a string and inside its \( )
 # are no pairs of the source.
 # refuses NAME EXPECTED-ERROR SOURCE
 refuses() {
@@ -339,9 +339,10 @@ refuses string-at-end "1:16: this '\"' is not closed on its line" '@main { let a
 refuses interpolation-open "2:14: this '\\(' is not closed on its line" '@main {\n    print("a \\(1 + 2")\n    return 1\n}\n'
 refuses interpolation-over-lines "2:14: this '\\(' is not closed on its line" '@main {\n    let a: "a\\(1 +\n        2)"\n    return 1\n}\n'
 warns balanced "" '@main { let n: (1 + 2);  print("} ) ] \\(n + (1)) {") }\n'
-# The separator check (Separators.range) decides too: a `,` or a `;` with
-# nothing before it or nothing after it refuses the source. A `;` joins what
-# is on its own line. A missing separator is said when the source is read.
+# The separator check (Compiler/Reading/Separators.range) decides too: a `,` or
+# a `;` with nothing before it or nothing after it refuses the source. A `;`
+# joins what is on its own line. A missing separator is said when the source is
+# read.
 refuses comma-last "1:18: error[separators]: this ',' separates two items; none follows it" '@main { print("a",) }\n'
 refuses comma-first "1:15: error[separators]: this ',' separates two items; none comes before it" '@main { print(, "a") }\n'
 refuses comma-twice "1:30: error[separators]: this ',' separates two items; none comes before it" 'enum Side { case left, right,, up }\n'
@@ -351,9 +352,9 @@ refuses list-in-string "1:21: no ',' after the last of the values" '@main { prin
 refuses semicolon-last "1:17: error[separators]: this ';' separates two things on one line; none follows it" '@main { let n: 1;\n  print("a") }\n'
 refuses semicolon-first "1:8: error[separators]: this ';' separates two things on one line; none comes before it" '@main {; let n: 1 }\n'
 warns separated "" 'enum Side { case left, right }\n@main { let n: 1;  print(", ; \\(n)") }\n'
-# The name check (Adjacent.range): two things on one line, each a name, a
-# number or a string, have a symbol between them. A reserved name is seen
-# with the name after it, and a macro's name with what it applies to.
+# The name check (Compiler/Reading/Adjacent.range): two things on one line, each
+# a name, a number or a string, have a symbol between them. A reserved name is
+# seen with the name after it, and a macro's name with what it applies to.
 refuses argument-unjoined "1:23: error[names]: this 'b' follows '1' with no symbol between them" '@main { return f(a: 1 b: 2) }\n'
 refuses statement-unjoined "1:18: error[names]: this 'let' follows '1' with no symbol between them" '@main { let a: 1 let b: 2 }\n'
 refuses word-unjoined "1:12: error[names]: this 'c' follows 'if' with no symbol between them" '@main { if c { return 1 } }\n'
@@ -383,8 +384,9 @@ result=0
 [[ "$result" == 65 ]] && grep -Fq "malformed.range:2:3: this '///' opens a comment, and no '///' closes it" "$work_root/error" \
     || fail "a comment left open exited $result: $(cat "$work_root/error")"
 
-# --outline lists the tree Range reads of a source (Outline.range): each
-# thing written, under the one holding it, with how it is held.
+# --outline lists the tree Range reads of a source
+# (Compiler/Reading/Outline.range): each thing written, under the one holding
+# it, with how it is held.
 cat > "$work_root/outlined.range" <<'OUTLINED'
 construct Box<T: @integer = Int> { let width: Int? }
 @main { return 1 + 2 * -f(3, by: "a\(n)") }
@@ -439,9 +441,9 @@ while IFS= read -r -d '' file; do files+=("$file"); done < <(
 "$compiler" --outline "${files[@]}" > /dev/null 2> "$work_root/parse-log" \
     || fail "Range could not read the sources: $(cat "$work_root/parse-log")"
 
-# --means says which thing each name means (Means.range), from the trees of
-# all the sources: outward from where it stands, then the sources' lines,
-# then what its source imports. Bool is the program's own here, not the
+# --means says which thing each name means (Compiler/Meaning/Means.range), from
+# the trees of all the sources: outward from where it stands, then the sources'
+# lines, then what its source imports. Bool is the program's own here, not the
 # language's, so a `true` declared nearer goes before its case.
 mkdir "$work_root/means"
 cat > "$work_root/means/a.range" <<'MEANT'
@@ -611,8 +613,8 @@ dotted() {
 }
 
 # What comes after a dot is found by following what stands before it
-# (Follow.range): lines, constructions, literals, what fills < >. What has no
-# such member, is of itself, or is not said, waits.
+# (Compiler/Meaning/Follow.range): lines, constructions, literals, what fills
+# < >. What has no such member, is of itself, or is not said, waits.
 cat > "$work_root/after.range" <<'PROGRAM'
 construct Point { let x: Int;  let y: Int;  let near: Array<Point> }
 construct Box<T> { let item: T;  let more: Array<Box<T>> }
@@ -1371,8 +1373,9 @@ several.range:17:11 same waits
 several.range:17:29 x waits
 MEANT
 
-# The pattern of a literal rule is read in Range (Pattern.range): the whole
-# literal or nothing, and what it cannot read is refused by name.
+# The pattern of a literal rule is read in Range
+# (Compiler/Meaning/Pattern.range): the whole literal or nothing, and what it
+# cannot read is refused by name.
 cat > "$work_root/patterns.range" <<'PATTERNS'
 @main {
     let arguments: Array<String>
@@ -1386,7 +1389,7 @@ cat > "$work_root/patterns.range" <<'PATTERNS'
     return 0
 }
 PATTERNS
-"$compiler" --quiet -o "$work_root/patterns" "${language_sources[@]}" "$REPO_ROOT/Range/Compiler/Pattern.range" "$work_root/patterns.range"
+"$compiler" --quiet -o "$work_root/patterns" "${language_sources[@]}" "$REPO_ROOT/Range/Compiler/Meaning/Pattern.range" "$work_root/patterns.range"
 number='[0-9]+|0x[0-9A-Fa-f]+' byte='"([^"\\]|\\[nt0\\"])"'
 "$work_root/patterns" "$number" 42 "$number" 0xFf "$number" 0x "$number" 4x '[0-9]+[.][0-9]+' 1.50 '[0-9]+[.][0-9]+' 1. \
     '".*"' '"a \"b\" ]"' '".*"' '"a' "$byte" '"("' "$byte" '"\n"' "$byte" '"\"' "$byte" '"ab"' 'on|off' off 'on|off' onoff \

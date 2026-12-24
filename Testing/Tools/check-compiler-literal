@@ -10,7 +10,7 @@ fail() { echo "compiler literal: $*" >&2; exit 1; }
 fixtures=Testing/Compiler/Literal
 rejections=0
 Range/Compiler/Tools/build-range "$work_root/range"
-"$work_root/range" --now Range/Language/{Functions,Grammar,Macros,Types} "$fixtures/Patterns.range" Range/Compiler/Pattern.range > "$work_root/out" 2>&1 \
+"$work_root/range" --now Range/Language/{Functions,Grammar,Macros,Types} "$fixtures/Patterns.range" Range/Compiler/Meaning/Pattern.range > "$work_root/out" 2>&1 \
     || fail "patterns: $(cat "$work_root/out")"
 # A second enum with word literals, in a language of its own: the rule is
 # general, and the compiler knows no enum by name.

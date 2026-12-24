@@ -5,7 +5,8 @@
 // built into the temporary folder and started there.
 //
 // `range run --now` runs the same program without building it: Range's own
-// runner does what it says (Compiler/Run.range), and no machine code is made.
+// runner does what it says (Compiler/Run/Run.range), and no machine code is
+// made.
 //
 //     range run --now Notes
 //     range run --now Greet.range "two words"

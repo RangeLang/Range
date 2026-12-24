@@ -1,0 +1,1256 @@
+// The outline: reads what a source is written as into the graph
+// (Graph/Graph.range), from the lexer's tokens. It is things and what each
+// holds. A thing is at one token of the source; what it holds is other things,
+// each by a fact that says how. What a thing is, its word (Graph/Word.range)
+// and what it holds say.
+//
+//     total: total + at * 2         : place total
+//                                     value + left total
+//                                             right * left at
+//                                                     right 2
+//
+// A thing is at the token that joins what it holds, and facts are:
+//
+//     construct Box<T> { … }    construct   name, takes, line
+//     macro m: A -> B { … }     macro       name, takes, target, gives, line
+//     extension Box { … }       extension   of, line
+//     @main { … }               {           line, applies
+//     import Math, Text         import      name, name
+//     let width: Int            let         name, value
+//     let to place: String      let         label, name, value
+//     case on: Int, off         case        name, value; case: name
+//     total: n                  :           place, value
+//     n > 3 -> return n         ->          condition, outcome
+//     going { … }               {           condition, line
+//     for at in 0..<n { … }     for         element, sequence, block
+//     return width              return      value
+//     a + b, -a, !a             the operator   left, right
+//     f(1, by: 2)               (           of, with
+//     all[1], all[1]: 2         (           as all.[](1) and all.[](1, value: 2)
+//     a.b, .b                   .           of, name
+//     Array<Int>, Int?          Array       fills; optional
+//     [1, 2, 3]                 [           with
+//     Row { a; b }              {           of, with (a list at the same brace)
+//     { a, b in … }             {           takes, line
+//     { n = 0 -> 1;  2 }        {           line
+//     (Int) -> Bool             ->          takes, gives
+//     #Construct, $n, @flat     # $ @       name; of; name, with
+//     "a\(n)"                  the string  text, part
+//
+// A label binds as a line does, so `by: 2` is a `:` in both. Parentheses
+// around a value hold nothing of their own. Its extent still includes them:
+// macros can ask for the original spelling, including grouping and trivia.
+
+// Where a source could not be read on: the token, -1 when all of it was read,
+// and what is said of it, with the token it is said at. `past` is the first
+// thing read of a line that starts before it once more, -1 for none.
+construct Unread {
+    let at: Int
+    let place: Int
+    let message: String
+    let past: -1
+}
+
+// What is being read: the lines of a block, the items of a list, or one
+// value. Its value is what a message calls the lines or items.
+enum Within {
+    case declarations: "declarations", statements: "statements", branches: "branches", payloadSlots: "payload slots", values: "values"
+    case list: "values", arguments: "arguments", parameterTypes: "parameter types"
+    case genericMembers: "generic members", genericArguments: "generic arguments"
+    case parentheses: "parentheses", interpolation: "interpolation", place: "values"
+
+    // What ends a list; a block's lines have none, `.end`.
+    function closer {
+        Within = .genericMembers | Within = .genericArguments -> return Word.more
+        Within = .arguments | Within = .parameterTypes | Within = .parentheses -> return Word.closeParen
+        Within = .list | Within = .place -> return Word.closeBracket
+        return Word.end
+    }
+}
+
+// How a message that says what it expected ends: with what is written there
+// instead, which is nothing at an end.
+function instead {
+    let found: String
+    found = "" -> return ""
+    return ", found '\(found)'"
+}
+
+extension Graph {
+    // What a message says of the token at `at`, which cannot stand where
+    // `wants` does. First on its line, it is not what is wrong: the
+    // line before it ends too early.
+    function wanted {
+        let wants: String
+        let at: Int
+        endsEarly(before: at) -> return "\(wants) after '\(spelling(at: at - 1))'"
+        return "\(wants)\(instead(found: spelling(at: at)))"
+    }
+
+    // Where that message is said.
+    function wantedAt { let at: Int;  endsEarly(before: at) -> return at - 1;  return at }
+
+    function endsEarly {
+        let before: Int
+        before <= 0 | before >= occurrences.count | word(at: before - 1) = .end | word(at: before - 1).opens() | word(at: before - 1).closes() -> return false
+        return occurrences.read(at: before).line != occurrences.read(at: before - 1).line
+    }
+}
+
+// What is said of `found` where a value starts.
+function unexpected {
+    let found: String
+    found = "" -> return "expected a value"
+    return "unexpected '\(found)' in expression"
+}
+
+// What is said where `word`, written `found`, follows an item or a line that
+// ended.
+function apart {
+    let within: Within
+    let word: Word
+    let found: String
+    within = .parentheses -> return "expected ')'\(instead(found: found))"
+    within = .interpolation -> return "trailing tokens in interpolation"
+    let closer: within.closer()
+    closer != .end -> return "expected ',' between \(within.value()) or '\(closer.value())'\(instead(found: found))"
+    word = .arrow -> return "a branch is a statement and its condition starts it; found '->' after a value"
+    return "\(within.value()) on one line are separated by ';'"
+}
+
+// What is said of `found` where a construct, an extension or an enum holds
+// its declarations.
+function misplacedMessage {
+    let word: Word
+    let name: String
+    let found: String
+    word = .enum -> return "an enum holds its names, each led by case, as in case north, derived values and functions; found '\(found)'"
+    return "expected a member declaration in construct \({ name = "" -> "extension"; name }), found '\(found)'"
+}
+
+function constraintMessage { return "a type parameter's constraint is made of macro types and type names, as in <T: @integer | Float>" }
+
+function wordlessMessage { return "a declaration is led by its word, as in construct Point { }, enum Direction { } or function add { }" }
+
+function syntaxMessage { return "@syntax is deferred: how a program is written is the compiler's to say" }
+
+// Reads one source into the graph.
+construct Outliner {
+    binding graph: Graph
+    let text: Source
+    let spans: Array<Span>
+    // The token being read, and the one the line or the list ends at.
+    state at: Int
+    state to: 0
+    state within: Within.declarations
+    // Where the value of the `let` line being read starts: a type can.
+    state declared: -1
+    // The first place nothing could be read from.
+    state unread: Unread(at: -1, place: -1, message: "")
+    // Where the line being read could not be read on, -1 when it was read.
+    state failed: -1
+    // The first thing read of a line that was a part of one before it.
+    state past: -1
+
+    function word { let at: Int;  return graph.word(at: at) }
+    function isName { let at: Int;  return graph.isName(at: at) }
+
+    // Whether the token at `at` is the first on its line.
+    function fresh {
+        let at: Int
+        at <= 0 -> return true
+        at >= graph.occurrences.count -> return true
+        return graph.occurrences.read(at: at).line != graph.occurrences.read(at: at - 1).line
+    }
+
+    // Whether the word at `at`, after a `let`, is the label a call writes and
+    // the name is the one beside it: `let to place: String`.
+    function labels { let at: Int;  return isName(at: at) & (word(at: at + 1) = .name | word(at: at + 1) = .hash) & !fresh(at: at + 1) }
+
+    // Whether a value goes on with the token at `at`, first on its line.
+    function joins { let at: Int;  return word(at: at).goesOn() | word(at: at) = .openParen & fillsSlots(at: at) }
+
+    // Whether the `( )` at `at` holds what only a call's does: nothing, a
+    // label, a pattern, or items with a `,` between them. Any other groups
+    // a value, which can start a line.
+    function fillsSlots {
+        let at: Int
+        word(at: at + 1) = .closeParen | word(at: at + 1) = .let | isName(at: at + 1) & word(at: at + 2) = .colon -> return true
+        let close: graph.closing(at: at)
+        state p: at + 1
+        p < close {
+            word(at: p) = .comma -> return true
+            p: { word(at: p).opens() -> graph.past(at: p);  p + 1 }
+        }
+        return false
+    }
+
+    // The token past the macros applied at `at`: `@flat @list(count: "n")`.
+    function pastApplied {
+        let at: Int
+        state p: at
+        word(at: p) = .at & isName(at: p + 1) {
+            let literal: graph.spelling(at: p + 1) = LanguageMacro.literal.value()
+            p: p + 2
+            literal & word(at: p) = .openBrace -> { p: graph.past(at: p); continue }
+            word(at: p) = .less -> p: graph.pastAngles(at: p)
+            // What a macro is given touches its name: `@expect (a + b) * 2 = 6`
+            // is about all of `(a + b) * 2 = 6`.
+            word(at: p) = .openParen & touches(at: p) -> p: graph.past(at: p)
+        }
+        return p
+    }
+
+    // Whether nothing stands between the token at `at` and the one before.
+    function touches {
+        let at: Int
+        let before: graph.occurrences.read(at: at - 1)
+        return before.offset + before.length = graph.occurrences.read(at: at).offset
+    }
+
+    // The token past `let name: Type( … )` at `from`, which takes no other
+    // `( )`, or -1.
+    function pastMade {
+        let from: Int
+        !word(at: from).holdsValue() -> return -1
+        let name: { labels(at: from + 1) -> from + 2;  from + 1 }
+        word(at: name + 1) != .colon | !isName(at: name + 2) -> return -1
+        let open: { word(at: name + 3) = .less -> graph.pastAngles(at: name + 3);  name + 3 }
+        word(at: open) != .openParen -> return -1
+        return graph.past(at: open)
+    }
+
+    // Whether the token at `at`, first on its line, starts a line whatever is
+    // before it. After `->` a statement can be the branch's action; a line that
+    // declares cannot.
+    function startsAnew {
+        let at: Int
+        let word: word(at: at)
+        // `case north: 1,` goes on with the next name.
+        word = .name & word(at: at + 1) = .colon -> return word(at: at - 1) != .arrow & word(at: at - 1) != .comma
+        word = .return | word = .break | word = .continue | word = .for -> return word(at: at - 1) != .arrow
+        return word.beginsLine()
+    }
+
+    // The token past the line that starts at `from`: a `;`, the closer of
+    // its block, or the first token of the next line. A new line starts one
+    // unless the line before ends in an operator or this one begins with
+    // one; `>` ends an operator's line only when it closes no `< >` list.
+    // `let`, `return` and `total: 4` start one whatever is before them, but
+    // for a branch's action.
+    // With `listed`, a `,` ends the line too: the next name of an enum.
+    function pastLine {
+        let from: Int
+        let listed: Bool
+        let made: pastMade(from: from)
+        state p: from
+        state angles: 0
+        state closed: false
+        word(at: p) != .end {
+            word(at: p) = .semicolon | word(at: p).closes() -> return p
+            listed & angles = 0 & word(at: p) = .comma -> return p
+            p > from & fresh(at: p) & startsAnew(at: p) -> return p
+            p > from & fresh(at: p) & (p = made & word(at: p) = .openParen | !joins(at: p)) & (closed | !word(at: p - 1).leavesOpen()) -> return p
+            closed: false
+            word(at: p).opens() -> {
+                p: graph.past(at: p)
+                continue
+            }
+            word(at: p) = .less -> angles: angles + 1
+            word(at: p) = .more & angles > 0 -> {
+                angles: angles - 1
+                closed: true
+            }
+            p: p + 1
+        }
+        return p
+    }
+
+    // Where the line from `from` up to `to` turns from its first thing to
+    // the next: at its `->`, its `:` or the block on it, or `to`. A `:` in a
+    // `< >` list, as in `Int<bits: 8>.max`, is the list's.
+    function turn {
+        let from: Int
+        let to: Int
+        state p: from
+        p < to {
+            word(at: p) = .arrow | word(at: p) = .colon -> return p
+            // After an operator a `{ }` is the value it takes: `100 + { … }`.
+            word(at: p) = .openBrace & !graph.closure(at: p) & (p = from | !word(at: p - 1).leavesOpen()) -> return p
+            word(at: p).opens() -> {
+                p: graph.past(at: p)
+                continue
+            }
+            word(at: p) = .less & (word(at: p + 1) = .colon | isName(at: p + 1) & word(at: p + 2) = .colon) -> {
+                p: graph.pastAngles(at: p)
+                continue
+            }
+            p: p + 1
+        }
+        return to
+    }
+
+    // ---- things
+
+    // A new thing at a token, held by nothing yet.
+    function thing {
+        let token: Int
+        graph.adds(thing: Thing(token: token, from: token, until: token + 1))
+        return graph.things.count - 1
+    }
+
+    function extent {
+        let whole: Int
+        let from: Int
+        whole < 0 -> return
+        state one: graph.things.read(at: whole)
+        one.from: from
+        // Where the reading stopped inside it, it ends past that token, so
+        // that it is not taken for one read whole.
+        let inside: unread.at >= from & unread.at < at
+        !inside -> one.until: at
+        inside & one.until != unread.at -> one.until: unread.at + 1
+        graph.puts(at: whole, thing: one)
+    }
+
+    // Says `holder` holds `held`, by `fact`, after what it holds already.
+    // Nothing read, -1, is not held.
+    function hold {
+        let holder: Int
+        let fact: Fact
+        let held: Int
+        held < 0 -> return
+        state one: graph.things.read(at: held)
+        one.fact: fact
+        one.holder: holder
+        graph.puts(at: held, thing: one)
+        state whole: graph.things.read(at: holder)
+        whole.last < 0 -> whole.first: held
+        whole.last >= 0 -> {
+            state before: graph.things.read(at: whole.last)
+            before.next: held
+            graph.puts(at: whole.last, thing: before)
+        }
+        whole.last: held
+        graph.puts(at: holder, thing: whole)
+    }
+
+    // `@expect all.contains(3)`: the macros that `line` holds after `last`
+    // come first there, for what a call is given is the rest of what it holds.
+    function leads {
+        let line: Int
+        let after: Int
+        after < 0 -> return
+        state whole: graph.things.read(at: line)
+        state last: graph.things.read(at: after)
+        last.next < 0 -> return
+        state macros: graph.things.read(at: whole.last)
+        let first: last.next
+        macros.next: whole.first
+        last.next: -1
+        graph.puts(at: whole.last, thing: macros)
+        graph.puts(at: after, thing: last)
+        whole.first: first
+        whole.last: after
+        graph.puts(at: line, thing: whole)
+    }
+
+    // The thing at the token being read, past it.
+    function take {
+        at >= to | word(at: at) = .end -> return valueless(named: true)
+        let made: thing(token: at)
+        at: at + 1
+        return made
+    }
+
+    // Nothing can be read here, and `message` says why, at `place` where that
+    // is not the token here: the rest up to `to` is left.
+    function stop {
+        let message: String
+        let place: -1
+        unread.at < 0 -> unread: Unread(at: at, place: { place < 0 -> at;  place }, message: message)
+        failed < 0 -> failed: at
+        at: to
+        return -1
+    }
+    // The token here starts no value, or is no name where one is `named`.
+    function valueless {
+        let named: false
+        let found: graph.spelling(at: at)
+        let angled: within = .genericMembers | within = .genericArguments
+        let typed: angled & (word(at: at - 1) = .less | word(at: at - 1) = .comma)
+                 | within = .parameterTypes | within = .payloadSlots & word(at: at - 1) = .colon
+        !named & word(at: at) = .more & word(at: at - 1) = .less -> return stop(message: "generic arguments cannot be empty")
+        word(at: at) = .end & word(at: at - 1) = .extension -> return stop(message: "extension requires a declaration name")
+        named | typed -> return stop(message: graph.wanted(wants: "expected a name", at: at), place: graph.wantedAt(at: at))
+        within = .genericMembers & (word(at: at) = .or | word(at: at) = .and) -> return stop(message: constraintMessage())
+        let asks: word(at: at - 1).leavesOpen() | word(at: at - 1).leads()
+        asks & graph.endsEarly(before: at) -> return stop(message: graph.wanted(wants: "expected a value", at: at), place: at - 1)
+        return stop(message: unexpected(found: found))
+    }
+
+    // A name stands on the line of its dot: says so where the line ends in one.
+    function nameless {
+        let dot: Int
+        word(at: dot) != .dot | !fresh(at: at) | !isName(at: at) -> return false
+        let _: stop(message: "expected a name after '.'", place: dot)
+        return true
+    }
+
+    // What was read ended, and neither a separator nor a closer follows.
+    function left {
+        word(at: at) = .openBracket & !fresh(at: at) & (isName(at: at - 1) | word(at: at - 1).closes()) ->
+            return stop(message: "a '[' after a blank begins a list; one that reads or changes an element touches what holds it, as in fruits[0]")
+        return stop(message: apart(within: within, word: word(at: at), found: graph.spelling(at: at)))
+    }
+    // The opener at `opener` has no closer, or another's.
+    function unclosed {
+        let opener: Int
+        let close: graph.closing(at: opener)
+        let closer: word(at: opener).closer()
+        return stop(message: "expected '\(closer.value())'\(instead(found: graph.spelling(at: close)))", place: close)
+    }
+
+    // ---- values
+
+    // Reads a value whose operators bind at `level` or tighter; operators
+    // at one level are read from the left, and `..<` joins two values only.
+    function value {
+        let level: Int
+        let start: at
+        state left: single()
+        at < to {
+            let binds: word(at: at).binds()
+            binds < level -> break
+            let whole: take()
+            hold(holder: whole, fact: .left, held: left)
+            hold(holder: whole, fact: .right, held: value(level: binds + 1))
+            left: whole
+            binds = 3 & at < to & word(at: at) = .upTo -> stop(message: "'..<' does not chain; parenthesize one interval")
+        }
+        level = 0 -> extent(whole: left, from: start)
+        return left
+    }
+
+    // A value with what leads it: `-a`, `!a`, `$a`.
+    function single {
+        at >= to -> return valueless()
+        word(at: at) = .dollar -> {
+            let whole: take()
+            at >= to -> {
+                stop(message: "'$' passes a state to a binding: write $ before its name, as in $amount")
+                return whole
+            }
+            hold(holder: whole, fact: .of, held: followed(value: first()))
+            return whole
+        }
+        word(at: at) = .not | word(at: at) = .minus -> {
+            let whole: take()
+            hold(holder: whole, fact: .right, held: single())
+            return whole
+        }
+        return followed(value: first())
+    }
+
+    // The token past the `#name` or `#member.name` at `at`, all of it the
+    // macro's.
+    function pastSplice {
+        let at: Int
+        state p: at + 2
+        word(at: p) = .dot & isName(at: p + 1) { p: p + 2 }
+        return p
+    }
+
+    // Reads it, where a name stands.
+    function splice {
+        state whole: take()
+        !isName(at: at) -> return valueless(named: true)
+        hold(holder: whole, fact: .name, held: take())
+        at + 1 < to & word(at: at) = .dot & isName(at: at + 1) {
+            let reached: take()
+            hold(holder: reached, fact: .of, held: whole)
+            hold(holder: reached, fact: .name, held: take())
+            whole: reached
+        }
+        return whole
+    }
+
+    // Reads what follows a value: `< >`, `?`, `.name`, `( )` and a closure.
+    function followed {
+        let value: Int
+        state whole: value
+        at < to & whole >= 0 {
+            word(at: at) = .less & listed(at: at) -> {
+                items(holder: whole, fact: .fills, close: graph.pastAngles(at: at) - 1)
+                continue
+            }
+            word(at: at) = .question -> {
+                word(at: at - 1) = .question -> return stop(message: apart(within: within, word: .question, found: "?"), place: { graph.things.read(at: whole).token = declared -> at;  at - 1 })
+                hold(holder: whole, fact: .optional, held: take())
+                continue
+            }
+            word(at: at) = .dot -> {
+                let reached: take()
+                // Without a name, what stands before the dot is what is read.
+                nameless(dot: at - 1) -> return whole
+                // `other.#member`: a macro says which name.
+                let spliced: word(at: at) = .hash & at < to
+                !isName(at: at) & !spliced -> { valueless(named: true);  return whole }
+                hold(holder: reached, fact: .of, held: whole)
+                hold(holder: reached, fact: .name, held: { spliced -> splice();  take() })
+                whole: reached
+                continue
+            }
+            word(at: at) = .openParen -> {
+                let called: thing(token: at)
+                hold(holder: called, fact: .of, held: whole)
+                items(holder: called, fact: .with, close: graph.closing(at: at))
+                whole: called
+                continue
+            }
+            // `names[0]` calls the function `[]` of names. With a blank before
+            // it a `[` begins a list.
+            word(at: at) = .openBracket & touches(at: at) -> {
+                let reached: made(word: .dot)
+                hold(holder: reached, fact: .of, held: whole)
+                hold(holder: reached, fact: .name, held: made(word: .name, name: "[]"))
+                let called: made(word: .openParen)
+                hold(holder: called, fact: .of, held: reached)
+                word(at: at + 1) = .closeBracket -> { at: at + 1;  valueless();  return called }
+                items(holder: called, fact: .with, close: graph.closing(at: at))
+                whole: called
+                continue
+            }
+            // `xs.filter { m in m.unread }` gives the call its last value;
+            // with no `( )`, the closure is what calls.
+            // The line reader stops before a loop's block. In a value a
+            // bare trailing block instead gives a list of expressions.
+            word(at: at) = .openBrace -> {
+                let head: graph.things.read(at: whole).token
+                !graph.closure(at: at) & !isName(at: head) & word(at: head) != .dot & !calls(whole: whole)
+                    & word(at: head) != .at -> return left()
+                let argument: { graph.closure(at: at) -> block(); trailingList() }
+                argument < 0 -> return argument
+                state last: graph.things.read(at: argument)
+                last.trailing: true
+                graph.puts(at: argument, thing: last)
+                calls(whole: whole) -> {
+                    hold(holder: whole, fact: .with, held: argument)
+                    continue
+                }
+                let called: thing(token: graph.things.read(at: argument).token)
+                hold(holder: called, fact: .of, held: whole)
+                hold(holder: called, fact: .with, held: argument)
+                extent(whole: called, from: graph.things.read(at: whole).from)
+                whole: called
+                continue
+            }
+            break
+        }
+        return whole
+    }
+
+    // A thing at a token that no source writes, which stands where the one
+    // being read does.
+    function made {
+        let word: Word
+        let name: word.value()
+        let there: graph.occurrences.read(at: at)
+        graph.add(token: Token(offset: there.offset, length: there.length, line: there.line, column: there.column, word: word, spells: graph.index.spelling(text: name)), text: text)
+        let whole: thing(token: graph.occurrences.count - 1)
+        state one: graph.things.read(at: whole)
+        one.from: at
+        one.until: at + 1
+        graph.puts(at: whole, thing: one)
+        return whole
+    }
+
+    // Whether the `<` at a token opens a list of types and values, and is
+    // not a comparison: what is inside is what such a list holds, and after
+    // its `>` the value goes on as no comparison could, or ends.
+    function listed {
+        let at: Int
+        // After a label any value can stand, `width: -1`: after the first
+        // item's, and after each where only a type is written.
+        let typed: at - 1 = declared | word(at: at - 2) = .arrow | within = .parameterTypes
+                 | within = .genericMembers | within = .genericArguments
+        state labeled: false
+        state depth: 0
+        state p: at
+        p < to {
+            (p = at + 1 | typed & (word(at: p - 1) = .less | word(at: p - 1) = .comma)) & isName(at: p) & word(at: p + 1) = .colon -> labeled: true
+            word(at: p) = .less -> depth: depth + 1
+            word(at: p) = .more -> depth: depth - 1
+            !generic(at: p) & (!labeled | word(at: p) = .openBrace | word(at: p) = .closeBrace) -> return false
+            p: p + 1
+            depth = 0 -> break
+        }
+        depth != 0 -> return false
+        return p >= to | word(at: p) = .openParen | word(at: p) = .dot | word(at: p) = .closeParen | word(at: p) = .comma
+             | word(at: p) = .more & (labeled | within = .genericMembers | within = .genericArguments) | word(at: p) = .question | word(at: p) = .equal | word(at: p) = .or | word(at: p) = .and
+             | word(at: p) = .openBrace
+    }
+
+    // Whether a `< >` list of types and values can hold the token at `at`.
+    function generic {
+        let at: Int
+        return isName(at: at) | word(at: at) = .integer | word(at: at) = .float | word(at: at) = .less | word(at: at) = .more
+             | word(at: at) = .comma | word(at: at) = .dot | word(at: at) = .question | word(at: at) = .colon
+             | word(at: at) = .at | word(at: at) = .hash
+    }
+
+    // Reads the list whose opener is at `at` up to its closer: each item a
+    // value, or a label and its value, `by: 2`.
+    function items {
+        let holder: Int
+        let fact: Fact
+        let close: Int
+        let outer: to
+        let around: within
+        let angled: word(at: at) = .less
+        let bracket: word(at: at) = .openBracket
+        within: {
+            angled & fact = .takes -> Within.genericMembers
+            angled -> Within.genericArguments
+            bracket & graph.word(of: holder) = .openParen -> Within.place
+            bracket -> Within.list
+            fact = .takes -> Within.parameterTypes
+            Within.arguments
+        }
+        angled & (close >= to | word(at: close) != .more) -> { unclosedAngles(opener: at, members: fact = .takes); within: around; return }
+        !angled & (close >= to | word(at: close) != within.closer()) -> {
+            let end: graph.closing(at: at)
+            let found: graph.spelling(at: end)
+            stop(message: { end = at + 1 -> unexpected(found: found);  apart(within: within, word: word(at: end), found: found) }, place: end)
+            within: around
+            return
+        }
+        angled -> {
+            state one: graph.things.read(at: holder)
+            one.angles >= 0 -> { stop(message: "duplicate generic argument list"); within: around; return }
+            close = at + 1 -> { stop(message: "\(within.value()) cannot be empty", place: close); within: around; return }
+            one.angles: at
+            one.pastAngles: close + 1
+            graph.puts(at: holder, thing: one)
+        }
+        word(at: close - 1) = .comma -> {
+            stop(message: "no ',' after the last of the \(within.value())", place: close)
+            within: around
+            return
+        }
+        at: at + 1
+        to: close
+        at < to {
+            hold(holder: holder, fact: fact, held: item())
+            at < to -> {
+                word(at: at) = .comma -> {
+                    at: at + 1
+                    continue
+                }
+                left()
+            }
+        }
+        at: close + 1
+        to: outer
+        within: around
+    }
+
+    // Says where the `< >` list at `opener` goes wrong, or what follows a
+    // whole one: the first token that cannot stand after the one before it.
+    function unclosedAngles {
+        let opener: Int
+        let members: false
+        let list: { members -> Within.genericMembers;  Within.genericArguments }
+        state depth: 1
+        state p: opener + 1
+        p < to & depth > 0 {
+            let found: word(at: p)
+            let before: word(at: p - 1)
+            let starts: found.isName() | found = .at | found = .hash
+            before = .less & found = .more -> return stop(message: "\(list.value()) cannot be empty", place: p)
+            before = .comma & found = .more -> return stop(message: "no ',' after the last of the \(list.value())", place: p)
+            !isName(at: p) & before = .at -> return stop(message: "expected a name, found '@'", place: p - 1)
+            !starts & (before = .less | before = .comma) | !isName(at: p) & before = .dot ->
+                return stop(message: "expected a name\(instead(found: graph.spelling(at: p)))", place: p)
+            before = .colon | before = .or | before = .and | before = .equal -> {
+                !starts & found != .dot & found != .integer & found != .float -> return stop(message: "unexpected '\(graph.spelling(at: p))' in expression", place: p)
+            }
+            let goes: found = .less | found = .more | found = .comma | found = .dot | found = .question | found = .colon | before = .less | before = .comma
+                    | before = .at | before = .hash | before = .dot | before = .colon | before = .or | before = .and | before = .equal
+                    | members & (found = .or | found = .and | found = .equal)
+            !goes -> return stop(message: apart(within: list, word: found, found: graph.spelling(at: p)), place: p)
+            found = .less -> depth: depth + 1
+            found = .more -> depth: depth - 1
+            p: p + 1
+        }
+        let found: graph.spelling(at: p)
+        depth > 0 -> return stop(message: apart(within: list, word: word(at: p), found: found), place: p)
+        // A symbol goes on from the type, and what is wrong is after it.
+        word(at: p).isSymbol() | fresh(at: p) -> return -1
+        return stop(message: apart(within: within, word: word(at: p), found: found), place: p)
+    }
+
+    function item {
+        let spliced: { word(at: at) = .hash -> pastSplice(at: at);  -1 }
+        spliced >= 0 & spliced < to & word(at: spliced) = .colon -> {
+            let label: splice()
+            let whole: take()
+            hold(holder: whole, fact: .place, held: label)
+            hold(holder: whole, fact: .value, held: given())
+            return whole
+        }
+        !(isName(at: at) & word(at: at + 1) = .colon & at + 1 < to) -> return given()
+        let label: take()
+        let whole: take()
+        hold(holder: whole, fact: .place, held: label)
+        hold(holder: whole, fact: .value, held: given())
+        return whole
+    }
+
+    // A value, or the name a case test gives what the case holds:
+    // `.failed(let reason)`.
+    function given {
+        word(at: at) != .let -> return value(level: 0)
+        let whole: take()
+        !isName(at: at) -> return valueless(named: true)
+        hold(holder: whole, fact: .name, held: take())
+        return whole
+    }
+
+    // Reads a value's first thing.
+    function first {
+        at >= to -> return valueless()
+        word(at: at) = .openParen -> {
+            // `(Int) -> Bool` is a closure's type.
+            let after: graph.closing(at: at) + 1
+            word(at: after - 1) != .closeParen -> return unclosed(opener: at)
+            word(at: after) = .arrow & after < to -> {
+                let shape: thing(token: after)
+                items(holder: shape, fact: .takes, close: after - 1)
+                at: after + 1
+                at >= to -> return valueless(named: true)
+                hold(holder: shape, fact: .gives, held: value(level: 0))
+                return shape
+            }
+            let outer: to
+            let around: within
+            at: at + 1
+            to: after - 1
+            within: Within.parentheses
+            let inner: value(level: 0)
+            at < to -> left()
+            at: after
+            to: outer
+            within: around
+            return inner
+        }
+        word(at: at) = .openBrace -> return block()
+        word(at: at) = .openBracket -> {
+            let whole: thing(token: at)
+            items(holder: whole, fact: .with, close: graph.closing(at: at))
+            return whole
+        }
+        word(at: at) = .dot | word(at: at) = .at -> {
+            let whole: take()
+            // Where a type stands, an `@` alone is no start of one.
+            (within = .genericMembers | within = .genericArguments) & !isName(at: at) & word(at: at - 1) = .at -> return stop(
+                message: { word(at: at - 2) = .colon -> constraintMessage();  "expected a name, found '@'" }, place: at - 1)
+            nameless(dot: at - 1) -> return -1
+            !isName(at: at) -> return valueless(named: true)
+            hold(holder: whole, fact: .name, held: take())
+            // `@many Int` is storage for Ints.
+            graph.spelling(at: at - 1) = LanguageMacro.many.value() & at < to & isName(at: at) & word(at: at) != .in ->
+                hold(holder: whole, fact: .value, held: single())
+            return whole
+        }
+        // `#graph { … }` holds the lines it writes.
+        word(at: at) = .hash -> {
+            let whole: take()
+            !isName(at: at) -> return valueless(named: true)
+            hold(holder: whole, fact: .name, held: take())
+            at < to & word(at: at) = .openBrace & !graph.closure(at: at) -> hold(holder: whole, fact: .block, held: block(of: Within.declarations))
+            return whole
+        }
+        word(at: at) = .string -> return quoted()
+        isName(at: at) | word(at: at) = .integer | word(at: at) = .float -> return take()
+        return valueless()
+    }
+
+    // A string and its parts in order: the text written in it, and the value
+    // in each \( ), which the lexer read as a span of its own.
+    function quoted {
+        let token: graph.occurrences.read(at: at)
+        let whole: take()
+        // One that its line leaves open has no closing quote.
+        let end: token.offset + token.length
+        let close: { token.length > 1 & text.byte(at: end - 1) = "\"" -> end - 1;  end }
+        state cursor: token.offset + 1
+        state inside: token.inside
+        inside >= 0 {
+            let span: spans.read(at: inside)
+            span.start - 2 > cursor -> hold(holder: whole, fact: .text, held: piece(of: token, from: cursor, to: span.start - 2))
+            let outerAt: at
+            let outerTo: to
+            let around: within
+            within: Within.interpolation
+            at: graph.occurrences.count
+            for inner in span.ended() { graph.add(token: inner, text: text) }
+            graph.pairUp(from: at)
+            to: graph.occurrences.count - 1
+            hold(holder: whole, fact: .part, held: value(level: 0))
+            at < to -> left()
+            at: outerAt
+            to: outerTo
+            within: around
+            cursor: { span.end < close -> span.end + 1;  close }
+            inside: span.next
+        }
+        cursor < close | graph.firsts.read(at: whole) < 0 -> hold(holder: whole, fact: .text, held: piece(of: token, from: cursor, to: close))
+        return whole
+    }
+
+    // The text a string writes between two bytes of the source: a token of
+    // its own, at the string's place.
+    function piece {
+        let of: Occurrence
+        let from: Int
+        let to: Int
+        graph.add(token: Token(offset: from, length: to - from, line: of.line, column: of.column, word: Word.string), text: text, piece: true)
+        return thing(token: graph.occurrences.count - 1)
+    }
+
+    // ---- lines
+
+    function trailingList {
+        let close: graph.closing(at: at)
+        let outer: to
+        let around: within
+        word(at: close) != .closeBrace -> return unclosed(opener: at)
+        let whole: take()
+        within: Within.values
+        at < close {
+            to: pastLine(from: at, listed: false)
+            to <= at | to > close -> { valueless(); break }
+            hold(holder: whole, fact: .with, held: value(level: 0))
+            at < to -> left()
+            word(at: at) = .semicolon -> at: at + 1
+        }
+        at: close + 1
+        to: outer
+        within: around
+        return whole
+    }
+
+    // Reads the block that opens at `at`: the names a closure takes, then
+    // its lines. Without another word, `of` says it is given as a value.
+    function block {
+        let of: Within.branches
+        let whole: thing(token: at)
+        let close: graph.closing(at: at)
+        word(at: at) != .openBrace -> return stop(message: "expected '{'\(instead(found: graph.spelling(at: at)))")
+        close >= to -> return unclosed(opener: at)
+        let closes: graph.closure(at: at)
+        at: at + 1
+        closes -> {
+            at < close & word(at: at) != .in {
+                word(at: at) = .comma -> at: at + 1
+                hold(holder: whole, fact: .takes, held: take())
+            }
+            at: at + 1
+        }
+        lines(holder: whole, close: close, of: { closes -> Within.statements;  of })
+        return whole
+    }
+
+    // Reads the lines from `at` up to the closer of their block, or the
+    // source's end, and goes past it. `of` is what the lines are.
+    function lines {
+        let holder: Int
+        let close: Int
+        let of: Within
+        let outer: to
+        let around: within
+        within: of
+        let whole: graph.things.read(at: holder).token = close
+        !whole -> {
+            state one: graph.things.read(at: holder)
+            one.body: at - 1
+            one.pastBody: close + 1
+            graph.puts(at: holder, thing: one)
+        }
+        at < close {
+            word(at: at) = .semicolon -> {
+                at: at + 1
+                continue
+            }
+            let applied: at
+            // In a block given as a value, `@name` alone is a value.
+            let after: pastApplied(at: at)
+            of != .branches | after < close & word(at: after) != .semicolon & !fresh(at: after) -> at: after
+            let start: at
+            // Past the block's end when what the line opens is not closed.
+            state end: pastLine(from: at, listed: false)
+            end > close -> end: close
+            to: end
+            state whole: -1
+            failed: -1
+            let read: unread.at >= 0
+            start = end & applied < start -> {
+                // Macros can end a source, applied to nothing.
+                word(at: at) = .end & graph.spelling(at: at - 1) != LanguageMacro.environment.value() -> break
+                unapplied(holder: holder, macro_: applied)
+                break
+            }
+            word(at: at) = .case -> whole: names(holder: holder)
+            word(at: start) != .case -> {
+                whole: line()
+                extent(whole: whole, from: start)
+                hold(holder: holder, fact: .line, held: whole)
+            }
+            // Nothing was read of it: no declaration starts as it does.
+            whole < 0 & of = .declarations & !read & unread.place >= start & !graph.declares(at: start) & word(at: start) != .at
+                & (!word(at: start).holdsValue() | graph.word(of: holder) = .end) ->
+                unread: Unread(at: unread.at, place: start, message: undeclared(holder: holder, at: start))
+            // What this line did not take starts the next, or cannot stand here.
+            at < to & at > start & fresh(at: at) -> end: at
+            at < end -> left()
+            // The macros applied to the line, `@flat @list(count: "n")`.
+            applied < start & whole >= 0 -> {
+                at: applied
+                to: start
+                let last: graph.things.read(at: whole).last
+                at < to { hold(holder: whole, fact: .applies, held: followed(value: first())) }
+                graph.isAside(line: whole) -> leads(line: whole, after: last)
+            }
+            // `let` or `a +`, being typed, goes on with the line after it,
+            // and cannot be read so: that one starts a line of its own.
+            failed >= 0 -> {
+                let before: end
+                end: parted(from: start, to: before)
+                end < before & past < 0 -> past: graph.things.count
+            }
+            // A line of no tokens is one that closes nothing: go past it.
+            at: { end > start -> end;  end + 1 }
+        }
+        failed: -1
+        !whole & word(at: close) != .closeBrace & unread.at < 0 -> {
+            at: close
+            !fresh(at: at) & word(at: at - 1) != .openBrace & word(at: at - 1) != .semicolon -> left()
+            of = .declarations -> stop(message: undeclared(holder: holder, at: at))
+            word(at: at) = .end -> stop(message: "expected '}'")
+            valueless()
+        }
+        at: close + 1
+        to: outer
+        within: around
+    }
+
+    // Where a line from `from` up to `to`, which could not be read, ends when
+    // the token that stopped it is written on a line after its first.
+    function parted {
+        let from: Int
+        let to: Int
+        state p: from
+        state start: from
+        p < to {
+            p > from & fresh(at: p) -> start: p
+            let next: { word(at: p).opens() -> graph.past(at: p);  p + 1 }
+            next > failed -> break
+            p: next
+        }
+        start > from -> return start
+        return to
+    }
+
+    // Macros end their block, and there is no declaration for them.
+    function unapplied {
+        let holder: Int
+        let macro_: Int
+        graph.spelling(at: macro_ + 1) = "syntax" -> return stop(message: syntaxMessage(), place: macro_ + 2)
+        within = .statements -> {
+            let name: graph.spelling(at: macro_ + 1)
+            // `@expect(a = b)`, as a function is called.
+            let given: { word(at: macro_ + 2) = .openParen & touches(at: macro_ + 2) -> "; '( )' right after its name is what the macro is given, so leave a space: '@\(name) (…)'";  "" }
+            return stop(message: "'@\(name)' applies to the declaration or the expression written after it, and none follows\(given)", place: macro_)
+        }
+        return stop(message: undeclared(holder: holder, at: at))
+    }
+
+    // What is said of the token at `at` where `holder` holds declarations.
+    function undeclared {
+        let holder: Int
+        let at: Int
+        let word: graph.word(of: holder)
+        let found: graph.spelling(at: at)
+        graph.wordless(at: at, only: word = .end | word = .hash) -> return wordlessMessage()
+        word(at: at) = .end & word != .end -> return "expected '}'"
+        word(at: at) = .end -> return "expected a declaration"
+        word = .end | word = .hash & word(at: at) = .closeBrace -> return "unexpected '\(found)' at top level"
+        let named: { word = .extension -> graph.held(holder: holder, fact: .of);  graph.held(holder: holder, fact: .name) }
+        return misplacedMessage(word: word, name: { word = .hash -> "";  graph.text(of: named) }, found: found)
+    }
+
+    // Reads an enum's names, `case north, south`: each is a line.
+    function names {
+        let holder: Int
+        let end: to
+        let word: at
+        state whole: -1
+        at < end {
+            at: at + 1
+            to: pastLine(from: at, listed: true)
+            whole: thing(token: word)
+            hold(holder: holder, fact: .line, held: whole)
+            hold(holder: whole, fact: .name, held: { word(at: at) = .hash -> splice();  take() })
+            at < to & word(at: at) = .colon -> {
+                at: at + 1
+                hold(holder: whole, fact: .value, held: { word(at: at) = .openBrace -> block(of: Within.payloadSlots);  value(level: 0) })
+            }
+            at < to & !fresh(at: at) -> left()
+            word(at: at) != .comma -> break
+        }
+        to: end
+        return whole
+    }
+
+    // Reads the line from `at` up to `to`.
+    function line {
+        let outcome: false
+        at >= to -> return valueless()
+        graph.declares(at: at) | word(at: at) = .extension -> return declaration()
+        word(at: at).holdsValue() -> {
+            let whole: take()
+            !isName(at: at) & word(at: at) != .hash -> {
+                valueless(named: true)
+                outcome -> return whole
+                return -1
+            }
+            at + 1 < to & labels(at: at) -> hold(holder: whole, fact: .label, held: take())
+            // Spliced names can include a member: `let #Construct.fileStem: T`.
+            let name: { word(at: at) = .hash -> followed(value: first());  take() }
+            hold(holder: whole, fact: .name, held: name)
+            at < to & word(at: at) = .colon -> {
+                at: at + 1
+                declared: at
+                let typed: { isName(at: at) & word(at: at + 1) = .less -> at;  -1 }
+                let wholeRead: unread.at < 0
+                hold(holder: whole, fact: .value, held: value(level: 0))
+                // `Name<` starts a type here: when no value could be read
+                // from it either, it is the type that is wrong.
+                typed >= 0 & wholeRead & (unread.at >= 0 | at < to & !fresh(at: at)) -> {
+                    let found: unread
+                    let first: { found.at < 0 -> at;  found.at }
+                    let next: at
+                    unread: Unread(at: -1, place: -1, message: "")
+                    unclosedAngles(opener: typed + 1)
+                    unread: { unread.at < 0 -> found;  Unread(at: first, place: unread.place, message: unread.message) }
+                    at: next
+                }
+            }
+            return whole
+        }
+        word(at: at) = .import -> {
+            let whole: take()
+            at < to {
+                hold(holder: whole, fact: .name, held: take())
+                at < to & word(at: at) = .comma -> at: at + 1
+            }
+            return whole
+        }
+        word(at: at) = .break | word(at: at) = .continue -> return take()
+        word(at: at) = .return -> {
+            let whole: take()
+            at < to -> {
+                let result: value(level: 0)
+                result < 0 -> return whole
+                // Inspect the whole expression, not its first token: a block
+                // may still be an operand. A trailing closure is a call.
+                let root: graph.things.read(at: result).token
+                word(at: root) = .openBrace & !graph.closure(at: root) & !calls(whole: result) & unread.at < 0 ->
+                    unread: Unread(at: root, place: graph.things.read(at: whole).token,
+                        message: "return does not take a value block; write branches directly and return the fallback value")
+                hold(holder: whole, fact: .value, held: result)
+            }
+            return whole
+        }
+        word(at: at) = .for -> {
+            let whole: take()
+            let end: to
+            hold(holder: whole, fact: .element, held: take())
+            word(at: at) != .in -> return stop(
+                message: { isName(at: at - 1) -> "expected 'in'\(instead(found: graph.spelling(at: at)))";  "expected a name\(instead(found: graph.spelling(at: at - 1)))" },
+                place: { isName(at: at - 1) -> at;  at - 1 })
+            at: at + 1
+            to: turn(from: at, to: end)
+            hold(holder: whole, fact: .sequence, held: value(level: 0))
+            to: end
+            at < to -> hold(holder: whole, fact: .block, held: block(of: Within.statements))
+            return whole
+        }
+        word(at: at) = .openBrace -> return block(of: Within.statements)
+        word(at: at) = .hash & word(at: at + 2) = .openBrace -> return first()
+        // What the line turns at says what stands on each side of it.
+        let end: to
+        let turning: turn(from: at, to: end)
+        // After `->` the action is a value, assignment or block, never a
+        // loop. A brace following a call belongs to the call.
+        outcome & word(at: turning) = .openBrace -> return value(level: 0)
+        to: turning
+        let left: { at < to -> value(level: 0);  -1 }
+        at < to & fresh(at: at) -> {
+            to: end
+            return left
+        }
+        at < to -> left()
+        to: end
+        turning = end -> return left
+        word(at: turning) = .openBrace -> {
+            let whole: thing(token: turning)
+            hold(holder: whole, fact: .condition, held: left)
+            let close: graph.closing(at: turning)
+            at: turning + 1
+            lines(holder: whole, close: close, of: Within.statements)
+            return whole
+        }
+        at: turning
+        let element: word(at: turning) = .colon & graph.isElement(call: left)
+        let named: { element -> made(word: .name, name: "value");  -1 }
+        let whole: take()
+        // `names[0]: "Ada"` is what `names.[](0, value: "Ada")` would be.
+        element -> {
+            hold(holder: whole, fact: .place, held: named)
+            hold(holder: whole, fact: .value, held: value(level: 0))
+            hold(holder: left, fact: .with, held: whole)
+            extent(whole: left, from: graph.things.read(at: left).from)
+            return left
+        }
+        word(at: turning) = .colon -> {
+            hold(holder: whole, fact: .place, held: left)
+            hold(holder: whole, fact: .value, held: value(level: 0))
+            return whole
+        }
+        hold(holder: whole, fact: .condition, held: left)
+        hold(holder: whole, fact: .outcome, held: line(outcome: true))
+        return whole
+    }
+
+    function calls {
+        let whole: Int
+        let one: graph.things.read(at: whole)
+        word(at: one.token) != .openParen & word(at: one.token) != .openBrace -> return false
+        let first: one.first
+        first < 0 -> return false
+        return graph.facts.read(at: first) = .of
+    }
+
+    // Reads a declaration: its word, its name, what its `< >` takes, for a
+    // macro what it applies to and gives, and the lines of its block.
+    function declaration {
+        let whole: take()
+        let word: graph.word(of: whole)
+        let end: to
+        let open: { word = .extension | word = .macro -> blockOf(from: at, to: end);  -1 }
+        word = .extension -> {
+            to: open
+            hold(holder: whole, fact: .of, held: value(level: 0))
+        }
+        word != .extension -> {
+            // A spliced name ends before the declaration's generic slots or body.
+            word(at: at) = .hash -> {
+                to: at + 2
+                to + 1 < end & word(at: to) = .dot { to: to + 2 }
+            }
+            let indexes: word = .function & word(at: at) = .openBracket
+            let name: { word(at: at) = .hash -> followed(value: first());  indexes -> made(word: .name, name: "[]");  take() }
+            indexes -> { at: at + 2;  extent(whole: name, from: at - 2) }
+            to: end
+            hold(holder: whole, fact: .name, held: name)
+            at < to & word(at: at) = .less -> items(holder: whole, fact: .takes, close: graph.pastAngles(at: at) - 1)
+        }
+        word = .macro & at < to & word(at: at) = .colon -> {
+            at: at + 1
+            let gives: turn(from: at, to: open)
+            to: gives
+            hold(holder: whole, fact: .target, held: value(level: 0))
+            to: open
+            at < to -> {
+                at: at + 1
+                hold(holder: whole, fact: .gives, held: { at < to -> value(level: 0);  valueless(named: true) })
+            }
+        }
+        to: end
+        at < to & word(at: at) = .openBrace -> {
+            let close: graph.closing(at: at)
+            at: at + 1
+            lines(holder: whole, close: close, of: { word = .function | word = .macro -> Within.statements;  Within.declarations })
+        }
+        return whole
+    }
+
+    // The `{` on the line from `from` up to `to`, or `to`.
+    function blockOf {
+        let from: Int
+        let to: Int
+        state p: from
+        p < to & word(at: p) != .openBrace { p: p + 1 }
+        return p
+    }
+
+    // Reads the whole source, up to the token it ends with: its first thing
+    // holds its lines. Gives where it could not be read on.
+    function build {
+        let end: graph.occurrences.count - 1
+        let whole: thing(token: end)
+        graph.wholes.append(whole)
+        lines(holder: whole, close: end, of: Within.declarations)
+        return Unread(at: unread.at, place: unread.place, message: unread.message, past: past)
+    }
+}
+
+// Whether a source lexed whole: its tokens end at its end.
+function isLexed {
+    let tokens: Array<Token>
+    return tokens.count > 0 & tokens.read(at: tokens.count - 1).word = .end
+}
+
+// Reads a source that lexed whole into the graph. Gives where it could not
+// be read on, if anywhere.
+function readOutline {
+    binding graph: Graph
+    let path: String
+    let text: Source
+    let lexed: Lexed
+    let first: graph.add(path: path, text: text, tokens: lexed.tokens())
+    state outliner: Outliner(graph: $graph, text: text, spans: lexed.spans, at: first)
+    return outliner.build()
+}
+
+extension Graph {
+    // Lists the tree of the source read last, each thing under the one
+    // holding it: where it is, how it is held, and its token.
+    //
+    //     path:line:column line construct
+    //     path:line:column   name Box
+    //     path:line:column   line let
+    //     path:line:column     name width
+    //     path:line:column     value Int
+    //
+    // A string's token is written `"`. Where nothing could be read, the last
+    // line says `unread` with the token there.
+    function listOutline {
+        let stopped: Int
+        listHeld(holder: wholes.read(at: wholes.count - 1), indent: "")
+        stopped >= 0 -> print("\(place(at: stopped)) unread \(spelling(at: stopped))")
+    }
+
+    function listHeld {
+        let holder: Int
+        let indent: String
+        state at: firsts.read(at: holder)
+        at >= 0 {
+            print("\(place(of: at)) \(indent)\(facts.read(at: at)) \(text(of: at))")
+            listHeld(holder: at, indent: "\(indent)  ")
+            at: nexts.read(at: at)
+        }
+    }
+}

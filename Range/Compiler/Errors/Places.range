@@ -1,0 +1,154 @@
+// A call that changes a value has it alone until it ends:
+//
+//     a.add { n in a.count }     'add' is still changing 'a' here, so 'a.count'
+//                                cannot be used; read it before the call
+//     two(x: $n, y: $n)          'two' changes 'n', so it cannot be given '$n'
+//                                twice
+//
+// Which call touches what is asked of Meaning/Uses.range, once what macros give
+// has landed.
+
+extension Errors {
+    // Asks every call of the program, and gives how many errors it wrote.
+    function places {
+        // What a macro writes is one place, wherever it lands.
+        state asked: Array<Int>()
+        for at in first()..<graph.things.count {
+            let word: graph.word(of: at)
+            word != .openParen & word != .openBrace | !graph.givesPlaces(call: at) -> continue
+            let touches: graph.overlap(call: at)
+            touches < 0 -> continue
+            let token: graph.things.read(at: touches).token
+            state before: false
+            for one in asked { one = token -> before: true }
+            before -> continue
+            asked.append(token)
+            say(at: touches, message: overlapping(call: at, touches: touches))
+        }
+    }
+
+    // What `call` does, to what, and why what stands at `touches` cannot be
+    // given to it.
+    function overlapping {
+        let call: Int
+        let touches: Int
+        let run: name(of: graph.called(call: call))
+        let type: graph.typeAround(thing: call)
+        let on: graph.receiver(call: call, type: type)
+        let place: graph.spot(at: { word(of: touches) = .dollar -> held(holder: touches, fact: .of);  touches }, type: type)
+        let item: itemAround(thing: touches, call: call)
+        let value: graph.givenValue(item: item)
+        let given: value = touches & word(of: touches) = .dollar
+        let one: touchAt(call: call, value: value, touches: touches, type: type, place: place, on: on)
+        // What the call has alone: the value it is called on, or a `$`.
+        let changes: graph.use(call: call) = .changes & graph.isPlace(spot: on) & graph.meets(spot: on, touch: one)
+        let alone: { changes -> on;  writtenPlace(call: call, item: item, type: type, touch: one) }
+        let changed: "'\(run)' \({ given -> "changes";  "is still changing" }) \(placeText(root: alone.root, path: alone.path, type: type))"
+        given -> {
+            let said: "'$\(writtenText(at: held(holder: touches, fact: .of)))'"
+            let twice: !changes & same(one: alone, other: place)
+            return "\(changed), so it cannot be given \(said) \({ twice -> "twice";  "as well" })"
+        }
+        let run_: word(of: touches) = .openParen | word(of: touches) = .openBrace
+        let said: "'\(writtenText(at: { run_ -> held(holder: touches, fact: .of);  touches }))'"
+        // `p.sum`, where what it reads, p.left, is not what stands there.
+        !(place.root = one.root & samePath(one: place.path, other: one.path)) -> {
+            return "\(changed) here, so \(said) cannot be used: it \({ one.writes -> "changes";  "reads" }) \(placeText(root: one.root, path: one.path, type: type))"
+        }
+        let itself: same(one: alone, other: place)
+        return "\(changed) here, so \({ itself -> "it";  said }) cannot be used\({ one.writes -> "";  "; read it before the call" })"
+    }
+
+    // What of a call holds `thing`.
+    function itemAround {
+        let thing: Int
+        let call: Int
+        state at: thing
+        holder(of: at) >= 0 & holder(of: at) != call { at: holder(of: at) }
+        return at
+    }
+
+    // What of the call's is touched at `touches`, in the closure `value` or by
+    // a `$`: a change of it before a read of it.
+    function touchAt {
+        let call: Int
+        let value: Int
+        let touches: Int
+        let type: Int
+        let place: Spot
+        let on: Spot
+        state found: Touch(root: place.root, path: place.path, writes: false, whole: true, maybe: false, at: touches)
+        value != touches -> {
+            state all: Array<Touch>()
+            graph.useFrames: graph.useFrames + 1
+            graph.useFrame: graph.useFrames
+            graph.touch(in_: value, type: type, into: $all)
+            for one in all {
+                one.at != touches | found.writes -> continue
+                let its: graph.isPlace(spot: on) & graph.meets(spot: on, touch: one) | writtenPlace(call: call, item: value, type: type, touch: one).root != -2
+                its -> found: one
+            }
+        }
+        return found
+    }
+
+    // The place of the `$` that `call` writes and `touch` is of; of two of
+    // one place, the first.
+    function writtenPlace {
+        let call: Int
+        let item: Int
+        let type: Int
+        let touch: Touch
+        state at: held(holder: call, fact: .with)
+        at >= 0 {
+            at != item & graph.isOf(item: at, type: type, touch: touch) -> return graph.spot(at: held(holder: graph.givenValue(item: at), fact: .of), type: type)
+            at: next(of: at)
+        }
+        return graph.nowhere()
+    }
+
+    // `'a.count'`, or `this Counter` for the value a function is called on.
+    function placeText {
+        let root: Int
+        let path: Array<Int>
+        let type: Int
+        state text: { root >= 0 -> nameOf(line: root);  "" }
+        for line in path { text: text + { text = "" -> "";  "." } + nameOf(line: line) }
+        text = "" & type < 0 -> return "its value"
+        text = "" -> return "this \(name(of: type))"
+        return "'\(text)'"
+    }
+
+    // The name a line gives, or the name itself of what a closure takes.
+    function nameOf {
+        let line: Int
+        let name: held(holder: line, fact: .name)
+        name < 0 -> return text(of: line)
+        return text(of: name)
+    }
+
+    // `a.left.count` as it is written, and `a.copy` for a call.
+    function writtenText {
+        let at: Int
+        word(of: at) != .dot -> return text(of: at)
+        let of: held(holder: at, fact: .of)
+        let name: text(of: held(holder: at, fact: .name))
+        of < 0 -> return name
+        word(of: of) != .dot & !word(of: of).isName() -> return name
+        return "\(writtenText(at: of)).\(name)"
+    }
+
+    function same {
+        let one: Spot
+        let other: Spot
+        return one.root = other.root & samePath(one: one.path, other: other.path)
+    }
+
+    function samePath {
+        let one: Array<Int>
+        let other: Array<Int>
+        one.count != other.count -> return false
+        for at in 0..<one.count { one.read(at: at) != other.read(at: at) -> return false }
+        return true
+    }
+}

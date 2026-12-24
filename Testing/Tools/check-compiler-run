@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Checks the way from a program's graph to its run: its steps
-# (Range/Compiler/Steps.range, --steps), its run (Run.range, --now) and the
-# record of one (--record), against the compiled program and by example.
+# (Range/Compiler/Steps/Steps.range, --steps), its run
+# (Compiler/Run/Run.range, --now) and the record of one (--record), against the
+# compiled program and by example.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

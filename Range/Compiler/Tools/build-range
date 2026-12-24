@@ -6,8 +6,8 @@
 # output path, write .build/range in this repo.
 #
 # --language <folder> fixes another folder as the language's sources
-# (Compiler/Installed.range); the program is compiled with this repository's.
-# --with <range> compiles with that program.
+# (Compiler/Reading/Installed.range); the program is compiled with this
+# repository's. --with <range> compiles with that program.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"

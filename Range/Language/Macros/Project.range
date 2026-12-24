@@ -1,6 +1,6 @@
 // A project: its construct names the module that its folder is, with all below
-// it (Compiler/Modules.range), whatever the file is called, and says what all
-// of the module's files know besides the language:
+// it (Compiler/Reading/Modules.range), whatever the file is called, and says
+// what all of the module's files know besides the language:
 //
 //     @project(imports: [Server, Shapes])
 //     construct Notes {
@@ -12,12 +12,12 @@
 // The program is named Notes (CLI/Project.range), which Notes().name says to
 // the program itself. NotesIcon is a view, and the identifier is what a Mac
 // knows the app by: "range.Notes" where none is written. `int` says how wide an Int is in everything compiled with
-// Notes, 64 bits where it is not written (Compiler/ProjectInt.range); it is no
-// member, so Notes() asks for none. Server is a library beside
+// Notes, 64 bits where it is not written (Compiler/Meaning/ProjectInt.range);
+// it is no member, so Notes() asks for none. Server is a library beside
 // the language, and Shapes the module whose own project is in a folder below
 // this one's or beside it. Both are compiled with it, as when a file imports
-// one for itself (Compiler/Imports.range). A project has a name: @project
-// targets Construct, so `@project { }`, a block, is refused.
+// one for itself (Compiler/Reading/Imports.range). A project has a name:
+// @project targets Construct, so `@project { }`, a block, is refused.
 macro project: Construct {
     let imports: Array<@nominal>()
     let name: "\(#Construct.name)"

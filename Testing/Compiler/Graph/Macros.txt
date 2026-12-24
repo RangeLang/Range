@@ -273,7 +273,7 @@ says: project Broken declares 'Nested'
 @project construct Broken { construct Nested {} }
 
 // What nobody can do is said where it is declared, and what is there once is
-// not declared twice (ErrorDeclared.range).
+// not declared twice (Compiler/Errors/Declared.range).
 
 says: no primitive is implemented for builtin macro 'example'
 @builtin macro example: Construct

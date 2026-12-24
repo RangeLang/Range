@@ -1,5 +1,5 @@
 // What the `range` command asks of C beyond what the compiler declares
-// (Compiler/Extern.range), which it is always compiled with.
+// (Compiler/Graph/Extern.range), which it is always compiled with.
 
 // libSystem, for becoming another program.
 @extern function execv { let path: String; let words: Array<Address>; return Int<bits: 32> }

@@ -1,0 +1,67 @@
+// What is wrong with a piece of code, `#graph { … }` given as a value
+// (Macros/Pieces.range), where no macro runs. What a macro does wrong with one
+// is said where it lands.
+
+extension Errors {
+    // Whether the `#graph` at `hash` is what a function works with, which a
+    // macro calls.
+    function isPieceOfFunction {
+        let hash: Int
+        !graph.isPiece(hash: hash) -> return false
+        state around: holder(of: hash)
+        around >= 0 {
+            graph.ledBy(thing: around, word: .function) -> return true
+            around: holder(of: around)
+        }
+        return false
+    }
+
+    // `#integers.sum()` for a target without integers.
+    function emptyList {
+        let at: Int
+        let application: graph.giver(of: at)
+        let target: { application >= 0 -> holder(of: application);  -1 }
+        // `#integers`, as the macro writes it.
+        let there: graph.occurrence(of: at)
+        let list: {
+            for place in 0..<graph.occurrences.count {
+                let one: graph.occurrences.read(at: place)
+                one.source != there.source | one.offset != there.offset | one.word != .hash -> continue
+                let name: graph.occurrences.read(at: place + 1).spells
+                name >= 0 -> "'#\(graph.index.spellings.read(at: name))'"
+            }
+            "this list"
+        }
+        return "\({ target >= 0 -> "nothing in \(name(of: target))";  "nothing" }) fits, so \(list) is empty and its type is not known"
+    }
+
+    // Whether `thing` is in a function that works with pieces, which runs only
+    // while a macro does, and may read what a macro may.
+    function isWithPieces {
+        let thing: Int
+        state around: holder(of: thing)
+        around >= 0 {
+            graph.ledBy(thing: around, word: .function) -> return graph.isOfPieces(thing: around)
+            around: holder(of: around)
+        }
+        return false
+    }
+
+    // `wrapped(code: x)` in a program that runs: a function that has to do
+    // with pieces is called only by a macro, or by another one.
+    function runsPieces {
+        let call: Int
+        let of: held(holder: call, fact: .of)
+        let name: { word(of: of) = .dot -> held(holder: of, fact: .name);  of }
+        name < 0 -> return
+        let meant: named(thing: name)
+        !graph.ledBy(thing: meant, word: .function) -> return
+        !graph.isOfPieces(thing: meant) -> return
+        state around: holder(of: call)
+        around >= 0 {
+            graph.ledBy(thing: around, word: .function) | graph.ledBy(thing: around, word: .macro) -> return
+            around: holder(of: around)
+        }
+        say(at: name, message: "'\(text(of: name))' works with pieces of code, so it is called only while a macro runs")
+    }
+}

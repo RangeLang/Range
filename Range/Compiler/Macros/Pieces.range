@@ -1,0 +1,635 @@
+// Pieces of code. `#graph { … }` as a line of a macro gives what it holds.
+// Given as a value it is a piece, that a name holds, a list holds, and a
+// function takes and gives:
+//
+//     state sums: Array<Code>()
+//     for member in #Construct.members {
+//         sums.append(#graph { #member: #member + other.#member })
+//     }
+//     #graph {
+//         extension #Construct.name {
+//             function + { let other: #Construct.name;  return #Construct.name(#sums) }
+//         }
+//     }
+//
+// While the macro runs a piece is the `#graph` as it is written and what its
+// splices stood for when it was come to. Where its own splice lands, its
+// lines are held in the splice's place: a list of pieces gives each of them,
+// none gives nothing. How they are held there says what they are. Between
+// ( ) `x: 3` is a label and what is given for it, among lines it is a write:
+// it is one thing of the graph in both.
+//
+// `#member` is the name of what it stands for where a name or a value is
+// written, whether the macro read that declaration or made it: with
+// `let side: #graph { let #name: #of }`, `#side: other.#side` is `x: other.x`.
+//
+// A list of declarations, `#Construct.members`, lands the same way, each by
+// its name: `[#Construct.members]` is `[apples, pears]`. Where one value is
+// written the list itself stands. What a splice is can be worked out in it,
+// `#Construct.members.map { member in #graph { #member: 0 } }`.
+
+extension Graph {
+    // The construct a piece is: what Grammar's Block has its `graph` be a
+    // list of, or -1.
+    function code {
+        let block: declared(as: Described.block)
+        let at: index.position(of: Source(text: "graph"), start: 0, length: 5)
+        block < 0 | at < 0 -> return -1
+        let line: within(declaration: block, spelled: at)
+        let list: { line >= 0 -> held(holder: line, fact: .value);  -1 }
+        let one: { list >= 0 -> held(holder: list, fact: .fills);  -1 }
+        one < 0 -> return -1
+        return declarationOf(type: { word(of: one) = .colon -> held(holder: one, fact: .value);  one })
+    }
+
+    // Whether the `#graph { … }` at `hash` is a value, and not what a macro
+    // gives there.
+    function isPiece {
+        let hash: Int
+        word(of: hash) != .hash -> return false
+        held(holder: hash, fact: .block) < 0 -> return false
+        return isAsked(line: hash)
+    }
+
+    // Whether what stands at `line` is a value there: it is no line, or the
+    // last of a block given as one, `{ first -> #graph { a };  #graph { b } }`.
+    function isAsked {
+        let line: Int
+        let fact: facts.read(at: line)
+        fact != .line & fact != .outcome -> return true
+        let block: { fact = .line -> holders.read(at: line);  holders.read(at: holders.read(at: line)) }
+        fact = .line & word(of: block) = .function -> return false
+        word(of: block) = .function -> return true
+        word(of: block) != .openBrace -> return false
+        held(holder: block, fact: .takes) >= 0 -> {
+            let first: held(holder: block, fact: .line)
+            return fact = .outcome | first = line & nexts.read(at: line) < 0
+        }
+        held(holder: block, fact: .condition) >= 0 | facts.read(at: block) = .block -> return false
+        things.read(at: block).trailing | held(holder: block, fact: .of) >= 0 -> return true
+        fact = .line & nexts.read(at: line) >= 0 -> return false
+        return isAsked(line: block)
+    }
+
+    // How far a `#` reads in a `#graph`: as far as the macro has the answer.
+    // The rest is code. With `let whole: #Construct.members.filter { … }`,
+    //
+    //     #whole.count      a list has a count: the macro's
+    //     #whole.sum()      asks for numbers, and those are not known yet: the
+    //                       members in code, `[apples, pears].sum()`
+    //
+    // Whether `call` is worked out while the macro runs, so that what stands
+    // in it is the macro's own too. `#Construct.name(x: 3)` is not: it calls
+    // what is named there.
+    function isReckoned {
+        let call: Int
+        word(of: call) != .openParen & word(of: call) != .openBrace -> return false
+        let called: held(holder: call, fact: .of)
+        // `#times(n: 3)`, a function of the macro's own.
+        word(of: called) = .hash -> {
+            let meant: { held(holder: called, fact: .block) < 0 -> saidBy(hash: called);  -1 }
+            return ledBy(thing: meant, word: .function) & holders.read(at: holders.read(at: meant)) >= 0
+        }
+        word(of: called) != .dot -> return false
+        let name: text(of: held(holder: called, fact: .name))
+        name = "name" | name = "fileStem" -> return false
+        let hash: spliceUnder(thing: called)
+        hash < 0 | live(splice: called) >= 0 -> return false
+        // Asked while it is found out, of what stands in it.
+        reckoning.contains { one in one = call } -> return true
+        reckoning.append(call)
+        let from: reckonedFrom(thing: called)
+        state before: Array<Int>()
+        for one in reckoning { one != call -> before.append(one) }
+        reckoning: before
+        return from >= 0
+    }
+
+    // The `#name` that `thing`, `#name.a.b()`, begins with, or -1. What goes
+    // on after a type, `#Construct.name?.absent`, is code.
+    function spliceUnder {
+        let thing: Int
+        state at: thing
+        at >= 0 & word(of: at) != .hash {
+            word(of: at) != .dot & word(of: at) != .openParen & word(of: at) != .openBrace -> return -1
+            at: held(holder: at, fact: .of)
+        }
+        at < 0 -> return -1
+        held(holder: at, fact: .block) >= 0 -> return -1
+        state under: thing
+        under != at {
+            under: held(holder: under, fact: .of)
+            isTyped(splice: under) -> return -1
+        }
+        return at
+    }
+
+    // Whether a type is written with what a macro says: a `?` or `< >` stands
+    // after it, `#member.type?`.
+    function isTyped { let splice: Int;  return held(holder: splice, fact: .optional) >= 0 | held(holder: splice, fact: .fills) >= 0 }
+
+    // Whether only a type can stand where `thing` does: between the < > of
+    // one, before a `?`, for a binding, after `@many`, and in what a closure
+    // takes and gives.
+    function isTypePlace {
+        let thing: Int
+        let fact: facts.read(at: thing)
+        fact = .fills | held(holder: thing, fact: .optional) >= 0 -> return true
+        let around: holders.read(at: thing)
+        fact = .value -> return ledBy(thing: around, word: .binding) | isMany(type: around)
+        return (fact = .takes | fact = .gives) & word(of: around) = .arrow
+    }
+
+    // The same where all of `thing` is the macro's to answer, or -1.
+    function reckonedFrom {
+        let thing: Int
+        let hash: spliceUnder(thing: thing)
+        hash < 0 -> return -1
+        state at: thing
+        at != hash {
+            word(of: at) = .dot -> { !answers(dot: at) -> return -1 }
+            word(of: at) != .dot -> { !isReckoned(call: at) -> return -1 }
+            at: held(holder: at, fact: .of)
+        }
+        return hash
+    }
+
+    // Whether the macro has what `dot` asks, `#whole.count`. In `(#one).name`
+    // it is asked of what `one` holds.
+    function answers {
+        let dot: Int
+        let of: held(holder: dot, fact: .of)
+        word(at: things.read(at: dot).token - 1) = .closeParen & word(of: of) != .openParen -> return false
+        word(of: of) = .hash -> { targeted(hash: of) >= 0 -> return true }
+        live(splice: dot) >= 0 -> return true
+        let reach: followSpliced(splice: of)
+        reach < 0 -> return true
+        let type: reaches.read(at: reach).thing
+        let spelled: spells(of: held(holder: dot, fact: .name))
+        !ledBy(thing: type, word: .construct) & !ledBy(thing: type, word: .enum) -> return questionCalled(field: text(of: held(holder: dot, fact: .name))) != .none | functionsOf(declaration: type, spelled: spelled).count > 0
+        let functions: functionsOf(declaration: type, spelled: spelled)
+        functions.count = 0 -> return within(declaration: type, spelled: spelled) >= 0
+        // `sum` asks for the `+` of what the list holds, `with(7)` for
+        // one more of it; `filter` and `count` ask nothing
+        // (Meaning/Needs.range).
+        for one in functions {
+            let all: needs(function_: one)
+            all = .present & all.count = 0 -> return true
+        }
+        return false
+    }
+
+    // Whether more stands after a `#name` in a `#graph` than its own name:
+    // `#integers.sum()`, `#Construct.members.map { … }`.
+    function goesOn {
+        let from thing: Int
+        word(of: thing) = .hash -> return false
+        let hash: spliceUnder(thing: thing)
+        hash < 0 -> return false
+        let own: word(of: thing) = .dot & targeted(hash: hash) >= 0 | word(of: held(holder: thing, fact: .of)) = .hash & word(of: thing) != .dot
+        return !own & !asksName(splice: held(holder: thing, fact: .of)) & quoted(thing: thing)
+    }
+
+    // Whether `splice` is a list of pieces or of declarations, be it empty.
+    function isPieces {
+        let splice: Int
+        let reach: followSpliced(splice: splice)
+        let list: listed()
+        reach < 0 | list < 0 -> return false
+        reaches.read(at: reach).thing != list -> return false
+        let one: filled(name: held(holder: list, fact: .takes), by: reach)
+        one < 0 -> return true
+        let type: reaches.read(at: one).thing
+        return type = code() | describes(type: type) | !ledBy(thing: type, word: .construct) & !ledBy(thing: type, word: .enum)
+    }
+
+    // Whether the empty list at `at` is written otherwise, `#integers` or
+    // `[#integers]`.
+    function isSplicedList {
+        let at: Int
+        isWritten(thing: at) -> return false
+        let token: things.read(at: at).token
+        occurrences.read(at: token).spells >= 0 -> return true
+        return occurrences.read(at: token + 1).word != .closeBracket
+    }
+
+    // The macro's line that `hash`, `#sums`, names: one before the `#graph`,
+    // whatever is called so in that.
+    function saidBy { let hash: Int;  return lookup(from: saidFrom(hash: hash), spelled: spells(of: held(holder: hash, fact: .name))) }
+
+    // The `#graph` that line stands before, or `hash` where it is in none. In
+    //
+    //     #graph { derived shown: [#all.map { one in #graph { #shown(of: one) } }] }
+    //
+    // `one` stands before the inner one, and `shown`, the macro's function,
+    // before the outer: what is code there is not the macro's.
+    function saidFrom {
+        let hash: Int
+        state from: graphAround(thing: hash)
+        from < 0 -> return hash
+        state outer: graphAround(thing: from)
+        outer >= 0 & quoted(thing: lookup(from: from, spelled: spells(of: held(holder: hash, fact: .name)))) {
+            from: outer
+            outer: graphAround(thing: from)
+        }
+        return from
+    }
+
+    // The nearest `#graph { … }` that `thing` stands in, or -1.
+    function graphAround {
+        let thing: Int
+        state around: holders.read(at: thing)
+        around >= 0 {
+            held(holder: around, fact: .block) >= 0 & word(of: around) = .hash -> return around
+            around: holders.read(at: around)
+        }
+        return -1
+    }
+
+    // What a splice is while the macro runs.
+    function followSpliced {
+        let splice: Int
+        let name: held(holder: splice, fact: .name)
+        word(of: splice) = .hash -> return follow(thing: saidBy(hash: splice))
+        word(of: splice) != .dot -> return follow(thing: splice)
+        // `#Construct.members`: the line of Grammar's Construct.
+        let of: held(holder: splice, fact: .of)
+        let target: { word(of: of) = .hash -> targeted(hash: of);  -1 }
+        state type: -1
+        target >= 0 -> type: means(thing: target)
+        target < 0 -> {
+            let around: followSpliced(splice: of)
+            around >= 0 -> type: reaches.read(at: around).thing
+        }
+        type < 0 -> return -1
+        return follow(thing: within(declaration: type, spelled: spells(of: name)))
+    }
+
+    // Whether a macro says, after a dot, which name is meant: `other.#member`.
+    function saysName { let dot: Int;  return word(of: dot) = .dot & isSpliced(of: held(holder: dot, fact: .name)) }
+
+    // The functions and macros that have to do with pieces of code: those
+    // that write one, name what one is, or call such a function. They run
+    // only while macros do, and no program holds them.
+    function ofPieces {
+        state all: Array<Int>()
+        state called: Array<Bool>()
+        let type: code()
+        let spelled: { type >= 0 -> gives.read(at: type);  -1 }
+        for thing in 0..<things.count {
+            let word: word(of: thing)
+            let names: word = .name & spells(of: thing) = spelled
+            names | word = .dot | word = .hash | word = .openParen | word = .openBrace -> {
+                isPiece(hash: thing) | saysName(dot: thing) | goesOn(from: thing) -> { addAround(thing: thing, to: $all);  continue }
+                names -> { named(thing: thing) = type -> addAround(thing: thing, to: $all) }
+            }
+        }
+        state from: 0
+        from < all.count {
+            called.count < index.spellings.count { called.append(false) }
+            let past: all.count
+            // `@view` names a macro, and calls none.
+            for at in from..<past { ledBy(thing: all.read(at: at), word: .function) -> called.write(at: gives.read(at: all.read(at: at)), value: true) }
+            from: past
+            for thing in 0..<things.count {
+                word(of: thing) != .name -> continue
+                !called.read(at: spells(of: thing)) -> continue
+                let meant: named(thing: thing)
+                ledBy(thing: meant, word: .function) & all.contains { one in one = meant } -> addAround(thing: thing, to: $all)
+            }
+        }
+        return all
+    }
+
+    // Adds the functions and the macro that `thing` is written in.
+    function addAround {
+        let thing: Int
+        binding to: Array<Int>
+        state around: holders.read(at: thing)
+        around >= 0 {
+            // One that a macro gives is the program's.
+            let runs: ledBy(thing: around, word: .macro) | ledBy(thing: around, word: .function) & !quoted(thing: around)
+            runs & !to.contains { one in one = around } -> to.append(around)
+            around: holders.read(at: around)
+        }
+    }
+
+    function isOfPieces {
+        let thing: Int
+        !piecesAsked -> { pieces: ofPieces();  piecesAsked: true }
+        return pieces.contains { one in one = thing }
+    }
+}
+
+extension Plan {
+    // `#graph { … }` as a value: what its splices stand for as it is come to.
+    function piece {
+        let of: Int
+        let into: Int
+        let count: graph.splicesOf(block: held(holder: of, fact: .block)).count
+        let first: spliced(in: of)
+        let makes: space(into: into)
+        step(does: Does.makes, a: first, b: count, makes: makes, thing: of)
+        return makes
+    }
+}
+
+extension Runner {
+    // The values that the splices of the `#graph` at `hash` stood for. A list
+    // of pieces or of declarations is kept as what it holds.
+    function stoodFor {
+        let hash: Int
+        let first: Int
+        let count: Int
+        let all: some(first: first, count: count)
+        state values: Array<Held>()
+        state splices: Array<Int>()
+        for at in 0..<all.count {
+            let one: there(held: all.read(at: at))
+            one = .made(let of, let fields) -> {
+                let many: { plan.word(of: of) = .construct -> plan.shape(of: of).many;  -1 }
+                many >= 0 -> {
+                    splices.count = 0 -> splices: plan.graph.splicesOf(block: plan.held(holder: hash, fact: .block))
+                    let held: pieces(fields: fields, many: many, filled: plan.shape(of: of).filled)
+                    held.count > 0 -> { values.append(Held.slots(count: held.count, held: held));  continue }
+                    plan.graph.isPieces(splice: splices.read(at: at)) -> { values.append(Held.slots(count: 0, held: held));  continue }
+                }
+            }
+            values.append(one)
+        }
+        return values
+    }
+
+    // What a value that may be absent holds, which is what stands there.
+    function there {
+        let held: Held
+        held = .choice(let case_, let payload) -> { payload.count = 1 & plan.graph.holders.read(at: case_) = plan.graph.optional() -> return there(held: payload.read(at: 0)) }
+        return held
+    }
+
+    // The pieces or declarations a list holds, or none when it holds
+    // something else.
+    function pieces {
+        let fields: Array<Held>
+        let many: Int
+        let filled: Int
+        state all: Array<Held>()
+        let count: { fields.read(at: filled) = .number(let n) -> n;  0 }
+        fields.read(at: many) = .slots(_, let held) -> {
+            for at in 0..<count {
+                let one: { at < held.count -> held.read(at: at);  Held.nothing }
+                one = .made(let of, _) -> { plan.word(of: of) = .hash -> { all.append(one);  continue } }
+                one = .thing(_) -> { all.append(one);  continue }
+                return Array<Held>()
+            }
+        }
+        return all
+    }
+}
+
+extension Lander {
+    // The pieces that `held` is, of a splice: the one, or those of a list,
+    // which can be declarations.
+    function pieces {
+        let held: Held
+        held = .slots(_, let all) -> return Array<Held>?.present(all)
+        held = .made(let of, _) -> { graph.word(of: of) = .hash -> return Array<Held>?.present([held]) }
+        return Array<Held>?.absent
+    }
+
+    // Why `pieces` cannot stand where `splice` does, or absent when they can.
+    function wrongPieces {
+        let splice: Int
+        // Where it lands: a `#code` alone in a piece lands where that does.
+        let place: Int
+        let held: Held
+        let pieces: Array<Held>
+        let application: Int
+        let fact: graph.facts.read(at: place)
+        let name: spelled(splice: splice)
+        let list: { held = .slots -> true;  false }
+        let several: fact = .line | fact = .with
+        list & fact = .line & pieces.contains { one in one = .thing(_) } -> return misplaced(at: splice, application: application, what: "\(name) stands for declarations, and lines are written here: say what to write for each, as in \(spelled(splice: splice)).map { one in #graph { … } }")
+        let typed: isTypePlace(splice: splice)
+        typed & list -> return misplaced(at: splice, application: application, what: "a type is written here, and '\(name)' is a list")
+        isNamePlace(splice: splice) -> {
+            pieces.count = 1 & declared(by: { pieces.count = 1 -> pieces.read(at: 0);  held }) != "" -> return Problem?.absent
+            return misplaced(at: splice, application: application, what: "a name is written here, and \(name) stands for code with \(declarations(in: pieces)): one gives the name")
+        }
+        for piece in pieces {
+            piece = .thing(let thing) -> { graph.ledBy(thing: thing, word: .case) -> { carries(case_: thing) -> return cannotList(application: application, case_: thing) } }
+            piece = .made(let hash, let values) -> {
+                let block: graph.held(holder: hash, fact: .block)
+                fact != .line & declared(by: piece) != "" -> continue
+                fact != .line -> {
+                    let wrong: notOne(block: block, place: place, list: list & !several, application: application)
+                    wrong = .present -> return wrong
+                }
+                let splices: quoteOf(block: block, macro_: -1).splices
+                for which in 0..<splices.count {
+                    let inner: splices.read(at: which)
+                    let alone: graph.facts.read(at: inner) = .line & graph.holders.read(at: inner) = block
+                    let wrong: wrongAt(splice: inner, place: { alone -> place;  inner }, held: values.read(at: which), application: application)
+                    wrong = .present -> return wrong
+                }
+            }
+        }
+        return Problem?.absent
+    }
+
+    // Why what `block` holds is not the one value that `place` asks for.
+    function notOne {
+        let block: Int
+        let place: Int
+        // Whether it is one of a list that stands there.
+        let list: Bool
+        let application: Int
+        state lines_: Array<Int>()
+        for line in heldBy(thing: block) { graph.facts.read(at: line) = .line -> lines_.append(line) }
+        lines_.count != 1 -> return misplaced(at: block, application: application, what: "one value is written where this goes, and it holds \(lines_.count) lines")
+        let line: lines_.read(at: 0)
+        let word: graph.word(of: line)
+        isTypePlace(splice: place) & !word.isName() & word != .dot & word != .at & word != .hash ->
+            return misplaced(at: line, application: application, what: "a type is written where this goes, and '\(graph.text(of: line))' is none")
+        let given: graph.facts.read(at: place) = .with & graph.word(of: graph.holders.read(at: place)) != .openBracket
+        word = .colon & given -> return Problem?.absent
+        // `first -> #does`: what a branch does need not be a value.
+        graph.facts.read(at: place) = .outcome & !list & !word.holdsValue() & graph.gives.read(at: line) < 0 -> return Problem?.absent
+        word = .colon -> return misplaced(at: line, application: application, what: "a label is written in a call, and this goes where a value alone is written")
+        let runs: word = .openBrace & graph.held(holder: line, fact: .condition) >= 0 & !isCall(line: line)
+        let value: graph.gives.read(at: line) < 0 & word != .extension & word != .return & word != .for & word != .break
+            & word != .continue & word != .arrow & word != .import & !word.holdsValue() & !runs & graph.held(holder: line, fact: .applies) < 0
+        value -> return Problem?.absent
+        return misplaced(at: line, application: application, what: "a value is written where this goes, and '\(graph.text(of: line))' begins a line")
+    }
+
+    function misplaced {
+        let at: Int
+        let application: Int
+        let what: String
+        return Problem?.present(graph.problem(at: graph.things.read(at: at).token, application: application, message: what))
+    }
+
+    // `#Construct.members.first()`, as a message says it.
+    function spelled {
+        let splice: Int
+        let word: graph.word(of: splice)
+        let of: graph.held(holder: splice, fact: .of)
+        word = .openParen -> return "\(spelled(splice: of))()"
+        word = .openBrace -> return "\(spelled(splice: of)) { … }"
+        let name: graph.text(of: graph.held(holder: splice, fact: .name))
+        word = .hash -> return "#\(name)"
+        return "\(spelled(splice: of)).\(name)"
+    }
+
+    // Has the splice at `at` be the list `[ ]` of `pieces`, one value.
+    function list {
+        let at: Int
+        let pieces: Array<Held>
+        let within: Int
+        let application: Int
+        let target: Int
+        binding lives: Array<Int>
+        spell(thing: at, text: "[", at: graph.things.read(at: at).token, word: Word.openBracket, value: LiteralValue.none)
+        pieces.count = 0 -> return
+        let all: graph.things.count
+        inner(of: at, fact: Fact.with, text: "#", word: Word.hash, value: LiteralValue.none)
+        lay(at: all, pieces: pieces, within: within, as: Fact.with, application: application, target: target, lives: $lives)
+    }
+
+    // The name of the one declaration that a piece is, `x` for
+    // `#graph { let #name: #of }`; "" for a piece that is anything else.
+    function declared {
+        let by: Held
+        by = .made(let hash, let values) -> {
+            graph.word(of: hash) != .hash -> return ""
+            let block: graph.held(holder: hash, fact: .block)
+            state found: -1
+            for line in heldBy(thing: block) {
+                graph.facts.read(at: line) != .line -> continue
+                found >= 0 | !isDeclaration(line: line) -> return ""
+                found: line
+            }
+            found < 0 -> return ""
+            let name: graph.held(holder: found, fact: .name)
+            graph.word(of: name) != .hash & graph.word(of: name) != .dot -> return graph.text(of: name)
+            let splices: quoteOf(block: block, macro_: -1).splices
+            for which in 0..<splices.count { splices.read(at: which) = name -> return nameOf(held: values.read(at: which)) }
+        }
+        return ""
+    }
+
+    function isDeclaration {
+        let line: Int
+        let word: graph.word(of: line)
+        let declares: word.holdsValue() | word = .colon | word = .function | word = .construct | word = .enum
+        return declares & graph.gives.read(at: line) >= 0 | declares & graph.held(holder: line, fact: .name) >= 0 & word != .colon
+    }
+
+    // What `held` is called where a name is written.
+    function nameOf {
+        let held: Held
+        held = .text(let text) -> { isWord(text: text) -> return text }
+        held = .thing(let thing) -> { graph.gives.read(at: thing) >= 0 -> return graph.nameOf(thing: thing) }
+        return declared(by: held)
+    }
+
+    // Whether `held` is a list of texts, with one in it.
+    function isTexts {
+        let held: Held
+        held = .made(_, let fields) -> {
+            for field in fields { field = .slots(let count, let all) & count > 0 -> { all.read(at: 0) = .text(_) -> return true } }
+        }
+        return false
+    }
+
+    // How many declarations pieces hold, as a message says it.
+    function declarations {
+        let in pieces: Array<Held>
+        state count: 0
+        for piece in pieces {
+            piece = .made(let hash, _) -> {
+                for line in heldBy(thing: graph.held(holder: hash, fact: .block)) {
+                    graph.facts.read(at: line) = .line & isDeclaration(line: line) -> count: count + 1
+                }
+            }
+        }
+        count = 0 -> return "no declaration"
+        count = 1 -> return "one declaration among others"
+        return "\(count) declarations"
+    }
+
+    // A thing of its own that is `name`, written at `at`.
+    function called {
+        let name: String
+        let at: Int
+        let there: graph.things.read(at: at)
+        let made: graph.things.count
+        graph.adds(thing: Thing(token: there.token, from: there.from, until: there.until))
+        graph.gives.append(-1)
+        graph.alike.append(-1)
+        spell(thing: made, text: name, at: there.token, word: Word.name, value: LiteralValue.none)
+        return made
+    }
+
+    // A thing of its own that is `thing` as it is written at `at`: its name,
+    // or `Way.left` for a case.
+    function one {
+        let of thing: Int
+        let at: Int
+        let there: graph.things.read(at: at)
+        let made: graph.things.count
+        graph.adds(thing: Thing(token: there.token, from: there.from, until: there.until))
+        graph.gives.append(-1)
+        graph.alike.append(-1)
+        !graph.ledBy(thing: thing, word: .case) -> { written(at: made, thing: thing);  return made }
+        spell(thing: made, text: ".", at: there.token, word: Word.dot, value: LiteralValue.none)
+        inner(of: made, fact: Fact.of, text: graph.nameOf(thing: graph.holders.read(at: thing), marked: true), word: Word.name, value: LiteralValue.none)
+        inner(of: made, fact: Fact.name, text: graph.nameOf(thing: thing), word: Word.name, value: LiteralValue.none)
+        return made
+    }
+
+    // Has what holds the splice at `at` hold the lines of `pieces` there.
+    // `within` is the block it is written in, whose things go on after them.
+    function lay {
+        let at: Int
+        let pieces: Array<Held>
+        let within: Int
+        // How they land, which a piece that is all of a piece is told.
+        let as: Fact
+        let application: Int
+        let target: Int
+        binding lives: Array<Int>
+        state all: Array<Int>()
+        for piece in pieces {
+            piece = .thing(let thing) -> all.append(one(of: thing, at: at))
+            let name: { as = .line -> "";  declared(by: piece) }
+            name != "" -> { all.append(called(name: name, at: at));  continue }
+            piece = .made(let hash, let values) -> {
+                let quote: quoteOf(block: graph.held(holder: hash, fact: .block), macro_: -1)
+                ends(block: within, application: application)
+                let by: graph.things.count - quote.first
+                copy(first: quote.first, past: quote.past)
+                fills(quote: quote, by: by, application: application, target: target, values: values, as: as, lives: $lives)
+                ends(block: quote.block, application: application)
+                for line in heldBy(thing: quote.block + by) {
+                    graph.facts.read(at: line) != .line -> continue
+                    as != .line -> { isCall(line: line) & graph.held(holder: line, fact: .condition) >= 0 -> calls(line: line) }
+                    all.append(line)
+                }
+            }
+        }
+        // `#list?`: what goes on after the type is written stays.
+        graph.isTyped(splice: at) & all.count = 1 -> { written(at: at, thing: all.read(at: 0));  return }
+        replace(thing: at, by: all, as: graph.facts.read(at: at))
+    }
+
+    // Notes that what landed since the last such note is of `block`.
+    function ends {
+        let block: Int
+        let application: Int
+        graph.things.count = noted -> return
+        graph.landings.append(Landed(first: noted, past: graph.things.count, application: application, block: block))
+        noted: graph.things.count
+    }
+}

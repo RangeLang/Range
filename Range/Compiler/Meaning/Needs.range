@@ -1,0 +1,224 @@
+// What a function asks of a T, its own or that of its type, which nothing
+// limits. It is read from the body, and nobody writes it down:
+//
+//     function largest { … best < one … }     asks an Element for its `<`
+//     function sum { … total + read(at: at) }  for its `+`
+//     function sum { return sum(from: Element(0)) }
+//                                              that it is made of a 0, and all
+//                                              that sum(from:) asks
+//     function append { let _ value: Element }  only to be given one
+//
+// It is asked where the function is called with a type for the T (unmet, in
+// Errors/Limits.range), where the body is checked (it is not wrong to ask), and
+// by a macro that has a list of the graph in its hands. A T that is limited,
+// `<T: @integer>`, says itself what it has, so nothing is read for it.
+//
+// Every type has `=`, so that is never asked. A T that is only handed to a
+// primitive, as in `print` or `read(at:)`, is asked for nothing. A function that calls
+// itself asks what the rest of it does.
+
+enum Asks {
+    // `a + b`, `x.hash()`, `x.name`: a function or a member called so.
+    case operator, function, member
+    // `T(0)`, `"\(x)"`, and one that a call has to bring.
+    case made, written, given
+}
+
+construct Need {
+    // The T, as a thing between < >, and what is asked for.
+    let of: Int
+    let asks: Asks
+    // The name of the function or the member, or the value of `T(0)`; -1.
+    let spelled: Int
+    let value: Int
+    // Where it is asked.
+    let at: Int
+}
+
+// What one function asks, once it is known; `open` while it is read.
+construct FunctionNeeds {
+    let of: Int
+    state all: Array<Need>()
+    state open: true
+}
+
+extension Graph {
+    function needsSome {
+        let function_: Int
+        let all: needs(function_: function_)
+        all = .absent -> return false
+        return all.count > 0
+    }
+
+    // Absent is not known yet: while macros still give code, it may call what
+    // is not there.
+    function needs {
+        let function_: Int
+        !isGeneric(function_: function_) -> return Array<Need>?.present(Array<Need>())
+        neededAt.count < things.count { neededAt.append(-1) }
+        let known: neededAt.read(at: function_)
+        known >= 0 -> {
+            let one: needed.read(at: known)
+            one.open -> needsOpen: { known < needsOpen -> known;  needsOpen }
+            return Array<Need>?.present(one.all)
+        }
+        let kept: still
+        let unreadBefore: needsUnread
+        needsUnread: false
+        let at: needed.count
+        needed.append(FunctionNeeds(of: function_))
+        neededAt.write(at: function_, value: at)
+        let before: needsOpen
+        needsOpen: 1000000
+        state all: Array<Need>()
+        gatherNeeds(at: function_, function_: function_, to: $all)
+        // What leans on one that is still read is read again when it is asked
+        // next; only the first of a circle knows all of it.
+        let leans: needsOpen < at
+        state one: needed.read(at: at)
+        one.all: all
+        one.open: false
+        needed.write(at: at, value: one)
+        leans | !kept -> neededAt.write(at: function_, value: -1)
+        needsOpen: { leans & needsOpen < before -> needsOpen;  before }
+        let unread: needsUnread
+        needsUnread: unreadBefore | unread
+        !kept & unread -> return Array<Need>?.absent
+        return Array<Need>?.present(all)
+    }
+
+    // Whether a T is there to be asked of.
+    function isGeneric {
+        let function_: Int
+        !ledBy(thing: function_, word: .function) -> return false
+        held(holder: function_, fact: .takes) >= 0 -> return true
+        let type: typeAround(thing: function_)
+        return type >= 0 & held(holder: type, fact: .takes) >= 0
+    }
+
+    function gatherNeeds {
+        let at: Int
+        let function_: Int
+        binding to: Array<Need>
+        let word: word(of: at)
+        word.binds() >= 0 & word != .and & word != .or & word != .equal & word != .unequal & word != .upTo | word = .not -> asksOperator(at: at, to: $to)
+        facts.read(at: at) = .part -> asksOf(reach: follow(thing: at), asks: .written, spelled: -1, value: -1, at: at, to: $to)
+        facts.read(at: at) = .line & word = .let & holders.read(at: at) = function_ & isSlotOf(line: at) ->
+            asksOf(reach: follow(thing: at), asks: .given, spelled: -1, value: -1, at: at, to: $to)
+        word = .openParen | word = .openBrace & held(holder: at, fact: .of) >= 0 -> asksCall(call: at, function_: function_, to: $to)
+        word = .dot & !isCalled(dot: at) -> {
+            let left: held(holder: at, fact: .of)
+            left >= 0 -> { !isType(value: left) -> asksOf(reach: follow(thing: left), asks: .member, spelled: spells(of: held(holder: at, fact: .name)), value: -1, at: at, to: $to) }
+        }
+        state inner: firsts.read(at: at)
+        inner >= 0 {
+            facts.read(at: inner) != .takes & facts.read(at: inner) != .applies -> gatherNeeds(at: inner, function_: function_, to: $to)
+            inner: nexts.read(at: inner)
+        }
+    }
+
+    // A line that a call fills: `let at: Int`.
+    function isSlotOf { let line: Int;  return isType(value: held(holder: line, fact: .value)) }
+
+    function isCalled {
+        let dot: Int
+        let around: holders.read(at: dot)
+        return facts.read(at: dot) = .of & (word(of: around) = .openParen | word(of: around) = .openBrace)
+    }
+
+    function asksOperator {
+        let at: Int
+        binding to: Array<Need>
+        held(holder: at, fact: .right) < 0 -> return
+        asksOf(reach: follow(thing: operand(of: at)), asks: .operator, spelled: spells(of: at), value: -1, at: at, to: $to)
+    }
+
+    function asksCall {
+        let call: Int
+        let function_: Int
+        binding to: Array<Need>
+        let of: held(holder: call, fact: .of)
+        of < 0 -> return
+        let run: called(call: call)
+        // `T(0)`, and what else a T would be made from.
+        run >= 0 & { run >= 0 -> isParameter(thing: run);  false } -> {
+            let given: held(holder: call, fact: .with)
+            isFree(parameter: run) & given >= 0 -> add(need: Need(of: run, asks: .made, spelled: -1, value: given, at: call), to: $to)
+            return
+        }
+        word(of: of) = .dot -> {
+            let left: held(holder: of, fact: .of)
+            left >= 0 & !isType(value: left) -> {
+                let on: follow(thing: left)
+                on >= 0 & { on >= 0 -> isParameter(thing: reaches.read(at: on).thing);  false } -> {
+                    asksOf(reach: on, asks: .function, spelled: spells(of: held(holder: of, fact: .name)), value: -1, at: call, to: $to)
+                    return
+                }
+            }
+        }
+        run < 0 -> needsUnread: true
+        !ledBy(thing: run, word: .function) -> return
+        let known: needs(function_: run)
+        known = .absent -> return
+        let all: known
+        all.count = 0 -> return
+        let by: asking(function_: run, call: call)
+        for one in all {
+            // To be given one is asked where the T is this function's own.
+            one.asks = .given -> continue
+            // `slot(of: key)`, a function of the same type: the same T.
+            let same: word(of: of) != .dot & holders.read(at: one.of) != run
+            same -> add(need: one, to: $to)
+            !same -> asksOf(reach: filled(name: one.of, by: by), asks: one.asks, spelled: one.spelled, value: one.value, at: call, to: $to)
+        }
+    }
+
+    // Counts in what is asked of the type at `reach`: of a T it is asked; an
+    // Array<T> that has it may ask it of the T.
+    function asksOf {
+        let reach: Int
+        let asks: Asks
+        let spelled: Int
+        let value: Int
+        let at: Int
+        binding to: Array<Need>
+        reach < 0 -> return
+        let type: reaches.read(at: reach).thing
+        isParameter(thing: type) -> {
+            isFree(parameter: type) -> add(need: Need(of: type, asks: asks, spelled: spelled, value: value, at: at), to: $to)
+            return
+        }
+        // `let _ value: Array<Element>` is filled with elements too.
+        asks = .given -> {
+            let inner: held(holder: type, fact: .takes)
+            inner >= 0 -> asksOf(reach: filled(name: inner, by: reach), asks: .given, spelled: -1, value: -1, at: at, to: $to)
+            return
+        }
+        let function_: answers(type: type, asks: asks, spelled: spelled)
+        function_ < 0 -> return
+        let all: needs(function_: function_)
+        all = .absent -> return
+        for one in all {
+            one.asks != .given -> asksOf(reach: filled(name: one.of, by: reach), asks: one.asks, spelled: one.spelled, value: one.value, at: at, to: $to)
+        }
+    }
+
+    // The function of `type` that is run for what is asked, or -1.
+    function answers {
+        let type: Int
+        let asks: Asks
+        let spelled: Int
+        asks = .operator | asks = .function -> return functionOf(type: type, spelled: spelled)
+        return -1
+    }
+
+    // Whether nothing limits a T.
+    function isFree { let parameter: Int;  return held(holder: parameter, fact: .value) < 0 & word(of: parameter) != .equal }
+
+    function add {
+        let need: Need
+        binding to: Array<Need>
+        for one in to { one.of = need.of & one.asks = need.asks & one.spelled = need.spelled -> return }
+        to.append(need)
+    }
+}

@@ -1,6 +1,6 @@
 // What a literal's pattern reads, asked of the part of the compiler that reads
-// it (Range/Compiler/Pattern.range), and what it refuses. It prints each that
-// is not so. Testing/Tools/check-compiler-literal runs it.
+// it (Range/Compiler/Meaning/Pattern.range), and what it refuses. It prints
+// each that is not so. Testing/Tools/check-compiler-literal runs it.
 construct Asked {
     let pattern: String
     let text: String

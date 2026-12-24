@@ -1,6 +1,7 @@
-// Reflection.range builds a list, such as `#Enum.cases` or `#Construct.members`, by
-// constructing the collection its grammar field declares and calling that
-// collection's one function applying @insertion once per declaration, in order.
+// Compiler/Macros/Reflection.range builds a list, such as `#Enum.cases` or
+// `#Construct.members`, by constructing the collection its grammar field
+// declares and calling that collection's one function applying @insertion once
+// per declaration, in order.
 //
 // Law, checked by the compiler because macro bodies cannot inspect a function's types
 // yet: a type declares at most one @insertion function, and it takes one

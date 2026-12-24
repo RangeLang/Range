@@ -1,7 +1,7 @@
 // Tests as machine code: made as a program is and put into memory, then
-// entered one after another by a process beside the command's (Tests.range).
-// Nothing in the code knows how a value is written. It keeps what did not hold
-// in memory, and that is read here once the test has ended:
+// entered one after another by a process beside the command's
+// (Run/Tests.range). Nothing in the code knows how a value is written. It keeps
+// what did not hold in memory, and that is read here once the test has ended:
 //
 //     notes     the two that a comparison was of, each in a block, whose kind
 //               it says itself (Blocks.range)

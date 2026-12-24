@@ -1535,7 +1535,7 @@ reject removed-for-case "expected 'in', found '.'" \
     '@main { state xs: Array<Int?>(); for case .present(let x) in xs { } return 0 }'
 # Arms are separated by commas, with none after the last; so are arguments.
 # A `,` or `;` that separates nothing is refused by the separator check
-# (Separators.range).
+# (Compiler/Reading/Separators.range).
 reject trailing-argument-comma "trailing-argument-comma.range:2:28: error[separators]: this ',' separates two items; none follows it" \
     'function f { let a: Int;  let b: Int;  return a }
 @main { return f(a: 1, b: 2,) }'

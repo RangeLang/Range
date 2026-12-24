@@ -1,0 +1,145 @@
+// What running a function does outside the program:
+//
+//     function say { let n: Int;  print("x");  return n }
+//     function twice { let n: Int;  return say(n: n) * 2 }
+//
+//     derived shown: twice(n: count)       'twice' reaches 'print'
+//
+// A function that C or a library implements, and that belongs to no type, is
+// outside; one written in Range reaches what the functions it calls reach.
+// Each is gone over once (Meaning/Leads.range keeps what was found).
+
+extension Flows {
+    // Finds the names that may lead outside, whatever has them: those of the
+    // functions outside, and of each function that calls one so named. What a
+    // call runs is then asked only where its name is one of them.
+    function findOutside {
+        // Who calls a name, by the name: its last caller in `links`, each with
+        // the one before it.
+        state callers: Array<Int>()
+        state links: Array<Asking>()
+        state found: Array<Int>()
+        for each in 0..<graph.index.spellings.count {
+            leading.append(false)
+            callers.append(-1)
+        }
+        for at in runs {
+            let name: graph.gives.read(at: at)
+            word(of: at) = .function & name >= 0 -> {
+                !isProvided(function_: at) | graph.isMember(line: at) | graph.applies(declaration: at, macro_: .pure) -> continue
+                !leading.read(at: name) -> { leading.write(at: name, value: true);  found.append(name) }
+            }
+        }
+        for at in calls {
+            let name: spelled(call: at)
+            name < 0 -> continue
+            state around: graph.holders.read(at: at)
+            around >= 0 & !(word(of: around) = .function & graph.gives.read(at: around) >= 0) { around: graph.holders.read(at: around) }
+            around < 0 -> continue
+            links.append(Asking(flow: graph.gives.read(at: around), before: callers.read(at: name)))
+            callers.write(at: name, value: links.count - 1)
+        }
+        state next_: 0
+        next_ < found.count {
+            state at: callers.read(at: found.read(at: next_))
+            at >= 0 {
+                let caller: links.read(at: at).flow
+                at: links.read(at: at).before
+                !leading.read(at: caller) -> { leading.write(at: caller, value: true);  found.append(caller) }
+            }
+            next_: next_ + 1
+        }
+    }
+
+    // The name `call` is written with, or -1.
+    function spelled {
+        let call: Int
+        let of: held(holder: call, fact: .of)
+        return graph.spells(of: { word(of: of) = .dot -> held(holder: of, fact: .name);  of })
+    }
+
+    function isProvided { let function_: Int;  return graph.isBuiltinLine(line: function_) | graph.applies(declaration: function_, macro_: .extern) }
+    // The one that `call` reaches by running `callee`. Where that is one,
+    // what was asked on the way and leans on itself is asked again.
+    function reached {
+        let callee: Callee
+        let call: Int
+        searched: Array<Int>()
+        let found: outsideBy(callee: callee, call: call)
+        found < 0 -> return found
+        for at in searched {
+            state it: flows.read(at: at)
+            it.outside = -1 -> it.outside: -2
+            flows.write(at: at, value: it)
+        }
+        return found
+    }
+
+    // The first function that does something outside the program, `print`,
+    // that running `in` reaches, in what `type` is asked; or -1.
+    function outside {
+        let in thing: Int
+        let type: Int
+        thing < 0 -> return -1
+        let word: word(of: thing)
+        word = .construct | word = .enum | word = .extension | word = .macro | word = .hash | word = .at -> return -1
+        let name: { isCall(thing: thing) -> spelled(call: thing);  -1 }
+        name >= 0 & leading.read(at: { name >= 0 -> name;  0 }) -> {
+            for callee in graph.callees(call: thing, type: type) {
+                let found: outsideBy(callee: callee, call: thing)
+                found >= 0 -> return found
+            }
+        }
+        state at: graph.firsts.read(at: thing)
+        at >= 0 {
+            word(of: at) != .function -> {
+                let found: outside(in: at, type: type)
+                found >= 0 -> return found
+            }
+            at: next(of: at)
+        }
+        return -1
+    }
+
+    // The one that `call` reaches by running `callee`, itself or what it
+    // calls. One that is asked already says nothing more.
+    function outsideBy {
+        let callee: Callee
+        let call: Int
+        let run: callee.function_
+        isProvided(function_: run) -> {
+            isOutside(function_: run, call: call) -> return run
+            return -1
+        }
+        let at: asked(of: run, type: callee.type)
+        state it: flows.read(at: at)
+        it.outside != -2 -> return it.outside
+        it.outside: -1
+        flows.write(at: at, value: it)
+        searched.append(at)
+        state found: -1
+        state line: held(holder: run, fact: .line)
+        line >= 0 & found < 0 {
+            word(of: line) != .function -> found: outside(in: line, type: callee.type)
+            line: next(of: line)
+        }
+        found >= 0 -> {
+            it: flows.read(at: at)
+            it.outside: found
+            flows.write(at: at, value: it)
+        }
+        return found
+    }
+
+    // Whether what C or a library does for `function_` is seen outside the
+    // program. One of a type works on its value, one with @pure gives what
+    // it is given alone, and one that never comes back ends the program.
+    function isOutside {
+        let function_: Int
+        let call: Int
+        graph.isMember(line: function_) | graph.applies(declaration: function_, macro_: .pure) -> return false
+        let gives: graph.follow(thing: call)
+        gives < 0 -> return true
+        return !graph.isNothing(reach: gives)
+    }
+}

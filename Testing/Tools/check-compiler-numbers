@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Checks the rule for what a written number is, as Range/Compiler/
-Wanted.range says it at its top, by programs that print one sum each.
+Meaning/Wanted.range says it at its top, by programs that print one sum each.
 
     check-compiler-numbers [compiler] [--sums count] [--list same|refused]
 

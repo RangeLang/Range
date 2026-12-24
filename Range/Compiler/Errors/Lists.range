@@ -1,0 +1,175 @@
+// The pattern that a construct reads `[1, 2]` by, and the lists written for
+// one (Errors.range):
+//
+//     @literal { "["; x; ","; x; "]" }      @literal captures 'x' twice
+//     let p: Pair, given [1]                a Pair literal takes 2 values; found 1
+//     let list: [1]                         needs exactly one @default bracket literal
+
+extension Errors {
+    // ---- the pattern
+
+    function listed {
+        let type: Int
+        let pattern: graph.givenTo(macro_: .literal, of: type)
+        // `@literal(pattern: "a")` is a text (Calls.range).
+        pattern < 0 -> return
+        !graph.isWritten(thing: pattern) | held(holder: pattern, fact: .text) >= 0 -> return
+        state parts: Array<Int>()
+        state at: held(holder: pattern, fact: .with)
+        at >= 0 {
+            fact(of: at) = .with -> parts.append(at)
+            at: next(of: at)
+        }
+        parts.count = 0 -> return
+        let last: parts.count - 1
+        let opens: isMark(part: parts.read(at: 0), mark: Word.openBracket.value())
+        parts.count < 3 | !opens | !isMark(part: parts.read(at: last), mark: Word.closeBracket.value()) -> {
+            unlisted(part: parts.read(at: 0), type: type, message: "expected a bracket pattern with at least one capture")
+            return
+        }
+        state found: Array<Int>()
+        for place in 1..<last {
+            let part: parts.read(at: place)
+            place % 2 = 0 -> {
+                !isMark(part: part, mark: Word.comma.value()) | place = last - 1 -> {
+                    unlisted(part: part, type: type, message: "expected a quoted comma between captures")
+                    return
+                }
+                continue
+            }
+            !captures(part: part, type: type, alone: last = 2, found: $found) -> return
+        }
+    }
+
+    function unlisted {
+        let part: Int
+        let type: Int
+        let message: String
+        say(at: part, message: "@literal on \(name(of: type)): \(message)")
+    }
+
+    // Whether a part of a pattern is a string that holds `mark` alone.
+    function isMark {
+        let part: Int
+        let mark: String
+        let text: held(holder: part, fact: .text)
+        return text >= 0 & held(holder: part, fact: .part) < 0 & { text >= 0 -> graph.said(of: text) = mark;  false }
+    }
+
+    // Whether `part` is a member that a value of the list is given for, or
+    // that all are, as `items.separated(by: ",")` says, which stands `alone`.
+    function captures {
+        let part: Int
+        let type: Int
+        let alone: Bool
+        binding found: Array<Int>
+        let many: word(of: part) = .openParen
+        many -> {
+            let given: held(holder: part, fact: .with)
+            let mark: { given >= 0 -> graph.givenValue(item: given);  -1 }
+            let single: given >= 0 & { given >= 0 -> next(of: given) < 0;  false }
+            !alone | !single | !{ mark >= 0 -> isMark(part: mark, mark: Word.comma.value());  false } | word(of: held(holder: part, fact: .of)) != .dot -> {
+                unlisted(part: part, type: type, message: "a repeated capture stands alone, as in items.separated(by: \",\")")
+                return false
+            }
+        }
+        let name: graph.nameOf(capture: part)
+        !word(of: name).isName() -> {
+            unlisted(part: part, type: type, message: "expected a member name")
+            return false
+        }
+        let takes: taking(run: type)
+        takes.quiet -> return false
+        let member: graph.within(declaration: type, spelled: graph.spells(of: name))
+        let taken_: takes.lines.contains { one in one = member } | many & member >= 0 & { member >= 0 -> graph.applies(declaration: member, macro_: .many);  false }
+        !taken_ -> {
+            say(at: name, message: "@literal on \(name(of: type)) cannot capture '\(text(of: name))': not a stored input")
+            return false
+        }
+        found.contains { one in one = member } -> {
+            say(at: name, message: "@literal captures '\(text(of: name))' twice")
+            return false
+        }
+        found.append(member)
+        return true
+    }
+
+    // ---- a list
+
+    function ofList {
+        let list: Int
+        let wanted: graph.asks(at: list)
+        wanted >= 0 -> {
+            let type: graph.reaches.read(at: wanted).thing
+            let captures: graph.captures(type: type)
+            captures.count = 0 | captures.count = 1 & { captures.count = 1 -> graph.isMany(capture: captures.read(at: 0));  false } -> return
+            state count: 0
+            state item: held(holder: list, fact: .with)
+            item >= 0 {
+                count: count + 1
+                item: next(of: item)
+            }
+            count != captures.count -> say(at: list, message: "a \(name(of: type)) literal takes \(captures.count) values; found \(count)")
+            return
+        }
+        // A line that says nothing of its type takes the list as it is.
+        let alone: fact(of: list) = .value & word(of: holder(of: list)).holdsValue() | fact(of: list) = .sequence
+        !alone -> return
+        let defaults: listDefaults()
+        defaults.count != 1 -> {
+            say(at: list, category: "undeclared", message: "a list without an expected collection needs exactly one @default bracket literal; found \(defaults.count)")
+            return
+        }
+        let type: defaults.read(at: 0)
+        !holdsAll(type: type) -> say(at: list, message: "@default bracket literal '\(name(of: type))' needs a repeated capture, one type parameter and one @insertion method taking that element type")
+    }
+
+    // Every construct that `[1, 2]` may be of itself.
+    function listDefaults {
+        state all: Array<Int>()
+        for whole in graph.wholes {
+            state line: held(holder: whole, fact: .line)
+            line >= 0 {
+                word(of: line) = .construct & graph.applies(declaration: line, macro_: .default) -> { graph.opensList(declaration: line) -> all.append(line) }
+                line: next(of: line)
+            }
+        }
+        return all
+    }
+
+    // Whether a list of any length can be of `type`, whatever is in it.
+    function holdsAll {
+        let type: Int
+        let element: held(holder: type, fact: .takes)
+        element < 0 -> return false
+        next(of: element) >= 0 -> { fact(of: next(of: element)) = .takes -> return false }
+        let part: next(of: held(holder: graph.listPattern(declaration: type), fact: .with))
+        part < 0 -> return false
+        !graph.isMany(capture: part) -> return false
+        let adds: graph.roleWithin(declaration: type, macro_: .insertion)
+        adds < 0 -> return false
+        let takes: taking(run: adds)
+        takes.quiet -> return true
+        takes.lines.count != 1 -> return false
+        let given: graph.follow(thing: takes.lines.read(at: 0))
+        given < 0 -> return true
+        return graph.reaches.read(at: given).thing = element
+    }
+
+    // ---- a range
+
+    function oneInterval {
+        let at: Int
+        state found: 0
+        for whole in graph.wholes {
+            state line: held(holder: whole, fact: .line)
+            line >= 0 {
+                word(of: line) = .construct & graph.applies(declaration: line, macro_: .interval) -> found: found + 1
+                line: next(of: line)
+            }
+        }
+        // Without the language's sources there is no `true` either.
+        found = 0 & graph.truth(of: true) < 0 -> return
+        found != 1 -> say(at: at, category: "undeclared", message: "'..<' needs exactly one construct applying @interval; found \(found)")
+    }
+}
