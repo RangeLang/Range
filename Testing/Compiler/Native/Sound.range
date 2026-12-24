@@ -17,6 +17,10 @@ import View
     function wave { let time: Float;  return height }
 }
 
+// Two tones at once.
+@sound construct Tones { function wave { let time: Float;  return 0.25 * tone(200.0 * time) + 0.25 * tone(4000.0 * time) } }
+@sound construct Drum { function wave { let time: Float;  return tone(150.0 * time) * fading(time / 0.002) } }
+
 @view construct Page { derived body: Space { Text("one");  Text("two") }.layout(Row(gap: 4.0)) }
 
 // Five thousandths of a second of a sound, the first of them at `from`.
@@ -34,6 +38,48 @@ function knocks {
     let stretch: heard(sound, from: from)
     return [0..<5].map { at in stretch.left[24 + at * 48] }
 }
+
+// A fiftieth of a second of a sound from `from` on, in stretches of `count`.
+function piece {
+    let _ sound: @sound
+    let count: Int
+    let from: Int
+    state work: Worked(count: count, fade: 0, at: from)
+    state all: Array<Float>()
+    [0..<960 / count].each { _ in all: all + work.next(sound).left }
+    return all
+}
+
+// How much of a tone of 0.25 is left at a pitch, in decibels.
+function left {
+    let of sound: @sound
+    let at pitch: Float
+    let all: piece(sound, count: 960, from: 960)
+    state one: 0.0
+    state two: 0.0
+    all.each { value, at in
+        let swings: pitch * Float(at) / 48000.0
+        one: one + value * tone(swings)
+        two: two + value * tone(swings + 0.25)
+    }
+    return 20.0 * Math.log<base: 10>(Math.squareRoot(one * one + two * two) / 120.0)
+}
+
+// Whether a piece of a sound is the same however its stretches lie.
+function same {
+    let _ sound: @sound
+    let small: piece(sound, count: 240, from: 1000)
+    let large: piece(sound, count: 480, from: 1000)
+    let later: piece(sound, count: 480, from: 1500)
+    state worst: 0.0
+    [0..<960].each { at in
+        worst: Math.larger(worst, Math.absolute(small[at] - large[at]))
+        at >= 500 -> worst: Math.larger(worst, Math.absolute(large[at] - later[at - 500]))
+    }
+    return worst < 0.0001
+}
+
+function near { let _ a: Float;  let _ b: Float;  return Math.absolute(a - b) < 0.1 }
 
 @main {
     knocks(Together { Knock(0.25);  Knock(0.5);  Knock(0.125).at(0.002) }) != [0.75, 0.0, 0.125, 0.0, 0.0] -> return 1
@@ -56,6 +102,21 @@ function knocks {
     same.left[0] != 1.0 | Math.absolute(same.left[12] - 1.0) > 0.000001 -> return 9
     let gone: work.next(Rest())
     gone.left[0] != 1.0 | gone.left[12] != 0.5 | gone.left[24] != 0.0 -> return 10
+
+    // Two poles take 28 decibels at five times the pitch, and nothing of what
+    // lies well on the other side.
+    let below: Tones().below(800)
+    let above: Tones().above(800)
+    !near(left(of: below, at: 200.0), 0.0) | !near(left(of: below, at: 4000.0), -28.3) -> return 12
+    !near(left(of: above, at: 200.0), -24.1) | !near(left(of: above, at: 4000.0), 0.0) -> return 13
+    !near(left(of: Tones().below(200, sharp: 4), at: 200.0), 12.0) -> return 14
+    // No stretch is heard to begin, in a sound that goes on, one that begins
+    // later and one that rings.
+    !same(below) | !same(Tones().above(800, sharp: 4)) | !same(below.at(0.03)) -> return 15
+    !same(Loop(every: 0.0123, rings: 0.03, [Drum()]).below(800)) -> return 16
+    // Past what can be heard all of it is, or nothing.
+    heard(Hum(0.5).above(0)).left[100] != 0.5 | heard(Hum(0.5).below(24000)).left[100] != 0.5 -> return 17
+    heard(Hum(0.5).below(0)).left[100] != 0.0 | heard(Hum(0.5).above(24000)).left[100] != 0.0 -> return 18
     Page().body.held.count != 2 -> return 11
     return 42
 }

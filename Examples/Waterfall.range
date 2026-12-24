@@ -50,14 +50,12 @@ import View, Sound
     }.frame(width: 440, height: 380)
 }
 
-// The sound: a number for every moment. Rushes of many pitches at once, and a
-// slow heaving in them.
-@sound construct Water {
-    function wave {
-        let time: Float
-        let rush: 0.5 * noise(300.0 * time) + 0.4 * noise(900.0 * time) + 0.3 * noise(2700.0 * time) + 0.15 * noise(8000.0 * time)
-        return 0.3 * (0.8 + 0.2 * noise(3.0 * time)) * rush
-    }
+// The sound: three rushes, each deeper one louder, as water falls. A rush is a
+// number for every moment that follows no rule, with a slow heaving in it.
+@sound construct Water { derived body: Together { Rush(1).below(400);  Rush(2).below(1600).loud(0.3);  Rush(3).below(6400).loud(0.08) } }
+@sound construct Rush {
+    let _ number: Float
+    function wave { let time: Float;  return (0.8 + 0.2 * noise(3.0 * time + 9.0 * number)) * noise(48000.0 * time + 1.0e7 * number) }
 }
 
 @sound construct Bell {

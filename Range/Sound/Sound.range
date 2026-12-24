@@ -9,7 +9,8 @@
 //     }
 //     @sound construct Two { derived body: Together { Bell(pitch: 220.0);  Bell(pitch: 330.0).at(1.5) } }
 //
-// @sound gives each what puts it elsewhere: `at`, `loud`, `side` and `again`.
+// @sound gives each what puts it elsewhere, `at`, `loud`, `side` and `again`,
+// and what lets only a part of it through, `below` and `above`.
 macro sound: Construct {
     let waves: #Construct.functions.contains { one in one.name = "wave" }
     let bodies: #Construct.members.contains { member in member.name = "body" }
@@ -49,6 +50,10 @@ macro sound: Construct {
                 [1..<times].each { time in places.append(Spot(at: every, loud: softer).inside(of: places[time - 1])) }
                 return placed(at: places)
             }
+            // Only what swings less, or more, than `pitch` times a second. At a
+            // higher `sharp` what is near that pitch is louder than the rest.
+            function below { let _ pitch: Float;  let sharp: 0.7071;  return Filtered(sound: #Construct.name(#same), pitch: pitch, sharp: sharp, faster: false) }
+            function above { let _ pitch: Float;  let sharp: 0.7071;  return Filtered(sound: #Construct.name(#same), pitch: pitch, sharp: sharp, faster: true) }
             function placed { let at: Array<Spot>;  return Elsewhere(sound: #Construct.name(#same), places: at) }
         }
     }
