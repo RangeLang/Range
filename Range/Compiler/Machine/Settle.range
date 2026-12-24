@@ -1095,7 +1095,7 @@ construct Settler {
         does.isOfSlots() -> { slots(does: does, a: a, b: b, makes: makes, thing: thing);  return }
         does = .asks | does = .inserts -> {
             step.to < 0 -> { refuse(at: thing, what: "a call on a value whose type is not found");  return }
-            calls(wanted: step.to, on: a, own: false, from: b, makes: makes, thing: thing)
+            calls(wanted: step.to, on: a, own: false, from: b, makes: makes, thing: thing, adds: does = .inserts)
             return
         }
         does = .runs -> { runs(closure: a, from: b, makes: makes, thing: thing);  return }
@@ -1423,6 +1423,8 @@ construct Settler {
         let from: Int
         let makes: Int
         let thing: Int
+        // Whether it adds what a written list has in it.
+        let adds: false
         let asks: plan.wanted[wanted]
         asks.own.each { own in plan.isEndless(kind: own) -> { refuse(at: thing, what: "'\(plan.nameOf(declaration: asks.function_))' for \(plan.kindNamed(kind: own))\(endless(kind: own))");  return } }
         // The list that `deep(x: [x])` gives is made before, and is as long.
@@ -1449,11 +1451,11 @@ construct Settler {
         }
         one.handed -> {
             let first: asHanded(from: from, laid: laid, thing: thing)
-            first != from -> { calls(wanted: wanted, on: on, own: own, from: first, makes: makes, thing: thing);  return }
+            first != from -> { calls(wanted: wanted, on: on, own: own, from: first, makes: makes, thing: thing, adds: adds);  return }
         }
         let asked: { one.whole -> one.kinds;  askedBy(layout: plan.laid[laid]) }
         let made: asAsked(from: from, asks: asked, count: one.lines, thing: thing)
-        made != from -> { calls(wanted: wanted, on: on, own: own, from: made, makes: makes, thing: thing);  return }
+        made != from -> { calls(wanted: wanted, on: on, own: own, from: made, makes: makes, thing: thing, adds: adds);  return }
         failed -> return
         [0..<one.lines].each { at in
             let is_: places[from + at]
@@ -1477,13 +1479,16 @@ construct Settler {
             let known_: new(kind: on_)
             copies(from: on, makes: known_, thing: thing)
             let before: steps.count
-            calls(wanted: wanted, on: known_, own: false, from: from, makes: makes, thing: thing)
+            calls(wanted: wanted, on: known_, own: false, from: from, makes: makes, thing: thing, adds: adds)
             let after: steps.count
             one.writes -> copies(from: known_, makes: on, thing: thing)
             past(from: before, after: after, thing: thing)
             return
         }
-        let here: one.takesClosure | laid != live & isShort(one: one)
+        // Adding to a written list is one step, which may be worked out before
+        // the program runs (WrittenLists.range).
+        let apart_: adds & !plan.gpu & { adds -> one.steps.contains { step in step.does = .slotWrites };  false }
+        let here: one.takesClosure | laid != live & !apart_ & isShort(one: one)
         // What it is given of `$total` goes in, and what it is then back out.
         state given: Array<Int>()
         [0..<one.lines].each { at in

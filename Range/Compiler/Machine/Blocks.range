@@ -2,8 +2,9 @@
 // one value that stands apart because it holds itself. 16 bytes, then they:
 //
 //     0   how many holders it has besides the first, in 48 bits; bit 47 is
-//         only there in a text of the source, which is in the program itself
-//         and never counted; the 16 bits above them say what it is of
+//         only there in a text or a list of the source, which is in the
+//         program itself and never counted; the 16 bits above them say what
+//         it is of
 //     8   how many slots it has
 //     16  the first slot; one that nothing filled is all 0
 //
@@ -147,7 +148,7 @@ extension Maker {
                 run(routine: Routine.holds)
                 return true
             }
-            holds(register: fetch(word: row.a, spare: 15))
+            holds(register: fetch(word: row.a, spare: 15), of: elements[row.a])
             return true
         }
         does = .letsGo -> {
@@ -270,11 +271,15 @@ extension Maker {
         settles(from: 15, word: lists[row.a + row.b + 1])
     }
 
-    // One holder more of a block of the program's own, or of none.
+    // One holder more of a block of the program's own, or of none; or of one
+    // that may stand in the program itself.
     function holds {
         let register: Int
-        code.goZero(register: register, target: code.words.count + 4)
+        let of kind: Int
+        let asks: mayLie(kind: kind)
+        code.goZero(register: register, target: code.words.count + { asks -> 5;  4 })
         code.load(into: 17, at: register, offset: 0)
+        asks -> code.goBit47(register: 17, target: code.words.count + 3)
         code.addWritten(into: 17, a: 17, number: 1)
         code.store(from: 17, at: register, offset: 0)
     }
@@ -291,13 +296,20 @@ extension Maker {
         turns: Array<Turn>()
     }
 
-    // The texts of the source that the function reads, as blocks. One that
-    // stands in reach is not written again: an address goes back 1 MB, and in
-    // a large function only on.
+    // The texts and lists of the source that the function reads, as blocks.
+    // One that stands in reach is not written again: an address goes back
+    // 1 MB, and in a large function only on.
     function placeLiterals {
         literalsAt.each { one in
             let at: placedAt[one.to]
-            at < 0 | one.from - at > 262000 | code.isLarge & at < one.from -> {
+            let far: at < 0 | one.from - at > 262000 | code.isLarge & at < one.from
+            far & isBlock[one.to] -> {
+                // At a multiple of 8 bytes, as one that is made is.
+                code.words.count % 2 = 1 -> code.put(0)
+                placedAt[one.to]: code.words.count + 2
+                placesBytes(of: texts[one.to])
+            }
+            far & !isBlock[one.to] -> {
                 code.put(0)
                 code.put(0x8000)
                 places(text: one.to)
@@ -456,7 +468,7 @@ extension Maker {
                 run(routine: Routine.holds)
                 stays: false
             }
-            !settler.checks & spot.element != kindOfBytes() -> holds(register: made)
+            !settler.checks & spot.element != kindOfBytes() -> holds(register: made, of: spot.element)
         }
         reached: Bound(from: row.a, to: row.b)
         reachedAt: { stays -> code.made;  -1 }

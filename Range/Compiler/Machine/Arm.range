@@ -283,6 +283,8 @@ construct Code {
     function goWhen { let test: Test;  let target: Int;  isLarge & target = 0 -> { goWhen(test: test.opposite(), target: words.count + 2);  go(target: 0);  return };  put(0x54000000 + field(away(target: target), bits: 19, of: "b.cond, cbz, cbnz", signed: true) * 32 + test.bits()) }
     function goZero { let register: Int;  let target: Int;  isLarge & target = 0 -> { goNotZero(register: register, target: words.count + 2);  go(target: 0);  return };  put(0xB4000000 + field(away(target: target), bits: 19, of: "b.cond, cbz, cbnz", signed: true) * 32 + registerBits(register)) }
     function goNotZero { let register: Int;  let target: Int;  isLarge & target = 0 -> { goZero(register: register, target: words.count + 2);  go(target: 0);  return };  put(0xB5000000 + field(away(target: target), bits: 19, of: "b.cond, cbz, cbnz", signed: true) * 32 + registerBits(register)) }
+    // Where bit 47 is there.
+    function goBit47 { let register: Int;  let target: Int;  put(0xB7780000 + field(away(target: target), bits: 14, of: "tbnz", signed: true) * 32 + registerBits(register)) }
     function callAt { let register: Int;  put(0xD63F0000 + registerBits(register) * 32) }
     function return_ { put(0xD65F03C0) }
 

@@ -1,0 +1,212 @@
+// A list whose elements are known when the program is made stands in the
+// program as the block it is, as the texts of the source do (Blocks.range):
+//
+//     let stroke: [5, 12.5, 9]     no block is taken, and no number is put in
+//
+// Bit 47 of its first word says that nobody counts who holds it, so what
+// writes to it takes a block of its own first. `[5, 12.5]` calls the function
+// with @insertion for each element: where the list and the element are known,
+// what the call does is worked out here from its steps, and no row is written.
+//
+// One with a block in its elements is made as the program runs: a program
+// does not lie where it was built for. So is one that C could be given by a
+// plain `let`, for C writes in it: `state flags: [0];  facts(into: flags)`.
+
+// The block of a list while it is worked out: what its elements are of, how
+// many slots it has, and the known numbers, as rows name them, of those that
+// are filled, one element after the other.
+construct WrittenList {
+    let kind: Int
+    state slots: Int
+    state words: Array<Int>
+}
+
+extension Maker {
+    // Whether a list of `kind` may stand in the program.
+    function mayLie {
+        let kind: Int
+        settler.tests | settler.live >= 0 | settler.plan.gpu -> return false
+        // By the kind, once all functions are settled: whether C is given one.
+        toOutside.count = 0 -> {
+            settler.kinds.each { one in toOutside.append(false) }
+            settler.all.each { one in one.steps.each { step in
+                step.does != .outside -> continue
+                settler.plan.graph.handedLines(function_: step.to).each { line, at in
+                    let place: step.b + at
+                    place < 0 | settler.plan.graph.ledBy(thing: line, word: .binding) -> continue
+                    let of: elementOf(kind: one.kinds[place])
+                    of >= 0 -> toOutside[of]: true
+                }
+            } }
+        }
+        kind >= toOutside.count -> return false
+        toOutside[kind] -> return false
+        parts(kind: kind).each { part in part.element >= 0 -> return false }
+        return true
+    }
+
+    // What the elements of a list of `kind` are, or -1 for what is no list.
+    function elementOf {
+        let kind: Int
+        kind < 0 -> return -1
+        let whole: settler.kinds[kind]
+        whole.many < 0 -> return -1
+        return whole.parts[whole.starts[whole.many]].element
+    }
+
+    // Looks at the rows written since it did last: which words are known, up
+    // to where a jump leads or starts. A known one that is made again before
+    // anything read it was made for nothing.
+    function learns {
+        learned < since -> learned: since
+        knows.count < words { knows.append(0);  knownAt.append(-1);  askedAt.append(-1) }
+        [learned..<rows.count].each { at in
+            let row: rows[at]
+            isMany(row: row) | row.touches >= 0 | goesTo(row: row) >= 0 -> { since: at + 1;  continue }
+            [0..<readCount(row: row)].each { which in let word: readAt(row: row, at: which);  word >= 0 -> askedAt[word]: at }
+            let word: row.makes
+            word < 0 -> continue
+            isUnread(word: word) -> rows[knownAt[word]]: nothing
+            let copied: row.does = .copies & baseOf(word: word) < 0
+            knows[word]: { copied -> knownNow(word: row.a);  0 }
+            knownAt[word]: at
+        }
+        learned: rows.count
+    }
+
+    // Whether a known number was put there that nothing has read.
+    function isUnread { let word: Int;  let at: knownAt[word];  at < since | knows[word] = 0 -> return false;  return rows[at].a < 0 & askedAt[word] < at }
+
+    // The known number, as a row names it, that `word` is now, or 0.
+    function knownNow { let word: Int;  word < 0 -> return word;  knownAt[word] >= since -> return knows[word];  return 0 }
+
+    // Whether the step adds a known element to a known list: then the words
+    // of the list are what they are after it.
+    function adds {
+        let step: Step
+        let of: Settled
+        step.does != .asks | step.a < 0 -> return false
+        let to: settler.all[step.to]
+        to.lines != 1 | to.gives >= 0 | to.laid < 0 -> return false
+        let element: elementOf(kind: of.kinds[step.a])
+        element < 0 -> return false
+        !settler.plan.graph.applies(declaration: settler.plan.laid[to.laid].function_, macro_: .insertion) | !mayLie(kind: element) -> return false
+        learns()
+        // The words of the function: the element, the fields of the list, and
+        // its own.
+        let wide: parts(kind: element).count
+        let fields: parts(kind: of.kinds[step.a]).count
+        state now: Array<Int>()
+        state unread: true
+        [0..<wide + fields].each { at in
+            let word: { at < wide -> word(place: step.b, at: at);  firsts[step.a] + at - wide }
+            let one: knownNow(word: word)
+            one = 0 -> return false
+            at < wide & literals[-1 - one] != -1 -> return false
+            at >= wide & !isUnread(word: word) -> unread: false
+            now.append(one)
+        }
+        let whole: settler.kinds[of.kinds[step.a]]
+        let block: wide + whole.starts[whole.many]
+        let before: -3 - literals[-1 - now[block]]
+        before < 0 & numbers[-1 - now[block]] != 0 -> return false
+        // One that something else has too goes on in a copy, if it is short.
+        let copied: !unread & before >= 0
+        copied & { copied -> writtenLists[before].words.count > 64;  false } -> return false
+        let slots: { before >= 0 -> writtenLists[before].slots;  0 }
+        let many: { before >= 0 -> writtenLists[before].words.count / { wide = 0 -> 1;  wide };  0 }
+        state puts: Array<Int>()
+        let after: worksOut(to: to, block: block, slots: slots, many: many, now: $now, puts: $puts)
+        let first: spotsOf(kind: element)
+        after < 0 | first < 0 | after * strides[element] > 4000000 -> return false
+        state which: before
+        before < 0 | copied -> { which: writtenLists.count;  writtenLists.append(WrittenList(kind: element, slots: 0, words: { before < 0 -> Array<Int>();  writtenLists[before].words })) }
+        puts.each { one in writtenLists[which].words.append(one) }
+        writtenLists[which].slots: after
+        numbers.append(0)
+        literals.append(-3 - which)
+        now[block]: -numbers.count
+        [0..<fields].each { one in row(does: Does.copies, a: now[wide + one], makes: firsts[step.a] + one, thing: step.thing) }
+        return true
+    }
+
+    // Runs the steps of `to` on the words `now`, known numbers all of them:
+    // how many slots there are at its end, when it `puts` an element into the
+    // one after the `many` that are filled, or -1.
+    function worksOut {
+        let to: Settled
+        let block: Int
+        let slots: Int
+        let many: Int
+        binding now: Array<Int>
+        binding puts: Array<Int>
+        state starts: Array<Int>()
+        state count: 0
+        to.kinds.each { kind in starts.append(count);  count: count + parts(kind: kind).count }
+        now.count < count { $now.append(known(of: 0)) }
+        state room: slots
+        state wrote: false
+        state at: 0
+        at < to.steps.count {
+            let step: to.steps[at]
+            let does: step.does
+            at: at + 1
+            does = .goes -> { step.a < at -> return -1;  at: step.a;  continue }
+            does = .leaves -> { wrote -> return room;  return -1 }
+            let a: { step.a >= 0 -> now[starts[step.a]];  word(place: step.a) }
+            does = .unless | does = .whenever -> {
+                (numbers[-1 - a] = 1) != (does = .whenever) -> continue
+                step.b < at -> return -1
+                at: step.b
+                continue
+            }
+            does = .copies -> {
+                starts[step.makes] = block -> return -1
+                [0..<parts(kind: to.kinds[step.makes]).count].each { which in $now[starts[step.makes] + which]: { step.a >= 0 -> now[starts[step.a] + which];  word(place: step.a, at: which) } }
+                continue
+            }
+            let b: { step.b >= 0 -> now[starts[step.b]];  word(place: step.b) }
+            let x: numbers[-1 - a]
+            let y: numbers[-1 - b]
+            does = .resizes | does = .slotWrites -> {
+                starts[step.a] != block | wrote -> return -1
+                does = .resizes -> { y < room -> return -1;  room: y;  continue }
+                y != many | y >= room -> return -1
+                [0..<parts(kind: to.kinds[step.b + 1]).count].each { which in $puts.append(now[starts[step.b + 1] + which]) }
+                wrote: true
+                continue
+            }
+            literals[-1 - a] != -1 | literals[-1 - b] != -1 | x.or(y) < 0 | x.or(y) > 0x7FFFFF -> return -1
+            let made: { does = .adds -> x + y;  does = .subtracts -> x - y;  does = .multiplies -> x * y;  does = .isSame -> { x = y -> 1;  0 };  -1 }
+            made < 0 | step.makes < 0 -> return -1
+            let size: parts(kind: to.kinds[step.makes])[0].size
+            // One that does not fit stops the program as it runs.
+            size >= 0 -> { made.shiftedRight(by: settler.plan.sizes[size].bits - 1) != 0 -> return -1 }
+            $now[starts[step.makes]]: known(of: made)
+        }
+        return -1
+    }
+
+    // The whole block as a text, as it stands in the program.
+    function block {
+        let of list: WrittenList
+        let first: spotsOf(kind: list.kind)
+        let wide: parts(kind: list.kind).count
+        state bytes: Array<Byte>()
+        [0..<16 + list.slots * strides[list.kind]].each { at in bytes.append(0) }
+        [description(kind: list.kind).shiftedLeft(by: 48) + 1.shiftedLeft(by: 47), list.slots].each { number, at in puts(number: number, bytes: 8, at: 8 * at, into: $bytes) }
+        list.words.each { word, at in
+            let spot: spots[first + at % wide]
+            puts(number: numbers[-1 - word], bytes: spot.bytes, at: 16 + at / wide * strides[list.kind] + spot.offset, into: $bytes)
+        }
+        return text(of: byteStorage(bytes: bytes, length: bytes.count), isBlock: true)
+    }
+
+    function puts {
+        let number: Int
+        let bytes: Int
+        let at: Int
+        binding into: Array<Byte>
+        [0..<bytes].each { which in $into[at + which]: Byte(number.shiftedRight(by: 8 * which).and(255)) }
+    }
+}

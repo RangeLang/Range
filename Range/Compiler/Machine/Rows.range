@@ -146,6 +146,12 @@ extension Maker {
         lists: Array<Int>()
         numbers: Array<Int>()
         literals: Array<Int>()
+        writtenLists: Array<WrittenList>()
+        knows: Array<Int>()
+        knownAt: Array<Int>()
+        askedAt: Array<Int>()
+        learned: 0
+        since: 0
         elements: Array<Int>()
         floats: Array<Int>()
         sizes: Array<Int>()
@@ -179,8 +185,13 @@ extension Maker {
         row(does: Does.closes)
         // Where each step begins, and where the jumps are.
         state starts: Array<Int>()
-        one.steps.each { step in
+        state lands: Array<Bool>()
+        [0..<one.steps.count + 1].each { at in lands.append(false) }
+        one.steps.each { step in step.does = .goes -> lands[step.a]: true;  isTest(does: step.does) -> lands[step.b]: true }
+        one.steps.each { step, at in
             starts.append(rows.count)
+            lands[at] -> { writtenLists.count > 0 -> learns();  since: rows.count }
+            adds(step: step, of: one) -> continue
             write(step: step, of: one, lands: false)
             forgets(step: step, of: one)
         }

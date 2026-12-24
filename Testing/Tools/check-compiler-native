@@ -99,6 +99,15 @@ run volatile-store 134 "misaligned volatile access" Range/Embedded \
 # Array's emitted methods over @many storage.
 run arrays 42 "" Testing/Compiler/Native/Arrays.range
 run copy-on-write 42 "" Testing/Compiler/Native/CopyOnWrite.range
+# Lists whose elements are known stand in the program as they are in memory.
+run known-lists 42 "" Testing/Compiler/Native/KnownLists.range
+python3 - "$work_root/known-lists" <<'LISTS' || fail "known-lists does not hold its lists"
+import struct, sys
+program = open(sys.argv[1], "rb").read()
+for shape, *numbers in [("<5q", 2003, 3001, 4001, 5003, 6007), ("<4d", 5, 12.5, -9.5, 1e300), ("<6d", 0.46, 0.14, 0.46, 7.94, -1, 2),
+                        ("<B7xd?xh4xB7xd?xh4x", 200, 0.25, True, -7, 3, -8, False, 9), ("<17qd", *range(1, 18), 0.5)]:
+    assert program.count(struct.pack(shape, *numbers)) == 1, numbers
+LISTS
 # remove(at:) and slice(at:) on every collection; remove over drop, which
 # Range writes over read, write and resize.
 run array-editing 42 "" Testing/Compiler/Native/ArrayEditing.range
@@ -734,7 +743,7 @@ a comment over lines: } ( " let
 printf '%s\n' "3 // not /// a comment" | cmp -s - "$work_root/stdout" || fail "comments printed: $(cat "$work_root/stdout")"
 # Every block is freed when its last reference ends, and none twice.
 if command -v leaks > /dev/null; then
-    for program in arrays copy-on-write lifetimes known-blocks type-names payloads patterns recursive-enums nested-enums shared-cases optionals \
+    for program in arrays copy-on-write known-lists lifetimes known-blocks type-names payloads patterns recursive-enums nested-enums shared-cases optionals \
                    loops intervals guards branch-forms enum-methods equality equatable equality-syntax operators array-equality extension-equality member-defaults derived interpolation kept-derived kept-derived-paths kept-locals argument-order index-first bindings binding-parameters expressions generics promotion strings-native \
                    bytes control evaluation identity-references subjects case-tests closures collections generic-methods generic-bodies \
                    array-editing list-values partitioned partitioned-model; do

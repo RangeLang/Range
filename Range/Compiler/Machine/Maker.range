@@ -66,8 +66,19 @@ construct Maker {
     state rows: Array<Row>()
     state lists: Array<Int>()
     state numbers: Array<Int>()
-    // By the number: the text whose block it is, or -1.
+    // By the number: the text whose block it is, or -1; -3 and below a list
+    // of `writtenLists`, whose elements are known (WrittenLists.range).
     state literals: Array<Int>()
+    state writtenLists: Array<WrittenList>()
+    // By the word: the known number it is, or 0, and the rows that made it and
+    // read it last; until which row they were looked at, and from which on.
+    state knows: Array<Int>()
+    state knownAt: Array<Int>()
+    state askedAt: Array<Int>()
+    state learned: 0
+    state since: 0
+    // By the kind: whether C is given a list of it.
+    state toOutside: Array<Bool>()
     // By the word: of what kind the elements are where it says a block is,
     // or -1.
     state elements: Array<Int>()
@@ -144,6 +155,8 @@ construct Maker {
     // Where the last text of each sum of its bytes is, and the one before it.
     state heads: Array<Int>()
     state nexts: Array<Int>()
+    // Whether it is no text but the whole block of a list.
+    state isBlock: Array<Bool>()
     // Where in the code each stands last, or -1: how many bytes, a 0 and those.
     state placedAt: Array<Int>()
     state jumps: Array<Bound>()
@@ -204,14 +217,16 @@ construct Maker {
 
     function text {
         let of: String
+        let isBlock whole: false
         heads.count = 0 -> { [0..<16384].each { at in heads.append(-1) } }
         state sum: of.count
         [0..<of.count].each { at in sum: (sum * 31 + Int(of.byte(at: at))) % 16777216 }
         state at: heads[sum % 16384]
-        at >= 0 { texts[at] = of -> return at;  at: nexts[at] }
+        at >= 0 { isBlock[at] = whole & texts[at] = of -> return at;  at: nexts[at] }
         nexts.append(heads[sum % 16384])
         heads[sum % 16384]: texts.count
         texts.append(of)
+        isBlock.append(whole)
         placedAt.append(-1)
         return texts.count - 1
     }
@@ -253,8 +268,8 @@ construct Maker {
         state skip: 0
         // Whether the function may take more than the 1 MB, 262,144 instructions,
         // that a test and the address of a text reach: a row takes a few of them,
-        // and about two for each word it reads or makes.
-        code.isLarge: { state about: 0;  rows.each { row in about: about + 8 + 4 * (readCount(row: row) + madeCount(row: row)) };  about > 200000 }
+        // and about two for each word it reads or makes. Its lists are there too.
+        code.isLarge: { state about: 0;  writtenLists.each { one in about: about + 4 + one.slots * strides[one.kind] / 4 };  rows.each { row in about: about + 8 + 4 * (readCount(row: row) + madeCount(row: row)) };  about > 200000 }
         code.joinsFrom: code.words.count
         rows.each { row, at in
             landings[at] -> code.parts(at: code.words.count)
