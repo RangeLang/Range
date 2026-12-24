@@ -392,6 +392,8 @@ ONE = {
     "function one { return 1 }\n@main { let f: one;  return 0 }": ("2:16", "'one' is a function; call it"),
 }
 for program, at, says in [
+    ("function f { let e: Int?;  return 1 }\n@main { return f(e: [1]) }", "2:21", "argument 'e' of 'f' requires Int?; found Array<Int>"),
+    ("function f { let e: Int?;  return 1 }\n@main { let e: Int?.present(3);  return f(e: { true -> e;  [1] }) }", "2:60", "the branches of a block given as a value yield one type; this one yields Array<Int>, an earlier one Int?"),
     ("import SpA, SpB\nconstruct SpA { function pick { return 1 };  function own { return pick() } }\nconstruct SpB { function pick { return 2 } }\nfunction f { return pick() }", "4:21", "'pick' is in SpA and in SpB, and both are imported here: write SpA.pick or SpB.pick"),
     ("construct Own { let n: Int;  function = { let other: Own;   true } }", "1:39", "Own's '=' must return Bool; it returns no value"),
     (r + "function x { let r: R;  return r.double() }", "2:33", "R has no function 'double'"),

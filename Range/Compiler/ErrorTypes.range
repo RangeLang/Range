@@ -725,7 +725,8 @@ extension Errors {
         wanted < 0 -> {
             // `return [a, b]`, whose function gives what the list is, asks nothing.
             let asked: graph.wanted(at: list)
-            asked >= 0 -> { graph.reaches.read(at: within(reach: asked)).thing != graph.listed() -> return }
+            let whole: within(reach: asked)
+            whole >= 0 -> { graph.reaches.read(at: whole).thing != graph.listed() -> return }
             // The first that is more than a literal says what they are.
             state says: first
             says >= 0 & isLight(value: says) { says: next(of: says) }
