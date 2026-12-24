@@ -1,0 +1,38 @@
+// `a + b` of two lists is a new one: the elements of both, in order.
+macro shape: Construct { #graph { extension #Construct.name { function area { return side * side } } } }
+@shape construct Square { let side: Int }
+@shape construct Tile { let side: Int }
+construct Person { let name: String;  let ages: Array<Int> }
+construct Kept { state all: [1];  function more { all: all + [all.count + 1] } }
+
+function row { let _ list: Array<Int>;  return "\(list.reduce(initial: "") { so, n in so + "\(n) " })/ \(list.count)" }
+
+@main {
+    print(row([1, 2] + [3]))
+    let all: [1, 2, 3]
+    let more: all + [9]
+    // Neither side changes.
+    print("\(row(more)) \(row(all)) \(row(all + more + all))")
+    let none: Array<Int>()
+    print("\(row(none + all)) \(row(all + none)) \(row(all + all)) \(row(none + none))")
+    print("\([1, 2] + [3] = all) \(all + [4] = all) \((all + [4])[3])")
+    for word in ["a", "b"] + ["c" + "d"] { print(word) }
+    for one in [Person(name: "Ann", ages: [1])] + [Person(name: "Ben", ages: [2] + [3])] { print("\(one.name) \(row(one.ages))") }
+    for one in [[1], [2, 3]] + [[4] + [5]] { print(row(one)) }
+    // A list beside another holds what that one does.
+    let floats: [0.5]
+    print("\((floats + [1, 2])[2]) \(([1, 2] + floats)[0])")
+    state maybe: Array<Int?>()
+    maybe: maybe + [2, .absent]
+    print("\(maybe.count) \(maybe[1] = .absent)")
+    state shapes: Array<@shape>()
+    shapes.append(Square(side: 2))
+    for one in shapes + [Tile(side: 3)] + shapes { print("\(one.area())") }
+    state grows: Array<Int>()
+    for n in 0..<4 { grows: grows + [n] + [n * n] }
+    print(row(grows))
+    state kept: Kept()
+    kept.more();  kept.more()
+    print(row(kept.all))
+    return 42
+}

@@ -543,6 +543,9 @@ run imports 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Imports.range
 }
 # Core's colors, and integers written in hexadecimal.
 run colors 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Colors.range
+# Two lists with a `+` between them, in variables and written out.
+run joined-lists 42 "" Testing/Compiler/Native/JoinedLists.range
+run joined-literals 42 "" Testing/Compiler/Native/JoinedLiterals.range
 # Members that depend on a value generic: @list, and Vector of 2, 3 and 4.
 run lists 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Lists.range
 # The environment: @environment things, the members that provide them, and readers.
@@ -3888,6 +3891,13 @@ reject list-empty "list-empty.range:1:16: error[type]: '[ ]' holds no value to t
     '@main { let x: [];  return 0 }'
 reject list-mixed "list-mixed.range:1:20: error[type]: value 2 of this list requires Int; found String" \
     '@main { let x: [1, "two"];  return 0 }'
+reject joined-lists-mixed "joined-lists-mixed.range:1:48: error[type]: operator '+' requires matching types; found Array<Int> and Array<String>" \
+    '@main { let n: [1];  let s: ["a"];  let all: n + s;  return all.count }'
+reject joined-literals-mixed "joined-literals-mixed.range:1:25: error[type]: value 1 of this list requires Int; found String" \
+    '@main { let all: [1] + ["a"];  return all.count }'
+reject joined-literals-unsaid "joined-literals-unsaid.range:2:19: error[type]: nothing here says which enum '.low' belongs to; write 'Level.low'" \
+    'enum Level { case low, high }
+@main { let all: [.low] + [.high];  return all.count }'
 reject list-expected "list-expected.range:2:27: error[type]: value 1 of this list requires Float; found String" \
     'function first { let of: Array<Float>;  return of.count }
 @main { return first(of: ["x"]) }'

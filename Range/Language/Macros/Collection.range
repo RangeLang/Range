@@ -70,6 +70,14 @@ macro collection: Construct {
                 return true
             }
 
+            // `[1, 2] + [3]` is a new collection: the elements of both, in order.
+            function + {
+                let other: #Construct.name
+                state whole: slice(at: 0..<count)
+                for one in other { whole.append(one) }
+                return whole
+            }
+
             // Reflection lists are built through this function: it applies
             // @insertion, and the compiler finds it by that role, not by its name.
             @insertion

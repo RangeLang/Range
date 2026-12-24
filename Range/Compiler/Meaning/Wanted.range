@@ -139,6 +139,20 @@ extension Graph {
             floats -> return -2
             one >= 0 -> return one
         }
+        let lists: listsOf(value: operator)
+        lists.count > 0 -> {
+            // Two lists are what is asked of the whole, or else what the
+            // first is that says it, as the items of one list are.
+            let whole: { word(of: operator).binds() >= 4 -> asks(at: operator);  -2 }
+            whole >= 0 -> return innermost(reach: whole)
+            whole = -1 -> return -1
+            let heavy: lists.first { list in !isLight(value: list) }
+            let light: { heavy = .absent -> together(values: lists);  -1 }
+            light >= 0 -> return light
+            let says: { heavy = .present -> heavy;  lists[0] }
+            says = at | left = at & says != other -> return -2
+            return follow(thing: says)
+        }
         !isWritten(value: other) -> {
             left = at -> return follow(thing: other)
             (word(of: operator) = .equal | word(of: operator) = .unequal) & isAskedAgain(path: other, form: at) -> return bare(thing: other)
@@ -153,6 +167,17 @@ extension Graph {
         whole < 0 -> return whole
         // The n of `n / 2` is an Int where an Int? is asked for.
         return innermost(reach: whole)
+    }
+
+    // The lists of `[1] + [2] + [n]`, and none where anything else is among them.
+    function listsOf {
+        let value: Int
+        word(of: value) = .openBracket -> return [value]
+        let right: held(holder: value, fact: .right)
+        word(of: value).binds() < 0 | word(of: right) != .openBracket -> return Array<Int>()
+        state all: listsOf(value: held(holder: value, fact: .left))
+        all.count > 0 -> all.append(right)
+        return all
     }
 
     // What `values`, written numbers, ask of each other where nothing else

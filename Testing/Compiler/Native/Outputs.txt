@@ -388,6 +388,32 @@ itself|9 12
 itself|Bea 10
 itself|1
 itself|2 1 4 4 true
+joined-lists=42
+joined-lists|1 2 3 / 3
+joined-lists|1 2 3 9 / 4 1 2 3 / 3 1 2 3 1 2 3 9 1 2 3 / 10
+joined-lists|1 2 3 / 3 1 2 3 / 3 1 2 3 1 2 3 / 6 / 0
+joined-lists|true false 4
+joined-lists|a
+joined-lists|b
+joined-lists|cd
+joined-lists|Ann 1 / 1
+joined-lists|Ben 2 3 / 2
+joined-lists|1 / 1
+joined-lists|2 3 / 2
+joined-lists|4 5 / 2
+joined-lists|2.0 1.0
+joined-lists|2 true
+joined-lists|4
+joined-lists|9
+joined-lists|4
+joined-lists|0 0 1 1 2 4 3 9 / 8
+joined-lists|1 2 3 / 3
+joined-literals=42
+joined-literals|2.5 2 2
+joined-literals|14
+joined-literals|1.0 1.0 1.0
+joined-literals|1 1
+joined-literals|true true 3
 kept-derived-paths=42
 kept-derived-paths|start top 1 sum 0 twice 0 spare 0 all 0 kind 0
 kept-derived-paths|small

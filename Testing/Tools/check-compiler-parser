@@ -963,7 +963,7 @@ function take { let shades: Array<Shade>;  return shades.count }
 PROGRAM
 dotted "$work_root/asked.range" > "$work_root/out"
 cmp -s - "$work_root/out" <<'MEANT' || fail "after a dot, --means says: $(cat "$work_root/out")"
-asked.range:4:49 first means Collection.range:111:13
+asked.range:4:49 first means Collection.range:119:13
 asked.range:5:48 green means asked.range:1:19
 asked.range:5:80 red means asked.range:1:26
 asked.range:5:101 red means asked.range:1:26
@@ -971,7 +971,7 @@ asked.range:6:58 count means Collection.range:23:21
 asked.range:8:38 red means asked.range:1:26
 asked.range:8:50 green means asked.range:1:19
 asked.range:8:58 red means asked.range:1:26
-asked.range:9:23 first means Collection.range:111:13
+asked.range:9:23 first means Collection.range:119:13
 asked.range:10:14 present means Optional.range:10:10
 asked.range:10:30 x means asked.range:2:19
 asked.range:10:45 shade means asked.range:2:32
@@ -992,9 +992,9 @@ asked.range:18:34 red means asked.range:1:26
 asked.range:18:46 shade means asked.range:2:32
 asked.range:19:17 red waits
 asked.range:19:23 green waits
-asked.range:20:12 first means Collection.range:111:13
+asked.range:20:12 first means Collection.range:119:13
 asked.range:20:24 present means Optional.range:10:10
-asked.range:20:41 first means Collection.range:111:13
+asked.range:20:41 first means Collection.range:119:13
 asked.range:20:49 x waits
 MEANT
 
@@ -1048,14 +1048,14 @@ has.range:15:81 half means has.range:9:17
 has.range:16:62 low means has.range:10:18
 has.range:17:51 said means has.range:1:98
 has.range:17:58 count means String.range:19:5
-has.range:20:12 filter means Collection.range:122:13
+has.range:20:12 filter means Collection.range:130:13
 has.range:20:45 color means has.range:2:43
-has.range:21:12 filter means Collection.range:122:13
+has.range:21:12 filter means Collection.range:130:13
 has.range:21:58 color waits
-has.range:23:11 filter means Collection.range:122:13
+has.range:23:11 filter means Collection.range:130:13
 has.range:23:35 absent means Optional.range:9:10
 has.range:23:47 half means has.range:9:17
-has.range:24:12 filter means Collection.range:122:13
+has.range:24:12 filter means Collection.range:130:13
 has.range:24:41 half means has.range:9:17
 has.range:25:25 left means has.range:6:33
 has.range:25:34 either means has.range:7:18
@@ -1251,7 +1251,7 @@ dotted "$work_root/named.range" > "$work_root/out"
 cmp -s - "$work_root/out" <<'MEANT' || fail "after a dot, --means says: $(cat "$work_root/out")"
 named.range:5:33 empty means named.range:4:5
 named.range:5:41 held means named.range:3:5
-named.range:5:46 first means Collection.range:111:13
+named.range:5:46 first means Collection.range:119:13
 named.range:7:86 north means named.range:7:17
 named.range:10:54 name quoted
 named.range:11:86 done means named.range:9:24

@@ -634,7 +634,7 @@ for program, at, says in [
     ("@main { derived list: [7, 8, 9];  list.count: 100;  return 0 }", "1:45", "cannot assign through derived 'list'"),
     ("construct P { state x: Int }\n@main { derived p: P(x: 1);  p.x: 41;  return 0 }", "2:33", "cannot assign through derived 'p'"),
     ("function narrow { let n: Int;  print(\"a\") }\n@main { return Int(narrow(n: 1)) }", "2:20", "a value is needed here; 'narrow' gives none"),
-    ("function f { let n: Int;  n = 0 -> return [1];  return f(n: n - 1) + 10 }\n@main { let n: f(n: 1);  return 0 }", "1:68", "'+' is not declared on Array<Int>"),
+    ("function f { let n: Int;  n = 0 -> return [1];  return f(n: n - 1) + 10 }\n@main { let n: f(n: 1);  return 0 }", "1:68", "operator '+' requires matching types; found Array<Int> and Int"),
     ("construct O { function two { return 2 } }\n@main { let o: O();  return o.two() + .two() }", "2:39", "'.two' names an enum case, but the context expects Int"),
     ("function shown { @main let b: true;  return b }", "1:19", "no macro 'main' targets Let"),
     ("function sum<T: @integer> { let values: Array<T>;  state total: T();  return total }\n@main { return sum(values: [1]) }", "1:66", "T cannot be constructed: a type parameter stands for any type its constraint admits, and their members differ; in sum<T>"),

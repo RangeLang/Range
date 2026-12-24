@@ -1043,7 +1043,7 @@ extension Errors {
         // `.count = 1`: a 1 says no enum either.
         (word = .equal | word = .unequal) & fact = .left -> { $graph.isLiteral(value: held(holder: around, fact: .right)) -> return true }
         // `.count * 2`
-        word.binds() >= 4 & (fact = .left | fact = .right) -> return $graph.isLiteral(value: held(holder: around, fact: { fact = .left -> .right;  .left }))
+        word.binds() >= 4 & (fact = .left | fact = .right) -> return $graph.isLight(value: held(holder: around, fact: { fact = .left -> .right;  .left }))
         word = .equal | word = .unequal -> return onlyCases(values: [held(holder: around, fact: .left), held(holder: around, fact: .right)])
         let block: { fact = .line -> $graph.blockAround(line: value);  -1 }
         list | block >= 0 -> {

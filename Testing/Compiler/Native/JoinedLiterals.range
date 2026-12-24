@@ -1,0 +1,21 @@
+// Two lists written out are together what is asked of them, or what the first
+// is that says what it holds, as the items of one list are.
+macro shape: Construct { #graph { extension #Construct.name { function area { return side * side } } } }
+@shape construct Square { let side: Int }
+@shape construct Tile { let side: Int }
+enum Level { case low, high }
+
+function halves { let _ of: Array<Float>;  return of[0] / 2.0 }
+function highs { let _ of: Array<Level>;  return of.filter { one in one = .high }.count }
+function areas { let _ of: Array<@shape>;  return of.reduce(initial: 0) { sum, one in sum + one.area() } }
+function maybe { let _ of: Array<Int>?;  of = .present(list) -> return list.count;  return 0 }
+
+@main {
+    print("\(halves([5] + [2])) \(highs([.low] + [.high] + [.high])) \(maybe([1] + [2]))")
+    print("\(areas([Square(side: 1)] + [Tile(side: 2)] + [Square(side: 3)]))")
+    let x: 0.5
+    print("\(([x] + [1])[1]) \(([1] + [2] + [x])[0]) \(([1] + [2.5])[0])")
+    print("\(highs([Level.low] + [.high])) \(highs([.high] + [Level.low]))")
+    print("\([Level.low] = [.low]) \([.low] != [Level.high]) \(([1] + [Int?.absent] + [.absent]).count)")
+    return 42
+}
