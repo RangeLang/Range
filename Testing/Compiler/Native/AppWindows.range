@@ -4,7 +4,7 @@ import View
 // A file preview can coexist with the program's entry. Its trailing block
 // supplies children to Stack rather than declaring a loop.
 @preview {
-    Stack { Text(value: "Preview") }
+    Stack { Text("Preview") }
 }
 
 @view

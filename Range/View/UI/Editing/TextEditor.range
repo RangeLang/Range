@@ -6,7 +6,7 @@ import Math
 //
 //     state name: "cores"
 //     state editor: TextEditor()
-//     Text(value: name).editable(editor: $editor, width: 300.0, placeholder: "Folder name", axis: .x)
+//     Text(name).editable(editor: $editor, width: 300.0, placeholder: "Folder name", axis: .x)
 //     editor.press(key: Key.text(typed: "a"), text: $name, axis: .x)
 //
 // The owner still declares the editor: a view has no state of its own that

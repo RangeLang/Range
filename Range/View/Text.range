@@ -5,7 +5,7 @@
 // Where nothing provides one, its defaults stand, so a test lays text out
 // without a font.
 //
-//     Text(value: "Count \(count)", size: 24.0)
+//     Text("Count \(count)", size: 24.0)
 
 import Math
 
@@ -13,14 +13,14 @@ import Math
 // letters take unless sized otherwise, and a line does not break.
 @view
 construct Text {
-    let value: String
+    let _ value: String
     let size: Length(15.0)
     let color: Colors.white()
     // Optional alternate ink when a dark surface crosses this line.
     let onDark: Color?.absent
     // What a click on it reports; 0 for text that takes no clicks.
     let id: 0
-    derived body: Stack { Text(value: value, size: size, color: color, onDark: onDark, coating: coating, id: id, translation: translation, magnification: magnification) }
+    derived body: Stack { Text(value, size: size, color: color, onDark: onDark, coating: coating, id: id, translation: translation, magnification: magnification) }
 
     // The text as something to edit: its lines in a lens as wide as `width`
     // and up to `most` lines high, with the selection and, when `focused`,
@@ -57,7 +57,7 @@ construct Text {
                     color: highlight, translation: Position<points: 3>(x: left, y: y, z: 0.0)))
             }
             let value: { text = "" -> placeholder; displayedLine(text: text, line: line) }
-            children.append(Text(value: value, size: size, color: { text = "" -> faint; ink },
+            children.append(Text(value, size: size, color: { text = "" -> faint; ink },
                 translation: Position<points: 3>(x: 0.0, y: y, z: 0.0)))
             focused & index = row & editor.anchor = editor.caret -> {
                 let x: editor.distance(text: text, row: row, to: editor.caret)

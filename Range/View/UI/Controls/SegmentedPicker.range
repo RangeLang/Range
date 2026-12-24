@@ -18,7 +18,7 @@ construct SegmentedPicker {
 
     function view {
         return labeled { value, chosen in
-            aView(of: Text(value: "\(value)", size: 13.0, color: { chosen -> Colors.black(); Colors.hex(value: 0x555555) }))
+            aView(of: Text("\(value)", size: 13.0, color: { chosen -> Colors.black(); Colors.hex(value: 0x555555) }))
         }
     }
 

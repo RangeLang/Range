@@ -894,7 +894,7 @@ construct Lander {
         return found
     }
 
-    // Whether `line`, `Stack { Text(value: "a") }`, which alone runs its
+    // Whether `line`, `Stack { Text("a") }`, which alone runs its
     // block for as long as Stack is true, can be a call given a list.
     function isCall {
         let line: Int

@@ -23,7 +23,7 @@ construct Button {
         }
         let centered: style.iconOnly & icon = .present
         !centered -> {
-            children.isEmpty() -> parts.append(Text(value: title, size: size, color: ink))
+            children.isEmpty() -> parts.append(Text(title, size: size, color: ink))
             for child in children { parts.append(child) }
         }
         !style.expanded -> return Stack(axis: { parts.count = 1 -> Axis.z; Axis.x }, id: id, padding: 10.0, gap: style.gap,

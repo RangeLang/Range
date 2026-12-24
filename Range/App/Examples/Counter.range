@@ -6,7 +6,7 @@ import View
 construct Counter {
     state count: 0
 
-    derived label: Text(value: "\(count)", size: 72.0, color: Colors.hex(value: 0x172033))
+    derived label: Text("\(count)", size: 72.0, color: Colors.hex(value: 0x172033))
     derived body: Stack(axis: .z, alignment: .center,
         width: .fill(weight: 1.0), height: .fill(weight: 1.0), color: Colors.white()) {
         Stack(alignment: .center, gap: 20.0) {

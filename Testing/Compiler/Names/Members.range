@@ -6,7 +6,7 @@ extension Array { function isEmpty { return count = 7 };  function both { return
 extension Box { function none { let n: Int;  return n } }
 @main {
     let a: [1, 2, 3, 4, 5, 6, 7]
-    let text: Text(value: "a")
+    let text: Text("a")
     a.isEmpty() & a.both() & ![1].isEmpty() & Box(items: a).none() -> return 40 + Box(items: a).none(n: 2)
     return 1
 }

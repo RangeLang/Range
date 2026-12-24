@@ -1,11 +1,11 @@
 // exits 42
 // View and Charts have a Button, an aView and an @view each.
 import Charts, View
-@view construct Card { derived body: Text(value: "a") }
+@view construct Card { derived body: Text("a") }
 @view function noted { return 1 }
 @main {
     let button: Series(n: 38).button()
-    let text: aView(of: Text(value: "a"))
+    let text: aView(of: Text("a"))
     let own: Series(n: 2).button()
     return button.bars + own.bars + Series(n: 1).marked() + aView(of: Series(n: 1))
 }

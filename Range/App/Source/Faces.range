@@ -55,7 +55,7 @@ construct Words {
     let color: Color
     let face: Face.plain
     let measures: Typeface
-    derived body: Stack { Text(value: value, size: size, color: color, id: faceId(face: face)) }
+    derived body: Stack { Text(value, size: size, color: color, id: faceId(face: face)) }
 }
 
 function fontOf {

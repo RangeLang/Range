@@ -59,7 +59,7 @@ construct PairOfTiles {
     let custom: SoftBox().frame(width: 21.0, height: 10.0)
     let fixed: fit(view: custom, within: nothingProvided())
     fixed.size.width != 21.0 | fixed.size.height != 10.0 -> return 19
-    let label: Text(value: "Test").position(x: 1.0, y: 2.0).frame(side: 32.0)
+    let label: Text("Test").position(x: 1.0, y: 2.0).frame(side: 32.0)
     fit(view: label, within: nothingProvided()).size.width != 32.0 -> return 20
     return 0
 }

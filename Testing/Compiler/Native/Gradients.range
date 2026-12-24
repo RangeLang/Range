@@ -19,7 +19,7 @@ function sampleFill {
     badge.eased != continuous() | badge.ramp.x != bar.ramp.x -> return 2
     let stack: Stack<axis: .x>().fill(with: sky)
     sampleFill(view: stack.layout(by: Grid(columns: 1)))[0].ramp.x != bar.ramp.x -> return 3
-    let text: sampleFill(view: Text(value: "AB").fill(with: sky))[0]
+    let text: sampleFill(view: Text("AB").fill(with: sky))[0]
     text.ramp.x != bar.ramp.x | text.words != "AB" -> return 4
     let line: Path(size: Size(width: 128.0, height: 64.0), points: [
         Position(x: 1.0, y: 2.0), Position(x: 65.0, y: 2.0), Position(x: 127.0, y: 60.0)]).fill(with: sky)

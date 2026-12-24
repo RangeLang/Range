@@ -76,8 +76,8 @@ construct OffsetRows {
     label: { 7 }
     plain.total != 5 | label != 7 -> return 30
     let row: Stack<axis: .x> {
-        Text(value: "one")
-        Stack { Text(value: "two"); Text(value: "three") }
+        Text("one")
+        Stack { Text("two"); Text("three") }
     }
     row.children.count != 2 | row.axis != .x -> return 2
     let placed: layout(root: Layers(), size: Size(width: 80.0, height: 40.0), looks: Array<Look>(), within: nothingProvided())

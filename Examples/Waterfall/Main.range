@@ -7,7 +7,7 @@ construct Page {
     let time: Float<bits: 32>
     derived body: Scroll(id: 1) {
         Stack(padding: 40.0, gap: 28.0, width: .fill(weight: 1.0), color: Colors.hex(value: 0xF6F1E7)) {
-            Text(value: "The walk up", size: 40.0, color: Colors.hex(value: 0x2B3A36))
+            Text("The walk up", size: 40.0, color: Colors.hex(value: 0x2B3A36))
             Lines(lines: ["The path begins between two meadows.", "There is nothing to hear yet.", "Go on down."])
             Hills()
             Lines(lines: ["After an hour the trees stand closer.", "Something rushes, far off."])
@@ -23,7 +23,7 @@ construct Page {
 @view
 construct Lines {
     let lines: Array<String>
-    derived body: Stack(gap: 8.0, lines.map { line in aView(of: Text(value: line, size: 18.0, color: Colors.hex(value: 0x2B3A36))) })
+    derived body: Stack(gap: 8.0, lines.map { line in aView(of: Text(line, size: 18.0, color: Colors.hex(value: 0x2B3A36))) })
 }
 
 @view

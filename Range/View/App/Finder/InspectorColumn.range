@@ -4,7 +4,7 @@
 //
 //     Stack<axis: .x> {
 //         browser
-//         InspectorColumn(width: 280.0, line: grey) { Text(value: "No selection") }
+//         InspectorColumn(width: 280.0, line: grey) { Text("No selection") }
 //     }
 function inspectorWidth {
     let room: Length
