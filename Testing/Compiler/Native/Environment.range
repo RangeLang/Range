@@ -14,7 +14,7 @@ construct Spacing { let gap: Int(8) }
 construct Camera { state x: Int(0) }
 
 @environment
-construct Theme { let dark: Int(1) }
+construct Theme { let dark: Int(1);  let also: dark }
 
 // A bare optional starts absent, and empty parentheses supply a value.
 // Inspecting an initializer must not try to run it at macro time.
@@ -33,8 +33,8 @@ macro inspectDefaults: Construct {
             diagnostic("wrong declaration kind for \(member.name)")
         member.isOptional != (member.name = "override") ->
             diagnostic("wrong optional flag for \(member.name)")
-        // `derived current: doubled` is a bare reference, not a construction.
-        member.hasInitializer != (member.name != "override" & member.name != "current") ->
+        // `derived current: doubled` holds what `doubled` does.
+        member.hasInitializer != (member.name != "override") ->
             diagnostic("wrong initializer flag for \(member.name)")
     }
 }

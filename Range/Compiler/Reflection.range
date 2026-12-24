@@ -310,7 +310,7 @@ extension Graph {
         word(of: line) = .colon -> return true
         let value: held(holder: line, fact: .value)
         value < 0 -> return false
-        return typeOfLine(line: line) != value
+        return typeOfLine(line: line) != value | !isTypeOfLine(line: line)
     }
 
     // Whether a line's type is written with a `?`.
