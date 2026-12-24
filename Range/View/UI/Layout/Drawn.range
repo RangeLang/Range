@@ -1,0 +1,90 @@
+import Math
+
+// How a view is drawn, said with a dot of any of them:
+//
+//     Card().opacity(0.5)
+//     Text("#graph").padding(8).shape(as: Capsule()).border(line, width: 1)
+//
+// It is where the view is and as large. A type with a name between < > is only
+// in a program that makes one: where neither is said there is no Drawn.
+@view
+construct Drawn<Points: @float> {
+    let _ view: @view
+    // How strong each thing in it is drawn, by itself.
+    let opacity: Float<bits: 32>(1.0)
+    // A line along the edge of its shape, inside of it and over what is in it.
+    let line: Colors.clear()
+    let width: Points
+    derived body: view
+
+    function wears { let _ above: Above;  return viewWears(above: above, madeBy: view.viewMadeBy()) }
+    function ownFits { let above: Above;  state inner: view;  return inner.viewFits(above: wears(above)) }
+    function ownTaps {
+        let target: Array<Int>
+        let above: Above
+        let laid: Placing
+        let scrolled: Array<Scrolled>
+        binding states: Array<Kept>
+        state inner: view
+        return inner.viewTaps(target: target, above: wears(above), laid: laid, scrolled: scrolled, states: $states)
+    }
+    function ownPlaces {
+        binding into: Placing
+        let above: Above
+        let at: Place
+        let first: into.placed.count
+        let moves: into.moves
+        state inner: view
+        inner.viewPlaces(into: $into, above: wears(above), at: at)
+        width > 0.0 -> $into.placed.append(edged(at: at, above: above, over: into.placed.slice(at: first..<into.placed.count)))
+        // What is not drawn takes no click and needs no time.
+        opacity <= 0.0 -> { $into.placed: into.placed.slice(at: 0..<first);  $into.moves: moves }
+        opacity < 1.0 -> [first..<into.placed.count].each { one in $into.placed[one].fade(by: opacity) }
+    }
+
+    // The line around it, along the shape that it is drawn in, or else that it
+    // was given, over `over`, what was placed of it.
+    function edged {
+        let at: Place
+        let above: Above
+        let over: Array<Placed>
+        let own: wears(above)
+        state edge: own.edge(at: at)
+        state depth: at.depth
+        over.each { one in depth: larger(depth, one.z) }
+        // A text and a path are drawn in no shape of theirs.
+        !over.isEmpty() -> {
+            let one: over[0]
+            one.path.slots = above.path.slots & one.face = .absent & one.contour < 3.0 -> edge: Cut(frame: one.frame, corners: one.corners, eased: one.eased, contour: one.contour)
+        }
+        // Around a letter goes its frame.
+        edge.contour >= 5.0 -> edge: Cut(frame: edge.frame)
+        let thick: Float<bits: 32>(width) * smaller(at.outer.scale.x, at.outer.scale.y)
+        return Placed(path: above.path, frame: edge.frame, color: line, ramp: Ramp(plateau: thick),
+            corners: edge.corners, eased: edge.eased, contour: edge.contour, z: depth, clip: at.clip.frame, cuts: at.clip.cuts, inLens: at.inLens)
+    }
+}
+
+// `view` drawn so. Within Drawn its own name is only that very type.
+function viewDrawn {
+    let _ view: @view
+    let opacity: Float<bits: 32>(1.0)
+    let line: Colors.clear()
+    let width: Length(0.0)
+    let boundary: @shape?
+    let clips: Bool
+    let translation: Position<points: 3>
+    let madeBy: Int
+    return Drawn(view, opacity: opacity, line: line, width: width, boundary: boundary, clips: clips, translation: translation, madeBy: madeBy)
+}
+
+extension Placed {
+    // It, `by` as strong.
+    function fade {
+        let by: Float<bits: 32>
+        color: color.with(alpha: color.alpha * by)
+        ramp.end: ramp.end.with(alpha: ramp.end.alpha * by)
+        onDark = .present(ink) -> onDark: .present(ink.with(alpha: ink.alpha * by))
+        [0..<glyphs.count].each { at in glyphs[at].color: glyphs[at].color.with(alpha: glyphs[at].color.alpha * by) }
+    }
+}

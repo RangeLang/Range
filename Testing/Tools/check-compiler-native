@@ -5216,6 +5216,8 @@ printf '%s\n' "0: true true 0.0" "1: true true 1.0" "2: true true 2.0" "0: false
 run seen-from 42 "" Range/{Core,Gpu} Testing/Compiler/Native/SeenFrom.range
 # A view is known by the call that made it, which an input can be told.
 run made-by 42 "" Range/{Core,Gpu} Testing/Compiler/Native/MadeBy.range
+# Any view less strong, and with a line along its shape: what is placed and clicked.
+run drawn 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Drawn.range
 run this-call 42 "" Testing/Compiler/Native/ThisCall.range
 reject this-call-alone "'thisCall()' is the call that leaves an input out: it is written as the whole value of one, as in let madeBy: thisCall()" \
     '@pure @builtin function thisCall { return Int<bits: 64> }

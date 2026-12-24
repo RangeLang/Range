@@ -6,5 +6,5 @@ construct PositionedGlyph {
     let center: Position
     let axis: Vector
     let size: Length
-    let color: Color
+    state color: Color
 }

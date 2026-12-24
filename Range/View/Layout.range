@@ -209,8 +209,8 @@ construct Placed {
     // What its letters are drawn in, if it is text.
     let face: Face?
     let frame: Frame
-    let color: Color
-    let ramp: Ramp()
+    state color: Color
+    state ramp: Ramp()
     derived visible: color.alpha > 0.0 | ramp.end.alpha > 0.0
     let corners: Corners
     let eased: Float<bits: 32>(0.0)
@@ -239,9 +239,9 @@ construct Placed {
     // letters are.
     let words: ""
     let letters: Length(0.0)
-    let onDark: Color?.absent
+    state onDark: Color?.absent
     // Individually positioned glyphs sharing a face and clip, in local points.
-    let glyphs: Array<PositionedGlyph>()
+    state glyphs: Array<PositionedGlyph>()
 
     // It as a rectangle to draw.
     function quad { let span: CutSpan; return Quad(position: frame.position, size: frame.size, corners: corners, eased: eased, contour: contour, color: color, ramp: ramp, clip: clip, span: span) }

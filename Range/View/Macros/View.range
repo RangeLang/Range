@@ -239,6 +239,10 @@ macro view: Construct {
                 let on: Moment.seen
                 return sound.loud(Float(1)).heard(of: still(), on: on, translation: translation)
             }
+            // Drawn less strong, all that is in it, and with a line around it
+            // (Drawn.range).
+            function opacity { let _ by: Float<bits: 32>;  return viewDrawn(still(), opacity: by, boundary: boundary, clips: clips, translation: translation, madeBy: madeBy) }
+            function border { let _ line: Color;  let width: Length(1.0);  return viewDrawn(still(), line: line, width: width, boundary: boundary, clips: clips, translation: translation, madeBy: madeBy) }
             function link {
                 let navigation: String
                 return Stack(axis: .z, linkURL: navigation, boundary: boundary, translation: translation, [still()], madeBy: madeBy)

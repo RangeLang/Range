@@ -210,6 +210,8 @@ function quadCoverage {
     let pixel: larger(pixelChange(of: corner.point.x), 0.0001)
     // What is thinner than a pixel covers no more of one than it is thick.
     state coverage: saturate(smaller(0.5 - outside / pixel, smaller(corner.halfSize.x, corner.halfSize.y) * 2.0 / pixel))
+    // A border is what lies in the shape, but not deeper in than it is wide.
+    corner.mode.y = 0.0 & corner.mode.z > 0.0 -> coverage: coverage - saturate(0.5 - (outside + corner.mode.z) / pixel)
     let p: corner.point
     state mask: Float<bits: 32>(1.0)
     // The first observation is the glyph itself; subsequent ones are

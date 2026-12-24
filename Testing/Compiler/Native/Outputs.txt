@@ -180,6 +180,71 @@ dollar|15 1
 dollar|Ada Zoe
 dollar|Ada!
 dollar|2 3 2 32
+drawn=42
+drawn|whole
+drawn|  r8.0 c0.0 1.0 to 1.0 at 35.0 25.0 30.0 50.0 z0.0
+drawn|  n0 1.0 at 40.0 30.0 20.0 10.0 z0.0
+drawn|  r0.5 c3.0 1.0 at 42.083332 45.0 6.833332 1.0 z0.0
+drawn|  r0.0 c0.0 1.0 to 0.5 at 40.0 50.0 10.0 10.0 z0.0
+drawn|  spaceFragment 1.0 at 40.0 60.0 10.0 10.0 z0.0
+drawn|  r8.0 c0.0 1.0 line 2.0 at 35.0 25.0 30.0 50.0 z0.0
+drawn|half
+drawn|  r8.0 c0.0 0.5 to 0.5 at 35.0 25.0 30.0 50.0 z0.0
+drawn|  n0 0.5 at 40.0 30.0 20.0 10.0 z0.0
+drawn|  r0.5 c3.0 0.5 at 42.083332 45.0 6.833332 1.0 z0.0
+drawn|  r0.0 c0.0 0.5 to 0.25 at 40.0 50.0 10.0 10.0 z0.0
+drawn|  spaceFragment 0.5 at 40.0 60.0 10.0 10.0 z0.0
+drawn|  r8.0 c0.0 0.5 line 2.0 at 35.0 25.0 30.0 50.0 z0.0
+drawn|half of a half
+drawn|  r0.0 c0.0 0.5 to 0.5 at 35.0 25.0 30.0 50.0 z0.0
+drawn|  r8.0 c0.0 0.25 to 0.25 at 35.0 25.0 30.0 50.0 z0.0
+drawn|  n0 0.25 at 40.0 30.0 20.0 10.0 z0.0
+drawn|  r0.5 c3.0 0.25 at 42.083332 45.0 6.833332 1.0 z0.0
+drawn|  r0.0 c0.0 0.25 to 0.125 at 40.0 50.0 10.0 10.0 z0.0
+drawn|  spaceFragment 0.25 at 40.0 60.0 10.0 10.0 z0.0
+drawn|  r8.0 c0.0 0.25 line 2.0 at 35.0 25.0 30.0 50.0 z0.0
+drawn|none
+drawn|more than all
+drawn|  r0.0 c0.0 1.0 at 45.0 45.0 10.0 10.0 z0.0
+drawn|frame
+drawn|  a 1.0 at 40.0 40.0 20.0 20.0 z0.0
+drawn|  r0.0 c0.0 1.0 line 1.0 at 40.0 40.0 20.0 20.0 z0.0
+drawn|capsule
+drawn|  a 1.0 at 40.0 40.0 20.0 20.0 z0.0
+drawn|  r10.0 c0.0 1.0 line 6.0 at 40.0 40.0 20.0 20.0 z0.0
+drawn|through
+drawn|  a 0.5 at 40.0 40.0 20.0 20.0 z0.0
+drawn|  r10.0 c0.0 1.0 line 1.0 at 40.0 40.0 20.0 20.0 z0.0
+drawn|circle
+drawn|  r0.0 c1.0 1.0 at 40.0 40.0 20.0 20.0 z0.0
+drawn|  r0.0 c1.0 1.0 line 1.0 at 40.0 40.0 20.0 20.0 z0.0
+drawn|rectangle
+drawn|  r4.0 c0.0 1.0 at 40.0 40.0 20.0 20.0 z0.0
+drawn|  r4.0 c0.0 1.0 line 1.0 at 40.0 40.0 20.0 20.0 z0.0
+drawn|button
+drawn|  r21.5 c0.0 0.1 to 0.1 at 28.5 28.5 43.0 43.0 z0.0
+drawn|  r0.0 c0.0 1.0 at 50.0 40.625 0.0 18.75 z0.0
+drawn|  a 1.0 at 46.25 40.625 7.5 18.75 z0.0
+drawn|  r21.5 c0.0 1.0 line 1.0 at 28.5 28.5 43.0 43.0 z0.0
+drawn|path
+drawn|  r1.0 c3.0 1.0 at 39.0 39.0 22.0 22.0 z0.0
+drawn|  r0.0 c0.0 1.0 line 1.0 at 40.0 40.0 20.0 20.0 z0.0
+drawn|over
+drawn|  r0.0 c0.0 1.0 at 45.0 42.5 10.0 10.0 z0.0
+drawn|  r0.0 c0.0 1.0 at 45.0 52.5 5.0 5.0 z3.0
+drawn|  r0.0 c0.0 1.0 line 1.0 at 45.0 42.5 10.0 15.0 z3.0
+drawn|moved
+drawn|  r0.0 c0.0 1.0 at 47.0 49.0 20.0 20.0 z0.0
+drawn|  r0.0 c0.0 1.0 line 1.0 at 47.0 49.0 20.0 20.0 z0.0
+drawn|beside
+drawn|  b0 1.0 at 50.0 45.0 20.0 10.0 z0.0
+drawn|  r0.0 c0.0 1.0 line 3.0 at 50.0 45.0 20.0 10.0 z0.0
+drawn|half true n2
+drawn|none false 
+drawn|below true low2
+drawn|kept -
+drawn|kept n1
+drawn|moves true false
 drop-outside=134
 drop-outside!Language/Macros/Collection.range: no element at 1: count is 1
 element-changed-outside=134

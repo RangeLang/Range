@@ -95,14 +95,14 @@ construct Paint {
 // Keep both coordinates until the fragment stage. Interpolating distances
 // from four equidistant corners would make a radial fill a single color.
 construct Ramp {
-    let end: Colors.clear()
+    state end: Colors.clear()
     let x: Float<bits: 32>(0.0)
     let y: Float<bits: 32>(0.0)
     let u: Float<bits: 32>(0.0)
     let v: Float<bits: 32>(0.0)
     let radial: Float<bits: 32>(0.0)
     let blend: Float<bits: 32>(0.0)
-    // The share of a falloff that stays full, and 1 for a paint that adds.
+    // The share of a falloff that stays full, or how wide a border is, and 1 for a paint that adds.
     let plateau: Float<bits: 32>(0.0)
     let adds: Float<bits: 32>(0.0)
 
