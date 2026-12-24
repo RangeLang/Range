@@ -134,7 +134,7 @@ extension Plan {
         return fieldOf(declaration: declaration, spelled: spelled)
     }
 
-    // What a declaration is called; the element of a loop is its name itself.
+    // What a declaration is called; what a closure takes is its name itself.
     function nameOf {
         let declaration: Int
         let name: held(holder: declaration, fact: .name)

@@ -8,7 +8,7 @@ function count<T: @caseIterable> { let _ one: T;  return T.cases.count }
 function all<T: @caseIterable> {
     let _ one: T
     state n: 0
-    for each in T.cases { n: n + 1 }
+    T.cases.each { each in n: n + 1 }
     let list: T.cases
     return n * 10 + list.count
 }

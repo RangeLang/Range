@@ -36,7 +36,7 @@ function outer { let list: Array<Int>;  let _ each: (Int) -> Int;  return throug
     print("\(found = Int(4)) \(not = Int(5))")
     let six: even(n: 6, { n in n + more })
     print("\(six)")
-    for n in outer(list: numbers, { n in n * 2 + more }) { print("\(n)") }
+    outer(list: numbers, { n in n * 2 + more }).each { n in print("\(n)") }
     // In a closure that stands in place, with a state of that one.
-    for text in numbers.map { n in state sum: 0;  even(n: n, { x in sum: sum + x;  x });  "\(n) \(sum)" } { print(text) }
+    numbers.map { n in state sum: 0;  even(n: n, { x in sum: sum + x;  x });  "\(n) \(sum)" }.each { text in print(text) }
 }

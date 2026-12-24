@@ -5,7 +5,7 @@ construct Folder {
     function each {
         let _ body: (String) -> Int
         state total: body(name)
-        for one in inner { total: total + one.each(body) }
+        inner.each { one in total: total + one.each(body) }
         return total
     }
 }

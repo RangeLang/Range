@@ -56,13 +56,6 @@ construct StringBytes {
         return text.byte(at: start + at)
     }
 
-    @iteration
-    function element {
-        let at: Int
-        at < count -> return read(at: at)
-        return Byte?.absent
-    }
-
     function each {
         let _ run: (Byte) -> Void
         state index: 0

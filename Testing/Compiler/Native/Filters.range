@@ -5,7 +5,7 @@
 macro checkFields: Construct {
     let fields: #Construct.members.filter { member in member = Let | member = State }
     state names: ""
-    for field in fields { names: names + field.name }
+    fields.each { field in names: names + field.name }
     names != "firstsecond" -> diagnostic("unexpected fields: \(names)")
     let others: #Construct.members.filter { member in member != Let & member != State }
     others.count != 2 -> diagnostic("expected the binding and derived member")
@@ -28,7 +28,7 @@ macro fruit: Construct {
 function colors {
     let apples: Array<Apple>
     state joined: ""
-    for apple in apples { joined: joined + apple.color }
+    apples.each { apple in joined: joined + apple.color }
     return joined
 }
 
@@ -65,7 +65,7 @@ function kept { let fruits: Array<@fruit>;  let _ test: (@fruit) -> Bool;  retur
     let present: names.filter { name in name = .present }
 
     state numbers: Array<Int>()
-    for n in 0..<10 { numbers.append(n) }
+    [0..<10].each { n in numbers.append(n) }
     let even: numbers.filter { n in n % 2 = 0 }
 
     print("\(colors(apples: apples)) \(red[0].grams) \(long[0].length) \(either.count) \(heavy.count) \(passed.count) \(colors(apples: ripe))")

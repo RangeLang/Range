@@ -42,7 +42,7 @@ function twice { let _ does: (Int) -> Int;  return does(1) + does(2) }
     other.title: other.title + "?"
     other.more[0]: 70
     books[1]: other
-    for book in books { print("\(book.small) \(book.half) \(book.open) \(book.name) \(book.list[2]) \(book.last) \(book.wide) \(book.shut) \(book.title) \(book.more[0]) \(book.nine.h.h.h)") }
+    books.each { book in print("\(book.small) \(book.half) \(book.open) \(book.name) \(book.list[2]) \(book.last) \(book.wide) \(book.shut) \(book.title) \(book.more[0]) \(book.nine.h.h.h)") }
     // In the block of a closure that changes it.
     state book: books[1]
     let given: twice { by in

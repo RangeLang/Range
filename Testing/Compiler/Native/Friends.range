@@ -58,7 +58,7 @@ function likes {
     print(ada.tell())
     ada.part()
     print(ada.tell())
-    for n in 0..<3 {
+    [0..<3].each { n in
         n % 2 = 0 -> ada.friend: $ben
         n % 2 = 1 -> ada.friend: .absent
         print(ada.tell())

@@ -2,11 +2,11 @@
 // stand, and the list of them where one value does. `#` reads as far as the
 // macro has the answer, and the rest is code.
 extension Array {
-    function sum { state sum: Element(0);  for at in 0..<count { sum: sum + read(at: at) };  return sum }
+    function sum { state sum: Element(0);  [0..<count].each { at in sum: sum + read(at: at) };  return sum }
     // `doubled` is there once @gives has run, on a type further down.
     function through { return doubled() }
-    function holds { let _ one: Element;  for at in 0..<count { read(at: at) = one -> return true };  return false }
-    function with { let _ one: Element;  state all: Array<Element>();  for at in 0..<count { all.append(read(at: at)) };  all.append(one);  return all }
+    function holds { let _ one: Element;  [0..<count].each { at in read(at: at) = one -> return true };  return false }
+    function with { let _ one: Element;  state all: Array<Element>();  [0..<count].each { at in all.append(read(at: at)) };  all.append(one);  return all }
 }
 
 macro total: Construct {
@@ -44,7 +44,7 @@ macro lists: Construct {
     }
 }
 
-function total { let of all: Array<Int>;  state sum: 0;  for one in all { sum: sum + one };  return sum }
+function total { let of all: Array<Int>;  state sum: 0;  all.each { one in sum: sum + one };  return sum }
 
 @lists
 construct Basket {

@@ -1,7 +1,6 @@
 // The functions a type has a part of the language done by, against how that
 // calls them (Errors.range):
 //
-//     @iteration function next { let at: Int;  return at }     must return an optional: absent is the end
 //     @insertion function add { let a: Int;  let b: Int }      must take one element
 //     function = { let other: Bad;  return 1 }                 must return Bool
 
@@ -9,47 +8,14 @@ extension Errors {
     function ofRoles {
         let type: Int
         let among: Array<Int>
-        state iteration: -1
-        state insertion: -1
         among.each { line in
             word(of: line) != .function -> continue
-            graph.applies(declaration: line, macro_: .iteration) -> iteration: line
-            graph.applies(declaration: line, macro_: .insertion) -> insertion: line
             word(of: held(holder: line, fact: .name)) = .equal -> compares(function_: line, type: type)
+            !graph.applies(declaration: line, macro_: .insertion) -> continue
+            let takes: taking(run: line)
+            !takes.quiet & takes.lines.count != 1 ->
+                say(at: seenAt(declaration: line), message: "@insertion function '\(name(of: line))' of '\(name(of: type))' must take one element")
         }
-        let yields: { iteration >= 0 -> $graph.follow(thing: iteration);  -1 }
-        iteration >= 0 -> {
-            let takes: taking(run: iteration)
-            let given: { takes.lines.count = 1 -> $graph.follow(thing: takes.lines[0]);  -1 }
-            // A position is a number.
-            let counts: given < 0 | isLiteralType(declaration: { given >= 0 -> graph.reaches[given].thing;  0 })
-            let whole: yields < 0 | graph.isParameter(thing: { yields >= 0 -> graph.reaches[yields].thing;  0 }) | $graph.unwrapped(reach: yields) >= 0
-            !takes.quiet & (takes.lines.count != 1 | !counts | !whole) -> say(at: seenAt(declaration: iteration),
-                message: "@iteration function '\(name(of: iteration))' of '\(name(of: type))' must take one Int position and return an optional, as in function next { let at: Int;  … return Element?.absent }")
-        }
-        insertion < 0 -> return
-        let takes: taking(run: insertion)
-        takes.quiet -> return
-        let element: { yields >= 0 -> $graph.unwrapped(reach: yields);  -1 }
-        let given: { takes.lines.count = 1 -> $graph.follow(thing: takes.lines[0]);  -1 }
-        takes.lines.count = 1 -> { element < 0 | given < 0 -> return;  !differs(a: element, b: given, at: insertion) -> return }
-        let said: { element >= 0 -> $graph.typeShown(reach: element);  "" }
-        let what: { said = "" -> "one element";  "one \(said), the element its @iteration function yields" }
-        say(at: seenAt(declaration: insertion), message: "@insertion function '\(name(of: insertion))' of '\(name(of: type))' must take \(what)")
-    }
-
-    // `for x in 5`: what is gone through has a function that gives the next.
-    function goesThrough {
-        let for_: Int
-        let sequence: held(holder: for_, fact: .sequence)
-        sequence < 0 -> return
-        let is_: typeOf(value: sequence)
-        is_ < 0 -> return
-        let type: graph.reaches[is_].thing
-        !isType(thing: type) | lacks(type: type) -> return
-        members(of: type).each { line in word(of: line) = .function & graph.applies(declaration: line, macro_: .iteration) -> return }
-        let found: $graph.typeShown(reach: is_)
-        found != "" -> say(at: sequence, message: "'for … in' cannot iterate \(found): it declares no @iteration function")
     }
 
     // A literal is of one type where nothing asks for another.

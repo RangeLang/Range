@@ -100,7 +100,7 @@ function stage<S: @view> { let of: S;  return Stage<S>(view: of, size: Size(widt
 function words<S: @view> {
     let on: Stage<S>
     state all: ""
-    for one in on.placed { one.words != "" -> all: all + one.words + " " }
+    on.placed.each { one in one.words != "" -> all: all + one.words + " " }
     return all
 }
 
@@ -110,8 +110,8 @@ function clicks<S: @view> {
     let word: String
     let times: 1
     state taken: 0
-    for time in 0..<times {
-        for one in stage.placed {
+    [0..<times].each { time in
+        stage.placed.each { one in
             one.words = word -> { $stage.answer(input: .click(at: one.frame.position + Position(x: 1, y: 1))) -> taken: taken + 1;  break }
         }
     }
@@ -168,7 +168,7 @@ function clicks<S: @view> {
     changing.view.given: 9
     print(words(on: changing))
     // Another type at its place begins anew, and so does the first after it.
-    for shown in [1, 0, 2, 3, 4, 3] {
+    [1, 0, 2, 3, 4, 3].each { shown in
         changing.view.shown: shown
         changing.advance(to: 0)
         print("\(words(on: changing)) \(clicks(stage: $changing, word: "same")) \(words(on: changing))")

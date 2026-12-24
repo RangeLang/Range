@@ -5,7 +5,7 @@ construct Point {
 }
 function area { let r: Float;  return r * r * 3.14159 }
 function mix { let a: Int;  let b: Float;  let c: Float<bits: 32>;  let d: Point;  return b + Float(c) + d.x * d.y - Float(a) }
-function sum { let n: Int;  state all: 0.0;  for at in 0..<n { all: all + area(r: Float(at)) };  return all }
+function sum { let n: Int;  state all: 0.0;  [0..<n].each { at in all: all + area(r: Float(at)) };  return all }
 @main {
     print("\(0.1 + 0.2)")
     print("\(area(r: 2.0))")
@@ -15,9 +15,9 @@ function sum { let n: Int;  state all: 0.0;  for at in 0..<n { all: all + area(r
     let p: Point(x: 1.0, y: -2.5)
     print("\(p.x) and \(p.y) \(-p.y)")
     state small: 1.0
-    for at in 0..<400 { small: small / 10.0;  at > 318 & at < 330 -> print("\(small)") }
+    [0..<400].each { at in small: small / 10.0;  at > 318 & at < 330 -> print("\(small)") }
     state big: 1.0
-    for at in 0..<310 { big: big * 10.0;  at > 306 | at % 40 = 0 | at > 12 & at < 19 -> print("\(big)") }
+    [0..<310].each { at in big: big * 10.0;  at > 306 | at % 40 = 0 | at > 12 & at < 19 -> print("\(big)") }
     print("\(q * q) \(0.0 = -0.0) \(p.x < p.y) \(p.x > p.y) \(p.x <= 1.0)")
     print("s\(q)t\(1.0 / 3.0)")
     return 0

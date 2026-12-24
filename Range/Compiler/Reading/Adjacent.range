@@ -2,7 +2,7 @@
 // a name, a number or a string, have a symbol between them, unless the first
 // is a word that leads one (Graph/Word.range), seen with it (`let n`,
 // `return n`), or a macro's name after its `@`, which is seen with what it
-// applies to (`@flat Box`), or the second is `in` (`for n in`), or the first
+// applies to (`@flat Box`), or the second is `in` (`{ n in`), or the first
 // is an input's label (`let to place`). It reads the lexer's tokens and
 // nothing else, and it decides: a source with two things side by side is
 // refused here and read no further.
@@ -28,8 +28,36 @@ function checkAdjacent {
         before.word.leads() | token.word = .in | led = .at | led.holdsValue() & before.word = .name & token.word = .name -> continue
         let first: text.slice(start: before.offset, length: before.length)
         let second: text.slice(start: token.offset, length: token.length)
+        first = "for" & tokens[at + 1].word = .in -> {
+            found.append(Problem(source: source, line: before.line, column: before.column, length: before.length, category: "names",
+                message: "'for' is not a word of Range: write '\(gone(text: text, tokens: tokens, from: at + 1)).each { \(second) in … }'"))
+            continue
+        }
         found.append(Problem(source: source, line: token.line, column: token.column, length: token.length, category: "names",
             message: "this '\(second)' follows '\(first)' with no symbol between them"))
     }
     return found
+}
+
+// The `list` of `for one in list { … }`, whose `in` is at `from`, as `each` is
+// asked of it: `[0..<n]` and `(a + b)`.
+function gone {
+    let text: Source
+    let tokens: Array<Token>
+    let from: Int
+    state at: from + 1
+    state deep: 0
+    state ends: ""
+    tokens[at].line = tokens[from].line & tokens[at].word != .end & (deep > 0 | tokens[at].word != .openBrace) {
+        let word: tokens[at].word
+        deep: deep + { word.opens() -> 1;  word.closes() -> -1;  0 }
+        deep = 0 & word.binds() >= 0 & ends != "[]" -> ends: { word.isSpan() -> "[]";  "()" }
+        at: at + 1
+    }
+    at = from + 1 -> return "list"
+    let first: tokens[from + 1].offset
+    let last: tokens[at - 1]
+    let list: text.slice(start: first, length: last.offset + last.length - first)
+    ends = "" -> return list
+    return ends.slice(at: 0..<1) + list + ends.slice(at: 1..<2)
 }

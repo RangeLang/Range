@@ -16,7 +16,7 @@ compiler="$work_root/range"
 cat > "$work_root/words.range" <<'WORDS'
 @main {
     let arguments: Array<String>
-    for word in arguments { print("[\(word)]") }
+    arguments.each { word in print("[\(word)]") }
     return 42
 }
 WORDS
@@ -411,7 +411,7 @@ refuses argument-unjoined "1:23: error[names]: this 'b' follows '1' with no symb
 refuses statement-unjoined "1:18: error[names]: this 'let' follows '1' with no symbol between them" '@main { let a: 1 let b: 2 }\n'
 refuses word-unjoined "1:12: error[names]: this 'c' follows 'if' with no symbol between them" '@main { if c { return 1 } }\n'
 refuses string-unjoined "1:20: error[names]: this 'a' follows '\"on\"' with no symbol between them" '@main { print("on" a) }\n'
-warns joined "" '@flat construct Box { let n: Int }\n@main { state n: 1;  for i in 0..<3 { n: n + i }\n  return n }\n'
+warns joined "" '@flat construct Box { let n: Int }\n@main { state n: 1;  [0..<3].each { i in n: n + i }\n  return n }\n'
 # The compiler compiles with no source of the command, Range/CLI.
 (cd "$REPO_ROOT" && "$compiler" --quiet --object -o "$work_root/compiler.o" "${language_sources[@]}" Range/{Core,Files,Gpu,Compiler,Highlighting/Roles.range}) > "$work_root/compiled" 2>&1 \
     || fail "the compiler needs something outside its folder: $(cat "$work_root/compiled")"
@@ -508,7 +508,7 @@ construct Box<T> {
 }
 extension Box { function wide { return width } }
 function each { let true: Int;  let f: (Int) -> Box<Int>
-    for at in 0..<at { f(at) }
+    [0..<at].each { at in f(at) }
     let v: { found = .present(found) & found > 1 -> found;  true }
 }
 @main { let box: Box<Int>(width: 1);  box.width: 2;  box.grow(by: 3) }
@@ -538,9 +538,10 @@ a.range:9:27 Int means b.range:3:1
 a.range:9:41 Int means b.range:3:1
 a.range:9:49 Box means a.range:3:1
 a.range:9:53 Int means b.range:3:1
-a.range:10:19 at open
-a.range:10:24 f means a.range:9:33
-a.range:10:26 at means a.range:10:9
+a.range:10:10 at open
+a.range:10:14 each waits
+a.range:10:27 f means a.range:9:33
+a.range:10:29 at means a.range:10:21
 a.range:11:14 found open
 a.range:11:23 present waits
 a.range:11:40 found means a.range:11:31
@@ -882,7 +883,7 @@ status=0
 ran="$("$compiler" --now "$work_root/refused.range" "$work_root/sound.range" 2>&1)" || status=$?
 [[ "$status" = 65 && "$ran" = *"refused.range:2:26: values on one line are separated by ';'" ]] || fail "--now beside a refused source gave $status: $ran"
 
-# The names `for`, a test and a closure bind, and `.red` by what it is given
+# The names that a test and a closure bind, and `.red` by what it is given
 # to. Two cases alone say no enum, and an optional has no x.
 cat > "$work_root/names.range" <<'PROGRAM'
 enum Shade { case green, red, other: Point }
@@ -890,7 +891,7 @@ construct Point { let x: Int }
 construct Lamp { let shade: Shade;  let spare: Shade?;  derived end: Point(x: 1) }
 function lit { let shade: Shade;  return shade }
 function each { let points: Array<Point>;  let _ run: (Point) -> Int
-    for point in points { run(point);  point.x }
+    points.each { point in run(point);  point.x }
 }
 function find { let at: Int;  at = 0 -> return .absent;  return Point(x: at) }
 function lost { let at: Int;  at = 0 -> return .absent;  return .present(at) }
@@ -909,7 +910,8 @@ function lost { let at: Int;  at = 0 -> return .absent;  return .present(at) }
 PROGRAM
 dotted "$work_root/names.range" > "$work_root/out"
 cmp -s - "$work_root/out" <<'MEANT' || fail "after a dot, --means says: $(cat "$work_root/out")"
-names.range:6:46 x means names.range:2:19
+names.range:6:12 each means Collection.range:168:13
+names.range:6:47 x means names.range:2:19
 names.range:8:49 absent means Optional.range:9:10
 names.range:9:49 absent waits
 names.range:9:66 present waits
@@ -1338,7 +1340,7 @@ construct Box<Item> { let item: Item }
 function firstOf<Kept> {
     let all: Array<Point?>
     @narrows(to: Kept) let _ where: (Point?) -> Bool
-    for one in all { where(one) -> return Box<Kept>(item: one) }
+    all.each { one in where(one) -> return Box<Kept>(item: one) }
     return Box<Kept>(item: firstOf(all: all, where).item)
 }
 @main {
@@ -1356,6 +1358,7 @@ dotted "$work_root/fixed.range" > "$work_root/out"
 cmp -s - "$work_root/out" <<'MEANT' || fail "after a dot, --means says: $(cat "$work_root/out")"
 fixed.range:7:75 north means fixed.range:7:19
 fixed.range:7:81 value waits
+fixed.range:17:9 each means Collection.range:168:13
 fixed.range:18:53 item means fixed.range:13:23
 fixed.range:21:24 heavy means fixed.range:6:30
 fixed.range:22:12 value waits

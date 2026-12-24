@@ -8,7 +8,7 @@
 enum Word {
     case let: "let", state: "state", derived: "derived", binding: "binding"
     case construct: "construct", enum: "enum", function: "function", case: "case", macro: "macro", extension: "extension", import: "import"
-    case for: "for", in: "in", return: "return", break: "break", continue: "continue"
+    case in: "in", return: "return", break: "break", continue: "continue"
     case openBrace: "{", closeBrace: "}", openParen: "(", closeParen: ")", openBracket: "[", closeBracket: "]"
     case comma: ",", semicolon: ";", colon: ":", dot: ".", at: "@", hash: "#", dollar: "$", question: "?"
     case arrow: "->", upTo: "..<", through: "...", equal: "=", unequal: "!=", less: "<", more: ">", atMost: "<=", atLeast: ">="
@@ -30,13 +30,13 @@ enum Word {
     // not on its own (`break`, a symbol).
     function leads {
         return holdsValue() | Word = .construct | Word = .enum | Word = .function | Word = .case | Word = .macro
-             | Word = .extension | Word = .import | Word = .for | Word = .in | Word = .return
+             | Word = .extension | Word = .import | Word = .in | Word = .return
     }
 
     // Whether the word begins a line of its own and is never in a value.
     function beginsLine {
         return holdsValue() | Word = .construct | Word = .enum | Word = .function | Word = .macro | Word = .extension
-             | Word = .import | Word = .for | Word = .return | Word = .break | Word = .continue
+             | Word = .import | Word = .return | Word = .break | Word = .continue
     }
 
     // Whether the word is a name the language keeps for itself.
@@ -44,7 +44,7 @@ enum Word {
 
     function isName { return Word = .name | isReservedName() }
 
-    // Whether what a call writes may be this word, `greet(for: sam)`: a
+    // Whether what a call writes may be this word, `greet(in: hall)`: a
     // `break` is a whole line by itself.
     function isLabel { return Word = .name | leads() }
 
@@ -83,10 +83,6 @@ enum Word {
 
     function opens { return Word = .openBrace | Word = .openParen | Word = .openBracket }
     function closes { return Word = .closeBrace | Word = .closeParen | Word = .closeBracket }
-
-    // Whether the steps that count through `1...4` stand at it: at the `for`,
-    // or the list. At the `...` stands the one past its end, which may not fit.
-    function counts { return Word = .for | Word = .openBracket }
 
     // What closes an opener.
     function closer {

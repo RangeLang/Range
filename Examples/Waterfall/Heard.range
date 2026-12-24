@@ -24,7 +24,7 @@ function soundings {
     view = Heard -> $found.append(Sounding(slots: path.slots, sound: view.sound))
     view = Rectangle | view = Text -> return
     let children: { view = Stack -> view.children;  view = Lens -> view.children;  Array<@view>() }
-    for index in 0..<children.count { soundings(in: children[index], path: path.child(index: index, name: ""), found: $found) }
+    [0..<children.count].each { index in soundings(in: children[index], path: path.child(index: index, name: ""), found: $found) }
     view != Stack & view != Lens -> soundings(in: view.content(), path: path, found: $found)
 }
 
@@ -40,10 +40,10 @@ construct Ears {
         state found: Array<Sounding>()
         soundings(in: windowRoot(view: stage.view), found: $found)
         state sounds: Array<@sound>()
-        for index in 0..<found.count {
+        [0..<found.count].each { index in
             let one: found[index]
             state now: 0.0
-            for item in stage.placed {
+            stage.placed.each { item in
                 item.path.slots = one.slots -> { now: Float(LocalLayout(window: item.frame, viewport: item.clip).visibility);  break }
             }
             index = seen.count -> seen.append(0.0)
@@ -97,9 +97,9 @@ function write<S: @view> {
     state work: Worked(count: 2400, fade: 2400)
     state wave: Wave(samples: scrolls.count * 24000)
     wave.begins()
-    for by in scrolls {
+    scrolls.each { by in
         stage.answer(input: Input.scroll(at: Position(x: 260.0, y: height * 0.5), by: Position(x: 0.0, y: -by)))
-        for _ in 0..<10 { stage.view: page(Float<bits: 32>(work.at / 2400) / 20.0);  wave.takes(work.next(ears.hears(stage: stage))) }
+        [0..<10].each { _ in stage.view: page(Float<bits: 32>(work.at / 2400) / 20.0);  wave.takes(work.next(ears.hears(stage: stage))) }
     }
     return wave.ends(at: file)
 }

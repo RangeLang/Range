@@ -167,7 +167,6 @@ extension Graph {
             let word: word(of: line)
             let outcome: { word = .arrow -> held(holder: line, fact: .outcome);  line }
             let ends: last & nexts[line] < 0
-            word = .for -> addGiven(block: held(holder: line, fact: .block), last: false, to: $to)
             isLines(block: outcome) -> addGiven(block: outcome, last: { word = .arrow -> true;  ends }, to: $to)
             isLoop(line: outcome) -> addGiven(block: outcome, last: false, to: $to)
             (word = .arrow | ends) & isValue(outcome: outcome) -> $to.append(outcome)
@@ -307,7 +306,6 @@ extension Graph {
                 let runs: isRun(value: outcome) & (nexts[line] >= 0 | held(holder: line, fact: .condition) >= 0)
                 isValue(outcome: outcome) & !runs -> $values.append(outcome)
             }
-            word = .for -> gather(block: held(holder: line, fact: .block), values: $values)
             word(of: outcome) = .openBrace & held(holder: outcome, fact: .of) < 0 -> gather(block: outcome, values: $values)
             line: nexts[line]
         }
@@ -329,7 +327,7 @@ extension Graph {
     function isValue {
         let outcome: Int
         let word: word(of: outcome)
-        word = .return | word = .break | word = .continue | word = .colon | word = .for | word.holdsValue() | outcome < 0 -> return false
+        word = .return | word = .break | word = .continue | word = .colon | word.holdsValue() | outcome < 0 -> return false
         isAside(line: outcome) -> return false
         word = .hash -> return held(holder: outcome, fact: .block) < 0 | isPiece(hash: outcome)
         return word != .openBrace | held(holder: outcome, fact: .of) >= 0

@@ -286,7 +286,7 @@ extension Errors {
     }
 
     // `{ a, b in … }`: how `closure`, `{ a, b, c in … }`, is written where
-    // the type `for` takes two.
+    // the type `of` takes two.
     function written {
         let closure: Int
         let for type: Int
@@ -332,7 +332,7 @@ extension Errors {
         return graph.index.spellings[label]
     }
 
-    // `let for: Int`, which a call fills by that word: inside, a word of
+    // `let in: Int`, which a call fills by that word: inside, a word of
     // Range's is no name. `let macro: count = 1` is a line of its own.
     function unnamed {
         let line: Int
@@ -641,8 +641,8 @@ extension Errors {
                 say(at: dollar, message: "$ binds to a state; \(stands) stands before '\(name(of: line))', which a binding cannot read through it yet")
                 return
             }
-            // The n of `{ n in … }` is given, and the one of `for one in …` and
-            // the v of `.present(v)` are held.
+            // The n of `{ n in … }` is given, and the v of
+            // `.present(v)` is held.
             let given: isSlot(thing: line) | fact(of: line) = .takes & !graph.isParameter(thing: line)
             let let_: word(of: line) = .let | word(of: line).isName() & fact(of: line) != .line & !graph.isParameter(thing: line)
             let kind: { word(of: line) = .derived -> "derived";  given -> "a parameter";  let_ -> "a let";  "" }

@@ -48,10 +48,10 @@ macro collection: Construct {
                 return count = 0
             }
 
-            // `for element in collection { }` calls this at positions 0, 1, 2, …
+            // The element at `at`, or absence where there is none, as in
+            // `arguments.element(at: 1) = .present(word)`.
             // Its absence names Element?: an Element that is itself an optional
             // has an absence of its own.
-            @iteration
             function element {
                 let at: Int
                 at < count -> return read(at: at)
@@ -157,7 +157,7 @@ macro collection: Construct {
                 return first(where) = .present
             }
 
-            // Runs `run` with each element, in order, as `for` does its lines:
+            // Runs `run` with each element, in order:
             //
             //     fruits.each { fruit in
             //         fruit.bad -> continue            // goes on with the next
@@ -227,11 +227,6 @@ macro collection: Construct {
 
     // capacity is the source of truth for slot count; elements is resized
     // only to capacity. count never exceeds capacity.
-
-    // `for element in collection { }` iterates any construct applying this
-    // macro through the element(at:) function it emits, which applies
-    // @iteration: the compiler finds that function by its role, not by this macro's name
-    // or the names of the members it emits.
 
     // Open: restricting writes to count, capacity, and elements to these
     // operations (a later macro); copy semantics when an Array value is

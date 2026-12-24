@@ -328,7 +328,7 @@ function clear { binding value: Int?;  $value: Int?.absent }
     let branch: { on -> small;  2.5 }
     let list: []
     clear(value: $count)
-    for at in 0.0..<count { }
+    [0.0..<count].each { at in }
     on -> return "a"
     return 0
 }
@@ -343,7 +343,7 @@ if range_ != [("6:46", "'value' is bound to an Int, which cannot be absent"),
               ("19:19", "'Box' needs its generic arguments here; the context does not supply them"),
               ("20:33", "the branches of a block given as a value yield one type; this one yields Float, an earlier one %s" % (int_[8])),
               ("21:15", "'[ ]' holds no value to take a type from; an empty collection is made by its type, as in Array<Int>()"),
-              ("23:15", "input 'lower' of Interval requires %s; found Float" % (int_[64])),
+              ("23:6", "'..<' in a list stands for whole numbers; found Float"),
               ("24:18", "return requires %s; found String" % (int_[64]))]:
     wrong.append("of what a T stands for and what is asked for, Range says %s" % range_)
 # What is wrong with the value of a line is seen at the value.
@@ -407,7 +407,7 @@ KEPT = """macro held: Construct {}
 function anOpen { let of: @held;  return of }
 macro part: Construct { #graph { extension #Construct.name { function taps { binding into: Array<@held>;  ownTaps(into: $into) } } } };  function aPart { let of: @part;  return of }
 @part construct Odd { state act: () -> Void;  function ownTaps { binding into: Array<@held>;  $into.append(Held(value: act)) } }
-@part construct Row { let all: Array<@part>;  function ownTaps { binding into: Array<@held>;  for one in all { one.taps(into: $into) } } }
+@part construct Row { let all: Array<@part>;  function ownTaps { binding into: Array<@held>;  all.each { one in one.taps(into: $into) } } }
 """
 KEEPS = "this value holds a binding to 'n' and cannot outlive it, as 'act' does, a state of Odd: write 'let act' where it need not be kept"
 OPENS = "this value holds a binding to what 'open' holds and cannot outlive it, as 'open' may be of another type a line later: use it in a function of the value itself"
@@ -430,7 +430,7 @@ for program, at, says in [
     (shape + "function f { let s: Shape;  let limit: Int;  s = .circle(limit) -> return 1;  return 0 }", "2:58", "'limit' is a value already, and a name in a pattern is a new one: choose another, or compare, as in .circle(found) & found = limit"),
     (shape + "function f { let s: Shape;  let found: Int;  s = .box(_, height: found) -> return 1;  return 0 }", "2:66", "'found' is a value already, and a name in a pattern is a new one: choose another, or compare, as in .box(_, other) & other = found"),
     (shape + "construct Lens { let look: Int;  function f { let s: Shape;  let is: s = .circle(look);  return is } }", "2:82", "'look' is a value already, and a name in a pattern is a new one: choose another, or compare, as in { … = .circle(found) & found = look -> true;  false }"),
-    (shape + "function f { let s: Shape;  for one in [1] { s = .circle(one) -> return one };  return 0 }", "2:58", "'one' is a value already, and a name in a pattern is a new one: choose another, or compare, as in .circle(found) & found = one"),
+    (shape + "function f { let s: Shape;  [1].each { one in s = .circle(one) -> return one };  return 0 }", "2:59", "'one' is a value already, and a name in a pattern is a new one: choose another, or compare, as in .circle(found) & found = one"),
     (shape + "function f { let s: Shape;  let is: s = .circle(n);  return is }", "2:49", "'n' binds a name only in the condition of a branch"),
     (shape + "function f { let s: Shape;  !(s = .circle(n)) -> return 1;  return 0 }", "2:43", "a negated test binds nothing; 'n' is under a negation"),
     (shape + "function f { let s: Shape;  s = .box(n, n) -> return n;  return 0 }", "2:41", "'n' is bound twice in this condition"),
@@ -505,7 +505,7 @@ for program, at, says in [
     ("function pick { let _ where: (Int) -> Bool;  let or: Int;  where(1) -> return 1;  return or }\n@main { return pick { n in n > 4 } by: { 2 } }", "2:36", "argument 2 of 'pick' requires label 'or'"),
     ("@main { state n: 0;  n < 10 { n: n + 1 } label: { 3 };  return n }", "1:29", "statements on one line are separated by ';'"),
     ("macro fruit: Construct { }\n@fruit construct Apple { let n: 1 }\n@fruit construct Pear { let m: 2 }\nfunction pick<T: @fruit> { let a: @fruit;  let b: T;  let x: Bool;  x -> return a;  return b }\n@main { let k: pick(a: Pear(), b: Apple(), x: true);  k = Pear -> return 3;  return 1 }", "4:85", "'pick' returns @fruit at 4:74 and T at 4:85; the returns of a function give one type; in pick<T>"),
-    ("function set { binding a: Int;  $a: 2 }\n@main { for one in [1] { set(a: $one) };  return 0 }", "2:33", "$ binds to a state; 'one' is a let"),
+    ("function set { binding a: Int;  $a: 2 }\n@main { [1].each { one in set(a: $one) };  return 0 }", "2:34", "$ binds to a state; 'one' is a parameter"),
     ("function set { binding a: Int;  $a: 2 }\n@main { [1].map { one in set(a: $one);  1 };  return 0 }", "2:33", "$ binds to a state; 'one' is a parameter"),
     ("function set { binding a: Int;  $a: 2 }\n@main { let k: Int?.present(1);  k = .present(v) -> set(a: $v);  return 0 }", "2:60", "$ binds to a state; 'k' is a let"),
     ("import SpA, SpB\nconstruct SpA { function pick { return 1 };  function own { return pick() } }\nconstruct SpB { function pick { return 2 } }\nfunction f { return pick() }", "4:21", "'pick' is in SpA and in SpB, and both are imported here: write SpA.pick or SpB.pick"),
@@ -543,8 +543,8 @@ for program, at, says in [
     ('macro fruit: Construct { @noted(label: 7) #graph { extension #Construct.name { } } }\nmacro noted: Block { let label: String;  diagnostic(label) }', "1:40", "argument 'label' of '@noted' requires String; found " + whole),
     ("function count { let _ where: (Int) -> Bool;  return where(1) }\nmacro m: Construct { let a: count { c in\n c = 2 -> 3\n true\n };  a -> warning(\"a\") }", "3:11", "the result of this closure requires Bool; found Int"),
     ("macro m: Construct { #graph { extension #Construct.name { let all: #all } };  let all: 3 }", "1:68", "#all" + local),
-    ('macro m: Construct { for member in #Construct.members { member = Derived -> warning(member.nmae) } }', "1:91", "Derived has no member 'nmae'"),
-    ('macro m: Construct { for member in #Construct.members { member("a") } }', "1:63", "'member' is not a function"),
+    ('macro m: Construct { #Construct.members.each { member in member = Derived -> warning(member.nmae) } }', "1:92", "Derived has no member 'nmae'"),
+    ('macro m: Construct { #Construct.members.each { member in member("a") } }', "1:64", "'member' is not a function"),
     ('macro m: Construct { let n: true;  n = true -> return;  n = true -> return;  warning("a") }', "1:59", "this condition is already handled by earlier branches"),
     # What not every macro of that name gives.
     ("macro m: Construct { #graph { extension #Construct.name { function w { return 1 } } } }\nmacro m: Enum { }\n@m construct A { }\n@m enum B { case one }\nfunction kind { let f: @m;  return f.w() }",
@@ -723,7 +723,7 @@ for program, at, says in [
     ("construct Box<T> { let v: T }\nfunction f { let n: Int;  n = 1 -> return Box<Int>(v: 1);  return Box<String>(v: \"a\") }\n@main { return 0 }", "2:60", "'f' returns Box<Int> at 2:36 and Box<String> at 2:60; the returns of a function give one type"),
     ("function name { let n: Int;  n + 1 }\n@main { print(\"\\(name(n: 1))\") }", "2:18", "a value is needed here; 'name' gives none"),
     ("construct Cat { let legs: Int }\nfunction made { Cat(legs: 4) }\n@main { return made().legs }", "3:16", "a value is needed here; 'made' gives none"),
-    ("construct Toggle { state on: false }\nfunction all { let a: Array<Toggle> }\n@main { for t in all(a: [Toggle()]) { print(\"\\(t.on)\") };  return 0 }", "3:18", "a value is needed here; 'all' gives none"),
+    ("construct Toggle { state on: false }\nfunction all { let a: Array<Toggle> }\n@main { all(a: [Toggle()]).each { t in print(\"\\(t.on)\") };  return 0 }", "3:9", "a value is needed here; 'all' gives none"),
     ("construct Vector { let x: Int;  function - { Vector(x: -x) } }\n@main { let a: Vector(x: 1);  Vector(x: -1) != -a -> return 4;  return 0 }", "2:48", "a value is needed here; '-' gives none"),
     ("construct Vector { let x: Int;  function + { let other: Vector;  Vector(x: other.x) } }\n@main { let a: Vector(x: 1);  a + a != a -> return 1;  return 0 }", "2:33", "a value is needed here; '+' gives none"),
     ("construct Vector { let x: Int;  function + { let other: Vector;  Vector(x: other.x) } }\n@main { let a: Vector(x: 1);  let b: a + a;  return b.x }", "2:40", "a value is needed here; '+' gives none"),

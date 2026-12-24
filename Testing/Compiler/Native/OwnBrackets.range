@@ -25,13 +25,13 @@ construct Ages {
     state years: Array<Int>()
     function [] {
         let _ name: String
-        for at in 0..<names.count { names[at] = name -> return years[at] }
+        [0..<names.count].each { at in names[at] = name -> return years[at] }
         return 0
     }
     function [] {
         let _ name: String
         let value: Int
-        for at in 0..<names.count { names[at] = name -> { years[at]: value;  return } }
+        [0..<names.count].each { at in names[at] = name -> { years[at]: value;  return } }
         names.append(name)
         years.append(value)
     }

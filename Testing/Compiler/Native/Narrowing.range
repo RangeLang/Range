@@ -1,6 +1,6 @@
 // A test of a stable optional value for its present case, with no pattern,
 // narrows the value to its payload: to the right in the same `&` chain, in
-// the branch's action, and in a for loop's body after its filter.
+// the branch's action, and in the lines of an `each` after its filter.
 enum Shape {
     case circle: { let radius: Int }
     case group: Array<Int>
@@ -68,7 +68,7 @@ function either {
     names.append(String?.absent)
     names.append("Grace")
     state letters: 0
-    for name in names { name = .present -> { letters: letters + name.count } }
+    names.each { name in name = .present -> { letters: letters + name.count } }
     letters != 8 -> return 14
     // A let local narrows; a narrowed payload is passed on as its own type.
     let found: boss(p: low)

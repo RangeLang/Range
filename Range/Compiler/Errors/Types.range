@@ -1078,7 +1078,7 @@ extension Errors {
         let dot: Int
         word(of: dot) != .dot -> return false
         let question: questionCalled(field: text(of: held(holder: dot, fact: .name)))
-        question != .type & question != .output & question != .receiver -> return false
+        question != .type & question != .output & question != .receiver & question != .holds -> return false
         let of: followed(value: held(holder: dot, fact: .of))
         let type: { of >= 0 -> graph.reaches[of].thing;  -1 }
         word(of: type) = .macro -> return $graph.describedLine(macro_: type, spelled: graph.spells(of: held(holder: dot, fact: .name))) >= 0

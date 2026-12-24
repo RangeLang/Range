@@ -59,8 +59,8 @@ function show { let _ all: Array<Int>
     }
     print("\(firstEven(from: 7)) \([1..<4].count) \([1..<4].map { n in n * n }[2]) \([0...9].filter { n in n > 6 }.count)")
     [1..<3, 7].each { n in print("one \(n)") }
-    for n in 1...3 { print("for \(n)") }
-    for n in [1..<3] { print("in \(n)") }
+    [1...3].each { n in print("for \(n)") }
+    [1..<3].each { n in print("in \(n)") }
     (1...2).each { n in print("span \(n)") }
     let span: 2...4
     print("\(span = 2..<5)")

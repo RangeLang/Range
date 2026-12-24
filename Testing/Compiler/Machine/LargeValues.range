@@ -14,7 +14,7 @@ construct Inner {
     state i: 9
     function add { let name: String;  names.append(name);  count: count + name.count;  last: name;  names.count > 2 -> twice();  return names.count }
     function twice { a: a * 2;  b: b + a;  h: h + c }
-    function text { state all: "\(count) \(a) \(b) \(h) \(last):";  for one in names { all: all + " " + one };  return all }
+    function text { state all: "\(count) \(a) \(b) \(h) \(last):";  names.each { one in all: all + " " + one };  return all }
     function other { let by: Int;  state copy: Inner();  copy.a: a + by;  copy.names: names;  copy.names.append("x\(by)");  return copy }
     function sum { let of: Inner;  return of.a + a + of.names.count * 100 }
 }
@@ -35,12 +35,12 @@ function look { let inner: Inner;  let also: Inner;  return inner.text() + "|" +
 @main {
     state outer: Outer()
     state kept: Array<Inner>()
-    for n in 0..<7 {
+    [0..<7].each { n in
         let was: outer.step(n: n)
         kept.append(was)
         print("\(n) \(change(inner: $outer.inner, by: n)) \(outer.at) \(look(inner: outer.inner, also: was))")
     }
-    for one in kept { print(one.text()) }
+    kept.each { one in print(one.text()) }
     state none: Inner?.absent
     kept.count > 3 -> none: kept[2]
     none = .present(some) -> print(some.text())

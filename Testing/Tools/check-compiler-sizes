@@ -175,7 +175,7 @@ construct Runner {{
     function marks {{ let n: Int;  $whole.front.number: n;  $whole.back.number: n + more;  $whole.back.text: "by \\(n)" }}
     function ends {{ return whole.back.number }}
 }}
-function sum {{ let _ list: Array<Int>;  state all: 0;  for one in list {{ all: all + one }};  return all }}
+function sum {{ let _ list: Array<Int>;  state all: 0;  list.each {{ one in all: all + one }};  return all }}
 function said {{ let _ whole: Whole;  return "{show("front")} | \\(whole.large.{first}) \\(whole.large.{last}) | {show("back")}" }}
 function given {{ let whole: Whole;  let n: Int;  state other: whole;  other.back.number: n;  other.front.text: "given";  return other }}
 function lent {{ binding whole: Whole;  let n: Int;  $whole.back.number: whole.back.number + n;  $whole.front.list.append(n) }}
@@ -261,7 +261,7 @@ function backsAll {{ state whole: Whole();  let runner: Runner(whole: $whole);  
     part("list")
     # What a closure writes.
     six = two.copy()
-    out += ["let two: start()", "state six: two", "for turn in 0..<3 { six.back.number: six.back.number + turn;  six.front.list.append(turn) }"]
+    out += ["let two: start()", "state six: two", "[0..<3].each { turn in six.back.number: six.back.number + turn;  six.front.list.append(turn) }"]
     six.back.held["number"] += 3
     six.front.held["list"] += [0, 1, 2]
     shows("six", six, "in a loop")

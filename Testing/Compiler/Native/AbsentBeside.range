@@ -20,7 +20,7 @@ function byte { let n: Int<bits: 8>;  n = 1 -> return .absent;  n = 2 -> return 
 
 @main {
     let all: [0, 1, 2]
-    for n in all { print("\(heavy(one: given(n: n))) \(heavy(one: last(n: n))) \(blocks(n: n)) \(blocksLast(n: n)) \(blocksGiven(n: n)) \(one(n: n))") }
+    all.each { n in print("\(heavy(one: given(n: n))) \(heavy(one: last(n: n))) \(blocks(n: n)) \(blocksLast(n: n)) \(blocksGiven(n: n)) \(one(n: n))") }
     given(n: 2) = .present(it) -> print("\(it.mass())")
     state hold: Hold(one: .absent)
     print("\(hold.set(n: 2)) \(hold.set(n: 1)) \(hold.set(n: 0))")

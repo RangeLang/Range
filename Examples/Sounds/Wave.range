@@ -12,7 +12,7 @@ construct Wave {
 
     function takes {
         let _ stretch: Stretch
-        for at in 0..<stretch.count { sample(stretch.left[at]);  sample(stretch.right[at]) }
+        [0..<stretch.count].each { at in sample(stretch.left[at]);  sample(stretch.right[at]) }
     }
 
     function ends {
@@ -25,7 +25,7 @@ construct Wave {
     }
 
     function sample { let _ value: Float;  short(Math.nearestWhole(32767.0 * Math.clamp(value, low: -1.0, high: 1.0))) }
-    function name { let _ letters: String;  for at in 0..<4 { bytes.append(letters.byte(at: at)) } }
+    function name { let _ letters: String;  [0..<4].each { at in bytes.append(letters.byte(at: at)) } }
     function long { let _ value: Int;  short(value % 65536);  short(value / 65536) }
     function short {
         let _ value: Int

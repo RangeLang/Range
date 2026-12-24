@@ -23,7 +23,7 @@ function emptied {
     state sum: 0
     list.drop(at: 1)
     list.count: 2
-    for x in list { sum: sum * 10 + x }
+    list.each { x in sum: sum * 10 + x }
     sum != 13 -> return 2
     list.slice(at: 0..<2) != [1, 3] | list.slice(at: 2..<2) != Array<Int>() -> return 3
     list[1]: 5

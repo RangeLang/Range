@@ -34,7 +34,7 @@ enum Note {
         let _ swings: Float
         state all: 0.0
         state loud: 1.0
-        for tone in 1..<9 {
+        [1..<9].each { tone in
             all: all + loud * sine(swings * Float(tone)) / Float(tone)
             loud: loud * depth
         }

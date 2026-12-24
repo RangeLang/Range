@@ -85,7 +85,7 @@ macro fruit: Enum {
 function total {
     let all: Array<@fruit>
     state sum: 0
-    for one in all { sum: sum + one.mass() }
+    all.each { one in sum: sum + one.mass() }
     return sum
 }
 function first { let all: Array<@fruit>;  return all[0] }
@@ -93,7 +93,7 @@ function weigh { let one: @fruit;  return one.mass() }
 function words {
     let all: Array<@fruit>
     state all_: ""
-    for one in all { all_: all_ + one.word() + " \(one.mass())," }
+    all.each { one in all_: all_ + one.word() + " \(one.mass())," }
     return all_
 }
 function same { let a: @fruit;  let b: @fruit;  return a = b }
@@ -113,7 +113,7 @@ function alike<T: @fruit> {
     let all: Array<@fruit>
     let like: T
     state n: 0
-    for one in all { one = T -> n: n + 1 }
+    all.each { one in one = T -> n: n + 1 }
     return n
 }
 
@@ -151,7 +151,7 @@ function isHeld {
     hold.v: Pear()
     hold.v.word() != "pear" | hold.maybe = .absent -> return false
     state seen: ""
-    for one in hold.all { one = .present(it) -> seen: seen + it.word();  one = .absent -> seen: seen + "-" }
+    hold.all.each { one in one = .present(it) -> seen: seen + it.word();  one = .absent -> seen: seen + "-" }
     return seen = "box-pearbox-"
 }
 
@@ -164,7 +164,7 @@ construct Many {
     state all: Array<@counter>
     function step {
         state sum: 0
-        for at in 0..<all.count {
+        [0..<all.count].each { at in
             state one: all[at]
             sum: sum + one.step()
             all[at]: one
@@ -215,7 +215,7 @@ macro shown: Construct { #graph { extension #Construct.name { function lines { r
 @shown construct Two { let left: @shown;  let right: @shown;  function own { return left.lines() + right.lines() } }
 @shown construct Column {
     let all: Array<@shown>
-    derived sum: { state n: 0;  for one in all { n: n + one.lines() };  n }
+    derived sum: { state n: 0;  all.each { one in n: n + one.lines() };  n }
     function own { return sum }
 }
 construct Page { state body: @shown;  derived lines: body.lines() }

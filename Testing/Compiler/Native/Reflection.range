@@ -1,16 +1,16 @@
 // The same fixture runs with the bootstrap and the Range compiler.
 macro inspectTree: Construct {
     state fields: ""
-    for member in #Construct.members { fields: fields + member.name }
+    #Construct.members.each { member in fields: fields + member.name }
     fields != "firstsecondtotal" -> diagnostic("fields: \(fields)")
     state reads: ""
-    for name in #Construct.readNames { reads: reads + name }
+    #Construct.readNames.each { name in reads: reads + name }
     reads != "firstsecondfirstfirst" -> diagnostic("reads: \(reads)")
     state nested: ""
-    for type in #Construct.nested { nested: nested + type.name }
+    #Construct.nested.each { type in nested: nested + type.name }
     nested != "InsideChoice" -> diagnostic("nested: \(nested)")
     #Construct.functions.count != 1 -> diagnostic("methods")
-    for method in #Construct.functions {
+    #Construct.functions.each { method in
         method.name != "twice" -> diagnostic("method name")
     }
 }
@@ -30,7 +30,7 @@ construct Tree {
 
 macro inspectEnum: Enum {
     state cases: ""
-    for item in #Enum.cases { cases: cases + item.name }
+    #Enum.cases.each { item in cases: cases + item.name }
     cases != "leftRight" -> diagnostic("cases: \(cases)")
     #Enum.functions.count != 1 -> diagnostic("enum methods")
 }
@@ -62,7 +62,7 @@ macro inspectEmpty: Construct {
 // A name alone is read too, where it names a line, and not where it is a type.
 macro inspectReads: Construct {
     state reads: ""
-    for name in #Construct.readNames { reads: reads + "\(name) " }
+    #Construct.readNames.each { name in reads: reads + "\(name) " }
     reads != "pages pages twice count k j pages p " -> diagnostic("reads: \(reads)")
 }
 

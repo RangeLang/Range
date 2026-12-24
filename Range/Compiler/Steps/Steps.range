@@ -95,10 +95,9 @@ enum Does {
     case member, changes, lifts, puts
     // Runs a function: the call `a` of those the plan knows, or the one the
     // value in `a` has. What it is given stands in the places from `b`.
-    // `inserts` and `elements` ask for the function that applies @insertion
-    // or @iteration: `[1, 2]` and `for x in all`.
+    // `inserts` asks for the function that applies @insertion: `[1, 2]`.
     // `callsOn` is given what it reads, in the place before `b`.
-    case calls, callsOn, asks, inserts, elements
+    case calls, callsOn, asks, inserts
     // Runs the function `to` of another language, given the places from `b`:
     // laid out only where machine code is made (Plan.apart).
     case outside
@@ -158,7 +157,7 @@ construct Step {
     //     calls                                   0 where its fields are those
     //                                             of the run it is called in,
     //                                             -1 where it reads none
-    //     asks, inserts, elements                 the call, of those the plan
+    //     asks, inserts                           the call, of those the plan
     //                                             knows, as `a` of `calls` is
     //     part                                    the case it is a part of
     //     makes, builds, isOf                     the kind of that value, where

@@ -82,8 +82,8 @@ extension Maker {
             let a: { does = .negates -> 31;  fetch(word: { turned -> row.b;  row.a }, spare: 14) }
             let other: { does = .negates -> row.a;  turned -> row.a;  row.b }
             let number: small(word: other)
-            // The number a loop counts is less than its end.
-            let asks: !row.fits & settler.plan.word(of: row.thing) != .upTo & !settler.plan.word(of: row.thing).counts()
+            // The number that a `1..<4` or `1...4` in a list is at is less than its end.
+            let asks: !row.fits & settler.plan.word(of: row.thing) != .upTo & settler.plan.word(of: row.thing) != .openBracket
             let onto: { wide -> made;  16 }
             number >= 0 & a != 31 -> {
                 adds & asks -> code.addWrittenAsked(into: onto, a: a, number: number)

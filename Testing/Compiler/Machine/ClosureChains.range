@@ -6,6 +6,6 @@
     let some: more.filter { n in n > limit }
     let sum: some.reduce(initial: 0) { a, b in a + b }
     print("\(some.count) \(sum) \(all.contains { n in n = 8 })")
-    for one in all.map { n in "<\(n)>" } { print(one) }
+    all.map { n in "<\(n)>" }.each { one in print(one) }
     return 0
 }

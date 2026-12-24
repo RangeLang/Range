@@ -843,7 +843,7 @@ extension Graph {
         state at: firsts[in_]
         at >= 0 {
             let its: facts[at]
-            let skips: its = .fills | its = .takes | its = .applies | its = .optional | its = .gives | its = .name | its = .element
+            let skips: its = .fills | its = .takes | its = .applies | its = .optional | its = .gives | its = .name
             !skips & !ledBy(thing: at, word: .function) -> touch(in_: at, type: type, into: $into)
             at: nexts[at]
         }
@@ -897,7 +897,7 @@ extension Graph {
         let made_: facts[at] = .of & word(of: holders[at]) = .openParen
         line = type & (word(of: line) = .enum | word(of: line) = .construct & !made_) -> return Spot(root: -1, path: Array<Int>(), known: true, derived_: -1, within: -1, through: false)
         let led: word(of: line)
-        let holds: led.holdsValue() | led = .colon | facts[line] = .element | facts[line] = .takes
+        let holds: led.holdsValue() | led = .colon | facts[line] = .takes
         !holds | led = .construct | led = .enum -> return nowhere()
         let derived_: { led = .derived -> line;  -1 }
         isMember(line: line) -> {

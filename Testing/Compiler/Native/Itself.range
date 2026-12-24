@@ -24,7 +24,7 @@ function lent { binding person: Person;  let _ run: (Int) -> Void;  $person.age:
 extension Array {
     function second { return #Array[1] }
     function starts { let with: Element;  #Array[0]: with }
-    function total { let _ of: (Element) -> Int;  state sum: 0;  for one in #Array { sum: sum + of(one) };  return sum }
+    function total { let _ of: (Element) -> Int;  state sum: 0;  #Array.each { one in sum: sum + of(one) };  return sum }
 }
 extension Int { function doubled { return #Int + #Int } }
 extension String { function loud { return "\(#String)! \(#String.count)" } }

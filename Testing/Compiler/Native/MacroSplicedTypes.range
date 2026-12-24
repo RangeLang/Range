@@ -30,7 +30,7 @@ macro kept: Construct {
 }
 
 macro listed: Construct {
-    for member in #Construct.members {
+    #Construct.members.each { member in
         let list: member.name + "List"
         #graph {
             extension Shelf {

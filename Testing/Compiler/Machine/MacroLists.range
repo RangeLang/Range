@@ -25,7 +25,7 @@ function edgeOf { let leaf: @view
     print(edgeOf(leaf: Text().inheriting(edge: Ring(), cut: true)))
     print(edgeOf(leaf: Text(boundary: Box(n: 9)).inheriting(edge: .absent, cut: true)))
     let one: Stack(kids: [Text(boundary: Letter(font: Font(a: 30)))], boundary: Ring())
-    for kid in one.kids { print(edgeOf(leaf: kid)) }
+    one.kids.each { kid in print(edgeOf(leaf: kid)) }
     print(edgeOf(leaf: one))
     return 0
 }

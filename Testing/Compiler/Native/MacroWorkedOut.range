@@ -42,7 +42,7 @@ macro counted: Construct {
     function fits { let member: @member;  return member.name != "skip" }
     function hidden { return 100 }
 
-    for member in #Construct.members { fits(member: member) -> note(member: member) }
+    #Construct.members.each { member in fits(member: member) -> note(member: member) }
     #graph {
         extension #Construct.name {
             derived total: #total

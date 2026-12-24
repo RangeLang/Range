@@ -44,7 +44,7 @@ function kind {
     }
     joined != "ababab" | words[1] != "abab!" -> return 6
     state total: 0
-    for w in words { total: total + w.count }
+    words.each { w in total: total + w.count }
     total != 3 + 5 + 7 -> return 7
     Token.word("a" + "b") != .word("ab") | Token.word("x") = .end -> return 8
     let n: Named(name: joined + "?")

@@ -6,7 +6,7 @@ construct Numbers { let _ values: Array<Int>() }
 function sum {
     let _ values: Array<Int>
     state total: 0
-    for number in values { total: total + number }
+    values.each { number in total: total + number }
     return total
 }
 
@@ -22,7 +22,7 @@ function pick {
     let from: Array<Int>
     let _ where: (Int) -> Bool
     let otherwise: (Int) -> Int
-    for one in from { where(one) -> return one }
+    from.each { one in where(one) -> return one }
     return otherwise(from.count)
 }
 
@@ -69,7 +69,7 @@ construct OffsetRows {
     }.total != 6 -> return 26
     let picked: { total = 24 -> pick(from: [1, 9]) { n in n > 4 } otherwise: { count in count * 100 };  0 }
     picked != 9 -> return 27
-    for one in Labelled { 5 } scale: { 2 }.values { one != 5 -> return 28 }
+    Labelled { 5 } scale: { 2 }.values.each { one in one != 5 -> return 28 }
     pick(from: [1, 2]) { n in n > 4 } otherwise: { count in count * 100 } != 200 -> return 29
     // On a line of its own the name is what the line writes to.
     state label: 1

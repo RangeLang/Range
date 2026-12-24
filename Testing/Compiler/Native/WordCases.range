@@ -1,5 +1,5 @@
 // An enum may list the language's own words as cases. Each is only that
-// enum's name: a bare `true` stays Bool's, and `return` and `for` stay
+// enum's name: a bare `true` stays Bool's, and `return` and `break` stay
 // statements. Only an enum whose macro reads words, as Bool's does, gives a
 // word a meaning on its own (Range/Language/Macros/Literal.range).
 enum Word { case return, for, in, true, false, break }
@@ -27,7 +27,7 @@ function isTrue { let word: Word;  word = .true -> return true;  return false }
 
 @main {
     state all: ""
-    for at in 0..<9 {
+    [0..<9].each { at in
         at = 5 -> break
         all: all + spelled(word: word(at: at)) + " "
     }

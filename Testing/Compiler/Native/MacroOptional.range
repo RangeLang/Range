@@ -1,6 +1,6 @@
 // `Optional<Int>` is what `Int?` is.
 macro told: Construct {
-    for one in #Construct.members {
+    #Construct.members.each { one in
         one.type = Optional<Int> -> print("int " + one.name)
         one.type = Optional<Array<Int>> -> print("list " + one.name)
         one.type != Optional<Int> -> print("other " + one.name)

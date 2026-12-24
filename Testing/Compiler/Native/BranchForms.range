@@ -39,7 +39,7 @@ function note {
 function loop {
     let xs: Array<Int>
     state sum: 0
-    for x in xs {
+    xs.each { x in
         x = 2 -> continue
         x = 5 -> break
         sum: sum + x
@@ -117,7 +117,7 @@ function pick {
 function made {
     let n: Int
     state xs: Array<Int>()
-    for i in 0..<n { xs.append(i) }
+    [0..<n].each { i in xs.append(i) }
     return xs
 }
 
@@ -135,7 +135,7 @@ function nested {
 function partial {
     let xs: Array<Int>
     state sum: 0
-    for x in xs {
+    xs.each { x in
         sum: sum + {
             x = 3 -> continue
             x = 9 -> { break }
@@ -149,7 +149,7 @@ function partial {
     forms(n: 0) != 100 | forms(n: 1) != 1 | forms(n: 2) != 22 -> return 1
     forms(n: 3) != 0 | forms(n: 4) != 4 | forms(n: 5) != 0 | forms(n: 6) != 0 -> return 2
     state xs: Array<Int>()
-    for i in 1..<8 { xs.append(i) }
+    [1..<8].each { i in xs.append(i) }
     loop(xs: xs) != 1 + 3 + 4 -> return 3
     measure(s: Shape.circle(radius: 4)) + measure(s: Shape.square(side: 11)) != 1004 -> return 4
     measure(s: Shape.group(xs)) != 7 | measure(s: Shape.nothing) != 0 -> return 5
@@ -176,7 +176,7 @@ function partial {
     nested(a: true, b: true) != 1 | nested(a: true, b: false) != 2 -> return 17
     nested(a: false, b: true) != 3 | nested(a: false, b: false) != 4 -> return 18
     state ys: Array<Int>()
-    for i in 1..<12 { ys.append(i) }
+    [1..<12].each { i in ys.append(i) }
     partial(xs: ys) != 1 + 2 + 4 + 5 + 6 + 7 + 8 -> return 19
     // for with a case test and a filter in its condition.
     state shapes: Array<Shape>()
@@ -185,8 +185,8 @@ function partial {
     shapes.append(Shape.group(made(n: 5)))
     shapes.append(Shape.circle(radius: 1))
     state counted: 0
-    for s in shapes { s = .group(items) & items.count > 3 -> { counted: counted + items.count } }
-    for s in shapes { s = .group -> { counted: counted + 100 } }
+    shapes.each { s in s = .group(items) & items.count > 3 -> { counted: counted + items.count } }
+    shapes.each { s in s = .group -> { counted: counted + 100 } }
     counted != 205 -> return 20
     return 42
 }

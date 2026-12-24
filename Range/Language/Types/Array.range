@@ -1,5 +1,5 @@
 // @collection supplies Array's storage members and operations: count,
-// capacity, @many elements, append, read, write, and the @iteration function.
+// capacity, @many elements, append, read, write and each.
 // Equality comes with @collection: it emits Array's own `=`, which compares
 // count and elements, never capacity.
 

@@ -1692,7 +1692,7 @@ construct Runner {
         let step: Step
         let laid: Laid
         let written: plan.word(of: step.thing) = .openParen | plan.word(of: step.thing) = .openBrace
-        !plan.records | !written | plan.graph.isGivenBy(thing: step.thing) | step.does = .inserts | step.does = .elements -> return
+        !plan.records | !written | plan.graph.isGivenBy(thing: step.thing) | step.does = .inserts -> return
         state all: ""
         laid.given.each { line, at in
             all: all + { at > 0 -> ", ";  "" } + "\(plan.nameOf(declaration: line)): \(plan.written(held: read(place: step.b + at)))"
@@ -1742,7 +1742,7 @@ construct Runner {
             return yields(gives: gives)
         }
         does = .follows | does = .borrows | does = .stores | does = .restores -> { bound(step: step);  return at + 1 }
-        does = .asks | does = .elements | does = .inserts -> {
+        does = .asks | does = .inserts -> {
             plan.tells -> meets(step: step)
             return asksFor(at: at, step: step, to: layoutOf(of: step.to))
         }
@@ -2109,6 +2109,10 @@ construct Runner {
                 return perhaps(held: Held.thing(receiver), there: receiver >= 0)
             }
             question = .output -> return outputOf(of: thing, at: step.thing)
+            question = .holds -> {
+                let inner: { on = .type(reach) -> plan.graph.unwrapped(reach: reach);  -1 }
+                return perhaps(held: Held.type(inner), there: inner >= 0)
+            }
             question = .body -> return perhaps(held: Held.body(thing), there: plan.graph.hasBody(of: thing))
             return Held.text(name)
         }

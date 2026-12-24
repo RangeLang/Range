@@ -59,7 +59,7 @@ function pick {
     state names: ""
     state areas: 0
     state doubles: 0
-    for shape in shapes {
+    shapes.each { shape in
         // Each type's function returns a @shape of its own type.
         doubles: doubles + shape.doubled().scaled(by: 1)
         names: names + shape.label(prefix: "-")

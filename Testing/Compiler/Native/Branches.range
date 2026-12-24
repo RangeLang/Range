@@ -13,7 +13,7 @@ enum Phase {
 function tally {
     let fruits: Array<@fruit>
     state colors: 0;  state bananas: 0;  state total: 0
-    for fruit in fruits {
+    fruits.each { fruit in
         fruit = Apple -> colors: colors + fruit.color.count
         fruit = Banana -> bananas: bananas + 1
         total: total + fruit.weight()

@@ -1,18 +1,32 @@
-// Done by the compiler: `for x in s` iterates any value whose type declares one
-// function applying @iteration. It takes a position and returns the element
-// there, or absence past the end.
+// Gives a type the `each` that a list has, from a function that takes a place,
+// from 0, and returns what is there, or absence past the end:
 //
-// Law, checked by the compiler because macro bodies cannot inspect a function's types
-// yet: a type declares exactly one @iteration function, and it takes one Int
-// parameter and returns an optional, the enum applying @optional.
-//
-// `for element in s { body }` copies s when the loop begins and calls the
-// function at positions 0, 1, 2, …; on absence the loop ends. Otherwise the
-// body runs with the element (a name or `_`), and the position advances by
-// one, also on `continue`. A condition on the element is a branch in the
-// body: `for s in shapes { s = .group(items) -> … }`, or
-// `s != .circle -> continue` to narrow the rest of the body. The compiler
-// finds the function by this role; it never names the function,
-// its parameter, or the type.
-@builtin
-macro iteration: Function
+//     construct Countdown {
+//         let from: Int
+//         @iteration function next { let at: Int;  at < from -> return from - at;  return Int?.absent }
+//     }
+//     Countdown(from: 3).each { n in print("\(n)") }         // 3, 2, 1
+//     Countdown(from: 3).each { n, at in print("\(at)") }    // 0, 1, 2
+macro iteration: Function {
+    #Function.receiver = .absent -> diagnostic("@iteration function '\(#Function.name)' must be a method of the type it goes through")
+    #Function.parameters.count = 1 & #Function.output = .present(gives) & gives = Enum & gives.holds = .present(element) -> {
+        let place: { #Function.parameters[0].label = .present(label) -> #graph { #label: at };  #graph { at } }
+        #graph {
+            extension #Function.receiver {
+                function each { let _ run: (#element) -> Void;  each { one, at in run(one) } }
+                function each {
+                    let _ run: (#element, Int) -> Void
+                    state at: 0
+                    true {
+                        let one: #Function.name(#place)
+                        one = .present(it) -> run(it, at)
+                        one = .absent -> break
+                        at: at + 1
+                    }
+                }
+            }
+        }
+        return
+    }
+    diagnostic("@iteration function '\(#Function.name)' must take one Int, a place, and return an optional, as in function next { let at: Int;  … return Element?.absent }")
+}

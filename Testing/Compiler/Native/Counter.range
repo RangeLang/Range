@@ -36,7 +36,7 @@ construct Still {
 function shown {
     let placed: Array<Placed>
     state text: ""
-    for each in placed {
+    placed.each { each in
         each.words != "" -> text: text + "'\(each.words)' \(each.frame.position.x) \(each.frame.position.y) \(each.frame.size.width) \(each.frame.size.height)  "
         each.corners.topLeft > 0.0 -> text: text + "button \(each.frame.position.x) \(each.frame.size.width)  "
     }
@@ -48,7 +48,7 @@ function at { let x: Length;  let y: Length;  return Input.click(at: Position(x:
 @main {
     // A is at 33 among the characters.
     state widths: Array<Length>()
-    for place in 0..<Letters.count() { widths.append({ place = 33 -> 1.0;  0.5 }) }
+    [0..<Letters.count()].each { place in widths.append({ place = 33 -> 1.0;  0.5 }) }
     let typeface: Typeface(ascent: 0.75, descent: 0.25, widths: widths)
     state stage: Stage<Counter>(view: Counter(), size: Size(width: 200.0, height: 100.0),
         typefaces: Typefaces(read: [ReadFace(face: Face(), typeface: typeface)]))
@@ -69,7 +69,7 @@ function at { let x: Length;  let y: Length;  return Input.click(at: Position(x:
     // Text is bytes; letters are not: e with an accent, a dash and a quote
     // each take one place, and what View does not draw is a question mark.
     state places: ""
-    for place in Letters.places(of: "Aé–’😀~") { places: places + "\(place):\(Letters.character(at: place)) " }
+    Letters.places(of: "Aé–’😀~").each { place in places: places + "\(place):\(Letters.character(at: place)) " }
     print(places)
     print("\(typeface.line(value: "AAb", size: 10.0).width) \(Typeface().line(value: "AAb", size: 10.0).width)")
     // Views made from values, one under another.

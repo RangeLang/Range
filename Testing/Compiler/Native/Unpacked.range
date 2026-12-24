@@ -46,7 +46,7 @@ function dials {
     xs.append(p)
     xs.append(Point(x: 2, y: 2))
     state total: 0
-    for e in xs { total: total + e.sum();  p: e }
+    xs.each { e in total: total + e.sum();  p: e }
     total != 12 -> return 7
     p.x != 2 -> return 8
     grow(cell: p) != 4 -> return 9

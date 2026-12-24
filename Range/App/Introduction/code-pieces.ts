@@ -17,7 +17,7 @@ macro notes: Construct {
         diagnostic("Expected \\(count) notes")
 
     // Read each name at compile time.
-    for field in fields {
+    fields.each { field in
         print(field.name)
     }
 

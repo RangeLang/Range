@@ -3,7 +3,7 @@ import View
 
 @main {
     state stage: Stage<Counter>(view: Counter(), size: Size(width: 520, height: 360))
-    for one in stage.placed.filter { one in one.frame.size.height >= 40 & one.corners.topLeft > 0 } {
+    stage.placed.filter { one in one.frame.size.height >= 40 & one.corners.topLeft > 0 }.each { one in
         stage.answer(input: .click(at: one.frame.center()))
         print("\(stage.view.count)")
     }

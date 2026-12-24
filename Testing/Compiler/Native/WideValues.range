@@ -8,8 +8,8 @@ macro fruit: Construct { #graph { extension #Construct.name { function many { re
 @fruit construct Tree {
     let label: String
     state all: Array<@fruit>
-    function own { state sum: 0;  for one in all { sum: sum + one.many() };  return sum }
-    function text { state so: "\(label)(";  for one in all { so: so + one.shown() + ";" };  return so + ")" }
+    function own { state sum: 0;  all.each { one in sum: sum + one.many() };  return sum }
+    function text { state so: "\(label)(";  all.each { one in so: so + one.shown() + ";" };  return so + ")" }
 }
 function any { let of: @fruit;  return of }
 function nested { let deep: Int;  deep = 0 -> return any(of: Dot());  return any(of: Tree(label: "t\(deep)", all: [any(of: Nut(n: deep)), nested(deep: deep - 1)])) }
@@ -19,7 +19,7 @@ construct Hand { binding held: @fruit;  binding maybe: @fruit?;  function put { 
 function rounds {
     let _ count: Int
     state sum: 0
-    for at in 0..<count {
+    [0..<count].each { at in
         state bowl: Bowl(first: Bag(name: "bag \(at)", sizes: [at, at + 1]), maybe: .absent, all: [any(of: Dot()), nested(deep: 3)])
         let copy: bowl
         bowl.all.append(bowl.first)
@@ -33,7 +33,7 @@ function rounds {
 
 @main {
     state all: [any(of: Dot()), any(of: Nut(n: 7)), any(of: Bag(name: "bag", sizes: [1, 2])), any(of: Crate(d: "d")), nested(deep: 2)]
-    for one in all { print("\(one.shown()) \(one.many())") }
+    all.each { one in print("\(one.shown()) \(one.many())") }
     // A copy that is changed leaves the other as it was.
     state copy: all
     copy[1]: Dot()

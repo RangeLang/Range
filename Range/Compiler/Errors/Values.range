@@ -110,7 +110,7 @@ extension Errors {
         let operand: (as = .left | as = .right) & word.binds() >= 0 | word = .not
         let held_: as = .value & (word.holdsValue() | word = .colon)
         let given: as = .with & !isMacro(call: around)
-        let read: as = .part | as = .of & word != .extension | as = .sequence | as = .condition
+        let read: as = .part | as = .of & word != .extension | as = .condition
         !operand & !held_ & !given & !read -> return
         // A derived line that changes what it reads is wrong before that.
         word = .derived & word(of: held(holder: call, fact: .of)) = .dot -> return

@@ -6,7 +6,7 @@ enum Shade { case light, dark }
 
 function first<Element> {
     let xs: Array<Element>
-    for x in xs { return x }
+    xs.each { x in return x }
     return Element?.absent
 }
 
@@ -23,7 +23,7 @@ function second<Element> {
     let xs: Array<Element>
     state rest: Array<Element>()
     state skipped: false
-    for x in xs {
+    xs.each { x in
         skipped -> rest.append(x)
         skipped: true
     }
@@ -34,7 +34,7 @@ function count<Element> {
     let xs: Array<Element>
     let value: Element
     state n: 0
-    for x in xs { x = value -> { n: n + 1 } }
+    xs.each { x in x = value -> { n: n + 1 } }
     return n
 }
 
@@ -75,7 +75,7 @@ function times<n: Int> { let value: Int;  return value * n }
 function filled<Element, size: Int> {
     let value: Element
     state xs: Array<Element>()
-    for i in 0..<size { xs.append(value) }
+    [0..<size].each { i in xs.append(value) }
     return xs
 }
 function chosen<flag: Bool, small: Int<bits: 8>> {

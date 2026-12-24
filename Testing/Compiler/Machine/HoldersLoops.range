@@ -4,7 +4,7 @@ construct Point {
     state y: 1
     state name: "p"
     function move { let by: Int;  x: (x + by) % 1000;  return y }
-    function each { let _ body: (Int) -> Void;  for i in 0..<3 { body(x + i) } }
+    function each { let _ body: (Int) -> Void;  [0..<3].each { i in body(x + i) } }
     function fold { let _ by: (Int) -> Int;  x: by(x) % 1000;  x: by(x + y) % 1000;  return x }
 }
 construct Reach {
@@ -41,8 +41,8 @@ function shift { binding point: Point;  let by: Int;  $point.move(by: by);  bump
 function swap<T> { binding a: T;  binding b: T;  let held: a;  $a: b;  $b: held }
 function down { binding value: Int;  let n: Int;  n <= 0 -> return value;  $value: (value * 3 + n) % 1000;  return down(value: $value, n: n - 1) + 1 }
 function feed { binding total: Int;  let times: Int;  let _ step: (Int) -> Int
-    for i in 0..<times { $total: (total + step(i)) % 100000 } }
-function repeat { let times: Int;  let _ body: (Int) -> Void;  for i in 0..<times { body(i) } }
+    [0..<times].each { i in $total: (total + step(i)) % 100000 } }
+function repeat { let times: Int;  let _ body: (Int) -> Void;  [0..<times].each { i in body(i) } }
 function both { let xs: Array<Int>;  let _ where: (Int) -> Bool;  return xs.filter(where).count + xs.filter { x in !where(x) }.count * 10 }
 function pick { let a: Int;  let b: Int;  let _ with: (Int, Int) -> Int;  return with(a, b) }
 function pair { let a: Int;  let b: Int;  return (a * 7 + b) % 1000 }
@@ -56,7 +56,7 @@ function sum { let of: Array<Int>;  return of.reduce(initial: 0) { a, b in (a + 
 function join { let of: Array<String>;  return of.reduce(initial: "") { a, b in a.count > 60 -> a;  a + b + "," } }
 
 function orElse { let value: Int?;  let other: Int;  value = .present(v) -> return v;  return other }
-function numbers { let n: Int;  state all: Array<Int>();  for i in 0..<n { all.append(i * 7 % 10) };  return all }
+function numbers { let n: Int;  state all: Array<Int>();  [0..<n].each { i in all.append(i * 7 % 10) };  return all }
 function words { let n: Int;  return numbers(n: n).map { i in "w\(i)" } }
 function points { let n: Int;  return numbers(n: n).map { i in Point(x: i, y: i + 1) } }
 function f0 {
@@ -76,7 +76,7 @@ function f0 {
 }
 @main {
     state bag: Bag()
-    for i in 0..<1 { bag.take(n: i * 5) }
+    [0..<1].each { i in bag.take(n: i * 5) }
     bag.absorb()
     print("\(bag.turn(by: 3)) \(bag.turn(by: bag.total % 7))")
     bag.lend()
@@ -90,7 +90,7 @@ function f0 {
         bump(value: $v14, by: 17)
         repeat(times: 2) { c19 in bump(value: $v14, by: ((2 + c19) % 1000)) }
     }
-    for v20 in 0..<4 {
+    [0..<4].each { v20 in
         state v22: v9
     }
     state v23: v9

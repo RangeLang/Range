@@ -92,7 +92,7 @@ blocks|first
 blocks|b1
 blocks|m1
 bitwise-negative=134
-bitwise-negative!bitwise-negative.range:1:72: 'shiftedLeft' by a negative count
+bitwise-negative!bitwise-negative.range:1:75: 'shiftedLeft' by a negative count
 bitwise-negative-known=134
 bitwise-negative-known!bitwise-negative-known.range:1:30: 'rotatedRight' by a negative count
 bound-inside=42
@@ -377,7 +377,7 @@ index-first|2 22 6 9
 index-first|found 6
 index-first|is 6
 interval-past-last=134
-interval-past-last!interval-past-last.range:1:51: result of '...' does not fit Int
+interval-past-last!interval-past-last.range:1:43: result of '...' does not fit Int
 itself=42
 itself|2 5 20 20 true
 itself|Ann Zoe 13 false 4 50 5

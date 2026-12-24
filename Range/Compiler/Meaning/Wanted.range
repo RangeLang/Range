@@ -93,8 +93,8 @@ extension Graph {
         holder < 0 -> return -1
         let word: word(of: holder)
         fact = .left | fact = .right -> return asksOperand(at: at, operator: holder)
-        // `[1, 2].count`, `for n in [1, 2]` and "\(5)".
-        fact = .part | fact = .of | fact = .sequence -> return -2
+        // `[1, 2].count` and "\(5)".
+        fact = .part | fact = .of -> return -2
         fact = .condition -> return follow(thing: truth(of: true))
         fact = .with -> {
             word = .openBracket | word = .openBrace & held(holder: holder, fact: .of) < 0 -> return asksItem(at: at, list: holder)

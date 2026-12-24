@@ -8,7 +8,7 @@
 //     function brightness { let color: Vector<dimensions: 4>;  return color.x * 0.3 + color.y * 0.6 + color.z * 0.1 }
 //
 // GPU code is made from the same operations as the processor's, and has what
-// they have: closures and `each`, `for`, `break` and `continue`, defaults and
+// they have: closures and `each`, `break` and `continue`, defaults and
 // derived members, enums, optionals, operators of your own types, names
 // between < >. What it has not is what the chip has not: no text, no list but
 // a @buffer, whose elements it reads with [ ], no value that keeps a binding,

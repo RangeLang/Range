@@ -14,12 +14,12 @@ construct Settings {
     }
     function written {
         state marks: ""
-        for _ in 0..<size { marks: marks + "|" }
+        [0..<size].each { _ in marks: marks + "|" }
         return "\(theme) \(marks)"
     }
 }
 
-function names { let of: Array<File<String>>;  state all: "";  for one in of { all: "\(all)\(one.name) " };  return all }
+function names { let of: Array<File<String>>;  state all: "";  of.each { one in all: "\(all)\(one.name) " };  return all }
 
 @extern(symbol: "setenv") function setHome { let name: String;  let value: String;  let replaces: Int<bits: 32>;  return Int<bits: 32> }
 
@@ -37,7 +37,7 @@ function ours {
 // Bytes that are no text, a zero byte among them.
 function raw {
     state bytes: Array<Byte>()
-    for at in 0..<300000 { bytes.append(Byte(at % 256)) }
+    [0..<300000].each { at in bytes.append(Byte(at % 256)) }
     return byteStorage(bytes: bytes, length: bytes.count)
 }
 
@@ -79,7 +79,7 @@ function raw {
     // A folder is a file that holds files.
     place.read() = .done(folder) -> {
         print(names(of: folder.files))
-        for inner in folder.folders {
+        folder.folders.each { inner in
             inner.read() = .done(more) -> print("\(inner.name): \(more.folders.count) \(more.files.count)")
         }
     }
@@ -123,7 +123,7 @@ function raw {
     !ours(path: home.path) -> return wrong(what: "home is not in the scratch folder")
     home.remove(whole: true) = .failed(problem) -> print(problem.message())
     home.exists() = false -> return wrong(what: "home")
-    for one in [FileSystem.recordedHome(), Files.folder(of: FileSystem.recordedHome()), "/System/Volumes/Data", "/", "."] {
+    [FileSystem.recordedHome(), Files.folder(of: FileSystem.recordedHome()), "/System/Volumes/Data", "/", "."].each { one in
         FileSystem.mayGo(at: one) != .failed(FileProblem.notAllowed) -> return wrong(what: "\(one) may go")
     }
     // While HOME names a folder that is not there, no folder goes. Once it

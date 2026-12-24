@@ -27,7 +27,7 @@ import View
     tell(to: commands, message: "waitUntilCompleted")
     // Row 8, four bytes a pixel, the last its alpha.
     state row: Array<Byte>()
-    for _ in 0..<256 { row.append(0) }
+    [0..<256].each { _ in row.append(0) }
     copyOut(into: row, from: Address(value: tell(to: tell(to: texture, message: "buffer"), message: "contents").value + 2048), count: 256)
     function near { let x: Int;  let share: Int;  let found: Int(row[x * 4 + 3]);  return found >= share - 3 & found <= share + 3 }
     !near(x: 3, share: 0) | !near(x: 4, share: 191) | !near(x: 9, share: 255) | !near(x: 14, share: 64) | !near(x: 15, share: 0) -> return 1

@@ -52,7 +52,7 @@ construct Speaker {
         let _ stretch: Stretch
         heard >= 0 -> {
             state all: [at + (stretch.from - from) * 1000.0, Float(milliseconds()), Float(stretch.count)]
-            for index in 0..<stretch.count { all.append(stretch.left[index]);  all.append(stretch.right[index]) }
+            [0..<stretch.count].each { index in all.append(stretch.left[index]);  all.append(stretch.right[index]) }
             keeps(file: heard, numbers: all, size: all.count * 8)
             return
         }
@@ -67,7 +67,7 @@ construct Speaker {
         sheet.asked("release")
     }
 
-    function stops { player.asked("stop");  engine.asked("stop");  for one in [player, engine, form] { one.asked("release") } }
+    function stops { player.asked("stop");  engine.asked("stop");  [player, engine, form].each { one in one.asked("release") } }
 }
 
 function made { let _ class_: String;  return classNamed(name: class_).asked("alloc") }

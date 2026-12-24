@@ -55,7 +55,6 @@ construct Roles {
         let around: { holder < 0 -> Word.end;  graph.word(of: holder) }
         let fact: one.fact
         fact = .label | graph.labels(thing: thing) -> return Named(role: "label")
-        fact = .element -> return Named(role: "variable", declares: true)
         fact = .takes & around = .openBrace -> return Named(role: "parameter", declares: true)
         fact = .takes & graph.givenBy(thing: thing) = thing -> return Named(role: "typeParameter", declares: true)
         fact = .place & graph.givenBy(thing: holder) = thing -> {
@@ -86,7 +85,6 @@ construct Roles {
             return "function"
         }
         word.holdsValue() -> return roleOf(line: by)
-        one.fact = .element -> return "variable"
         one.fact = .takes -> {
             graph.word(of: one.holder) = .openBrace -> return "parameter"
             return "typeParameter"

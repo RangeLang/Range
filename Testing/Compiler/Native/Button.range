@@ -54,7 +54,7 @@ function press<S: @view> {
 
 @main {
     state words: stage(of: Words())
-    for one in buttons(on: words) { print("\(one.frame.size.width) \(one.frame.size.height)") }
+    buttons(on: words).each { one in print("\(one.frame.size.width) \(one.frame.size.height)") }
     print("\(press(stage: $words, 0)) \(words.view.said)")
     print("\(press(stage: $words, 1)) \(words.view.said)")
     print("\(press(stage: $words, 2)) \(words.view.said)")
@@ -64,7 +64,7 @@ function press<S: @view> {
     print("\(press(stage: $words, 1, x: 1, y: 1)) \(words.view.said)")
 
     state names: stage(of: Names())
-    for index in 0..<3 { print("\(press(stage: $names, index)) \(names.view.last)") }
+    [0..<3].each { index in print("\(press(stage: $names, index)) \(names.view.last)") }
 
     state page: stage(of: Page())
     print("\(press(stage: $page, 1)) \(press(stage: $page, 1)) \(page.view.value)")

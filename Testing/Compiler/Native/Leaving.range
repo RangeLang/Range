@@ -17,7 +17,7 @@ function lookup {
 function apples {
     let fruits: Array<@fruit>
     state colors: 0
-    for fruit in fruits {
+    fruits.each { fruit in
         fruit != Apple -> continue
         colors: colors + fruit.color.count
     }

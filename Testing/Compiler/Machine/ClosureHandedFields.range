@@ -24,8 +24,8 @@ construct Counter {
     state total: 0
     one.down({ n in total: total + n;  n }, left: 4)
     print("\(one.count) \(total)")
-    for name in one.names { print(name) }
-    for turn in 0..<3 {
+    one.names.each { name in print(name) }
+    [0..<3].each { turn in
         state here: turn
         let dial: Dial(at: $here)
         one.down({ n in dial.up(by: n);  here: here * 2;  here }, left: 2)

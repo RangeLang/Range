@@ -18,8 +18,8 @@ function look { let it: Outer;  return it.holder.read() + it.holder.both.one.i }
     let copy: outer
     outer.holder.bump()
     print("\(outer.holder.read()) \(copy.holder.read()) \(look(it: outer)) \(look(it: copy))")
-    for i in 0..<5 { outer.list.append(outer.holder);  outer.holder.n: i * 10;  print("\(outer.all) \(outer.holder.both.one.i)") }
-    for each in outer.list { print("\(each.both.two.i) \(each.sum)") }
+    [0..<5].each { i in outer.list.append(outer.holder);  outer.holder.n: i * 10;  print("\(outer.all) \(outer.holder.both.one.i)") }
+    outer.list.each { each in print("\(each.both.two.i) \(each.sum)") }
     outer.holder: outer.list[2]
     let text: outer.holder.both.two.i
     outer: Outer()

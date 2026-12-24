@@ -12,7 +12,7 @@ function deep { binding who: Person;  let left: Int;  left = 0 -> return who.not
 @main {
     state ada: Person(name: "Ada Lovelace of the long name")
     state ben: Person(name: "Ben")
-    for n in 0..<4 { ada.both(other: $ben);  ben.both(other: $ada) }
+    [0..<4].each { n in ada.both(other: $ben);  ben.both(other: $ada) }
     print("\(ada.notes.count) \(ben.notes.count) \(ada.notes[3]) \(ben.notes[5])")
     state club: Club(head: Person(name: "Head", friend: $ada))
     club.greet()

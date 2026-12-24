@@ -214,7 +214,7 @@ extension Errors {
         let fills: false
         let word: word(of: line)
         let one: graph.things[line]
-        one.fact = .element | one.fact = .takes & word(of: one.holder) = .openBrace -> {
+        one.fact = .takes & word(of: one.holder) = .openBrace -> {
             let kind: $graph.typeShown(reach: $graph.follow(thing: line), whose: false)
             kind = "" -> return name(of: line)
             return "\(name(of: line)): \(kind)"

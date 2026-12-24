@@ -65,7 +65,7 @@ enum Direction {
 
 // Prints north, east, south and west.
 @main {
-    for way in Direction.cases {
+    Direction.cases.each { way in
         print("\\(way)")
     }
 }`,

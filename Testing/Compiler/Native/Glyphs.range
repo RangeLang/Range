@@ -15,10 +15,10 @@ import Math, View
     let root: Stack { Rectangle() }.frame(side: 100.0).shape(as: light)
     let placed: layout(root: root, size: size, within: nothingProvided())
     !placed[1].admits(point: center) | placed[1].admits(point: beside) -> return 5
-    for code in 33..<127 {
+    [33..<127].each { code in
         let edges: rangeSegments(code: code)
         edges.isEmpty() -> return 6
-        for edge in edges {
+        edges.each { edge in
             edge.from.x < 0.0 | edge.from.x > 6.0 | edge.to.x < 0.0 | edge.to.x > 6.0 -> return 7
             edge.from.y < 0.0 | edge.from.y > 9.0 | edge.to.y < 0.0 | edge.to.y > 9.0 -> return 8
         }
@@ -30,7 +30,7 @@ import Math, View
     edgeArea(from: a, to: b) != 0.5 | edgeArea(from: b, to: a) != -0.5 -> return 10
     let oval: rangeSegments(code: 79)
     oval.count < 32 | oval[0].from != oval[oval.count - 1].to -> return 11
-    for i in 1..<oval.count {
+    [1..<oval.count].each { i in
         let before: oval[i - 1]
         let after: oval[i]
         before.to != after.from | before.heights.zw != after.heights.xy -> return 12
@@ -42,10 +42,10 @@ import Math, View
     profileDistance(point: Vector(x: 5.0, y: -1.0), a: start, b: end, heights: asymmetric, radius: 1.0, roundness: 1.0) <= 0.0 -> return 14
     let loops: rangeContours(strokes: rangeCurves(code: 82))
     loops.count != 2 -> return 15
-    for loop in loops {
+    loops.each { loop in
         let edges: loop.edges()
         edges.isEmpty() -> return 16
-        for i in 0..<edges.count {
+        [0..<edges.count].each { i in
             let here: edges[i]
             let next: edges[(i + 1) % edges.count]
             here.to != next.from | here.endWidth != next.startWidth -> return 17
@@ -60,7 +60,7 @@ import Math, View
     let stroke: rangeCurves(code: 97)[0]
     let original: stroke.segments()
     let divided: stroke.split(at: 0).segments()
-    for i in 0..<original.count {
+    [0..<original.count].each { i in
         let old: original[i]
         let at: { i < 32 -> 2 * i; i + 32 }
         let fresh: divided[at]
@@ -70,7 +70,7 @@ import Math, View
         thickness.length() > 0.00001 -> return 24
     }
     let style: Vector<dimensions: 4>(x: 0.085, y: 0.0, z: 0.5, w: 0.0)
-    for path in [stroke, rangeCurves(code: 79)[0], ProfileStroke(knots: stroke.knots, startFace: .serif, endFace: .flat)] {
+    [stroke, rangeCurves(code: 79)[0], ProfileStroke(knots: stroke.knots, startFace: .serif, endFace: .flat)].each { path in
         let rail: path.ribbon(size: size.vector, style: style, roundness: 1.0)
         rail.isEmpty() | rail[0] != rail[rail.count - 1] -> return 25
     }

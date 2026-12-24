@@ -17,15 +17,15 @@ construct Big {
     state k: 10
     function dials { return [Dial(value: $a), Dial(value: $d), Dial(value: $k)] }
     function toggle { b: b + 1;  all.append(b);  name: name + "."; return Toggle(on: $on) }
-    function both { let t: toggle();  t.flip();  let ds: dials();  for d in ds { d.reset() };  return ds.count + a + b }
+    function both { let t: toggle();  t.flip();  let ds: dials();  ds.each { d in d.reset() };  return ds.count + a + b }
     function said { return "\(a) \(b) \(c) \(name) \(on) \(all.count) \(d) \(e) \(f) \(g) \(h) \(i) \(k)" }
     function mixed { binding other: Int;  let one: Dial(value: $a);  $other: other + 1;  one.reset();  return other + a }
 }
 construct Outer { state n: 1; state big: Big(); function dials { return big.dials() }; function more { n: n + 1; let t: big.toggle(); t.flip(); return n } }
-function late { binding big: Big;  let d: big.dials();  for one in d { one.reset() };  $big.toggle().flip();  return d }
+function late { binding big: Big;  let d: big.dials();  d.each { one in one.reset() };  $big.toggle().flip();  return d }
 @main {
     state x: 3;  state one: Big()
-    for d in one.dials() { d.reset() }
+    one.dials().each { d in d.reset() }
     print(one.said())
     let t: one.toggle()
     t.flip()
@@ -37,9 +37,9 @@ function late { binding big: Big;  let d: big.dials();  for one in d { one.reset
     print("\(one.mixed(other: $x))")
     print(one.said())
     state out: Outer()
-    for d in out.dials() { d.reset() }
+    out.dials().each { d in d.reset() }
     print("\(out.more()) \(out.big.said())")
-    for turn in 0..<3 { for d in out.big.dials() { d.reset() };  out.big.toggle().flip() }
+    [0..<3].each { turn in out.big.dials().each { d in d.reset() };  out.big.toggle().flip() }
     print("\(out.more()) \(out.big.said())")
     let ds: late(big: $out.big)
     ds[0].reset()

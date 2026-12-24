@@ -14,7 +14,7 @@
 import View
 
 // A place in the tree: "r" is the root, "r/1/0" the first child of its second.
-function named { let _ path: ViewPath;  state name: "r";  for slot in path.slots { name: name + "/\(slot)" };  return name }
+function named { let _ path: ViewPath;  state name: "r";  path.slots.each { slot in name: name + "/\(slot)" };  return name }
 
 function describe {
     let each: Placed
@@ -70,7 +70,7 @@ function hit {
     parts.append(Stack(axis: Axis.x, gap: 2.0, alignment: Alignment.end, squares))
     let root: Stack<axis: Axis.y>(padding: 10.0, gap: 10.0, parts)
     let placed: layout(root: Pressed(root), size: Size(width: 200.0, height: 100.0), within: nothingProvided())
-    for each in placed { print(describe(each: each)) }
+    placed.each { each in print(describe(each: each)) }
     print("\(quads(placed: placed).count)")
     print("\(hit(placed: placed, point: Position(x: 100.0, y: 60.0))) \(hit(placed: placed, point: Position(x: 61.0, y: 43.0))) \(hit(placed: placed, point: Position(x: 70.0, y: 15.0))) \(hit(placed: placed, point: Position(x: 5.0, y: 5.0))) \(hit(placed: placed, point: Position(x: 41.0, y: 86.0)))")
 
@@ -81,7 +81,7 @@ function hit {
         translation: Position<points: 3>(x: 4.0, y: -2.0, z: 1.0)))
     lifted.append(Card(weight: 1.0))
     let raised: layout(root: Pressed(Stack(axis: Axis.z, lifted)), size: Size(width: 40.0, height: 40.0), within: nothingProvided())
-    for each in raised { print("\(describe(each: each)) z \(each.z)") }
+    raised.each { each in print("\(describe(each: each)) z \(each.z)") }
     let drawn: quads(placed: raised)
     print("\(drawn[drawn.count - 1].size.width) \(hit(placed: raised, point: Position(x: 8.0, y: 2.0))) \(hit(placed: raised, point: Position(x: 20.0, y: 20.0)))")
 
@@ -92,7 +92,7 @@ function hit {
     state framed: Array<@view>()
     framed.append(Stack(axis: Axis.z, alignment: Alignment.center, width: Sizing.fixed(points: 20.0), height: Sizing.fixed(points: 20.0), inside, magnification: uniform(by: 2.0)))
     let grownPlaced: layout(root: Stack(axis: Axis.z, alignment: Alignment.center, framed), size: Size(width: 40.0, height: 40.0), within: nothingProvided())
-    for each in grownPlaced { print("\(describe(each: each)) r \(each.corners.topLeft)") }
+    grownPlaced.each { each in print("\(describe(each: each)) r \(each.corners.topLeft)") }
 
     // A lens looking from 5, 5 at magnification 2 onto that stack: the
     // grown child, 20 by 20 at 10, 10 in the lens's space, is drawn 40 by
@@ -107,7 +107,7 @@ function hit {
 
     // Each click on a view runs its `click`.
     state tally: Stage<Tally>(view: Tally(), size: Size(width: 10.0, height: 10.0))
-    for _ in 0..<2 { tally.answer(input: .click(at: Position(x: 5.0, y: 5.0))) }
+    [0..<2].each { _ in tally.answer(input: .click(at: Position(x: 5.0, y: 5.0))) }
     print("\(tally.view.count)")
 
     // A lens 40 by 50 that scrolls down only, over a column of two 30 point
@@ -125,7 +125,7 @@ function hit {
     scrolling.answer(input: .scroll(at: Position(x: 5.0, y: 20.0), by: Position(x: 30.0, y: -20.0)))
     let throughLens: scrolling.placed
     lensAt(placed: throughLens, point: Position(x: 5.0, y: 20.0)) = .present(on) & on.lens = .present(lens) -> print("lens \(lens.axes.x) \(lens.axes.y) \(lens.focus.x) \(lens.focus.y)")
-    for each in throughLens { print("\(describe(each: each)) clip \(each.clip.position.y) \(each.clip.size.height)") }
+    throughLens.each { each in print("\(describe(each: each)) clip \(each.clip.position.y) \(each.clip.size.height)") }
     print("\(hit(placed: throughLens, point: Position(x: 5.0, y: 5.0))) \(hit(placed: throughLens, point: Position(x: 5.0, y: 20.0))) \(hit(placed: throughLens, point: Position(x: 5.0, y: 45.0))) \(hit(placed: throughLens, point: Position(x: 5.0, y: -5.0)))")
     let shownNotes: quads(placed: throughLens)
     print("\(shownNotes.count) \(shownNotes[0].clip.position.y) \(shownNotes[0].clip.size.height)")
@@ -147,6 +147,6 @@ function hit {
     state stage: Stage<Lens>(view: nested, size: Size(width: 40.0, height: 60.0))
     stage.answer(input: .scroll(at: Position(x: 5.0, y: 25.0), by: Position(x: 0.0, y: -5.0)))
     stage.answer(input: .scroll(at: Position(x: 5.0, y: 5.0), by: Position(x: 0.0, y: -10.0)))
-    for each in stage.placed { each.lens = .present | each.color = Colors.red() -> print("\(describe(each: each)) clip \(each.clip.position.y) \(each.clip.size.height)") }
+    stage.placed.each { each in each.lens = .present | each.color = Colors.red() -> print("\(describe(each: each)) clip \(each.clip.position.y) \(each.clip.size.height)") }
     return 42
 }

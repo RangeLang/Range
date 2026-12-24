@@ -418,7 +418,6 @@ extension Graph {
             place >= 0 -> return place
             return thing
         }
-        facts[thing] = .element -> return thing
         let led: word(of: thing)
         led.holdsValue() | led = .construct | led = .enum | led = .function | led = .macro | led = .case -> return held(holder: thing, fact: .name)
         // `@environment spacing: Spacing` in a construct.
@@ -588,9 +587,7 @@ extension Graph {
             // A case is only named after a `.`: inside an enum that lists
             // `return`, a `return n` does not mean it.
             found >= 0 -> return found
-            // What holds lines has no element and tests nothing itself.
-            let element: { fact = .block -> held(holder: holder, fact: .element);  -1 }
-            element >= 0 -> { gives[element] = spelled -> return element }
+            // What holds lines tests nothing itself.
             let condition: { fact != .line & tests[spelled] -> held(holder: holder, fact: .condition);  -1 }
             condition >= 0 -> {
                 let test: tested(condition: condition, spelled: spelled, until: { inner = condition -> from;  things.count })

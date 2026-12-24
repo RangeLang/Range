@@ -1,7 +1,7 @@
 @main {
     let first: Math.random()
     state changed: false
-    for step in 0..<256 {
+    [0..<256].each { step in
         let sample: Math.random()
         sample < 0.0 | sample >= 1.0 -> return 1
         sample != first -> changed: true
@@ -9,7 +9,7 @@
     !changed -> return 2
     state a: Random(seed: 7)
     state b: Random(seed: 7)
-    for step in 0..<8 {
+    [0..<8].each { step in
         a.random() != b.between(low: 0.0, high: 1.0) -> return 3
     }
     state choices: Random(seed: 7)

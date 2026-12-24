@@ -5,7 +5,7 @@
 
 function inner {
     let n: Int
-    let a: { n > 0 -> { for m in 0..<n { m > 1 -> 5 };  return 2 };  3 }
+    let a: { n > 0 -> { state m: 0;  m < n { m > 1 -> 5;  m: m + 1 };  return 2 };  3 }
     return a + 100
 }
 
@@ -24,7 +24,7 @@ function joined {
     let words: Array<String>
     let end: String
     state all: ""
-    for word in words { all: all + word + " " }
+    words.each { word in all: all + word + " " }
     return all + end
 }
 
@@ -33,7 +33,7 @@ function left {
     let words: Array<String>
     let made: joined(words: words.map { word in word + "!" }, end: {
         let last: words[words.count - 1] + "?"
-        words.count > 2 -> { for word in words { word.count > 3 -> word + last } }
+        words.count > 2 -> { state at: 0;  at < words.count { words[at].count > 3 -> words[at] + last;  at: at + 1 } }
         words.count = 1 -> return "one " + last
         last
     })
@@ -44,15 +44,15 @@ function least {
     let of numbers: Array<Int>
     return joined(words: [{
         state least: numbers[0]
-        for n in numbers { n < least -> least: n }
+        numbers.each { n in n < least -> least: n }
         "\(least)"
-    }, "of"], end: "\({ state count: 0;  for n in numbers { n > 1 -> count: count + 1 };  count })")
+    }, "of"], end: "\({ state count: 0;  numbers.each { n in n > 1 -> count: count + 1 };  count })")
 }
 
 macro counted: Construct {
     #graph {
         extension #Construct.name {
-            derived sum: { state all: 0;  for n in [1, 2, 3] { all: all + n };  all }
+            derived sum: { state all: 0;  [1, 2, 3].each { n in all: all + n };  all }
         }
     }
 }
@@ -77,8 +77,8 @@ function covered {
     let shapes: Array<Shape>
     let wide: Bool
     state all: ""
-    for shape in shapes {
-        for n in 0..<3 {
+    shapes.each { shape in
+        [0..<3].each { n in
             let next: {
                 n > 0 -> {
                     shape = .circle(radius) -> radius + n
@@ -102,7 +102,7 @@ function covered {
         "small"
     }
     let numbers: [3, 9, 4]
-    print("\(label) \({ state all: 0;  for n in numbers { all: all + n };  all })")
+    print("\(label) \({ state all: 0;  numbers.each { n in all: all + n };  all })")
     print("\(inner(n: 0)) \(inner(n: 1)) \(inner(n: 4))")
     print("\(Box(size: 3).label), \(Box(size: 30).label)")
     print(left(words: ["one", "two"]))
@@ -113,18 +113,18 @@ function covered {
     // Within another block, a loop, and a closure.
     let best: {
         state best: 0
-        for n in numbers {
+        numbers.each { n in
             let near: { let rest: n / 4;  rest * 4 = n -> n + 1;  n }
             near > 100 -> break
             near > best -> best: near
         }
         best
     }
-    let kept: { state rest: Array<Int>();  for n in numbers { n > 3 -> rest.append(n) };  rest }
+    let kept: { state rest: Array<Int>();  numbers.each { n in n > 3 -> rest.append(n) };  rest }
     let doubled: numbers.map { n in { let twice: n * 2;  twice > 10 -> twice;  0 } }
     print("\(best) \(kept.count) \(doubled[1]) \(doubled[2])")
     // It may also say what is absent, and be asked for an optional.
-    let found: Int?.present({ for n in numbers { n > 5 -> n };  1 })
+    let found: Int?.present({ state at: 0;  at < 3 { numbers[at] > 5 -> numbers[at];  at: at + 1 };  1 })
     state count_: 0
     count_ < 3 { count_: { let next: count_ + 1;  next = 2 -> 3;  next } }
     print("\(found = .present(9)) \(count_)")

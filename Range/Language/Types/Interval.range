@@ -6,13 +6,6 @@ construct Interval {
     let lower: Int
     let upper: Int
 
-    @iteration
-    function element {
-        let at: Int
-        lower + at < upper -> return lower + at
-        return Int?.absent
-    }
-
     // `[1..<4].each { n in … }`, which makes no list.
     function each {
         let _ run: (Int) -> Void

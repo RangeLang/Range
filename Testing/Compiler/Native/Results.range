@@ -22,7 +22,7 @@ function seven { return 7 }
 function found {
     let xs: Array<Int>
     let wanted: Int
-    for x in xs { x = wanted -> return x }
+    xs.each { x in x = wanted -> return x }
     return Int?.absent
 }
 function either {

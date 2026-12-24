@@ -14,14 +14,6 @@ construct Window {
         return Stage<@view>(view: views[0], size: size(), typefaces: typefaces)
     }
 
-    // A single window and a list of windows share the same iteration rule.
-    @iteration
-    function element {
-        let at: Int
-        at = 0 -> return Window(title, width: width, height: height, views)
-        return Window?.absent
-    }
-
     function size { return Size(width: width, height: height) }
 
     // The window the program before had open, as this one says it is. One that
@@ -41,3 +33,7 @@ construct Window {
         return openWindow(title: title, width: Float(Float<bits: 32>(width)), height: Float(Float<bits: 32>(height)), index: index)
     }
 }
+
+// The windows of an app, whose body is one or a list of them.
+function windows { let of: Window;  return [of] }
+function windows { let of: Array<Window>;  return of }

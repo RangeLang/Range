@@ -1,4 +1,4 @@
-// A word of Range's own as what a call writes: `for`, `in`, `case`.
+// A word of Range's own as what a call writes: `in`, `case`, `return`.
 enum Move { case go: { let for: Int;  let in: Int };  case stay }
 construct Walk { let in room: Int;  state for person: 2;  function said { let case of: String;  return of + "!" } }
 function greet { let for person: Int;  let _ z: 1;  return person * z }

@@ -30,7 +30,7 @@ function smallerAndLargerPickOne {
 
 @test
 function oneIsSmallerWhicheverComesFirst {
-    for n in -2..<3 { @expect Math.smaller(n, 0) = Math.smaller(0, n) }
+    [-2..<3].each { n in @expect Math.smaller(n, 0) = Math.smaller(0, n) }
 }
 
 @test
@@ -82,7 +82,7 @@ function logarithms {
     @expect Math.naturalLog(1.0e-310) = -713.8013788281542
     @expect Math.log<base: 2>(10.0) = 3.321928094887362
     @expect Math.log<base: 10>(0.001) = -3.0
-    for whole in 0..<300 { @expect Math.log<base: 10>(Math.power(10.0, exponent: Float(whole))) = Float(whole) }
+    [0..<300].each { whole in @expect Math.log<base: 10>(Math.power(10.0, exponent: Float(whole))) = Float(whole) }
 }
 
 @test

@@ -47,7 +47,7 @@ function worked {
     let _ before: (Float) -> Void
     let _ takes: (Stretch) -> Void
     state work: Worked()
-    for _ in 0..<Math.nearestWhole(seconds * 10.0) { before(work.from);  takes(work.next(sound)) }
+    [0..<Math.nearestWhole(seconds * 10.0)].each { _ in before(work.from);  takes(work.next(sound)) }
     takes(work.next(Rest()))
 }
 

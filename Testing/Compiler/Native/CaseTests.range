@@ -125,10 +125,10 @@ enum Message {
     messages.append(Message.empty)
     messages.append(Message.text("x"))
     state total: 0
-    for m in messages { m = .text(s) & s.count > 1 -> { total: total + s.count } }
+    messages.each { m in m = .text(s) & s.count > 1 -> { total: total + s.count } }
     total != 5 -> return 19
     state lengths: 0
-    for m in messages { m != .empty -> { lengths: lengths + m.length() } }
+    messages.each { m in m != .empty -> { lengths: lengths + m.length() } }
     lengths != 11 -> return 20
     !Message.empty.blank() | Message.text("a").blank() -> return 21
 

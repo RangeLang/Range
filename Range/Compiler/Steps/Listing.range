@@ -89,7 +89,7 @@ extension Plan {
         let written: text(of: step.thing)
         let bits: onBits(does: does)
         let gives: does = .calls | does = .callsOn | does = .asks | does = .runs | bits
-        let one_: does = .inserts | does = .elements | does = .slotReads | does = .slotLifts | does = .byteAt | does = .resizes | does = .tellsWord
+        let one_: does = .inserts | does = .slotReads | does = .slotLifts | does = .byteAt | does = .resizes | does = .tellsWord
         let done: one_ | does = .slotWrites | does = .joins | does = .cuts | does = .warns | does = .stops | does = .prints
         let two: does = .adds | does = .subtracts | does = .multiplies | does = .divides | does = .remains | does = .isLess
             | does = .isMore | does = .isAtMost | does = .isAtLeast | does = .isSame | does = .changes | does = .puts | does = .stores | does = .restores | does = .likes | does = .fills | does = .notes
@@ -124,7 +124,7 @@ extension Plan {
         let makes: { step.makes >= 0 & !silent -> "\(called[row(of: step.makes)]) = ";  "" }
         said.append(makes + {
             does = .adds & word = .string -> "\(one) + \(placeNamed(place: step.b))"
-            does = .adds & (word.isSpan() | word.counts()) -> "\(one) + 1"
+            does = .adds & (word.isSpan() | word = .openBracket) -> "\(one) + 1"
             does = .adds & word.isName() -> "\(one) + 1"
             does = .isLess & word != .less -> "\(one) < \(placeNamed(place: step.b))"
             does = .isSame -> "\(one) = \(placeNamed(place: step.b))"
@@ -138,7 +138,6 @@ extension Plan {
             does = .counts -> "how many words started the program"
             does = .tellsWord -> "word \(all) of those that started the program"
             does = .inserts -> "add \(all) to \(one)"
-            does = .elements -> "element \(all) of \(one)"
             does = .slotReads | does = .byteAt -> "\(one) at \(all)"
             does = .slotLifts -> "\(all) out of \(one)"
             does = .slotWrites -> "\(one) at \(all)"

@@ -18,7 +18,7 @@ function larger<T: @integer> {
 function sum<T: @integer> {
     let values: Array<T>
     state total: T(0)
-    for value in values { total: total + value }
+    values.each { value in total: total + value }
     return total
 }
 function negative<T: @integer> { return -1 }

@@ -42,7 +42,7 @@ construct Counter {
     function late {
         let _ change: (Int) -> Int
         state sum: 0
-        for n in 0..<3 { let gave: change(n);  sum: sum + gave }
+        [0..<3].each { n in let gave: change(n);  sum: sum + gave }
         let last: change(10)
         return sum + last
     }

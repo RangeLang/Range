@@ -12,7 +12,7 @@ macro held: Construct {
 }
 
 macro each: Construct {
-    for one in #Construct.members {
+    #Construct.members.each { one in
         let name: one.name
         let has: "has" + name
         #graph { extension #Construct.name { let #has: #name } }

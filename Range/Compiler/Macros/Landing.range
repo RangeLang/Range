@@ -900,7 +900,7 @@ construct Lander {
         heldBy(thing: thing).each { one in
             graph.facts[one] != .line -> continue
             let word: graph.word(of: one)
-            let isValue: graph.gives[one] < 0 & (word.isThing() & word != .return & word != .for & word != .break & word != .continue
+            let isValue: graph.gives[one] < 0 & (word.isThing() & word != .return & word != .break & word != .continue
                 | word != .colon & word != .arrow & word != .hash & graph.held(holder: one, fact: .condition) < 0 & word.isSymbol()
                 | isCall(line: one))
             found >= 0 | !isValue -> return -1
@@ -921,7 +921,7 @@ construct Lander {
         heldBy(thing: line).each { one in
             graph.facts[one] != .line -> continue
             let leads: graph.word(of: one)
-            leads = .return | leads = .break | leads = .continue | leads = .for | leads = .colon | leads = .arrow | leads.holdsValue() -> return false
+            leads = .return | leads = .break | leads = .continue | leads = .colon | leads = .arrow | leads.holdsValue() -> return false
             leads = .openBrace & graph.held(holder: one, fact: .of) < 0 -> { !isCall(line: one) -> return false }
         }
         return true

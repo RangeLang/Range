@@ -20,5 +20,5 @@ function patternIsTheBits {
 
 @test
 function patternComesBack {
-    for x in [0.1, -2.5, 1.0e300, 5.0e-324] { @expect 0.0.withPattern(x.pattern()) = x }
+    [0.1, -2.5, 1.0e300, 5.0e-324].each { x in @expect 0.0.withPattern(x.pattern()) = x }
 }

@@ -1,7 +1,7 @@
 // `member.type` is the type of a member, written or not: `Int` is Int alone,
 // and `Int<bits: 8>` and `Int?` are others.
 macro said: Construct {
-    for one in #Construct.members {
+    #Construct.members.each { one in
         one.type = .absent -> { print("\(one.name) none");  continue }
         let kind: {
             one.type = Int -> "int"
@@ -42,7 +42,7 @@ macro total: Construct {
     #graph { extension #Construct.name { derived total: sum(of: [#integers]) } }
 }
 
-function sum { let of all: Array<Int>;  state sum: 0;  for one in all { sum: sum + one };  return sum }
+function sum { let of all: Array<Int>;  state sum: 0;  all.each { one in sum: sum + one };  return sum }
 
 @total
 construct Cart { let owner: String;  let apples: Int;  let small: Int<bits: 8>;  let pears: 4 }

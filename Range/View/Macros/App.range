@@ -18,9 +18,7 @@ macro app: Construct {
             let arguments: Array<String>
             loadSystem()
             let application: #Construct.name(arguments: arguments)
-            state windows: Array<Window>()
-            for window in application.body { windows.append(window) }
-            return application.launch(windows: windows)
+            return application.launch(windows: windows(of: application.body))
         }
     }
 }

@@ -6,7 +6,7 @@ construct Tree {
         let _ visit: (Tree, Int) -> Bool
         let deep: Int
         !visit(Tree(name: name, inner: inner), deep) -> return false
-        for one in inner { !one.walk(visit, deep: deep + 1) -> return false }
+        inner.each { one in !one.walk(visit, deep: deep + 1) -> return false }
         return true
     }
 }
@@ -37,7 +37,7 @@ function fill {
     state one: Reader(tree: tree)
     one.read(past: 9)
     one.read(past: 2)
-    for line in one.seen { print(line) }
+    one.seen.each { line in print(line) }
     print("\(one.sum)")
     state text: "so: "
     fill(text: $text, tree: tree)

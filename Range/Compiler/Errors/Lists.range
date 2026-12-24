@@ -113,7 +113,7 @@ extension Errors {
             return
         }
         // A line that says nothing of its type takes the list as it is.
-        let alone: fact(of: list) = .value & word(of: holder(of: list)).holdsValue() | fact(of: list) = .sequence
+        let alone: fact(of: list) = .value & word(of: holder(of: list)).holdsValue()
         !alone -> return
         let defaults: listDefaults()
         defaults.count != 1 -> {

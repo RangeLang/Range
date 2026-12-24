@@ -43,14 +43,14 @@ function scroll<S: @view> {
 function click<S: @view> {
     binding stage: Stage<S>
     let word: String
-    for one in stage.placed { one.words = word -> return $stage.answer(input: .click(at: one.frame.position + Position(x: 1, y: 1))) }
+    stage.placed.each { one in one.words = word -> return $stage.answer(input: .click(at: one.frame.position + Position(x: 1, y: 1))) }
     return false
 }
 // Each word, and how far down it stands.
 function words<S: @view> {
     let on: Stage<S>
     state all: ""
-    for one in on.placed { one.words != "" -> all: all + "\(one.words) \(one.frame.position.y)  " }
+    on.placed.each { one in one.words != "" -> all: all + "\(one.words) \(one.frame.position.y)  " }
     return all
 }
 

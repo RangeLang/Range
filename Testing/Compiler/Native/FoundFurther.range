@@ -20,9 +20,9 @@ function add { let _ n: Int;  binding to: Array<Int>;  $to.append(n) }
     state shape: Shape.items([1, 2])
     print("\(pick(shape: $shape)) \(pick(shape: $shape))")
     shape = .items(all) -> { add(5, to: $all);  add(all.count, to: $all);  print("\(all.count) \(all[all.count - 1])") }
-    shape = .items(all) -> { for one in all { one > 5 -> $all.append(one + 1) };  print("\(all.count)") }
+    shape = .items(all) -> { all.each { one in one > 5 -> $all.append(one + 1) };  print("\(all.count)") }
     state pets: [Pet?.present(Pet(age: 1)), .absent]
-    for at in 0..<pets.count { pets[at] = .present(pet) -> { print("\($pet.birthday()) \($pet.birthday())") } }
+    [0..<pets.count].each { at in pets[at] = .present(pet) -> { print("\($pet.birthday()) \($pet.birthday())") } }
     let half: Float?.present(1.5)
     state real: half
     real = .present(x) -> { $x: x * 2.0;  print("\(x)") }

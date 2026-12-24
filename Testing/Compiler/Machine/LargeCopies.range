@@ -14,7 +14,7 @@ construct Inner {
     state i: 9
     function add { let name: String;  names.append(name);  count: count + name.count;  last: name;  names.count > 2 -> twice();  return names.count }
     function twice { a: a * 2;  b: b + a;  h: h + c }
-    function text { state all: "\(count) \(a) \(b) \(h) \(last):";  for one in names { all: all + " " + one };  return all }
+    function text { state all: "\(count) \(a) \(b) \(h) \(last):";  names.each { one in all: all + " " + one };  return all }
     function other { let by: Int;  state copy: Inner();  copy.a: a + by;  copy.names: names;  copy.names.append("x\(by)");  return copy }
     function sum { let of: Inner;  return of.a + a + of.names.count * 100 }
 }
@@ -32,7 +32,7 @@ function change { binding inner: Inner;  let by: Int;  $inner.a: inner.a + by;  
 function look { let inner: Inner;  let also: Inner;  return inner.text() + "|" + also.text() }
 @main {
  state o: Outer()
- for n in 0..<3 { o.step(n: n) }
+ [0..<3].each { n in o.step(n: n) }
  print(o.inner.text())
  return 0
 }

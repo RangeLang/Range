@@ -401,7 +401,6 @@ construct Flows {
             mayHold(thing: held(holder: thing, fact: .value)) -> return true
             return $graph.isTurn(at: thing) | $graph.spot(at: held(holder: thing, fact: .place), type: one.type).through
         }
-        word = .for -> return mayHold(thing: held(holder: thing, fact: .sequence))
         word = .dot -> return isInOpen(place: held(holder: thing, fact: .of)) & mayHold(thing: thing)
         !word.holdsValue() -> return false
         isOpen(line: thing) -> return false
@@ -423,11 +422,6 @@ construct Flows {
             return
         }
         word = .colon -> { assigned(at: at);  return }
-        word = .for -> {
-            let element: held(holder: at, fact: .element)
-            leads(value: held(holder: at, fact: .sequence)).each { lead in hold(line: element, lead: lead) }
-            return
-        }
         let value: held(holder: at, fact: .value)
         leads(value: value).each { lead in store(into: Lead(root: at, deep: 0, at: -1), what: lead, at: value, value: value) }
     }
@@ -696,9 +690,8 @@ construct Flows {
             all.count = 0 -> return unsaid()
             return all.map { lead in Lead(root: lead.root, deep: lead.deep, at: lead.at, from: lead.from, born: value) }
         }
-        // In a list, `n > 1 -> Toggle(on: $lit)` and `for each in all { … }`.
+        // In a list, `n > 1 -> Toggle(on: $lit)`.
         word = .arrow -> return leads(value: held(holder: value, fact: .outcome))
-        word = .for -> return leads(value: held(holder: value, fact: .block))
         !mayHold(thing: value) -> return Array<Lead>()
         word = .name -> return named(name: value)
         word = .dot -> return member(dot: value)
@@ -1065,7 +1058,7 @@ construct Flows {
     // Whether what is written at `thing` may hold a binding.
     function mayHold {
         let thing: Int
-        // A label may be a word of Range's: the `for` of greet(for: ada).
+        // A label may be a word of Range's: the `in` of greet(in: hall).
         thing < 0 -> return false
         let known: holding[thing]
         known > 0 -> return known != 2

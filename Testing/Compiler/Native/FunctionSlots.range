@@ -33,7 +33,7 @@ function bump {
 function first<Element> {
     let xs: Array<Element>
     let where: (Element) -> Bool
-    for x in xs { where(x) -> return x }
+    xs.each { x in where(x) -> return x }
     return Element?.absent
 }
 

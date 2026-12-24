@@ -69,7 +69,7 @@ function value {
     xs.append(1.25)
     xs.append(2.5)
     state total: 0.0
-    for x in xs { total: total + x }
+    xs.each { x in total: total + x }
     print("\(total) \(xs.count) \(Float())")
     return 42
 }

@@ -68,7 +68,7 @@ construct ArrayTests {
 
     @test function isWalkedOverInOrder {
         state seen: ""
-        for fruit in fruits { seen: seen + fruit + " " }
+        fruits.each { fruit in seen: seen + fruit + " " }
         @expect seen = "apple pear fig "
     }
 }

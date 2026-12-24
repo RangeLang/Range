@@ -305,7 +305,7 @@ extension Errors {
         let line: graph.things[block].last
         line = graph.firsts[block] -> return "'{}' yields no value"
         let word: word(of: line)
-        let loop: word = .for | word = .openBrace & held(holder: line, fact: .condition) >= 0
+        let loop: word = .openBrace & held(holder: line, fact: .condition) >= 0
         let what: { word = .colon -> "an assignment";  loop -> "a loop";  word.holdsValue() -> "a '\(word.value())'";  "" }
         what = "" -> return ""
         return "a value is needed here; \(what) gives none"
@@ -323,7 +323,7 @@ extension Errors {
             line & (word = .return | !inner & (word = .break | word = .continue)) -> {
                 say(at: at, message: "'\(text(of: at))' in a closure that is held has nothing to leave: what it is written in has ended when it runs. What the closure gives is its last line")
             }
-            let loops: word = .for | word = .openBrace & (held(holder: at, fact: .condition) >= 0 | held(holder: at, fact: .takes) >= 0)
+            let loops: word = .openBrace & (held(holder: at, fact: .condition) >= 0 | held(holder: at, fact: .takes) >= 0)
             word != .function -> stays(in_: at, inner: inner | loops)
             at: next(of: at)
         }
@@ -335,7 +335,7 @@ extension Errors {
         let fact: fact(of: name)
         // `each.count`, where `each(1)` calls it.
         let read: fact = .of & word(of: holder(of: name)) = .dot
-        fact = .name | fact = .place | fact = .of & !read | fact = .fills | fact = .takes | fact = .element -> return
+        fact = .name | fact = .place | fact = .of & !read | fact = .fills | fact = .takes -> return
         let line: named(thing: name)
         line < 0 | line = name -> return
         word(of: held(holder: line, fact: .value)) != .arrow -> return

@@ -9,6 +9,6 @@ function low { let a: Float<bits: 32>;  let b: Float<bits: 32>;  a < b -> return
     print("\(f.p.x) \(f.p.y) \(f.q.x)")
     state all: [Item(), Item(f: one())]
     all.append(Item(f: F(p: P(x: low(a: -1000000.0, b: f.q.x)), q: f.p)))
-    for each in all { print("\(each.f.p.x) \(each.f.p.y) \(each.f.q.x) \(each.f.q.y) \(low(a: each.f.p.x, b: 0.0) + 1.0)") }
+    all.each { each in print("\(each.f.p.x) \(each.f.p.y) \(each.f.q.x) \(each.f.q.y) \(low(a: each.f.p.x, b: 0.0) + 1.0)") }
     return 0
 }

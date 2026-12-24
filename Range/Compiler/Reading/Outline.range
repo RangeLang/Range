@@ -22,7 +22,6 @@
 //     total: n                  :           place, value
 //     n > 3 -> return n         ->          condition, outcome
 //     going { … }               {           condition, line
-//     for at in 0..<n { … }     for         element, sequence, block
 //     return width              return      value
 //     a + b, -a, !a             the operator   left, right
 //     f(1, by: 2)               (           of, with
@@ -245,7 +244,7 @@ construct Outliner {
         let word: word(at: at)
         // `case north: 1,` goes on with the next name.
         word = .name & word(at: at + 1) = .colon -> return word(at: at - 1) != .arrow & word(at: at - 1) != .comma
-        word = .return | word = .break | word = .continue | word = .for -> return word(at: at - 1) != .arrow
+        word = .return | word = .break | word = .continue -> return word(at: at - 1) != .arrow
         return word.beginsLine()
     }
 
@@ -946,7 +945,7 @@ construct Outliner {
                 here: { word(at: here).opens() -> graph.past(at: here);  here + 1 }
             }
             let leads: word(at: p)
-            value & (leads.holdsValue() | leads = .for | word(at: turning) = .colon & turning < end) -> last: true
+            value & (leads.holdsValue() | word(at: turning) = .colon & turning < end) -> last: true
             !value & (leads.beginsLine() | word(at: turning) != .openBrace & turning < end) -> return true
             p: { end > p -> end;  p + 1 }
         }
@@ -1210,20 +1209,6 @@ construct Outliner {
                         message: "return does not take a value block; write branches directly and return the fallback value")
                 hold(holder: whole, fact: .value, held: result)
             }
-            return whole
-        }
-        word(at: at) = .for -> {
-            let whole: take()
-            let end: to
-            hold(holder: whole, fact: .element, held: take())
-            word(at: at) != .in -> return stop(
-                message: { isName(at: at - 1) -> "expected 'in'\(instead(found: graph.spelling(at: at)))";  "expected a name\(instead(found: graph.spelling(at: at - 1)))" },
-                place: { isName(at: at - 1) -> at;  at - 1 })
-            at: at + 1
-            to: turn(from: at, to: end)
-            hold(holder: whole, fact: .sequence, held: value(level: 0))
-            to: end
-            at < to -> hold(holder: whole, fact: .block, held: block(of: Within.statements))
             return whole
         }
         word(at: at) = .openBrace -> return block(of: Within.statements)

@@ -39,7 +39,7 @@ function count {
     let xs: Array<Int>
     let _ where: (Int) -> Bool
     state found: 0
-    for x in xs { where(x) -> found: found + 1 }
+    xs.each { x in where(x) -> found: found + 1 }
     return found
 }
 

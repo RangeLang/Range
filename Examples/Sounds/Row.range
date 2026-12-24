@@ -27,7 +27,7 @@ function rhythm {
     let _ steps: String
     let _ sound: @sound
     state all: Array<@sound>()
-    for letter in steps.bytes {
+    steps.bytes.each { letter in
         letter = " " -> continue
         all.append({ letter = "x" -> sound;  letter = "o" -> sound.loud(0.5);  Rest() })
     }

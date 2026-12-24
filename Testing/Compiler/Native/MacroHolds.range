@@ -12,7 +12,7 @@ function twice { let n: Int;  return n * 2 }
 
 macro valued: Construct {
     state said: ""
-    for member in #Construct.members {
+    #Construct.members.each { member in
         let name: member.name
         !member.hasInitializer & !member.isOptional -> continue
         member.value = 7 -> said: said + "\(name) is 7, "
@@ -43,12 +43,12 @@ construct Book {
     let all: [1, 2, 3].map { n in twice(n: n) }
     let word: "ab" + "cd"
     let small: Int<bits: 8>(100)
-    derived seven: { state k: 1;  for i in 0..<4 { k: k + i };  k }
+    derived seven: { state k: 1;  [0..<4].each { i in k: k + i };  k }
 }
 
 // Those that read one another, each number like the one beside it.
 macro summed: Construct {
-    function sum { state all: 0;  for member in #Construct.members { all: all + 1 + member.value * 2 - 1 };  return all }
+    function sum { state all: 0;  #Construct.members.each { member in all: all + 1 + member.value * 2 - 1 };  return all }
     let lines: #Construct.members.map { member in #graph { #member.value } }
     let first: #Construct.members[0].value
     #graph {
@@ -69,11 +69,11 @@ construct Count {
 }
 
 macro sized: Construct {
-    for one in #Construct.members {
+    #Construct.members.each { one in
         1 + one.value != 101 | one.value - 1 != 99 | !(99 < one.value) | one.value > 100 -> diagnostic("\(one.name): \(1 + one.value)")
         state many: 0
-        for at in 98..<one.value { many: many + at }
-        for at in one.value..<103 { many: many + at }
+        [98..<one.value].each { at in many: many + at }
+        [one.value..<103].each { at in many: many + at }
         many != 197 + 303 -> diagnostic("\(many)")
     }
 }
@@ -81,7 +81,7 @@ macro sized: Construct {
 
 // Between the < >, and what a state begins with.
 macro between: Construct {
-    for one in #Construct.generics { one.value != 7 & one.value != 14 -> diagnostic("\(one.name): \(one.value)") }
+    #Construct.generics.each { one in one.value != 7 & one.value != 14 -> diagnostic("\(one.name): \(one.value)") }
 }
 @between construct Grid<width: 3 + 4, height: 2 * width, depth: Int = 14 / 2> { let a: width }
 macro begins: State { #State.initial != 6 -> diagnostic("\(#State.initial)") }

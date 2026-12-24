@@ -47,7 +47,7 @@ enum Fruit { case apple, plum: String }
 function clicks {
     binding stage: Stage<@view>
     let word: String
-    for one in stage.placed { one.words = word -> { $stage.answer(input: .click(at: one.frame.position + Position(x: 1.0, y: 1.0)));  return } }
+    stage.placed.each { one in one.words = word -> { $stage.answer(input: .click(at: one.frame.position + Position(x: 1.0, y: 1.0)));  return } }
 }
 
 @main {
@@ -62,8 +62,8 @@ function clicks {
     clicks(stage: $stage, word: "+")
     turn = 0 -> { clicks(stage: $stage, word: "b 0 none");  clicks(stage: $stage, word: "b 1 b1") }
     state so: "\(turn) \(first = process()) \(ann.says) \(fruits.count)"
-    for one in fruits { one = .plum(found) -> so: so + found }
-    for one in stage.placed { one.words != "" -> so: so + " [\(one.words)]" }
+    fruits.each { one in one = .plum(found) -> so: so + found }
+    stage.placed.each { one in one.words != "" -> so: so + " [\(one.words)]" }
     print(so)
     state waits: 0
     waits < 2000 {

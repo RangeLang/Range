@@ -34,7 +34,7 @@ function clicks<S: @view> {
     let _ view: S
     state stage: Stage<S>(view: view, size: Size(width: 300, height: 900))
     let all: stage.placed.filter { one in one.frame.size.height >= 40 & one.corners.topLeft > 0 }
-    for one in all {
+    all.each { one in
         let hit: stage.answer(input: .click(at: one.frame.center()))
         state shown: "\(hit)"
         stage.placed.each { each in each.words != "" -> shown: shown + " " + each.words }

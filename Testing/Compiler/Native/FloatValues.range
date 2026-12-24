@@ -20,7 +20,7 @@ macro fruit: Construct { #graph { extension #Construct.name { function mass { re
     state narrow: Array<Float<bits: 32>>()
     narrow.append(0.1)
     narrow.append(1.5)
-    for x in narrow { print("narrow \(x)") }
+    narrow.each { x in print("narrow \(x)") }
     print("scaled \(Scaled().scale) \(Scaled().twice)")
     state c: Counter()
     c.bump()
@@ -38,7 +38,7 @@ macro fruit: Construct { #graph { extension #Construct.name { function mass { re
     fruits.append(Apple())
     fruits.append(Pear(weight: 3.5))
     state total: 0.0
-    for f in fruits { total: total + f.mass() }
+    fruits.each { f in total: total + f.mass() }
     print("fruits \(total)")
     print("same \(1.5 = 1.50) \(007.50) \(Float<bits: 64>(1.0) = Float(1.0))")
     state s: 2.5

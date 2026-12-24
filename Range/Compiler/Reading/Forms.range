@@ -350,7 +350,7 @@ construct Forms {
         word = .float -> return
         word.isName() -> {
             // A statement's word names a value here, which what it leads follows.
-            one.first >= 0 & (word.holdsValue() | word = .return | word = .for) -> { follows(position: one.token + 1, at: at);  return }
+            one.first >= 0 & (word.holdsValue() | word = .return) -> { follows(position: one.token + 1, at: at);  return }
             fills(at: at)
             return
         }
@@ -563,7 +563,7 @@ construct Forms {
                 "a branch's action is one statement or a block; conditions are joined with '&', as in a & b -> action" })
             return
         }
-        word = .for | word.holdsValue() -> {
+        word.holdsValue() -> {
             refuse(position: thing(at: action).token,
                 message: "'\(word.value())' is not a branch's action by itself; write the action as a block, { \(word.value()) … }")
             return
@@ -592,7 +592,7 @@ construct Forms {
         thing(at: line).next >= 0 { line: thing(at: line).next }
         let word: word(at: line)
         let loop: word = .openBrace & held(by: line, fact: .condition) >= 0 & !made(at: line)
-        let what: { word = .colon -> "an assignment";  word = .for | loop -> "a loop";  word.holdsValue() | word = .function -> "a '\(word.value())'";  "" }
+        let what: { word = .colon -> "an assignment";  loop -> "a loop";  word.holdsValue() | word = .function -> "a '\(word.value())'";  "" }
         // `Button { count: 0 }` makes one, where a Button holds a closure.
         loop & { loop -> makes(head: held(by: line, fact: .condition));  false } -> return
         what != "" -> refuse(position: thing(at: line).token, message: "a value is needed here; \(what) gives none")
@@ -612,7 +612,7 @@ construct Forms {
         state line: held(by: at, fact: .line)
         line >= 0 {
             let leads: word(at: line)
-            leads = .return | leads = .break | leads = .continue | leads = .for | leads = .colon | leads = .arrow
+            leads = .return | leads = .break | leads = .continue | leads = .colon | leads = .arrow
                 | leads.holdsValue() -> return false
             leads != .openBrace -> valueAt(at: line)
             leads = .openBrace -> { !made(at: line) -> return false }
@@ -651,22 +651,6 @@ construct Forms {
             }
             valueAt(at: start)
             valueAt(at: held(by: at, fact: .value))
-            return
-        }
-        word = .for -> {
-            let sequence: held(by: at, fact: .sequence)
-            let element: held(by: at, fact: .element)
-            let run: held(by: at, fact: .block)
-            element >= 0 & !word(at: element).isName() -> { nameless(position: thing(at: element).token);  return }
-            sequence < 0 | element < 0 -> { missing();  return }
-            valueAt(at: sequence)
-            word(at: sequence) = .and | word(at: sequence) = .or -> {
-                refuse(position: thing(at: sequence).token,
-                    message: "'for … in' names a sequence; a condition on the element is a branch in the body, as in for x in xs { x > 0 -> … }")
-                return
-            }
-            run < 0 -> { expected(symbol: "{", position: thing(at: sequence).until);  return }
-            block(at: run)
             return
         }
         word = .openBrace & start >= 0 -> {
@@ -1002,7 +986,7 @@ construct Forms {
     function isExpression {
         let at: Int
         let word: word(at: at)
-        word = .colon | word = .arrow | word = .for | word = .return | word = .break | word = .continue | word = .import | word = .extension | word = .case -> return false
+        word = .colon | word = .arrow | word = .return | word = .break | word = .continue | word = .import | word = .extension | word = .case -> return false
         return (word != .openBrace | held(by: at, fact: .of) >= 0) & !graph.declares(at: thing(at: at).token)
     }
 

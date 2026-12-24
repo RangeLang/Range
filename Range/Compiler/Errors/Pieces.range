@@ -23,14 +23,11 @@ extension Errors {
         let target: { application >= 0 -> holder(of: application);  -1 }
         // `#integers`, as the macro writes it.
         let there: graph.occurrence(of: at)
-        let list: {
-            for place in 0..<graph.occurrences.count {
-                let one: graph.occurrences[place]
-                one.source != there.source | one.offset != there.offset | one.word != .hash -> continue
-                let name: graph.occurrences[place + 1].spells
-                name >= 0 -> "'#\(graph.index.spellings[name])'"
-            }
-            "this list"
+        state list: "this list"
+        graph.occurrences.each { one, place in
+            one.source != there.source | one.offset != there.offset | one.word != .hash -> continue
+            let name: graph.occurrences[place + 1].spells
+            name >= 0 -> { list: "'#\(graph.index.spellings[name])'";  break }
         }
         return "\({ target >= 0 -> "nothing in \(name(of: target))";  "nothing" }) fits, so \(list) is empty and its type is not known"
     }

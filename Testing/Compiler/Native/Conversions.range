@@ -29,7 +29,7 @@ construct Reading {
 @main {
     // Values known only at run.
     state n: 0
-    for i in 0..<8 {
+    [0..<8].each { i in
         n: n + i
     }
     print("narrow \(narrow(n: n)) \(narrow(n: 0 - n)) \(narrow(n: 127)) \(narrow(n: -128))")

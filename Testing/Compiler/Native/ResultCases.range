@@ -80,10 +80,10 @@ function code {
     check(size: 12) = .failed(.tooBig(size)) & size = 12 -> print("too big: \(size)")
 
     state all: Array<Result<Int, String>>()
-    for size in 1..<7 { all.append(half(of: size)) }
+    [1..<7].each { size in all.append(half(of: size)) }
     state sum: 0
     state said: ""
-    for one in all {
+    all.each { one in
         one = .done(value) -> sum: sum + value
         one = .failed(problem) -> said: "\(said)\(problem); "
     }

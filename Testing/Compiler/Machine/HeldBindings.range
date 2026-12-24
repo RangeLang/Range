@@ -10,10 +10,10 @@ construct Two { binding l: Lists;  function go { l.put(one: "two");  return l.fi
 function make { binding x: Int;  binding s: String;  return Holds(n: $x, text: $s) }
 function through { binding of: Outer;  let d: Deep(of: $of);  return d.run() + d.run() }
 function bump { binding v: Int;  $v: v + 100 }
-function keep { let list: Array<Holds>;  state sum: 0;  for one in list { sum: sum + one.step() };  return sum }
+function keep { let list: Array<Holds>;  state sum: 0;  list.each { one in sum: sum + one.step() };  return sum }
 function loop { let n: Int
     state total: 0
-    for i in 0..<n {
+    [0..<n].each { i in
         state text: "t\(i)"
         let h: Holds(n: $total, text: $text)
         total: total + i + 1
@@ -31,7 +31,7 @@ function loop { let n: Int
     print("\(d.run()) \(o.inner.n) \(o.inner.name) \(o.all.count) \(o.b) \(o.a)")
     print("\(through(of: $o)) \(through(of: $o)) \(o.inner.name) \(o.all.count)")
     let l: Lists(all: $o.all)
-    for i in 0..<5 { l.put(one: "l\(i)") }
+    [0..<5].each { i in l.put(one: "l\(i)") }
     state l2: Lists(all: $o.all)
     let t: Two(l: $l2)
     print("\(t.go()) \(l.first) \(o.all.count) \(o.all[o.all.count - 1])")

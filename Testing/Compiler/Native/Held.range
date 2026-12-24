@@ -64,13 +64,13 @@ function twice { let _ run: () -> Void;  run();  run() }
     twice { total: total + 100 }
     print("\(total)")
 
-    for event in [Event.tap({ total: 1 }), .key(code: 7, run: { n in n * total }), .none] {
+    [Event.tap({ total: 1 }), .key(code: 7, run: { n in n * total }), .none].each { event in
         event = .tap(run) -> run()
         event = .key(code, run) -> print("\(run(code))")
     }
     state all: Array<() -> Void>()
-    for n in 1...3 { all.append({ total: total * 10 + n }) }
-    for run in all { run() }
+    [1...3].each { n in all.append({ total: total * 10 + n }) }
+    all.each { run in run() }
     print("\(total)")
 
     state name: "Ada"

@@ -14,8 +14,11 @@ function size {
 // An outcome inside a loop leaves the construct, not the loop.
 function firstBig {
     let xs: Array<Int>
-    for x in xs {
+    state at: 0
+    at < xs.count {
+        let x: xs[at]
         x > 10 -> x
+        at: at + 1
     }
     -> 0
 }

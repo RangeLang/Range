@@ -9,7 +9,7 @@ function count {
     let text: String
     let wanted: Byte
     state found: 0
-    for i in 0..<text.count { text.byte(at: i) = wanted -> found: found + 1 }
+    [0..<text.count].each { i in text.byte(at: i) = wanted -> found: found + 1 }
     return found
 }
 

@@ -11,5 +11,5 @@ construct Holder { let grid: Grid;  let other: Grid<width: 9>;  let all: Array<G
     let n: raw(to: 1, all: [g, Grid(a: 66)], count: 16)
     let h: Holder(grid: g, other: Grid<width: 9>(a: 1), all: [Grid<width: 2>(a: 5), Grid<width: 2>(a: 6)])
     print("\(n) \(g.more) \(h.other.more) \(h.other.wide()) \(g = Grid(a: 65)) \(g = h.grid) \(h.sum())")
-    for one in h.all { print("\(one.a) \(one.wide()) \(one.more)") }
+    h.all.each { one in print("\(one.a) \(one.wide()) \(one.more)") }
 }

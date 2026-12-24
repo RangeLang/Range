@@ -50,15 +50,15 @@ construct Paints {
     tell(to: commands, message: "waitUntilCompleted")
     // A row begins at a multiple of 256 bytes.
     state pixels: Array<Int<bits: 32, signed: false>>()
-    for at in 0..<64 * side { pixels.append(0) }
+    [0..<64 * side].each { at in pixels.append(0) }
     copyPixels(to: pixels, from: tell(to: tell(to: texture, message: "buffer"), message: "contents"), count: Int<bits: 64>(256 * side))
     state wrong: 0
-    for which in 0..<all.count { for y in 0..<side { for x in 0..<side {
+    [0..<all.count].each { which in [0..<side].each { y in [0..<side].each { x in
         let run: all[which].run
         let here: run(Position(x: Length(x) + 0.5, y: Length(y) + 0.5), Size(width: Length(side), height: Length(side)))
         // Blue, green, red and alpha.
         let there: Int(pixels[64 * y + side * which + x])
-        for each in [[there / 65536 % 256, Int(nearestWhole(here.red * 255.0))], [there / 256 % 256, Int(nearestWhole(here.green * 255.0))], [there % 256, Int(nearestWhole(here.blue * 255.0))]] {
+        [[there / 65536 % 256, Int(nearestWhole(here.red * 255.0))], [there / 256 % 256, Int(nearestWhole(here.green * 255.0))], [there % 256, Int(nearestWhole(here.blue * 255.0))]].each { each in
             absolute(each[0] - each[1]) > 1 -> { wrong: wrong + 1;  print("\(which) at \(x), \(y): the chip gives \(each[0]), the processor \(each[1])") }
         }
     } } }

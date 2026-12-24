@@ -21,7 +21,7 @@ function silence {
     let from: Float
     let count: Int
     state none: Array<Float>()
-    for _ in 0..<count { none.append(0.0) }
+    [0..<count].each { _ in none.append(0.0) }
     return Stretch(from: from, count: count, left: none, right: none)
 }
 
@@ -50,7 +50,7 @@ construct Worked {
         let from: Array<Float>
         let into: Array<Float>
         state all: Array<Float>()
-        for at in 0..<count {
+        [0..<count].each { at in
             let much: { from.count > 0 & at < fade -> Float(at) / Float(fade);  1.0 }
             all.append(much * into[at])
             much < 1.0 -> all[at]: all[at] + (1.0 - much) * from[count + at]

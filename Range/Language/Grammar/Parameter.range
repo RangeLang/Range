@@ -2,5 +2,7 @@
 // and neither is an Int?. It is absent for a closure and a type parameter.
 construct Parameter {
     let name: String
+    // What a call writes for it, as Let.label is.
+    let label: String?
     let type: @nominal?
 }

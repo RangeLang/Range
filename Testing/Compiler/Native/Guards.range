@@ -34,7 +34,7 @@ function number {
 function filtered {
     let xs: Array<Int>
     state total: 0
-    for x in xs {
+    xs.each { x in
         x = 2 -> continue
         x >= 4 -> break
         total: total + x
@@ -56,7 +56,7 @@ function strict {
 function longest {
     let groups: Array<Array<Int>>
     state best: 0
-    for group in groups {
+    groups.each { group in
         group.count <= best -> continue
         best: group.count
     }

@@ -23,7 +23,7 @@ macro sound: Construct {
     }
     let adding: {
         waves -> #graph {
-            for index in 0..<to.count {
+            [0..<to.count].each { index in
                 let time: to.time(of: index) - at.at
                 time >= 0.0 -> $to.add(at: index, value: at.loud * wave(time: time), side: at.side)
             }
@@ -46,7 +46,7 @@ macro sound: Construct {
                 let times: Int
                 let softer: 1.0
                 state places: [Place()]
-                for time in 1..<times { places.append(Place(at: every, loud: softer).inside(of: places[time - 1])) }
+                [1..<times].each { time in places.append(Place(at: every, loud: softer).inside(of: places[time - 1])) }
                 return placed(at: places)
             }
             function placed { let at: Array<Place>;  return Elsewhere(sound: #Construct.name(#same), places: at) }
@@ -89,13 +89,13 @@ construct Place {
 @sound construct Elsewhere {
     let sound: @sound
     let places: Array<Place>
-    function fills { binding to: Stretch;  let at: Place;  for place in places { sound.adds(to: $to, at: place.inside(of: at)) } }
+    function fills { binding to: Stretch;  let at: Place;  places.each { place in sound.adds(to: $to, at: place.inside(of: at)) } }
 }
 
 // Sounds at once.
 @sound construct Together {
     let _ sounds: Array<@sound>
-    function fills { binding to: Stretch;  let at: Place;  for sound in sounds { sound.adds(to: $to, at: at) } }
+    function fills { binding to: Stretch;  let at: Place;  sounds.each { sound in sound.adds(to: $to, at: at) } }
 }
 
 // Sounds one after another, each on its beat.
@@ -105,7 +105,7 @@ construct Place {
     function fills {
         binding to: Stretch
         let at: Place
-        for index in 0..<sounds.count { sounds[index].adds(to: $to, at: Place(at: beat * Float(index)).inside(of: at)) }
+        [0..<sounds.count].each { index in sounds[index].adds(to: $to, at: Place(at: beat * Float(index)).inside(of: at)) }
     }
 }
 

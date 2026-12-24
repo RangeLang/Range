@@ -188,10 +188,8 @@ extension Maker {
             one != to[at] -> { from_.append(one);  to_.append(to[at]) }
         }
         from_.count > 0 {
-            let free: {
-                for at in 0..<to_.count { !from_.contains { one in one = to_[at] } -> at }
-                -1
-            }
+            state free: -1
+            to_.each { into, at in !from_.contains { one in one = into } -> { free: at;  break } }
             free >= 0 -> {
                 floats -> code.moveFloat(into: to_[free], from: from_[free])
                 !floats -> code.move(into: to_[free], from: from_[free])

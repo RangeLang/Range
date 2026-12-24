@@ -67,7 +67,7 @@ construct Small { let tag: Int }
 macro gathering: Construct {
     let of: Array<@nominal>()
     print("\(#Construct.name) gathers \(of.count)")
-    for one in of { print(one.name) }
+    of.each { one in print(one.name) }
 }
 
 @gathering(of: [Box, Array<Int>])

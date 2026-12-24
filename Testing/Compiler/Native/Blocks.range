@@ -21,7 +21,7 @@ construct Bag { state items: [1, 2, 3];  state n: 0
     function upTo { let most: Int;  state log: "";  changing { x in x > most -> return x * 100;  log: log + "\(x)" };  print(log);  return -1 }
 }
 construct Cart { state items: ["a", "bb", "ccc"];  derived total: items.reduce(initial: 0) { a, b in a + b.count };  state seen: 0
-    function each { let _ run: (String) -> Void;  for one in items { seen: seen + 1;  run(one) };  seen: seen + 100 }
+    function each { let _ run: (String) -> Void;  items.each { one in seen: seen + 1;  run(one) };  seen: seen + 100 }
     function own { let what: String;  items.each { one in one = what -> return "own \(one)";  items.append(one) };  return "none \(items.count)" }
 }
 construct Shop { state cart: Cart();  state log: Array<String>()
@@ -41,7 +41,7 @@ function sums { let xs: Array<Int>;  state all: Array<String>()
     let ys: xs.map { x in  x = 9 -> return ["nine"];  let s: "s\(x)";  all.append(s);  s.count }
     all.append("\(ys.count)");  return all }
 function loops { let xs: Array<Int>;  state t: 0
-    for k in 0..<3 { xs.each { x in x = 2 -> continue;  for y in 0..<9 { y = x -> break;  t: t + 1 };  x = 3 & k = 1 -> return 1000 + t } ;  k = 2 -> break }
+    [0..<3].each { k in xs.each { x in x = 2 -> continue;  [0..<9].each { y in y = x -> break;  t: t + 1 };  x = 3 & k = 1 -> return 1000 + t } ;  k = 2 -> break }
     return t }
 // With a second name the closure gets the place too, from 0.
 construct Marks { state xs: [3, 4, 5];  state sum: 0
@@ -59,7 +59,7 @@ function places {
     state marks: Marks();  print("\(marks.upTo(most: 1)) \(marks.upTo(most: 9)) \(marks.upTo(most: 2)) \(marks.xs.count)")
     givesOne { n in print("one \(n)") };  givesTwo { n, at in print("two \(n) \(at)") }
     let long: ["fig", "pear"].map { fruit, at in at > 0 };  print("\(long[0]) \(long[1])")
-    for one in ["a", "b"].map { a, at in at = 0 -> "first";  "\(a)\(at)" } { print(one) }
+    ["a", "b"].map { a, at in at = 0 -> "first";  "\(a)\(at)" }.each { one in print(one) }
 }
 // A macro's closures follow the same rules.
 macro told: Construct {
@@ -85,7 +85,7 @@ macro told: Construct {
     firstPlum(fruits: all) = .present(one) -> print("got \(one.name)")
     firstPlum(fruits: [Fruit(name: "a"), Fruit(name: "stop"), Fruit(name: "plum")]) = .absent -> print("none")
     let sizes: [1, 5, 20].map { n in  n < 3 -> "small";  n < 10 -> "middle";  "large" }
-    for s in sizes { print(s) }
+    sizes.each { s in print(s) }
     print(find(rows: [[1, 2], [100, 3], [4, 5, 6]], what: 5))
     print(find(rows: [[1, 2]], what: 5))
     (1..<4).each { n in n = 2 -> continue;  print("n \(n)") }
@@ -100,14 +100,14 @@ macro told: Construct {
     }
     print("\(long[0]) \(long[1])")
     state shop: Shop()
-    for one in shop.look(what: "bb") { print(one) }
+    shop.look(what: "bb").each { one in print(one) }
     print("\(shop.cart.seen) \(shop.cart.total) \(shop.log.count)")
-    for one in shop.look(what: "zz") { print(one) }
+    shop.look(what: "zz").each { one in print(one) }
     print("\(shop.cart.seen)")
     state cart: Cart();  print(cart.own(what: "bb"));  print(cart.own(what: "b"));  print("\(cart.total)")
     print(deep(xs: [1, 2, 3], most: 3));  print(deep(xs: [1, 2, 3], most: 30))
     none(xs: [1, 2, 3]);  none(xs: [1])
-    for one in sums(xs: [1, 2]) { print(one) };  for one in sums(xs: [1, 9, 2]) { print(one) }
+    sums(xs: [1, 2]).each { one in print(one) };  sums(xs: [1, 9, 2]).each { one in print(one) }
     print("\(loops(xs: [1, 2, 3])) \(loops(xs: [1, 2]))")
     places()
     [1, 2, 3].each { x in x = 2 -> return 42;  print("m\(x)") }

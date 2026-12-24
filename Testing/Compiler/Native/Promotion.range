@@ -10,7 +10,7 @@ construct Person {
 function find {
     let xs: Array<Int>
     let wanted: Int
-    for x in xs { x = wanted -> return x }
+    xs.each { x in x = wanted -> return x }
     return Int?.absent
 }
 function small {
@@ -50,7 +50,7 @@ function describe {
     names.append("Ada")
     names.append(String?.absent)
     state count: 0
-    for name in names { name = .present -> { count: count + 1 } }
+    names.each { name in name = .present -> { count: count + 1 } }
     count != 1 -> return 11
     // A binding of T? with no value starts absent, locals and members alike.
     state z: Int?

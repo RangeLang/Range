@@ -636,12 +636,6 @@ extension Plan {
         does = .makes & word(of: thing) = .hash -> return kindPlain(of: graph.code())
         does = .makes -> { held(holder: thing, fact: .takes) < 0 -> return kindPlain(of: thing);  return -1 }
         does = .member | does = .lifts | does = .narrows -> return kindOfField(of: kindOf(place: step.a), name: thing)
-        does = .elements -> {
-            let on: kindOf(place: step.a)
-            on < 0 -> return -1
-            !isSettled(kind: on) -> return -1
-            return kindOfLine(line: graph.roleWithin(declaration: kinds[on].of, macro_: .iteration), of: on)
-        }
         // A @fruit asks each type there is, which says nothing of what it gives.
         graph.ledBy(thing: thing, word: .construct) | graph.ledBy(thing: thing, word: .enum) -> return -1
         does = .calls | does = .callsOn | does = .asks | does = .runs | does = .slotReads -> return kindAsWritten(thing: thing)
@@ -733,8 +727,6 @@ extension Plan {
         // `person.manager` a test found to be there: the next step takes it out.
         does = .member & graph.isThere(path: graph.holders[step.thing]) -> return
         word.holdsValue() | word = .return | word.isSpan() | word = .openBrace & held(holder: step.thing, fact: .of) < 0 | word = .case | word = .construct | word = .enum -> return
-        // The steps of a loop stand at what it goes over.
-        graph.facts[step.thing] = .sequence -> return
         let said: kindAsWritten(thing: step.thing)
         kind < 0 -> {
             untold.append(step)
@@ -759,7 +751,7 @@ extension Plan {
         // One of C's or a library's writes what it gives.
         does = .outside -> return graph.follow(thing: step.to) < 0
         let calls: does = .calls | does = .callsOn
-        !calls & does != .asks & does != .inserts & does != .elements | !calls & step.to < 0 -> return false
+        !calls & does != .asks & does != .inserts | !calls & step.to < 0 -> return false
         let at: wanted[{ calls -> step.a;  step.to }].laid
         at < 0 -> return false
         let past: { at + 1 < laid.count -> laid[at + 1].first;  steps.count }

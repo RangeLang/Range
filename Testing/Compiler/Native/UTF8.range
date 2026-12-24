@@ -21,7 +21,7 @@ function snapshot {
     let bytes: text.bytes
     bytes.count != 13 -> return 1
     state index: 0
-    for byte in bytes {
+    bytes.each { byte in
         byte != text.byte(at: index) -> return 2
         index: index + 1
     }

@@ -37,7 +37,7 @@ function pair {
 function looped {
     let all: Array<Int>
     state sum: 0
-    for one in all {
+    all.each { one in
         state own: one
         function add { own: own + 1;  sum: sum + own }
         add()
@@ -118,7 +118,7 @@ function ordered {
 
 // A derived value that reads a state is worked out again, one of the function
 // around, one of its own, and one of the type.
-function total { let of: Array<Int>;  state all: 0;  for one in of { all: all + one };  return all }
+function total { let of: Array<Int>;  state all: 0;  of.each { one in all: all + one };  return all }
 
 function kept {
     state list: [1, 2, 3]
@@ -136,7 +136,7 @@ function kept {
     let before: sum + sum
     add(n: 10)
     state all: [before, sum + sum, seen()]
-    for one in own() { all.append(one) }
+    own().each { one in all.append(one) }
     all.append(sum + sum)
     return all
 }
@@ -227,7 +227,7 @@ construct Tally {
     function note {
         let times: Int
         function one { let n: Int;  count: count + n * by;  marks.append(n) }
-        for at in 0..<times { one(n: at + 1) }
+        [0..<times].each { at in one(n: at + 1) }
         return count
     }
     function twice { function add { count: count + 1;  return count };  return add() * 100 + add() }
@@ -264,7 +264,7 @@ function same {
     let these: Array<Int>
     let those: Array<Int>
     these.count != those.count -> return false
-    for at in 0..<these.count { these[at] != those[at] -> return false }
+    [0..<these.count].each { at in these[at] != those[at] -> return false }
     return true
 }
 

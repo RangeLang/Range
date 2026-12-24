@@ -1048,7 +1048,7 @@ construct Settler {
             return
         }
         does.isOfSlots() -> { slots(does: does, a: a, b: b, makes: makes, thing: thing);  return }
-        does = .asks | does = .inserts | does = .elements -> {
+        does = .asks | does = .inserts -> {
             step.to < 0 -> { refuse(at: thing, what: "a call on a value whose type is not found");  return }
             calls(wanted: step.to, on: a, own: false, from: b, makes: makes, thing: thing)
             return
@@ -1881,7 +1881,7 @@ construct Settler {
     //     function each {
     //         let _ body: (String) -> Int
     //         state total: body(name)
-    //         for one in inner { total: total + one.each(body) }
+    //         inner.each { one in total: total + one.each(body) }
     //         return total
     //     }
     //

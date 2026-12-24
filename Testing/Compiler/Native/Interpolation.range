@@ -43,7 +43,7 @@ function narrow {
 
 @main {
     state n: 0
-    for i in 0..<5 {
+    [0..<5].each { i in
         n: n + i
     }
     print(describe(n: n, ratio: 2.5, on: n > 3, light: Light.green, who: "you"))
@@ -71,11 +71,11 @@ function narrow {
 
     // Built strings are values: stored, compared, joined.
     state lines: Array<String>()
-    for i in 0..<3 {
+    [0..<3].each { i in
         lines.append("line \(i)")
     }
     state all: ""
-    for line in lines {
+    lines.each { line in
         all: all + line + ";"
     }
     print(all)

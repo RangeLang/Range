@@ -98,7 +98,7 @@ function further {
     state people: [Person(name: "Zoe", pet: .present(Pet(age: 1))), Person(name: "Max", pet: .present(Pet(age: 5)))]
     state at: 1
     people[at].pet = .present(pet) -> { at: 0;  $pet.birthday();  $pet.age: pet.age + 10;  print("\(pet.age)") }
-    for one in people { one.pet = .present(pet) -> print("\(pet.age)") }
+    people.each { one in one.pet = .present(pet) -> print("\(pet.age)") }
     state holder: Holder(shape: .circle(5))
     print("\(holder.grow()) \(holder.grow())")
     holder.shape = .circle(size) -> $size: 1

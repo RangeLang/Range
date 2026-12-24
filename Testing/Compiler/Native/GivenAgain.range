@@ -37,7 +37,7 @@ construct Scale {
         return weighs(one: Pear(k: 0), n: n - 1)
     }
 }
-function all { let of: Array<@fruit>;  let n: Int;  n = 0 -> { state sum: 0;  for one in of { sum: sum + one.mass() };  return sum };  return all(of: [Pear(k: n), Fig(k: "", more: 0)], n: 0) }
+function all { let of: Array<@fruit>;  let n: Int;  n = 0 -> { state sum: 0;  of.each { one in sum: sum + one.mass() };  return sum };  return all(of: [Pear(k: n), Fig(k: "", more: 0)], n: 0) }
 function by { let n: Int;  let _ makes: (Int) -> @fruit;  n = 0 -> return makes(n).mass();  return by(n: n - 1) { at in Fig(k: "", more: at) } }
 
 @main {

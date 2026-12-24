@@ -519,8 +519,12 @@ extension Graph {
         let ends: openLines(function_: interval_)
         ends.count != 2 -> return -1
         // Of two Bytes it is a list of Bytes, and of two T of what a T is.
-        takes(line: ends[0], value: held(holder: span, fact: .left)) < 4 -> return -1
-        takes(line: ends[1], value: held(holder: span, fact: .right)) < 4 -> return -1
+        // The type of `member.value` is known when the macro runs: that is one.
+        [Fact.left, .right].each { side, at in
+            let end: held(holder: span, fact: side)
+            end < 0 -> return -1
+            takes(line: ends[at], value: end) < 4 & follow(thing: end) >= 0 -> return -1
+        }
         functionsOf(declaration: interval_, spelled: spells(of: held(holder: dot, fact: .name))).each { one in
             taking(function_: one, call: call) > 0 -> return span
         }

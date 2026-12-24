@@ -1,6 +1,7 @@
 // A closed union: a value is exactly one of its cases. Nested constructs,
 // enums, and functions (methods) are listed among the cases but are not
-// cases; its generics have no field here yet. Inside the
+// cases; its generics have no field here yet. holds is the
+// Int of an Int?, absent for any other enum. Inside the
 // enum's own functions, its bare name on the left of `=` or `!=` tests the
 // current value: `Direction = .north -> …`. Its cases
 // and its functions are read differently, so they may share a name.
@@ -10,4 +11,5 @@ construct Enum {
     let cases: Array<EnumCase>
     let functions: Array<Function>
     let macros: Array<Macro>
+    let holds: @nominal?
 }

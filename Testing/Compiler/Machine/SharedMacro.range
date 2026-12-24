@@ -8,14 +8,14 @@ macro other: Construct {}
 function area { let of: @shape;  of = Circle -> return of.r * 3;  of = Square -> return of.s * of.s;  return 1 }
 function pick { let big: Bool;  big -> return Circle(r: 2);  return Square(s: 5) }
 @main {
-    for on in [true, false] {
+    [true, false].each { on in
         let one: { on -> Circle(r: 1);  Square(s: 2) }
         let three: { on -> Dot();  area(of: one) > 3 -> one;  Circle(r: 9) }
         print("\(area(of: one)) \(area(of: three)) \(area(of: pick(big: on)))")
     }
     let many: [Circle(r: 1), Square(s: 3), Dot(), pick(big: true)]
     state total: 0
-    for each in many { total: total * 10 + area(of: each) }
+    many.each { each in total: total * 10 + area(of: each) }
     print("\(total)")
     return 0
 }

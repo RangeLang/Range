@@ -28,7 +28,7 @@ macro counts: Construct {
 function lanes { let all: Road.Lane.cases;  return all.count }
 
 @main {
-    for way in Way.cases { print("\(way)") }
+    Way.cases.each { way in print("\(way)") }
     let sizes: Size.cases
     print("\(sizes.count) \(Size.big.isBig) \(Size.small.isBig) \(Size.big.half) \(Size.small.most) \(Size.small.count())")
     print("\(lanes()) \(Road.lanes) \(Road.twice) \(Road().twice) \(Counted.many()) \(Way.left.cases.count)")

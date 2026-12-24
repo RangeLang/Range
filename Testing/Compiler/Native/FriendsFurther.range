@@ -57,7 +57,7 @@ function walk { binding who: Person?;  who = .present(one) -> return one.name;  
     print("\(none.has()) \(n)")
     state people: [ben, cleo, lone(name: "Lia")]
     people.append(named(name: "Mia", friend: $ben))
-    for one in people { print("\(one.name) \(one.likes)") }
+    people.each { one in print("\(one.name) \(one.likes)") }
     let seat: Seat.taken(cleo)
     seat = .taken(who) -> print("\(who.name) \(who.likes)")
     [1, 2, 3].each { k in k = 2 -> ben.friend: $cleo }

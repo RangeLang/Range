@@ -76,10 +76,10 @@ construct Stage {
         let deep: Int
         state all: ""
         FileSystem.folder(at: folder) = .done(found) -> {
-            for file in found.files {
+            found.files.each { file in
                 file.ending = ".range" & file.facts() = .done(facts) -> all: "\(all)\(file.path) \(facts.changed)\n"
             }
-            deep > 0 -> { for inner in found.folders { all: all + seen(in: inner.path, deep: deep - 1) } }
+            deep > 0 -> { found.folders.each { inner in all: all + seen(in: inner.path, deep: deep - 1) } }
         }
         return all
     }

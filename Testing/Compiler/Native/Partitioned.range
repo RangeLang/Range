@@ -12,7 +12,7 @@ macro fruit: Construct {
 function kinds {
     let fruits: Array<@fruit>
     state value: 0
-    for fruit in fruits {
+    fruits.each { fruit in
         let digit: { fruit = Apple -> 1;  fruit = Banana -> 2;  3 }
         value: value * 10 + digit
     }
@@ -22,14 +22,14 @@ function kinds {
 function weights {
     let fruits: Array<@fruit>
     state value: 0
-    for fruit in fruits { value: value * 10 + fruit.weight() }
+    fruits.each { fruit in value: value * 10 + fruit.weight() }
     return value
 }
 
 function spots {
     let n: Int
     state xs: Array<Int>()
-    for i in 0..<n { xs.append(i) }
+    [0..<n].each { i in xs.append(i) }
     return xs
 }
 
@@ -70,7 +70,7 @@ function spots {
 
     // Equality is element by element, whatever the blocks hold.
     state again: Array<@fruit>()
-    for fruit in fruits { again.append(fruit) }
+    fruits.each { fruit in again.append(fruit) }
     again != fruits -> return 10
     again[0]: Apple(grams: 1)
     again = fruits -> return 11
@@ -84,13 +84,13 @@ function spots {
 
     // Many of each, in turn.
     state many: Array<@fruit>()
-    for i in 0..<300 {
+    [0..<300].each { i in
         i % 3 = 0 -> { many.append(Apple(grams: 1));  continue }
         i % 3 = 1 -> { many.append(Banana(grams: 2, spots: spots(n: 1)));  continue }
         many.append(Cherry(grams: 3, pit: false))
     }
     state total: 0
-    for fruit in many { total: total + fruit.weight() }
+    many.each { fruit in total: total + fruit.weight() }
     total != 600 | many.count != 300 -> return 15
     many.remove(at: 150)
     many[150].weight() != 2 | many.count != 299 -> return 16

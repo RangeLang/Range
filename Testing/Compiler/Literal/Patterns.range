@@ -39,11 +39,11 @@ construct Refused {
         Refused(pattern: "[z-a]", why: "has a range that ends before it starts, 'z-a'"), Refused(pattern: "a\\", why: "ends in a '\\'")
     ]
     state wrong: 0
-    for one in asked {
+    asked.each { one in
         state pattern: Pattern(written: one.pattern, literal: one.text)
         pattern.reads() != .done(one.reads) -> { print("'\(one.pattern)' of '\(one.text)'");  wrong: wrong + 1 }
     }
-    for one in refused {
+    refused.each { one in
         state pattern: Pattern(written: one.pattern, literal: "a")
         let said: { pattern.reads() = .failed(why) -> why;  "nothing" }
         said != "a literal's pattern \(one.why)" -> { print("'\(one.pattern)' is refused with: \(said)");  wrong: wrong + 1 }

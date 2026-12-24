@@ -38,7 +38,7 @@ function same {
     let fruits: Array<@fruit>
     let model: Array<Int>
     fruits.count != model.count -> return false
-    for i in 0..<model.count {
+    [0..<model.count].each { i in
         code(fruit: fruits[i]) != model[i] -> return false
     }
     return true
@@ -51,7 +51,7 @@ function same {
     state model: Array<Int>()
     state saved: Array<@fruit>()
     state savedModel: Array<Int>()
-    for step in 0..<1500 {
+    [0..<1500].each { step in
         let choice: random.integer(below: 10)
         let kind: random.integer(below: 3) + 1
         let grams: random.integer(below: 100)

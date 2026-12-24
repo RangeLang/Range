@@ -9,7 +9,7 @@ macro fruit: Construct {
 function digits {
     let xs: Array<Int>
     state value: 0
-    for x in xs { value: value * 10 + x }
+    xs.each { x in value: value * 10 + x }
     return value
 }
 
@@ -17,7 +17,7 @@ function names {
     let fruits: Array<@fruit>
     // Apple is 1, Banana is 2, in order.
     state value: 0
-    for fruit in fruits {
+    fruits.each { fruit in
         let digit: { fruit = Apple -> 1;  2 }
         value: value * 10 + digit
     }
@@ -26,7 +26,7 @@ function names {
 
 @main {
     state xs: Array<Int>()
-    for i in 1..<6 { xs.append(i) }
+    [1..<6].each { i in xs.append(i) }
     let copy: xs
     xs.remove(at: 1) != 2 -> return 1
     digits(xs: xs) != 1345 | xs.count != 4 -> return 2
@@ -60,7 +60,7 @@ function names {
     removed.weight() != 2 | removed = Apple -> return 12
     names(fruits: fruits) != 1121 -> return 13
     state weights: 0
-    for fruit in fruits { weights: weights * 10 + fruit.weight() }
+    fruits.each { fruit in weights: weights * 10 + fruit.weight() }
     weights != 1345 -> return 14
     fruits[1].weight() != 3 -> return 15
     return 42

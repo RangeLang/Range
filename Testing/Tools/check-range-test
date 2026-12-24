@@ -49,7 +49,7 @@ construct CartTests {
         @expect cart = Cart(items: Array<String>())
         @expect cart.items.first() = .absent
         @expect cart.items.contains { item in item = "fig" }
-        for n in 0..<4 { @expect n < 2 }
+        [0..<4].each { n in @expect n < 2 }
         print("cart")
     }
     @test function goesWrong { @expect cart.items[3] = "fig";  @expect 1 = 2 }
@@ -69,7 +69,7 @@ fails CartTests.saysWhatItHolds
         left:  .present("apple")
         right: .absent
     Cart.range:14:17: cart.items.contains { item in item = "fig" }
-    Cart.range:15:34: n < 2, 2 times
+    Cart.range:15:37: n < 2, 2 times
         left:  2
         right: 2
     it says: cart

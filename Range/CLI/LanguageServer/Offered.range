@@ -48,7 +48,7 @@ construct Offers {
         let fact: fact(of: name)
         around < 0 -> return
         errors.graph.isItself(name: name) -> { let type: errors.graph.atHand(thing: name);  type >= 0 -> offer(line: type);  return }
-        fact = .label | fact = .element -> return
+        fact = .label -> return
         fact = .name -> {
             word(of: around) = .dot -> afterDot(dot: around)
             word(of: around) = .at -> macros(applied: around)
@@ -390,7 +390,6 @@ construct Offers {
             let fact: fact(of: inner)
             let word: word(of: around)
             // What is named on a line is not there before its end.
-            fact = .block -> { let element: held(holder: around, fact: .element);  element >= 0 & !types -> offer(line: element) }
             let condition: held(holder: around, fact: .condition)
             fact != .line & condition >= 0 & !types -> tested(at: condition)
             (word = .and | word = .or) & fact = .right & !types -> tested(at: held(holder: around, fact: .left))

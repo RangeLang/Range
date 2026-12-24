@@ -74,7 +74,7 @@ function stage<S: @view> { let of: S;  return Stage<S>(view: of, size: Size(widt
 function words<S: @view> {
     let on: Stage<S>
     state all: ""
-    for one in on.placed { one.words != "" -> all: all + one.words + " " }
+    on.placed.each { one in one.words != "" -> all: all + one.words + " " }
     return all
 }
 
@@ -84,7 +84,7 @@ function clicks<S: @view> {
     let word: String
     let x: Length(1.0)
     let y: Length(1.0)
-    for one in stage.placed { one.words = word -> return $stage.answer(input: .click(at: one.frame.position + Position(x: x, y: y))) }
+    stage.placed.each { one in one.words = word -> return $stage.answer(input: .click(at: one.frame.position + Position(x: x, y: y))) }
     return false
 }
 

@@ -70,7 +70,7 @@ function nextSingle {
 }
 
 @main {
-    for i in 0..<13 {
+    [0..<13].each { i in
         let x: Float(i) - 6.0
         let result: mapped(x: x)
         result < 0.0 | result > 10.0 -> return 1

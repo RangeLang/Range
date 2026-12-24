@@ -53,7 +53,7 @@ extension Graph {
     }
 
     // The function with the macro `macro_` that `declaration` holds, or is
-    // given by an extension or a macro: Array's with @iteration.
+    // given by an extension or a macro: Array's with @insertion.
     function roleWithin {
         let declaration: Int
         let macro_: LanguageMacro

@@ -5,11 +5,11 @@ construct Run { state lot: Lot();  state said: Array<Int>();  state turns: 0
     function go { let by: Int;  turns: turns + 1;  lot.mark(thing: by);  said: Array<Int>();  said.append(lot.things.count);  return said.count = 1 } }
 construct Body { binding lot: Lot;  state seen: 0
     function run { binding run: Run
-        for at in 0..<3 {
+        [0..<3].each { at in
             let was: lot.things.count
             let before: run.lot.n
             $run.go(by: at + 1) -> {
-                for one in run.said { seen: seen + one }
+                run.said.each { one in seen: seen + one }
                 $lot.mark(thing: 10)
                 $lot.a: lot.a * 2
                 $run.turns: run.turns + 1

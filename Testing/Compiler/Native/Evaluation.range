@@ -52,7 +52,7 @@ function early {
 function sameBefore {
     state v: [0, 7]
     state same: 0
-    for turn in 0..<5 {
+    [0..<5].each { turn in
         v = v.map { c in
             v.count < 30 -> v.append(c)
             c

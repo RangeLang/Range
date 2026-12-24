@@ -18,6 +18,8 @@ enum Question {
     // Of a line, and absent where it has none: Grammar says what each is.
     case environment, provided, type, label
     case receiver, output, body
+    // The Int of an `Int?`.
+    case holds
     case fileStem
     // Of a body: the #graph blocks in it.
     case graph
@@ -51,6 +53,7 @@ function questionCalled {
     field = "label" -> return Question.label
     field = "receiver" -> return Question.receiver
     field = "output" -> return Question.output
+    field = "holds" -> return Question.holds
     field = "body" -> return Question.body
     field = "graph" -> return Question.graph
     field = "fileStem" -> return Question.fileStem
@@ -252,7 +255,7 @@ extension Graph {
         let value: {
             fact = .value | fact = .with | fact = .left | fact = .right | fact = .of | fact = .condition | fact = .outcome -> true
             fact = .place -> !line & facts[holder] != .with
-            -> fact = .line | fact = .sequence | fact = .part
+            -> fact = .line | fact = .part
         }
         let led: word(of: of)
         // `return n`, `state n: 2` and the `let n` of `.on(n)`; `true`

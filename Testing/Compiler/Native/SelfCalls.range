@@ -107,7 +107,7 @@ function swapped {
     let b: Int
     state x: a
     state y: b
-    for i in 0..<n { let held: x;  x: y;  y: held }
+    [0..<n].each { i in let held: x;  x: y;  y: held }
     return x * 100 + y
 }
 function weave {
@@ -123,7 +123,7 @@ function woven {
     let b: String
     state x: a
     state y: b
-    for i in 0..<n { let held: x;  x: y + "x";  y: held }
+    [0..<n].each { i in let held: x;  x: y + "x";  y: held }
     return x + y
 }
 function fibonacci { let n: Int;  let a: Int;  let b: Int;  n = 0 -> return a;  return fibonacci(n: n - 1, a: b, b: a + b) }
@@ -153,7 +153,7 @@ function deep<T> {
         names: [Named(name: "a\(one)", next: -1), Named(name: "b", next: 0), Named(name: "c\(one)", next: 1), Named(name: "d", next: 2)],
         wholes: [Whole(name: "p", number: one, next: Array<Int>()), Whole(name: "q\(one)", number: 2, next: [0]), Whole(name: "r", number: 3, next: [1]), Whole(name: "s", number: 4, next: [2])],
         onlys: [Only(next: Array<Int>()), Only(next: [0]), Only(next: [1]), Only(next: [2])])
-    for at in 0..<5 {
+    [0..<5].each { at in
         let of: at * one
         walk.trace(of: of) != walk.traced(of: of) | walk.trace(of: of) != of * 10 -> return 1
         walk.last(of: of) != 1 -> return 2
@@ -163,7 +163,7 @@ function deep<T> {
     walk.spell(of: one + 2) != "dc1ba1bc1d" | walk.spell(of: one) != "ba1b" -> return 5
     walk.whole(of: one + 2) != "s4r3q12p1" | walk.whole(of: one) != "q12p1" -> return 6
     walk.only(of: one + 2) != 3 -> return 7
-    for n in 0..<6 {
+    [0..<6].each { n in
         swap(n: n * one, a: one, b: 7) != swapped(n: n, a: one, b: 7) -> return 8
         weave(n: n * one, a: "p\(one)", b: "q") != woven(n: n, a: "p\(one)", b: "q") -> return 9
     }

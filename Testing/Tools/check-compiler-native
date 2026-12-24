@@ -84,7 +84,7 @@ run arithmetic 42 "" Testing/Compiler/Native/Arithmetic.range
 # A `@main` that returns a number somewhere gives 0 where it comes to its end.
 run main-ends 0 "" "$(case_file main-ends '@main { let n: 2;  n > 3 -> { return 1 };  print("a") }')"
 run main-ends-loops 0 "" "$(case_file main-ends-loops '@main {
-    for one in [1, 2] { one = 9 -> return 3 }
+    [1, 2].each { one in one = 9 -> return 3 }
     [1, 2].each { one in one = 9 -> return 4;  print("\(one)") }
 }')"
 run main-returns 3 "" "$(case_file main-returns '@main { [1, 2].each { one in one = 2 -> return 3;  print("\(one)") } }')"
@@ -325,7 +325,7 @@ printf '%s\n' "narrow 28 -28 127 -128" "widths 255 256 -2" "unsigned 28 27" "rea
 # width and signedness. No result traps; a negative count does, known or not.
 run bitwise 42 "" Testing/Compiler/Native/Bitwise.range
 run bitwise-negative 134 "'shiftedLeft' by a negative count" "$(case_file bitwise-negative \
-    '@main { state n: 0;  for i in 0..<3 { n: n - 1 };  return 5.shiftedLeft(by: n) }')"
+    '@main { state n: 0;  [0..<3].each { i in n: n - 1 };  return 5.shiftedLeft(by: n) }')"
 run bitwise-negative-known 134 "'rotatedRight' by a negative count" "$(case_file bitwise-negative-known \
     '@main { return 5.rotatedRight(by: -2) }')"
 run conversion-narrow 134 "the value does not fit Int<bits: 8>" "$(case_file conversion-narrow \
@@ -360,7 +360,7 @@ printf '%s\n' "big 16" "103 2 105" "small 11, big 38" "one! two! two?" \
     "one! two! three! four! threefour?" "one! two! six! six?" "one one?" "3 of 3 1 of 0 6" "9 2 18 0" "true 3" "12 9 nothing" " 7 2 3 7 20 7" \
     | cmp -s - "$work_root/stdout" || fail "value lines printed: $(cat "$work_root/stdout")"
 # A branch of a closure's block that only runs something ends nothing.
-run closure-block-runs 0 "" "$(case_file closure-block-runs 'function each { let _ all: Array<Int>;  let _ do: (Int) -> Void;  for one in all { do(one) } }
+run closure-block-runs 0 "" "$(case_file closure-block-runs 'function each { let _ all: Array<Int>;  let _ do: (Int) -> Void;  all.each { one in do(one) } }
 @main {
     each([1, 2]) { n in { n > 1 -> print("a");  print("b") } }
     each([1, 2]) { n in n > 1 -> print("c");  print("d") }
@@ -703,7 +703,7 @@ run type-names 0 "" "$(case_file type-names '@main {
     let all: Direction.cases
     let second: all[1]
     second = .south -> print("second is south")
-    for d in Direction.cases { print("\(d)") }
+    Direction.cases.each { d in print("\(d)") }
     state more: Compass.cases
     more.append(Compass.west)
     print("\(all.count) \(counted(xs: Direction.cases)) \(more.count) \(Compass.cases.count)")
@@ -852,7 +852,7 @@ function over { let n: Int;  return down(n: n) }
 # A type of the program that takes the name of the language's list is the
 # program's; the lists of the language stay lists.
 run array-of-its-own 42 "" "$(case_file array-of-its-own 'construct Array { let size: Int }
-@main { state n: 0;  for one in [1, 2, 3] { n: n + one };  return Array(size: 42).size + n - "a b".words.count * 3 }')"
+@main { state n: 0;  [1, 2, 3].each { one in n: n + one };  return Array(size: 42).size + n - "a b".words.count * 3 }')"
 # The bit functions belong to integers, and combine two of one type.
 reject assigned-early "'n' is assigned before its declaration" '@main { n: 1; state n: 0;  return n }'
 reject assigned-within "'n' is assigned before its declaration" \
@@ -1583,7 +1583,7 @@ reject removed-switch "removed-switch.range:1:47: statements on one line are sep
 reject removed-switch-value "removed-switch-value.range:1:48: statements on one line are separated by ';'" \
     'function f { let b: Bool;  return switch { b: 1, default: 0 } }
 @main { return f(b: true) }'
-reject removed-for-case "expected 'in', found '.'" \
+reject removed-for-case "this 'case' follows 'for' with no symbol between them" \
     '@main { state xs: Array<Int?>(); for case .present(x) in xs { } return 0 }'
 # Arms are separated by commas, with none after the last; so are arguments.
 # A `,` or `;` that separates nothing is refused by the separator check
@@ -2056,33 +2056,26 @@ reject bare-case "no declaration for 'loading' in the loaded sources" \
 reject bare-case-call "no declaration for 'done' in the loaded sources" \
     'enum Phase { case loading, done: Int;  function busy { done(n) -> return n;  return 0 } }
 @main { return 0 }'
-reject for-non-iterable "'for … in' cannot iterate Int: it declares no @iteration function" \
-    '@main { let n: 5; for x in n { }; return 0 }'
-reject two-iterations "construct 'Twice' declares 2 @iteration functions; a type declares exactly one" \
+reject each-of-none "Int has no function 'each'" \
+    '@main { let n: 5; n.each { x in }; return 0 }'
+reject two-iterations "ambiguous: each is declared twice with the same signature; first emitted by @iteration at 3:5" \
     'construct Twice {
     let n: Int
     @iteration function first { let at: Int;  return Int?.absent }
     @iteration function second { let at: Int;  return Int?.absent }
 }
-@main { for x in Twice(n: 1) { }; return 0 }'
-reject iteration-signature "@iteration function 'next' of 'Bad' must take one Int position and return an optional, as in function next { let at: Int;  … return Element?.absent }" \
+@main { Twice(n: 1).each { x in }; return 0 }'
+reject iteration-signature "@iteration function 'next' must take one Int, a place, and return an optional, as in function next { let at: Int;  … return Element?.absent }" \
     'construct Bad { @iteration function next { let at: Int;  return at } }
 @main { return 0 }'
-reject iteration-not-method "@iteration function 'next' must be a method of the type it iterates" \
+reject iteration-not-method "@iteration function 'next' must be a method of the type it goes through" \
     '@iteration function next { let at: Int;  return Int?.absent }
 @main { return 0 }'
-# A collection declares one @insertion function at most; the law is checked
-# as @iteration's is.
+# A collection declares one @insertion function at most.
 reject two-insertions "construct 'Twice' declares 2 @insertion functions; a type declares at most one" \
     'construct Twice {
     @insertion function add { let value: Int;  return }
     @insertion function put { let value: Int;  return }
-}
-@main { return 0 }'
-reject insertion-element "@insertion function 'add' of 'Bag' must take one Int, the element its @iteration function yields" \
-    'construct Bag {
-    @iteration function element { let at: Int;  return Int?.absent }
-    @insertion function add { let value: Bool;  return }
 }
 @main { return 0 }'
 reject insertion-parameters "@insertion function 'add' of 'Pair' must take one element" \
@@ -2091,16 +2084,16 @@ reject insertion-parameters "@insertion function 'add' of 'Pair' must take one e
 reject insertion-not-method "@insertion function 'add' must be a method of the type it adds to" \
     '@insertion function add { let value: Int;  return }
 @main { return 0 }'
-reject interval-loop-variable "cannot assign to let 'i'" \
-    '@main { for i in 0..<3 { i: 2 }; return 0 }'
+reject interval-loop-variable "cannot assign to parameter 'i'" \
+    '@main { [0..<3].each { i in i: 2 }; return 0 }'
 reject interval-chain "'..<' does not chain; parenthesize one interval" \
     '@main { let r: 0..<3..<4; return 0 }'
 reject interval-chain-through "'...' does not chain; parenthesize one interval" \
     '@main { let r: 0..<3...4; return 0 }'
 run interval-past-last 134 "result of '...' does not fit Int" \
-    "$(case_file interval-past-last '@main { let last: 9223372036854775807;  for n in 1...last { return n };  return 0 }')"
-reject loop-variable "cannot assign to let 'x'" \
-    '@main { state xs: Array<Int>(); for x in xs { x: 3 }; return 0 }'
+    "$(case_file interval-past-last '@main { let last: 9223372036854775807;  [1...last].each { n in return n };  return 0 }')"
+reject loop-variable "cannot assign to parameter 'x'" \
+    '@main { state xs: Array<Int>(); xs.each { x in x: 3 }; return 0 }'
 reject enum-extension-member "an extension of enum 'Direction' cannot add stored member 'speed'" \
     'enum Direction { case north, south }
 extension Direction { let speed: 1 }
@@ -2348,7 +2341,7 @@ done
 reject cases-of-values "@listed cannot list the cases of 'Side': 'box' holds a value" \
     'macro listed: Enum { #graph { extension #Enum.name { derived cases: #Enum.cases } } }
 @listed enum Side { case left;  case box: { let side: Int } }
-@main { for one in Side.cases { print("\(one)") };  return 0 }'
+@main { Side.cases.each { one in print("\(one)") };  return 0 }'
 reject enum-derived-of-value "'isLeft' uses 'Side', so it is read of a Side, not of 'Side' itself" \
     'enum Side { case left;  case right;  derived isLeft: Side = .left }
 @main { let a: Side.isLeft;  return 0 }'
@@ -2438,7 +2431,7 @@ for condition in 'where(n) | n > 3' '!where(n)'; do
             let all: Array<Int>
             @narrows(to: Kept) let where: (Int) -> Bool
     state result: Array<Kept>()
-    for n in all { $condition -> result.append(n) }
+    all.each { n in $condition -> result.append(n) }
     return result
 }
 @main { return 0 }"
@@ -2533,17 +2526,15 @@ reject condition-type "condition requires Bool; found Int" \
 reject where-branch "where-branch.range:1:50: error[names]: this 'x' follows 'where' with no symbol between them" \
     'function f { let o: Int?;  o = .present(x) where x > 3 -> return x;  return 0 }
 @main { return f(o: Int?.absent) }'
-reject where-for "where-for.range:1:37: error[names]: this 'where' follows '5' with no symbol between them" \
-    '@main { state n: 0;  for x in 0..<5 where x > 2 { n: n + x } return n }'
-reject for-filter "'for … in' names a sequence; a condition on the element is a branch in the body, as in for x in xs { x > 0 -> … }" \
-    '@main { state n: 0;  for x in 0..<5 & x > 3 { n: n + x }; return n }'
-# A for names its element; a case test belongs in its condition.
-reject for-dot-case "for-dot-case.range:3:9: expected a name, found '.'" \
-    'enum Shape { case circle: { let radius: Int }; case nothing }
-function f { let shapes: Array<Shape>;  state n: 0
-    for .circle(r) in shapes { n: n + r }
-    return n }
-@main { return f(shapes: Array<Shape>()) }'
+reject where-for "where-for.range:1:29: error[names]: this 'where' follows '5' with no symbol between them" \
+    '@main { state n: 0;  [0..<5 where x > 2].each { x in n: n + x } return n }'
+# `for` is no word of Range: `each` goes through what there is, as it is told
+# with the names that are there.
+reject for-list "for-list.range:1:26: error[names]: 'for' is not a word of Range: write 'all.each { one in … }'" \
+    '@main { let all: [1, 2]; for one in all { print("\(one)") }; return 0 }'
+reject for-span "'for' is not a word of Range: write '[0..<all.count].each { at in … }'" '@main { let all: [1, 2]; for at in 0..<all.count { }; return 0 }'
+reject for-sum "'for' is not a word of Range: write '([1] + of(a: 0..<2)).each { _ in … }'" '@main { for _ in [1] + of(a: 0..<2) { }; return 0 }'
+reject for-half "'for' is not a word of Range: write 'list.each { one in … }'" $'@main { for one in\n    return 0 }'
 # One symbol per gate: `&` and `|`; `&&` and `||` are no Range symbols.
 reject double-and "double-and.range:1:24: unexpected '&&'" \
     '@main { let a: true; a && true -> return 1 return 0 }'
@@ -3002,11 +2993,11 @@ reject around-derived "'x' is derived; it cannot write 'seen' by calling 'raise'
 @main { return outer() }'
 # What a line is written to hold, where a macro asks for it.
 valued='construct Size { let width: Int }
-macro told: Construct { for one in #Construct.members { warning("\(one.value)") } }
-macro asks: Construct { for one in #Construct.members { one.value.wide > 1 -> warning("wide") } }
-macro more: Construct { for one in #Construct.members { one.value > 1 -> warning("more") } }
-macro many: Construct { for one in #Construct.members { for at in 0..<one.value { warning("\(at)") } } }
-macro between: Construct { for one in #Construct.generics { warning("\(one.value)") } }
+macro told: Construct { #Construct.members.each { one in warning("\(one.value)") } }
+macro asks: Construct { #Construct.members.each { one in one.value.wide > 1 -> warning("wide") } }
+macro more: Construct { #Construct.members.each { one in one.value > 1 -> warning("more") } }
+macro many: Construct { #Construct.members.each { one in [0..<one.value].each { at in warning("\(at)") } } }
+macro between: Construct { #Construct.generics.each { one in warning("\(one.value)") } }
 macro third: Construct { warning("\(#Construct.members[2].value)") }
 @main { return 0 }'
 reject value-open "'pages' holds nothing before a Book is made: 'hasInitializer' says which do" "$valued
@@ -3144,7 +3135,7 @@ reject members-first-of-none "#all.first() is absent, so there is nothing to wri
 construct Pair { let a: Int; let b: Int }
 @main { print("\(Pair(a: 1, b: 2).f())") }'
 reject members-none-fits "nothing in Pair fits, so '#all' is empty and its type is not known; in the code @kit emits for Pair at 7:1" \
-    'extension Array { function sum { state sum: Element(0);  for at in 0..<count { sum: sum + read(at: at) };  return sum } }
+    'extension Array { function sum { state sum: Element(0);  [0..<count].each { at in sum: sum + read(at: at) };  return sum } }
 macro kit: Construct {
     let all: #Construct.members.filter { one in one.name = "c" }
     #graph { extension #Construct.name { function f { return #all.sum() } } }
@@ -3164,7 +3155,7 @@ construct Pair { let a: Int; let b: Int }
 # What another macro has yet to give has no type.
 reject member-type-unknown "the type of 'a' is not known here: write it, as in 'a: Int'" \
     '// `other` is there once @gives has run, on another type.
-macro types: Construct { for one in #Construct.members { one.type = Int -> print(one.name) } }
+macro types: Construct { #Construct.members.each { one in one.type = Int -> print(one.name) } }
 macro gives: Construct { #graph { function other { return 1 } } }
 @types construct T { let a: other() }
 @gives construct U { let a: 1 }
@@ -3382,9 +3373,9 @@ reject held-return "'return' $leaves" "$held
 reject held-return-deeper "'return' $leaves" "$held
 @main { state n: 0;  let b: Button { [1, 2].each { x in x = 2 -> return;  n: n + x } };  b.action();  return n }"
 reject held-break "'break' $leaves" "$held
-@main { state n: 0;  for i in 0..<3 { let b: Button { n = i -> break;  n: 1 };  b.action() };  return n }"
+@main { state n: 0;  [0..<3].each { i in let b: Button { n = i -> break;  n: 1 };  b.action() };  return n }"
 reject held-continue "'continue' $leaves" "$held
-@main { state n: 0;  for i in 0..<3 { let b: Button { n = i -> continue;  n: 1 };  b.action() };  return n }"
+@main { state n: 0;  [0..<3].each { i in let b: Button { n = i -> continue;  n: 1 };  b.action() };  return n }"
 reject held-compared "'=' cannot compare Button: field 'action' is () -> Void, and a closure is nothing that the structural '=' compares" "$held
 @main { let b: Button { };  let c: Button { };  b = c -> return 1;  return 0 }"
 reject held-in-text "an interpolated value is an integer, a float, a case without payloads, or a string; this one is () -> Void" "$held
@@ -3774,7 +3765,7 @@ function last { let l: Light;  !(l = .red | l = .green) -> "blue";  l != .blue &
     print("\(box.shown()) \(word(maybe: 3)) \(word(maybe: Int?.absent)) \(near(n: 1, m: 2)) \(near(n: 0, m: -1)) \(near(n: 3, m: 1))")
     print("\(both(a: true, b: true)) \(both(a: true, b: false)) \(either(a: false, b: false)) \(either(a: false, b: true)) \(kind(l: Light.red)) \(kind(l: Light.blue))")
     print("\(mixed(on: true)) \(mixed(on: false)) \(hold(s: Shape.at(3))) \(hold(s: Shape.none)) \(text) \(name)")
-    for l in [Light.red, Light.green, Light.blue] { print("\(rest(l: l)) \(last(l: l))") }
+    [Light.red, Light.green, Light.blue].each { l in print("\(rest(l: l)) \(last(l: l))") }
 }')"
 printf '%s\n' "off some none below zero not below" "both not both none b red not red" "1 2 1 2 half 1" "red red" "green green" "blue blue" \
     | cmp -s - "$work_root/stdout" || fail "opposites printed: $(cat "$work_root/stdout")"
@@ -3816,7 +3807,7 @@ reject opposite-last "the last line is never reached: the branches above match e
     'function f { let name: String;  name = "a" -> 1;  name != "a" -> 2;  return 0 }
 @main { return f(name: "a") }'
 reject end-reached-loop "'first' returns Int, and its end can be reached without returning" \
-    'function first { let xs: Array<Int>;  for x in xs { return x } }
+    'function first { let xs: Array<Int>;  xs.each { x in return x } }
 @main { state xs: Array<Int>();  xs.append(1);  return first(xs: xs) }'
 # A block given as a value: what it refuses.
 reject value-block-open "value-block-open.range:1:35: error[type]: a value is needed here; the end of this block can be reached without one" \
@@ -3826,8 +3817,8 @@ reject value-block-let "value-block-let.range:1:42: a value is needed here; a 'l
     '@main { let n: 3;  let x: { n > 0 -> n;  let m: n };  return x }'
 reject value-block-assignment "a value is needed here; an assignment gives none" \
     '@main { state n: 3;  let x: { n > 0 -> 1;  n: 2 };  return x }'
-reject value-block-loop "a value is needed here; a loop gives none" \
-    '@main { let n: 3;  let x: { for m in 0..<n { m > 0 -> m } };  return x }'
+reject value-block-loop "a value is needed here; 'each' gives none" \
+    '@main { let n: 3;  let x: { [0..<n].each { m in m > 0 -> m } };  return x }'
 reject value-block-call "value-block-call.range:1:73: error[type]: a value is needed here; 'append' gives none" \
     '@main { let n: 3;  let x: { state all: Array<Int>();  n > 9 -> all;  all.append(n) };  return x.count }'
 reject value-block-ends "a value is needed here; the end of this block can be reached without one" \
@@ -4037,7 +4028,7 @@ run binding-given 42 "" "$(case_file binding-given "$actions"'
     state xs: Array<Button>()
     keep(into: $xs, b: Button(pressed: Add(total: $t, by: 1)))
     keepOn(into: $xs, b: Button(pressed: Add(total: $t, by: 2)))
-    for b in xs { b.pressed.run(x: 2) }
+    xs.each { b in b.pressed.run(x: 2) }
     state f: Form(pressed: Twice(by: 1))
     give(form: $f, a: Add(total: $t, by: 0))
     return f.pressed.run(x: 5)
@@ -4091,7 +4082,7 @@ construct Keeper { binding kept: Stepper;  function keep { let s: Stepper;  $kep
 # what is stored in it binds nothing declared deeper than the collection.
 run binding-array 5 "" "$(case_file binding-array "$stepper
 @main { state amount: 3; state xs: Array<Stepper>(); xs.append(Stepper(quantity: \$amount)); xs.append(Stepper(quantity: \$amount))
-    for x in xs { x.bump() }
+    xs.each { x in x.bump() }
     return amount }")"
 reject binding-array-deeper "this value holds a binding to 'inner' and cannot outlive it" \
     "$stepper
@@ -4101,11 +4092,11 @@ reject binding-array-deeper "this value holds a binding to 'inner' and cannot ou
 reject binding-array-loop "'y' holds a binding and cannot outlive the state it binds" \
     "$stepper
 @main { state amount: 3; state xs: Array<Stepper>()
-    amount > 0 -> { state inner: 4; let ys: [Stepper(quantity: \$inner)]; for y in ys { xs.append(y) } }
+    amount > 0 -> { state inner: 4; let ys: [Stepper(quantity: \$inner)]; ys.each { y in xs.append(y) } }
     return 0 }"
 reject binding-array-returned "'xs' holds a binding and cannot outlive the state it binds" \
     "$stepper
-function make { state amount: 3; state xs: Array<Stepper>(); for i in 0..<2 { xs.append(Stepper(quantity: \$amount)) }; return xs }
+function make { state amount: 3; state xs: Array<Stepper>(); [0..<2].each { i in xs.append(Stepper(quantity: \$amount)) }; return xs }
 @main { let s: make(); return 0 }"
 # A macro array holds bound things of different types; a type test narrows
 # each. A method and a derived member bind their receiver's state, which a
@@ -4123,29 +4114,29 @@ construct Panel {
     derived body: Shelf { Toggle(on: $lit); Dial(value: $weight) }
     derived listed: Shelf(rows())
 }
-function toggles { let from: Array<@thing>; state kept: Array<@thing>(); for t in from { t = Toggle -> kept.append(t) }; return kept }
-function quiet { let shelf: Shelf; for t in shelf.things { t = Toggle -> t.reset() }; return 1 }'
+function toggles { let from: Array<@thing>; state kept: Array<@thing>(); from.each { t in t = Toggle -> kept.append(t) }; return kept }
+function quiet { let shelf: Shelf; shelf.things.each { t in t = Toggle -> t.reset() }; return 1 }'
 run binding-macro-array 42 "" "$(case_file binding-macro-array "$things"'
 @main {
     state lit: true
     state weight: 7
     let shelf: Shelf { Toggle(on: $lit); Dial(value: $weight); Label(words: "hi") }
-    for thing in shelf.things {
+    shelf.things.each { thing in
         thing = Toggle -> thing.reset()
         thing = Dial -> thing.reset()
     }
     lit | weight != 0 -> return 1
     state panel: Panel()
-    for thing in panel.shelf().things { thing = Dial -> thing.reset() }
-    for thing in panel.body.things { thing = Toggle -> thing.reset() }
+    panel.shelf().things.each { thing in thing = Dial -> thing.reset() }
+    panel.body.things.each { thing in thing = Toggle -> thing.reset() }
     panel.lit | panel.weight != 0 -> return 2
     state on: true
     state n: 4
     let mixed: Shelf { Toggle(on: $on); Dial(value: $n) }
-    for thing in toggles(from: mixed.things) { thing = Toggle -> thing.reset() }
+    toggles(from: mixed.things).each { thing in thing = Toggle -> thing.reset() }
     on | n != 4 -> return 3
     panel.lit: true
-    for thing in panel.listed.things { thing = Toggle -> thing.reset() }
+    panel.listed.things.each { thing in thing = Toggle -> thing.reset() }
     panel.lit -> return 4
     return 42
 }')"
@@ -4163,7 +4154,7 @@ function leak { state p: Panel(); return p.body }
 @main { return 0 }'
 reject binding-derived-let "'body' binds its receiver's state, so the receiver must be declared with state" \
     "$things"'
-@main { let panel: Panel(); for t in panel.body.things { t = Toggle -> t.reset() }; return 0 }'
+@main { let panel: Panel(); panel.body.things.each { t in t = Toggle -> t.reset() }; return 0 }'
 reject binding-derived-writes "'z' is derived; it cannot call 'quiet', which writes a state through a binding" \
     "$things"'
 @main { state lit: true; derived z: quiet(shelf: Shelf { Toggle(on: $lit) }); return z }'
@@ -4287,7 +4278,7 @@ function pick { let big: Bool; big -> return Circle(r: 2); return Square(s: 5) }
     let one: { flag -> Circle(r: 1); dotted -> Dot(); Square(s: 2) }
     let many: [Circle(r: 1), Square(s: 3), Dot()]
     state total: area(of: one) + area(of: pick(big: false))
-    for each in many { total: total + area(of: each) }
+    many.each { each in total: total + area(of: each) }
     return total
 }')"
 reject macro-values-apart "the branches of a block given as a value yield one type; this one yields Loose, an earlier one Circle" 'macro shape: Construct {}
@@ -4381,12 +4372,12 @@ construct Wide { let kids: Array<Wide>;  let name: String }
 enum Tree { case leaf;  case fork: { let left: Tree;  let right: Tree } }
 function left { let n: Int
     state tree: Tree.leaf
-    for at in 0..<n { tree: Tree.fork(left: tree, right: Tree.leaf) }
+    [0..<n].each { at in tree: Tree.fork(left: tree, right: Tree.leaf) }
     return tree
 }
 function both { let n: Int
     state tree: Tree.leaf
-    for at in 0..<n {
+    [0..<n].each { at in
         at % 2 = 0 -> { tree: Tree.fork(left: tree, right: Tree.fork(left: Tree.leaf, right: Tree.leaf));  continue }
         tree: Tree.fork(left: Tree.leaf, right: tree)
     }
@@ -4394,12 +4385,12 @@ function both { let n: Int
 }
 function links { let n: Int
     state link: Link(before: .absent, value: 0)
-    for at in 1..<n { link: Link(before: link, value: at) }
+    [1..<n].each { at in link: Link(before: link, value: at) }
     return link
 }
 function wide { let n: Int
     state wide: Wide(kids: Array<Wide>(), name: "a\(n)")
-    for at in 0..<n { wide: Wide(kids: [Wide(kids: Array<Wide>(), name: "b\(at)"), wide, Wide(kids: Array<Wide>(), name: "c\(at)")], name: "d\(at)") }
+    [0..<n].each { at in wide: Wide(kids: [Wide(kids: Array<Wide>(), name: "b\(at)"), wide, Wide(kids: Array<Wide>(), name: "c\(at)")], name: "d\(at)") }
     return wide
 }
 function forks { let tree: Tree;  tree = .fork(_, _) -> return 1;  return 0 }
@@ -4462,7 +4453,7 @@ deep too-deep-closure "'sum'|'map'|a closure" 'construct Tree { let kids: Array<
         let all: kids.map { kid in kid.sum(depth: depth + 1) }
         return all.count + n } }
 @main { state tree: Tree(kids: Array<Tree>(), n: 1)
-    for at in 0..<1000000 { tree: Tree(kids: [tree], n: at) }
+    [0..<1000000].each { at in tree: Tree(kids: [tree], n: at) }
     return tree.sum(depth: 0) }'
 # Any other place that may not be touched is none of that, and macOS says how
 # the program ended.
@@ -4599,14 +4590,14 @@ reject label-case "a case's slot has one name, which is its label: write let rea
 # inside; a case's slot has its label alone. `true`, `false`, `break` and
 # `continue` are whole by themselves.
 run label-words 45 "" Testing/Compiler/Native/LabelWords.range
-for word in let state binding derived case construct enum function macro extension import for in return; do
+for word in let state binding derived case construct enum function macro extension import in return; do
     run "label-word-$word" 42 "" "$(case_file "label-word-$word" "construct Held { let $word number: 0;  state n: 0 }
 function give { let _ first: Int;  let $word number: Int;  return first + number }
 @main { return give(2, $word: Held($word: 40).number) }")"
 done
-reject label-word "'for' is a word of Range's: name it inside, let for person: Person" \
-    'function greet { let for: Int;  return 1 }
-@main { return greet(for: 1) }'
+reject label-word "'case' is a word of Range's: name it inside, let case person: Person" \
+    'function greet { let case: Int;  return 1 }
+@main { return greet(case: 1) }'
 reject label-word-input "'in' is a word of Range's: name it inside, let in person: Person" \
     'construct Walk { state in: 3 }
 @main { return 0 }'
@@ -4786,7 +4777,7 @@ printf '%s\n' 'construct Inner { let x: Float<bits: 32>;  let n: Int }' \
     'construct Big { let a: Byte;  let b: Int<bits: 32>;  let inner: Inner;  let c: Int;  let d: Float }' \
     '@extern function far { let before: Int;  let big: Big;  let after: Float;  return Float }' \
     '@main {' '    let big: Big(a: Byte(3), b: Int<bits: 32>(-4), inner: Inner(x: Float<bits: 32>(0.5), n: 5), c: 6, d: 0.25)' \
-    '    state all: 0.0' '    for n in 0..<3 { all: all + far(before: n, big: big, after: 0.25) }' \
+    '    state all: 0.0' '    [0..<3].each { n in all: all + far(before: n, big: big, after: 0.25) }' \
     '    all = 36.0 & big.c = 6 -> return 42' '    print("\(all) \(big.c)");  return 1' '}' > "$work_root/large.range"
 printf '%s\n' 'typedef struct { unsigned char a; int b; struct { float x; long n; } inner; long c; double d; } Big;' \
     'double far(long before, Big big, double after) { double all = before + big.a + big.b + big.inner.x + big.inner.n + big.c + big.d + after;  big.c = 99;  return all; }' > "$work_root/large.c"
@@ -4969,7 +4960,7 @@ function shade {
 }
 @main {
     state x: Float<bits: 32>(1.0)
-    for exponent in 0..<128 {
+    [0..<128].each { exponent in
         log<base: 2>(x) != Float<bits: 32>(exponent) -> return 1
         x: twice(value: x)
     }
@@ -5027,7 +5018,7 @@ construct Holds { let run: (Float<bits: 32>) -> Float<bits: 32> }
 # A closure that is held may be called where the program writes none of its type.
 run held-by-none 42 "" "$(case_file held-by-none 'construct Tint { let red: 42 }
 construct Shade { let tint: (Int) -> Tint }
-@main { let all: Array<Shade>();  for one in all { let c: one.tint(1);  return c.red };  return 42 }')"
+@main { let all: Array<Shade>();  all.each { one in let c: one.tint(1);  return c.red };  return 42 }')"
 reject gpu-only "'pixelChange' has a value only in GPU code" \
     '@main { let rate: pixelChange(of: 1.0);  return 0 }' Range/{Gpu,Core}
 # View's views, layout and camera: a y stack with a fixed

@@ -49,7 +49,7 @@ function hyp { let a: Float;  let b: Float;  return sqrt(x: a * a + b * b) }
     let u: union(r: r, s: Rect(x: -1.0, y: 5.5, width: 2.0, height: 20.0))
     print("\(u.x) \(u.y) \(u.width) \(u.height)")
     state all: 0.0
-    for at in 1..<20 { all: all + sqrt(x: Float(at)) * r.x + pow(x: all, y: 0.25) }
+    [1..<20].each { at in all: all + sqrt(x: Float(at)) * r.x + pow(x: all, y: 0.25) }
     print("\(all) \(toupper(c: 97))")
     print(getenv(name: "NOTTHERE_"))
     return 0

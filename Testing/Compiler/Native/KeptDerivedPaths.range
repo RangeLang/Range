@@ -16,7 +16,7 @@ function swap<T> {
 function sum {
     let xs: Array<Int>
     state total: 0
-    for x in xs { total: total + x }
+    xs.each { x in total: total + x }
     return total
 }
 
@@ -157,7 +157,7 @@ function check {
     state trees: Array<Tree>()
     trees.append(before)
     trees.append(tree)
-    for each in trees { check(tree: each, label: "each") }
+    trees.each { each in check(tree: each, label: "each") }
     tree: Tree()
     print("new top \(tree.top) sum \(tree.branch.sum) twice \(tree.branch.leaf.twice) spare \(tree.branch.spare.twice) all \(tree.all) kind \(tree.kind)")
     print(tree.branch.leaf.word)

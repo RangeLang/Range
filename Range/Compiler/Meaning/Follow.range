@@ -308,7 +308,6 @@ extension Graph {
         word = .case -> return follow(thing: holders[thing])
         isParameter(thing: thing) -> return reach(thing: thing, written: -1)
         facts[thing] = .takes & word(of: holders[thing]) = .openBrace -> return closureName(name: thing)
-        facts[thing] = .element -> return each(sequence: held(holder: holders[thing], fact: .sequence))
         word.holdsValue() | word = .colon -> {
             let value: held(holder: thing, fact: .value)
             value < 0 & word = .let -> return carried(let_: thing)
@@ -821,21 +820,7 @@ extension Graph {
         return -1
     }
 
-    // ---- loops, cases and operators
-
-    // What `for` gives the name before `in` each time: what the function
-    // with @iteration gives of what it goes over.
-    function each {
-        let sequence: Int
-        let over: follow(thing: sequence)
-        over < 0 -> return -1
-        let function_: roleWithin(declaration: reaches[over].thing, macro_: .iteration)
-        function_ < 0 -> return -1
-        let own: follow(thing: function_)
-        let from: seen(one: own, outer: over)
-        from < 0 -> return -1
-        return unwrapped(reach: from)
-    }
+    // ---- cases and operators
 
     // What `reason` is in `phase = .failed(reason)`: what the case holds.
     function carried {

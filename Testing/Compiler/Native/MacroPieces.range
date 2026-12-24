@@ -1,7 +1,7 @@
 // Pieces of code: `#graph { … }` that a name holds and `#name` puts in place.
 macro summed: Construct {
     state sums: Array<Code>()
-    for member in #Construct.members {
+    #Construct.members.each { member in
         sums.append(#graph { #member: #member + other.#member })
     }
     let products: #Construct.members.map { member in #graph { #member.name: #member * by } }
@@ -37,7 +37,7 @@ macro kit: Construct {
     let items: names.map { member in #graph { #member } }
     let writes: names.map { member in #graph { #member: 7 } }
     state shows: Array<Code>()
-    for index in 0..<names.count {
+    [0..<names.count].each { index in
         let member: names[index]
         shows.append(#graph { at = #index -> return #member })
     }
@@ -76,7 +76,7 @@ construct Pair {
 // One piece can hold another.
 macro grown: Construct {
     state sum: #graph { 0 }
-    for member in #Construct.members { sum: #graph { #sum + #member } }
+    #Construct.members.each { member in sum: #graph { #sum + #member } }
     let found: { #Construct.members.count > 5 -> Code?.absent;  Code?.present(#graph { total(of: [1, 2]) }) }
     found = .present(one) -> #graph { extension #Construct.name { function listed { return #one } } }
     let leaves: #graph { return 7 }

@@ -186,7 +186,7 @@ function both {
     carts.append(cart)
     carts.append(copy)
     state sum: 0
-    for each in carts { sum: sum + each.doubled }
+    carts.each { each in sum: sum + each.doubled }
     print("\(sum) sum")
     return 42
 }

@@ -24,7 +24,7 @@ function rowOver {
     true {
         at = rows.count -> return -1
         state sum: 0
-        for x in rows[at] {
+        rows[at].each { x in
             sum > limit -> break
             sum: sum + x
         }

@@ -568,7 +568,6 @@ construct Errors {
         word = .not | joins & word != .equal & word != .unequal & !word.isSpan() -> operator(at: thing)
         joins -> ofOperator(at: thing)
         word = .or -> oneBinding(either: thing)
-        word = .for -> goesThrough(for_: thing)
         line & word = .colon -> aroundIt(line: thing)
         word = .let & graph.isAlone(let_: thing) -> { !bindsAgain(let_: thing) -> alone(let_: thing) }
         changes(thing: thing)
@@ -586,7 +585,6 @@ construct Errors {
         state inner: thing
         state around: holder(of: thing)
         around >= 0 {
-            word(of: around) = .for & fact(of: inner) = .block -> return
             word(of: around) = .openBrace -> {
                 held(holder: around, fact: .condition) >= 0 & fact(of: inner) = .line -> return
                 held(holder: around, fact: .takes) >= 0 -> {
@@ -773,8 +771,7 @@ construct Errors {
                 early(member: member, among: members, at: at)
         }
         sameSignatures(functions: members)
-        several(of: declaration, among: members, macro_: .iteration, law: "a type declares exactly one")
-        several(of: declaration, among: members, macro_: .insertion, law: "a type declares at most one")
+        several(of: declaration, among: members)
         ofRoles(type: declaration, among: members)
         word(of: declaration) = .construct -> { listed(type: declaration);  endlessly(type: declaration) }
         word(of: declaration) = .enum -> fixed(enum_: declaration)
@@ -922,16 +919,13 @@ construct Errors {
         return a = b
     }
 
-    // A `for` asks its sequence's one @iteration function, `add` its one
-    // @insertion function.
+    // `[1, 2]` asks for the one @insertion function of its type.
     function several {
         let of: Int
         let among: Array<Int>
-        let macro_: LanguageMacro
-        let law: String
         state count: 0
-        among.each { one in word(of: one) = .function -> { graph.applies(declaration: one, macro_: macro_) -> count: count + 1 } }
-        count > 1 -> say(at: seenAt(declaration: of), message: "\(text(of: of)) '\(name(of: of))' declares \(count) @\(macro_.value()) functions; \(law)")
+        among.each { one in word(of: one) = .function -> { graph.applies(declaration: one, macro_: .insertion) -> count: count + 1 } }
+        count > 1 -> say(at: seenAt(declaration: of), message: "\(text(of: of)) '\(name(of: of))' declares \(count) @insertion functions; a type declares at most one")
     }
 
     // ---- functions
@@ -945,7 +939,6 @@ construct Errors {
         constrained(declaration: declaration)
         onlyPure(function_: declaration)
         isWhole(thing: holder(of: declaration)) -> {
-            graph.applies(declaration: declaration, macro_: .iteration) -> say(at: name, message: "@iteration function '\(written)' must be a method of the type it iterates")
             graph.applies(declaration: declaration, macro_: .insertion) -> say(at: name, message: "@insertion function '\(written)' must be a method of the type it adds to")
             word(of: name) = .equal -> {
                 say(at: name, message: "'=' must be declared on the type it compares, in the type or an extension of it")
@@ -1152,7 +1145,7 @@ construct Errors {
         at >= 0 {
             word(of: at) = .function -> return false
             held(holder: at, fact: .takes) >= 0 & word(of: at) = .openBrace -> return true
-            word(of: at) = .for | word(of: at) = .openBrace & held(holder: at, fact: .condition) >= 0 -> return true
+            word(of: at) = .openBrace & held(holder: at, fact: .condition) >= 0 -> return true
             at: holder(of: at)
         }
         return false
@@ -1490,7 +1483,6 @@ construct Errors {
         isType(thing: meant) -> return text(of: meant)
         // A line of that name beside the function may be meant.
         word = .function & isWhole(thing: holder(of: meant)) -> return text(of: meant)
-        fact(of: meant) = .element -> return "let"
         word = .derived -> return "derived"
         fact(of: meant) = .takes & word(of: holder(of: meant)) = .openBrace -> return "parameter"
         return ""

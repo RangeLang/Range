@@ -59,8 +59,8 @@ function made<T> { let v: T;  return Opt.some(v) }
     Crate(of: Quad.Inner(v: 3)).of.v != 3 -> return 15
     Crate(of: maybe(n: 4)).of != 4 -> return 16
     state sum: 0
-    for each in [Crate(of: 1), Crate(of: 2)] { sum: sum + each.of }
-    for n in Crate(of: 0..<3).of { sum: sum + n }
+    [Crate(of: 1), Crate(of: 2)].each { each in sum: sum + each.of }
+    Crate(of: 0..<3).of.each { n in sum: sum + n }
     sum != 6 -> return 17
     one.same().of + Crate(of: 5).beside(other: "abc").b.count != 4 -> return 18
 

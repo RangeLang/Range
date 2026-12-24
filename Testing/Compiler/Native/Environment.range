@@ -28,7 +28,7 @@ macro inspectDefaults: Construct {
     names.count != 1 | names[0] != "current" -> diagnostic("wrong derived members")
     let stored: #Construct.members.first { member in member = State & member.name = "doubled" }
     stored = .absent -> diagnostic("missing state")
-    for member in #Construct.members {
+    #Construct.members.each { member in
         (member = Derived) != (member.name = "current") ->
             diagnostic("wrong declaration kind for \(member.name)")
         member.isOptional != (member.name = "override") ->
@@ -56,7 +56,7 @@ construct Defaults {
 function nearest<T: @environment> {
     let within: Array<@environment>
     let like: T
-    for each in within { each = T -> return each }
+    within.each { each in each = T -> return each }
     return like
 }
 
@@ -78,7 +78,7 @@ construct Card {
 
 macro asking: Construct {
     state asked: ""
-    for member in #Construct.members {
+    #Construct.members.each { member in
         member.environment = .present(name) -> asked: asked + name + " "
     }
     asked != "spacing camera " -> diagnostic("asking: read '\(asked)'")
@@ -86,7 +86,7 @@ macro asking: Construct {
 
 macro providing: Construct {
     state given: ""
-    for member in #Construct.members {
+    #Construct.members.each { member in
         member.provided = .present(name) -> given: given + name + " "
     }
     given != "camera spacing " -> diagnostic("providing: read '\(given)'")
@@ -98,7 +98,7 @@ construct Probe { @environment spacing: Spacing;  @environment camera: Camera;  
 // `type` is a member's type, written or not.
 macro typing: Construct {
     state typed: ""
-    for member in #Construct.members {
+    #Construct.members.each { member in
         member.type = .present(type) -> typed: typed + member.name + ":" + type.name + " "
         member.type = .absent -> typed: typed + member.name + " "
     }
@@ -137,7 +137,7 @@ construct Stage {
     all.append(Theme(dark: 5))
     all.append(Spacing(gap: 12))
     state total: 0
-    for each in all {
+    all.each { each in
         each = Spacing -> total: total + each.gap
         each = Theme -> total: total + each.dark * 100
     }

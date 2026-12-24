@@ -33,7 +33,7 @@ construct Tally {
     function + {
         let other: Int
         state next: Array<Int>()
-        for item in items { next.append(item) }
+        items.each { item in next.append(item) }
         next.append(other)
         return Tally(items: next)
     }

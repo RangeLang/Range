@@ -5,12 +5,12 @@ macro fruit: Construct { }
 function nearest<T: @fruit> {
     let within: Array<@fruit>
     let like: T
-    for each in within { each = T -> return each }
+    within.each { each in each = T -> return each }
     return like
 }
 function last<T: @fruit> { let within: Array<@fruit>;  let like: T
     state found: like
-    for each in within { each = T -> found: each }
+    within.each { each in each = T -> found: each }
     return found
 }
 function some { let of: Array<@fruit>;  return of }

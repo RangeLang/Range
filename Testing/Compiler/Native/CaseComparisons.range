@@ -214,10 +214,10 @@ enum Direction {
     messages.append(Message.empty)
     messages.append(Message.text("x"))
     state total: 0
-    for m in messages { m = .text(s) & s.count > 1 -> { total: total + s.count } }
+    messages.each { m in m = .text(s) & s.count > 1 -> { total: total + s.count } }
     total != 5 -> return 24
     state lengths: 0
-    for m in messages { m != .empty -> { lengths: lengths + m.length() } }
+    messages.each { m in m != .empty -> { lengths: lengths + m.length() } }
     lengths != 11 -> return 25
     !Message.empty.blank() | Message.text("a").blank() | Message.empty.filled() -> return 26
     !Message.text("hello").hello() | Message.text("a").hello() -> return 27
@@ -228,7 +228,7 @@ enum Direction {
     names.append(String?.absent)
     names.append("de")
     state letters: 0
-    for name in names { name = .present -> { letters: letters + name.count } }
+    names.each { name in name = .present -> { letters: letters + name.count } }
     letters != 5 -> return 29
 
     let e: Either<Int, Bool>.left(3)

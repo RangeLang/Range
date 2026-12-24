@@ -102,6 +102,6 @@ function all {
 
 @main {
     state z: 0
-    for i in 0..<3 { z: z + i - 1 }
+    [0..<3].each { i in z: z + i - 1 }
     return 42 + all(z: z) + all(z: 0)
 }

@@ -495,7 +495,7 @@ extension Plan {
         state each: graph.firsts[of]
         each >= 0 {
             graph.isCounted(item: each) -> {
-                turns(loop: each, list: all)
+                counts(span: each, list: all)
                 each: next(of: each)
                 continue
             }
@@ -505,7 +505,7 @@ extension Plan {
             let type: graph.asksType(value: each) & typeNamed(type: each) >= 0
             type -> bring(from: constant(held: Held.thing(each)), into: one, thing: each)
             !type -> value(of: each, into: one)
-            applied(does: Does.inserts, on: all, given: one, makes: -1, thing: each)
+            inserts(on: all, given: one, thing: each)
             frees(from: mark)
             each: next(of: each)
         }
@@ -518,18 +518,13 @@ extension Plan {
     function range {
         let of: Int
         let into: Int
-        let left: held(holder: of, fact: .left)
-        let right: held(holder: of, fact: .right)
-        left < 0 | right < 0 | interval < 0 -> return refuse(at: of, what: "'\(text(of: of))'")
+        held(holder: of, fact: .left) < 0 | held(holder: of, fact: .right) < 0 | interval < 0 -> return refuse(at: of, what: "'\(text(of: of))'")
         let lines_: shape(of: interval).lines
         lines_.count != 2 -> return refuse(at: of, what: "'\(text(of: of))', whose construct holds more than lower and upper")
         let turned: nameOf(declaration: lines_[0]) = "upper"
         let makes: space(into: into)
         let first: take(count: 2)
-        value(of: left, into: { turned -> first + 1;  first })
-        let upper: { turned -> first;  first + 1 }
-        value(of: right, into: upper)
-        word(of: of) = .through -> step(does: Does.adds, a: upper, b: one, makes: upper, thing: of)
+        ends(span: of, at: { turned -> first + 1;  first }, end: { turned -> first;  first + 1 })
         step(does: Does.makes, a: first, b: 2, makes: makes, thing: interval, kind: kindAsWritten(thing: of))
         return makes
     }

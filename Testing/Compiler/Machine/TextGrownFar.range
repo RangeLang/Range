@@ -1,4 +1,4 @@
 // A text grown in place, in a field of a field.
 construct Out { state a: 1;  state b: 2;  state c: 3;  state d: 4;  state more: "x";  state text: "" }
 construct Made { state out: Out();  state n: 0;  function put { let one: String;  out.text: out.text + one;  n: n + 1 } }
-@main { state made: Made();  for at in 0..<3000 { made.put(one: "piece \(at % 10)") };  print("\(made.out.text.count) \(made.n)");  return 0 }
+@main { state made: Made();  [0..<3000].each { at in made.put(one: "piece \(at % 10)") };  print("\(made.out.text.count) \(made.n)");  return 0 }

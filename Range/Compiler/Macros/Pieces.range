@@ -453,7 +453,7 @@ extension Lander {
         graph.facts[place] = .outcome & !list & !word.holdsValue() & graph.gives[line] < 0 -> return Problem?.absent
         word = .colon -> return misplaced(at: line, application: application, what: "a label is written in a call, and this goes where a value alone is written")
         let runs: word = .openBrace & graph.held(holder: line, fact: .condition) >= 0 & !isCall(line: line)
-        let value: graph.gives[line] < 0 & word != .extension & word != .return & word != .for & word != .break
+        let value: graph.gives[line] < 0 & word != .extension & word != .return & word != .break
             & word != .continue & word != .arrow & word != .import & !word.holdsValue() & !runs & graph.held(holder: line, fact: .applies) < 0
         value -> return Problem?.absent
         return misplaced(at: line, application: application, what: "a value is written where this goes, and '\(graph.text(of: line))' begins a line")

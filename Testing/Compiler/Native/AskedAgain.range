@@ -44,7 +44,7 @@ function none {
     let box: Box
     box.size = .absent -> return 1
     state sum: 0
-    for i in 0..<2 { box.size = .present(c) -> { box.size != .absent -> sum: sum + c + i } }
+    [0..<2].each { i in box.size = .present(c) -> { box.size != .absent -> sum: sum + c + i } }
     return sum
 }
 

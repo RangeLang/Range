@@ -115,7 +115,7 @@ extension Errors {
         let run: $graph.called(call: call)
         let meant: { run >= 0 -> run;  named(thing: of) }
         meant < 0 -> return
-        // `for one in all { one(n: 2) }`: a name that a loop or a closure gives.
+        // `all.each { one in one(n: 2) }`: a name that a closure gives.
         !word(of: meant).holdsValue() & word(of: meant) != .name | statesType(value: of) -> return
         // `let c: c(n: 3)` calls the line it stands in.
         let itself: isIn(thing: call, line: meant)

@@ -69,7 +69,7 @@ construct Board {
 function widths {
     let placed: Array<Placed>
     state text: ""
-    for each in placed { each.visible -> text: text + "\(each.frame.size.width) " }
+    placed.each { each in each.visible -> text: text + "\(each.frame.size.width) " }
     return text
 }
 
@@ -97,7 +97,7 @@ function localColors {
     }
     let placed: layout(root: root, size: Size(width: 60.0, height: 60.0), within: nothingProvided())
     state seen: 0
-    for item in placed {
+    placed.each { item in
         item.path.kind != "LightProbe" -> continue
         item.color.red != { seen = 0 -> 0.0;  seen = 1 -> 0.5;  1.0 } -> return seen + 1
         seen: seen + 1
@@ -105,11 +105,11 @@ function localColors {
     seen != 3 -> return 5
     let ink: AdaptiveColor(light: Colors.black(), dark: Colors.white())
     let edge: AdaptiveColor(light: Colors.gray(), dark: Colors.gray(), contrast: 1.25)
-    for paper in [Colors.black(), Colors.hex(value: 0x757575), Colors.gray(), Colors.hex(value: 0x5687BA), Colors.white()] {
+    [Colors.black(), Colors.hex(value: 0x757575), Colors.gray(), Colors.hex(value: 0x5687BA), Colors.white()].each { paper in
         let light: LocalLight(background: paper)
         light.contrast(ink: ink.resolve(on: light)) < 4.5 -> return 6
         light.contrast(ink: edge.resolve(on: light)) < 1.25 -> return 7
-        for inside in [Colors.black(), Colors.hex(value: 0x888888), Colors.white()] {
+        [Colors.black(), Colors.hex(value: 0x888888), Colors.white()].each { inside in
             let separator: light.edge(inside: inside)
             light.contrast(ink: separator) < 1.2499 -> return 8
             LocalLight(background: inside).contrast(ink: separator) < 1.2499 -> return 9
@@ -130,7 +130,7 @@ function localColors {
     let first: shown(view: board)
     print(widths(placed: first))
     // The stack in the outer Within fits its widest probe, the 9.
-    for each in first { !each.visible -> print("\(each.frame.position.y) \(each.frame.size.width) \(each.frame.size.height)") }
+    first.each { each in !each.visible -> print("\(each.frame.position.y) \(each.frame.size.width) \(each.frame.size.height)") }
     board.click()
     print(widths(placed: shown(view: board)))
 

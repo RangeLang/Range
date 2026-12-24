@@ -85,10 +85,10 @@ function largest {
     fruits.append(Cherry.single)
     fruits.append(Apple(grams: 90, color: "green"))
     state weights: 0
-    for fruit in fruits { weights: weights + fruit.weight() }
+    fruits.each { fruit in weights: weights + fruit.weight() }
     weights != 360 -> return 13
     state colors: 0
-    for fruit in fruits { fruit = Apple -> { colors: colors + fruit.color.count } }
+    fruits.each { fruit in fruit = Apple -> { colors: colors + fruit.color.count } }
     colors != 8 -> return 14
     let head: fruits.first()
     !(head = .present & head = apple & head = Apple) -> return 15

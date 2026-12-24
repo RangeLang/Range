@@ -10,7 +10,7 @@ macro fruit: Construct {
 // A list is known at macro time too.
 macro sized: Construct {
     state sum: 0
-    for width in [1, 2, 4] { sum: sum + width }
+    [1, 2, 4].each { width in sum: sum + width }
     #graph { extension #Construct.name { function widest { return #sum } } }
 }
 @sized construct Ruler { let length: Int }
@@ -46,19 +46,19 @@ function distance {
 
 function total { let of: Array<Int>
     state sum: 0
-    for n in of { sum: sum + n }
+    of.each { n in sum: sum + n }
     return sum
 }
 function mass { let of: Array<@fruit>
     state sum: 0
-    for each in of { sum: sum + each.weight() }
+    of.each { each in sum: sum + each.weight() }
     return sum
 }
 function peek { let of: NumberStack;  return of.top * 10 + of.held.count }
 function halves { let of: Array<Float>;  return of[0] / 2.0 }
 function present { let of: Array<Int?>
     state n: 0
-    for each in of { each = .present -> n: n + 1 }
+    of.each { each in each = .present -> n: n + 1 }
     return n
 }
 function maybe { let of: Array<Int>?
@@ -69,7 +69,7 @@ function twice<T> { let value: T;  return [value, value] }
 function sized { let sizes: [1, 2];  return sizes.count }
 function size { let of: Tree
     state n: 1
-    for each in of.under { n: n + size(of: each) }
+    of.under.each { each in n: n + size(of: each) }
     return n
 }
 function tellElement { let n: Int;  print("tell \(n)");  return n }
@@ -85,7 +85,7 @@ function early { let n: Int
     print("\(total(of: list)) \(total(of: [list.count, 5])) \(total(of: [-1]))")
     print("\([1, 2].count) \([1.5, 2.5][1]) \(halves(of: [5.0]))")
     let words: ["a", "b\(list.count)"]
-    for word in words { print(word) }
+    words.each { word in print(word) }
     // The values are computed in order, once each.
     let order: [tellElement(n: 1), tellElement(n: 2)]
     // A literal takes the type of a value that has one.
@@ -104,7 +104,7 @@ function early { let n: Int
     print("\(size(of: Tree(under: [Tree(under: none), Tree(under: [Tree(under: none)])])))")
     print("\(early(n: 9)) \(early(n: 1)) \([1, 2, 3].filter { n in n > 1 }.count)")
     state letters: 0
-    for i in 0..<100 { for word in ["r\(i)", "c\(i)"] { letters: letters + word.count } }
+    [0..<100].each { i in ["r\(i)", "c\(i)"].each { word in letters: letters + word.count } }
     print("\(letters)")
     return 42
 }

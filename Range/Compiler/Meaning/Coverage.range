@@ -54,7 +54,7 @@ extension Graph {
         let word: word(of: thing)
         word = .return -> return Going.leaves
         word = .break | word = .continue -> { breaking -> return Going.leaves;  return Going.on }
-        word = .for | word = .colon | word.holdsValue() | word = .function -> return Going.on
+        word = .colon | word.holdsValue() | word = .function -> return Going.on
         word = .openBrace & held(holder: thing, fact: .of) < 0 -> {
             held(holder: thing, fact: .takes) >= 0 -> return Going.on
             let condition: held(holder: thing, fact: .condition)
@@ -174,7 +174,7 @@ extension Graph {
             let word: word(of: at)
             let fact: facts[at]
             word = .break & fact != .name -> return true
-            let loop: word = .for | word = .openBrace & (held(holder: at, fact: .condition) >= 0 | held(holder: at, fact: .takes) >= 0)
+            let loop: word = .openBrace & (held(holder: at, fact: .condition) >= 0 | held(holder: at, fact: .takes) >= 0)
             !loop & word != .function -> { breaksOut(of: at) -> return true }
             at: nexts[at]
         }

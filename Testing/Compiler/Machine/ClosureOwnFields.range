@@ -2,13 +2,13 @@
 construct Bag {
     state items: [1, 2, 3]
     state seen: 0
-    function each { let _ body: (Int) -> Void;  for i in 0..<items.count { body(items[i]) } }
+    function each { let _ body: (Int) -> Void;  [0..<items.count].each { i in body(items[i]) } }
     function after { let _ body: (Int) -> Void;  body(seen);  return seen + items.count }
     function grow { each { n in items.append(n * 10) };  return items.count }
     function twice { let one: after { n in seen: seen + 5 };  return one * 100 + seen }
     function clear { let got: after { n in items: Array<Int>() };  return got * 100 + items.count }
 }
-function walk { let all: Array<String>;  let _ body: (String) -> Void;  for one in all { body(one) } }
+function walk { let all: Array<String>;  let _ body: (String) -> Void;  all.each { one in body(one) } }
 @main {
     state bag: Bag()
     print("\(bag.grow()) \(bag.twice()) \(bag.clear())")

@@ -29,9 +29,9 @@ construct UTF8 {
         let width: { lead < 224 -> 2; lead < 240 -> 3; 4 }
         width > text.count - at -> invalid
         state code: lead % { width = 2 -> 32; width = 3 -> 16; 8 }
-        for i in 1..<width {
+        [1..<width].each { i in
             let byte: Int(text.byte(at: at + i))
-            byte < 128 | byte >= 192 -> invalid
+            byte < 128 | byte >= 192 -> return invalid
             code: code * 64 + byte % 64
         }
         // No overlong encodings, surrogate code points, or values past U+10FFFF.

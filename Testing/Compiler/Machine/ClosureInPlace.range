@@ -1,5 +1,5 @@
 // A closure that writes a state around it, run by a loop.
-function repeat { let times: Int;  let _ body: (Int) -> Void;  for i in 0..<times { body(i) } }
+function repeat { let times: Int;  let _ body: (Int) -> Void;  [0..<times].each { i in body(i) } }
 @main {
     state sum: 0
     repeat(times: 4) { i in sum: sum + i }

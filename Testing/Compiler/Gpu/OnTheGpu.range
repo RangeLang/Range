@@ -11,9 +11,9 @@ function twice { let _ n: Float<bits: 32>;  let by: Float<bits: 32>(0.5);  let _
 @gpu function loops {
     let n: Float<bits: 32>
     state sum: Float<bits: 32>(0.0)
-    for row in 0..<6 {
+    [0..<6].each { row in
         Float<bits: 32>(row) = n -> continue
-        for column in 0..<6 {
+        [0..<6].each { column in
             column = 1 -> continue
             column > row -> break
             Float<bits: 32>(row * column) > n * 3.0 -> return sum + 100.0
@@ -106,12 +106,12 @@ function all {
     tell(to: commands, message: "waitUntilCompleted")
     // A row begins at a multiple of 256 bytes.
     state pixels: Array<Int<bits: 32, signed: false>>()
-    for at in 0..<64 * count { pixels.append(0) }
+    [0..<64 * count].each { at in pixels.append(0) }
     copyBytes(to: pixels, from: tell(to: tell(to: texture, message: "buffer"), message: "contents"), count: Int<bits: 64>(256 * count))
     state wrong: 0
-    for which in 0..<count {
+    [0..<count].each { which in
         state line: "\(which):"
-        for n in 0..<8 {
+        [0..<8].each { n in
             let here: all(n: Float<bits: 32>(n), which: Int<bits: 32>(which))
             // Blue, green, red and alpha.
             let pixel: Int(pixels[64 * which + n])

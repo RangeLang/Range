@@ -620,21 +620,18 @@ extension Plan {
         return graph.ofValues(functions: functions, call: call)
     }
 
-    // Runs the function that applies @insertion, for `[1, 2]`, or @iteration,
-    // for `for x in all`, of the type of what is in `on`.
-    function applied {
-        let does: Does
+    // Runs the function that applies @insertion, for `[1, 2]`, of the type of
+    // what is in `on`.
+    function inserts {
         let on: Int
         let given: Int
-        let makes: Int
         let thing: Int
         let is_: kindOf(place: on)
-        let adds: does = .inserts
-        !isSettled(kind: is_) -> { refuse(at: thing, what: { adds -> "a list of this";  "a loop over this" });  return }
-        let function_: graph.roleWithin(declaration: kinds[is_].of, macro_: { adds -> LanguageMacro.insertion;  LanguageMacro.iteration })
+        !isSettled(kind: is_) -> { refuse(at: thing, what: "a list of this");  return }
+        let function_: graph.roleWithin(declaration: kinds[is_].of, macro_: .insertion)
         let lines_: { function_ >= 0 -> openLines(function_: function_);  Array<Int>() }
-        lines_.count != 1 -> { refuse(at: thing, what: { adds -> "a list of this";  "a loop over this" });  return }
-        runs(function_: function_, does: does, owner: on, given: lines_, first: given, makes: makes, thing: thing)
+        lines_.count != 1 -> { refuse(at: thing, what: "a list of this");  return }
+        runs(function_: function_, does: Does.inserts, owner: on, given: lines_, first: given, makes: -1, thing: thing)
     }
 
     // `name` of what is in `of`: a field, or a derived value, whose lines are
@@ -704,7 +701,7 @@ extension Plan {
         let past: step(does: Does.unless, a: more, thing: name)
         let each: take(count: 1)
         step(does: Does.reflects, a: of, b: at, makes: each, thing: name, kind: kinds[kind].given[0], to: line)
-        applied(does: Does.inserts, on: all, given: each, makes: -1, thing: name)
+        inserts(on: all, given: each, thing: name)
         step(does: Does.adds, a: at, b: one, makes: at, thing: name)
         step(does: Does.goes, a: start, thing: name)
         land(from: past)

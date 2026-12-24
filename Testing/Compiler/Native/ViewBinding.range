@@ -52,7 +52,7 @@ function widthOf {
     state deep: Length(4.0)
     let bump: Bump(deep: $deep).frame(side: 50.0)
     deep: 9.0
-    for item in placed(root: bump) { item.corners.topLeft != 0.0 -> print("\(item.corners.topLeft)") }
+    placed(root: bump).each { item in item.corners.topLeft != 0.0 -> print("\(item.corners.topLeft)") }
     state count: 0
     let key: Key(press: Press(count: $count))
     key.position(x: 1.0, y: 1.0).click()

@@ -22,7 +22,7 @@ enum Fact {
     case label                         // of `let to place: String`: the `to`
     case place, value                  // of `total: n`
     case condition, outcome            // of `n > 3 -> return n`
-    case element, sequence, block      // of `for at in 0..<n { … }`
+    case block                         // of `#graph { … }`
     case left, right                   // of `a + b`
     case of, with, fills, optional     // of `f(1)`, `Array<Int>` and `Int?`
     case text, part                    // of `"a\(n)"`
@@ -479,7 +479,7 @@ construct Graph {
         let only: false
         let word: word(at: at)
         !word.isName() & !(operators & word.namesFunction()) -> return false
-        word.holdsValue() | word = .return | word = .for | word = .break | word = .continue | word = .macro | word = .extension
+        word.holdsValue() | word = .return | word = .break | word = .continue | word = .macro | word = .extension
             | word = .case | word = .in -> return false
         only & word(at: at + 1) = .openParen -> return true
         let opens: { word(at: at + 1) = .less -> pastAngles(at: at + 1);  at + 1 }
