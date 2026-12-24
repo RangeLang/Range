@@ -21,6 +21,10 @@ construct Kind {
     let given: Array<Int>
     // Whether it is a name between `< >` that nothing fills, or has one.
     let open: Bool
+    // How many types stand in each other in it: 1 in Array<Int>.
+    let deep: Int
+    // Whether a value of it says that it is of this kind (Faces.range).
+    let told: Bool
     // The one before it of the same thing, or -1.
     let next: Int
 }
@@ -41,9 +45,16 @@ extension Plan {
             at: one.next
         }
         state open: false
+        state deep: 0
         of >= 0 -> open: graph.facts.read(at: of) = .takes | graph.isOpen(thing: of)
-        for one in given { one >= 0 -> { kinds.read(at: one).open -> open: true } }
-        kinds.append(Kind(of: of, size: size, given: given, open: open, next: last))
+        for one in given { one >= 0 -> {
+            let inner: kinds.read(at: one)
+            inner.open -> open: true
+            inner.deep >= deep -> deep: inner.deep + 1
+        } }
+        let told: given.count > 0 & !open & isTold(declaration: of)
+        told -> tells: true
+        kinds.append(Kind(of: of, size: size, given: given, open: open, deep: deep, told: told, next: last))
         fieldKinds.append(Array<Int>())
         let made: kinds.count - 1
         of < 0 -> lastValue: made
@@ -315,6 +326,10 @@ extension Plan {
         let it: kinds.read(at: kind)
         return it.of = optional & it.given.count = 1 & isOfFace(kind: it.given.read(at: 0))
     }
+
+    // Whether so many types stand in each other in it that there is no end to
+    // them: a function that is given one makes a longer one for the next.
+    function isEndless { let kind: Int;  let most: 100;  kind < 0 -> return false;  return kinds.read(at: kind).deep > most }
 
     // Whether it is a number or a text, on which the operators are steps.
     function isPlainKind { let kind: Int;  return kinds.read(at: kind).size >= 0 | kinds.read(at: kind).of = texts }
@@ -623,6 +638,8 @@ extension Plan {
             !isSettled(kind: on) -> return -1
             return kindOfLine(line: graph.roleWithin(declaration: kinds.read(at: on).of, macro_: .iteration), of: on)
         }
+        // A @fruit asks each type there is, which says nothing of what it gives.
+        graph.ledBy(thing: thing, word: .construct) | graph.ledBy(thing: thing, word: .enum) -> return -1
         does = .calls | does = .callsOn | does = .asks | does = .runs | does = .slotReads -> return kindAsWritten(thing: thing)
         return -1
     }
@@ -660,21 +677,24 @@ extension Plan {
 
     // ---- told to a reader
 
-    // A kind as it would be written.
+    // A kind as it would be written, but for what stands in more than five
+    // others: `Array<Array<Array<Array<Array<…>>>>>`.
     function kindNamed {
         let kind: Int
+        let within: 0
         kind < 0 -> return "?"
+        within = 5 -> return "…"
         let it: kinds.read(at: kind)
         it.of < 0 & it.given.count > 0 -> return "\(between.read(at: it.size))"
         it.of < 0 -> return "\(it.size)"
         it.size >= 0 -> return sizeNamed(size: it.size)
-        it.of = optional & it.given.count = 1 -> return kindNamed(kind: it.given.read(at: 0)) + "?"
+        it.of = optional & it.given.count = 1 -> return kindNamed(kind: it.given.read(at: 0), within: within + 1) + "?"
         let closes: word(of: it.of) = .arrow
         let last: { closes -> it.given.count - 1;  it.given.count }
         state so: ""
         state taken: { closes -> -1;  held(holder: it.of, fact: .takes) }
         for at in 0..<last {
-            let one: kindNamed(kind: it.given.read(at: at))
+            let one: kindNamed(kind: it.given.read(at: at), within: within + 1)
             // `Vector<dimensions: 3>`: a number by its name, where it is not
             // the one the declaration gives.
             let number: taken >= 0 & !graph.isParameter(thing: taken)
@@ -683,7 +703,7 @@ extension Plan {
             number & one = without -> continue
             so: so + { so = "" -> "";  ", " } + { number -> nameOf(declaration: taken) + ": ";  "" } + one
         }
-        closes -> return "(\(so)) -> " + kindNamed(kind: it.given.read(at: last))
+        closes -> return "(\(so)) -> " + kindNamed(kind: it.given.read(at: last), within: within + 1)
         let name: { word(of: it.of) = .macro -> "@";  "" } + nameOf(declaration: it.of)
         so = "" -> return name
         return "\(name)<\(so)>"

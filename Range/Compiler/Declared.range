@@ -279,16 +279,14 @@ extension Plan {
         let makes: take(count: 1)
         let mark: top
         state changes: false
-        for type in types {
-            !graph.appliesNamed(declaration: type, macro_: face) | held(holder: type, fact: .takes) >= 0 -> continue
-            // `@fruit construct #name` in a macro is what others are made of.
-            graph.quoted(thing: type) & !graph.isGivenBy(thing: type) -> continue
+        for one in typesOf(face: face) {
+            let type: kinds.read(at: one).of
             frees(from: mark)
             let is_: take(count: 1)
-            step(does: Does.isOf, a: field, b: type, makes: is_, thing: type)
+            step(does: Does.isOf, a: field, b: type, makes: is_, thing: type, to: toldKind(kind: one))
             let past: step(does: Does.unless, a: is_, thing: type)
             let typed: take(count: 1)
-            step(does: Does.copies, a: field, makes: typed, thing: type, kind: kindPlain(of: type))
+            step(does: Does.copies, a: field, makes: typed, thing: type, kind: one)
             calls_ -> {
                 let function_: functionAs(line: line, given: given, type: type)
                 let first: take(count: given.count)

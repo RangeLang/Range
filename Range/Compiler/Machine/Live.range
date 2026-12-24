@@ -61,7 +61,7 @@ extension Maker {
         }
         whole.of >= 0 & whole.size < 0 & whole.of != settler.plan.texts -> {
             let face: settler.isFace(of: whole.of)
-            face -> { for type in settler.typesOf(face: whole.of) { so: so + settler.plan.nameOf(declaration: type) + "," } }
+            face -> { for one in settler.plan.typesOf(face: whole.of) { so: so + settler.plan.kindNamed(kind: one) + "," } }
             let enum_: settler.plan.graph.ledBy(thing: whole.of, word: .enum)
             state case_: { enum_ -> settler.plan.graph.things.read(at: whole.of).first;  -1 }
             case_ >= 0 {

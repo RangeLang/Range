@@ -13,19 +13,6 @@ extension Graph {
     // Whether `declaration` applies the macro `macro_`.
     function applies { let declaration: Int;  let macro_: LanguageMacro;  return applying(macro_: macro_, to: declaration) >= 0 }
 
-    // The same of any macro, by where it is declared: `@fruit`, and each of
-    // that name, for they are one word to what applies them.
-    function appliesNamed {
-        let declaration: Int
-        let macro_: Int
-        state at: firsts.read(at: declaration)
-        at >= 0 {
-            facts.read(at: at) = .applies & spells(of: applied(at: at)) = gives.read(at: macro_) -> return true
-            at: nexts.read(at: at)
-        }
-        return false
-    }
-
     // Whether the macro applied at `applied` is called as `macro_` is.
     function isCalled { let applied: Int;  let macro_: LanguageMacro;  return text(of: applied(at: applied)) = macro_.value() }
 

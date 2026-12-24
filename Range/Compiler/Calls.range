@@ -272,7 +272,8 @@ extension Plan {
             let makes: space(into: into)
             givesClosure(call: call) -> return refuse(at: call, what: "a closure a case holds")
             let first: arguments_(call: call, closures: closures(call: call))
-            step(does: Does.builds, a: first, b: givenCount(call: call), makes: makes, thing: case_, kind: kindAsWritten(thing: call), to: call)
+            let is_: kindAsWritten(thing: call)
+            step(does: Does.builds, a: first, b: givenCount(call: call), makes: makes, thing: case_, kind: is_, to: toldKind(kind: is_))
             return makes
         }
         let said: word(of: of) = .hash & held(holder: of, fact: .block) < 0 & graph.targeted(hash: of) < 0

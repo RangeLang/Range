@@ -231,6 +231,13 @@ construct Runner {
         return -1
     }
 
+    // The kind it says it is of, or -1 (Faces.range).
+    function kindIn {
+        let held: Held
+        held = .made(_, let all) | held = .choice(_, let all) -> return plan.kindSaid(all: all)
+        return -1
+    }
+
     // ---- when two are equal
 
     function equality {
@@ -271,13 +278,18 @@ construct Runner {
         let of: madeOf(held: a)
         of >= 0 & of = madeOf(held: b) -> {
             let equals: equality(of: of)
-            a = .choice(let x, let p) & b = .choice(let y, let q) -> {
+            // A Box<Int> is no Box<String>.
+            let kind: kindIn(held: a)
+            kind >= 0 & kindIn(held: b) >= 0 & kind != kindIn(held: b) -> { now.write(at: makes, value: truth(of: false));  return at + 1 }
+            a = .choice(let x, let all) & b = .choice(let y, let others) -> {
+                let p: plan.withoutKind(all: all)
+                let q: plan.withoutKind(all: others)
                 equals = -1 & (x != y | p.count = 0) -> { now.write(at: makes, value: truth(of: x = y));  return at + 1 }
-                equals = -1 -> return comparesAll(at: at, step: step, of: x, a: p, b: q, count: p.count)
+                equals = -1 -> return comparesAll(at: at, step: step, of: x, kind: kind, a: p, b: q, count: p.count)
                 equals = -2 & p.count + q.count = 0 -> { now.write(at: makes, value: truth(of: x = y));  return at + 1 }
             }
             // Its fields, and not what it keeps of them.
-            a = .made(_, let p) & b = .made(_, let q) & equals = -1 -> return comparesAll(at: at, step: step, of: of, a: p, b: q, count: plan.shape(of: of).stored)
+            a = .made(_, let p) & b = .made(_, let q) & equals = -1 -> return comparesAll(at: at, step: step, of: of, kind: kind, a: p, b: q, count: plan.shape(of: of).stored)
             equals >= 0 -> {
                 plan.openLines(function_: equals).count = 1 ->
                     return works(at: at, step: step, function_: equals, of: of, held: a, other: b)
@@ -315,7 +327,7 @@ construct Runner {
         let of: Int
         let held: Held
         let other: Held
-        let to: lay(function_: function_, given: plan.openLines(function_: function_), declaration: of)
+        let to: lay(function_: function_, given: plan.openLines(function_: function_), declaration: of, on: kindIn(held: held))
         let laid: plan.laid.read(at: to)
         let from: end
         isTooDeep(to: to, from: from, at: step.thing) -> return at
@@ -329,6 +341,8 @@ construct Runner {
         let at: Int
         let step: Step
         let of: Int
+        // Of what kind they say they are, or -1.
+        let kind: Int
         let a: Array<Held>
         let b: Array<Held>
         let count: Int
@@ -337,7 +351,7 @@ construct Runner {
         // Two @fruit are of the type their values say.
         let type: { plan.graph.ledBy(thing: of, word: .case) -> plan.graph.holders.read(at: of);  of }
         let plain: { plan.held(holder: type, fact: .takes) < 0 -> plan.kindPlain(of: type);  -1 }
-        let to: lay(function_: of, given: given, declaration: -1, on: { step.to >= 0 -> step.to;  plain })
+        let to: lay(function_: of, given: given, declaration: -1, on: { step.to >= 0 -> step.to;  kind >= 0 -> kind;  plain })
         let from: end
         isTooDeep(to: to, from: from, at: step.thing) -> return at
         enter(to: to, from: from, next: at + 1, into: at(of: step.makes), owner: -1)
@@ -371,7 +385,7 @@ construct Runner {
         held = .number(let n) -> return "\(n)"
         isNumber(held: held) -> return plan.digits(held: held)
         held = .text(let text) -> return text
-        held = .choice(let case_, let payload) & payload.count = 0 -> return plan.nameOf(declaration: case_)
+        held = .choice(let case_, let payload) & plan.withoutKind(all: payload).count = 0 -> return plan.nameOf(declaration: case_)
         held = .thing(let thing) -> {
             let type: { plan.graph.gives.read(at: thing) < 0 -> plan.graph.typeShown(reach: plan.graph.follow(thing: thing), whose: false, marked: true);  "" }
             type != "" -> return type
@@ -828,6 +842,14 @@ construct Runner {
         return all
     }
 
+    // What a step puts in the value that it makes.
+    function heldBy {
+        let step: Step
+        state all: some(first: step.a, count: step.b)
+        step.to >= 0 -> all.append(Held.kind(step.to))
+        return all
+    }
+
     // ---- calls
 
     // Whether running `to` with its places from `from` on goes too deep: open
@@ -922,7 +944,7 @@ construct Runner {
         depth: depth - 1
         let back: calls.read(at: depth)
         let from: plan.laid.read(at: layout)
-        let changed: { from.writes & back.owner >= 0 -> whole(of: from.of, first: own, count: from.fields);  Held.nothing }
+        let changed: { from.writes & back.owner >= 0 -> whole(of: from, first: own);  Held.nothing }
         let points: pointed >= base & back.at > 0
         let ended: Ended(base: base, own: own, fields: from.fields, whole: { from.fields = 1 -> plan.shape(of: from.of).whole;  false }, at: back.at - 1)
         for at in base..<base + from.places { now.write(at: at, value: Held.nothing) }
@@ -1073,7 +1095,7 @@ construct Runner {
         let run: runOn(place: place)
         run < 0 | path.count > 0 -> return Held.nothing
         let of: plan.laid.read(at: layoutAt(run: run))
-        return whole(of: of.of, first: ownAt(run: run), count: of.fields)
+        return whole(of: of, first: ownAt(run: run))
     }
 
     // Whether nothing is at `place`, or somewhere on `path` from there.
@@ -1221,15 +1243,24 @@ construct Runner {
         puts(held: where, value: value)
     }
 
-    // The value of `of` whose fields are at the places from `first`.
+    // The value that `of` is laid out on, whose fields are at the places from
+    // `first`.
     function whole {
-        let of: Int
+        let of: Laid
         let first: Int
-        let count: Int
-        plan.shape(of: of).whole -> return now.read(at: first)
+        plan.shape(of: of.of).whole -> return now.read(at: first)
         state fields: Array<Held>()
-        for at in first..<first + count { fields.append(now.read(at: at)) }
-        return Held.made(of: of, fields: fields)
+        for at in first..<first + of.fields { fields.append(now.read(at: at)) }
+        plan.toldKind(kind: of.on) >= 0 -> fields.append(Held.kind(of.on))
+        return Held.made(of: of.of, fields: fields)
+    }
+
+    // Has the plan know the kind of the @fruit that a step asks (Faces.range).
+    function meets {
+        let step: Step
+        let on: plan.wanted.read(at: step.to).on
+        let kind: { plan.isFace(kind: on) -> kindIn(held: read(place: step.a));  -1 }
+        kind >= 0 -> plan.typeGiven(face: plan.kinds.read(at: on).of, kind: kind)
     }
 
     function lay {
@@ -1645,7 +1676,10 @@ construct Runner {
             return yields(gives: gives)
         }
         does = .follows | does = .borrows | does = .stores | does = .restores -> { bound(step: step);  return at + 1 }
-        does = .asks | does = .elements | does = .inserts -> return asksFor(at: at, step: step, to: layoutOf(of: step.to))
+        does = .asks | does = .elements | does = .inserts -> {
+            plan.tells -> meets(step: step)
+            return asksFor(at: at, step: step, to: layoutOf(of: step.to))
+        }
         does = .member -> {
             step.to = -2 -> return memberNamed(at: at, step: step)
             member(step: step)
@@ -1744,7 +1778,7 @@ construct Runner {
         let at: Int
         let step: Step
         let does: step.does
-        does = .builds -> return Held.choice(case_: step.thing, payload: some(first: step.a, count: step.b))
+        does = .builds -> return Held.choice(case_: step.thing, payload: heldBy(step: step))
         does = .closes -> return closes(step: step)
         does = .refers -> {
             let place: at(of: step.a)
@@ -1755,7 +1789,7 @@ construct Runner {
         does = .reflects | does = .counts_ -> return reflects(step: step)
         does = .makes & plan.word(of: step.thing) = .hash -> return Held.made(of: step.thing, fields: stoodFor(hash: step.thing, first: step.a, count: step.b))
         does = .makes -> looks(at: step.thing)
-        does = .makes -> return Held.made(of: step.thing, fields: some(first: step.a, count: step.b))
+        does = .makes -> return Held.made(of: step.thing, fields: heldBy(step: step))
         let a: read(place: step.a)
         does = .isThat -> return truth(of: isThat(held: a, step: step))
         does = .turns -> return truth(of: !holds(held: a, at: step.thing))
@@ -1780,7 +1814,7 @@ construct Runner {
             a = .short(let x, let size) -> return Held.short(value: -x, size: size)
         }
         does = .isOf -> {
-            a = .made(let declaration, _) -> return truth(of: declaration = step.b)
+            a = .made(let declaration, _) -> return truth(of: declaration = step.b & (step.to < 0 | step.to = kindIn(held: a)))
             a = .thing(_) | a = .type(_) -> return isType(held: a, step: step)
             // `#Parameter.type = Int`: absent where it names no type.
             a = .choice(let case_, let payload) & case_ = plan.present & payload.count = 1 -> {
@@ -1789,7 +1823,7 @@ construct Runner {
             }
             a = .choice(let case_, _) & case_ = plan.absent -> { plan.graph.ledBy(thing: step.b, word: .construct) -> return truth(of: false) }
             // A @fruit that is an enum; what an optional holds is not asked so.
-            a = .choice(_, _) & madeOf(held: a) != plan.optional -> return truth(of: madeOf(held: a) = step.b)
+            a = .choice(_, _) & madeOf(held: a) != plan.optional -> return truth(of: madeOf(held: a) = step.b & (step.to < 0 | step.to = kindIn(held: a)))
         }
         does = .converts -> {
             step.to = -2 & a != .number(_) & a != .sized(_, _) -> {

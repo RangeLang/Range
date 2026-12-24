@@ -432,6 +432,7 @@ run macro-lists 42 "" Testing/Compiler/Native/MacroLists.range
 run macro-pieces 42 "" Testing/Compiler/Native/MacroPieces.range
 run macro-spliced-types 42 "" Testing/Compiler/Native/MacroSplicedTypes.range
 run macro-worked-out 42 "" Testing/Compiler/Native/MacroWorkedOut.range
+run macro-filled-types 42 "" Testing/Compiler/Native/MacroFilledTypes.range
 run absent-beside 42 "" Testing/Compiler/Native/AbsentBeside.range
 run given-again 42 "" Testing/Compiler/Native/GivenAgain.range
 run macro-holds 42 "" Testing/Compiler/Native/MacroHolds.range
@@ -760,22 +761,28 @@ later given-under-condition 'macro document: Construct { #Construct.members.coun
 @document construct R { let n: 1 }
 function use<T: @document> { let t: T;  return t.made() }
 @main { return use(t: S()) + use(t: R()) }' "given-under-condition.range:5:28: not compiled yet: a value whose type is not found"
-# A type with names between < > is no @fruit yet, and is refused where it is
-# given as one: held, in a list, absent or there, and of a case.
-box='macro fruit: Construct { #graph { extension #Construct.name { function mass { return 3 } } } }
-@fruit construct Pear { let k: 1 }
-@fruit construct Box<T> { let n: T }
+# What is called on a @fruit, and what it has, is of one type: a T is another
+# in each Box, and so is an Array<T>.
+fruit='macro fruit: Construct { #graph { extension #Construct.name { function mass { return own() };  derived kept: own() } } }
+@fruit construct Pear { let k: 1;  function own { return 10 } }
 '
-later generic-held "$box"'construct Hold { let v: @fruit }
-@main { let h: Hold(v: Box(n: 1));  return h.v.mass() }' "generic-held.range:5:20: not compiled yet: @fruit given Box<Int>"
-later generic-held-again "$box"'construct Hold { state v: @fruit }
-@main { state h: Hold(v: Pear());  h.v: Box(n: 1);  return h.v.mass() }' "not compiled yet: @fruit given Box<Int>"
-later generic-held-maybe "$box"'construct Hold { let v: @fruit? }
-@main { let h: Hold(v: Box(n: 1));  h.v = .present(let one) -> return one.mass();  return 0 }' "generic-held-maybe.range:5:20: not compiled yet: @fruit? given Box<Int>?"
-later generic-in-case "$box"'enum Hold { case has: @fruit, none }
-@main { let h: Hold.has(Box(n: 1));  h = .has(let one) -> return one.mass();  return 0 }' "not compiled yet: @fruit given Box<Int>"
-later generic-listed "$box"'function first { let all: Array<@fruit>;  return all.read(at: 0).mass() }
-@main { return first(all: [Box(n: 1)]) }' "not compiled yet: @fruit given Box<Int>"
+reject mass-of-each "mass-of-each.range:4:65: error[type]: 'mass' gives T of Box, another type for each: what is called on a @fruit gives one type" "$fruit"'@fruit construct Box<T> { let n: T;  function own { return n } }
+function first { let all: Array<@fruit>;  return all.read(at: 0).mass() }
+@main { return first(all: [Box(n: 1)]) }'
+reject masses-of-each "'mass' gives Array<T> of Box, another type for each: what is called on a @fruit gives one type" "$fruit"'@fruit construct Box<T> { let n: T;  function own { return [n] } }
+@main { let one: { 1 > 0 -> Box(n: 1);  Pear() };  return one.mass() }'
+reject kept-of-each "'kept' is T of Box, another type for each: what a @fruit has is of one type" "$fruit"'@fruit construct Box<T> { let n: T;  function own { return n } }
+function first { let one: @fruit;  return one.kept }
+@main { return first(one: Box(n: 1)) }'
+reject kept-of-two "'kept' is Int of Pear and String of Fig: what a @fruit has is of one type" "$fruit"'@fruit construct Fig { let k: 1;  function own { return "fig" } }
+function first { let one: @fruit;  return one.kept }
+@main { return first(one: Pear()) }'
+# Types that ask for a longer one of themselves each time have no end.
+later endless-types 'function deep<T> { let x: T;  let n: Int;  n = 0 -> return 0;  return deep(x: [x], n: n - 1) }
+@main { return deep(x: 1, n: 3) }' "what it runs asks for a longer type each time, without end"
+later endless-values "$fruit"'@fruit construct Box<T> { let n: T;  let left: Int;  function own { left < 1 -> return 0;  return total(one: Box<Array<T>>(n: [n], left: left - 1)) + 1 } }
+function total { let one: @fruit;  return one.mass() }
+@main { return total(one: Box(n: 1, left: 3)) }' "without end"
 # A block given as a value reads what a function gives that waits for this one.
 run waiting-block 42 "" "$(case_file waiting-block 'function down {
     let n: Int
@@ -1792,12 +1799,12 @@ function f { let x: @fruit;  return x = Pear }
 @main { return 0 }'
 reject macro-value-plain "'Int' names a type; '=' tests which type a value holds only on a value of a macro type, and this one is Int" \
     '@main { let n: 3; n = Int -> return 1;  return 0 }'
-later macro-value-generic \
+alone macro-value-generic 1 \
     "$fruit"'
 @fruit construct Crate<T> { let held: T }
 function f { let x: @fruit;  return x.weight() }
 @main { return f(x: Crate<Int>(held: 1)) }'
-later macro-value-value-generic \
+alone macro-value-value-generic 1 \
     "$fruit"'
 @fruit construct Crate<size: 2> { let held: 1 }
 function f { let x: @fruit; return x.weight() }

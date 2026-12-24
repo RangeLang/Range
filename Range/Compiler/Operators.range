@@ -183,13 +183,15 @@ extension Plan {
             graph.ledBy(thing: case_, word: .case) -> { equality(declaration: enum_) >= 0 -> {
                 let built: take(count: 1)
                 let first: arguments_(call: form, closures: closures(call: form))
-                step(does: Does.builds, a: first, b: givenCount(call: form), makes: built, thing: case_)
+                let is_: kindOf(place: of)
+                step(does: Does.builds, a: first, b: givenCount(call: form), makes: built, thing: case_, kind: { isSettled(kind: is_) -> is_;  -1 }, to: toldKind(kind: is_))
                 same(a: of, b: built, given: form, makes: makes, thing: form)
                 return
             } }
         }
-        // `lit = .on` of a Light? asks whether it is `.present(.on)`.
-        asksCase(form: form) & isValue(form: form) & isHeldCase(form: form) -> {
+        // `lit = .on` of a Light? asks whether it is `.present(.on)`, and a
+        // @fruit is a `Flag.on` as it is a Box(n: 1).
+        asksCase(form: form) & isValue(form: form) & (isHeldCase(form: form) | isFace(kind: kindOf(place: of))) -> {
             same(a: of, b: value(of: form), given: form, makes: makes, thing: form)
             return
         }
@@ -226,10 +228,13 @@ extension Plan {
         let meant: meaning(of: form)
         let filled: { graph.isOneOf(name: meant) -> kindAsWritten(thing: form);  -1 }
         let type: { isSettled(kind: filled) -> kinds.read(at: filled).of;  typeNamed(type: form) }
-        // What is held says no Vector<2> from a Vector<3>.
-        isSettled(kind: filled) & kinds.read(at: { filled >= 0 -> filled;  0 }).given.count > 0 -> { refuse(at: form, what: "'\(text(of: form))' of one that takes values");  return }
         type >= 0 -> {
             let is_: kindOf(place: of)
+            // Of a @fruit that a Box<Int> and a Box<String> may be.
+            let asked: { filled >= 0 -> filled;  held(holder: type, fact: .takes) >= 0 -> kindAsWritten(thing: form);  -1 }
+            let names: asked >= 0 & kinds.read(at: { asked >= 0 -> asked;  0 }).given.count > 0
+            // What is held says no Vector<2> from a Vector<3>.
+            names & toldKind(kind: asked) < 0 & !isSettled(kind: is_) -> { refuse(at: form, what: "'\(text(of: form))' of one that takes values");  return }
             let held: { isSettled(kind: is_) -> kinds.read(at: is_).of;  -1 }
             // `member.type = Optional<Int>`: what is held is a type itself.
             let ofTypes: { held = optional & type = optional -> { kinds.read(at: is_).given.count = 1 -> holdsTypes(kind: kinds.read(at: is_).given.read(at: 0));  false };  false }
@@ -242,7 +247,7 @@ extension Plan {
                 step(does: Does.copies, a: { holds -> yes;  no }, makes: makes, thing: form, kind: kindOfTruths())
                 return
             }
-            step(does: Does.isOf, a: of, b: type, makes: makes, thing: form)
+            step(does: Does.isOf, a: of, b: type, makes: makes, thing: form, to: toldKind(kind: asked))
             return
         }
         same(a: of, b: likened(from: value(of: form), like: of, at: form), given: form, makes: makes, thing: form)

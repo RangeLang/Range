@@ -466,7 +466,8 @@ extension Plan {
         held = .text(let text) -> return quoted(text: text, room: room)
         held = .slots(_, let all) -> return "[\(allWritten(all: all, of: -1, names: Array<Int>(), room: room))]"
         held = .thing(let thing) -> return graph.nameOf(thing: thing)
-        held = .choice(let case_, let all) -> {
+        held = .choice(let case_, let holds) -> {
+            let all: withoutKind(all: holds)
             // `true` is a word of its own.
             graph.words.read(at: graph.gives.read(at: case_)) = case_ -> return nameOf(declaration: case_)
             all.count = 0 -> return ".\(nameOf(declaration: case_))"

@@ -211,8 +211,9 @@ extension Plan {
         it.size >= 0 | it.of < 0 -> return false
         word(of: it.of) = .arrow -> return true
         isFace(kind: kind) -> {
+            let giving: graph.gives.read(at: it.of)
             for type in types {
-                graph.appliesNamed(declaration: type, macro_: it.of) -> { findsBinding(kind: kindPlain(of: type), seen: $seen) -> return true }
+                graph.applies(declaration: type, giving: giving) -> { findsBinding(kind: kindPlain(of: type), seen: $seen) -> return true }
             }
             return false
         }

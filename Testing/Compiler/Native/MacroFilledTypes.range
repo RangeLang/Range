@@ -1,0 +1,286 @@
+// Types with names between < > as the values of a macro's type: a Box<Int>
+// and a Box<String> are a @fruit each, held, in a list, absent or there, of a
+// case, given to a closure and by it, compared, and told apart by `= Box<Int>`.
+macro fruit: Construct {
+    #graph {
+        extension #Construct.name {
+            function mass { return own() }
+            function word { return said() }
+            derived twice: mass() + mass()
+        }
+    }
+}
+macro fruit: Enum {
+    #graph {
+        extension #Enum.name {
+            function mass { return own() }
+            function word { return said() }
+            derived twice: mass() + mass()
+        }
+    }
+}
+
+@fruit construct Pear {
+    let k: 1
+    function own { return 10 }
+    function said { return "pear" }
+}
+@fruit construct Box<T> {
+    let n: T
+    function own { return 3 }
+    function said { return "box" }
+}
+@fruit enum Maybe<T> {
+    case some: T, none
+    function own { return 5 }
+    function said { Maybe = .none -> return "none";  return "some" }
+}
+@fruit construct Pair<A, B> {
+    let a: A
+    let b: B
+    function own { return 2 }
+    function said { return "pair" }
+}
+@fruit construct Grid<width: Int> {
+    let n: Int
+    function own { return width * n }
+    function said { return "grid \(width)" }
+}
+// One that holds others, and one that says itself when two are equal.
+@fruit construct Crate<T> {
+    let all: Array<@fruit>
+    let of: T
+    function own { return total(all: all) }
+    function said { return "crate of \(all.count)" }
+}
+@fruit construct Near<T> {
+    let at: Int
+    let what: T
+    function own { return at }
+    function said { return "near" }
+    function = { let other: Near<T>;  return at - other.at < 2 & other.at - at < 2 }
+}
+// One that asks for others of its own type while it runs.
+@fruit construct Nest<T> {
+    let n: T
+    let more: Int
+    function own {
+        more = 0 -> return 1
+        return weigh(one: Nest(n: n, more: more - 1)) + weigh(one: Pear())
+    }
+    function said { return "nest" }
+}
+// One that asks for a longer type of its own, once.
+@fruit construct Deep<T> {
+    let n: T
+    let left: Int
+    function own { return left }
+    function said { return "deep \(left)" }
+    function further {
+        let next: Deep<Array<T>>(n: [n], left: left - 1)
+        return first(all: [next, Pear()]).word()
+    }
+}
+
+function total {
+    let all: Array<@fruit>
+    state sum: 0
+    for one in all { sum: sum + one.mass() }
+    return sum
+}
+function first { let all: Array<@fruit>;  return all.read(at: 0) }
+function weigh { let one: @fruit;  return one.mass() }
+function words {
+    let all: Array<@fruit>
+    state all_: ""
+    for one in all { all_: all_ + one.word() + " \(one.mass())," }
+    return all_
+}
+function same { let a: @fruit;  let b: @fruit;  return a = b }
+
+// What it is, told by the type it is filled as.
+function told {
+    let one: @fruit
+    one = Box<Int> -> return "ints \(one.n + 1)"
+    one = Box<String> -> return "texts \(one.n.count)"
+    one = Box<Float> -> return "floats"
+    one = Grid<width: 2> -> return "narrow"
+    one = Pear -> return "pear"
+    return "other"
+}
+function wrapped<T> { let x: T;  return told(one: Box(n: x)) }
+function alike<T: @fruit> {
+    let all: Array<@fruit>
+    let like: T
+    state n: 0
+    for one in all { one = T -> n: n + 1 }
+    return n
+}
+
+// Held, changed, absent, in a case and in a list of what may be absent.
+construct Hold {
+    state v: @fruit
+    let maybe: @fruit?
+    state all: Array<@fruit?>
+    function swaps {
+        v: Box(n: 2.5)
+        all.append(Box(n: true))
+        all.append(.absent)
+    }
+}
+enum Case { case has: @fruit, none }
+function inside { let hold: Case;  hold = .has(let one) -> return one.word();  return "nothing" }
+function heavy { let one: @fruit?;  one = .present(let it) -> return it.mass();  return 0 }
+function picked {
+    let n: Int
+    n = 0 -> return Pear()
+    n = 1 -> return Maybe<String>.none
+    n = 2 -> return Maybe<Int>.none
+    return Box(n: n)
+}
+function maybePicked { let n: Int;  n = 0 -> return .absent;  n = 1 -> return Pear();  return Box(n: n) }
+function madeBy { let n: Int;  let _ by: (Int) -> @fruit;  return by(n) }
+
+function isHeld {
+    state hold: Hold(v: Maybe<Int>.none, maybe: Box(n: "b"), all: [Box(n: 1), .absent, Pear()])
+    hold.v.word() != "none" -> return false
+    hold.swaps()
+    hold.v.word() != "box" | hold.v.mass() != 3 | hold.v.twice != 6 -> return false
+    hold.v: Maybe<String>.some("x")
+    hold.v != Maybe<String>.some("x") | hold.v = Maybe<String>.none | hold.v = Maybe<Int>.some(1) -> return false
+    hold.v: Pear()
+    hold.v.word() != "pear" | hold.maybe = .absent -> return false
+    state seen: ""
+    for one in hold.all { one = .present(let it) -> seen: seen + it.word();  one = .absent -> seen: seen + "-" }
+    return seen = "box-pearbox-"
+}
+
+// What is changed through the macro is changed in the value it is.
+macro counter: Construct { #graph { extension #Construct.name { function step { return next() } } } }
+@counter construct Up<T> { state n: 0;  let by: T;  function next { n: n + 1;  return n } }
+@counter construct Down { state n: 0;  function next { n: n - 1;  return n } }
+construct Both { state one: @counter;  state two: @counter }
+construct Many {
+    state all: Array<@counter>
+    function step {
+        state sum: 0
+        for at in 0..<all.count {
+            state one: all.read(at: at)
+            sum: sum + one.step()
+            all.write(at: at, value: one)
+        }
+        return sum
+    }
+}
+// A binding in one: what it does is done to the state it is bound to.
+@counter construct Dial<T> { binding value: Int;  let t: T;  function next { value: value + 1;  return value } }
+construct Panel {
+    state n: 5
+    function turns {
+        state many: Many(all: [Dial(value: $n, t: "x"), Down(), Dial(value: $n, t: 1)])
+        return many.step() * 100 + n
+    }
+}
+function twice { binding one: @counter;  one.step();  return one.step() }
+construct Turned { state one: @counter;  function steps { return twice(one: $one) } }
+
+function isChanged {
+    state both: Both(one: Up(by: "x"), two: Down())
+    both.one.step()
+    both.two.step()
+    both.one.step() != 2 | both.two.step() != 0 - 2 -> return false
+    both.two: Up(by: 1.5)
+    both.one.step() != 3 | both.two.step() != 1 -> return false
+    state many: Many(all: [Up(by: 1), Down(), Up(by: "x"), Up(by: [1])])
+    many.step()
+    many.step() != 4 -> return false
+    state turned: Turned(one: Up(by: 2.5))
+    turned.steps() != 2 | turned.steps() != 4 -> return false
+    turned.one: Down()
+    turned.steps() != 0 - 2 -> return false
+    // The branches of a block give two types of it.
+    state here: { turned.steps() < 0 -> Up(by: "y");  Down() }
+    return here.step() = 1
+}
+
+// Views as they are written: a Row is filled with what stands in it, which
+// may be a Row, and a Column holds any.
+macro shown: Construct { #graph { extension #Construct.name { function lines { return own() } } } }
+@shown construct Words { let of: String;  function own { return 1 } }
+@shown construct Row<Left: @shown, Right: @shown> {
+    let left: Left
+    let right: Right
+    function own { return left.lines() + right.lines() }
+}
+@shown construct Two { let left: @shown;  let right: @shown;  function own { return left.lines() + right.lines() } }
+@shown construct Column {
+    let all: Array<@shown>
+    derived sum: { state n: 0;  for one in all { n: n + one.lines() };  n }
+    function own { return sum }
+}
+construct Page { state body: @shown;  derived lines: body.lines() }
+function a { return Words(of: "a") }
+
+function isShown {
+    state page: Page(body: Column(all: [a(), Row(left: a(), right: a()), Row(left: Row(left: a(), right: a()), right: Column(all: [a(), Row(left: a(), right: a())]))]))
+    page.lines != 8 -> return false
+    page.body: Row(left: a(), right: a())
+    page.lines != 2 -> return false
+    page.body: Two(left: Two(left: a(), right: a()), right: Row(left: a(), right: a()))
+    return page.lines = 4
+}
+
+// What a function gives of a T is worked out for each call of one that takes
+// a T for it, and may be a value of the type itself.
+macro held: Construct { #graph { extension #Construct.name { function inner { return own() };  function next { return other() } } } }
+@held construct Single<T> { let n: T;  let k: Int;  function own { return n };  function other { return Single(n: n, k: k + 1) } }
+@held construct Plain { let k: 1;  function own { return "plain" };  function other { return Plain(k: k + 2) } }
+function innerOf<F: @held> { let one: F;  return one.inner() }
+function later<F: @held> { let one: F;  return one.next().next() }
+
+// While a macro runs, too.
+macro weighed: Construct {
+    let sum: total(all: [Pear(), Box(n: 1), Box(n: "a")])
+    #graph { extension #Construct.name { function weight { return #sum } } }
+}
+@weighed construct Basket { let n: 1 }
+
+@main {
+    total(all: [Pear(), Box(n: 1), Box(n: "a")]) != 16 -> return 1
+    words(all: [Maybe<Int>.none, Maybe<Int>.some(3), Maybe<String>.some("x"), Pear()]) != "none 5,some 5,some 5,pear 10," -> return 2
+    words(all: [Pair(a: 1, b: "x"), Pair(a: "y", b: 2), Grid<width: 2>(n: 5), Grid<width: 4>(n: 5)]) != "pair 2,pair 2,grid 2 10,grid 4 20," -> return 3
+    words(all: [Crate(all: [Pear(), Box(n: 1)], of: 3), Crate(all: [Crate(all: [Pear()], of: "q")], of: "z")]) != "crate of 2 13,crate of 1 10," -> return 4
+    Deep(n: 1, left: 3).further() != "deep 2" | weigh(one: Nest(n: 1.5, more: 3)) != 31 -> return 5
+
+    !same(a: Box(n: 1), b: Box(n: 1)) | same(a: Box(n: 1), b: Box(n: 2)) | same(a: Box(n: 1), b: Box(n: "1")) | same(a: Pear(), b: Box(n: 1)) -> return 6
+    !same(a: Near(at: 1, what: "x"), b: Near(at: 2, what: "y")) | same(a: Near(at: 1, what: "x"), b: Near(at: 4, what: "x")) | same(a: Near(at: 1, what: "x"), b: Near(at: 1, what: 2)) -> return 7
+    !same(a: picked(n: 2), b: Maybe<Int>.none) | same(a: picked(n: 1), b: picked(n: 2)) | !same(a: Maybe<Int>.some(1), b: Maybe<Int>.some(1)) | same(a: Maybe<Int>.some(1), b: Maybe<Int>.some(2)) -> return 8
+
+    told(one: Box(n: 41)) != "ints 42" | told(one: Box(n: "abc")) != "texts 3" | told(one: Box(n: 1.5)) != "floats" -> return 9
+    told(one: Grid<width: 2>(n: 1)) != "narrow" | told(one: Grid<width: 3>(n: 1)) != "other" | told(one: Pear()) != "pear" -> return 10
+    wrapped(x: 1) != "ints 2" | wrapped(x: "a") != "texts 1" | wrapped(x: [1]) != "other" -> return 11
+    let all: [Box(n: 1), Box(n: 2), Pear(), Box(n: "x")]
+    alike(all: all, like: Box(n: 5)) != 2 | alike(all: all, like: Box(n: "y")) != 1 | alike(all: all, like: Pear()) != 1 | alike(all: all, like: Box(n: 2.5)) != 0 -> return 12
+
+    !isHeld() -> return 13
+    inside(hold: .has(Box(n: 7))) != "box" | inside(hold: .has(Pear())) != "pear" | inside(hold: .none) != "nothing" -> return 14
+    heavy(one: Box(n: 1)) != 3 | heavy(one: Pear()) != 10 | heavy(one: maybePicked(n: 0)) != 0 | heavy(one: maybePicked(n: 1)) != 10 | heavy(one: maybePicked(n: 5)) != 3 -> return 15
+    words(all: [madeBy(n: 3) { n in Box(n: n) }, madeBy(n: 4) { n in Pear() }, madeBy(n: 4) { n in Box(n: "\(n)") }]) != "box 3,pear 10,box 3," -> return 16
+    words(all: [0, 1, 2, 3].map { n in picked(n: n) }) != "pear 10,none 5,none 5,box 3," -> return 17
+    let block: { all.count > 2 -> Box(n: 1);  Pear() }
+    block != Box(n: 1) | block = Box(n: "1") -> return 18
+    let may: { all.count > 9 -> .absent;  all.count > 5 -> Pear();  Box(n: 1) }
+    heavy(one: may) != 3 | heavy(one: { all.count > 9 -> .absent;  all.count > 3 -> Pear();  Box(n: 1) }) != 10 -> return 18
+    // A box of a @fruit is one, whatever is in it.
+    let deep: Box(n: picked(n: 3))
+    words(all: [deep, deep.n, Box(n: [picked(n: 0)])]) != "box 3,box 3,box 3," -> return 19
+
+    state panel: Panel()
+    panel.turns() != 1207 | panel.turns() != 1609 -> return 20
+    !isChanged() -> return 21
+    !isShown() -> return 22
+    innerOf(one: Single(n: 7, k: 1)) + 1 != 8 | innerOf(one: Single(n: "x", k: 1)) != "x" | innerOf(one: Plain()) != "plain" -> return 23
+    later(one: Single(n: "x", k: 1)) != Single(n: "x", k: 3) | later(one: Plain()) != Plain(k: 5) -> return 24
+    Basket().weight() != 16 -> return 25
+    return 42
+}

@@ -182,6 +182,10 @@ ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/N
 status=0
 ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/MacroMade.range" 2>&1)" || status=$?
 [[ "$status" = 42 && "$ran" = $'11 22 33 3 2' ]] || fail "--now of macro-made gave $status: $ran"
+# A Box<Int> and a Box<String> are a @fruit each.
+status=0
+ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/MacroFilledTypes.range" 2>&1)" || status=$?
+[[ "$status" = 42 && -z "$ran" ]] || fail "--now of macro-filled-types gave $status: $ran"
 # What a function gives itself is made what it takes.
 status=0
 ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/GivenAgain.range" 2>&1)" || status=$?

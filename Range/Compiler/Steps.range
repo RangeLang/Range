@@ -45,6 +45,9 @@ enum Held {
     case text: String
     case choice: { let case_: Int;  let payload: Array<Held> }
     case made: { let of: Int;  let fields: Array<Held> }
+    // Of what kind such a value or such a case is, after all that it holds,
+    // where a @fruit may be a Box<Int> and a Box<String> (Faces.range).
+    case kind: Int
     case slots: { let count: Int;  let held: Array<Held> }
     // A thing of the graph, as a macro has it: `#Construct`, one of its lines.
     case thing: Int
@@ -146,7 +149,8 @@ construct Step {
     //     asks, inserts, elements                 the call, of those the plan
     //                                             knows, as `a` of `calls` is
     //     part                                    the case it is a part of
-    //     makes, builds                           the call, where one is written
+    //     makes, builds, isOf                     the kind of that value, where
+    //                                             it has names filled
     //     isSame                                  the kind of the two
     //     isSame, isThat, member, adds …          -2 for a value whose type
     //                                             no source says, as
@@ -359,6 +363,13 @@ construct Plan {
     state reachKinds: Array<Int>()
     // The `->` that every type of a closure is said to be of.
     state arrow: -1
+    // The macros a value may be of, and of each the kinds that one may be
+    // (Faces.range); whether one was met that the steps do not know, and
+    // whether any value says of what kind it is.
+    state faces: Array<Int>()
+    state facesOf: Array<Array<Int>>()
+    state met: false
+    state tells: false
     // What each place of the layout holds, the fields first.
     state kindAt: Array<Int>()
     // Whether that is compared with what the graph says, and what came of it.
@@ -403,24 +414,38 @@ construct Plan {
         return true
     }
 
+    // The plan of the same program from the beginning, which has the kinds of
+    // this one: one of them was given for a @fruit, and no step knows it.
+    function again {
+        state none: Array<Array<Int>>()
+        for _ in kinds { none.append(Array<Int>()) }
+        return Plan(graph: graph, records: records, listed: listed, keeping: keeping, doubts: doubts, traces: traces, apart: apart, metal: metal,
+            sizes: sizes, between: between, kinds: kinds, lastKind: lastKind, lastValue: lastValue, fieldKinds: none, arrow: arrow, faces: faces, facesOf: facesOf)
+    }
+
     // Makes room for what is known of each thing.
     function grows {
         let first: known.count
         for thing in first..<graph.things.count {
             known.append(-2)
-            lastKind.append(-1)
+            placed.append(-1)
         }
         // At the beginning they are alike.
         first = 0 -> {
-            lastWanted: lastKind
-            placed: lastKind
-            placedIn: lastKind
-            shaped: lastKind
+            lastWanted: placed
+            placedIn: placed
+            shaped: placed
+            lastKind.count = 0 -> lastKind: placed
+        }
+        // Which types apply a macro is asked again.
+        first > 0 -> {
+            faces: Array<Int>()
+            facesOf: Array<Array<Int>>()
         }
         for thing in first..<graph.things.count {
             first > 0 -> {
+                lastKind.append(-1)
                 lastWanted.append(-1)
-                placed.append(-1)
                 placedIn.append(-1)
                 shaped.append(-1)
             }

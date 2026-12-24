@@ -59,22 +59,48 @@ extension Graph {
     }
 
     // What it is in each type that applies the macro, or -1 where they do not
-    // agree or one has none.
+    // agree or one has none. One that waits for the very thing being followed
+    // says nothing: the `lines` of a Row adds up those of the @view in it.
     function asEach {
         let macro_: Int
         let spelled: Int
         let call: Int
         state found: -1
+        state waits: false
         applications.count = 0 -> gatherApplications()
         for at in applications {
             macroAt(applied: at) != macro_ -> continue
             let type: holders.read(at: at)
+            let before: waiting
+            waiting: false
             let one: given(spelled: spelled, call: call, by: reach(thing: type, written: -1), lines: linesOf(declaration: type, spelled: spelled))
-            one < 0 -> return -1
+            let open: one < 0 & waiting
+            waiting: before
+            open -> { waits: true;  continue }
+            // The T of a Box<T> is another in each.
+            one < 0 | leansOn(reach: one, type: type) -> return -1
             found < 0 -> found: one
             !same(a: found, b: one) -> return -1
         }
+        found < 0 & waits -> waiting: true
         return found
+    }
+
+    // Whether what was reached leans on a name between the < > of `type`: the
+    // T that a function of Box<T> gives, or an Array<T>.
+    function leansOn {
+        let reach: Int
+        let type: Int
+        let within: 0
+        reach < 0 | within = 8 -> return false
+        let thing: reaches.read(at: reach).thing
+        isParameter(thing: thing) -> return holders.read(at: thing) = type
+        state name: held(holder: thing, fact: .takes)
+        name >= 0 & facts.read(at: name) = .takes {
+            isParameter(thing: name) -> { leansOn(reach: filled(name: name, by: reach), type: type, within: within + 1) -> return true }
+            name: nexts.read(at: name)
+        }
+        return false
     }
 
     // What one of `lines`, those called `spelled` of what `by` reached,
@@ -264,5 +290,86 @@ extension Graph {
         let all: functionsOf(declaration: type, spelled: member(type: type, spelled: spelled, from: held(holder: dot, fact: .name)))
         all.count = 0 -> return -1
         return all.read(at: 0)
+    }
+}
+
+// What a value whose type is a macro may be, as the steps ask it.
+extension Plan {
+    // The kinds of the types that apply the macro `face`, in the order they
+    // are written. One with names between < > is as many as are given for a
+    // @fruit, `Box<Int>` and `Box<String>`: these are last, as they are met.
+    function typesOf {
+        let face: Int
+        for at in 0..<faces.count { faces.read(at: at) = face -> return facesOf.read(at: at) }
+        // Each macro of that name, one for constructs and one for enums.
+        let giving: graph.gives.read(at: face)
+        state all: Array<Int>()
+        for type in types {
+            !graph.applies(declaration: type, giving: giving) | held(holder: type, fact: .takes) >= 0 -> continue
+            // `@fruit construct #name` in a macro is what others are made of.
+            graph.quoted(thing: type) & !graph.isGivenBy(thing: type) -> continue
+            let own: kindPlain(of: type)
+            all.append(own)
+        }
+        faces.append(face)
+        facesOf.append(all)
+        return all
+    }
+
+    // Whether a value of `declaration`, whose names are filled, says so: a
+    // Box<Int>, which a @fruit may be as a Box<String> may. What the language
+    // declares are none: only machine code tells a list from another.
+    function isTold {
+        let declaration: Int
+        let type: graph.ledBy(thing: declaration, word: .construct) | graph.ledBy(thing: declaration, word: .enum)
+        !type | !apart & graph.unitAt(source: graph.occurrence(of: declaration).source) = 0 -> return false
+        state at: graph.firsts.read(at: declaration)
+        at >= 0 {
+            graph.facts.read(at: at) = .applies -> return true
+            at: next(of: at)
+        }
+        return false
+    }
+
+    // `kind` for the step that makes a value which says it, or asks for one;
+    // -1 of any other.
+    function toldKind { let kind: Int;  kind < 0 -> return -1;  kinds.read(at: kind).told -> return kind;  return -1 }
+
+    // The kind that what is held says, after all it holds, or -1; and what it
+    // holds.
+    function kindSaid { let all: Array<Held>;  all.count = 0 -> return -1;  all.read(at: all.count - 1) = .kind(let kind) -> return kind;  return -1 }
+    function withoutKind { let all: Array<Held>;  kindSaid(all: all) < 0 -> return all;  return all.slice(at: 0..<all.count - 1) }
+
+    // Which of them `kind` is, or -1.
+    function typeIn {
+        let face: Int
+        let kind: Int
+        let all: typesOf(face: face)
+        for at in 0..<all.count { all.read(at: at) = kind -> return at }
+        return -1
+    }
+
+    // The same of a value that is given for a @fruit, which a Box<Int> may be
+    // for the first time. What is laid out for a @fruit does not know it: a
+    // run lays that out once more, and machine code is made of another plan,
+    // which knows it from the beginning.
+    function typeGiven {
+        let face: Int
+        let kind: Int
+        let there: typeIn(face: face, kind: kind)
+        there >= 0 | !isSettled(kind: kind) -> return there
+        let it: kinds.read(at: kind)
+        it.given.count = 0 | it.open | isEndless(kind: kind) | !graph.applies(declaration: it.of, giving: graph.gives.read(at: face)) -> return -1
+        state all: typesOf(face: face)
+        all.append(kind)
+        for at in 0..<faces.count { faces.read(at: at) = face -> facesOf.write(at: at, value: all) }
+        met: true
+        let one: kindPlain(of: face)
+        !apart -> { for at in 0..<wanted.count { wanted.read(at: at).on = one -> {
+            state laid_: wanted.read(at: at)
+            laid_.laid: -1
+            wanted.write(at: at, value: laid_)
+        } } }
+        return all.count - 1
     }
 }

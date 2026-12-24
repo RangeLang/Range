@@ -471,16 +471,19 @@ extension Errors {
         let found_: named(thing: name)
         let meant: word(of: found_)
         !called & found_ >= 0 & graph.isTypePlace(thing: dot) -> { !isType(thing: found_) & !graph.isParameter(thing: found_) -> { noType(at: dot, meant: found_);  return } }
+        let byMacro: found_ >= 0 & (called & meant = .function | !called & meant.holdsValue()) & graph.quoted(thing: found_)
         meant = .function & called -> {
-            graph.quoted(thing: found_) -> ofItsOwn(dot: dot, name: name, function_: found_)
-            graph.quoted(thing: found_) -> { ofSome(dot: dot, name: name, of: of) -> return }
+            byMacro -> ofItsOwn(dot: dot, name: name, function_: found_)
+            byMacro -> { ofSome(dot: dot, name: name, of: of) -> return }
             ofLimit(dot: dot, name: name, of: of)
-            let reach: { isDropped(thing: whole) -> -1;  followed(value: of) }
+        }
+        byMacro | meant = .function & called -> {
+            let reach: { called & isDropped(thing: whole) -> -1;  followed(value: of) }
             let one: { reach >= 0 -> graph.reaches.read(at: reach).thing;  -1 }
             state types: Array<Int>()
-            word(of: one) = .macro & graph.quoted(thing: found_) -> types: appliers(macro_: one)
-            graph.isParameter(thing: one) -> types(limit: held(holder: one, fact: .value), to: $types)
-            ofEach(dot: dot, spelled: graph.spells(of: name), types: types, macro_: { word(of: one) = .macro -> one;  -1 })
+            word(of: one) = .macro & byMacro -> types: appliers(macro_: one)
+            called & graph.isParameter(thing: one) -> types(limit: held(holder: one, fact: .value), to: $types)
+            ofEach(dot: dot, spelled: graph.spells(of: name), types: types, called: called, macro_: { word(of: one) = .macro -> one;  -1 })
         }
         // What only a program adds to a type, in a library.
         found_ >= 0 -> {
@@ -569,31 +572,40 @@ extension Errors {
 
     // `a.mass()`, where a is a @fruit or a `Cat | Bird`, and the `mass` of one
     // gives nothing. A @fruit is any of them where it is called, so what they
-    // give is one type; a T is one of them in each call.
+    // give is one type, and so is what `a.mass` is; a T is one of them in each
+    // call.
     function ofEach {
         let dot: Int
         let spelled: Int
         let types: Array<Int>
-        let macro_: -1
+        let called: Bool
+        let macro_: Int
         state first: -1
         state from: -1
         state none: -1
+        let its: graph.index.spellings.read(at: spelled)
+        let is_: { called -> "gives";  "is" }
+        let one: { macro_ < 0 -> "";  called -> "what is called on a @\(name(of: macro_)) gives one type";  "what a @\(name(of: macro_)) has is of one type" }
         for type in types {
-            let all: graph.functionsOf(declaration: type, spelled: spelled)
+            let all: { called -> graph.functionsOf(declaration: type, spelled: spelled);  graph.linesOf(declaration: type, spelled: spelled) }
             all.count != 1 -> continue
             let gives: graph.follow(thing: all.read(at: 0))
-            gives < 0 & none < 0 -> { graph.isEmpty(function_: all.read(at: 0), deep: 0) -> none: type }
+            gives < 0 & none < 0 & called -> { graph.isEmpty(function_: all.read(at: 0), deep: 0) -> none: type }
             // Its own type is a @fruit as well.
             gives < 0 | { gives >= 0 -> graph.reaches.read(at: gives).thing;  -1 } = type -> continue
+            macro_ >= 0 & graph.leansOn(reach: gives, type: type) -> {
+                say(at: dot, message: "'\(its)' \(is_) \(graph.typeShown(reach: gives)) of \(name(of: type)), another type for each: \(one)")
+                return
+            }
             first < 0 -> { first: gives;  from: type;  continue }
             macro_ < 0 | !differs(a: first, b: gives, at: dot) | shares(a: first, b: gives, at: dot) -> continue
             let said: graph.typeShown(reach: first)
             let found: graph.typeShown(reach: gives)
             said = "" | found = "" -> return
-            say(at: dot, message: "'\(graph.index.spellings.read(at: spelled))' gives \(said) of \(name(of: from)) and \(found) of \(name(of: type)): what is called on a @\(name(of: macro_)) gives one type")
+            say(at: dot, message: "'\(its)' \(is_) \(said) of \(name(of: from)) and \(found) of \(name(of: type)): \(one)")
             return
         }
-        first >= 0 & none >= 0 -> say(at: dot, message: "a value is needed here; '\(graph.index.spellings.read(at: spelled))' of a \(name(of: none)) gives none")
+        first >= 0 & none >= 0 -> say(at: dot, message: "a value is needed here; '\(its)' of a \(name(of: none)) gives none")
     }
 
     // The types that apply `macro_`.

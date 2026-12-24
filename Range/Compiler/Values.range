@@ -111,7 +111,7 @@ extension Plan {
         // A Circle here and a Square there are both a @shape, and a @shape?
         // where one of them is `.absent`: each is made as what it is, and
         // then put there.
-        let whole: { apart -> kindHere(reach: graph.follow(thing: of));  -1 }
+        let whole: kindHere(reach: graph.follow(thing: of))
         let faced: isOfFace(kind: whole)
         faced -> holds(place: makes, kind: whole)
         let around: giving
@@ -162,8 +162,7 @@ extension Plan {
         meant < 0 -> return refuse(at: of, what: "'\(text(of: of))', whose meaning is not found")
         meant = true_ -> return bring(from: yes, into: into, thing: of)
         meant = false_ -> return bring(from: no, into: into, thing: of)
-        graph.ledBy(thing: meant, word: .case) ->
-            return bring(from: constant(held: Held.choice(case_: meant, payload: Array<Held>())), into: into, thing: of)
+        graph.ledBy(thing: meant, word: .case) -> return caseAlone(case_: meant, at: of, into: into)
         graph.ledBy(thing: meant, word: .derived) -> return derivedRead(line: meant, at: of, into: into)
         graph.ledBy(thing: meant, word: .function) -> return refuse(at: of, what: "a function given as a value")
         !isPlaced(thing: meant) -> return refuse(at: of, what: "'\(text(of: of))', which is not in this function")
@@ -174,6 +173,20 @@ extension Plan {
             return makes
         }
         return found(of: of, from: placed.read(at: meant), into: into)
+    }
+
+    // A case that holds nothing is a constant, but for one that says of what
+    // kind it is, `Maybe<Int>.none`.
+    function caseAlone {
+        let case_: Int
+        let at: Int
+        let into: Int
+        let enum_: graph.holders.read(at: case_)
+        let is_: { enum_ = optional | held(holder: enum_, fact: .takes) < 0 -> -1;  kindAsWritten(thing: at) }
+        toldKind(kind: is_) < 0 -> return bring(from: constant(held: Held.choice(case_: case_, payload: Array<Held>())), into: into, thing: at)
+        let makes: space(into: into)
+        step(does: Does.builds, a: top, b: 0, makes: makes, thing: case_, kind: is_, to: is_)
+        return makes
     }
 
     // A derived value read by its name alone. One that reads no other is put
@@ -374,7 +387,7 @@ extension Plan {
         let name: held(holder: of, fact: .name)
         let left: held(holder: of, fact: .of)
         let case_: caseOf(written: of)
-        case_ >= 0 -> return bring(from: constant(held: Held.choice(case_: case_, payload: Array<Held>())), into: into, thing: of)
+        case_ >= 0 -> return caseAlone(case_: case_, at: of, into: into)
         left < 0 -> return refuse(at: of, what: "'.\(text(of: name))', whose enum is not said here")
         let filled: kindNamedBy(thing: left)
         filled >= 0 | typeNamed(type: left) >= 0 -> return ofType(name: name, left: left, filled: filled, into: into)
@@ -537,7 +550,7 @@ extension Plan {
         let into: Int
         let shape: shape(of: owns)
         shape.whole -> step(does: Does.copies, a: field, makes: into, thing: at)
-        !shape.whole -> step(does: Does.makes, a: field, b: shape.lines.count, makes: into, thing: owns, kind: standsOn)
+        !shape.whole -> step(does: Does.makes, a: field, b: shape.lines.count, makes: into, thing: owns, kind: standsOn, to: toldKind(kind: standsOn))
     }
 
     // Puts in a new place what `Grid<width: 4>` says of a value, with no other
@@ -645,7 +658,7 @@ extension Plan {
             placed.write(at: shape.lines.read(at: place), value: places.read(at: place))
             placedIn.write(at: shape.lines.read(at: place), value: layouts_.read(at: place))
         }
-        step(does: Does.makes, a: first, b: count, makes: makes, thing: declaration, kind: is_, to: at)
+        step(does: Does.makes, a: first, b: count, makes: makes, thing: declaration, kind: is_, to: toldKind(kind: is_))
         return makes
     }
 

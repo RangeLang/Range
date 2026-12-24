@@ -515,8 +515,13 @@ construct Maker {
         // What a running program keeps is freed by the one after it: what its
         // blocks are of has the same place in the table of both.
         let tick: { replaces >= 0 -> settler.settle(laid: replaces);  -1 }
-        let layout: { tick >= 0 & !settler.failed -> layoutOf(which: tick);  "" }
         let entered: { object & tick < 0 & !settler.failed -> exported();  Array<Int>() }
+        // A @fruit was given a Box<Int>, which none was before.
+        settler.plan.met -> {
+            settler: Settler(plan: settler.plan.again(), checks: settler.checks)
+            return program(path: path, object: object, live: live)
+        }
+        let layout: { tick >= 0 & !settler.failed -> layoutOf(which: tick);  "" }
         settler.checks & settler.plan.differing > 0 -> reportError(message: "\(settler.plan.differing) places hold what the graph does not say")
         settler.failed -> return 70
         state exports: Array<String>()
