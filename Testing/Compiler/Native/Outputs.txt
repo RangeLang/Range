@@ -52,23 +52,23 @@ call-receivers|within 306 306 306
 constant-division=134
 constant-division!constant-division.range:1:18: division by zero in '/'
 constant-overflow=134
-constant-overflow!constant-overflow.range:1:36: result of '+' does not fit Int<bits: 64, signed: true>
+constant-overflow!constant-overflow.range:1:36: result of '+' does not fit Int
 conversion-float-narrow=134
 conversion-float-narrow!conversion-float-narrow.range:1:23: the value has no exact Float<bits: 32>
 conversion-inexact=134
-conversion-inexact!conversion-inexact.range:1:36: the value has no exact Float<bits: 64>
+conversion-inexact!conversion-inexact.range:1:36: the value has no exact Float
 conversion-inexact-single=134
 conversion-inexact-single!conversion-inexact-single.range:1:28: the value has no exact Float<bits: 32>
 conversion-known=134
-conversion-known!conversion-known.range:1:21: the value does not fit Int<bits: 8, signed: true>
+conversion-known!conversion-known.range:1:21: the value does not fit Int<bits: 8>
 conversion-largest=134
-conversion-largest!conversion-largest.range:1:39: the value has no exact Float<bits: 64>
+conversion-largest!conversion-largest.range:1:39: the value has no exact Float
 conversion-narrow=134
-conversion-narrow!conversion-narrow.range:1:23: the value does not fit Int<bits: 8, signed: true>
+conversion-narrow!conversion-narrow.range:1:23: the value does not fit Int<bits: 8>
 conversion-negative=134
-conversion-negative!conversion-negative.range:1:22: the value does not fit Int<bits: 64, signed: false>
+conversion-negative!conversion-negative.range:1:22: the value does not fit Int<signed: false>
 conversion-sign=134
-conversion-sign!conversion-sign.range:1:52: the value does not fit Int<bits: 8, signed: true>
+conversion-sign!conversion-sign.range:1:52: the value does not fit Int<bits: 8>
 diagnostic-branch=134
 diagnostic-branch|2
 diagnostic-branch!diagnostic-branch.range:1:49: n must be positive
@@ -82,44 +82,44 @@ enum-derived|right
 enum-derived|2 true false 10 2 4
 enum-derived|3 3 6 6 2 2
 float-add=134
-float-add!float-add.range:3:33: result of '+' is not a number in Float<bits: 64>
+float-add!float-add.range:3:33: result of '+' is not a number in Float
 float-child-trap=134
-float-child-trap!float-child-trap.range:3:34: result of '-' is not a number in Float<bits: 64>
+float-child-trap!float-child-trap.range:3:34: result of '-' is not a number in Float
 float-divide=134
 float-divide|before
 float-divide!float-divide.range:1:58: division by zero in '/'
 float-divide-negative=134
 float-divide-negative!float-divide-negative.range:1:58: division by zero in '/'
 float-given-mixed=134
-float-given-mixed!float-given-mixed.range:9:21: result of 'mixed' is not a number in Float<bits: 64>
+float-given-mixed!float-given-mixed.range:9:21: result of 'mixed' is not a number in Float
 float-given-nan=134
-float-given-nan!float-given-nan.range:8:48: result of 'reads' is not a number in Float<bits: 64>
+float-given-nan!float-given-nan.range:8:48: result of 'reads' is not a number in Float
 float-given-pair=134
-float-given-pair!float-given-pair.range:9:13: result of 'cexp' is not a number in Float<bits: 64>
+float-given-pair!float-given-pair.range:9:13: result of 'cexp' is not a number in Float
 float-given-short=134
 float-given-short!float-given-short.range:9:14: result of 'short' is not a number in Float<bits: 32>
 float-given-unread=134
-float-given-unread!float-given-unread.range:9:14: result of 'reads' is not a number in Float<bits: 64>
+float-given-unread!float-given-unread.range:9:14: result of 'reads' is not a number in Float
 float-interior-trap=134
-float-interior-trap!float-interior-trap.range:3:81: result of '*' is not a number in Float<bits: 64>
+float-interior-trap!float-interior-trap.range:3:81: result of '*' is not a number in Float
 float-multiply=134
-float-multiply!float-multiply.range:3:33: result of '*' is not a number in Float<bits: 64>
+float-multiply!float-multiply.range:3:33: result of '*' is not a number in Float
 float-narrow-divide=134
 float-narrow-divide!float-narrow-divide.range:1:78: division by zero in '/'
 float-ordered-trap=134
-float-ordered-trap!float-ordered-trap.range:3:69: result of '-' is not a number in Float<bits: 64>
+float-ordered-trap!float-ordered-trap.range:3:69: result of '-' is not a number in Float
 float-quotient=134
-float-quotient!float-quotient.range:3:33: result of '/' is not a number in Float<bits: 64>
+float-quotient!float-quotient.range:3:33: result of '/' is not a number in Float
 float-subtract=134
-float-subtract!float-subtract.range:3:33: result of '-' is not a number in Float<bits: 64>
+float-subtract!float-subtract.range:3:33: result of '-' is not a number in Float
 float-tree-divide=134
 float-tree-divide!float-tree-divide.range:3:34: division by zero in '/'
 float-tree-first=134
-float-tree-first!float-tree-first.range:3:34: result of '-' is not a number in Float<bits: 64>
+float-tree-first!float-tree-first.range:3:34: result of '-' is not a number in Float
 float-tree-right=134
-float-tree-right!float-tree-right.range:3:44: result of '*' is not a number in Float<bits: 64>
+float-tree-right!float-tree-right.range:3:44: result of '*' is not a number in Float
 float-tree-root=134
-float-tree-root!float-tree-root.range:3:41: result of '-' is not a number in Float<bits: 64>
+float-tree-root!float-tree-root.range:3:41: result of '-' is not a number in Float
 float-zero-zero=134
 float-zero-zero!float-zero-zero.range:1:58: division by zero in '/'
 friends=42
@@ -366,11 +366,11 @@ macro-stands|2 1
 macro-stands|2 9
 macro-stands|3 1
 minimum-quotient=134
-minimum-quotient!minimum-quotient.range:2:54: result of '/' does not fit Int<bits: 64, signed: true>
+minimum-quotient!minimum-quotient.range:2:54: result of '/' does not fit Int
 narrow-negation=134
-narrow-negation!narrow-negation.range:1:46: result of '-' does not fit Int<bits: 8, signed: true>
+narrow-negation!narrow-negation.range:1:46: result of '-' does not fit Int<bits: 8>
 narrow-overflow=134
-narrow-overflow!narrow-overflow.range:1:48: result of '+' does not fit Int<bits: 8, signed: true>
+narrow-overflow!narrow-overflow.range:1:48: result of '+' does not fit Int<bits: 8>
 never-branch=134
 never-branch|6
 never-branch!never-branch.range:3:45: stopped at 3
@@ -415,15 +415,15 @@ slice-outside!Range/Language/Macros/Collection.range: no element at 1: count is 
 slot-bounds=134
 slot-bounds!slot-bounds.range:1:61: no element at 1: count is 1
 step-overflow=134
-step-overflow!step-overflow.range:1:70: result of '+' does not fit Int<bits: 64, signed: true>
+step-overflow!step-overflow.range:1:70: result of '+' does not fit Int
 step-underflow=134
-step-underflow!step-underflow.range:1:85: result of '-' does not fit Int<bits: 64, signed: true>
+step-underflow!step-underflow.range:1:85: result of '-' does not fit Int
 text-inside=134
 text-inside!Range/Language/Types/String.range: byte 1 is inside a character
 text-outside=134
 text-outside!Range/Language/Types/String.range: no byte at 8: count is 3
 unsigned-negation=134
-unsigned-negation!unsigned-negation.range:1:62: result of '-' does not fit Int<bits: 64, signed: false>
+unsigned-negation!unsigned-negation.range:1:62: result of '-' does not fit Int<signed: false>
 unsigned-underflow=134
 unsigned-underflow!unsigned-underflow.range:1:63: result of '-' does not fit Int<bits: 8, signed: false>
 unused-values=7
@@ -436,7 +436,7 @@ warning-run=0
 warning-run|ran
 warning-run!warning-run.range:3:15: warning: 3 is low
 wide-overflow=134
-wide-overflow!wide-overflow.range:1:38: result of '*' does not fit Int<bits: 64, signed: true>
+wide-overflow!wide-overflow.range:1:38: result of '*' does not fit Int
 write-removed=134
 write-removed!write-removed.range:1:64: no element at 2: count is 2
 written-whole=134

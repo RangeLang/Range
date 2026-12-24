@@ -31,8 +31,8 @@ extension Errors {
                 differs(a: first, b: one) & !shares(a: first, b: one)
             }
             !apart -> { !written & literal >= 0 -> { first: one;  literal: -1 };  continue }
-            let found: typeText(reach: one)
-            let said: typeText(reach: first)
+            let found: graph.typeShown(reach: one)
+            let said: graph.typeShown(reach: first)
             found != "" & said != "" & found != said -> {
                 say(at: value, message: "the branches of a block given as a value yield one type; this one yields \(found), an earlier one \(said)")
                 return
@@ -119,7 +119,7 @@ extension Errors {
         word(of: type) != .arrow -> return
         let count: count(of: closure, fact: .takes)
         let asked: count(of: type, fact: .takes)
-        let said: { count != asked -> closureText(type: type, by: wanted);  "" }
+        let said: { count != asked -> graph.typeShown(reach: wanted);  "" }
         said != "" -> {
             say(at: closure, message: "this closure takes \(count) parameter\({ count = 1 -> "";  "s" }); \(said) takes \(asked)")
             return
@@ -134,28 +134,8 @@ extension Errors {
         let word: word(of: line)
         line >= 0 & next(of: line) < 0 & word != .return & word != .arrow & word != .colon & !word.holdsValue() -> return
         graph.going(block: closure, breaking: false, deep: 0) != .on -> return
-        let gives: typeText(reach: result)
+        let gives: graph.typeShown(reach: result)
         gives != "" -> say(at: closure, message: "this closure returns \(gives): return a value on every path, or make its body one expression")
-    }
-
-    // `(Int) -> Bool`, as `by` reached it.
-    function closureText {
-        let type: Int
-        let by: Int
-        state inside: ""
-        state at: held(holder: type, fact: .takes)
-        at >= 0 {
-            fact(of: at) != .takes -> break
-            let own: graph.follow(thing: at)
-            let one: typeText(reach: graph.seen(one: own, outer: by))
-            one = "" -> return ""
-            inside: inside + { inside = "" -> "";  ", " } + one
-            at: next(of: at)
-        }
-        let own: graph.follow(thing: held(holder: type, fact: .gives))
-        let gives: typeText(reach: graph.seen(one: own, outer: by))
-        gives = "" -> return ""
-        return "(\(inside)) -> \(gives)"
     }
 
     // `@test { … }`, where nothing the macro gives has the block in it, and no
@@ -193,8 +173,8 @@ extension Errors {
             open -> {
                 let written: graph.follow(thing: value)
                 is_ >= 0 & written >= 0 -> {
-                    let said: typeText(reach: is_)
-                    let found: typeText(reach: written)
+                    let said: graph.typeShown(reach: is_)
+                    let found: graph.typeShown(reach: written)
                     said != "" & found != "" & differs(a: is_, b: written) ->
                         say(at: line, message: "the entry block's open slot '\(name(of: line))' is given what the program was started with, \(said); it is written \(found)")
                 }
@@ -248,8 +228,8 @@ extension Errors {
                 let second: graph.follow(thing: other)
                 first < 0 | second < 0 -> continue
                 !differs(a: first, b: second) -> continue
-                let said: typeText(reach: first)
-                let found: typeText(reach: second)
+                let said: graph.typeShown(reach: first)
+                let found: graph.typeShown(reach: second)
                 said != "" & found != "" ->
                     say(at: held(holder: other, fact: .name), message: "both sides of '|' bind '\(name(of: other))' with one type; the left side binds \(said), this side \(found)")
             }

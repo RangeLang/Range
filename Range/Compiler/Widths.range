@@ -81,12 +81,17 @@ extension Plan {
         return size
     }
 
-    // `Int<bits: 8, signed: true>`, as a compiled program writes it.
+    // How a reader is told a size, the same as graph.typeShown (Shown.range):
+    // `Int<bits: 8>`, `Byte`: what the declaration says without is left out.
     function sizeNamed {
         let size: Int
         let one: sizes.read(at: size)
-        one.float -> return "\(nameOf(declaration: one.of))<bits: \(one.bits)>"
-        return "\(nameOf(declaration: one.of))<bits: \(one.bits), signed: \(one.signed)>"
+        let bits: { one.bits = between(declaration: one.of, type: -1, name: "bits") -> "";  "bits: \(one.bits)" }
+        let asDeclared: one.float | one.signed = (between(declaration: one.of, type: -1, name: "signed") = 1)
+        let signed: { asDeclared -> "";  "signed: \(one.signed)" }
+        let inside: bits + { bits != "" & signed != "" -> ", ";  "" } + signed
+        inside = "" -> return nameOf(declaration: one.of)
+        return "\(nameOf(declaration: one.of))<\(inside)>"
     }
 
     // ---- a number as it is written

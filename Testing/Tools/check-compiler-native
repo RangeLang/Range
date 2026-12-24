@@ -300,17 +300,17 @@ run bitwise-negative 134 "'shiftedLeft' by a negative count" "$(case_file bitwis
     '@main { state n: 0;  for i in 0..<3 { n: n - 1 };  return 5.shiftedLeft(by: n) }')"
 run bitwise-negative-known 134 "'rotatedRight' by a negative count" "$(case_file bitwise-negative-known \
     '@main { return 5.rotatedRight(by: -2) }')"
-run conversion-narrow 134 "the value does not fit Int<bits: 8, signed: true>" "$(case_file conversion-narrow \
+run conversion-narrow 134 "the value does not fit Int<bits: 8>" "$(case_file conversion-narrow \
     '@main { state n: 300; let s: Int<bits: 8>(n); return 0 }')"
-run conversion-negative 134 "the value does not fit Int<bits: 64, signed: false>" "$(case_file conversion-negative \
+run conversion-negative 134 "the value does not fit Int<signed: false>" "$(case_file conversion-negative \
     '@main { state n: -1; let u: Int<bits: 64, signed: false>(n); return 0 }')"
-run conversion-sign 134 "the value does not fit Int<bits: 8, signed: true>" "$(case_file conversion-sign \
+run conversion-sign 134 "the value does not fit Int<bits: 8>" "$(case_file conversion-sign \
     '@main { state b: Int<bits: 8, signed: false>(200); let s: Int<bits: 8>(b); return 0 }')"
-run conversion-known 134 "the value does not fit Int<bits: 8, signed: true>" "$(case_file conversion-known \
+run conversion-known 134 "the value does not fit Int<bits: 8>" "$(case_file conversion-known \
     '@main { let k: 300; let s: Int<bits: 8>(k); return 0 }')"
-run conversion-inexact 134 "the value has no exact Float<bits: 64>" "$(case_file conversion-inexact \
+run conversion-inexact 134 "the value has no exact Float" "$(case_file conversion-inexact \
     '@main { state n: 9007199254740993; let f: Float(n); return 0 }')"
-run conversion-largest 134 "the value has no exact Float<bits: 64>" "$(case_file conversion-largest \
+run conversion-largest 134 "the value has no exact Float" "$(case_file conversion-largest \
     '@main { state n: 9223372036854775807; let f: Float(n); return 0 }')"
 run conversion-inexact-single 134 "the value has no exact Float<bits: 32>" "$(case_file conversion-inexact-single \
     '@main { state n: 16777217; let f: Float<bits: 32>(n); return 0 }')"
@@ -417,7 +417,7 @@ run macro-order 42 "" Testing/Compiler/Native/MacroOrder.range
 run asked-again 42 "" Testing/Compiler/Native/AskedAgain.range
 run macro-applications 42 "" Testing/Compiler/Native/MacroApplications.range
 run macro-arguments 42 "" Testing/Compiler/Native/MacroArguments.range
-printf '%s\n' "Bag holds Array<Element: Int<bits: 64, signed: true>>" "Small holds Int" "Gathered gathers 2" Box "Array<Int>" "Alone gathers 0" | cmp -s - "$work_root/out" \
+printf '%s\n' "Bag holds Array<Int>" "Small holds Int" "Gathered gathers 2" Box "Array<Int>" "Alone gathers 0" | cmp -s - "$work_root/out" \
     || fail "macro-time specializations printed: $(cat "$work_root/out")"
 run promotion 42 "" Testing/Compiler/Native/Promotion.range
 # A name a pattern binds and nothing reads is a warning, in native code and
@@ -659,7 +659,7 @@ run slot-bounds 134 "no element at 1: count is 1" "$(case_file slot-bounds \
 run strings 7 "" "$(case_file strings '@main { let greeting: "hello"; return 7 }')"
 run byte-bounds 134 "byte index is outside the bytes" "$(case_file byte-bounds \
     '@main { let s: String("hi"); let b: s.byte(at: 2); return 0 }')"
-run narrow-overflow 134 "result of '+' does not fit Int<bits: 8, signed: true>" "$(case_file narrow-overflow \
+run narrow-overflow 134 "result of '+' does not fit Int<bits: 8>" "$(case_file narrow-overflow \
     'function step { let x: Int<bits: 8>;  return x + 100 }
 @main { let r: step(x: 100); return 0 }')"
 run unsigned-underflow 134 "result of '-' does not fit Int<bits: 8, signed: false>" "$(case_file unsigned-underflow \
@@ -668,20 +668,20 @@ run unsigned-underflow 134 "result of '-' does not fit Int<bits: 8, signed: fals
 run division-by-zero 134 "division by zero in '/'" "$(case_file division-by-zero \
     'function divide { let a: Int;  let b: Int;  return a / b }
 @main { return divide(a: 7, b: 0) }')"
-run wide-overflow 134 "result of '*' does not fit Int<bits: 64, signed: true>" "$(case_file wide-overflow \
+run wide-overflow 134 "result of '*' does not fit Int" "$(case_file wide-overflow \
     'function big { let a: Int;  return a * a }
 @main { return big(a: 4294967296) }')"
-run minimum-quotient 134 "result of '/' does not fit Int<bits: 64, signed: true>" "$(case_file minimum-quotient \
+run minimum-quotient 134 "result of '/' does not fit Int" "$(case_file minimum-quotient \
     'function min { return -9223372036854775807 - 1 }
 function divide { let a: Int;  let b: Int;  return a / b }
 @main { return divide(a: min(), b: -1) }')"
-run narrow-negation 134 "result of '-' does not fit Int<bits: 8, signed: true>" "$(case_file narrow-negation \
+run narrow-negation 134 "result of '-' does not fit Int<bits: 8>" "$(case_file narrow-negation \
     'function flip { let a: Int<bits: 8>;  return -a }
 @main { flip(a: -127) != 127 -> return 1; let z: flip(a: -128); return 0 }')"
-run unsigned-negation 134 "result of '-' does not fit Int<bits: 64, signed: false>" "$(case_file unsigned-negation \
+run unsigned-negation 134 "result of '-' does not fit Int<signed: false>" "$(case_file unsigned-negation \
     'function flip { let a: Int<bits: 64, signed: false>;  return -a }
 @main { flip(a: 0) != 0 -> return 1; let z: flip(a: 1); return 0 }')"
-run constant-overflow 134 "result of '+' does not fit Int<bits: 64, signed: true>" "$(case_file constant-overflow \
+run constant-overflow 134 "result of '+' does not fit Int" "$(case_file constant-overflow \
     '@main { return 9223372036854775807 + 1 }')"
 run constant-division 134 "division by zero in '/'" "$(case_file constant-division '@main { return 4 / 0 }')"
 # States are cells at run, so each takes a frame slot.
@@ -694,7 +694,7 @@ source="$(case_file literal-law 'function id { let a: Int<bits: 8>;  return a }
 status=0
 "$compiler" -o "$work_root/literal-law" "${core[@]}" "$source" > /dev/null 2> "$work_root/log" || status=$?
 [[ "$status" == 65 && ! -e "$work_root/literal-law" ]] || fail "literal law violation compiled"
-grep -q "does not satisfy @integer" "$work_root/log" || fail "literal law reported wrongly"
+grep -q -- "-129 does not fit Int<bits: 8>" "$work_root/log" || fail "literal law reported wrongly"
 
 # Matching is checked before code is generated: nothing is written.
 # reject NAME EXPECTED-ERROR SOURCE
@@ -872,9 +872,9 @@ function one { binding x: Int;  let y: Int;  x: x + y;  return x }
     return 42
 }')"
 reject type-call-unknown "'Folder' has no nested type or function 'none'" "$folder@main { return Folder.none() }"
-reject bitwise-float "Float<bits: 64> has no function 'and'" \
+reject bitwise-float "Float has no function 'and'" \
     '@main { let f: 1.5;  let g: f.and(f);  return 0 }'
-reject bitwise-mixed "argument 'other' of 'xor' requires Int<bits: 8, signed: true>; found Int<bits: 64, signed: true>" \
+reject bitwise-mixed "argument 'other' of 'xor' requires Int<bits: 8>; found Int" \
     '@main { let a: Int<bits: 8>(3);  let b: 7;  let c: a.xor(b);  return 0 }'
 # Words that types of the program read as values, as Bool does `true`.
 alone words 42 "$(cat Testing/Compiler/Native/Words.range)"
@@ -984,23 +984,23 @@ run float-given 42 "" "$(case_file float-given "$given
     return 42
 }")"
 [[ "$(cat "$work_root/stdout")" == "inf -inf 2.5"$'\n'"1.0 1.0" ]] || fail "floats C gives printed: $(cat "$work_root/stdout")"
-run float-given-nan 134 ".range:8:48: result of 'reads' is not a number in Float<bits: 64>" "$(case_file float-given-nan "$given
+run float-given-nan 134 ".range:8:48: result of 'reads' is not a number in Float" "$(case_file float-given-nan "$given
 @main { print(\"\(read(text: \"nan\"))\");  return 0 }")"
 run float-given-unread 134 ".range:9:14: result of 'reads' is not a number" "$(case_file float-given-unread "$given
 @main { reads(text: \"nan\", end: Place(value: 0));  return 0 }")"
 run float-given-short 134 "result of 'short' is not a number in Float<bits: 32>" "$(case_file float-given-short "$given
 @main { short(text: \"nan\", end: Place(value: 0)) < 1.0 -> return 1;  return 0 }")"
-run float-given-pair 134 "result of 'cexp' is not a number in Float<bits: 64>" "$(case_file float-given-pair "$given
+run float-given-pair 134 "result of 'cexp' is not a number in Float" "$(case_file float-given-pair "$given
 @main { cexp(of: Pair(real: read(text: \"inf\"), other: read(text: \"inf\"))).real < 1.0 -> return 1;  return 0 }")"
-run float-given-mixed 134 "result of 'mixed' is not a number in Float<bits: 64>" "$(case_file float-given-mixed "$given
+run float-given-mixed 134 "result of 'mixed' is not a number in Float" "$(case_file float-given-mixed "$given
 @main { return mixed(a: 9221120237041090560, b: 9223372036854775807).whole }")"
-run float-subtract 134 "result of '-' is not a number in Float<bits: 64>" "$(case_file float-subtract "$float_traps
+run float-subtract 134 "result of '-' is not a number in Float" "$(case_file float-subtract "$float_traps
 @main { let h: huge(); let a: h - h; return 0 }")"
-run float-multiply 134 "result of '*' is not a number in Float<bits: 64>" "$(case_file float-multiply "$float_traps
+run float-multiply 134 "result of '*' is not a number in Float" "$(case_file float-multiply "$float_traps
 @main { let h: huge(); let a: h * 0.0; return 0 }")"
-run float-quotient 134 "result of '/' is not a number in Float<bits: 64>" "$(case_file float-quotient "$float_traps
+run float-quotient 134 "result of '/' is not a number in Float" "$(case_file float-quotient "$float_traps
 @main { let h: huge(); let a: h / h; return 0 }")"
-run float-add 134 "result of '+' is not a number in Float<bits: 64>" "$(case_file float-add "$float_traps
+run float-add 134 "result of '+' is not a number in Float" "$(case_file float-add "$float_traps
 @main { let h: huge(); let a: h + -h; return 0 }")"
 run float-tree 42 "" "$(case_file float-tree 'function norm {
     let x: Float<bits: 32>; let y: Float<bits: 32>
@@ -1025,24 +1025,24 @@ function gap { let x: Float; let y: Float; x < y -> y - x; return x - y }
 @main { let h: huge(); gap(x: h, y: h) >= 0.0 -> return 1; return 0 }")"
 run float-narrow-divide 134 "division by zero in '/'" "$(case_file float-narrow-divide 'function divide { let a: Float<bits: 32>;  let b: Float<bits: 32>;  return a / b }
 @main { let a: divide(a: 1.5, b: 0.0); return 0 }')"
-reject float-int-operand "operator '+' requires matching types; found Float<bits: 64> and Int<bits: 64, signed: true>" '@main { let a: 1.5 + 1; return 0 }'
-reject int-float-operand "operator '+' requires matching types; found Int<bits: 64, signed: true> and Float<bits: 64>" '@main { let a: 1 + 1.5; return 0 }'
-reject float-widths "operator '+' requires matching types; found Float<bits: 32> and Float<bits: 64>" \
+reject float-int-operand "operator '+' requires matching types; found Float and Int" '@main { let a: 1.5 + 1; return 0 }'
+reject int-float-operand "operator '+' requires matching types; found Int and Float" '@main { let a: 1 + 1.5; return 0 }'
+reject float-widths "operator '+' requires matching types; found Float<bits: 32> and Float" \
     '@main { let a: Float<bits: 32>(1.5); let b: Float<bits: 64>(1.5); let c: a + b; return 0 }'
 # A Float does not convert to an Int yet, and the value of a conversion has no label.
-reject conversion-float-to-int "Int<bits: 64, signed: true> is not made from Float<bits: 64>: how a fraction rounds to an integer is not decided" \
+reject conversion-float-to-int "Int is not made from Float: how a fraction rounds to an integer is not decided" \
     '@main { state f: 2.5; let n: Int(f); return n }'
-reject conversion-labeled "argument 1 of 'Float<bits: 64>' takes no label: 'value' is declared with '_' before it" \
+reject conversion-labeled "argument 1 of 'Float' takes no label: 'value' is declared with '_' before it" \
     '@main { state n: 3; let f: Float(value: n);  return 0 }'
-reject float-argument "argument 'n' of 'f' requires Float<bits: 64>; found Int<bits: 64, signed: true>" 'function f { let n: Float;  return 1 }; @main { return f(n: 1) }'
+reject float-argument "argument 'n' of 'f' requires Float; found Int" 'function f { let n: Float;  return 1 }; @main { return f(n: 1) }'
 reject float-bits "Float bits must be 32 or 64" '@main { let a: Float<bits: 16>(1.5); return 0 }'
-reject float-remainder "'%' is not declared on Float<bits: 64>" '@main { let a: 7.5 % 2.0; return 0 }'
-reject float-interval "input 'lower' of Interval requires Int<bits: 64, signed: true>; found Float<bits: 64>" '@main { let a: 0.0..<1.0; return 0 }'
+reject float-remainder "'%' is not declared on Float" '@main { let a: 7.5 % 2.0; return 0 }'
+reject float-interval "input 'lower' of Interval requires Int; found Float" '@main { let a: 0.0..<1.0; return 0 }'
 reject float-too-large "1000000000000000000000000000000000000000.0 does not fit Float<bits: 32>" \
     '@main { let a: Float<bits: 32>(1000000000000000000000000000000000000000.0); return 0 }'
 reject float-no-whole-digits "expected a name, found '5'" '@main { let a: .5; return 0 }'
 reject float-two-points "expected a name, found '3'" '@main { let a: 1.2.3; return 0 }'
-reject float-no-fraction "Int<bits: 64, signed: true> has no member 'return'" '@main { let a: 5. return; 0 }'
+reject float-no-fraction "Int has no member 'return'" '@main { let a: 5. return; 0 }'
 alone float-generic-types 42 'construct C<s: Float> { let v: 1;  function twice { return s * 2.0 } }
 construct D<s: 1.5> { let v: 1;  function more { return s + 1.0 };  function made { return C<s: s>() } }
 @main {
@@ -1087,7 +1087,7 @@ reject float-macro-divide "division by zero in '/'" 'macro broken: Construct {
 @broken(by: 0.0)
 construct Thing { }
 @main { return 0 }'
-reject float-macro-nan "result of '-' is not a number in Float<bits: 64>" 'macro broken: Construct {
+reject float-macro-nan "result of '-' is not a number in Float" 'macro broken: Construct {
     state h: 1.5
     state i: 0
     i < 3000 {
@@ -1151,7 +1151,7 @@ function f { let p: Pair;  p.one(let a) | p.two(let a, let b) -> return a;  retu
 reject missing-payload "case 'value' carries a payload" \
     'enum Token { case value: Int, end }
 @main { let t: Token.value; return 0 }'
-reject case-of-integer "'.present' matches an enum case, but the subject is Int<bits: 64, signed: true>" \
+reject case-of-integer "'.present' matches an enum case, but the subject is Int" \
     '@main { let n: 3; n = .present(let m) -> return m; return 0 }'
 reject break-outside "'break' is only allowed inside a loop" \
     '@main { break; return 0 }'
@@ -1231,23 +1231,23 @@ reject result-through-another "result-through-another.range:1:10: error[type]: '
     'function ping { let n: Int;  return pong(n: n) }
 function pong { let n: Int;  return ping(n: n) }
 @main { return 0 }'
-reject result-through-another-type "result-through-another-type.range:1:48: error[type]: return requires Int<bits: 64, signed: true>; found Bool" \
+reject result-through-another-type "result-through-another-type.range:1:48: error[type]: return requires Int; found Bool" \
     'function parity { let n: Int;  n = 0 -> return true;  return other(n: n - 1) }
 function other { let n: Int;  n = 0 -> return 1;  return parity(n: n - 1) }
 @main { return 0 }'
-reject forever-breaks "forever-breaks.range:1:10: error[type]: 'f' returns Int<bits: 64, signed: true>, and its end can be reached without returning" \
+reject forever-breaks "forever-breaks.range:1:10: error[type]: 'f' returns Int, and its end can be reached without returning" \
     'function f { let n: Int;  state i: 0;  n < 0 -> return 0;  true { i = n -> return i;  i > 100 -> break;  i: i + 1 } }
 @main { return f(n: 3) }'
 run shared-literals 42 "" Testing/Compiler/Native/SharedLiterals.range
 [[ "$(cat "$work_root/stdout")" == "[hi] [x] 255 (" ]] || fail "shared literals printed: $(cat "$work_root/stdout")"
-reject byte-law "byte-law.range:1:21: error[law]: Byte<bits: 8, signed: false> does not satisfy @integer" \
+reject byte-law "byte-law.range:1:21: error[law]: 300 does not fit Byte" \
     '@main { let b: Byte(300); return 0 }'
-reject byte-two-bytes "byte-two-bytes.range:1:21: error[type]: input 'value' of Byte<bits: 8, signed: false> requires Byte<bits: 8, signed: false>; found String" \
+reject byte-two-bytes "byte-two-bytes.range:1:21: error[type]: input 'value' of Byte requires Byte; found String" \
     '@main { let b: Byte("ab"); return 0 }'
 reject two-defaults "literal macro 'string' has two defaults: 'String' and 'Tagged' both apply @default" \
     $'@string\n@default\nconstruct Tagged { let value: "" }\n@main { return 0 }'
 run conditions 42 "" Testing/Compiler/Native/Conditions.range
-reject condition-loop-type "condition-loop-type.range:1:40: error[type]: a value followed by a block runs the block while the value holds, so it is Bool; found Int<bits: 64, signed: true>" \
+reject condition-loop-type "condition-loop-type.range:1:40: error[type]: a value followed by a block runs the block while the value holds, so it is Bool; found Int" \
     'function f { let n: Int;  state i: 0;  n { i: i + 1 };  return i }
 @main { return f(n: 1) }'
 reject while-is-a-name "while-is-a-name.range:1:46: error[names]: this 'i' follows 'while' with no symbol between them" \
@@ -1272,7 +1272,7 @@ reject fixed-values-one-type "fixed-values-one-type.range:1:34: error[type]: the
     $'enum Light { case red: 1, green: "G" }\n@main { return 0 }'
 reject fixed-values-all "fixed-values-all.range:1:19: every name of Light has a fixed value, or none does" \
     $'enum Light { case red: 1, green }\n@main { return 0 }'
-reject result-literal-law "Integer value does not fit the declared bits and signedness" \
+reject result-literal-law "300 does not fit Int<bits: 8>" \
     'function wide { let n: Int<bits: 8>;  n > 0 -> return n;  return 300 }
 @main { return 0 }'
 reject never-constructed "an enum is not constructed, and Never has no cases, so it has no values" \
@@ -1297,7 +1297,7 @@ function open { let b: Box<Never>;  return 0 }
 @main { let o: Outcome.done(7); o = .done(let v) -> return v;  return 0 }')"
 reject print-label "argument 1 of 'print' takes no label: 'message' is declared with '_' before it" '@main { print(text: "hi"); return 0 }'
 reject print-arguments "'print' takes 1 arguments; 2 supplied" '@main { print("hi", message: "again"); return 0 }'
-reject print-interpolation "an interpolated value is an integer, a float, a case without payloads, or a string; this one is Array<Element: Int<bits: 64, signed: true>>" \
+reject print-interpolation "an interpolated value is an integer, a float, a case without payloads, or a string; this one is Array<Int>" \
     '@main { let xs: Array<Int>(); print("\(xs)"); return 0 }'
 # At run, warning writes its message to standard error, located at the call
 # and marked a warning, and the program continues.
@@ -1367,7 +1367,7 @@ reject optional-value-construction "an enum is not constructed: write Int?.prese
 reject empty-branch-in-value "'{}' does nothing, so it is not a branch of a block given as a value" \
     'function f { let b: Bool;  let v: { b -> {};  1 };  return v }
 @main { return f(b: true) }'
-reject mismatched-branches "the branches of a block given as a value yield one type; this one yields Bool, an earlier one Int<bits: 64, signed: true>" \
+reject mismatched-branches "the branches of a block given as a value yield one type; this one yields Bool, an earlier one Int" \
     'function f { let b: Bool;  let v: { b -> 1;  false }; return 0 }
 @main { return f(b: true) }'
 reject assignment-in-value "an assignment yields no value; a branch of a block given as a value yields its value or diverges" \
@@ -1400,7 +1400,7 @@ function f { let o: Int?;  g(a: let x) -> return 1;  return 0 }
 reject binding-one-side "'y' is bound on one side of '|' only; both sides bind the same names" \
     'function f { let o: Int?;  let p: Int?;  o = .present(let x) | p = .present(let y) -> return 1;  return 0 }
 @main { return 0 }'
-reject binding-types "both sides of '|' bind 'x' with one type; the left side binds Int<bits: 64, signed: true>, this side String" \
+reject binding-types "both sides of '|' bind 'x' with one type; the left side binds Int, this side String" \
     'function f { let o: Int?;  let p: String?;  o = .present(let x) | p = .present(let x) -> return 1;  return 0 }
 @main { return 0 }'
 reject binding-before "no declaration for 'x' here; the case test that binds it is to its right" \
@@ -1539,16 +1539,16 @@ reject literal-unreachable-nested "this condition is already handled by earlier 
 run literal-beside-value 3 "" "$(case_file literal-beside-value 'enum E { case pair: { let _: Bool;  let _: Int }, none }
 function f { let e: E;  e = .pair(true, 1) -> 1;  e = .pair(false, _) -> 2;  return 3 }
 @main { return f(e: E.pair(true, 2)) }')"
-reject literal-non-enum "operator '=' requires matching types; found Int<bits: 64, signed: true> and Bool" \
+reject literal-non-enum "operator '=' requires matching types; found Int and Bool" \
     'function f { let x: Int;  return x = true }
 @main { return 0 }'
 reject literal-non-enum-negated "operator '!=' requires matching types; found String and Bool" \
     'function f { let s: String;  return s != false }
 @main { return 0 }'
-reject literal-non-enum-held "operator '=' requires matching types; found Optional<Wrapped: Int<bits: 64, signed: true>> and Bool" \
+reject literal-non-enum-held "operator '=' requires matching types; found Int? and Bool" \
     'function f { let o: Int?;  return o = true }
 @main { return 0 }'
-reject literal-non-enum-field "'Bool.true' is a case of Bool; the subject is Int<bits: 64, signed: true>" \
+reject literal-non-enum-field "'Bool.true' is a case of Bool; the subject is Int" \
     'function f { let o: Int?;  return o = .present(true) }
 @main { return 0 }'
 # A case spelled like a literal is not that literal, unless its enum applies the macro.
@@ -1665,7 +1665,7 @@ reject macro-value-foreign "Pear does not apply @fruit, so a @fruit value never 
 construct Pear { let size: Int }
 function f { let x: @fruit;  return x = Pear }
 @main { return 0 }'
-reject macro-value-plain "'Int' names a type; '=' tests which type a value holds only on a value of a macro type, and this one is Int<bits: 64, signed: true>" \
+reject macro-value-plain "'Int' names a type; '=' tests which type a value holds only on a value of a macro type, and this one is Int" \
     '@main { let n: 3; n = Int -> return 1;  return 0 }'
 later macro-value-generic \
     "$fruit"'
@@ -1739,7 +1739,7 @@ enum Light { case on, off }
 # A macro's body is typed as a function's is: #target.members is Array<@member>, so
 # a member's name is a String, and the same mistake is the same type error.
 # A body with a type error does not run, so the mistake is reported once.
-reject macro-mismatch "macro-mismatch.range:2:66: error[type]: operator '=' requires matching types; found String and Int<bits: 64, signed: true>" \
+reject macro-mismatch "macro-mismatch.range:2:66: error[type]: operator '=' requires matching types; found String and Int" \
     'macro valued: Construct {
     let stored: #Construct.members.first { member in member.name = 5 }
 }
@@ -1769,17 +1769,17 @@ construct Grid<width: 8> { let cells: 0 }
 @main { return 0 }')"
 grep -Fq "macro-time-value.range:5:1: warning[macro]: Grid is 8 wide" "$work_root/log" \
     || fail "a value known at macro time did not run: $(grep 'error\[' "$work_root/log")"
-reject macro-local-type "assignment to 'count' requires Int<bits: 64, signed: true>; found String" \
+reject macro-local-type "assignment to 'count' requires Int; found String" \
     'macro counted: Enum {
     state count: 0
     count: "two"
 }
 @main { return 0 }'
-reject macro-effect-type "argument 'message' of 'diagnostic' requires String; found Int<bits: 64, signed: true>" \
+reject macro-effect-type "argument 'message' of 'diagnostic' requires String; found Int" \
     'macro failing: Enum { diagnostic(5) }
 @main { return 0 }'
 
-reject case-test-not-enum "Int<bits: 64, signed: true> has no member 'present'" \
+reject case-test-not-enum "Int has no member 'present'" \
     'function f { let o: Int;  o.present -> return 1;  return 0 }
 @main { return 0 }'
 # `.` is member access: a case is no member, and a bare case name is no test.
@@ -1791,10 +1791,10 @@ reject case-off-value-call "Phase has no member 'failed'; 'failed' is a case, te
     "$phase
 function f { let phase: Phase;  phase.failed(let r) -> return r.count;  return 0 }
 @main { return 0 }"
-reject case-off-optional "Optional<Wrapped: Int<bits: 64, signed: true>> has no member 'present'; 'present' is a case, tested with =" \
+reject case-off-optional "Int? has no member 'present'; 'present' is a case, tested with =" \
     'function f { let o: Int?;  return o.present }
 @main { return 0 }'
-reject case-off-macro-value "Optional<Wrapped: EnumCase> has no member 'present'; 'present' is a case, tested with =" \
+reject case-off-macro-value "EnumCase? has no member 'present'; 'present' is a case, tested with =" \
     'macro named: Enum { #Enum.cases.first().present -> {} }
 @named
 enum Light { case on, off }
@@ -1817,7 +1817,7 @@ reject bare-case "no declaration for 'loading' in the loaded sources" \
 reject bare-case-call "no declaration for 'done' in the loaded sources" \
     'enum Phase { case loading, done: Int;  function busy { done(let n) -> return n;  return 0 } }
 @main { return 0 }'
-reject for-non-iterable "'for … in' cannot iterate Int<bits: 64, signed: true>: it declares no @iteration function" \
+reject for-non-iterable "'for … in' cannot iterate Int: it declares no @iteration function" \
     '@main { let n: 5; for x in n { }; return 0 }'
 reject two-iterations "construct 'Twice' declares 2 @iteration functions; a type declares exactly one" \
     'construct Twice {
@@ -1840,7 +1840,7 @@ reject two-insertions "construct 'Twice' declares 2 @insertion functions; a type
     @insertion function put { let value: Int;  return }
 }
 @main { return 0 }'
-reject insertion-element "@insertion function 'add' of 'Bag' must take one Int<bits: 64, signed: true>, the element its @iteration function yields" \
+reject insertion-element "@insertion function 'add' of 'Bag' must take one Int, the element its @iteration function yields" \
     'construct Bag {
     @iteration function element { let at: Int;  return Int?.absent }
     @insertion function add { let value: Bool;  return }
@@ -1878,11 +1878,11 @@ function f { let p: Place;  p = .nowhere -> return 0;  return 1 }
 run case-test-compares-nothing 7 "" "$(case_file case-test-compares-nothing "$raw
 enum Place { case at: Bag, nowhere }
 @main { let p: Place.nowhere; p = .nowhere -> return 7; return 0 }")"
-reject uncomparable-specialization "'=' cannot compare Bag: field 'items' is Raw, and field 'slots' of Raw is @many storage, which the structural '=' does not compare; in Pair<Value: Bag>, specialized at" \
+reject uncomparable-specialization "'=' cannot compare Bag: field 'items' is Raw, and field 'slots' of Raw is @many storage, which the structural '=' does not compare; in Pair<Bag>, specialized at" \
     "$raw
 construct Pair<Value> { let first: Value;  let second: Value;  function same { return first = second } }
 @main { let a: Bag(items: Raw()); Pair<Bag>(first: a, second: a).same() -> return 1; return 0 }"
-reject uncomparable-element "'=' cannot compare Bag: field 'items' is Raw, and field 'slots' of Raw is @many storage, which the structural '=' does not compare; in Array<Element: Bag>, specialized at" \
+reject uncomparable-element "'=' cannot compare Bag: field 'items' is Raw, and field 'slots' of Raw is @many storage, which the structural '=' does not compare; in Array<Bag>, specialized at" \
     "$raw
 @main { state xs: Array<Bag>(); xs = xs -> return 1; return 0 }"
 # Demand-driven: an Array's `=`, and its element's '=', exist only when
@@ -1934,7 +1934,7 @@ reject macro-argument-count "'@sized' takes 1 arguments; 0 supplied" "$sized
 @sized()
 construct Point { let x: Int;  let y: Int }
 @main { return 0 }"
-reject macro-argument-type "argument 'width' of '@sized' requires Int<bits: 64, signed: true>; found String" "$sized
+reject macro-argument-type "argument 'width' of '@sized' requires Int; found String" "$sized
 @sized(width: \"two\")
 construct Point { let x: Int;  let y: Int }
 @main { return 0 }"
@@ -1966,12 +1966,12 @@ reject macro-argument-trap "macro-argument-trap.range:5:8: error[macro-validatio
 construct Point { let x: Int;  let y: Int }
 @main { return 0 }"
 ! grep -Fq "note[" "$work_root/log" || fail "macro-argument-trap repeated its trap as a note"
-reject macro-argument-trap-call "macro-argument-trap-call.range:6:8: error[macro-validation]: the argument 'width' of @sized traps at macro time: result of '*' does not fit Int<bits: 64, signed: true>" "$sized
+reject macro-argument-trap-call "macro-argument-trap-call.range:6:8: error[macro-validation]: the argument 'width' of @sized traps at macro time: result of '*' does not fit Int" "$sized
 function square { let n: Int;  return n * n }
 @sized(width: square(n: 4294967296))
 construct Point { let x: Int;  let y: Int }
 @main { return 0 }"
-grep -Fq "macro-argument-trap-call.range:5:41: note[macro-validation]: result of '*' does not fit Int<bits: 64, signed: true>" "$work_root/log" \
+grep -Fq "macro-argument-trap-call.range:5:41: note[macro-validation]: result of '*' does not fit Int" "$work_root/log" \
     || fail "macro-argument-trap-call gave no place: $(cat "$work_root/log")"
 # What a macro is attached to is named by the type the macro is for.
 reject macro-target-word "'#target' is written '#Construct' here" \
@@ -1986,7 +1986,7 @@ construct Point { let x: Int;  let y: Int }
 # the argument is written; a generic declaration's bare name is the
 # declaration, which names no type where it is spliced.
 holding='macro holding: Construct { let type: @nominal; #graph { extension #Construct.name { let inner: #type } } }'
-reject macro-argument-generic "macro-argument-generic.range:2:26: error[type]: generic bits requires Int<bits: 64, signed: true>; found Bool" "$holding
+reject macro-argument-generic "macro-argument-generic.range:2:26: error[type]: generic bits requires Int; found Bool" "$holding
 @holding(type: Int<bits: true>)
 construct Holder { let tag: Int }
 @main { return 0 }"
@@ -2012,7 +2012,7 @@ own_line='macro lined: Construct {
 @lined construct Pair<T, n: 1> { let first: T }'
 run law-own-line 42 "" "$(case_file law-own-line "$own_line
 @main { let pair: Pair<Int, n: 2>(first: 40);  return pair.first + pair.extra }")"
-reject law-own-line-refused "Pair<T: Bool, n: 3> does not satisfy @lined" "$own_line
+reject law-own-line-refused "Pair<Bool, n: 3> does not satisfy @lined" "$own_line
 @main { let pair: Pair<Bool, n: 3>(first: true);  return pair.extra }"
 # A macro applies to a declaration once, whatever its arguments: a second
 # application is an error where it is attached, written on the declaration,
@@ -2142,7 +2142,7 @@ reject parameter-macro-twice "parameter-macro-twice.range:4:26: error[resolution
 function keep { @counted @counted let value: Int;  return value }
 @main { return 0 }"
 grep -Fq "parameter-macro-twice.range:4:17; a macro applies once per declaration" "$work_root/log" || fail "parameter-macro-twice named no first application"
-reject parameter-macro-argument "argument 'below' of '@limited' requires Int<bits: 64, signed: true>; found String" \
+reject parameter-macro-argument "argument 'below' of '@limited' requires Int; found String" \
     'macro limited: Parameter { let below: Int }
 function keep { @limited(below: "ten") let value: Int;  return value }
 @main { return 0 }'
@@ -2157,7 +2157,7 @@ fruit='macro fruit: Construct { #graph { extension #Construct.name { function we
 @fruit construct Apple { let grams: Int;  let color: String }
 @fruit construct Banana { let grams: Int;  let length: Int }
 function kept<Kept> { @narrows(to: Kept) let _ where: (@fruit) -> Bool;  return Array<Kept>() }'
-reject narrows-filled "argument 'xs' of 'names' requires Array<Element: String>; found Array<Element: Apple>" "$fruit
+reject narrows-filled "argument 'xs' of 'names' requires Array<String>; found Array<Apple>" "$fruit
 function names { let xs: Array<String>;  return xs.count }
 @main { return names(xs: kept { fruit in fruit = Apple }) }"
 reject narrows-written "type parameter Kept of 'kept' is Apple, what a true result of 'where' narrows its argument to; it cannot also be Banana" "$fruit
@@ -2188,12 +2188,12 @@ filtered='macro fruit: Construct { #graph { extension #Construct.name { function
 @fruit construct Apple { let grams: Int;  let color: String }
 @fruit construct Banana { let grams: Int;  let length: Int }
 function all { let fruits: Array<@fruit>;  return fruits.count }'
-reject filter-narrowed "argument 'fruits' of 'all' requires Array<Element: @fruit>; found Array<Element: Apple>" "$filtered
+reject filter-narrowed "argument 'fruits' of 'all' requires Array<@fruit>; found Array<Apple>" "$filtered
 @main { state fruits: Array<@fruit>(); return all(fruits: fruits.filter { fruit in fruit = Apple }) }"
 reject filter-either "@fruit has no member 'length'" "$filtered
 @main { state fruits: Array<@fruit>(); let some: fruits.filter { fruit in fruit = Apple | fruit = Banana }; return some.read(at: 0).length }"
 for condition in 'where(n) | n > 3' '!where(n)'; do
-    reject narrowed-call-outside "argument 'value' of 'append' requires Kept; found Int<bits: 64, signed: true>; in chosen<Kept>" \
+    reject narrowed-call-outside "argument 'value' of 'append' requires Kept; found Int; in chosen<Kept>" \
         "function chosen<Kept> {
             let all: Array<Int>
             @narrows(to: Kept) let where: (Int) -> Bool
@@ -2226,7 +2226,7 @@ reject undeclared-relation "'<' is not declared on Point" \
     'construct Point { let x: Int }
 function f { let p: Point;  p < Point(x: 0) -> return 1;  return 0 }
 @main { return f(p: Point(x: 1)) }'
-reject mixed-widths "operator '+' requires matching types; found Int<bits: 8, signed: true> and Int<bits: 64, signed: true>" \
+reject mixed-widths "operator '+' requires matching types; found Int<bits: 8> and Int" \
     'function f { let a: Int<bits: 8>;  let b: Int;  return a + b }
 @main { return 0 }'
 reject not-equal-declared "operator '!=' cannot be declared: it is the negation of '='" \
@@ -2286,7 +2286,7 @@ function f { let p: Power;  let q: Power;  p = .on -> 1;  p = .off -> 2;  return
 reject condition-other-branch "no declaration for 'x' in the loaded sources" \
     'function f { let o: Int?;  o = .present(let x) -> return x;  o = .absent & x > 0 -> return 1;  return 0 }
 @main { return f(o: Int?.absent) }'
-reject condition-type "condition requires Bool; found Int<bits: 64, signed: true>" \
+reject condition-type "condition requires Bool; found Int" \
     'function f { let n: Int;  n + 1 -> return n;  return 0 }
 @main { return f(n: 1) }'
 # `where` is not Range: a condition joins its parts with `&`.
@@ -2425,7 +2425,7 @@ function same<T> { let a: T;  let b: T;  return a = b }
 reject generic-uninferred "cannot infer type parameter Value of 'nothing'; write it, as in nothing<…>(…)" \
     'function nothing<Value> { return Value?.absent }
 @main { let x: nothing(); return 0 }'
-reject generic-conflict "type parameter Value of 'pick' is Int<bits: 64, signed: true> from an earlier argument, but argument 'b' is Bool" \
+reject generic-conflict "type parameter Value of 'pick' is Int from an earlier argument, but argument 'b' is Bool" \
     'function pick<Value> { let a: Value;  let b: Value;  return a }
 @main { let x: pick(a: 1, b: true); return 0 }'
 reject generic-arity "'id' takes 1 type argument" \
@@ -2447,10 +2447,10 @@ function group<d: Direction> { return d }
 reject value-generic-literal "generic n of 'times' requires a literal value" \
     'function times<n: Int> { let value: Int;  return value * n }
 @main { let k: 3; return times<n: k>(value: 2) }'
-reject value-generic-type "generic n of 'times' requires Int<bits: 64, signed: true>; found Bool" \
+reject value-generic-type "generic n of 'times' requires Int; found Bool" \
     'function times<n: Int> { let value: Int;  return value * n }
 @main { return times<n: true>(value: 2) }'
-reject value-generic-law "Int<bits: 8, signed: true> does not satisfy @integer" \
+reject value-generic-law "300 does not fit Int<bits: 8>" \
     'function small<n: Int<bits: 8>> { return n }
 @main { let x: small<n: 300>(); return 0 }'
 reject value-generic-unknown "'f' has no generic 'm'" \
@@ -2460,7 +2460,7 @@ reject construct-value-required "'Grid' requires generic width" \
     'construct Grid<width: Int> { let cells: 0 }
 @main { let g: Grid(); return 0 }'
 # A construct finds its T in what it is given, as a function does.
-reject found-conflict "type parameter T of 'Pair' is Int<bits: 64, signed: true> from an earlier argument, but argument 'b' is String" \
+reject found-conflict "type parameter T of 'Pair' is Int from an earlier argument, but argument 'b' is String" \
     'construct Pair<T> { let a: T;  let b: T }
 @main { let p: Pair(a: 1, b: "x");  return 0 }'
 reject found-nowhere "cannot infer type parameter T of 'Crate'; write it, as in Crate<…>(…)" \
@@ -2476,7 +2476,7 @@ function f { let n: Int;  return Crate(of: f(n: n)) }
 reject found-limit "'Low' requires T: @integer; String does not apply @integer" \
     'construct Low<T: @integer> { let of: T }
 @main { let l: Low(of: "a");  return 0 }'
-reject found-asked "input 'of' of Crate<T: Int<bits: 64, signed: true>> requires Int<bits: 64, signed: true>; found String" \
+reject found-asked "input 'of' of Crate<Int> requires Int; found String" \
     'construct Crate<T> { let of: T }
 function whole { let of: Crate<Int>;  return of.of }
 @main { return whole(of: Crate(of: "a")) }'
@@ -2487,9 +2487,9 @@ function pick<T> { let a: T;  let b: T;  return Crate<T>(of: a) }
 function low<T: @integer> { return Array<T>() }
 function byte { let of: Crate<Byte>;  return Int(of.of) }
 function texts { let of: Array<String>;  return of.count }'
-reject found-call "argument 'of' of 'made' requires Byte<bits: 8, signed: false>; found String" "$found
+reject found-call "argument 'of' of 'made' requires Byte; found String" "$found
 @main { return byte(of: made(of: \"ab\")) }"
-reject found-call-second "argument 'b' of 'pick' requires Byte<bits: 8, signed: false>; found String" "$found
+reject found-call-second "argument 'b' of 'pick' requires Byte; found String" "$found
 @main { return byte(of: pick(a: 1, b: \"ab\")) }"
 reject found-call-limit "'low' requires T: @integer; String does not apply @integer" "$found
 @main { return texts(of: low()) }"
@@ -2513,7 +2513,7 @@ reject constraint-unapplied "'larger' requires T: @integer; Bool does not apply 
 reject constraint-either "'Labeled' requires T: @integer | @string; Bool does not satisfy it" \
     'construct Labeled<T: @integer | @string> { let value: T }
 @main { let b: Labeled<Bool>(value: true); return 0 }'
-reject constraint-both "'kept' requires T: @integer & @equatable; Int<bits: 64, signed: true> does not satisfy it" \
+reject constraint-both "'kept' requires T: @integer & @equatable; Int does not satisfy it" \
     'function kept<T: @integer & @equatable> { let value: T;  return value }
 @main { return kept(value: 1) }'
 # A constraint gives T its face: what the macro's #graph statements emit,
@@ -2598,7 +2598,7 @@ reject constraint-cases-in-a-body "@odd cannot be a constraint: a #graph block i
 @odd enum Way { case left;  case right }
 function count<T: @odd> { let one: T;  return one.many() }
 @main { return Way.left.many() }'
-reject macro-input-type "argument 'bits' of '@sized' requires Int<bits: 64, signed: true>; found String" \
+reject macro-input-type "argument 'bits' of '@sized' requires Int; found String" \
     'macro sized: Construct { let bits: 64;  #graph { extension #Construct.name { function size { return #bits } } } }
 @sized(bits: "x") construct A {}
 @main { return A.size() }'
@@ -2669,7 +2669,7 @@ reject piece-name "a name is written here, and #p stands for code with no declar
 @kit
 construct Pair { let a: Int; let b: Int }
 @main { print("\(Pair(a: 1, b: 2).f())") }'
-reject piece-not-code "argument 'value' of 'append' requires Code; found Int<bits: 64, signed: true>" \
+reject piece-not-code "argument 'value' of 'append' requires Code; found Int" \
     'macro kit: Construct {
     state p: Array<Code>()
     p.append(1)
@@ -2678,7 +2678,7 @@ reject piece-not-code "argument 'value' of 'append' requires Code; found Int<bit
 @kit
 construct Pair { let a: Int; let b: Int }
 @main { print("\(Pair(a: 1, b: 2).f())") }'
-reject piece-type "operator '+' requires matching types; found Int<bits: 64, signed: true> and String; in the code @kit emits for Pair" \
+reject piece-type "operator '+' requires matching types; found Int and String; in the code @kit emits for Pair" \
     'macro kit: Construct {
     let p: #graph { "x" }
     #graph { extension #Construct.name { function f { return 1 + #p } } }
@@ -2713,7 +2713,7 @@ reject members-no-such-function "has no function 'nothing'; in the code @kit emi
 @kit
 construct Pair { let a: Int; let b: Int }
 @main { print("\(Pair(a: 1, b: 2).f())") }'
-reject members-as-one-value "argument 'all' of 'q' requires Int<bits: 64, signed: true>; found Array<Element: Int<bits: 64, signed: true>>; in the code @kit emits for Pair" \
+reject members-as-one-value "argument 'all' of 'q' requires Int; found Array<Int>; in the code @kit emits for Pair" \
     'function q { let all: Int;  return 1 }
 macro kit: Construct {
     let all: #Construct.members
@@ -2823,13 +2823,13 @@ reject constraint-splice "@wide cannot be a constraint: a #graph block it always
 function f<T: @wide> { let a: T;  return a }
 @main { return 0 }'
 # A literal is a value of T when every type T admits is written with it.
-reject constraint-literal-shared "constraint-literal-shared.range:1:76 and Int<bits: 64, signed: true> at " \
+reject constraint-literal-shared "constraint-literal-shared.range:1:76 and Int at " \
     'function zero<T: @integer | @string> { let t: T;  let keep: Bool;  keep -> return t;  return 0 }
 @main { return 0 }'
-reject constraint-literal-law "constraint-literal-law.range:1:83: error[law]: Int<bits: 8, signed: true> does not satisfy @integer" \
+reject constraint-literal-law "constraint-literal-law.range:1:83: error[law]: 300 does not fit Int<bits: 8>" \
     'function big<T: @integer> { let t: T;  let keep: Bool;  keep -> return t;  return 300 }
 @main { let x: big(t: Int<bits: 8>(1), keep: false); return 0 }'
-reject constraint-literal-member "constraint-literal-member.range:1:94: error[law]: Byte<bits: 8, signed: false> does not satisfy @integer"     'construct Box<T: @integer> { let item: T;  function other { item = 1 -> return item;  return 302 } }
+reject constraint-literal-member "constraint-literal-member.range:1:94: error[law]: 302 does not fit Byte"     'construct Box<T: @integer> { let item: T;  function other { item = 1 -> return item;  return 302 } }
 @main { let b: Box<Byte>(item: Byte(2));  let d: b.other();  return 0 }'
 # A builtin is its name and what it takes (builtins.c).
 # A constraint names declared types too: those types alone are admitted, and
@@ -2837,7 +2837,7 @@ reject constraint-literal-member "constraint-literal-member.range:1:94: error[la
 reject constraint-type "'twice' requires T: Int | Float; String does not satisfy it" \
     'function twice<T: Int | Float> { let a: T;  return a + a }
 @main { let x: twice(a: "no");  return 0 }'
-reject constraint-type-width "'twice' requires T: Int | @float; Int<bits: 8, signed: true> does not satisfy it" \
+reject constraint-type-width "'twice' requires T: Int | @float; Int<bits: 8> does not satisfy it" \
     'function twice<T: Int | @float> { let a: T;  return a + a }
 @main { let x: twice(a: Int<bits: 8>(2));  return 0 }'
 reject constraint-type-shared "'<' is not declared on T: its constraint Int | String does not give it; in less<T>" \
@@ -2938,10 +2938,10 @@ reject unparenthesized-function "a function type puts its parameter types in par
 reject function-without-result "'Int' names a type, not a value" \
     'function f { let w: (Int);  return 0 }
 @main { return 0 }'
-reject closure-parameters "this closure takes 2 parameters; (Int<bits: 64, signed: true>) -> Bool takes 1" \
+reject closure-parameters "this closure takes 2 parameters; (Int) -> Bool takes 1" \
     "$take
 @main { state xs: Array<Int>(); return count(xs: xs, { a, b in a > b }) }"
-reject closure-result "the result of this closure requires Bool; found Int<bits: 64, signed: true>" \
+reject closure-result "the result of this closure requires Bool; found Int" \
     "$take
 @main { state xs: Array<Int>(); return count(xs: xs) { x in x + 1 } }"
 reject closure-missing-return "this closure returns Bool: return a value on every path, or make its body one expression" \
@@ -2950,10 +2950,10 @@ reject closure-missing-return "this closure returns Bool: return a value on ever
 reject closure-argument-label "a closure's arguments take no labels: write where(…) with argument 1 unlabeled" \
     'function f { let where: (Int) -> Bool;  return where(x: 1) }
 @main { return 0 }'
-reject closure-argument-type "argument 1 of 'where' requires Int<bits: 64, signed: true>; found Bool" \
+reject closure-argument-type "argument 1 of 'where' requires Int; found Bool" \
     'function f { let where: (Int) -> Bool;  return where(true) }
 @main { return 0 }'
-reject closure-argument-count "'where' is (Int<bits: 64, signed: true>) -> Bool: it takes 1 argument; 2 supplied" \
+reject closure-argument-count "'where' is (Int) -> Bool: it takes 1 argument; 2 supplied" \
     'function f { let where: (Int) -> Bool;  return where(1, 2) }
 @main { return 0 }'
 reject closure-parameter-twice "'x' names two parameters of this closure" \
@@ -2976,7 +2976,7 @@ reject slot-unfilled "'ask' takes 1 arguments; 0 supplied" \
 reject let-unknown "'ask' has no open slot or let named 'colour'" \
     'function ask { let text: String;  let greeting: "hi ";  return greeting + text }
 @main { print(ask(text: "G", colour: "red")); return 0 }'
-reject let-type "argument 'greeting' of 'ask' requires String; found Int<bits: 64, signed: true>" \
+reject let-type "argument 'greeting' of 'ask' requires String; found Int" \
     'function ask { let text: String;  let greeting: "hi ";  return greeting + text }
 @main { print(ask(text: "G", greeting: 5)); return 0 }'
 reject let-order "argument 'text' of 'ask' is out of order: arguments follow the order of the lines of its body" \
@@ -3142,7 +3142,7 @@ reject parameter-without-dollar "'value' is a binding; pass a state with \$, as 
 reject parameter-dollar-let "\$ binds to a state; 'amount' is a let" \
     "$bump
 @main { let amount: 3; bump(value: \$amount); return 0 }"
-reject parameter-type "argument 'value' of 'bump' requires Int<bits: 64, signed: true>; found String" \
+reject parameter-type "argument 'value' of 'bump' requires Int; found String" \
     "$bump
 @main { state name: \"a\"; bump(value: \$name); return 0 }"
 reject parameter-not-promoted "'value' may be bound to a state that cannot be absent" \
@@ -3151,7 +3151,7 @@ reject parameter-not-promoted "'value' may be bound to a state that cannot be ab
 reject parameter-generic-value "'b' is a binding; pass a state with \$, as in \$b" \
     'function swap<T> { binding a: T;  binding b: T;  let held: a;  a: b;  b: held }
 @main { state x: 1; swap(a: $x, b: 2); return 0 }'
-reject parameter-generic-types "type parameter T of 'swap' is Int<bits: 64, signed: true> from an earlier argument, but argument 'b' is String" \
+reject parameter-generic-types "type parameter T of 'swap' is Int from an earlier argument, but argument 'b' is String" \
     'function swap<T> { binding a: T;  binding b: T;  let held: a;  a: b;  b: held }
 @main { state x: 1; state s: "p"; swap(a: $x, b: $s); return 0 }'
 reject parameter-let-assigned "cannot assign to parameter 'value'" \
@@ -3280,19 +3280,19 @@ reject case-missing "case-missing.range:2:10: error[type]: 'describe' returns St
     'enum Light { case red, yellow, green }
 function describe { let light: Light;  light = .red -> "stop";  light = .green -> "go" }
 @main { print(describe(light: Light.red)) }'
-reject case-missing-pair "'pair' returns Int<bits: 64, signed: true>, and returns nothing for 'a = .yellow & b = .false', 'a = .yellow & b = .true'" \
+reject case-missing-pair "'pair' returns Int, and returns nothing for 'a = .yellow & b = .false', 'a = .yellow & b = .true'" \
     'enum Light { case red, yellow, green }
 function pair { let a: Light;  let b: Bool;  a = .red & b = .true -> 1;  a = .red & b = .false -> 2;  a = .green -> 3 }
 @main { return pair(a: Light.red, b: true) }'
 # A condition that needs anything besides a case covers nothing.
-reject case-guarded "'guarded' returns Int<bits: 64, signed: true>, and returns nothing for '.yellow'" \
+reject case-guarded "'guarded' returns Int, and returns nothing for '.yellow'" \
     'enum Light { case red, yellow, green }
 function guarded { let a: Light;  let n: Int;  a = .red -> 1;  a = .yellow & n > 0 -> 2;  a = .green -> 3 }
 @main { return guarded(a: Light.red, n: 1) }'
-reject end-reached "'sign' returns Int<bits: 64, signed: true>, and its end can be reached without returning" \
+reject end-reached "'sign' returns Int, and its end can be reached without returning" \
     'function sign { let n: Int;  n > 0 -> 1;  n <= 0 -> 2 }
 @main { return sign(n: 1) }'
-reject end-reached-loop "'first' returns Int<bits: 64, signed: true>, and its end can be reached without returning" \
+reject end-reached-loop "'first' returns Int, and its end can be reached without returning" \
     'function first { let xs: Array<Int>;  for x in xs { return x } }
 @main { state xs: Array<Int>();  xs.append(1);  return first(xs: xs) }'
 # A block given as a value: what it refuses.
@@ -3336,12 +3336,12 @@ reject outcome-in-macro "outcome-in-macro.range:1:47: error[type]: this function
     'macro m: Construct { #Construct.name = "X" -> 5 }
 @m construct X {}
 @main { return 0 }'
-reject outcome-in-main "outcome-in-main.range:1:29: error[type]: return requires Int<bits: 64, signed: true>; found String" \
+reject outcome-in-main "outcome-in-main.range:1:29: error[type]: return requires Int; found String" \
     '@main { let n: 1;  n > 0 -> "x";  return 0 }'
-reject outcome-nothing "outcome-nothing.range:1:50: error[type]: return requires Int<bits: 64, signed: true>; 'print' gives no value" \
+reject outcome-nothing "outcome-nothing.range:1:50: error[type]: return requires Int; 'print' gives no value" \
     'function f { let n: Int;  n > 0 -> return 1;  -> print("x") }
 @main { return f(n: 1) }'
-reject argument-nothing "argument-nothing.range:2:16: error[type]: argument 'n' of 'one' requires Int<bits: 64, signed: true>; 'print' gives no value" \
+reject argument-nothing "argument-nothing.range:2:16: error[type]: argument 'n' of 'one' requires Int; 'print' gives no value" \
     'function one { let n: Int;  return n }
 @main { one(n: print("x"));  return 0 }'
 reject let-nothing "let-nothing.range:1:16: error[type]: 'x' needs a value; 'print' gives none" \
@@ -3350,12 +3350,12 @@ reject list-nothing "list-nothing.range:1:17: error[type]: value 1 of this list 
     '@main { let x: [print("x")];  return 0 }'
 reject list-empty "list-empty.range:1:16: error[type]: '[ ]' holds no value to take a type from; an empty collection is made by its type, as in Array<Int>()" \
     '@main { let x: [];  return 0 }'
-reject list-mixed "list-mixed.range:1:20: error[type]: value 2 of this list requires Int<bits: 64, signed: true>; found String" \
+reject list-mixed "list-mixed.range:1:20: error[type]: value 2 of this list requires Int; found String" \
     '@main { let x: [1, "two"];  return 0 }'
-reject list-expected "list-expected.range:2:27: error[type]: value 1 of this list requires Float<bits: 64>; found String" \
+reject list-expected "list-expected.range:2:27: error[type]: value 1 of this list requires Float; found String" \
     'function first { let of: Array<Float>;  return of.count }
 @main { return first(of: ["x"]) }'
-reject list-not-expected "argument 'of' of 'text' requires String; found Array<Element: Int<bits: 64, signed: true>>" \
+reject list-not-expected "argument 'of' of 'text' requires String; found Array<Int>" \
     'function text { let of: String;  return of.count }
 @main { return text(of: [1]) }'
 reject list-derived-effect "'loud' is derived; it cannot call 'say', which reaches 'print'" \
@@ -3366,7 +3366,7 @@ reject list-last-comma "list-last-comma.range:1:18: error[separators]: this ',' 
     '@main { let x: [1,];  return 0 }'
 reject list-label "list-label.range:1:18: expected ',' between values or ']', found ':'" \
     '@main { let x: [a: 1];  return 0 }'
-reject return-nothing "return-nothing.range:1:16: error[type]: return requires Int<bits: 64, signed: true>; 'print' gives no value" \
+reject return-nothing "return-nothing.range:1:16: error[type]: return requires Int; 'print' gives no value" \
     '@main { return print("x") }'
 reject value-block-after-otherwise "value-block-after-otherwise.range:1:49: a line with no condition ends its block; nothing follows it" \
     '@main { let n: 3;  let x: { n > 0 -> 1;  -> 2;  3 };  return x }'
@@ -3405,7 +3405,7 @@ reject main-on-function "no macro 'main' targets Function" \
 reject block-macro "block-macro.range:2:1: error[macro-validation]: two members" \
     'macro count: Block { #Block.members.count = 2 -> diagnostic("two members") }
 @count @main { let a: 1; let b: 2; return a + b }'
-reject binding-type "input 'quantity' of Stepper requires Int<bits: 64, signed: true>; found Bool" \
+reject binding-type "input 'quantity' of Stepper requires Int; found Bool" \
     "$stepper
 @main { state flag: true; let s: Stepper(quantity: \$flag); return 0 }"
 reject binding-value "binding 'q' has no initial value; it is given a state at construction" \
@@ -3990,7 +3990,7 @@ reject label-macro-target "argument 1 of '@size' requires label 'to'" \
 macro size: Construct { let to: Int }
 @size(of: 4) construct F { let n: 1 }
 @main { return 0 }'
-reject type-mismatch "argument 'value' of 'f' requires Bool; found Int<bits: 64, signed: true>" \
+reject type-mismatch "argument 'value' of 'f' requires Bool; found Int" \
     'function f { let value: Bool;  return 1 }
 @main { return f(value: 3) }'
 reject undefined-unreached "no declaration for 'missing' in the loaded sources" \
@@ -4476,7 +4476,7 @@ for mode in --check-holders ""; do
     [[ "$actual" == 4 ]] || fail "entry slot $mode fly exited $actual"
 done
 programs=$((programs + 1))
-reject entry-slot-type "entry-slot-type.range:1:9: error[type]: the entry block's open slot 'words' is given what the program was started with, Array<Element: String>; it is written Int<bits: 64, signed: true>" \
+reject entry-slot-type "entry-slot-type.range:1:9: error[type]: the entry block's open slot 'words' is given what the program was started with, Array<String>; it is written Int" \
     '@main { let words: Int;  return words }'
 reject entry-slot-second "the entry block has one open slot, what the program was started with; 'b' is its second" \
     '@main { let a: Array<String>;  let b: Array<String>;  return a.count + b.count }'
@@ -4632,12 +4632,12 @@ rm "$projects/Album/Other.range"
 for run in run "run --now"; do
     "$work_root/range" $run "$projects/Narrow" > "$work_root/stdout" 2> "$work_root/log" && actual=0 || actual=$?
     [[ "$actual" != 0 && "$(cat "$work_root/stdout")" == "narrow 3 lines 8000000000 6 2147483647" ]] \
-        && grep -Fq "Shapes/Area.range:2:48: result of '+' does not fit Int<bits: 32, signed: true>" "$work_root/log" \
+        && grep -Fq "Shapes/Area.range:2:48: result of '+' does not fit Int" "$work_root/log" \
         || fail "a project with an Int of 32 bits exited $actual and wrote: $(cat "$work_root/stdout" "$work_root/log")"
 done
 programs=$((programs + 1))
 echo 'function other { return 3000000000 }' > "$projects/Narrow/Other.range"
-reject_project Narrow "$projects/Narrow/Other.range:1:25: error[law]: Int<bits: 32, signed: true> does not satisfy @integer"
+reject_project Narrow "$projects/Narrow/Other.range:1:25: error[law]: 3000000000 does not fit Int"
 echo 'function other { return Narrow().int }' > "$projects/Narrow/Other.range"
 reject_project Narrow "Narrow has no member 'int'; 'let int' says how wide an Int is in Narrow, and is no value"
 rm "$projects/Narrow/Other.range"

@@ -117,10 +117,10 @@ construct Needs { let cart: Int;  @test function a { @expect cart = 1 } }
 @test function compares { @expect "a" = 1;  @expect 1 + 1 }
 END
 expect 65 wrong Wrong <<'END'
-Wrong/Wrong.range:3:39: error[type]: operator '=' requires matching types; found String and Int<bits: 64, signed: true>
+Wrong/Wrong.range:3:39: error[type]: operator '=' requires matching types; found String and Int
 Wrong/Wrong.range:1:41: the test 'a' runs on a Needs, and nothing gives that its 'cart': write a value there
 Wrong/Wrong.range:2:24: a test is given nothing, so 'n' needs a value
-Wrong/Wrong.range:3:55: error[type]: '@expect' is about a Bool, as a = b is; found Int<bits: 64, signed: true>
+Wrong/Wrong.range:3:55: error[type]: '@expect' is about a Bool, as a = b is; found Int
 END
 echo '@main { print("made") }' >> Wrong/Wrong.range
 "$range" run Wrong/Wrong.range > said 2>&1 || true

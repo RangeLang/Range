@@ -421,36 +421,27 @@ extension Graph {
         return true
     }
 
-    // The type written at `type` with all that stands between its < >, said
-    // or not: `Array<Element: String>`. One that holds only what its
-    // declaration says without, `Int<bits: 64, signed: true>`, is the one its
-    // name alone names, `Int`; within another it is written in
-    // full. `exact` puts the number of a declaration for its name, so that two
-    // are one type when they are written alike. "" is not known.
+    // The type written at `type`, or reached, with all that stands between its
+    // < >, said or not, and the number of a declaration for its name: two are
+    // one type when they are written alike. "" is not known. A reader is told
+    // it otherwise (Shown.range).
     function described {
         let type: Int
-        let exact: false
-        let marked: false
-        gives.read(at: type) >= 0 -> return called(declaration: type, exact: exact, marked: marked)
-        return described(reach: follow(thing: type), exact: exact, within: 0, marked: marked)
+        gives.read(at: type) >= 0 -> return numbered(declaration: type)
+        return described(reach: follow(thing: type), within: 0)
     }
 
-    function called {
+    function numbered {
         let declaration: Int
-        let exact: Bool
-        let marked: false
         !isWritten(thing: declaration) -> {
-            for one in fillings { one.thing = declaration -> return called(declaration: one.of, exact: exact, marked: marked) + valuesWritten(of: one) }
+            for one in fillings { one.thing = declaration -> return "#\(one.of)" + valuesWritten(of: one) }
         }
-        exact -> return "#\(declaration)"
-        return calledBy(spelled: gives.read(at: declaration), marked: marked)
+        return "#\(declaration)"
     }
 
     function described {
         let reach: Int
-        let exact: Bool
         let within: Int
-        let marked: false
         reach < 0 | within = 8 -> return ""
         let thing: reaches.read(at: reach).thing
         gives.read(at: thing) < 0 -> return ""
@@ -462,14 +453,14 @@ extension Graph {
             let given: { type -> -1;  valueFilled(name: name, by: reach) }
             let without: headValue(name: name)
             state value: ""
-            type -> value: described(reach: filled(name: name, by: reach), exact: exact, within: within + 1, marked: marked)
+            type -> value: described(reach: filled(name: name, by: reach), within: within + 1)
             !type & given != -2 -> value: literal(at: { given >= 0 -> given;  without })
             value = "" -> return ""
             type | within > 0 | value != literal(at: without) -> own: true
             so: so + { so = "" -> "<";  ", " } + index.spellings.read(at: gives.read(at: name)) + ": " + value
             name: nexts.read(at: name)
         }
-        let head: called(declaration: thing, exact: exact, marked: marked)
+        let head: numbered(declaration: thing)
         !own -> return head
         return head + so + ">"
     }
@@ -481,18 +472,29 @@ extension Graph {
     function valueFilled {
         let name: Int
         let by: Int
+        // Whether what nothing fills is what the head of that function says.
+        let heads: false
         by < 0 -> return -1
         let it: reaches.read(at: by)
         it.inner < 0 -> {
+            // The n of the V<n: 5> that a function of it is called on.
+            word(of: it.thing) = .function & it.asked >= 0 & holders.read(at: name) != it.thing -> return valueFilled(name: name, by: it.asked, heads: heads)
             it.written < 0 -> return -3
             return argument(name: name, of: it.written)
         }
-        let own: valueFilled(name: name, by: it.inner)
-        own = -3 & it.outer >= 0 -> { reaches.read(at: it.outer).thing = it.thing -> return valueFilled(name: name, by: it.outer) }
+        let own: valueFilled(name: name, by: it.inner, heads: heads)
+        // Of the Int<bits: 8> it stands in, or that the function it stands in
+        // is called on.
+        own = -3 & it.outer >= 0 -> {
+            let outer: reaches.read(at: it.outer)
+            outer.thing = it.thing -> return valueFilled(name: name, by: it.outer, heads: heads)
+            word(of: outer.thing) = .function & outer.asked >= 0 -> { reaches.read(at: outer.asked).thing = it.thing -> return valueFilled(name: name, by: outer.asked, heads: heads) }
+        }
         let meant: { own >= 0 -> { word(of: own).isName() -> named(thing: own);  -1 };  -1 }
         meant < 0 -> return own
         facts.read(at: meant) != .takes -> return own
-        let from: valueFilled(name: meant, by: it.outer)
+        let from: valueFilled(name: meant, by: it.outer, heads: heads)
+        from < 0 & heads -> return headValue(name: meant)
         from < 0 -> return -2
         return from
     }

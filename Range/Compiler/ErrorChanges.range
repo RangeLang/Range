@@ -258,7 +258,7 @@ extension Errors {
             let does: graph.functionFor(declaration: graph.reaches.read(at: type).thing, spelled: graph.spells(of: held(holder: of, fact: .name)), call: at)
             does < 0 -> continue
             graph.writesItself(function_: does, type: graph.reaches.read(at: type).thing, line: -1) ->
-                say(at: at, message: "'\(name(of: does))' changes its receiver, which must be declared with state; '\(name(of: run))' is given a \(typeText(reach: type)) at \(standing(thing: call))")
+                say(at: at, message: "'\(name(of: does))' changes its receiver, which must be declared with state; '\(name(of: run))' is given a \(graph.typeShown(reach: type)) at \(standing(thing: call))")
         }
     }
 

@@ -130,8 +130,8 @@ extension Errors {
                 let other: typeOf(value: value)
                 other < 0 | fits(wanted: held_, value: value) -> continue
                 let at: returning(value: value)
-                let said: typeText(reach: one)
-                let found: typeText(reach: other)
+                let said: graph.typeShown(reach: one)
+                let found: graph.typeShown(reach: other)
                 said = "" | found = "" | lacksOne(reach: other) -> return
                 say(at: at, message: "'\(name(of: function_))' returns \(said) at \(standing(thing: returning(value: first))) and \(found) at \(standing(thing: at)); the returns of a function give one type")
                 return
@@ -150,8 +150,8 @@ extension Errors {
             open -> { fits(wanted: held_, value: value) -> continue }
             !open & !one_ -> { graph.fitsIn(wanted: one, value: value) != 0 | graph.fitsIn(wanted: other, value: first) != 0 -> continue }
             let at: returning(value: value)
-            let said: typeText(reach: one)
-            let found: typeText(reach: other)
+            let said: graph.typeShown(reach: one)
+            let found: graph.typeShown(reach: other)
             said = "" | found = "" -> return
             say(at: at, message: "'\(name(of: function_))' returns \(said) at \(standing(thing: returning(value: first))) and \(found) at \(standing(thing: at)); the returns of a function give one type")
             return
@@ -216,12 +216,12 @@ extension Errors {
         graph.called(call: left) != function_ -> return
         let thing: graph.reaches.read(at: type).thing
         !isType(thing: thing) | lacks(type: thing) | mayHave(declaration: thing, spelled: graph.spells(of: value)) -> return
-        let said: typeText(reach: type)
+        let said: graph.typeShown(reach: type)
         said = "" -> return
         let does: graph.functionFor(declaration: thing, spelled: graph.spells(of: value), call: value)
         let gives: { does >= 0 -> graph.seen(one: graph.follow(thing: does), outer: type);  -1 }
         gives < 0 -> return
-        let found: typeText(reach: gives)
+        let found: graph.typeShown(reach: gives)
         differs(a: type, b: gives) & found != "" -> say(at: value, message: "return requires \(said); found \(found)")
     }
 
@@ -271,7 +271,7 @@ extension Errors {
         let past: { bits = "32" -> "340282356779733661637539395458142568448";  bits = "64" -> "179769313486231580793728971405303415079934132710037826936173778980444968292764750946649017977587207096330286416692887910946555547851940402630657488671505820681908902000708383676273854845817711531764475730270069855571366959622842914819860834936475292719074168444365510704342711559699508093042880177904174497792";  "" }
         past = "" | digits.count < past.count -> return
         digits.count = past.count & isBefore(digits: digits, number: past) -> return
-        say(at: literal, message: "\(written) does not fit \(typeText(reach: is_))")
+        say(at: literal, message: "\(written) does not fit \(graph.typeShown(reach: is_))")
     }
 
     // Whether of two numbers of as many digits the first is the smaller.
@@ -321,8 +321,11 @@ extension Errors {
         // Which types a macro nobody declares would have made fit is unknown.
         let is_: typeOf(value: value)
         lacksOne(reach: wanted) | lacksOne(reach: is_) -> return
+        // What is to be said of a closure is said where it is given.
+        word(of: graph.reaches.read(at: wanted).thing) = .arrow -> return
+        is_ >= 0 -> { word(of: graph.reaches.read(at: is_).thing) = .arrow -> return }
         word(of: value) = .openBracket & linesLack(reach: wanted) -> return
-        let asked: typeText(reach: wanted)
+        let asked: graph.typeShown(reach: wanted)
         asked = "" -> return
         let case_: graph.casesName(value: value)
         case_ >= 0 -> {
@@ -330,7 +333,7 @@ extension Errors {
                 say(at: value, message: "'.\(text(of: case_))' names an enum case, but the context expects \(asked)")
             return
         }
-        let found: typeText(reach: is_)
+        let found: graph.typeShown(reach: is_)
         found = "" | found = asked -> return
         say(at: value, message: { by != "" -> "\(by), but \(what) is \(found)";  "\(what) requires \(asked); found \(found)" })
     }
@@ -480,7 +483,7 @@ extension Errors {
         let call: (word(of: value) = .openParen | word(of: value) = .openBrace) & held(holder: value, fact: .of) >= 0
         let none: { call -> { graph.follow(thing: value) < 0 -> givesNothing(value: value);  "" };  "" }
         none = "" -> { !fits(wanted: wanted, value: value) -> fitted(value: value, wanted: wanted, what: what);  return }
-        let asked: typeText(reach: wanted)
+        let asked: graph.typeShown(reach: wanted)
         asked != "" -> sayValue(token: graph.things.read(at: held(holder: value, fact: .of)).token, message: "\(what) requires \(asked); '\(none)' gives no value")
     }
 
@@ -493,7 +496,7 @@ extension Errors {
         let is_: typeOf(value: value)
         is_ < 0 -> {
             let none: givesNothing(value: value)
-            let asked: { none = "" -> "";  typeText(reach: graph.follow(thing: held(holder: call, fact: .of))) }
+            let asked: { none = "" -> "";  graph.typeShown(reach: graph.follow(thing: held(holder: call, fact: .of))) }
             asked != "" -> say(at: value, message: "input '\(calledName(line: line))' of \(asked) requires \(asked); '\(none)' gives no value")
             return
         }
@@ -505,8 +508,8 @@ extension Errors {
         let broken: graph.applies(declaration: thing, macro_: .float)
         let counts: whole | graph.applies(declaration: type, macro_: .float)
         counts & (broken & !whole | graph.applies(declaration: thing, macro_: .integer)) -> return
-        let said: typeText(reach: made)
-        let found: typeText(reach: is_)
+        let said: graph.typeShown(reach: made)
+        let found: graph.typeShown(reach: is_)
         said = "" | found = "" -> return
         counts & broken -> { say(at: value, message: "\(said) is not made from \(found): how a fraction rounds to an integer is not decided");  return }
         say(at: value, message: "input '\(calledName(line: line))' of \(said) requires \(said); found \(found)")
@@ -524,7 +527,7 @@ extension Errors {
             !isType(thing: thing) | lacks(type: thing) | isLiteralType(declaration: thing) -> return
             word(of: thing) = .enum & !holdsAny(enum_: thing) -> return
         }
-        let found: typeText(reach: is_)
+        let found: graph.typeShown(reach: is_)
         found != "" -> say(at: value, message: "an interpolated value is an integer, a float, a case without payloads, or a string; this one is \(found)")
     }
 
@@ -576,8 +579,8 @@ extension Errors {
         word(of: graph.reaches.read(at: wanted).thing) = .arrow -> {
             let is_: typeOf(value: value)
             is_ < 0 | word(of: value) = .openBrace -> return
-            let asks: closureText(type: graph.reaches.read(at: wanted).thing, by: wanted)
-            let found: { isType(thing: graph.reaches.read(at: is_).thing) -> typeText(reach: is_);  "" }
+            let asks: graph.typeShown(reach: wanted)
+            let found: { isType(thing: graph.reaches.read(at: is_).thing) -> graph.typeShown(reach: is_);  "" }
             let line: { word = .function -> graph.lineFilled(declaration: run, item: item);  -1 }
             asks != "" & found != "" & line >= 0 -> say(at: value, message: "argument '\(calledName(line: line))' of '\(name(of: run))' requires \(asks); found \(found)")
             return
@@ -587,7 +590,7 @@ extension Errors {
             let line: graph.lineFilled(declaration: run, item: item)
             let kind: { word(of: value).isName() -> graph.describing(thing: named(thing: value));  -1 }
             kind >= 0 & line >= 0 & word(of: graph.reaches.read(at: wanted).thing) = .construct ->
-                say(at: value, message: "argument '\(calledName(line: line))' of '@\(name(of: run))' requires \(typeText(reach: wanted)); found \(name(of: kind))")
+                say(at: value, message: "argument '\(calledName(line: line))' of '@\(name(of: run))' requires \(graph.typeShown(reach: wanted)); found \(name(of: kind))")
             return
         }
         known & fits(wanted: wanted, value: value) -> return
@@ -618,8 +621,8 @@ extension Errors {
         // `Float(n)`, `Byte("a")`: a value that literals write is made of
         // another as well, which the number or text itself decides.
         word(of: item) != .colon & isLiteralType(declaration: run) -> { madeOf(value: value, line: line, call: call, type: run);  return }
-        let made: typeText(reach: graph.follow(thing: held(holder: call, fact: .of)))
-        let whole: { made = "" -> typeText(reach: graph.follow(thing: call));  made }
+        let made: graph.typeShown(reach: graph.follow(thing: held(holder: call, fact: .of)))
+        let whole: { made = "" -> graph.typeShown(reach: graph.follow(thing: call));  made }
         whole != "" -> given(value: value, wanted: wanted, what: "input '\(calledName(line: line))' of \(whole)")
     }
 
@@ -633,7 +636,7 @@ extension Errors {
         taken >= 0 {
             fact(of: taken) != .takes -> return ""
             graph.isParameter(thing: taken) & graph.mentions(name: taken, at: type) -> {
-                let is_: typeText(reach: graph.follow(thing: graph.argument(name: taken, of: call)))
+                let is_: graph.typeShown(reach: graph.follow(thing: graph.argument(name: taken, of: call)))
                 is_ != "" -> return "type parameter \(name(of: taken)) of '\(name(of: run))' is \(is_) from an earlier argument"
             }
             taken: next(of: taken)
@@ -810,7 +813,7 @@ extension Errors {
         }
         // `Stack { Text() }`, `Row(gap: 5) { 6 }`: a value made, no loop.
         type = holder(of: truth) | !isType(thing: type) | namesType(value: value) -> return
-        let found: typeText(reach: is_)
+        let found: graph.typeShown(reach: is_)
         found = "" -> return
         let asked: name(of: holder(of: truth))
         word(of: around) = .arrow -> { say(at: value, message: "condition requires \(asked); found \(found)");  return }
@@ -913,8 +916,8 @@ extension Errors {
         lacksOne(reach: one) | lacksOne(reach: other) -> return
         let same: compares | graph.same(a: wanted, b: one)
         same & fits(wanted: other, value: left) -> return
-        let found: typeText(reach: other)
-        let asks: typeText(reach: { same -> one;  wanted })
+        let found: graph.typeShown(reach: other)
+        let asks: graph.typeShown(reach: { same -> one;  wanted })
         found = "" | asks = "" -> return
         compares & isTypeAsked(dot: left) & word(of: right) = .string -> {
             let named: held(holder: right, fact: .text)

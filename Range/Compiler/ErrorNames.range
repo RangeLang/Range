@@ -383,7 +383,7 @@ extension Errors {
                 isType(thing: type) & !applies(type: type, macro_: is_) & !lacks(type: type) -> say(at: name, message: "\(text(of: name)) does not apply @\(name(of: is_)), so a @\(name(of: is_)) value never holds one")
                 return
             }
-            let said: { isType(thing: is_) -> typeText(reach: of);  "" }
+            let said: { isType(thing: is_) -> graph.typeShown(reach: of);  "" }
             said != "" -> say(at: name, message: "'\(text(of: name))' names a type; '=' tests which type a value holds only on a value of a macro type, and this one is \(said)")
             return
         }
@@ -446,7 +446,7 @@ extension Errors {
         // What only a program adds to a type, in a library.
         found_ >= 0 -> {
             graph.isWritten(thing: name) & !graph.isSeen(declaration: found_, name: name) -> {
-                say(at: dot, message: "\(typeText(reach: graph.follow(thing: of))) has no \({ called -> "function";  "member" }) '\(text(of: name))'")
+                say(at: dot, message: "\(graph.typeShown(reach: graph.follow(thing: of))) has no \({ called -> "function";  "member" }) '\(text(of: name))'")
                 return
             }
         }
@@ -481,7 +481,7 @@ extension Errors {
             return
         }
         word(of: thing) = .macro -> {
-            let type: typeText(reach: left)
+            let type: graph.typeShown(reach: left)
             let lines: graph.linesOf(macro_: thing, spelled: spelled)
             lines.count = 0 & writes(at: thing, spelled: spelled) -> return
             let runs: inMacro | isWithPieces(thing: dot)
@@ -496,7 +496,7 @@ extension Errors {
         // A field and a function may share a name.
         runs -> { graph.functionsOf(declaration: thing, spelled: spelled).count > 0 -> return }
         found >= 0 & !runs & !taken_ & word(of: found) != .case & (called | word(of: found) != .function) -> return
-        let type: typeText(reach: left)
+        let type: graph.typeShown(reach: left)
         type = "" -> return
         word(of: found) = .case -> {
             // An enum can have a function `on` beside its case `on`.
@@ -649,7 +649,7 @@ extension Errors {
         }
         found < 0 & mayHave(declaration: type, spelled: graph.spells(of: name)) -> return
         word(of: type) = .enum -> {
-            let said: typeText(reach: reach)
+            let said: graph.typeShown(reach: reach)
             // Which Either it is may not be said: `Either.gone(1)`.
             say(at: dot, message: "\({ said = "" -> name(of: type);  said }) has no case '\(text(of: name))'")
             return
@@ -779,7 +779,7 @@ extension Errors {
         let spelled: graph.spells(of: name)
         for other in besides(macro_: macro_) {
             graph.linesOf(macro_: other, spelled: spelled).count = 0 & !writes(at: other, spelled: spelled) -> {
-                say(at: dot, message: "\(typeText(reach: left)) has no function '\(text(of: name))'\(givenBy(macro_: macro_))")
+                say(at: dot, message: "\(graph.typeShown(reach: left)) has no function '\(text(of: name))'\(givenBy(macro_: macro_))")
                 return true
             }
         }
@@ -849,7 +849,7 @@ extension Errors {
             let left: held(holder: around, fact: .left)
             followed(value: left) < 0 -> return
         }
-        let type: typeText(reach: wanted)
+        let type: graph.typeShown(reach: wanted)
         type = "" -> return
         word(of: thing) = .enum -> {
             !mayHave(declaration: thing, spelled: spelled) -> say(at: { tests -> around;  dot }, message: "\(type) has no case '\(text(of: name))'")
@@ -1087,7 +1087,7 @@ extension Errors {
                 return
             }
         }
-        let type: typeText(reach: of)
+        let type: graph.typeShown(reach: of)
         type != "" -> say(at: at, message: "'\(text(of: at))' is not declared on \(type)")
     }
 
@@ -1156,7 +1156,7 @@ extension Errors {
             let thing: graph.reaches.read(at: gives).thing
             !isType(thing: thing) -> continue
             graph.within(declaration: thing, spelled: graph.spells(of: next)) >= 0 | mayHave(declaration: thing, spelled: graph.spells(of: next)) -> continue
-            say(at: up, message: "\(typeText(reach: gives)) has no member '\(text(of: next))', and that is what '\(graph.index.spellings.read(at: spelled))' of a \(name(of: type)) gives")
+            say(at: up, message: "\(graph.typeShown(reach: gives)) has no member '\(text(of: next))', and that is what '\(graph.index.spellings.read(at: spelled))' of a \(name(of: type)) gives")
             return
         }
     }

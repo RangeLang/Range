@@ -11,7 +11,7 @@ macro integer: Construct {
       diagnostic("Construct must specify value, bits and signed")
   bits.value <= 0 -> diagnostic("Integer bits must be positive")
   !integerValueFits(value: Int<bits: 64>(stored.value), bits: bits.value, signed: signed.value) ->
-      diagnostic("Integer value does not fit the declared bits and signedness")
+      diagnostic("\(stored.value) does not fit \(#Construct.name)")
 
   // Layout: a construct applying this macro is a scalar, exactly `bits` wide
   // and signed as `signed` says, as each specialization holds those generics.

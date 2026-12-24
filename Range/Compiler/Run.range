@@ -351,11 +351,11 @@ construct Runner {
         held = .text(let text) -> return text
         held = .choice(let case_, let payload) & payload.count = 0 -> return plan.nameOf(declaration: case_)
         held = .thing(let thing) -> {
-            let type: { plan.graph.gives.read(at: thing) < 0 -> plan.graph.described(type: thing, marked: true);  "" }
+            let type: { plan.graph.gives.read(at: thing) < 0 -> plan.graph.typeShown(reach: plan.graph.follow(thing: thing), whose: false, marked: true);  "" }
             type != "" -> return type
             return plan.graph.nameOf(thing: thing, marked: true)
         }
-        held = .type(let reach) -> return plan.graph.described(reach: reach, exact: false, within: 0, marked: true)
+        held = .type(let reach) -> return plan.graph.typeShown(reach: reach, whose: false, marked: true)
         refuse(at: at, what: "writing this value in a string")
         return ""
     }
@@ -522,7 +522,7 @@ construct Runner {
         a = .number(let x) & b = .number(let y) -> return operated(step: step, x: x, y: y)
         a = .sized(let x, let size) & b = .sized(let y, let other) -> { size = other -> return whole(step: step, x: x, y: y, size: size) }
         a = .real(let x) & b = .real(let y) -> {
-            hasNoAnswer(step: step, x: x, y: y, name: "\(plan.nameOf(declaration: plan.floats))<bits: 64>") -> return Held.nothing
+            hasNoAnswer(step: step, x: x, y: y, name: plan.nameOf(declaration: plan.floats)) -> return Held.nothing
             isCompared(does: step.does) -> return truth(of: compared(does: step.does, x: x, y: y))
             return Held.real(floated(does: step.does, x: x, y: y))
         }
@@ -1709,7 +1709,7 @@ construct Runner {
         let held: Held
         held = .thing(let thing) -> return plan.typeWritten(at: thing)
         held = .type(let reach) -> {
-            let type: plan.graph.described(reach: reach, exact: true, within: 0)
+            let type: plan.graph.described(reach: reach, within: 0)
             type != "" -> return type
         }
         return "?"
@@ -1830,6 +1830,11 @@ construct Runner {
             question = .hasInitializer -> return truth(of: plan.graph.hasInitializer(line: thing))
             question = .isOptional -> return truth(of: plan.graph.isOptional(line: thing))
             question = .fileStem -> return Held.text(plan.graph.fileStem(of: thing))
+            // "\(#Construct.name)" of a law is the type that is refused, with
+            // what is written for it: "300 does not fit Int<bits: 8>".
+            question = .name & rule.type >= 0 & isInText(name: step.thing) -> {
+                thing = plan.graph.reaches.read(at: rule.type).thing -> return Held.text(plan.graph.typeShown(reach: rule.type))
+            }
             let name: plan.graph.nameOf(thing: thing, marked: plan.graph.word(of: thing) != .macro)
             question = .environment -> return perhaps(held: Held.text(name), there: plan.graph.word(of: thing) = .colon)
             question = .provided -> looks(at: plan.graph.named(thing: plan.graph.typeOfLine(line: thing)))
@@ -1856,6 +1861,18 @@ construct Runner {
         return Held.nothing
     }
 
+    // Whether `name` ends what a string has between its \( and ).
+    function isInText {
+        let name: Int
+        state at: name
+        plan.word(of: at) != .string {
+            at: plan.graph.holders.read(at: at)
+            at < 0 -> return false
+            plan.word(of: at) != .dot & plan.word(of: at) != .string -> return false
+        }
+        return true
+    }
+
     // Stops at the `.value` of a `let x: Int?`, which holds nothing: that has
     // no `.present` to be read, which is a case.
     function unheld {
@@ -1867,7 +1884,7 @@ construct Runner {
         let type: plan.graph.follow(thing: plan.held(holder: line, fact: .value))
         name >= 0 & type >= 0 -> {
             plan.graph.caseNamed(enum_: plan.graph.reaches.read(at: type).thing, spelled: plan.spells(of: name)) >= 0 -> {
-                trap(at: name, what: "\(plan.graph.described(reach: type, exact: false, within: 0)) has no member '\(plan.text(of: name))'; '\(plan.text(of: name))' is a case, tested with =")
+                trap(at: name, what: "\(plan.graph.typeShown(reach: type)) has no member '\(plan.text(of: name))'; '\(plan.text(of: name))' is a case, tested with =")
                 return
             }
         }

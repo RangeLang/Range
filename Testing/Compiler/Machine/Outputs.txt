@@ -295,7 +295,7 @@ LeftSideFirst=0
 LeftSideFirst|5 30
 LineWithoutUse=134
 LineWithoutUse|before
-LineWithoutUse!Testing/Compiler/Machine/LineWithoutUse.range:5:7: result of '+' does not fit Int<bits: 64, signed: true>
+LineWithoutUse!Testing/Compiler/Machine/LineWithoutUse.range:5:7: result of '+' does not fit Int
 MacroCalls=0
 MacroCalls|12
 MacroFieldWritten=0
@@ -347,7 +347,7 @@ OutsideFloats|127.0.200.1
 OutsideFloats|5.0 2.5
 OutsideFloats|42 12.75
 OutsideFloats|-7.0
-OutsideFloats!Testing/Compiler/Machine/OutsideFloats.range:41:19: result of 'reads' is not a number in Float<bits: 64>
+OutsideFloats!Testing/Compiler/Machine/OutsideFloats.range:41:19: result of 'reads' is not a number in Float
 OutsideTexts=0
 OutsideTexts|8.0
 OutsideTexts|two three

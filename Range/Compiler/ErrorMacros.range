@@ -126,7 +126,7 @@ extension Errors {
         let spelled: graph.spells(of: name)
         !isType(thing: type) | word(of: type) = .macro -> return
         graph.within(declaration: type, spelled: spelled) >= 0 | mayHave(declaration: type, spelled: spelled) -> return
-        say(at: dot, message: "\(typeText(reach: reach)) has no member '\(text(of: name))'")
+        say(at: dot, message: "\(graph.typeShown(reach: reach)) has no member '\(text(of: name))'")
     }
 
     // `#Float` and `#gone` in what a macro writes: a line of the macro, one

@@ -76,7 +76,7 @@ extension Errors {
         let type: graph.reaches.read(at: wanted).thing
         // A Void, which holds nothing, needs no value.
         word(of: type) = .construct & !members(of: type).contains { one in word(of: one).holdsValue() } -> return
-        let asked: typeText(reach: wanted)
+        let asked: graph.typeShown(reach: wanted)
         asked != "" -> say(at: return_, message: "return requires \(asked)")
     }
 }

@@ -86,7 +86,7 @@ extension Errors {
             runs(thing: holder(of: around)) -> sayValue(token: made(call: call), message: "'\(name(of: around))' needs a value; '\(none)' gives none")
         }
         !returned & !(line & word = .colon & fact(of: around) = .line) -> return
-        let type: typeText(reach: graph.wanted(at: call))
+        let type: graph.typeShown(reach: graph.wanted(at: call))
         type = "" -> return
         returned -> sayValue(token: at, message: "return requires \(type); '\(none)' gives no value")
         let place: held(holder: around, fact: .place)
@@ -171,8 +171,8 @@ extension Errors {
             is_ < 0 -> return
             first < 0 -> first: is_
             differs(a: first, b: is_) -> {
-                let found: typeText(reach: is_)
-                let said: typeText(reach: first)
+                let found: graph.typeShown(reach: is_)
+                let said: graph.typeShown(reach: first)
                 found != "" & said != "" -> say(at: value, message: "the values of an enum's cases are of one type; this one is \(found), an earlier one \(said)")
                 return
             }
@@ -195,7 +195,7 @@ extension Errors {
             thing = enum_ | !isType(thing: thing) -> return
             type: graph.unwrapped(reach: type)
         }
-        let said: typeText(reach: subject)
+        let said: graph.typeShown(reach: subject)
         said = "" -> return
         let at: { fact(of: whole) = .right -> holder(of: whole);  whole }
         say(at: at, message: "'\(name(of: enum_)).\(shown)' is a case of \(name(of: enum_)); the subject is \(said)")

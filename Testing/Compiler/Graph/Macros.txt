@@ -11,7 +11,7 @@ $light: enum Light { case red; case green: Int; case blue }; extension Array { f
 fine:
 @integer construct Wide<bits: 128, signed: true> { let value: 0 }
 
-says: Integer value does not fit the declared bits and signedness
+says: 128 does not fit Narrow
 @integer construct Narrow<bits: 8, signed: true> { let value: 128 }
 
 fine:
@@ -23,7 +23,7 @@ says: Integer bits must be positive
 says: Construct must specify value, bits and signed
 @integer construct Unsized<signed: true> { let value: 0 }
 
-says: Integer value does not fit the declared bits and signedness
+says: -1 does not fit Unsigned
 @integer construct Unsigned<bits: 8, signed: false> { let value: -1 }
 
 fine:
@@ -68,7 +68,7 @@ macro assess: Construct { let fixed: 0; fixed: 1 }; @assess construct Parcel {}
 says: division by zero
 macro assess: Construct { let result: 1 / 0 }; @assess construct Parcel {}
 
-says: result of '+' does not fit Int<bits: 64, signed: true>
+says: result of '+' does not fit Int
 macro assess: Construct { let result: 9223372036854775807 + 1 }; @assess construct Parcel {}
 
 says: step limit
@@ -86,7 +86,7 @@ macro assess: Construct { @unknown("bad") let marked: 1 }; @assess construct Par
 says: argument 2 of 'f' requires label 'b'
 function f { let a: Int;  let b: Int;  return a }; macro assess: Construct { let result: f(a: 1, a: 2) }; @assess construct Parcel {}
 
-says: '.true' matches an enum case, but the subject is Int<bits: 64, signed: true>
+says: '.true' matches an enum case, but the subject is Int
 macro assess: Construct { let n: 1; n = .true -> {} }; @assess construct Parcel {}
 
 says: big 500
@@ -131,13 +131,13 @@ says: @pure is reserved for primitive functions in the language library
 fine:
 $light; macro probe: Enum { #Enum.cases.count != 3 -> diagnostic("count"); let first: { #Enum.cases.first() = .present(let c) & c.name = "red" -> c;  -> diagnostic("first") }; let last: { #Enum.cases.last() = .present(let c) & c.name = "blue" -> c;  -> diagnostic("last") }; let green: #Enum.cases.first { c in c.name = "green" }; green = .absent -> diagnostic("missing green");  green.name != "green" -> diagnostic("named"); #Enum.cases.first { c in c.name = "purple" } != .absent -> diagnostic("purple"); #Enum.cases.filter { c in c.name = "blue" }.count != 1 -> diagnostic("filter"); let mapped: { #Enum.cases.map { c in c.name }.last() = .present(let n) & n = "blue" -> n;  -> diagnostic("map") } }; @probe extension Light {}
 
-says: Array<Element: EnumCase> has no function 'second'
+says: Array<EnumCase> has no function 'second'
 $light; macro probe: Enum { let none: #Enum.cases.second() }; @probe extension Light {}
 
 says: 'Array.first' is a function; call it
 $light; macro probe: Enum { let none: #Enum.cases.first.name }; @probe extension Light {}
 
-says: Optional<Wrapped: EnumCase> has no member 'isTarget'
+says: EnumCase? has no member 'isTarget'
 $light; macro probe: Enum { let none: #Enum.cases.first().isTarget }; @probe extension Light {}
 
 says: no body
@@ -169,7 +169,7 @@ says: field 'unknown' is not declared by @type Construct
 macro unknown: Construct { let value: #Construct.unknown }
 @unknown construct Example {}
 
-says: Optional<Wrapped: Block> has no member 'unknown'
+says: Block? has no member 'unknown'
 macro unknown: Macro { let value: #Macro.body.unknown }
 @unknown macro example: Construct {}
 

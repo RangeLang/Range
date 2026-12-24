@@ -253,11 +253,11 @@ nearest|1 1 2 4 4 8
 open0=0
 open0|true
 open1=134
-open1!open1.range:2:33: result of '+' does not fit Byte<bits: 8, signed: false>
+open1!open1.range:2:33: result of '+' does not fit Byte
 open2=134
-open2!open2.range:1:128: result of '+' does not fit Byte<bits: 8, signed: false>
+open2!open2.range:1:128: result of '+' does not fit Byte
 open3=134
-open3!open3.range:1:141: result of '+' does not fit Byte<bits: 8, signed: false>
+open3!open3.range:1:141: result of '+' does not fit Byte
 operators=0
 operators|3 5 -3 true false true 8
 operators|14 10 15
@@ -306,7 +306,7 @@ shared|6 4
 shared|6 4 5
 stops=134
 stops|before
-stops!stops.range:4:16: result of '+' does not fit Int<bits: 64, signed: true>
+stops!stops.range:4:16: result of '+' does not fit Int
 values=0
 values|1 12 2100 2 2000 7
 values|north
@@ -317,82 +317,82 @@ values|43 63
 width0=134
 width0|244
 width0|184
-width0!width0.range:3:57: result of '+' does not fit Byte<bits: 8, signed: false>
+width0!width0.range:3:57: result of '+' does not fit Byte
 width1=134
 width1|120
-width1!width1.range:1:45: result of '+' does not fit Int<bits: 8, signed: true>
+width1!width1.range:1:45: result of '+' does not fit Int<bits: 8>
 width10=134
 width10|80
 width10!width10.range:1:47: 'shiftedLeft' by a negative count
 width11=134
 width11|5
-width11!width11.range:1:46: the value does not fit Int<bits: 8, signed: true>
+width11!width11.range:1:46: the value does not fit Int<bits: 8>
 width12=134
 width12|12 2.0 1.0 0 0.0 16777216.0
 width12!width12.range:1:40: division by zero in '/'
 width13=134
 width13|120 10 2
-width13!width13.range:1:60: result of '+' does not fit Byte<bits: 8, signed: false>
+width13!width13.range:1:60: result of '+' does not fit Byte
 width14=0
 width14|false false
 width15=134
-width15!width15.range:1:60: result of '+' does not fit Byte<bits: 8, signed: false>
+width15!width15.range:1:60: result of '+' does not fit Byte
 width16=134
-width16!width16.range:1:67: result of '+' does not fit Byte<bits: 8, signed: false>
+width16!width16.range:1:67: result of '+' does not fit Byte
 width17=134
 width17|100 200
-width17!width17.range:2:117: result of '+' does not fit Byte<bits: 8, signed: false>
+width17!width17.range:2:117: result of '+' does not fit Byte
 width18=134
 width18|255
-width18!width18.range:2:72: result of '+' does not fit Byte<bits: 8, signed: false>
+width18!width18.range:2:72: result of '+' does not fit Byte
 width19=134
 width19|66
-width19!width19.range:1:46: result of '+' does not fit Byte<bits: 8, signed: false>
+width19!width19.range:1:46: result of '+' does not fit Byte
 width2=134
-width2!width2.range:1:37: result of '-' does not fit Byte<bits: 8, signed: false>
+width2!width2.range:1:37: result of '-' does not fit Byte
 width20=134
 width20|200
-width20!width20.range:1:72: result of '+' does not fit Byte<bits: 8, signed: false>
+width20!width20.range:1:72: result of '+' does not fit Byte
 width21=134
-width21!width21.range:1:28: the value does not fit Byte<bits: 8, signed: false>
+width21!width21.range:1:28: the value does not fit Byte
 width22=134
-width22!width22.range:1:54: the value does not fit Byte<bits: 8, signed: false>
+width22!width22.range:1:54: the value does not fit Byte
 width23=134
 width23!width23.range:1:54: the value has no exact Float<bits: 32>
 width24=134
 width24!width24.range:1:28: the value has no exact Float<bits: 32>
 width25=134
-width25!width25.range:1:60: result of '+' does not fit Byte<bits: 8, signed: false>
+width25!width25.range:1:60: result of '+' does not fit Byte
 width26=134
-width26!width26.range:2:30: result of '+' does not fit Byte<bits: 8, signed: false>
+width26!width26.range:2:30: result of '+' does not fit Byte
 width27=134
-width27!width27.range:1:108: result of '+' does not fit Byte<bits: 8, signed: false>
+width27!width27.range:1:108: result of '+' does not fit Byte
 width28=134
 width28|400
-width28!width28.range:1:69: result of '+' does not fit Byte<bits: 8, signed: false>
+width28!width28.range:1:69: result of '+' does not fit Byte
 width29=4
 width29|off
 width29|true 7 3 true true
 width29|0 true
 width3=134
-width3!width3.range:1:91: result of '+' does not fit Byte<bits: 8, signed: false>
+width3!width3.range:1:91: result of '+' does not fit Byte
 width4=134
-width4!width4.range:1:56: result of '+' does not fit Byte<bits: 8, signed: false>
+width4!width4.range:1:56: result of '+' does not fit Byte
 width5=0
 width5|0
 width5|0
 width6=134
 width6|18446744073709551615 6148914691236517205 5 true true 9223372036854775808 15 0 true 1.844674407370955e+19
-width6!width6.range:3:12: result of '*' does not fit Int<bits: 64, signed: false>
+width6!width6.range:3:12: result of '*' does not fit Int<signed: false>
 width7=134
 width7|0.33333334 0.033333335 0.30000000000000004 -0.1 2.2666666e+38 16777216.0 0.5
 width7|0.8 true true
 width7!width7.range:2:51: the value has no exact Float<bits: 32>
 width8=134
 width8|inf -inf 0.0
-width8!width8.range:1:38: result of '-' is not a number in Float<bits: 64>
+width8!width8.range:1:38: result of '-' is not a number in Float
 width9=134
 width9|200 1127
 width9|true true -3
 width9|30
-width9!width9.range:1:76: result of '+' does not fit Int<bits: 8, signed: true>
+width9!width9.range:1:76: result of '+' does not fit Int<bits: 8>

@@ -108,7 +108,7 @@ construct Offers {
         state says: ""
         word = .construct | word = .enum -> says: word.value()
         word = .case -> { held(holder: line, fact: .value) >= 0 -> says: errors.caseShown(case_: line) }
-        says = "" & word != .case -> says: errors.kindShown(reach: errors.graph.seen(one: errors.graph.follow(thing: line), outer: by))
+        says = "" & word != .case -> says: errors.graph.typeShown(reach: errors.graph.seen(one: errors.graph.follow(thing: line), outer: by), whose: false)
         offer(is: word(of: line), label: name + labels, writes: name, says: says)
     }
 
@@ -267,7 +267,7 @@ construct Offers {
     function label {
         let line: Int
         let name: errors.calledName(line: line)
-        let kind: errors.kindShown(reach: errors.graph.follow(thing: line))
+        let kind: errors.graph.typeShown(reach: errors.graph.follow(thing: line), whose: false)
         let given: errors.givenShown(line: line)
         offer(is: .colon, label: "\(name):", writes: "\(name): ", says: { given = "" -> kind;  "\(kind) = \(given)" })
     }
@@ -398,7 +398,7 @@ construct Offers {
 
     function taken {
         let name: Int
-        offer(is: word(of: name), label: errors.name(of: name), writes: errors.name(of: name), says: { errors.graph.isParameter(thing: name) -> "";  errors.kindShown(reach: errors.graph.follow(thing: name)) })
+        offer(is: word(of: name), label: errors.name(of: name), writes: errors.name(of: name), says: { errors.graph.isParameter(thing: name) -> "";  errors.graph.typeShown(reach: errors.graph.follow(thing: name), whose: false) })
     }
 
     // The types that are written in a type.

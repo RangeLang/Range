@@ -260,9 +260,9 @@ extension Plan {
     function typeWritten {
         let at: Int
         let word: word(of: at)
-        word = .construct | word = .enum -> return graph.described(type: at, exact: true)
+        word = .construct | word = .enum -> return graph.described(type: at)
         graph.gives.read(at: at) >= 0 | typeNamed(type: at) < 0 -> return ""
-        let type: graph.described(type: at, exact: true)
+        let type: graph.described(type: at)
         type = "" -> return "?"
         return type
     }

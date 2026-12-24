@@ -224,17 +224,17 @@ macro piece: Construct {
 range_ = sorted((error[0].split(".range:")[1], error[2].replace(work.name, "").replace("/private/given", "/given"))
                 for error in errors(run([compiler, "--means"] + language + [given_])[1]))
 if range_ != [
-    ("13:102", "operator '+' requires matching types; found Int<bits: 64, signed: true> and String; in the code @piece emits for C at /given.range:18"),
+    ("13:102", "operator '+' requires matching types; found Int and String; in the code @piece emits for C at /given.range:18"),
     ("13:47", "no declaration for 'nothingHere' in the loaded sources"),
     ("16:1", "@block emits 'n', which is declared more than once in this block; first emitted by @block at /given.range:16"),
     ("17:1", "@block emits 'n', which is declared more than once in this block; first emitted by @block at /given.range:17"),
     ("4:32", "no declaration for 'notThere' in the loaded sources"),
-    ("5:46", "operator '+' requires matching types; found Int<bits: 64, signed: true> and String; in the code @block emits for A at /given.range:16"),
-    ("5:46", "operator '+' requires matching types; found Int<bits: 64, signed: true> and String; in the code @block emits for B at /given.range:17"),
-    ("6:42", "argument 'of' of 'takes' requires Int<bits: 64, signed: true>; found String; in the code @block emits for A at /given.range:16"),
-    ("6:42", "argument 'of' of 'takes' requires Int<bits: 64, signed: true>; found String; in the code @block emits for B at /given.range:17"),
-    ("8:58", "'both' returns Int<bits: 64, signed: true> at /given.range:8:47 and String at /given.range:8:58; the returns of a function give one type; in the code @block emits for A at /given.range:16"),
-    ("8:58", "'both' returns Int<bits: 64, signed: true> at /given.range:8:47 and String at /given.range:8:58; the returns of a function give one type; in the code @block emits for B at /given.range:17"),
+    ("5:46", "operator '+' requires matching types; found Int and String; in the code @block emits for A at /given.range:16"),
+    ("5:46", "operator '+' requires matching types; found Int and String; in the code @block emits for B at /given.range:17"),
+    ("6:42", "argument 'of' of 'takes' requires Int; found String; in the code @block emits for A at /given.range:16"),
+    ("6:42", "argument 'of' of 'takes' requires Int; found String; in the code @block emits for B at /given.range:17"),
+    ("8:58", "'both' returns Int at /given.range:8:47 and String at /given.range:8:58; the returns of a function give one type; in the code @block emits for A at /given.range:16"),
+    ("8:58", "'both' returns Int at /given.range:8:47 and String at /given.range:8:58; the returns of a function give one type; in the code @block emits for B at /given.range:17"),
     ("9:23", "no declaration for 'missingToo' in the loaded sources"),
 ]:
     wrong.append("of what a macro gives, Range says\n  %s" % "\n  ".join(map(str, range_)))
@@ -269,11 +269,11 @@ function first { let of: Array<Int>;  return of.count }
     return first(of: bytes)
 }
 """)
-int_ = "Int<bits: %d, signed: true>"
+int_ = {64: "Int", 8: "Int<bits: 8>"}
 range_ = [(error[0].split(".range:")[1], error[2]) for error in errors(run([compiler, "--means"] + language + [filled])[1])]
-if range_ != [("9:32", "argument 'of' of 'size' requires V<n: 3>; found V<n: 5>"),
+if range_ != [("9:32", "argument 'of' of 'size' requires V; found V<n: 5>"),
               ("10:41", "argument 'other' of 'same' requires V<n: 5>; found V<n: 4>"),
-              ("12:22", "argument 'of' of 'first' requires Array<Element: %s>; found Array<Element: %s>" % (int_ % 64, int_ % 8))]:
+              ("12:22", "argument 'of' of 'first' requires Array<%s>; found Array<%s>" % (int_[64], int_[8]))]:
     wrong.append("of types that differ between their < >, Range says %s" % range_)
 # What a T stands for, a list, a branch and what @main gives, against what is
 # asked for there: the lines that are right say nothing.
@@ -308,16 +308,16 @@ function clear { binding value: Int?;  value: Int?.absent }
 """)
 range_ = [(error[0].split(".range:")[1], error[2]) for error in errors(run([compiler, "--means"] + language + [limits])[1])]
 if range_ != [("6:45", "'value' may be bound to a state that cannot be absent; a binding is let go where it is held, as in ada.friend: .absent"),
-              ("14:31", "operator '+' requires matching types; found %s and %s" % (int_ % 8, int_ % 64)),
-              ("15:34", "type parameter T of 'pick' is %s from an earlier argument, but argument 'b' is Bool" % (int_ % 8)),
-              ("16:30", "type parameter T of 'id' is Bool from an earlier argument, but argument 'v' is %s" % (int_ % 64)),
+              ("14:31", "operator '+' requires matching types; found %s and %s" % (int_[8], int_[64])),
+              ("15:34", "type parameter T of 'pick' is %s from an earlier argument, but argument 'b' is Bool" % (int_[8])),
+              ("16:30", "type parameter T of 'id' is Bool from an earlier argument, but argument 'v' is %s" % (int_[64])),
               ("17:18", "cannot infer type parameter T of 'none'; write it, as in none<…>(…)"),
               ("18:14", "cannot infer type parameter T of 'Box'; write it, as in Box<…>(…)"),
               ("19:19", "'Box' needs its generic arguments here; the context does not supply them"),
-              ("20:33", "the branches of a block given as a value yield one type; this one yields Float<bits: 64>, an earlier one %s" % (int_ % 8)),
+              ("20:33", "the branches of a block given as a value yield one type; this one yields Float, an earlier one %s" % (int_[8])),
               ("21:15", "'[ ]' holds no value to take a type from; an empty collection is made by its type, as in Array<Int>()"),
-              ("23:15", "input 'lower' of Interval requires %s; found Float<bits: 64>" % (int_ % 64)),
-              ("24:18", "return requires %s; found String" % (int_ % 64))]:
+              ("23:15", "input 'lower' of Interval requires %s; found Float" % (int_[64])),
+              ("24:18", "return requires %s; found String" % (int_[64]))]:
     wrong.append("of what a T stands for and what is asked for, Range says %s" % range_)
 # What is wrong with the value of a line is seen at the value.
 seen = work.name + "/seen.range"
@@ -363,14 +363,14 @@ range_ = [(error[0].split(".range:")[1], error[2]) for error in errors(text)]
 if "not run yet" in text or range_ != [
     ("2:100", "Construct has no member 'nmae'"),
     ("11:39", "value 2 of this list requires Stone; found Apple"),
-    ("12:27", "value 1 of this list requires Int<bits: 64, signed: true>; found String"),
-    ("13:24", "value 2 of this list requires Int<bits: 8, signed: true>; found Float<bits: 64>"),
-    ("14:21", "value 2 of this list requires Int<bits: 64, signed: true>; found Array<Element: Int<bits: 64, signed: true>>")]:
+    ("12:27", "value 1 of this list requires Int; found String"),
+    ("13:24", "value 2 of this list requires Int<bits: 8>; found Float"),
+    ("14:21", "value 2 of this list requires Int; found Array<Int>")]:
     wrong.append("of lists, Range says %s" % text[:1500])
 # One error each: what a call, an operator, a return or a test is given, what
 # stands between < >, and what is called or assigned and cannot be.
 PERSON = 'construct Person { state name: String;  binding friend: Person? }\nconstruct View { binding current: Person }\n'
-whole, bits, tree = "Int<bits: 64, signed: true>", "Array<Element: Int<bits: 64, signed: true>>", "enum Tree { case leaf: Int;  case node: { let left: Tree;  let right: Tree } }\n"
+whole, bits, tree = "Int", "Array<Int>", "enum Tree { case leaf: Int;  case node: { let left: Tree;  let right: Tree } }\n"
 r = "construct R { let w: Int;  derived double: w * 2 }\n"
 phase = "enum Phase { case failed: { let reason: String;  let code: Int };  case none }\n"
 cards = "macro shown: Construct { }\nconstruct Pin { let n: Int }\n@shown construct Card { let n: Int }\nconstruct Row { let _ all: Array<@shown> }\n"
@@ -404,7 +404,7 @@ for program, at, says in [
     ("function first { let _ where: (Int) -> Bool;  return 1 }\nfunction h { return first(7) }", "2:27", "argument 'where' of 'first' requires (" + whole + ") -> Bool; found " + whole),
     ("function down<T: @integer> { let a: T;  return a(a: a) }", "1:49", "'a' is not a function; in down<T>"),
     ("@main { let c: c(n: 3) + 1;  return 0 }", "1:17", "'c' is not a function"),
-    ("function h { let a: Int<bits: 8>;  return a.bits }", "1:44", "Int<bits: 8, signed: true> has no member 'bits'"),
+    ("function h { let a: Int<bits: 8>;  return a.bits }", "1:44", "Int<bits: 8> has no member 'bits'"),
     (phase + 'function h { let p: Phase;  p = .failed("slow", code: 3) -> return 3;  return 1 }', "2:41", "payload field 1 of 'failed' requires label 'reason'"),
     (phase + "function h { let p: Phase;  return Phase.failed != p }", "2:41", "case 'failed' carries a payload; write Phase.failed(…)"),
     (cards + "function h { let r: Row { Card(n: 1);  Pin(n: 2) };  return 1 }", "5:43", "value 2 of this list requires @shown; found Pin"),
@@ -437,7 +437,7 @@ for program, at, says in [
     (PERSON + '@main { state ada: Person(name: "A");  ada.friend.name: "B" }', "3:50", "'ada.friend' may be absent: its 'name' is not written here, only read after a test, as in ada.friend = .present(let friend) -> friend.name"),
     (PERSON + '@main { let ada: Person?;  print(ada.name) }', "3:37", "'ada' may be absent: its 'name' is read after a test, as in ada = .present -> ada.name"),
     (PERSON + '@main { print([Person(name: "A")].first().name) }', "3:42", "this may be absent: its 'name' is read after a test, as in … = .present(let one) -> one.name"),
-    (PERSON + '@main { let ada: Person?;  print(ada.nmae) }', "3:37", "Optional<Wrapped: Person> has no member 'nmae'"),
+    (PERSON + '@main { let ada: Person?;  print(ada.nmae) }', "3:37", "Person? has no member 'nmae'"),
     (PERSON + '@main { state ada: Person(name: "A");  true -> { state inner: Person(name: "I");  ada.friend: $inner } }', "3:93", "'inner' ends before 'ada', so 'ada.friend' cannot be bound to it"),
     (PERSON + 'function meet { binding who: Person;  binding other: Person;  who.friend: $other };  @main { state ada: Person(name: "A");  true -> { state inner: Person(name: "I");  meet(who: $ada, other: $inner) } }', "3:191", "'inner' ends before 'ada', which would be bound to it"),
     (PERSON + 'function lose { binding who: Person;  state inner: Person(name: "I");  who.friend: $inner }', "3:82", "'inner' ends with this function before what holds 'who.friend', so that cannot be bound to it"),
@@ -446,7 +446,7 @@ for program, at, says in [
     (PERSON + '@main { state ben: Person(name: "B");  let ada: Person(name: "A");  ada.friend: $ben }', "3:79", "cannot assign through let 'ada'"),
     (PERSON + '@main { state ben: Person(name: "B");  let ada: Person(name: "A", friend: $ben);  ada.friend: .absent }', "3:93", "cannot assign through let 'ada'"),
     (PERSON + '@main { state ben: Person(name: "B");  let cleo: Person(name: "C");  ben.friend: $cleo }', "3:82", "$ binds to a state; 'cleo' is a let"),
-    (PERSON + '@main { state ben: Person(name: "B");  state n: 1;  ben.friend: $n }', "3:65", "assignment to 'friend' requires Optional<Wrapped: Person>; found " + whole),
+    (PERSON + '@main { state ben: Person(name: "B");  state n: 1;  ben.friend: $n }', "3:65", "assignment to 'friend' requires Person?; found " + whole),
     (PERSON + '@main { state n: 1;  state m: 2;  n: $m }', "3:38", "$m passes a state to a binding input; this is not one"),
     (PERSON + 'function f { binding who: Person?;  binding other: Person;  who: $other }', "3:66", "'who' is bound by the call; a binding that a value holds is turned to another state, as in ada.friend: $other"),
     (PERSON + '@main { state ben: Person(name: "B");  Person(name: "Z").friend: $ben }', "3:64", "'friend' is assigned in a value a call gave, which nothing keeps: assign to a state, or to members from one"),
@@ -459,40 +459,42 @@ for program, at, says in [
     ('@literal { "["; x; ","; y; "]" } construct Two { let x: Int;  let y: Int }\nfunction f { let p: Two;  return p.x }\n@main { return f(p: [1]) }', "3:21", "a Two literal takes 2 values; found 1"),
     ('@default @literal { "["; items.separated(by: ","); "]" } construct Bad<T> { let items: Array<T> }\n@main { let list: [1];  return 0 }', "2:19",
      "a list without an expected collection needs exactly one @default bracket literal; found 2"),
-    ("function first<T> { let or other: T;  true -> return [1];  return other };  @main { let x: first(or: 1);  return 0 }", "1:47", "'first' returns T at one.range:1:60 and Array<Element: Int<bits: 64, signed: true>> at one.range:1:47; the returns of a function give one type; in first<T>"),
-    ("function show { let _ value: Int; return 1 }\nfunction show { let _ value: String; return 2 }\n@main { return show(1.5) }", "3:21", "argument 'value' of 'show' requires Int<bits: 64, signed: true> or String; found Float<bits: 64>"),
+    ("construct Outer { construct Side { let x: 1 } }\nconstruct Other { construct Side { let x: 2 } }\nfunction f { let a: Outer.Side;  return a.x }\n@main { return f(a: Other.Side()) }", "4:31", "argument 'a' of 'f' requires Outer.Side; found Other.Side"),
+    ("function f { let a: Array<Byte?>;  return a.count }\n@main { let n: Int<bits: 64, signed: false>(1);  return f(a: [n]) }", "2:63", "value 1 of this list requires Byte?; found Int<signed: false>"),
+    ("function first<T> { let or other: T;  true -> return [1];  return other };  @main { let x: first(or: 1);  return 0 }", "1:47", "'first' returns T at one.range:1:60 and Array<Int> at one.range:1:47; the returns of a function give one type; in first<T>"),
+    ("function show { let _ value: Int; return 1 }\nfunction show { let _ value: String; return 2 }\n@main { return show(1.5) }", "3:21", "argument 'value' of 'show' requires Int or String; found Float"),
     ("@extern(symbol: \"strtof\") function short { let text: String;  Float<bits: 32> }\n@main { return 0 }", "1:63", "'Float' names a type, not a value"),
     ("@main { state xs: Array<Int>(); xs.append(1); .remove(at: 1); return 0 }", "1:47", "'.remove' needs a context that names its enum"),
     ("@main { derived list: [7, 8, 9];  list.count: 100;  return 0 }", "1:45", "cannot assign through derived 'list'"),
     ("construct P { state x: Int }\n@main { derived p: P(x: 1);  p.x: 41;  return 0 }", "2:33", "cannot assign through derived 'p'"),
-    ("function narrow { let n: Int;  print(\"a\") }\n@main { return Int(narrow(n: 1)) }", "2:26", "input 'value' of Int<bits: 64, signed: true> requires Int<bits: 64, signed: true>; 'narrow' gives no value"),
-    ("function f { let n: Int;  n = 0 -> return [1];  return f(n: n - 1) + 10 }\n@main { let n: f(n: 1);  return 0 }", "1:68", "'+' is not declared on Array<Element: Int<bits: 64, signed: true>>"),
-    ("construct O { function two { return 2 } }\n@main { let o: O();  return o.two() + .two() }", "2:39", "'.two' names an enum case, but the context expects Int<bits: 64, signed: true>"),
+    ("function narrow { let n: Int;  print(\"a\") }\n@main { return Int(narrow(n: 1)) }", "2:26", "input 'value' of Int requires Int; 'narrow' gives no value"),
+    ("function f { let n: Int;  n = 0 -> return [1];  return f(n: n - 1) + 10 }\n@main { let n: f(n: 1);  return 0 }", "1:68", "'+' is not declared on Array<Int>"),
+    ("construct O { function two { return 2 } }\n@main { let o: O();  return o.two() + .two() }", "2:39", "'.two' names an enum case, but the context expects Int"),
     ("function shown { @main let b: true;  return b }", "1:19", "no macro 'main' targets Let"),
     ("function sum<T: @integer> { let values: Array<T>;  state total: T();  return total }\n@main { return sum(values: [1]) }", "1:66", "T cannot be constructed: a type parameter stands for any type its constraint admits, and their members differ; in sum<T>"),
     ("@main { @many let p: 3;  return 0 }", "1:10", "no macro 'many' targets Let"),
     ("enum Tree { case leaf: Int;  case node: { let a: Tree;  let b: Tree } }\nfunction sum { let t: Tree;  t = .leaf(let v) -> return;  t = .node(let a, let b) -> return sum(t: a) + sum(t: b) }\n@main { return 0 }", "2:10", "'sum' has no result to take: each of its returns reads what 'sum' itself returns"),
-    ("function f { let n: Int;  n = 0 -> return 1;  return f(n: n - 1) < f(n: n - 2) }\n@main { return f(n: 3) }", "1:66", "return requires Int<bits: 64, signed: true>; found Bool"),
+    ("function f { let n: Int;  n = 0 -> return 1;  return f(n: n - 1) < f(n: n - 2) }\n@main { return f(n: 3) }", "1:66", "return requires Int; found Bool"),
     ("construct Pair { let real: Float;  let other: Pair }\n@main { return 0 }", "1:36", "Pair has no layout: it contains itself"),
     ("construct Box<T> { let items: Array<T>;  function count { let where: (T) -> Bool;  where(.read(at: 1)) -> return 1;  return 2 } }\n@main { return 0 }", "1:95", "'.read' names an enum case, but the context expects T; in Box<T>"),
     ("function after { let _ change: (Int) -> Int;  return 1 + change(change) }\n@main { return 0 }", "1:65", "'change' holds a closure: call it, as in change(…), or pass it on to a function-typed parameter; it runs only while the call it was passed to runs, so it is not stored, returned, or held in a value"),
     ("enum Either<L, R> { case left: Array;  case right: R }\n@main { return 0 }", "1:32", "'Array' requires generic Element; in Either<L, R>"),
-    ("function first<E> { let xs: Array<E>;  return xs.first() }\n@main { first(xs: \"a\") != .absent -> return 2;  return 0 }", "2:15", "argument 'xs' of 'first' requires Array<Element: E>; found String"),
-    ("enum Opt<T> { case none;  case some: T }\nfunction opened<T> { let v: Opt<T>;  let or: T;  v = .some(let x) -> return x;  return or }\n@main { let n: opened(v: .some(7), or: \"a\");  return 0 }", "3:40", "type parameter T of 'opened' is Int<bits: 64, signed: true> from an earlier argument, but argument 'or' is String"),
+    ("function first<E> { let xs: Array<E>;  return xs.first() }\n@main { first(xs: \"a\") != .absent -> return 2;  return 0 }", "2:15", "argument 'xs' of 'first' requires Array<E>; found String"),
+    ("enum Opt<T> { case none;  case some: T }\nfunction opened<T> { let v: Opt<T>;  let or: T;  v = .some(let x) -> return x;  return or }\n@main { let n: opened(v: .some(7), or: \"a\");  return 0 }", "3:40", "type parameter T of 'opened' is Int from an earlier argument, but argument 'or' is String"),
     ("macro doc: Construct { }\n@doc construct A { let t: 1 }\nconstruct Total { let text: 9 }\nconstruct Kept<H: @doc> { function read { return 1 } }\n@main { Kept<Total>.read() != 9 -> return 19;  return 0 }", "5:9", "'Kept' requires H: @doc; Total does not apply @doc"),
     ("function kept { let _ where: (Int) -> Bool;  return where(1) }\n@main { let g: kept { n in\n    let heavy: n > 1\n    \n    };  return 0 }", "2:21", "this closure returns Bool: return a value on every path, or make its body one expression"),
     ("construct Other { let n: Int }\nmacro gives: Construct { #graph { extension Other { function two { return 2 } } } }\nconstruct Giver { }\n@main { let o: Other(n: 1);  return o.two() }", "4:38", "Other has no function 'two'"),
-    ("construct Cat { function says { return 1.5 } }\nconstruct Bird { function says { return \"a\" } }\nfunction heard<T: Cat | Bird> { let a: T;  return a.says().count }\n@main { return heard(a: Cat()) }", "3:59", "Float<bits: 64> has no member 'count', and that is what 'says' of a Cat gives; in heard<T>"),
+    ("construct Cat { function says { return 1.5 } }\nconstruct Bird { function says { return \"a\" } }\nfunction heard<T: Cat | Bird> { let a: T;  return a.says().count }\n@main { return heard(a: Cat()) }", "3:59", "Float has no member 'count', and that is what 'says' of a Cat gives; in heard<T>"),
     ("construct Tally { state n: 0;  function up { n: n + 1 } }\nfunction answer<S> { let scene: S;  let current: scene;  current.up();  return 1 }\n@main { return answer(scene: Tally()) }", "2:68", "'up' changes its receiver, which must be declared with state; 'answer' is given a Tally at one.range:3:22; in answer<S>"),
     ("construct A { let b: B }\nconstruct B { let a: A }\n@main { return 0 }", "1:15", "A has no layout: it contains itself"),
     ("construct Node { let next: Node?;  let all: Array<Node> }\nconstruct Box<T> { let item: T }\nconstruct C { let c: Box<C> }\n@main { return 0 }", "3:15", "C has no layout: it contains itself"),
-    ("function opened<T> { let v: T?;  let or: T;  return 1 }\n@main { return opened(v: .present(7), or: \"a\") }", "2:43", "type parameter T of 'opened' is Int<bits: 64, signed: true> from an earlier argument, but argument 'or' is String"),
-    ("function f { let n: Int;  state i: 1.5;  state k: 0;  i < n { k: k + 1 };  return k }\n@main { return 0 }", "1:57", "operator '<' requires matching types; found Float<bits: 64> and Int<bits: 64, signed: true>"),
+    ("function opened<T> { let v: T?;  let or: T;  return 1 }\n@main { return opened(v: .present(7), or: \"a\") }", "2:43", "type parameter T of 'opened' is Int from an earlier argument, but argument 'or' is String"),
+    ("function f { let n: Int;  state i: 1.5;  state k: 0;  i < n { k: k + 1 };  return k }\n@main { return 0 }", "1:57", "operator '<' requires matching types; found Float and Int"),
     ("function fruits { let xs: Array<Int>;  xs.count + 1 }\nfunction kept { let _ w: (Int) -> Bool;  return [1] }\n@main { let e: fruits(xs: kept { n in n > 1 });  return 0 }", "3:16", "'e' needs a value; 'fruits' gives none"),
     ("@main { let items: [1];  derived doubled: [.count * 2, items.count * 3];  return doubled.count }", "1:44", "nothing here says which enum '.count' belongs to; write the enum's name before the dot"),
     ("enum Tree { case leaf: Int;  case node: Pair }\nconstruct Pair { let left: Tree;  let right: Tree }\nfunction total { let tree: Tree;  tree = .leaf(let v) -> return true;  tree = .node(let pair) -> return sides(pair: pair) }\nfunction sides { let pair: Pair;  return total(tree: pair.left) + total(tree: pair.right) }\n@main { return 0 }", "4:65", "'+' is not declared on Bool"),
     ("function show { let _ value: Int; return 1 }\nfunction show { let _ value: String; return 2 }\nfunction name { print(\"a\") }\n@main { return show(name()) }", "4:25", "'show' needs a value here; 'name' gives none"),
-    ("function kept<K> { @narrows(to: 1.5) let _ where: (Int) -> Bool;  return Array<K>() }", "1:33", "argument 'to' of '@narrows' requires TypeParameter; found Float<bits: 64>; in kept<K>"),
+    ("function kept<K> { @narrows(to: 1.5) let _ where: (Int) -> Bool;  return Array<K>() }", "1:33", "argument 'to' of '@narrows' requires TypeParameter; found Float; in kept<K>"),
     ('@extern(symbol: "objc_getClass", library: name) function classNamed { let name: String;  return Address }', "1:43", "no declaration for 'name' in the loaded sources"),
     ("construct Box<T> { let item: T }\nfunction f { let _ with: (Int, Box) -> Int;  return with(1) }\n@main { return 0 }", "2:32", "'Box' requires generic T"),
     ("construct Box<T> { let item: T }\nfunction f { let _ with: (Box) -> Int;  return 1 }\n@main { return 0 }", "2:27", "'Box' requires generic T"),
@@ -500,11 +502,11 @@ for program, at, says in [
     ("construct Person { let age: Int;  let manager: Person? }\nfunction f { let p: Person;  p.manager = .present & p.manager.manager = .present -> return p.manager.top.age;  return 0 }\n@main { return 0 }", "2:101", "Person has no member 'top'"),
     ("macro fruit: Construct { }\n@fruit construct Apple { let n: Int }\nfunction largest { let a: @fruit;  let b: @fruit;  let c: Bool;  c -> return \"a\";  return b }\n@main { return 0 }", "3:71", "'largest' returns @fruit at one.range:3:84 and String at one.range:3:71; the returns of a function give one type"),
     ("function choose<U> { let a: U;  let b: U;  a -> return a;  return b }\n@main { return 0 }", "1:44", "condition requires Bool; found U; in choose<U>"),
-    ("function deep { let n: Int;  n = 0 -> return n;  return deep(n: n - 1) * 10 + n & n }\n@main { return 0 }", "1:81", "'&' is not declared on Int<bits: 64, signed: true>"),
+    ("function deep { let n: Int;  n = 0 -> return n;  return deep(n: n - 1) * 10 + n & n }\n@main { return 0 }", "1:81", "'&' is not declared on Int"),
     ("enum Level { case low;  case high;  function other { Array = .low -> return 1;  Level = .low -> return 2;  return 3 } }\n@main { return 0 }", "1:54", "'Array' names a type, not a value"),
     ("function first<E> { let xs: Array<E>;  xs.count = 0 -> return E.absent;  return xs.read(at: 0) }\n@main { return 0 }", "1:63", "'E' names a type, not a value; in first<E>"),
-    ("enum Tree { case leaf: Int;  case node: Pair }\nconstruct Pair { let left: Tree;  let right: Tree }\nfunction total { let tree: Tree;  tree = .leaf(let v) -> return v;  tree = .node(let pair) -> return sides(pair: pair) }\nfunction sides { let pair: Pair;  return total(tree: pair.left) < total(tree: pair.right) }\n@main { return 0 }", "4:65", "return requires Int<bits: 64, signed: true>; found Bool"),
-    ("function largest<T: @integer> { let a: T;  return larger(a: a, b: 1.5) }\nfunction larger<T: @integer> { let a: T;  let b: T;  a > b -> return a;  return b }\n@main { return 0 }", "1:67", "type parameter T of 'larger' is T from an earlier argument, but argument 'b' is Float<bits: 64>; in largest<T>"),
+    ("enum Tree { case leaf: Int;  case node: Pair }\nconstruct Pair { let left: Tree;  let right: Tree }\nfunction total { let tree: Tree;  tree = .leaf(let v) -> return v;  tree = .node(let pair) -> return sides(pair: pair) }\nfunction sides { let pair: Pair;  return total(tree: pair.left) < total(tree: pair.right) }\n@main { return 0 }", "4:65", "return requires Int; found Bool"),
+    ("function largest<T: @integer> { let a: T;  return larger(a: a, b: 1.5) }\nfunction larger<T: @integer> { let a: T;  let b: T;  a > b -> return a;  return b }\n@main { return 0 }", "1:67", "type parameter T of 'larger' is T from an earlier argument, but argument 'b' is Float; in largest<T>"),
     ("construct Person { let age: Int;  let manager: Person? }\nfunction f { let p: Person;  p.age = 1 & p.manager = .present -> return p.manager.top;  return 0 }\n@main { return 0 }", "2:82", "Person has no member 'top'"),
     ("construct Bird { let legs: 2;  function says { return \"a\" } }\nfunction heard<T: T | Bird> { let a: T;  return a.says().count }\n@main { return 0 }", "2:19", "a constraint names macro types and declared types; T is a type parameter"),
     ("construct Bird { let legs: 2 }\nconstruct Nest<T: T | Bird> { let a: T;  function n { return a.legs } }\n@main { return 0 }", "2:19", "a constraint names macro types and declared types; T is a type parameter"),
@@ -514,8 +516,8 @@ for program, at, says in [
     ("function twice { let n: Int;  n * 2 }\n@main { let total: 3;  let argued: twice(n: { total > 10 -> 15;  0 });  return argued }", "2:36", "'argued' needs a value; 'twice' gives none"),
     ("function up { binding x: Int;  let _ change: (Int) -> Int;  x: change(x) }\nfunction up { binding x: Int;  let _ change: (Int) -> Int;  x: change(x);  return x }\n@main { return 0 }", "2:10", "ambiguous: up is declared twice with the same signature; first declared at one.range:1"),
     ("construct Counter { state n: 0;  function twice { up(what: $Counter) };  function grow { n: n + 1 } }\nfunction up { binding what: Counter;  what.grow() }\n@main { let c: Counter();  c.twice();  return c.n }", "3:35", "'twice' changes its receiver, which must be declared with state"),
-    ("construct Res<V, P> { let v: V;  let p: P? }\nfunction half { let n: Int;  return Res<Int, String>(v: n) }\nfunction nested { let n: Int;  n = 1 -> return Res<Res<Int, String>, String>(v: half(n: 1));  return Res<Res<Int, String>, Int>(v: half(n: 1)) }\n@main { return 0 }", "3:95", "'nested' returns Res<V: Res<V: Int<bits: 64, signed: true>, P: String>, P: String> at one.range:3:41 and Res<V: Res<V: Int<bits: 64, signed: true>, P: String>, P: Int<bits: 64, signed: true>> at one.range:3:95; the returns of a function give one type"),
-    ("construct Box<T> { let v: T }\nfunction f { let n: Int;  n = 1 -> return Box<Int>(v: 1);  return Box<String>(v: \"a\") }\n@main { return 0 }", "2:60", "'f' returns Box<T: Int<bits: 64, signed: true>> at one.range:2:36 and Box<T: String> at one.range:2:60; the returns of a function give one type"),
+    ("construct Res<V, P> { let v: V;  let p: P? }\nfunction half { let n: Int;  return Res<Int, String>(v: n) }\nfunction nested { let n: Int;  n = 1 -> return Res<Res<Int, String>, String>(v: half(n: 1));  return Res<Res<Int, String>, Int>(v: half(n: 1)) }\n@main { return 0 }", "3:95", "'nested' returns Res<Res<Int, String>, String> at one.range:3:41 and Res<Res<Int, String>, Int> at one.range:3:95; the returns of a function give one type"),
+    ("construct Box<T> { let v: T }\nfunction f { let n: Int;  n = 1 -> return Box<Int>(v: 1);  return Box<String>(v: \"a\") }\n@main { return 0 }", "2:60", "'f' returns Box<Int> at one.range:2:36 and Box<String> at one.range:2:60; the returns of a function give one type"),
 ]:
     ONE[program] = (at, says)
 for program, expected in ONE.items():

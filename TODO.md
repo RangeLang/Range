@@ -102,8 +102,9 @@ before that date is in git history.
   and Metal. The app's project and the construct with `@app` are two, each
   with a name of its own; whether one construct is both is open, and whether
   `range build` makes the `.app`.
-  Messages still write `Int<bits: 64, signed: true>`. `Byte(1).and(300)` is
-  not refused: 300 is asked of the Int as declared, not of the Byte.
+  The language's and the libraries' own files are checked for mistakes in each
+  compile. Left out, `print("hello")` takes 19 ms in place of 23 and the Counter
+  139 in place of 159: not worth a rule with exceptions (2026-12-24).
 - Asking a type what it holds (George, 2026-12-23: to be weighed). Only a macro
   can, and what a program needs of it a macro writes in, for the types that
   apply it. Proposed by Claude: to stay with that; later perhaps ordinary code
@@ -157,6 +158,9 @@ Wrong results or silence:
 - In a program linked with C (`--object`), a function
   outside a type that is named as one of the C library's, such as `close`, is
   run in its place by all that C, and nothing is said.
+- `construct Box<T> { state item: T;  function put<U> { let a: U;  item: a } }`
+  is accepted: `b.put(a: "x")` puts a text into a Box<Int>. Of a value whose
+  type is one name between < >, given for another, nothing is said.
 - A compiled program whose calls go too deep ends with signal 11 and no
   message; `--now` says which call it was.
 - Every trap message is stored whole, with its source's full path: 17,109 of
@@ -253,8 +257,8 @@ of date; which is George's to say.
   sizes of numbers and in `a..<b`. The macros it asks for are LanguageMacro.range,
   what it does itself is Primitive.range.
 - Types known by their names: none. `check-compiler-run` holds it to that with a
-  language whose types have other names. Messages still say `Int<bits: 64,
-  signed: true>` (Run.range) and "GPU code holds Bool" (Metal.range).
+  language whose types have other names. A message still
+  says "GPU code holds Bool" (Metal.range).
 - Floats are read and written through strtod and snprintf of the system.
 - Two files of C are left, each built by clang: Server/Native/SecureListener.c,
   which speaks TLS for the server through the system's Network framework, and

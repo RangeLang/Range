@@ -240,7 +240,7 @@ construct Laws {
 
     function ruledAt {
         let reach: Int
-        let exact: runner.plan.graph.described(reach: reach, exact: true, within: 0)
+        let exact: runner.plan.graph.described(reach: reach, within: 0)
         exact = "" -> return -1
         for which in 0..<ruled.count { ruled.read(at: which).exact = exact -> return which }
         let of: runner.plan.graph.reaches.read(at: reach).thing
@@ -273,7 +273,11 @@ construct Laws {
                 message: "\(at): not run yet: \(runner.reason)"))
             return ""
         }
-        let type: runner.plan.graph.described(reach: rule.type, exact: false, within: 1)
+        // `300 does not fit Byte` is all there is to say; a macro of the
+        // program's own is told with the line that says it.
+        let source: runner.plan.graph.occurrence(of: runner.failed).source
+        runner.plan.graph.unitAt(source: source) != 1 -> return runner.reason
+        let type: runner.plan.graph.typeShown(reach: rule.type)
         return "\(type) does not satisfy @\(runner.plan.graph.nameOf(thing: one.macro_)): \(at): \(runner.reason)"
     }
 

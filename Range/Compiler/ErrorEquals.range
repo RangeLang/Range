@@ -42,7 +42,7 @@ extension Errors {
         let deep: 0
         let why: apart(type: type, site: site, deep: deep)
         why = "" -> return
-        let head: "'=' cannot compare \(typeText(reach: type)): \(why)"
+        let head: "'=' cannot compare \(graph.typeShown(reach: type)): \(why)"
         let whole: { around = "" -> head;  "\(head); in \(around)" }
         toldApart.contains { one in one = "\(at) \(whole)" } -> return
         toldApart.append("\(at) \(whole)")
@@ -67,11 +67,11 @@ extension Errors {
         let lines: members(of: thing)
         for line in lines {
             word(of: line) = .function & word(of: held(holder: line, fact: .name)) = .equal -> {
-                generic & !isProvided(function_: line) -> within(function_: line, outers: [type], around: typeText(reach: type), site: site, deep: deep + 1)
+                generic & !isProvided(function_: line) -> within(function_: line, outers: [type], around: graph.typeShown(reach: type), site: site, deep: deep + 1)
                 return ""
             }
         }
-        let of: typeText(reach: type)
+        let of: graph.typeShown(reach: type)
         for line in lines {
             let word: word(of: line)
             word = .case -> {
@@ -82,7 +82,7 @@ extension Errors {
                     let is_: graph.seen(one: graph.follow(thing: field), outer: type)
                     let why: apart(type: is_, site: site, deep: deep + 1)
                     let named: { graph.gives.read(at: field) >= 0 -> name(of: field);  "\(place)" }
-                    why != "" -> return "payload field '\(named)' of case '\(name(of: line))' is \(typeText(reach: is_)), and \(why)"
+                    why != "" -> return "payload field '\(named)' of case '\(name(of: line))' is \(graph.typeShown(reach: is_)), and \(why)"
                     place: place + 1
                 }
             }
@@ -91,7 +91,7 @@ extension Errors {
             word = .binding -> return "field '\(name(of: line))' of \(of) is a binding, which the structural '=' does not compare"
             let is_: graph.seen(one: graph.follow(thing: line), outer: type)
             let why: apart(type: is_, site: site, deep: deep + 1)
-            why != "" -> return "field '\(name(of: line))' is \(typeText(reach: is_)), and \(why)"
+            why != "" -> return "field '\(name(of: line))' is \(graph.typeShown(reach: is_)), and \(why)"
         }
         !generic -> alike.append(thing)
         return ""
@@ -117,7 +117,7 @@ extension Errors {
             underway: Array<Int>()
             state around: ""
             held(holder: run, fact: .takes) >= 0 -> around: filledText(run: run, by: from)
-            around = "" -> around: typeText(reach: graph.reaches.read(at: from).asked)
+            around = "" -> around: graph.typeShown(reach: graph.reaches.read(at: from).asked)
             within(function_: run, outers: [from], around: around, site: call, deep: 0)
         }
     }
@@ -139,7 +139,7 @@ extension Errors {
         state taken: held(holder: run, fact: .takes)
         taken >= 0 {
             fact(of: taken) != .takes -> break
-            let said: { graph.isParameter(thing: taken) -> typeText(reach: graph.filled(name: taken, by: by));  "" }
+            let said: { graph.isParameter(thing: taken) -> graph.typeShown(reach: graph.filled(name: taken, by: by));  "" }
             said != "" -> inside: inside + { inside = "" -> "";  ", " } + "\(name(of: taken)): \(said)"
             taken: next(of: taken)
         }

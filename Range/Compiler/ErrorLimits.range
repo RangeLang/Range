@@ -132,13 +132,13 @@ extension Errors {
         }
         asks = .written -> {
             isLiteralType(declaration: thing) | word(of: thing) = .enum & !holdsAny(enum_: thing) -> return ""
-            return typeText(reach: of)
+            return graph.typeShown(reach: of)
         }
         asks = .made -> {
             !graph.isNumber(value: value) | graph.applies(declaration: thing, macro_: .integer) | graph.applies(declaration: thing, macro_: .float) -> return ""
-            return typeText(reach: of)
+            return graph.typeShown(reach: of)
         }
-        graph.within(declaration: thing, spelled: spelled) < 0 & !mayHave(declaration: thing, spelled: spelled) -> return typeText(reach: of)
+        graph.within(declaration: thing, spelled: spelled) < 0 & !mayHave(declaration: thing, spelled: spelled) -> return graph.typeShown(reach: of)
         return ""
     }
 
@@ -169,7 +169,7 @@ extension Errors {
         passed -> { !alternatives(limit: own).contains { one in admits(limit: limit, known: one) = .leaves } -> return }
         !passed -> { admits(limit: limit, type: type) != .leaves -> return }
         let wanted: "'\(name(of: of))' requires \(name(of: name)): \(limitText(limit: limit))"
-        let given: typeText(reach: type)
+        let given: graph.typeShown(reach: type)
         given = "" -> return
         let why: {
             passed & own < 0 -> "\(given) has no constraint, so it admits every type"
@@ -483,8 +483,8 @@ extension Errors {
                     let whole: graph.spells(of: type) = graph.gives.read(at: name)
                     let apart: { first < 0 | one < 0 -> false;  literals -> whole & !takes(type: first, literal: value);  differs(a: first, b: one) }
                     apart -> {
-                        let said: typeText(reach: first)
-                        let found: typeText(reach: { literals -> one;  graph.follow(thing: value) })
+                        let said: graph.typeShown(reach: first)
+                        let found: graph.typeShown(reach: { literals -> one;  graph.follow(thing: value) })
                         said = "" | found = "" -> return false
                         say(at: value, message: "type parameter \(name(of: name)) of '\(name(of: run))' is \(said) from an earlier argument, but argument '\(calledName(line: line))' is \(found)")
                         return true
@@ -492,8 +492,8 @@ extension Errors {
                     // `first(xs: "a")` of a `let xs: Array<T>`: no T makes it one.
                     let wanted: { one < 0 & !whole -> graph.follow(thing: line);  -1 }
                     wanted >= 0 -> {
-                        let asked: { graph.fitsIn(wanted: wanted, value: value) = 0 & isType(thing: graph.reaches.read(at: wanted).thing) -> typeText(reach: wanted);  "" }
-                        let found: { asked = "" -> "";  typeText(reach: typeOf(value: value)) }
+                        let asked: { graph.fitsIn(wanted: wanted, value: value) = 0 & isType(thing: graph.reaches.read(at: wanted).thing) -> graph.typeShown(reach: wanted);  "" }
+                        let found: { asked = "" -> "";  graph.typeShown(reach: typeOf(value: value)) }
                         found != "" -> {
                             sayItem(item: item, message: "argument '\(calledName(line: line))' of '\(name(of: run))' requires \(asked); found \(found)")
                             return true

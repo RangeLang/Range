@@ -1032,7 +1032,7 @@ construct Errors {
         graph.gather(block: function_, values: $values)
         values.count = 0 -> return
         graph.going(block: function_, breaking: false, deep: 0) != .on -> return
-        let type: typeText(reach: graph.follow(thing: function_))
+        let type: graph.typeShown(reach: graph.follow(thing: function_))
         type = "" -> return
         // The branches it ends with say what they leave over.
         state first: -1
@@ -1048,36 +1048,7 @@ construct Errors {
         say(at: seenAt(declaration: function_), message: "'\(name(of: function_))' returns \(type), and \(what)")
     }
 
-    // ---- what a type is called
-
-    // A type as a message writes it, each name between its < > said:
-    // `Array<Element: Int<bits: 64, signed: true>>`; nothing for one that is
-    // not known whole.
-    function typeText {
-        let reach: Int
-        let deep: 0
-        // `Box<Box<…>>` of a function that calls itself has no end.
-        reach < 0 | deep > 8 -> return ""
-        let thing: graph.reaches.read(at: reach).thing
-        graph.isParameter(thing: thing) -> return name(of: thing)
-        word(of: thing) = .macro -> return "@\(name(of: thing))"
-        !isType(thing: thing) -> return ""
-        state inside: ""
-        state taken: held(holder: thing, fact: .takes)
-        taken >= 0 {
-            fact(of: taken) != .takes -> break
-            state said: ""
-            graph.isParameter(thing: taken) -> said: typeText(reach: graph.filled(name: taken, by: reach), deep: deep + 1)
-            !graph.isParameter(thing: taken) -> said: valueText(at: valueOf(name: taken, by: reach))
-            said = "" -> return ""
-            inside: inside + { inside = "" -> "";  ", " } + "\(name(of: taken)): \(said)"
-            taken: next(of: taken)
-        }
-        // Where several units have a type of that name, whose it is.
-        let called: { deep = 0 -> graph.ownerOf(declaration: thing);  "" } + name(of: thing)
-        inside = "" -> return called
-        return "\(called)<\(inside)>"
-    }
+    // ---- what stands between < >
 
     // The Int<bits: 8> that a line of Int was reached through, by itself or by
     // the call of a function of it; or -1.

@@ -130,10 +130,10 @@ construct Metal {
             !one.float & one.bits = 32 -> return "uint"
             !one.float & one.bits = 64 & one.signed -> return "long"
         }
-        it.size >= 0 | isCases(declaration: it.of) -> return refuse(at: at, what: "GPU code holds 32-bit floats and integers; this is \(described(kind: kind))")
-        has(declaration: it.of, macro_: .string) -> return refuse(at: at, what: "GPU code holds no text; this is \(described(kind: kind))")
+        it.size >= 0 | isCases(declaration: it.of) -> return refuse(at: at, what: "GPU code holds 32-bit floats and integers; this is \(plan.kindNamed(kind: kind))")
+        has(declaration: it.of, macro_: .string) -> return refuse(at: at, what: "GPU code holds no text; this is \(plan.kindNamed(kind: kind))")
         word(of: it.of) != .construct | isGeneric(declaration: it.of) ->
-            return refuse(at: at, what: "GPU code holds 32-bit numbers, Bool, vectors and constructs of them; this is \(described(kind: kind))")
+            return refuse(at: at, what: "GPU code holds 32-bit numbers, Bool, vectors and constructs of them; this is \(plan.kindNamed(kind: kind))")
         let metal: metalName(of: it.of)
         metal != "" -> return metal
         return struct(kind: kind, at: at)
@@ -159,24 +159,6 @@ construct Metal {
         return held(holder: declaration, fact: .takes) >= 0
     }
 
-    // `Array<Element: Float<bits: 32>>`: a kind with all that fills it.
-    function described {
-        let kind: Int
-        kind < 0 -> return "?"
-        let it: plan.kinds.read(at: kind)
-        it.of < 0 -> return "\(it.size)"
-        it.size >= 0 -> return plan.sizeNamed(size: it.size)
-        state so: plan.graph.called(declaration: it.of, exact: false)
-        !isGeneric(declaration: it.of) -> return so
-        state name: held(holder: it.of, fact: .takes)
-        for place in 0..<it.given.count {
-            let one: described(kind: it.given.read(at: place))
-            so: so + { place = 0 -> "<";  ", " } + plan.graph.index.spellings.read(at: plan.graph.gives.read(at: name)) + ": " + one
-            name: next(of: name)
-        }
-        return so + ">"
-    }
-
     // The name that `@metal(name: "float3")` gives a type or a function, or "".
     function metalName {
         let of: Int
@@ -189,7 +171,7 @@ construct Metal {
     // A name that Metal reads: `Vector<dimensions: 3>` is Vector_dimensions_3.
     function name {
         let of: Int
-        let written: plan.graph.called(declaration: of, exact: false, marked: true)
+        let written: plan.graph.nameOf(thing: of, marked: true)
         state so: ""
         state apart: false
         for at in 0..<written.count {
@@ -209,7 +191,7 @@ construct Metal {
         let at: Int
         let declaration: plan.kinds.read(at: kind).of
         let name: name(of: declaration)
-        let called: plan.graph.called(declaration: declaration, exact: false)
+        let called: plan.graph.nameOf(thing: declaration)
         for one in done { one = declaration -> return name }
         done.append(declaration)
         let shape: plan.shape(of: declaration)
@@ -521,7 +503,7 @@ construct Metal {
         for line in plan.shape(of: declaration).lines {
             plan.graph.facts.read(at: line) = .takes -> continue
             let given: givenFor(line: line, call: call, declaration: declaration)
-            given < 0 -> return refuse(at: at, what: "GPU code gives every member of \(plan.graph.called(declaration: declaration, exact: false)); '\(plan.nameOf(declaration: line))' is not given")
+            given < 0 -> return refuse(at: at, what: "GPU code gives every member of \(plan.graph.nameOf(thing: declaration)); '\(plan.nameOf(declaration: line))' is not given")
             let one: value(of: given, top: true)
             one = "" -> return ""
             all != "" -> all: all + ", "
@@ -802,7 +784,7 @@ construct Metal {
                 liesAlike(kind: own, at: at) -> continue
                 return false
             }
-            refuse(at: at, what: "a buffer's constructs hold 32-bit numbers, or constructs of them, which Range and Metal lay out alike; '\(plan.nameOf(declaration: line))' of \(plan.graph.called(declaration: declaration, exact: false)) is not one")
+            refuse(at: at, what: "a buffer's constructs hold 32-bit numbers, or constructs of them, which Range and Metal lay out alike; '\(plan.nameOf(declaration: line))' of \(plan.graph.nameOf(thing: declaration)) is not one")
             return false
         }
         return true

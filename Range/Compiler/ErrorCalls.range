@@ -262,11 +262,11 @@ extension Errors {
                 line: graph.lineFilled(declaration: function_, item: item)
                 let wanted: graph.follow(thing: line)
                 wanted < 0 | fits(wanted: wanted, value: value) -> { asked: "";  break }
-                let type: typeText(reach: wanted)
+                let type: graph.typeShown(reach: wanted)
                 type = "" -> { asked: "";  break }
                 asked: asked + { asked = "" -> "";  " or " } + type
             }
-            let found: typeText(reach: typeOf(value: value))
+            let found: graph.typeShown(reach: typeOf(value: value))
             asked != "" & found != "" -> {
                 sayItem(item: item, message: "argument '\(calledName(line: line))' of '\(name(of: functions.read(at: 0)))' requires \(asked); found \(found)")
                 return
@@ -690,7 +690,7 @@ extension Errors {
         let type: Int
         let takes: taking(run: type)
         takes.quiet -> return
-        state said: typeText(reach: graph.follow(thing: call))
+        state said: graph.typeShown(reach: graph.follow(thing: call))
         // `Crate(1)`, whose T nothing says, is given what it does not take.
         said = "" & !fills(call: call) & held(holder: call, fact: .with) >= 0 -> said: name(of: type)
         said = "" -> return
@@ -824,7 +824,7 @@ extension Errors {
         word(of: type) != .arrow | !isSlot(thing: line) -> return
         let takes: count(of: type, fact: .takes)
         let given: count(of: call, fact: .with)
-        let said: closureText(line: line)
+        let said: graph.typeShown(reach: graph.follow(thing: held(holder: line, fact: .value)))
         given != takes & said != "" ->
             say(at: call, message: "'\(name(of: line))' is \(said): it takes \(takes) argument\({ takes = 1 -> "";  "s" }); \(given) supplied")
         state item: held(holder: call, fact: .with)
@@ -836,24 +836,5 @@ extension Errors {
             place: place + 1
             item: next(of: item)
         }
-    }
-
-    // `(Int<bits: 64, signed: true>) -> Bool`, or nothing for one of a type
-    // that is not known.
-    function closureText {
-        let line: Int
-        let type: held(holder: line, fact: .value)
-        state inside: ""
-        state taken: held(holder: type, fact: .takes)
-        taken >= 0 {
-            fact(of: taken) != .takes -> break
-            let one: typeText(reach: graph.follow(thing: taken))
-            one = "" -> return ""
-            inside: inside + { inside = "" -> "";  ", " } + one
-            taken: next(of: taken)
-        }
-        let given: typeText(reach: graph.follow(thing: held(holder: type, fact: .gives)))
-        given = "" -> return ""
-        return "(\(inside)) -> \(given)"
     }
 }
