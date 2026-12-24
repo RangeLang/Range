@@ -221,7 +221,8 @@ extension Graph {
         state at: held(holder: one, fact: .applies)
         at >= 0 {
             let macro_: { facts.read(at: at) = .applies -> macroAt(applied: at);  -1 }
-            macro_ >= 0 & macro_ != found -> {
+            // One like @default, which the language does, is no type.
+            macro_ >= 0 & macro_ != found & !applies(declaration: macro_, macro_: .builtin) -> {
                 appliesThe(declaration: other, macro_: macro_) & holdsValues(macro_: macro_) -> {
                     found >= 0 -> return -1
                     found: macro_

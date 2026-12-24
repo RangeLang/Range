@@ -21,7 +21,11 @@ extension Graph {
         // `Box<Box<…>>` of a function that calls itself has no end.
         reach < 0 | deep > 8 -> return ""
         let thing: reaches.read(at: reach).thing
-        isParameter(thing: thing) -> return typeName(of: thing, whose: false, marked: marked)
+        isParameter(thing: thing) -> {
+            let name: typeName(of: thing, whose: false, marked: marked)
+            whose & isDoubled(parameter: thing) -> return typeName(of: holders.read(at: thing), whose: false, marked: false) + "." + name
+            return name
+        }
         let word: word(of: thing)
         word = .macro -> return "@" + typeName(of: thing, whose: false, marked: marked)
         word = .arrow -> return closureShown(arrow: thing, outer: reach, whose: whose, marked: marked, deep: deep)
@@ -66,6 +70,39 @@ extension Graph {
         let name: typeName(of: { filling >= 0 -> fillings.read(at: filling).of;  thing }, whose: whose, marked: marked)
         inside = "" -> return name
         return "\(name)<\(inside)>"
+    }
+
+    // Whether a T is not told by its name alone: the T of `function put<T>` in
+    // a Box<T>, or that of Box.
+    function isDoubled {
+        let parameter: Int
+        let spelled: gives.read(at: parameter)
+        let holder: holders.read(at: parameter)
+        word(of: holder) = .function -> {
+            let around: holders.read(at: holder)
+            around < 0 -> return false
+            let type: { word(of: around) = .extension -> named(thing: held(holder: around, fact: .of));  around }
+            return type >= 0 & parameterNamed(declaration: type, spelled: spelled) >= 0
+        }
+        hasOwn(holder: holder, spelled: spelled) -> return true
+        state at: extending(declaration: holder)
+        at >= 0 {
+            hasOwn(holder: extensions.read(at: at), spelled: spelled) -> return true
+            at: extendedNext.read(at: at)
+        }
+        return false
+    }
+
+    // Whether a function that `holder` holds has a `spelled` of its own.
+    function hasOwn {
+        let holder: Int
+        let spelled: Int
+        state line: held(holder: holder, fact: .line)
+        line >= 0 {
+            word(of: line) = .function & parameterNamed(declaration: line, spelled: spelled) >= 0 -> return true
+            line: nexts.read(at: line)
+        }
+        return false
     }
 
     // `(Int, String) -> Bool`.

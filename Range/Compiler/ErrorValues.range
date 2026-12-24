@@ -196,7 +196,7 @@ extension Errors {
             let is_: typeOf(value: value)
             is_ < 0 -> return
             first < 0 -> first: is_
-            differs(a: first, b: is_) -> {
+            differs(a: first, b: is_, at: value) -> {
                 let found: graph.typeShown(reach: is_)
                 let said: graph.typeShown(reach: first)
                 found != "" & said != "" -> say(at: value, message: "the values of an enum's cases are of one type; this one is \(found), an earlier one \(said)")

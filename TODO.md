@@ -158,9 +158,6 @@ Wrong results or silence:
 - In a program linked with C (`--object`), a function
   outside a type that is named as one of the C library's, such as `close`, is
   run in its place by all that C, and nothing is said.
-- `construct Box<T> { state item: T;  function put<U> { let a: U;  item: a } }`
-  is accepted: `b.put(a: "x")` puts a text into a Box<Int>. Of a value whose
-  type is one name between < >, given for another, nothing is said.
 - A compiled program whose calls go too deep ends with signal 11 and no
   message; `--now` says which call it was.
 - Every trap message is stored whole, with its source's full path: 17,109 of
@@ -168,6 +165,9 @@ Wrong results or silence:
   once each they would take about 0.2 MB.
 
 Refused, and should work:
+- `keep(a: [1, 2], b: n)` of `function keep<T> { let a: Array<T>;  let b: T }`,
+  where n is an Int<bits: 8>: "not compiled yet". T is taken from the list
+  first, whose numbers could be of 8 bits.
 - `{ Way.right }` given where `() -> Way` is asked for: it is read as a block
   with a value, not as a closure. It belongs to how a closure with no
   parameters is written.

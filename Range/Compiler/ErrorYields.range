@@ -31,7 +31,7 @@ extension Errors {
             let apart: {
                 written -> !takes(type: within(reach: first), literal: value)
                 literal >= 0 -> !takes(type: within(reach: one), literal: literal)
-                differs(a: first, b: one) & !shares(a: first, b: one)
+                differs(a: first, b: one, at: value) & !shares(a: first, b: one, at: value)
             }
             !apart -> { !written & literal >= 0 -> { first: one;  literal: -1 };  continue }
             let found: graph.typeShown(reach: one)
@@ -68,6 +68,8 @@ extension Errors {
     function shares {
         let a: Int
         let b: Int
+        let at: Int
+        eitherOpen(a: a, b: b, at: at) -> return false
         let one: graph.reaches.read(at: a).thing
         let other: graph.reaches.read(at: b).thing
         lacks(type: one) | lacks(type: other) -> return true
@@ -75,15 +77,15 @@ extension Errors {
         // Of two macros that both apply neither is chosen, and one like
         // @default, which the language does, is no type.
         state shared: -1
-        state at: held(holder: one, fact: .applies)
-        at >= 0 {
-            let macro_: { fact(of: at) = .applies -> graph.macroAt(applied: at);  -1 }
+        state applied: held(holder: one, fact: .applies)
+        applied >= 0 {
+            let macro_: { fact(of: applied) = .applies -> graph.macroAt(applied: applied);  -1 }
             let spelled: { macro_ >= 0 & !graph.applies(declaration: macro_, macro_: .builtin) -> graph.gives.read(at: macro_);  -1 }
             spelled >= 0 & spelled != shared & appliesBy(declaration: other, spelled: spelled) -> {
                 shared >= 0 -> return false
                 shared: spelled
             }
-            at: next(of: at)
+            applied: next(of: applied)
         }
         return shared >= 0
     }
@@ -190,7 +192,7 @@ extension Errors {
                 is_ >= 0 & written >= 0 -> {
                     let said: graph.typeShown(reach: is_)
                     let found: graph.typeShown(reach: written)
-                    said != "" & found != "" & differs(a: is_, b: written) ->
+                    said != "" & found != "" & differs(a: is_, b: written, at: line) ->
                         say(at: line, message: "the entry block's open slot '\(name(of: line))' is given what the program was started with, \(said); it is written \(found)")
                 }
                 return
@@ -242,7 +244,7 @@ extension Errors {
                 let first: graph.follow(thing: one)
                 let second: graph.follow(thing: other)
                 first < 0 | second < 0 -> continue
-                !differs(a: first, b: second) -> continue
+                !differs(a: first, b: second, at: other) -> continue
                 let said: graph.typeShown(reach: first)
                 let found: graph.typeShown(reach: second)
                 said != "" & found != "" ->

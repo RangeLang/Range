@@ -477,11 +477,11 @@ extension Errors {
                 let given: { inside >= 0 -> valueGiven(item: held(holder: written, fact: .with));  written }
                 let value: { word(of: given) = .dollar -> held(holder: given, fact: .of);  given }
                 let says: type >= 0 & value >= 0 & held(holder: value, fact: .takes) < 0 & word(of: type) != .arrow
-                    & graph.casesName(value: value) < 0 & literals = (graph.isWritten(value: value) | graph.isGiven(value: value))
+                    & graph.casesName(value: value) < 0 & literals = isLoose(value: value)
                 says & graph.mentions(name: name, at: type) -> {
                     let one: graph.matched(name: name, type: type, value: value)
                     let whole: graph.spells(of: type) = graph.gives.read(at: name)
-                    let apart: { first < 0 | one < 0 -> false;  literals -> whole & !takes(type: first, literal: value);  differs(a: first, b: one) }
+                    let apart: { first < 0 | one < 0 -> false;  literals -> whole & !takes(type: first, literal: value);  differs(a: first, b: one, at: value) }
                     apart -> {
                         let said: graph.typeShown(reach: first)
                         let found: graph.typeShown(reach: { literals -> one;  graph.follow(thing: value) })
@@ -507,6 +507,19 @@ extension Errors {
         return false
     }
 
+    // Whether what `value` is written of leaves open what it is: `1` and `[1]`,
+    // not `[name]`.
+    function isLoose {
+        let value: Int
+        word(of: value) != .openBracket -> return graph.isWritten(value: value) | graph.isGiven(value: value)
+        state item: held(holder: value, fact: .with)
+        item >= 0 {
+            !isLoose(value: valueGiven(item: item)) -> return false
+            item: next(of: item)
+        }
+        return true
+    }
+
     // Whether `literal` can be of `type`, which is not known to be another.
     function takes {
         let type: Int
@@ -515,18 +528,22 @@ extension Errors {
         // `larger(a: a, b: 1.5)`, where a is of a T that is a whole number.
         let own: graph.reaches.read(at: type).thing
         graph.isParameter(thing: own) & held(holder: own, fact: .value) >= 0 -> return graph.reads(type: own, value: literal)
-        return !isType(thing: graph.reaches.read(at: type).thing) | graph.fitsIn(wanted: type, value: literal) != 0
+        isOwnOpen(reach: type, at: literal) -> return false
+        return !isType(thing: own) | graph.fitsIn(wanted: type, value: literal) != 0
     }
 
-    // Whether two are surely two types: what is a macro's, a T or an optional
-    // of the other may still be one.
+    // Whether two are surely two types: what is a macro's, a T of what is
+    // called or an optional of the other may still be one. A T of what `at`
+    // stands in is that T alone.
     function differs {
         let a: Int
         let b: Int
+        let at: -1
+        eitherOpen(a: within(reach: a), b: within(reach: b), at: at) -> return isApart(a: within(reach: a), b: within(reach: b), at: at)
         let one: graph.reaches.read(at: a).thing
         let other: graph.reaches.read(at: b).thing
         !isType(thing: one) | !isType(thing: other) -> return false
         graph.unwrapped(reach: a) >= 0 | graph.unwrapped(reach: b) >= 0 -> return false
-        return one != other | isApart(a: a, b: b)
+        return one != other | isApart(a: a, b: b, at: at)
     }
 }

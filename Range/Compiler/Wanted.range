@@ -41,7 +41,7 @@ extension Graph {
         }
         let line: lineFilled(declaration: run, item: item)
         let own: follow(thing: line)
-        let whole: word(of: run) = .construct & held(holder: run, fact: .takes) >= 0 & !isOwnName(name: of, declaration: run)
+        let whole: word(of: run) = .construct & held(holder: run, fact: .takes) >= 0
         state from: -1
         whole -> from: follow(thing: call)
         !whole -> from: asking(function_: run, call: call)

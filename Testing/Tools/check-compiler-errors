@@ -70,8 +70,8 @@ def run(given, seconds=30, megabytes=2000):
 
 
 def programs():
-    """Writes each refused program where its name says, and gives the folders
-    it needs beside the language, by its name."""
+    """Writes each refused program where its name says, and gives by its name
+    the folders it needs beside the language and the words that refuse it."""
     text = open("Testing/Tools/check-compiler-native").read()
     commands = []
     # A program may be written with a part named before it: stepper='…'.
@@ -93,12 +93,12 @@ def programs():
         command = text[start.start():at]
         if command.startswith("reject ") or "$(" not in command:
             commands.append(command)
-    reject = 'reject() { [[ $# -ge 3 ]] || return; printf "%s\\n" "$3" > "$1.range"; printf "%s\\n" "${@:4}" > "$1.folders"; }\n'
+    reject = 'reject() { [[ $# -ge 3 ]] || return; printf "%s\\n" "$3" > "$1.range"; printf "%s\\n" "${@:4}" > "$1.folders"; printf "%s" "$2" > "$1.words"; }\n'
     subprocess.run(["bash", "-c", reject + "\n".join(commands)], cwd=work.name, stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
     found = {}
     for path in sorted(glob.glob(work.name + "/*.range")):
         folders = open(path[:-6] + ".folders").read().split("\n")
-        found[os.path.basename(path)[:-6]] = [folder for folder in folders if folder]
+        found[os.path.basename(path)[:-6]] = [folder for folder in folders if folder], open(path[:-6] + ".words").read()
     return found
 
 
@@ -111,8 +111,15 @@ def errors(text):
     return [(found[2], found[1] or found[3] or "", found[4]) for found in line.finditer(text)]
 
 
+def inside(text):
+    """The words without the folders the programs and Range stand in."""
+    for folder in os.path.realpath(work.name), work.name, root:
+        text = text.replace(folder + "/", "")
+    return text
+
+
 def ask(program):
-    name, folders = program
+    name, (folders, expected) = program
     sources = language + folders + ["%s/%s.range" % (work.name, name)]
     status, text = run([compiler, "-o", "%s/%s" % (work.name, name)] + sources)
     if status in ("time", "memory") or status < 0:
@@ -121,6 +128,10 @@ def ask(program):
         # It is refused with sources a `reject` line does not name.
         return name, "unused", ""
     first = (errors(text) or [("", "", "")])[0][2]
+    # The words are all that is said of one mistake, with its place or without.
+    said = [part for error in line.finditer(inside(text)) for part in (error[4], error[0].removeprefix("compiler: "))]
+    if expected not in said:
+        return name, "otherwise", "%s, not '%s'" % (said[1::2], expected)
     status, text = run([compiler, "--now"] + sources)
     if status in ("time", "memory") or status < 0:
         return name, "crash", "--now: %s" % status
@@ -554,6 +565,90 @@ for program, expected in ONE.items():
     range_ = [(error[0].split(".range:")[1], error[2].replace(os.path.realpath(work.name) + "/", "").replace(work.name + "/", "")) for error in errors(run([compiler, "--means"] + language + [path])[1])]
     if range_ != [expected]:
         wrong.append("of '%s' Range says %s, not %s" % (program, range_, expected))
+# A T is only that T, whoever calls: no U and no Int. A right program ends with
+# the number that stands beside it.
+for program, expected in [
+    ("construct Box<T> { state item: T;  function put<U> { let a: U;  item: a } }", [("1:71", "assignment to 'item' requires T; found U; in put<U>")]),
+    ("construct Box<T> { let item: T }\nfunction f<U> { let a: U;  return Box<Int>(item: a) }", [("2:50", "input 'item' of Box<Int> requires Int; found U; in f<U>")]),
+    ("construct Box<T> { let item: T }\nfunction f<T, U> { let a: U;  let b: T;  return Box<T>(item: a) }", [("2:62", "input 'item' of Box<T> requires T; found U; in f<T, U>")]),
+    ("construct Box<T> { state item: T? ;  function put<U> { let a: U;  item: a } }", [("1:73", "assignment to 'item' requires T?; found U; in put<U>")]),
+    ("construct Box<T> { state all: Array<T>;  function put<U> { let a: Array<U>;  all: a } }", [("1:83", "assignment to 'all' requires Array<T>; found Array<U>; in put<U>")]),
+    ("construct Box<T> { state all: Array<T>;  function put<U> { let a: U;  all: [a] } }", [("1:77", "value 1 of this list requires T; found U; in put<U>")]),
+    ("construct Box<T> {\n    let item: T\n    function other<U> { let a: Box<U>;  return same(b: a) }\n    function same { let b: Box<T>;  return 1 }\n}", [("3:56", "argument 'b' of 'same' requires Box<T>; found Box<U>; in other<U>")]),
+    ("construct Pair<A, B> { state left: A;  state right: B;  function turn { left: right } }", [("1:79", "assignment to 'left' requires A; found B; in Pair<A, B>")]),
+    ("construct Pair<A, B> { let left: A;  let right: B;  function turned { return Pair<B, A>(left: left, right: right) } }", [("1:95", "input 'left' of Pair<B, A> requires B; found A; in Pair<A, B>"), ("1:108", "input 'right' of Pair<B, A> requires A; found B; in Pair<A, B>")]),
+    ("construct Box<T> { state item: T;  function swap { binding with: T;  with: item } }\nfunction g<T, U> { let a: T;  let b: U;  state box: Box<T>(item: a);  state c: b;  box.swap(with: $c);  return 1 }", [("2:99", "argument 'with' of 'swap' requires T; found U; in g<T, U>")]),
+    ("construct Box<T> { state item: T;  function put { let a: T;  item: a } }\nfunction g<T, U> { let a: T;  let b: U;  state box: Box(item: a);  box.put(a: b);  return 1 }", [("2:79", "argument 'a' of 'put' requires T; found U; in g<T, U>")]),
+    ("construct Box<T> { state item: T;  function put<T> { let a: T;  item: a } }", [("1:71", "assignment to 'item' requires Box.T; found put.T; in put<T>")]),
+    ("extension Array { function odd<U> { let a: U;  return contains { one in one = a } } }", [("1:77", "operator '=' requires matching types; found Element and U; in odd<U>")]),
+    ("extension Array { function with<U> { let a: U;  state all: Array<Element>();  all.append(a);  return all } }", [("1:90", "argument 'value' of 'append' requires Element; found U; in with<U>")]),
+    ("construct Box<T> { state item: T;  function put<U: @integer> { let a: U;  item: a } }", [("1:81", "assignment to 'item' requires T; found U; in put<U>")]),
+    ("construct Box<T> { let item: T;  function made<U> { let a: U;  return Box(item: a) } }", [("1:81", "input 'item' of Box<T> requires T; found U; in made<U>")]),
+    ("construct Pair<A, B> { let left: A;  let right: B;  function turned { return Pair(left: right, right: left) } }", [("1:89", "input 'left' of Pair<A, B> requires A; found B; in Pair<A, B>"), ("1:103", "input 'right' of Pair<A, B> requires B; found A; in Pair<A, B>")]),
+    ("construct Box<T> { let item: T;  function made { return Box(item: 2) } }", [("1:67", "input 'item' of Box<T> requires T; found Int; in Box<T>")]),
+    ("construct Box<T> { let item: T }\nextension Box { function made { let b: Box(item: [1]);  return b } }", [("2:50", "input 'item' of Box<T> requires T; found Array<Int>; in Box<T>")]),
+    ("construct Box<T> { state item: T;  function put { let a: T;  item: a } }\n@main { state b: Box(item: 1);  b.put(a: 2);  return b.item }", 2),
+    ("construct Box<T> { let item: T;  function made<U> { let a: U;  return Box<U>(item: a) } }\n@main { return Box(item: \"x\").made(a: 2).item }", 2),
+    ("construct Box<T> { let item: T;  function map<U> { let _ f: (T) -> U;  return Box<U>(item: f(item)) } }\n@main { return Box(item: \"x\").map({ s in s.count + 1 }).item }", 2),
+    ("construct Pair<A, B> { let left: A;  let right: B;  function turned { return Pair<B, A>(left: right, right: left) } }\n@main { return Pair(left: \"x\", right: 2).turned().left }", 2),
+    ("construct Box<T> { state item: T?;  function put { let a: T;  item: a } }\n@main { state b: Box<Int>(item: .absent);  b.put(a: 2);  b.item = .present(let n) -> return n;  return 0 }", 2),
+    ("construct Box<T> { let item: T;  function both { let other: Box<T>;  return [item, other.item].count } }\n@main { return Box(item: 1).both(other: Box(item: 2)) }", 2),
+    ("extension Array { function first2 { let or other: Element;  count > 0 -> return read(at: 0);  return other } }\n@main { return [2].first2(or: 1) }", 2),
+    ("construct Outer<T> { let item: T;  function run { let by: T;  return sent(a: by, b: item) } }\nfunction sent<A, B> { let a: A;  let b: B;  return 2 }\n@main { return Outer(item: 1).run(by: 2) }", 2),
+    ("construct Pair<A, B> { let left: A;  let right: B }\nconstruct Box<T> { let item: T;  function with<U> { let other: U;  return Pair<T, U>(left: item, right: other) } }\n@main { return Box(item: \"x\").with(other: 2).right }", 2),
+    ("construct Box<T> { let item: T;  function made { let by: T;  return Box(item: by) } }\n@main { return Box(item: 1).made(by: 2).item }", 2),
+    ("construct Box<T> { let item: T;  function two { let b: Box(item: item);  return [b, self_()].count };  function self_ { return Box(item: item) } }\n@main { return Box(item: \"x\").two() }", 2),
+    ("construct Box<T> { let item: T;  function wrapped { return Box<Array<T>>(item: [item, item]) } }\n@main { return Box(item: 2).wrapped().item.count }", 2),
+    ("function g<T, U> { let a: T;  let b: U;  state c: a;  c: b;  return c }", [("1:58", "assignment to 'c' requires T; found U; in g<T, U>")]),
+    ("function keep<T> { let a: T;  let b: T;  return a }\nfunction g<T, U> { let a: T;  let b: U;  return keep(a: a, b: b) }", [("2:63", "type parameter T of 'keep' is T from an earlier argument, but argument 'b' is U; in g<T, U>")]),
+    ("function keep<T> { let a: T;  let b: T;  return a }\nfunction g<T> { let a: T;  return keep(a: a, b: 1) }", [("2:49", "type parameter T of 'keep' is T from an earlier argument, but argument 'b' is Int; in g<T>")]),
+    ("function g<T, U> { let a: T;  let b: U;  a = b -> return 1;  return 2 }", [("1:44", "operator '=' requires matching types; found T and U; in g<T, U>")]),
+    ("function g<T, U> { let a: T;  let b: U;  return [a, b] }", [("1:53", "value 2 of this list requires T; found U; in g<T, U>")]),
+    ("function g<T, U> { let a: T;  let b: U;  state all: Array<T>();  all.append(b);  return all }", [("1:77", "argument 'value' of 'append' requires T; found U; in g<T, U>")]),
+    ("function g<T, U> { let a: T;  let b: U;  let yes: Bool;  yes -> return a;  return b }", [("1:76", "'g' returns T at one.range:1:65 and U at one.range:1:76; the returns of a function give one type; in g<T, U>")]),
+    ("function g<T, U> { let a: T;  let b: U;  let yes: Bool;  let c: { yes -> a;  b };  return 1 }", [("1:78", "the branches of a block given as a value yield one type; this one yields U, an earlier one T; in g<T, U>")]),
+    ("function g<T, U> { let a: T;  let f: (U) -> Int;  return f(a) }", [("1:60", "argument 1 of 'f' requires U; found T; in g<T, U>")]),
+    ("function g<T, U> { let a: T;  let f: (T) -> U;  state b: a;  b: f(a);  return b }", [("1:66", "assignment to 'b' requires T; found U; in g<T, U>")]),
+    ("function g<T: @integer> { let a: T;  let b: Int;  return a + b }", [("1:60", "operator '+' requires matching types; found T and Int; in g<T>")]),
+    ("function g<T: @integer, U: @integer> { let a: T;  let b: U;  return a + b }", [("1:71", "operator '+' requires matching types; found T and U; in g<T, U>")]),
+    ("function g<T: @integer, U: @integer> { let a: T;  let b: U;  a < b -> return 1;  return 2 }", [("1:64", "operator '<' requires matching types; found T and U; in g<T, U>")]),
+    ("function g<T> { let a: T;  state b: 1;  b: a;  return b }", [("1:44", "assignment to 'b' requires Int; found T; in g<T>")]),
+    ("function g<T> { let a: T;  state b: a;  b: 1;  return b }", [("1:44", "assignment to 'b' requires T; found Int; in g<T>")]),
+    ("function g { let a: Int;  let b: String;  return [a, b] }", [("1:54", "value 2 of this list requires Int; found String")]),
+    ("function g<T> { let a: T;  let yes: Bool;  let c: { yes -> a;  1 };  return c }", [("1:64", "the branches of a block given as a value yield one type; this one yields Int, an earlier one T; in g<T>")]),
+    ("function g<T> { let a: T;  let yes: Bool;  yes -> return 1;  return a }", [("1:51", "'g' returns T at one.range:1:62 and Int at one.range:1:51; the returns of a function give one type; in g<T>")]),
+    ("function g<T> { let a: T;  let n: Int;  return [n, a] }", [("1:52", "value 2 of this list requires Int; found T; in g<T>")]),
+    ("function g<T> { let a: T;  return [a, 1] }", [("1:39", "value 2 of this list requires T; found Int; in g<T>")]),
+    ("function g<T, U> { let a: T?;  let b: U;  return [a, b] }", [("1:54", "value 2 of this list requires T?; found U; in g<T, U>")]),
+    ("function g<T, U> { let a: T;  let b: U;  let c: a;  let d: Bool;  let e: { d -> [a];  [b] };  return 1 }", [("1:82", "value 1 of this list requires U; found T; in g<T, U>")]),
+    ("function keep<T> { let a: Array<T>;  let b: T;  return b }\nfunction g<T, U> { let a: T;  let b: U;  return keep(a: [a], b: b) }", [("2:65", "type parameter T of 'keep' is T from an earlier argument, but argument 'b' is U; in g<T, U>")]),
+    ("function keep<T> { let a: T;  let b: T;  return a }\nfunction g<T, U> { let a: T;  let b: U;  let c: keep(a: b, b: b);  return keep(a: a, b: a) }\n@main { return g(a: 2, b: \"x\") }", 2),
+    ("function g<T, U> { let a: T;  let b: U;  state all: Array<U>();  all.append(b);  let more: [b, b];  all.append(more.read(at: 0));  return all.count }\n@main { return g(a: \"x\", b: 1) }", 2),
+    ("function g<T: @integer> { let a: T;  return a + 1 }\n@main { return g(a: 1) }", 2),
+    ("function g<T: @integer> { let a: T;  let b: T;  a = b -> return a;  return a + b }\n@main { return g(a: 2, b: 2) }", 2),
+    ("function g<T, U> { let a: T;  let f: (T) -> U;  return f(a) }\n@main { return g(a: \"x\", f: { s in s.count + 1 }) }", 2),
+    ("function g<T> { let a: T;  let list: Array<T>;  return list.count }\nfunction h<U> { let a: U;  return g(a: a, list: [a, a]) }\n@main { return h(a: \"x\") }", 2),
+    ("function g<T: Int> { let a: Int;  let b: T;  state n: a;  n: T;  return n + b }\n@main { return g<T: 1>(a: 1, b: 1) }", 2),
+    ("function g<T: @integer> { let a: T;  let n: 1;  state b: a;  b: 0;  b = 0 -> return a + 1;  return a }\n@main { return g(a: 1) }", 2),
+    ("function swap<A> { binding a: A;  binding b: A;  let c: a;  a: b;  b: c }\nfunction g<T> { let x: T;  let y: T;  state a: x;  state b: y;  swap(a: $a, b: $b);  return a }\n@main { return g(x: 1, y: 2) }", 2),
+    ("function pick<T> { let yes: Bool;  let a: T;  let b: T;  let c: { yes -> a;  b };  return c }\n@main { return pick(yes: true, a: 2, b: 1) }", 2),
+    ("function g<T: @integer> { let a: T;  let yes: Bool;  yes -> return 1;  return a }\n@main { return g(a: 2, yes: true) }", 1),
+    ("function g<T: @integer> { let a: T;  let yes: Bool;  let c: { yes -> a;  1 };  return [c, a, 1].count }\n@main { return g(a: 2, yes: true) }", 3),
+    ("function g<T> { let a: T;  let b: T?;  let yes: Bool;  yes -> return a;  return b }\n@main { g(a: 2, b: 3, yes: true) = .present(let n) -> return n;  return 1 }", 2),
+    ("function keep<T> { let a: Array<T>;  let b: T;  return b }\nfunction g<T, U> { let a: T;  let b: U;  let c: keep(a: [b], b: b);  return keep(a: [a, a], b: a) }\n@main { return g(a: 2, b: true) }", 2),
+    ("function rec<T> { let a: T;  let n: Int;  n = 0 -> return a;  return rec(a: a, n: n - 1) }\n@main { return rec(a: 2, n: 3) }", 2),
+    ("function rec<T, U> { let a: T;  let b: U;  let n: Int;  n = 0 -> return 2;  return rec(a: b, b: a, n: n - 1) }\n@main { return rec(a: 2, b: 7, n: 3) }", 2),
+    ("enum Opt<T> { case none;  case some: T }\nfunction g<T, U> { let a: T;  let b: U;  state c: Opt<T>.none;  c: .some(b);  return 1 }", [("2:74", "payload field 1 of 'some' requires T; found U; in g<T, U>")]),
+    ("enum Opt<T> { case none;  case some: T }\nfunction g<T, U> { let a: T;  let b: U;  state c: Opt<U>.none;  c: .some(b);  c = .some(_) -> return 2;  return 1 }\n@main { return g(a: 1, b: \"x\") }", 2),
+    ("macro fruit: Construct { }\n@fruit construct Apple {}\nfunction g<T: @fruit> { let a: T;  state all: Array<@fruit>();  all.append(a);  return all.count }\n@main { return g(a: Apple()) }", 1),
+    ("macro fruit: Construct { }\n@fruit construct Apple {}\nfunction take { let a: @fruit;  return 2 }\nfunction g<T: @fruit> { let a: T;  return take(a: a) }\n@main { return g(a: Apple()) }", 2),
+]:
+    with open(work.name + "/one.range", "w") as written:
+        written.write(program + ("" if "@main" in program else "\n@main { return 0 }") + "\n")
+    status, text = run([compiler, "--means" if type(expected) is list else "--now"] + language + [work.name + "/one.range"])
+    range_ = [(error[0].split(".range:")[1], inside(error[2])) for error in errors(text)] or status
+    if range_ != expected:
+        wrong.append("of '%s' Range says %s, not %s" % (program, range_, expected))
 # What is only warned of, and the program that has nothing of it.
 for program, warnings_ in [
     ("function f { let n: Int?;  n = .present(let v) -> return 1;  return 0 }", ["1:45: warning[unused]: 'v' is bound but never used; write the pattern without 'let v'"]),
@@ -731,6 +826,8 @@ for name, kind, why in given:
         print("%s: %s" % (name, why))
     if kind == "crash":
         wrong.append("%s crashed\n  %s" % (name, why))
+    if kind == "otherwise":
+        wrong.append("of %s Range says %s" % (name, why))
     if kind in ("silent", "waiting"):
         wrong.append("%s is refused by a compile, and not by --now: %s" % (name, why))
 for said in wrong:

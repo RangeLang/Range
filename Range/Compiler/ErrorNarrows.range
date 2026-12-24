@@ -74,7 +74,7 @@ extension Errors {
             kept >= 0 & word(of: value) = .openBrace -> {
                 let found: { named(thing: kept) = name -> graph.narrowed(line: line, value: value, function_: run, call: call);  -1 }
                 found >= 0 -> {
-                    differs(a: found, b: type) -> {
+                    differs(a: found, b: type, at: value) -> {
                         say(at: value, message: "type parameter \(name(of: name)) of '\(name(of: run))' is \(graph.typeShown(reach: found)), what a true result of '\(name(of: line))' narrows its argument to; it cannot also be \(graph.typeShown(reach: type))")
                         return
                     }

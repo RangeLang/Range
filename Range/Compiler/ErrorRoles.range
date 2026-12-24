@@ -32,7 +32,7 @@ extension Errors {
         takes.quiet -> return
         let element: { yields >= 0 -> graph.unwrapped(reach: yields);  -1 }
         let given: { takes.lines.count = 1 -> graph.follow(thing: takes.lines.read(at: 0));  -1 }
-        takes.lines.count = 1 -> { element < 0 | given < 0 -> return;  !differs(a: element, b: given) -> return }
+        takes.lines.count = 1 -> { element < 0 | given < 0 -> return;  !differs(a: element, b: given, at: insertion) -> return }
         let said: { element >= 0 -> graph.typeShown(reach: element);  "" }
         let what: { said = "" -> "one element";  "one \(said), the element its @iteration function yields" }
         say(at: seenAt(declaration: insertion), message: "@insertion function '\(name(of: insertion))' of '\(name(of: type))' must take \(what)")
