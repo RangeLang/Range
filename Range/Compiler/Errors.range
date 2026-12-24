@@ -27,6 +27,8 @@ construct Errors {
     state asking: 0
     // Whether it stands in the body of a macro (ErrorMacros.range).
     state inMacro: false
+    // Whether it is worked out by the macro in a `#graph { … }` of it.
+    state inCode: false
     // What is wrong, in the order it is found.
     state problems: Array<Problem>()
     // The blocks @main is applied to, and the last of them.

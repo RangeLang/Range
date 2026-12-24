@@ -1,0 +1,311 @@
+// A function written in another reads what stands around it, and changes a
+// state there. Two of them can call one another, whichever comes first.
+construct Point { state x: Int;  state y: Int }
+construct Three<A, B, C> { let a: A;  let b: B;  let c: C }
+construct Stepper { binding quantity: Int;  function more { quantity: quantity + 1 } }
+enum Mode { case idle, busy: Int }
+
+function priced {
+    let prices: Array<Int>
+    let by: Int
+    let twice: by * 2
+    derived thrice: by * 3
+    function one { let price: Int;  return price + by + twice + thrice }
+
+    return prices.map { price in one(price: price) }
+}
+
+// Two deep, one beside another, itself.
+function deep {
+    let a: Int
+    function middle {
+        let b: Int
+        function low { let c: Int;  return a * 100 + b * 10 + c }
+        return low(c: b + 1)
+    }
+    return middle(b: a + 1)
+}
+
+function pair {
+    let limit: Int
+    function even { let n: Int;  n > limit -> return n;  return odd(n: n + 1) }
+    function odd { let n: Int;  n > limit -> return n * 100;  return even(n: n + 1) }
+    return even(n: 0)
+}
+
+// In a loop, in a branch, in a closure.
+function looped {
+    let all: Array<Int>
+    state sum: 0
+    for one in all {
+        state own: one
+        function add { own: own + 1;  sum: sum + own }
+        add()
+        add()
+    }
+    return sum
+}
+
+function present {
+    let perhaps: Int?
+    perhaps = .present(let found) -> {
+        function more { return found + 1 }
+        return more()
+    }
+    return 0
+}
+
+function closing {
+    let extra: Int
+    return [1, 2, 3].map { one in
+        state own: 0
+        function add { own: own + one }
+        add()
+        add()
+        return own + extra
+    }
+}
+
+// A closure, a binding, and what holds one are given on.
+function run {
+    let by: (Int) -> Int
+    let to: Int
+    function each { let n: Int;  n = 0 -> return to;  return by(each(n: n - 1)) }
+    return each(n: 3)
+}
+
+function through {
+    binding all: Array<Int>
+    binding count: Int
+    let stepper: Stepper
+    function add { let n: Int;  all.append(n);  raise(what: $count);  stepper.more() }
+    function raise { binding what: Int;  what: what + 10 }
+    add(n: 7)
+    add(n: 8)
+}
+
+// The names between < > of each.
+function made<T> {
+    let one: T
+    function pair<U> {
+        let other: U
+        function both<V> { let third: V;  return Three<V, U, T>(a: third, b: other, c: one) }
+        return both(third: true)
+    }
+    return pair(other: 1)
+}
+
+function shadowed<T> {
+    let one: T
+    function inner<T> { let one: T;  return [one, one].count }
+    return inner(one: 5) + inner(one: "x")
+}
+
+function sized<count: Int> { function times { let n: Int;  return n * count };  return times(n: 2) }
+
+// What is read before a call is what was there.
+function ordered {
+    state count: 1
+    function raise { count: count + 1;  return 10 }
+    let a: count + raise()
+    let b: raise() + count
+    count: count * raise() + count
+    state list: [0]
+    function grow { list.append(list.count);  return list.count }
+    list.append(grow() + list.count)
+    return [a, b, count, list.count, list.read(at: 2)]
+}
+
+// A derived value that reads a state is worked out again, one of the function
+// around, one of its own, and one of the type.
+function total { let of: Array<Int>;  state all: 0;  for one in of { all: all + one };  return all }
+
+function kept {
+    state list: [1, 2, 3]
+    derived sum: total(of: list)
+    function add { let n: Int;  list.append(n) }
+    function seen { return sum + list.count }
+    function own {
+        derived twice: total(of: list) * 2
+        let first: twice + twice
+        list.append(20)
+        let second: twice + twice
+        add(n: 30)
+        return [first, second, twice + twice]
+    }
+    let before: sum + sum
+    add(n: 10)
+    state all: [before, sum + sum, seen()]
+    for one in own() { all.append(one) }
+    all.append(sum + sum)
+    return all
+}
+
+// And one that calls a function beside it is given what that one reads.
+function called {
+    let by: Int
+    state seen: 1
+    function one { let n: Int;  return n * by + seen }
+    function other { let n: Int;  n = 0 -> return 0;  return one(n: n) + other(n: n - 1) }
+    derived sum: one(n: 2) + one(n: 1)
+    derived twice: sum + sum
+    derived all: other(n: 2) - sum + twice
+    function last { let n: Int;  return all + n }
+    let first: [twice, last(n: 1)]
+    seen: 100
+    return [first.read(at: 0), first.read(at: 1), twice, all, last(n: 1)]
+}
+
+// It may call what changes states of its own, however deep.
+function counted {
+    let of: Int
+    state all: 0
+    function add { all: all + of }
+    add()
+    add()
+    return all
+}
+
+function owning {
+    let by: Int
+    state seen: 3
+    function own { state sum: by;  function more { let step: seen;  sum: sum + step };  more();  more();  return sum }
+    derived x: counted(of: seen) + own()
+    derived y: { state k: 0;  function put { k: k + 1 };  put();  put();  k + x }
+    let one: x + y
+    seen: 4
+    return [one, x, y]
+}
+
+construct Shelf {
+    state list: [1, 2, 3]
+    derived whole: total(of: list)
+    function change {
+        function add { let n: Int;  list.append(n) }
+        derived all: total(of: list)
+        let before: all + whole
+        add(n: 10)
+        return [before, all + whole]
+    }
+}
+
+function values {
+    state point: Point(x: 1, y: 2)
+    state mode: Mode.idle
+    state word: "a"
+    state perhaps: Int?.absent
+    state nested: [[1], [2, 3]]
+    function change {
+        let n: Int
+        point.x: point.x + n
+        mode: .busy(point.x)
+        word: word + "\(n)"
+        perhaps: { n > 2 -> .present(n);  .absent }
+        nested.append([n])
+        return nested.count
+    }
+    change(n: 1) != 3 | perhaps != .absent -> return false
+    change(n: 5) != 4 | perhaps != .present(5) -> return false
+    return point.x = 7 & mode = .busy(7) & word = "a15"
+}
+
+function recursed {
+    let depth: Int
+    state own: depth
+    function add { own: own + 1 }
+    add()
+    let below: { depth > 0 -> recursed(depth: depth - 1);  "" }
+    add()
+    return "\(own)\(below)"
+}
+
+// One in a type's own function has the type's fields, and changes them.
+construct Tally {
+    state count: 0
+    state marks: Array<Int>()
+    let by: Int
+    function note {
+        let times: Int
+        function one { let n: Int;  count: count + n * by;  marks.append(n) }
+        for at in 0..<times { one(n: at + 1) }
+        return count
+    }
+    function twice { function add { count: count + 1;  return count };  return add() * 100 + add() }
+    function deep {
+        let k: Int
+        function a { function b { count: count * k };  b();  b() }
+        a()
+    }
+    derived sum: { function all { let from: Int;  from >= marks.count -> return 0;  return marks.read(at: from) + all(from: from + 1) };  all(from: 0) }
+}
+
+construct Crate<Element> {
+    let all: Array<Element>
+    function first<Other> {
+        let or: Other
+        function pick { let at: Int;  return Three<Element, Other, Int>(a: all.read(at: at), b: or, c: at) }
+        return pick(at: 1)
+    }
+}
+
+enum Way {
+    case left, right
+    function turned {
+        let by: Int
+        function other { Way = .left -> return Way.right;  return Way.left }
+        by % 2 = 1 -> return other()
+        return Way
+    }
+}
+
+extension Way { function shown { function word { Way = .left -> return "left";  return "right" };  return "<\(word())>" } }
+
+function same {
+    let these: Array<Int>
+    let those: Array<Int>
+    these.count != those.count -> return false
+    for at in 0..<these.count { these.read(at: at) != those.read(at: at) -> return false }
+    return true
+}
+
+@main {
+    !same(these: priced(prices: [1, 10], by: 5), those: [31, 40]) -> return 1
+    deep(a: 1) != 123 | pair(limit: 4) != 500 | pair(limit: 5) != 6 -> return 2
+    looped(all: [1, 2]) != 12 | present(perhaps: 4) != 5 | present(perhaps: .absent) != 0 -> return 3
+    !same(these: closing(extra: 100), those: [102, 104, 106]) -> return 4
+
+    state seen: 0
+    let add: 5
+    run(by: { n in n * 2 + add }, to: 1) != 43 -> return 5
+    let told: run(by: { n in seen: seen + n;  return n + 1 }, to: 1)
+    told != 4 | seen != 6 -> return 6
+    state all: [0]
+    state count: 0
+    state steps: 0
+    through(all: $all, count: $count, stepper: Stepper(quantity: $steps))
+    all.count != 3 | count != 20 | steps != 2 -> return 7
+
+    let three: made(one: "x")
+    three.a != true | three.b != 1 | three.c != "x" | shadowed(one: 1.5) != 4 | sized<count: 21>() != 42 -> return 8
+    !same(these: ordered(), those: [11, 13, 34, 3, 4]) -> return 9
+    !same(these: kept(), those: [12, 32, 20, 64, 144, 264, 132]) -> return 10
+    !same(these: called(by: 5), those: [34, 35, 430, 430, 431]) | !same(these: owning(by: 2), those: [30, 18, 20]) -> return 19
+    state shelf: Shelf()
+    !same(these: shelf.change(), those: [12, 32]) -> return 18
+    !values() | recursed(depth: 2) != "432" -> return 11
+
+    state tally: Tally(by: 10)
+    tally.note(times: 3) != 60 | tally.marks.count != 3 | tally.sum != 6 -> return 12
+    tally.twice() != 6162 | tally.count != 62 -> return 13
+    tally.deep(k: 2)
+    tally.count != 248 -> return 14
+    let picked: Crate(all: ["p", "q"]).first(or: 2.5)
+    picked.a != "q" | picked.b != 2.5 | picked.c != 1 -> return 15
+    Way.left.turned(by: 1).shown() != "<right>" | Way.left.turned(by: 2).shown() != "<left>" -> return 16
+
+    // And one among the program's own lines.
+    state here: 5
+    function down { here = 0 -> return 0;  here: here - 1;  return 1 + down() }
+    down() != 5 | here != 0 -> return 17
+    return 42
+}

@@ -59,4 +59,21 @@ macro inspectEmpty: Construct {
 
 @inspectEmpty construct Empty {}
 
+// A name alone is read too, where it names a line, and not where it is a type.
+macro inspectReads: Construct {
+    state reads: ""
+    for name in #Construct.readNames { reads: reads + "\(name) " }
+    reads != "pages pages twice count k j pages p " -> diagnostic("reads: \(reads)")
+}
+
+@inspectReads
+construct Book {
+    let pages: Int
+    let side: Side
+    let twice: pages * 2
+    derived half: pages
+    derived both: { let k: twice;  let j: count();  k + j }
+    function count { let p: pages;  return p }
+}
+
 @main { return Tree(first: 21).twice() }

@@ -1177,7 +1177,9 @@ extension Graph {
         !word(of: of).isName() -> return nowhere()
         let run: functionOwn(call: call, type: type)
         !ledBy(thing: run, word: .function) -> return nowhere()
-        !isMember(line: run) | !isOf(line: run, type: type) -> return nowhere()
+        // One written in a function of the type is run on that one's value.
+        let own: { isMember(line: run) -> isOf(line: run, type: type);  type >= 0 & typeAround(thing: run) = type }
+        !own -> return nowhere()
         return Spot(root: -1, path: Array<Int>(), known: true, derived_: -1, within: -1, through: false)
     }
 

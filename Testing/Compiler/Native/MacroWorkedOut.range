@@ -1,0 +1,74 @@
+// What a macro works out by a derived line or a function of its own, said in
+// the code it gives: `#doubled`, `#times(n: 3)`.
+macro worked: Construct {
+    let by: Int
+    let word: "x"
+    derived doubled: by * 2
+    derived names: #Construct.members.map { member in member.name }
+    derived first: #Construct.members.read(at: 0)
+    derived sums: #Construct.members.map { member in #graph { #member: #member * #doubled } }
+    function times { let n: Int;  return n * by }
+    function more { let n: Int;  return times(n: n) + times(n: 1) }
+    function shown { let member: @member;  return "\(member.name)\(word)" }
+    function grown { let member: @member;  return #graph { #member: #member * #by } }
+
+    #graph {
+        extension #Construct.name {
+            derived width: #doubled
+            derived many: #names.count
+            derived none: Array<#first.type>()
+            derived summed: #Construct.name(#sums)
+            derived grown: #Construct.name(#Construct.members.map { member in grown(member: member) })
+            derived tripled: #times(n: 3)
+            derived mixed: #times(n: #more(n: 1)) + pages * #times(n: #Construct.members.count)
+            derived shown: [#Construct.members.map { member in #graph { #shown(member: member) } }]
+            derived text: "\(#times(n: 3)) of \(pages)"
+            // What is called stands in a sum, a test and a `!`.
+            derived joined: #names.read(at: 0) + "x" + #names.read(at: 1)
+            derived has: #times(n: 1) > 2 & #names.contains { name in name = "pages" }
+            derived lacks: !#names.contains { name in name = "pages" }
+            derived less: 0 - #names.filter { name in name != "x" }.count
+        }
+    }
+}
+
+// The code calls its own as the macro calls what it works out.
+macro counted: Construct {
+    let by: Int
+    state total: 0
+    state names: ""
+    derived first: #Construct.members.read(at: 0)
+    function note { let member: @member;  total: total + by;  names: names + member.name + " " }
+    function fits { let member: @member;  return member.name != "skip" }
+    function hidden { return 100 }
+
+    for member in #Construct.members { fits(member: member) -> note(member: member) }
+    #graph {
+        extension #Construct.name {
+            derived total: #total
+            derived names: #names
+            function first { return #first + #total }
+            function hidden { return #hidden() + lines }
+            derived sum: total + first() + hidden()
+        }
+    }
+}
+
+@worked(by: 4)
+construct Book { let pages: Int;  let lines: Int }
+
+@counted(by: 5)
+construct Page { let lines: Int;  let skip: Int;  let words: Int }
+
+@main {
+    let book: Book(pages: 3, lines: 5)
+    book.width != 8 | book.many != 2 | book.none.count != 0 | book.tripled != 12 -> return 1
+    book.summed.pages != 24 | book.summed.lines != 40 | book.grown.pages != 12 | book.grown.lines != 20 -> return 2
+    book.mixed != 56 | book.text != "12 of 3" -> return 3
+    book.shown.count != 2 | book.shown.read(at: 0) != "pagesx" | book.shown.read(at: 1) != "linesx" -> return 4
+    book.joined != "pagesxlines" | !book.has | book.lacks | book.less != -2 -> return 7
+    let page: Page(lines: 1, skip: 2, words: 3)
+    page.total != 10 | page.names != "lines words " | page.first() != 11 -> return 5
+    page.hidden() != 101 | page.sum != 122 -> return 6
+    return 42
+}

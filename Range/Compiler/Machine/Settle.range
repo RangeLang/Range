@@ -661,7 +661,8 @@ construct Settler {
         state takesClosure: false
         for line in layout.given {
             // One it keeps for a derived is lent, too (Kept.range).
-            binds.append(isAddressed(line: line) | plan.graph.ledBy(thing: line, word: .derived))
+            // So is a state around it (Around.range).
+            binds.append(isAddressed(line: line) | plan.graph.ledBy(thing: line, word: .derived) | plan.graph.isStateAround(line: line, function_: layout.function_))
             byWord.append(known_ & { known_ -> knew.read(at: byWord.count);  false })
             line >= 0 -> {
                 let type: plan.held(holder: line, fact: .value)

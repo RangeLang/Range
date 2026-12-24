@@ -202,7 +202,7 @@ for how in "--now" "-o $work_root/typo"; do
 done
 printf '@extern(symbol: "getpid") function own { -> Int<bits: 32> }\n@main { print("on");  let f: own();  print("past") }\n' > "$work_root/refused.range"
 status=0
-ran="$("$compiler" --now "${language_sources[@]}" "$work_root/refused.range")" || status=$?
+ran="$("$compiler" --now "${language_sources[@]}" "$work_root/refused.range" 2>&1)" || status=$?
 [[ "$status" = 70 && "$ran" = $'on\n'*'refused.range:2:33: not run yet: '"'own', which C does" ]] || fail "--now of what C does gave $status: $ran"
 # What never ends, or goes wrong, stops with a message where the program does:
 # calls that never return, and a value past its type. Each run has ten seconds.
@@ -502,7 +502,7 @@ for run in now built; do
         now) said="$("$compiler" --now "${language_sources[@]}" "$work_root/ask.range")" || fail "ask gave: $said" ;;
         built) "$compiler" --quiet -o "$work_root/ask" "${language_sources[@]}" "$work_root/ask.range"; said="$("$work_root/ask")" ;;
     esac
-    cmp -s - <<<"$said" <(printf '%s\n' 'spacing=:Spacing read, width=:Int, near=:Spacing gives near, title?:String?, all=:Array<Int>, faces:@environment, count=:Int, total=:Int, ' 'width width spacing count width near all n n one other n more n title first all all one width ' 'sum(of:Int other:Card own more:Array<Int> )first(all:Array<Int> )sum' 'true -8 8') || fail "ask, $run: $said"
+    cmp -s - <<<"$said" <(printf '%s\n' 'spacing=:Spacing read, width=:Int, near=:Spacing gives near, title?:String?, all=:Array<Int>, faces:@environment, count=:Int, total=:Int, ' 'width width spacing count width near of all n n one other n more n title first all all one width ' 'sum(of:Int other:Card own more:Array<Int> )first(all:Array<Int> )sum' 'true -8 8') || fail "ask, $run: $said"
 done
 # The names a construct reads, in the order they are written.
 cat > "$work_root/ask2.range" <<'ASK'
@@ -543,7 +543,7 @@ for run in now built; do
         now) said="$("$compiler" --now "${language_sources[@]}" "$work_root/ask2.range")" || fail "ask2 gave: $said" ;;
         built) "$compiler" --quiet -o "$work_root/ask2" "${language_sources[@]}" "$work_root/ask2.range"; said="$("$work_root/ask2")" ;;
     esac
-    cmp -s - <<<"$said" <(printf '%s\n' 'a a b c Way a e a b b c x f x c d one a it c n m m at at m a at m m m Way h f i held way a way m Card m n all a Int b o o Int sum all of one a a extra ') || fail "ask2, $run: $said"
+    cmp -s - <<<"$said" <(printf '%s\n' 'a a a b c Way a e a b b c x f x c d one a it c n n m m at at m a at m m m Way h f i held way a way m Card m n all a Int b o o Int sum all of one a a extra ') || fail "ask2, $run: $said"
 done
 # A field and a function share a name: read it is the field, called it is the
 # function, whichever stands first, whether a macro gives them or the source

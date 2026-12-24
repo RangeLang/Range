@@ -464,7 +464,7 @@ extension Errors {
             return
         }
         word(of: of) = .hash -> {
-            field(dot: dot, quoted: false)
+            field(dot: dot, quoted: inCode)
             return
         }
         // Most names are found, and stand as they can.

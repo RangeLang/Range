@@ -311,6 +311,12 @@ extension Errors {
             }
             item: next(of: item)
         }
+        // A function that stands beside the line, and changes a state there.
+        for one in all {
+            for touch in graph.touched(by: one.function_, type: one.type) {
+                touch.writes & word(of: touch.root) = .state & !graph.isInside(thing: touch.root, holder: line) -> return "write '\(name(of: touch.root))' by calling '\(name)'"
+            }
+        }
         isThrough(line: line, at: call, flows: $flows) -> return "call '\(name)', which writes a state through a binding"
         !mayChange(call: call) | !writeAll(callees: all, item: -1) -> return ""
         let of: held(holder: call, fact: .of)

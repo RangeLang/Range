@@ -995,6 +995,8 @@ extension Graph {
         word(of: call) = .at -> return means(thing: held(holder: call, fact: .name))
         let of: held(holder: call, fact: .of)
         of < 0 -> return -1
+        // `#times(n: 3)` calls the macro's own, whatever is called so near it.
+        word(of: of) = .hash -> { isReckoned(call: call) -> return chosen(first: saidBy(hash: of), call: call);  return -1 }
         let name: { word(of: of) = .dot | word(of: of) = .at -> held(holder: of, fact: .name);  of }
         name < 0 -> return -1
         !word(of: name).isName() -> return -1
@@ -1172,7 +1174,7 @@ extension Graph {
         word(of: holder) = .at -> return macroNamed(name: thing)
         word(of: holder) = .import -> return top(name: thing)
         // `#Construct` in `macro app: Construct` is what the macro is applied
-        // to, `#width` a name around it.
+        // to, `#width` a line of the macro's.
         word(of: holder) = .hash -> {
             state around: holder
             around >= 0 & !ledBy(thing: around, word: .macro) { around: holders.read(at: around) }
@@ -1180,7 +1182,7 @@ extension Graph {
                 let target: held(holder: around, fact: .target)
                 target >= 0 -> { spells(of: target) = spells(of: thing) -> return -1 }
             }
-            return lookup(from: holder, spelled: spells(of: thing))
+            return saidBy(hash: holder)
         }
         word(of: holder) = .dot -> {
             return reached(dot: holder, spelled: spells(of: thing))
@@ -1195,10 +1197,10 @@ extension Graph {
         thing < 0 -> return false
         state at: holders.read(at: thing)
         at >= 0 {
+            // `#members.map { one in … }` is the macro's own, in a sum too.
+            isReckoned(call: at) -> return false
             at: outermost(of: at)
             facts.read(at: at) = .block & word(of: holders.read(at: at)) = .hash -> return true
-            // `#members.map { one in … }` is the macro's own.
-            isReckoned(call: at) -> return false
             at: holders.read(at: at)
         }
         return false

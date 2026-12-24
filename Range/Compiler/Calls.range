@@ -11,8 +11,10 @@ extension Plan {
         let call: Int
         let closures: Array<Int>
         let names: Array<Int>()
+        // What the function reads of the one it is written in (Around.range).
+        let around: Array<Int>()
         let count: givenCount(call: call)
-        let first: take(count: count + names.count)
+        let first: take(count: count + names.count + around.count)
         state place: first
         state with: held(holder: call, fact: .with)
         with >= 0 {
@@ -25,6 +27,13 @@ extension Plan {
         }
         for name in names {
             named(name: name, written: call, into: place)
+            place: place + 1
+        }
+        for line in around {
+            // A state is given as `$seen` gives it.
+            let refers: word(of: line) = .state & !isGivenPlace(line: line)
+            refers -> step(does: Does.refers, a: placed.read(at: line), makes: place, thing: call)
+            !refers -> bring(from: placed.read(at: line), into: place, thing: call)
             place: place + 1
         }
         frees(from: place)
@@ -266,7 +275,8 @@ extension Plan {
             step(does: Does.builds, a: first, b: givenCount(call: call), makes: makes, thing: case_, kind: kindAsWritten(thing: call), to: call)
             return makes
         }
-        let name: { word(of: of) = .dot -> held(holder: of, fact: .name);  of }
+        let said: word(of: of) = .hash & held(holder: of, fact: .block) < 0 & graph.targeted(hash: of) < 0
+        let name: { word(of: of) = .dot | said -> held(holder: of, fact: .name);  of }
         name < 0 -> return refuse(at: of, what: "calling this")
         !word(of: name).isName() -> return refuse(at: of, what: "calling this")
         let left: { word(of: of) = .dot -> held(holder: of, fact: .of);  -1 }
@@ -277,6 +287,7 @@ extension Plan {
         left >= 0 & filled < 0 & typeNamed(type: left) < 0 -> return asked(call: call, left: left, name: name, into: into)
         // `Holds.fromFile(at: path)`, where the call says what Holds is.
         let meant: {
+            said -> graph.chosen(first: graph.saidBy(hash: of), call: call)
             filled >= 0 -> graph.chosen(first: calledOf(declaration: kinds.read(at: filled).of, spelled: graph.member(type: kinds.read(at: filled).of, name: name)), call: call)
             -> meaning(of: name)
         }
@@ -295,6 +306,10 @@ extension Plan {
         lines_.count != givenCount(call: call) -> return nothing
         let names: valueNames(of: meant)
         for name in names { lines_.append(name) }
+        let refused: refusals
+        let around: readAround(function_: meant)
+        refusals != refused -> return nothing
+        for line in around { lines_.append(line) }
         graph.isBuiltinLine(line: meant) | applies(declaration: meant, macro_: .extern) -> {
             let does: { graph.isBuiltinLine(line: meant) -> primitive(line: meant);  apart -> Does.outside;  Does.refuses }
             // metalSource() is there before the program runs.
@@ -341,17 +356,22 @@ extension Plan {
         let says: between & (!own | held(holder: left, fact: .fills) >= 0)
         says -> typeAlone(declaration: owner, written: left, at: call)
         before & !says -> itself(at: call, into: take(count: 1))
-        let first: arguments_(call: call, closures: all, names: names)
+        let first: arguments_(call: call, closures: all, names: names, around: around)
         let on: {
             filled >= 0 -> filled
             left >= 0 -> kindCalledOn(left: left, function_: meant, call: call, given: lines_, first: first)
             owner = owns -> standsOn
             -> -1
         }
-        let names_: ownKinds(function_: meant, call: call, given: lines_, are: kindsAt(first: first, count: lines_.count))
-        let to: want(function_: meant, given: lines_, of: owner, on: on, own: names_)
+        state names_: ownKinds(function_: meant, call: call, given: lines_, are: kindsAt(first: first, count: lines_.count))
+        // One in another reads what the names between its < > stand for too.
+        let outer: { isWithin(function_: meant) -> laying;  -1 }
+        outer >= 0 -> { for one in wanted.read(at: outer).own { names_.append(one) } }
+        let in_: { outer >= 0 & held(holder: meant, fact: .takes) < 0 -> wanted.read(at: outer).in_;  -1 }
+        let to: want(function_: meant, given: lines_, of: owner, on: on, own: names_, in_: in_)
         step(does: { before | says -> Does.callsOn;  Does.calls }, a: to, b: first, makes: makes, thing: call, kind: kindGiven(to: to, call: call), to: { own & !before & !says -> 0;  -1 })
         use = .changes | use = .unsaid -> clearsAfter()
+        for line in around { word(of: line) = .state & !isGivenPlace(line: line) -> clearsName(line: line) }
         return makes
     }
 

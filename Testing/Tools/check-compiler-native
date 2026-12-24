@@ -431,6 +431,8 @@ run macro-types 42 "" Testing/Compiler/Native/MacroTypes.range
 run macro-lists 42 "" Testing/Compiler/Native/MacroLists.range
 run macro-pieces 42 "" Testing/Compiler/Native/MacroPieces.range
 run macro-spliced-types 42 "" Testing/Compiler/Native/MacroSplicedTypes.range
+run macro-worked-out 42 "" Testing/Compiler/Native/MacroWorkedOut.range
+run functions-inside 42 "" Testing/Compiler/Native/FunctionsInside.range
 run macro-stands 42 "" Testing/Compiler/Native/MacroStands.range
 run macro-cases 42 "" Testing/Compiler/Native/MacroCases.range
 run macro-order 42 "" Testing/Compiler/Native/MacroOrder.range
@@ -2797,6 +2799,86 @@ $on_book"
 reject spliced-case-value "every name of Way has a fixed value, or none does" "$typed
     #graph { enum Way { case left: #count;  case right } }
 $on_book"
+# A call in what a macro gives is asked as one in its own lines is.
+calling='macro told: Construct {
+    let by: Int
+    let all: #Construct.members
+    function times { let n: Int;  return n * by }
+    function rows { return Array<Int>() }
+    function nothing { let n: Int;  print("x") }
+    #graph { extension #Construct.name {'
+on_told='} }
+}
+@told(by: 4)
+construct Book { let pages: Int }
+function largest { let a: Int;  let b: Int;  return a }
+@main { return Book(pages: 3).one }'
+reject said-call-label "said-call-label.range:8:25: error[type]: argument 1 of 'times' requires label 'n'" "$calling
+    derived one: #times(m: 3)
+$on_told"
+reject said-call-type "argument 'n' of 'times' requires Int; found String" "$calling
+    derived one: #times(n: \"x\")
+$on_told"
+reject said-call-count "'times' takes 1 arguments; 0 supplied" "$calling
+    derived one: #times()
+$on_told"
+reject said-call-code "no declaration for 'pages' in the loaded sources" "$calling
+    derived one: #times(n: pages)
+$on_told"
+reject said-call-gives "Int has no member 'away'" "$calling
+    derived one: #times(n: 3).away
+$on_told"
+reject said-call-nothing "a value is needed here; 'nothing' gives none" "$calling
+    derived one: #nothing(n: 1)
+$on_told"
+reject said-call-list "cannot splice a compile-time construct value" "$calling
+    derived one: #rows()
+$on_told"
+reject said-call-unknown "#tims names no macro local declared before this #graph block; # with the type the macro is for, as in #Construct, is the declaration it is attached to" "$calling
+    derived one: #tims(n: 3)
+$on_told"
+reject said-call-program "#largest names no macro local declared before this #graph block; # with the type the macro is for, as in #Construct, is the declaration it is attached to" "$calling
+    derived one: #largest(a: 1, b: 2)
+$on_told"
+reject said-list-label "argument 1 of 'filter' takes no label: 'where' is declared with '_' before it" "$calling
+    derived one: #all.filter(x: 3).count
+$on_told"
+reject said-list-member "@member has no member 'away'" "$calling
+    derived one: #all.map { one in one.away }.count
+$on_told"
+reject said-list-within "argument 1 of 'times' requires label 'n'" "$calling
+    derived one: #all.map { one in times(m: 3) }.count
+$on_told"
+later said-function-alone "$calling
+    derived one: #times
+$on_told" "a function given as a value"
+# What a function in another cannot have of what is around it.
+later around-later 'function outer {
+    function early { let n: Int;  return n + late }
+    let one: early(n: 1)
+    let late: 5
+    return one + late
+}
+@main { return outer() }' "around-later.range:2:46: not compiled yet: 'late', which stands around this function and is not there yet where it is called"
+later around-loose 'construct Person { let name: String;  binding friend: Person? }
+function shown {
+    binding other: Person?
+    function word { other = .present(let one) -> return one.name;  return "none" }
+    return word()
+}
+@main { state ben: Person(name: "Ben");  print(shown(other: $ben));  return 0 }' "'other', which stands around this function and may be bound to nothing"
+reject around-let "cannot assign to let 'by'" 'function outer { let by: 3;  function change { by: 4 };  change();  return by }
+@main { return outer() }'
+reject around-outlives "this value holds a binding to 'count' and cannot outlive it" 'construct Stepper { binding quantity: Int }
+function made { state count: 0;  function make { return Stepper(quantity: $count) };  return make() }
+@main { return made().quantity }'
+reject around-derived "'x' is derived; it cannot write 'seen' by calling 'raise'" 'function outer {
+    state seen: 1
+    function raise { seen: seen + 1;  return seen }
+    derived x: raise() + raise()
+    return x + seen
+}
+@main { return outer() }'
 # Where a type is written, no value stands.
 value_type='enum Way { case left, right }
 function greet { return 1 }

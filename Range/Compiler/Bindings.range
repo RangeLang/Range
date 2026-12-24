@@ -18,7 +18,9 @@ extension Plan {
         return graph.ledBy(thing: meant, word: .state) | graph.ledBy(thing: meant, word: .binding)
     }
 
-    function isBound { let name: Int;  return word(of: name).isName() & means(name: name, word: .binding) }
+    // Whether what a name means stands elsewhere: a binding, or a state around
+    // this function, which it is given as one (Around.range).
+    function isBound { let name: Int;  return word(of: name).isName() & isGivenPlace(line: meaning(of: name)) }
 
     function refers {
         let place: Int

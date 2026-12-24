@@ -363,7 +363,8 @@ extension Plan {
             // What another derived reads is among these too.
             touch.root >= 0 & graph.ledBy(thing: touch.root, word: .derived) -> continue
             touch.root >= 0 -> {
-                !isPlaced(thing: touch.root) -> return
+                // A state around this function is changed where it stands.
+                !isPlaced(thing: touch.root) | isGivenPlace(line: touch.root) -> return
                 holdsBinding(kind: kindOf(place: placed.read(at: touch.root))) -> return
                 roots.append(touch.root)
                 continue

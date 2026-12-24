@@ -271,6 +271,9 @@ construct Plan {
     state keepers: Array<Array<Int>>()
     state here: Array<KeptHere>()
     state noneKept: 0
+    // The states around the function that is laid out, which it is given
+    // (Around.range).
+    state statesAround: Array<Int>()
     // The places the call being laid out is given as `$place`.
     state lending: Array<Int>()
 
@@ -793,6 +796,7 @@ construct Plan {
         gives_: -1
         loops: 0
         here: Array<KeptHere>()
+        statesAround: Array<Int>()
         let start: steps.count
         for row in 0..<fields { row < kindAt.count -> kindAt.write(at: row, value: -1) }
         // Room for the fields of what it is called on, where they are its own.
@@ -801,8 +805,9 @@ construct Plan {
             let line: given.read(at: place)
             line >= 0 -> {
                 put(thing: line, place: place)
+                graph.isStateAround(line: line, function_: function_) -> statesAround.append(line)
                 // A macro is given what it is applied to.
-                let target: { line = function_ -> meaning(of: held(holder: line, fact: .target));  -1 }
+                let target: { word(of: line) = .macro -> meaning(of: held(holder: line, fact: .target));  -1 }
                 holds(place: place, kind: {
                     target >= 0 -> kindPlain(of: target)
                     graph.ledBy(thing: line, word: .derived) -> kindKept(kind: kindAsWritten(thing: line))

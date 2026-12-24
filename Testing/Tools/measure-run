@@ -100,7 +100,7 @@ known = given()
 def both(program):
     sources = known.get(os.path.relpath(os.path.abspath(program), root), others + [program])
     ran = run([compiler, "--now", *language, *sources])
-    says = re.search(rb"^(.*): not run yet: (.*)\n\Z", ran[1], re.M)
+    says = re.search(rb"^(.*): not run yet: (.*)\n\Z", ran[2], re.M)
     if ran[0] == 70 and says:
         return program, "not run yet", says.group(2).decode(errors="replace") + "  " + os.path.basename(says.group(1).decode())
     if ran[0] == 66 and ran[2] == b"no block applies @main\n":

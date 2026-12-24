@@ -228,11 +228,18 @@ extension Plan {
         let between: graph.facts.read(at: name) = .takes
         by >= 0 -> {
             let one: wanted.read(at: by)
-            let own: { between & holder = one.in_ -> name;  between -> -1;  graph.parameterNamed(declaration: one.in_, spelled: spells(of: name)) }
-            own >= 0 -> {
-                let place: placeBetween(name: own)
-                place < one.own.count -> return one.own.read(at: place)
-                return kind
+            // A function's own names, and then those of the one around it.
+            state has: one.in_
+            state before: 0
+            has >= 0 & !isType(holder: has) {
+                let own: { between & holder = has -> name;  between -> -1;  graph.parameterNamed(declaration: has, spelled: spells(of: name)) }
+                own >= 0 -> {
+                    let place: before + placeBetween(name: own)
+                    place < one.own.count -> return one.own.read(at: place)
+                    return kind
+                }
+                before: before + placeBetween(name: -1, of: has)
+                has: graph.holders.read(at: has)
             }
         }
         on < 0 -> return kind
@@ -425,11 +432,13 @@ extension Plan {
         return kindAsWritten(thing: call)
     }
 
-    // Where a name is among those between the `< >` it stands in.
+    // Where a name is among those between the `< >` it stands in; how many
+    // `of` has, for no name.
     function placeBetween {
         let name: Int
+        let of: { name >= 0 -> graph.holders.read(at: name);  -1 }
         state place: 0
-        state at: held(holder: graph.holders.read(at: name), fact: .takes)
+        state at: held(holder: of, fact: .takes)
         at >= 0 & at != name {
             graph.gives.read(at: at) >= 0 -> place: place + 1
             at: nameAfter(name: at)

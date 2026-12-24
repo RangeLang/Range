@@ -94,10 +94,12 @@ extension Plan {
         return names
     }
 
-    // The declaration whose fields `function_` reads by name, or -1.
+    // The declaration whose fields `function_` reads by name, or -1: for one
+    // in another function that one's.
     function ownerOf {
         let function_: Int
         state owner: graph.holders.read(at: function_)
+        isWithin(function_: function_) -> { owner >= 0 & !isType(holder: owner) & word(of: owner) != .macro { owner: graph.holders.read(at: owner) } }
         word(of: owner) = .extension -> {
             let of: held(holder: owner, fact: .of)
             owner: graph.top(name: of)

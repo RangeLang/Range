@@ -85,6 +85,11 @@ extension Graph {
         let call: Int
         word(of: call) != .openParen & word(of: call) != .openBrace -> return false
         let called: held(holder: call, fact: .of)
+        // `#times(n: 3)`, a function of the macro's own.
+        word(of: called) = .hash -> {
+            let meant: { held(holder: called, fact: .block) < 0 -> saidBy(hash: called);  -1 }
+            return ledBy(thing: meant, word: .function) & holders.read(at: holders.read(at: meant)) >= 0
+        }
         word(of: called) != .dot -> return false
         let name: text(of: held(holder: called, fact: .name))
         name = "name" | name = "fileStem" -> return false
@@ -209,11 +214,35 @@ extension Graph {
 
     // The macro's line that `hash`, `#sums`, names: one before the `#graph`,
     // whatever is called so in that.
-    function saidBy {
+    function saidBy { let hash: Int;  return lookup(from: saidFrom(hash: hash), spelled: spells(of: held(holder: hash, fact: .name))) }
+
+    // The `#graph` that line stands before, or `hash` where it is in none. In
+    //
+    //     #graph { derived shown: [#all.map { one in #graph { #shown(of: one) } }] }
+    //
+    // `one` stands before the inner one, and `shown`, the macro's function,
+    // before the outer: what is code there is not the macro's.
+    function saidFrom {
         let hash: Int
-        state from: hash
-        from >= 0 & { from >= 0 -> held(holder: from, fact: .block) < 0;  false } { from: holders.read(at: from) }
-        return lookup(from: { from >= 0 -> from;  hash }, spelled: spells(of: held(holder: hash, fact: .name)))
+        state from: graphAround(thing: hash)
+        from < 0 -> return hash
+        state outer: graphAround(thing: from)
+        outer >= 0 & quoted(thing: lookup(from: from, spelled: spells(of: held(holder: hash, fact: .name)))) {
+            from: outer
+            outer: graphAround(thing: from)
+        }
+        return from
+    }
+
+    // The nearest `#graph { … }` that `thing` stands in, or -1.
+    function graphAround {
+        let thing: Int
+        state around: holders.read(at: thing)
+        around >= 0 {
+            held(holder: around, fact: .block) >= 0 & word(of: around) = .hash -> return around
+            around: holders.read(at: around)
+        }
+        return -1
     }
 
     // What a splice is while the macro runs.

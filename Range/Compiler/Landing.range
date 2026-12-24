@@ -170,7 +170,8 @@ extension Graph {
             let block: things.read(at: one.block)
             token < block.body | token >= block.pastBody -> continue
             for copy in one.first..<one.past {
-                things.read(at: copy).token != token -> continue
+                // What a splice was written with is gone once it has landed.
+                things.read(at: copy).token != token | holders.read(at: copy) < 0 -> continue
                 let meant: means(thing: copy)
                 meant < 0 -> continue
                 found >= 0 & things.read(at: meant).token != things.read(at: found).token -> return -1

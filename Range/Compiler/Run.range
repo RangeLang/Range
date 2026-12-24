@@ -145,7 +145,7 @@ construct Runner {
             lacks: true
             return
         }
-        print("\(plan.graph.place(of: at)): not run yet: \(what)")
+        reportError(message: "\(plan.graph.place(of: at)): not run yet: \(what)")
     }
 
     // Stops where a compiled program traps, and says so as it does.

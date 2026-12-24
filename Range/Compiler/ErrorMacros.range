@@ -86,6 +86,7 @@ extension Errors {
             quotedReads(at: block)
             return
         }
+        inCode -> { local(hash: hash);  return }
         graph.targeted(hash: hash) < 0 ->
             say(at: hash, category: "", message: "'#\(text(of: held(holder: hash, fact: .name)))' names nothing here; in macro code, # with the type the macro is for, as in #Construct, is the declaration it is attached to")
     }
@@ -101,6 +102,15 @@ extension Errors {
         let at: Int
         state inner: graph.firsts.read(at: at)
         inner >= 0 {
+            // `#times(n: 3)` is the macro's own, and asked as its lines are.
+            graph.isReckoned(call: inner) -> {
+                let before: inCode
+                inCode: true
+                check(thing: inner)
+                inCode: before
+                inner: next(of: inner)
+                continue
+            }
             word(of: inner) = .dot & word(of: held(holder: inner, fact: .of)) = .hash -> field(dot: inner, quoted: true)
             word(of: inner) = .hash & held(holder: inner, fact: .block) < 0 -> local(hash: inner)
             let of: { word(of: inner) = .dot -> held(holder: inner, fact: .of);  -1 }
@@ -136,18 +146,14 @@ extension Errors {
         let name: held(holder: hash, fact: .name)
         name < 0 | graph.targeted(hash: hash) >= 0 -> return
         state macros: 0
-        state block: hash
         state around: holder(of: hash)
-        // The `one` of `#members.map { one in #graph { #one } }` is the macro's.
-        state own: false
         around >= 0 {
-            own: own | graph.isReckoned(call: around)
-            word(of: around) = .hash & !own -> block: around
             word(of: around) = .macro -> macros: macros + 1
             around: holder(of: around)
         }
         // One that a macro writes for a macro reads the lines of both.
         macros != 1 -> return
+        let block: graph.saidFrom(hash: hash)
         // `function on { return #on }` reads the macro's `on`, not itself, and
         // no line that comes after the #graph.
         let meant: graph.lookup(from: block, spelled: graph.spells(of: name))
@@ -205,10 +211,11 @@ extension Errors {
     }
 
     // A macro gives nothing back, `#Construct.name = "X" -> 5`: what it does
-    // is run.
+    // is run. A function of its own does.
     function givesNothing {
         let outcome: Int
         let word: word(of: outcome)
+        inFunction(thing: outcome) -> return
         word = .return -> {
             // `return warning(…)` gives what a call does: nothing.
             let value: held(holder: outcome, fact: .value)

@@ -82,6 +82,10 @@ extension Plan {
                 }
                 holder: graph.holders.read(at: holder)
             }
+            // A derived line of the macro's, whatever the code calls so.
+            let said: graph.saidBy(hash: of)
+            graph.ledBy(thing: said, word: .derived) -> return derivedRead(line: said, at: of, into: into)
+            graph.ledBy(thing: said, word: .function) -> return refuse(at: of, what: "a function given as a value")
             // The `c` of `found = .present(let c)`.
             let meant: meaning(of: name)
             meant >= 0 -> { isPlaced(thing: meant) -> return bring(from: placed.read(at: meant), into: into, thing: of) }
@@ -162,7 +166,7 @@ extension Plan {
         graph.ledBy(thing: meant, word: .function) -> return refuse(at: of, what: "a function given as a value")
         !isPlaced(thing: meant) -> return refuse(at: of, what: "'\(text(of: of))', which is not in this function")
         graph.isLoose(line: meant) -> return unbound(from: placed.read(at: meant), line: meant, into: into, thing: of)
-        graph.ledBy(thing: meant, word: .binding) -> {
+        isGivenPlace(line: meant) -> {
             let makes: space(into: into)
             step(does: Does.follows, a: placed.read(at: meant), makes: makes, thing: of)
             return makes
@@ -211,7 +215,11 @@ extension Plan {
         for place in 0..<given.count {
             let from: hereAt(line: given.read(at: place))
             from >= 0 -> step(does: Does.refers, a: from, makes: first + place, thing: at, kind: kindOf(place: from))
-            from < 0 -> bring(from: placed.read(at: given.read(at: place)), into: first + place, thing: at)
+            // What it reads of a state around this function is its value.
+            let there: placed.read(at: given.read(at: place))
+            let follows: from < 0 & graph.ledBy(thing: given.read(at: place), word: .state) & isGivenPlace(line: given.read(at: place))
+            follows -> step(does: Does.follows, a: there, makes: first + place, thing: at)
+            from < 0 & !follows -> bring(from: there, into: first + place, thing: at)
         }
         let around: wanted.read(at: laying)
         let to: {
@@ -250,9 +258,14 @@ extension Plan {
         seen.contains { one in one = line } -> return true
         seen.append(line)
         refersIn(thing: held(holder: line, fact: .value)) -> return false
+        state all: Array<Int>()
         for name in readsOf(line: line) {
             let meant: meaning(of: name)
-            meant < 0 -> continue
+            // What a function beside it reads is read by calling it.
+            graph.ledBy(thing: meant, word: .function) -> { for one in readAround(function_: meant, refuses: false) { all.append(one) } }
+            meant >= 0 -> all.append(meant)
+        }
+        for meant in all {
             graph.ledBy(thing: meant, word: .derived) -> {
                 graph.isMember(line: meant) -> continue
                 !gathers(line: meant, given: $given, seen: $seen) -> return false

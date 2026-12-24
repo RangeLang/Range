@@ -239,8 +239,8 @@ extension Plan {
             !main & word(of: thing) != .function & word(of: thing) != .derived | !main & graph.gives.read(at: thing) < 0 -> continue
             graph.isBuiltinLine(line: thing) | applies(declaration: thing, macro_: .extern) | graph.quoted(thing: thing) -> continue
             let owner: { main -> -1;  ownerOf(function_: thing) }
-            // A derived value among a function's lines is laid out where it is read.
-            word(of: thing) = .derived & owner < 0 -> continue
+            // What stands among a function's lines is laid out where it is read.
+            !main & isWithin(function_: thing) -> continue
             held(holder: thing, fact: .takes) >= 0 | held(holder: owner, fact: .takes) >= 0 -> continue
             let given: openLines(function_: thing)
             lay(function_: thing, given: given, declaration: owner)

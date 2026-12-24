@@ -1,0 +1,136 @@
+// A function written in another, or in a macro, reads what stands around it:
+//
+//     function raised {
+//         let prices: Array<Int>
+//         let by: Int
+//         function one { let price: Int;  return price + by }
+//
+//         return prices.map { price in one(price: price) }
+//     }
+//
+// It is a function like any other. A call of it gives it `by` beside what is
+// written, as if it were `one(price: price, by: by)`, and so it can call
+// itself. A `let` stays as it is, so it is the same there. A state is given
+// as a binding is, `$seen`: the function changes the one around it.
+
+extension Plan {
+    // Whether `function_` is written among lines that run.
+    function isWithin {
+        let function_: Int
+        let holder: graph.holders.read(at: function_)
+        return holder >= 0 & !graph.isMember(line: function_) & { holder >= 0 -> graph.holders.read(at: holder) >= 0;  false }
+    }
+
+    function isType {
+        let holder: Int
+        return word(of: holder) = .construct | word(of: holder) = .enum | word(of: holder) = .extension
+    }
+
+    // The lines around `function_` that it reads, by itself, by a derived
+    // value or by a function beside it. With `refuses`, one that cannot be
+    // given is refused at the name.
+    function readAround {
+        let function_: Int
+        let refuses: true
+        state given: Array<Int>()
+        !isWithin(function_: function_) -> return given
+        state seen: [function_]
+        state next: 0
+        next < seen.count {
+            for name in namesRead(in_: seen.read(at: next)) {
+                let meant: lineRead(name: name)
+                meant < 0 | given.contains { one in one = meant } | seen.contains { one in graph.isInside(thing: meant, holder: one) } | !isOfRun(line: meant) -> continue
+                graph.ledBy(thing: meant, word: .function) | graph.ledBy(thing: meant, word: .derived) -> { seen.append(meant);  continue }
+                refuses & !isGivable(line: meant) -> {
+                    refuse(at: name, what: "'\(text(of: name))', which stands around this function and \(whyNot(line: meant))")
+                    return Array<Int>()
+                }
+                given.append(meant)
+            }
+            next: next + 1
+        }
+        return given
+    }
+
+    // The names that are read in `in_`, those a macro's `#name` says too.
+    function namesRead {
+        let in_: Int
+        state all: Array<Int>()
+        let value: { graph.ledBy(thing: in_, word: .derived) -> held(holder: in_, fact: .value);  in_ }
+        value != in_ & word(of: value) = .name -> all.append(value)
+        graph.addReads(at: value, to: $all)
+        addSaid(in_: value, to: $all)
+        return all
+    }
+
+    function addSaid {
+        let in_: Int
+        binding to: Array<Int>
+        word(of: in_) = .hash & held(holder: in_, fact: .block) < 0 -> to.append(held(holder: in_, fact: .name))
+        state at: graph.firsts.read(at: in_)
+        at >= 0 {
+            addSaid(in_: at, to: $to)
+            at: next(of: at)
+        }
+    }
+
+    // The line that `name` reads; the macro itself, for its `#Construct`.
+    function lineRead {
+        let name: Int
+        let hash: graph.holders.read(at: name)
+        word(of: hash) != .hash | graph.facts.read(at: name) != .name -> return meaning(of: name)
+        graph.targeted(hash: hash) < 0 -> return graph.saidBy(hash: hash)
+        return macroAround(thing: hash)
+    }
+
+    function macroAround {
+        let thing: Int
+        state around: thing
+        around >= 0 & word(of: around) != .macro { around: graph.holders.read(at: around) }
+        return around
+    }
+
+    // Whether `line` is one of a run: not a type's, nor the program's.
+    function isOfRun {
+        let line: Int
+        word(of: line) = .macro -> return true
+        graph.isMember(line: line) | graph.isParameter(thing: line) -> return false
+        let holder: word(of: graph.holders.read(at: line))
+        return isPlaced(thing: line) | holder = .function | holder = .macro | holder = .openBrace
+    }
+
+    // Whether a call can give what `line` holds. One that may be bound to
+    // nothing is turned where it stands, which this could not.
+    function isGivable {
+        let line: Int
+        !isPlaced(thing: line) | graph.isLoose(line: line) -> return false
+        word(of: line) = .macro -> return true
+        let is_: kindOf(place: placed.read(at: line))
+        return is_ < 0 | is_ = kindAsWritten(thing: line)
+    }
+
+    function whyNot {
+        let line: Int
+        !isPlaced(thing: line) -> return "is not there yet where it is called"
+        graph.isLoose(line: line) -> return "may be bound to nothing"
+        return "is more there than it says"
+    }
+
+    // Whether the place of `line` says where its value stands: that of a
+    // binding, and here that of a state around this function.
+    function isGivenPlace {
+        let line: Int
+        graph.ledBy(thing: line, word: .binding) -> return true
+        statesAround.count = 0 -> return false
+        return statesAround.contains { one in one = line }
+    }
+}
+
+extension Graph {
+    // Whether `line` is a state of what `function_` is written in.
+    function isStateAround {
+        let line: Int
+        let function_: Int
+        return ledBy(thing: line, word: .state) & word(of: function_) = .function & !isMember(line: line) & !isInside(thing: line, holder: function_)
+    }
+}
