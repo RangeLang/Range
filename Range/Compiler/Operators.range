@@ -56,7 +56,12 @@ extension Plan {
             return makes
         }
         (word = .equal | word = .unequal) & graph.isAskedAgain(path: left, form: right) -> unfound: left
-        let a: leftOf(left: left, right: right)
+        // The 1 of `1 + size.value` is one like what comes after it.
+        let turned: { graph.isNumber(value: left) -> graph.asks(at: left) = -1;  false }
+        let after: { turned -> value(of: right);  -1 }
+        turned -> beside: { holdsWritten(place: after) -> kindOf(place: after);  -1 }
+        let a: likened(from: leftOf(left: left, right: right), like: after, at: left)
+        beside: -1
         unfound: -1
         word = .equal | word = .unequal -> {
             let makes: space(into: into)
@@ -69,12 +74,26 @@ extension Plan {
         let does: operation(word: word)
         does = .refuses -> return refuse(at: of, what: "'\(text(of: of))'")
         beside: { graph.isNumber(value: right) -> kindOf(place: a);  -1 }
-        let b: value(of: right)
+        let b: { turned -> after;  likened(from: value(of: right), like: a, at: right) }
         beside: -1
         let makes: space(into: into)
         let written: writtenOperator(on: a, word: word, at: of, count: 1)
         written >= 0 -> operates(function_: written, a: a, b: b, given: right, makes: makes, thing: of)
-        written < 0 -> step(does: does, a: a, b: b, makes: makes, thing: of)
+        let open: holdsWritten(place: a) | holdsWritten(place: b)
+        written < 0 -> step(does: does, a: a, b: b, makes: makes, thing: of, to: { open -> -2;  -1 })
+        return makes
+    }
+
+    // The written number `at`, which is in `from`, as one of the size of what
+    // is in `like`, where no source says that: the 1 of `size.value + 1`.
+    function likened {
+        let from: Int
+        let like: Int
+        let at: Int
+        like < 0 | !graph.isNumber(value: at) -> return from
+        !holdsWritten(place: like) -> return from
+        let makes: take(count: 1)
+        step(does: Does.likes, a: from, b: like, makes: makes, thing: at)
         return makes
     }
 
@@ -143,7 +162,8 @@ extension Plan {
             let own: { isPlainKind(kind: is_) -> -1;  equality(declaration: of) }
             own >= 0 -> { openLines(function_: own).count = 1 -> { operates(function_: own, a: a, b: b, given: given, makes: makes, thing: thing);  return } }
         }
-        step(does: Does.isSame, a: a, b: b, makes: makes, thing: thing, to: { settled -> is_;  -1 })
+        let open: isOfWritten(kind: is_) | holdsWritten(place: b)
+        step(does: Does.isSame, a: a, b: b, makes: makes, thing: thing, to: { open -> -2;  settled -> is_;  -1 })
     }
 
     // Whether what is at `of` is what is written at `form`: the same value,
@@ -225,7 +245,7 @@ extension Plan {
             step(does: Does.isOf, a: of, b: type, makes: makes, thing: form)
             return
         }
-        same(a: of, b: value(of: form), given: form, makes: makes, thing: form)
+        same(a: of, b: likened(from: value(of: form), like: of, at: form), given: form, makes: makes, thing: form)
     }
 
     // Whether a value of `kind` is a type of the program, as a macro reads it.
@@ -239,6 +259,12 @@ extension Plan {
         let makes: Int
         let form: Int
         let is_: kindOf(place: of)
+        // `member.value = .north` asks for a case of that name, of any enum.
+        isOfWritten(kind: is_) -> {
+            let one: caseOf(written: written)
+            step(does: Does.isThat, a: of, b: one, makes: makes, thing: written, to: -2)
+            return one
+        }
         let enum_: { isSettled(kind: is_) -> kinds.read(at: is_).of;  -1 }
         enum_ < 0 -> { refuse(at: form, what: "comparing these");  return -1 }
         let asked: caseOf(written: written)

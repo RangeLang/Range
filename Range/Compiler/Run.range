@@ -116,6 +116,8 @@ construct Runner {
     // Whether the macro is one that checks a finished declaration.
     state checks: false
     state emitted: Array<Emitted>()
+    // The line whose `.value` it asks for, where that has to be worked out.
+    state asksLine: -1
     state problems: Array<Problem>()
     state listed: Array<Int>()
     // Where such a body stopped, and why; `lacks` when it is only that
@@ -262,6 +264,7 @@ construct Runner {
         }
         isNumber(held: a) | isNumber(held: b) -> {
             isSameKind(a: a, b: b) -> { now.write(at: makes, value: truth(of: a = b));  return at + 1 }
+            step.to = -2 -> { now.write(at: makes, value: truth(of: isIn(held: a, one: b)));  return at + 1 }
             refuse(at: step.thing, what: "comparing these")
             return at
         }
@@ -284,8 +287,23 @@ construct Runner {
         }
         // Two values of one macro, `@fruit`, may be made of different things.
         a = .made(let x, _) & b = .made(let y, _) & x != y -> { now.write(at: makes, value: truth(of: false));  return at + 1 }
+        step.to = -2 -> { now.write(at: makes, value: truth(of: isIn(held: a, one: b)));  return at + 1 }
         refuse(at: step.thing, what: "comparing these")
         return at
+    }
+
+    // Whether `held` is an `Int?` with the number or the text `one` in it,
+    // which are then the same: `member.value = 3` of `Int?.present(3)`.
+    function isIn {
+        let held: Held
+        let one: Held
+        held = .choice(let case_, let payload) & case_ = plan.present & payload.count = 1 -> {
+            let inner: payload.read(at: 0)
+            inner = .text(let x) & one = .text(let y) -> return x = y
+            isNumber(held: inner) -> return isSameKind(a: inner, b: one) & inner = one
+            return isIn(held: inner, one: one)
+        }
+        return false
     }
 
     // Runs the operator `function_` that `of` writes on `held`, given `other`,
@@ -336,16 +354,20 @@ construct Runner {
         let step: Step
         held = .choice(let case_, _) -> {
             case_ = step.b -> return true
+            step.to = -2 & step.b < 0 -> return plan.nameOf(declaration: case_) = plan.text(of: plan.held(holder: step.thing, fact: .name))
             plan.graph.holders.read(at: case_) = plan.graph.holders.read(at: step.b) -> return false
         }
+        step.to = -2 -> return false
         refuse(at: step.thing, what: "what this gives, which is no \(plan.nameOf(declaration: plan.graph.holders.read(at: step.b)))")
         return false
     }
 
-    // How a value is written inside a string.
+    // How a value is written inside a string. Where no source said its type,
+    // `open`, it may be one that is not.
     function shown {
         let held: Held
         let at: Int
+        let open: false
         held = .number(let n) -> return "\(n)"
         isNumber(held: held) -> return plan.digits(held: held)
         held = .text(let text) -> return text
@@ -356,6 +378,10 @@ construct Runner {
             return plan.graph.nameOf(thing: thing, marked: true)
         }
         held = .type(let reach) -> return plan.graph.typeShown(reach: reach, whose: false, marked: true)
+        open & madeOf(held: held) >= 0 -> {
+            trap(at: at, what: "an interpolated value is an integer, a float, a case without payloads, or a string; this one is of the type \(typeNamed(held: held))")
+            return ""
+        }
         refuse(at: at, what: "writing this value in a string")
         return ""
     }
@@ -539,7 +565,7 @@ construct Runner {
             isCompared(does: step.does) -> return truth(of: compared(does: step.does, x: Float(x), y: Float(y)))
             return Held.short(value: floated(does: step.does, x: x, y: y), size: size)
         }
-        refuse(at: step.thing, what: "'\(plan.text(of: step.thing))' of these values")
+        cannot(step: step, a: a, b: b)
         return Held.nothing
     }
 
@@ -734,8 +760,18 @@ construct Runner {
             now.write(at: at(of: step.makes), value: numbered(step: step, a: a, b: b))
             return at + 1
         }
-        refuse(at: step.thing, what: "'\(plan.text(of: step.thing))' of these values")
+        cannot(step: step, a: a, b: b)
         return at
+    }
+
+    // Stops at an operator that these two have not between them. Where a
+    // macro asks for what a line holds, no source said so before.
+    function cannot {
+        let step: Step
+        let a: Held
+        let b: Held
+        step.to = -2 -> { trap(at: step.thing, what: "no '\(plan.text(of: step.thing))' between \(typeNamed(held: a)) and \(typeNamed(held: b))");  return }
+        refuse(at: step.thing, what: "'\(plan.text(of: step.thing))' of these values")
     }
 
     function operated {
@@ -1474,6 +1510,31 @@ construct Runner {
         }
     }
 
+    // The same of a value whose type no source says, `member.value.width` in
+    // a macro: a field, or a derived value, that is called so.
+    function memberNamed {
+        let at: Int
+        let step: Step
+        let owner: read(place: step.a)
+        let makes: at(of: step.makes)
+        let of: madeOf(held: owner)
+        let spelled: plan.spells(of: step.thing)
+        owner = .text(let text) & plan.text(of: step.thing) = "count" -> { now.write(at: makes, value: Held.number(text.count));  return at + 1 }
+        let place: { of >= 0 -> plan.fieldOf(declaration: of, spelled: spelled);  -1 }
+        owner = .made(_, let fields) & place >= 0 -> { now.write(at: makes, value: fields.read(at: place));  return at + 1 }
+        let line: { of >= 0 -> plan.lineOf(declaration: of, spelled: spelled);  -1 }
+        plan.graph.ledBy(thing: line, word: .derived) -> return works(at: at, step: step, function_: line, of: of, held: owner, other: Held.nothing)
+        trap(at: step.thing, what: "\(typeNamed(held: owner)) has no member '\(plan.text(of: step.thing))'")
+        return at
+    }
+
+    // What the type of `held` is called.
+    function typeNamed {
+        let held: Held
+        held = .sized(_, let size) | held = .short(_, let size) -> return plan.sizeNamed(size: size)
+        return plan.nameOf(declaration: madeOf(held: held))
+    }
+
     // Changes a field where the value is: to `b`, or `lifts` it out of it.
     function changes {
         let at: Int
@@ -1585,7 +1646,11 @@ construct Runner {
         }
         does = .follows | does = .borrows | does = .stores | does = .restores -> { bound(step: step);  return at + 1 }
         does = .asks | does = .elements | does = .inserts -> return asksFor(at: at, step: step, to: layoutOf(of: step.to))
-        does = .member -> { member(step: step);  return at + 1 }
+        does = .member -> {
+            step.to = -2 -> return memberNamed(at: at, step: step)
+            member(step: step)
+            return at + 1
+        }
         does = .whenever -> {
             holds(held: read(place: step.a), at: step.thing) -> return step.b
             return at + 1
@@ -1614,8 +1679,55 @@ construct Runner {
             note(what: "\(plan.nameOf(declaration: told(thing: step.thing))) = \(plan.written(held: read(place: step.a)))", thing: step.thing)
             return at + 1
         }
-        now.write(at: at(of: step.makes), value: worked(at: at, step: step))
+        let made: worked(at: at, step: step)
+        asksLine >= 0 -> return worksOut(line: asksLine, at: at, step: step)
+        now.write(at: at(of: step.makes), value: made)
         return at + 1
+    }
+
+    // Runs what `line` holds, the `pages * 2` of `let twice: pages * 2`, for a
+    // macro that asks `member.value`.
+    function worksOut {
+        let line: Int
+        let at: Int
+        let step: Step
+        asksLine: -1
+        !isKnown(line: line, at: step.thing) -> return at
+        let to: lay(function_: line, given: Array<Int>(), declaration: -1)
+        isTooDeep(to: to, from: end, at: step.thing) -> return at
+        enter(to: to, from: end, next: at + 1, into: at(of: step.makes), owner: -1)
+        return plan.laid.read(at: to).first
+    }
+
+    // Whether what `line` holds is known before a value of its type is made:
+    // it reads no line that a call gives. Stops at `at` where it does.
+    function isKnown {
+        let line: Int
+        let at: Int
+        state all: [line]
+        state next: 0
+        next < all.count {
+            let one: all.read(at: next)
+            let written: plan.graph.headValue(name: one)
+            looks(at: one)
+            written < 0 | plan.graph.isType(value: written) & !plan.startsAbsent(type: written) -> {
+                let name: plan.graph.nameOf(thing: one)
+                let type: plan.graph.nameOf(thing: plan.graph.typeAround(thing: one))
+                let between: plan.graph.facts.read(at: one) = .takes
+                trap(at: at, what: {
+                    one = line & between -> "'\(name)' holds nothing before \(type)<…> says it"
+                    one = line -> "'\(name)' holds nothing before a \(type) is made: 'hasInitializer' says which do"
+                    "what '\(plan.graph.nameOf(thing: line))' holds is known when a \(type) is made: it reads '\(name)', which a call gives"
+                })
+                return false
+            }
+            for name in plan.readsOf(line: one) {
+                let meant: plan.meaning(of: name)
+                plan.isHolding(line: meant) & !all.contains { it in it = meant } -> all.append(meant)
+            }
+            next: next + 1
+        }
+        return true
     }
 
     // The thing whose name a record says: a name written is the name of
@@ -1647,7 +1759,7 @@ construct Runner {
         let a: read(place: step.a)
         does = .isThat -> return truth(of: isThat(held: a, step: step))
         does = .turns -> return truth(of: !holds(held: a, at: step.thing))
-        does = .shows -> return Held.text(shown(held: a, at: step.thing))
+        does = .shows -> return Held.text(shown(held: a, at: step.thing, open: step.to = -2))
         does = .length -> { a = .text(let text) -> {
             !isWide & text.count > 2147483647 -> {
                 trap(at: step.thing, what: "the value does not fit \(plan.sizeNamed(size: plan.plain))")
@@ -1679,7 +1791,13 @@ construct Runner {
             // A @fruit that is an enum; what an optional holds is not asked so.
             a = .choice(_, _) & madeOf(held: a) != plan.optional -> return truth(of: madeOf(held: a) = step.b)
         }
-        does = .converts -> return converted(held: a, size: step.b, at: step.thing)
+        does = .converts -> {
+            step.to = -2 & a != .number(_) & a != .sized(_, _) -> {
+                trap(at: step.thing, what: "a whole number is needed on both sides of '..<'; this one is of the type \(typeNamed(held: a))")
+                return Held.nothing
+            }
+            return converted(held: a, size: step.b, at: step.thing)
+        }
         does = .likes -> return adapted(held: a, like: read(place: step.b))
         does = .fits -> {
             let made: fitted(held: a, size: step.b)
@@ -1859,7 +1977,9 @@ construct Runner {
             }
             question = .value | question = .initial -> {
                 let holds: valueHeld(of: thing)
-                holds = .nothing -> unheld(at: step.thing, line: thing)
+                holds != .nothing | isCaseAsked(at: step.thing, line: thing) -> return holds
+                rule.type < 0 -> asksLine: thing
+                rule.type >= 0 -> refuse(at: step.thing, what: "what '\(plan.graph.nameOf(thing: thing))' holds")
                 return holds
             }
             question = .hasInitializer -> return truth(of: plan.graph.hasInitializer(line: thing))
@@ -1908,22 +2028,19 @@ construct Runner {
         return true
     }
 
-    // Stops at the `.value` of a `let x: Int?`, which holds nothing: that has
-    // no `.present` to be read, which is a case.
-    function unheld {
+    // Whether the `.value` at `at` is asked for a case, the `.present` of a
+    // `let x: Int?`, which is no member to be read: it stops there.
+    function isCaseAsked {
         let at: Int
         let line: Int
         // The dot after that of `m.value`.
         let dot: plan.graph.holders.read(at: plan.graph.holders.read(at: at))
         let name: { plan.word(of: dot) = .dot -> plan.held(holder: dot, fact: .name);  -1 }
         let type: plan.graph.follow(thing: plan.held(holder: line, fact: .value))
-        name >= 0 & type >= 0 -> {
-            plan.graph.caseNamed(enum_: plan.graph.reaches.read(at: type).thing, spelled: plan.spells(of: name)) >= 0 -> {
-                trap(at: name, what: "\(plan.graph.typeShown(reach: type)) has no member '\(plan.text(of: name))'; '\(plan.text(of: name))' is a case, tested with =")
-                return
-            }
-        }
-        refuse(at: at, what: "what '\(plan.graph.nameOf(thing: line))' holds")
+        name < 0 | type < 0 -> return false
+        plan.graph.caseNamed(enum_: plan.graph.reaches.read(at: type).thing, spelled: plan.spells(of: name)) < 0 -> return false
+        trap(at: name, what: "\(plan.graph.typeShown(reach: type)) has no member '\(plan.text(of: name))'; '\(plan.text(of: name))' is a case, tested with =")
+        return true
     }
 
     // What the line `of`, or a name between the < > of a declaration, is

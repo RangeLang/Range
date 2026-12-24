@@ -489,8 +489,8 @@ extension Plan {
     // ---- in the function being laid out
 
     // The kind of what a macro reads as `size.value`, which holds what is
-    // written there: a number, a text, or `true`. No source says which, so no
-    // name is looked up in it, and the operators are steps on what it holds.
+    // written there. No source says which type that is, so the operators are
+    // steps on what it holds, and so is `.width`, which is found by its name.
     function kindOfWritten { let line: Int;  return kindPlain(of: line) }
 
     // Whether `kind` is that.
@@ -498,6 +498,14 @@ extension Plan {
         let kind: Int
         kind < 0 -> return false
         return graph.ledBy(thing: kinds.read(at: kind).of, word: .let)
+    }
+
+    // Whether such a value is at `place`. A constant is none.
+    function holdsWritten {
+        let place: Int
+        place < 0 -> return false
+        let kind: kindOf(place: place)
+        return isOfWritten(kind: kind)
     }
 
     // The kind of what is written at `thing`.
@@ -615,6 +623,7 @@ extension Plan {
     function kindOfPart {
         let of: Int
         let step: Step
+        isOfWritten(kind: of) -> return of
         of < 0 | step.to < 0 -> return -1
         let it: kinds.read(at: of)
         it.of = optional & it.given.count = 1 -> return it.given.read(at: 0)
@@ -626,6 +635,7 @@ extension Plan {
         let of: Int
         let name: Int
         of < 0 -> return -1
+        isOfWritten(kind: of) -> return of
         let it: kinds.read(at: of)
         let made: graph.ledBy(thing: it.of, word: .construct)
         !made & !graph.ledBy(thing: it.of, word: .enum) -> return kindAsWritten(thing: name)

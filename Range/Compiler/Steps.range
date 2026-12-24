@@ -148,6 +148,9 @@ construct Step {
     //     part                                    the case it is a part of
     //     makes, builds                           the call, where one is written
     //     isSame                                  the kind of the two
+    //     isSame, isThat, member, adds …          -2 for a value whose type
+    //                                             no source says, as
+    //                                             `member.value` of a macro
     //     slotReads, slotWrites, resizes          of a value: which field has
     //                                             @filled
     let to: -1
@@ -832,7 +835,10 @@ construct Plan {
         each -> changes: eachType(line: function_, given: given)
         let applied: graph.facts.read(at: function_) = .applies
         applied -> layInputs(application: function_)
-        !each & word(of: function_) = .derived -> {
+        // What a line of a type holds, for a macro that asks for it.
+        let holding: !each & declaration < 0 & isHolding(line: function_)
+        holding -> leave(from: heldBy(line: function_), thing: function_)
+        !each & !holding & word(of: function_) = .derived -> {
             let kept_: declaration >= 0 & graph.isMember(line: function_) & isKept(which: keptAt(line: function_), on: standsOn)
             kept_ -> {
                 changes: true
@@ -842,7 +848,7 @@ construct Plan {
         }
         let compares: graph.ledBy(thing: function_, word: .construct) | graph.ledBy(thing: function_, word: .case)
         compares -> comparison(of: function_, count: given.count)
-        !each & !compares & !applied & word(of: function_) != .derived -> {
+        !each & !compares & !applied & !holding & word(of: function_) != .derived -> {
             state line: graph.firsts.read(at: function_)
             line >= 0 {
                 state filled: false

@@ -362,7 +362,7 @@ extension Plan {
         let of: Int
         let from: value(of: of, into: -1)
         let makes: take(count: 1)
-        step(does: Does.shows, a: from, makes: makes, thing: of)
+        step(does: Does.shows, a: from, makes: makes, thing: of, to: { holdsWritten(place: from) -> -2;  -1 })
         return makes
     }
 

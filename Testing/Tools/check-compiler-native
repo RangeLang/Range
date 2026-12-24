@@ -432,6 +432,7 @@ run macro-lists 42 "" Testing/Compiler/Native/MacroLists.range
 run macro-pieces 42 "" Testing/Compiler/Native/MacroPieces.range
 run macro-spliced-types 42 "" Testing/Compiler/Native/MacroSplicedTypes.range
 run macro-worked-out 42 "" Testing/Compiler/Native/MacroWorkedOut.range
+run macro-holds 42 "" Testing/Compiler/Native/MacroHolds.range
 run functions-inside 42 "" Testing/Compiler/Native/FunctionsInside.range
 run macro-stands 42 "" Testing/Compiler/Native/MacroStands.range
 run macro-cases 42 "" Testing/Compiler/Native/MacroCases.range
@@ -2879,6 +2880,31 @@ reject around-derived "'x' is derived; it cannot write 'seen' by calling 'raise'
     return x + seen
 }
 @main { return outer() }'
+# What a line is written to hold, where a macro asks for it.
+valued='construct Size { let width: Int }
+macro told: Construct { for one in #Construct.members { warning("\(one.value)") } }
+macro asks: Construct { for one in #Construct.members { one.value.wide > 1 -> warning("wide") } }
+macro more: Construct { for one in #Construct.members { one.value > 1 -> warning("more") } }
+macro many: Construct { for one in #Construct.members { for at in 0..<one.value { warning("\(at)") } } }
+macro between: Construct { for one in #Construct.generics { warning("\(one.value)") } }
+macro third: Construct { warning("\(#Construct.members.read(at: 2).value)") }
+@main { return 0 }'
+reject value-open "'pages' holds nothing before a Book is made: 'hasInitializer' says which do" "$valued
+@told construct Book { let pages: Int }"
+reject value-reads-open "what 'more' holds is known when a Book is made: it reads 'pages', which a call gives" "$valued
+@third construct Book { let pages: Int;  derived twice: pages * 2;  let more: twice + 1 }"
+reject value-divides "division by zero in '/'" "$valued
+@told construct Book { let pages: 1 - 1;  let part: 7 / pages }"
+reject value-shown "an interpolated value is an integer, a float, a case without payloads, or a string; this one is of the type Size" "$valued
+@told construct Book { let size: Size(width: 3) }"
+reject value-member "Size has no member 'wide'" "$valued
+@asks construct Book { let size: Size(width: 3) }"
+reject value-operator "no '>' between String and Int" "$valued
+@more construct Book { let title: \"a\" + \"b\" }"
+reject value-counts "a whole number is needed on both sides of '..<'; this one is of the type String" "$valued
+@many construct Book { let title: \"a\" + \"b\" }"
+reject value-between "'count' holds nothing before Book<…> says it" "$valued
+@between construct Book<count: Int> { let pages: 3 }"
 # Where a type is written, no value stands.
 value_type='enum Way { case left, right }
 function greet { return 1 }

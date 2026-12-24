@@ -285,11 +285,14 @@ extension Plan {
             let from: held(holder: sequence, fact: .left)
             let quiet: graph.isNumber(value: from)
             !quiet -> value(of: from, into: at)
-            value(of: held(holder: sequence, fact: .right), into: end)
             // The 0 of `0..<size.value` in a macro is one as it is written.
-            beside: { isOfWritten(kind: kindOf(place: end)) -> kindOf(place: end);  -1 }
+            beside: { !quiet & holdsWritten(place: at) -> kindOf(place: at);  -1 }
+            value(of: held(holder: sequence, fact: .right), into: end)
+            beside: { holdsWritten(place: end) -> kindOf(place: end);  -1 }
             quiet -> value(of: from, into: at)
             beside: -1
+            // Whatever size the number has that is held there, it counts in Ints.
+            for place in [at, end] { holdsWritten(place: place) -> step(does: Does.converts, a: place, b: plain, makes: place, thing: sequence, to: -2) }
         }
         !range -> {
             value(of: sequence, into: end)

@@ -376,6 +376,35 @@ extension Plan {
         return makes
     }
 
+    // ---- what a line of a type holds before one is made
+
+    // Whether `line` is one of a type's, or a name between its < >, and holds
+    // a value.
+    function isHolding {
+        let line: Int
+        line < 0 -> return false
+        let written: graph.headValue(name: line)
+        graph.facts.read(at: line) = .takes -> return written >= 0 & !graph.isType(value: written)
+        return graph.isMember(line: line) & word(of: line).holdsValue()
+    }
+
+    // What `line` holds, `pages * 2` in `let twice: pages * 2`: first, in their
+    // turn, the lines that this reads. They have their places from then on.
+    function heldBy {
+        let line: Int
+        let place: take(count: 1)
+        for one in inside { one = line -> return refuse(at: line, what: "a value that needs itself") }
+        inside.append(line)
+        for name in readsOf(line: line) {
+            let meant: meaning(of: name)
+            isHolding(line: meant) & !isPlaced(thing: meant) -> { let of: heldBy(line: meant);  word(of: meant) != .derived -> put(thing: meant, place: of) }
+        }
+        graph.facts.read(at: line) = .takes -> named(name: line, written: -1, into: place)
+        graph.facts.read(at: line) != .takes -> leftOut(line: line, place: place)
+        inside: kept(all: inside, count: inside.count - 1)
+        return place
+    }
+
     // What is written at `of`, a number, a text without parts, or `true`, or
     // nothing where it is something else.
     function writtenHeld {

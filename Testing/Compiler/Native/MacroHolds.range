@@ -1,0 +1,95 @@
+// What a line is written to hold is worked out for a macro that asks for it:
+// a sum, a text, a list, what a function gives, and what the lines that it
+// reads hold. Its type is known only then, from the value, so another type is
+// just not the same.
+enum Way { case left, right;  case far: Int }
+construct Size {
+    let width: Int
+    let height: 2
+    derived area: width * height
+}
+function twice { let n: Int;  return n * 2 }
+
+macro valued: Construct {
+    state said: ""
+    for member in #Construct.members {
+        let name: member.name
+        !member.hasInitializer & !member.isOptional -> continue
+        member.value = 7 -> said: said + "\(name) is 7, "
+        member.value = "ab" -> said: said + "\(name) is ab, "
+        member.value = true -> said: said + "\(name) holds, "
+        member.value = .left -> said: said + "\(name) is left, "
+        member.value = Way.far(let by) -> said: said + "\(name) is \(by) away, "
+        member.value = .absent -> said: said + "\(name) has none, "
+        member.value = .present(let n) -> said: said + "\(name) has \(n), "
+        member.value = 3 | member.value = 4 | member.value = "abc" -> said: said + "which \(name) is, "
+        member.name = "size" -> said: said + "\(member.value.width) by \(member.value.height) is \(member.value.area), "
+        member.name = "all" | member.name = "word" -> said: said + "\(name) has \(member.value.count), "
+    }
+    said != "sum is 7, title is ab, more holds, way is left, far is 12 away, none has none, some has 3, which some is, 3 by 2 is 6, all has 3, word has 4, seven is 7, " -> diagnostic("said: \(said)")
+}
+
+@valued
+construct Book {
+    let open: String
+    let sum: 3 + 4
+    let title: "a" + "b"
+    let more: 3 > 2
+    let way: Way.left
+    let far: Way.far(12)
+    let none: Int?
+    let some: Int?.present(3)
+    let size: Size(width: 3)
+    let all: [1, 2, 3].map { n in twice(n: n) }
+    let word: "ab" + "cd"
+    let small: Int<bits: 8>(100)
+    derived seven: { state k: 1;  for i in 0..<4 { k: k + i };  k }
+}
+
+// Those that read one another, each number like the one beside it.
+macro summed: Construct {
+    function sum { state all: 0;  for member in #Construct.members { all: all + 1 + member.value * 2 - 1 };  return all }
+    let lines: #Construct.members.map { member in #graph { #member.value } }
+    let first: #Construct.members.read(at: 0).value
+    #graph {
+        extension #Construct {
+            function sum { return #sum() }
+            function lines { return [#lines] }
+            function first { return #first + 1 }
+        }
+    }
+}
+
+@summed
+construct Count {
+    let one: 1 + 1
+    let two: one * 2
+    let three: { two > one -> twice(n: two);  0 }
+    derived four: three + one
+}
+
+macro sized: Construct {
+    for one in #Construct.members {
+        1 + one.value != 101 | one.value - 1 != 99 | !(99 < one.value) | one.value > 100 -> diagnostic("\(one.name): \(1 + one.value)")
+        state many: 0
+        for at in 98..<one.value { many: many + at }
+        for at in one.value..<103 { many: many + at }
+        many != 197 + 303 -> diagnostic("\(many)")
+    }
+}
+@sized construct Sizes { let a: Int<bits: 8>(100);  let b: Int<bits: 64, signed: false>(100);  let c: 10 * 10 }
+
+// Between the < >, and what a state begins with.
+macro between: Construct {
+    for one in #Construct.generics { one.value != 7 & one.value != 14 -> diagnostic("\(one.name): \(one.value)") }
+}
+@between construct Grid<width: 3 + 4, height: 2 * width, depth: Int = 14 / 2> { let a: width }
+macro begins: State { #State.initial != 6 -> diagnostic("\(#State.initial)") }
+construct Clicks { let by: 2;  @begins state count: by * 3 }
+
+@main {
+    let count: Count()
+    count.sum() != (2 + 4 + 8 + 10) * 2 -> return 1
+    count.lines().count != 4 | count.lines().read(at: 3) != 10 | count.first() != 3 -> return 2
+    return 42
+}

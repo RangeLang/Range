@@ -566,6 +566,7 @@ extension Plan {
         // `name` of a @member: what Grammar's constructs with that macro have.
         let shared: { isFace(kind: is_) -> graph.describedLine(macro_: kinds.read(at: is_).of, spelled: spells(of: name));  -1 }
         shared >= 0 -> { reflects(of: of, line: shared, name: name, makes: makes);  return }
+        isOfWritten(kind: is_) -> { step(does: Does.member, a: of, b: top, makes: makes, thing: name, kind: is_, to: -2);  return }
         !isSettled(kind: is_) -> {
             let lines_: { isFace(kind: is_) -> graph.faceLines(face: kinds.read(at: is_).of, spelled: spells(of: name));  Array<Int>() }
             lines_.count = 0 -> { refuse(at: name, what: "'\(text(of: name))' of this value");  return }
