@@ -21,7 +21,7 @@ extension Plan {
     function leftOf {
         let left: Int
         let right: Int
-        isPlace(thing: left) & word(of: left).isName() & !asksCase(form: right) -> { !isQuiet(thing: right) -> return value(of: left, into: take(count: 1)) }
+        isPlace(thing: left) & (word(of: left).isName() | isOwn(dot: left)) & !asksCase(form: right) -> { !isQuiet(thing: right) -> return value(of: left, into: take(count: 1)) }
         return value(of: left)
     }
 

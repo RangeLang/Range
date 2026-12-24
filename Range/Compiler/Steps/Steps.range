@@ -351,6 +351,9 @@ construct Plan {
     // The optional that is asked once more whether it is there, laid out next:
     // it is read as it is, and not as what a test before found in it.
     state unfound: -1
+    // What is worked out before the place it leads to is read, each with where
+    // it is (Calls.range).
+    state ahead: Array<Int>()
 
     // Whether what is tested is laid out, and what leads there is kept
     // (Found.range).

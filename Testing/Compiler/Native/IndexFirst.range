@@ -1,0 +1,52 @@
+// What stands in [ ] is worked out before the list is looked at, as in
+// Swift: `books[adds("two")]` has the books as that left them. A function
+// that only reads its list still has it as it was when the call began
+// (CounterCalls.range), and so has the left of an operator.
+construct Row { state cells: [1, 2] }
+construct Shelf {
+    state books: ["one"]
+    state rows: [Row(), Row()]
+    state grid: [[1, 2], [3, 4]]
+    state n: 0
+    function adds { let _ name: String;  books.append(name);  return books.count - 1 }
+    function names { books[0]: "ONE";  return 0 }
+    function cells { rows[0].cells[0]: rows[0].cells[0] + 10;  return 0 }
+    function next { n: n + 1;  return n - 1 }
+    function turn { grid[0][1]: 20;  n: 1;  return 1 }
+    function shows { return "\(books[names()])" }
+    function last { return books[adds("two")] }
+    function writes { books[adds("three")]: "x";  return books[books.count - 1] }
+    function appends { rows[cells()].cells.append(cells());  return rows[0].cells.count }
+    function deep { return rows[cells()].cells[cells()] }
+    function ordered { n: 0;  return grid[next()][next()] }
+    function named { n: 0;  return grid[n][turn()] }
+    function sum { return n + next() * 10 + n }
+    function itself { return #Shelf.n + next() * 10 }
+}
+extension Array {
+    function plus { let _ k: Int;  return count * 10 + k }
+    function grown { let _ one: Element;  return #Array[adds(one)] }
+    function adds { let _ one: Element;  append(one);  return count - 1 }
+}
+function top { binding _ shelf: Shelf;  return shelf.books[$shelf.adds("top")] }
+function named { binding _ shelf: Shelf;  $shelf.n: 0;  return shelf.grid[shelf.n][$shelf.turn()] }
+function bump { binding _ n: Int;  $n: n + 1;  return n - 1 }
+function through { binding _ grid: Array<Array<Int>>;  binding _ n: Int;  return grid[bump($n)][bump($n)] }
+@main {
+    state s: Shelf()
+    print("\(s.shows()) \(s.last()) \(s.writes()) \(top($s)) \(s.books[s.adds("main")])")
+    print("\(s.appends()) \(s.deep())")
+    print("\(s.ordered()) \(s.named()) \(named($s))")
+    print("\(s.sum()) \(s.itself())")
+    state n: 0
+    state grid: [[1, 2], [3, 4]]
+    print("\(through($grid, $n))")
+    state list: [1]
+    function more { list.append(list.count + 1);  return list.count - 1 }
+    print("\(list[more()]) \(list.plus(more())) \(list.count + more()) \(list.grown(9))")
+    state maybe: [Int?.present(1), Int?.absent]
+    function fills { maybe[1]: 5;  return 1 }
+    maybe[fills()] = .present(x) -> { $x: x + 1;  print("found \(x)") }
+    maybe[1] = .present(y) -> print("is \(y)")
+    return 42
+}

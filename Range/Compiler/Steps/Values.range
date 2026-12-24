@@ -24,6 +24,7 @@ extension Plan {
         let of: Int
         let into: -1
         of < 0 -> return refuse(at: of, what: "a value that is not written")
+        for at in 0..<ahead.count / 2 { ahead[at * 2] = of -> return bring(from: ahead[at * 2 + 1], into: into, thing: of) }
         let reach: graph.asks(at: of)
         reach >= 0 -> {
             depth(reach: reach) > 0 | depthAsked(reach: reach, given: 0) > 0 -> {

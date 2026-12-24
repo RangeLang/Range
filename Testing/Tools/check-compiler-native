@@ -300,6 +300,8 @@ printf '%s\n' "after, the closure assigns count:   3, then count is 8" \
 run call-receivers 42 "" Testing/Compiler/Native/CallReceivers.range
 awk '$2 != $4 || $3 != $4 { wrong = 1 } END { exit wrong || NR != 23 }' "$work_root/stdout" \
     || fail "call receivers printed: $(cat "$work_root/stdout")"
+# What stands in [ ] is worked out before the list is looked at.
+run index-first 42 "" Testing/Compiler/Native/IndexFirst.range
 # An interpolated string of values known only at run is built at run, each
 # piece joined to those before it.
 run interpolation 42 "" Testing/Compiler/Native/Interpolation.range
@@ -709,7 +711,7 @@ printf '%s\n' "3 // not /// a comment" | cmp -s - "$work_root/stdout" || fail "c
 # Every block is freed when its last reference ends, and none twice.
 if command -v leaks > /dev/null; then
     for program in arrays copy-on-write lifetimes known-blocks type-names payloads patterns recursive-enums nested-enums optionals \
-                   loops intervals guards branch-forms enum-methods equality equatable equality-syntax operators array-equality extension-equality member-defaults derived interpolation kept-derived kept-derived-paths kept-locals argument-order bindings binding-parameters expressions generics promotion strings-native \
+                   loops intervals guards branch-forms enum-methods equality equatable equality-syntax operators array-equality extension-equality member-defaults derived interpolation kept-derived kept-derived-paths kept-locals argument-order index-first bindings binding-parameters expressions generics promotion strings-native \
                    bytes control evaluation identity-references subjects case-tests closures collections generic-methods generic-bodies \
                    array-editing list-values partitioned partitioned-model; do
         MallocScribble=1 MallocCheckHeapStart=1 MallocCheckHeapEach=100 "$work_root/$program" > /dev/null 2>&1 \

@@ -418,6 +418,15 @@ held|1123
 held|Ada!
 inclusive-index=134
 inclusive-index!inclusive-index.range:1:72: byte index is outside the bytes
+index-first=42
+index-first|ONE two x top main
+index-first|3 41
+index-first|2 20 20
+index-first|13 22
+index-first|2
+index-first|2 22 6 9
+index-first|found 6
+index-first|is 6
 interval-past-last=134
 interval-past-last!interval-past-last.range:1:51: result of '...' does not fit Int
 itself=42

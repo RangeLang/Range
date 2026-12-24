@@ -365,7 +365,7 @@ extension Plan {
                 step(does: does, b: first, makes: makes, thing: call, kind: kindAsWritten(thing: call), to: meant)
                 return makes
             }
-            let read: does = .slotReads & graph.isChanged(before: call) & owner >= 0 & owner = owns & shape(of: owner).many >= 0
+            let read: does = .slotReads & graph.isChanged(before: call) & !graph.isElement(call: call) & owner >= 0 & owner = owns & shape(of: owner).many >= 0
             let filled: { owner >= 0 & owner = owns & does != .resizes -> shape(of: owner).filled;  -1 }
             let was: { read -> take(count: { filled >= 0 -> 2;  1 });  nothing }
             read -> bring(from: field + shape(of: owner).many, into: was, thing: call)
@@ -387,9 +387,10 @@ extension Plan {
             return refuse(at: name, what: "calling '\(text(of: name))' of a type")
         let makes: space(into: into)
         // One that only reads the fields has them as they were when the call
-        // began, whatever it is given does to them.
+        // began, whatever it is given does to them; a list has them after what
+        // stands in its [ ].
         let use: { own -> graph.use(function_: meant, type: owns);  Use.nothing }
-        let before: use = .reads & (graph.isChanged(before: call) | graph.isChanged(during: call))
+        let before: use = .reads & (graph.isChanged(before: call) & !graph.isElement(call: call) | graph.isChanged(during: call))
         let all: closures(call: call)
         // `Grid<width: 4>.columns()` reads the 4, which a value would hold.
         let between: valueNames(of: owner).count > 0 & (left >= 0 | !own)
@@ -448,8 +449,9 @@ extension Plan {
 
     // A call on a value, which says when it is there what it is made of. One
     // that only reads the value has it as it was when the call began: it is
-    // read first, and then what the call gives is worked out. One that
-    // changes it has it as that left it, alone until it ends: the place is
+    // read first, and then what the call gives is worked out. What stands in
+    // [ ] comes before the list: `books[adds("two")]` has the books as that
+    // left them. One that changes it has it so too, alone until it ends: the place is
     // taken out of what holds it, `shelf.cup` of shelf, and put back after,
     // so that a function that changes a list changes that one and no copy.
     function asked {
@@ -481,13 +483,21 @@ extension Plan {
         // on stands before them.
         let all: closures(call: call)
         let lifts: { changes -> lifts(place: left);  top }
-        state owner: -1
-        !changes & moves -> {
-            owner: value(of: left, into: take(count: 1))
+        let late: moves & !changes & graph.isElement(call: call)
+        let before: ahead.count
+        late -> goesAhead(place: left)
+        state owner: { moves & !changes -> take(count: 1);  changes -> -1;  value(of: left) }
+        !late & !changes & moves -> {
+            value(of: left, into: owner)
             frees(from: owner + 1)
         }
-        !changes & !moves -> owner: value(of: left)
         let first: arguments_(call: call, closures: all)
+        late -> {
+            let mark: top
+            value(of: left, into: owner)
+            frees(from: mark)
+            ahead: kept(all: ahead, count: before)
+        }
         changes -> owner: lifted(place: left, into: lifts)
         let from: steps.count
         calls(owner: owner, name: name, call: call, first: first, makes: makes)
@@ -497,6 +507,23 @@ extension Plan {
         written & graph.isWithinElement(place: left) -> { let is_: kindOf(place: makes);  is_ >= 0 -> { holdsBinding(kind: is_) -> return refuse(at: name, what: "a binding to what stands in an element") } }
         changes -> putBack(place: left, from: owner, clears: written)
         return makes
+    }
+
+    // Works out what stands between the [ ] on the way to `place`,
+    // `rows[next()]`, which is read later (value).
+    function goesAhead {
+        let place: Int
+        word(of: place) = .dot & !isOwn(dot: place) -> { goesAhead(place: held(holder: place, fact: .of));  return }
+        !graph.isElement(call: place) -> return
+        goesAhead(place: graph.indexed(element: place))
+        state with: held(holder: place, fact: .with)
+        with >= 0 {
+            let written: written(with: with)
+            let at: value(of: written, into: take(count: 1))
+            ahead.append(written)
+            ahead.append(at)
+            with: next(of: with)
+        }
     }
 
     // Whether the function `name` that what stands at `left` has keeps what a
