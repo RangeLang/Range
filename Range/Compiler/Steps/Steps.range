@@ -947,7 +947,7 @@ construct Plan {
             last != .leaves | landed = steps.count -> leave(from: { ends -> constant(held: Held.number(0));  nothing }, thing: function_)
         }
         // What @main gives is said by what it returns alone.
-        let own: { compares -> kindOfTruths();  each | applied | word(of: function_) = .openBrace -> -1;  kindReached(reach: graph.follow(thing: function_)) }
+        let own: { compares -> kindOfTruths();  isApplied(kind: standsOn) | applied | word(of: function_) = .openBrace -> -1;  kindReached(reach: graph.follow(thing: function_)) }
         let said: kindFilled(kind: own, on: standsOn, by: at)
         checks & said < 0 & gives_ = -2 -> print("\(graph.place(of: function_)): what '\(nameOf(declaration: function_))' gives is not known")
         state held: Array<Int>()

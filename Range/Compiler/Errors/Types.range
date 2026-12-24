@@ -480,6 +480,8 @@ extension Errors {
         let asked: parts(of: wanted)
         let own: parts(of: is_)
         own.count != asked.count -> return false
+        let a: graph.reaches[wanted].thing
+        !graph.isSlot(arrow: a) & graph.applies(declaration: a, macro_: .gpu) != graph.applies(declaration: graph.reaches[is_].thing, macro_: .gpu) -> return false
         own.each { one, at in open(reach: asked[at]) < 0 & open(reach: one) < 0 & !$graph.same(a: asked[at], b: one) -> return false }
         return true
     }

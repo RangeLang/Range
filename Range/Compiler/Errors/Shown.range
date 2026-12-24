@@ -136,7 +136,7 @@ extension Graph {
         }
         let given: typeShown(reach: seen(one: follow(thing: held(holder: arrow, fact: .gives)), outer: outer), whose: whose, marked: marked, deep: deep + 1)
         given = "" -> return ""
-        return "(\(inside)) -> \(given)"
+        return { applies(declaration: arrow, macro_: .gpu) -> "@gpu ";  "" } + "(\(inside)) -> \(given)"
     }
 
     function typeName {

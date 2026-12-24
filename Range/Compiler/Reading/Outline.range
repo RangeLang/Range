@@ -850,6 +850,12 @@ construct Outliner {
             nameless(dot: at - 1) -> return -1
             !isName(at: at) -> return valueless(named: true)
             hold(holder: whole, fact: .name, held: take())
+            // `@gpu (Position) -> Color`: a closure that the graphics chip runs.
+            graph.word(of: whole) = .at & graph.spelling(at: at - 1) = LanguageMacro.gpu.value() & at < to & word(at: at) = .openParen & word(at: graph.past(at: at)) = .arrow -> {
+                let shape: first()
+                shape >= 0 -> hold(holder: shape, fact: .applies, held: whole)
+                return shape
+            }
             // `@many Int` is storage for Ints.
             graph.spelling(at: at - 1) = LanguageMacro.many.value() & at < to & isName(at: at) & word(at: at) != .in ->
                 hold(holder: whole, fact: .value, held: single())

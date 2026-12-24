@@ -506,6 +506,7 @@ construct Metal {
         does = .copies -> return value(of: row.a, size: maker.sizes[row.makes], at: at)
         does = .loads -> {
             let cell: maker.spots[row.to]
+            cell.element >= 0 & has(declaration: maker.settler.kinds[cell.kind].of, macro_: .gpu) -> { keepsBlocks(kind: cell.kind);  return "0" }
             cell.element >= 0 -> return refuse(at: at, what: "a buffer holds numbers, and constructs of them")
             let type: { cell.float = 0 -> whole(bits: 8 * cell.bytes, signed: cell.signed);  "float" }
             return "*(constant \(type) *)(\(value(of: row.a, size: -1, at: at)) + \(value(of: row.b, size: -1, at: at)) * \(maker.strides[cell.kind]) + \(cell.offset))"
@@ -537,6 +538,25 @@ construct Metal {
         }
         symbol = "" -> return ""
         return "\(a) \(symbol) \(b)"
+    }
+
+    // Refuses each text and each list that a closure keeps, one of the @gpu
+    // `kind`, at the first name that reads it.
+    function keepsBlocks {
+        let kind: Int
+        let graph: maker.settler.plan.graph
+        maker.settler.kinds[kind].fields.each { own in
+            let closure: maker.settler.kinds[own]
+            [0..<closure.fields.count].each { at in
+                !parts(kind: closure.fields[at]).contains { one in one.element >= 0 } -> continue
+                let line: maker.settler.plan.shape(of: closure.of).lines[at]
+                [0..<graph.told.count].each { name in
+                    graph.told[name] != line -> continue
+                    refuse(at: name, what: "GPU code is given numbers, and constructs of them; '\(nameOf(line))' is a text or a list, or holds one")
+                    break
+                }
+            }
+        }
     }
 
     // A call of Metal's own, which takes and gives values as Metal has them:

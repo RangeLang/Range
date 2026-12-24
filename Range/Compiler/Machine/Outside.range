@@ -75,6 +75,14 @@ extension Maker {
         let thing: step.thing
         let name: settler.plan.nameOf(declaration: step.to)
         hands(step: step, of: of, name: name) -> return
+        // How far apart the elements of a list stand is known here.
+        name = "stride" & settler.plan.graph.isBuiltinLine(line: step.to) -> {
+            let list: kindAt(place: step.b, of: of, thing: thing)
+            let element: parts(kind: list)[settler.kinds[list].starts[settler.kinds[list].many]].element
+            spotsOf(kind: element)
+            row(does: Does.copies, a: known(of: strides[element]), makes: word(place: step.makes), thing: thing)
+            return
+        }
         state words_: Array<Int>()
         state takes: Array<Int>()
         state gives_: Array<Int>()

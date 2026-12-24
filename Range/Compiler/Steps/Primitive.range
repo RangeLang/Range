@@ -60,6 +60,7 @@ function primitiveCalled {
     name = "nearest" -> return Primitive(on: .float, takes: 1, does: .nears)
     name = "pattern" -> return Primitive(on: .float, takes: 0, does: .patterns)
     name = "withPattern" -> return Primitive(on: .float, takes: 1, does: .takesPattern)
+    name = "stride" -> return Primitive(on: .address, takes: 1, does: .outside)
     name = "volatileLoad" -> return Primitive(on: .address, takes: 1, does: .outside)
     name = "volatileStore" -> return Primitive(on: .address, takes: 2, does: .outside)
     name = "typeNumber" -> return Primitive(on: .address, takes: 1, does: .outside)

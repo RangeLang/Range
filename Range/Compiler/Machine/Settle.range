@@ -278,7 +278,7 @@ construct Settler {
             let held: kindsHeld(by: of)
             // Of a @fruit the types that fit in few words stand side by side.
             // Of others each stands apart, and one word says where, whichever
-            // it is.
+            // it is; but the graphics chip cannot go there.
             state wide_: false
             face -> {
                 state count: 0
@@ -287,7 +287,7 @@ construct Settler {
                     let field: kind(of: own)
                     count: count + kinds[field].parts.count
                 }
-                wide_: count > 8
+                wide_: count > 8 & !plan.applies(declaration: it.of, macro_: .gpu)
             }
             held.each { own in
                 let bound: { enum_ | face -> it.of = plan.bound;  isAddressed(line: plan.shape(of: it.of).lines[fields.count]) }

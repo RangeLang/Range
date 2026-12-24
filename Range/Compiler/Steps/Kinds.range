@@ -443,14 +443,18 @@ extension Plan {
         return inferred(holder: function_, given: all, lines_: given, are: are)
     }
 
+    // Whether `kind` is a macro that some type applies.
+    function isApplied { let kind: Int;  return isFace(kind: kind) & typesOf(face: kinds[kind].of).count > 0 }
+
     // The kind of what the call `to` of `wanted` gives, written at `call`.
     function kindGiven {
         let to: Int
         let call: Int
         let one: wanted[to]
         let written: word(of: call) != .construct & word(of: call) != .enum
-        // What a macro writes means something only in what it is applied to.
-        let own: { isFace(kind: one.on) -> -1;  kindReached(reach: graph.follow(thing: one.function_)) }
+        // What a macro writes means something only in what it is applied to,
+        // unless nothing applies it.
+        let own: { isApplied(kind: one.on) -> -1;  kindReached(reach: graph.follow(thing: one.function_)) }
         let gives_: kindFilled(kind: own, on: one.on, by: to)
         gives_ >= 0 | !written -> return gives_
         return kindAsWritten(thing: call)

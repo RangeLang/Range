@@ -320,6 +320,7 @@ extension Lander {
                 let whole: graph.holders[line] < 0 | graph.holders[{ graph.holders[line] >= 0 -> graph.holders[line];  0 }] < 0
                 let known: whole | word = .case | word = .construct | word = .enum | word = .macro
                     | line != of & graph.isInside(thing: line, holder: of)
+                    | word = .function & graph.typeAround(thing: line) != graph.typeAround(thing: of)
                 !known -> {
                     $graph.told[name]: line
                     (word = .function | word = .derived) & all.contains { one in one = line } -> continue
@@ -380,6 +381,8 @@ extension Lander {
             let macro_: declared(of: whole, word: .macro, spelled: $graph.index.apart(text: faces[at].shown))
             $graph.spellings()
             $graph.macros[graph.gives[macro_]]: macro_
+            let gpu: graph.held(holder: arrow, fact: .applies)
+            gpu >= 0 -> append(holder: macro_, thing: again(thing: gpu))
             let code: made(of: macro_, fact: .line, text: "#", word: .hash)
             let name: made(of: code, fact: .name, text: "graph", word: .name)
             let block: made(of: code, fact: .block, text: "{", word: .openBrace)
@@ -459,8 +462,10 @@ extension Lander {
         let called_: made(of: at, fact: .of, text: "{ … }", word: .name)
         turns(thing: called_, spells: graph.gives[made_], word: .name)
         closures[of].made: made_
+        // What the graphics chip is given is a copy.
+        let gpu: graph.applies(declaration: graph.reaches[one.type].thing, macro_: .gpu)
         one.lines.each { line in
-            let binds: graph.word(of: line) = .state | graph.word(of: line) = .binding
+            let binds: (graph.word(of: line) = .state | graph.word(of: line) = .binding) & !gpu
             let field: declared(of: made_, word: { binds -> .binding;  .let }, spelled: $graph.index.apart(text: graph.nameOf(thing: line)))
             $graph.spellings()
             let item: made(of: at, fact: .with, text: ":", word: .colon)

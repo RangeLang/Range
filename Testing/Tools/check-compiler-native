@@ -4904,6 +4904,28 @@ reject gpu-closure-recursion "GPU code gives no closure to a function that calls
 @gpu
 function dive { let value: Int<bits: 32>;  return deep(value) { x in x + value } }
 @main { return 0 }' Range/{Gpu,Core}
+# A closure that the GPU runs is of a type of its own, and what it keeps is a copy.
+shade='construct Shade { let tint: @gpu (Vector) -> Float<bits: 32> }
+@fragment
+function shaded { @buffer(index: 0) let all: Array<@gpu (Vector) -> Float<bits: 32>>;  let run: all[0];  return Vector<dimensions: 4>(x: run(Vector(x: 1.0, y: 2.0)), y: 0.0, z: 0.0, w: 1.0) }
+'
+reject gpu-kept-writes "a closure with @gpu has a copy of 'warm', so that it cannot change it" \
+    "$shade"'@main { state warm: Float<bits: 32>(1.0);  let one: Shade { at in warm: 2.0;  at.x };  return 0 }' Range/{Gpu,Core}
+reject gpu-kept-text "GPU code is given numbers, and constructs of them; 'name' is a text or a list, or holds one" \
+    "$shade"'@main { let name: "a";  let one: Shade { at in name = "a" -> at.y;  at.x };  return 0 }' Range/{Gpu,Core}
+reject gpu-kept-effect "'print' has an effect, and GPU code has none" \
+    "$shade"'@main { let one: Shade { at in print("a");  at.x };  return 0 }' Range/{Gpu,Core}
+reject gpu-kept-type "argument 'tint' of 'Shade' requires @gpu (Vector) -> Float<bits: 32>; found (Vector) -> Float<bits: 32>" \
+    "$shade"'construct Other { let tint: (Vector) -> Float<bits: 32> }
+@main { let other: Other { at in at.x };  let one: Shade(tint: other.tint);  return 0 }' Range/{Gpu,Core}
+# What the T of a function is a closure that is held says by its call.
+run held-generic 42 "" Range/{Gpu,Core} "$(case_file held-generic 'import Math
+construct Holds { let run: (Float<bits: 32>) -> Float<bits: 32> }
+@main { let one: Holds { x in larger(power(x, exponent: 2.0), 1.0) };  return truncated(one.run(6.5) - 0.25) }')"
+# A closure that is held may be called where the program writes none of its type.
+run held-by-none 42 "" "$(case_file held-by-none 'construct Tint { let red: 42 }
+construct Shade { let tint: (Int) -> Tint }
+@main { let all: Array<Shade>();  for one in all { let c: one.tint(1);  return c.red };  return 42 }')"
 reject gpu-only "'pixelChange' has a value only in GPU code" \
     '@main { let rate: pixelChange(of: 1.0);  return 0 }' Range/{Gpu,Core}
 # View's views, layout and camera: a y stack with a fixed

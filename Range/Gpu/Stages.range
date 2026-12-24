@@ -17,6 +17,10 @@
 // known stops the pixel without a word; no position is asked whether it is in
 // the buffer, and no sum whether it is too large.
 
+// A closure is GPU code where its type says so, `let tint: @gpu (Position) ->
+// Color`: what it keeps is a copy, of a state as well, and a @buffer holds such
+// closures as it does any construct. A stage runs the one it is given.
+//
 // Check a function for GPU use even when no stage calls it. One that takes a
 // closure, or names between < >, is checked where a stage calls it.
 @builtin

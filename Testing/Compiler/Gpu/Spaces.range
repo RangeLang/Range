@@ -1,0 +1,67 @@
+import Math, View
+
+// What a Space draws is what its closure gives. Each closure here is run by the
+// graphics chip for the points of a space, and by the processor for the same.
+// What it keeps goes along: a number of its own for each in a list, a construct,
+// what a state is when the closure is made, and what a derived line makes of it.
+
+construct Disc {
+    let middle: Position;  let radius: Length;  let ink: Color
+    function holds { let _ point: Position;  return (point - middle).length < radius }
+}
+
+construct Paint { let run: @gpu (Position, Size) -> Color }
+
+construct Paints {
+    state warm: Float<bits: 32>(0.25)
+    derived twice: warm * 2.0
+    let disc: Disc(middle: Position(x: 6.0, y: 3.0), radius: 2.5, ink: Color(red: 0.25, green: 1.0, blue: 0.5))
+
+    function all {
+        state all: [Float<bits: 32>(0.2), 0.6, 1.0].map { strong in
+            Paint { point, size in Color(red: strong * Float<bits: 32>(point.x / size.width), green: warm, blue: 0.0) }
+        }
+        // Those before keep what it was.
+        warm: 0.4
+        all.append(Paint { point, size in disc.holds(point) -> disc.ink;  Color(red: twice, green: 0.0, blue: warm) })
+        all.append(Paint { point, size in
+            state sum: Float<bits: 32>(0.0)
+            [0..<8].each { at in Float<bits: 32>(at) > point.vector.y -> break;  sum: sum + 0.1 }
+            Color(red: sum, green: Float<bits: 32>((point - size.center).length / size.width), blue: 0.5)
+        })
+        return all
+    }
+}
+
+@extern(symbol: "memcpy") function copyPixels { let to: Array<Int<bits: 32, signed: false>>;  let from: Address;  let count: Int<bits: 64>;  return Address }
+
+@main {
+    state renderer: renderer2D()
+    state paints: Paints()
+    let all: paints.all()
+    let side: 8
+    // They stand beside each other.
+    let size: Size(width: Length(side * all.count), height: Length(side))
+    let row: Stack(axis: .x, all.map { one in aView(of: Space(color: one.run).frame(side: Length(side))) })
+    let stage: Stage<@view>(view: row, size: size, typeface: renderer.typeface)
+    let texture: pictureTexture(device: renderer.device, width: Int<bits: 64>(side * all.count), height: Int<bits: 64>(side), shared: true)
+    let commands: renderer.draw(drawing: renderer.drawing(placed: stage.placed, scale: 1.0), surface: Surface(texture: texture, size: size, scale: 1.0))
+    tell(to: commands, message: "commit")
+    tell(to: commands, message: "waitUntilCompleted")
+    // A row begins at a multiple of 256 bytes.
+    state pixels: Array<Int<bits: 32, signed: false>>()
+    for at in 0..<64 * side { pixels.append(0) }
+    copyPixels(to: pixels, from: tell(to: tell(to: texture, message: "buffer"), message: "contents"), count: Int<bits: 64>(256 * side))
+    state wrong: 0
+    for which in 0..<all.count { for y in 0..<side { for x in 0..<side {
+        let run: all[which].run
+        let here: run(Position(x: Length(x) + 0.5, y: Length(y) + 0.5), Size(width: Length(side), height: Length(side)))
+        // Blue, green, red and alpha.
+        let there: Int(pixels[64 * y + side * which + x])
+        for each in [[there / 65536 % 256, Int(nearestWhole(here.red * 255.0))], [there / 256 % 256, Int(nearestWhole(here.green * 255.0))], [there % 256, Int(nearestWhole(here.blue * 255.0))]] {
+            absolute(each[0] - each[1]) > 1 -> { wrong: wrong + 1;  print("\(which) at \(x), \(y): the chip gives \(each[0]), the processor \(each[1])") }
+        }
+    } } }
+    print("\(all.count) spaces, \(wrong) wrong")
+    return wrong
+}

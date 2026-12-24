@@ -108,3 +108,8 @@ function setSoundLevel { let to: Address; let message: Address; let value: Float
 // libSystem: a wait while a sound plays.
 @extern(symbol: "usleep")
 function waitForSound { let microseconds: Int<bits: 32, signed: false>;  return Int<bits: 32> }
+
+// libSystem: what a closure keeps, for the graphics chip.
+@pure
+@extern(symbol: "memcpy")
+function copyHeld<T> { let to: Array<Vector>;  let from: Array<T>;  let count: Int;  return Address }

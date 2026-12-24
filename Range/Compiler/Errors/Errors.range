@@ -329,7 +329,9 @@ construct Errors {
             graph.isParameter(thing: line) -> line
             line >= 0 & graph.isRead(name: in_) -> open(reach: $graph.follow(thing: line));  -1
         }
-        open >= 0 -> say(at: in_, message: "a closure that is held cannot \(what) '\(text(of: in_))' yet: what '\(name(of: open))' is, only a use of '\(name(of: holder(of: open)))' says")
+        // What the T of a function is a call says there, `larger(x, 1.0)`.
+        let called_: { open >= 0 -> word(of: line) = .function & holder(of: open) = line;  true }
+        !called_ -> say(at: in_, message: "a closure that is held cannot \(what) '\(text(of: in_))' yet: what '\(name(of: open))' is, only a use of '\(name(of: holder(of: open)))' says")
         state inner: graph.firsts[in_]
         inner >= 0 {
             opens(in_: inner, what: what)
@@ -345,6 +347,26 @@ construct Errors {
         state inner: graph.firsts[in_]
         inner >= 0 {
             wholly(in_: inner)
+            inner: next(of: inner)
+        }
+    }
+
+    // What a closure with @gpu changes of the `lines` around it: it has a copy.
+    function copies {
+        let in_: Int
+        let lines: Array<Int>
+        let of: held(holder: in_, fact: .of)
+        let place: {
+            isAssignment(thing: in_) -> held(holder: in_, fact: .place)
+            word(of: in_) = .dollar -> of
+            word(of: of) = .dot -> { $graph.changes(call: in_) -> held(holder: of, fact: .of);  -1 }
+            -1
+        }
+        let line: { place >= 0 -> named(thing: begins(place: place));  -1 }
+        line >= 0 & lines.contains { one in one = line } -> say(at: in_, message: "a closure with @gpu has a copy of '\(name(of: line))', so that it cannot change it")
+        state inner: graph.firsts[in_]
+        inner >= 0 {
+            copies(in_: inner, lines: lines)
             inner: next(of: inner)
         }
     }
@@ -377,6 +399,10 @@ construct Errors {
             opens(in_: one.closure, what: "use")
             wholly(in_: one.closure)
             one.runs.each { run in opens(in_: run, what: "use");  wholly(in_: run) }
+            graph.applies(declaration: graph.reaches[one.type].thing, macro_: .gpu) -> {
+                copies(in_: one.closure, lines: one.lines)
+                one.runs.each { run in copies(in_: run, lines: one.lines) }
+            }
             // What a function is given to run ends with its call.
             one.lines.each { line, at in
                 let type: held(holder: line, fact: .value)

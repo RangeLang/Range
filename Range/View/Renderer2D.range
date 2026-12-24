@@ -184,16 +184,26 @@ function shapeOutside {
     return cornerOutside(local: local, halfSize: halfSize, radius: radius, eased: eased)
 }
 
-// Colors one pixel of a quad: its distance outside the rounded rectangle,
-// rounded by the radius of the corner it is nearest, says how much of the
-// pixel the quad covers, and that thins the color's alpha at the edge. The
-// quad's clip and its cuts thin it as well.
+// Colors one pixel of a quad.
 @fragment
 function quadFragment {
     let corner: Corner
     @buffer(index: 0) let masks: Array<Cut>
     @buffer(index: 2) let face: Array<Vector<dimensions: 4>>
     @buffer(index: 3) let shapes: Array<Vector<dimensions: 4>>
+    let coverage: quadCoverage(corner: corner, masks: masks, face: face, shapes: shapes)
+    return blendedPixel(pixel: fillPixel(start: corner.color, end: corner.finish, coordinates: corner.coordinates, mode: corner.mode, coverage: coverage), mode: corner.mode)
+}
+
+// How much of a pixel a quad covers, which thins the color's alpha: its
+// distance outside the rounded rectangle, rounded by the radius of the corner
+// it is nearest, says so, and the quad's clip and its cuts leave less of it.
+@gpu
+function quadCoverage {
+    let corner: Corner
+    let masks: Array<Cut>
+    let face: Array<Vector<dimensions: 4>>
+    let shapes: Array<Vector<dimensions: 4>>
     let local: corner.local
     let outside: shapeOutside(local: local, halfSize: corner.halfSize, radius: nearestRadius(local: local, radii: corner.radii), eased: corner.eased, contour: corner.contour)
     // A pixel across, in points: the edge is as soft whichever way it runs.
@@ -259,8 +269,7 @@ function quadFragment {
     // cut by one line, not by two: the smaller share, not their product.
     let c: corner.clip
     let within: smaller(smaller(p.x - c.x, c.z - p.x), smaller(p.y - c.y, c.w - p.y))
-    let clipped: smaller(coverage * mask, saturate(smaller(0.5 + within / pixel, smaller(c.z - c.x, c.w - c.y) / pixel)))
-    return blendedPixel(pixel: fillPixel(start: corner.color, end: corner.finish, coordinates: corner.coordinates, mode: corner.mode, coverage: clipped), mode: corner.mode)
+    return smaller(coverage * mask, saturate(smaller(0.5 + within / pixel, smaller(c.z - c.x, c.w - c.y) / pixel)))
 }
 
 // A pixel of a picture that lies in a buffer (Renderer2D.copy), as Metal

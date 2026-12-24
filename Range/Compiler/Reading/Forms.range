@@ -865,7 +865,7 @@ construct Forms {
             return
         }
         let one: thing(at: value)
-        graph.word(at: one.from) = .openParen & (storesClosure(at: one.from) | word(at: value) = .arrow) -> {
+        word(at: value) = .arrow | graph.word(at: one.from) = .openParen & storesClosure(at: one.from) -> {
             // A line of a type holds one: `let action: () -> Void`.
             local | word(at: at) != .let & word(at: at) != .state | word(at: value) != .arrow -> { stored(position: one.from);  return }
             typeAt(at: value)
@@ -879,7 +879,7 @@ construct Forms {
                     message: "a member reading the environment is written @environment \(called(at: at)): Type, where Type is marked @environment")
                 return
             }
-            word(at: value) = .dot | word(at: value) = .or | word(at: value) = .arrow -> { typeless(at: value);  return }
+            word(at: value) = .dot | word(at: value) = .or -> { typeless(at: value);  return }
         }
         let made: word(at: value) = .openParen & held(by: value, fact: .of) >= 0
         let head: { made -> held(by: value, fact: .of);  value }
