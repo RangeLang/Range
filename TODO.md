@@ -78,13 +78,15 @@ before that date is in git history.
     George (2026-12-24) wants no word in a pattern, only a name, and in front
     of what is written through a binding a `$`, everywhere, so that a line
     without one changes nothing outside: `ada.friend = .present(friend) ->
-    $friend.name: "Benny"`, and `$total: total + 1` of a `binding total: Int`.
-    So `let` goes from patterns, to be built once lists have `[ ]`. A name that
-    is already there compares today, `shape = .circle(limit)`, in 7 places of
-    ours, where over 800 give a new one. Proposed by Claude: refused, and
-    written `shape = .circle(size) & size = limit`. To decide: whether a call
-    that changes such a value has the `$` too, `$found.append(4)`; of ours
-    about 620, beside 74 lines that write one.
+    $friend.name: "Benny"`, `$total: total + 1` of a `binding total: Int`, and
+    `$found.append(4)`. So `let` goes from patterns. Being built: both ways are
+    read first, then ours are rewritten, 1,088 patterns and 1,137 lines that
+    get a `$`, then the old way is refused; last, `$friend.name: …` writes the
+    friend that was found. A name that is already there compares today,
+    `shape = .circle(limit)`; it is refused then, and written
+    `shape = .circle(size) & size = limit`. To decide: `ada.friend: .absent`
+    lets go of the friend, and `$ada.friend: .absent` is written into what it is
+    bound to, as everything with a `$` is. Proposed by Claude.
   - A binding a function is given, `binding who: Person?`, is not turned, nor
     let go: `who: .absent` is refused where `who` was given a Person.
   - A list of friends.
@@ -152,16 +154,19 @@ before that date is in git history.
   picture is one of a point, `function wave { let time: Float;  … }`, and larger
   sounds are made of smaller ones, as views are. `Waterfall().sound(Water())`,
   `Button("Save").sound(Click(), on: .press)`, `Ball().sound(Rolling()) { ball in
-  ball.speed / 10.0 }`. Missing for it: a function for every view, written
-  outside of View, `extension @view { function sound { … } }`; something done at
-  each frame of `present`; the name `Sound`, which View has for a clip.
+  ball.speed / 10.0 }`. Missing for it: something done at each frame of
+  `present`; the name `Sound`, which View has for a clip; and how a modifier is
+  written outside of View, not as `extension @view { function sound { … } }`,
+  says George, who thinks of another system for modifiers and will tell it.
 - A space under everything (George, 2026-12-24): `Space` in place of `Stack`,
   `Scroll` and `Lens`, of three dimensions, in which a page is a plane. What can
   be seen or touched goes inside, what cannot comes after it with a dot: the
   layout, which says where things go and is how a page is flat; a sound;
   reverb, which is the room. Proposed by Claude: a space that holds more than it
   has room for scrolls, with nothing to write, and `Space { point in … }` gives
-  each point a colour, of which very many make Gaussian splats. Still talked
+  each point a colour, of which very many make Gaussian splats. What scrolls is
+  the place one looks from, `Walk().seen(from: $eye)`, as a camera is; a maze is
+  many things with places, and of four dimensions a cut is shown. Still talked
   over.
 - How UI is written: a discussion of its own, says George (2026-12-22). Until
   then View and the app change only where the language does. What he has said
@@ -241,8 +246,9 @@ Refused, and should work:
 - A constraint of declared types does not share their generic functions
   (`xs.map` on `T: Array<Int> | Array<Float>`).
 - `first(named:)` on `#Construct.members`.
-- `list[0]`; arrays joined with `+`; changing one
-  member of an element in place (`xs.read(at: 0).x: 5` is refused).
+- Arrays joined with `+`. `$fruits[0]`, an element handed on as a binding: "$
+  binds to a state; this is an expression". `fruits[]` says only "unexpected
+  ']' in expression".
 - What a line holds has no type in a macro that asks for it: `for each in
   member.value`, `member.value.read(at: 0)` and `member.value.isEmpty()` are "not
   run yet". Given to a function that says the type it works, `first(all:
@@ -370,8 +376,8 @@ Still in shell, in this order:
   is no library to import.
 - What starts a process stays in shell: that range builds
   itself, the package, `range test` itself.
-- A test cannot ask the system yet, for a file or the time: it says so and
-  counts as not run. Made by Range's own machine code it could.
+- A test that stops inside a function of the library that takes a closure may
+  be said to stop at the call around it, or at the test, not at the call itself.
 - A macro for an Expression can only be the language's `@expect`; one of a
   program is refused.
 - Put off (George, 2026-12-23): laws, tests with inputs that Range fills
@@ -391,8 +397,12 @@ Still in shell, in this order:
   with alpha and from text; Display P3; `sendColor` takes four floats.
 - OKLCH hue, `sine` and `cosine` take floats, not an Angle. Length × Length
   is a Length, not an Area.
-- Sine, cosine, power and root are 32-bit only. From a float to an
-  integer only `Math.truncated` leads, 32-bit too; `Int(f)` is refused.
+- `Int(f)` of a Float is refused: `Math.nearestWhole`, `floor` and `truncated`
+  lead there, the last of 32 bits only. Proposed by Claude: `Int(nearest: f)`,
+  `Int(down: f)` and `Float<bits: 32>(nearest: x)`, which say how they round.
+- Math takes longer than C: a sine 8 nanoseconds where that takes 3, a power 51
+  where it takes 7. The compiler asks after each step whether it gave a number,
+  makes each constant in a register, and knows no multiply-and-add in one.
 - A value generic cannot hold names
   (`Space<axes: x, y>`), so spaces spell dimensions as text.
 - `@extern` cannot return `String?` or take a construct over 16 bytes. A
@@ -407,6 +417,8 @@ Still in shell, in this order:
 - Metal's words are not checked (a local named `half` breaks the shaders),
   and Metal's error is not reported.
 - Stages and Fragment shaders are named by text.
+- A number as it is written is of 64 bits, which a GPU does not have:
+  `state edge: 1.0` has to be `state edge: Float<bits: 32>(1.0)`.
 - Mandelbrot navigation samples on the CPU for lack of a GPU output buffer.
 
 ## View and app
@@ -431,9 +443,9 @@ Still in shell, in this order:
 - A `Scroll` at its end does not hand the rest of a scroll to the one around
   it. A view that reads `@environment lens: Looking` is built before the lens
   has a size: after the window shrank it has the old focus until the next scroll.
-- `nearestSingle(of:)`, how a Float becomes one of 32 bits, asks NSNumber: a
-  `derived` may not call it, and in a program without a window it gives 0.0.
 - 87 `Rectangle(` remain where a stack can be the shape.
+- A letter that a font does not have is drawn as a question mark, `ā` and `č` in
+  Source Serif. It could be taken from the system's font, as macOS does.
 - No `@modifier<@view>` functions: `@view` emits the modifiers.
 - The text editor lacks composed characters, IME and undo.
 - The app keeps its own cameras (Scroll.range) beside View's lenses, and
@@ -448,10 +460,6 @@ Still in shell, in this order:
 
 - `generate-code-roles.ts --view-only` asks for `--tree --names-all`.
   The compiler has neither, only `--outline`; the site keeps its previous graph.
-- `range run` and `range build` name a file in an error by its whole path,
-  `range test` and a built program from the project's folder on. An error in a
-  `derived` that calls what it may not says "in the code @shape emits for
-  Glyph" of a line that no macro wrote.
 - `range highlight` gives a `///` comment no role, and names inside a
   string's `\( )` none either.
 - `range highlight` reads the language and the project a file is part of: 39
