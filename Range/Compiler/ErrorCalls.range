@@ -607,6 +607,10 @@ extension Errors {
                 return
             }
             let kind: { word(of: line) = .derived -> "derived";  word(of: line) = .let & fact(of: line) = .line -> { isSlot(thing: line) -> "a parameter";  "a let" };  "" }
+            // The one of `for one in …`, the n of `{ n in … }`, the v of
+            // `.present(let v)`.
+            let bound: fact(of: line) != .line & !graph.isParameter(thing: line) & (word(of: line).isName() | word(of: line) = .let)
+            bound -> { say(at: dollar, message: "$ binds to a state; '\(text(of: { member -> held(holder: step, fact: .name);  step }))' is \({ word(of: holder(of: line)) = .openBrace & fact(of: line) = .takes -> "a parameter";  "a let" })");  return }
             kind != "" -> { say(at: dollar, message: "$ binds to a state; '\(name(of: line))' is \(kind)");  return }
             word(of: line) != .state -> return
             !member -> {

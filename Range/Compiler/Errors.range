@@ -1260,6 +1260,8 @@ construct Errors {
         let at: Int
         let target: held(holder: at, fact: .place)
         word(of: target) = .dot -> {
+            let last: text(of: held(holder: target, fact: .name))
+            held(holder: target, fact: .of) < 0 -> { say(at: at, message: "nothing stands before '.\(last)': write \(last), or what holds it, as in box.\(last)");  return }
             assignedIn(at: at, target: target)
             return
         }

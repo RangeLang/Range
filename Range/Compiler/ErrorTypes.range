@@ -127,11 +127,14 @@ extension Errors {
         word(of: type) = .macro -> {
             for value in values {
                 let other: typeOf(value: value)
-                other < 0 | fits(wanted: held_, value: value) -> continue
+                other < 0 -> continue
+                // Of `T: @fruit` the caller says which.
+                let its: isOwnOpen(reach: within(reach: other), at: value)
+                !its & fits(wanted: held_, value: value) -> continue
                 let at: returning(value: value)
                 let said: graph.typeShown(reach: one)
                 let found: graph.typeShown(reach: other)
-                said = "" | found = "" | lacksOne(reach: other) -> return
+                said = "" | found = "" | !its & lacksOne(reach: other) -> return
                 say(at: at, message: "'\(name(of: function_))' returns \(said) at \(standing(thing: returning(value: first))) and \(found) at \(standing(thing: at)); the returns of a function give one type")
                 return
             }
@@ -150,7 +153,9 @@ extension Errors {
             one_ & (!isApart(a: held_, b: holds, at: value) | !isFilled(value: value) | !isFilled(value: first)) | !other_ & !isType(thing: its) & !open -> continue
             !open & !other_ & !one_ -> { shares(a: held_, b: holds, at: value) -> continue }
             open -> { fits(wanted: held_, value: value) -> continue }
-            !open & !other_ & !one_ -> { graph.fitsIn(wanted: one, value: value) != 0 | graph.fitsIn(wanted: other, value: first) != 0 -> continue }
+            // An Int does for an Int?, and an Int? for no Bool?.
+            let both: held_ != one & holds != other
+            !open & !other_ & !one_ & !both -> { graph.fitsIn(wanted: one, value: value) != 0 | graph.fitsIn(wanted: other, value: first) != 0 -> continue }
             let at: returning(value: value)
             let said: graph.typeShown(reach: one)
             let found: graph.typeShown(reach: other)
@@ -585,7 +590,8 @@ extension Errors {
     function ofCall {
         let item: Int
         let call: Int
-        fitting.read(at: item) | isTrailingList(item: item) -> return
+        fitting.read(at: item) -> return
+        isTrailingList(item: item) -> { listGiven(item: item, call: call);  return }
         // `t = .leaf(let n)` asks for a case, and what it binds is anything.
         isAsked(thing: call) -> {
             let asked: valueGiven(item: item)
@@ -604,11 +610,12 @@ extension Errors {
         // `first(xs, 7)`, where a closure is asked for.
         word(of: graph.reaches.read(at: wanted).thing) = .arrow -> {
             let is_: typeOf(value: value)
-            is_ < 0 | word(of: value) = .openBrace -> return
+            is_ < 0 | word(of: value) = .openBrace & !isValueBlock(thing: value) -> return
             let asks: graph.typeShown(reach: wanted)
             let found: { isType(thing: graph.reaches.read(at: is_).thing) -> graph.typeShown(reach: is_);  "" }
             let line: { word = .function -> graph.lineFilled(declaration: run, item: item);  -1 }
-            asks != "" & found != "" & line >= 0 -> say(at: value, message: "argument '\(calledName(line: line))' of '\(name(of: run))' requires \(asks); found \(found)")
+            // What map's closure gives, nothing says beside a 1.5.
+            found != "" & line >= 0 -> say(at: value, message: "argument '\(calledName(line: line))' of '\(name(of: run))' requires \({ asks != "" -> asks;  "a closure" }); found \(found)")
             return
         }
         // `@holding(type: Int)`: a macro is given a type itself, for `@nominal`.
@@ -652,6 +659,22 @@ extension Errors {
         let made: graph.typeShown(reach: graph.follow(thing: held(holder: call, fact: .of)))
         let whole: { made = "" -> graph.typeShown(reach: graph.follow(thing: call));  made }
         whole != "" -> given(value: value, wanted: wanted, what: "input '\(calledName(line: line))' of \(whole)")
+    }
+
+    // The `{ 2 }` of `each { 2 }`, where each takes a closure and no list.
+    function listGiven {
+        let item: Int
+        let call: Int
+        let run: graph.called(call: call)
+        word(of: run) != .function -> return
+        let takes: graph.unlabelled(declaration: run)
+        takes.count = 0 | graph.lineFilled(declaration: run, item: item) >= 0 -> return
+        for line in takes {
+            let reach: graph.follow(thing: line)
+            reach < 0 -> return
+            graph.isParameter(thing: graph.reaches.read(at: reach).thing) -> return
+        }
+        say(at: item, message: "a trailing list needs a collection input with one @insertion function")
     }
 
     // `T(1.5)` in a function of `T: @integer`: what no such type is made of.

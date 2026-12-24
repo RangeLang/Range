@@ -545,7 +545,11 @@ extension Errors {
         let one: graph.reaches.read(at: a).thing
         let other: graph.reaches.read(at: b).thing
         !isType(thing: one) | !isType(thing: other) -> return false
-        graph.unwrapped(reach: a) >= 0 | graph.unwrapped(reach: b) >= 0 -> return false
+        // An Int does for an Int?, and an Int? beside a Float? does not.
+        let inner: graph.unwrapped(reach: a)
+        let its: graph.unwrapped(reach: b)
+        inner >= 0 & its >= 0 -> return differs(a: inner, b: its, at: at)
+        inner >= 0 | its >= 0 -> return false
         return one != other | isApart(a: a, b: b, at: at)
     }
 }

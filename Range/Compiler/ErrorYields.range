@@ -70,6 +70,9 @@ extension Errors {
         let b: Int
         let at: Int
         eitherOpen(a: a, b: b, at: at) -> return false
+        let inner: graph.unwrapped(reach: a)
+        let its: graph.unwrapped(reach: b)
+        inner >= 0 & its >= 0 -> return shares(a: inner, b: its, at: at)
         let one: graph.reaches.read(at: a).thing
         let other: graph.reaches.read(at: b).thing
         lacks(type: one) | lacks(type: other) -> return true

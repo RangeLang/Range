@@ -206,7 +206,7 @@ extension Errors {
         meant < 0 -> { isOfTwo(name: name, meant: meant) -> return }
         meant >= 0 -> {
             isType(thing: meant) | graph.isParameter(thing: meant) -> typeRead(name: name, type: meant)
-            isType(thing: meant) -> typeFilled(name: name, type: meant)
+            isType(thing: meant) | graph.isParameter(thing: meant) -> typeFilled(name: name, type: meant)
             uncalled(name: name, meant: meant)
             return
         }
@@ -459,6 +459,7 @@ extension Errors {
         meant = .function & called -> {
             graph.quoted(thing: found_) -> ofItsOwn(dot: dot, name: name, function_: found_)
             graph.quoted(thing: found_) -> { ofSome(dot: dot, name: name, of: of) -> return }
+            graph.quoted(thing: found_) & !isDropped(thing: whole) -> ofEach(dot: dot, of: of, line: found_)
             ofLimit(dot: dot, name: name, of: of)
         }
         // What only a program adds to a type, in a library.
@@ -502,6 +503,7 @@ extension Errors {
         graph.isParameter(thing: thing) -> {
             // What a value of T has, whoever calls gives (Needs.range); a T
             // itself has nothing.
+            runs & !isAsked(of: thing, at: dot) -> { say(at: dot, message: "\(name(of: thing)) has no function '\(text(of: name))'\(limits(parameter: thing))");  return }
             (!isAsked(of: thing, at: dot) | statesType(value: of)) & offers(limit: held(holder: thing, fact: .value), spelled: spelled) = Going.leaves ->
                 say(at: dot, message: "\(name(of: thing)) has no \({ called -> "function";  "member" }) '\(text(of: name))'\(limits(parameter: thing))")
             return
@@ -509,10 +511,12 @@ extension Errors {
         word(of: thing) = .macro -> {
             let type: graph.typeShown(reach: left)
             let lines: graph.linesOf(macro_: thing, spelled: spelled)
+            // A `width: 3` it gives is read, and not called.
+            runs & lines.count > 0 -> { say(at: dot, message: "\(type) has no function '\(text(of: name))'");  return }
             lines.count = 0 & writes(at: thing, spelled: spelled) -> return
-            let runs: inMacro | isWithPieces(thing: dot)
-            lines.count = 0 & runs -> { appliersHave(macro_: thing, spelled: spelled) -> return }
-            let more: { runs -> "";  givenBy(macro_: thing) }
+            let written: inMacro | isWithPieces(thing: dot)
+            lines.count = 0 & written -> { appliersHave(macro_: thing, spelled: spelled) -> return }
+            let more: { written -> "";  givenBy(macro_: thing) }
             lines.count = 0 -> say(at: dot, message: "\(type) has no \({ called -> "function";  "member" }) '\(text(of: name))'\(more)")
             lines.count > 0 & !called -> { word(of: lines.read(at: 0)) = .function -> say(at: dot, message: "'\(type).\(text(of: name))' is a function; call it") }
             return
@@ -535,6 +539,54 @@ extension Errors {
         !runs & !taken_ & mayHave(declaration: thing, spelled: spelled) -> return
         ofPresent(dot: dot, name: name, of: of, reach: left, called: called) -> return
         say(at: dot, message: "\(type) has no \({ called -> "function";  "member" }) '\(text(of: name))'\(ofProjectInt(project: thing, spelled: spelled))")
+    }
+
+    // `fruit.mass()` of a @fruit, whose `mass` gives what each type calls its
+    // weight: a Bool of one and a Float of another are no one value.
+    function ofEach {
+        let dot: Int
+        let of: Int
+        // The function, as the macro writes it.
+        let line: Int
+        let left: followed(value: of)
+        let macro_: { left >= 0 -> graph.reaches.read(at: left).thing;  -1 }
+        word(of: macro_) != .macro -> return
+        state first: -1
+        state from: -1
+        state none: -1
+        for type in appliers(macro_: macro_) {
+            let all: graph.functionsOf(declaration: type, spelled: graph.gives.read(at: line))
+            all.count != 1 -> continue
+            let gives: graph.follow(thing: all.read(at: 0))
+            gives < 0 -> {
+                none < 0 & isEmpty(run: all.read(at: 0), deep: 0) -> none: type
+                continue
+            }
+            // Its own type is a @fruit as well.
+            graph.reaches.read(at: gives).thing = type -> continue
+            first < 0 -> { first: gives;  from: type;  continue }
+            !differs(a: first, b: gives, at: dot) | shares(a: first, b: gives, at: dot) -> continue
+            let said: graph.typeShown(reach: first)
+            let found: graph.typeShown(reach: gives)
+            said = "" | found = "" -> return
+            say(at: dot, message: "'\(name(of: line))' gives \(said) of \(name(of: from)) and \(found) of \(name(of: type)): what is called on a @\(name(of: macro_)) gives one type")
+            return
+        }
+        first >= 0 & none >= 0 -> say(at: dot, message: "a value is needed here; '\(name(of: line))' of a \(name(of: none)) gives none")
+    }
+
+    // The types that apply `macro_`.
+    function appliers {
+        let macro_: Int
+        state all: Array<Int>()
+        for whole in graph.wholes {
+            state line: held(holder: whole, fact: .line)
+            line >= 0 {
+                isType(thing: line) -> { applies(type: line, macro_: macro_) -> all.append(line) }
+                line: next(of: line)
+            }
+        }
+        return all
     }
 
     // `ada.friend.name`, where friend is a Person?: a Person has a name, and

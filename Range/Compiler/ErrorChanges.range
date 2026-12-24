@@ -116,7 +116,9 @@ extension Errors {
     function passed {
         let name: Int
         let fact: fact(of: name)
-        fact = .name | fact = .place | fact = .of | fact = .fills | fact = .takes | fact = .element -> return
+        // `each.count`, where `each(1)` calls it.
+        let read: fact = .of & word(of: holder(of: name)) = .dot
+        fact = .name | fact = .place | fact = .of & !read | fact = .fills | fact = .takes | fact = .element -> return
         let line: named(thing: name)
         line < 0 | line = name -> return
         word(of: held(holder: line, fact: .value)) != .arrow -> return

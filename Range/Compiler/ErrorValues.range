@@ -128,11 +128,6 @@ extension Errors {
         let none: givesNothing(value: call)
         none = "" -> return
         let of: held(holder: call, fact: .of)
-        // What the closure it is given does wrong is said first.
-        held(holder: call, fact: .with) >= 0 & line -> {
-            let given: graph.givenValue(item: held(holder: call, fact: .with))
-            word(of: given) = .openBrace & held(holder: given, fact: .of) < 0 & !isValueBlock(thing: given) -> return
-        }
         // A derived line that changes what it reads is wrong before that.
         word = .derived & word(of: of) = .dot -> return
         let at: graph.things.read(at: { of >= 0 -> of;  call }).token
@@ -148,7 +143,7 @@ extension Errors {
             // What a call fills is the call's to ask for.
             runs(thing: holder(of: around)) | owner(line: around) >= 0 -> sayValue(token: made(call: call), message: "'\(name(of: around))' needs a value; '\(none)' gives none")
         }
-        !returned & !(line & word = .colon & fact(of: around) = .line) -> return
+        !returned & !(line & word = .colon & (fact(of: around) = .line | fact(of: around) = .outcome)) -> return
         let type: graph.typeShown(reach: graph.wanted(at: call))
         type = "" -> return
         returned -> sayValue(token: at, message: "return requires \(type); '\(none)' gives no value")

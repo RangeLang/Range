@@ -35,8 +35,9 @@ extension Graph {
         // The Int of `Int?` is what its `?` stands after, and that of an Int
         // given where an Int? is asked is what is given.
         word = .question -> return bare(thing: holders.read(at: it.written))
-        // `.present(7)` is one itself, and what it holds is asked below.
-        it.thing = optional() -> {
+        // `.present(7)` is one itself, and what it holds is asked below; in
+        // `Optional?` nothing says what the Optional holds.
+        it.thing = optional() & held(holder: it.written, fact: .optional) < 0 -> {
             let one: follow(thing: it.written)
             one < 0 -> return one
             reaches.read(at: one).thing != it.thing | reaches.read(at: one).written != it.written -> return one

@@ -1765,7 +1765,8 @@ construct Runner {
         }
         let reach: plan.graph.follow(thing: line)
         let type: { reach >= 0 -> plan.graph.reaches.read(at: reach).thing;  -1 }
-        type < 0 -> {
+        // Of `["a", 2]` not all is known.
+        type < 0 | (type >= 0 & (plan.graph.ledBy(thing: type, word: .construct) | plan.graph.ledBy(thing: type, word: .enum)) & plan.graph.typeShown(reach: reach) = "") -> {
             trap(at: at, what: "the type of '\(plan.graph.nameOf(thing: line))' is not known here: write it, as in '\(plan.graph.nameOf(thing: line)): Int'")
             return Held.nothing
         }
