@@ -19,13 +19,13 @@ enum PrimitiveOn {
     case nothing
     // Of a type with a field that applies @many, about its slots.
     case slots
-    // Of a type that applies @string or @integer.
-    case text, number
+    // Of a type that applies @string, @integer or @float.
+    case text, number, float
     // Of no type, on what is at an address, which only a program that is made
     // has.
     case address
 
-    function isOfType { return PrimitiveOn = .slots | PrimitiveOn = .text | PrimitiveOn = .number }
+    function isOfType { return PrimitiveOn = .slots | PrimitiveOn = .text | PrimitiveOn = .number | PrimitiveOn = .float }
 }
 
 function primitiveCalled {
@@ -56,6 +56,10 @@ function primitiveCalled {
     name = "shiftedRight" -> return Primitive(on: .number, takes: 1, does: .shiftsRight)
     name = "rotatedLeft" -> return Primitive(on: .number, takes: 1, does: .rotatesLeft)
     name = "rotatedRight" -> return Primitive(on: .number, takes: 1, does: .rotatesRight)
+    name = "squareRoot" -> return Primitive(on: .float, takes: 0, does: .roots)
+    name = "nearest" -> return Primitive(on: .float, takes: 1, does: .nears)
+    name = "pattern" -> return Primitive(on: .float, takes: 0, does: .patterns)
+    name = "withPattern" -> return Primitive(on: .float, takes: 1, does: .takesPattern)
     name = "volatileLoad" -> return Primitive(on: .address, takes: 1, does: .outside)
     name = "volatileStore" -> return Primitive(on: .address, takes: 2, does: .outside)
     return Primitive?.absent

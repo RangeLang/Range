@@ -166,6 +166,7 @@ construct Code {
     function multiplyFloat { let into: Int;  let a: Int;  let b: Int;  let wide: Bool;  three(bits: 0x1E200800 + kind(wide: wide), into: into, a: a, b: b) }
     function divideFloat { let into: Int;  let a: Int;  let b: Int;  let wide: Bool;  three(bits: 0x1E201800 + kind(wide: wide), into: into, a: a, b: b) }
     function negateFloat { let into: Int;  let from: Int;  let wide: Bool;  put(0x1E214000 + kind(wide: wide) + registerBits(from) * 32 + registerBits(into)) }
+    function rootFloat { let into: Int;  let from: Int;  let wide: Bool;  put(0x1E21C000 + kind(wide: wide) + registerBits(from) * 32 + registerBits(into)) }
     function moveFloat { let into: Int;  let from: Int;  into != from -> put(0x1E604000 + registerBits(from) * 32 + registerBits(into)) }
     function compareFloat { let a: Int;  let b: Int;  let wide: Bool;  put(0x1E202000 + kind(wide: wide) + registerBits(b) * 65536 + registerBits(a) * 32) }
     // With 0.0.

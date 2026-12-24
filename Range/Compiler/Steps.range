@@ -126,6 +126,9 @@ enum Does {
     // once the body has ended.
     case reflects, counts_, emits
     case ands, ors, xors, inverts, shiftsLeft, shiftsRight, rotatesLeft, rotatesRight
+    // Of a float: its square root, the one of its size nearest to another, its
+    // bits as an Int, and the one that has these.
+    case roots, nears, patterns, takesPattern
     // For a record of the run: `a` now holds something new.
     case tells
     // What a machine does between two steps (Machine/Rows.range): who holds a
@@ -719,6 +722,7 @@ construct Plan {
     function onBits {
         let does: Does
         return does = .ands | does = .ors | does = .xors | does = .inverts | does = .shiftsLeft | does = .shiftsRight | does = .rotatesLeft | does = .rotatesRight
+            | does = .roots | does = .nears | does = .patterns | does = .takesPattern
     }
 
     // ---- functions

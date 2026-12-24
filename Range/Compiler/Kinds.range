@@ -606,6 +606,7 @@ extension Plan {
             return kindAsWritten(thing: thing)
         }
         does = .stops -> return kindAsWritten(thing: thing)
+        does = .counts | does = .length | does = .patterns -> return kindOf(place: zero)
         does = .becomes | does = .turns | onBits(does: does) -> return kindOf(place: step.a)
         does = .adds | does = .subtracts | does = .multiplies | does = .divides | does = .remains | does = .negates -> {
             let is: kindOf(place: step.a)
@@ -615,7 +616,6 @@ extension Plan {
         }
         does = .isLess | does = .isMore | does = .isAtMost | does = .isAtLeast | does = .isSame | does = .isThat | does = .isOf -> return kindOfTruths()
         does = .shows | does = .joins | does = .cuts | does = .tellsWord -> return kindPlain(of: texts)
-        does = .counts | does = .length -> return kindOf(place: zero)
         does = .byteAt -> { bytes < 0 -> return -1;  return kindSized(size: bytes) }
         does = .fits | does = .converts -> return kindSized(size: step.b)
         does = .likes -> return kindOf(place: step.b)

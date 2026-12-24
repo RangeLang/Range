@@ -284,7 +284,8 @@ extension Maker {
         does = .copies -> { copies(from: step.a, into: step.makes, count: parts(kind: kind).count, thing: thing);  return }
         does = .adds | does = .subtracts | does = .multiplies | does = .divides | does = .remains | does = .negates | settler.plan.onBits(does: does) -> {
             size < 0 -> { refuse(at: thing, what: "'\(settler.plan.text(of: thing))' of this value");  return }
-            row(does: does, a: word(place: step.a), b: { does = .negates | does = .inverts -> 0;  word(place: step.b) }, makes: word(place: step.makes), thing: thing, to: size)
+            // Of the first of `a.nearest(to: b)` only the size is asked.
+            row(does: does, a: { does = .nears | does = .takesPattern -> known(of: 0);  word(place: step.a) }, b: { does = .negates | does = .inverts | does = .roots | does = .patterns -> 0;  word(place: step.b) }, makes: word(place: step.makes), thing: thing, to: size)
             return
         }
         does = .isLess | does = .isMore | does = .isAtMost | does = .isAtLeast | does = .isSame -> {
@@ -1050,7 +1051,7 @@ extension Maker {
         let does: row.does
         isListed(does: does) -> return row.b
         does = .goes | does = .stays | does = .closes | does = .counts | does = .refers | does = .coded -> return 0
-        does = .copies | does = .negates | does = .turns | does = .inverts | does = .converts | does = .owns | does = .holds | does = .letsGo | does = .frees | does = .unpacks | does = .keeps | does = .expects | isTest(does: does) -> return 1
+        does = .copies | does = .negates | does = .turns | does = .inverts | does = .roots | does = .patterns | does = .converts | does = .owns | does = .holds | does = .letsGo | does = .frees | does = .unpacks | does = .keeps | does = .expects | isTest(does: does) -> return 1
         return 2
     }
 

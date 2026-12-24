@@ -73,6 +73,7 @@ extension Errors {
         primitive.on = .slots -> return slotted(type: type, macro_: .many).count > 0
         primitive.on = .text -> return graph.applies(declaration: type, macro_: .string)
         primitive.on = .number -> return graph.applies(declaration: type, macro_: .integer)
+        primitive.on = .float -> return graph.applies(declaration: type, macro_: .float)
         return true
     }
 

@@ -212,7 +212,22 @@ extension Maker {
         let wide: Bool
         let does: row.does
         let into: intoFloat(word: row.makes)
+        does = .nears -> {
+            let from: fetchFloat(word: row.b, spare: 31, wide: true)
+            wide -> code.moveFloat(into: into, from: from)
+            !wide -> code.shorten(into: into, from: from)
+            keepFloat(word: row.makes)
+            return
+        }
+        does = .roots | does = .takesPattern -> {
+            does = .roots -> code.rootFloat(into: into, from: fetchFloat(word: row.a, spare: 30, wide: wide), wide: wide)
+            does = .takesPattern -> code.bitsToFloat(into: into, from: fetch(word: row.b, spare: 15), wide: wide)
+            isNumber(float: into, wide: wide, row: row, name: { does = .roots -> "squareRoot";  "withPattern" })
+            keepFloat(word: row.makes)
+            return
+        }
         let a: fetchFloat(word: row.a, spare: 30, wide: wide)
+        does = .patterns -> { code.floatToBits(into: into(word: row.makes), from: a, wide: wide);  keep(word: row.makes);  return }
         does = .negates -> { code.negateFloat(into: into, from: a, wide: wide);  keepFloat(word: row.makes);  return }
         let b: fetchFloat(word: row.b, spare: 31, wide: wide)
         let name: settler.plan.text(of: row.thing)
@@ -229,10 +244,19 @@ extension Maker {
         does = .multiplies -> code.multiplyFloat(into: into, a: a, b: b, wide: wide)
         does = .divides -> code.divideFloat(into: into, a: a, b: b, wide: wide)
         does != .adds & does != .subtracts & does != .multiplies & does != .divides -> refuse(at: row.thing, what: "'\(name)' of floats")
-        code.compareFloat(a: into, b: into, wide: wide)
+        isNumber(float: into, wide: wide, row: row, name: name)
+        keepFloat(word: row.makes)
+    }
+
+    // Stops where `float` is not the same as itself.
+    function isNumber {
+        let float: Int
+        let wide: Bool
+        let row: Row
+        let name: String
+        code.compareFloat(a: float, b: float, wide: wide)
         code.goWhen(test: Test.overflow, target: 0)
         stop(thing: row.thing, what: "result of '\(name)' is not a number in \(settler.plan.sizeNamed(size: row.to))")
-        keepFloat(word: row.makes)
     }
 
     // Stops when `from` is no number of `size`.

@@ -2362,7 +2362,7 @@ construct Settler {
         does = .calls | does = .asks -> return all.read(at: step.to).lines > 0
         return sums(does: does)
             | does = .isLess | does = .isMore | does = .isAtMost | does = .isAtLeast | does = .isSame
-            | does = .ands | does = .ors | does = .xors | does = .shiftsLeft | does = .shiftsRight | does = .rotatesLeft | does = .rotatesRight
+            | does = .ands | does = .ors | does = .xors | does = .shiftsLeft | does = .shiftsRight | does = .rotatesLeft | does = .rotatesRight | does = .nears | does = .takesPattern
             | does = .changes | does = .stores | does = .restores | does.isOfSlots()
             | does = .byteAt | does = .joins | does = .cuts | does = .tellsWord | does = .runs | does = .outside | does = .notes
     }
