@@ -188,11 +188,9 @@ extension Maker {
             from.read(at: at) != to.read(at: at) -> { from_.append(from.read(at: at));  to_.append(to.read(at: at)) }
         }
         from_.count > 0 {
-            state free: -1
-            for at in 0..<to_.count {
-                state read: false
-                for other in from_ { other = to_.read(at: at) -> read: true }
-                !read -> { free: at;  break }
+            let free: {
+                for at in 0..<to_.count { !from_.contains { one in one = to_.read(at: at) } -> at }
+                -1
             }
             free >= 0 -> {
                 floats -> code.moveFloat(into: to_.read(at: free), from: from_.read(at: free))

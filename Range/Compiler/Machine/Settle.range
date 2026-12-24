@@ -1845,7 +1845,7 @@ construct Settler {
         state seen: Array<Bool>()
         for at in 0..<count { seen.append(false) }
         for at in usedBy(steps: one.steps, count: count) {
-            let place: { ownerOf.read(at: at) >= 0 -> ownerOf.read(at: at);  at }
+            let place: { let owner: ownerOf.read(at: at);  owner >= 0 -> owner;  at }
             isOwn(place: place, of: one) | of(place: place) < 0 | seen.read(at: place) -> continue
             seen.write(at: place, value: true)
             reached.append(place)
@@ -1942,7 +1942,7 @@ construct Settler {
             does = .goes -> { jumps.append(steps.count);  add(does: does, a: step.a, thing: step.thing);  continue }
             state a: moved(place: step.a, moves: moves)
             isThere(does: does) & step.a >= 0 -> {
-                let owner: { ownerOf.read(at: step.a) >= 0 -> ownerOf.read(at: step.a);  step.a }
+                let owner: { let one: ownerOf.read(at: step.a);  one >= 0 -> one;  step.a }
                 where_.read(at: owner) >= 0 -> a: where_.read(at: owner)
             }
             does = .unless | does = .whenever -> { jumps.append(steps.count);  add(does: does, a: a, b: step.b, thing: step.thing);  continue }

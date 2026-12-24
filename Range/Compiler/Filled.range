@@ -212,11 +212,7 @@ extension Graph {
         let reach: Int
         reach < 0 -> return -1
         // An Int given for a `T?` is a T as it is.
-        state one: reach
-        held(holder: type, fact: .optional) >= 0 -> {
-            let within: unwrapped(reach: reach)
-            within >= 0 -> one: within
-        }
+        let one: { held(holder: type, fact: .optional) >= 0 -> { let within: unwrapped(reach: reach);  within >= 0 -> within };  reach }
         spells(of: type) = gives.read(at: name) -> return one
         // An Int is no Array<T>, and says nothing of its T; a list may make
         // a Set<T>.

@@ -227,7 +227,10 @@ construct Maker {
         jumps: Array<Bound>()
         state starts: Array<Int>()
         state skip: 0
-        code.isLarge: isFar()
+        // Whether the function may take more than the 1 MB, 262,144 instructions,
+        // that a test and the address of a text reach: a row takes a few of them,
+        // and about two for each word it reads or makes.
+        code.isLarge: { state about: 0;  for row in rows { about: about + 8 + 4 * (readCount(row: row) + madeCount(row: row)) };  about > 200000 }
         for at in 0..<rows.count {
             starts.append(code.words.count)
             skip > 0 -> { skip: skip - 1;  continue }
@@ -239,15 +242,6 @@ construct Maker {
         placeTurns()
         placeLiterals()
         code.isLarge: false
-    }
-
-    // Whether the function may take more than the 1 MB, 262,144 instructions,
-    // that a test and the address of a text reach: a row takes a few of them,
-    // and about two for each word it reads or makes.
-    function isFar {
-        state about: 0
-        for row in rows { about: about + 8 + 4 * (readCount(row: row) + madeCount(row: row)) }
-        return about > 200000
     }
 
     // The name of a function; a closure that was handed over has none.
