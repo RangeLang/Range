@@ -55,7 +55,7 @@ extension Maker {
     // it as `range` does, so that a terminal can open it.
     function fileNamed {
         let source: Int
-        files.count = 0 -> files: { stays -> settler.plan.graph.filesNamed();  settler.plan.graph.paths }
+        files.count = 0 -> files: { stays -> settler.plan.graph.filesNamed();  settler.plan.graph.paths.map { path in settler.plan.graph.fileShown(path: path) } }
         return files.read(at: source)
     }
 

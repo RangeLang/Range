@@ -32,9 +32,10 @@ if "--show" in words:
     at = words.index("--show")
     show = int(words[at + 1])
     del words[at:at + 2]
-compiler, programs = os.path.abspath(words[0]), words[1:]
+compiler, programs = os.path.abspath(words[0]), [os.path.abspath(one) for one in words[1:]]
 tools = os.path.dirname(os.path.abspath(__file__))
 root = os.path.normpath(os.path.join(tools, "../.."))
+os.chdir(root)  # Messages name a file from the folder one stands in.
 language = [os.path.join(root, "Range/Language", part) for part in ("Functions", "Grammar", "Macros", "Types")]
 others = [os.path.join(root, "Range", part) for part in ("Core", "Gpu")]
 each = "--each" in os.environ.get("MEASURE", "")
@@ -122,8 +123,8 @@ def both(program):
             if kept.returncode != 0:
                 return program, "differs", "from what is kept of it: " + kept.stdout + kept.stderr
     # A program that is made names its files without the folders they are in.
-    said = ran[2].replace(os.path.join(os.path.realpath(root), "Range").encode() + b"/", b"")
-    ran = (*ran[:2], re.sub(rb"(?m)^/[^:\n]*/(?=[^/:\n]*\.range:\d)", b"", said), *ran[3:])
+    said = re.sub(rb"(?m)^Range/", b"", ran[2].replace(os.path.realpath(root).encode() + b"/", b""))
+    ran = (*ran[:2], re.sub(rb"(?m)^(?:/|Testing/)[^:\n]*/(?=[^/:\n]*\.range:\d)", b"", said), *ran[3:])
     if ran[:2] == compiled[:2] and (ran[0] != 134 or ran[2] == compiled[2]):
         return program, "the same", "stops on a trap" if ran[0] == 134 else ""
     return program, "differs", "compiled %s %r %r, run %s %r %r" % (compiled[0], compiled[1][-80:], compiled[2][-120:], ran[0], ran[1][-80:], ran[2][-120:])

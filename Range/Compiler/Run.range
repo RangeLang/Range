@@ -1623,7 +1623,7 @@ construct Runner {
         noted: noted + 1
         // The source is said when it is another than the line before's.
         let written: plan.graph.occurrence(of: thing)
-        written.source != source -> print("\(plan.graph.paths.read(at: written.source))")
+        written.source != source -> print(plan.graph.fileShown(path: plan.graph.paths.read(at: written.source)))
         source: written.source
         state inner: ""
         for at in 1..<{ depth > 1 -> depth;  1 } { inner: inner + "| " }

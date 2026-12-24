@@ -20,8 +20,6 @@ construct Asked {
     let paths: Array<String>()
     // What a test or its construct is called, or "".
     let name: ""
-    // The folder that places are said from.
-    let from: ""
     // Whether Range's runner does what they say, and no machine code is made.
     let now: false
 
@@ -33,14 +31,6 @@ construct Asked {
             path.count > one.count -> { byteRegion(text: path, from: 0, to: one.count + 1) = "\(one)/" -> return true }
         }
         return false
-    }
-
-    // `Cart.range` of a file in the folder one stands in.
-    function shown {
-        let path: String
-        let start: "\(from)/"
-        from != "" & path.count > start.count -> { byteRegion(text: path, from: 0, to: start.count) = start -> return byteRegion(text: path, from: start.count, to: path.count) }
-        return path
     }
 }
 
@@ -366,9 +356,7 @@ construct Testing {
         let of: Int
         of < 0 -> return "the program"
         let graph: maker.settler.plan.graph
-        let line: { graph.isAside(line: of) -> graph.things.read(at: of).from;  graph.things.read(at: of).token }
-        let one: graph.occurrences.read(at: line)
-        return "\(asked.shown(path: graph.paths.read(at: one.source))):\(one.line):\(one.column)"
+        return graph.place(at: { graph.isAside(line: of) -> graph.things.read(at: of).from;  graph.things.read(at: of).token })
     }
 
     // Where in the program's own sources that is, for what went wrong in a
@@ -687,6 +675,7 @@ function testProgram {
     binding ends: Ends
     state graph: Graph()
     graph.beside: beside
+    graph.standsIn: Sources().known(path: ".")
     graph.index.holdReserved()
     state sources: Array<Source>()
     state problems: Array<Problem>()
@@ -696,7 +685,7 @@ function testProgram {
         let path: imports.sources.read(at: next)
         next: next + 1
         let read: Sources().read(path: path)
-        read = .failed(let problem) -> { reportError(message: "cannot read \(path): \(problem.message())");  return 66 }
+        read = .failed(let problem) -> { reportError(message: "cannot read \(graph.fileShown(path: path)): \(problem.message())");  return 66 }
         read = .done(let source) -> {
             sources.append(source)
             for one in readSource(graph: $graph, source: source) { problems.append(one) }
@@ -704,18 +693,18 @@ function testProgram {
     }
     imports.failure = .present(let why) -> { reportError(message: why);  return 66 }
     for one in imports.problems { problems.append(one) }
-    problems.count > 0 -> return refused(problems: problems, graph: graph, asked: asked)
+    problems.count > 0 -> return refused(problems: problems, graph: graph)
     graph.separate(roots: imports.roots(graph: $graph), imported: imports.meanings(graph: $graph))
     state none: Bodies()
     let macros: landMacros(graph: $graph, kept: $none)
-    let wrong: refused(problems: macros.problems, graph: graph, asked: asked)
+    let wrong: refused(problems: macros.problems, graph: graph)
     !macros.settled -> return 65
     state errors: Errors(graph: $graph)
-    refused(problems: errors.ask(), graph: graph, asked: asked) + wrong > 0 -> return 65
+    refused(problems: errors.ask(), graph: graph) + wrong > 0 -> return 65
     // The macros that ask for what is not run yet.
     macros.problems.contains { one in one.severity = .notRun } -> return 65
     let metal: { asked.now -> Metal(plan: Plan(graph: Graph(), records: false, listed: false));  writeMetal(graph: $graph) }
-    refused(problems: metal.problems, graph: graph, asked: asked) > 0 -> return 65
+    refused(problems: metal.problems, graph: graph) > 0 -> return 65
     state testing: Testing(maker: maker(plan: Plan(graph: graph, records: false, listed: false, apart: true, metal: metal.text)), sources: sources, asked: asked)
     graph: Graph()
     !testing.maker.settler.plan.begin() -> { reportError(message: "the language's own sources are not all there");  return 65 }
@@ -729,12 +718,7 @@ function testProgram {
 function refused {
     let problems: Array<Problem>
     let graph: Graph
-    let asked: Asked
-    for one in problems {
-        one.severity = .printed | one.severity = .notRun -> { print(one.message);  continue }
-        let kind: { one.category = "" -> "";  "\(one.severity.word())[\(one.category)]: " }
-        reportError(message: "\(asked.shown(path: graph.paths.read(at: one.source))):\(one.line):\(one.column): \(kind)\(one.message)")
-    }
+    say(problems: problems, graph: graph)
     hasErrors(problems: problems) -> return 65
     return 0
 }

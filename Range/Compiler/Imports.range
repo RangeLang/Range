@@ -347,6 +347,14 @@ function pathBelow {
     return byteRegion(text: path, from: folder.count + 1, to: path.count)
 }
 
+// A path from the first of `folders` that it is in; else the whole path.
+function pathShown {
+    let path: String
+    let folders: Array<String>
+    for folder in folders { isIn(folder: folder, path: path) -> return pathBelow(folder: folder, path: path) }
+    return path
+}
+
 // What modules and libraries give at the top of their sources, read when a
 // name is not found, to say which has it.
 construct Libraries {

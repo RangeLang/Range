@@ -53,7 +53,7 @@ function test {
         // What is in a module below is a program of its own.
         state modules: Modules()
         let paths: modules.taken(paths: sources.ordered(), root: one.folder)
-        let ended: testProgram(paths: paths, beside: one.beside, modules: modules, asked: Asked(paths: [place], name: name, now: now, from: { FileSystem.resolved(at: ".") = .done(let here) -> here;  "" }), ends: $ends)
+        let ended: testProgram(paths: paths, beside: one.beside, modules: modules, asked: Asked(paths: [place], name: name, now: now), ends: $ends)
         ended > status -> status: ended
     }
     ends.count() = 0 -> {

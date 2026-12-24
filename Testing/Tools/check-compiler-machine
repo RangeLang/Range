@@ -23,8 +23,8 @@ if [[ "${1:-}" == --one ]]; then
     # A function of C is only for a program that is made: --now says 70 to it.
     actual=0
     perl -e 'alarm 20; exec @ARGV' "$compiler" --quiet --now "${core[@]}" "$source" > "$to.out2" 2> "$to.said" || actual=$?
-    # It names a file by where it is, and a program does not.
-    sed -E -e '/: warning\[/d' -e "s|^$REPO_ROOT/Testing/Compiler/Machine/||" "$to.said" > "$to.err2"
+    # It names a file from the folder one stands in, and a program does not.
+    sed -E -e '/: warning\[/d' -e "s|^Testing/Compiler/Machine/||" "$to.said" > "$to.err2"
     [[ "$actual" == 70 ]] || { [[ "$actual" == "$status" ]] && cmp -s "$to.out" "$to.out2" && cmp -s "$to.err" "$to.err2"; } \
         || fail "$name by --now ends with $actual, made with $status: $(diff "$to.out" "$to.out2" | head -5) $(diff "$to.err" "$to.err2" | head -5)"
     "$compiler" --quiet -o "$to" "${core[@]}" "$source" > "$to.said" 2>&1 || fail "$name is not made: $(cat "$to.said")"

@@ -127,6 +127,9 @@ construct Graph {
     state units: Array<Unit>()
     // Where the libraries stand, "" where none can be imported.
     state beside: ""
+    // The folder one stands in, which messages name the files in it from; ""
+    // for an editor, which is told whole paths.
+    state standsIn: ""
     // The modules that are found (Modules.range), those not imported too.
     state modules: Modules()
     // The folders of the language and of what is imported.
@@ -357,10 +360,14 @@ construct Graph {
         return word = .function & (named | word(at: at + 1).namesFunction() | word(at: at + 1) = .openBracket & word(at: at + 2) = .closeBracket)
     }
 
+    // A source as messages name it: `Notes/Main.range` in the folder one
+    // stands in, and by its whole path outside of that.
+    function fileShown { let path: String;  standsIn = "" -> return path;  return pathBelow(folder: standsIn, path: path) }
+
     function place {
         let at: Int
         let one: occurrences.read(at: at)
-        return "\(paths.read(at: one.source)):\(one.line):\(one.column)"
+        return "\(fileShown(path: paths.read(at: one.source))):\(one.line):\(one.column)"
     }
 
     // Another place that a message names, which is said in `source`: `1:49` in

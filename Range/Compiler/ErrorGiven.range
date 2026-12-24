@@ -25,7 +25,7 @@ extension Errors {
         state application: graph.giver(of: thing)
         application >= 0 & !graph.isWritten(thing: application) { application: graph.giver(of: application) }
         application < 0 -> return
-        let said: "\(message), at \({ one.source = graph.occurrence(of: graph.applied(at: application)).source -> "";  shortPath(path: graph.paths.read(at: one.source)) + ":" })\(one.line):\(one.column)"
+        let said: "\(message), at \({ one.source = graph.occurrence(of: graph.applied(at: application)).source -> "";  pathShown(path: graph.paths.read(at: one.source), folders: folders) + ":" })\(one.line):\(one.column)"
         for at in 0..<given.count {
             state before: given.read(at: at)
             before.application != application -> continue
@@ -51,13 +51,6 @@ extension Errors {
                 message: "the code @\(text(of: mark)) gives \(whose) is wrong: \(each.messages.read(at: 0))\(more)"))
         }
         return all
-    }
-
-    // A path as it is written from the folder it is known in.
-    function shortPath {
-        let path: String
-        for folder in folders { path != pathBelow(folder: folder, path: path) -> return pathBelow(folder: folder, path: path) }
-        return path
     }
 
     // Asks what the macros of the open file give in the files before it: an

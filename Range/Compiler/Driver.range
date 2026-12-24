@@ -119,6 +119,7 @@ function compilePaths {
     state graph: Graph()
     graph.index.holdReserved()
     graph.beside: request.folders
+    graph.standsIn: Sources().known(path: ".")
     state imports: Imports(beside: request.folders, sources: paths, modules: request.modules)
     state next: 0
     next < imports.sources.count | !broken & imports.more(graph: $graph) {
@@ -128,12 +129,12 @@ function compilePaths {
         state text: Source(text: "", path: path)
         let read: Sources().read(path: path)
         read = .done(let held) -> text: held
-        read = .failed -> { reportError(message: "cannot read \(path)");  return 66 }
+        read = .failed -> { reportError(message: "cannot read \(graph.fileShown(path: path))");  return 66 }
         mode = .lexed | mode = .outline -> {
             let lexed: lexSource(index: $graph.index, source: text, end: text.text.count)
             let tokens: lexed.tokens()
             lexed.failure() != .absent -> failed: true
-            mode = .lexed -> listSpan(path: path, lexed: lexed, at: 0, indent: "")
+            mode = .lexed -> listSpan(path: graph.fileShown(path: path), lexed: lexed, at: 0, indent: "")
             mode = .outline & isLexed(tokens: tokens) -> {
                 let unread: readOutline(graph: $graph, path: path, text: text, lexed: lexed)
                 graph.listOutline(stopped: unread.at)
@@ -142,10 +143,10 @@ function compilePaths {
             continue
         }
         let found: readSource(graph: $graph, source: text)
-        say(problems: found, paths: graph.paths)
+        say(problems: found, graph: graph)
         found.count > 0 -> broken: true
     }
-    say(problems: imports.problems, paths: graph.paths)
+    say(problems: imports.problems, graph: graph)
     imports.problems.count > 0 -> broken: true
     imports.failure = .present(let why) -> { reportError(message: why);  return 66 }
     broken & mode != .means -> return 65
@@ -154,7 +155,7 @@ function compilePaths {
     !mode.isWhole() -> return 0
     state none: Bodies()
     let macros: landMacros(graph: $graph, kept: $none)
-    say(problems: macros.problems.filter { one in one.severity != .notRun }, paths: graph.paths)
+    say(problems: macros.problems.filter { one in one.severity != .notRun }, graph: graph)
     !macros.settled -> return 65
     broken & mode = .means -> {
         // The names of what stands still mean what they do.
@@ -168,19 +169,19 @@ function compilePaths {
     runs | mode = .means -> {
         state errors: Errors(graph: $graph, tests: mode = .means)
         let problems: errors.ask()
-        say(problems: problems, paths: graph.paths)
+        say(problems: problems, graph: graph)
         let fails: hasErrors(problems: problems) | hasErrors(problems: macros.problems)
         fails -> {
             // The names still mean what they do.
             mode = .means -> graph.listMeanings()
             return 65
         }
-        say(problems: left_, paths: graph.paths)
+        say(problems: left_, graph: graph)
         runs & left_.count > 0 -> return 70
     }
     runs -> {
         let metal: writeMetal(graph: $graph)
-        say(problems: metal.problems, paths: graph.paths)
+        say(problems: metal.problems, graph: graph)
         metal.problems.count > 0 -> return 65
         mode = .check -> return 0
         state plan: Plan(graph: graph, records: mode = .record, listed: mode = .steps, apart: mode = .machine, metal: metal.text,

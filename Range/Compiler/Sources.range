@@ -86,7 +86,7 @@ construct Sources {
     function unloaded {
         let path: String
         let why: String
-        return Result<Void, String>.failed("cannot load \(path): \(why)")
+        return Result<Void, String>.failed("cannot load \(pathBelow(folder: known(path: "."), path: path)): \(why)")
     }
 
     // By path, each once, whatever the order they were named in.

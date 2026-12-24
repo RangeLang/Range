@@ -338,19 +338,10 @@ construct OpenProgram {
         let landing: whole.graph.landing(of: line)
         let giver: { landing >= 0 -> whole.graph.landings.read(at: landing).application;  -1 }
         giver >= 0 -> text: "\(text)\n\nGiven by `@\(whole.graph.text(of: whole.graph.applied(at: giver)))`"
-        !own -> text: "\(text)\n\n\(pathShown(path: whole.graph.paths.read(at: there.source)))"
+        // `Files/Folder.range`, from the file's folder or the one beside the
+        // language.
+        !own -> text: "\(text)\n\n\(pathShown(path: whole.graph.paths.read(at: there.source), folders: [folderOf(path: writing), made.beside]))"
         return text
-    }
-
-    // `Files/Folder.range`, from the folder beside the language or the
-    // file's own; the whole path of a file elsewhere.
-    function pathShown {
-        let path: String
-        for folder in [folderOf(path: writing), made.beside] {
-            let start: "\(folder)/"
-            path.count > start.count -> { byteRegion(text: path, from: 0, to: start.count) = start -> return byteRegion(text: path, from: start.count, to: path.count) }
-        }
-        return path
     }
 
     // What can be written at `offset`. Where no name is being written, one is

@@ -106,4 +106,37 @@ status=0
 "$work/hardened" run "$work/tells.range" 'two words' < /dev/null > "$work/run" 2> "$work/run.errors" || status=$?
 [[ $status == 42 && "$(head -1 "$work/run")" == '[two words]' && ! -s "$work/run.errors" && -x "$TMPDIR/range-tells" ]] \
     || fail "with the hardened runtime: $status, $(cat "$work/run" "$work/run.errors")"
-echo "range run: $cases cases as the program that is built, Ctrl-C, a window and the hardened runtime=pass"
+
+# A message names a file from the folder one stands in, and one outside of it,
+# as every one is from /, by its whole path. The same in what it says after.
+mkdir -p "$work/paths/in/Shapes"
+cat > "$work/paths/in/Shapes/Main.range" <<'PROGRAM'
+@project construct Shapes {}
+@grown construct Dot { let n: 1 }
+@main { return Dot().grow() }
+@test function holds { @expect 1 = 1 }
+PROGRAM
+echo 'macro grown: Construct { #graph { extension #Construct { function grow { return n + "a" } } } }' > "$work/paths/in/Shapes/Grown.range"
+cp "$work/stops.range" "$work/paths/in"
+# named FOLDER WHERE WORDS...: `range WORDS` in FOLDER has a line that begins with WHERE.
+named() {
+    local folder="$1" where="$2"; shift 2
+    (cd "$folder" && "$range" "$@" > "$work/out" 2>&1) || true
+    [[ $'\n'"$(cat "$work/out")" == *$'\n'"$where"* ]] || fail "range $* in $folder says no line from $where: $(cat "$work/out")"
+    cases=$((cases + 1))
+}
+for command in run "run --now" build test; do
+    for place in "$work/paths/in=" "/=$work/paths/in/" "$work/folder=$work/paths/in/"; do
+        from="${place#*=}"
+        named "${place%%=*}" "${from}Shapes/Grown.range:1:83: error[type]: " $command "$work/paths/in/Shapes"
+        grep -Fq "emits for Dot at ${from}Shapes/Main.range:2:8" "$work/out" || fail "range $command names what it emits for otherwise: $(cat "$work/out")"
+    done
+done
+for command in run "run --now"; do
+    named "$work/paths" "in/stops.range:1:" $command in/stops.range
+    named "$work/folder" "$work/paths/in/stops.range:1:" $command "$work/paths/in/stops.range"
+done
+named "$work/paths" "in/stops.range:1:1 " --outline in/stops.range
+ln -s nowhere.range "$work/paths/in/Shapes/Gone.range"
+named "$work/paths/in" "cannot load Shapes/Gone.range: " test Shapes
+echo "range run: $cases cases of a program as it is built and of how files are named, Ctrl-C, a window and the hardened runtime=pass"
