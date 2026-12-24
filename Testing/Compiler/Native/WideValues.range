@@ -1,0 +1,58 @@
+// A value of a @fruit whose types have many words in all: which type it is, and
+// the one word that says where that one stands, whichever it is.
+macro fruit: Construct { #graph { extension #Construct.name { function many { return own() };  function shown { return text() } } } }
+@fruit construct Dot { function own { return 1 };  function text { return "dot" } }
+@fruit construct Nut { let n: Int;  function own { return n };  function text { return "nut \(n)" } }
+@fruit construct Bag { let name: String;  state sizes: Array<Int>;  function own { return sizes.count };  function text { return "\(name) \(sizes.count)" } }
+@fruit construct Crate { let a: 1;  let b: 2;  let c: 3;  let d: String;  function own { return a + b + c };  function text { return "crate \(d)" } }
+@fruit construct Tree {
+    let label: String
+    state all: Array<@fruit>
+    function own { state sum: 0;  for one in all { sum: sum + one.many() };  return sum }
+    function text { state so: "\(label)(";  for one in all { so: so + one.shown() + ";" };  return so + ")" }
+}
+function any { let of: @fruit;  return of }
+function nested { let deep: Int;  deep = 0 -> return any(of: Dot());  return any(of: Tree(label: "t\(deep)", all: [any(of: Nut(n: deep)), nested(deep: deep - 1)])) }
+construct Bowl { state first: @fruit;  state maybe: @fruit?;  state all: Array<@fruit> }
+construct Hand { binding held: @fruit;  binding maybe: @fruit?;  function put { let _ one: @fruit;  $held: one;  $maybe: one } }
+
+function rounds {
+    let _ count: Int
+    state sum: 0
+    for at in 0..<count {
+        state bowl: Bowl(first: Bag(name: "bag \(at)", sizes: [at, at + 1]), maybe: .absent, all: [any(of: Dot()), nested(deep: 3)])
+        let copy: bowl
+        bowl.all.append(bowl.first)
+        bowl.all[0]: Crate(d: "x\(at)")
+        bowl.first: Dot()
+        bowl.maybe: bowl.all[1]
+        sum: sum + bowl.all.count + copy.all.count + copy.first.many() + bowl.first.many()
+    }
+    return sum
+}
+
+@main {
+    state all: [any(of: Dot()), any(of: Nut(n: 7)), any(of: Bag(name: "bag", sizes: [1, 2])), any(of: Crate(d: "d")), nested(deep: 2)]
+    for one in all { print("\(one.shown()) \(one.many())") }
+    // A copy that is changed leaves the other as it was.
+    state copy: all
+    copy[1]: Dot()
+    copy[4]: Tree(label: "new", all: all)
+    copy[0]: copy[2]
+    print("\(all[1].shown()) \(copy[1].shown()) \(copy[0].shown()) \(all[4].shown()) \(copy[4].shown())")
+    // Through bindings, one of them to what may be absent.
+    state bowl: Bowl(first: all[0], maybe: .absent, all: all)
+    let hand: Hand(held: $bowl.first, maybe: $bowl.maybe)
+    hand.put(all[2])
+    let was: bowl
+    hand.put(Nut(n: 9))
+    bowl.maybe = .present(one) -> print("\(bowl.first.shown()) \(one.shown()) \(was.first.shown())")
+    bowl.maybe: .absent
+    bowl.maybe = .absent -> print("absent")
+    // Equal when of one type, and that one says so.
+    print("\(all[0] = any(of: Dot())) \(all[1] = any(of: Nut(n: 7))) \(all[1] = any(of: Nut(n: 8))) \(all[0] = all[1]) \(all[2] = any(of: Bag(name: "bag", sizes: [1, 2]))) \(all[2] = any(of: Bag(name: "bag", sizes: [1, 3])))")
+    print("\(all[4] = nested(deep: 2)) \(all[4] = nested(deep: 1)) \(all = copy)")
+    all[2] = Bag -> print("a Bag")
+    print("\(rounds(300))")
+    return 42
+}

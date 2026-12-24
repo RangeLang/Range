@@ -39,7 +39,11 @@ extension Maker {
         within -> { for field in 0..<whole.fields.count {
             let start: whole.starts[field]
             large -> offset: (offset + 7) / 8 * 8
-            whole.apart[field] -> { stands(part: whole.parts[start], kind: kind, offset: $offset, widest: $widest);  continue }
+            whole.apart[field] -> {
+                // The word that all types of a @fruit share is there once.
+                spots.count = first + start -> stands(part: whole.parts[start], kind: kind, offset: $offset, widest: $widest)
+                continue
+            }
             let inner: whole.fields[field]
             let from: spotsFrom[inner]
             let wide: widests[inner]

@@ -113,7 +113,7 @@ extension Maker {
         kind < 0 | field < 0 -> return shareOf(place: place, of: of)
         let whole: settler.kinds[kind]
         whole.starts.count <= field -> return shareOf(place: place, of: of)
-        return Share(root: roots[place], start: startsAt[place] + whole.starts[field], count: parts(kind: whole.fields[field]).count)
+        return Share(root: roots[place], start: startsAt[place] + whole.starts[field], count: settler.wordsOf(field: field, kind: kind))
     }
 
     function meet { let a: Share;  let b: Share;  return a.root = b.root & a.start < b.start + b.count & b.start < a.start + a.count }

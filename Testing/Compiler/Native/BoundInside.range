@@ -1,0 +1,36 @@
+// A binding to a field of a value that may hold itself: the list `all` of a
+// Page, which is a @shape and has some, and the Tree? of a Tree.
+macro shape: Construct { #graph { extension #Construct.name { function many { return own() };  function tap { return hit() } } } }
+@shape construct Dot { let n: 1;  function own { return n };  function hit { return false } }
+@shape construct Rule { let action: () -> Void;  function own { return 100 };  function hit { action();  return true } }
+@shape construct Page {
+    state all: [any(of: Dot())]
+    function own { let rule: any(of: Rule { all.append(Dot()) });  return rule.many() + all.count }
+    function hit { return any(of: Rule { all.append(Dot()) }).tap() }
+}
+function any { let of: @shape;  return of }
+
+construct Tree { let n: Int;  state left: Tree?;  function deep { left = .present(tree) -> return n + tree.deep();  return n } }
+construct Slot { binding tree: Tree?;  function put { let n: Int;  $tree: Tree(n: n, left: tree) } }
+
+@main {
+    let pages: [any(of: Page())]
+    state again: pages
+    print("\(pages[0].many()) \(again[0].tap()) \(again[0].many()) \(pages[0].many())")
+    state none: Tree?.absent
+    state one: Tree(n: 1, left: Tree(n: 2))
+    let was: one
+    let slot: Slot(tree: $one.left)
+    slot.put(n: 5)
+    one.left: Tree(n: 30, left: one.left)
+    slot.put(n: 100)
+    print("\(one.deep()) \(was.deep())")
+    none: one.left
+    none = .present(tree) -> print("\(tree.n)")
+    // What a closure writes there is made a @shape first.
+    state shown: any(of: Dot())
+    let rule: Rule { shown: Page() }
+    rule.action()
+    print("\(shown.many())")
+    return 42
+}

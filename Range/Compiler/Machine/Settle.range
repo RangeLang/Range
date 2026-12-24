@@ -114,8 +114,11 @@ construct Settler {
     // `kinds`, or -1.
     state kindOf: Array<Int>()
     state slotsOf: Array<Int>()
-    // By the kind: whether what it is made of is being worked out.
+    // By the kind: whether what it is made of is not worked out yet; and those
+    // of the plan that are left to be, once the one that is asked for is.
     state open: Array<Bool>()
+    state later: Array<Int>()
+    state making: false
     // What the slots of a list are of; and the constant 0.
     let slotted: -2
     let zero: -4
@@ -193,14 +196,65 @@ construct Settler {
 
     function kind {
         let of: Int
+        let at: kindLater(of: of)
+        at < 0 -> return -1
+        !open[at] -> return at
+        let inner: making
+        making: true
+        makes(kind: of)
+        inner -> return at
+        later.count > 0 {
+            let one: later[later.count - 1]
+            later.remove(at: later.count - 1)
+            open[kindOf[one]] -> makes(kind: one)
+        }
+        making: false
+        return at
+    }
+
+    // Its place alone, which is all that a word needs that says where one is.
+    function kindLater {
+        let of: Int
         of < 0 -> return -1
         kindOf.count <= of { kindOf.append(-1) }
         kindOf[of] >= 0 -> return kindOf[of]
         let it: plan.kinds[of]
-        let at: kinds.count
-        kindOf[of]: at
+        kindOf[of]: kinds.count
         kinds.append(Kind_(is: of, of: it.of, size: it.size, fields: Array<Int>(), starts: Array<Int>(), parts: Array<Part>(), apart: Array<Bool>()))
         open.append(true)
+        later.append(of)
+        return kindOf[of]
+    }
+
+    // Whether one of the plan's `kind` has one of `of` in it, side by side
+    // with what else it holds: not what a list has, or a binding is to.
+    function isIn {
+        let of: Int
+        let kind: Int
+        binding passed: Array<Int>
+        kind = of -> return true
+        kind < 0 -> return false
+        let it: plan.kinds[kind]
+        it.size >= 0 | it.of < 0 | it.of = plan.texts | it.of = plan.bound | plan.word(of: it.of) = .arrow -> return false
+        // One that is made has none that is not.
+        let place: kindLater(of: kind)
+        !open[place] -> return false
+        for one in passed { one = kind -> return false }
+        $passed.append(kind)
+        let held: kindsHeld(by: kind)
+        let fields: !plan.graph.ledBy(thing: it.of, word: .enum) & !isFace(of: it.of)
+        for at in 0..<held.count {
+            fields -> { at = plan.shape(of: it.of).many | isAddressed(line: plan.shape(of: it.of).lines[at]) -> continue }
+            isIn(of: of, kind: held[at], passed: $passed) -> return true
+        }
+        return false
+    }
+    function holdsItself { let kind: Int;  let by: Int;  state passed: Array<Int>();  return isIn(of: kind, kind: by, passed: $passed) }
+
+    function makes {
+        let kind of: Int
+        let it: plan.kinds[of]
+        let at: kindOf[of]
         state fields: Array<Int>()
         state starts: Array<Int>()
         state parts: Array<Part>()
@@ -223,30 +277,39 @@ construct Settler {
             !enum_ & !face -> { many: plan.shape(of: it.of).many;  filled: plan.shape(of: it.of).filled }
             let held: kindsHeld(by: of)
             // Of a @fruit the types that fit in few words stand side by side.
+            // Of others each stands apart, and one word says where, whichever
+            // it is.
             state wide_: false
             face -> {
                 state count: 0
-                for own in held { let field: kind(of: own);  field >= 0 -> { !open[field] -> count: count + kinds[field].parts.count } }
+                for own in held {
+                    holdsItself(kind: of, by: own) -> { count: count + 1;  continue }
+                    let field: kind(of: own)
+                    count: count + kinds[field].parts.count
+                }
                 wide_: count > 8
             }
             for own in held {
-                state field: kind(of: own)
-                !enum_ & !face -> { isAddressed(line: plan.shape(of: it.of).lines[fields.count]) -> field: address(to: field) }
+                let bound: { enum_ | face -> it.of = plan.bound;  isAddressed(line: plan.shape(of: it.of).lines[fields.count]) }
+                // A value that holds itself has no end: what a case holds, or
+                // one of a @fruit, is apart there, and never a field, since
+                // `$one.left` says where that is.
+                let endless_: { (enum_ | face) & !bound -> holdsItself(kind: of, by: own);  false }
+                state field: { bound | endless_ | fields.count = many -> kindLater(of: own);  kind(of: own) }
                 // What a loose binding holds says where its state is.
-                it.of = plan.bound & field >= 0 -> field: address(to: field)
+                bound -> field: address(to: field)
                 field >= 0 & fields.count = many -> field: slots(of: field)
                 !enum_ & !face -> field: whatFills(kind: of, line: plan.shape(of: it.of).lines[fields.count], own: field)
                 field < 0 -> refuse(at: it.of, what: "the field '\(plan.nameOf(declaration: plan.shape(of: it.of).lines[fields.count]))', whose type is not found")
                 fields.append(field)
-                starts.append(parts.count)
-                // A value that holds itself has no end: there it is apart.
+                starts.append({ wide_ -> 1;  parts.count })
                 // So is what is kept of a derived where it is large
                 // (Steps/Kept.range): a value whose derived is not worked out
                 // takes no room for it.
-                let most: { it.size = -2 -> 16;  wide_ -> 1;  1000000 }
-                let itself: { field >= 0 -> open[field] | kinds[field].parts.count > most;  false }
+                let most: { it.size = -2 -> 16;  wide_ -> 0;  1000000 }
+                let itself: endless_ | { field >= 0 -> kinds[field].parts.count > most;  false }
                 apart.append(itself)
-                itself -> parts.append(Part(size: -1, element: field))
+                itself & (!wide_ | parts.count = 1) -> parts.append(Part(size: -1, element: { wide_ -> at;  field }))
                 field >= 0 & !itself -> { for part in kinds[field].parts { parts.append(part) } }
             }
         }
@@ -302,6 +365,9 @@ construct Settler {
         }
         return slotsOf[of]
     }
+
+    // How many words of a value of `kind` its field is: one where it is apart.
+    function wordsOf { let field: Int;  let kind: Int;  kinds[kind].apart[field] -> return 1;  return kinds[kinds[kind].fields[field]].parts.count }
 
     function isSlots { let kind: Int;  kind < 0 -> return false;  return kinds[kind].of = slotted }
 
@@ -1006,7 +1072,7 @@ construct Settler {
             let gets: does = .follows | does = .borrows
             let bound: boundOf(place: a)
             bound < 0 & isAt(place: a) -> {
-                add(does: does, a: a, b: { gets -> 0;  b }, makes: { gets -> makes;  -1 }, thing: thing)
+                add(does: does, a: a, b: { gets -> 0;  asAsked(from: b, asks: [there(kind: places[a])], count: 1, thing: thing) }, makes: { gets -> makes;  -1 }, thing: thing)
                 does = .borrows -> comes(place: makes, from: CameFrom(of: a))
                 return
             }

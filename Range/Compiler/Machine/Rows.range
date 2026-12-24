@@ -371,7 +371,8 @@ extension Maker {
             let before: { does = .builds -> settler.firstHeld(of: step.to, kind: into);  0 }
             // The words of the other cases hold nothing.
             does = .builds -> { for at in 0..<made.parts.count {
-                let own: at >= starts_(of: made, field: before) & at < starts_(of: made, field: before + step.b)
+                state own: false
+                for field in before..<before + step.b { at >= made.starts[field] & at < made.starts[field] + settler.wordsOf(field: field, kind: into) -> own: true }
                 made.parts[at].element >= 0 & !own -> row(does: Does.copies, a: known(of: 0), makes: word(place: step.makes, at: at), thing: thing)
             } }
             for at in 0..<step.b {
@@ -624,9 +625,6 @@ extension Maker {
         let thing: Int
         for at in 0..<parts(kind: kindAt(place: place, of: of, thing: thing)).count { lists.append(word(place: place, at: at)) }
     }
-
-    // The word a field begins at, or past the last.
-    function starts_ { let of: Kind_;  let field: Int;  field < of.starts.count -> return of.starts[field];  return of.parts.count }
 
     // ---- slots
 

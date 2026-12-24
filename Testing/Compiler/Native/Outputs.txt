@@ -95,6 +95,11 @@ bitwise-negative=134
 bitwise-negative!bitwise-negative.range:1:72: 'shiftedLeft' by a negative count
 bitwise-negative-known=134
 bitwise-negative-known!bitwise-negative-known.range:1:30: 'rotatedRight' by a negative count
+bound-inside=42
+bound-inside|101 true 102 101
+bound-inside|138 3
+bound-inside|100
+bound-inside|101
 bound-to-none=134
 bound-to-none!bound-to-none.range:1:220: 'friend' is bound to a Person, which cannot be absent; 'ada.friend: .absent' lets go of it
 byte-bounds=134
@@ -754,6 +759,19 @@ warning-run|ran
 warning-run!warning-run.range:3:15: warning: 3 is low
 wide-overflow=134
 wide-overflow!wide-overflow.range:1:38: result of '*' does not fit Int
+wide-values=42
+wide-values|dot 1
+wide-values|nut 7 7
+wide-values|bag 2 2
+wide-values|crate d 6
+wide-values|t2(nut 2;t1(nut 1;dot;);) 4
+wide-values|nut 7 dot bag 2 t2(nut 2;t1(nut 1;dot;);) new(dot;nut 7;bag 2;crate d;t2(nut 2;t1(nut 1;dot;););)
+wide-values|nut 9 nut 9 bag 2
+wide-values|absent
+wide-values|true true false false true false
+wide-values|true false false
+wide-values|a Bag
+wide-values|2400
 write-removed=134
 write-removed!write-removed.range:1:58: no element at 2: count is 2
 written-whole=134

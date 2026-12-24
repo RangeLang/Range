@@ -71,7 +71,10 @@ extension Maker {
             !face & !enum_ -> { for line in settler.plan.shape(of: whole.of).lines { $so: so + settler.plan.nameOf(declaration: line) + "," } }
         }
         for part in whole.parts { part.element >= 0 -> { description(kind: part.element);  layout(kind: part.element, seen: $seen, so: $so) } }
-        for field in whole.fields { layout(kind: field, seen: $seen, so: $so) }
+        for at in 0..<whole.fields.count {
+            whole.apart[at] -> description(kind: whole.fields[at])
+            layout(kind: whole.fields[at], seen: $seen, so: $so)
+        }
         $so: so + ")"
     }
 
