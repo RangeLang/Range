@@ -740,14 +740,21 @@ alone() {
     done
     programs=$((programs + 1))
 }
-# later NAME SOURCE is a program that says it is not compiled yet (TODO.md).
+# later NAME SOURCE [MESSAGE] is a program that says it is not compiled yet (TODO.md).
 later() {
     local status=0
     "$compiler" --quiet -o "$work_root/$1" "${core[@]}" "$(case_file "$1" "$2")" > /dev/null 2> "$work_root/log" || status=$?
     [[ "$status" == 70 && ! -e "$work_root/$1" ]] || fail "$1 ended with $status, expected 70"
-    grep -Fq "not compiled yet" "$work_root/log" || fail "$1 said something else: $(head -c 400 "$work_root/log")"
+    grep -Fq "${3:-not compiled yet}" "$work_root/log" || fail "$1 said something else: $(head -c 400 "$work_root/log")"
     rejections=$((rejections + 1))
 }
+# What a macro gives under a condition is not known through `T: @document`:
+# what is worked out of it is refused, and is no 0.
+later given-under-condition 'macro document: Construct { #Construct.members.count > 0 -> #graph { extension #Construct.name { function made { return 7 } } } }
+@document construct S { let n: 1 }
+@document construct R { let n: 1 }
+function use<T: @document> { let t: T;  return t.made() }
+@main { return use(t: S()) + use(t: R()) }' "given-under-condition.range:5:28: not compiled yet: a value whose type is not found"
 # A block given as a value reads what a function gives that waits for this one.
 run waiting-block 42 "" "$(case_file waiting-block 'function down {
     let n: Int

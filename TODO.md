@@ -157,10 +157,6 @@ Decided by George on 2026-12-23, being built:
 ## Language and compiler
 
 Wrong results or silence:
-- `return use(t: S()) + use(t: R())` gives 0, where `use<T: @document>` calls
-  what @document gives under a condition. `use(t: S()) + 1` is "not compiled yet:
-  a number whose width is not known here", though every type has it. File
-  reaches `opened` and `saved` through `fromFile` and `toFile` for this alone.
 - A generic type as a value of a macro's type, `@fruit construct Box<T> { … }`:
   `Hold(v: Box(n: 1))` compiles, and `return h.v.mass()` gives 0 for 3; a list
   of two such `@view`, `[h.v, h.v]`, ends with signal 11. Given to a function or put in a list it is
@@ -199,6 +195,10 @@ Refused, and should work:
   when the type holds nothing, as Math does.
 - A Float that is not a number still comes in through a list C writes into, `memcpy(to: floats, …)`, and out of GPU code.
 - `Int<signed: Bool.true>` is "not compiled yet: making Int"; `Int<signed: true>` works.
+- What a macro gives under a condition is not known through `T: @document`, though
+  every type has it: `use(t: S()) + 1` is "not compiled yet: a number whose width
+  is not known here", `use(t: S()) + use(t: R())` "a value whose type is not found". File
+  reaches `opened` and `saved` through `fromFile` and `toFile` for this alone.
 - A constraint of declared types does not share their generic functions
   (`xs.map` on `T: Array<Int> | Array<Float>`).
 - `first(named:)` on `#Construct.members`.

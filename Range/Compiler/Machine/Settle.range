@@ -1027,6 +1027,8 @@ construct Settler {
             return
         }
         does = .tells -> return
+        // `use(t: a) + use(t: b)`, whose T alone says what they give.
+        sums(does: does) & of(place: makes) < 0 -> { refuse(at: thing, what: "a value whose type is not found");  return }
         does = .fits | does = .converts -> { add(does: does, a: a, b: step.b, makes: makes, thing: thing);  return }
         let says: does = .prints | does = .warns | does = .stops | does = .traces
         add(does: does, a: a, b: { says | does = .shows -> plan.nothing;  b }, makes: { says -> -1;  makes }, thing: thing, to: step.to)
@@ -2307,12 +2309,14 @@ construct Settler {
 
     function isThere { let does: Does;  return does = .refers | does = .narrows | does = .follows | does = .borrows | does = .stores | does = .restores }
 
+    function sums { let does: Does;  return does = .adds | does = .subtracts | does = .multiplies | does = .divides | does = .remains }
+
     // Whether `b` of it is a place it reads: 0 is what one without says.
     function readsTwo {
         let step: Step
         let does: step.does
         does = .calls | does = .asks -> return all.read(at: step.to).lines > 0
-        return does = .adds | does = .subtracts | does = .multiplies | does = .divides | does = .remains
+        return sums(does: does)
             | does = .isLess | does = .isMore | does = .isAtMost | does = .isAtLeast | does = .isSame
             | does = .ands | does = .ors | does = .xors | does = .shiftsLeft | does = .shiftsRight | does = .rotatesLeft | does = .rotatesRight
             | does = .changes | does = .stores | does = .restores | does = .slotReads | does = .slotWrites | does = .resizes
