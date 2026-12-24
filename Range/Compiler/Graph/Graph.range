@@ -309,6 +309,8 @@ construct Graph {
     // The enum `T?` is, -2 before it is asked.
     state optional_: -2
     state interval_: -2
+    // The spans in lists that are being asked whether they are counted.
+    state counting: Array<Int>()
     state boolean_: -2
     // Things that lean on each other (follow). `opened` is how deep one still
     // being followed stands, -1 for the rest; `leaned` the farthest out that

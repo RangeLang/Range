@@ -240,7 +240,7 @@ construct Metal {
             return choice(line: held(holder: of, fact: .line), top: top)
         }
         word = .openBracket -> return refuse(at: of, what: "GPU code has no list")
-        word.binds() >= 0 & word != .upTo | word = .not -> return operator(of: of, word: word, top: top)
+        word.binds() >= 0 & !word.isSpan() | word = .not -> return operator(of: of, word: word, top: top)
         return refuse(at: of, what: "GPU code has no '\(text(of: of))'")
     }
 

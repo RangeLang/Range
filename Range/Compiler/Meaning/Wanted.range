@@ -130,6 +130,15 @@ extension Graph {
         // `-5` is what 5 is.
         left < 0 -> return asks(at: operator)
         let other: { left = at -> held(holder: operator, fact: .right);  left }
+        // The ends of `1..<4` in a list are what its values are, and those of
+        // one of Floats are whole all the same.
+        isCounted(item: operator) -> {
+            let one: asks(at: operator)
+            let inner: { one >= 0 -> innermost(reach: one);  -1 }
+            let floats: isWritten(value: at) & applies(declaration: { inner >= 0 -> reaches[inner].thing;  -1 }, macro_: .float)
+            floats -> return -2
+            one >= 0 -> return one
+        }
         !isWritten(value: other) -> {
             left = at -> return follow(thing: other)
             (word(of: operator) = .equal | word(of: operator) = .unequal) & isAskedAgain(path: other, form: at) -> return bare(thing: other)
@@ -140,7 +149,7 @@ extension Graph {
         let joins: word(of: operator).binds() >= 4
         !written & (!joins | isMadeOf(item: operator)) -> return -2
         let whole: { joins -> asks(at: operator);  -2 }
-        whole = -2 & written & word(of: operator) != .upTo -> return asksTogether(values: partsOf(value: operator))
+        whole = -2 & written & !word(of: operator).isSpan() -> return asksTogether(values: partsOf(value: operator))
         whole < 0 -> return whole
         // The n of `n / 2` is an Int where an Int? is asked for.
         return innermost(reach: whole)

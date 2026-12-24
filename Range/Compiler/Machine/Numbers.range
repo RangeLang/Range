@@ -83,7 +83,7 @@ extension Maker {
             let other: { does = .negates -> row.a;  turned -> row.a;  row.b }
             let number: small(word: other)
             // The number a loop counts is less than its end.
-            let asks: !row.fits & settler.plan.word(of: row.thing) != .upTo
+            let asks: !row.fits & settler.plan.word(of: row.thing) != .upTo & !settler.plan.word(of: row.thing).counts()
             let onto: { wide -> made;  16 }
             number >= 0 & a != 31 -> {
                 adds & asks -> code.addWrittenAsked(into: onto, a: a, number: number)

@@ -348,30 +348,60 @@ extension Plan {
         goBack(start: start, loop: loop, breaks_: breaks_)
     }
 
+    // Puts an end of `0..<4` at `into`, and gives the size it is written as:
+    // that of a list counts as an Int, though it is one of the list's Bytes.
+    function end {
+        let of: Int
+        let into: Int
+        let listed: Bool
+        !listed -> { value(of: of, into: into);  return plain }
+        let from: plain(of: of)
+        let is_: kindOf(place: from)
+        let size: { is_ >= 0 -> kinds[is_].size;  plain }
+        size = plain | size < 0 -> { bring(from: from, into: into, thing: of);  return plain }
+        step(does: Does.converts, a: from, b: plain, makes: into, thing: of)
+        return size
+    }
+
     function turns {
         let loop: Int
-        let element: held(holder: loop, fact: .element)
-        let sequence: held(holder: loop, fact: .sequence)
+        // Where `loop` is a `1..<4` in a list, the place of the list, which is
+        // given each of its numbers.
+        let list: -1
+        let listed: list >= 0
+        let element: { listed -> loop;  held(holder: loop, fact: .element) }
+        let sequence: { listed -> loop;  held(holder: loop, fact: .sequence) }
         // `for n in numbers`, half written.
         let block: held(holder: loop, fact: .block)
-        block < 0 -> { refuse(at: loop, what: "a 'for' without its lines");  return }
+        block < 0 & !listed -> { refuse(at: loop, what: "a 'for' without its lines");  return }
         let breaks_: breaks.count
         let continues_: continues.count
-        let range: word(of: sequence) = .upTo
+        let range: word(of: sequence).isSpan()
+        let through: word(of: sequence) = .through
+        // Of what size the numbers of the list are.
+        state size: plain
         let at: take(count: 1)
         let end: take(count: 1)
         range -> {
             let from: held(holder: sequence, fact: .left)
             let quiet: graph.isNumber(value: from)
-            !quiet -> value(of: from, into: at)
+            !quiet -> size: end(of: from, into: at, listed: listed)
             // The 0 of `0..<size.value` in a macro is one as it is written.
             beside: { !quiet & holdsWritten(place: at) -> kindOf(place: at);  -1 }
-            value(of: held(holder: sequence, fact: .right), into: end)
+            let right: end(of: held(holder: sequence, fact: .right), into: end, listed: listed)
             beside: { holdsWritten(place: end) -> kindOf(place: end);  -1 }
-            quiet -> value(of: from, into: at)
+            quiet -> size: end(of: from, into: at, listed: listed)
+            size = plain -> size: right
+            // The 1 and the 4 of `1..<4` are whole where Floats are asked for.
+            let asked: { listed -> graph.wanted(at: loop);  -1 }
+            asked >= 0 -> {
+                let is_: kindInnermost(of: kindHere(reach: asked))
+                is_ >= 0 -> { kinds[is_].size >= 0 -> size: kinds[is_].size }
+            }
             beside: -1
             // Whatever size the number has that is held there, it counts in Ints.
             for place in [at, end] { holdsWritten(place: place) -> step(does: Does.converts, a: place, b: plain, makes: place, thing: sequence, to: -2) }
+            through -> step(does: Does.adds, a: end, b: one, makes: end, thing: sequence)
         }
         !range -> {
             value(of: sequence, into: end)
@@ -398,11 +428,18 @@ extension Plan {
             breaks.append(step(does: Does.unless, a: more, thing: sequence))
             step(does: Does.part, a: one, b: 0, makes: holds, thing: element, to: present)
         }
-        put(thing: element, place: holds)
-        tell(place: holds, thing: element)
-        lines(of: block)
+        listed -> {
+            let one: { size != plain -> take(count: 1);  holds }
+            size != plain -> step(does: Does.converts, a: holds, b: size, makes: one, thing: loop)
+            applied(does: Does.inserts, on: list, given: promoted(of: loop, from: one, into: -1), makes: -1, thing: loop)
+        }
+        !listed -> {
+            put(thing: element, place: holds)
+            tell(place: holds, thing: element)
+            lines(of: block)
+        }
         continues: landAll(all: continues, from: continues_)
-        step(does: Does.adds, a: at, b: one, makes: at, thing: sequence)
+        step(does: Does.adds, a: at, b: one, makes: at, thing: { !through -> sequence;  listed -> graph.holders[loop];  loop })
         goBack(start: start, loop: loop, breaks_: breaks_)
     }
 }

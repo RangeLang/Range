@@ -99,6 +99,7 @@ extension Graph {
             }
             return true
         }
+        isCounted(item: value) -> return isLight(value: held(holder: value, fact: .left)) & isLight(value: held(holder: value, fact: .right))
         return isGiven(value: value) | isWritten(value: value)
     }
 

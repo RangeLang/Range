@@ -368,6 +368,8 @@ grad-unrecorded=134
 grad-unrecorded!Grad/Grad.range: this value is not recorded; record(value:) gives the one to ask about
 inclusive-index=134
 inclusive-index!inclusive-index.range:1:72: byte index is outside the bytes
+interval-past-last=134
+interval-past-last!interval-past-last.range:1:51: result of '...' does not fit Int
 kept-derived-paths=42
 kept-derived-paths|start top 1 sum 0 twice 0 spare 0 all 0 kind 0
 kept-derived-paths|small
@@ -521,6 +523,42 @@ slice-outside=134
 slice-outside!Language/Macros/Collection.range: no element at 1: count is 1
 slot-bounds=134
 slot-bounds!slot-bounds.range:1:56: no element at 1: count is 1
+spans=42
+spans|[ 1 2 3 ]
+spans|[ 0 5 6 7 20 ]
+spans|[ 3 4 5 1 2 ]
+spans|[ ]
+spans|[ 4 ]
+spans|[ -2 -1 0 1 2 ]
+spans|100 5050 100
+spans|6 255
+spans|4 false 9
+spans|byte true
+spans|byte false
+spans|byte false
+spans|2 true
+spans|1.5
+spans|2 7
+spans|2 8
+spans|3
+spans|[ 1 2 3 ]
+spans|true true
+spans|each 1
+spans|each 3
+spans|to 1
+spans|to 2
+spans|8 3 9 3
+spans|one 1
+spans|one 2
+spans|one 7
+spans|for 1
+spans|for 2
+spans|for 3
+spans|in 1
+spans|in 2
+spans|span 1
+spans|span 2
+spans|true
 step-overflow=134
 step-overflow!step-overflow.range:1:70: result of '+' does not fit Int
 step-underflow=134

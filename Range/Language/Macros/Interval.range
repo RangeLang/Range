@@ -1,5 +1,6 @@
 // Done by the compiler: `a..<b` is sugar for the construct applying @interval,
 // constructed with lower: a, upper: b; it never names the type. As in Swift,
-// `..<` binds below arithmetic and above comparison, and does not chain.
+// `..<` binds below arithmetic and above comparison, and does not chain. `a...b`
+// is `a..<b + 1`. In a list, `[1..<4]`, both stand for their numbers.
 @builtin
 macro interval: Construct

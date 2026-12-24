@@ -421,7 +421,7 @@ construct Outliner {
     // ---- values
 
     // Reads a value whose operators bind at `level` or tighter; operators
-    // at one level are read from the left, and `..<` joins two values only.
+    // at one level are read from the left, and `..<` and `...` join two values only.
     function value {
         let level: Int
         let start: at
@@ -434,7 +434,7 @@ construct Outliner {
             asks: graph.word(of: whole) = .equal
             hold(holder: whole, fact: .right, held: value(level: binds + 1))
             left: whole
-            binds = 3 & at < to & word(at: at) = .upTo -> stop(message: "'..<' does not chain; parenthesize one interval")
+            binds = 3 & at < to & word(at: at).isSpan() -> stop(message: "'\(graph.spelling(at: at))' does not chain; parenthesize one interval")
         }
         level = 0 -> extent(whole: left, from: start)
         return left

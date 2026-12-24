@@ -335,6 +335,8 @@ extension Graph {
         word = .arrow -> { held(holder: thing, fact: .gives) >= 0 -> return reach(thing: thing, written: thing) }
         word = .dollar -> return follow(thing: held(holder: thing, fact: .of))
         word = .openBracket -> {
+            let span: spanCalled(list: thing)
+            span >= 0 -> return follow(thing: span)
             return listThere(thing: thing)
         }
         word = .at -> {
@@ -860,9 +862,8 @@ extension Graph {
     function operated {
         let at: Int
         let word: word(of: at)
-        word = .upTo -> {
-            interval_ = -2 -> interval_: role(macro_: .interval, word: .construct)
-            interval_ < 0 -> return -1
+        word.isSpan() -> {
+            interval() < 0 -> return -1
             return reach(thing: interval_, written: at)
         }
         // Every two things of one kind can be compared, whether or not

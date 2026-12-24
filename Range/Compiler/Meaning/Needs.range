@@ -101,7 +101,7 @@ extension Graph {
         let function_: Int
         binding to: Array<Need>
         let word: word(of: at)
-        word.binds() >= 0 & word != .and & word != .or & word != .equal & word != .unequal & word != .upTo | word = .not -> asksOperator(at: at, to: $to)
+        word.binds() >= 0 & word != .and & word != .or & word != .equal & word != .unequal & !word.isSpan() | word = .not -> asksOperator(at: at, to: $to)
         facts[at] = .part -> asksOf(reach: follow(thing: at), asks: .written, spelled: -1, value: -1, at: at, to: $to)
         facts[at] = .line & word = .let & holders[at] = function_ & isSlotOf(line: at) ->
             asksOf(reach: follow(thing: at), asks: .given, spelled: -1, value: -1, at: at, to: $to)

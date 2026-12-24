@@ -728,7 +728,7 @@ extension Plan {
         kind >= 0 -> { kinds[kind].of >= 0 & kinds[kind].of = bound -> return }
         // `person.manager` a test found to be there: the next step takes it out.
         does = .member & graph.isThere(path: graph.holders[step.thing]) -> return
-        word.holdsValue() | word = .return | word = .upTo | word = .openBrace & held(holder: step.thing, fact: .of) < 0 | word = .case | word = .construct | word = .enum -> return
+        word.holdsValue() | word = .return | word.isSpan() | word = .openBrace & held(holder: step.thing, fact: .of) < 0 | word = .case | word = .construct | word = .enum -> return
         // The steps of a loop stand at what it goes over.
         graph.facts[step.thing] = .sequence -> return
         let said: kindAsWritten(thing: step.thing)

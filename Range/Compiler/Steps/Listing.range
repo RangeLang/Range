@@ -124,7 +124,7 @@ extension Plan {
         let makes: { step.makes >= 0 & !silent -> "\(called[row(of: step.makes)]) = ";  "" }
         said.append(makes + {
             does = .adds & word = .string -> "\(one) + \(placeNamed(place: step.b))"
-            does = .adds & word = .upTo -> "\(one) + 1"
+            does = .adds & (word.isSpan() | word.counts()) -> "\(one) + 1"
             does = .adds & word.isName() -> "\(one) + 1"
             does = .isLess & word != .less -> "\(one) < \(placeNamed(place: step.b))"
             does = .isSame -> "\(one) = \(placeNamed(place: step.b))"

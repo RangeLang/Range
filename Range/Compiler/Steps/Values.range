@@ -58,7 +58,7 @@ extension Plan {
             held(holder: of, fact: .takes) >= 0 -> return refuse(at: of, what: "a closure")
             return blockValue(of: of, into: into)
         }
-        word = .upTo -> return range(of: of, into: into)
+        word.isSpan() -> return range(of: of, into: into)
         word = .hash & held(holder: of, fact: .block) >= 0 -> return piece(of: of, into: into)
         word = .hash -> return target(of: of, into: into)
         return operated(of: of, word: word, into: into)
@@ -449,6 +449,8 @@ extension Plan {
     function list {
         let of: Int
         let into: Int
+        let span: graph.spanCalled(list: of)
+        span >= 0 -> return plain(of: span, into: into)
         state declaration: graph.listed()
         declaration < 0 -> return refuse(at: of, what: "a list, which no construct is written as")
         let reach: graph.asks(at: of)
@@ -481,6 +483,11 @@ extension Plan {
         made(declaration: declaration, call: -1, at: of, into: all, kind: kind)
         state each: graph.firsts[of]
         each >= 0 {
+            graph.isCounted(item: each) -> {
+                turns(loop: each, list: all)
+                each: next(of: each)
+                continue
+            }
             let mark: top
             let one: take(count: 1)
             // `imports: [Shapes]` for `let imports: Array<@nominal>`.
@@ -496,19 +503,22 @@ extension Plan {
     }
 
     // `a..<b`: the construct with @interval, whose fields are lower and upper.
+    // `a...b` is `a..<b + 1`.
     function range {
         let of: Int
         let into: Int
         let left: held(holder: of, fact: .left)
         let right: held(holder: of, fact: .right)
-        left < 0 | right < 0 | interval < 0 -> return refuse(at: of, what: "'..<'")
+        left < 0 | right < 0 | interval < 0 -> return refuse(at: of, what: "'\(text(of: of))'")
         let lines_: shape(of: interval).lines
-        lines_.count != 2 -> return refuse(at: of, what: "'..<', whose construct holds more than lower and upper")
+        lines_.count != 2 -> return refuse(at: of, what: "'\(text(of: of))', whose construct holds more than lower and upper")
         let turned: nameOf(declaration: lines_[0]) = "upper"
         let makes: space(into: into)
         let first: take(count: 2)
         value(of: left, into: { turned -> first + 1;  first })
-        value(of: right, into: { turned -> first;  first + 1 })
+        let upper: { turned -> first;  first + 1 }
+        value(of: right, into: upper)
+        word(of: of) = .through -> step(does: Does.adds, a: upper, b: one, makes: upper, thing: of)
         step(does: Does.makes, a: first, b: 2, makes: makes, thing: interval, kind: kindAsWritten(thing: of))
         return makes
     }

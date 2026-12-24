@@ -411,15 +411,72 @@ extension Graph {
         return agreed(values: itemsOf(list: list))
     }
 
+    // The values of a list. Those of `1..<4` in it are numbers like its ends,
+    // which stand for them here.
     function itemsOf {
         let list: Int
         state values: Array<Int>()
         state at: held(holder: list, fact: .with)
         at >= 0 {
-            values.append(at)
+            let counted: isCounted(item: at)
+            counted -> values.append(held(holder: at, fact: .left))
+            values.append({ counted -> held(holder: at, fact: .right);  at })
             at: nexts[at]
         }
         return values
+    }
+
+    // ---- `1..<4` in a list
+
+    // The construct that `1..<4` is, or -1.
+    function interval {
+        interval_ = -2 -> interval_: role(macro_: .interval, word: .construct)
+        return interval_
+    }
+
+    // Whether `item` is a `1..<4` in a list that stands for its numbers: in
+    // one of spans it is a span, and in a Pair one value.
+    function isCounted {
+        let item: Int
+        !word(of: item).isSpan() | facts[item] != .with -> return false
+        let list: holders[item]
+        word(of: list) != .openBracket -> return false
+        spanCalled(list: list) >= 0 -> return false
+        // What the T of `first(of: [1..<4])` is, its numbers say.
+        counting.contains { one in one = item } -> return true
+        counting.append(item)
+        let type: wanted(at: list)
+        let one: { type >= 0 -> innermost(reach: type);  -1 }
+        let captures: { one >= 0 -> captures(type: reaches[one].thing);  Array<Int>() }
+        let asked: { type >= 0 -> wantedOf(list: list, item: item);  -1 }
+        counting.remove(at: counting.count - 1)
+        captures.count > 0 -> { !isMany(capture: captures[0]) -> return false }
+        asked < 0 -> return true
+        // Finding the innermost may add it to the reaches, so that comes first.
+        let inner: innermost(reach: asked)
+        return reaches[inner].thing != interval()
+    }
+
+    // `[1..<4].each { n in … }` is a call on the 1..<4, and makes no list,
+    // where the type of spans has a function that takes it: that span, or -1.
+    function spanCalled {
+        let list: Int
+        let span: held(holder: list, fact: .with)
+        span < 0 | facts[list] != .of -> return -1
+        !word(of: span).isSpan() | nexts[span] >= 0 -> return -1
+        let dot: holders[list]
+        word(of: dot) != .dot | facts[dot] != .of -> return -1
+        let call: holders[dot]
+        word(of: call) != .openParen & word(of: call) != .openBrace | interval() < 0 -> return -1
+        let ends: openLines(function_: interval_)
+        ends.count != 2 -> return -1
+        // Of two Bytes it is a list of Bytes, and of two T of what a T is.
+        takes(line: ends[0], value: held(holder: span, fact: .left)) < 4 -> return -1
+        takes(line: ends[1], value: held(holder: span, fact: .right)) < 4 -> return -1
+        for one in functionsOf(declaration: interval_, spelled: spells(of: held(holder: dot, fact: .name))) {
+            taking(function_: one, call: call) > 0 -> return span
+        }
+        return -1
     }
 
     // Whether two are one: the same thing, its names filled with the same.

@@ -405,7 +405,7 @@ construct Errors {
         }
         word = .arrow -> unusedNames(branch: thing)
         word = .openBracket -> ofList(list: thing)
-        word = .upTo -> oneInterval(at: thing)
+        word.isSpan() -> oneInterval(at: thing)
         line & !inMacro -> unusedValue(thing: thing)
         word = .openBracket & held(holder: thing, fact: .with) < 0 ->
             say(at: thing, message: { graph.isSplicedList(at: thing) -> emptyList(at: thing);  "'[ ]' holds no value to take a type from; an empty collection is made by its type, as in Array<Int>()" })
@@ -443,7 +443,7 @@ construct Errors {
         word = .dollar -> dollarAlone(dollar: thing)
         word = .return -> givesBack(return_: thing)
         let joins: word.binds() >= 0
-        word = .not | joins & word != .equal & word != .unequal & word != .upTo -> operator(at: thing)
+        word = .not | joins & word != .equal & word != .unequal & !word.isSpan() -> operator(at: thing)
         joins -> ofOperator(at: thing)
         word = .or -> oneBinding(either: thing)
         word = .for -> goesThrough(for_: thing)

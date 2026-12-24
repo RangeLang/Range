@@ -1886,7 +1886,7 @@ construct Runner {
         }
         does = .converts -> {
             step.to = -2 & a != .number(_) & a != .sized(_, _) -> {
-                trap(at: step.thing, what: "a whole number is needed on both sides of '..<'; this one is of the type \(typeNamed(held: a))")
+                trap(at: step.thing, what: "a whole number is needed on both sides of '\(plan.text(of: step.thing))'; this one is of the type \(typeNamed(held: a))")
                 return Held.nothing
             }
             return converted(held: a, size: step.b, at: step.thing)

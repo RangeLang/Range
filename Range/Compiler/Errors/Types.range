@@ -24,7 +24,11 @@ extension Errors {
         let around: Int
         let word: Word
         fact = .with -> {
-            word = .openBracket | word = .openBrace & held(holder: around, fact: .of) < 0 -> { ofList(item: thing, list: around);  return }
+            word = .openBracket | word = .openBrace & held(holder: around, fact: .of) < 0 -> {
+                $graph.isCounted(item: thing) -> ofCounted(item: thing, list: around)
+                !$graph.isCounted(item: thing) -> ofList(item: thing, list: around)
+                return
+            }
             held(holder: around, fact: .of) >= 0 -> ofCall(item: thing, call: around)
             return
         }
@@ -228,7 +232,7 @@ extension Errors {
             for one in values { word(of: one) != .openParen & typeOf(value: one) < 0 -> ofItself(value: one, function_: function_, type: type) }
             return
         }
-        word(of: value).binds() < 0 | left < 0 | word(of: value) = .equal | word(of: value) = .unequal | word(of: value) = .upTo -> return
+        word(of: value).binds() < 0 | left < 0 | word(of: value) = .equal | word(of: value) = .unequal | word(of: value).isSpan() -> return
         word(of: left) != .openParen -> return
         $graph.called(call: left) != function_ -> return
         let thing: graph.reaches[type].thing
@@ -797,11 +801,30 @@ extension Errors {
         return false
     }
 
+    // `1..<4` in a list stands for whole numbers, and its ends are two like them.
+    function ofCounted {
+        let item: Int
+        let list: Int
+        let ends: [held(holder: item, fact: .left), held(holder: item, fact: .right)]
+        for end in ends {
+            let is_: { $graph.isWritten(value: end) -> $graph.plain(value: end);  typeOf(value: end) }
+            let type: { is_ >= 0 -> graph.reaches[is_].thing;  -1 }
+            isType(thing: type) & !graph.applies(declaration: type, macro_: .integer) -> {
+                say(at: end, message: "'\(text(of: item))' in a list stands for whole numbers; found \($graph.typeShown(reach: is_))")
+                return
+            }
+        }
+        // One of the two says it for both.
+        let before: problems.count
+        for end in ends { problems.count = before -> ofList(item: end, list: list) }
+    }
+
     // The values of a list are what is asked of it, or what the first is.
     function ofList {
         let item: Int
         let list: Int
-        let first: held(holder: list, fact: .with)
+        let begins: held(holder: list, fact: .with)
+        let first: { $graph.isCounted(item: begins) -> held(holder: begins, fact: .left);  begins }
         state wanted: $graph.wanted(at: item)
         wanted < 0 -> {
             // `return [a, b]`, whose function gives what the list is, asks nothing.
@@ -812,14 +835,14 @@ extension Errors {
             let all: $graph.wanted(at: first) < 0
             all & item != first -> return
             // The first that is more than a literal says what they are.
-            state says: first
-            says >= 0 & isLight(value: says) { says: next(of: says) }
+            let items: $graph.itemsOf(list: list)
+            state says: -1
+            for one in items { says < 0 -> { !isLight(value: one) -> says: one } }
             says < 0 -> says: first
             let type: typeOf(value: says)
-            state other: item
-            other >= 0 {
+            let these: { all -> items;  [item] }
+            for other in these {
                 other != says & $graph.wanted(at: other) < 0 -> likeOthers(item: other, list: list, wanted: type)
-                other: { all -> next(of: other);  -1 }
             }
             return
         }
@@ -835,7 +858,9 @@ extension Errors {
         let item: Int
         state place: 1
         state before: held(holder: list, fact: .with)
-        before != item & before >= 0 { place: place + 1;  before: next(of: before) }
+        // An end of a `1..<4` in it is where that stands.
+        let whole: { holder(of: item) = list -> item;  holder(of: item) }
+        before != whole & before >= 0 { place: place + 1;  before: next(of: before) }
         return place
     }
 
@@ -910,6 +935,12 @@ extension Errors {
     // The two ends of `a..<b` are what an interval holds.
     function ofInterval {
         let at: Int
+        let last: graph.value(of: held(holder: at, fact: .right))
+        word(of: at) = .through & last = .number(9223372036854775807) -> {
+            say(at: at, message: "'...' needs the number after its end, and the largest Int has none")
+            return
+        }
+        $graph.isCounted(item: at) -> return
         let made: $graph.follow(thing: at)
         made < 0 -> return
         let type: graph.reaches[made].thing
@@ -963,7 +994,7 @@ extension Errors {
         let left: held(holder: at, fact: .left)
         left < 0 | right < 0 | isLimit(thing: at) | isSaid(thing: at) -> return
         let word: word(of: at)
-        word = .upTo -> { ofInterval(at: at);  return }
+        word.isSpan() -> { ofInterval(at: at);  return }
         let compares: word = .equal | word = .unequal
         // A form that is asked for, `size = .present(x)`, has rules of its own.
         graph.casesName(value: right) >= 0 | graph.casesName(value: left) >= 0 | statesType(value: right) | statesType(value: left) -> return

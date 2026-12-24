@@ -306,6 +306,7 @@ extension Graph {
         let by: Int
         by < 0 -> return false
         let type: reaches[by].thing
+        isCounted(item: value) -> return couldBe(value: held(holder: value, fact: .left), by: by) & couldBe(value: held(holder: value, fact: .right), by: by)
         word(of: value) != .openBracket -> return isWritten(value: value) & reads(type: type, value: value)
         let holds: { readsList(type: type) -> elementOf(reach: by);  by }
         state item: held(holder: value, fact: .with)

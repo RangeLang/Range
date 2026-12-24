@@ -185,6 +185,7 @@ run skipped-temporaries 42 "" Testing/Compiler/Native/SkippedTemporaries.range
 run below-zero 134 "byte index is outside the bytes" \
     "$(case_file below-zero '@main { state text: "abc";  state k: -1;  k < text.count { text.byte(at: k) = 97 -> return 1;  k: k + 1 };  return 0 }')"
 run intervals 42 "" Testing/Compiler/Native/Intervals.range
+run spans 42 "" Testing/Compiler/Native/Spans.range
 run list-values 42 "" Testing/Compiler/Native/ListValues.range
 printf '%s\n' "6 8 -1" "2 2.5 2.5" "a" "b3" "tell 1" "tell 2" "true 2" "3 2 1" "7 7" "63 2 2" "b3 2 3" "true true false" \
     "4 6 1" "4" "0 2 2" "580" | cmp -s - "$work_root/stdout" || fail "list values printed: $(cat "$work_root/stdout")"
@@ -2064,6 +2065,10 @@ reject interval-loop-variable "cannot assign to let 'i'" \
     '@main { for i in 0..<3 { i: 2 }; return 0 }'
 reject interval-chain "'..<' does not chain; parenthesize one interval" \
     '@main { let r: 0..<3..<4; return 0 }'
+reject interval-chain-through "'...' does not chain; parenthesize one interval" \
+    '@main { let r: 0..<3...4; return 0 }'
+run interval-past-last 134 "result of '...' does not fit Int" \
+    "$(case_file interval-past-last '@main { let last: 9223372036854775807;  for n in 1...last { return n };  return 0 }')"
 reject loop-variable "cannot assign to let 'x'" \
     '@main { state xs: Array<Int>(); for x in xs { x: 3 }; return 0 }'
 reject enum-extension-member "an extension of enum 'Direction' cannot add stored member 'speed'" \

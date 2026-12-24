@@ -621,6 +621,16 @@ for program, at, says in [
     ("construct Node { let next: Node?;  let all: Array<Node> }\nconstruct Box<T> { let item: T }\nconstruct C { let c: Box<C> }\n@main { return 0 }", "3:15", "C has no layout: it contains itself"),
     ("function opened<T> { let v: T?;  let or: T;  return 1 }\n@main { return opened(v: .present(7), or: \"a\") }", "2:43", "type parameter T of 'opened' is Int from an earlier argument, but argument 'or' is String"),
     ("function f { let n: Int;  state i: 1.5;  state k: 0;  i < n { k: k + 1 };  return k }\n@main { return 0 }", "1:57", "operator '<' requires matching types; found Float and Int: write Float(n)"),
+    # `1..<4` in a list stands for its numbers (Native/Spans.range).
+    ("construct Bag { let all: Array<Bool> }\n@main { let b: Bag(all: [1..<4]);  return 0 }", "2:26", "value 1 of this list requires Bool; found Int"),
+    ("construct Bag { let all: Array<Byte> }\n@main { let n: 5;  let b: Bag(all: [7, 1...n]);  return 0 }", "2:44", "value 2 of this list requires Byte; found Int"),
+    ("construct Bag { let all: Array<Byte> }\n@main { let b: Bag(all: [250..<256]);  return 0 }", "2:32", "256 does not fit Byte"),
+    ("construct Bag { let all: Array<Float> }\n@main { let b: Bag(all: [1.0...3]);  return 0 }", "2:26", "'...' in a list stands for whole numbers; found Float"),
+    ("@main { let all: [\"a\"..<\"c\"];  return 0 }", "1:19", "'..<' in a list stands for whole numbers; found String"),
+    ("@main { let b: Byte(2);  let n: 5;  let all: [b..<n];  return 0 }", "1:47", "value 1 of this list requires Int; found Byte"),
+    ("@literal { \"[\"; x; \",\"; y; \"]\" }\nconstruct Pair { let x: Int;  let y: Int }\nfunction f { let _ p: Pair;  return p.x }\n@main { return f([1..<4, 5]) }", "4:20", "value 1 of this list requires Int; found Interval"),
+    ("@main { let all: [1...9223372036854775807];  return 0 }", "1:20", "'...' needs the number after its end, and the largest Int has none"),
+    ("@main { let some: [1..<3];  state all: Array<Int>();  all.append(4...5);  return some.count }", "1:67", "argument 'value' of 'append' requires Int; found Interval"),
     # A 2 is a Float where one is asked for (Native/WholeFloats.range); an Int that has a name is none.
     ("construct A { let n: Int }\nfunction f { let a: A;  let p: Float;  return a.n * p }\n@main { return 0 }", "2:51", "operator '*' requires matching types; found Int and Float: write Float(a.n)"),
     ("@main { let n: 3;  let a: Float<bits: 32>(1.5) * n;  return 0 }", "1:48", "operator '*' requires matching types; found Float<bits: 32> and Int: write Float<bits: 32>(n)"),

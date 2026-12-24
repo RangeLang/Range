@@ -11,7 +11,7 @@ enum Word {
     case for: "for", in: "in", return: "return", break: "break", continue: "continue"
     case openBrace: "{", closeBrace: "}", openParen: "(", closeParen: ")", openBracket: "[", closeBracket: "]"
     case comma: ",", semicolon: ";", colon: ":", dot: ".", at: "@", hash: "#", dollar: "$", question: "?"
-    case arrow: "->", upTo: "..<", equal: "=", unequal: "!=", less: "<", more: ">", atMost: "<=", atLeast: ">="
+    case arrow: "->", upTo: "..<", through: "...", equal: "=", unequal: "!=", less: "<", more: ">", atMost: "<=", atLeast: ">="
     case plus: "+", minus: "-", times: "*", over: "/", percent: "%", and: "&", or: "|", not: "!"
     // What opens a comment, never a token: `//` runs to its line's end, and
     // `///` to the next `///`, over lines.
@@ -60,14 +60,17 @@ enum Word {
         Word = .or -> return 0
         Word = .and -> return 1
         Word = .equal | Word = .unequal | Word = .less | Word = .more | Word = .atMost | Word = .atLeast -> return 2
-        Word = .upTo -> return 3
+        isSpan() -> return 3
         Word = .plus | Word = .minus -> return 4
         Word = .times | Word = .over | Word = .percent -> return 5
         return -1
     }
 
     // Whether the word is an operator that can name a function: `+ { … }`.
-    function namesFunction { return Word = .not | Word != .upTo & binds() >= 0 }
+    function namesFunction { return Word = .not | !isSpan() & binds() >= 0 }
+
+    // Whether it joins two ends to the numbers between them.
+    function isSpan { return Word = .upTo | Word = .through }
 
     // Whether a value goes on with the word, first on a line, and whether a
     // line goes on after it, last on one. After a dot it does not: a name
@@ -80,6 +83,10 @@ enum Word {
 
     function opens { return Word = .openBrace | Word = .openParen | Word = .openBracket }
     function closes { return Word = .closeBrace | Word = .closeParen | Word = .closeBracket }
+
+    // Whether the steps that count through `1...4` stand at it: at the `for`,
+    // or the list. At the `...` stands the one past its end, which may not fit.
+    function counts { return Word = .for | Word = .openBracket }
 
     // What closes an opener.
     function closer {

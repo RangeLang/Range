@@ -1,0 +1,68 @@
+// `1..<4` is the numbers 1, 2 and 3, and `1...4` has the 4 with it. In a list
+// it stands for its numbers, of the width that is asked for, but where the
+// list is asked to be one of spans; and a call on `[1..<4]` that the type of
+// spans takes makes no list.
+construct Kept { let all: Array<Interval> }
+construct Bytes { let all: Array<Byte> }
+construct Maybe { let all: Array<Int?> }
+construct Wide { let all: Array<Float> }
+
+function first<T> { let of: Array<T>;  return of[0] }
+function sum { let _ of: Array<Int>;  return of.reduce(initial: 0) { a, b in a + b } }
+function upTo<T: @integer> { let _ last: T;  return [T(1)...last] }
+function firstEven {
+    let from: Int
+    [from...from + 5].each { n in n % 2 = 0 -> return n }
+    return 0
+}
+function show { let _ all: Array<Int>
+    state text: ""
+    all.each { n in text: text + " \(n)" }
+    print("[\(text) ]")
+}
+
+@main {
+    show([1..<4])
+    show([0, 5..<8, 20])
+    let from: 3
+    show([from..<from + 3, 1...2])
+    show([4..<1])
+    show([4...4])
+    show([-2...2])
+    let hundred: [1...100]
+    print("\(hundred.count) \(sum(hundred)) \(hundred[99])")
+    let bytes: Bytes(all: [250...255])
+    print("\(bytes.all.count) \(bytes.all[5])")
+    let b: Byte(3)
+    let some: [b..<6, 9]
+    print("\(some.count) \(some[2] = b) \(some[3])")
+    [b...5].each { n in print("byte \(n = b)") }
+    let maybe: Maybe(all: [1..<3])
+    print("\(maybe.all.count) \(maybe.all[1] = .present(2))")
+    let wide: Wide(all: [1...3])
+    print("\(wide.all[2] / 2.0)")
+    let kept: Kept(all: [1..<4, 2...6])
+    print("\(kept.all.count) \(kept.all[1].upper)")
+    let inner: [[1..<3], [7]]
+    print("\(inner[0].count) \(first(of: [8..<10]))")
+    let few: upTo(b)
+    print("\(few.count)")
+    show(hundred.slice(at: 0...2))
+    print("\([1..<4] = [1, 2, 3]) \([1, 2, 3] = [1...3])")
+    [1..<4].each { n in
+        n = 2 -> continue
+        print("each \(n)")
+    }
+    [1...9].each { n in
+        n = 3 -> break
+        print("to \(n)")
+    }
+    print("\(firstEven(from: 7)) \([1..<4].count) \([1..<4].map { n in n * n }[2]) \([0...9].filter { n in n > 6 }.count)")
+    [1..<3, 7].each { n in print("one \(n)") }
+    for n in 1...3 { print("for \(n)") }
+    for n in [1..<3] { print("in \(n)") }
+    (1...2).each { n in print("span \(n)") }
+    let span: 2...4
+    print("\(span = 2..<5)")
+    return 42
+}
