@@ -397,6 +397,12 @@ if "not run yet" in text or range_ != [
 # One error each: what a call, an operator, a return or a test is given, what
 # stands between < >, and what is called or assigned and cannot be.
 PERSON = 'construct Person { state name: String;  binding friend: Person? }\nconstruct View { binding current: Person }\n'
+PART = """macro part: Construct { #graph { extension #Construct.name { function content { return button() };  derived both: button() } } }
+function aPart { let of: @part;  return of }
+@part construct Press { binding count: Int;  let all: Array<@part>;  function goes { $count: count + 1 };  function button { return Press(count: $count, all: all) } }
+@part construct Row { let all: Array<@part>;  state own: 0;  function button { return Press(count: $own, all: all) } };  @part construct Counter { state count: 0;  function button { return Press(count: $count, all: Array<@part>()) } };  construct Holder { state part: @part;  let n: Int }
+"""
+OPENS = "this value holds a binding to what 'open' holds and cannot outlive it, as 'open' may be of another type a line later: use it in a function of the value itself"
 FOUND = 'enum Shape { case circle: Int, list: Array<Int>, none }\nconstruct Dial { binding value: Int }\nfunction grow { binding n: Int;  $n: n + 1 }\nfunction make { return Shape.circle(3) }\n'
 COUNTER = 'construct Counter { state n: 0;  function next { n: n + 1;  return n };  function read { return n } }\n'
 whole, bits, tree = "Int", "Array<Int>", "enum Tree { case leaf: Int;  case node: { let left: Tree;  let right: Tree } }\n"
@@ -535,6 +541,14 @@ for program, at, says in [
     ('@literal(pattern: "off|idle") macro power: Enum {}\n@power enum Power { case off }\nfunction f { return idle }', "3:21", "Power has no case 'idle'"),
     # A copy of a value that binds its own state would write the first.
     ("construct Stepper { binding quantity: Int }\nconstruct Own { state mine: 0;  state held: Stepper;  function own { held: Stepper(quantity: $mine) } }", "2:74", "this value holds a binding to 'mine' and cannot outlive it"),
+    # What a value holds whose type is a macro may be of another type later.
+    (PART + '@main { state open: Holder(part: Counter(), n: 0);  let kept: open.part.content();  kept.goes() }', "5:80", OPENS.replace("'open'", "'open.part'")),
+    (PART + '@main { state open: aPart(of: Counter());  open.content().goes() }', "5:56", OPENS),
+    (PART + '@main { state open: aPart(of: Counter());  open.both.goes() }', "5:48", OPENS),
+    (PART + 'function f { binding open: @part;  return open.content() }', "5:55", OPENS),
+    # And one that holds itself holds what it holds.
+    (PART + 'function f { state n: 0;  let row: Row(all: [aPart(of: Press(count: $n, all: Array<@part>()))]);  return row }', "5:99", "'row' holds a binding to 'n' and cannot outlive it"),
+    ("macro part: Construct { #graph { extension #Construct.name { function says { return said() } } } }\n@part construct A { let n: 1;  function said { return n } }\nfunction f { state a: aPart(of: A());  return $a.says() }\nfunction aPart { let of: @part;  return of }", "3:47", "'says' does not change 'a': it is called without $"),
     # A binding that is turned to another state, and what ends first.
     (PERSON + '@main { state ada: Person(name: "A");  ada.friend.name: "B" }', "3:50", "'ada.friend' may be absent: its 'name' is written after a test, as in ada.friend = .present(friend) -> $friend.name: …"),
     (PERSON + '@main { let ada: Person?.present(Person(name: "A"));  ada.name: "B" }', "3:58", "'ada' may be absent: its 'name' is not written here, only read after a test, as in ada = .present -> ada.name"),

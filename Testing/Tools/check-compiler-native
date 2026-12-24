@@ -600,6 +600,8 @@ run closures 42 "" Testing/Compiler/Native/Closures.range
 run blocks 42 "" Testing/Compiler/Native/Blocks.range
 # What holds a closure: a construct, a case, a list and an optional.
 run held 42 "" Testing/Compiler/Native/Held.range
+# A binding beside a closure or a value whose type is a macro.
+run open-bound 42 "" Testing/Compiler/Native/OpenBound.range
 run collections 42 "" Testing/Compiler/Native/Collections.range
 [[ "$(cat "$work_root/stdout")" == "new read 3" ]] || fail "collections printed: $(cat "$work_root/stdout")"
 # Macros run closures at compile time: a Range function's closure parameter

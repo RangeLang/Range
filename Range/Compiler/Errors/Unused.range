@@ -294,6 +294,8 @@ extension Errors {
         run < 0 -> return
         // `n > 0 -> .present(n)` gives what it makes, as a value there does.
         fact(of: call) = .outcome & word(of: run) = .case -> return
+        // `given(held: a)` may write what `a` binds.
+        for callee in $graph.callees(call: call, type: graph.typeAround(thing: call)) { $flows.writes(callee: callee) -> return }
         warn(at: call, message: "nothing uses what '\(name(of: run))' gives, and the call changes nothing: it writes no state and performs no effect\(forgotten(line: call))")
     }
 

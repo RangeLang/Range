@@ -16,8 +16,9 @@
 
 // A place that something leads to.
 construct Lead {
-    // The line it begins at, -1 for the value a function is called on, and
-    // -2 where the program does not say.
+    // The line it begins at, -1 for the value a function is called on, -2
+    // where the program does not say, and -3 for what a value holds whose type
+    // is a macro.
     let root: Int
     // 0 for that place itself, 1 for what the value there binds, 2 for what
     // the value in that place binds, and 3 for anything beyond.
@@ -114,6 +115,11 @@ construct Flows {
     // asked: 0 before it is, 1 where it may, 2 where not, 3 while it is asked,
     // and 4 for a type that holds none whatever is given between its < >.
     state holding: Array<Int>()
+    // How many are being asked, and whether one was met again meanwhile: a
+    // `Row { let all: Array<@part> }` that is a @part itself. That those in
+    // between hold none is then known of the first alone.
+    state asking: 0
+    state circles: false
     // Whether a thing, or one in it, gives a `$` or holds a binding (find).
     state concerned: Array<Bool>()
     // The calls there are, and the functions, derived lines and blocks.
@@ -370,6 +376,7 @@ construct Flows {
             return $graph.isTurn(at: thing) | $graph.spot(at: held(holder: thing, fact: .place), type: one.type).through
         }
         word = .for -> return mayHold(thing: held(holder: thing, fact: .sequence))
+        word = .dot -> return isInOpen(place: held(holder: thing, fact: .of)) & mayHold(thing: thing)
         !word.holdsValue() -> return false
         isOpen(line: thing) -> return false
         return mayHold(thing: held(holder: thing, fact: .value))
@@ -380,6 +387,15 @@ construct Flows {
         let at: Int
         let word: word(of: at)
         word = .openParen | word = .openBrace -> { effects(call: at);  return }
+        word = .dot -> {
+            let on: held(holder: at, fact: .of)
+            let line: $graph.line(of: held(holder: at, fact: .name), type: -1)
+            word(of: line) != .derived -> return
+            state types: Array<Int>()
+            $graph.kinds(of: graph.reaches[$graph.follow(thing: on)].thing, into: $types)
+            for type in types { bindsOpen(at: at, on: on, callee: Callee(function_: graph.within(declaration: type, spelled: graph.gives[line]), type: type)) }
+            return
+        }
         word = .colon -> { assigned(at: at);  return }
         word = .for -> {
             let element: held(holder: at, fact: .element)
@@ -746,7 +762,7 @@ construct Flows {
         let own: on < 0 & one.type >= 0 & word(of: held(holder: call, fact: .of)) != .dot
         own -> { hasBinding(type: one.type) -> return true }
         on >= 0 -> {
-            mayHold(thing: on) -> return true
+            mayHold(thing: on) | isInOpen(place: on) & mayHold(thing: call) -> return true
             $graph.spot(at: on, type: one.type).through -> return true
         }
         state item: held(holder: call, fact: .with)
@@ -771,6 +787,7 @@ construct Flows {
         for callee in callees {
             // Only what a derived line reaches is asked what it writes.
             let wants: deriving >= 0 | one.wanted
+            on >= 0 -> bindsOpen(at: call, on: on, callee: callee)
             wants -> passes(call: call, on: on, callee: callee)
             isKnownIdle(callee: callee) -> continue
             let does: doing(function_: callee.function_, type: callee.type)
@@ -795,6 +812,29 @@ construct Flows {
         }
     }
 
+    // `open.content()`, where `let open: @part`: what it holds may be of
+    // another type a line later, so nothing is bound to that from outside.
+    function bindsOpen {
+        let at: Int
+        let on: Int
+        let callee: Callee
+        !isInOpen(place: on) | isKnownIdle(callee: callee) -> return
+        for lead in doing(function_: callee.function_, type: callee.type).gives {
+            lead.root = -1 & lead.deep = 0 -> outlived(at: at, value: at, lead: Lead(root: -3, deep: 0, at: on))
+        }
+    }
+
+    // Whether the type of `place`, or of what it is a field of, is a macro. A
+    // binding on the way leads elsewhere.
+    function isInOpen {
+        let place: Int
+        let reach: $graph.follow(thing: place)
+        reach >= 0 -> { word(of: graph.reaches[reach].thing) = .macro -> return true }
+        word(of: place) != .dot -> return false
+        word(of: $graph.line(of: held(holder: place, fact: .name), type: -1)) = .binding -> return false
+        return isInOpen(place: held(holder: place, fact: .of))
+    }
+
     // Asks what `callee` writes through bindings too.
     function want {
         let callee: Callee
@@ -804,6 +844,16 @@ construct Flows {
         it.wanted: true
         flows[at]: it
         again(flow: at)
+    }
+
+    // Whether `callee` writes through what it is given binds, once all is gone
+    // over.
+    function writes {
+        let callee: Callee
+        me: -1
+        want(callee: callee)
+        run()
+        return flows[asked(of: callee.function_, type: callee.type)].writes.count > 0
     }
 
     // Whether `callee` is written in Range and has nothing to do with bindings.
@@ -929,20 +979,31 @@ construct Flows {
                 graph.isParameter(thing: name) -> { isHolding(reach: $graph.filled(name: name, by: reach), depth: depth + 1) -> return true }
                 name: next(of: name)
             }
-            !open -> holding[type]: 4
+            !open & holding[type] = 2 -> holding[type]: 4
             return false
         }
         word = .arrow -> return false
         word != .macro -> return true
         // A value of @view: whether one of the types that apply it does.
         let known: holding[type]
+        known = 3 -> circles: true
         known > 0 -> return known = 1
+        asks(type: type)
         state kinds: Array<Int>()
         $graph.kinds(of: type, into: $kinds)
         state found: false
         for kind in kinds { !found -> found: hasBinding(type: kind) }
-        holding[type]: { found -> 1;  2 }
+        knows(type: type, found: found)
         return found
+    }
+
+    function asks { let type: Int;  holding[type]: 3;  asking: asking + 1 }
+    function knows {
+        let type: Int
+        let found: Bool
+        asking: asking - 1
+        holding[type]: { found -> 1;  circles & asking > 0 -> 0;  2 }
+        asking = 0 -> circles: false
     }
 
     // Whether a line of `type` is a binding, or holds one whatever fills the
@@ -950,8 +1011,9 @@ construct Flows {
     function hasBinding {
         let type: Int
         let known: holding[type]
+        known = 3 -> circles: true
         known > 0 -> return known = 1
-        holding[type]: 3
+        asks(type: type)
         state found: false
         state line: held(holder: type, fact: .line)
         line >= 0 & !found {
@@ -969,7 +1031,7 @@ construct Flows {
             }
             line: next(of: line)
         }
-        holding[type]: { found -> 1;  2 }
+        knows(type: type, found: found)
         return found
     }
 

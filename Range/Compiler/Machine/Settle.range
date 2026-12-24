@@ -387,6 +387,20 @@ construct Settler {
         }
         return into
     }
+    // The same for what a value holds: of a binding, the word that says where
+    // it is, found once it stands where it is held from.
+    function asHeld {
+        let from: Int
+        let asks: Array<Int>
+        let first: 0
+        let count: Int
+        let thing: Int
+        let into: asAsked(from: from, asks: asks, first: first, count: count, thing: thing)
+        for at in into..<into + count {
+            isAddress(kind: asks[first + at - into]) & boundOf(place: at) >= 0 -> finds(bound: bounds[boundOf(place: at)], into: at, thing: thing)
+        }
+        return into
+    }
     // Whether one of `from` is made one of `kind`: an Apple a @fruit, and an
     // Apple? a @fruit?.
     function goesInto {
@@ -569,13 +583,24 @@ construct Settler {
         kind < 0 -> return false
         haveBindings.count <= kind { haveBindings.append(-1) }
         haveBindings[kind] >= 0 -> return haveBindings[kind] = 1
-        haveBindings[kind]: 0
-        let whole: kinds[kind]
-        state has: whole.of = addressed
-        !has -> { for one in whole.fields { hasBinding(kind: one) -> has: true } }
-        !has -> { for one in whole.parts { hasBinding(kind: one.element) -> has: true } }
+        state passed: Array<Int>()
+        let has: findsBinding(kind: kind, passed: $passed)
+        // Of those that were passed less is known: one may hold this one.
         haveBindings[kind]: { has -> 1;  0 }
         return has
+    }
+    function findsBinding {
+        let kind: Int
+        binding passed: Array<Int>
+        kind < 0 -> return false
+        kind < haveBindings.count -> { haveBindings[kind] >= 0 -> return haveBindings[kind] = 1 }
+        for one in passed { one = kind -> return false }
+        $passed.append(kind)
+        let whole: kinds[kind]
+        whole.of = addressed -> return true
+        for one in whole.fields { findsBinding(kind: one, passed: $passed) -> return true }
+        for one in whole.parts { findsBinding(kind: one.element, passed: $passed) -> return true }
+        return false
     }
 
     // Whether what the function being settled is given holds a binding beside
@@ -929,19 +954,13 @@ construct Settler {
                 isSlots(kind: places[a + is_.many]) -> {}
                 places[a + is_.many]: is_.fields[is_.many]
             }
-            for at in 0..<step.b {
-                isAddress(kind: is_.fields[at]) & boundOf(place: a + at) >= 0 -> finds(bound: bounds[boundOf(place: a + at)], into: a + at, thing: thing)
-            }
-            add(does: does, a: asAsked(from: a, asks: is_.fields, count: step.b, thing: thing), b: step.b, makes: makes, thing: thing)
+            add(does: does, a: asHeld(from: a, asks: is_.fields, count: step.b, thing: thing), b: step.b, makes: makes, thing: thing)
             return
         }
         does = .builds -> {
             let is_: { of(place: makes) >= 0 -> kinds[of(place: makes)].fields;  Array<Int>() }
             let first: plan.firstHeld(case_: thing)
-            is_.count >= first + step.b -> { for at in 0..<step.b {
-                isAddress(kind: is_[first + at]) & boundOf(place: a + at) >= 0 -> finds(bound: bounds[boundOf(place: a + at)], into: a + at, thing: thing)
-            } }
-            add(does: does, a: { is_.count >= first + step.b -> asAsked(from: a, asks: is_, first: first, count: step.b, thing: thing);  a }, b: step.b, makes: makes, thing: thing, to: thing)
+            add(does: does, a: { is_.count >= first + step.b -> asHeld(from: a, asks: is_, first: first, count: step.b, thing: thing);  a }, b: step.b, makes: makes, thing: thing, to: thing)
             return
         }
         does = .member | does = .lifts -> {

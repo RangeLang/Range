@@ -517,6 +517,15 @@ never-branch!never-branch.range:3:45: stopped at 3
 never-inferred=134
 never-inferred|6
 never-inferred!never-inferred.range:2:30: one
+open-bound=42
+open-bound|5 6 page
+open-bound|7
+open-bound|some words!! 3 2
+open-bound|2 10
+open-bound|20 21
+open-bound|9
+open-bound|true true 2
+open-bound|6
 outcome-trap=134
 outcome-trap!outcome-trap.range:3:16: stopped
 output=134

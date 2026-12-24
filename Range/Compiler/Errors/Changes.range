@@ -104,6 +104,10 @@ extension Errors {
                 let use: $graph.use(call: here)
                 use = .unsaid | use = .changes & $graph.isElsewhere(place: held(holder: of, fact: .of)) -> return
                 use = .changes -> own: true
+                // Whether a type of a @part changes itself, one that is not
+                // written yet may say.
+                let reach: $graph.follow(thing: held(holder: of, fact: .of))
+                reach >= 0 & $graph.isElsewhere(place: held(holder: of, fact: .of)) -> { graph.isFaced(reach: reach) -> return }
                 called_: of
             }
             here: of
@@ -594,6 +598,11 @@ extension Errors {
         let at: { word(of: holder(of: one.at)) = .return -> holder(of: one.at);  one.at }
         one.lead.root = -2 -> {
             say(at: at, message: "what \({ name = "" -> "this value";  "'" + name + "'" }) binds here cannot be told, so it cannot be kept")
+            return
+        }
+        one.lead.root = -3 -> {
+            let what: writtenText(at: one.lead.at)
+            say(at: one.at, message: "this value holds a binding to what '\(what)' holds and cannot outlive it, as '\(what)' may be of another type a line later: use it in a function of the value itself")
             return
         }
         // `ada.friend: $inner`, or $inner given to a function that does that.
