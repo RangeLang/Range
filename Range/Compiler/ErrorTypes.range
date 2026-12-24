@@ -251,42 +251,35 @@ extension Errors {
         return false
     }
 
-    // A number with a fraction that is past the largest its width holds: the
-    // first that is, as its digits before the point are written.
-    function tooLarge {
+    // `1e400`, past the largest its width holds, which would be endless, and
+    // `1e-400`, nearer to 0 than any, which would be 0.
+    function unfit {
         let literal: Int
         let written: text(of: literal)
-        written.count < 40 -> return
-        state digits: Array<Byte>()
+        state raised: false
+        state some: false
         for at in 0..<written.count {
             let one: written.byte(at: at)
-            one = "." -> break
-            one != "_" & (one != "0" | digits.count > 0) -> digits.append(one)
+            one = "e" | one = "E" -> { raised: true;  break }
+            one != "0" & one != "." -> some: true
         }
-        digits.count < 39 -> return
-        let is_: graph.asks(at: literal)
+        // No Float ends or begins within 38 digits.
+        !raised & written.count < 39 -> return
+        let asked: graph.asks(at: literal)
+        let is_: { asked >= 0 -> asked;  graph.follow(thing: literal) }
         is_ < 0 -> return
         let type: graph.reaches.read(at: is_).thing
         !graph.applies(declaration: type, macro_: .float) -> return
         let name: held(holder: type, fact: .takes)
         name < 0 -> return
-        let bits: genericText(at: valueOf(name: name, by: is_))
-        let past: { bits = "32" -> "340282356779733661637539395458142568448";  bits = "64" -> "179769313486231580793728971405303415079934132710037826936173778980444968292764750946649017977587207096330286416692887910946555547851940402630657488671505820681908902000708383676273854845817711531764475730270069855571366959622842914819860834936475292719074168444365510704342711559699508093042880177904174497792";  "" }
-        past = "" | digits.count < past.count -> return
-        digits.count = past.count & isBefore(digits: digits, number: past) -> return
+        let short: genericText(at: valueOf(name: name, by: is_)) = "32"
+        let nowhere: Address(value: 0)
+        let real: strtod(text: written, end: nowhere)
+        // Half way past the largest, and half of the smallest.
+        let most: strtod(text: { short -> "0x1.ffffffp127";  "inf" }, end: nowhere)
+        let least: { short -> strtod(text: "0x1p-150", end: nowhere);  0.0 }
+        real < most & (real > least | !some) -> return
         say(at: literal, message: "\(written) does not fit \(graph.typeShown(reach: is_))")
-    }
-
-    // Whether of two numbers of as many digits the first is the smaller.
-    function isBefore {
-        let digits: Array<Byte>
-        let number: String
-        for at in 0..<digits.count {
-            let a: Int(digits.read(at: at))
-            let b: Int(number.byte(at: at))
-            a != b -> return a < b
-        }
-        return false
     }
 
     // The `return` that gives `value`, or the value a branch does.

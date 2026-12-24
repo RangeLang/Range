@@ -432,6 +432,13 @@ construct Runner {
     function rounded {
         let x: Float
         isInfinite(x: x) -> return x
+        // The smallest are so many of 2 to the -149, and no fewer digits.
+        size(x: x) < 0.00000000000000000000000000000000000001175494350822287507968736537222245677818665556772 -> {
+            let whole: size(x: x) * 1267650600228229401496703205376.0 * 562949953421312.0 + 4503599627370496.0 - 4503599627370496.0
+            let near: whole / 562949953421312.0 / 1267650600228229401496703205376.0
+            x < 0.0 -> return -near
+            return near
+        }
         // A large one is brought into the reach of the split first.
         let large: size(x: x) > 1000000000000.0
         let near: { large -> x / 1267650600228229401496703205376.0;  x }

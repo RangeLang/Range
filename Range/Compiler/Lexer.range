@@ -285,6 +285,16 @@ construct Scanner {
                     advance()
                     cursor < end & digit(byte: here()) { advance() }
                 }
+                // `1e-9`, `1.5E3`, and the `1e+16` that print writes.
+                cursor + 1 < end & (here() = "e" | here() = "E") -> {
+                    let next: source.byte(at: cursor + 1)
+                    let signs: { next = "+" | next = "-" -> 1;  0 }
+                    cursor + 1 + signs < end & digit(byte: source.byte(at: { cursor + 1 + signs < end -> cursor + 1 + signs;  cursor })) -> {
+                        word: Word.float
+                        for past in 0..<signs + 1 { advance() }
+                        cursor < end & digit(byte: here()) { advance() }
+                    }
+                }
                 hand(offset: offset, line: startLine, column: startColumn, word: word,
                      spells: index.spelling(of: source, start: offset, length: cursor - offset))
                 continue

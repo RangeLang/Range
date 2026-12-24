@@ -200,7 +200,7 @@ Refused, and should work:
 - A constraint of declared types does not share their generic functions
   (`xs.map` on `T: Array<Int> | Array<Float>`).
 - `first(named:)` on `#Construct.members`.
-- `1e-9`; `list[0]`; arrays joined with `+`; changing one
+- `list[0]`; arrays joined with `+`; changing one
   member of an element in place (`xs.read(at: 0).x: 5` is refused).
 - Not run at macro time: `.value` of a line that holds a calculation,
   `let payload: 3 + 4`, "not run yet: what 'payload' holds".

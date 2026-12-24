@@ -1091,6 +1091,11 @@ reject float-remainder "'%' is not declared on Float" '@main { let a: 7.5 % 2.0;
 reject float-interval "input 'lower' of Interval requires Int; found Float" '@main { let a: 0.0..<1.0; return 0 }'
 reject float-too-large "1000000000000000000000000000000000000000.0 does not fit Float<bits: 32>" \
     '@main { let a: Float<bits: 32>(1000000000000000000000000000000000000000.0); return 0 }'
+reject float-past-the-largest "float-past-the-largest.range:1:16: error[type]: 1e400 does not fit Float" '@main { let a: 1e400; return 0 }'
+reject float-below-the-smallest "1e-400 does not fit Float" '@main { let a: 1e-400; return 0 }'
+reject float-short-past-the-largest "1e39 does not fit Float<bits: 32>" '@main { let a: Float<bits: 32>(1e39); return 0 }'
+reject float-short-below-the-smallest "1e-46 does not fit Float<bits: 32>" '@main { let a: Float<bits: 32>(1e-46); return 0 }'
+reject float-no-exponent "this 'e' follows '1' with no symbol between them" '@main { let a: 1e-; return 0 }'
 reject float-no-whole-digits "expected a name, found '5'" '@main { let a: .5; return 0 }'
 reject float-two-points "expected a name, found '3'" '@main { let a: 1.2.3; return 0 }'
 reject float-no-fraction "Int has no member 'return'" '@main { let a: 5. return; 0 }'
@@ -1103,6 +1108,18 @@ construct D<s: 1.5> { let v: 1;  function more { return s + 1.0 };  function mad
 }'
 alone float-generic-function 42 'function f<s: 1.5> { return s + 1.0 }
 @main { f() != 2.5 | f<s: 3.0>() != 4.0 -> return 1;  return 42 }'
+# A number with an exponent is a Float, and reads as print writes it.
+exponents='@main {
+    print("\(1e-9) \(1.5e3) \(2E-3) \(1e+16) \(-1e2) \(0e500) \(5e-324) \(1.7976931348623157e308)")
+    let ten: Float<bits: 32>(1e10);  let most: Float<bits: 32>(3.4028235e38);  let least: Float<bits: 32>(-1e-45)
+    print("\(ten) \(most) \(least)")
+    return 42
+}'
+run float-exponents 42 "" "$(case_file float-exponents "$exponents")"
+[[ "$(cat "$work_root/stdout")" == "1e-09 1500.0 0.002 1e+16 -100.0 0.0 5e-324 1.7976931348623157e+308"$'\n'"10000000000.0 3.4028235e+38 -1e-45" ]] \
+    || fail "floats with exponents printed: $(cat "$work_root/stdout")"
+"$compiler" --now "${core[@]}" "$work_root/float-exponents.range" > "$work_root/now" 2>&1 || true
+cmp -s "$work_root/now" "$work_root/stdout" || fail "--now of floats with exponents printed: $(cat "$work_root/now")"
 # A million calls that wait for one another.
 alone deep-calls 42 'function down { let n: Int;  n = 0 -> return 0;  return down(n: n - 1) + 1 }
 @main { return down(n: 1000000) - 999958 }'

@@ -369,7 +369,7 @@ construct Errors {
         // Most things are names and what is written of itself.
         word = .name | word = .integer | word = .float | word = .string -> {
             typed(thing: thing)
-            word = .float -> tooLarge(literal: thing)
+            word = .float -> unfit(literal: thing)
             word = .name -> {
                 read(name: thing)
                 names(name: thing)
