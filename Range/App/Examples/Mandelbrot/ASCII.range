@@ -62,9 +62,9 @@ construct MandelbrotGrid {
         let step: snapshot.unit(size: size)
         let began: milliseconds()
         let first: counts.count / columns
-        for row in first..<rows {
+        [first..<rows].each { row in
             let dy: (Length(row) + 0.5) * cell.height - height * 0.5
-            for column in 0..<columns {
+            [0..<columns].each { column in
                 let dx: (Length(column) + 0.5) * cell.width - width * 0.5
                 let point: snapshot.center + Vector(x: Float<bits: 32>(dx), y: Float<bits: 32>(dy)).scaled(by: step)
                 let count: snapshot.escape(at: point)
@@ -76,9 +76,9 @@ construct MandelbrotGrid {
         // Measure density relative to this frame so detail stays visible
         // even when every orbit takes hundreds of iterations.
         lines: [paper]
-        for row in 0..<rows {
+        [0..<rows].each { row in
             state bytes: Array<Byte>()
-            for column in 0..<columns {
+            [0..<columns].each { column in
                 bytes.append(glyph(count: counts[row * columns + column], minimum: minimum, limit: snapshot.limit))
             }
             let position: Position(x: origin.x, y: origin.y + Length(row) * cell.height)

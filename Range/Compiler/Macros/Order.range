@@ -49,9 +49,9 @@ extension Lander {
 
     function weigh {
         let macro_: Int
-        for one in weighed { one.macro_ = macro_ -> return one }
+        weighed.each { one in one.macro_ = macro_ -> return one }
         state asks: Array<Added>()
-        for at in lowest(of: macro_)..<highest(of: macro_) + 1 {
+        [lowest(of: macro_)..<highest(of: macro_) + 1].each { at in
             graph.word(of: at) != .hash -> continue
             graph.held(holder: at, fact: .block) >= 0 -> continue
             graph.targeted(hash: at) >= 0 -> asked(of: at, as: .none, within: macro_, to: $asks)
@@ -76,7 +76,7 @@ extension Lander {
         let word: graph.word(of: holder)
         // `let methods: #Construct.functions` is asked where it is named.
         fact = .value & word.holdsValue() -> {
-            for name in lowest(of: within)..<highest(of: within) + 1 {
+            [lowest(of: within)..<highest(of: within) + 1].each { name in
                 graph.spells(of: name) != graph.gives[holder] | graph.word(of: name) != .name | graph.facts[name] = .name -> continue
                 $graph.means(thing: name) = holder -> asked(of: name, as: as, within: within, to: $to)
             }
@@ -89,7 +89,7 @@ extension Lander {
             grows -> { asked(of: holder, as: question, within: within, to: $to);  return }
             // `\(#Construct)` and `one = #Construct` ask nothing of its lines.
             field != "" | fact = .part | fact = .left | fact = .right -> return
-            for kind in everyKind() { $to.append(Added(kind: kind, name: -1)) }
+            everyKind().each { kind in $to.append(Added(kind: kind, name: -1)) }
             return
         }
         let call: graph.holders[holder]
@@ -99,7 +99,7 @@ extension Lander {
         state names: Array<Int>()
         state some: false
         takes >= 0 -> some: namesAsked(by: graph.held(holder: closure, fact: .line), of: takes, to: $names)
-        some -> { for name in names { $to.append(Added(kind: as, name: name)) } }
+        some -> { names.each { name in $to.append(Added(kind: as, name: name)) } }
         !some -> $to.append(Added(kind: as, name: -1))
     }
 
@@ -148,24 +148,24 @@ extension Lander {
         hasQuotes(macro_: macro_)
         state blocks: Array<Int>()
         graph.addQuotes(at: macro_, to: $blocks)
-        for quote in blocks {
+        blocks.each { quote in
             let block: graph.held(holder: quote, fact: .block)
             let lands: hasLanded(block: block)
-            for line in heldBy(thing: block) {
+            heldBy(thing: block).each { line in
                 graph.facts[line] != .line -> continue
                 graph.word(of: line) != .extension -> { given(line: line, type: -1, lands: lands, to: $to);  continue }
                 let of: graph.held(holder: line, fact: .of)
                 of < 0 -> continue
                 let type: { graph.isSpliced(of: of) -> -1;  graph.seen(name: of) }
-                for inner in heldBy(thing: line) {
+                heldBy(thing: line).each { inner in
                     graph.facts[inner] = .line -> given(line: inner, type: type, lands: lands, to: $to)
                     graph.facts[inner] != .applies -> continue
                     let name: graph.seen(name: graph.applied(at: inner), ofMacro: true)
                     $to.append(Added(kind: .macros, name: name, type: type, lands: lands))
                     // What that one gives is given when it runs.
                     state more: Array<Added>()
-                    for other in macros { graph.gives[other] = name -> given(macro_: other, to: $more, seen: $seen) }
-                    for one in more { $to.append(Added(kind: one.kind, name: one.name, type: { one.type >= 0 -> one.type;  type })) }
+                    macros.each { other in graph.gives[other] = name -> given(macro_: other, to: $more, seen: $seen) }
+                    more.each { one in $to.append(Added(kind: one.kind, name: one.name, type: { one.type >= 0 -> one.type;  type })) }
                 }
             }
         }
@@ -178,7 +178,7 @@ extension Lander {
         binding to: Array<Added>
         let word: graph.word(of: line)
         word = .hash | word = .dot -> {
-            for kind in [Question.functions, Question.members, Question.nested] { $to.append(Added(kind: kind, name: -1, type: type, lands: lands)) }
+            [Question.functions, Question.members, Question.nested].each { kind in $to.append(Added(kind: kind, name: -1, type: type, lands: lands)) }
             return
         }
         let kind: kindOf(line: line)
@@ -206,7 +206,7 @@ extension Lander {
         let application: Int
         let target: Int
         let settled: Int
-        for one in tried { one = application -> return -1 }
+        tried.each { one in one = application -> return -1 }
         let first: graph.macroAt(applied: application)
         first < 0 -> return -1
         let macro_: macroFor(first: first, application: application, target: target)
@@ -227,10 +227,10 @@ extension Lander {
         !graph.ledBy(thing: target, word: .construct) & !graph.ledBy(thing: target, word: .enum) -> return all
         let asks: weigh(macro_: macro_).asks
         asks.count = 0 -> return all
-        for other in heldBy(thing: target) {
+        heldBy(thing: target).each { other in
             graph.facts[other] = .applies & other != application -> addWait(for_: other, target: target, asks: asks, of: target, settled: settled, to: $all)
         }
-        for other in outward {
+        outward.each { other in
             let its: graph.holders[other]
             its >= 0 & its != target -> addWait(for_: other, target: its, asks: asks, of: target, settled: settled, to: $all)
         }
@@ -247,12 +247,12 @@ extension Lander {
         let macro_: runsYet(application: for_, target: target, settled: settled)
         macro_ < 0 -> return
         state unsure: Wait?.absent
-        for give in weigh(macro_: macro_).gives {
+        weigh(macro_: macro_).gives.each { give in
             // What landed at first is there already.
             give.lands & for_ < settled -> continue
             let on: { give.type >= 0 -> graph.tops[give.type];  target }
             on != of -> continue
-            for ask in asks {
+            asks.each { ask in
                 ask.kind != give.kind | ask.name >= 0 & give.name >= 0 & ask.name != give.name -> continue
                 let what: Added(kind: ask.kind, name: { ask.name >= 0 -> ask.name;  give.name })
                 give.name >= 0 -> { $to.append(Wait(for_: for_, asks: what, sure: true));  return }
@@ -268,9 +268,9 @@ extension Lander {
         let macro_: Int
         let target: Int
         let settled: Int
-        for one in loose { one = application -> return false }
+        loose.each { one in one = application -> return false }
         waits(application: application, macro_: macro_, target: target, settled: settled).count = 0 -> return false
-        for one in held { one.application = application -> return true }
+        held.each { one in one.application = application -> return true }
         held.append(Began(application: application, macro_: macro_, target: target, from: 0))
         return true
     }
@@ -278,7 +278,7 @@ extension Lander {
     // Keeps the applications whose macros give another type something.
     function findsOutward {
         let from: Int
-        for at in from..<graph.things.count {
+        [from..<graph.things.count].each { at in
             graph.facts[at] != .applies -> continue
             $graph.quoted(thing: at) & !graph.isGivenBy(thing: at) -> continue
             let first: graph.macroAt(applied: at)
@@ -294,9 +294,9 @@ extension Lander {
         let all: held
         held: Array<Began>()
         state sure: Array<Wait>()
-        for one in all {
+        all.each { one in
             state found: false
-            for wait in waits(application: one.application, macro_: one.macro_, target: one.target, settled: settled) {
+            waits(application: one.application, macro_: one.macro_, target: one.target, settled: settled).each { wait in
                 wait.sure & !found -> { sure.append(wait);  found: true }
             }
             !found -> { loose.append(one.application);  return }
@@ -307,15 +307,15 @@ extension Lander {
         !path.contains { one in one = at } {
             path.append(at)
             state next: -1
-            for which in 0..<all.count { all[which].application = sure[at].for_ -> next: which }
+            all.each { one, which in one.application = sure[at].for_ -> next: which }
             // What it waits for never has its turn.
             next < 0 -> { loose.append(all[at].application);  return }
             at: next
         }
         state ring: Array<Int>()
-        for one in path { ring.count > 0 | one = at -> ring.append(one) }
+        path.each { one in ring.count > 0 | one = at -> ring.append(one) }
         state last: -1
-        for one in ring {
+        ring.each { one in
             let application: all[one].application
             tried.append(application)
             $graph.stopped.append(application)
@@ -335,7 +335,7 @@ extension Lander {
             return "@\(called(application: all[one].application)) gives \(told(one: what)) where it finds none, and so does "
                 + "@\(called(application: all[two].application)): which of them runs first would decide"
         state text: ""
-        for each in ring {
+        ring.each { each in
             let wait: sure[each]
             text: text + { text = "" -> "";  ", " } + "@\(called(application: all[each].application)) asks for \(told(one: wait.asks)), "
                 + "which @\(called(application: wait.for_)) can give"
@@ -359,10 +359,10 @@ extension Lander {
 
     // Says where one gave what another had asked for before that.
     function weighsLanded {
-        for one in began {
+        began.each { one in
             let asks: weigh(macro_: one.macro_).asks
             asks.count = 0 -> continue
-            for landed in graph.landings {
+            graph.landings.each { landed in
                 landed.first < one.from | landed.application < 0 | landed.application = one.application -> continue
                 metBy(landed: landed, asks: asks, target: one.target) = .present(what) -> {
                     let last: { landed.application > one.application -> landed.application;  one.application }
@@ -380,14 +380,14 @@ extension Lander {
         let landed: Landed
         let asks: Array<Added>
         let target: Int
-        for at in landed.first..<landed.past {
+        [landed.first..<landed.past].each { at in
             graph.facts[at] != .line | graph.gives[at] < 0 -> continue
             let holder: graph.holders[at]
             holder < 0 -> continue
             let on: { graph.word(of: holder) = .extension -> $graph.named(thing: graph.held(holder: holder, fact: .of));  holder }
             on != target -> continue
             let kind: kindOf(line: at)
-            for ask in asks {
+            asks.each { ask in
                 ask.kind = kind & (ask.name < 0 | ask.name = graph.gives[at]) -> return Added?.present(Added(kind: kind, name: graph.gives[at]))
             }
         }

@@ -25,7 +25,7 @@ function direction {
     state sine: angle
     state even: 1.0
     state odd: angle
-    for n in 1..<16 {
+    [1..<16].each { n in
         let twice: Float(2 * n)
         even: -even * angle * angle / (twice * (twice - 1.0))
         odd: -odd * angle * angle / (twice * (twice + 1.0))
@@ -41,7 +41,7 @@ function noise {
     let spread: Float
     binding random: Random
     state sum: 0.0
-    for _ in 0..<12 { sum: sum + $random.between(low: -0.5, high: 0.5) }
+    [0..<12].each { _ in sum: sum + $random.between(low: -0.5, high: 0.5) }
     return sum * spread
 }
 
@@ -52,7 +52,7 @@ function moons {
     let spread: Float
     binding random: Random
     state samples: Array<Sample>()
-    for i in 0..<each {
+    [0..<each].each { i in
         let on: direction(angle: 3.141592653589793 * Float(i) / Float(each - 1))
         samples.append(Sample(
             x: on.cosine + noise(spread: spread, random: $random),
@@ -82,14 +82,14 @@ function judge {
     binding graph: Graph
     state cost: constant(number: 0.0)
     state right: 0
-    for sample in samples {
+    samples.each { sample in
         let inputs: [constant(number: sample.x), constant(number: sample.y)]
         let score: model.outputs(of: inputs, graph: $graph)[0]
         cost: $graph.record(value: cost + (constant(number: 1.0) - score * constant(number: sample.side)).relu())
         graph.number(of: score) * sample.side > 0.0 -> right: right + 1
     }
     state squares: constant(number: 0.0)
-    for parameter in model.parameters() { squares: $graph.record(value: squares + parameter * parameter) }
+    model.parameters().each { parameter in squares: $graph.record(value: squares + parameter * parameter) }
     let loss: cost / constant(number: Float(samples.count)) + squares * constant(number: 0.0001)
     return Score(loss: $graph.record(value: loss), right: right)
 }
@@ -102,7 +102,7 @@ function judge {
     let model: network(sizes: [2, 16, 16, 1], graph: $graph, random: $random)
     print("\(graph.parameterCount) parameters, \(samples.count) samples")
 
-    for step in 0..<100 {
+    [0..<100].each { step in
         graph.clear()
         graph.zeroGradients()
         let result: judge(model: model, samples: samples, graph: $graph)

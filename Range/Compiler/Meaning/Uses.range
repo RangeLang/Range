@@ -139,8 +139,8 @@ construct Places {
     function widen {
         let room: { slots.count = 0 -> 1024;  slots.count * 2 }
         slots: Array<Int>()
-        for each in 0..<room { slots.append(-1) }
-        for one in 0..<roots.count {
+        [0..<room].each { each in slots.append(-1) }
+        [0..<roots.count].each { one in
             let slot: slotOf(line: lines[one], up: ups[one])
             slots[slot]: one
         }
@@ -149,10 +149,10 @@ construct Places {
     // What is done with the whole of a place is done with all in it.
     function fillWays {
         let all: ways()
-        for way in all {
+        all.each { way in
             state same: 0
             state inner: 0
-            for other in all {
+            all.each { other in
                 way.says(other: other) -> same: same.or(1.shiftedLeft(by: other.number))
                 way.whole & way.reaches(other: other) -> inner: inner.or(1.shiftedLeft(by: other.number))
             }
@@ -164,11 +164,11 @@ construct Places {
     // All thirty-two, in the order of their numbers.
     function ways {
         state all: Array<Way>()
-        for lent in [false, true] {
-            for writes in [false, true] {
-                for maybe in [false, true] {
-                    for beyond in [false, true] {
-                        for whole in [false, true] { all.append(Way(writes: writes, whole: whole, maybe: maybe, beyond: beyond, lent: lent)) }
+        [false, true].each { lent in
+            [false, true].each { writes in
+                [false, true].each { maybe in
+                    [false, true].each { beyond in
+                        [false, true].each { whole in all.append(Way(writes: writes, whole: whole, maybe: maybe, beyond: beyond, lent: lent)) }
                     }
                 }
             }
@@ -291,7 +291,7 @@ extension Graph {
     function use {
         let touches: Array<Touched>
         state is: Use.nothing
-        for one in touches {
+        touches.each { one in
             places.roots[one.place] != -1 -> continue
             one.way.writes -> return Use.changes
             one.way.maybe -> is: Use.unsaid
@@ -312,7 +312,7 @@ extension Graph {
         let function_: Int
         let type: Int
         let line: Int
-        for one in touched(by: function_, type: type) { one.root = line & one.writes -> return true }
+        touched(by: function_, type: type).each { one in one.root = line & one.writes -> return true }
         return false
     }
 
@@ -324,7 +324,7 @@ extension Graph {
         let type: Int
         let line: Int
         let at: worked(of: function_, type: type)
-        for one in usings[at].touches {
+        usings[at].touches.each { one in
             one.way.writes & !one.way.lent -> { places.roots[one.place] = line -> return true }
         }
         return false
@@ -334,7 +334,7 @@ extension Graph {
     // called on, and does not only give a `$` of it to what it makes.
     function changes {
         let call: Int
-        for one in callees(call: call, type: typeAround(thing: call)) { writesItself(function_: one.function_, type: one.type, line: -1) -> return true }
+        callees(call: call, type: typeAround(thing: call)).each { one in writesItself(function_: one.function_, type: one.type, line: -1) -> return true }
         return false
     }
 
@@ -342,8 +342,8 @@ extension Graph {
     // it makes.
     function lends {
         let call: Int
-        for one in callees(call: call, type: typeAround(thing: call)) {
-            for touch_ in touched(by: one.function_, type: one.type) { touch_.root = -1 & touch_.lent -> return true }
+        callees(call: call, type: typeAround(thing: call)).each { one in
+            touched(by: one.function_, type: one.type).each { touch_ in touch_.root = -1 & touch_.lent -> return true }
         }
         return false
     }
@@ -355,7 +355,7 @@ extension Graph {
         state is: Use.nothing
         let all: callees(call: call, type: typeAround(thing: call))
         all.count = 0 -> return Use.unsaid
-        for one in all {
+        all.each { one in
             let its: use(function_: one.function_, type: one.type)
             its = .changes -> return its
             is != .unsaid & its != .nothing -> is: its
@@ -383,7 +383,7 @@ extension Graph {
                 useFrames: useFrames + 1
                 useFrame: useFrames
                 touch(in_: value, type: type, into: $inside_)
-                for one in inside_ {
+                inside_.each { one in
                     isPlace(spot: on) & meets(spot: on, touch: one) & isChanged(all: all) -> return one.at
                     isOfWritten(call: call, all: all, type: type, touch: one) -> return one.at
                 }
@@ -412,7 +412,7 @@ extension Graph {
     // Whether every function a call may run changes the value it is asked of.
     function isChanged {
         let all: Array<Callee>
-        for one in all { use(function_: one.function_, type: one.type) != .changes -> return false }
+        all.each { one in use(function_: one.function_, type: one.type) != .changes -> return false }
         return true
     }
 
@@ -458,7 +458,7 @@ extension Graph {
                 let place: spot(at: held(holder: value, fact: .of), type: type)
                 all.append(Touch(root: place.root, path: place.path, writes: true, whole: false, maybe: true, at: value))
             }
-            for one in all {
+            all.each { one in
                 one.beyond -> return true
                 !one.writes & !one.maybe -> continue
                 elsewhere | meets(spot: on, touch: Touch(root: one.root, path: one.path, writes: true, whole: true, maybe: true, at: one.at)) -> return true
@@ -538,7 +538,7 @@ extension Graph {
         let all: Array<Callee>
         let item: Int
         word(of: givenValue(item: item)) != .dollar -> return false
-        for one in all {
+        all.each { one in
             !writes(function_: one.function_, type: one.type, line: lineFilled(declaration: one.function_, item: item)) -> return false
         }
         return true
@@ -548,10 +548,10 @@ extension Graph {
     function isTouched {
         let all: Array<Callee>
         let item: Int
-        for one in all {
+        all.each { one in
             let line: lineFilled(declaration: one.function_, item: item)
             state found: false
-            for touch_ in touched(by: one.function_, type: one.type) { touch_.root = line -> found: true }
+            touched(by: one.function_, type: one.type).each { touch_ in touch_.root = line -> found: true }
             !found -> return false
         }
         return true
@@ -564,7 +564,7 @@ extension Graph {
         let touch: Touch
         spot.root != touch.root -> return false
         let shorter: { spot.path.count < touch.path.count -> spot.path.count;  touch.path.count }
-        for at in 0..<shorter { spot.path[at] != touch.path[at] -> return false }
+        [0..<shorter].each { at in spot.path[at] != touch.path[at] -> return false }
         return spot.path.count <= touch.path.count | touch.whole
     }
 
@@ -578,7 +578,7 @@ extension Graph {
         // First: a call on `usings` has it as it is before this adds to it.
         let at: worked(of: by, type: type)
         state all: Array<Touch>()
-        for one in usings[at].touches { all.append(touchOf(touched: one, at: -1)) }
+        usings[at].touches.each { one in all.append(touchOf(touched: one, at: -1)) }
         return all
     }
 
@@ -696,7 +696,7 @@ extension Graph {
         }
         let left: outside(of: its.of, all: all)
         left.count = 0 -> return false
-        for one in left { its.touches.append(one) }
+        left.each { one in its.touches.append(one) }
         usings[to]: its
         return true
     }
@@ -706,7 +706,7 @@ extension Graph {
         let link: UseLink
         binding into: Array<Touch>
         let its: usings[link.to]
-        for each in link.had..<its.touches.count {
+        [link.had..<its.touches.count].each { each in
             let one: its.touches[each]
             let root: places.roots[one.place]
             root = -1 & !link.said -> { link.place >= 0 -> carry(spot: link.on, place: link.place, touch: one, at: link.at, to: $into);  continue }
@@ -748,7 +748,7 @@ extension Graph {
         let of: Int
         let all: Array<Touch>
         state left: Array<Touched>()
-        for one in all {
+        all.each { one in
             let gone: one.root >= 0 & isInside(thing: one.root, holder: of)
             let taken: gone & word(of: one.root) = .binding
             !gone | taken -> {
@@ -971,20 +971,20 @@ extension Graph {
         ledBy(thing: type, word: .enum) -> return true
         !still | type < 0 -> return false
         !computedKnown -> gatherComputed()
-        for one in computed { one = line -> return true }
+        computed.each { one in one = line -> return true }
         return false
     }
 
     function gatherComputed {
         computedKnown: true
         state spelled: Array<Bool>()
-        for line in 0..<things.count {
+        [0..<things.count].each { line in
             ledBy(thing: line, word: .derived) -> {
                 spelled.count <= gives[line] { spelled.append(false) }
                 spelled[gives[line]]: true
             }
         }
-        for dot in 0..<things.count {
+        [0..<things.count].each { dot in
             word(of: dot) != .dot -> continue
             let name: held(holder: dot, fact: .name)
             let of: held(holder: dot, fact: .of)
@@ -998,7 +998,7 @@ extension Graph {
         at < computed.count {
             state reads: Array<Int>()
             addReads(at: computed[at], to: $reads)
-            for name in reads { computes(name: name) }
+            reads.each { name in computes(name: name) }
             at: at + 1
         }
     }
@@ -1040,7 +1040,7 @@ extension Graph {
         place.derived_ >= 0 -> {
             let within_: { place.within >= 0 -> place.within;  type }
             state before: Array<Int>()
-            for each in 0..<place.path.count - 1 { before.append(place.path[each]) }
+            [0..<place.path.count - 1].each { each in before.append(place.path[each]) }
             let on: Spot(root: place.root, path: before, known: true, derived_: -1, within: -1, through: false)
             let its: worked(of: place.derived_, type: within_)
             follows(link: UseLink(to: its, call: -1, type: type, on: on, place: placeOf(root: on.root, path: on.path), at: at,
@@ -1066,7 +1066,7 @@ extension Graph {
         state cut: spot.path.count > 3
         state in_: place
         !stops -> {
-            for line in places.paths[touch.place] {
+            places.paths[touch.place].each { line in
                 cut | places.depths[in_] >= 3 -> { cut: true;  break }
                 in_: places.at(line: line, up: in_)
             }
@@ -1105,7 +1105,7 @@ extension Graph {
         places.sameAs.count = 0 -> places.fillWays()
         places.frame: useFrame
         places.mark: places.mark + 1
-        for one in touches {
+        touches.each { one in
             let place: placeOf(root: one.root, path: one.path)
             places.says(place: place, way: wayOf(touch: one))
         }
@@ -1117,7 +1117,7 @@ extension Graph {
         places.sameAs.count = 0 -> places.fillWays()
         places.frame: useFrame
         places.mark: places.mark + 1
-        for one in touched { places.says(place: one.place, way: one.way) }
+        touched.each { one in places.says(place: one.place, way: one.way) }
     }
 
     // The place `path` goes to from `root`, over three lines at most.
@@ -1125,7 +1125,7 @@ extension Graph {
         let root: Int
         let path: Array<Int>
         state place: places.at(line: root, up: -1)
-        for line in path {
+        path.each { line in
             places.depths[place] >= 3 -> break
             place: places.at(line: line, up: place)
         }
@@ -1166,7 +1166,7 @@ extension Graph {
         // A function called again on the same place says the same.
         let same: on.root != -2 & on.known & !on.through & on.derived_ < 0 & !on.element
         let place: { on.root != -2 -> placeOf(root: on.root, path: on.path);  -1 }
-        for one in all {
+        all.each { one in
             let at: worked(of: one.function_, type: one.type)
             let before: usings[at]
             let said: same & before.frame = useFrame & before.place = place
@@ -1304,7 +1304,7 @@ extension Graph {
         kind < 0 -> return all
         state types: Array<Int>()
         kinds(of: kind, into: $types)
-        for one in types {
+        types.each { one in
             let first: within(declaration: one, spelled: member(type: one, name: held(holder: of, fact: .name)))
             !ledBy(thing: first, word: .function) -> return Array<Callee>()
             let its: chosen(first: first, call: call)
@@ -1322,7 +1322,7 @@ extension Graph {
         ledBy(thing: of, word: .construct) | ledBy(thing: of, word: .enum) -> { $into.append(of);  return }
         word(of: of) = .macro -> {
             applications.count = 0 -> gatherApplications()
-            for at in applications {
+            applications.each { at in
                 macroAt(applied: at) != of -> continue
                 let holder: holders[at]
                 let type: { word(of: holder) = .extension -> top(name: held(holder: holder, fact: .of));  holder }
@@ -1352,7 +1352,7 @@ extension Graph {
     //     path:line:column add changes
     //     path:line:column swap nothing, writes a b
     function listUses {
-        for at in 0..<things.count {
+        [0..<things.count].each { at in
             ledBy(thing: at, word: .function) & word(of: holders[at]) != .at & !quoted(thing: at) -> {
                 let type: typeAround(thing: at)
                 state said: "\(place(of: at)) \(text(of: held(holder: at, fact: .name))) "

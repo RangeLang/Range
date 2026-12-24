@@ -24,7 +24,7 @@ function numberValue {
     state base: 10
     digits.count > 63 -> return LiteralValue.tooLarge
     digits.count > 1 -> { digits.byte(at: 1) = "x" -> { from: 2;  base: 16 } }
-    for at in from..<digits.count {
+    [from..<digits.count].each { at in
         let byte: Int(digits.byte(at: at))
         let digit: { byte >= 97 -> byte - 87;  byte >= 65 -> byte - 55;  byte - 48 }
         total > (9223372036854775807 - digit) / base -> return LiteralValue.tooLarge

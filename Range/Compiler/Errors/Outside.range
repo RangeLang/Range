@@ -19,18 +19,18 @@ extension Flows {
         state callers: Array<Int>()
         state links: Array<Asking>()
         state found: Array<Int>()
-        for each in 0..<graph.index.spellings.count {
+        [0..<graph.index.spellings.count].each { each in
             leading.append(false)
             callers.append(-1)
         }
-        for at in runs {
+        runs.each { at in
             let name: graph.gives[at]
             word(of: at) = .function & name >= 0 -> {
                 !isProvided(function_: at) | graph.isMember(line: at) | graph.applies(declaration: at, macro_: .pure) -> continue
                 !leading[name] -> { leading[name]: true;  found.append(name) }
             }
         }
-        for at in calls {
+        calls.each { at in
             let name: spelled(call: at)
             name < 0 -> continue
             state around: graph.holders[at]
@@ -67,7 +67,7 @@ extension Flows {
         searched: Array<Int>()
         let found: outsideBy(callee: callee, call: call)
         found < 0 -> return found
-        for at in searched {
+        searched.each { at in
             state it: flows[at]
             it.outside = -1 -> it.outside: -2
             flows[at]: it
@@ -85,7 +85,7 @@ extension Flows {
         word = .construct | word = .enum | word = .extension | word = .macro | word = .hash | word = .at -> return -1
         let name: { isCall(thing: thing) -> spelled(call: thing);  -1 }
         name >= 0 & leading[{ name >= 0 -> name;  0 }] -> {
-            for callee in $graph.callees(call: thing, type: type) {
+            $graph.callees(call: thing, type: type).each { callee in
                 let found: outsideBy(callee: callee, call: thing)
                 found >= 0 -> return found
             }

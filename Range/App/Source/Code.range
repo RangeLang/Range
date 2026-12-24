@@ -64,8 +64,7 @@ construct Code {
         let font: style.fonts.geistMono
         let high: { lineHeight > 0.0 -> lineHeight; (font.ascent + font.descent) * size }
         state rows: Array<@view>()
-        for index in 0..<lines.count {
-            let line: lines[index]
+        lines.each { line, index in
             let spans: {
                 index < tokens.count -> tokens[index]
                 [Stretch(from: 0, to: line.count, role: "", depth: -1)]
@@ -74,9 +73,9 @@ construct Code {
             // comment can carry its colour across any number of wraps.
             let pieces: wrapped(text: line, typeface: font, size: size, width: width - padding * 2.0)
             state first: 0
-            for piece in pieces {
+            pieces.each { piece in
                 state parts: Array<@view>()
-                for at in first..<spans.count {
+                [first..<spans.count].each { at in
                     let span: spans[at]
                     span.from >= piece.to -> break
                     span.to <= piece.to -> first: at + 1

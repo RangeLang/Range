@@ -143,7 +143,7 @@ extension Plan {
         let count: Int
         let all: graph.functionsOf(declaration: declaration, spelled: graph.index.spelling(of: word))
         state some: Array<Int>()
-        for one in all { !graph.isBuiltinLine(line: one) & openLines(function_: one).count = count -> some.append(one) }
+        all.each { one in !graph.isBuiltinLine(line: one) & openLines(function_: one).count = count -> some.append(one) }
         some.count = 0 -> return -1
         return graph.ofValues(functions: some, call: at)
     }
@@ -238,7 +238,7 @@ extension Plan {
                 place: place + 1
                 with: next(of: with)
             }
-            for fail in fails { land(from: fail) }
+            fails.each { fail in land(from: fail) }
             return nothing
         }
         // `each = T` in a function whose T is one type in each call.
@@ -347,13 +347,13 @@ extension Plan {
         let count: Int
         let case_: graph.ledBy(thing: of, word: .case)
         let all: { standsOn >= 0 & !case_ -> kindsOfFields(kind: standsOn);  Array<Int>() }
-        for place in 0..<count / 2 {
+        [0..<count / 2].each { place in
             let is_: { all.count > place -> all[place];  case_ -> kindInCase(case_: of, place: place, of: standsOn);  -1 }
             holds(place: place, kind: is_)
             holds(place: count / 2 + place, kind: is_)
         }
         let equal: take(count: 1)
-        for place in 0..<count / 2 {
+        [0..<count / 2].each { place in
             same(a: place, b: count / 2 + place, given: of, makes: equal, thing: of)
             let past: step(does: Does.whenever, a: equal, thing: of)
             leave(from: no, thing: of)

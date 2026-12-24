@@ -111,7 +111,7 @@ extension Graph {
         let target: word(of: holders[whole])
         state own: first
         own >= 0 {
-            for line in linesGiving(spelled: owns[own].spells) {
+            linesGiving(spelled: owns[own].spells).each { line in
                 word(of: line) = .macro & targets(macro_: line, word: target) -> return line
             }
             own: nearest(spelled: spelled, source: source, ofMacro: true, after: own)
@@ -123,7 +123,7 @@ extension Graph {
     function linesGiving {
         let spelled: Int
         state all: Array<Int>()
-        for whole in wholes {
+        wholes.each { whole in
             state line: firstGiving(holder: whole, spelled: spelled)
             line >= 0 {
                 all.append(line)
@@ -168,7 +168,7 @@ extension Graph {
         let own: lent(from: from, spelled: spelled)
         let unit: unitAt(source: occurrence(of: from).source)
         own >= 0 | unit >= units.count -> return own
-        for name in units[unit].imports {
+        units[unit].imports.each { name in
             let space: top(name: name)
             let lent: { space >= 0 -> within(declaration: space, spelled: spelled);  -1 }
             lent >= 0 -> return lent
@@ -233,8 +233,8 @@ extension Graph {
     function sees {
         let source: Int
         let unit: Int
-        for one in units[unitAt(source: source)].sees { one = unit -> return true }
-        source < sights.count -> { for one in sights[source].sees { one = unit -> return true } }
+        units[unitAt(source: source)].sees.each { one in one = unit -> return true }
+        source < sights.count -> { sights[source].sees.each { one in one = unit -> return true } }
         return false
     }
 
@@ -362,7 +362,7 @@ extension Graph {
     // where the type has a member of that name.
     function shares {
         guests: Array<Int>()
-        for extension_ in extensions { share(extension_: extension_) }
+        extensions.each { extension_ in share(extension_: extension_) }
         moved -> pairUp(landed: 0)
     }
 
@@ -389,7 +389,7 @@ extension Graph {
         let spelled: gives[line]
         spelled < 0 | spelled >= byGuests.count -> return
         !byGuests[spelled] -> return
-        for guest in guests {
+        guests.each { guest in
             top(name: held(holder: guest, fact: .of)) != type -> continue
             state own: firstGiving(holder: guest, spelled: spelled)
             own >= 0 {
@@ -531,10 +531,10 @@ extension Graph {
         let roots: Array<UnitFolder>
         let imported: Array<Imported>
         units: [Unit(name: "Language"), Unit(name: "program")]
-        for root in roots { rooted.append(root.path) }
-        for path in paths { unitsOf.append(unitOf(path: path, roots: roots));  sights.append(Sight()) }
+        roots.each { root in rooted.append(root.path) }
+        paths.each { path in unitsOf.append(unitOf(path: path, roots: roots));  sights.append(Sight()) }
         takeInt()
-        for one in imported {
+        imported.each { one in
             let source: occurrence(of: one.name).source
             let unit: { one.folder = "" -> -1;  unitIn(folder: one.folder) }
             one.ofProject -> {
@@ -552,7 +552,7 @@ extension Graph {
         spellings()
         homesGrow()
         state several: false
-        for whole in wholes {
+        wholes.each { whole in
             let unit: unitAt(source: occurrence(of: whole).source)
             state line: firsts[whole]
             line >= 0 {
@@ -566,9 +566,9 @@ extension Graph {
                 line: nexts[line]
             }
         }
-        for one in imported { takesOf(space: top(name: one.name)) -> several: true }
+        imported.each { one in takesOf(space: top(name: one.name)) -> several: true }
         !several -> { shares();  return }
-        for whole in wholes {
+        wholes.each { whole in
             let unit: unitAt(source: occurrence(of: whole).source)
             state line: firsts[whole]
             line >= 0 {
@@ -606,7 +606,7 @@ extension Graph {
     function unitOf {
         let path: String
         let roots: Array<UnitFolder>
-        for root in roots {
+        roots.each { root in
             isIn(folder: root.path, path: path) -> {
                 root.unit = "" -> return 0
                 let known: unitIn(folder: root.path)
@@ -628,18 +628,18 @@ extension Graph {
     function filesNamed {
         state all: Array<String>()
         state loose: Array<Bool>()
-        for path in paths {
+        paths.each { path in
             state nearest: ""
-            for folder in rooted { folder.count > nearest.count & isIn(folder: folder, path: path) -> nearest: folder }
-            for one in modules.all { !one.loose & one.folder.count > nearest.count & one.holds(path: path) -> nearest: one.folder }
+            rooted.each { folder in folder.count > nearest.count & isIn(folder: folder, path: path) -> nearest: folder }
+            modules.all.each { one in !one.loose & one.folder.count > nearest.count & one.holds(path: path) -> nearest: one.folder }
             loose.append(nearest = "")
             all.append(pathBelow(folder: { nearest = "" -> folderOf(path: path);  folderOf(path: nearest) }, path: path))
         }
         let short: all
-        for at in 0..<all.count {
+        [0..<all.count].each { at in
             !loose[at] -> continue
             state others: 0
-            for one in short { one = short[at] -> others: others + 1 }
+            short.each { one in one = short[at] -> others: others + 1 }
             others > 1 -> all[at]: pathBelow(folder: folderOf(path: folderOf(path: paths[at])), path: paths[at])
         }
         return all
@@ -648,7 +648,7 @@ extension Graph {
     // The module or the library in `folder`, or -1.
     function unitIn {
         let folder: String
-        for at in 2..<units.count { units[at].folder = folder -> return at }
+        [2..<units.count].each { at in units[at].folder = folder -> return at }
         return -1
     }
 
@@ -709,7 +709,7 @@ extension Graph {
         home >= 0 -> {
             // The one that had the name alone gives a spelling of its own, too.
             let spells: own(spelled: given, ofMacro: ofMacro, unit: home)
-            for one in wholes {
+            wholes.each { one in
                 state at: firsts[one]
                 at >= 0 {
                     at != line & gives[at] = given & (word(of: at) = .macro) = ofMacro -> gives[at]: spells

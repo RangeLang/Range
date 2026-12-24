@@ -190,8 +190,8 @@ construct Roles {
         // (Compiler/Reading/Outline.range).
         state thingAt: Array<Int>()
         state lists: Array<Bool>()
-        for _ in 0..<text.text.count + 1 { thingAt.append(-1);  lists.append(false) }
-        for thing in graph.wholes[source]..<graph.things.count {
+        [0..<text.text.count + 1].each { _ in thingAt.append(-1);  lists.append(false) }
+        [graph.wholes[source]..<graph.things.count].each { thing in
             let one: graph.things[thing]
             !graph.isWritten(thing: thing) | graph.occurrences[one.token].source != source -> break
             thingAt[graph.occurrences[one.token].offset]: thing
@@ -200,8 +200,7 @@ construct Roles {
                 lists[graph.occurrences[one.pastAngles - 1].offset]: true
             }
         }
-        for at in 0..<tokens.count {
-            let token: tokens[at]
+        tokens.each { token, at in
             let word: token.word
             let thing: thingAt[token.offset]
             word = .openBrace -> depth: depth + 1
@@ -217,7 +216,7 @@ construct Roles {
 
 function listRoles {
     let roles: Array<Coloured>
-    for one in roles {
+    roles.each { one in
         let place: "\(one.token.line) \(one.token.column) \(one.token.length) \(one.role)"
         one.declaration -> print("\(place) declaration \(one.depth)")
         !one.declaration -> print(place)
@@ -229,9 +228,9 @@ extension Scanner {
     function pieces {
         binding index: GraphIndex
         state all: Array<Token>()
-        for token in row {
+        row.each { token in
             token.inside < 0 -> all.append(token)
-            token.inside >= 0 -> { for piece in apart(index: $index, token: token) { all.append(piece) } }
+            token.inside >= 0 -> { apart(index: $index, token: token).each { piece in all.append(piece) } }
         }
         return all
     }
@@ -252,7 +251,7 @@ extension Scanner {
             inner.failure != .absent | checkPairs(source: 0, tokens: inner.row).count > 0 -> return [token]
             from < span.start - 2 -> all.append(piece(of: token, from: from, to: span.start - 2, word: Word.string))
             all.append(piece(of: token, from: span.start - 2, to: span.start, word: Word.openParen))
-            for one in inner.pieces(index: $index) { one.word != .end -> all.append(one) }
+            inner.pieces(index: $index).each { one in one.word != .end -> all.append(one) }
             all.append(piece(of: token, from: span.end, to: span.end + 1, word: Word.closeParen))
             from: span.end + 1
             at: span.next

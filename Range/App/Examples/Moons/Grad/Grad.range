@@ -161,7 +161,7 @@ construct Graph {
     function backward {
         let from: Value
         let last: position(of: from)
-        for at in parameterCount..<gradients.count { gradients[at]: 0.0 }
+        [parameterCount..<gradients.count].each { at in gradients[at]: 0.0 }
         pass(to: last, gradient: 1.0)
         state at: last
         at >= parameterCount {
@@ -189,14 +189,14 @@ construct Graph {
     }
 
     function zeroGradients {
-        for at in 0..<gradients.count { gradients[at]: 0.0 }
+        [0..<gradients.count].each { at in gradients[at]: 0.0 }
     }
 
     // Moves every parameter against its gradient, so that the value backward
     // started from gets smaller.
     function descend {
         let rate: Float
-        for at in 0..<parameterCount {
+        [0..<parameterCount].each { at in
             let moved: steps[at].number - rate * gradients[at]
             steps[at]: Step(operation: Step.Operation.given, number: moved)
         }

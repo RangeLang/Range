@@ -441,7 +441,7 @@ construct Forms {
     function has {
         let names: Array<Int>
         let at: Int
-        for name in names { graph.spells(of: name) = graph.spells(of: at) -> return true }
+        names.each { name in graph.spells(of: name) = graph.spells(of: at) -> return true }
         return false
     }
 
@@ -474,9 +474,9 @@ construct Forms {
             bindsIn(at: left, joined: joined, seen: $before, made: $one)
             before: seen
             bindsIn(at: right, joined: joined, seen: $before, made: $other)
-            for name in other { !has(names: one, at: name) -> oneSided(name: name) }
-            for name in one { !has(names: other, at: name) -> oneSided(name: name) }
-            for name in one {
+            other.each { name in !has(names: one, at: name) -> oneSided(name: name) }
+            one.each { name in !has(names: other, at: name) -> oneSided(name: name) }
+            one.each { name in
                 $made.append(name)
                 $seen.append(name)
             }
@@ -493,7 +493,7 @@ construct Forms {
                 let label: held(by: item, fact: .place)
                 let one: { label < 0 -> item;  held(by: item, fact: .value) }
                 state before: seen
-                for name in own { before.append(name) }
+                own.each { name in before.append(name) }
                 word(at: one) = .let -> {
                     let name: held(by: one, fact: .name)
                     !joined -> refuse(let_: one, message: "'\(text(at: name))' binds a name only in a case test that '&' or '|' joins into the condition")
@@ -505,7 +505,7 @@ construct Forms {
                 word(at: one) != .let -> bindsIn(at: one, joined: inner & joined, seen: $before, made: $own)
                 item: thing(at: item).next
             }
-            for name in own {
+            own.each { name in
                 $made.append(name)
                 $seen.append(name)
             }

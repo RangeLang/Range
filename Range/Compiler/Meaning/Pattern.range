@@ -68,12 +68,12 @@ construct Pattern {
         let any: sees(mark: "*")
         !any & !sees(mark: "+") | refusal != "" -> return last
         state seen: Array<Bool>()
-        for place in 0..<literal.count + 1 { seen.append(false) }
-        any -> { for place in from { seen[place]: true } }
+        [0..<literal.count + 1].each { place in seen.append(false) }
+        any -> { from.each { place in seen[place]: true } }
         // Once more from each place not seen before, until there is none.
         last.count > 0 {
             state fresh: Array<Int>()
-            for place in last {
+            last.each { place in
                 seen[place] -> continue
                 seen[place]: true
                 fresh.append(place)
@@ -84,7 +84,7 @@ construct Pattern {
         }
         at: past + 1
         state ends: Array<Int>()
-        for place in 0..<seen.count { seen[place] -> ends.append(place) }
+        seen.each { is_, place in is_ -> ends.append(place) }
         return ends
     }
 
@@ -105,7 +105,7 @@ construct Pattern {
         at: { set -> pastSet();  mark = "\\" -> pastEscape();  at + 1 }
         refusal != "" -> return Array<Int>()
         state ends: Array<Int>()
-        for place in from {
+        from.each { place in
             place = literal.count -> continue
             let byte: literal.byte(at: place)
             let fits: { set -> holds(start: start + 1, end: at - 1, byte: byte);  mark = "." -> true;  byte = written.byte(at: at - 1) }

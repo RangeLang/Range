@@ -65,9 +65,9 @@ construct Metal {
         let all: marked()
         text: "#include <metal_stdlib>\nusing namespace metal;\n"
         all.count > 0 -> { !maker.settler.plan.begin() -> return }
-        for one in all { isStage(function_: one) -> stage(function_: one) }
+        all.each { one in isStage(function_: one) -> stage(function_: one) }
         text: text + structs + functions
-        for one in all { !isStage(function_: one) -> checked(function_: one) }
+        all.each { one in !isStage(function_: one) -> checked(function_: one) }
         // A @fruit was given a Box<Int>, which none was before.
         maker.settler.plan.met -> {
             begins(plan: maker.settler.plan.again())
@@ -94,16 +94,16 @@ construct Metal {
     // The functions with @vertex, @fragment or @gpu, in their order.
     function marked {
         state all: Array<Int>()
-        for whole in maker.settler.plan.graph.wholes {
+        maker.settler.plan.graph.wholes.each { whole in
             state line: held(holder: whole, fact: .line)
             line >= 0 {
                 isMarked(line: line) -> all.append(line)
                 // One that is filled once more for each size is only the
                 // pattern of those.
                 state filled: false
-                for one in maker.settler.plan.graph.fillings { one.of = line -> filled: true }
+                maker.settler.plan.graph.fillings.each { one in one.of = line -> filled: true }
                 (word(of: line) = .construct | word(of: line) = .enum) & !filled ->
-                    { for own in maker.settler.plan.graph.linesOf(declaration: line) { isMarked(line: own) -> all.append(own) } }
+                    { maker.settler.plan.graph.linesOf(declaration: line).each { own in isMarked(line: own) -> all.append(own) } }
                 line: maker.settler.plan.next(of: line)
             }
         }
@@ -117,7 +117,7 @@ construct Metal {
     // each size it is written with has none.
     function isGeneric {
         let declaration: Int
-        for one in maker.settler.plan.graph.fillings { one.thing = declaration -> return false }
+        maker.settler.plan.graph.fillings.each { one in one.thing = declaration -> return false }
         return declaration >= 0 & held(holder: declaration, fact: .takes) >= 0
     }
 
@@ -128,9 +128,9 @@ construct Metal {
         let type: maker.settler.plan.ownerOf(function_: function_)
         state on: -1
         // One of `Vector<dimensions: 3>` is run on one of 3.
-        for one in maker.settler.plan.graph.fillings { one.thing = type -> {
+        maker.settler.plan.graph.fillings.each { one in one.thing = type -> {
             state sizes: Array<Int>()
-            for n in one.values { sizes.append(maker.settler.plan.kindMade(of: -1, size: n, given: Array<Int>())) }
+            one.values.each { n in sizes.append(maker.settler.plan.kindMade(of: -1, size: n, given: Array<Int>())) }
             on: maker.settler.plan.kindMade(of: type, size: -1, given: sizes)
         } }
         let at: maker.settler.plan.want(function_: function_, given: maker.settler.plan.openLines(function_: function_), of: type, on: on)
@@ -145,7 +145,7 @@ construct Metal {
         let function_: Int
         let at: held(holder: function_, fact: .name)
         maker.settler.plan.graph.isBuiltinLine(line: function_) | has(declaration: function_, macro_: .extern) -> { refuse(at: at, what: "GPU code has a body in Range");  return }
-        for line in maker.settler.plan.openLines(function_: function_) {
+        maker.settler.plan.openLines(function_: function_).each { line in
             has(declaration: line, macro_: .buffer) | has(declaration: line, macro_: .vertexIndex) | has(declaration: line, macro_: .instanceIndex) ->
                 { refuse(at: held(holder: line, fact: .name), what: "only a stage's entry takes '\(nameOf(line))' from Metal");  return }
         }
@@ -162,7 +162,7 @@ construct Metal {
         let what: String
         let one: maker.settler.plan.graph.occurrence(of: { at < 0 -> 0;  at })
         // A function that runs with two types is written twice.
-        for before in problems { before.source = one.source & before.line = one.line & before.column = one.column -> return "" }
+        problems.each { before in before.source = one.source & before.line = one.line & before.column = one.column -> return "" }
         problems.append(Problem(source: one.source, line: one.line, column: one.column, length: one.length, category: "gpu", message: what))
         return ""
     }
@@ -222,7 +222,7 @@ construct Metal {
     function says { let _ line: String;  body: body + line + "\n" }
 
     // `all` with a comma between each two.
-    function list { let _ all: Array<String>;  state so: "";  for one in all { so: so + { so = "" -> "";  ", " } + one };  return so }
+    function list { let _ all: Array<String>;  state so: "";  all.each { one in so: so + { so = "" -> "";  ", " } + one };  return so }
 
     // ---- functions
 
@@ -231,11 +231,11 @@ construct Metal {
     function ensure {
         let which: Int
         let at: Int
-        for one in open { one = which -> { refuse(at: at, what: "GPU code does not recurse; '\(maker.nameOf(which: which))' calls itself through this call");  return } }
-        for one in done { one = which -> return }
+        open.each { one in one = which -> { refuse(at: at, what: "GPU code does not recurse; '\(maker.nameOf(which: which))' calls itself through this call");  return } }
+        done.each { one in one = which -> return }
         done.append(which)
         open.append(which)
-        for step in maker.settler.all[which].steps { step.does = .calls | step.does = .asks -> ensure(which: step.to, at: step.thing) }
+        maker.settler.all[which].steps.each { step in step.does = .calls | step.does = .asks -> ensure(which: step.to, at: step.thing) }
         open.remove(at: open.count - 1)
         let one: maker.settler.all[which]
         let before: problems.count
@@ -248,9 +248,9 @@ construct Metal {
         knows()
         jumps()
         leaves: Array<Bool>()
-        for row in maker.rows { leaves.append(false) }
+        maker.rows.each { row in leaves.append(false) }
         // Which jumps leave more than one is known once all are written.
-        for turn in 0..<8 {
+        [0..<8].each { turn in
             again: false
             body: ""
             around: Array<Around>()
@@ -259,13 +259,13 @@ construct Metal {
         }
         again -> refuse(at: at, what: "not in GPU code: how the lines of '\(maker.nameOf(which: which))' follow each other")
         state head: Array<String>()
-        for word in 0..<maker.given { head.append("\(type(word: word, at: at)) w\(word)") }
+        [0..<maker.given].each { word in head.append("\(type(word: word, at: at)) w\(word)") }
         // What it gives, and then what it gives back: the fields it writes
         // and its bindings, as `leaves` has them.
         state gives: parts(kind: one.gives)
-        one.writes -> { for place in one.lines..<one.lines + one.fields { for part in parts(kind: one.kinds[place]) { gives.append(part) } } }
-        for place in 0..<one.lines { one.binds[place] -> { for part in parts(kind: one.kinds[place]) { gives.append(part) } } }
-        for out in 0..<gives.count { head.append("thread \(type(size: gives[out].size, at: at)) &o\(out)") }
+        one.writes -> { [one.lines..<one.lines + one.fields].each { place in parts(kind: one.kinds[place]).each { part in gives.append(part) } } }
+        [0..<one.lines].each { place in one.binds[place] -> { parts(kind: one.kinds[place]).each { part in gives.append(part) } } }
+        gives.each { part, out in head.append("thread \(type(size: part.size, at: at)) &o\(out)") }
         functions: functions + "void f\(which)(\(list(head))) {\n" + locals() + body + "}\n"
     }
 
@@ -275,31 +275,31 @@ construct Metal {
     function fewer {
         let one: Settled
         maker.landings: Array<Bool>()
-        for at in 0..<maker.rows.count + 1 { maker.landings.append(false) }
-        for at in 0..<maker.rows.count {
+        [0..<maker.rows.count + 1].each { at in maker.landings.append(false) }
+        [0..<maker.rows.count].each { at in
             let row: maker.rows[at]
             row.does = .within | row.does = .closes -> maker.rows[at]: maker.nothing
             let to: maker.goesTo(row: row)
             to >= 0 -> maker.landings[to]: true
         }
         state counts: Array<Bool>()
-        for word in 0..<maker.words { counts.append(false) }
+        [0..<maker.words].each { word in counts.append(false) }
         let of: { one.laid >= 0 & one.fields > 0 -> maker.settler.plan.laid[one.laid].of;  -1 }
         let many: { of >= 0 -> maker.settler.plan.shape(of: of).many;  -1 }
-        for place in 0..<one.kinds.count {
+        one.kinds.each { kind, place in
             let first: maker.firsts[place]
             let own: many >= 0 & place >= one.lines & place < one.lines + one.fields
-            let list_: { one.kinds[place] >= 0 -> maker.settler.kinds[one.kinds[place]].many >= 0;  false }
-            let long: metalName(kind: one.kinds[place]) = "float"
-            for at in first..<first + parts(kind: one.kinds[place]).count {
+            let list_: { kind >= 0 -> maker.settler.kinds[kind].many >= 0;  false }
+            let long: metalName(kind: kind) = "float"
+            [first..<first + parts(kind: kind).count].each { at in
                 counts[at]: (own | list_) & maker.elements[at] < 0
                 long -> maker.sizes[at]: -2
             }
         }
         maker.shorten()
-        for row in maker.rows {
+        maker.rows.each { row in
             row.does = .calls | row.does = .leaves -> continue
-            for which in 0..<maker.readCount(row: row) {
+            [0..<maker.readCount(row: row)].each { which in
                 let word: maker.readAt(row: row, at: which)
                 let asks: { word < 0 -> false;  row.does = .copies -> counts[word] & !counts[row.makes];  counts[word] }
                 asks -> refuse(at: row.thing, what: "GPU code has no list of its own, and is not told how many a buffer holds: it reads its elements with [ ]")
@@ -316,18 +316,18 @@ construct Metal {
     function knows {
         knowns: Array<Int>()
         state makes: Array<Int>()
-        for word in 0..<maker.words { knowns.append(0);  makes.append({ word < maker.given -> 2;  0 }) }
-        for row in maker.rows { for which in 0..<maker.madeCount(row: row) { let word: maker.madeAt(row: row, at: which);  makes[word]: makes[word] + 1 } }
-        for row in maker.rows { row.does = .copies & row.a < 0 -> { makes[row.makes] = 1 -> knowns[row.makes]: row.a } }
+        [0..<maker.words].each { word in knowns.append(0);  makes.append({ word < maker.given -> 2;  0 }) }
+        maker.rows.each { row in [0..<maker.madeCount(row: row)].each { which in let word: maker.madeAt(row: row, at: which);  makes[word]: makes[word] + 1 } }
+        maker.rows.each { row in row.does = .copies & row.a < 0 -> { makes[row.makes] = 1 -> knowns[row.makes]: row.a } }
     }
 
     // The words of the rows, each said before the first of them. One may be
     // read that none makes: what an enum's other cases hold.
     function locals {
         state said: Array<Bool>()
-        for word in 0..<maker.words { said.append(word < maker.given | knowns[word] != 0) }
+        [0..<maker.words].each { word in said.append(word < maker.given | knowns[word] != 0) }
         state so: "int go = 0;\n"
-        for row in maker.rows { for which in 0..<maker.readCount(row: row) + maker.madeCount(row: row) {
+        maker.rows.each { row in [0..<maker.readCount(row: row) + maker.madeCount(row: row)].each { which in
             let reads: maker.readCount(row: row)
             let word: { which < reads -> maker.readAt(row: row, at: which);  maker.madeAt(row: row, at: which - reads) }
             word < 0 -> continue
@@ -343,10 +343,10 @@ construct Metal {
     function jumps {
         backs: Array<Int>()
         enters: Array<Int>()
-        for at in 0..<maker.rows.count + 1 { backs.append(-1);  enters.append(0) }
+        [0..<maker.rows.count + 1].each { at in backs.append(-1);  enters.append(0) }
         firsts: backs
         lasts: backs
-        for at in 0..<maker.rows.count {
+        [0..<maker.rows.count].each { at in
             let row: maker.rows[at]
             maker.goesTo(row: row) < 0 -> continue
             let to: maker.end(of: maker.goesTo(row: row), in: maker.rows)
@@ -363,7 +363,7 @@ construct Metal {
     function isClosed {
         let from: Int
         let to: Int
-        for at in from + 1..<to { firsts[at] >= 0 & (firsts[at] < from | lasts[at] >= to) -> return false }
+        [from + 1..<to].each { at in firsts[at] >= 0 & (firsts[at] < from | lasts[at] >= to) -> return false }
         return true
     }
 
@@ -389,7 +389,7 @@ construct Metal {
         function spot { let of: Int;  of = next -> return to;  of > at & of < to -> return of;  return -1 }
 
         state loop: backs[at] >= 0
-        for one in around { one.head = at -> loop: false }
+        around.each { one in one.head = at -> loop: false }
         // `unless a -> on` is an `if` around the rows up to there, and has an
         // `else` where those end with a jump further on.
         let past: { test & !loop -> spot(of: on);  -1 }
@@ -403,7 +403,7 @@ construct Metal {
         // A jump out of it to a row further on needs something to break.
         state furthest: -1
         state target: -1
-        for each in at..<ends {
+        [at..<ends].each { each in
             !leaves[each] -> continue
             let goes: maker.goesTo(row: maker.rows[each])
             let there: spot(of: goes)
@@ -437,7 +437,7 @@ construct Metal {
         return after
     }
 
-    function isAround { let row: Int;  for one in around { one.to = row | one.head = row -> return true };  return false }
+    function isAround { let row: Int;  around.each { one in one.to = row | one.head = row -> return true };  return false }
 
     // Goes to the row `to`, which something around ends before or begins at.
     // Where that is not the innermost, `go` says so to those in between.
@@ -456,12 +456,12 @@ construct Metal {
     function ended {
         let past: around[around.count - 1].past
         around.remove(at: around.count - 1)
-        for at in 0..<past.count {
+        past.each { row, at in
             state before: false
-            for one in 0..<at { past[one] = past[at] -> before: true }
+            [0..<at].each { one in past[one] = row -> before: true }
             before -> continue
-            says("if (go == \(past[at])) {")
-            jump(to: past[at])
+            says("if (go == \(row)) {")
+            jump(to: row)
             says("}")
         }
     }
@@ -476,12 +476,12 @@ construct Metal {
         does = .outside -> { named(row: row);  return }
         does = .calls -> {
             state all: Array<String>()
-            for which in 0..<row.b + row.makes { all.append(value(of: maker.lists[row.a + which], size: -1, at: at)) }
+            [0..<row.b + row.makes].each { which in all.append(value(of: maker.lists[row.a + which], size: -1, at: at)) }
             says("f\(row.to)(\(list(all)));")
             return
         }
         does = .leaves -> {
-            for which in 0..<row.b { says("o\(which) = \(value(of: maker.lists[row.a + which], size: -1, at: at));") }
+            [0..<row.b].each { which in says("o\(which) = \(value(of: maker.lists[row.a + which], size: -1, at: at));") }
             says("return;")
             return
         }
@@ -548,16 +548,16 @@ construct Metal {
         name = "" -> { refuse(at: row.thing, what: "'\(nameOf(one.function_))' is another language's, and GPU code has a body in Range");  return }
         state all: Array<String>()
         state from: row.a
-        for kind in one.takes {
+        one.takes.each { kind in
             state words: Array<String>()
-            for part in parts(kind: kind) { words.append(value(of: maker.lists[from + words.count], size: part.size, at: row.thing, alone: true)) }
+            parts(kind: kind).each { part in words.append(value(of: maker.lists[from + words.count], size: part.size, at: row.thing, alone: true)) }
             from: from + words.count
             let type: metalName(kind: kind)
             all.append({ type = "" -> list(words);  type = "float" -> words[0];  "\(type)(\(list(words)))" })
         }
         let same: metalName(kind: one.gives[0]) = "float"
         says("{ \({ row.makes = 1 | same -> "auto";  "float\(row.makes)" }) v = \(name)(\(list(all)));")
-        for at in 0..<row.makes { says("w\(maker.lists[from + at]) = v\({ row.makes = 1 | same -> "";  letter(at) });") }
+        [0..<row.makes].each { at in says("w\(maker.lists[from + at]) = v\({ row.makes = 1 | same -> "";  letter(at) });") }
         says("}")
     }
 
@@ -580,7 +580,7 @@ construct Metal {
         state given: Array<String>()
         state staged: false
         let lines: maker.settler.plan.openLines(function_: function_)
-        for place in 0..<one.lines { parameter(line: lines[place], kind: one.kinds[place], vertex: vertex, name: "a\(place)", head: $head, given: $given, staged: $staged) }
+        [0..<one.lines].each { place in parameter(line: lines[place], kind: one.kinds[place], vertex: vertex, name: "a\(place)", head: $head, given: $given, staged: $staged) }
         problems.count > before -> return
         let four: metalName(kind: one.gives) = "float4"
         vertex & !four & !isStageValue(kind: one.gives) -> { refuse(at: at, what: "the vertex stage returns a Vector<dimensions: 4>, or a construct with one @position member");  return }
@@ -591,10 +591,10 @@ construct Metal {
         let type: { four -> "float4";  "S\(one.gives)" }
         state locals: ""
         state sets: ""
-        for word in 0..<fields.count {
+        fields.each { field, word in
             locals: "\(locals)\(type(size: parts(kind: one.gives)[word].size, at: at)) o\(word);\n"
             given.append("o\(word)")
-            sets: "\(sets)r\(fields[word]) = o\(word);\n"
+            sets: "\(sets)r\(field) = o\(word);\n"
         }
         functions: functions + "\({ vertex -> "vertex";  "fragment" }) \(type) \(nameOf(function_))(\(list(head))) {\n\(locals)f\(which)(\(list(given)));\n\(type) r;\n\(sets)return r;\n}\n"
     }
@@ -608,7 +608,7 @@ construct Metal {
         whole.size >= 0 | word(of: whole.of) != .construct -> return false
         let lines: maker.settler.plan.shape(of: whole.of).lines
         state count: 0
-        for at in 0..<lines.count { has(declaration: lines[at], macro_: .position) & metalName(kind: whole.fields[at]) = "float4" -> count: count + 1 }
+        lines.each { line, at in has(declaration: line, macro_: .position) & metalName(kind: whole.fields[at]) = "float4" -> count: count + 1 }
         return count = 1
     }
 
@@ -621,22 +621,22 @@ construct Metal {
         let lines: maker.settler.plan.shape(of: whole.of).lines
         state all: Array<String>()
         state so: "struct S\(kind) {\n"
-        for field in 0..<whole.fields.count {
+        whole.fields.each { inner, field in
             let name: "\(nameOf(lines[field]))_"
-            let vector: metalName(kind: whole.fields[field])
+            let vector: metalName(kind: inner)
             let role: { has(declaration: lines[field], macro_: .position) -> " [[position]]";  has(declaration: lines[field], macro_: .flat) -> " [[flat]]";  "" }
             vector != "" -> so: "\(so)\(vector) \(name)\(role);\n"
-            let words: parts(kind: whole.fields[field])
-            for word in 0..<words.count {
+            let words: parts(kind: inner)
+            words.each { part, word in
                 all.append(".\(name)\({ vector != "" -> letter(word);  "\(word)" })")
                 vector != "" -> continue
-                let type: type(size: words[word].size, at: lines[field])
-                words[word].element >= 0 | type != "float" & type != "int" & type != "uint" -> refuse(at: lines[field], what: "a stage hands on numbers of 32 bits, and constructs of them")
+                let type: type(size: part.size, at: lines[field])
+                part.element >= 0 | type != "float" & type != "int" & type != "uint" -> refuse(at: lines[field], what: "a stage hands on numbers of 32 bits, and constructs of them")
                 // Only a float can be blended.
                 so: "\(so)\(type) \(name)\(word)\({ type = "float" -> role;  " [[flat]]" });\n"
             }
         }
-        for one in structured { one = kind -> return all }
+        structured.each { one in one = kind -> return all }
         structured.append(kind)
         structs: structs + so + "};\n"
         return all
@@ -675,11 +675,11 @@ construct Metal {
         corner | instance -> { $head.append("uint \(name) [[\({ corner -> "vertex_id";  "instance_id" })]]");  $given.append(name) }
         buffer -> {
             $head.append("constant char *\(name) [[buffer(\(index))]]")
-            for part in whole.parts { $given.append({ part.element >= 0 -> name;  "0" }) }
+            whole.parts.each { part in $given.append({ part.element >= 0 -> name;  "0" }) }
         }
         blended -> {
             $staged: true
-            for one in members(kind: kind) { $given.append(name + one) }
+            members(kind: kind).each { one in $given.append(name + one) }
             $head.append("S\(kind) \(name) [[stage_in]]")
         }
     }
@@ -695,8 +695,8 @@ extension Maker {
         state takes: Array<Int>()
         state places_: Array<Int>()
         settler.plan.fieldsOf(declaration: settler.plan.ownerOf(function_: step.to)) > 0 -> places_.append(step.a)
-        for line in 0..<settler.plan.openLines(function_: step.to).count { places_.append(step.b + line) }
-        for place in places_ { takes.append(kindAt(place: place, of: of, thing: step.thing));  everyWord(place: place, of: of, thing: step.thing) }
+        [0..<settler.plan.openLines(function_: step.to).count].each { line in places_.append(step.b + line) }
+        places_.each { place in takes.append(kindAt(place: place, of: of, thing: step.thing));  everyWord(place: place, of: of, thing: step.thing) }
         let count: lists.count - from
         step.makes >= 0 -> everyWord(place: step.makes, of: of, thing: step.thing)
         outsides.append(Outside(function_: step.to, takes: takes, gives: [{ step.makes >= 0 -> of.kinds[step.makes];  -1 }], blocks: Array<Bool>(), floats: Array<Given>(), moves: 0, signed: false))

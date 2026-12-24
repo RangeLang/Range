@@ -23,7 +23,7 @@ construct Sources {
     // A source with its text.
     function read {
         let path: String
-        for one in open { one.path = path -> return Result<Source, FileProblem>.done(one) }
+        open.each { one in one.path = path -> return Result<Source, FileProblem>.done(one) }
         let held: FileSystem.file<String>(at: path).read()
         held = .failed(problem) -> return Result<Source, FileProblem>.failed(problem)
         held = .done(text) -> return Result<Source, FileProblem>.done(Source(text: text, path: path))
@@ -56,18 +56,18 @@ construct Sources {
         let inside: folder.read()
         inside = .failed(problem) -> return unloaded(path: folder.path, why: problem.message())
         inside = .done(held) -> {
-            for one in held.files {
+            held.files.each { one in
                 one.ending != ".range" -> continue
                 !held.links.contains { link in link.path = one.path } -> { paths.append(Files.joined(folder: real, name: one.name));  continue }
                 let added: add(file: one)
                 added = .failed -> return added
             }
-            for one in held.folders {
+            held.folders.each { one in
                 let gathered: gather(folder: one, real: Files.joined(folder: real, name: one.name))
                 gathered = .failed -> return gathered
             }
             // A link that leads nowhere is a source that is missing.
-            for one in held.others {
+            held.others.each { one in
                 one.facts() = .failed(problem) -> return unloaded(path: one.path, why: problem.message())
             }
         }
@@ -92,7 +92,7 @@ construct Sources {
     // By path, each once, whatever the order they were named in.
     function ordered {
         state unique: Array<String>()
-        for path in Files.sorted(names: paths) {
+        Files.sorted(names: paths).each { path in
             unique.count = 0 | unique[unique.count - 1] != path -> unique.append(path)
         }
         return unique

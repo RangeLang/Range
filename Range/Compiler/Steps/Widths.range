@@ -23,8 +23,7 @@ extension Plan {
         let bits: between(declaration: declaration, type: type, name: "bits")
         let signed: { float -> 1;  between(declaration: declaration, type: type, name: "signed") }
         bits < 1 | bits > 64 | signed < 0 | float & bits != 32 & bits != 64 -> return -2
-        for at in 0..<sizes.count {
-            let one: sizes[at]
+        sizes.each { one, at in
             one.of = declaration & one.bits = bits & one.signed = (signed = 1) -> return at
         }
         sizes.append(Width(of: declaration, bits: bits, signed: signed = 1, float: float))
@@ -214,7 +213,7 @@ extension Plan {
         let known: { literal -> 0;  is_ >= 0 -> kindDepth(of: is_);  followed(of: of) }
         known = -1 -> return refuse(at: of, what: "a value that may have to be held in an optional")
         state is: from
-        for turn in known..<to {
+        [known..<to].each { turn in
             let inner: bring(from: is, into: take(count: 1), thing: of)
             let makes: { turn = to - 1 -> space(into: into);  take(count: 1) }
             step(does: Does.builds, a: inner, b: 1, makes: makes, thing: present)

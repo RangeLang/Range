@@ -47,7 +47,7 @@ extension Plan {
         state open: false
         state deep: 0
         of >= 0 -> open: graph.facts[of] = .takes | graph.isOpen(thing: of)
-        for one in given { one >= 0 -> {
+        given.each { one in one >= 0 -> {
             let inner: kinds[one]
             inner.open -> open: true
             inner.deep >= deep -> deep: inner.deep + 1
@@ -220,7 +220,7 @@ extension Plan {
         !it.open -> return kind
         graph.facts[it.of] = .takes | graph.isOpen(thing: it.of) -> return nameFilled(name: it.of, kind: kind, on: on, by: by)
         state given: Array<Int>()
-        for one in it.given {
+        it.given.each { one in
             let filled: kindFilled(kind: one, on: on, by: by)
             given.append(filled)
         }
@@ -361,7 +361,7 @@ extension Plan {
         let first: Int
         let count: Int
         state all: Array<Int>()
-        for place in 0..<count { all.append(kindOf(place: first + place)) }
+        [0..<count].each { place in all.append(kindOf(place: first + place)) }
         return all
     }
 
@@ -391,9 +391,9 @@ extension Plan {
         let name: Int
         let lines_: Array<Int>
         let are: Array<Int>
-        for place in 0..<lines_.count {
-            lines_[place] >= 0 -> {
-                let type: kindReached(reach: graph.follow(thing: lines_[place]))
+        lines_.each { line, place in
+            line >= 0 -> {
+                let type: kindReached(reach: graph.follow(thing: line))
                 let is_: are[place]
                 let one: kindMatched(name: name, type: type, is: is_)
                 one >= 0 -> return one
@@ -411,8 +411,8 @@ extension Plan {
         one.of = name -> return is
         let other: kinds[is]
         !one.open | one.of != other.of | one.given.count != other.given.count -> return -1
-        for at in 0..<one.given.count {
-            let found: kindMatched(name: name, type: one.given[at], is: other.given[at])
+        one.given.each { type, at in
+            let found: kindMatched(name: name, type: type, is: other.given[at])
             found >= 0 -> return found
         }
         return -1
@@ -486,7 +486,7 @@ extension Plan {
         let lines_: shape(of: it.of).lines
         fieldKinds[kind].count = lines_.count -> return fieldKinds[kind]
         state all: Array<Int>()
-        for line in lines_ {
+        lines_.each { line in
             let one: kindBound(line: line, kind: kindOfLine(line: line, of: kind))
             // One that is not kept here takes little room.
             let keeps_: { graph.ledBy(thing: line, word: .derived) -> isKept(which: keptAt(line: line), on: kind);  false }
@@ -505,7 +505,7 @@ extension Plan {
         holds < 0 -> return -1
         word(of: holds) != .openBrace -> return kindOfLine(line: holds, of: of)
         state line: held(holder: holds, fact: .line)
-        for turn in 0..<place { line: next(of: line) }
+        [0..<place].each { turn in line: next(of: line) }
         line < 0 -> return -1
         return kindOfLine(line: line, of: of)
     }
@@ -693,7 +693,7 @@ extension Plan {
         let last: { closes -> it.given.count - 1;  it.given.count }
         state so: ""
         state taken: { closes -> -1;  held(holder: it.of, fact: .takes) }
-        for at in 0..<last {
+        [0..<last].each { at in
             let one: kindNamed(kind: it.given[at], within: within + 1)
             // `Vector<dimensions: 3>`: a number by its name, where it is not
             // the one the declaration gives.
@@ -759,7 +759,7 @@ extension Plan {
         let at: wanted[{ calls -> step.a;  step.to }].laid
         at < 0 -> return false
         let past: { at + 1 < laid.count -> laid[at + 1].first;  steps.count }
-        for one in laid[at].first..<past { steps[one].does = .leaves & steps[one].a != nothing -> return false }
+        [laid[at].first..<past].each { one in steps[one].does = .leaves & steps[one].a != nothing -> return false }
         return true
     }
 
@@ -769,14 +769,14 @@ extension Plan {
         checks: true
         apart: true
         layAll()
-        for step in steps {
+        steps.each { step in
             step.does = .refuses -> {
                 loose: loose + 1
                 print("\(graph.place(of: step.thing)): not run yet: \(refusals[step.a])")
             }
         }
         state unsaid: 0
-        for step in untold { !givesNothing(step: step) -> unsaid: unsaid + 1 }
+        untold.each { step in !givesNothing(step: step) -> unsaid: unsaid + 1 }
         print("\(loose) steps are not run yet, and \(mixed) places hold two kinds")
         print("\(laid.count) functions, \(steps.count) steps, \(kinds.count) kinds; \(compared) places as the graph says but for \(differing), \(silent) it does not say, \(untold.count - unsaid) give nothing, \(unsaid) not known")
     }

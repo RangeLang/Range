@@ -93,7 +93,7 @@ extension Graph {
         let macro_: LanguageMacro
         let word: Word
         state found: -1
-        for whole in wholes {
+        wholes.each { whole in
             state line: firsts[whole]
             line >= 0 {
                 word(of: line) = word & applies(declaration: line, macro_: macro_) -> {
@@ -121,7 +121,7 @@ extension Graph {
         known != -3 -> { known < 0 -> return -1;  return reach(thing: known, written: thing) }
         !ruled -> readRules()
         state found: -1
-        for rule in rules {
+        rules.each { rule in
             state pattern: Pattern(written: rule.pattern, literal: index.spellings[spelled])
             let reads: pattern.reads() = .done(true)
             reads -> {
@@ -140,8 +140,8 @@ extension Graph {
     function readers {
         let spelled: Int
         state all: Array<Int>()
-        for whole in wholes {
-            for line in linesOf(declaration: whole) {
+        wholes.each { whole in
+            linesOf(declaration: whole).each { line in
                 !ledBy(thing: line, word: .enum) -> continue
                 state at: firsts[line]
                 at >= 0 {
@@ -164,7 +164,7 @@ extension Graph {
     // macro integer: Construct`, and the construct with @integer @default.
     function readRules {
         ruled: true
-        for whole in wholes {
+        wholes.each { whole in
             state line: firsts[whole]
             line >= 0 {
                 let macros_: { word(of: line) = .construct -> applies(declaration: line, macro_: .default);  false }
@@ -204,7 +204,7 @@ extension Graph {
         list != -2 -> return list
         list: -1
         state found: -1
-        for whole in wholes {
+        wholes.each { whole in
             state line: firsts[whole]
             line >= 0 {
                 let default: { word(of: line) = .construct -> applies(declaration: line, macro_: .default);  false }

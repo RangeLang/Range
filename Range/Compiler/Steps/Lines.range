@@ -155,15 +155,15 @@ extension Plan {
         let one: Quits
         let after: { one.after < 0 -> steps.count;  one.after }
         let end: steps.count
-        for at in one.breaks {
+        one.breaks.each { at in
             land(from: at)
             steps[at]: Step(does: Does.quits, a: after, b: 0, makes: -1, thing: steps[at].thing)
         }
         one.returns.count = 0 -> return
         let on: step(does: Does.goes, thing: call)
-        for at in one.returns { land(from: at) }
+        one.returns.each { at in land(from: at) }
         let by: steps.count - after
-        for at in after..<end {
+        [after..<end].each { at in
             let each: steps[at]
             let goes: each.does = .goes | each.does = .quits
             let tests: each.does = .unless | each.does = .whenever
@@ -401,7 +401,7 @@ extension Plan {
             }
             beside: -1
             // Whatever size the number has that is held there, it counts in Ints.
-            for place in [at, end] { holdsWritten(place: place) -> step(does: Does.converts, a: place, b: plain, makes: place, thing: sequence, to: -2) }
+            [at, end].each { place in holdsWritten(place: place) -> step(does: Does.converts, a: place, b: plain, makes: place, thing: sequence, to: -2) }
             through -> step(does: Does.adds, a: end, b: one, makes: end, thing: sequence)
         }
         !range -> {

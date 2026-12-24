@@ -48,7 +48,7 @@ extension ProfileStroke {
         state path: Array<Vector>()
         edges.isEmpty() -> return path
         state points: Array<Vector>()
-        for edge in edges {
+        edges.each { edge in
             points.append(rangePoint(grid: edge.from, size: size, style: style))
         }
         let last: edges.count - 1
@@ -56,8 +56,7 @@ extension ProfileStroke {
         state other: Array<Vector>()
         state leftFold: -1
         state rightFold: -1
-        for i in 0..<points.count {
-            let p: points[i]
+        points.each { p, i in
             let prior: points[(i + points.count - 1) % points.count]
             let next: points[(i + 1) % points.count]
             let a: p - prior
@@ -74,15 +73,15 @@ extension ProfileStroke {
         let end: other.count - 1
         closed -> path.append(path[0])
         !closed -> {
-            for p in terminalFace(from: path[path.count - 1], to: other[end], face: endFace, roundness: roundness) {
+            terminalFace(from: path[path.count - 1], to: other[end], face: endFace, roundness: roundness).each { p in
                 path.append(p)
             }
         }
-        for i in 0..<other.count { path.append(other[end - i]) }
+        [0..<other.count].each { i in path.append(other[end - i]) }
         // On a ring the return bridge exactly cancels the outward bridge.
         closed -> path.append(other[end])
         !closed -> {
-            for p in terminalFace(from: other[0], to: path[0], face: startFace, roundness: roundness) {
+            terminalFace(from: other[0], to: path[0], face: startFace, roundness: roundness).each { p in
                 path.append(p)
             }
         }
@@ -106,7 +105,7 @@ function terminalFace {
         let lip: forward.scaled(by: 0.65)
         return [center + shoulder, center + shoulder + lip, center - shoulder + lip, center - shoulder]
     }
-    for j in 1..<24 {
+    [1..<24].each { j in
         let angle: Float<bits: 32>(j) * 0.130899694
         let x: cosine(angle)
         let y: sine(angle)

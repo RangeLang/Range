@@ -75,14 +75,14 @@ function compileSources {
     state sources: Sources()
     state whole: request
     let platform: sources.known(path: request.folders)
-    for at in first..<inputs.count {
+    [first..<inputs.count].each { at in
         state found: Sources()
         found.collect(path: inputs[at]) = .failed(why) -> { reportError(message: why);  return 66 }
         let root: found.known(path: inputs[at])
         // The language's own sources have no modules.
         let languages: ["Language", "Core", "Gpu"].contains { one in isIn(folder: "\(platform)/\(one)", path: "\(root)/") }
         request.folders != "" & !languages -> found.paths: whole.modules.taken(paths: found.paths, root: root)
-        for path in found.paths { sources.paths.append(path) }
+        found.paths.each { path in sources.paths.append(path) }
     }
     let paths: sources.ordered()
     paths.count = 0 -> { reportError(message: "no Range sources found"); return 66 }

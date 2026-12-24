@@ -41,8 +41,8 @@ construct Made {
         }
         project != "" & !ranges -> { folder: project;  own.append(project) }
         beside: platformFolder(language: language)
-        for one in toolchainFolders(language: language) { add(root: one) }
-        for one in own { add(root: one) }
+        toolchainFolders(language: language).each { one in add(root: one) }
+        own.each { one in add(root: one) }
         ranges -> known: roots.contains { one in one = path | path.count > one.count & byteRegion(text: path, from: 0, to: one.count + 1) = "\(one)/" }
     }
 
@@ -50,7 +50,7 @@ construct Made {
     function holds {
         let other: Made
         folder != other.folder | beside != other.beside | roots.count < other.roots.count -> return false
-        for at in 0..<other.roots.count { roots[at] != other.roots[at] -> return false }
+        other.roots.each { root, at in roots[at] != root -> return false }
         return true
     }
 
@@ -82,7 +82,7 @@ function ofRange {
 
 function firstPart {
     let of: String
-    for at in 0..<of.count { of.byte(at: at) = "/" -> return byteRegion(text: of, from: 0, to: at) }
+    [0..<of.count].each { at in of.byte(at: at) = "/" -> return byteRegion(text: of, from: 0, to: at) }
     return of
 }
 
@@ -136,7 +136,7 @@ construct OpenProgram {
         writing != file.source.path -> {
             made: Made()
             made.find(path: file.source.path, sources: sources)
-            for one in givenLibraries() { made.add(root: "\(made.beside)/\(one)") }
+            givenLibraries().each { one in made.add(root: "\(made.beside)/\(one)") }
         }
         let now: current(file: file, open: open, sources: sources)
         let same: writing = file.source.path & sameTexts(a: now, b: texts)
@@ -147,7 +147,7 @@ construct OpenProgram {
             writing: file.source.path
             texts: now
             rest: Program()
-            for one in now { rest.add(source: one.source) }
+            now.each { one in rest.add(source: one.source) }
         }
         whole: rest
         whole.add(source: file.source)
@@ -159,12 +159,12 @@ construct OpenProgram {
         state imports: Imports(beside: made.beside, sources: whole.graph.paths, modules: modules, asUsed: false)
         imports.more(graph: $whole.graph) -> {
             state more: false
-            for folder in imports.folders { made.add(root: folder) -> more: true }
+            imports.folders.each { folder in made.add(root: folder) -> more: true }
             more -> { read(file: file, open: open);  return }
         }
         // A compile asks for no folder once a source is refused.
         unknown: { made.known & whole.problems.count = 0 -> imports.problems;  Array<Problem>() }
-        for one in unknown { whole.problems.append(one) }
+        unknown.each { one in whole.problems.append(one) }
         roots: imports.roots(graph: $whole.graph)
         separate(program: $whole)
     }
@@ -176,8 +176,8 @@ construct OpenProgram {
         let file: OpenText
         let open: Array<OpenText>
         let sources: Sources(open: open.map { one in one.source })
-        for at in 0..<texts.count {
-            let text: texts[at].source
+        texts.each { one, at in
+            let text: one.source
             text.path != file.source.path | text.text != file.source.text -> continue
             state its: Made()
             its.find(path: text.path, sources: sources)
@@ -195,7 +195,7 @@ construct OpenProgram {
     function separate {
         binding program: Program
         state imports: Imports(beside: made.beside, modules: modules)
-        for one in program.graph.wholes { imports.collect(graph: $program.graph, whole: one) }
+        program.graph.wholes.each { one in imports.collect(graph: $program.graph, whole: one) }
         $program.graph.beside: made.beside
         $program.graph.separate(roots: roots, imported: imports.meanings(graph: $program.graph))
         $program.graph.rests()
@@ -209,7 +209,7 @@ construct OpenProgram {
             whole: rest
             whole.bodies: bodies
             whole.add(source: written)
-            for one in unknown { whole.problems.append(one) }
+            unknown.each { one in whole.problems.append(one) }
             separate(program: $whole)
         }
         whole.finish()
@@ -228,16 +228,16 @@ construct OpenProgram {
         let open: Array<OpenText>
         let sources: Sources
         state found: Sources()
-        for root in made.roots { let _: found.collect(path: root) }
+        made.roots.each { root in let _: found.collect(path: root) }
         state now: Array<KeptText>()
         state next: 0
-        for path in found.ordered() {
+        found.ordered().each { path in
             path = file.source.path -> continue
             // Both rows are in the order of their paths.
             state kept: -1
-            for at in next..<texts.count { texts[at].source.path = path -> { kept: at;  break } }
+            [next..<texts.count].each { at in texts[at].source.path = path -> { kept: at;  break } }
             state typed: false
-            for one in open {
+            open.each { one in
                 one.source.path != path -> continue
                 typed: true
                 // The text it was read with stands, whoever has it open.
@@ -257,7 +257,7 @@ construct OpenProgram {
             sources.read(path: path) = .done(text) -> now.append(KeptText(source: text, changed: changed, size: size, version: 0, project: { projectIn(source: text) = .present(name) -> name;  "" }))
         }
         modules: Modules()
-        for one in now { one.project != "" -> { let _: modules.add(module: Module(name: one.project, folder: folderOf(path: one.source.path))) } }
+        now.each { one in one.project != "" -> { let _: modules.add(module: Module(name: one.project, folder: folderOf(path: one.source.path))) } }
         projectIn(source: file.source) = .present(name) -> { let _: modules.add(module: Module(name: name, folder: folderOf(path: file.source.path))) }
         let _: modules.add(module: Module(folder: made.folder))
         // What is in a module below is read where it is imported.
@@ -273,8 +273,7 @@ construct OpenProgram {
         let a: Array<KeptText>
         let b: Array<KeptText>
         a.count != b.count -> return false
-        for at in 0..<a.count {
-            let one: a[at]
+        a.each { one, at in
             let other: b[at]
             one.source.path != other.source.path | one.changed != other.changed | one.size != other.size | one.version != other.version -> return false
         }
@@ -411,7 +410,7 @@ function commentAbove {
         from: from - 1
     }
     state all: ""
-    for at in 0..<lines.count { all: all + { at = 0 -> "";  "\n" } + lines[lines.count - 1 - at] }
+    [0..<lines.count].each { at in all: all + { at = 0 -> "";  "\n" } + lines[lines.count - 1 - at] }
     return all
 }
 
@@ -421,7 +420,7 @@ extension Program {
     function nameAt {
         let offset: Int
         state before: -1
-        for thing in graph.wholes[last]..<graph.things.count {
+        [graph.wholes[last]..<graph.things.count].each { thing in
             !graph.isWritten(thing: thing) -> break
             let one: graph.occurrence(of: thing)
             !one.word.isName() | one.offset > offset | one.offset + one.length < offset -> continue
@@ -445,7 +444,7 @@ extension Program {
     function around {
         let offset: Int
         state found: -1
-        for thing in graph.wholes[last]..<graph.things.count {
+        [graph.wholes[last]..<graph.things.count].each { thing in
             !graph.isWritten(thing: thing) -> break
             let one: graph.things[thing]
             one.body < 0 | graph.occurrences[{ one.body < 0 -> 0;  one.body }].offset >= offset -> continue

@@ -10,12 +10,12 @@ extension Maker {
         running: to
         let one: settler.all[to]
         given: one.lines
-        for line in 0..<given { new() }
+        [0..<given].each { line in new() }
         row(does: Does.closes)
         state blocks: Array<Int>()
         state gives: Array<Int>()
         state backs: Array<Int>()
-        for line in 0..<given {
+        [0..<given].each { line in
             let kind: one.kinds[line]
             settler.kinds[kind].size >= 0 -> { blocks.append(-1);  gives.append(line);  continue }
             // A text is where its bytes are, how many, and their block, which
@@ -24,7 +24,7 @@ extension Maker {
                 blocks.append(-1)
                 let at: lists.count
                 lists.append(line)
-                for which in 0..<2 { let word: new(element: { which = 1 -> kindOfBytes();  -1 });  lists.append(word);  gives.append(word) }
+                [0..<2].each { which in let word: new(element: { which = 1 -> kindOfBytes();  -1 });  lists.append(word);  gives.append(word) }
                 row(does: Does.takesText, a: at, b: 1, makes: 2, to: -2)
                 continue
             }
@@ -32,7 +32,7 @@ extension Maker {
             let block: new()
             blocks.append(block)
             row(does: Does.narrows, a: line, b: known(of: -16), makes: block)
-            for at in 0..<parts(kind: kind).count {
+            [0..<parts(kind: kind).count].each { at in
                 let part: parts(kind: kind)[at]
                 part.element >= 0 -> refuse(at: -1, what: "\(settler.named(kind: kind)) given by C")
                 let word: new(float: floatOf(part: part))
@@ -41,14 +41,14 @@ extension Maker {
             }
         }
         let from: lists.count
-        for word in gives { lists.append(word) }
+        gives.each { word in lists.append(word) }
         let result: new()
         // A number, or a Bool, which is 0 or 1.
         one.gives >= 0 -> { let all: parts(kind: one.gives);  all.count != 1 | all[0].element >= 0 -> refuse(at: -1, what: "\(settler.named(kind: one.gives)) given to C") }
         one.gives >= 0 -> lists.append(result)
-        for line in 0..<given {
+        [0..<given].each { line in
             !one.binds[line] -> continue
-            for part in parts(kind: one.kinds[line]) {
+            parts(kind: one.kinds[line]).each { part in
                 let word: new(float: floatOf(part: part))
                 lists.append(word)
                 backs.append(word)
@@ -56,10 +56,10 @@ extension Maker {
         }
         row(does: Does.calls, a: from, b: gives.count, makes: lists.count - from - gives.count, to: to)
         state back: 0
-        for line in 0..<given {
+        [0..<given].each { line in
             !one.binds[line] -> continue
             let kind: one.kinds[line]
-            for at in 0..<parts(kind: kind).count {
+            [0..<parts(kind: kind).count].each { at in
                 saves(block: blocks[line], value: backs[back], spot: spotsOf(kind: kind) + at, thing: -1)
                 back: back + 1
             }
@@ -77,7 +77,7 @@ extension Maker {
         let graph: settler.plan.graph
         state all: Array<Int>()
         state lines_: Array<Int>()
-        for whole in graph.wholes {
+        graph.wholes.each { whole in
             state line: graph.things[whole].first
             line >= 0 {
                 let one: line
@@ -90,7 +90,7 @@ extension Maker {
                 let layout: settler.plan.laid[laid]
                 let gives: settler.kind(of: layout.gives)
                 state plain: layout.gives < 0 | isPlain(kind: gives) & parts(kind: gives).count = 1
-                for at in 0..<lines.count {
+                [0..<lines.count].each { at in
                     let kind: settler.kind(of: layout.kinds[at])
                     !isPlain(kind: kind) & !isText(kind: kind) -> plain: false
                 }
@@ -98,19 +98,19 @@ extension Maker {
                 let which: settler.settle(laid: laid)
                 let made: settler.all[which]
                 // A text that is written back is none that C has.
-                for at in 0..<made.lines { made.binds[at] & isText(kind: made.kinds[at]) -> plain: false }
+                [0..<made.lines].each { at in made.binds[at] & isText(kind: made.kinds[at]) -> plain: false }
                 !plain -> continue
                 all.append(which)
                 lines_.append(one)
             }
         }
         state alone: Array<Int>()
-        for at in 0..<all.count {
+        all.each { name, at in
             let one: lines_[at]
             let own: isOfProgram(line: one)
             let hidden: lines_.contains { other in
                 other != one & settler.plan.nameOf(declaration: other) = settler.plan.nameOf(declaration: one) & (!own | isOfProgram(line: other)) }
-            !hidden -> alone.append(all[at])
+            !hidden -> alone.append(name)
         }
         return alone
     }
@@ -128,7 +128,7 @@ extension Maker {
     function isPlain {
         let kind: Int
         kind < 0 | settler.isClosure(kind: kind) -> return false
-        for part in parts(kind: kind) { part.element >= 0 -> return false }
+        parts(kind: kind).each { part in part.element >= 0 -> return false }
         return true
     }
 
@@ -137,7 +137,7 @@ extension Maker {
     function functionNamed {
         let name: String
         state other: -1
-        for whole in settler.plan.graph.wholes {
+        settler.plan.graph.wholes.each { whole in
             state line: settler.plan.graph.things[whole].first
             line >= 0 {
                 settler.plan.word(of: line) = .function & settler.plan.nameOf(declaration: line) = name -> {

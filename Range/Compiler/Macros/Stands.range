@@ -28,7 +28,7 @@ extension Lander {
         graph.word(of: target) != .state -> return false
         // Of two, the first of them gives the name.
         state shown: target
-        for one in graph.stood { one.state_ = target -> shown: one.derived_ }
+        graph.stood.each { one in one.state_ = target -> shown: one.derived_ }
         return graph.gives[line] = graph.gives[shown]
     }
 
@@ -42,8 +42,7 @@ extension Lander {
         let holder: graph.holders[target]
         state outer: -1
         state inner_: -1
-        for at in 0..<layers.count {
-            let one: layers[at]
+        layers.each { one, at in
             one.state_ != target -> continue
             one.application > application -> { inner_ < 0 -> inner_: at;  layers[inner_].application > one.application -> inner_: at }
             one.application < application -> { outer < 0 -> outer: at;  layers[outer].application < one.application -> outer: at }
@@ -59,14 +58,14 @@ extension Lander {
             turns(thing: named, spells: own, word: .name)
             $graph.gives[line]: own
             let within: { inner_ >= 0 -> layers[inner_].line;  target }
-            for live in lives { turns(thing: live, spells: graph.gives[within], word: .name) }
-            for live in one.lives { turns(thing: live, spells: own, word: .name) }
+            lives.each { live in turns(thing: live, spells: graph.gives[within], word: .name) }
+            one.lives.each { live in turns(thing: live, spells: own, word: .name) }
             layers.append(Layer(state_: target, line: line, application: application, lives: lives))
             return
         }
         layers.append(Layer(state_: target, line: line, application: application, lives: lives))
         state place: -1
-        for at in 0..<graph.stood.count { graph.stood[at].state_ = target -> place: at }
+        graph.stood.each { one, at in one.state_ = target -> place: at }
         let before: { place >= 0 -> graph.stood[place].derived_;  target }
         let spelled: graph.gives[before]
         let name: graph.held(holder: before, fact: .name)
@@ -77,7 +76,7 @@ extension Lander {
             inner(of: target, fact: .label, text: called, word: .name, value: LiteralValue.none)
         turns(thing: name, spells: hidden, word: .name)
         $graph.gives[before]: hidden
-        for live in lives { turns(thing: live, spells: hidden, word: .name) }
+        lives.each { live in turns(thing: live, spells: hidden, word: .name) }
         let one: Stood(state_: target, derived_: line)
         place < 0 -> $graph.stood.append(one)
         place >= 0 -> $graph.stood[place]: one
@@ -107,7 +106,7 @@ extension Lander {
     // be compared has none.
     function compares {
         state done: Array<Int>()
-        for one in graph.stood {
+        graph.stood.each { one in
             let type: graph.typeAround(thing: one.state_)
             type < 0 | done.contains { each in each = type } -> continue
             done.append(type)
@@ -134,11 +133,11 @@ extension Lander {
         let typed: made(of: input, fact: .value, text: graph.nameOf(thing: type, marked: true), word: .name)
         let gives_: made(of: run, fact: .line, text: "return", word: .return)
         state fields: Array<Int>()
-        for line in graph.linesOf(declaration: type) { graph.isStoredLine(line: line) -> fields.append(line) }
+        graph.linesOf(declaration: type).each { line in graph.isStoredLine(line: line) -> fields.append(line) }
         // `a & b & c` is `(a & b) & c`.
         state holder: gives_
         state fact: Fact.value
-        for back in 0..<fields.count {
+        [0..<fields.count].each { back in
             let field: fields[fields.count - 1 - back]
             let last: back = fields.count - 1
             state both: holder
@@ -225,7 +224,7 @@ extension Graph {
     // The macro that stands before `line`, "@cyclic", or "" where none does.
     function whoStands {
         let line: Int
-        for one in stood {
+        stood.each { one in
             one.derived_ = line -> {
                 let by: giver(of: line)
                 by >= 0 -> return "@\(text(of: applied(at: by)))"
@@ -242,7 +241,7 @@ extension Graph {
 
     function hasEqual {
         let type: Int
-        for line in linesOf(declaration: type) {
+        linesOf(declaration: type).each { line in
             ledBy(thing: line, word: .function) & word(of: held(holder: line, fact: .name)) = .equal -> return true
         }
         return false
@@ -256,7 +255,7 @@ extension Graph {
         let enum_: ledBy(thing: type, word: .enum)
         !enum_ & !ledBy(thing: type, word: .construct) -> return false
         hasEqual(type: type) -> return true
-        for line in linesOf(declaration: type) {
+        linesOf(declaration: type).each { line in
             ledBy(thing: line, word: .binding) | applies(declaration: line, macro_: .many) -> return false
             isStoredLine(line: line) -> { !isComparedAt(line: line, deep: deep) -> return false }
             let holds: { word(of: line) = .case -> held(holder: line, fact: .value);  -1 }
@@ -286,7 +285,7 @@ extension Graph {
     function standing {
         let line: Int
         let name: Int
-        for one in stood { one.derived_ = line -> { isWrittenTo(name: name) -> return one.state_ } }
+        stood.each { one in one.derived_ = line -> { isWrittenTo(name: name) -> return one.state_ } }
         return line
     }
 

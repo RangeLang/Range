@@ -44,8 +44,7 @@ construct ProfileStroke {
         let widths: (a.profile + b.profile).scaled(by: 0.5) + (left - right).scaled(by: 0.375)
         let slope: (b.profile - a.profile).scaled(by: 0.25) - (left + right).scaled(by: 0.125)
         state result: Array<StrokeKnot>()
-        for i in 0..<knots.count {
-            let k: knots[i]
+        knots.each { k, i in
             result.append(StrokeKnot(x: k.x, y: k.y, dx: k.dx, dy: k.dy, inside: k.inside, outside: k.outside,
                 incoming: { i = next -> k.incoming * 0.5; k.incoming },
                 outgoing: { i = at -> k.outgoing * 0.5; k.outgoing }, slope: k.slope))
@@ -60,7 +59,7 @@ construct ProfileStroke {
         state result: Array<ProfileEdge>()
         knots.count < 2 | steps < 1 -> return result
         let spans: { closed -> knots.count; knots.count - 1 }
-        for i in 0..<spans {
+        [0..<spans].each { i in
             let a: knots[i]
             let b: knots[(i + 1) % knots.count]
             let count: { a.handle.length() + b.handle.length() = 0.0 & a.profile = b.profile -> 1; steps }
@@ -68,7 +67,7 @@ construct ProfileStroke {
             let right: b.slope.scaled(by: b.incoming)
             state previous: a.point
             state height: a.profile
-            for j in 1..<count + 1 {
+            [1..<count + 1].each { j in
                 let t: Float<bits: 32>(j) / Float<bits: 32>(count)
                 let u: 1.0 - t
                 let blend: t * t * (3.0 - 2.0 * t)

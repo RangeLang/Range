@@ -11,7 +11,7 @@ function platformFolder {
 function toolchainFolders {
     let language: String
     state paths: Array<String>()
-    for folder in ["Functions", "Grammar", "Macros", "Types"] {
+    ["Functions", "Grammar", "Macros", "Types"].each { folder in
         paths.append("\(language)/\(folder)")
     }
     return paths

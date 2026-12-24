@@ -97,7 +97,7 @@ function answerClients {
         watched.append(Watched(descriptor: { accepting -> listener.descriptor;  -1 }, asked: toRead(), found: 0))
         let start: now()
         state wait: { resting -> 100;  -1 }
-        for client in clients {
+        clients.each { client in
             watched.append(Watched(descriptor: client.descriptor, asked: client.wants(), found: 0))
             let left: Int({ client.until > start -> client.until - start;  0 })
             wait < 0 | left < wait -> wait: left
@@ -109,7 +109,7 @@ function answerClients {
         // Each client is taken out of the list while it is worked on, so its
         // bytes are held once and grow in place.
         state kept: Array<Client>()
-        for index in 0..<clients.count {
+        [0..<clients.count].each { index in
             state client: clients[index]
             clients[index]: nobody
             state open: true

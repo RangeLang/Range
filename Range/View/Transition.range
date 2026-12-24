@@ -43,7 +43,7 @@ construct Motions {
     function progress {
         let path: ViewPath
         !tracked -> return Float<bits: 32>(1.0)
-        for motion in arriving { motion.path = path -> return motion.progress }
+        arriving.each { motion in motion.path = path -> return motion.progress }
         arrived.contains { known in known = path } -> return Float<bits: 32>(1.0)
         return Float<bits: 32>(0.0)
     }
@@ -58,11 +58,11 @@ construct Motions {
         state coming: Array<Motion>()
         state there: Array<ViewPath>()
         state moved: false
-        for item in placed {
+        placed.each { item in
             item.arrives <= 0.0 -> continue
             arrived.contains { known in known = item.path } -> { there.append(item.path); continue }
             state began: to
-            for motion in arriving { motion.path = item.path -> began: motion.began }
+            arriving.each { motion in motion.path = item.path -> began: motion.began }
             // A minute is longer than any transition, and small enough to be exact.
             let progress: Float<bits: 32>(clamp(to - began, low: 0, high: 60000)) / 1000.0 / item.arrives
             moved: true

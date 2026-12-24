@@ -28,7 +28,7 @@ function startsAt {
     let text: String
     let at: Int
     at < 0 | at + part.count > text.count -> return false
-    for step in 0..<part.count { text.byte(at: at + step) != part.byte(at: step) -> return false }
+    [0..<part.count].each { step in text.byte(at: at + step) != part.byte(at: step) -> return false }
     return true
 }
 
@@ -81,10 +81,9 @@ function joined {
     let pieces: Array<String>
     let between: String
     state bytes: Array<Byte>()
-    for index in 0..<pieces.count {
-        index > 0 -> { for at in 0..<between.count { bytes.append(between.byte(at: at)) } }
-        let piece: pieces[index]
-        for at in 0..<piece.count { bytes.append(piece.byte(at: at)) }
+    pieces.each { piece, index in
+        index > 0 -> { [0..<between.count].each { at in bytes.append(between.byte(at: at)) } }
+        [0..<piece.count].each { at in bytes.append(piece.byte(at: at)) }
     }
     return byteStorage(bytes: bytes, length: bytes.count)
 }
@@ -94,7 +93,7 @@ function number {
     let text: String
     text.count = 0 | text.count > 18 -> return Int?.absent
     state value: 0
-    for at in 0..<text.count {
+    [0..<text.count].each { at in
         let byte: text.byte(at: at)
         byte < "0" | byte > "9" -> return Int?.absent
         value: value * 10 + Int(byte) - 48

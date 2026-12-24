@@ -23,8 +23,8 @@ construct GraphIndex {
     // Holds every word that is written one way; a name, a number, a string
     // and the source's end are not.
     function holdReserved {
-        for _ in 0..<256 { longest.append(0);  alone.append(-1) }
-        for word in Word.cases {
+        [0..<256].each { _ in longest.append(0);  alone.append(-1) }
+        Word.cases.each { word in
             let written: word.value()
             written = "" -> continue
             let at: spelling(text: written)
@@ -115,7 +115,7 @@ construct GraphIndex {
         let length: Int
         let spelled: spellings[at]
         spelled.count != length -> return false
-        for step in 0..<length { spelled.byte(at: step) != text.byte(at: start + step) -> return false }
+        [0..<length].each { step in spelled.byte(at: step) != text.byte(at: start + step) -> return false }
         return true
     }
 
@@ -124,7 +124,7 @@ construct GraphIndex {
         let start: Int
         let length: Int
         state bucket: 0
-        for at in start..<start + length { bucket: (bucket * 31 + Int(text.byte(at: at))) % starts.count }
+        [start..<start + length].each { at in bucket: (bucket * 31 + Int(text.byte(at: at))) % starts.count }
         return bucket
     }
 
@@ -132,10 +132,9 @@ construct GraphIndex {
     function spread {
         let buckets: { starts.count = 0 -> 128;  starts.count * 4 }
         starts: Array<Int>()
-        for bucket in 0..<buckets { starts.append(-1) }
-        for at in 0..<spellings.count {
+        [0..<buckets].each { bucket in starts.append(-1) }
+        spellings.each { text, at in
             isApart(spells: at) -> continue
-            let text: spellings[at]
             let bucket: bucketOf(text: Source(text: text), start: 0, length: text.count)
             before[at]: starts[bucket]
             starts[bucket]: at

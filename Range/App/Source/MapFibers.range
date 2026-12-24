@@ -167,15 +167,15 @@ extension MapDrawing {
         // way it came, half the way its children go. Siblings then run
         // together before they part, and a tip continues its own arc.
         state pull: Array<Vector>()
-        for i in 0..<nodes.count { pull.append(Vector(x: 0.0, y: 0.0)) }
-        for i in 1..<nodes.count {
+        [0..<nodes.count].each { i in pull.append(Vector(x: 0.0, y: 0.0)) }
+        [1..<nodes.count].each { i in
             let parent: nodes[i].parent
             let chord: (points[i] - points[parent]).vector
             pull[parent]: pull[parent] + chord.scaled(by: 1.0 / larger(chord.length(), 0.001))
         }
         state flow: Array<Vector>()
         flow.append(Vector(x: 0.0, y: 0.0))
-        for i in 1..<nodes.count {
+        [1..<nodes.count].each { i in
             let node: nodes[i]
             let chord: (points[i] - points[node.parent]).vector
             let along: chord.scaled(by: 1.0 / larger(chord.length(), 0.001))
@@ -189,8 +189,8 @@ extension MapDrawing {
         }
         // Back to front in depth slices. The ramp origin carries the
         // projected axis so all visible fibers share one draw run.
-        for layer in 0..<12 {
-            for i in 1..<nodes.count {
+        [0..<12].each { layer in
+            [1..<nodes.count].each { i in
                 let depth: depths[i]
                 let plane: saturate(0.5 + depth * 0.8) * 11.99
                 plane < Float<bits: 32>(layer) | plane >= Float<bits: 32>(layer + 1) -> continue

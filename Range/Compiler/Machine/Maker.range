@@ -200,9 +200,9 @@ construct Maker {
 
     function text {
         let of: String
-        heads.count = 0 -> { for at in 0..<16384 { heads.append(-1) } }
+        heads.count = 0 -> { [0..<16384].each { at in heads.append(-1) } }
         state sum: of.count
-        for at in 0..<of.count { sum: (sum * 31 + Int(of.byte(at: at))) % 16777216 }
+        [0..<of.count].each { at in sum: (sum * 31 + Int(of.byte(at: at))) % 16777216 }
         state at: heads[sum % 16384]
         at >= 0 { texts[at] = of -> return at;  at: nexts[at] }
         nexts.append(heads[sum % 16384])
@@ -240,24 +240,24 @@ construct Maker {
         settleRegisters()
         isLeaf: !settler.tests & saved = 0 & savedFloats = 0 & frame = 0 & settler.live < 0
         outside: 0
-        for row in rows { row.does = .calls -> { for count in [row.b, row.makes] { 8 * (count - most) > outside -> outside: 8 * (count - most) } } }
+        rows.each { row in row.does = .calls -> { [row.b, row.makes].each { count in 8 * (count - most) > outside -> outside: 8 * (count - most) } } }
         outside: (outside + 15) / 16 * 16
-        for row in rows { runs(row: row) -> isLeaf: false }
+        rows.each { row in runs(row: row) -> isLeaf: false }
         jumps: Array<Bound>()
         state starts: Array<Int>()
         state skip: 0
         // Whether the function may take more than the 1 MB, 262,144 instructions,
         // that a test and the address of a text reach: a row takes a few of them,
         // and about two for each word it reads or makes.
-        code.isLarge: { state about: 0;  for row in rows { about: about + 8 + 4 * (readCount(row: row) + madeCount(row: row)) };  about > 200000 }
-        for at in 0..<rows.count {
+        code.isLarge: { state about: 0;  rows.each { row in about: about + 8 + 4 * (readCount(row: row) + madeCount(row: row)) };  about > 200000 }
+        rows.each { row, at in
             starts.append(code.words.count)
             skip > 0 -> { skip: skip - 1;  continue }
-            settler.tests -> stands(thing: rows[at].thing)
-            skip: put(row: rows[at], at: at)
+            settler.tests -> stands(thing: row.thing)
+            skip: put(row: row, at: at)
         }
         starts.append(code.words.count)
-        for jump in jumps { code.land(from: jump.from, target: starts[jump.to]) }
+        jumps.each { jump in code.land(from: jump.from, target: starts[jump.to]) }
         placeStops()
         placeTurns()
         placeLiterals()
@@ -285,8 +285,8 @@ construct Maker {
 
     // Reads each word where it is copied from, now that `same` says so.
     function rename {
-        for at in 0..<lists.count { lists[at] >= 0 -> lists[at]: same[lists[at]] }
-        for at in 0..<rows.count {
+        [0..<lists.count].each { at in lists[at] >= 0 -> lists[at]: same[lists[at]] }
+        [0..<rows.count].each { at in
             let row: rows[at]
             isListed(does: row.does) | row.does = .goes | row.does = .stays | row.does = .closes -> continue
             let a: { row.a >= 0 -> same[row.a];  row.a }
@@ -299,14 +299,14 @@ construct Maker {
     // written, both are one.
     function join {
         same: Array<Int>()
-        for at in 0..<words { same.append(at) }
+        [0..<words].each { at in same.append(at) }
         state makes: Array<Int>()
-        for at in 0..<words { makes.append({ at < given -> 2;  0 }) }
-        for row in rows {
+        [0..<words].each { at in makes.append({ at < given -> 2;  0 }) }
+        rows.each { row in
             !isMany(row: row) & row.makes >= 0 -> makes[row.makes]: makes[row.makes] + 1
-            isMany(row: row) -> { for at in 0..<row.makes { makes[lists[row.a + row.b + at]]: 2 } }
+            isMany(row: row) -> { [0..<row.makes].each { at in makes[lists[row.a + row.b + at]]: 2 } }
         }
-        for at in 0..<rows.count {
+        [0..<rows.count].each { at in
             let row: rows[at]
             row.does != .copies | row.a < 0 -> continue
             // One that stands in memory stays there.
@@ -316,10 +316,10 @@ construct Maker {
             let until: untils[row.makes]
             until - at > 64 -> continue
             state holds: true
-            for later in at + 1..<until {
+            [at + 1..<until].each { later in
                 let other: rows[later]
                 !isMany(row: other) & other.makes >= 0 -> { same[other.makes] = from -> holds: false }
-                isMany(row: other) -> { for which in 0..<other.makes { lists[other.a + other.b + which] = from -> holds: false } }
+                isMany(row: other) -> { [0..<other.makes].each { which in lists[other.a + other.b + which] = from -> holds: false } }
                 other.touches >= 0 -> { touchMakes(row: other, word: from) -> holds: false }
                 !holds -> break
             }
@@ -328,7 +328,7 @@ construct Maker {
             until > at & (landings[until] | isTest(does: rows[until].does) | rows[until].does = .goes) -> {
                 let last: rows[until]
                 last.makes >= 0 & !isMany(row: last) -> { same[last.makes] = from -> holds: false }
-                isMany(row: last) -> { for which in 0..<last.makes { lists[last.a + last.b + which] = from -> holds: false } }
+                isMany(row: last) -> { [0..<last.makes].each { which in lists[last.a + last.b + which] = from -> holds: false } }
                 last.touches >= 0 -> { touchMakes(row: last, word: from) -> holds: false }
             }
             !holds -> continue
@@ -373,8 +373,8 @@ construct Maker {
         let from: { at = 31 -> outside;  0 }
         code.storePair(one: 29, two: 30, at: at, offset: from)
         chains()
-        for pair in 0..<(saved + 1) / 2 { code.storePair(one: 19 + 2 * pair, two: 20 + 2 * pair, at: at, offset: from + 16 + 16 * pair) }
-        for pair in 0..<(savedFloats + 1) / 2 { code.storeFloats(one: 8 + 2 * pair, two: 9 + 2 * pair, at: at, offset: from + 16 + 16 * ((saved + 1) / 2 + pair)) }
+        [0..<(saved + 1) / 2].each { pair in code.storePair(one: 19 + 2 * pair, two: 20 + 2 * pair, at: at, offset: from + 16 + 16 * pair) }
+        [0..<(savedFloats + 1) / 2].each { pair in code.storeFloats(one: 8 + 2 * pair, two: 9 + 2 * pair, at: at, offset: from + 16 + 16 * ((saved + 1) / 2 + pair)) }
     }
 
     // x29 is where the x29 before it is kept.
@@ -387,8 +387,8 @@ construct Maker {
         !isLeaf -> {
             let at: saves()
             let from: { at = 31 -> outside;  0 }
-            for pair in 0..<(saved + 1) / 2 { code.loadPair(one: 19 + 2 * pair, two: 20 + 2 * pair, at: at, offset: from + 16 + 16 * pair) }
-            for pair in 0..<(savedFloats + 1) / 2 { code.loadFloats(one: 8 + 2 * pair, two: 9 + 2 * pair, at: at, offset: from + 16 + 16 * ((saved + 1) / 2 + pair)) }
+            [0..<(saved + 1) / 2].each { pair in code.loadPair(one: 19 + 2 * pair, two: 20 + 2 * pair, at: at, offset: from + 16 + 16 * pair) }
+            [0..<(savedFloats + 1) / 2].each { pair in code.loadFloats(one: 8 + 2 * pair, two: 9 + 2 * pair, at: at, offset: from + 16 + 16 * ((saved + 1) / 2 + pair)) }
             code.loadPair(one: 29, two: 30, at: at, offset: from)
             let size: frameSize()
             size >= 4096 -> code.addPages(into: 31, a: 31, pages: size / 4096)
@@ -408,7 +408,7 @@ construct Maker {
             settler.checks & running = 0 -> run(routine: Routine.starts)
             hears & running = 0 & !isLeaf -> run(routine: Routine.hears)
             state list: Array<Int>()
-            for word in 0..<given { list.append(word) }
+            [0..<given].each { word in list.append(word) }
             take(list: list, stands: stands(all: list), past: frameSize(), row: at)
             return 0
         }
@@ -489,7 +489,7 @@ construct Maker {
                 return 0
             }
             state said_: ""
-            for which in 0..<band.count { said_: said_ + texts[pieces[band.first + which].text] }
+            [0..<band.count].each { which in said_: said_ + texts[pieces[band.first + which].text] }
             says(thing: called(at: row.thing), what: text(of: said_))
             return 0
         }
@@ -545,14 +545,14 @@ construct Maker {
         state offsets: Array<Int>()
         hears: !object
         state first: { runs -> [0];  Array<Int>() }
-        for one in entered { first.append(one) }
+        entered.each { one in first.append(one) }
         tick >= 0 -> first.append(tick)
         makes(all: first)
         settler.failed -> return 70
         // For whoever samples the program: each function by its name.
-        object -> { for one in begun { one.to != 0 | !runs -> { exports.append("\(nameOf(which: one.to)).\(one.to)");  offsets.append(4 * one.from) } } }
+        object -> { begun.each { one in one.to != 0 | !runs -> { exports.append("\(nameOf(which: one.to)).\(one.to)");  offsets.append(4 * one.from) } } }
         object & runs -> { exports.append("_main");  offsets.append(0) }
-        for one in entered {
+        entered.each { one in
             exports.append("_" + nameOf(which: one))
             offsets.append(4 * code.words.count)
             enter(to: one)
@@ -596,22 +596,22 @@ construct Maker {
             settler.failed -> return
             code.misfit != "" & code.words.count - start > 4000000 -> { refuse(at: -1, what: "a function of more than 16 MB of machine code");  return }
             code.misfit != "" -> { misfits(of: nameOf(which: which));  return }
-            for at in from..<calls_.count { wanted.append(calls_[at].to) }
-            for at in coded..<codes.count { wanted.append(codes[at].to) }
+            [from..<calls_.count].each { at in wanted.append(calls_[at].to) }
+            [coded..<codes.count].each { at in wanted.append(codes[at].to) }
         }
     }
 
     // All that was made as one, each call going to the function it runs.
     function whole {
-        for one in codes {
+        codes.each { one in
             let away: 4 * (beginsAt[one.to] - one.from)
-            for at in 0..<4 { code.words[one.from + 1 + at]: code.words[one.from + 1 + at] + away.shiftedRight(by: 16 * at).and(0xFFFF) * 32 }
+            [0..<4].each { at in code.words[one.from + 1 + at]: code.words[one.from + 1 + at] + away.shiftedRight(by: 16 * at).and(0xFFFF) * 32 }
         }
-        for one in calls_ { code.land(from: one.from, target: beginsAt[one.to]) }
+        calls_.each { one in code.land(from: one.from, target: beginsAt[one.to]) }
         placeShared()
         code.misfit != "" -> misfits(of: "the whole")
         state image: Image()
-        for word in code.words { image.put32(value: word) }
+        code.words.each { word in image.put32(value: word) }
         return Machine(code: image.bytes, useAt: useAt, useSymbol: useSymbol, symbols: symbols, libraries: libraries)
     }
 }

@@ -110,7 +110,7 @@ construct SpaceBall {
         $result.append(Placed(path: ViewPath(kind: viewKind()), frame: bounds,
             shader: "spacePixel", samples: field(), color: Colors.white(), corners: rounded(radius: 0.0),
             z: 0.0, clip: clip, lens: Looking?.absent))
-        for index in 0..<count {
+        [0..<count].each { index in
             let item: result[index]
             !item.inLens | !item.visible -> continue
             // A glyph can extend past its advance, especially with tight
@@ -225,8 +225,8 @@ function ballFall {
     let plane: spiralPlane(size: size)
     let offset: Position(x: size.width * 0.5, y: hole) - name
     state nearest: Float<bits: 32>(10000000.0)
-    for arm in 0..<3 {
-        for i in 0..<350 {
+    [0..<3].each { arm in
+        [0..<350].each { i in
             let angle: Float<bits: 32>(i) * 0.02 - 5.0
             let point: spiralPoint(arm: arm, angle: angle).projected(plane: plane)
             let distance: (offset + point).vector.length()
@@ -392,7 +392,7 @@ construct BallMotion {
             let step: Length(dt) / Length(steps)
             let k: wish.stiffness
             let damping: Length(squareRoot(Float<bits: 32>(k))) * 2.0
-            for i in 0..<steps {
+            [0..<steps].each { i in
                 vx: vx + (k * (wish.x - x) - damping * vx) * step
                 vy: vy + (k * (wish.y - y) - damping * vy) * step
                 growth: growth + (k * (wish.size - size) - damping * growth) * step

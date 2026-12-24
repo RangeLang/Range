@@ -12,6 +12,6 @@ function argument { let at: Int;  return String }
 // All of them, in order.
 function arguments {
     state all: Array<String>()
-    for position in 0..<argumentCount() { all.append(argument(at: position)) }
+    [0..<argumentCount()].each { position in all.append(argument(at: position)) }
     return all
 }

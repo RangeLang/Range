@@ -13,9 +13,9 @@ function serifSegments {
     let base: rangeSegments(code: code)
     state result: base
     let nib: Vector<dimensions: 4>(x: 0.72, y: 0.72, z: 0.72, w: 0.72)
-    for edge in base {
+    base.each { edge in
         edge.from.x != edge.to.x | absolute(edge.to.y - edge.from.y) < 2.0 -> continue
-        for p in [edge.from, edge.to] {
+        [edge.from, edge.to].each { p in
             p.y > 0.1 & p.y < 7.9 -> continue
             result.append(ProfileEdge(from: Vector(x: larger(0.0, p.x - 1.0), y: p.y),
                 to: Vector(x: smaller(6.0, p.x + 1.0), y: p.y), heights: nib))

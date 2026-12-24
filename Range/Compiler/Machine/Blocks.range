@@ -25,7 +25,7 @@ extension Maker {
         // that what says where one is needs no more.
         let whole: settler.kinds[kind]
         let within: whole.size < 0 & whole.of >= 0 & whole.of != settler.plan.texts & whole.fields.count > 0
-        within -> { for field in 0..<whole.fields.count { !whole.apart[field] -> spotsOf(kind: whole.fields[field]) } }
+        within -> { whole.fields.each { inner, field in !whole.apart[field] -> spotsOf(kind: inner) } }
         let first: spots.count
         state offset: 0
         state widest: 1
@@ -33,10 +33,10 @@ extension Maker {
         // do in the frame, so that one can be the other (Large.range). One of
         // numbers alone may be given to C, and stands as C has it.
         state large: false
-        whole.parts.count > settler.wide -> { for part in whole.parts { part.element >= 0 -> large: true } }
+        whole.parts.count > settler.wide -> { whole.parts.each { part in part.element >= 0 -> large: true } }
         let bare: { within -> whole.starts[0];  whole.parts.count }
-        for at in 0..<bare { stands(part: whole.parts[at], kind: kind, offset: $offset, widest: $widest) }
-        within -> { for field in 0..<whole.fields.count {
+        [0..<bare].each { at in stands(part: whole.parts[at], kind: kind, offset: $offset, widest: $widest) }
+        within -> { whole.fields.each { inner, field in
             let start: whole.starts[field]
             large -> offset: (offset + 7) / 8 * 8
             whole.apart[field] -> {
@@ -44,12 +44,11 @@ extension Maker {
                 spots.count = first + start -> stands(part: whole.parts[start], kind: kind, offset: $offset, widest: $widest)
                 continue
             }
-            let inner: whole.fields[field]
             let from: spotsFrom[inner]
             let wide: widests[inner]
             wide > widest -> widest: wide
             offset: (offset + wide - 1) / wide * wide
-            for at in 0..<parts(kind: inner).count {
+            [0..<parts(kind: inner).count].each { at in
                 let one: spots[from + at]
                 spots.append(Cell(kind: kind, offset: offset + one.offset, bytes: one.bytes, signed: one.signed, element: one.element, float: one.float))
             }
@@ -80,7 +79,7 @@ extension Maker {
     // Where `kind` is in the table of what blocks are of.
     function description {
         let kind: Int
-        for at in 0..<described.count { described[at] = kind -> return at }
+        described.each { one, at in one = kind -> return at }
         described.append(kind)
         // A block has 16 bits for it.
         return code.field(described.count - 1, bits: 16, of: "what a block says it is of")
@@ -89,17 +88,16 @@ extension Maker {
     function placeTable {
         tableAt.count = 0 -> return
         let start: code.words.count
-        for at in tableAt { code.landAddress(from: at, target: start) }
-        for kind in described { code.put(0) }
-        for at in 0..<described.count {
-            let kind: described[at]
+        tableAt.each { at in code.landAddress(from: at, target: start) }
+        described.each { kind in code.put(0) }
+        described.each { kind, at in
             let first: spotsOf(kind: kind)
             code.words[start + at]: 4 * (code.words.count - start)
             code.put(strides[kind])
             state inner: Array<Int>()
-            for which in 0..<parts(kind: kind).count { spots[first + which].element >= 0 -> inner.append(spots[first + which].offset) }
+            [0..<parts(kind: kind).count].each { which in spots[first + which].element >= 0 -> inner.append(spots[first + which].offset) }
             code.put(inner.count)
-            for offset in inner { code.put(offset) }
+            inner.each { offset in code.put(offset) }
         }
     }
 
@@ -167,7 +165,7 @@ extension Maker {
         does = .matches -> {
             checks(block: lists[row.a + 1])
             checks(block: lists[row.a + 3])
-            for which in 0..<4 { code.move(into: 14 + which, from: fetch(word: lists[row.a + which], spare: 14 + which)) }
+            [0..<4].each { which in code.move(into: 14 + which, from: fetch(word: lists[row.a + which], spare: 14 + which)) }
             run(routine: Routine.matches)
             settles(from: 16, word: row.makes)
             return true
@@ -264,7 +262,7 @@ extension Maker {
 
     // A block with several holders is copied, away from the usual way.
     function placeTurns {
-        for one in turns {
+        turns.each { one in
             code.land(from: one.from, target: code.words.count)
             code.move(into: 16, from: one.block)
             run(routine: Routine.copies)
@@ -277,9 +275,9 @@ extension Maker {
     // The texts of the source that the function reads, as blocks.
     function placeLiterals {
         state placed: Array<Bound>()
-        for one in literalsAt {
+        literalsAt.each { one in
             state at: -1
-            for other in placed { other.to = one.to -> at: other.from }
+            placed.each { other in other.to = one.to -> at: other.from }
             at < 0 -> {
                 at: code.words.count
                 placed.append(Bound(from: at, to: one.to))
@@ -298,7 +296,7 @@ extension Maker {
     function placesBytes {
         let of: String
         state word: 0
-        for at in 0..<of.count {
+        [0..<of.count].each { at in
             word: word + Int(of.byte(at: at)).shiftedLeft(by: 8 * (at % 4))
             at % 4 = 3 | at = of.count - 1 -> { code.put(word);  word: 0 }
         }
@@ -463,13 +461,13 @@ extension Maker {
     function gathers {
         let row: Row
         let band: bands[row.to]
-        for which in 0..<row.b { let word: lists[row.a + which];  word >= 0 -> { elements[word] >= 0 -> checks(block: word) } }
+        [0..<row.b].each { which in let word: lists[row.a + which];  word >= 0 -> { elements[word] >= 0 -> checks(block: word) } }
         band.takes -> {
             code.move(into: 14, from: fetch(word: lists[row.a], spare: 14))
             code.move(into: 15, from: fetch(word: lists[row.a + 1], spare: 15))
         }
         !band.takes -> { code.write(into: 14, number: 0);  code.write(into: 15, number: 0) }
-        for which in 0..<band.count {
+        [0..<band.count].each { which in
             which = 0 & band.takes -> continue
             let piece: pieces[band.first + which]
             piece.text >= 0 -> { addsLiteral(text: piece.text);  continue }
@@ -639,10 +637,10 @@ extension Maker {
     function save {
         hush()
         code.subtractWritten(into: 31, a: 31, number: 80)
-        for pair in 0..<5 { code.storePair(one: 19 + 2 * pair, two: 20 + 2 * pair, at: 31, offset: 16 * pair) }
+        [0..<5].each { pair in code.storePair(one: 19 + 2 * pair, two: 20 + 2 * pair, at: 31, offset: 16 * pair) }
     }
     function restore {
-        for pair in 0..<5 { code.loadPair(one: 19 + 2 * pair, two: 20 + 2 * pair, at: 31, offset: 16 * pair) }
+        [0..<5].each { pair in code.loadPair(one: 19 + 2 * pair, two: 20 + 2 * pair, at: 31, offset: 16 * pair) }
         code.addWritten(into: 31, a: 31, number: 80)
         wake()
     }
@@ -712,13 +710,13 @@ extension Maker {
         code.either(into: 17, a: 17, b: 20)
         code.store(from: 17, at: 16, offset: 0)
         code.move(into: 20, from: 16)
-        for from in [none, literal, held] { code.land(from: from, target: code.words.count) }
+        [none, literal, held].each { from in code.land(from: from, target: code.words.count) }
         code.subtractWritten(into: 13, a: 13, number: 1)
         code.goNotZero(register: 13, target: word)
         code.add(into: 11, a: 11, b: 23)
         code.subtractWritten(into: 24, a: 24, number: 1)
         code.go(target: slot)
-        for from in [bare, slot] { code.land(from: from, target: code.words.count) }
+        [bare, slot].each { from in code.land(from: from, target: code.words.count) }
         counts(by: -1)
         !settler.checks -> { code.move(into: 0, from: 19);  runSystem(name: "_free") }
         settler.checks -> {
@@ -763,7 +761,7 @@ extension Maker {
         code.add(into: 26, a: 26, b: 23)
         code.subtractWritten(into: 24, a: 24, number: 1)
         code.go(target: slot)
-        for from in [bare, slot] { code.land(from: from, target: code.words.count) }
+        [bare, slot].each { from in code.land(from: from, target: code.words.count) }
     }
 
     // Gives the block at x16, of the description x14, x17 slots: it is taken,
@@ -809,7 +807,7 @@ extension Maker {
         ends.append(code.words.count)
         code.go(target: 0)
         // A new one, with a copy of what was there.
-        for from in moves_ { code.land(from: from, target: code.words.count) }
+        moves_.each { from in code.land(from: from, target: code.words.count) }
         code.multiplyAdd(into: 0, a: 20, b: 23, more: 31)
         code.addWritten(into: 0, a: 0, number: 16)
         runSystem(name: "_malloc")
@@ -832,7 +830,7 @@ extension Maker {
         each(routine: Routine.holds)
         code.move(into: 16, from: 27)
         run(routine: Routine.letsGo)
-        for from in ends { code.land(from: from, target: code.words.count) }
+        ends.each { from in code.land(from: from, target: code.words.count) }
         code.move(into: 16, from: 19)
         restore()
     }
@@ -877,7 +875,7 @@ extension Maker {
         code.store(from: 24, at: 20, offset: 8)
         let grown: code.words.count
         code.go(target: 0)
-        for from in new { code.land(from: from, target: code.words.count) }
+        new.each { from in code.land(from: from, target: code.words.count) }
         code.addWritten(into: 24, a: 23, number: 16)
         code.addWritten(into: 0, a: 24, number: 16)
         runSystem(name: "_malloc")
@@ -896,7 +894,7 @@ extension Maker {
         code.move(into: 16, from: 20)
         run(routine: Routine.letsGo)
         code.move(into: 20, from: 25)
-        for from in [fits, grown] { code.land(from: from, target: code.words.count) }
+        [fits, grown].each { from in code.land(from: from, target: code.words.count) }
         code.addWritten(into: 0, a: 20, number: 16)
         code.add(into: 0, a: 0, b: 19)
         code.addWritten(into: 1, a: 22, number: 16)
@@ -947,10 +945,10 @@ extension Maker {
         code.land(from: single, target: code.words.count)
         code.loadPair(one: 0, two: 1, at: 31, offset: 0)
         code.addWritten(into: 31, a: 31, number: 16)
-        for from in [yes, one] { code.land(from: from, target: code.words.count) }
+        [yes, one].each { from in code.land(from: from, target: code.words.count) }
         code.write(into: 16, number: 1)
         code.return_()
-        for from in differ { code.land(from: from, target: code.words.count) }
+        differ.each { from in code.land(from: from, target: code.words.count) }
         code.loadPair(one: 0, two: 1, at: 31, offset: 0)
         code.addWritten(into: 31, a: 31, number: 16)
         code.land(from: other, target: code.words.count)

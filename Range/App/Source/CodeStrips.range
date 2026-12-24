@@ -20,17 +20,17 @@ function codeStrips {
     let syntax: source.syntax.analyze(lines: lines)
     readFile(path: resourceFolder() + "/Introduction/Strips.txt") = .present(counts) -> {
         state first: 0
-        for count in linesOf(text: counts) {
+        linesOf(text: counts).each { count in
             let end: first + numberOf(text: count)
             end > lines.count | end > syntax.count -> return strips
             state arm: Array<StripLetter>()
-            for index in first..<end {
+            [first..<end].each { index in
                 let line: lines[index]
                 state space: true
-                for span in syntax[index] {
+                syntax[index].each { span in
                     let value: line.slice(at: span.from..<span.to)
                     state firstLetter: true
-                    for place in Letters.places(of: value) {
+                    Letters.places(of: value).each { place in
                         place = 0 & space -> continue
                         arm.append(StripLetter(place: place, syntax: span, first: firstLetter))
                         firstLetter: false
@@ -55,7 +55,7 @@ function processorStrip {
     let letters: Array<StripLetter>
     state raw: Array<StripLetter>()
     state words: Array<StripLetter>()
-    for letter in letters {
+    letters.each { letter in
         letter.place = 0 & letter.syntax.role != "string" -> continue
         letter.first & !words.isEmpty() -> words.append(StripLetter(place: 0, syntax: letter.syntax))
         raw.append(letter)
@@ -69,11 +69,11 @@ function processorStrip {
 // spacing, height and slope then follow the same smooth curve.
 function processorCurve {
     state table: Array<Length>()
-    for i in 0..<513 {
+    [0..<513].each { i in
         let distance: Float<bits: 32>(i) / 128.0
         state low: Float<bits: 32>(0.09)
         state high: Float<bits: 32>(1.0)
-        for _ in 0..<18 {
+        [0..<18].each { _ in
             let t: (low + high) * 0.5
             let arc: 1.0 / (3.0 * t) - 0.15403271 * log<base: 2>(t / (3.0 - 2.0 * t)) - 1.0 / 3.0
             arc > distance -> { low: t; continue }
@@ -128,13 +128,13 @@ function whirlpoolSlots {
     plane <= 0.0 -> return slots
     let far: Float<bits: 32>(size.height) * 1.85 / plane
     state angle: -log<base: 2>(far * 1.25) * 0.69314718 / 0.38
-    for i in 0..<2048 {
+    [0..<2048].each { i in
         let r: power(2.7182818, exponent: angle * -0.38)
         let lift: Float<bits: 32>(1.0) / (1.0 + cosine(angle) * 0.25)
         let high: glyph * r / (r + 0.12) * lift
         high < 2.0 -> break
         let inward: sine(angle) * 0.25 * lift - 0.38
-        for arm in 0..<3 {
+        [0..<3].each { arm in
             let point: spiralPoint(arm: arm, angle: angle)
             let x: point.x
             let y: point.y
@@ -183,7 +183,7 @@ extension IntroductionSamples {
             let step: elapsed / 200
             let fraction: Length(elapsed % 200) / 200.0
             state glyphs: Array<PositionedGlyph>()
-            for i in 0..<(view.slots.count - 3) {
+            [0..<(view.slots.count - 3)].each { i in
                 let slot: view.slots[i]
                 let start: center + slot.at
                 start.x < -48.0 | start.x > clip.size.width + 48.0 | start.y < -48.0 | start.y > h + 48.0 -> continue
@@ -242,7 +242,7 @@ extension IntroductionSamples {
         let outer: larger(size * 2.0, smaller(w * 0.4, half - Length(squareRoot(Float<bits: 32>(arc * arc - gap * gap)))))
         state low: Length(0.0)
         state high: Length(1.0)
-        for _ in 0..<12 {
+        [0..<12].each { _ in
             let mid: (low + high) * 0.5
             easedProgress(of: Float<bits: 32>(mid)) * Float<bits: 32>(gap) >= 16.0 -> { high: mid; continue }
             low: mid
@@ -250,7 +250,7 @@ extension IntroductionSamples {
         let labelT: high
         let labelsEnd: edge + labelT * outer
         state glyphs: Array<PositionedGlyph>()
-        for i in 0..<3 {
+        [0..<3].each { i in
             let line: processorStrips[i]
             line.raw.isEmpty() -> continue
             let dy: Length(i - 1) * gap
@@ -259,14 +259,14 @@ extension IntroductionSamples {
             $result.append(Placed(id: faceId(face: .geistMono), frame: Frame(position: origin,
                 size: Size(width: edge, height: size)), color: Colors.hex(value: 0xA1A1A1), corners: rounded(radius: 0.0),
                 z: 0.0, clip: clip, lens: Looking?.absent, words: names[i], letters: smaller(Length(12.0), edge / 4.0)))
-            for side in [-1, 1] {
+            [-1, 1].each { side in
                 let raw: side = -1
                 let run: { raw & i = 1 -> (closing - labelT * outer) / (1.0 - labelT); closing }
                 let letters: { raw -> line.raw; line.words }
                 let cursor: phase * Length(letters.count) / Length(line.raw.count)
                 let start: rowBelow(value: cursor + 0.5)
                 let count: rowBelow(value: (half - closing + run * 3.74) / advance) + 2
-                for n in 0..<count {
+                [0..<count].each { n in
                     let column: { raw -> start - n - 1; start + n }
                     let index: (column % letters.count + letters.count) % letters.count
                     let letter: letters[index]

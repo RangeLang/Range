@@ -36,7 +36,7 @@ construct Messages {
     // One line, without its end.
     function line {
         state bytes: Array<Byte>()
-        room.count = 0 -> { for at in 0..<65536 { room.append(Byte(0)) } }
+        room.count = 0 -> { [0..<65536].each { at in room.append(Byte(0)) } }
         true {
             readBytes(file: 0, into: room, count: 1) <= 0 -> { ended: true;  break }
             let byte: room[0]
@@ -51,13 +51,13 @@ construct Messages {
         let line: String
         let name: "content-length:"
         line.count <= name.count | line.count > name.count + 12 -> return -1
-        for at in 0..<name.count {
+        [0..<name.count].each { at in
             let byte: Int(line.byte(at: at))
             let asked: Int(name.byte(at: at))
             byte != asked & !(byte >= 65 & byte <= 90 & byte + 32 = asked) -> return -1
         }
         state size: 0
-        for at in name.count..<line.count {
+        [name.count..<line.count].each { at in
             let byte: line.byte(at: at)
             byte = " " -> continue
             byte < "0" | byte > "9" -> return -1
@@ -73,7 +73,7 @@ construct Messages {
             let left: count - bytes.count
             let read: readBytes(file: 0, into: room, count: { left > 65536 -> 65536;  left })
             read <= 0 -> { ended: true;  return "" }
-            for at in 0..<read { bytes.append(room[at]) }
+            [0..<read].each { at in bytes.append(room[at]) }
         }
         return byteStorage(bytes: bytes, length: count)
     }

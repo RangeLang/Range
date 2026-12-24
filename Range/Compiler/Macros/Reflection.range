@@ -139,10 +139,10 @@ extension Graph {
     function describes {
         let type: Int
         described.count = 0 -> {
-            for one in describedAll() { described.append(declared(as: one)) }
+            describedAll().each { one in described.append(declared(as: one)) }
         }
         type < 0 -> return false
-        for one in described { one = type -> return true }
+        described.each { one in one = type -> return true }
         return false
     }
 
@@ -169,14 +169,14 @@ extension Graph {
             return all
         }
         question = .readNames -> {
-            for line in linesOf(declaration: of) { isWritten(thing: line) -> addReads(at: line, to: $all) }
+            linesOf(declaration: of).each { line in isWritten(thing: line) -> addReads(at: line, to: $all) }
             return all
         }
         question = .graph -> {
             addQuotes(at: of, to: $all)
             return all
         }
-        for line in linesOf(declaration: of) {
+        linesOf(declaration: of).each { line in
             let word: word(of: line)
             let asked: {
                 gives[line] < 0 -> false
@@ -337,7 +337,7 @@ extension Graph {
         let path: paths[occurrence(of: of).source]
         state from: 0
         state to: path.count
-        for at in 0..<path.count {
+        [0..<path.count].each { at in
             path.byte(at: at) = "/" -> { from: at + 1;  to: path.count }
             path.byte(at: at) = "." -> to: at
         }
@@ -410,7 +410,7 @@ extension Graph {
         gives[thing] < 0 -> return typeWritten(type: thing, marked: marked)
         let name: calledBy(spelled: gives[thing], marked: marked)
         isWritten(thing: thing) -> return name
-        for one in fillings { one.thing = thing -> return name + valuesWritten(of: one) }
+        fillings.each { one in one.thing = thing -> return name + valuesWritten(of: one) }
         return name
     }
 
@@ -472,7 +472,7 @@ extension Graph {
         let macro_: Int
         let spelled: Int
         describes(type: -1)
-        for type in described {
+        described.each { type in
             type < 0 -> continue
             !appliesThe(declaration: type, macro_: macro_) -> continue
             let line: memberNamed(declaration: type, spelled: spelled)

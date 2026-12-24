@@ -9,7 +9,7 @@ function unitsIn {
     let from: Int
     let to: Int
     state units: 0
-    for at in from..<to {
+    [from..<to].each { at in
         let byte: Int(text.byte(at: at))
         byte < 128 | byte >= 192 -> units: units + 1
         byte >= 240 -> units: units + 1
@@ -96,7 +96,7 @@ function addressOf {
     path.byte(at: 0) != "/" -> return path
     let digits: "0123456789ABCDEF"
     state bytes: Array<Byte>()
-    for at in 0..<path.count {
+    [0..<path.count].each { at in
         let byte: path.byte(at: at)
         let plain: byte >= "a" & byte <= "z" | byte >= "A" & byte <= "Z" | byte >= "0" & byte <= "9"
                  | byte = "/" | byte = "-" | byte = "_" | byte = "." | byte = "~"

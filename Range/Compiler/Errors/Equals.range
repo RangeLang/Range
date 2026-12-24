@@ -66,20 +66,20 @@ extension Errors {
             underway.append(thing)
         }
         let lines: members(of: thing)
-        for line in lines {
+        lines.each { line in
             word(of: line) = .function & word(of: held(holder: line, fact: .name)) = .equal -> {
                 generic & !isProvided(function_: line) -> within(function_: line, outers: [type], around: $graph.typeShown(reach: type), site: site, deep: deep + 1)
                 return ""
             }
         }
         let of: $graph.typeShown(reach: type)
-        for line in lines {
+        lines.each { line in
             let word: word(of: line)
             word = .case -> {
                 state place: 0
                 let holds: held(holder: line, fact: .value)
                 let fields: { holds(case_: line) = 0 -> Array<Int>();  word(of: holds) = .openBrace -> heldLines(of: holds);  [holds] }
-                for field in fields {
+                fields.each { field in
                     let is_: $graph.seen(one: $graph.follow(thing: field), outer: type)
                     let why: apart(type: is_, site: site, deep: deep + 1)
                     let named: { graph.gives[field] >= 0 -> name(of: field);  "\(place)" }
@@ -155,10 +155,10 @@ extension Errors {
         let site: Int
         let deep: Int
         deep > 8 -> return
-        for one in comparing(run: function_) {
+        comparing(run: function_).each { one in
             word(of: one) = .equal | word(of: one) = .unequal -> {
                 state type: typeOf(value: held(holder: one, fact: .left))
-                for outer in outers { type: $graph.seen(one: type, outer: outer) }
+                outers.each { outer in type: $graph.seen(one: type, outer: outer) }
                 cannotCompare(at: one, type: type, around: around, site: site, deep: deep + 1)
                 continue
             }
@@ -169,7 +169,7 @@ extension Errors {
             let run: $graph.called(call: one)
             run < 0 -> continue
             state all: [$graph.asking(function_: run, call: one)]
-            for outer in outers { all.append(outer) }
+            outers.each { outer in all.append(outer) }
             within(function_: run, outers: all, around: around, site: site, deep: deep + 1)
         }
     }
@@ -209,7 +209,7 @@ extension Errors {
         let site: Int
         let dot: held(holder: call, fact: .of)
         state type: $graph.follow(thing: held(holder: dot, fact: .of))
-        for outer in outers { type: $graph.seen(one: type, outer: outer) }
+        outers.each { outer in type: $graph.seen(one: type, outer: outer) }
         type < 0 -> return
         let thing: graph.reaches[type].thing
         !isType(thing: thing) -> return

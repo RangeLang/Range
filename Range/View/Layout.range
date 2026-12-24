@@ -87,8 +87,8 @@ construct Cut {
                 let slot: letter - Letters.count()
                 hasRangeOutline(code: RangeSheet.code(slot: slot)) -> {
                     state winding: Float<bits: 32>(0.0)
-                    for loop in RangeSheet.contours(slot: slot) {
-                        for edge in loop.edges() {
+                    RangeSheet.contours(slot: slot).each { loop in
+                        loop.edges().each { edge in
                             let a: outlinePoint(grid: edge.from, width: edge.startWidth, size: frame.size.vector, style: style, roundness: eased)
                             let b: outlinePoint(grid: edge.to, width: edge.endWidth, size: frame.size.vector, style: style, roundness: eased)
                             winding: winding + crossing(point: offset, edge: Vector<dimensions: 4>(x: a.x, y: a.y, z: b.x, w: b.y))
@@ -96,7 +96,7 @@ construct Cut {
                     }
                     return winding != 0.0
                 }
-                for edge in RangeSheet.segments(slot: slot) {
+                RangeSheet.segments(slot: slot).each { edge in
                     rangeDistance(point: offset, from: edge.from, to: edge.to, heights: edge.heights, size: frame.size.vector, style: style, roundness: eased) <= 0.0 -> return true
                 }
                 return false
@@ -179,7 +179,7 @@ construct Placed {
     function admits {
         let point: Position
         !frame.holds(point: point) | !clip.holds(point: point) -> return false
-        for edge in cuts { !edge.holds(point: point) -> return false }
+        cuts.each { edge in !edge.holds(point: point) -> return false }
         return Cut(frame: frame, corners: corners, eased: eased, contour: contour).holds(point: point)
     }
     // How long its arriving takes, in seconds, if it has a transition.
@@ -276,7 +276,7 @@ construct Above {
     // says, and else none.
     function kept<View> {
         let like: KindOf<View>
-        for one in nearest(within: within, like: Looks()).states {
+        nearest(within: within, like: Looks()).states.each { one in
             one.slots = path.slots & one.bodies = bodies & one.kind = KindOf<View> -> return one
         }
         return kept(as: like, states: Array<@held>())
@@ -361,7 +361,7 @@ construct Fitted {
 function largest {
     let of: Array<Fitted>
     state size: Size(width: 0.0, height: 0.0)
-    for one in of { size: Size(width: larger(size.width, one.size.width), height: larger(size.height, one.size.height)) }
+    of.each { one in size: Size(width: larger(size.width, one.size.width), height: larger(size.height, one.size.height)) }
     return size
 }
 
@@ -458,7 +458,7 @@ construct Placing {
     // The box of the view at `path`, if it reads `layout`.
     function box {
         let of path: ViewPath
-        for one in boxes { one.slots = path.slots -> return LocalLayout?.present(one.box) }
+        boxes.each { one in one.slots = path.slots -> return LocalLayout?.present(one.box) }
         return LocalLayout?.absent
     }
 }
@@ -491,7 +491,7 @@ function fitChildren {
     let below: Above
     let room: Size
     state result: Array<Fitted>()
-    for one in children {
+    children.each { one in
         state child: one
         result.append(child.viewFits(above: below.under(path: path.child(index: result.count, name: child.viewKind()), room: room)))
     }
@@ -556,12 +556,12 @@ function byDepth {
     // Most views are placed in depth order already. Give those back as
     // they are instead of copying every view.
     state ordered: true
-    for index in 1..<placed.count {
+    [1..<placed.count].each { index in
         placed[index - 1].z > placed[index].z -> { ordered: false; break }
     }
     ordered -> return placed
     state sorted: Array<Placed>()
-    for each in placed {
+    placed.each { each in
         state at: sorted.count
         at > 0 & sorted[at - 1].z > each.z { at: at - 1 }
         at = sorted.count -> {
@@ -569,9 +569,9 @@ function byDepth {
             continue
         }
         state next: Array<Placed>()
-        for index in 0..<sorted.count {
+        sorted.each { other, index in
             index = at -> next.append(each)
-            next.append(sorted[index])
+            next.append(other)
         }
         sorted: next
     }

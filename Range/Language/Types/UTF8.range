@@ -8,7 +8,7 @@ construct UTF8 {
         at = 0 | at = text.count -> return true
         let byte: text.byte(at: at)
         byte < 128 | byte >= 192 -> return true
-        for back in 1..<4 {
+        [1..<4].each { back in
             back > at -> return true
             let before: text.byte(at: at - back)
             before >= 128 & before < 192 -> continue

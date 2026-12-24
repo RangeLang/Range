@@ -36,7 +36,7 @@ construct OrbitPoint {
         let by: Vector
         let block: Int
         real.count < block + 6 -> {
-            for _ in real.count..<block + 6 {
+            [real.count..<block + 6].each { _ in
                 real.append(0)
                 imaginary.append(0)
             }
@@ -63,10 +63,10 @@ construct OrbitPoint {
     function squaredPlus {
         let c: OrbitPoint
         state next: OrbitPoint()
-        for i in 0..<real.count {
+        [0..<real.count].each { i in
             state x: c.real[i]
             state y: c.imaginary[i]
-            for j in 0..<i + 1 {
+            [0..<i + 1].each { j in
                 let a: real[j]
                 let b: imaginary[j]
                 x: x + a * real[i - j] - b * imaginary[i - j]
@@ -82,7 +82,7 @@ construct OrbitPoint {
     function approximate {
         state x: Float<bits: 32>(0.0)
         state y: Float<bits: 32>(0.0)
-        for j in 0..<4 {
+        [0..<4].each { j in
             x: x / 65536.0 + Float<bits: 32>(real[3 - j])
             y: y / 65536.0 + Float<bits: 32>(imaginary[3 - j])
         }
@@ -100,7 +100,7 @@ construct OrbitPoint {
         // linear in the offset. Compute this common prefix once per orbit.
         state slope: Vector<dimensions: 4>(x: 0.0, y: 0.0, z: Float<bits: 32>(block), w: 1.0)
         state skip: 0
-        for _ in 0..<limit {
+        [0..<limit].each { _ in
             let p: z.approximate()
             path.append(p)
             p.x * p.x + p.y * p.y > 4.0 -> break
@@ -191,7 +191,7 @@ function orbitCount {
     state delta: firstDelta(slope: orbit[1], blocks: prefix.x, offset: offset, original: Float<bits: 32>(block))
     let skipped: nearestWhole(prefix.y)
     state i: 4 + skipped
-    for count in skipped..<limit {
+    [skipped..<limit].each { count in
         let z: orbit[i]
         let scale: orbitScale(blocks: delta.z)
         let dx: delta.x * scale

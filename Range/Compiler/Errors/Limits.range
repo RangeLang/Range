@@ -91,7 +91,7 @@ extension Errors {
         let at: Int
         let all: $graph.needs(function_: of)
         all = .absent -> return
-        for one in all {
+        all.each { one in
             one.asks = .given -> continue
             let on: $graph.filled(name: one.of, by: by)
             let without: lacking(asks: one.asks, spelled: one.spelled, value: one.value, of: on, within: 0)
@@ -123,7 +123,7 @@ extension Errors {
         answers >= 0 -> {
             let all: $graph.needs(function_: answers)
             all = .absent -> return ""
-            for one in all {
+            all.each { one in
                 one.asks = .given -> continue
                 let inner: lacking(asks: one.asks, spelled: one.spelled, value: one.value, of: $graph.filled(name: one.of, by: of), within: within + 1)
                 inner != "" -> return inner
@@ -223,7 +223,7 @@ extension Errors {
         word = .and | word = .or -> return joined(word: word,
             one: admits(limit: held(holder: limit, fact: .left), known: known), other: admits(limit: held(holder: limit, fact: .right), known: known))
         state all: Going.leaves
-        for one in known {
+        known.each { one in
             let macro_: { word(of: one) = .at -> graph.macroAt(applied: one);  -1 }
             word(of: one) = .at -> {
                 macro_ < 0 -> all: Going.unsure
@@ -250,14 +250,14 @@ extension Errors {
         let other: alternatives(limit: held(holder: limit, fact: .right))
         state all: Array<Array<Int>>()
         word = .or -> {
-            for each in one { all.append(each) }
-            for each in other { all.append(each) }
+            one.each { each in all.append(each) }
+            other.each { each in all.append(each) }
             return all
         }
-        for first in one {
-            for second in other {
+        one.each { first in
+            other.each { second in
                 state both: first
-                for each in second { both.append(each) }
+                second.each { each in both.append(each) }
                 all.append(both)
             }
         }
@@ -469,7 +469,7 @@ extension Errors {
         // The literal that said it, which a later one may say more of: the 1
         // of `larger(1, 2.5)`.
         state from: -1
-        for literals in [false, true] {
+        [false, true].each { literals in
             state item: held(holder: call, fact: .with)
             item >= 0 {
                 fact(of: item) != .with -> break

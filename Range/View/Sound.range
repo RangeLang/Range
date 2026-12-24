@@ -74,7 +74,7 @@ construct Sound {
 
     function tag {
         let name: String
-        for at in 0..<4 { bytes.append(name.byte(at: at)) }
+        [0..<4].each { at in bytes.append(name.byte(at: at)) }
     }
 
     // A one-shot holds the caller until it finishes, even in a CLI program.
@@ -130,7 +130,7 @@ function sound {
     clip.word(n: 16)
     clip.tag(name: "data")
     clip.number(n: count * 2)
-    for index in 0..<count {
+    [0..<count].each { index in
         let value: Float<bits: 32>(sample(Float<bits: 32>(index) / 48000.0))
         let bounded: Math.clamp<Float<bits: 32>>(value, low: -1.0, high: 1.0)
         let n: Int(Math.nearestWhole(bounded * 32767.0))

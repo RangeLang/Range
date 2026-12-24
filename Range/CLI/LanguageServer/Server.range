@@ -14,7 +14,7 @@ function tokenModifiers { return ["declaration", "depth0", "depth1", "depth2"] }
 function listJSON {
     let names: Array<String>
     state list: Array<JSON>()
-    for name in names { list.append(JSON.text(name)) }
+    names.each { name in list.append(JSON.text(name)) }
     return JSON.list(list)
 }
 
@@ -73,8 +73,8 @@ construct LanguageServer {
     // Which of what waits is next. What can be written at a place comes before
     // the other questions of the same text: one who types waits for it.
     function first {
-        for at in 0..<waiting.count {
-            waiting[at] = .present(message) -> {
+        waiting.each { one, at in
+            one = .present(message) -> {
                 message.at(name: "id") = .nothing -> return 0
                 message.at(name: "method").words() = "textDocument/completion" -> return at
             }
@@ -89,7 +89,7 @@ construct LanguageServer {
         let id: JSON
         let address: String
         let asked: writeJSON(value: id)
-        for one in waiting {
+        waiting.each { one in
             one = .present(message) -> {
                 message.at(name: "method").words() = "$/cancelRequest" & writeJSON(value: message.at(name: "params").at(name: "id")) = asked -> {
                     fail(id: id, code: -32800, message: "cancelled")
@@ -97,7 +97,7 @@ construct LanguageServer {
                 }
             }
         }
-        for one in waiting {
+        waiting.each { one in
             one = .present(message) -> {
                 message.at(name: "method").words() = "textDocument/didChange" & message.at(name: "params").at(name: "textDocument").at(name: "uri").words() = address -> {
                     fail(id: id, code: -32801, message: "the text has changed")
@@ -176,7 +176,7 @@ construct LanguageServer {
     // Where the file at an address stands among the open ones, or -1.
     function opened {
         let address: String
-        for at in 0..<open.count { open[at].address = address -> return at }
+        open.each { one, at in one.address = address -> return at }
         return -1
     }
 
@@ -224,7 +224,7 @@ construct LanguageServer {
         let file: open[at]
         problems.count = 0 & !file.marked -> return
         state list: Array<JSON>()
-        for one in problems { list.append(marked(problem: one, text: file.source)) }
+        problems.each { one in list.append(marked(problem: one, text: file.source)) }
         let what: JSON.object([JSONSlot(name: "uri", value: JSON.text(file.address)), JSONSlot(name: "version", value: file.counted), JSONSlot(name: "diagnostics", value: JSON.list(list))])
         messages.send(message: JSON.object([JSONSlot(name: "jsonrpc", value: JSON.text("2.0")), JSONSlot(name: "method", value: JSON.text("textDocument/publishDiagnostics")), JSONSlot(name: "params", value: what)]))
         open[at]: OpenText(address: file.address, source: file.source, version: file.version, counted: file.counted, marked: problems.count > 0)
@@ -266,9 +266,9 @@ construct LanguageServer {
         state previous: 0
         state byte: 0
         state unit: 0
-        for one in rolesOf(text: text, program: $program.whole, source: source) {
+        rolesOf(text: text, program: $program.whole, source: source).each { one in
             state type: -1
-            for at in 0..<types.count { types[at] = one.role -> { type: at;  break } }
+            types.each { role, at in role = one.role -> { type: at;  break } }
             type < 0 -> continue
             let marks: { one.declaration -> 1 + { one.depth = 0 -> 2;  one.depth = 1 -> 4;  8 };  0 }
             let lines: one.token.line - line
@@ -282,7 +282,7 @@ construct LanguageServer {
             // No token goes past its line's end.
             state end: byte
             end < byte + one.token.length & text.byte(at: end) != "\n" { end: end + 1 }
-            for number in [lines, unit - previous, unitsIn(text: text, from: byte, to: end), type, marks] { data.append(JSON.number("\(number)")) }
+            [lines, unit - previous, unitsIn(text: text, from: byte, to: end), type, marks].each { number in data.append(JSON.number("\(number)")) }
             line: one.token.line
             previous: unit
         }
@@ -305,7 +305,7 @@ construct LanguageServer {
             let unit: unitsIn(text: text, from: one.offset - one.column + 1, to: one.offset)
             let past: unit + unitsIn(text: text, from: one.offset, to: one.offset + one.length)
             state named: { own -> address;  addressOf(path: text.path) }
-            for other in open { other.source.path = text.path & !own -> named: other.address }
+            open.each { other in other.source.path = text.path & !own -> named: other.address }
             let range: rangeJSON(line: one.line - 1, from: unit, to: past)
             return JSON.object([JSONSlot(name: "uri", value: JSON.text(named)), JSONSlot(name: "range", value: range)])
         }
@@ -344,7 +344,7 @@ construct LanguageServer {
         let offset: offset(address: address, place: place)
         offset < 0 -> return JSON.nothing
         state list: Array<JSON>()
-        for one in program.offered(offset: offset) {
+        program.offered(offset: offset).each { one in
             let number: "\(10000 + list.count)"
             state slots: [JSONSlot(name: "label", value: JSON.text(one.label)), JSONSlot(name: "kind", value: JSON.number("\(offerKind(offer: one))")),
                 JSONSlot(name: "insertText", value: JSON.text(one.writes)), JSONSlot(name: "filterText", value: JSON.text(one.writes)), JSONSlot(name: "sortText", value: JSON.text(number))]

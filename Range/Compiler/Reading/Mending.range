@@ -46,17 +46,16 @@ construct Mended {
         }
         left < from & after < 0 & word != .end -> {
             after: at
-            for one in left..<from { wrong.append(open[one].token) }
+            [left..<from].each { one in wrong.append(open[one].token) }
         }
-        for one in left..<from { closeLast() }
+        [left..<from].each { one in closeLast() }
     }
 
     function read {
         let all: Array<Token>
         state line: 0
         state indent: 0
-        for at in 0..<all.count {
-            let token: all[at]
+        all.each { token, at in
             let word: token.word
             let first: token.line != line | word = .end
             first -> {

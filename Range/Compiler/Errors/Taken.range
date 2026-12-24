@@ -33,7 +33,7 @@ extension Errors {
         state needed: Array<Bool>()
         state asks: Array<Int>()
         state binds: false
-        for line in lines {
+        lines.each { line in
             labels.append(graph.labelOf(line: line))
             needed.append(!made | isRequired(line: line))
             asks.append(asked(line: line))
@@ -105,7 +105,7 @@ extension Errors {
             place: place + 1
             item: one.next
         }
-        for at in place..<all.needed.count { all.needed[at] -> return false }
+        [place..<all.needed.count].each { at in all.needed[at] -> return false }
         return true
     }
 }

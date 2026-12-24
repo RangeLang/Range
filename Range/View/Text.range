@@ -67,7 +67,7 @@ construct Text {
         let trace: editor.scroll.trace(scale: scale)
         let row: editor.row()
         state children: Array<@view>()
-        for index in trace.rows(count: editor.lines.count, height: editor.high, overscan: 0) {
+        trace.rows(count: editor.lines.count, height: editor.high, overscan: 0).each { index in
             let line: editor.lines[index]
             let y: Length(index) * editor.high
             let start: clamp(editor.lower(), low: line.from, high: line.to)
@@ -116,7 +116,7 @@ construct Typeface {
         let value: String
         let size: Length
         state along: Length(0.0)
-        for letter in Letters.places(of: value) { along: along + width(letter: letter, size: size) }
+        Letters.places(of: value).each { letter in along: along + width(letter: letter, size: size) }
         return Size(width: along, height: (ascent + descent) * size)
     }
 }
@@ -145,7 +145,7 @@ construct Letters {
             let first: Int(of.byte(at: at))
             let more: { first >= 240 -> 3;  first >= 224 -> 2;  first >= 192 -> 1;  0 }
             state code: { first >= 240 -> first - 240;  first >= 224 -> first - 224;  first >= 192 -> first - 192;  first }
-            for step in 1..<more + 1 { at + step < of.count -> code: code * 64 + Int(of.byte(at: at + step)) - 128 }
+            [1..<more + 1].each { step in at + step < of.count -> code: code * 64 + Int(of.byte(at: at + step)) - 128 }
             state place: 31
             code >= 32 & code < 384 -> place: code - 32
             code >= 8192 & code < 8224 -> place: code - 8192 + 352

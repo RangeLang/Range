@@ -45,7 +45,7 @@ construct TextEditor {
         axis = .x -> {
             value: ""
             state from: 0
-            for at in 0..<words.count {
+            [0..<words.count].each { at in
                 words.byte(at: at) != "\n" & words.byte(at: at) != 13 -> continue
                 value: value + words.slice(at: from..<at) + " "
                 from: at + 1
@@ -215,8 +215,8 @@ construct TextEditor {
         let height: Length(count) * high
         state widest: width
         axis != .y -> {
-            for index in 0..<lines.count {
-                widest: larger(widest, distance(text: text, row: index, to: lines[index].to) + 2.0)
+            lines.each { line, index in
+                widest: larger(widest, distance(text: text, row: index, to: line.to) + 2.0)
             }
         }
         let frame: Frame(position: scroll.frame.position, size: Size(width: width, height: height))

@@ -51,13 +51,13 @@ extension Graph {
         words[spells(of: word)] = -1 -> return -1
         state all: casesKnown(word: word)
         let own: unitAt(source: occurrence(of: word).source)
-        for unit in [0, own] {
+        [0, own].each { unit in
             let its: all.filter { one in unitAt(source: occurrence(of: one).source) = unit }
             its.count > 0 -> { all: its;  break }
         }
         all.count = 0 -> return -1
         all.count = 1 -> return all[0]
-        for one in all { isDefault(enum_: holders[one]) -> return one }
+        all.each { one in isDefault(enum_: holders[one]) -> return one }
         return -2
     }
 

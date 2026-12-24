@@ -71,7 +71,7 @@ construct Lens {
         // How large each child is, and how far they reach where they stand.
         state sizes: Array<Size>()
         state reach: Position(x: 0.0, y: 0.0)
-        for one in here.children {
+        here.children.each { one in
             state wide: one.size.width
             state high: one.size.height
             // Along an axis it scrolls, a child is as large as it fits;
@@ -100,8 +100,8 @@ construct Lens {
             viewport: { outer.viewport = .present(bounds) -> bounds.overlap(with: window); window },
             shift: Vector(x: outer.scale.x * Float<bits: 32>(frame.position.x + { axes.x -> origin.x;  Length(0.0) }) + outer.shift.x,
                 y: outer.scale.y * Float<bits: 32>(frame.position.y + { axes.y -> origin.y;  Length(0.0) }) + outer.shift.y))
-        for index in 0..<children.count {
-            place(into: $into, view: children[index], fitted: here.children[index], above: below, at: Place(
+        children.each { child, index in
+            place(into: $into, view: child, fitted: here.children[index], above: below, at: Place(
                 frame: Frame(position: Position(x: 0.0, y: 0.0), size: sizes[index]), outer: looking, depth: here.depth,
                 clip: Clip(frame: inside.frame.overlap(with: window), cuts: inside.cuts), inLens: true))
         }

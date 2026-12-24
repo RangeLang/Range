@@ -43,7 +43,7 @@ extension Graph {
         changes()
         let whole: wholes[wholes.count - 1]
         spellings()
-        for thing in whole..<things.count {
+        [whole..<things.count].each { thing in
             let given: givenBy(thing: thing)
             gives.append(spells(of: given))
             alike.append(-1)
@@ -80,7 +80,7 @@ extension Graph {
     // The same of every source, once more: some of their lines give another
     // spelling now.
     function indexAgain {
-        for at in 0..<tops.count {
+        [0..<tops.count].each { at in
             tops[at]: -1
             macros[at]: -1
             namesakes[at]: 0
@@ -93,9 +93,9 @@ extension Graph {
         extendedNext: Array<Int>()
         moved: true
         pairUp(landed: 0)
-        for whole in wholes { indexLines(of: whole) }
+        wholes.each { whole in indexLines(of: whole) }
         wordCases: Array<Int>()
-        for whole in wholes {
+        wholes.each { whole in
             state line: firsts[whole]
             line >= 0 {
                 word(of: line) = .enum -> readWords(line: line)
@@ -112,11 +112,11 @@ extension Graph {
         moved -> {
             slots: Array<Int>()
             pairs: 0
-            for at in 0..<givers.count { givers[at]: 0;  namesakes[at]: 0 }
-            for at in 0..<alike.count { alike[at]: -1 }
+            [0..<givers.count].each { at in givers[at]: 0;  namesakes[at]: 0 }
+            [0..<alike.count].each { at in alike[at]: -1 }
         }
         moved: false
-        for at in from..<things.count { pair(thing: at) }
+        [from..<things.count].each { at in pair(thing: at) }
     }
 
     // Makes room for what is known of each spelling.
@@ -261,8 +261,8 @@ extension Graph {
         let before: slots
         state room: { slots.count = 0 -> 1024;  slots.count * 2 }
         slots: Array<Int>()
-        for at in 0..<room { slots.append(-1) }
-        for first in before {
+        [0..<room].each { at in slots.append(-1) }
+        before.each { first in
             first >= 0 -> slots[slotOf(holder: holders[first], spelled: gives[first])]: first
         }
     }
@@ -282,7 +282,7 @@ extension Graph {
             }
         }
         word(of: line) = .macro & wordPattern(macro_: line) >= 0 -> {
-            for whole in 0..<wholes.count - 1 {
+            [0..<wholes.count - 1].each { whole in
                 state other: firsts[wholes[whole]]
                 other >= 0 {
                     word(of: other) = .enum -> {
@@ -310,9 +310,9 @@ extension Graph {
     // which they are shows once every source is there.
     function bindAlone {
         state read: Array<Int>()
-        for one in alone { !bindsAlone(let_: one) -> read.append(one) }
+        alone.each { one in !bindsAlone(let_: one) -> read.append(one) }
         alone: Array<Int>()
-        for one in read {
+        read.each { one in
             let name: held(holder: one, fact: .name)
             let spelled: gives[one]
             // The name stands where the `let` did, which nothing holds now.
@@ -806,7 +806,7 @@ extension Graph {
         line >= 0 {
             (ledBy(thing: line, word: .let) | ledBy(thing: line, word: .binding)) & isType(value: held(holder: line, fact: .value)) -> {
                 state found: false
-                for one in filled { one = line -> found: true }
+                filled.each { one in one = line -> found: true }
                 !found -> return false
             }
             line: nexts[line]
@@ -824,7 +824,7 @@ extension Graph {
         let name: text(of: target)
         let written: word.value()
         name.count != written.count -> return false
-        for at in 0..<written.count {
+        [0..<written.count].each { at in
             Int(written.byte(at: at)) != Int(name.byte(at: at)) + { at = 0 -> 32;  0 } -> return false
         }
         return true
@@ -898,7 +898,7 @@ extension Graph {
             // several, or any the labels fit.
             state other: first
             state aimed: -1
-            for whole in wholes {
+            wholes.each { whole in
                 state at: firstGiving(holder: whole, spelled: gives[first])
                 at >= 0 {
                     ledBy(thing: at, word: .macro) -> {
@@ -944,7 +944,7 @@ extension Graph {
         weigh(first: first, call: call, to: $choice)
         state near: first
         state best: 0
-        for function_ in choice.all {
+        choice.all.each { function_ in
             state score: 0
             state open: 0
             state item: held(holder: call, fact: .with)
@@ -1001,7 +1001,7 @@ extension Graph {
         owner < 0 -> return
         let spelled: gives[first]
         holders[owner] < 0 -> {
-            for whole in wholes { weighIn(holder: whole, spelled: spelled, call: call, labelled: true, to: $to) }
+            wholes.each { whole in weighIn(holder: whole, spelled: spelled, call: call, labelled: true, to: $to) }
             return
         }
         weighIn(holder: owner, spelled: spelled, call: call, labelled: true, to: $to)
@@ -1121,7 +1121,7 @@ extension Graph {
         // generic labels already identify one function, no knowledge
         // of its input types is needed to distinguish it from the type.
         state candidate: -1
-        for whole in wholes {
+        wholes.each { whole in
             state at: firstGiving(holder: whole, spelled: gives[declaration])
             at >= 0 {
                 ledBy(thing: at, word: .function) & takesArguments(declaration: at, name: name) -> {
@@ -1362,7 +1362,7 @@ extension Graph {
         maybe.count = 0 -> gatherMaybes()
         spelled < 0 | spelled >= maybe.count -> return false
         !maybe[spelled] -> return false
-        for line in maybes {
+        maybes.each { line in
             gives[line] != spelled | ledBy(thing: line, word: .function) != called -> continue
             state macro_: line
             macro_ >= 0 & !ledBy(thing: macro_, word: .macro) { macro_: holders[macro_] }
@@ -1373,8 +1373,8 @@ extension Graph {
 
     // Finds those lines: in a #graph that is no line of the macro itself.
     function gatherMaybes {
-        for at in 0..<index.spellings.count { maybe.append(false) }
-        for whole in wholes {
+        [0..<index.spellings.count].each { at in maybe.append(false) }
+        wholes.each { whole in
             state macro_: firsts[whole]
             macro_ >= 0 {
                 state line: { ledBy(thing: macro_, word: .macro) -> held(holder: macro_, fact: .line);  -1 }
@@ -1427,7 +1427,7 @@ extension Graph {
             line >= 0 {
                 let block: { word(of: line) = .hash -> held(holder: line, fact: .block);  -1 }
                 state lands: false
-                block >= 0 -> { for one in landings { one.application = at & one.block = block -> lands: true } }
+                block >= 0 -> { landings.each { one in one.application = at & one.block = block -> lands: true } }
                 !lands -> { emits(thing: line) -> return true }
                 line: nexts[line]
             }
@@ -1440,7 +1440,7 @@ extension Graph {
     // whose code landed for it.
     function macroLanded {
         let application: Int
-        for one in landings {
+        landings.each { one in
             one.application = application & one.block >= 0 -> {
                 state around: one.block
                 around >= 0 & !ledBy(thing: around, word: .macro) { around: holders[around] }
@@ -1464,7 +1464,7 @@ extension Graph {
     // A name in a #graph block is `quoted`, with what it means where the
     // block landed when there is one such place.
     function listMeanings {
-        for macro_ in macros {
+        macros.each { macro_ in
             let written: pattern(macro_: macro_)
             written < 0 -> continue
             // A rule Range cannot read reads nothing, so it is said.
@@ -1472,7 +1472,7 @@ extension Graph {
             state asked: Pattern(written: said, literal: "")
             asked.reads() = .failed(refusal) -> print("\(place(of: written)) refused: \(refusal)")
         }
-        for at in 0..<things.count {
+        [0..<things.count].each { at in
             !reads(thing: at) -> continue
             let name: text(of: at)
             let quoted: quoted(thing: at)

@@ -22,13 +22,13 @@ construct Request {
     // The first header of this name, its letters in either case.
     function header {
         let named: String
-        for each in headers { sameName(a: each.name, b: named) -> return each.value }
+        headers.each { each in sameName(a: each.name, b: named) -> return each.value }
         return String?.absent
     }
 
     // The body as text. Reject zero bytes here, not in the storage layer.
     function text {
-        for byte in body { byte = 0 -> return String?.absent }
+        body.each { byte in byte = 0 -> return String?.absent }
         return String?.present(textIn(bytes: body, at: 0..<body.count))
     }
 }
@@ -67,7 +67,7 @@ construct Reader {
     state scanned: 0
     state head: Head?.absent
 
-    function take { let more: Array<Byte>;  for byte in more { bytes.append(byte) } }
+    function take { let more: Array<Byte>;  more.each { byte in bytes.append(byte) } }
 
     // Whether the head is read, its body is not all here, and the client
     // waits for a word before sending it.
@@ -128,7 +128,7 @@ function readHead {
     !isName(bytes: bytes, at: 0..<method) -> return Result<Head, Int>.failed(400)
     // The target is a path: whole addresses and `*` are for proxies.
     bytes[method + 1] != "/" -> return Result<Head, Int>.failed(400)
-    for at in method + 1..<target { bytes[at] > 126 -> return Result<Head, Int>.failed(400) }
+    [method + 1..<target].each { at in bytes[at] > 126 -> return Result<Head, Int>.failed(400) }
     let version: textIn(bytes: bytes, at: target + 1..<first)
     version != "HTTP/1.1" & version != "HTTP/1.0" -> {
         first - target = 9 & startsWith(text: version, with: "HTTP/") -> return Result<Head, Int>.failed(505)
@@ -184,7 +184,7 @@ function find {
     let bytes: Array<Byte>
     let byte: Byte
     let at: Interval
-    for place in at { bytes[place] = byte -> return place }
+    at.each { place in bytes[place] = byte -> return place }
     return at.upper
 }
 
@@ -206,7 +206,7 @@ function isBlank { let byte: Byte;  return byte = 32 | byte = 9 }
 function isName {
     let bytes: Array<Byte>
     let at: Interval
-    for place in at {
+    at.each { place in
         let byte: bytes[place]
         byte >= "0" & byte <= "9" | byte >= "A" & byte <= "Z" | byte >= "a" & byte <= "z" -> continue
         byte = "!" | byte >= "#" & byte <= "'" | byte = "*" | byte = "+" | byte = "-" | byte = "." -> continue
@@ -221,7 +221,7 @@ function number {
     let text: String
     text.count = 0 | text.count > 15 -> return -1
     state value: 0
-    for at in 0..<text.count {
+    [0..<text.count].each { at in
         let byte: text.byte(at: at)
         byte < "0" | byte > "9" -> return -1
         value: value * 10 + Int(byte) - 48
@@ -234,7 +234,7 @@ function sameName {
     let a: String
     let b: String
     a.count != b.count -> return false
-    for at in 0..<a.count { lowered(byte: a.byte(at: at)) != lowered(byte: b.byte(at: at)) -> return false }
+    [0..<a.count].each { at in lowered(byte: a.byte(at: at)) != lowered(byte: b.byte(at: at)) -> return false }
     return true
 }
 
@@ -244,7 +244,7 @@ function startsWith {
     let text: String
     let with: String
     text.count < with.count -> return false
-    for at in 0..<with.count { text.byte(at: at) != with.byte(at: at) -> return false }
+    [0..<with.count].each { at in text.byte(at: at) != with.byte(at: at) -> return false }
     return true
 }
 
@@ -259,6 +259,6 @@ function textIn {
 function bytesOf {
     let text: String
     state bytes: Array<Byte>()
-    for at in 0..<text.count { bytes.append(text.byte(at: at)) }
+    [0..<text.count].each { at in bytes.append(text.byte(at: at)) }
     return bytes
 }

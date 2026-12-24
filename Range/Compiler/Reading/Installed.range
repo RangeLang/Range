@@ -4,7 +4,7 @@
 // The path of the running program, its links followed, or "".
 function compilerProgram {
     state into: Array<Byte>()
-    for each in 0..<4096 { into.append(0) }
+    [0..<4096].each { each in into.append(0) }
     state room: [Int<bits: 32>(4096)]
     programPlace(into: into, room: room) != 0 -> return ""
     state length: 0

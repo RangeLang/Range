@@ -891,7 +891,7 @@ construct Outliner {
             let around: within
             within: Within.interpolation
             at: graph.occurrences.count
-            for inner in span.ended() { $graph.add(token: inner, text: text) }
+            span.ended().each { inner in $graph.add(token: inner, text: text) }
             $graph.pairUp(from: at)
             to: graph.occurrences.count - 1
             hold(holder: whole, fact: .part, held: value(level: 0))

@@ -168,7 +168,7 @@ extension Maker {
     function write {
         let one: Settled
         clean()
-        for kind in one.kinds {
+        one.kinds.each { kind in
             firsts.append(-1)
             said.append(-1)
             written.append(0)
@@ -178,13 +178,13 @@ extension Maker {
         row(does: Does.closes)
         // Where each step begins, and where the jumps are.
         state starts: Array<Int>()
-        for at in 0..<one.steps.count {
+        one.steps.each { step in
             starts.append(rows.count)
-            write(step: one.steps[at], of: one, lands: false)
-            forgets(step: one.steps[at], of: one)
+            write(step: step, of: one, lands: false)
+            forgets(step: step, of: one)
         }
         starts.append(rows.count)
-        for at in 0..<rows.count {
+        [0..<rows.count].each { at in
             let row: rows[at]
             row.does = .goes -> rows[at]: Row(does: row.does, a: starts[row.a], b: 0, makes: -1, thing: row.thing, to: -1)
             row.does = .unless | row.does = .whenever ->
@@ -200,48 +200,53 @@ extension Maker {
         let one: Settled
         let gives: { one.gives >= 0 & isLarge(kind: one.gives) -> new();  -1 }
         state bases: Array<Int>()
-        for line in 0..<one.lines {
+        [0..<one.lines].each { line in
             let large: isLarge(kind: one.kinds[line])
             bases.append({ large -> new();  -1 })
             !large -> allot(place: line, kind: one.kinds[line])
         }
         let mine: ownCount(of: one)
         let own: { mine > settler.wide -> new();  -1 }
-        own < 0 -> { for at in one.lines..<one.lines + one.fields { allot(place: at, kind: one.kinds[at]) } }
+        own < 0 -> { [one.lines..<one.lines + one.fields].each { at in allot(place: at, kind: one.kinds[at]) } }
         given: words
         gives >= 0 -> {
             givesAt: words
-            for part in parts(kind: one.gives) { new(part: part) }
+            parts(kind: one.gives).each { part in new(part: part) }
             region(first: givesAt, count: words - givesAt, base: gives, lent: false)
         }
-        for line in 0..<one.lines {
+        [0..<one.lines].each { line in
             bases[line] < 0 -> continue
             allot(place: line, kind: one.kinds[line])
             region(first: firsts[line], count: parts(kind: one.kinds[line]).count, base: bases[line], lent: !one.binds[line])
         }
         own >= 0 -> {
             ownAt: words
-            for at in one.lines..<one.lines + one.fields { allot(place: at, kind: one.kinds[at]) }
+            [one.lines..<one.lines + one.fields].each { at in allot(place: at, kind: one.kinds[at]) }
             region(first: ownAt, count: mine, base: own, lent: !one.writes)
         }
         findParts(of: one)
-        for at in one.lines + one.fields..<one.kinds.count { roots[at] = at -> {
+        [one.lines + one.fields..<one.kinds.count].each { at in roots[at] = at -> {
             let base: { thereBy[at] > 0 -> new();  -1 }
             allot(place: at, kind: one.kinds[at])
             base >= 0 -> region(first: firsts[at], count: words - firsts[at], base: base, lent: thereBy[at] = 1)
         } }
-        for at in one.lines + one.fields..<one.kinds.count { roots[at] != at -> firsts[at]: firsts[roots[at]] + startsAt[at] }
+        [one.lines + one.fields..<one.kinds.count].each { at in roots[at] != at -> firsts[at]: firsts[roots[at]] + startsAt[at] }
     }
 
     function allot {
         let place: Int
         let kind: Int
         firsts[place]: words
-        for part in parts(kind: kind) { new(part: part) }
+        parts(kind: kind).each { part in new(part: part) }
     }
 
     // How many words the fields have that `of` runs on.
-    function ownCount { let of: Settled;  state count: 0;  for at in of.lines..<of.lines + of.fields { count: count + parts(kind: of.kinds[at]).count };  return count }
+    function ownCount {
+        let of: Settled
+        state count: 0
+        [of.lines..<of.lines + of.fields].each { at in count: count + parts(kind: of.kinds[at]).count }
+        return count
+    }
 
     function kindAt { let place: Int;  let of: Settled;  let thing: Int;  place < 0 -> return settler.of(place: place);  return of.kinds[place] }
 
@@ -254,7 +259,7 @@ extension Maker {
         let thing: Int
         // A part of another place is there already.
         from >= 0 & into >= 0 -> { firsts[from] + first = firsts[into] + start -> return }
-        for at in 0..<count { row(does: Does.copies, a: word(place: from, at: first + at), makes: word(place: into, at: start + at), thing: thing) }
+        [0..<count].each { at in row(does: Does.copies, a: word(place: from, at: first + at), makes: word(place: into, at: start + at), thing: thing) }
     }
 
     function write {
@@ -281,7 +286,7 @@ extension Maker {
         does = .isLess | does = .isMore | does = .isAtMost | does = .isAtLeast | does = .isSame -> {
             text -> {
                 let from: lists.count
-                for at in 0..<4 { lists.append(word(place: { at < 2 -> step.a;  step.b }, at: at % 2)) }
+                [0..<4].each { at in lists.append(word(place: { at < 2 -> step.a;  step.b }, at: at % 2)) }
                 row(does: Does.matches, a: from, b: 4, makes: word(place: step.makes), thing: thing)
                 return
             }
@@ -300,7 +305,7 @@ extension Maker {
             row(does: does, a: word(place: step.a), b: many, makes: from, thing: thing)
             let at: lists.count
             lists.append(from)
-            for which in 0..<2 { lists.append(word(place: step.makes, at: which)) }
+            [0..<2].each { which in lists.append(word(place: step.makes, at: which)) }
             row(does: Does.takesText, a: at, b: 1, makes: 2, thing: thing, to: -1)
             return
         }
@@ -340,7 +345,7 @@ extension Maker {
             lists.append(made)
             lists.append(new(element: kindOfBytes()))
             row(does: does, a: first, b: lists.count - 2 - first, makes: 2, thing: thing)
-            for at in 0..<2 { row(does: Does.copies, a: made + at, makes: word(place: step.makes, at: at), thing: thing) }
+            [0..<2].each { at in row(does: Does.copies, a: made + at, makes: word(place: step.makes, at: at), thing: thing) }
             return
         }
         does = .turns -> { row(does: does, a: word(place: step.a), makes: word(place: step.makes), thing: thing);  return }
@@ -372,12 +377,12 @@ extension Maker {
             does = .builds -> row(does: Does.copies, a: choice(of: step.to, kind: into, thing: thing), makes: word(place: step.makes), thing: thing)
             let before: { does = .builds -> settler.firstHeld(of: step.to, kind: into);  0 }
             // The words of the other cases hold nothing.
-            does = .builds -> { for at in 0..<made.parts.count {
+            does = .builds -> { made.parts.each { part, at in
                 state own: false
-                for field in before..<before + step.b { at >= made.starts[field] & at < made.starts[field] + settler.wordsOf(field: field, kind: into) -> own: true }
-                made.parts[at].element >= 0 & !own -> row(does: Does.copies, a: known(of: 0), makes: word(place: step.makes, at: at), thing: thing)
+                [before..<before + step.b].each { field in at >= made.starts[field] & at < made.starts[field] + settler.wordsOf(field: field, kind: into) -> own: true }
+                part.element >= 0 & !own -> row(does: Does.copies, a: known(of: 0), makes: word(place: step.makes, at: at), thing: thing)
             } }
-            for at in 0..<step.b {
+            [0..<step.b].each { at in
                 let field: made.fields[before + at]
                 made.apart[before + at] -> {
                     standsApart(from: step.a + at, kind: field, into: word(place: step.makes, at: made.starts[before + at]), thing: thing)
@@ -422,16 +427,16 @@ extension Maker {
             // Void is a value of no words, `(Int) -> Void`.
             step.a = settler.plan.nothing & parts(kind: mine.gives).count > 0 -> { banded(does: Does.stops, all: [Piece(text: text(of: "\n"), word: -1, kind: -1)], takes: false, thing: thing);  return }
             let away: givesAt >= 0 & kind >= 0
-            away -> { for at in 0..<parts(kind: kind).count { row(does: Does.copies, a: word(place: step.a, at: at), makes: givesAt + at, thing: thing) } }
+            away -> { [0..<parts(kind: kind).count].each { at in row(does: Does.copies, a: word(place: step.a, at: at), makes: givesAt + at, thing: thing) } }
             let from: lists.count
-            kind >= 0 & !away -> { for at in 0..<parts(kind: kind).count {
+            kind >= 0 & !away -> { [0..<parts(kind: kind).count].each { at in
                 let one: given(word: word(place: step.a, at: at), float: floatOf(part: parts(kind: kind)[at]), thing: thing)
                 lists.append(one)
             } }
             // Its fields go back where the call found them, and what its
             // bindings are to.
-            mine.writes & ownAt < 0 -> { for at in mine.lines..<mine.lines + mine.fields { everyWord(place: at, of: of, thing: thing) } }
-            for at in 0..<mine.lines { mine.binds[at] & !mine.byWord[at] & !isLarge(kind: of.kinds[at]) -> everyWord(place: at, of: of, thing: thing) }
+            mine.writes & ownAt < 0 -> { [mine.lines..<mine.lines + mine.fields].each { at in everyWord(place: at, of: of, thing: thing) } }
+            [0..<mine.lines].each { at in mine.binds[at] & !mine.byWord[at] & !isLarge(kind: of.kinds[at]) -> everyWord(place: at, of: of, thing: thing) }
             row(does: does, a: from, b: lists.count - from, thing: thing)
             return
         }
@@ -446,7 +451,7 @@ extension Maker {
         // Each in a block of its own, whose kind that says.
         does = .notes -> {
             state blocks: Array<Int>()
-            for place in [step.a, step.b] {
+            [step.a, step.b].each { place in
                 let is_: { place = settler.plan.nothing -> -1;  kindAt(place: place, of: of, thing: thing) }
                 blocks.append({ is_ < 0 -> known(of: 0);  new(element: is_) })
                 is_ >= 0 -> standsApart(from: place, kind: is_, into: blocks[blocks.count - 1], thing: thing)
@@ -467,7 +472,7 @@ extension Maker {
             let there: settler.there(kind: kind)
             let block: word(place: step.a)
             let first: spotsOf(kind: there)
-            for which in 0..<parts(kind: there).count {
+            [0..<parts(kind: there).count].each { which in
                 let element: spots[first + which].element
                 does = .restores | does = .stores & element < 0 -> continue
                 row(does: { element >= 0 -> Does.lifts;  Does.loads }, a: block, b: known(of: 0), makes: { does = .borrows -> word(place: step.makes, at: which);  new(element: element) }, thing: thing, to: first + which)
@@ -475,7 +480,7 @@ extension Maker {
                 does = .borrows & element >= 0 -> saves(block: block, value: known(of: 0), spot: first + which, thing: thing)
             }
             does = .borrows -> return
-            for which in 0..<parts(kind: there).count { saves(block: block, value: word(place: step.b, at: which), spot: first + which, thing: thing) }
+            [0..<parts(kind: there).count].each { which in saves(block: block, value: word(place: step.b, at: which), spot: first + which, thing: thing) }
             return
         }
         refuse(at: thing, what: "'\(settler.plan.text(of: thing))'")
@@ -506,7 +511,7 @@ extension Maker {
         state words_: Array<Int>()
         state backs: Array<Int>()
         let gives: { step.makes >= 0 & to.gives != -1 -> of.kinds[step.makes];  -1 }
-        for line in 0..<to.lines {
+        [0..<to.lines].each { line in
             let place: step.b + line
             let kind: kindAt(place: place, of: of, thing: thing)
             let binds: to.binds[line] & !to.byWord[line]
@@ -517,8 +522,8 @@ extension Maker {
                 asks.append(Reaches(first: first, count: count, reads: true, makes: binds))
                 continue
             }
-            for at in 0..<count { words_.append(given(word: word(place: place, at: at), float: floatOf(part: parts(kind: kind)[at]), thing: thing)) }
-            binds -> { for at in 0..<count { backs.append(word(place: place, at: at)) } }
+            [0..<count].each { at in words_.append(given(word: word(place: place, at: at), float: floatOf(part: parts(kind: kind)[at]), thing: thing)) }
+            binds -> { [0..<count].each { at in backs.append(word(place: place, at: at)) } }
         }
         // The run's own fields, or those of what it is called on.
         let fields: to.fields
@@ -529,15 +534,15 @@ extension Maker {
         state beside: Array<Int>()
         let standing: words
         mine > settler.wide -> {
-            step.does = .calls & on != of.lines -> { for place in on..<on + fields {
+            step.does = .calls & on != of.lines -> { [on..<on + fields].each { place in
                 let kind: kindAt(place: place, of: of, thing: thing)
-                for at in 0..<parts(kind: kind).count {
+                [0..<parts(kind: kind).count].each { at in
                     let part: parts(kind: kind)[at]
                     beside.append(word(place: place, at: at))
                     new(part: part)
                 }
             } }
-            for at in 0..<beside.count { row(does: Does.copies, a: beside[at], makes: standing + at, thing: thing) }
+            beside.each { word, at in row(does: Does.copies, a: word, makes: standing + at, thing: thing) }
             let first: { beside.count > 0 -> standing;  firsts[on] }
             beside.count = 0 & ownCount(of: to) != mine -> refuse(at: thing, what: "a call on another shape of it")
             words_.append(address(first: first, count: mine, thing: thing))
@@ -547,12 +552,12 @@ extension Maker {
         mine <= settler.wide & on != -1 -> {
             state own: Array<Int>()
             let count: { step.does = .calls -> fields;  1 }
-            for place in on..<on + count { for at in 0..<parts(kind: kindAt(place: place, of: of, thing: thing)).count { own.append(word(place: place, at: at)) } }
-            for one in own { words_.append(one) }
+            [on..<on + count].each { place in [0..<parts(kind: kindAt(place: place, of: of, thing: thing)).count].each { at in own.append(word(place: place, at: at)) } }
+            own.each { one in words_.append(one) }
             to.writes -> {
                 let others: backs
                 backs: own
-                for one in others { backs.append(one) }
+                others.each { one in backs.append(one) }
             }
         }
         // What it gives, `at: pastSet()`, may be one of those that come back
@@ -561,20 +566,20 @@ extension Maker {
         let made: { to.gives >= 0 -> to.gives;  -1 }
         let count: { made >= 0 -> parts(kind: made).count;  0 }
         state results: Array<Int>()
-        for at in 0..<count {
+        [0..<count].each { at in
             let part: parts(kind: made)[at]
             results.append({ gives >= 0 -> word(place: step.makes, at: at);  new(part: part) })
         }
         let large: count > settler.wide
         state late: Array<Int>()
         state all: false
-        large & gives >= 0 -> { for one in asks { one.first < results[0] + count & results[0] < one.first + one.count -> all: true } }
-        for at in 0..<count {
+        large & gives >= 0 -> { asks.each { one in one.first < results[0] + count & results[0] < one.first + one.count -> all: true } }
+        [0..<count].each { at in
             let word: results[at]
             state twice: all
             !large -> {
-                for back in backs { back = word -> twice: true }
-                for one in asks { one.makes & word >= one.first & word < one.first + one.count -> twice: true }
+                backs.each { back in back = word -> twice: true }
+                asks.each { one in one.makes & word >= one.first & word < one.first + one.count -> twice: true }
             }
             late.append({ twice -> word;  -1 })
             twice -> results[at]: new(part: parts(kind: made)[at])
@@ -586,14 +591,14 @@ extension Maker {
         }
         let from: lists.count
         large -> lists.append(place)
-        for one in words_ { lists.append(one) }
+        words_.each { one in lists.append(one) }
         let given_: lists.count - from
-        !large -> { for one in results { lists.append(one) } }
-        for one in backs { lists.append(one) }
+        !large -> { results.each { one in lists.append(one) } }
+        backs.each { one in lists.append(one) }
         asks.count > 0 -> touches.append(asks)
         rows.append(Row(does: Does.calls, a: from, b: given_, makes: lists.count - from - given_, thing: thing, to: step.to, touches: { asks.count > 0 -> touches.count - 1;  -1 }))
-        to.writes -> { for at in 0..<beside.count { row(does: Does.copies, a: standing + at, makes: beside[at], thing: thing) } }
-        for at in 0..<count { late[at] >= 0 -> row(does: Does.copies, a: results[at], makes: late[at], thing: thing) }
+        to.writes -> { beside.each { word, at in row(does: Does.copies, a: standing + at, makes: word, thing: thing) } }
+        [0..<count].each { at in late[at] >= 0 -> row(does: Does.copies, a: results[at], makes: late[at], thing: thing) }
     }
 
     // The first of the words of `place`, one after the other; of a value that
@@ -604,8 +609,8 @@ extension Maker {
         let thing: Int
         place >= 0 -> return firsts[place]
         let first: words
-        for at in 0..<count { new() }
-        for at in 0..<count { row(does: Does.copies, a: word(place: place, at: at), makes: first + at, thing: thing) }
+        [0..<count].each { at in new() }
+        [0..<count].each { at in row(does: Does.copies, a: word(place: place, at: at), makes: first + at, thing: thing) }
         return first
     }
 
@@ -625,7 +630,7 @@ extension Maker {
         let place: Int
         let of: Settled
         let thing: Int
-        for at in 0..<parts(kind: kindAt(place: place, of: of, thing: thing)).count { lists.append(word(place: place, at: at)) }
+        [0..<parts(kind: kindAt(place: place, of: of, thing: thing)).count].each { at in lists.append(word(place: place, at: at)) }
     }
 
     // ---- slots
@@ -637,7 +642,7 @@ extension Maker {
         let how: Int
         let thing: Int
         let from: lists.count
-        for one in all { lists.append(one) }
+        all.each { one in lists.append(one) }
         row(does: Does.within, a: from, b: all.count, thing: thing, to: how)
     }
 
@@ -651,7 +656,7 @@ extension Maker {
         let thing: Int
         let lifts: false
         let first: spotsOf(kind: kind)
-        for which in 0..<parts(kind: kind).count {
+        [0..<parts(kind: kind).count].each { which in
             let taken: lifts & spots[first + which].element >= 0
             row(does: { taken -> Does.lifts;  Does.loads }, a: block, b: at, makes: word(place: place, at: which), thing: thing, to: first + which)
             taken -> saves(block: block, at: at, value: known(of: 0), spot: first + which, thing: thing)
@@ -665,7 +670,7 @@ extension Maker {
         let place: Int
         let thing: Int
         let first: spotsOf(kind: kind)
-        for which in 0..<parts(kind: kind).count {
+        [0..<parts(kind: kind).count].each { which in
             let from: lists.count
             lists.append(block)
             lists.append(at)
@@ -726,7 +731,7 @@ extension Maker {
         }
         // What was there is taken out, and nothing reads it.
         let first: spotsOf(kind: kind)
-        for which in 0..<parts(kind: kind).count {
+        [0..<parts(kind: kind).count].each { which in
             let element: spots[first + which].element
             element >= 0 -> row(does: Does.lifts, a: block, b: at, makes: new(element: element), thing: step.thing, to: first + which)
         }
@@ -746,8 +751,8 @@ extension Maker {
         state read: Array<Int>()
         state others: Array<Bool>()
         // What it is given and its fields are there before.
-        for at in 0..<one.kinds.count { read.append(0);  others.append(at < one.lines + one.fields) }
-        for step in one.steps {
+        [0..<one.kinds.count].each { at in read.append(0);  others.append(at < one.lines + one.fields) }
+        one.steps.each { step in
             step.makes >= 0 -> written[step.makes]: written[step.makes] + 1
             let does: step.does
             does = .goes | does = .stays -> continue
@@ -761,11 +766,10 @@ extension Maker {
             let makes: does = .makes | does = .builds
             let first: { makes -> step.a;  step.b }
             let count: { makes -> step.b;  does = .calls | does = .asks -> settler.all[step.to].lines;  does = .outside -> settler.plan.openLines(function_: step.to).count;  does = .slotWrites | does = .joins -> 2;  does = .cuts -> 3;  0 }
-            for place in first..<first + count { place >= 0 & place < others.count -> others[place]: true }
-            does = .calls & step.a >= 0 -> { for place in step.a..<step.a + settler.all[step.to].fields { others[place]: true } }
+            [first..<first + count].each { place in place >= 0 & place < others.count -> others[place]: true }
+            does = .calls & step.a >= 0 -> { [step.a..<step.a + settler.all[step.to].fields].each { place in others[place]: true } }
         }
-        for at in 0..<one.kinds.count {
-            let kind: one.kinds[at]
+        one.kinds.each { kind, at in
             let text: { kind >= 0 -> settler.kinds[kind].of = settler.plan.texts;  false }
             text & written[at] = 1 & read[at] < 2 & !others[at] -> said[at]: -2
         }
@@ -783,7 +787,7 @@ extension Maker {
         }
         let kept: said[step.makes] != -1
         state all: piecesOf(place: step.a, kept: kept, thing: step.thing)
-        does = .adds -> { for piece in piecesOf(place: step.b, kept: kept, thing: step.thing) { all.append(piece) } }
+        does = .adds -> { piecesOf(place: step.b, kept: kept, thing: step.thing).each { piece in all.append(piece) } }
         says(place: step.makes, all: all, thing: step.thing)
     }
 
@@ -793,12 +797,12 @@ extension Maker {
         let all: Array<Piece>
         let thing: Int
         said[place] = -2 -> { said[place]: saids.count;  saids.append(all);  return }
-        all.count = 0 -> { for at in 0..<2 { row(does: Does.copies, a: known(of: 0), makes: word(place: place, at: at), thing: thing) };  return }
+        all.count = 0 -> { [0..<2].each { at in row(does: Does.copies, a: known(of: 0), makes: word(place: place, at: at), thing: thing) };  return }
         let first: all[0]
         let whole: first.text < 0 & first.kind >= 0
         let isText: { whole -> settler.kinds[first.kind].of = settler.plan.texts;  false }
         all.count = 1 & isText -> {
-            for at in 0..<2 { row(does: Does.copies, a: first.word + at, makes: word(place: place, at: at), thing: thing) }
+            [0..<2].each { at in row(does: Does.copies, a: first.word + at, makes: word(place: place, at: at), thing: thing) }
             return
         }
         all.count = 1 & first.text >= 0 -> {
@@ -809,7 +813,7 @@ extension Maker {
             return
         }
         let made: banded(does: Does.gathers, all: all, takes: isText, thing: thing)
-        for at in 0..<2 { row(does: Does.copies, a: made + at, makes: word(place: place, at: at), thing: thing) }
+        [0..<2].each { at in row(does: Does.copies, a: made + at, makes: word(place: place, at: at), thing: thing) }
     }
 
     // One row that reads the pieces `all`. Gives the first word it makes.
@@ -820,7 +824,7 @@ extension Maker {
         let thing: Int
         let first: pieces.count
         let from: lists.count
-        for piece in all {
+        all.each { piece in
             pieces.append(Piece(text: piece.text, word: lists.count, kind: piece.kind))
             piece.text >= 0 -> continue
             lists.append(piece.word)
@@ -860,7 +864,7 @@ extension Maker {
         kept -> {
             let count: new()
             new(element: kindOfBytes())
-            for at in 0..<2 { row(does: Does.copies, a: first + at, makes: count + at, thing: thing) }
+            [0..<2].each { at in row(does: Does.copies, a: first + at, makes: count + at, thing: thing) }
             first: count
         }
         return [Piece(text: -1, word: first, kind: settler.textKind())]
@@ -882,10 +886,10 @@ extension Maker {
         // Rows a later one goes back to, which nothing before them led to:
         // found by one turn, and known to the next.
         state back: Array<Int>()
-        for turn in 0..<8 {
+        [0..<8].each { turn in
             let more: tidies(old: old, back: back)
             more.count = 0 -> return
-            for one in more { back.append(one) }
+            more.each { one in back.append(one) }
         }
         refuse(at: old[0].thing, what: "a jump to a row nothing leads to")
     }
@@ -898,22 +902,21 @@ extension Maker {
         rows: Array<Row>()
         state to: Array<Int>()
         state lands: Array<Bool>()
-        for row in old { to.append(-1);  lands.append(false) }
+        old.each { row in to.append(-1);  lands.append(false) }
         to.append(-1)
         lands.append(false)
         state reads: Array<Int>()
-        for word in 0..<words { reads.append(0) }
-        for row in old { for which in 0..<readCount(row: row) { let word: readAt(row: row, at: which);  word >= 0 -> reads[word]: reads[word] + 1 } }
-        for one in back { lands[one]: true }
+        [0..<words].each { word in reads.append(0) }
+        old.each { row in [0..<readCount(row: row)].each { which in let word: readAt(row: row, at: which);  word >= 0 -> reads[word]: reads[word] + 1 } }
+        back.each { one in lands[one]: true }
         state reached: true
-        for at in 0..<old.count {
+        old.each { row, at in
             // A row a jump lands on is one that is not only come to from
             // the row before it.
             let landed: lands[at]
             landed -> reached: true
             !reached -> continue
             to[at]: rows.count
-            let row: old[at]
             row.does = .stays -> continue
             isTest(does: row.does) -> {
                 let on: end(of: row.b, in: old)
@@ -969,8 +972,8 @@ extension Maker {
         }
         to[old.count]: rows.count
         landings: Array<Bool>()
-        for at in 0..<rows.count + 1 { landings.append(false) }
-        for at in 0..<rows.count {
+        [0..<rows.count + 1].each { at in landings.append(false) }
+        [0..<rows.count].each { at in
             let row: rows[at]
             let test: isTest(does: row.does)
             row.does = .goes | test -> {
@@ -986,7 +989,7 @@ extension Maker {
     // A test of which case a value is, a few rows after the value was made of
     // that case or of another, has its answer already.
     function decide {
-        for at in 1..<rows.count {
+        [1..<rows.count].each { at in
             let row: rows[at]
             row.does != .isSame | row.b >= 0 | floatOf(size: row.to) > 0 -> continue
             let test: { at + 1 < rows.count -> rows[at + 1];  nothing }
@@ -1055,7 +1058,7 @@ extension Maker {
     function countReads {
         let row: Row
         let by: Int
-        for at in 0..<readCount(row: row) {
+        [0..<readCount(row: row)].each { at in
             let word: readAt(row: row, at: at)
             word >= 0 -> reads[word]: reads[word] + by
         }
@@ -1066,17 +1069,19 @@ extension Maker {
     function shorten {
         reads: Array<Int>()
         state makes: Array<Int>()
-        for at in 0..<words { reads.append(0);  makes.append(0) }
-        for row in rows {
+        [0..<words].each { at in reads.append(0);  makes.append(0) }
+        rows.each { row in
             countReads(row: row, by: 1)
             row.makes >= 0 & !isMany(row: row) -> makes[row.makes]: makes[row.makes] + 1
-            isMany(row: row) -> { for at in 0..<row.makes { let word: lists[row.a + row.b + at];  makes[word]: 2 } }
-            row.touches >= 0 -> { for one in touches[row.touches] { for word in one.first..<one.first + one.count { reads[word]: reads[word] + 1;  makes[word]: 2 } } }
+            isMany(row: row) -> { [0..<row.makes].each { at in let word: lists[row.a + row.b + at];  makes[word]: 2 } }
+            row.touches >= 0 -> {
+                touches[row.touches].each { one in [one.first..<one.first + one.count].each { word in reads[word]: reads[word] + 1;  makes[word]: 2 } }
+            }
         }
-        for at in 0..<given { makes[at]: 2 }
+        [0..<given].each { at in makes[at]: 2 }
         // What the one that called still has is read by it.
-        for one in regions { one.base >= 0 -> reads[one.base]: reads[one.base] + 1000 }
-        for one in regions { one.base >= 0 -> { for word in one.first..<one.first + one.count { reads[word]: reads[word] + 1;  makes[word]: 2 } } }
+        regions.each { one in one.base >= 0 -> reads[one.base]: reads[one.base] + 1000 }
+        regions.each { one in one.base >= 0 -> { [one.first..<one.first + one.count].each { word in reads[word]: reads[word] + 1;  makes[word]: 2 } } }
         state at: rows.count
         at > 0 {
             at: at - 1
@@ -1099,7 +1104,7 @@ extension Maker {
                 isMany(row: before) | before.touches >= 0 | before.does = .goes | isTest(does: before.does) -> break
                 before.makes = row.a -> { found: from;  break }
                 state touches: before.makes = row.makes
-                for which in 0..<readCount(row: before) { readAt(row: before, at: which) = row.makes -> touches: true }
+                [0..<readCount(row: before)].each { which in readAt(row: before, at: which) = row.makes -> touches: true }
                 touches | landings[from] -> break
                 from: from - 1
             }
@@ -1107,7 +1112,7 @@ extension Maker {
             let was: rows[found]
             // A block that it reads itself has to be let go after it.
             state itself: false
-            elements[row.makes] >= 0 -> { for which in 0..<readCount(row: was) { readAt(row: was, at: which) = row.makes -> itself: true } }
+            elements[row.makes] >= 0 -> { [0..<readCount(row: was)].each { which in readAt(row: was, at: which) = row.makes -> itself: true } }
             itself -> continue
             rows[found]: Row(does: was.does, a: was.a, b: was.b, makes: row.makes, thing: was.thing, to: was.to)
             rows[at]: nothing
@@ -1121,9 +1126,9 @@ extension Maker {
     function loosen {
         // How many jumps lead to each row.
         state enters: Array<Int>()
-        for at in 0..<rows.count + 1 { enters.append(0) }
-        for row in rows { let to: goesTo(row: row);  to >= 0 -> enters[to]: enters[to] + 1 }
-        for end in 2..<rows.count {
+        [0..<rows.count + 1].each { at in enters.append(0) }
+        rows.each { row in let to: goesTo(row: row);  to >= 0 -> enters[to]: enters[to] + 1 }
+        [2..<rows.count].each { end in
             let back: rows[end]
             back.does != .whenever | back.b > end -> continue
             let start: back.b
@@ -1134,9 +1139,9 @@ extension Maker {
             first.b != below.b & !(first.b < 0 & below.b < 0) -> continue
             state adds: -1
             state count: 0
-            for at in start..<end {
+            [start..<end].each { at in
                 let row: rows[at]
-                isMany(row: row) -> { for which in 0..<row.makes { lists[row.a + row.b + which] = below.a -> count: 2 } }
+                isMany(row: row) -> { [0..<row.makes].each { which in lists[row.a + row.b + which] = below.a -> count: 2 } }
                 row.touches >= 0 -> { touchMakes(row: row, word: below.a) -> count: 2 }
                 !isMany(row: row) & row.makes = below.a -> { count: count + 1;  adds: at }
             }
@@ -1152,15 +1157,14 @@ extension Maker {
 
     function live {
         state loops: Array<Int>()
-        for at in 0..<rows.count + 1 { loops.append(-1) }
-        for at in 0..<rows.count {
-            let row: rows[at]
+        [0..<rows.count + 1].each { at in loops.append(-1) }
+        rows.each { row, at in
             let on: { row.does = .goes -> row.a;  isTest(does: row.does) -> row.b;  at + 1 }
             on <= at -> loops[on]: at
         }
         // One that begins in another and ends after it makes that one longer:
         // what both read lives until the later end.
-        for turn in 0..<rows.count {
+        [0..<rows.count].each { turn in
             let start: rows.count - 1 - turn
             state until: loops[start]
             until < 0 -> continue
@@ -1171,7 +1175,7 @@ extension Maker {
         froms: Array<Int>()
         untils: Array<Int>()
         weights: Array<Int>()
-        for at in 0..<words {
+        [0..<words].each { at in
             froms.append({ at < given -> 0;  -1 })
             untils.append({ at < given -> 0;  -1 })
             weights.append(0)
@@ -1183,15 +1187,14 @@ extension Maker {
         state starts: Array<Int>()
         state ends: Array<Int>()
         state calls: 0
-        for at in 0..<rows.count {
+        rows.each { row, at in
             starts.count > 0 & ends[{ ends.count > 0 -> ends.count - 1;  0 }] < at { starts.remove(at: starts.count - 1);  ends.remove(at: ends.count - 1) }
             loops[at] >= 0 -> { starts.append(at);  ends.append(loops[at]) }
-            let row: rows[at]
-            for which in 0..<readCount(row: row) { touch(word: readAt(row: row, at: which), at: at, starts: starts, ends: ends) }
+            [0..<readCount(row: row)].each { which in touch(word: readAt(row: row, at: which), at: at, starts: starts, ends: ends) }
             row.does = .calls | row.does = .outside -> calls: calls + 1
             runs(row: row) -> ran: ran + 1
             isMany(row: row) -> {
-                for which in 0..<row.makes {
+                [0..<row.makes].each { which in
                     let word: lists[row.a + row.b + which]
                     touch(word: word, at: at, starts: starts, ends: ends)
                     // It is put into memory when the call has ended.
@@ -1215,7 +1218,7 @@ extension Maker {
         word < 0 -> return
         froms[word] < 0 -> froms[word]: at
         state until: at
-        for loop in 0..<starts.count { starts[loop] > froms[word] -> { until: ends[loop];  break } }
+        starts.each { start, loop in start > froms[word] -> { until: ends[loop];  break } }
         until > untils[word] -> untils[word]: until
         let often: { starts.count > 4 -> 4096;  1.shiftedLeft(by: 3 * starts.count) }
         weights[word]: weights[word] + often
@@ -1247,25 +1250,24 @@ extension Maker {
     // With none left the frame takes the one that is read least.
     function settleRegisters {
         homes: Array<Int>()
-        for at in 0..<words { homes.append(32) }
+        [0..<words].each { at in homes.append(32) }
         state since: Array<Int>()
         state has: Array<Int>()
-        for register in 0..<96 { since.append(-1);  has.append(-1) }
+        [0..<96].each { register in since.append(-1);  has.append(-1) }
         saved: 0
         savedFloats: 0
         frame: 0
-        for one in regions {
-            for at in one.first..<one.first + one.count { homes[at]: { one.base >= 0 -> -1000000;  -1 - frame - (at - one.first) } }
+        regions.each { one in
+            [one.first..<one.first + one.count].each { at in homes[at]: { one.base >= 0 -> -1000000;  -1 - frame - (at - one.first) } }
             one.base < 0 -> frame: frame + one.count
         }
         firstSlot: frame
         slots: 0
         takenUntil: [-1, -1]
-        for at in 0..<given { home(word: at, wish: standsAt(word: at, at: at), since: $since, has: $has) }
-        for at in 0..<rows.count {
-            let row: rows[at]
+        [0..<given].each { at in home(word: at, wish: standsAt(word: at, at: at), since: $since, has: $has) }
+        rows.each { row, at in
             isMany(row: row) -> {
-                for which in 0..<row.makes {
+                [0..<row.makes].each { which in
                     let word: lists[row.a + row.b + which]
                     homes[word] = 32 -> home(word: word, wish: { row.does = .outside -> outsides[row.to].gives[which];  standsAt(word: word, at: which) }, since: $since, has: $has)
                 }
@@ -1285,8 +1287,8 @@ extension Maker {
         let word: row.makes
         let until: untils[word]
         let last: rows[until]
-        last.does = .calls | last.does = .leaves -> { for which in 0..<last.b { lists[last.a + which] = word -> return standsAt(word: word, at: which) } }
-        last.does = .outside -> { for which in 0..<last.b { lists[last.a + which] = word -> return outsides[last.to].takes[which] } }
+        last.does = .calls | last.does = .leaves -> { [0..<last.b].each { which in lists[last.a + which] = word -> return standsAt(word: word, at: which) } }
+        last.does = .outside -> { [0..<last.b].each { which in lists[last.a + which] = word -> return outsides[last.to].takes[which] } }
         last.does = .copies & last.makes >= 0 -> { homes[last.makes] >= 0 & homes[last.makes] != 32 -> return homes[last.makes] }
         row.a >= 0 & readCount(row: row) > 0 & !isListed(does: row.does) -> { homes[row.a] >= 0 -> return homes[row.a] }
         return -1
@@ -1305,13 +1307,13 @@ extension Maker {
         wish >= 0 & wish < last & (!crosses | wish >= 19) & !(wish > 13 & wish < 19) -> {
             isFree(register: wish, from: from, since: since, has: has) -> { gives(register: wish, word: word, since: $since, has: $has);  return }
         }
-        !crosses -> { for register in 0..<14 { isFree(register: 13 - register, from: from, since: since, has: has) -> { gives(register: 13 - register, word: word, since: $since, has: $has);  return } } }
-        for register in 19..<last { isFree(register: register, from: from, since: since, has: has) -> { gives(register: register, word: word, since: $since, has: $has);  return } }
+        !crosses -> { [0..<14].each { register in isFree(register: 13 - register, from: from, since: since, has: has) -> { gives(register: 13 - register, word: word, since: $since, has: $has);  return } } }
+        [19..<last].each { register in isFree(register: register, from: from, since: since, has: has) -> { gives(register: register, word: word, since: $since, has: $has);  return } }
         // The least read of those that live now.
         state least: word
         state where: -1
         let first: { crosses -> 19;  0 }
-        for register in first..<last {
+        [first..<last].each { register in
             register > 13 & register < 19 -> continue
             let other: has[register]
             since[register] < from & weights[other] < weights[least] -> { least: other;  where: register }
@@ -1346,7 +1348,7 @@ extension Maker {
         }
         state least: word
         state where: -1
-        for at in 0..<28 {
+        [0..<28].each { at in
             // d16 on first, then those a call uses, then those that are kept.
             let register: firstFloat + { at < 12 -> 16 + at;  at < 20 -> 19 - at;  at - 12 }
             crosses & at < 20 -> continue
@@ -1369,8 +1371,8 @@ extension Maker {
             // All are taken: twice as many.
             let before: takenUntil
             takenUntil: Array<Int>()
-            for at in 0..<room * 4 { takenUntil.append(-1) }
-            for at in 0..<room { takes(place: at, until: before[room + at]) }
+            [0..<room * 4].each { at in takenUntil.append(-1) }
+            [0..<room].each { at in takes(place: at, until: before[room + at]) }
             room: room * 2
         }
         state at: 1

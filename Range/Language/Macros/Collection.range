@@ -39,7 +39,7 @@ macro collection: Construct {
             function drop {
                 let at: Int
                 at < 0 | at >= count -> diagnostic("no element at \(at): count is \(count)")
-                for index in at..<count - 1 { write(at: index, value: read(at: index + 1)) }
+                [at..<count - 1].each { index in write(at: index, value: read(at: index + 1)) }
                 resize(to: count - 1)
                 resize(to: capacity)
             }
@@ -64,7 +64,7 @@ macro collection: Construct {
             function = {
                 let other: #Construct.name
                 count != other.count -> return false
-                for index in 0..<count {
+                [0..<count].each { index in
                     read(at: index) != other[index] -> return false
                 }
                 return true
@@ -74,7 +74,7 @@ macro collection: Construct {
             function + {
                 let other: #Construct.name
                 state whole: slice(at: 0..<count)
-                for one in other { whole.append(one) }
+                other.each { one in whole.append(one) }
                 return whole
             }
 
@@ -110,7 +110,7 @@ macro collection: Construct {
                 at.lower < 0 -> diagnostic("no element at \(at.lower): count is \(count)")
                 at.upper > count -> diagnostic("no element at \(at.upper - 1): count is \(count)")
                 state result: #Construct.name()
-                for index in at { result.append(read(at: index)) }
+                at.each { index in result.append(read(at: index)) }
                 return result
             }
 

@@ -239,13 +239,13 @@ construct Settler {
         // One that is made has none that is not.
         let place: kindLater(of: kind)
         !open[place] -> return false
-        for one in passed { one = kind -> return false }
+        passed.each { one in one = kind -> return false }
         $passed.append(kind)
         let held: kindsHeld(by: kind)
         let fields: !plan.graph.ledBy(thing: it.of, word: .enum) & !isFace(of: it.of)
-        for at in 0..<held.count {
+        held.each { inner, at in
             fields -> { at = plan.shape(of: it.of).many | isAddressed(line: plan.shape(of: it.of).lines[at]) -> continue }
-            isIn(of: of, kind: held[at], passed: $passed) -> return true
+            isIn(of: of, kind: inner, passed: $passed) -> return true
         }
         return false
     }
@@ -282,14 +282,14 @@ construct Settler {
             state wide_: false
             face -> {
                 state count: 0
-                for own in held {
+                held.each { own in
                     holdsItself(kind: of, by: own) -> { count: count + 1;  continue }
                     let field: kind(of: own)
                     count: count + kinds[field].parts.count
                 }
                 wide_: count > 8
             }
-            for own in held {
+            held.each { own in
                 let bound: { enum_ | face -> it.of = plan.bound;  isAddressed(line: plan.shape(of: it.of).lines[fields.count]) }
                 // A value that holds itself has no end: what a case holds, or
                 // one of a @fruit, is apart there, and never a field, since
@@ -310,7 +310,7 @@ construct Settler {
                 let itself: endless_ | { field >= 0 -> kinds[field].parts.count > most;  false }
                 apart.append(itself)
                 itself & (!wide_ | parts.count = 1) -> parts.append(Part(size: -1, element: { wide_ -> at;  field }))
-                field >= 0 & !itself -> { for part in kinds[field].parts { parts.append(part) } }
+                field >= 0 & !itself -> { kinds[field].parts.each { part in parts.append(part) } }
             }
         }
         kinds[at]: Kind_(is: of, of: it.of, size: it.size, fields: fields, starts: starts, parts: parts, apart: apart, many: many, filled: filled)
@@ -381,7 +381,7 @@ construct Settler {
         !plan.graph.ledBy(thing: of, word: .enum) -> return plan.kindsOfFields(kind: by)
         state case_: plan.graph.things[of].first
         case_ >= 0 {
-            for place in 0..<plan.heldBy(case_: case_) { all.append(plan.kindInCase(case_: case_, place: place, of: by)) }
+            [0..<plan.heldBy(case_: case_)].each { place in all.append(plan.kindInCase(case_: case_, place: place, of: by)) }
             case_: plan.next(of: case_)
         }
         return all
@@ -432,7 +432,7 @@ construct Settler {
         let count: Int
         let thing: Int
         state any: false
-        for at in 0..<count {
+        [0..<count].each { at in
             let is_: of(place: from + at)
             let asked_: asks[first + at]
             goesInto(kind: asked_, from: is_) -> { any: true;  continue }
@@ -440,13 +440,13 @@ construct Settler {
         }
         !any -> return from
         let into: places.count
-        for at in 0..<count {
+        [0..<count].each { at in
             let is_: of(place: from + at)
             let asked_: asks[first + at]
             let makes_: goesInto(kind: asked_, from: is_)
             new(kind: { makes_ -> asked_;  is_ })
         }
-        for at in 0..<count {
+        [0..<count].each { at in
             let bound: boundOf(place: from + at)
             bound >= 0 -> binds(place: into + at, to: bounds[bound])
             bound < 0 -> copies(from: from + at, makes: into + at, thing: thing)
@@ -462,7 +462,7 @@ construct Settler {
         let count: Int
         let thing: Int
         let into: asAsked(from: from, asks: asks, first: first, count: count, thing: thing)
-        for at in into..<into + count {
+        [into..<into + count].each { at in
             isAddress(kind: asks[first + at - into]) & boundOf(place: at) >= 0 -> finds(bound: bounds[boundOf(place: at)], into: at, thing: thing)
         }
         return into
@@ -590,7 +590,7 @@ construct Settler {
     function mayLeave {
         let one: all[now]
         hasBinding(kind: one.gives) -> return true
-        for at in 0..<one.lines + one.fields {
+        [0..<one.lines + one.fields].each { at in
             let kind: places[at]
             let written: { at < one.lines -> one.binds[at];  one.writes }
             written & !isAddress(kind: kind) & hasBinding(kind: kind) -> return true
@@ -616,7 +616,7 @@ construct Settler {
         !hasBinding(kind: from) -> return false
         // What a closure reaches, it does not say.
         isHanded(kind: from) -> return true
-        for one in passed { one = from -> return false }
+        passed.each { one in one = from -> return false }
         $passed.append(from)
         let whole: kinds[from]
         whole.of = addressed -> {
@@ -624,8 +624,8 @@ construct Settler {
             let to: whole.fields[0]
             return isWithin(kind: { around -> kind;  to }, of: { around -> to;  kind }, passed: $inside) | mayReach(from: whole.fields[0], kind: kind, around: around, passed: $passed)
         }
-        for one in whole.fields { mayReach(from: one, kind: kind, around: around, passed: $passed) -> return true }
-        whole.fields.count = 0 -> { for one in whole.parts { mayReach(from: one.element, kind: kind, around: around, passed: $passed) -> return true } }
+        whole.fields.each { one in mayReach(from: one, kind: kind, around: around, passed: $passed) -> return true }
+        whole.fields.count = 0 -> { whole.parts.each { one in mayReach(from: one.element, kind: kind, around: around, passed: $passed) -> return true } }
         return false
     }
     function isWithin {
@@ -634,12 +634,12 @@ construct Settler {
         binding passed: Array<Int>
         of < 0 -> return false
         of = kind -> return true
-        for one in passed { one = of -> return false }
+        passed.each { one in one = of -> return false }
         $passed.append(of)
         let whole: kinds[of]
         whole.of = addressed -> return false
-        for one in whole.fields { isWithin(kind: kind, of: one, passed: $passed) -> return true }
-        whole.fields.count = 0 -> { for one in whole.parts { isWithin(kind: kind, of: one.element, passed: $passed) -> return true } }
+        whole.fields.each { one in isWithin(kind: kind, of: one, passed: $passed) -> return true }
+        whole.fields.count = 0 -> { whole.parts.each { one in isWithin(kind: kind, of: one.element, passed: $passed) -> return true } }
         return false
     }
 
@@ -660,12 +660,12 @@ construct Settler {
         binding passed: Array<Int>
         kind < 0 -> return false
         kind < haveBindings.count -> { haveBindings[kind] >= 0 -> return haveBindings[kind] = 1 }
-        for one in passed { one = kind -> return false }
+        passed.each { one in one = kind -> return false }
         $passed.append(kind)
         let whole: kinds[kind]
         whole.of = addressed -> return true
-        for one in whole.fields { findsBinding(kind: one, passed: $passed) -> return true }
-        for one in whole.parts { findsBinding(kind: one.element, passed: $passed) -> return true }
+        whole.fields.each { one in findsBinding(kind: one, passed: $passed) -> return true }
+        whole.parts.each { one in findsBinding(kind: one.element, passed: $passed) -> return true }
         return false
     }
 
@@ -677,7 +677,7 @@ construct Settler {
     //     bodies.run(runner: $runner)
     function mayMeet {
         let one: Settled
-        for at in 0..<one.lines + one.fields { hasBinding(kind: places[at]) -> return true }
+        [0..<one.lines + one.fields].each { at in hasBinding(kind: places[at]) -> return true }
         return false
     }
 
@@ -686,7 +686,7 @@ construct Settler {
     // Those that were settled after the one at `past` are not.
     function forgets {
         let past: Int
-        for at in past + 1..<all.count { all[at].laid >= 0 -> settledAt[all[at].laid]: -1 }
+        [past + 1..<all.count].each { at in all[at].laid >= 0 -> settledAt[all[at].laid]: -1 }
         all.count > past + 1 { all.remove(at: all.count - 1) }
     }
 
@@ -695,7 +695,7 @@ construct Settler {
         let place: Int
         state one: all[now]
         state both: wordsAt[one.laid]
-        both.count = 0 -> { for at in 0..<one.lines + one.fields { both.append(false) } }
+        both.count = 0 -> { [0..<one.lines + one.fields].each { at in both.append(false) } }
         both[place]: true
         wordsAt[one.laid]: both
         place < one.lines -> one.byWord[place]: true
@@ -703,7 +703,7 @@ construct Settler {
         all[now]: one
     }
 
-    function isAny { let of: Array<Bool>;  for one in of { one -> return true };  return false }
+    function isAny { let of: Array<Bool>;  of.each { one in one -> return true };  return false }
 
     // ---- settling
 
@@ -725,7 +725,7 @@ construct Settler {
         let known_: knew.count > 0
         state byWord: Array<Bool>()
         state takesClosure: false
-        for line in layout.given {
+        layout.given.each { line in
             // One it keeps for a derived is lent, too (Steps/Kept.range).
             // So is a state around it (Steps/Around.range).
             binds.append(isAddressed(line: line) | plan.graph.ledBy(thing: line, word: .derived) | plan.graph.isStateAround(line: line, function_: layout.function_))
@@ -736,7 +736,7 @@ construct Settler {
             }
         }
         state fieldByWord: Array<Bool>()
-        for at in 0..<layout.fields { fieldByWord.append(known_ & { known_ -> knew[lines_ + at];  false }) }
+        [0..<layout.fields].each { at in fieldByWord.append(known_ & { known_ -> knew[lines_ + at];  false }) }
         let handed: handedAt[laid]
         all.append(Settled(laid: laid, lines: lines_, fields: layout.fields, gives: kind(of: layout.gives), writes: layout.writes, binds: binds, takesClosure: takesClosure & !handed, handed: handed, byWord: byWord, fieldByWord: fieldByWord))
         // One that is being settled waits.
@@ -752,7 +752,7 @@ construct Settler {
         mayLend: true
         // Once more where a state it lent turned out to stand in a block of
         // its own.
-        for turn in 0..<12 {
+        [0..<12].each { turn in
             again: false
             early(of: which, is_: false)
             cellAt: Array<Int>()
@@ -763,36 +763,36 @@ construct Settler {
             steps: Array<Step>()
             places: Array<Int>()
             now: which
-            for at in 0..<layout.places {
+            [0..<layout.places].each { at in
                 let own: at >= lines_ & at < lines_ + layout.fields
                 let row: { own -> at - lines_;  layout.fields + at }
                 places.append({ row < layout.kinds.count -> kind(of: layout.kinds[row]);  -1 })
             }
             let many: { layout.fields > 0 -> plan.shape(of: layout.of).many;  -1 }
             many >= 0 -> { places[lines_ + many] >= 0 -> places[lines_ + many]: slots(of: places[lines_ + many]) }
-            layout.fields > 0 -> { for at in 0..<layout.fields {
+            layout.fields > 0 -> { [0..<layout.fields].each { at in
                 let line: plan.shape(of: layout.of).lines[at]
                 !plan.shape(of: layout.of).whole & isAddressed(line: line) -> places[lines_ + at]: address(to: places[lines_ + at])
             } }
             let was: all[which]
-            for at in 0..<lines_ { isClosure(kind: places[at]) -> {
+            [0..<lines_].each { at in isClosure(kind: places[at]) -> {
                 was.handed -> places[at]: handedKind(of: places[at])
                 !was.handed -> put(closure: -2 - at, place: at)
             } }
-            mayMeet(one: was) | isAny(of: was.fieldByWord) -> { for at in 0..<lines_ { binds[at] -> cell(place: at) } }
-            for at in 0..<lines_ { was.byWord[at] -> cell(place: at) }
+            mayMeet(one: was) | isAny(of: was.fieldByWord) -> { [0..<lines_].each { at in binds[at] -> cell(place: at) } }
+            [0..<lines_].each { at in was.byWord[at] -> cell(place: at) }
             // What fills the names between its type's < > is known.
-            layout.on >= 0 -> { for at in 0..<layout.fields {
+            layout.on >= 0 -> { [0..<layout.fields].each { at in
                 let line: plan.shape(of: layout.of).lines[at]
                 !plan.shape(of: layout.of).whole -> places[lines_ + at]: whatFills(kind: layout.on, line: line, own: places[lines_ + at])
             } }
-            for at in 0..<layout.fields { was.fieldByWord[at] -> cell(place: lines_ + at, always: true) }
+            [0..<layout.fields].each { at in was.fieldByWord[at] -> cell(place: lines_ + at, always: true) }
             // One that writes its fields and is given a `Dial(value: $p.n)`
             // may be given where one of them stands.
             // So may one that is given a value bound to all of it, and one with
             // a loose binding: Ada's friend may be Ada.
             let itself: { layout.on >= 0 -> kind(of: layout.on);  layout.of >= 0 & layout.fields > 0 -> kind(of: plan.kindPlain(of: layout.of));  -1 }
-            layout.writes -> { for at in 0..<lines_ + layout.fields { (at < lines_ | isLooseField(at: at - lines_, of: layout)) & hasBinding(kind: places[at]) -> { for field in 0..<layout.fields {
+            layout.writes -> { [0..<lines_ + layout.fields].each { at in (at < lines_ | isLooseField(at: at - lines_, of: layout)) & hasBinding(kind: places[at]) -> { [0..<layout.fields].each { field in
                 !isAt(place: lines_ + field) & (mayReach(from: places[at], kind: places[lines_ + field]) | mayReach(from: places[at], kind: itself, around: true)) -> cell(place: lines_ + field, always: true)
             } } } }
             let knows: all[which]
@@ -846,8 +846,8 @@ construct Settler {
         let binds: Array<Bool>
         count = 0 -> return
         state writes: Array<Bool>()
-        for at in 0..<count { writes.append(false) }
-        for at in first..<end {
+        [0..<count].each { at in writes.append(false) }
+        [first..<end].each { at in
             let step: plan.steps[at]
             let does: step.does
             step.makes >= 0 & step.makes < count -> writes[step.makes]: true
@@ -858,7 +858,7 @@ construct Settler {
                 plan.laid[laid].writes -> writes[step.a]: true
             }
         }
-        for at in 0..<count {
+        [0..<count].each { at in
             let own: writes[at] & !binds[at] & !isClosure(kind: places[at])
             copyAt.append(-1)
             own -> {
@@ -882,10 +882,10 @@ construct Settler {
         // Where each step is now, and whether a jump lands on it.
         state to: Array<Int>()
         state lands: Array<Bool>()
-        for at in first..<end + 1 { to.append(-1);  lands.append(false) }
+        [first..<end + 1].each { at in to.append(-1);  lands.append(false) }
         state jumps: Array<Int>()
         state reached: true
-        for at in first..<end {
+        [first..<end].each { at in
             lands[at - first] -> reached: true
             !reached -> continue
             to[at - first]: steps.count
@@ -903,13 +903,13 @@ construct Settler {
                 let past: plan.steps[at + 1].a
                 closes(first: step.a, end: past, takes: step.b, count: plan.namesOf(closure: step.thing), makes: place(of: step.makes))
                 lands[past - first]: true
-                for one in closures[closures.count - 1].steps { one.does = .quits & one.a >= first & one.a <= end -> lands[one.a - first]: true }
+                closures[closures.count - 1].steps.each { one in one.does = .quits & one.a >= first & one.a <= end -> lands[one.a - first]: true }
             }
             // Past the last type of a function of a @fruit: it is one of
             // them, so the last is not asked.
             does = .refuses & at = end - 1 & step.thing = plan.laid[all[now].laid].function_ & isOnFace() -> {
                 state asked_: Array<Int>()
-                for jump in jumps {
+                jumps.each { jump in
                     steps[jump].b != at -> { asked_.append(jump);  continue }
                     steps[jump]: Step(does: Does.copies, a: zero, b: 0, makes: new(kind: kind(of: plan.kindPlain(of: plan.numbers))), thing: step.thing)
                 }
@@ -922,7 +922,7 @@ construct Settler {
             reached: does != .goes & does != .quits & does != .closes & does != .yields & does != .leaves & does != .stops & does != .refuses
         }
         to[end - first]: steps.count
-        for jump in jumps {
+        jumps.each { jump in
             let step: steps[jump]
             let goes: step.does = .goes
             steps[jump]: Step(does: step.does, a: { goes -> to[step.a - first];  step.a },
@@ -930,7 +930,7 @@ construct Settler {
         }
         // A closure stands here by now, and goes on in these steps. One that
         // goes on around them is left so.
-        for at in 0..<steps.count {
+        [0..<steps.count].each { at in
             let step: steps[at]
             step.does = .quits & step.a >= first & step.a <= end -> steps[at]: Step(does: Does.goes, a: to[step.a - first], b: 0, makes: -1, thing: step.thing)
         }
@@ -1057,7 +1057,7 @@ construct Settler {
             // A field that is a binding itself is where its state is.
             let whole: { isAt(place: from.of) -> there(kind: places[from.of]);  places[from.of] }
             state kind_: whole
-            for field in path { kind_: fieldOf(kind: kind_, field: field) }
+            path.each { field in kind_: fieldOf(kind: kind_, field: field) }
             isAddress(kind: kind_) -> {
                 let word: new(kind: kind_)
                 finds(bound: Lent(of: from.of, path: path), into: word, thing: thing)
@@ -1290,7 +1290,7 @@ construct Settler {
             }
             case_: plan.next(of: case_)
         }
-        for end in ends { lands(jump: end) }
+        ends.each { end in lands(jump: end) }
     }
 
     // Two of a @fruit are equal when they are of one type and that one says
@@ -1305,12 +1305,11 @@ construct Settler {
         state ends: [steps.count]
         add(does: Does.unless, a: makes, thing: thing)
         let whole: kinds[kind]
-        for field in 0..<whole.fields.count {
+        whole.fields.each { is_, field in
             let isIt: new(kind: truths())
             add(does: Does.isThat, a: a, makes: isIt, thing: thing, to: field)
             let past: steps.count
             add(does: Does.unless, a: isIt, thing: thing)
-            let is_: whole.fields[field]
             let type: kinds[is_].of
             let left: new(kind: is_)
             let right: new(kind: is_)
@@ -1324,7 +1323,7 @@ construct Settler {
             add(does: Does.goes, thing: thing)
             lands(jump: past)
         }
-        for end in ends { lands(jump: end) }
+        ends.each { end in lands(jump: end) }
     }
 
     // The jump at `jump` goes to the next step.
@@ -1346,13 +1345,13 @@ construct Settler {
         let makes: Int
         let thing: Int
         state given: Array<Int>()
-        for at in 0..<2 * count { given.append(-1) }
+        [0..<2 * count].each { at in given.append(-1) }
         let from: places.count
-        for at in 0..<2 * count {
+        [0..<2 * count].each { at in
             let field: kinds[kind].fields[first + at % count]
             new(kind: { knownOf(kind: field) < 0 -> kindPlainOf(known: field);  field })
         }
-        for at in 0..<2 * count {
+        [0..<2 * count].each { at in
             let known_: knownOf(kind: kinds[kind].fields[first + at % count])
             known_ < 0 -> { copies(from: known_, makes: from + at, thing: thing);  continue }
             add(does: Does.member, a: sides[at / count], makes: from + at, thing: thing, to: first + at % count)
@@ -1372,7 +1371,7 @@ construct Settler {
         let makes: Int
         let thing: Int
         let asks: plan.wanted[wanted]
-        for own in asks.own { plan.isEndless(kind: own) -> { refuse(at: thing, what: "'\(plan.nameOf(declaration: asks.function_))' for \(plan.kindNamed(kind: own))\(endless(kind: own))");  return } }
+        asks.own.each { own in plan.isEndless(kind: own) -> { refuse(at: thing, what: "'\(plan.nameOf(declaration: asks.function_))' for \(plan.kindNamed(kind: own))\(endless(kind: own))");  return } }
         // The list that `deep(x: [x])` gives is made before, and is as long.
         plan.isEndless(kind: asks.on, most: 110) -> { refuse(at: thing, what: "'\(plan.nameOf(declaration: asks.function_))' of \(plan.kindNamed(kind: asks.on))\(endless(kind: asks.on))");  return }
         let laid: plan.layWanted(at: wanted)
@@ -1402,7 +1401,7 @@ construct Settler {
         let made: asAsked(from: from, asks: asked, count: one.lines, thing: thing)
         made != from -> { calls(wanted: wanted, on: on, own: own, from: made, makes: makes, thing: thing);  return }
         failed -> return
-        for at in 0..<one.lines {
+        [0..<one.lines].each { at in
             let is_: places[from + at]
             let asked_: asked[at]
             is_ != asked_ & (one.whole | asked_ >= 0) & !isAddress(kind: asked_) & !isClosure(kind: asked_) -> refuse(at: thing, what: "\(named(kind: asked_)) given \(named(kind: is_))")
@@ -1433,7 +1432,7 @@ construct Settler {
         let here: one.takesClosure | laid != live & isShort(one: one)
         // What it is given of `$total` goes in, and what it is then back out.
         state given: Array<Int>()
-        for at in 0..<one.lines {
+        [0..<one.lines].each { at in
             given.append(from + at)
             !one.binds[at] -> continue
             let bound: boundOf(place: from + at)
@@ -1456,10 +1455,10 @@ construct Settler {
             all[which]: again
         }
         state stands: Array<Int>()
-        for at in 0..<one.lines { stands.append({ given[at] < 0 -> from + at;  given[at] }) }
+        [0..<one.lines].each { at in stands.append({ given[at] < 0 -> from + at;  given[at] }) }
         // `v: down(value: $v)`: what it gives is there last, after `v` is back.
         state late: false
-        makes >= 0 -> { for at in 0..<one.lines {
+        makes >= 0 -> { [0..<one.lines].each { at in
             one.binds[at] & given[at] = from + at -> { bounds[boundOf(place: from + at)].of = makes -> late: true }
         } }
         let gives: { late -> new(kind: places[makes]);  makes }
@@ -1475,7 +1474,7 @@ construct Settler {
             add(does: { own | words | one.fields = 0 -> Does.calls;  Does.asks }, a: { fields -> first;  value }, b: from, makes: gives, thing: thing, to: which)
         }
         words -> together(one: one, of: value, own: own, first: first, thing: thing)
-        for at in 0..<one.lines {
+        [0..<one.lines].each { at in
             one.binds[at] & given[at] = from + at -> takesBack(bound: bounds[boundOf(place: from + at)], from: from + at, thing: thing, took: true)
         }
         one.takesClosure -> past(from: before, after: after, thing: thing)
@@ -1490,13 +1489,13 @@ construct Settler {
         let thing: Int
         let end: steps.count
         state on: -1
-        end > after -> { for at in from..<after {
+        end > after -> { [from..<after].each { at in
             let quits: steps[at]
             quits.does != .quits -> continue
             on < 0 -> { on: end;  add(does: Does.goes, thing: thing) }
             let to: steps.count
-            for each in at..<after { steps[each].does = .quits & steps[each].a = quits.a -> steps[each]: Step(does: Does.goes, a: to, b: 0, makes: -1, thing: steps[each].thing) }
-            for each in after..<end { steps.append(steps[each]) }
+            [at..<after].each { each in steps[each].does = .quits & steps[each].a = quits.a -> steps[each]: Step(does: Does.goes, a: to, b: 0, makes: -1, thing: steps[each].thing) }
+            [after..<end].each { each in steps.append(steps[each]) }
             add(does: Does.quits, a: quits.a, thing: quits.thing)
         } }
         on >= 0 -> lands(jump: on)
@@ -1507,7 +1506,7 @@ construct Settler {
     function askedBy {
         let layout: Laid
         state asked: Array<Int>()
-        for row in layout.fields..<layout.fields + layout.given.count { asked.append({ row < layout.kinds.count -> kind(of: layout.kinds[row]);  -1 }) }
+        [layout.fields..<layout.fields + layout.given.count].each { row in asked.append({ row < layout.kinds.count -> kind(of: layout.kinds[row]);  -1 }) }
         return asked
     }
 
@@ -1520,10 +1519,10 @@ construct Settler {
         let thing: Int
         let first: places.count
         let whole: { own -> false;  isWhole(place: of) }
-        for at in 0..<one.fields { new(kind: { own -> places[all[now].lines + at];  whole -> of(place: of);  fieldOf(kind: of(place: of), field: at) }) }
+        [0..<one.fields].each { at in new(kind: { own -> places[all[now].lines + at];  whole -> of(place: of);  fieldOf(kind: of(place: of), field: at) }) }
         let there: { own -> Lent(of: -1, path: Array<Int>());  whereOf(place: of) }
         !own -> goesBack(place: of, thing: thing)
-        for at in 0..<one.fields {
+        [0..<one.fields].each { at in
             let field: fieldAt(there: there, at: at, own: own, whole: whole)
             // One that is a binding itself is that word already.
             let word: one.fieldByWord[at] | isAt(place: first + at)
@@ -1540,7 +1539,7 @@ construct Settler {
         let thing: Int
         let whole: { own -> false;  isWhole(place: of) }
         let there: { own -> Lent(of: -1, path: Array<Int>());  whereOf(place: of) }
-        one.writes -> { for at in 0..<one.fields {
+        one.writes -> { [0..<one.fields].each { at in
             one.fieldByWord[at] | isAt(place: first + at) -> continue
             takesBack(bound: fieldAt(there: there, at: at, own: own, whole: whole), from: first + at, thing: thing, took: false)
         } }
@@ -1566,7 +1565,7 @@ construct Settler {
     // asked as well: a Ring? in the place of a @shape? would be read as one.
     function agrees {
         let one: all[now]
-        for step in steps {
+        steps.each { step in
             let does: step.does
             let is_: of(place: step.makes)
             does = .copies -> agrees(a: step.a, kind: is_, step: step)
@@ -1575,12 +1574,12 @@ construct Settler {
             does = .changes -> agrees(a: step.b, kind: fieldOf(kind: of(place: step.a), field: step.to), step: step)
             (does = .makes | does = .builds) & is_ >= 0 -> {
                 let first: { does = .builds -> firstHeld(of: step.to, kind: is_);  0 }
-                for at in 0..<step.b { agrees(a: step.a + at, kind: fieldOf(kind: is_, field: first + at), step: step) }
+                [0..<step.b].each { at in agrees(a: step.a + at, kind: fieldOf(kind: is_, field: first + at), step: step) }
             }
             does = .calls | does = .asks -> {
                 let to: all[step.to]
                 !to.whole -> continue
-                for at in 0..<to.lines { !to.byWord[at] -> agrees(a: step.b + at, kind: to.kinds[at], step: step) }
+                [0..<to.lines].each { at in !to.byWord[at] -> agrees(a: step.b + at, kind: to.kinds[at], step: step) }
                 step.makes >= 0 & to.gives >= 0 -> agrees(a: step.makes, kind: to.gives, step: step)
             }
         }
@@ -1637,9 +1636,9 @@ construct Settler {
         let mine: all[now]
         own & bound.of >= mine.lines & bound.of < mine.lines + mine.fields -> return false
         cellAt.count > bound.of -> { cellAt[bound.of] >= 0 -> return false }
-        for at in 0..<count { let other: boundOf(place: beside + at);  other >= 0 -> { bounds[other].of = bound.of -> return false } }
+        [0..<count].each { at in let other: boundOf(place: beside + at);  other >= 0 -> { bounds[other].of = bound.of -> return false } }
         state kind: places[bound.of]
-        for field in bound.path {
+        bound.path.each { field in
             kind < 0 | isAddress(kind: kind) -> return false
             kinds[kind].apart.count > field -> { kinds[kind].apart[field] -> return false }
             kind: fieldOf(kind: kind, field: field)
@@ -1652,7 +1651,7 @@ construct Settler {
     function isShort {
         let one: Settled
         tests | !one.whole | one.steps.count > 20 -> return false
-        for step in one.steps { step.does = .calls | step.does = .asks | step.does = .leaves & step.a = plan.nothing & one.gives >= 0 -> return false }
+        one.steps.each { step in step.does = .calls | step.does = .asks | step.does = .leaves & step.a = plan.nothing & one.gives >= 0 -> return false }
         return true
     }
 
@@ -1676,25 +1675,25 @@ construct Settler {
         // closure it runs does to them.
         let shared: own & (one.writes | !one.takesClosure | !closuresWrite(given: given, first: mine, count: fields))
         let start: places.count
-        for at in lines_..<one.kinds.count { places.append(one.kinds[at]) }
+        [lines_..<one.kinds.count].each { at in places.append(one.kinds[at]) }
         let around: { fields = 0 | own -> -1;  of(place: on) }
         let whole: { around >= 0 -> plan.shape(of: kinds[around].of).whole;  false }
-        own & !shared -> { for field in 0..<fields { add(does: Does.copies, a: mine + field, makes: start + field, thing: thing) } }
+        own & !shared -> { [0..<fields].each { field in add(does: Does.copies, a: mine + field, makes: start + field, thing: thing) } }
         // Only the fields its steps ask for, and back only those they write.
         let asked_: { around >= 0 & !whole -> usesOf(one: one);  Array<Int>() }
         around >= 0 -> {
             whole -> add(does: Does.copies, a: on, makes: start, thing: thing)
-            !whole -> { for field in 0..<fields { asked_[field] > 0 -> add(does: Does.member, a: on, makes: start + field, thing: thing, to: field) } }
+            !whole -> { [0..<fields].each { field in asked_[field] > 0 -> add(does: Does.member, a: on, makes: start + field, thing: thing, to: field) } }
         }
         state moves: Array<Move>()
-        for at in 0..<lines_ { moves.append(Move(first: at, end: at + 1, by: given[at] - at)) }
+        [0..<lines_].each { at in moves.append(Move(first: at, end: at + 1, by: given[at] - at)) }
         moves.append(Move(first: lines_, end: lines_ + fields, by: { shared -> mine;  start } - lines_))
         moves.append(Move(first: lines_ + fields, end: one.kinds.count, by: start - lines_))
         puts(all: one.steps, moves: moves, makes: makes, thing: thing)
         let after: steps.count
         around >= 0 & one.writes -> {
             whole -> add(does: Does.copies, a: start, makes: on, thing: thing)
-            !whole -> { for field in 0..<fields { asked_[field] = 2 -> add(does: Does.changes, a: on, b: start + field, thing: thing, to: field) } }
+            !whole -> { [0..<fields].each { field in asked_[field] = 2 -> add(does: Does.changes, a: on, b: start + field, thing: thing, to: field) } }
         }
         return after
     }
@@ -1704,21 +1703,21 @@ construct Settler {
     function usesOf {
         let one: Settled
         state all_: Array<Int>()
-        for field in 0..<one.fields { all_.append(0) }
-        for step in one.steps {
+        [0..<one.fields].each { field in all_.append(0) }
+        one.steps.each { step in
             let does: step.does
             does = .goes -> continue
             let writes_: does = .changes | does.changesSlots() | (does = .copies | does = .member) & step.b = taken | does = .asks & { does = .asks -> all[step.to].writes;  false } | does = .refers | does = .lends
             let many: does = .makes | does = .builds
             let own_: { does = .calls -> all[step.to].fields;  1 }
-            for at in 0..<{ many -> step.b;  own_ } { marks(place: step.a + at, one: one, writes: writes_ | does = .calls & own_ > 0, all_: $all_) }
+            [0..<{ many -> step.b;  own_ }].each { at in marks(place: step.a + at, one: one, writes: writes_ | does = .calls & own_ > 0, all_: $all_) }
             marks(place: step.makes, one: one, writes: true, all_: $all_)
             // How many a list holds, to ask whether the position is one.
             does.isOfSlots() -> marks(place: step.to, one: one, writes: false, all_: $all_)
             many | does = .unless | does = .whenever | does = .fits | does = .converts | does = .isThat -> continue
             let count: { does = .calls | does = .asks -> all[step.to].lines;  does = .outside -> plan.openLines(function_: step.to).count;  does = .runs -> 8;  does = .cuts -> 3;  does = .slotWrites | does = .joins -> 2;  1 }
             let binds_: { does = .calls | does = .asks -> true;  false }
-            for at in 0..<count { step.b >= 0 -> marks(place: step.b + at, one: one, writes: binds_, all_: $all_) }
+            [0..<count].each { at in step.b >= 0 -> marks(place: step.b + at, one: one, writes: binds_, all_: $all_) }
         }
         return all_
     }
@@ -1736,7 +1735,7 @@ construct Settler {
         let place: Int
         let moves: Array<Move>
         place < 0 -> return place
-        for move in moves { place >= move.first & place < move.end -> return place + move.by }
+        moves.each { move in place >= move.first & place < move.end -> return place + move.by }
         return place
     }
 
@@ -1753,7 +1752,7 @@ construct Settler {
         // it once all do.
         state to: Array<Int>()
         state jumps: Array<Int>()
-        for step in all {
+        all.each { step in
             to.append(steps.count)
             let does: step.does
             let a: moved(place: step.a, moves: moves)
@@ -1779,7 +1778,7 @@ construct Settler {
                 to: { slots_ -> moved(place: step.to, moves: moves);  step.to })
         }
         to.append(steps.count)
-        for jump in jumps {
+        jumps.each { jump in
             let step: steps[jump]
             let goes: step.does = .goes
             steps[jump]: Step(does: step.does, a: { goes -> to[step.a];  step.a }, b: { goes -> 0;  to[step.b] }, makes: -1, thing: step.thing)
@@ -1814,7 +1813,7 @@ construct Settler {
         walk(first: first, end: end)
         // The places only it uses: those of its names, and the ones after.
         state last: takes + count
-        for at in first..<end {
+        [first..<end].each { at in
             let made: plan.steps[at].makes
             made >= last & made < plan.field -> last: made + 1
         }
@@ -1836,7 +1835,7 @@ construct Settler {
         // Known where this function is put in place of its call.
         which < -1 -> { add(does: Does.runs, a: -2 - which, b: from, makes: makes, thing: thing);  return }
         let one: closures[which]
-        for at in 0..<one.count {
+        [0..<one.count].each { at in
             let asked_: places[one.takes + at]
             places[from + at] != asked_ -> refuse(at: thing, what: "\(named(kind: asked_)) given \(named(kind: places[from + at]))")
         }
@@ -1844,17 +1843,16 @@ construct Settler {
         // The word that says where a state around the closure is, is the same
         // wherever the closure runs.
         state moves: Array<Move>()
-        for at in 0..<cellAt.count {
-            let cell: cellAt[at]
+        cellAt.each { cell, at in
             cell >= one.more & cell < one.moreEnd & !isOwn(place: at, of: one) -> moves.append(Move(first: cell, end: cell + 1, by: 0))
         }
         moves.append(Move(first: one.takes, end: own, by: from - one.takes))
         moves.append(Move(first: own, end: one.end, by: places.count - own))
-        for at in own..<one.end { new(kind: places[at]) }
+        [own..<one.end].each { at in new(kind: places[at]) }
         moves.append(Move(first: one.more, end: one.moreEnd, by: places.count - one.more))
-        for at in one.more..<one.moreEnd { new(kind: places[at]) }
+        [one.more..<one.moreEnd].each { at in new(kind: places[at]) }
         // And a state of its own has a block here too.
-        for at in 0..<cellAt.count {
+        [0..<cellAt.count].each { at in
             cellAt[at] < 0 | !isOwn(place: at, of: one) -> continue
             let to: moved(place: at, moves: moves)
             cellAt.count <= to { cellAt.append(-1) }
@@ -1889,7 +1887,7 @@ construct Settler {
     function handedKind {
         let of: Int
         let is_: kinds[of].is
-        for one in handedOf { kinds[one].is = is_ -> return one }
+        handedOf.each { one in kinds[one].is = is_ -> return one }
         let number: numberKind(size: plan.words)
         let part: kinds[number].parts[0]
         kinds.append(Kind_(is: is_, of: handedOver, size: -1, fields: [number, address(to: number)], starts: [0, 1], parts: [part, part], apart: [false, false]))
@@ -1902,14 +1900,14 @@ construct Settler {
     function kindsAsked {
         let handed: Int
         state all_: Array<Int>()
-        for one in plan.kinds[kinds[handed].is].given { all_.append(kind(of: one)) }
+        plan.kinds[kinds[handed].is].given.each { one in all_.append(kind(of: one)) }
         return all_
     }
 
     // How one is called: with itself, and then what it takes.
     function calledSo {
         let handed: Int
-        for at in 0..<all.count { let one: all[at];  one.there -> { one.kinds[0] = handed -> return at } }
+        all.each { one, at in one.there -> { one.kinds[0] = handed -> return at } }
         return entered(handed: handed, there: true)
     }
     function entered {
@@ -1919,7 +1917,7 @@ construct Settler {
         let lines: asked_.count
         state none: Array<Bool>()
         state kinds_: [handed]
-        for at in 0..<lines { none.append(false);  at < lines - 1 -> kinds_.append(asked_[at]) }
+        [0..<lines].each { at in none.append(false);  at < lines - 1 -> kinds_.append(asked_[at]) }
         all.append(Settled(laid: -1, lines: lines, fields: 0, gives: asked_[lines - 1], writes: false, binds: none, takesClosure: false, handed: true, there: there, byWord: none, kinds: kinds_, whole: true))
         return all.count - 1
     }
@@ -1933,9 +1931,9 @@ construct Settler {
         let handed: of(place: closure)
         let asked_: kindsAsked(handed: handed)
         let first: new(kind: handed)
-        for at in 0..<asked_.count - 1 { new(kind: asked_[at]) }
+        [0..<asked_.count - 1].each { at in new(kind: asked_[at]) }
         copies(from: closure, makes: first, thing: thing)
-        for at in 0..<asked_.count - 1 { copies(from: from + at, makes: first + 1 + at, thing: thing) }
+        [0..<asked_.count - 1].each { at in copies(from: from + at, makes: first + 1 + at, thing: thing) }
         let gives: asked_[asked_.count - 1]
         makes >= 0 & gives >= 0 -> { places[makes] < 0 -> places[makes]: gives }
         let same: { makes < 0 | gives < 0 -> true;  places[makes] = gives }
@@ -1954,7 +1952,7 @@ construct Settler {
         let count: layout.given.count
         state asks: Array<Int>()
         state any: false
-        for at in 0..<count {
+        [0..<count].each { at in
             let asked_: { layout.fields + at < layout.kinds.count -> kind(of: layout.kinds[layout.fields + at]);  -1 }
             let hands: isClosure(kind: asked_) & !isHanded(kind: of(place: from + at))
             asks.append({ hands -> asked_;  -1 })
@@ -1962,10 +1960,10 @@ construct Settler {
         }
         !any -> return from
         state all_: Array<Int>()
-        for at in 0..<count { all_.append({ asks[at] >= 0 -> handsOver(closure: from + at, kind: asks[at], thing: thing);  from + at }) }
+        [0..<count].each { at in all_.append({ asks[at] >= 0 -> handsOver(closure: from + at, kind: asks[at], thing: thing);  from + at }) }
         let into: places.count
-        for one in all_ { new(kind: of(place: one)) }
-        for at in 0..<count {
+        all_.each { one in new(kind: of(place: one)) }
+        [0..<count].each { at in
             let bound: boundOf(place: all_[at])
             bound >= 0 -> binds(place: into + at, to: bounds[bound])
             bound < 0 -> copies(from: all_[at], makes: into + at, thing: thing)
@@ -1985,7 +1983,7 @@ construct Settler {
         // One this function is given itself: then it takes it so as well.
         state hands: which < -1
         state lends: false
-        !hands -> { for step in closures[which].steps { step.does = .quits -> { refuse(at: step.thing, what: "leaving from a closure given to a function that runs itself");  return made };  step.does = .runs -> hands: true;  step.does = .lends -> lends: true } }
+        !hands -> { closures[which].steps.each { step in step.does = .quits -> { refuse(at: step.thing, what: "leaving from a closure given to a function that runs itself");  return made };  step.does = .runs -> hands: true;  step.does = .lends -> lends: true } }
         hands -> { handedAt[all[now].laid]: true;  return made }
         lends -> { again: true;  return made }
 
@@ -1993,12 +1991,12 @@ construct Settler {
         let one: closures[which]
         let count: places.count
         state ownerOf: Array<Int>()
-        for at in 0..<count { ownerOf.append(-1) }
-        for at in 0..<cellAt.count { cellAt[at] >= 0 -> ownerOf[cellAt[at]]: at }
+        [0..<count].each { at in ownerOf.append(-1) }
+        cellAt.each { cell, at in cell >= 0 -> ownerOf[cell]: at }
         state reached: Array<Int>()
         state seen: Array<Bool>()
-        for at in 0..<count { seen.append(false) }
-        for at in usedBy(steps: one.steps, count: count) {
+        [0..<count].each { at in seen.append(false) }
+        usedBy(steps: one.steps, count: count).each { at in
             let place: { let owner: ownerOf[at];  owner >= 0 -> owner;  at }
             isOwn(place: place, of: one) | of(place: place) < 0 | seen[place] -> continue
             seen[place]: true
@@ -2011,7 +2009,7 @@ construct Settler {
         state starts: Array<Int>()
         state parts: Array<Part>()
         state apart: Array<Bool>()
-        for place in reached {
+        reached.each { place in
             let is_: { isAt(place: place) -> of(place: place);  address(to: of(place: place)) }
             new(kind: is_)
             fields.append(is_)
@@ -2027,7 +2025,7 @@ construct Settler {
         reached.count = 0 -> add(does: Does.copies, a: zero, makes: two + 1, thing: thing)
         reached.count > 0 -> {
             let all_: new(kind: around_)
-            for at in 0..<reached.count { finds(bound: Lent(of: reached[at], path: Array<Int>()), into: first + at, thing: thing) }
+            reached.each { place, at in finds(bound: Lent(of: place, path: Array<Int>()), into: first + at, thing: thing) }
             add(does: Does.makes, a: first, b: reached.count, makes: all_, thing: thing)
             finds(bound: Lent(of: all_, path: Array<Int>()), into: two + 1, thing: thing)
         }
@@ -2065,19 +2063,18 @@ construct Settler {
         cellAt: Array<Int>()
         copyAt: Array<Int>()
         places: it.kinds
-        for at in 0..<ownerOf.count { places.append({ isOwn(place: at, of: one) -> places_[at];  -1 });  cellAt.append(-1) }
-        for at in 0..<by { cellAt.append(-1) }
+        [0..<ownerOf.count].each { at in places.append({ isOwn(place: at, of: one) -> places_[at];  -1 });  cellAt.append(-1) }
+        [0..<by].each { at in cellAt.append(-1) }
         // A state of its own that has a block has one here.
-        for at in 0..<ownerOf.count { let owner: ownerOf[at];  owner >= 0 & owner != at -> { isOwn(place: owner, of: one) -> cellAt[by + owner]: by + at } }
+        ownerOf.each { owner, at in owner >= 0 & owner != at -> { isOwn(place: owner, of: one) -> cellAt[by + owner]: by + at } }
         // Where the others are, it is told.
         state where_: Array<Int>()
         let all_: new(kind: address(to: around))
         reached.count > 0 -> add(does: Does.member, a: 0, makes: all_, thing: thing, to: 1)
         let cells: places.count
-        for at in 0..<reached.count { new(kind: kinds[around].fields[at]) }
-        for at in 0..<ownerOf.count { where_.append(-1) }
-        for at in 0..<reached.count {
-            let place: reached[at]
+        [0..<reached.count].each { at in new(kind: kinds[around].fields[at]) }
+        [0..<ownerOf.count].each { at in where_.append(-1) }
+        reached.each { place, at in
             let kind: places_[place]
             places[by + place]: kind
             let word: new(kind: address(to: kinds[around].fields[at]))
@@ -2090,7 +2087,7 @@ construct Settler {
         let moves: [Move(first: one.takes, end: one.takes + one.count, by: 1 - one.takes), Move(first: 0, end: ownerOf.count, by: by)]
         state to: Array<Int>()
         state jumps: Array<Int>()
-        for step in one.steps {
+        one.steps.each { step in
             to.append(steps.count)
             let does: step.does
             does = .goes -> { jumps.append(steps.count);  add(does: does, a: step.a, thing: step.thing);  continue }
@@ -2115,7 +2112,7 @@ construct Settler {
         }
         to.append(steps.count)
         add(does: Does.leaves, a: plan.nothing, thing: thing)
-        for jump in jumps {
+        jumps.each { jump in
             let step: steps[jump]
             let goes: step.does = .goes
             steps[jump]: Step(does: step.does, a: { goes -> to[step.a];  step.a }, b: { goes -> 0;  to[step.b] }, makes: -1, thing: step.thing)
@@ -2140,17 +2137,17 @@ construct Settler {
         let steps: Array<Step>
         let count: Int
         state all_: Array<Int>()
-        for step in steps {
+        steps.each { step in
             let does: step.does
             does = .goes | does = .quits -> continue
             let many: does = .makes | does = .builds
             let own_: { does = .calls -> all[step.to].fields;  1 }
-            for at in 0..<{ many -> step.b;  own_ } { step.a >= 0 & step.a + at < count -> all_.append(step.a + at) }
+            [0..<{ many -> step.b;  own_ }].each { at in step.a >= 0 & step.a + at < count -> all_.append(step.a + at) }
             step.makes >= 0 & step.makes < count -> all_.append(step.makes)
             does.isOfSlots() & step.to >= 0 & step.to < count -> all_.append(step.to)
             many | does = .unless | does = .whenever | does = .fits | does = .converts | does = .isThat | step.b < 0 -> continue
             let read: { does = .calls | does = .asks -> all[step.to].lines;  does = .outside -> plan.openLines(function_: step.to).count;  does = .cuts -> 3;  does = .slotWrites | does = .joins -> 2;  readsTwo(step: step) -> 1;  0 }
-            for at in 0..<read { step.b + at < count -> all_.append(step.b + at) }
+            [0..<read].each { at in step.b + at < count -> all_.append(step.b + at) }
         }
         return all_
     }
@@ -2161,11 +2158,11 @@ construct Settler {
         let given: Array<Int>
         let first: Int
         let count: Int
-        for place in given {
+        given.each { place in
             let which: known(at: place)
             which < -1 -> return true
             which = -1 -> continue
-            for step in closures[which].steps {
+            closures[which].steps.each { step in
                 let does: step.does
                 does = .runs -> return true
                 step.makes >= first & step.makes < first + count -> return true
@@ -2203,8 +2200,7 @@ construct Settler {
         }
         bound.path.count = 0 -> { copies(from: bound.of, makes: into, thing: thing, took: took);  return }
         state at: bound.of
-        for step in 0..<bound.path.count {
-            let field: bound.path[step]
+        bound.path.each { field, step in
             let next: { step = bound.path.count - 1 -> into;  new(kind: valueOf(kind: places[at], field: field)) }
             // Of what is further in, what stands around it stays.
             member(of: at, field: field, makes: next, thing: thing, took: took & bound.path.count = 1)
@@ -2228,14 +2224,14 @@ construct Settler {
         }
         count = 0 -> { copies(from: from, makes: bound.of, thing: thing, took: took);  return }
         state along: [bound.of]
-        for step in 0..<count - 1 {
+        [0..<count - 1].each { step in
             let at: along[step]
             let next: new(kind: valueOf(kind: places[at], field: bound.path[step]))
             member(of: at, field: bound.path[step], makes: next, thing: thing)
             along.append(next)
         }
         state value: from
-        for back in 0..<count {
+        [0..<count].each { back in
             let step: count - 1 - back
             changes(of: along[step], field: bound.path[step], value: value, thing: thing, took: took & count = 1)
             value: along[step]
@@ -2357,15 +2353,14 @@ construct Settler {
         let toldFrom: 0
         let toldTo: 0
         state asks: false
-        for one in cellAt { one >= 0 -> asks: true }
+        cellAt.each { one in one >= 0 -> asks: true }
         !asks -> return
         let one: all[now]
         let own: one.lines + one.fields
         // Where the value is while a step has it: its own place, but for a
         // binding, whose place has the word.
         state value: Array<Int>()
-        for place in 0..<cellAt.count {
-            let cell: cellAt[place]
+        cellAt.each { cell, place in
             value.append(place)
             cell = place -> {
                 value[place]: new(kind: places[place])
@@ -2374,15 +2369,14 @@ construct Settler {
         }
         let old: steps
         steps: Array<Step>()
-        for place in 0..<cellAt.count {
-            let cell: cellAt[place]
+        cellAt.each { cell, place in
             cell < 0 | cell = place | cell >= toldFrom & cell < toldTo -> continue
             add(does: Does.resizes, a: cell, b: once, thing: old[0].thing)
             place < own -> add(does: Does.restores, a: cell, b: place, thing: old[0].thing)
         }
         state to: Array<Int>()
         state jumps: Array<Int>()
-        for step in old {
+        old.each { step in
             to.append(steps.count)
             let does: step.does
             let thing: step.thing
@@ -2414,14 +2408,14 @@ construct Settler {
             does = .calls & step.a = one.lines & one.fields > 0 & isAny(of: one.fieldByWord) -> {
                 let first: places.count
                 let back: all[step.to].writes
-                for at in step.a..<step.a + one.fields { new(kind: places[held(place: at, value: value)]) }
-                for at in 0..<one.fields {
+                [step.a..<step.a + one.fields].each { at in new(kind: places[held(place: at, value: value)]) }
+                [0..<one.fields].each { at in
                     let there: cellOf(place: step.a + at)
                     there >= 0 -> add(does: { back -> Does.borrows;  Does.follows }, a: there, makes: first + at, thing: thing)
                     there < 0 -> add(does: Does.copies, a: step.a + at, b: { back & !isAt(place: step.a + at) -> taken;  0 }, makes: first + at, thing: thing)
                 }
                 add(does: does, a: first, b: b, makes: made, thing: thing, to: step.to)
-                back -> { for at in 0..<one.fields {
+                back -> { [0..<one.fields].each { at in
                     let there: cellOf(place: step.a + at)
                     there >= 0 -> add(does: Does.restores, a: there, b: first + at, thing: thing)
                     there < 0 & !isAt(place: step.a + at) -> add(does: Does.copies, a: first + at, b: taken, makes: step.a + at, thing: thing)
@@ -2432,11 +2426,11 @@ construct Settler {
             // `#Person`, made of the run's own fields, some of which stand
             // elsewhere.
             state apart: false
-            (does = .makes | does = .builds) & step.b > 1 -> { for at in step.a..<step.a + step.b { cellOf(place: at) >= 0 -> apart: true } }
+            (does = .makes | does = .builds) & step.b > 1 -> { [step.a..<step.a + step.b].each { at in cellOf(place: at) >= 0 -> apart: true } }
             apart -> {
                 let first: places.count
-                for at in step.a..<step.a + step.b { new(kind: places[held(place: at, value: value)]) }
-                for at in 0..<step.b {
+                [step.a..<step.a + step.b].each { at in new(kind: places[held(place: at, value: value)]) }
+                [0..<step.b].each { at in
                     let there: cellOf(place: step.a + at)
                     add(does: { there >= 0 -> Does.follows;  Does.copies }, a: { there >= 0 -> there;  step.a + at }, makes: first + at, thing: thing)
                 }
@@ -2451,25 +2445,24 @@ construct Settler {
             let slots_: does.isOfSlots()
             slots_ & cellOf(place: step.to) >= 0 -> add(does: Does.follows, a: cellOf(place: step.to), makes: held(place: step.to, value: value), thing: thing)
             let count: { does = .calls -> all[step.to].fields;  1 }
-            step.a >= 0 & !there_ -> { for at in step.a..<step.a + count {
+            step.a >= 0 & !there_ -> { [step.a..<step.a + count].each { at in
                 cellOf(place: at) >= 0 -> add(does: { writes_ | took & does = .copies -> Does.borrows;  Does.follows }, a: cellOf(place: at), makes: held(place: at, value: value), thing: thing)
             } }
             does = .leaves -> {
-                one.writes -> { for at in one.lines..<own { cellOf(place: at) >= 0 & cellOf(place: at) != at -> add(does: Does.borrows, a: cellOf(place: at), makes: at, thing: thing) } }
-                for place in 0..<cellAt.count {
-                    let cell: cellAt[place]
+                one.writes -> { [one.lines..<own].each { at in cellOf(place: at) >= 0 & cellOf(place: at) != at -> add(does: Does.borrows, a: cellOf(place: at), makes: at, thing: thing) } }
+                cellAt.each { cell, place in
                     cell >= 0 & cell != place & !(cell >= toldFrom & cell < toldTo) -> add(does: Does.keeps, a: cell, thing: thing)
                 }
             }
             jumps_ -> jumps.append(steps.count)
             add(does: does, a: a, b: b, makes: made, thing: thing, to: { slots_ -> held(place: step.to, value: value);  step.to })
-            writes_ & step.a >= 0 -> { for at in step.a..<step.a + count {
+            writes_ & step.a >= 0 -> { [step.a..<step.a + count].each { at in
                 cellOf(place: at) >= 0 -> add(does: Does.restores, a: cellOf(place: at), b: held(place: at, value: value), thing: thing)
             } }
             cellMade >= 0 -> add(does: { does = .copies & took -> Does.restores;  Does.stores }, a: cellMade, b: made, thing: thing)
         }
         to.append(steps.count)
-        for jump in jumps {
+        jumps.each { jump in
             let step: steps[jump]
             let goes: step.does = .goes
             steps[jump]: Step(does: step.does, a: { goes -> to[step.a];  step.a }, b: { goes -> 0;  to[step.b] }, makes: -1, thing: step.thing)

@@ -67,8 +67,8 @@ function zedTheme {
     state themes: Array<JSON>()
     Sources().read(path: path) = .done(text) -> {
         readJSON(text: text.text) = .present(base) -> {
-            for dark in [true, false] {
-                for one in base.at(name: "themes").values() {
+            [true, false].each { dark in
+                base.at(name: "themes").values().each { one in
                     one.at(name: "appearance").words() = { dark -> "dark";  "light" } -> {
                         zedColours(base: one.at(name: "style"), dark: dark) = .present(style) ->
                             themes.append(JSON.object([JSONSlot(name: "name", value: JSON.text({ dark -> "Range Codability Dark";  "Range Codability Light" })),
@@ -93,20 +93,21 @@ function zedColours {
     background.count < 7 -> return JSON?.absent
     paletteFor(background: byteRegion(text: background, from: 0, to: 7)) = .present(palette) -> {
         state text: base.at(name: "syntax")
-        for one in zedInks() {
-            for name in one.names { text: text.with(name: name, value: zedStyle(hex: JSON.text({ dark -> one.dark;  one.light }), weight: JSON.number("\(one.weight)"))) }
+        zedInks().each { one in
+            one.names.each { name in
+                text: text.with(name: name, value: zedStyle(hex: JSON.text({ dark -> one.dark;  one.light }), weight: JSON.number("\(one.weight)")))
+            }
         }
-        for one in zedNames() {
+        zedNames().each { one in
             let role: palette.at(name: "roles").at(name: one.role)
             let italic: role.at(name: "italic").isTrue()
-            for name in one.use { text: text.with(name: name, value: zedStyle(hex: role.at(name: "use").at(name: "hex"), weight: role.at(name: "weight"), italic: italic)) }
-            for name in one.declaration {
+            one.use.each { name in text: text.with(name: name, value: zedStyle(hex: role.at(name: "use").at(name: "hex"), weight: role.at(name: "weight"), italic: italic)) }
+            one.declaration.each { name in
                 text: text.with(name: name, value: zedStyle(hex: role.at(name: "declaration").at(name: "hex"), weight: role.at(name: "declarationWeight"), italic: italic))
             }
         }
         let levels: palette.at(name: "declared").values()
-        for depth in 0..<levels.count {
-            let level: levels[depth]
+        levels.each { level, depth in
             text: text.with(name: "range.declared.depth\(depth)", value: zedStyle(hex: level.at(name: "colour").at(name: "hex"), weight: level.at(name: "weight")))
         }
         let words: { dark -> "#FFFFFFD9";  "#000000D9" }

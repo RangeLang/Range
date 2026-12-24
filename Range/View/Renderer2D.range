@@ -281,7 +281,7 @@ function pictureFragment {
 function quads {
     let placed: Array<Placed>
     state result: Array<Quad>()
-    for each in byDepth(placed: placed) {
+    byDepth(placed: placed).each { each in
         each.visible & each.words = "" -> result.append(each.quad(span: CutSpan()))
     }
     return result
@@ -305,7 +305,7 @@ function targetAt {
     state winner: HitTarget()
     state depth: Length(0.0)
     state found: false
-    for each in placed {
+    placed.each { each in
         kind != "" & each.path.kind != kind -> continue
         kind = "" & each.linkURL = "" & !each.takes -> continue
         found & each.z < depth -> continue
@@ -324,7 +324,7 @@ function lensAt {
     let placed: Array<Placed>
     let point: Position
     state found: Placed?.absent
-    for each in byDepth(placed: placed) {
+    byDepth(placed: placed).each { each in
         each.lens = .present & each.admits(point: point) -> found: Placed?.present(each)
     }
     return found
@@ -398,7 +398,7 @@ construct Renderer2D {
     function pipelineFor {
         let shader: String
         shader = "" -> return Address(value: 0)
-        for entry in fragments { entry.shader = shader -> return entry.handle }
+        fragments.each { entry in entry.shader = shader -> return entry.handle }
         let handle: drawingPipeline(device: device, library: library, vertex: "quadVertex", fragment: shader)
         fragments.append(FragmentPipeline(shader: shader, handle: handle))
         return handle
@@ -412,17 +412,17 @@ construct Renderer2D {
         let scale: Float<bits: 32>
         let cutBase: 0
         state result: Drawing()
-        for each in byDepth(placed: placed) {
+        byDepth(placed: placed).each { each in
             !each.visible -> continue
             let start: result.cuts.count
-            for edge in each.cuts { result.cuts.append(edge) }
+            each.cuts.each { edge in result.cuts.append(edge) }
             let span: CutSpan(first: Int<bits: 32>(cutBase + start), end: Int<bits: 32>(cutBase + result.cuts.count))
             !each.glyphs.isEmpty() -> {
                 // One run for the entire path, even when every glyph has a
                 // different size and orientation. A glyph's center is the
                 // middle of its advance and of its line.
                 let first: result.quads.count
-                for glyph in each.glyphs {
+                each.glyphs.each { glyph in
                     let outline: typeface.glyphs[glyph.letter]
                     outline.edges.isEmpty() -> continue
                     let size: Float<bits: 32>(glyph.size)
@@ -449,7 +449,7 @@ construct Renderer2D {
             let stand: Float<bits: 32>(nearestWhole(Float<bits: 32>(each.frame.position.y + typeface.ascent * each.letters) * scale)) / scale
             let first: result.quads.count
             state at: each.frame.position.x
-            for letter in Letters.places(of: each.words) {
+            Letters.places(of: each.words).each { letter in
                 let glyph: typeface.glyphs[letter]
                 !glyph.edges.isEmpty() -> {
                     let origin: Position(x: at + Length(glyph.low.x * size), y: Length(stand + glyph.low.y * size))
@@ -511,7 +511,7 @@ construct Renderer2D {
             sendDraw(to: encoder, message: selector(name: "drawPrimitives:vertexStart:vertexCount:instanceCount:baseInstance:"),
                 primitive: 4, start: 0, vertices: 4, instances: 1, first: 0)
         }
-        for run in drawing.runs {
+        drawing.runs.each { run in
             run.count = 0 -> continue
             sendWithIntegers(to: encoder, message: bind, object: sheets[larger(0, run.sheet)], first: 0, second: 2)
             let pipeline: { run.pipeline.value != 0 -> run.pipeline; quadPipeline }

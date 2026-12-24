@@ -1,5 +1,5 @@
 // `a..<b` is Interval(lower: a, upper: b): the integers from lower up to, not
-// including, upper, and `a...b` those with b. `for i in 0..<n` visits them in
+// including, upper, and `a...b` those with b. `[0..<n].each` visits them in
 // order.
 @interval
 construct Interval {

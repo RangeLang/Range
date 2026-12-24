@@ -7,7 +7,7 @@
 // `value = Spacing`. The compiler marks constructs, providers and readers.
 @builtin
 macro environment: Construct {
-    for member in #Construct.members {
+    #Construct.members.each { member in
         member != Derived & !member.hasInitializer & !member.isOptional ->
             diagnostic("every member of the @environment thing '\(#Construct.name)' needs a default; '\(member.name)' has none")
     }

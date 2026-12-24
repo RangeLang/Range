@@ -67,7 +67,7 @@ function listenLocally {
     address.append(0)
     address.append(0)
     address.append(1)
-    for rest in 0..<8 { address.append(0) }
+    [0..<8].each { rest in address.append(0) }
     bindSocket(descriptor: descriptor, address: address, size: 16) != 0 | listenSocket(descriptor: descriptor, waiting: 128) != 0 -> {
         closeSocket(descriptor: descriptor)
         return Result<Listener, String>.failed(problem)

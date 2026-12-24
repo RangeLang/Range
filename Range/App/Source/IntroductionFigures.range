@@ -173,7 +173,7 @@ construct FigureSweep {
         binding parts: Array<@view>
         let head: Float<bits: 32>((elapsed / beat) % count) + sweepPhase()
         let bloom: 0.52 + 1.18 * easedProgress(of: proximity())
-        for i in 0..<count {
+        [0..<count].each { i in
             let a: points[i]
             let b: points[(i + 1) % count]
             let path: Path(size: size, points: [a, b], stroke: rhythmStroke(), color: accent)
@@ -202,7 +202,7 @@ extension Page {
         let clip: Frame
         let elapsed: Int
         binding result: Array<Placed>
-        for stage in viewport.figures {
+        viewport.figures.each { stage in
             let frame: Frame(position: stage.frame.position + shift, size: stage.frame.size)
             frame.overlap(with: clip).size.height <= 0.0 -> continue
             let members: stage.path.kind = "MembersStage"
@@ -223,11 +223,10 @@ extension Page {
             let style: Style(fonts: fonts, shades: light)
             state parts: Array<@view>()
             state points: Array<Position>()
-            for i in 0..<labels.count {
+            labels.each { name, i in
                 points.append(corners[i].scaled(by: scale))
                 let anchor: anchors[i]
                 let at: anchor.scaled(by: scale)
-                let name: labels[i]
                 let size: scale * 10.0
                 let span: fonts.geistMono.line(value: name, size: size).width
                 let inset: { anchor.x > 160.0 -> span; anchor.x = 160.0 -> span * 0.5; Length(0.0) }
@@ -268,7 +267,7 @@ extension Page {
             let tip: center - Position(x: 0.0, y: scale * Length(179.629 * rise * sine(pitch)))
             let labels: ["CONSTRUCT", "FUNCTION", "ENUM", "MACRO"]
             state points: Array<Position>()
-            for i in 0..<3 {
+            [0..<3].each { i in
                 let angle: Float<bits: 32>(i) * 2.094395 - turn * 1.047198
                 points.append(center + Position(x: scale * Length(127.017 * sine(angle)),
                     y: -scale * Length(cosine(angle) * cosine(pitch) * 127.017)))
@@ -286,13 +285,12 @@ extension Page {
             // opacity changes during the reveal, never the dash count.
             let gaps: [23, 20, 17, 14, 11, 9, 7]
             let sweep: FigureSweep(elapsed: elapsed, count: 3)
-            for corner in 0..<points.count {
-                let point: points[corner]
+            points.each { point, corner in
                 let delta: point - tip
                 let distance: Length(delta.vector.length())
                 distance <= 0.0 | edges <= 0.0 -> continue
                 state start: Length(10.0)
-                for i in 0..<14 {
+                [0..<14].each { i in
                     let from: start / 220.0
                     let to: (start + 5.0) / 220.0
                     let mid: (from + to) * 0.5
@@ -319,8 +317,8 @@ extension Page {
             let offsets: [Position(x: Length(slide * -21.0), y: Length(slide * -5.0 - 17.0)),
                 Position(x: Length(21.0 * slide + 11.0 * sine(3.141593 * slide)), y: Length(23.0 - 45.0 * slide)),
                 Position(x: 0.0, y: 23.0), Position(x: 0.0, y: -17.0)]
-            for i in 0..<points.count {
-                let at: points[i] + offsets[i].scaled(by: scale)
+            points.each { point, i in
+                let at: point + offsets[i].scaled(by: scale)
                 let name: labels[i]
                 let size: scale * 10.0
                 let span: fonts.geistMono.line(value: name, size: size).width
@@ -362,7 +360,7 @@ extension Viewport {
             let progress: clamp((clip.position.y - window.position.y) / (file.size.height - clip.size.height),
                 low: Length(0.0), high: Length(1.0))
             let by: shift - Position(x: 0.0, y: excess * Length(easedProgress(of: Float<bits: 32>(progress))))
-            for line in processorLines {
+            processorLines.each { line in
                 let top: line.frame.position.y + by.y
                 top + line.frame.size.height < visible.position.y | top > visible.position.y + visible.size.height -> continue
                 // Fade against the file itself, not the moving viewport edges.
@@ -460,7 +458,7 @@ construct MapDrawing {
         state points: Array<Position>()
         state depths: Array<Float<bits: 32>>()
         let seconds: Float<bits: 32>(elapsed) / 1000.0
-        for node in nodes {
+        nodes.each { node in
             let drift: { still -> Vector<dimensions: 3>(x: 0.0, y: 0.0, z: 0.0); node.wind(seconds: seconds) }
             let dx: node.x + drift.x - view.x * close
             let dy: node.y + drift.y - view.y * close
@@ -477,7 +475,7 @@ construct MapDrawing {
         // title in the middle, not a junction.
         let root: points[0]
         let thickness: Length(magnification) * clamp(side / 740.0, low: Length(0.6), high: Length(1.25))
-        for link in links {
+        links.each { link in
             let a: points[link.a]
             let b: points[link.b]
             let strength: smaller(Float<bits: 32>(1.0), squareRoot(Float<bits: 32>(link.count)) / 16.0)
@@ -513,8 +511,7 @@ construct MapDrawing {
         }
         paintFibers(points: points, depths: depths, scale: thickness, stage: stage, clip: visible, result: $result)
         state labels: Array<Frame>()
-        for i in 0..<nodes.count {
-            let node: nodes[i]
+        nodes.each { node, i in
             node.name = "" -> continue
             let visibility: { i = viewIndex -> Float<bits: 32>(1.0); i = 0 -> easedProgress(of: reveal / 0.45)
                 easedProgress(of: (reveal - 0.35) / 0.35) }
@@ -526,12 +523,12 @@ construct MapDrawing {
             state start: at - Position(x: bounds.width * 0.5, y: bounds.height + 8.0)
             // Foreshortening can stack several modules. Try successively
             // wider pairs of rows, checking every previously placed label.
-            for row in 0..<(2 * labels.count + 1) {
+            [0..<(2 * labels.count + 1)].each { row in
                 let gap: 8.0 + Length(row / 2) * (bounds.height + 5.0)
                 let y: { row % 2 = 0 -> at.y - bounds.height - gap; at.y + gap }
                 start: Position(x: start.x, y: y)
                 state occupied: false
-                for label in labels {
+                labels.each { label in
                     let overlap: label.overlap(with: Frame(position: start, size: bounds))
                     overlap.size.width > 0.0 & overlap.size.height > 0.0 -> { occupied: true; break }
                 }
@@ -566,7 +563,7 @@ function mapDrawing {
         let colors: [0x59DAFF, 0xAA9AFF, 0xFFB675, 0xF888B7, 0x68ECC4, 0xFFDA80, 0x70ABFF, 0x79E4EF, 0xBDA2FF]
         state module: 0
         state viewIndex: 0
-        for i in 1..<lines.count {
+        [1..<lines.count].each { i in
             let fields: split(text: lines[i], by: " ")
             fields.count < 3 -> continue
             let parent: numberOf(text: fields[0])
@@ -620,11 +617,11 @@ extension Introduction {
         let scale: smaller(width * 0.96, smaller(height * 0.82, Length(660.0))) / 460.0
         let size: Size(width: scale * 460.0, height: scale * 434.0)
         state layers: Array<@view>()
-        for orbit in 0..<2 {
+        [0..<2].each { orbit in
             let rx: { orbit = 0 -> Length(168.0); Length(53.0) }
             let ry: { orbit = 0 -> Length(60.0); Length(22.0) }
             state points: Array<Position>()
-            for i in 0..<97 {
+            [0..<97].each { i in
                 let angle: Float<bits: 32>(i) * 6.2831853 / 96.0
                 let x: Length(orbit) * 168.0 + rx * Length(cosine(angle))
                 let y: ry * Length(sine(angle))
@@ -639,7 +636,7 @@ extension Introduction {
         let labels: [21, 130, 164, 80, 311, 327, 256, 397, 397]
         let parents: [0, 0, 0, 3, 1, 1, 1, 6, 6]
         let radii: [4, 64, 10, 4, 3, 3, 22, 3, 3]
-        for i in 0..<names.count {
+        names.each { label, i in
             let x: Length(xs[i]) * scale
             let y: Length(ys[i]) * scale
             let parent: parents[i]
@@ -651,7 +648,6 @@ extension Introduction {
                 height: .fixed(points: radius * 2.0), boundary: Capsule(), color: ink.blue)
             i = 1 | i = 6 -> layers.append(point.fill(with: RadialLight(color: Colors.hex(value: 0xFFAC62))))
             i != 1 & i != 6 -> layers.append(point)
-            let label: names[i]
             let letterSize: 14.0 * scale
             let length: style.fonts.geistMono.line(value: label, size: letterSize).width
             layers.append(Stack(x: x - length * 0.5, y: (Length(labels[i]) - 8.0) * scale) {

@@ -82,12 +82,12 @@ function sha256 {
     // bytes, filling whole 64-byte blocks.
     let total: (size + 9 + 63) / 64 * 64
     state w: Array<Int>()
-    for slot in 0..<64 { w.append(0) }
+    [0..<64].each { slot in w.append(0) }
     state block: 0
     block < total {
-        for i in 0..<16 {
+        [0..<16].each { i in
             state word: 0
-            for j in 0..<4 {
+            [0..<4].each { j in
                 let at: block + 4 * i + j
                 let byte: {
                     at < size -> Int(bytes[start + at])
@@ -99,7 +99,7 @@ function sha256 {
             }
             w[i]: word
         }
-        for i in 16..<64 {
+        [16..<64].each { i in
             let before: w[i - 15]
             let s0: ShaWord.differ(a: ShaWord.rotate(word: before, by: 7), b: ShaWord.rotate(word: before, by: 18), c: before / 8)
             let late: w[i - 2]
@@ -114,7 +114,7 @@ function sha256 {
         state f: h[5]
         state g: h[6]
         state hh: h[7]
-        for i in 0..<64 {
+        [0..<64].each { i in
             let sum1: ShaWord.differ(a: ShaWord.rotate(word: e, by: 6), b: ShaWord.rotate(word: e, by: 11), c: ShaWord.rotate(word: e, by: 25))
             let t1: (hh + sum1 + ShaWord.choose(by: e, on: f, off: g) + k[i] + w[i]) % ShaWord.limit()
             let sum0: ShaWord.differ(a: ShaWord.rotate(word: a, by: 2), b: ShaWord.rotate(word: a, by: 13), c: ShaWord.rotate(word: a, by: 22))
@@ -139,7 +139,7 @@ function sha256 {
         block: block + 64
     }
     state digest: Array<Byte>()
-    for word in h {
+    h.each { word in
         digest.append(Byte(word / 16777216))
         digest.append(Byte(word / 65536 % 256))
         digest.append(Byte(word / 256 % 256))

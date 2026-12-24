@@ -21,7 +21,7 @@ function present {
     windows.isEmpty() -> diagnostic("an app needs at least one window")
     state renderer: renderer2D()
     state open: Array<OpenWindow>()
-    for spec in windows {
+    windows.each { spec in
         state stage: spec.stage(typeface: renderer.typeface)
         open.isEmpty() -> {
             startingClick() = .present(point) -> stage.answer(input: Input.click(at: point))
@@ -43,17 +43,17 @@ function present {
     !open.isEmpty() {
         let pool: objc_autoreleasePoolPush()
         state waiting: false
-        for index in 0..<open.count { open[index].draw(renderer: $renderer) -> waiting: true }
+        [0..<open.count].each { index in open[index].draw(renderer: $renderer) -> waiting: true }
         let app: open[0].native.app
         let event: windowEvent(app: app, wait: { waiting -> 0.016; -1.0 })
         event.value != 0 -> {
             let target: eventWindow(event: event, app: app)
             let command: windowCommand(event: event)
             state handled: false
-            for index in 0..<open.count {
+            [0..<open.count].each { index in
                 open[index].native.window.value != target.value -> continue
                 handled: true
-                command = "q" -> { for each in open { tell(to: each.native.window, message: "close") }; break }
+                command = "q" -> { open.each { each in tell(to: each.native.window, message: "close") }; break }
                 command = "w" -> { tell(to: target, message: "close"); break }
                 // A view may lend its states to what its click calls, and
                 // what stands in a list cannot.
@@ -226,7 +226,7 @@ function startingScroll {
     given = .absent -> return Length?.absent
     state amount: 0
     state negative: false
-    for at in 0..<given.count {
+    [0..<given.count].each { at in
         let byte: Int(given.byte(at: at))
         byte = 45 -> negative: true
         byte >= 48 & byte <= 57 -> amount: amount * 10 + byte - 48
@@ -242,7 +242,7 @@ function startingClick {
     state x: 0
     state y: 0
     state second: false
-    for at in 0..<given.count {
+    [0..<given.count].each { at in
         let byte: Int(given.byte(at: at))
         byte = 44 -> second: true
         byte >= 48 & byte <= 57 -> {

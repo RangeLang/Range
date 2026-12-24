@@ -29,7 +29,7 @@ function listSpan {
     let at: Int
     let indent: String
     let span: lexed.spans[at]
-    for token in span.tokens {
+    span.tokens.each { token in
         print("\(indent)\(path):\(token.line):\(token.column) \(tokenKind(word: token.word)) \(token.offset) \(token.length)")
         state inside: token.inside
         inside >= 0 {

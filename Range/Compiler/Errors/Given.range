@@ -26,7 +26,7 @@ extension Errors {
         application >= 0 & !graph.isWritten(thing: application) { application: graph.giver(of: application) }
         application < 0 -> return
         let said: "\(message), at \({ one.source = graph.occurrence(of: graph.applied(at: application)).source -> "";  pathShown(path: graph.paths[one.source], folders: folders) + ":" })\(one.line):\(one.column)"
-        for at in 0..<given.count {
+        [0..<given.count].each { at in
             state before: given[at]
             before.application != application -> continue
             before.messages.contains { other in other = said } -> return
@@ -41,7 +41,7 @@ extension Errors {
     // many more there are.
     function atApplications {
         state all: Array<Problem>()
-        for each in given {
+        given.each { each in
             let mark: graph.applied(at: each.application)
             let target: holder(of: each.application)
             let whose: { isType(thing: target) | word(of: target) = .function -> name(of: target);  "this block" }
@@ -56,14 +56,14 @@ extension Errors {
     // Asks what the macros of the open file give in the files before it: an
     // error in that stands in the open one.
     function givenElsewhere {
-        for landing in graph.landings {
+        graph.landings.each { landing in
             landing.application < 0 | landing.block < 0 -> continue
             graph.occurrence(of: landing.block).source != opened -> continue
             state application: landing.application
             application >= 0 & !graph.isWritten(thing: application) { application: graph.giver(of: application) }
             application < 0 -> continue
             graph.occurrence(of: application).source = opened -> continue
-            for thing in landing.first..<landing.past {
+            [landing.first..<landing.past].each { thing in
                 let around: holder(of: thing)
                 around < 0 | around >= landing.first -> continue
                 fact(of: thing) = .line & (isType(thing: around) | isWhole(thing: around)) -> check(thing: thing)

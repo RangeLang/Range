@@ -49,9 +49,9 @@ construct TerminalZoom {
         let span: size.vector.scaled(by: camera.unit(size: size))
         state grid: Array<Int>()
         state fewest: camera.limit
-        for row in 0..<28 {
+        [0..<28].each { row in
             let y: camera.center.y + span.y * (Float<bits: 32>(row) / 28.0 - 0.5)
-            for column in 0..<72 {
+            [0..<72].each { column in
                 let x: camera.center.x + span.x * (Float<bits: 32>(column) / 72.0 - 0.5)
                 let point: Vector(x: x, y: y)
                 // All samples past the darkest shade are indistinguishable.
@@ -67,9 +67,9 @@ construct TerminalZoom {
         }
         rows: Array<String>()
         let palette: ".:*#@ "
-        for row in 0..<28 {
+        [0..<28].each { row in
             state bytes: Array<Byte>()
-            for column in 0..<72 {
+            [0..<72].each { column in
                 let steps: grid[row * 72 + column]
                 let n: steps - fewest
                 let shade: { steps = camera.limit | n >= 60 -> 5; n > 20 -> 4; n > 10 -> 3; n > 6 -> 2; n > 3 -> 1; 0 }
@@ -89,7 +89,7 @@ function streamMandelbrot {
         let now: milliseconds()
         solver.update(now: now)
         state frame: ""
-        for line in solver.rows { frame: frame + line }
+        solver.rows.each { line in frame: frame + line }
         running: writeText(file: 1, text: frame, count: frame.count) = frame.count
         let remaining: terminalFrameTime() - (milliseconds() - now)
         remaining > 0 -> waitForFrame(microseconds: Int<bits: 32, signed: false>(remaining * 1000))
@@ -148,7 +148,7 @@ construct TerminalPreview {
         // Drop stale frames without ever presenting a partially written one.
         let end: pending.count - pending.count % length
         rows: Array<String>()
-        for row in 0..<28 {
+        [0..<28].each { row in
             let from: end - length + row * 72
             rows.append(pending.slice(at: from..<from + 72))
         }
@@ -166,17 +166,16 @@ extension Introduction {
         let leading: size * 1.65
         state rows: Array<@view>()
         let lines: linesOf(text: text)
-        for index in 0..<lines.count {
+        lines.each { line, index in
             // The first and last lines belong to the shell. The compiler's
             // line numbers start at the first line of the embedded source.
             program & index = 1 -> {
                 let code: Code(text: trimmed(text: samples.program.text), syntax: samples.program.syntax,
                     style: style, size: size, width: span - 32.0, padding: 0.0)
-                for row in code.codeRows(lineHeight: leading) { rows.append(row) }
+                code.codeRows(lineHeight: leading).each { row in rows.append(row) }
             }
             program & index > 0 & index < lines.count - 1 -> continue
-            let line: lines[index]
-            for piece in wrapped(text: line, typeface: style.fonts.geistMono, size: size, width: span - 32.0) {
+            wrapped(text: line, typeface: style.fonts.geistMono, size: size, width: span - 32.0).each { piece in
                 rows.append(Stack(height: .fixed(points: leading)) {
                     words(value: line.slice(at: piece.from..<piece.to), style: style,
                         color: ink.ink, size: size, face: .geistMono)
@@ -192,14 +191,14 @@ extension Introduction {
         let commands: samples.commands()
         let titles: ["Get Range", "Build it, about ten seconds", "Write a program"]
         state steps: Array<@view>()
-        for index in 0..<commands.count {
+        commands.each { command, index in
             steps.append(Stack(gap: 6.0) {
                 Stack(axis: .x, alignment: .center, width: .fixed(points: span)) {
                     words(value: titles[index], style: style, color: ink.ink, size: 13.0, face: .geist)
                     room()
                     CopyCommand(style: style)
                 }
-                terminalText(text: commands[index], span: span, program: index = 2)
+                terminalText(text: command, span: span, program: index = 2)
             })
         }
         let columns: style.fonts.geistMono.line(value: "@", size: 1.0).width * 72.0
@@ -238,7 +237,7 @@ extension Page {
             terminalZoom.update(still: reducedMotion)
             let size: frame.size.height / 28.0 / 1.25
             let bounds: fonts.geistMono.line(value: terminalZoom.rows[0], size: size)
-            for row in 0..<28 {
+            [0..<28].each { row in
                 let start: frame.position + Position(x: 0.0, y: Length(row) * size * 1.25 + (size * 1.25 - bounds.height) * 0.5)
                 $result.append(Placed(id: faceId(face: .geistMono), frame: Frame(position: start, size: bounds),
                     color: light.ink, corners: rounded(radius: 0.0), z: 0.0, clip: clip, lens: Looking?.absent,
@@ -253,7 +252,7 @@ extension Page {
         hit.path.kind = "" -> return String?.absent
         let commands: samples.commands()
         state index: 0
-        for item in viewport.sliding {
+        viewport.sliding.each { item in
             item.path.kind != "CopyCommand" -> continue
             item.path.slots = hit.path.slots & index < commands.count -> return String?.present(commands[index])
             index: index + 1

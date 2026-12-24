@@ -20,7 +20,7 @@ function checkAdjacent {
     let tokens: Array<Token>
     !isLexed(tokens: tokens) -> return Array<Problem>()
     state found: Array<Problem>()
-    for at in 1..<tokens.count {
+    [1..<tokens.count].each { at in
         let before: tokens[at - 1]
         let token: tokens[at]
         before.line != token.line | !before.word.isThing() | !token.word.isThing() -> continue

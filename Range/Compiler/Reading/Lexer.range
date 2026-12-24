@@ -77,10 +77,10 @@ construct Lexed {
     // is wrong with.
     function failure {
         state first: -1
-        for at in 0..<spans.count {
-            spans[at].failure = .absent -> continue
+        spans.each { span, at in
+            span.failure = .absent -> continue
             first < 0 -> { first: at;  continue }
-            spans[at].start < spans[first].start -> first: at
+            span.start < spans[first].start -> first: at
         }
         first < 0 -> return LexFailure?.absent
         return spans[first].failure
@@ -102,7 +102,7 @@ function lexSource {
         span.tokens: scanner.row
         span.failure: scanner.failure
         lexed.spans[at]: span
-        for inner in scanner.spans { lexed.spans.append(inner) }
+        scanner.spans.each { inner in lexed.spans.append(inner) }
         at: at + 1
     }
     return lexed
@@ -153,7 +153,7 @@ construct Scanner {
         let opener: Int
         let width: Int
         cursor + width > end -> return false
-        for step in 0..<width { source.byte(at: cursor + step) != source.byte(at: opener + step) -> return false }
+        [0..<width].each { step in source.byte(at: cursor + step) != source.byte(at: opener + step) -> return false }
         return true
     }
 
@@ -169,13 +169,13 @@ construct Scanner {
         let opener: cursor
         let openLine: line
         let openColumn: column
-        for step in 0..<mark.count { advance() }
+        [0..<mark.count].each { step in advance() }
         cursor < end & !repeats(opener: opener, width: mark.count) { advance() }
         cursor >= end -> {
             return Result<Void, LexFailure>.failed(LexFailure(message: "this '\(mark)' opens a comment, and no '\(mark)' closes it",
                 offset: opener, length: mark.count, line: openLine, column: openColumn))
         }
-        for step in 0..<mark.count { advance() }
+        [0..<mark.count].each { step in advance() }
         return Result<Void, LexFailure>.done(Void())
     }
 
@@ -241,8 +241,7 @@ construct Scanner {
         let first: known + spans.count
         hand(offset: offset, line: startLine, column: startColumn, word: Word.string,
              spells: $index.spelling(of: source, start: offset, length: cursor - offset), inside: { nested.count > 0 -> first;  -1 })
-        for at in 0..<nested.count {
-            let span: nested[at]
+        nested.each { span, at in
             spans.append(Span(start: span.start, end: span.end, line: span.line, column: span.column,
                 next: { at + 1 < nested.count -> first + at + 1;  -1 }))
         }
@@ -291,7 +290,7 @@ construct Scanner {
                     let signs: { next = "+" | next = "-" -> 1;  0 }
                     cursor + 1 + signs < end & digit(byte: source.byte(at: { cursor + 1 + signs < end -> cursor + 1 + signs;  cursor })) -> {
                         word: Word.float
-                        for past in 0..<signs + 1 { advance() }
+                        [0..<signs + 1].each { past in advance() }
                         cursor < end & digit(byte: here()) { advance() }
                     }
                 }

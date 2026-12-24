@@ -25,11 +25,11 @@ extension Plan {
             place: place + 1
             with: next(of: with)
         }
-        for name in names {
+        names.each { name in
             named(name: name, written: call, into: place)
             place: place + 1
         }
-        for line in around {
+        around.each { line in
             // A state is given as `$seen` gives it.
             let refers: word(of: line) = .state & !isGivenPlace(line: line)
             refers -> step(does: Does.refers, a: placed[line], makes: place, thing: call)
@@ -243,10 +243,10 @@ extension Plan {
         let given: Array<Int>
         let type: Int
         state found: -1
-        for one in graph.functionsOf(declaration: type, spelled: graph.gives[line]) {
+        graph.functionsOf(declaration: type, spelled: graph.gives[line]).each { one in
             state open: 0
             let all: linesAs(function_: one, given: given)
-            for own in all { isOpen(line: own) -> open: open + 1 }
+            all.each { own in isOpen(line: own) -> open: open + 1 }
             all.count = given.count & open = openLines(function_: one).count -> {
                 found >= 0 -> return -1
                 found: one
@@ -260,7 +260,7 @@ extension Plan {
         let function_: Int
         let given: Array<Int>
         state all: Array<Int>()
-        for line in given {
+        given.each { line in
             let own: graph.lineAs(declaration: function_, line: line)
             own >= 0 -> all.append(own)
         }
@@ -284,8 +284,8 @@ extension Plan {
             // What it may have written of what it was given with `$`.
             let given: lending
             lending: Array<Int>()
-            for at in 0..<from { lending.append(given[at]) }
-            for at in from..<given.count {
+            [0..<from].each { at in lending.append(given[at]) }
+            [from..<given.count].each { at in
                 let whole: isSpread(name: given[at])
                 whole -> becomes(from: lentWhole, thing: given[at])
                 !whole -> clearsLent(place: given[at])
@@ -346,11 +346,11 @@ extension Plan {
         state lines_: linesFor(function_: meant, call: call)
         lines_.count != givenCount(call: call) -> return nothing
         let names: valueNames(of: meant)
-        for name in names { lines_.append(name) }
+        names.each { name in lines_.append(name) }
         let refused: refusals
         let around: readAround(function_: meant)
         refusals != refused -> return nothing
-        for line in around { lines_.append(line) }
+        around.each { line in lines_.append(line) }
         graph.isBuiltinLine(line: meant) | applies(declaration: meant, macro_: .extern) -> {
             let does: { graph.isBuiltinLine(line: meant) -> primitive(line: meant);  apart -> Does.outside;  Does.refuses }
             // metalSource() is there before the program runs.
@@ -408,13 +408,13 @@ extension Plan {
         state names_: ownKinds(function_: meant, call: call, given: lines_, are: kindsAt(first: first, count: lines_.count))
         // One in another reads what the names between its < > stand for too.
         let outer: { isWithin(function_: meant) -> laying;  -1 }
-        outer >= 0 -> { for one in wanted[outer].own { names_.append(one) } }
+        outer >= 0 -> { wanted[outer].own.each { one in names_.append(one) } }
         let in_: { outer >= 0 & held(holder: meant, fact: .takes) < 0 -> wanted[outer].in_;  -1 }
         let to: want(function_: meant, given: lines_, of: owner, on: on, own: names_, in_: in_)
         step(does: { before | says -> Does.callsOn;  Does.calls }, a: to, b: first, makes: makes, thing: call, kind: kindGiven(to: to, call: call), to: { own & !before & !says -> 0;  -1 })
         quits.after: steps.count
         use = .changes | use = .unsaid -> clearsAfter()
-        for line in around { word(of: line) = .state & !isGivenPlace(line: line) -> clearsName(line: line) }
+        around.each { line in word(of: line) = .state & !isGivenPlace(line: line) -> clearsName(line: line) }
         return makes
     }
 
@@ -607,7 +607,7 @@ extension Plan {
         let spelled: Int
         let call: Int
         state functions: Array<Int>()
-        for line in graph.faceLines(face: face, spelled: spelled) { graph.ledBy(thing: line, word: .function) -> functions.append(line) }
+        graph.faceLines(face: face, spelled: spelled).each { line in graph.ledBy(thing: line, word: .function) -> functions.append(line) }
         functions.count = 0 -> return -1
         return graph.ofValues(functions: functions, call: call)
     }

@@ -13,7 +13,7 @@ extension Graph {
         state nothing: -1
         state asked: -1
         state waits: false
-        for value in values {
+        values.each { value in
             isLight(value: value) | casesName(value: value) >= 0 -> continue
             let before: waiting
             waiting: false
@@ -37,7 +37,7 @@ extension Graph {
         found < 0 -> found: asked
         waits & !late & found < 0 -> { waiting: true;  return -1 }
         let typed: found >= 0
-        typed & late -> { for value in values { isLight(value: value) -> { !same(a: found, b: plain(value: value)) & !couldBe(value: value, by: found) -> return unsaid() } } }
+        typed & late -> { values.each { value in isLight(value: value) -> { !same(a: found, b: plain(value: value)) & !couldBe(value: value, by: found) -> return unsaid() } } }
         !typed -> {
             let light: values.filter { one in isLight(value: one) }
             found: together(values: light)
@@ -47,7 +47,7 @@ extension Graph {
         found < 0 & nothing >= 0 & (late | !waits) -> return nothing
         found < 0 -> { waiting: waits;  return -1 }
         // `.absent` beside an Int: the whole is an Int?.
-        for value in values {
+        values.each { value in
             let name: casesName(value: value)
             name < 0 -> continue
             let known: enumOf(reach: found, case_: spells(of: name))
@@ -67,7 +67,7 @@ extension Graph {
         let values: Array<Int>
         state found: -1
         state differ: false
-        for value in values {
+        values.each { value in
             let one: plain(value: value)
             one < 0 -> return -1
             found < 0 -> found: one
@@ -75,7 +75,7 @@ extension Graph {
             differ: true
             !couldBe(value: value, by: found) -> found: one
         }
-        differ -> { for value in values { !couldBe(value: value, by: found) -> return -1 } }
+        differ -> { values.each { value in !couldBe(value: value, by: found) -> return -1 } }
         return found
     }
 
@@ -116,7 +116,7 @@ extension Graph {
     // The first of `values` that is no `.red`.
     function written {
         let values: Array<Int>
-        for value in values { casesName(value: value) < 0 -> return value }
+        values.each { value in casesName(value: value) < 0 -> return value }
         return -1
     }
 
@@ -281,7 +281,7 @@ extension Graph {
         let deep: Int
         state values: Array<Int>()
         gather(block: function_, values: $values)
-        for value in values {
+        values.each { value in
             deep > 8 -> return false
             let run: { isRun(value: value) -> called(call: value);  -1 }
             word(of: run) != .function -> return false
@@ -322,7 +322,7 @@ extension Graph {
             facts[one] != .name & held(holder: one, fact: .value) >= 0 & closureAround(thing: one) >= 0 ->
                 farther.append(Farther(return_: one, function_: functionAround(thing: one)))
         }
-        for one in farther { one.function_ = block -> $values.append(held(holder: one.return_, fact: .value)) }
+        farther.each { one in one.function_ = block -> $values.append(held(holder: one.return_, fact: .value)) }
     }
 
     // Whether a branch's outcome is a value, not a line that is run.
@@ -411,7 +411,7 @@ extension Graph {
     // things of the graph, as Grammar's constructs describe them.
     function holdsValues {
         let macro_: Int
-        for one in describedAll() { appliesThe(declaration: declared(as: one), macro_: macro_) -> return false }
+        describedAll().each { one in appliesThe(declaration: declared(as: one), macro_: macro_) -> return false }
         return true
     }
 

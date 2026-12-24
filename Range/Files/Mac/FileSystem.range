@@ -238,7 +238,7 @@ construct FileSystem {
         kind(facts: facts) != 16384 -> return Result<Void, FileProblem>.done(Void())
         let top: around(folder: at, path: diskTop(of: at))
         top != .done(false) -> return Result<Void, FileProblem>.failed(FileProblem.notAllowed)
-        for kept in [home(), recordedHome(), "."] {
+        [home(), recordedHome(), "."].each { kept in
             // The disk it is on can hold it by another path as well: the
             // user's folder is in /Users and in /System/Volumes/Data/Users.
             around(folder: at, path: kept) != .done(false) | around(folder: at, path: diskTop(of: kept)) != .done(false) ->
@@ -333,10 +333,10 @@ construct FileSystem {
         let from: Int
         let size: Int
         state bytes: Array<Byte>()
-        for _ in 0..<size { bytes.append(0) }
+        [0..<size].each { _ in bytes.append(0) }
         systemCopyOut(into: bytes, from: Address(value: at.value + Int<bits: 64, signed: false>(from)), count: Int<bits: 64>(size))
         state number: Int<bits: 64>(0)
-        for back in 0..<size { number: number * 256 + Int<bits: 64>(bytes[size - 1 - back]) }
+        [0..<size].each { back in number: number * 256 + Int<bits: 64>(bytes[size - 1 - back]) }
         return number
     }
 

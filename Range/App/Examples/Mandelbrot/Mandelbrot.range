@@ -200,9 +200,9 @@ construct Mandelbrot {
         let stride: 49
         let first: grid.count / stride
         let end: { orbit.isEmpty() -> 37; smaller(first + 4, 37) }
-        for row in first..<end {
+        [first..<end].each { row in
             let y: scanCenter.y + scanHalf.y * Float<bits: 32>(row - 18) / 18.0
-            for col in 0..<stride {
+            [0..<stride].each { col in
                 let x: scanCenter.x + scanHalf.x * Float<bits: 32>(col - 24) / 24.0
                 let point: Vector(x: x, y: y)
                 let count: escape(at: point)
@@ -226,11 +226,11 @@ construct Mandelbrot {
     // Bracket the edge before locking. The exterior sample alone can be
     // an entire grid cell away, outside the next lookahead rectangle.
     function refine {
-        for y in 0..<3 {
-            for x in 0..<3 {
+        [0..<3].each { y in
+            [0..<3].each { x in
                 state inside: destination + scanHalf * Vector(x: Float<bits: 32>(x - 1) / 24.0, y: Float<bits: 32>(y - 1) / 18.0)
                 escape(at: inside) < limit -> continue
-                for _ in 0..<12 {
+                [0..<12].each { _ in
                     let mid: (inside + destination).scaled(by: 0.5)
                     escape(at: mid) = limit -> { inside: mid; continue }
                     destination: mid
@@ -246,9 +246,9 @@ construct Mandelbrot {
         let index: Int
         let count: grid[index]
         count <= 0 | count >= limit -> return false
-        for row in 0..<3 {
+        [0..<3].each { row in
             let start: index + (row - 1) * 49 - 1
-            for col in 0..<3 { grid[start + col] = limit -> return true }
+            [0..<3].each { col in grid[start + col] = limit -> return true }
         }
         return false
     }
@@ -265,15 +265,15 @@ construct Mandelbrot {
         let lock: (destination - origin) / half
         state nearby: Float<bits: 32>(0.0)
         state follow: Vector(x: 0.0, y: 0.0)
-        for row in 1..<36 {
-            for col in 1..<48 {
+        [1..<36].each { row in
+            [1..<48].each { col in
                 let index: row * stride + col
                 !edgeAt(grid: grid, index: index) -> continue
                 // A fixed 5×5 neighborhood keeps the scan linear. Break
                 // density ties by detail, proximity and current heading.
                 state density: 0
-                for y in larger(1, row - 2)..<smaller(36, row + 3) {
-                    for x in larger(1, col - 2)..<smaller(48, col + 3) {
+                [larger(1, row - 2)..<smaller(36, row + 3)].each { y in
+                    [larger(1, col - 2)..<smaller(48, col + 3)].each { x in
                         edgeAt(grid: grid, index: y * stride + x) -> density: density + 1
                     }
                 }
@@ -281,8 +281,8 @@ construct Mandelbrot {
                 state shades: 0
                 state distinct: 0
                 state gradient: 0
-                for dy in 0..<3 {
-                    for dx in 0..<3 {
+                [0..<3].each { dy in
+                    [0..<3].each { dx in
                         let value: grid[index + (dy - 1) * stride + dx - 1]
                         dx = 1 | dy = 1 -> gradient: gradient + absolute(value - middle)
                         let delta: value - fewest

@@ -80,8 +80,8 @@ function introductionSky {
     let paper: Shades
     state roles: Array<Ink>()
     state declared: Array<Ink>()
-    for ink in paper.day.roles { roles.append(skyInk(ink: ink)) }
-    for ink in paper.day.declared { declared.append(skyInk(ink: ink)) }
+    paper.day.roles.each { ink in roles.append(skyInk(ink: ink)) }
+    paper.day.declared.each { ink in declared.append(skyInk(ink: ink)) }
     return paletteShades(dark: true, accent: AccentPair().value(dark: true), day: paper.day,
         night: SyntaxPalette(ink: Colors.white(), faint: Colors.hex(value: 0x9C9C9C), roles: roles, declared: declared))
 }
@@ -117,7 +117,7 @@ construct Introduction {
         let size: Length
         let limit: Length
         state span: Length(0.0)
-        for line in linesOf(text: source.text) {
+        linesOf(text: source.text).each { line in
             span: larger(span, style.fonts.geistMono.line(value: line, size: size).width)
         }
         return Code(text: source.text, syntax: source.syntax, style: style, onDark: samples.sky, size: size, padding: 0.0,
@@ -138,7 +138,7 @@ construct Introduction {
         let flow: Wrap(lineGap: leading - (font.ascent + font.descent) * size,
             alignment: { single | width <= 640.0 -> FlowAlignment.center; FlowAlignment.justified })
         state parts: Array<@view>()
-        for word in split(text: text, by: " ") {
+        split(text: text, by: " ").each { word in
             let accent: word = "Construct" | word = "enum" | word = "function" |
                 word = "let" | word = "state" | word = "binding" | word = "derived" |
                 word = "macro" | word = "metaprogramming." | word = "@codable." | word = "#fields.map" |
@@ -218,14 +218,13 @@ construct Introduction {
         let size: smaller(preferred, limit / (advance * columns))
         let span: advance * columns * size
         state rows: Array<@view>()
-        for i in 0..<lines.count {
-            let line: lines[i]
+        lines.each { line, i in
             let member: i > 0 & i + 1 < lines.count
             state parts: Array<@view>()
             member -> parts.append(Rectangle(width: .fixed(points: ch * size * 1.7),
                 height: .fixed(points: 1.0), color: Colors.clear()))
             i < tokens.count -> {
-                for token in tokens[i] {
+                tokens[i].each { token in
                     let from: { member & token.from < 4 -> 4; token.from }
                     from >= token.to -> continue
                     let value: line.slice(at: from..<token.to)
@@ -233,7 +232,7 @@ construct Introduction {
                     let face: { !member & role.heavy -> Face.boldGeistMono; Face.geistMono }
                     let tint: { member -> Colors.hex(value: 0xB4B8BE); role.color }
                     let sky: { member -> samples.sky.soft; token.ink(shades: samples.sky.own()).color }
-                    for j in 0..<Letters.places(of: value).count {
+                    [0..<Letters.places(of: value).count].each { j in
                         let letter: lettersCut(text: value, from: j, to: j + 1)
                         parts.append(Text(letter, size: size, color: tint, onDark: Color?.present(sky),
                             id: faceId(face: face), frameSize: Size(width: advance * size, height: size * 1.15)))

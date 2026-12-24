@@ -15,11 +15,11 @@
 extension Errors {
     function asksTests {
         state all: Array<Int>()
-        for thing in first()..<graph.things.count {
+        [first()..<graph.things.count].each { thing in
             word(of: thing) = .function & fact(of: thing) = .line -> { isTest(function_: thing) -> { all.append(thing);  isAlone(test: thing) } }
         }
         all.count = 0 -> return
-        for thing in first()..<graph.things.count {
+        [first()..<graph.things.count].each { thing in
             let to: reachedBy(thing: thing)
             to >= 0 & all.contains { one in one = to } -> say(at: thing, category: "", message: "'\(name(of: to))' is a test, which only range test runs")
         }
@@ -42,7 +42,7 @@ extension Errors {
             say(at: test, category: "", message: "the test '\(name(of: test))' runs on a \(name(of: type)), and nothing says its '\(name(of: held(holder: type, fact: .takes)))'")
             return
         }
-        for line in members(of: type) {
+        members(of: type).each { line in
             isOpen(line: line) -> {
                 say(at: test, category: "", message: "the test '\(name(of: test))' runs on a \(name(of: type)), and nothing gives that its '\(name(of: line))': write a value there")
                 return
@@ -88,7 +88,7 @@ extension Errors {
         // The functions that come to one, and by which.
         state through: Array<Int>()
         state by: Array<Int>()
-        for thing in 0..<graph.things.count {
+        [0..<graph.things.count].each { thing in
             graph.word(of: thing) != .at | fact(of: thing) != .applies -> continue
             let line: holder(of: thing)
             !graph.isAside(line: line) -> continue
@@ -105,10 +105,10 @@ extension Errors {
         // Until no more of them is found: each may be called by others.
         asked < through.count {
             next: through.count
-            for thing in 0..<graph.things.count {
+            [0..<graph.things.count].each { thing in
                 let to: reachedBy(thing: thing)
                 to < 0 -> continue
-                for at in asked..<next {
+                [asked..<next].each { at in
                     through[at] != to -> continue
                     let around: runs(around: thing)
                     around < 0 -> continue

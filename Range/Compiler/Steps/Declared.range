@@ -54,7 +54,7 @@ extension Plan {
         let spelled: Int
         let block: { word(of: in_) = .hash -> held(holder: in_, fact: .block);  -1 }
         block >= 0 -> {
-            for one in graph.landings { one.application = application & one.block = block -> return false }
+            graph.landings.each { one in one.application = application & one.block = block -> return false }
             return mayGive(block: block, spelled: spelled)
         }
         state inner: graph.firsts[in_]
@@ -155,19 +155,19 @@ extension Plan {
         let whole: face | word(of: declaration) = .enum | isPlain(declaration: declaration)
         face | word(of: declaration) = .enum -> lines_.append(declaration)
         // `by` of `construct Moved<by: Int>` is a value its functions read.
-        !whole -> { for name in valueNames(of: declaration) { lines_.append(name) } }
-        for line in graph.linesOf(declaration: declaration) {
+        !whole -> { valueNames(of: declaration).each { name in lines_.append(name) } }
+        graph.linesOf(declaration: declaration).each { line in
             // The `count` of a text is asked, not held.
             // What a macro's body keeps for itself no value has.
             !face & isField(line: line) & !graph.isBuiltinLine(line: line) -> lines_.append(line)
         }
         let stored: lines_.count
-        !whole -> { for line in graph.linesOf(declaration: declaration) { graph.ledBy(thing: line, word: .derived) -> { keptAt(line: line) >= 0 -> lines_.append(line) } } }
+        !whole -> { graph.linesOf(declaration: declaration).each { line in graph.ledBy(thing: line, word: .derived) -> { keptAt(line: line) >= 0 -> lines_.append(line) } } }
         state many: -1
         state filled: -1
-        for place in 0..<lines_.count {
-            applies(declaration: lines_[place], macro_: .many) -> many: place
-            applies(declaration: lines_[place], macro_: .filled) -> filled: place
+        lines_.each { line, place in
+            applies(declaration: line, macro_: .many) -> many: place
+            applies(declaration: line, macro_: .filled) -> filled: place
         }
         shapes.append(Shape(of: declaration, whole: whole, lines: lines_, stored: stored, many: many, filled: filled))
         shaped[declaration]: shapes.count - 1
@@ -189,7 +189,7 @@ extension Plan {
         let declaration: Int
         let spelled: Int
         let shape: shape(of: declaration)
-        for place in 0..<shape.stored { graph.gives[shape.lines[place]] = spelled -> return place }
+        [0..<shape.stored].each { place in graph.gives[shape.lines[place]] = spelled -> return place }
         return -1
     }
 
@@ -197,7 +197,7 @@ extension Plan {
     function placeOf {
         let line: Int
         let shape: Shape
-        for place in 0..<shape.lines.count { shape.lines[place] = line -> return place }
+        shape.lines.each { one, place in one = line -> return place }
         return -1
     }
 
@@ -272,7 +272,7 @@ extension Plan {
         let makes: take(count: 1)
         let mark: top
         state changes: false
-        for one in typesOf(face: face) {
+        typesOf(face: face).each { one in
             let type: kinds[one].of
             frees(from: mark)
             let is_: take(count: 1)
@@ -283,7 +283,7 @@ extension Plan {
             calls_ -> {
                 let function_: functionAs(line: line, given: given, type: type)
                 let first: take(count: given.count)
-                for place in 0..<given.count { step(does: Does.copies, a: place, makes: first + place, thing: type) }
+                [0..<given.count].each { place in step(does: Does.copies, a: place, makes: first + place, thing: type) }
                 function_ < 0 -> refuse(at: type, what: "'\(nameOf(declaration: line))' of this value")
                 function_ >= 0 -> {
                     runs(function_: function_, does: Does.asks, owner: typed, given: linesAs(function_: function_, given: given), first: first, makes: makes, thing: type)
@@ -352,7 +352,7 @@ extension Plan {
                 !graph.isFixed(value: says) -> return refuse(at: line, what: "the fixed value of '\(nameOf(declaration: line))'")
                 let held: writtenHeld(of: says)
                 held = .nothing -> {
-                    for one in inside { one = line -> return refuse(at: line, what: "a value that needs itself") }
+                    inside.each { one in one = line -> return refuse(at: line, what: "a value that needs itself") }
                     inside.append(line)
                     value(of: says, into: makes)
                     inside: kept(all: inside, count: inside.count - 1)
@@ -363,7 +363,7 @@ extension Plan {
             }
             line: next(of: line)
         }
-        for end in ends { land(from: end) }
+        ends.each { end in land(from: end) }
         return makes
     }
 
@@ -384,9 +384,9 @@ extension Plan {
     function heldBy {
         let line: Int
         let place: take(count: 1)
-        for one in inside { one = line -> return refuse(at: line, what: "a value that needs itself") }
+        inside.each { one in one = line -> return refuse(at: line, what: "a value that needs itself") }
         inside.append(line)
-        for name in readsOf(line: line) {
+        readsOf(line: line).each { name in
             let meant: meaning(of: name)
             isHolding(line: meant) & !isPlaced(thing: meant) -> { let of: heldBy(line: meant);  word(of: meant) != .derived -> put(thing: meant, place: of) }
         }

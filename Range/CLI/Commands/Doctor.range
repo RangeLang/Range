@@ -11,9 +11,9 @@ function doctor {
     print("Language: \(language)")
     print("View: \(view)")
     state folders: toolchainFolders(language: language)
-    for one in givenLibraries() { folders.append("\(platform)/\(one)") }
+    givenLibraries().each { one in folders.append("\(platform)/\(one)") }
     folders.append(view)
-    for path in folders {
+    folders.each { path in
         access(path: "\(path)/.", mode: 5) != 0 -> {
             reportError(message: "Missing or unreadable: \(path). Reinstall the complete Range toolchain.")
             return 66

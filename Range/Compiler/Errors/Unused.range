@@ -29,7 +29,7 @@ extension Errors {
         state bound: Array<Int>()
         lets(in_: condition, to: $bound)
         state asked: Array<Int>()
-        for name in bound {
+        bound.each { name in
             let spelled: graph.spells(of: name)
             asked.contains { one in one = spelled } -> continue
             asked.append(spelled)
@@ -95,9 +95,9 @@ extension Errors {
         line >= 0 {
             // `true { serve() }` is meant to go on.
             names = 0 & calls(in_: line) | mayEnd(in_: line, type: type, seen: $seen) -> return
-            for one in touches(in_: line, type: type) {
+            touches(in_: line, type: type).each { one in
                 one.maybe | one.beyond | one.lent -> return
-                one.writes -> { for read in reads { isOf(place: read, other: one) -> return } }
+                one.writes -> { reads.each { read in isOf(place: read, other: one) -> return } }
             }
             line: next(of: line)
         }
@@ -120,7 +120,7 @@ extension Errors {
         let place: Touch
         let other: Touch
         place.root != other.root -> return false
-        for at in 0..<place.path.count { at < other.path.count & { at < other.path.count -> place.path[at] != other.path[at];  false } -> return false }
+        place.path.each { line, at in at < other.path.count & { at < other.path.count -> line != other.path[at];  false } -> return false }
         return true
     }
 
@@ -150,7 +150,7 @@ extension Errors {
             let makes: isType(thing: run) | word(of: run) = .case
             let all: { makes -> Array<Callee>();  $graph.callees(call: in_, type: type) }
             !makes & all.count = 0 -> return true
-            for callee in all {
+            all.each { callee in
                 graph.applies(declaration: callee.function_, macro_: .extern) -> return true
                 isProvided(function_: callee.function_) -> {
                     let gives: $graph.follow(thing: in_)
@@ -295,7 +295,7 @@ extension Errors {
         // `n > 0 -> .present(n)` gives what it makes, as a value there does.
         fact(of: call) = .outcome & word(of: run) = .case -> return
         // `given(held: a)` may write what `a` binds.
-        for callee in $graph.callees(call: call, type: graph.typeAround(thing: call)) { $flows.writes(callee: callee) -> return }
+        $graph.callees(call: call, type: graph.typeAround(thing: call)).each { callee in $flows.writes(callee: callee) -> return }
         warn(at: call, message: "nothing uses what '\(name(of: run))' gives, and the call changes nothing: it writes no state and performs no effect\(forgotten(line: call))")
     }
 
@@ -309,7 +309,7 @@ extension Errors {
         let one: graph.things[line]
         state written: ""
         state end: -1
-        for at in one.from..<one.until {
+        [one.from..<one.until].each { at in
             let token: graph.occurrences[at]
             // What stands in a text is in its spelling.
             end > token.offset -> continue
@@ -343,7 +343,7 @@ extension Errors {
             let all: $graph.callees(call: in_, type: type)
             !makes & all.count = 0 -> return true
             !makes -> {
-                for callee in all { acts(callee: callee, call: in_, own: own, seen: $seen, flows: $flows) -> return true }
+                all.each { callee in acts(callee: callee, call: in_, own: own, seen: $seen, flows: $flows) -> return true }
             }
         }
         state at: graph.firsts[in_]
@@ -371,7 +371,7 @@ extension Errors {
         let run: callee.function_
         // What a closure that is held does is asked where it is written.
         graph.runs >= 0 & graph.gives[run] = graph.runs -> return true
-        own -> { for one in $graph.touched(by: run, type: callee.type) { one.writes | one.maybe | one.beyond | one.lent -> return true } }
+        own -> { $graph.touched(by: run, type: callee.type).each { one in one.writes | one.maybe | one.beyond | one.lent -> return true } }
         flows.isProvided(function_: run) -> {
             graph.applies(declaration: run, macro_: .extern) | flows.isOutside(function_: run, call: call) -> return true
             // One that never comes back ends the program.

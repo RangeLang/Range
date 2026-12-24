@@ -26,7 +26,7 @@ construct Asked {
     function isIn {
         let path: String
         paths.count = 0 -> return true
-        for one in paths {
+        paths.each { one in
             path = one -> return true
             path.count > one.count -> { byteRegion(text: path, from: 0, to: one.count + 1) = "\(one)/" -> return true }
         }
@@ -83,7 +83,7 @@ construct Testing {
     // Of a program that nothing is wrong with.
     function tests {
         state all: Array<Int>()
-        for whole in maker.settler.plan.graph.wholes {
+        maker.settler.plan.graph.wholes.each { whole in
             asked.isIn(path: path(of: whole)) -> collect(of: whole, tests: $all)
         }
         return all
@@ -126,12 +126,11 @@ construct Testing {
     // the runner, and the others are made anew without it.
     function make {
         let tests: Array<Int>
-        for _ in tests { codes.append(-1) }
+        tests.each { _ in codes.append(-1) }
         state again: !asked.now
         again {
             again: false
-            for at in 0..<tests.count {
-                let test: tests[at]
+            tests.each { test, at in
                 codes[at]: -1
                 unmade.contains { one in one.test = test } -> continue
                 let code: maker.settler.settle(laid: maker.settler.plan.layTest(test: test))
@@ -147,7 +146,7 @@ construct Testing {
         asked.now | unmade.count = tests.count -> return
         maker.loadsTests() -> return
         print("this 'range' may not run machine code that it makes, so its runner does what the tests say")
-        for at in 0..<codes.count { codes[at]: -1 }
+        [0..<codes.count].each { at in codes[at]: -1 }
     }
 
     // Runs `tests` one after another, and adds to `ends` how each ended.
@@ -165,7 +164,7 @@ construct Testing {
             Int(child) < 0 -> { reportError(message: "range test cannot start its tests");  return false }
             child = 0 -> {
                 let outs: [testCopies(file: 1), testCopies(file: 2)]
-                for at in next..<tests.count {
+                [next..<tests.count].each { at in
                     let how: run(test: tests[at], code: codes[at], outs: outs)
                     testFlush(file: Address(value: 0))
                     testTells(file: pipe[1], text: how, count: 1)
@@ -174,7 +173,7 @@ construct Testing {
             }
             testClose(file: pipe[1])
             state heard: Array<Byte>()
-            for _ in 0..<1024 { heard.append(Byte(0)) }
+            [0..<1024].each { _ in heard.append(Byte(0)) }
             // When the one that runs began, and which signal it was told to
             // stop by.
             state since: testClock(clock: 8)
@@ -183,7 +182,7 @@ construct Testing {
                 testPolls(files: [pipe[0], 1], count: 1, time: 10) > 0 -> {
                     let came: testHears(file: pipe[0], into: heard, count: heard.count)
                     came <= 0 -> break
-                    for at in 0..<came {
+                    [0..<came].each { at in
                         let how: heard[at]
                         how = "h" -> $ends.held: ends.held + 1
                         how = "f" -> $ends.failed: ends.failed + 1
@@ -230,10 +229,10 @@ construct Testing {
         misses: Array<Miss>()
         says: Array<String>()
         code >= 0 -> {
-            for at in 0..<2 { testPuts(file: said, over: Int<bits: 32>(at + 1)) }
+            [0..<2].each { at in testPuts(file: said, over: Int<bits: 32>(at + 1)) }
             maker.enters(test: code)
             testFlush(file: Address(value: 0))
-            for at in 0..<2 { testPuts(file: outs[at], over: Int<bits: 32>(at + 1)) }
+            [0..<2].each { at in testPuts(file: outs[at], over: Int<bits: 32>(at + 1)) }
             kept(test: test, alive: true)
             misses.count = 0 -> return "h"
             tells(test: test)
@@ -248,13 +247,13 @@ construct Testing {
             print("    \(place(of: near(thing: runner.failed))): \(whyNot())")
             return "n"
         }
-        for one in unmade { one.test = test -> {
+        unmade.each { one in one.test = test -> {
             print("Range's runner does what \(called(test: test)) says")
             print("    \(place(of: { one.at < 0 -> test;  one.at })): not compiled yet: \(one.what)")
         } }
         !ended & !lacks -> misses.append(Miss(thing: near(thing: runner.failed), said: [runner.reason]))
         misses.count = 0 -> return "h"
-        for one in runner.problems { says.append(one.message) }
+        runner.problems.each { one in says.append(one.message) }
         tells(test: test, lacks: lacks)
         return "f"
     }
@@ -263,12 +262,12 @@ construct Testing {
         let test: Int
         let lacks: false
         print("fails \(called(test: test))")
-        for one in misses {
+        misses.each { one in
             print("    \(place(of: one.thing)): \(one.said[0])\({ one.times > 1 -> ", \(one.times) times";  "" })")
-            for at in 1..<one.said.count { print("        \(one.said[at])") }
+            [1..<one.said.count].each { at in print("        \(one.said[at])") }
         }
         lacks -> print("    \(place(of: near(thing: runner.failed))): the rest is not run: \(whyNot())")
-        for one in says { print("    it says: \(cut(text: one, to: 200))") }
+        says.each { one in print("    it says: \(cut(text: one, to: 200))") }
     }
 
     // What did not hold in the test that ran as machine code, and what it said
@@ -276,7 +275,7 @@ construct Testing {
     function kept {
         let test: Int
         let alive: Bool
-        for one in maker.unmet() {
+        maker.unmet().each { one in
             left: ""
             right: ""
             alive & isIn(thing: one.of, line: one.line) -> {
@@ -289,13 +288,13 @@ construct Testing {
         // Why it stopped comes after a 0, at the end.
         state from: 0
         state end: text.count
-        for at in 0..<text.count {
+        [0..<text.count].each { at in
             text.byte(at: at) = 0 -> { end: at;  from: at + 1 }
         }
         let how: maker.kept(at: 8)
         how != 0 -> {
             state at: test
-            for one in maker.opened() { isOwn(thing: one) -> { at: one;  break } }
+            maker.opened().each { one in isOwn(thing: one) -> { at: one;  break } }
             // A diagnostic is said at its name.
             how = 1 & maker.settler.plan.word(of: maker.called(at: at)).isName() -> at: maker.called(at: at)
             misses.append(Miss(thing: at, said: [{ how = 1 -> byteRegion(text: text, from: from, to: { text.count > from -> text.count - 1;  from });  why(how: how) }]))
@@ -304,7 +303,7 @@ construct Testing {
         state start: 0
         // Of much of it the last lines.
         text.count >= 2048 -> { says.append("…");  start < end & { start < end -> text.byte(at: start) != "\n";  false } { start: start + 1 };  start: start + 1 }
-        for at in start..<{ start < end -> end;  start } { text.byte(at: at) = "\n" -> { says.append(byteRegion(text: text, from: start, to: at));  start: at + 1 } }
+        [start..<{ start < end -> end;  start }].each { at in text.byte(at: at) = "\n" -> { says.append(byteRegion(text: text, from: start, to: at));  start: at + 1 } }
         start < end -> says.append(byteRegion(text: text, from: start, to: end))
     }
 
@@ -324,7 +323,7 @@ construct Testing {
         let count: testGoes(file: said, to: 0, from: 1)
         count <= 0 -> return ""
         state bytes: Array<Byte>()
-        for _ in 0..<{ count < 2048 -> count;  2048 } { bytes.append(Byte(0)) }
+        [0..<{ count < 2048 -> count;  2048 }].each { _ in bytes.append(Byte(0)) }
         testGoes(file: said, to: count - bytes.count, from: 0)
         let came: testHears(file: said, into: bytes, count: bytes.count)
         testCuts(file: said, to: 0)
@@ -419,7 +418,7 @@ construct Testing {
     function missed {
         let line: Int
         let times: Int
-        for at in 0..<misses.count {
+        [0..<misses.count].each { at in
             misses[at].thing = line -> {
                 state one: misses[at]
                 one.times: one.times + times
@@ -480,7 +479,7 @@ function oneLine {
     let text: String
     state all: ""
     state from: 0
-    for at in 0..<text.count {
+    [0..<text.count].each { at in
         text.byte(at: at) != "\n" -> continue
         state end: at
         end > from & text.byte(at: end - 1) = " " { end: end - 1 }
@@ -563,7 +562,7 @@ extension Plan {
         }
         leave(from: nothing, thing: test)
         state held: Array<Int>()
-        apart -> { for row in 0..<most { held.append({ row < kindAt.count -> kindAt[row];  -1 }) } }
+        apart -> { [0..<most].each { row in held.append({ row < kindAt.count -> kindAt[row];  -1 }) } }
         laid.append(Laid(function_: test, given: Array<Int>(), of: -1, on: -1, fields: 0, first: start, places: most, writes: false, gives: -1, kinds: held))
         return laid.count - 1
     }
@@ -593,13 +592,13 @@ extension Plan {
                     // What is past its count was let go.
                     let filled: { shape.filled >= 0 -> { all[shape.filled] = .number(n) -> n;  some.count };  some.count }
                     state inside: Array<Held>()
-                    for at in 0..<some.count { at < filled -> inside.append(some[at]) }
+                    some.each { one, at in at < filled -> inside.append(one) }
                     return "[\(allWritten(all: inside, of: -1, names: Array<Int>(), room: room))]"
                 }
             }
             declaration = interval & all.count = 2 -> return "\(asWritten(held: all[0], room: room))..<\(asWritten(held: all[1], room: room))"
             state names: Array<Int>()
-            for at in 0..<shape.stored { names.append(shape.lines[at]) }
+            [0..<shape.stored].each { at in names.append(shape.lines[at]) }
             return "\(graph.nameOf(thing: declaration))(\(allWritten(all: all, of: declaration, names: names, room: room)))"
         }
         return written(held: held)
@@ -626,7 +625,7 @@ extension Plan {
         let room: Int
         state so: ""
         let count: { of >= 0 -> names.count;  all.count }
-        for at in 0..<count {
+        [0..<count].each { at in
             at > 0 -> so: so + ", "
             so.count > room -> return so + "…"
             names.count = count -> so: so + nameOf(declaration: names[at]) + ": "
@@ -642,7 +641,7 @@ extension Plan {
         let end: { text.count > room -> room;  text.count }
         state so: "\""
         state from: 0
-        for at in 0..<end {
+        [0..<end].each { at in
             let byte: text.byte(at: at)
             let written: { byte = "\n" -> "\\n";  byte = "\t" -> "\\t";  byte = 13 -> "\\r";  byte = "\"" -> "\\\"";  byte = "\\" -> "\\\\";  "" }
             written = "" -> continue
@@ -658,7 +657,7 @@ extension Plan {
 function memoryUsed {
     let process: Int<bits: 32>
     state facts: Array<Int>()
-    for _ in 0..<40 { facts.append(0) }
+    [0..<40].each { _ in facts.append(0) }
     testMemory(child: process, kind: 0, into: facts) != 0 -> return 0
     return facts[9]
 }
@@ -688,11 +687,11 @@ function testProgram {
         read = .failed(problem) -> { reportError(message: "cannot read \(graph.fileShown(path: path)): \(problem.message())");  return 66 }
         read = .done(source) -> {
             sources.append(source)
-            for one in readSource(graph: $graph, source: source) { problems.append(one) }
+            readSource(graph: $graph, source: source).each { one in problems.append(one) }
         }
     }
     imports.failure = .present(why) -> { reportError(message: why);  return 66 }
-    for one in imports.problems { problems.append(one) }
+    imports.problems.each { one in problems.append(one) }
     problems.count > 0 -> return refused(problems: problems, graph: graph)
     graph.separate(roots: imports.roots(graph: $graph), imported: imports.meanings(graph: $graph))
     state none: Bodies()

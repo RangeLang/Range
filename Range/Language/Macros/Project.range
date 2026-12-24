@@ -22,7 +22,7 @@ macro project: Construct {
     let imports: Array<@nominal>()
     let name: "\(#Construct.name)"
     #graph { extension #Construct.name { let name: "\(#name)" } }
-    for member in #Construct.members {
+    #Construct.members.each { member in
         member.name = "icon" | member.name = "identifier" -> continue
         diagnostic("project \(name) declares '\(member.name)'; it says its 'icon', its 'identifier', its 'int' and what it imports, as in '@project(imports: [Files, Server])'")
     }
@@ -30,7 +30,7 @@ macro project: Construct {
         let identifier: "range.\(name)"
         #graph { extension #Construct.name { let identifier: "\(#identifier)" } }
     }
-    for nested in #Construct.nested {
+    #Construct.nested.each { nested in
         diagnostic("project \(name) declares '\(nested.name)', which stands in a file of its own")
     }
     #Construct.functions.count != 0 -> diagnostic("project \(name) declares functions, which stand in a file of their own")

@@ -59,7 +59,7 @@ extension Plan {
         let line: Int
         callsIn(thing: held(holder: line, fact: .value)) -> return true
         state count: 0
-        for name in readsOf(line: line) { means(name: name, word: .derived) -> count: count + 1 }
+        readsOf(line: line).each { name in means(name: name, word: .derived) -> count: count + 1 }
         return count > 1
     }
 
@@ -98,13 +98,13 @@ extension Plan {
         }
         state reads: Array<Int>()
         state all: false
-        for touch in graph.touched(by: line, type: owner) {
+        graph.touched(by: line, type: owner).each { touch in
             !isSeen(touch: touch) -> return -1
             touch.root >= 0 -> continue
             touch.path.count = 0 -> all: true
             touch.path.count > 0 -> reads.append(touch.path[0])
         }
-        all -> { for one in graph.linesOf(declaration: owner) { isField(line: one) & isUnseen(line: one) -> return -1 } }
+        all -> { graph.linesOf(declaration: owner).each { one in isField(line: one) & isUnseen(line: one) -> return -1 } }
         kept.append(Kept(line: line, reads: reads, all: all))
         keeps[line]: kept.count - 1
         return kept.count - 1
@@ -115,7 +115,7 @@ extension Plan {
         let touch: Touch
         touch.writes | touch.beyond | touch.lent -> return false
         touch.root >= 0 -> { isUnseen(line: touch.root) -> return false }
-        for one in touch.path { isUnseen(line: one) -> return false }
+        touch.path.each { one in isUnseen(line: one) -> return false }
         return true
     }
 
@@ -131,12 +131,12 @@ extension Plan {
     function isLent {
         let line: Int
         lentTo < graph.things.count -> {
-            for thing in lentTo..<graph.things.count {
+            [lentTo..<graph.things.count].each { thing in
                 lent.append(false)
                 word(of: thing) = .dollar & !isGivenToFunction(dollar: thing) -> loans.append(thing)
             }
             lentTo: graph.things.count
-            for loan in loans {
+            loans.each { loan in
                 state at: held(holder: loan, fact: .of)
                 word(of: at) = .dot {
                     let field: meaning(of: held(holder: at, fact: .name))
@@ -176,7 +176,7 @@ extension Plan {
         let declaration: kinds[on].of
         state good: isKeepable(kind: kindOfLine(line: one.line, of: on))
         let lines_: { one.all -> shape(of: declaration).lines;  one.reads }
-        for line in lines_ { good & isField(line: line) & holdsBinding(kind: kindOfLine(line: line, of: on)) -> good: false }
+        lines_.each { line in good & isField(line: line) & holdsBinding(kind: kindOfLine(line: line, of: on)) -> good: false }
         good -> one.on.append(on)
         !good -> one.off.append(on)
         kept[which]: one
@@ -212,15 +212,15 @@ extension Plan {
         word(of: it.of) = .arrow -> return true
         isFace(kind: kind) -> {
             let giving: graph.gives[it.of]
-            for type in types {
+            types.each { type in
                 graph.applies(declaration: type, giving: giving) -> { findsBinding(kind: kindPlain(of: type), seen: $seen) -> return true }
             }
             return false
         }
         // A T that nothing fills may be anything.
         graph.isOpen(thing: it.of) & !graph.ledBy(thing: it.of, word: .construct) & !graph.ledBy(thing: it.of, word: .enum) -> return true
-        for one in it.given { one >= 0 & findsBinding(kind: one, seen: $seen) -> return true }
-        for line in graph.linesOf(declaration: it.of) {
+        it.given.each { one in one >= 0 & findsBinding(kind: one, seen: $seen) -> return true }
+        graph.linesOf(declaration: it.of).each { line in
             graph.isBuiltinLine(line: line) -> continue
             graph.ledBy(thing: line, word: .binding) -> return true
             isField(line: line) -> { findsBinding(kind: kindOfLine(line: line, of: kind), seen: $seen) -> return true }
@@ -243,7 +243,7 @@ extension Plan {
         let holds: held(holder: case_, fact: .value)
         word(of: holds) != .openBrace -> return place = 0
         state line: held(holder: holds, fact: .line)
-        for turn in 0..<place { line >= 0 -> line: next(of: line) }
+        [0..<place].each { turn in line >= 0 -> line: next(of: line) }
         return line >= 0
     }
 
@@ -256,14 +256,14 @@ extension Plan {
     function isForeign {
         let declaration: Int
         foreign.count = 0 -> {
-            for thing in graph.things { foreign.append(false) }
-            for thing in 0..<graph.things.count {
+            graph.things.each { thing in foreign.append(false) }
+            [0..<graph.things.count].each { thing in
                 graph.gives[thing] < 0 -> continue
                 graph.ledBy(thing: thing, word: .construct) & applies(declaration: thing, macro_: .metal) -> goesOut(kind: kindPlain(of: thing))
                 !graph.ledBy(thing: thing, word: .function) -> continue
                 !applies(declaration: thing, macro_: .extern) & !applies(declaration: thing, macro_: .vertex) & !applies(declaration: thing, macro_: .fragment)
                     & !applies(declaration: thing, macro_: .metal) -> continue
-                for line in openLines(function_: thing) { goesOut(kind: kindReached(reach: graph.follow(thing: line))) }
+                openLines(function_: thing).each { line in goesOut(kind: kindReached(reach: graph.follow(thing: line))) }
                 goesOut(kind: kindReached(reach: graph.follow(thing: thing)))
             }
         }
@@ -274,12 +274,12 @@ extension Plan {
         let kind: Int
         kind < 0 -> return
         let it: kinds[kind]
-        for one in it.given { goesOut(kind: one) }
+        it.given.each { one in goesOut(kind: one) }
         it.of < 0 -> return
         foreign[it.of] -> return
         foreign[it.of]: true
         graph.ledBy(thing: it.of, word: .construct) -> {
-            for line in graph.linesOf(declaration: it.of) { isField(line: line) & !graph.isBuiltinLine(line: line) -> goesOut(kind: kindReached(reach: graph.follow(thing: line))) }
+            graph.linesOf(declaration: it.of).each { line in isField(line: line) & !graph.isBuiltinLine(line: line) -> goesOut(kind: kindReached(reach: graph.follow(thing: line))) }
         }
     }
 
@@ -344,7 +344,7 @@ extension Plan {
         let of: Int
         let place: graph.place(of: of)
         state from: 0
-        for at in 0..<place.count { place.byte(at: at) = "/" -> from: at + 1 }
+        [0..<place.count].each { at in place.byte(at: at) = "/" -> from: at + 1 }
         return byteRegion(text: place, from: from, to: place.count)
     }
 
@@ -359,7 +359,7 @@ extension Plan {
         state reads: Array<Int>()
         state all: false
         state own: false
-        for touch in graph.touched(by: line, type: owns) {
+        graph.touched(by: line, type: owns).each { touch in
             !isSeen(touch: touch) -> return
             // What another derived reads is among these too.
             touch.root >= 0 & graph.ledBy(thing: touch.root, word: .derived) -> continue
@@ -386,10 +386,10 @@ extension Plan {
     }
 
     // Where the derived `line` is kept in this function, or -1.
-    function hereAt { let line: Int;  for one in here { one.line = line -> return one.place };  return -1 }
+    function hereAt { let line: Int;  here.each { one in one.line = line -> return one.place };  return -1 }
 
     // Ends those that the lines past the first `count` declared.
-    function forgets { let count: Int;  count < here.count -> { state some: Array<KeptHere>();  for at in 0..<count { some.append(here[at]) };  here: some } }
+    function forgets { let count: Int;  count < here.count -> { state some: Array<KeptHere>();  [0..<count].each { at in some.append(here[at]) };  here: some } }
 
     // Nothing kept: the constant `absent`.
     function nowhere {
@@ -415,20 +415,20 @@ extension Plan {
     function clearsOwn {
         let line: Int
         owns >= 0 & standsOn >= 0 & !isFace(kind: standsOn) -> {
-            for one in keptIn(declaration: owns, reading: line) { empties(place: field + one, kind: kindsOfFields(kind: standsOn)[one]) }
+            keptIn(declaration: owns, reading: line).each { one in empties(place: field + one, kind: kindsOfFields(kind: standsOn)[one]) }
         }
-        for one in here { one.own -> { one.of.has(line: line) -> empties(place: one.place, kind: kindKept(kind: kindAsWritten(thing: one.line))) } }
+        here.each { one in one.own -> { one.of.has(line: line) -> empties(place: one.place, kind: kindKept(kind: kindAsWritten(thing: one.line))) } }
     }
 
     // A function that changes this one's own value has run: it cleared what
     // the value keeps.
-    function clearsAfter { for one in here { one.own -> empties(place: one.place, kind: kindKept(kind: kindAsWritten(thing: one.line))) } }
+    function clearsAfter { here.each { one in one.own -> empties(place: one.place, kind: kindKept(kind: kindAsWritten(thing: one.line))) } }
 
     // The name `line` of this function was written, or a field of it.
     function clearsName {
         let line: Int
         graph.isMember(line: line) -> { clearsOwn(line: line);  return }
-        for one in here { one.roots.contains { root in root = line } -> empties(place: one.place, kind: kindKept(kind: kindAsWritten(thing: one.line))) }
+        here.each { one in one.roots.contains { root in root = line } -> empties(place: one.place, kind: kindKept(kind: kindAsWritten(thing: one.line))) }
     }
 
     // The field `name` of what is at `place` was written.
@@ -441,7 +441,7 @@ extension Plan {
         let written: fieldOf(declaration: declaration, name: name)
         written < 0 -> return
         let line: shape(of: declaration).lines[written]
-        for one in keptIn(declaration: declaration, reading: line) { step(does: Does.changes, a: place, b: nowhere(), thing: name, to: one) }
+        keptIn(declaration: declaration, reading: line).each { one in step(does: Does.changes, a: place, b: nowhere(), thing: name, to: one) }
     }
 
     // The places among the fields of `declaration` that keep what reads `reading`.
@@ -450,7 +450,7 @@ extension Plan {
         let reading: Int
         let shape: shape(of: declaration)
         state all: Array<Int>()
-        for place in shape.stored..<shape.lines.count {
+        [shape.stored..<shape.lines.count].each { place in
             kept[keptAt(line: shape.lines[place])].has(line: reading) -> all.append(place)
         }
         return all
@@ -463,9 +463,9 @@ extension Plan {
         let item: { word(of: holder) = .colon -> holder;  dollar }
         let call: graph.holders[item]
         let all: graph.callees(call: call, type: graph.typeAround(thing: call))
-        for one in all {
+        all.each { one in
             let line: graph.lineFilled(declaration: one.function_, item: item)
-            for touch in graph.touched(by: one.function_, type: one.type) {
+            graph.touched(by: one.function_, type: one.type).each { touch in
                 touch.root = line & (touch.writes | touch.maybe | touch.beyond) -> return true
             }
         }
@@ -515,11 +515,11 @@ extension Plan {
         graph.isBuiltinLine(line: function_) -> return false
         keepers.count <= function_ { keepers.append(Array<Int>()) }
         let known_: keepers[function_]
-        for one in known_ { one / 2 = type -> return one % 2 = 1 }
+        known_.each { one in one / 2 = type -> return one % 2 = 1 }
         state found: false
-        for touch in graph.touched(by: function_, type: type) {
+        graph.touched(by: function_, type: type).each { touch in
             touch.root >= 0 | found -> continue
-            for line in touch.path {
+            touch.path.each { line in
                 graph.ledBy(thing: line, word: .binding) -> break
                 graph.ledBy(thing: line, word: .derived) -> { keptAt(line: line) >= 0 -> found: true;  break }
             }

@@ -101,7 +101,7 @@ extension Graph {
         }
         // It leans on one still being followed, whose rounds it is part of,
         // and so does what leaned on it.
-        for one in leaning { leans[one] >= depth -> leans[one]: leaned }
+        leaning.each { one in leans[one] >= depth -> leans[one]: leaned }
         let taken: followed[thing]
         let other: differs(a: found, b: taken)
         other -> followed[thing]: found
@@ -133,7 +133,7 @@ extension Graph {
         let thing: Int
         let first: Int
         state one: first
-        for round in 0..<64 {
+        [0..<64].each { round in
             let other: differs(a: one, b: followed[thing])
             leaned < opened[thing] -> return one
             let over: !other & !changed
@@ -142,7 +142,7 @@ extension Graph {
             other -> followed[thing]: one
             changed: false
             // One found in an earlier round of what is around leans on it too.
-            for on in leaning { leans[on] >= opened[thing] -> stale[on]: true }
+            leaning.each { on in leans[on] >= opened[thing] -> stale[on]: true }
             one: once(thing: thing)
         }
         return -1
@@ -160,7 +160,7 @@ extension Graph {
     // and lets go of what that round did not ask.
     function keep {
         state others: Array<Int>()
-        for one in leaning {
+        leaning.each { one in
             leans[one] < deep -> {
                 others.append(one)
                 continue
@@ -461,7 +461,7 @@ extension Graph {
         block & (held(holder: whole, fact: .of) >= 0 | held(holder: whole, fact: .takes) >= 0) -> return Written.more
         let parts: partsOf(value: whole)
         state made: { parts.count > 0 -> Written.numbers;  .more }
-        for part in parts {
+        parts.each { part in
             let one: writtenOf(value: part)
             one = .more -> return .more
             one = .literals -> made: one

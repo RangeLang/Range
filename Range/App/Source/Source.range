@@ -38,8 +38,7 @@ function stretched {
     // What is left of a text that runs over the end of its line.
     state left: 0
     state leftRole: ""
-    for index in 0..<lines.count {
-        let line: lines[index]
+    lines.each { line, index in
         state row: Array<Stretch>()
         state here: 0
         left > 0 -> {

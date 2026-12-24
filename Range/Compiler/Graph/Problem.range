@@ -41,7 +41,7 @@ construct Problem {
 function say {
     let problems: Array<Problem>
     let graph: Graph
-    for one in problems {
+    problems.each { one in
         one.severity = .printed -> { print(one.message);  continue }
         one.severity = .notRun -> { reportError(message: one.message);  continue }
         let kind: { one.category = "" -> "";  "\(one.severity.word())[\(one.category)]: " }
@@ -51,6 +51,6 @@ function say {
 
 function hasErrors {
     let problems: Array<Problem>
-    for one in problems { one.severity = .error -> return true }
+    problems.each { one in one.severity = .error -> return true }
     return false
 }

@@ -16,7 +16,7 @@ function run {
     arguments[2] = "--now" -> {
         arguments.count < 4 -> { usage();  return 64 }
         state words: Array<String>()
-        for at in 4..<arguments.count { words.append(arguments[at]) }
+        [4..<arguments.count].each { at in words.append(arguments[at]) }
         return compile(source: arguments[3], request: Compilation(mode: CompilerMode.now, words: words))
     }
     let source: arguments[2]
@@ -36,7 +36,7 @@ function programWords {
     let program: String
     let arguments: Array<String>
     state words: [program]
-    for at in 3..<arguments.count { words.append(arguments[at]) }
+    [3..<arguments.count].each { at in words.append(arguments[at]) }
     return words
 }
 

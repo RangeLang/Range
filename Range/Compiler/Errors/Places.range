@@ -13,14 +13,14 @@ extension Errors {
     function places {
         // What a macro writes is one place, wherever it lands.
         state asked: Array<Int>()
-        for at in first()..<graph.things.count {
+        [first()..<graph.things.count].each { at in
             let word: graph.word(of: at)
             word != .openParen & word != .openBrace | !$graph.givesPlaces(call: at) -> continue
             let touches: $graph.overlap(call: at)
             touches < 0 -> continue
             let token: graph.things[touches].token
             state before: false
-            for one in asked { one = token -> before: true }
+            asked.each { one in one = token -> before: true }
             before -> continue
             asked.append(token)
             say(at: touches, message: overlapping(call: at, touches: touches))
@@ -83,7 +83,7 @@ extension Errors {
             $graph.useFrames: graph.useFrames + 1
             $graph.useFrame: graph.useFrames
             $graph.touch(in_: value, type: type, into: $all)
-            for one in all {
+            all.each { one in
                 one.at != touches | found.writes -> continue
                 let its: graph.isPlace(spot: on) & graph.meets(spot: on, touch: one) | writtenPlace(call: call, item: value, type: type, touch: one).root != -2
                 its -> found: one
@@ -113,7 +113,7 @@ extension Errors {
         let path: Array<Int>
         let type: Int
         state text: { root >= 0 -> nameOf(line: root);  "" }
-        for line in path { text: text + { text = "" -> "";  "." } + nameOf(line: line) }
+        path.each { line in text: text + { text = "" -> "";  "." } + nameOf(line: line) }
         text = "" & type < 0 -> return "its value"
         text = "" -> return "this \(name(of: type))"
         return "'\(text)'"
@@ -140,7 +140,7 @@ extension Errors {
         let one: Array<Int>
         let other: Array<Int>
         one.count != other.count -> return false
-        for at in 0..<one.count { one[at] != other[at] -> return false }
+        one.each { line, at in line != other[at] -> return false }
         return true
     }
 }

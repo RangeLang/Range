@@ -444,7 +444,7 @@ construct Plan {
             return false
         }
         grows()
-        for whole in graph.wholes { findRoles(of: whole) }
+        graph.wholes.each { whole in findRoles(of: whole) }
         constants.append(Held.nothing)
         constants.append(truth(of: true))
         constants.append(truth(of: false))
@@ -458,7 +458,7 @@ construct Plan {
     // this one: one of them was given for a @fruit, and no step knows it.
     function again {
         state none: Array<Array<Int>>()
-        for _ in kinds { none.append(Array<Int>()) }
+        kinds.each { _ in none.append(Array<Int>()) }
         return Plan(graph: graph, records: records, listed: listed, keeping: keeping, doubts: doubts, traces: traces, apart: apart, gpu: gpu, metal: metal,
             sizes: sizes, between: between, kinds: kinds, lastKind: lastKind, lastValue: lastValue, fieldKinds: none, arrow: arrow, faces: faces, facesOf: facesOf)
     }
@@ -466,7 +466,7 @@ construct Plan {
     // Makes room for what is known of each thing.
     function grows {
         let first: known.count
-        for thing in first..<graph.things.count {
+        [first..<graph.things.count].each { thing in
             known.append(-2)
             placed.append(-1)
         }
@@ -482,7 +482,7 @@ construct Plan {
             faces: Array<Int>()
             facesOf: Array<Array<Int>>()
         }
-        for thing in first..<graph.things.count {
+        [first..<graph.things.count].each { thing in
             first > 0 -> {
                 lastKind.append(-1)
                 lastWanted.append(-1)
@@ -609,9 +609,9 @@ construct Plan {
         top: top + count
         top > most -> most: top
         // What stood there before is over.
-        for at in from..<top { row(of: at) < kindAt.count -> kindAt[row(of: at)]: -1 }
+        [from..<top].each { at in row(of: at) < kindAt.count -> kindAt[row(of: at)]: -1 }
         listed -> {
-            for at in from..<top { title(place: at, name: "·\(at)") }
+            [from..<top].each { at in title(place: at, name: "·\(at)") }
         }
         return from
     }
@@ -742,7 +742,7 @@ construct Plan {
     function landAll {
         let all: Array<Int>
         let from: Int
-        for at in from..<all.count { land(from: all[at]) }
+        [from..<all.count].each { at in land(from: all[at]) }
         return kept(all: all, count: from)
     }
 
@@ -750,7 +750,7 @@ construct Plan {
         let all: Array<Int>
         let count: Int
         state some: Array<Int>()
-        for at in 0..<count { some.append(all[at]) }
+        [0..<count].each { at in some.append(all[at]) }
         return some
     }
 
@@ -785,8 +785,7 @@ construct Plan {
         let lines_: inputs(application: application, macro_: applying)
         let first: take(count: lines_.count)
         state with: held(holder: application, fact: .with)
-        for place in 0..<lines_.count {
-            let line: lines_[place]
+        lines_.each { line, place in
             let given: { word(of: with) = .colon -> held(holder: with, fact: .value);  with }
             with: next(of: with)
             // `of: Float<bits: 32>` for `let of: @nominal` is that type.
@@ -887,11 +886,10 @@ construct Plan {
         here: Array<KeptHere>()
         statesAround: Array<Int>()
         let start: steps.count
-        for row in 0..<fields { row < kindAt.count -> kindAt[row]: -1 }
+        [0..<fields].each { row in row < kindAt.count -> kindAt[row]: -1 }
         // Room for the fields of what it is called on, where they are its own.
         take(count: given.count + fields)
-        for place in 0..<given.count {
-            let line: given[place]
+        given.each { line, place in
             line >= 0 -> {
                 put(thing: line, place: place)
                 graph.isStateAround(line: line, function_: function_) -> statesAround.append(line)
@@ -905,10 +903,10 @@ construct Plan {
             }
         }
         fields > 0 -> {
-            for place in field..<field + fields { title(place: place, name: "") }
+            [field..<field + fields].each { place in title(place: place, name: "") }
             putFields(declaration: declaration, first: field)
             let mine: shape(of: declaration)
-            for place in 0..<fields {
+            [0..<fields].each { place in
                 let own: {
                     mine.whole & standsOn >= 0 -> standsOn
                     mine.whole -> kindReached(reach: graph.reach(thing: declaration, written: -1))
@@ -938,7 +936,7 @@ construct Plan {
             state line: graph.firsts[function_]
             line >= 0 {
                 state filled: false
-                for one in given { one = line -> filled: true }
+                given.each { one in one = line -> filled: true }
                 graph.facts[line] = .line & !filled -> statement(line: line)
                 line: next(of: line)
             }
@@ -953,7 +951,7 @@ construct Plan {
         let said: kindFilled(kind: own, on: standsOn, by: at)
         checks & said < 0 & gives_ = -2 -> print("\(graph.place(of: function_)): what '\(nameOf(declaration: function_))' gives is not known")
         state held: Array<Int>()
-        apart -> { for row in 0..<fields + most { held.append({ row < kindAt.count -> kindAt[row];  -1 }) } }
+        apart -> { [0..<fields + most].each { row in held.append({ row < kindAt.count -> kindAt[row];  -1 }) } }
         laid.append(Laid(function_: function_, given: given, of: declaration, on: standsOn, fields: fields, first: start, places: most,
             writes: changes, gives: { said >= 0 -> said;  gives_ >= 0 -> gives_;  -1 }, kinds: held))
         one.laid: laid.count - 1
@@ -963,7 +961,7 @@ construct Plan {
 
     // The block of the program that applies @main, or -1.
     function main_ {
-        for whole in graph.wholes {
+        graph.wholes.each { whole in
             state line: graph.firsts[whole]
             line >= 0 {
                 word(of: line) = .openBrace -> { applies(declaration: line, macro_: .main) -> return line }

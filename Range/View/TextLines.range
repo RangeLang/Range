@@ -78,7 +78,7 @@ function displayedLine {
     let line: Piece
     state start: line.from
     state result: ""
-    for at in line.from..<line.to {
+    [line.from..<line.to].each { at in
         text.byte(at: at) != "\t" -> continue
         result: result + text.slice(at: start..<at) + "    "
         start: at + 1

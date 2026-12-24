@@ -245,8 +245,8 @@ function rangeContours {
 function rangeSegments {
     let code: Int
     state edges: Array<ProfileEdge>()
-    for stroke in rangeCurves(code: code) {
-        for edge in stroke.segments() { edges.append(edge) }
+    rangeCurves(code: code).each { stroke in
+        stroke.segments().each { edge in edges.append(edge) }
     }
     !edges.isEmpty() -> return edges
     let pen: rangeSkeleton(code: code)

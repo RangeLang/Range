@@ -38,8 +38,8 @@ extension Maker {
         let slots: roundUp(value: image.size(), to: page)
         image.binds(machine: machine, code: 0, slots: slots)
         image.fill(to: slots)
-        for which in 0..<machine.symbols.count {
-            let place: placeOf(symbol: machine.symbols[which], library: machine.libraries[which])
+        machine.symbols.each { symbol, which in
+            let place: placeOf(symbol: symbol, library: machine.libraries[which])
             place = 0 -> return nowhere
             image.put64(value: place)
         }
@@ -101,7 +101,7 @@ function become {
 function wordsForC {
     let words: Array<String>
     state vector: Array<Address>()
-    for word in words { vector.append(strdup(text: word)) }
+    words.each { word in vector.append(strdup(text: word)) }
     vector.append(Address(value: 0))
     return vector
 }

@@ -38,7 +38,7 @@ construct Modules {
     function find {
         let paths: Array<String>
         let sources: Sources
-        for path in paths {
+        paths.each { path in
             sources.read(path: path) = .done(source) -> {
                 projectIn(source: source) = .present(name) -> { let _: add(module: Module(name: name, folder: folderOf(path: path))) }
             }
@@ -70,7 +70,7 @@ construct Modules {
     function folder {
         let of path: String
         state nearest: ""
-        for one in all { one.holds(path: path) & one.folder.count > nearest.count -> nearest: one.folder }
+        all.each { one in one.holds(path: path) & one.folder.count > nearest.count -> nearest: one.folder }
         nearest = "" -> return folderOf(path: path)
         return nearest
     }
@@ -83,13 +83,13 @@ construct Modules {
         let name: String
         let from folder: String
         state found: ""
-        for one in all {
+        all.each { one in
             one.name = name & isIn(folder: folder, path: one.folder) -> {
                 found = "" | one.folder.count < found.count -> found: one.folder
             }
         }
         found != "" -> return found
-        for place in [folder, folderOf(path: folder)] {
+        [folder, folderOf(path: folder)].each { place in
             FileSystem.resolved(at: "\(place)/\(name)") = .done(there) -> {
                 there != folder & projectName(folder: there, sources: Sources()) = .present(called) -> { called = name -> return there }
             }
@@ -109,7 +109,7 @@ extension Modules {
         state every: all
         around != "" & around != FileSystem.home() -> {
             File<Folder>(path: around).read() = .done(held) -> {
-                for one in held.folders {
+                held.folders.each { one in
                     every.contains { known in known.folder = one.path & known.name != "" } -> continue
                     projectName(folder: one.path, sources: Sources()) = .present(name) -> every.append(Module(name: name, folder: one.path))
                 }
@@ -176,7 +176,7 @@ function projectName {
     let folder: String
     let sources: Sources
     File<Folder>(path: folder).read() = .done(held) -> {
-        for one in held.files {
+        held.files.each { one in
             one.ending != ".range" -> continue
             sources.read(path: one.path) = .done(source) -> { projectIn(source: source) = .present(name) -> return name }
         }
@@ -190,7 +190,7 @@ function writes {
     let macro_: String
     let in_ text: String
     state comment: false
-    for at in 0..<text.count {
+    [0..<text.count].each { at in
         let byte: text.byte(at: at)
         byte = "\n" -> comment: false
         comment | byte != "@" & byte != "/" -> continue

@@ -50,7 +50,7 @@ extension Stack {
     function children {
         let _ transform: (@view) -> @view
         state items: Array<@view>()
-        for child in children { items.append(transform(child)) }
+        children.each { child in items.append(transform(child)) }
         return configured(horizontal: width, vertical: height, requested: frameSize, items: items)
     }
 
@@ -95,10 +95,10 @@ extension Stack {
         let chosen: rule.selectedChildren(space: LayoutSpace(gap: gap, alignment: alignment, children: here.children, room: inner.size))
         let frames: rule.distributed(space: chosen, inside: inner)
         frames.count != chosen.children.count -> diagnostic("A layout must give one frame per child")
-        for index in 0..<frames.count {
+        frames.each { frame, index in
             let one: chosen.children[index]
             place(into: $into, view: children[one.path.slots[one.path.slots.count - 1]], fitted: one, above: below,
-                at: Place(frame: frames[index], outer: here.outer, depth: here.depth, clip: inside, inLens: here.inLens, flatten: flatten))
+                at: Place(frame: frame, outer: here.outer, depth: here.depth, clip: inside, inLens: here.inLens, flatten: flatten))
         }
     }
 

@@ -47,13 +47,13 @@ construct Imports {
         binding graph: Graph
         beside = "" -> return false
         let read: sources.count
-        folders.count = 0 -> { for one in given() { one.path != language() -> bring(folder: one.path) } }
+        folders.count = 0 -> { given().each { one in one.path != language() -> bring(folder: one.path) } }
         asked < graph.wholes.count {
             collect(graph: $graph, whole: graph.wholes[asked])
             asked: asked + 1
         }
         state left: Array<Int>()
-        for name in waiting {
+        waiting.each { name in
             let spelled: graph.spells(of: name)
             let there: meant(graph: $graph, name: name)
             there.folder != "" -> $graph.foldersNamed.append(spelled)
@@ -67,13 +67,13 @@ construct Imports {
         sources.count > read -> return true
         uses(graph: $graph) -> return true
         failure != .absent -> return false
-        for name in left {
+        left.each { name in
             let at: graph.occurrence(of: name)
             let called: graph.text(of: name)
             problems.append(Problem(source: at.source, line: at.line, column: at.column, length: at.length, category: "undeclared",
                 message: "no declaration for '\(called)' to import, and no module is called so in the project, beside it or beside the language"))
         }
-        for line in secondProjects(graph: $graph) {
+        secondProjects(graph: $graph).each { line in
             let name: graph.held(holder: line.second, fact: .name)
             let at: graph.occurrence(of: name)
             problems.append(Problem(source: at.source, line: at.line, column: at.column, length: at.length, category: "resolution",
@@ -93,7 +93,7 @@ construct Imports {
         }
         let project: graph.project(whole: whole)
         project >= 0 -> {
-            for name in graph.projectImports(project: project) { waiting.append(name);  ofProjects.append(name) }
+            graph.projectImports(project: project).each { name in waiting.append(name);  ofProjects.append(name) }
         }
     }
 
@@ -104,7 +104,7 @@ construct Imports {
         let name: Int
         let called: graph.text(of: name)
         let from: modules.folder(of: graph.paths[graph.occurrence(of: name).source])
-        for one in answers { one.name = called & one.from = from -> return one }
+        answers.each { one in one.name = called & one.from = from -> return one }
         state library: ""
         FileSystem.resolved(at: "\(beside)/\(called)") = .done(path) -> { isFolder(path: path) -> library: path }
         // In range's own sources a library is a module beside the project too.
@@ -119,7 +119,7 @@ construct Imports {
     function meanings {
         binding graph: Graph
         state all: imported.map { name in Imported(name: name, folder: meant(graph: $graph, name: name).folder) }
-        for name in ofProjects { all.append(Imported(name: name, folder: meant(graph: $graph, name: name).folder, ofProject: true)) }
+        ofProjects.each { name in all.append(Imported(name: name, folder: meant(graph: $graph, name: name).folder, ofProject: true)) }
         return all
     }
 
@@ -128,12 +128,12 @@ construct Imports {
         binding graph: Graph
         state all: Array<TwoProjects>()
         state seen: Array<Int>()
-        for whole in graph.wholes {
+        graph.wholes.each { whole in
             let line: graph.project(whole: whole)
             line < 0 -> continue
             let folder: folderOf(path: graph.paths[graph.occurrence(of: whole).source])
             state first: -1
-            for one in seen { first < 0 & folderOf(path: graph.paths[graph.occurrence(of: one).source]) = folder -> first: one }
+            seen.each { one in first < 0 & folderOf(path: graph.paths[graph.occurrence(of: one).source]) = folder -> first: one }
             first >= 0 -> all.append(TwoProjects(first: first, second: line))
             first < 0 -> seen.append(line)
         }
@@ -155,7 +155,7 @@ construct Imports {
     function declares {
         binding graph: Graph
         let spelled: Int
-        for whole in graph.wholes {
+        graph.wholes.each { whole in
             state line: graph.firsts[whole]
             line >= 0 {
                 let word: graph.word(of: line)
@@ -175,14 +175,14 @@ construct Imports {
         beside = "" -> return all
         all: given()
         state inner: Array<UnitFolder>()
-        for one in answers {
+        answers.each { one in
             one.folder = "" | all.contains { known in known.path = one.folder } | inner.contains { known in known.path = one.folder } -> continue
             inner.append(UnitFolder(path: one.folder, unit: one.name))
         }
         // The deepest first.
         inner.count > 0 {
             state longest: 0
-            for at in 1..<inner.count { inner[at].path.count > inner[longest].path.count -> longest: at }
+            [1..<inner.count].each { at in inner[at].path.count > inner[longest].path.count -> longest: at }
             all.append(inner[longest])
             inner.remove(at: longest)
         }
@@ -193,7 +193,7 @@ construct Imports {
     // there. Core and Gpu are the language's own.
     function given {
         state all: [UnitFolder(path: language(), unit: "")]
-        for name in givenLibraries() {
+        givenLibraries().each { name in
             let own: name = "Core" | name = "Gpu"
             FileSystem.resolved(at: "\(beside)/\(name)") = .done(path) -> all.append(UnitFolder(path: path, unit: { own -> "";  name }, provided: !own))
         }
@@ -216,13 +216,13 @@ construct Imports {
         libraries.count = 0 -> return false
         said.hear(graph: $graph, language: language(), modules: modules)
         state brings: false
-        for at in 0..<libraries.count {
+        [0..<libraries.count].each { at in
             state library: libraries[at]
             // One that the command names itself is read already, and what it
             // declares is there for an extension.
             state now: library.more(index: $graph.index, said: said)
             now.count > 0 {
-                for path in now {
+                now.each { path in
                     sources.contains { one in one = path } -> continue
                     brings: true
                     sources.append(path)
@@ -244,7 +244,7 @@ construct Imports {
         let paths: found.ordered()
         asUsed & !isModule -> { libraries.append(Library(paths: paths));  return }
         isModule -> modules.find(paths: paths, sources: Sources())
-        for path in modules.outer(paths: paths, folder: folder) {
+        modules.outer(paths: paths, folder: folder).each { path in
             !sources.contains { one in one = path } -> sources.append(path)
         }
     }
@@ -295,7 +295,7 @@ function pathBelow {
 function pathShown {
     let path: String
     let folders: Array<String>
-    for folder in folders { isIn(folder: folder, path: path) -> return pathBelow(folder: folder, path: path) }
+    folders.each { folder in isIn(folder: folder, path: path) -> return pathBelow(folder: folder, path: path) }
     return path
 }
 
@@ -313,13 +313,13 @@ construct Libraries {
         let modules: Modules
         beside = "" -> return ""
         state have: Array<String>()
-        for one in modules.near(path: from) { has(folder: one.folder, name: name, modules: modules) -> have.append(one.name) }
-        for library in libraryNames() {
+        modules.near(path: from).each { one in has(folder: one.folder, name: name, modules: modules) -> have.append(one.name) }
+        libraryNames().each { library in
             !have.contains { one in one = library } & has(folder: "\(beside)/\(library)", name: name, modules: Modules()) -> have.append(library)
         }
         have.count = 0 -> return ""
         state said: have[0]
-        for at in 1..<have.count { said: said + { at = have.count - 1 -> " and ";  ", " } + have[at] }
+        [1..<have.count].each { at in said: said + { at = have.count - 1 -> " and ";  ", " } + have[at] }
         return "; \(said) \({ have.count = 1 -> "has";  "have" }) one: import \(have[0])"
     }
 
@@ -327,7 +327,7 @@ construct Libraries {
         let folder: String
         let name: String
         let modules: Modules
-        for one in read { one.folder = folder -> return one.all.contains { its in its = name } }
+        read.each { one in one.folder = folder -> return one.all.contains { its in its = name } }
         read.append(Names(folder: folder, all: topNames(folder: folder, modules: modules)))
         return read[read.count - 1].all.contains { its in its = name }
     }
@@ -350,13 +350,13 @@ function topNames {
     index.holdReserved()
     state found: Sources()
     found.collect(path: folder) = .failed -> return names
-    for path in modules.outer(paths: found.paths, folder: folder) {
+    modules.outer(paths: found.paths, folder: folder).each { path in
         let read: found.read(path: path)
         read = .done(source) -> {
             let tokens: lexSource(index: $index, source: source, end: source.text.count).tokens()
             state deep: 0
-            for at in 0..<tokens.count {
-                let word: tokens[at].word
+            tokens.each { token, at in
+                let word: token.word
                 word = .openBrace | word = .openParen | word = .openBracket -> deep: deep + 1
                 word = .closeBrace | word = .closeParen | word = .closeBracket -> deep: deep - 1
                 deep = 0 & (word = .construct | word = .enum | word = .function | word = .macro) & at + 1 < tokens.count -> {

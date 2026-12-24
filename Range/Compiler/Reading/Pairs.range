@@ -54,7 +54,7 @@ function countPairs {
     let tokens: Array<Token>
     state open: Array<Token>()
     state found: Array<Problem>()
-    for token in tokens {
+    tokens.each { token in
         let word: token.word
         word.opens() -> open.append(token)
         open.count > deepest() -> {
@@ -77,7 +77,7 @@ function countPairs {
             message: "this '\(word.value())' does not close the '\(opener.word.value())' at \(opener.line):\(opener.column)"))
         return found
     }
-    for opener in open {
+    open.each { opener in
         found.append(Problem(source: source, line: opener.line, column: opener.column, length: opener.length, category: "pairs",
             message: "this '\(opener.word.value())' is never closed"))
     }

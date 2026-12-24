@@ -42,7 +42,7 @@ extension Graph {
         state all: Array<Int>()
         word(of: declaration) = .macro | isParameter(thing: declaration) -> {
             let face: { word(of: declaration) = .macro -> declaration;  held(holder: declaration, fact: .value) }
-            for line in faceLines(face: face, spelled: spelled) { word(of: line) = .function -> all.append(line) }
+            faceLines(face: face, spelled: spelled).each { line in word(of: line) = .function -> all.append(line) }
             return all
         }
         addFunctions(holder: declaration, spelled: spelled, to: $all)
@@ -71,7 +71,7 @@ extension Graph {
         let functions: Array<Int>
         let call: Int
         state choice: Choice()
-        for function_ in functions { weigh(function_: function_, call: call, to: $choice) }
+        functions.each { function_ in weigh(function_: function_, call: call, to: $choice) }
         return choice.one()
     }
 
@@ -180,7 +180,7 @@ extension Graph {
     function writerOf {
         let reader: Int
         let type: Int
-        for one in functionsOf(declaration: type, spelled: gives[reader]) { writes(function_: one, reads: reader) -> return one }
+        functionsOf(declaration: type, spelled: gives[reader]).each { one in writes(function_: one, reads: reader) -> return one }
         return -1
     }
 
@@ -191,7 +191,7 @@ extension Graph {
         value < 0 -> return false
         let taken: openLines(function_: reader)
         openLines(function_: function_).count != taken.count + 1 -> return false
-        for line in taken {
+        taken.each { line in
             let own: lineAs(declaration: function_, line: line)
             own < 0 -> return false
             !same(a: follow(thing: own), b: follow(thing: line)) -> return false
@@ -261,7 +261,7 @@ extension Graph {
         // Each branch of `{ compact -> 6.0;  width }` has to.
         word(of: value) = .openBrace & held(holder: value, fact: .of) < 0 & !written -> {
             state all: 4
-            for one in valuesOf(block: value) {
+            valuesOf(block: value).each { one in
                 let fits: fitsIn(wanted: wanted, value: one)
                 fits < all -> all: fits
             }
@@ -309,7 +309,7 @@ extension Graph {
         isLiteral(value: value) -> return readsLiteral(type: type, value: value, alone: alone)
         // A list is made by one type, and a T may be any.
         word(of: value) = .openBracket -> return !isParameter(thing: type) & readsList(type: type)
-        for one in partsOf(value: value) { !reads(type: type, value: one, alone: alone) -> return false }
+        partsOf(value: value).each { one in !reads(type: type, value: one, alone: alone) -> return false }
         return true
     }
 

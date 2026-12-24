@@ -16,7 +16,7 @@ extension Errors {
         state first: -1
         state literal: -1
         let wanted: { held(holder: block, fact: .takes) >= 0 -> -1;  within(reach: $graph.wanted(at: block)) }
-        for value in graph.valuesOf(block: block) {
+        graph.valuesOf(block: block).each { value in
             !perhaps & holder(of: value) != block & $graph.isOnlyRun(value: value) -> continue
             perhaps & $graph.follow(thing: value) < 0 -> { givesNothing(value: value) != "" -> return }
             !perhaps -> { valueless(call: value) -> continue }
@@ -105,7 +105,7 @@ extension Errors {
         state values: Array<Int>()
         $graph.gather(block: of, values: $values)
         values.count = 0 -> return false
-        for each in values {
+        values.each { each in
             // `return f(n: n - 1) + 1`: the f says what the `+` is of.
             let left: held(holder: each, fact: .left)
             let value: { word(of: each).binds() >= 4 & left >= 0 -> left;  each }
@@ -157,7 +157,7 @@ extension Errors {
         let gives: Int
         gives < 0 -> return
         !graph.isParameter(thing: graph.reaches[gives].thing) -> return
-        for value in graph.valuesOf(block: closure) { !$graph.isOnlyRun(value: value) -> return }
+        graph.valuesOf(block: closure).each { value in !$graph.isOnlyRun(value: value) -> return }
         state line: held(holder: closure, fact: .line)
         next(of: line) >= 0 { line: next(of: line) }
         graph.isValue(outcome: line) -> {
@@ -251,7 +251,7 @@ extension Errors {
         around < 0 -> return -1
         !graph.applies(declaration: around, macro_: .main) -> return -1
         !graph.ruled -> $graph.readRules()
-        for rule in graph.rules { graph.applies(declaration: rule.type, macro_: .integer) -> return $graph.reach(thing: rule.type, written: -1) }
+        graph.rules.each { rule in graph.applies(declaration: rule.type, macro_: .integer) -> return $graph.reach(thing: rule.type, written: -1) }
         return -1
     }
 
@@ -264,8 +264,8 @@ extension Errors {
         bound(in_: held(holder: either, fact: .right), to: $right)
         right.count = 0 -> return
         bound(in_: held(holder: either, fact: .left), to: $left)
-        for one in left {
-            for other in right {
+        left.each { one in
+            right.each { other in
                 graph.gives[one] != graph.gives[other] -> continue
                 let first: $graph.follow(thing: one)
                 let second: $graph.follow(thing: other)

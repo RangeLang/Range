@@ -186,7 +186,7 @@ extension Graph {
         let values: Array<Int>
         let whole: together(values: values)
         whole < 0 -> return -2
-        for value in values { !same(a: whole, b: plain(value: value)) -> return whole }
+        values.each { value in !same(a: whole, b: plain(value: value)) -> return whole }
         return -2
     }
 

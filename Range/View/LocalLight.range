@@ -72,7 +72,7 @@ construct AdaptiveColor {
         state answer: { darker -> Colors.black(); Colors.white() }
         state low: Float<bits: 32>(0.0)
         state high: Float<bits: 32>(1.0)
-        for step in 0..<12 {
+        [0..<12].each { step in
             let middle: (low + high) * 0.5
             let keep: 1.0 - middle
             let lift: { darker -> Float<bits: 32>(0.0); middle }

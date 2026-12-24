@@ -18,7 +18,7 @@ enum JSON {
     function at {
         let name: String
         JSON = .object(slots) -> {
-            for slot in slots { slot.name = name -> return slot.value }
+            slots.each { slot in slot.name = name -> return slot.value }
         }
         return JSON.nothing
     }
@@ -29,7 +29,7 @@ enum JSON {
         let value: JSON
         state slots: Array<JSONSlot>()
         JSON = .object(held) -> slots: held
-        for at in 0..<slots.count {
+        [0..<slots.count].each { at in
             slots[at].name = name -> { slots[at]: JSONSlot(name: name, value: value);  return JSON.object(slots) }
         }
         slots.append(JSONSlot(name: name, value: value))
@@ -56,7 +56,7 @@ enum JSON {
             let below: written.byte(at: 0) = "-"
             state value: Int<bits: 64>(0)
             let first: { below -> 1;  0 }
-            for at in first..<written.count {
+            [first..<written.count].each { at in
                 let byte: written.byte(at: at)
                 byte < "0" | byte > "9" | value >= 100000000000000000 -> return Int<bits: 64>(-1)
                 value: value * 10 + Int<bits: 64>(byte) - 48
@@ -115,7 +115,7 @@ construct JSONReader {
     function reads {
         let word: String
         at + word.count > text.count -> return false
-        for step in 0..<word.count { text.byte(at: at + step) != word.byte(at: step) -> return false }
+        [0..<word.count].each { step in text.byte(at: at + step) != word.byte(at: step) -> return false }
         return true
     }
 
@@ -194,7 +194,7 @@ construct JSONReader {
         at < text.count { text.byte(at: at) = "\"" | text.byte(at: at) = "\\" -> break;  at: at + 1 }
         next() = "\"" -> { at: at + 1;  return byteRegion(text: text, from: start, to: at - 1) }
         state bytes: Array<Byte>()
-        for index in start..<at { bytes.append(text.byte(at: index)) }
+        [start..<at].each { index in bytes.append(text.byte(at: index)) }
         at < text.count {
             let byte: text.byte(at: at)
             at: at + 1
@@ -223,7 +223,7 @@ construct JSONReader {
     // Four hexadecimal digits.
     function hex {
         state code: 0
-        for step in 0..<4 {
+        [0..<4].each { step in
             let byte: next()
             at: at + 1
             let digit: {
@@ -276,13 +276,13 @@ construct JSONWriter {
     // How many lists and objects the value being written is in.
     state depth: 0
 
-    function put { let text: String;  for at in 0..<text.count { bytes.append(text.byte(at: at)) } }
+    function put { let text: String;  [0..<text.count].each { at in bytes.append(text.byte(at: at)) } }
 
     // A new line, as far in as the value on it is deep.
     function line {
         !wide -> return
         bytes.append("\n")
-        for _ in 0..<depth { put(text: "  ") }
+        [0..<depth].each { _ in put(text: "  ") }
     }
 
     function write {
@@ -294,10 +294,10 @@ construct JSONWriter {
         value = .list(held) -> {
             bytes.append("[")
             depth: depth + 1
-            for at in 0..<held.count {
+            held.each { one, at in
                 at > 0 -> bytes.append(",")
                 line()
-                write(value: held[at])
+                write(value: one)
             }
             depth: depth - 1
             held.count > 0 -> line()
@@ -306,13 +306,13 @@ construct JSONWriter {
         value = .object(slots) -> {
             bytes.append("{")
             depth: depth + 1
-            for at in 0..<slots.count {
+            slots.each { slot, at in
                 at > 0 -> bytes.append(",")
                 line()
-                string(text: slots[at].name)
+                string(text: slot.name)
                 bytes.append(":")
                 wide -> bytes.append(" ")
-                write(value: slots[at].value)
+                write(value: slot.value)
             }
             depth: depth - 1
             slots.count > 0 -> line()
@@ -327,7 +327,7 @@ construct JSONWriter {
         bytes.append("\"")
         // How many bytes of a character are still to come.
         state goesOn: 0
-        for at in 0..<text.count {
+        [0..<text.count].each { at in
             let byte: text.byte(at: at)
             byte = "\"" | byte = "\\" -> bytes.append("\\")
             byte >= 128 -> {

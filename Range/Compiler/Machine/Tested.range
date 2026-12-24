@@ -52,8 +52,8 @@ extension Maker {
     function placeEntry {
         code.subtractWritten(into: 31, a: 31, number: 160)
         code.storePair(one: 29, two: 30, at: 31, offset: 0)
-        for pair in 0..<5 { code.storePair(one: 19 + 2 * pair, two: 20 + 2 * pair, at: 31, offset: 16 + 16 * pair) }
-        for pair in 0..<4 { code.storeFloats(one: 8 + 2 * pair, two: 9 + 2 * pair, at: 31, offset: 96 + 16 * pair) }
+        [0..<5].each { pair in code.storePair(one: 19 + 2 * pair, two: 20 + 2 * pair, at: 31, offset: 16 + 16 * pair) }
+        [0..<4].each { pair in code.storeFloats(one: 8 + 2 * pair, two: 9 + 2 * pair, at: 31, offset: 96 + 16 * pair) }
         code.addWritten(into: 29, a: 31, number: 0)
         code.move(into: 19, from: 0)
         // The stack its signals are heard on, anew: each is heard once.
@@ -64,8 +64,8 @@ extension Maker {
         backAt: code.words.count
         code.write(into: 9, number: Int(shares.value))
         code.store(from: 31, at: 9, offset: 0)
-        for pair in 0..<4 { code.loadFloats(one: 8 + 2 * pair, two: 9 + 2 * pair, at: 31, offset: 96 + 16 * pair) }
-        for pair in 0..<5 { code.loadPair(one: 19 + 2 * pair, two: 20 + 2 * pair, at: 31, offset: 16 + 16 * pair) }
+        [0..<4].each { pair in code.loadFloats(one: 8 + 2 * pair, two: 9 + 2 * pair, at: 31, offset: 96 + 16 * pair) }
+        [0..<5].each { pair in code.loadPair(one: 19 + 2 * pair, two: 20 + 2 * pair, at: 31, offset: 16 + 16 * pair) }
         code.loadPair(one: 29, two: 30, at: 31, offset: 0)
         code.addWritten(into: 31, a: 31, number: 160)
         code.write(into: 0, number: 0)
@@ -102,13 +102,13 @@ extension Maker {
     // of what was noted before.
     function routineNotes {
         save()
-        for at in 0..<3 { code.move(into: 19 + at, from: { at = 0 -> 14;  15 + at }) }
+        [0..<3].each { at in code.move(into: 19 + at, from: { at = 0 -> 14;  15 + at }) }
         code.write(into: 22, number: Int(shares.value))
-        for offset in [32, 40] {
+        [32, 40].each { offset in
             code.load(into: 16, at: 22, offset: offset)
             run(routine: Routine.letsGo)
         }
-        for at in 0..<3 { code.store(from: 19 + at, at: 22, offset: 24 + 8 * at) }
+        [0..<3].each { at in code.store(from: 19 + at, at: 22, offset: 24 + 8 * at) }
         restore()
     }
 
@@ -127,7 +127,7 @@ extension Maker {
         code.addWritten(into: 9, a: 9, number: 1)
         code.store(from: 9, at: 22, offset: 48)
         code.store(from: 9, at: 19, offset: 8)
-        for at in 0..<3 {
+        [0..<3].each { at in
             code.load(into: 9, at: 22, offset: 24 + 8 * at)
             code.store(from: 9, at: 19, offset: 16 + 8 * at)
             code.store(from: 31, at: 22, offset: 24 + 8 * at)
@@ -193,7 +193,7 @@ extension Maker {
         code.compare(a: 11, b: 21)
         code.move(into: 21, from: 11)
         code.goWhen(test: Test.above, target: again)
-        for from in [last, none] { code.land(from: from, target: code.words.count) }
+        [last, none].each { from in code.land(from: from, target: code.words.count) }
         code.store(from: 10, at: 9, offset: 16)
     }
 
@@ -218,11 +218,11 @@ extension Maker {
     // Those that did not hold, in the order they first did not.
     function unmet {
         state all: Array<Unmet>()
-        for order in 1..<kept(at: 48) + 1 {
-            for at in 0..<expected.count {
+        [1..<kept(at: 48) + 1].each { order in
+            expected.each { line, at in
                 let from: 128 + 8 * mostOpen + 40 * at
                 kept(at: from + 8) != order | kept(at: from) = 0 -> continue
-                all.append(Unmet(line: expected[at], times: kept(at: from), order: order, of: kept(at: from + 16), left: kept(at: from + 24), right: kept(at: from + 32)))
+                all.append(Unmet(line: line, times: kept(at: from), order: order, of: kept(at: from + 16), left: kept(at: from + 24), right: kept(at: from + 32)))
             }
         }
         return all
@@ -234,11 +234,11 @@ extension Maker {
         state all: Array<Int>()
         let first: { kept(at: 8) = 2 -> 1;  0 }
         let count: kept(at: 16)
-        for at in first..<{ count < mostOpen -> count;  mostOpen } {
+        [first..<{ count < mostOpen -> count;  mostOpen }].each { at in
             // A call goes back to the row after it.
             let from: kept(at: 128 + 8 * at) - Int(loadedAt.value) - 4
             state found: -1
-            from >= 0 -> { for one in rowsAt { 4 * one.from > from -> break;  found: one.to } }
+            from >= 0 -> { rowsAt.each { one in 4 * one.from > from -> break;  found: one.to } }
             found >= 0 -> all.append(found)
         }
         return all
@@ -268,7 +268,7 @@ extension Maker {
             let count: wordAt(place: at + spots[first].offset)
             let block: wordAt(place: at + spots[first + 1].offset)
             state bytes: Array<Byte>()
-            for _ in 0..<{ count < 4001 -> count;  4001 } { bytes.append(Byte(0)) }
+            [0..<{ count < 4001 -> count;  4001 }].each { _ in bytes.append(Byte(0)) }
             readBytes(into: bytes, from: Address(value: Int<bits: 64, signed: false>(block + 16)), size: bytes.count)
             return Held.text(byteStorage(bytes: bytes, length: bytes.count))
         }
@@ -279,10 +279,10 @@ extension Maker {
             face -> return field(number, of: whole, first: first, at: at, room: $room)
             state case_: settler.plan.graph.things[whole.of].first
             case_ >= 0 & { settler.plan.graph.ledBy(thing: case_, word: .case) -> settler.number(case_: case_) != number;  true } { case_: settler.plan.next(of: case_) }
-            for place in 0..<settler.plan.heldBy(case_: case_) { all.append(field(settler.plan.firstHeld(case_: case_) + place, of: whole, first: first, at: at, room: $room)) }
+            [0..<settler.plan.heldBy(case_: case_)].each { place in all.append(field(settler.plan.firstHeld(case_: case_) + place, of: whole, first: first, at: at, room: $room)) }
             return Held.choice(case_: case_, payload: all)
         }
-        for place in 0..<whole.fields.count { all.append(field(place, of: whole, first: first, at: at, room: $room)) }
+        [0..<whole.fields.count].each { place in all.append(field(place, of: whole, first: first, at: at, room: $room)) }
         return Held.made(of: whole.of, fields: all)
     }
 
@@ -305,7 +305,7 @@ extension Maker {
         let element: parts(kind: kind)[0].element
         spotsOf(kind: element)
         state all: Array<Held>()
-        for slot in 0..<count {
+        [0..<count].each { slot in
             room < 0 -> break
             all.append(value(kind: element, at: block + 16 + slot * strides[element], room: $room))
         }

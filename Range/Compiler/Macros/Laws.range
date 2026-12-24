@@ -74,8 +74,8 @@ construct Laws {
     state open: Array<OpenLiteral>()
 
     function ask {
-        for spelling in runner.plan.graph.index.spellings { fitting.append(-1);  lastSaid.append(-1) }
-        for thing in from..<runner.plan.graph.things.count {
+        runner.plan.graph.index.spellings.each { spelling in fitting.append(-1);  lastSaid.append(-1) }
+        [from..<runner.plan.graph.things.count].each { thing in
             let word: runner.plan.word(of: thing)
             word = .integer | word = .float | word = .string | word = .minus -> literal(at: thing)
             word.isName() & runner.plan.held(holder: thing, fact: .fills) >= 0 -> type(at: thing)
@@ -85,7 +85,7 @@ construct Laws {
 
     // Asks each open literal of all that the program fills its T with.
     function openOnes {
-        for call in 0..<runner.plan.graph.things.count {
+        [0..<runner.plan.graph.things.count].each { call in
             let word: runner.plan.word(of: call)
             word != .openParen & word != .openBrace | $runner.plan.graph.quoted(thing: call) -> continue
             let does: $runner.plan.graph.called(call: call)
@@ -97,7 +97,7 @@ construct Laws {
             let one: open[next]
             next: next + 1
             let holder: runner.plan.graph.holders[one.name]
-            for reach in 0..<runner.plan.graph.reaches.count {
+            [0..<runner.plan.graph.reaches.count].each { reach in
                 runner.plan.graph.reaches[reach].thing != holder -> continue
                 let type: $runner.plan.graph.filled(name: one.name, by: reach)
                 type < 0 -> continue
@@ -111,7 +111,7 @@ construct Laws {
     function keepOpen {
         let at: Int
         let name: Int
-        for one in open { one.at = at & one.name = name -> return }
+        open.each { one in one.at = at & one.name = name -> return }
         open.append(OpenLiteral(at: at, name: name))
     }
 
@@ -130,7 +130,7 @@ construct Laws {
         whole.from >= 0 -> return
         whole.from: at
         ruled[which]: whole
-        for one in whole.always { say(at: $runner.usedAt(type: at), broken: one) }
+        whole.always.each { one in say(at: $runner.usedAt(type: at), broken: one) }
     }
 
     // What the literal at `at` makes: the Byte of `Byte(300)`, whose own line
@@ -187,9 +187,9 @@ construct Laws {
         plain & fitting[spelled] = one.thing -> return
         let which: ruledBy(reach: reach)
         which < 0 -> return
-        for said in ruled[which].always { say(at: literal, broken: said) }
+        ruled[which].always.each { said in say(at: literal, broken: said) }
         let all: saidOf(literal: literal, word: { signed -> -1 - spelled;  spelled }, which: which, reach: reach)
-        for said in all { say(at: literal, broken: said) }
+        all.each { said in say(at: literal, broken: said) }
         plain & all.count = 0 & ruled[which].always.count = 0 -> fitting[spelled]: one.thing
     }
 
@@ -213,7 +213,7 @@ construct Laws {
         rule.line: lineFor(literal: literal, of: runner.plan.graph.reaches[reach].thing)
         state all: Array<Broken>()
         rule.literal != .nothing & rule.line >= 0 -> {
-            for one in known.reads {
+            known.reads.each { one in
                 let what: runs(one: one, rule: rule)
                 what.why != "" -> all.append(what)
             }
@@ -230,7 +230,7 @@ construct Laws {
         let of: Int
         let word: kind(of: literal)
         state found: -1
-        for line in runner.plan.graph.linesOf(declaration: of) {
+        runner.plan.graph.linesOf(declaration: of).each { line in
             let value: runner.plan.held(holder: line, fact: .value)
             value < 0 | !runner.plan.word(of: line).holdsValue() -> continue
             kind(of: value) != word -> continue
@@ -263,10 +263,10 @@ construct Laws {
         let reach: Int
         let exact: $runner.plan.graph.described(reach: reach, within: 0)
         exact = "" -> return -1
-        for which in 0..<ruled.count { ruled[which].exact = exact -> return which }
+        ruled.each { one, which in one.exact = exact -> return which }
         let of: runner.plan.graph.reaches[reach].thing
         state one: Ruled(exact: exact)
-        for made in applied {
+        applied.each { made in
             made.target != of -> continue
             let what: runs(one: made, rule: Rule(type: reach))
             runner.rule.read -> one.reads.append(made)
@@ -285,7 +285,7 @@ construct Laws {
         let ended: $runner.runs(macro_: one.macro_, target: one.target, application: one.application)
         // What it prints and warns of was said where the type is declared.
         state before: Array<Problem>()
-        for place in 0..<said { before.append(runner.problems[place]) }
+        [0..<said].each { place in before.append(runner.problems[place]) }
         $runner.problems: before
         ended | runner.failed < 0 -> return Broken()
         runner.lacks -> {

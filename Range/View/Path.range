@@ -31,7 +31,7 @@ function strokePath {
     let origin: at.frame.position
     let stroke: line.weight * Length(smaller(at.outer.scale.x, at.outer.scale.y))
     stroke <= 0.0 | points.count < 2 -> return
-    for index in 1..<points.count {
+    [1..<points.count].each { index in
         let a: at.outer.applied(to: Frame(position: origin + points[index - 1], size: Size(width: 0.0, height: 0.0))).position
         let b: at.outer.applied(to: Frame(position: origin + points[index], size: Size(width: 0.0, height: 0.0))).position
         a = b -> continue
@@ -52,8 +52,8 @@ function scrollPath {
     let points: Array<Position>
     state distances: Array<Float<bits: 32>>()
     state total: Float<bits: 32>(0.0)
-    for i in 0..<points.count {
-        i > 0 -> total: total + (points[i] - points[i - 1]).vector.length()
+    points.each { point, i in
+        i > 0 -> total: total + (point - points[i - 1]).vector.length()
         distances.append(total)
     }
     return ScrollPath(points: points, distances: distances)

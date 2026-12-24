@@ -56,7 +56,7 @@ extension Graph {
         let holds: held(holder: caseOf(part: part), fact: .value)
         word(of: holds) != .openBrace -> return caseOf(part: part)
         state at: held(holder: holds, fact: .line)
-        for _ in 0..<placeIn(part: part) { at >= 0 -> at: nexts[at] }
+        [0..<placeIn(part: part)].each { _ in at >= 0 -> at: nexts[at] }
         return at
     }
 

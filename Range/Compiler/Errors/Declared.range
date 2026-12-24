@@ -12,7 +12,7 @@ extension Errors {
         let line: Int
         isType(thing: line) -> {
             slotsOnce(type: line)
-            for macro_ in [LanguageMacro.optional, LanguageMacro.interval] { onlyOne(type: line, macro_: macro_) }
+            [LanguageMacro.optional, LanguageMacro.interval].each { macro_ in onlyOne(type: line, macro_: macro_) }
             graph.applies(declaration: line, macro_: .default) -> readsAlone(type: line)
         }
         graph.applies(declaration: line, macro_: .builtin) -> provided(line: line)
@@ -111,8 +111,8 @@ extension Errors {
         let macro_: LanguageMacro
         !graph.applies(declaration: type, macro_: macro_) -> return
         let sign: { macro_ = .optional -> "?";  "..<" }
-        for whole in graph.wholes {
-            for other in heldLines(of: whole) {
+        graph.wholes.each { whole in
+            heldLines(of: whole).each { other in
                 isType(thing: other) & other != type & graph.applies(declaration: other, macro_: macro_) & isTold(one: type, other: other) -> {
                     say(at: seenAt(declaration: type), category: "resolution", message: "'\(sign)' is one type, and two apply @\(macro_.value()): \(name(of: other)) and \(name(of: type))")
                     return
@@ -137,11 +137,11 @@ extension Errors {
     function readsAlone {
         let type: Int
         state own: Array<String>()
-        for rule in graph.rules { rule.type = type -> own.append(rule.pattern) }
-        for at in 0..<graph.literals.count {
-            graph.literals[at] != -2 -> continue
+        graph.rules.each { rule in rule.type = type -> own.append(rule.pattern) }
+        graph.literals.each { type_, at in
+            type_ != -2 -> continue
             state reading: Array<Int>()
-            for rule in graph.rules {
+            graph.rules.each { rule in
                 state pattern: Pattern(written: rule.pattern, literal: graph.index.spellings[at])
                 pattern.reads() = .done(true) -> {
                     // Two that apply one macro are told already (Roles.range).
@@ -149,7 +149,7 @@ extension Errors {
                 }
             }
             !reading.contains { one in one = type } -> continue
-            for other in reading {
+            reading.each { other in
                 other != type & isTold(one: type, other: other) -> {
                     say(at: seenAt(declaration: type), category: "resolution",
                         message: "\(graph.index.spellings[at]) is read by \(name(of: other)) and by \(name(of: type)), and both apply @default: one of them says what it is on its own")

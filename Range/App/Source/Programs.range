@@ -48,7 +48,7 @@ function start {
     let nothing: Program(task: Address(value: 0), output: output)
     !runnable(path: path) | !isFolder(path: folder) -> return nothing
     let list: tell(to: classNamed(name: "NSMutableArray"), message: "array")
-    for word in words { sendAddress(to: list, message: selector(name: "addObject:"), value: stringOf(value: word)) }
+    words.each { word in sendAddress(to: list, message: selector(name: "addObject:"), value: stringOf(value: word)) }
     let task: tell(to: allocate(name: "NSTask"), message: "init")
     sendAddress(to: task, message: selector(name: "setLaunchPath:"), value: stringOf(value: path))
     sendAddress(to: task, message: selector(name: "setArguments:"), value: list)

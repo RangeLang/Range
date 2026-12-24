@@ -28,7 +28,7 @@ extension Errors {
             return
         }
         state found: Array<Int>()
-        for place in 1..<last {
+        [1..<last].each { place in
             let part: parts[place]
             place % 2 = 0 -> {
                 !isMark(part: part, mark: Word.comma.value()) | place = last - 1 -> {
@@ -127,7 +127,7 @@ extension Errors {
     // Every construct that `[1, 2]` may be of itself.
     function listDefaults {
         state all: Array<Int>()
-        for whole in graph.wholes {
+        graph.wholes.each { whole in
             state line: held(holder: whole, fact: .line)
             line >= 0 {
                 word(of: line) = .construct & graph.applies(declaration: line, macro_: .default) -> { graph.opensList(declaration: line) -> all.append(line) }
@@ -161,7 +161,7 @@ extension Errors {
     function oneInterval {
         let at: Int
         state found: 0
-        for whole in graph.wholes {
+        graph.wholes.each { whole in
             state line: held(holder: whole, fact: .line)
             line >= 0 {
                 word(of: line) = .construct & graph.applies(declaration: line, macro_: .interval) -> found: found + 1

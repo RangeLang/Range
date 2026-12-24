@@ -37,7 +37,7 @@ construct SyntaxPalette {
 
     function role {
         let name: String
-        for each in roles { each.name = name -> return each }
+        roles.each { each in each.name = name -> return each }
         return Ink(name: name, color: ink, heavy: false)
     }
 
@@ -54,9 +54,9 @@ function syntaxPalette {
     state roles: Array<Ink>()
     state declared: Array<Ink>()
     palette.at(name: "roles") = .object(slots) -> {
-        for slot in slots { roles.append(Ink(name: slot.name, color: hexColor(text: slot.value.at(name: "use").at(name: "hex").words()), heavy: weighs(value: slot.value.at(name: "weight")))) }
+        slots.each { slot in roles.append(Ink(name: slot.name, color: hexColor(text: slot.value.at(name: "use").at(name: "hex").words()), heavy: weighs(value: slot.value.at(name: "weight")))) }
     }
-    for level in palette.at(name: "declared").values() {
+    palette.at(name: "declared").values().each { level in
         declared.append(Ink(name: "", color: hexColor(text: level.at(name: "colour").at(name: "hex").words()), heavy: weighs(value: level.at(name: "weight"))))
     }
     return SyntaxPalette(roles: roles, declared: declared,
@@ -108,7 +108,7 @@ function hexColor {
     let text: String
     state value: 0
     text.count != 7 -> return Colors.gray()
-    for at in 1..<7 {
+    [1..<7].each { at in
         let byte: text.byte(at: at)
         let digit: {
             byte >= "0" & byte <= "9" -> Int(byte) - 48

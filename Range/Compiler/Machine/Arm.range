@@ -138,7 +138,7 @@ construct Code {
         let rest: { number < 0 -> number.inverted();  number }
         // 0x92800000 is of the complement, 0xD2800000 of the number.
         put({ number < 0 -> 0x92800000;  0xD2800000 } + rest.and(65535) * 32 + registerBits(into))
-        for part in 1..<4 {
+        [1..<4].each { part in
             // 0xF2800000 leaves the other bits as they are.
             rest.shiftedRight(by: 16 * part).and(65535) != 0 ->
                 put(0xF2800000 + part * 0x200000 + number.shiftedRight(by: 16 * part).and(65535) * 32 + registerBits(into))

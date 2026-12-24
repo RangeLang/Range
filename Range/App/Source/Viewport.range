@@ -39,7 +39,7 @@ function translated {
     let opacity: Float<bits: 32>(1.0)
     state edges: Array<Cut>()
     state visible: clip
-    for edge in item.cuts {
+    item.cuts.each { edge in
         let moved: Frame(position: edge.frame.position + by, size: edge.frame.size)
         // Custom fragments read the rectangular clip, not the quad mask
         // buffer. Keep their nested viewport when the page scrolls.
@@ -58,7 +58,7 @@ extension Page {
         state view: Viewport()
         state fileDepth: 0
         state thingDepth: 0
-        for item in placed {
+        placed.each { item in
             item.lens = .present -> {
                 item.visible -> view.fixed.append(item)
                 !item.inLens -> scroll.fit(bounds: item.frame.overlap(with: item.clip), content: item.extent)
@@ -83,10 +83,10 @@ extension Page {
                     view.hole: local.y + item.frame.size.height * 0.5
                     view.slots: whirlpoolSlots(size: item.frame.size)
                     view.whirlpoolPath: item.path
-                    for strip in samples.strips {
+                    samples.strips.each { strip in
                         state colors: Array<Color>()
                         state onSky: Array<Color>()
-                        for letter in strip {
+                        strip.each { letter in
                             colors.append(letter.syntax.ink(shades: light.own()).color)
                             onSky.append(letter.syntax.ink(shades: samples.sky.own()).color)
                         }
@@ -127,7 +127,7 @@ extension Page {
         let trace: scroll.trace(scale: scale)
         let clip: scroll.frame
         let shift: trace.lens.shown(at: Position(x: 0.0, y: 0.0))
-        for item in viewport.sliding {
+        viewport.sliding.each { item in
             let top: item.frame.position.y + shift.y
             // Leave room for ink extending beyond the font metrics.
             top > clip.position.y + clip.size.height + item.letters -> continue

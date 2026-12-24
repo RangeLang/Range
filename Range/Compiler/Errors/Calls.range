@@ -121,7 +121,7 @@ extension Errors {
         let spelled: graph.spells(of: graph.applied(at: call))
         let kind: $graph.describing(thing: holder(of: call))
         spelled < 0 | kind < 0 -> return -1
-        for whole in graph.wholes {
+        graph.wholes.each { whole in
             state line: graph.firsts[whole]
             line >= 0 {
                 graph.gives[line] = spelled & graph.ledBy(thing: line, word: .macro) -> { isFor(macro_: line, kind: kind) -> return line }
@@ -139,7 +139,7 @@ extension Errors {
         graph.givers[graph.gives[macro_]] = 1 -> return false
         // Most are one for each kind of declaration: found once.
         namesakes.count = 0 -> {
-            for whole in graph.wholes {
+            graph.wholes.each { whole in
                 state line: graph.firsts[whole]
                 line >= 0 {
                     graph.ledBy(thing: line, word: .macro) -> { graph.givers[graph.gives[line]] > 1 -> namesakes.append(line) }
@@ -150,7 +150,7 @@ extension Errors {
         let kind: $graph.describing(thing: holder(of: call))
         kind < 0 -> return false
         state found: 0
-        for line in namesakes {
+        namesakes.each { line in
             graph.gives[line] = graph.gives[macro_] & $graph.fits(function_: line, call: call) -> {
                 // `macro describe: @member` is for a State, too.
                 let target: held(holder: line, fact: .target)
@@ -204,7 +204,7 @@ extension Errors {
             taken: next(of: taken)
         }
         taken < 0 -> return
-        for at in macro_..<graph.things.count {
+        [macro_..<graph.things.count].each { at in
             graph.things[at].from > graph.things[macro_].pastBody -> return
             word(of: at) != .hash | fact(of: at) != .value | !word(of: holder(of: at)).holdsValue() -> continue
             graph.spells(of: held(holder: at, fact: .name)) = graph.gives[line] ->
@@ -234,7 +234,7 @@ extension Errors {
         state all: Array<Int>()
         state best: 0
         let fitting: $graph.fitting(first: first, call: call)
-        for function_ in fitting {
+        fitting.each { function_ in
             let takes: $graph.taking(function_: function_, call: call)
             takes > best -> { best: takes;  all: Array<Int>() }
             takes > 0 & takes = best -> all.append(function_)
@@ -259,7 +259,7 @@ extension Errors {
             let names: count(of: value, fact: .takes)
             state asked: ""
             state line: -1
-            for function_ in functions {
+            functions.each { function_ in
                 line: $graph.lineFilled(declaration: function_, item: item)
                 let wanted: $graph.seen(one: $graph.follow(thing: line), outer: $graph.asking(function_: function_, call: call))
                 let same: { wanted < 0 -> true;  names > 0 -> $graph.fitsIn(wanted: wanted, value: value) > 0;  fits(wanted: wanted, value: value) }
@@ -291,7 +291,7 @@ extension Errors {
         let for type: Int
         state said: ""
         state at: held(holder: closure, fact: .takes)
-        for place in 0..<count(of: type, fact: .takes) {
+        [0..<count(of: type, fact: .takes)].each { place in
             let names: at >= 0 & { at >= 0 -> fact(of: at) = .takes;  false }
             said: said + { place = 0 -> "";  ", " } + { names -> name(of: at);  "…" }
             names -> at: next(of: at)
@@ -530,9 +530,8 @@ extension Errors {
         let writes: graph.isElement(call: call) & { filled.count > open.count -> word(of: filled[open.count]) = .colon;  false }
         filled.count != open.count -> say(at: { macro -> applying(call: call);  call }, message: { writes -> onlyRead(reader: run);  "'\(said)' takes \(open.count) arguments; \(filled.count) supplied" })
         let generic: held(holder: run, fact: .takes) >= 0
-        for at in 0..<filled.count {
+        filled.each { one, at in
             at >= open.count -> break
-            let one: filled[at]
             let line: open[at]
             // A value without a label, where this line hides its own, is told
             // of at the one before it that lacks a label.
@@ -678,7 +677,7 @@ extension Errors {
         let type: Int
         state all: Array<Int>()
         addInputs(holder: type, to: $all)
-        for extension_ in extending(type: type) { addInputs(holder: extension_, to: $all) }
+        extending(type: type).each { extension_ in addInputs(holder: extension_, to: $all) }
         return all
     }
 
@@ -716,7 +715,7 @@ extension Errors {
         let given: Array<Int>
         let list: isTrailingList(item: item)
         state found: -1
-        for line in inputs {
+        inputs.each { line in
             graph.labelOf(line: line) < 0 | given.contains { one in one = line } -> continue
             list -> { $graph.isList(line: line) -> found: line }
             !list & found < 0 -> found: line
@@ -745,7 +744,7 @@ extension Errors {
             state refused: ""
             label >= 0 -> {
                 state inside: -1
-                for one in inputs {
+                inputs.each { one in
                     graph.labelOf(line: one) = graph.spells(of: label) -> line: one
                     graph.gives[one] = graph.spells(of: label) -> inside: one
                 }
@@ -774,22 +773,22 @@ extension Errors {
                 }
                 line < 0 -> {
                     // A list for a type that is not known.
-                    isTrailingList(item: item) -> { for one in inputs { $graph.follow(thing: one) < 0 -> return } }
+                    isTrailingList(item: item) -> { inputs.each { one in $graph.follow(thing: one) < 0 -> return } }
                     refused: "\(said) has no other input without a label"
                 }
             }
             refused != "" -> sayItem(item: item, message: refused)
             refused = "" -> {
-                for one in given { one = line -> sayItem(item: item, message: "'\(calledName(line: line))' is supplied twice") }
+                given.each { one in one = line -> sayItem(item: item, message: "'\(calledName(line: line))' is supplied twice") }
                 given.append(line)
                 passes(item: item, line: line, generic: false)
             }
             place: place + 1
             item: next(of: item)
         }
-        for line in inputs {
+        inputs.each { line in
             state found: false
-            for one in given { one = line -> found: true }
+            given.each { one in one = line -> found: true }
             !found & isRequired(line: line) -> sayAt(token: made(call: call), thing: call, category: "type", message: "\(said) requires input '\(calledName(line: line))'\(generic(at: call))", types: true)
         }
     }

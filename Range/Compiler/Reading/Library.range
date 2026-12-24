@@ -14,7 +14,7 @@ construct Library {
         let said: Said
         !isListed -> list(index: $index)
         state now: Array<String>()
-        for at in 0..<files.count {
+        [0..<files.count].each { at in
             state file: files[at]
             file.isRead | !isUsed(file: file, said: said) -> continue
             file.isRead: true
@@ -28,11 +28,11 @@ construct Library {
         let file: LibraryFile
         let said: Said
         file.isAlways -> return true
-        for name in file.tops { said.alone(name: name) -> return true }
-        for one in file.added {
+        file.tops.each { name in said.alone(name: name) -> return true }
+        file.added.each { one in
             !isThere(name: one.type, said: said) -> continue
             one.applies.contains { macro_ in isThere(name: macro_, said: said) } -> return true
-            for name in one.members { said.ofSomething(name: name) -> return true }
+            one.members.each { name in said.ofSomething(name: name) -> return true }
         }
         return false
     }
@@ -43,7 +43,7 @@ construct Library {
         let name: Int
         let said: Said
         state isOwn: false
-        for file in files {
+        files.each { file in
             !file.tops.contains { one in one = name } -> continue
             file.isRead -> return true
             isOwn: true
@@ -54,7 +54,7 @@ construct Library {
     function list {
         binding index: GraphIndex
         isListed: true
-        for path in paths {
+        paths.each { path in
             Sources().read(path: path) = .done(source) -> files.append(contents(index: $index, source: source, path: path))
         }
     }
@@ -70,8 +70,8 @@ construct Library {
         // The macros applied to what comes, and which extension it is in.
         state applies: Array<Int>()
         state added: Addition(type: -1)
-        for at in 0..<tokens.count {
-            let word: tokens[at].word
+        tokens.each { token, at in
+            let word: token.word
             let next: { at + 1 < tokens.count -> tokens[at + 1].spells;  -1 }
             word = .closeBrace | word = .closeParen | word = .closeBracket -> {
                 deep: deep - 1
@@ -133,9 +133,9 @@ construct Said {
         let modules: Modules
         names.count < graph.index.spellings.count { names.append(false);  members.append(false) }
         state own: Array<Bool>()
-        for path in graph.paths { own.append(!isIn(folder: language, path: path)) }
+        graph.paths.each { path in own.append(!isIn(folder: language, path: path)) }
         let homes: graph.paths.map { path in modules.folder(of: path) }
-        for thing in heard..<graph.things.count {
+        [heard..<graph.things.count].each { thing in
             !graph.word(of: thing).isName() -> continue
             let over: { graph.facts[thing] = .name -> graph.word(of: graph.holders[thing]);  Word.end }
             // Of the language's own sources only the macros they apply are

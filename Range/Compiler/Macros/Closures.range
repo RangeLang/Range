@@ -54,15 +54,15 @@ extension Graph {
     // and no list and no value.
     function closes {
         !asksForNone() -> return
-        for at in 0..<things.count { wordsAt[at] = .openBrace & isCall(loop: at) -> calls(loop: at) }
+        [0..<things.count].each { at in wordsAt[at] = .openBrace & isCall(loop: at) -> calls(loop: at) }
         state all: Array<Int>()
-        for at in 0..<wordsAt.count {
-            wordsAt[at] != .openBrace -> continue
+        wordsAt.each { word, at in
+            word != .openBrace -> continue
             facts[at] != .with & facts[at] != .value | held(holder: at, fact: .of) >= 0 | held(holder: at, fact: .takes) >= 0 | held(holder: at, fact: .condition) >= 0 -> continue
             closureAsked(at: at) >= 0 -> all.append(at)
         }
         all.count = 0 -> return
-        for closure in all {
+        all.each { closure in
             state line: firsts[closure]
             line >= 0 {
                 state one: things[line]
@@ -163,7 +163,7 @@ extension Graph {
 
     // Whether a `() -> Void` is written anywhere.
     function asksForNone {
-        for at in 0..<wordsAt.count { wordsAt[at] = .arrow -> { held(holder: at, fact: .gives) >= 0 & held(holder: at, fact: .takes) < 0 -> return true } }
+        wordsAt.each { word, at in word = .arrow -> { held(holder: at, fact: .gives) >= 0 & held(holder: at, fact: .takes) < 0 -> return true } }
         return false
     }
 
@@ -212,7 +212,7 @@ extension Lander {
         let from: graph.things.count
         $graph.runs: $graph.index.apart(text: "run")
         $graph.spellings()
-        for dot in owned {
+        owned.each { dot in
             let name: graph.ownName(dot: dot)
             name < 0 -> continue
             let line: $graph.means(thing: name)
@@ -222,11 +222,11 @@ extension Lander {
         }
         writeFaces()
         // The inner ones stand after the one they are written in.
-        for at in 0..<closures.count { site(of: closures.count - 1 - at) }
-        for at in 0..<closures.count { body(of: at) }
+        [0..<closures.count].each { at in site(of: closures.count - 1 - at) }
+        [0..<closures.count].each { at in body(of: at) }
         $graph.landings.append(Landed(first: from, past: graph.things.count, application: -1, block: -1))
-        for at in from..<graph.things.count { $graph.pair(thing: at) }
-        for at in moved { $graph.pair(thing: at) }
+        [from..<graph.things.count].each { at in $graph.pair(thing: at) }
+        moved.each { at in $graph.pair(thing: at) }
         graph.closers.count < graph.occurrences.count { $graph.closers.append(-1) }
         $graph.rests()
     }
@@ -237,19 +237,19 @@ extension Lander {
 
     function findClosures {
         state arrows: Array<Int>()
-        for at in 0..<graph.things.count {
+        [0..<graph.things.count].each { at in
             graph.word(of: at) != .arrow -> continue
             graph.held(holder: at, fact: .gives) < 0 | graph.isSlot(arrow: at) -> continue
             graph.isLive(thing: at) -> arrows.append(at)
         }
         arrows.count = 0 -> return
         graph.told.count < graph.things.count { $graph.told.append(-1) }
-        for at in 0..<graph.things.count {
+        [0..<graph.things.count].each { at in
             let word: graph.word(of: at)
             word = .openBrace & graph.held(holder: at, fact: .takes) >= 0 -> { graph.isLive(thing: at) & $graph.isHeld(closure: at) -> closures.append(read(closure: at)) }
             (word = .openParen | word = .openBrace) & graph.held(holder: at, fact: .of) >= 0 -> {
                 let run: $graph.called(call: at)
-                graph.word(of: run) = .function & graph.isLive(thing: at) -> { for item in heldBy(thing: at) { graph.facts[item] = .with & isLent(item: item, to: run) -> lent.append(valueOf(item: item)) } }
+                graph.word(of: run) = .function & graph.isLive(thing: at) -> { heldBy(thing: at).each { item in graph.facts[item] = .with & isLent(item: item, to: run) -> lent.append(valueOf(item: item)) } }
                 graph.word(of: run) = .function | graph.word(of: run) = .construct | graph.word(of: run) = .case -> continue
                 let is_: $graph.follow(thing: graph.held(holder: at, fact: .of))
                 is_ < 0 -> continue
@@ -257,7 +257,7 @@ extension Lander {
                 graph.word(of: type) = .arrow & !graph.isSlot(arrow: type) & graph.isLive(thing: at) -> calls.append(at)
             }
         }
-        for at in arrows {
+        arrows.each { at in
             let shown: $graph.typeShown(reach: $graph.reach(thing: at, written: at), marked: true)
             !faces.contains { one in one.shown = shown } -> faces.append(Face(shown: shown, arrow: at))
             types.append(at)
@@ -298,7 +298,7 @@ extension Lander {
         state ends: Array<Int>()
         asked -> ends: graph.valuesOf(block: closure)
         state takes: Array<Int>()
-        for one in heldBy(thing: closure) { graph.facts[one] = .takes & graph.word(of: one) != .arrow -> takes.append($graph.follow(thing: one)) }
+        heldBy(thing: closure).each { one in graph.facts[one] = .takes & graph.word(of: one) != .arrow -> takes.append($graph.follow(thing: one)) }
         return Closed(closure: closure, type: $graph.closureAsked(at: closure), lines: lines_, names: names, runs: runs, takes: takes, gives: gives_, ends: ends)
     }
 
@@ -310,7 +310,7 @@ extension Lander {
         binding all: Array<Int>
         binding lines_: Array<Int>
         binding names: Array<Int>
-        for at in heldBy(thing: in_) {
+        heldBy(thing: in_).each { at in
             let own: graph.ownName(dot: at)
             own >= 0 -> owned.append(at)
             let name: { own >= 0 -> own;  at }
@@ -371,10 +371,10 @@ extension Lander {
 
     function writeFaces {
         state faced: Array<Int>()
-        for at in 0..<faces.count {
+        [0..<faces.count].each { at in
             let arrow: faces[at].arrow
             state taken: Array<Int>()
-            for one in heldBy(thing: arrow) { graph.facts[one] = .takes -> taken.append($graph.follow(thing: one)) }
+            heldBy(thing: arrow).each { one in graph.facts[one] = .takes -> taken.append($graph.follow(thing: one)) }
             let gives_: $graph.follow(thing: graph.held(holder: arrow, fact: .gives))
             let whole: graph.wholes[graph.occurrence(of: arrow).source]
             let macro_: declared(of: whole, word: .macro, spelled: $graph.index.apart(text: faces[at].shown))
@@ -385,25 +385,25 @@ extension Lander {
             let block: made(of: code, fact: .block, text: "{", word: .openBrace)
             let run: declared(of: block, word: .function, spelled: graph.runs)
             gives_ >= 0 -> { !graph.isNothing(reach: gives_) -> typed(line: run, as: .gives, reach: gives_) }
-            for one in taken { takes(of: run, type: one, spelled: $graph.index.apart(text: "value")) }
+            taken.each { one in takes(of: run, type: one, spelled: $graph.index.apart(text: "value")) }
             $graph.spellings()
             faces[at].macro_: macro_
         }
-        for arrow in types {
+        types.each { arrow in
             let shown: $graph.typeShown(reach: $graph.reach(thing: arrow, written: arrow), marked: true)
-            for one in faces { one.shown = shown -> faced.append(one.macro_) }
+            faces.each { one in one.shown = shown -> faced.append(one.macro_) }
         }
         // `action()` of what is held is `action.run()`.
-        for call in calls {
+        calls.each { call in
             let of: graph.held(holder: call, fact: .of)
             runsIn(dot: instead(of: of, text: ".", word: .dot), held: of)
         }
         // `xs.filter(rule.holds)` is `xs.filter { x in rule.holds(x) }`.
-        for value in lent {
+        lent.each { value in
             let takes_: graph.reaches[$graph.follow(thing: value)].thing
             let closure: instead(of: value, text: "{", word: .openBrace)
             state names: Array<Int>()
-            for one in heldBy(thing: takes_) { graph.facts[one] = .takes -> {
+            heldBy(thing: takes_).each { one in graph.facts[one] = .takes -> {
                 let name: made(of: closure, fact: .takes, text: "value", word: .name)
                 let spelled: $graph.index.apart(text: "value")
                 $graph.spellings()
@@ -414,19 +414,18 @@ extension Lander {
             names.count = 0 -> made(of: closure, fact: .takes, text: "->", word: .arrow)
             let call: made(of: closure, fact: .line, text: "(", word: .openParen)
             runsIn(dot: made(of: call, fact: .of, text: ".", word: .dot), held: value)
-            for name in names { tells(name: made(of: call, fact: .with, text: "value", word: .name), line: name) }
+            names.each { name in tells(name: made(of: call, fact: .with, text: "value", word: .name), line: name) }
         }
-        for at in 0..<types.count {
+        types.each { arrow, at in
             // The names in the type still stand where they did.
-            let arrow: types[at]
             let applied: instead(of: arrow, text: "@", word: .at)
             let name: made(of: applied, fact: .name, text: "@", word: .name)
             turns(thing: name, spells: graph.gives[faced[at]], word: .name)
             let question: graph.held(holder: arrow, fact: .optional)
             question >= 0 -> append(holder: applied, thing: question)
         }
-        for at in 0..<graph.reaches.count {
-            for which in 0..<types.count { graph.reaches[at].thing = types[which] -> $graph.reaches[at]: Reach(thing: faced[which], written: types[which]) }
+        [0..<graph.reaches.count].each { at in
+            types.each { type, which in graph.reaches[at].thing = type -> $graph.reaches[at]: Reach(thing: faced[which], written: type) }
         }
     }
 
@@ -460,8 +459,7 @@ extension Lander {
         let called_: made(of: at, fact: .of, text: "{ … }", word: .name)
         turns(thing: called_, spells: graph.gives[made_], word: .name)
         closures[of].made: made_
-        for which in 0..<one.lines.count {
-            let line: one.lines[which]
+        one.lines.each { line in
             let binds: graph.word(of: line) = .state | graph.word(of: line) = .binding
             let field: declared(of: made_, word: { binds -> .binding;  .let }, spelled: $graph.index.apart(text: graph.nameOf(thing: line)))
             $graph.spellings()
@@ -488,11 +486,11 @@ extension Lander {
         let closed: Closed
         let to: Int
         closed.gives >= 0 -> typed(line: to, as: .gives, reach: closed.gives)
-        for end in closed.ends { returned(value: end) }
+        closed.ends.each { end in returned(value: end) }
         state place: 0
         state names: Array<Int>()
         state lines_: Array<Int>()
-        for one in heldBy(thing: closed.closure) {
+        heldBy(thing: closed.closure).each { one in
             let given: graph.gives[one]
             given >= 0 -> $graph.unpair(thing: one, spelled: given)
             graph.facts[one] = .line -> { append(holder: to, thing: one);  given >= 0 -> moved.append(one);  continue }
@@ -513,7 +511,7 @@ extension Lander {
         whole.first: -1
         whole.last: -1
         $graph.puts(at: holder, thing: whole)
-        for one in all { append(holder: holder, thing: one) }
+        all.each { one in append(holder: holder, thing: one) }
     }
 
     // `return value` where `value` stood.
@@ -542,7 +540,7 @@ extension Lander {
         let one: closures[of]
         state from: one.lines
         state to: one.fields
-        for run in one.runs {
+        one.runs.each { run in
             let made_: again(thing: run)
             append(holder: one.made, thing: made_)
             let spelled: $graph.index.apart(text: graph.nameOf(thing: run))
@@ -567,7 +565,7 @@ extension Lander {
         line >= 0 -> tells(name: to, line: { graph.isInside(thing: line, holder: run) -> twin(of: line, in_: run, as: again);  line })
         let all: heldBy(thing: from)
         let copies: heldBy(thing: to)
-        for at in 0..<all.count { tellsAgain(from: all[at], to: copies[at], run: run, again: again) }
+        all.each { one, at in tellsAgain(from: one, to: copies[at], run: run, again: again) }
     }
 
     // What stands in `as` where `of` does in `in_`, whose copy it is.
@@ -577,7 +575,7 @@ extension Lander {
         let as: Int
         of = in_ -> return as
         let all: heldBy(thing: in_)
-        for at in 0..<all.count { graph.isInside(thing: of, holder: all[at]) -> return twin(of: of, in_: all[at], as: heldBy(thing: as)[at]) }
+        all.each { one, at in graph.isInside(thing: of, holder: one) -> return twin(of: of, in_: one, as: heldBy(thing: as)[at]) }
         return -1
     }
 
@@ -586,7 +584,7 @@ extension Lander {
         let from: Array<Int>
         let to: Array<Int>
         let line: { in_ < graph.told.count -> graph.told[in_];  -1 }
-        line >= 0 -> { for at in 0..<from.count { from[at] = line -> $graph.told[in_]: to[at] } }
-        for inner in heldBy(thing: in_) { leads(in_: inner, from: from, to: to) }
+        line >= 0 -> { from.each { one, at in one = line -> $graph.told[in_]: to[at] } }
+        heldBy(thing: in_).each { inner in leads(in_: inner, from: from, to: to) }
     }
 }

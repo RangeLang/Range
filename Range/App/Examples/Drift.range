@@ -28,7 +28,7 @@ function driftCenter {
     let along: -cosine(age * 3.14159265)
     let bend: 0.42 * sine(age * 3.14159265)
     state point: Vector(x: along + bend, y: along - bend)
-    for _ in 0..<turns { point: Vector(x: point.y, y: -point.x) }
+    [0..<turns].each { _ in point: Vector(x: point.y, y: -point.x) }
     return point
 }
 

@@ -20,7 +20,7 @@
 function nearest<T: @environment> {
     let within: Array<@environment>
     let like: T
-    for each in within { each = T -> return each }
+    within.each { each in each = T -> return each }
     return like
 }
 
@@ -36,7 +36,7 @@ function layered {
     let values: Array<@environment>
     let over: Array<@environment>
     state result: values
-    for each in over { result.append(each) }
+    over.each { each in result.append(each) }
     return result
 }
 

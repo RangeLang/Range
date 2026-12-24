@@ -45,7 +45,7 @@ extension Plan {
         let of: Int
         state so: ""
         let lines_: { of >= 0 -> shape(of: of).lines;  Array<Int>() }
-        for at in 0..<{ of >= 0 -> shape(of: of).stored;  all.count } {
+        [0..<{ of >= 0 -> shape(of: of).stored;  all.count }].each { at in
             at > 0 -> so: so + ", "
             of >= 0 -> so: so + nameOf(declaration: lines_[at]) + ": "
             so: so + written(held: all[at])
@@ -97,7 +97,7 @@ extension Plan {
         let first: { lists -> step.a;  step.b }
         state all: ""
         state moment: earliest
-        for at in first..<first + count {
+        [first..<first + count].each { at in
             all: all + { at > first -> ", ";  "" } + called[row(of: at)]
             moment: after(place: at, moment: moment)
         }
@@ -113,7 +113,7 @@ extension Plan {
             let last: readAt[row(of: writes)] + 1
             last > moment & writes != step.a & writes != step.b -> moment: last
         }
-        for at in first..<first + count { read(place: at, moment: moment) }
+        [first..<first + count].each { at in read(place: at, moment: moment) }
         !alone -> read(place: step.a, moment: moment)
         two -> read(place: step.b, moment: moment)
         writes >= 0 -> madeAt[row(of: writes)]: moment
@@ -211,7 +211,7 @@ extension Plan {
         let one: laid[layout]
         print("\(graph.place(of: one.function_)) \(titleOf(call: of))")
         let end: { layout + 1 < laid.count -> laid[layout + 1].first;  steps.count }
-        for at in one.first..<end {
+        [one.first..<end].each { at in
             let step: steps[at]
             let to: {
                 step.does = .goes | step.does = .quits -> " to \(step.a - one.first + 1)"
@@ -229,7 +229,7 @@ extension Plan {
         let one: wanted[call]
         word(of: one.function_) = .openBrace -> return "@main"
         state so: nameOf(declaration: one.function_)
-        for at in 0..<one.own.count { so: so + { at = 0 -> "<";  ", " } + kindNamed(kind: one.own[at]) }
+        one.own.each { kind, at in so: so + { at = 0 -> "<";  ", " } + kindNamed(kind: kind) }
         one.own.count > 0 -> so: so + ">"
         one.on >= 0 -> { kinds[one.on].given.count > 0 | isFace(kind: one.on) -> so: so + " of " + kindNamed(kind: one.on) }
         return so
@@ -238,7 +238,7 @@ extension Plan {
     // Lays out every function that has no names between < > to fill, and then
     // what those run, for each type it is asked for.
     function layAll {
-        for thing in 0..<graph.things.count {
+        [0..<graph.things.count].each { thing in
             let main: word(of: thing) = .openBrace & applies(declaration: thing, macro_: .main)
             !main & word(of: thing) != .function & word(of: thing) != .derived | !main & graph.gives[thing] < 0 -> continue
             graph.isBuiltinLine(line: thing) | applies(declaration: thing, macro_: .extern) | graph.quoted(thing: thing) -> continue
@@ -261,7 +261,7 @@ extension Plan {
     function report {
         let language: String
         layAll()
-        for thing in 0..<graph.things.count {
+        [0..<graph.things.count].each { thing in
             let path: graph.paths[graph.occurrence(of: thing).source]
             startsWith(text: path, start: language) -> continue
             let main: word(of: thing) = .openBrace & applies(declaration: thing, macro_: .main)
@@ -274,7 +274,7 @@ extension Plan {
                 all.append(at)
                 at: wanted[at].next
             }
-            for place in 0..<all.count { list(of: all[all.count - 1 - place]) }
+            [0..<all.count].each { place in list(of: all[all.count - 1 - place]) }
             all.count = 0 -> print("\(graph.place(of: thing)) \(nameOf(declaration: thing)), for which no type is asked")
         }
     }
@@ -284,6 +284,6 @@ function startsWith {
     let text: String
     let start: String
     text.count < start.count -> return false
-    for at in 0..<start.count { text.byte(at: at) != start.byte(at: at) -> return false }
+    [0..<start.count].each { at in text.byte(at: at) != start.byte(at: at) -> return false }
     return true
 }

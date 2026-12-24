@@ -97,7 +97,7 @@ construct Program {
     function add {
         let source: Source
         last: graph.paths.count
-        for one in readSource(graph: $graph, source: source) { problems.append(one) }
+        readSource(graph: $graph, source: source).each { one in problems.append(one) }
     }
 
     // Has what bodies came to for another text of the source added last, as far
@@ -116,7 +116,7 @@ construct Program {
         landed: true
         said: says
         let macros: landMacros(graph: $graph, kept: $bodies, from: graph.wholes[last], says: says)
-        for one in macros.problems {
+        macros.problems.each { one in
             // One of a number that does not fit its type leaves the rest of
             // the program to be asked.
             let whole: one.severity = .error & one.category != "law"
@@ -139,9 +139,9 @@ construct Program {
         whole & all.count = 0 -> {
             state errors: Errors(graph: $graph, opened: last, folders: folders)
             all: errors.ask()
-            for one in errors.atApplications() { all.append(one) }
+            errors.atApplications().each { one in all.append(one) }
         }
-        for one in warnings { all.append(one) }
+        warnings.each { one in all.append(one) }
         return all.filter { one in one.source = last }
     }
 }

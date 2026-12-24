@@ -24,7 +24,7 @@ extension Plan {
         let of: Int
         let into: -1
         of < 0 -> return refuse(at: of, what: "a value that is not written")
-        for at in 0..<ahead.count / 2 { ahead[at * 2] = of -> return bring(from: ahead[at * 2 + 1], into: into, thing: of) }
+        [0..<ahead.count / 2].each { at in ahead[at * 2] = of -> return bring(from: ahead[at * 2 + 1], into: into, thing: of) }
         let reach: graph.asks(at: of)
         reach >= 0 -> {
             depth(reach: reach) > 0 | depthAsked(reach: reach, given: 0) > 0 -> {
@@ -124,7 +124,7 @@ extension Plan {
             // Its branches cover every case: nothing comes here.
             step(does: Does.stops, a: constant(held: Held.text("a block that gave no value")), thing: of)
         }
-        for end in giving.ends { land(from: end) }
+        giving.ends.each { end in land(from: end) }
         faced -> holds(place: makes, kind: whole)
         giving: around
         return makes
@@ -234,12 +234,12 @@ extension Plan {
         }
         let makes: space(into: into)
         let first: take(count: given.count)
-        for place in 0..<given.count {
-            let from: hereAt(line: given[place])
+        given.each { line, place in
+            let from: hereAt(line: line)
             from >= 0 -> step(does: Does.refers, a: from, makes: first + place, thing: at, kind: kindOf(place: from))
             // What it reads of a state around this function is its value.
-            let there: placed[given[place]]
-            let follows: from < 0 & graph.ledBy(thing: given[place], word: .state) & isGivenPlace(line: given[place])
+            let there: placed[line]
+            let follows: from < 0 & graph.ledBy(thing: line, word: .state) & isGivenPlace(line: line)
             follows -> step(does: Does.follows, a: there, makes: first + place, thing: at)
             from < 0 & !follows -> bring(from: there, into: first + place, thing: at)
         }
@@ -265,7 +265,7 @@ extension Plan {
 
     function readsDerived {
         let line: Int
-        for name in readsOf(line: line) { means(name: name, word: .derived) -> return true }
+        readsOf(line: line).each { name in means(name: name, word: .derived) -> return true }
         return false
     }
 
@@ -281,13 +281,13 @@ extension Plan {
         $seen.append(line)
         refersIn(thing: held(holder: line, fact: .value)) -> return false
         state all: Array<Int>()
-        for name in readsOf(line: line) {
+        readsOf(line: line).each { name in
             let meant: meaning(of: name)
             // What a function beside it reads is read by calling it.
-            graph.ledBy(thing: meant, word: .function) -> { for one in readAround(function_: meant, refuses: false) { all.append(one) } }
+            graph.ledBy(thing: meant, word: .function) -> { readAround(function_: meant, refuses: false).each { one in all.append(one) } }
             meant >= 0 -> all.append(meant)
         }
-        for meant in all {
+        all.each { meant in
             graph.ledBy(thing: meant, word: .derived) -> {
                 graph.isMember(line: meant) -> continue
                 !gathers(line: meant, given: $given, seen: $seen) -> return false
@@ -332,7 +332,7 @@ extension Plan {
             meant = line -> return true
             !graph.ledBy(thing: meant, word: .derived) | seen.contains { one in one = meant } -> continue
             seen.append(meant)
-            for name in readsOf(line: meant) { open.append(name) }
+            readsOf(line: meant).each { name in open.append(name) }
         }
         return false
     }
@@ -343,7 +343,7 @@ extension Plan {
         let into: Int
         let written: held(holder: line, fact: .value)
         written < 0 -> return refuse(at: line, what: "this derived value")
-        for one in inside { one = line -> return refuse(at: line, what: "a value that needs itself") }
+        inside.each { one in one = line -> return refuse(at: line, what: "a value that needs itself") }
         inside.count = 0 & needsItself(line: line) -> return refuse(at: line, what: "a value that needs itself")
         let makes: space(into: into)
         inside.append(line)
@@ -565,7 +565,7 @@ extension Plan {
         let shape: shape(of: declaration)
         // `#Int` is where the one field of an Int is.
         shape.whole -> put(thing: declaration, place: first)
-        for place in 0..<shape.lines.count { put(thing: shape.lines[place], place: first + place) }
+        shape.lines.each { line, place in put(thing: line, place: first + place) }
     }
 
     // Puts the value whose fields are read here, as it is now, at `into`.
@@ -582,7 +582,7 @@ extension Plan {
         let from: Int
         let thing: Int
         let kinds_: kindsOfFields(kind: standsOn)
-        for place in 0..<fields { step(does: Does.member, a: from, b: top, makes: field + place, thing: thing, kind: kinds_[place], to: place) }
+        [0..<fields].each { place in step(does: Does.member, a: from, b: top, makes: field + place, thing: thing, kind: kinds_[place], to: place) }
         clearsAfter()
         tell(place: from, thing: thing)
     }
@@ -595,8 +595,7 @@ extension Plan {
         let at: Int
         let lines_: shape(of: declaration).lines
         let first: take(count: lines_.count)
-        for place in 0..<lines_.count {
-            let line: lines_[place]
+        lines_.each { line, place in
             let between: graph.facts[line] = .takes
             between -> named(name: line, written: written, into: first + place)
             !between & place < shape(of: declaration).stored -> bring(from: constant(held: Held.nothing), into: first + place, thing: at)
@@ -622,7 +621,7 @@ extension Plan {
         plain & applies(declaration: declaration, macro_: .string) -> return textMade(call: call, empty: blank, into: into)
         let shape: shape(of: declaration)
         shape.whole | isHidden(declaration: declaration, spelled: -1) -> return refuse(at: at, what: "making \(name)")
-        for one in inside { one = declaration -> return refuse(at: at, what: "a value that needs itself") }
+        inside.each { one in one = declaration -> return refuse(at: at, what: "a value that needs itself") }
         let makes: space(into: into)
         let count: shape.lines.count
         let first: take(count: count)
@@ -641,7 +640,7 @@ extension Plan {
         // `[1, 2]` where an Array<Float> is asked for is that one.
         let wanted: { call < 0 & kind < 0 -> kindWanted(at: at, of: declaration);  kind }
         state item: held(holder: at, fact: .with)
-        for capture in captures {
+        captures.each { capture in
             let name: graph.nameOf(capture: capture)
             let place: fieldOf(declaration: declaration, spelled: spells(of: name))
             place < 0 | item < 0 -> return refuse(at: at, what: "this list, which has no value for '\(text(of: name))'")
@@ -660,7 +659,7 @@ extension Plan {
         // Then what it leaves to the construct, whose names are its own.
         state places: Array<Int>()
         state layouts_: Array<Int>()
-        for line in shape.lines {
+        shape.lines.each { line in
             places.append(placed[line])
             layouts_.append(placedIn[line])
         }
@@ -668,9 +667,9 @@ extension Plan {
         inside.append(declaration)
         state on: standsOn
         state laying_: laying
-        for place in 0..<count {
+        [0..<count].each { place in
             state given: false
-            for one in filled { one = place -> given: true }
+            filled.each { one in one = place -> given: true }
             let line: shape.lines[place]
             let between: graph.facts[line] = .takes
             between -> named(name: line, written: call, into: first + place)
@@ -688,7 +687,7 @@ extension Plan {
             }
         }
         inside: kept(all: inside, count: inside.count - 1)
-        for place in 0..<count {
+        [0..<count].each { place in
             placed[shape.lines[place]]: places[place]
             placedIn[shape.lines[place]]: layouts_[place]
         }
@@ -707,10 +706,10 @@ extension Plan {
         kind >= 0 -> { kinds[kind].of != declaration | !kinds[kind].open -> return kind }
         state lines_: Array<Int>()
         let all: shape(of: declaration).lines
-        for line in all { lines_.append(-1) }
-        for place in filled { lines_[place]: all[place] }
+        all.each { line in lines_.append(-1) }
+        filled.each { place in lines_[place]: all[place] }
         let given: inferred(holder: declaration, given: { kind >= 0 -> kinds[kind].given;  Array<Int>() }, lines_: lines_, are: kindsAt(first: first, count: lines_.count))
-        for one in given { one < 0 -> return kind }
+        given.each { one in one < 0 -> return kind }
         return kindMade(of: declaration, size: -1, given: given)
     }
 
@@ -754,8 +753,7 @@ extension Plan {
         let in line: Int
         let splices: graph.splicesOf(block: held(holder: line, fact: .block))
         let first: take(count: splices.count)
-        for at in 0..<splices.count {
-            let splice: splices[at]
+        splices.each { splice, at in
             let stays: graph.asksName(splice: splice) | graph.live(splice: splice) >= 0
             stays -> bring(from: blank, into: first + at, thing: splice)
             !stays -> plain(of: splice, into: first + at)

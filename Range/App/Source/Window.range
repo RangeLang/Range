@@ -171,7 +171,7 @@ construct Session {
             let point: askPoint(to: event, message: selector(name: "locationInWindow"))
             let at: Position(x: Length(nearestSingle(of: point.x)), y: stage.size.height - Length(nearestSingle(of: point.y)))
             state bar: Length(0.0)
-            for button in window.trafficLights() {
+            window.trafficLights().each { button in
                 button.holds(point: at) -> { forward(event: event); return }
                 bar: button.position.y * 2.0 + button.size.height
             }
@@ -194,7 +194,7 @@ construct Session {
         let event: Address
         let by: Position
         turn(wheel: event, by: by)
-        for _ in 0..<32 {
+        [0..<32].each { _ in
             let next: windowEvent(app: window.app, wait: 0.0, take: false)
             next.value = 0 | askInteger(to: next, message: selector(name: "type")) != 22 -> break
             eventWindow(event: next, app: window.app).value != window.window.value -> break
@@ -214,7 +214,7 @@ construct Session {
     function finish {
         reload.ready -> reload.relaunch(front: ask(to: window.app, message: selector(name: "isActive")) != 0)
         stage.view.end()
-        for each in [window, about.window, setup.window] { tell(to: each.window, message: "release") }
+        [window, about.window, setup.window].each { each in tell(to: each.window, message: "release") }
         return reload.end()
     }
 }

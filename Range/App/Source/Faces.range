@@ -104,12 +104,12 @@ construct Renderers {
                 from: from + 1
             }
             let drawn: drawn(kind: kind, placed: stretch, scale: scale, cutBase: result.cuts.count)
-            for edge in drawn.cuts { result.cuts.append(edge) }
-            for run in drawn.runs {
+            drawn.cuts.each { edge in result.cuts.append(edge) }
+            drawn.runs.each { run in
                 result.add(run: DrawingRun(sheet: { run.sheet < 0 -> -1; kind }, first: run.first + result.quads.count,
                     count: run.count, pipeline: run.pipeline, samples: run.samples))
             }
-            for quad in drawn.quads { result.quads.append(quad) }
+            drawn.quads.each { quad in result.quads.append(quad) }
         }
         return result
     }
@@ -129,8 +129,8 @@ construct Renderers {
     // One renderer that knows every sheet, to draw a drawing with.
     function whole {
         state all: plain
-        for renderer in others {
-            for sheet in renderer.sheets { all.sheets.append(sheet) }
+        others.each { renderer in
+            renderer.sheets.each { sheet in all.sheets.append(sheet) }
         }
         return all
     }

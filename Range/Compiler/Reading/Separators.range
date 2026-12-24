@@ -15,8 +15,7 @@ function checkSeparators {
     let tokens: Array<Token>
     !isLexed(tokens: tokens) -> return Array<Problem>()
     state found: Array<Problem>()
-    for at in 0..<tokens.count {
-        let token: tokens[at]
+    tokens.each { token, at in
         let word: token.word
         word != .comma & word != .semicolon -> continue
         let joins: { word = .comma -> "two items";  "two things on one line" }

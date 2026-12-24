@@ -57,7 +57,7 @@ extension Maker {
         let word: Int
         let spare: Int
         let base: baseOf(word: word)
-        for one in movedBases { one.from = base -> return one.to }
+        movedBases.each { one in one.from = base -> return one.to }
         let home: homeOf(word: base)
         home >= 0 & home < 32 -> return home
         fromFrame(into: spare, offset: offset(of: home))
@@ -184,8 +184,8 @@ extension Maker {
         let floats: false
         state from_: Array<Int>()
         state to_: Array<Int>()
-        for at in 0..<from.count {
-            from[at] != to[at] -> { from_.append(from[at]);  to_.append(to[at]) }
+        from.each { one, at in
+            one != to[at] -> { from_.append(one);  to_.append(to[at]) }
         }
         from_.count > 0 {
             let free: {
@@ -204,7 +204,7 @@ extension Maker {
             let away: { floats -> 31;  16 }
             floats -> code.moveFloat(into: away, from: one)
             !floats -> code.move(into: away, from: one)
-            for at in 0..<from_.count { from_[at] = one -> from_[at]: away }
+            [0..<from_.count].each { at in from_[at] = one -> from_[at]: away }
         }
     }
 
@@ -218,29 +218,28 @@ extension Maker {
         state to: Array<Int>()
         state fromFloats: Array<Int>()
         state toFloats: Array<Int>()
-        for at in 0..<stands.count {
-            stands[at] < 0 -> toFrame(from: fetch(word: lists[first + at], spare: 16), offset: past + 8 * (at - most))
+        stands.each { stand, at in
+            stand < 0 -> toFrame(from: fetch(word: lists[first + at], spare: 16), offset: past + 8 * (at - most))
         }
-        for at in 0..<stands.count {
+        stands.each { stand, at in
             let word: lists[first + at]
             let home: { word >= 0 -> homeOf(word: word);  -1 }
-            let stand: stands[at]
             stand < 0 | home < 0 | home = 32 -> continue
             stand >= firstFloat -> { fromFloats.append(home - firstFloat);  toFloats.append(stand - firstFloat);  continue }
             from.append(home)
             to.append(stand)
         }
         // A base that stands where a word is brought to waits beside.
-        for at in 0..<stands.count {
+        stands.each { stand, at in
             let word: lists[first + at]
-            word < 0 | stands[at] < 0 -> continue
+            word < 0 | stand < 0 -> continue
             homeOf(word: word) >= 0 -> continue
             let base: baseOf(word: same[word])
             base < 0 -> continue
             let home: homeOf(word: base)
             home < 0 | home > 13 -> continue
             state there: false
-            for one in movedBases { one.from = base -> there: true }
+            movedBases.each { one in one.from = base -> there: true }
             there -> continue
             movedBases.count = 3 -> { refuse(at: -1, what: "words of four places in memory given at once");  return }
             let beside: { movedBases.count = 0 -> 17;  movedBases.count = 1 -> 15;  14 }
@@ -249,9 +248,8 @@ extension Maker {
         }
         moves(from: from, to: to)
         moves(from: fromFloats, to: toFloats, floats: true)
-        for at in 0..<stands.count {
+        stands.each { stand, at in
             let word: lists[first + at]
-            let stand: stands[at]
             stand < 0 -> continue
             word < 0 -> { writeKnown(into: stand, word: word);  continue }
             homeOf(word: word) >= 0 -> continue
@@ -275,23 +273,23 @@ extension Maker {
         state to: Array<Int>()
         state fromFloats: Array<Int>()
         state toFloats: Array<Int>()
-        for at in 0..<list.count {
+        list.each { word, at in
             let stand: stands[at]
             // One nothing reads after this may share its register.
-            stand < 0 | isDone(word: list[at], row: row) -> continue
-            let home: homeOf(word: list[at])
+            stand < 0 | isDone(word: word, row: row) -> continue
+            let home: homeOf(word: word)
             home = 32 -> continue
             stand >= firstFloat -> {
-                home < 0 -> storeWord(from: stand - firstFloat, word: list[at], float: true)
+                home < 0 -> storeWord(from: stand - firstFloat, word: word, float: true)
                 home >= 0 -> { fromFloats.append(stand - firstFloat);  toFloats.append(home - firstFloat) }
                 continue
             }
-            home < 0 -> storeWord(from: stand, word: list[at])
+            home < 0 -> storeWord(from: stand, word: word)
             home >= 0 -> { from.append(stand);  to.append(home) }
         }
         moves(from: from, to: to)
         moves(from: fromFloats, to: toFloats, floats: true)
-        for at in most..<list.count {
+        [most..<list.count].each { at in
             let home: homeOf(word: list[at])
             home = 32 | isDone(word: list[at], row: row) -> continue
             fromFrame(into: { home < 0 | home >= firstFloat -> 16;  home }, offset: past + 8 * (at - most))
@@ -303,8 +301,8 @@ extension Maker {
     function stands {
         let all: Array<Int>
         state found: Array<Int>()
-        for at in 0..<all.count { found.append({ at >= most -> -1;  all[at] < 0 -> at;  standsAt(word: all[at], at: at) }) }
+        all.each { word, at in found.append({ at >= most -> -1;  word < 0 -> at;  standsAt(word: word, at: at) }) }
         return found
     }
-    function listed { let from: Int;  let count: Int;  state all: Array<Int>();  for at in 0..<count { all.append(lists[from + at]) };  return all }
+    function listed { let from: Int;  let count: Int;  state all: Array<Int>();  [0..<count].each { at in all.append(lists[from + at]) };  return all }
 }

@@ -83,7 +83,7 @@ extension Plan {
         // `rows[0]` is back in rows when the call has ended (lifted).
         graph.isWithinElement(place: at) | !isRooted(place: at) -> return
         state down: Array<Int>()
-        for place in 0..<path.count { down.append(path[path.count - 1 - place]) }
+        [0..<path.count].each { place in down.append(path[path.count - 1 - place]) }
         roots.append(Root(first: from, past: steps.count, place: placed[meaning(of: at)], bound: isBound(name: at), path: down))
     }
 
@@ -175,7 +175,7 @@ extension Plan {
         // A run begins at what it is given, so that stands last.
         let mark: top
         let given: take(count: count + { back -> 1;  0 })
-        for at in 0..<count + { back -> 1;  0 } { step(does: Does.copies, a: first + at, makes: given + at, thing: place) }
+        [0..<count + { back -> 1;  0 }].each { at in step(does: Does.copies, a: first + at, makes: given + at, thing: place) }
         back -> lines_: linesAs(function_: writer, given: lines_)
         back -> lines_.append(graph.lineNamed(declaration: writer, spelled: graph.index.spelling(text: "value")))
         runs(function_: { back -> writer;  reader }, does: Does.asks, owner: of, given: lines_, first: given, makes: { back -> take(count: 1);  first + count }, thing: place)

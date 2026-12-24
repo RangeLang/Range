@@ -24,14 +24,14 @@ construct ProjectInt {
 extension Graph {
     function takeInt {
         state found: -1
-        for whole in wholes {
+        wholes.each { whole in
             unitAt(source: occurrence(of: whole).source) != 1 -> continue
             let project: project(whole: whole)
             project < 0 -> continue
             let isOuter: found < 0 | folderOf(path: pathOf(thing: project)).count < { found < 0 -> 0;  folderOf(path: pathOf(thing: found)).count }
             isOuter -> found: project
         }
-        for whole in wholes {
+        wholes.each { whole in
             let project: project(whole: whole)
             project >= 0 -> takeInt(project: project, counts: project = found)
         }
@@ -79,7 +79,7 @@ extension Graph {
 
     // The construct that a whole number is when nothing says which.
     function plainInt {
-        for whole in wholes {
+        wholes.each { whole in
             state line: firsts[whole]
             line >= 0 {
                 word(of: line) = .construct & applies(declaration: line, macro_: .default) & applies(declaration: line, macro_: .integer) -> return line
@@ -93,7 +93,7 @@ extension Graph {
 extension Errors {
     // `let int: Int<bits: 7>` in a project.
     function projectInts {
-        for one in graph.projectInts {
+        graph.projectInts.each { one in
             !one.isWidth -> say(at: held(holder: one.line, fact: .value), message: "a project's int is Int<bits: 32> or Int<bits: 64>")
         }
     }
@@ -102,7 +102,7 @@ extension Errors {
     function ofProjectInt {
         let project: Int
         let spelled: Int
-        for one in graph.projectInts {
+        graph.projectInts.each { one in
             one.project = project & one.spelled = spelled -> return "; 'let int' says how wide an Int is in \(name(of: project)), and is no value"
         }
         return ""

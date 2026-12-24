@@ -17,7 +17,7 @@ function colors {
         state all: JSON.object(Array<JSONSlot>())
         // Zed's dark and light editors, white pages, and the website's code
         // panels, which are a light gray.
-        for one in [["zedDark", "#282C33"], ["zedLight", "#FAFAFA"], ["web", "#FFFFFF"], ["webPanel", "#F2F5F9"]] {
+        [["zedDark", "#282C33"], ["zedLight", "#FAFAFA"], ["web", "#FFFFFF"], ["webPanel", "#F2F5F9"]].each { one in
             paletteFor(background: one[1]) = .present(palette) -> all: all.with(name: one[0], value: palette)
         }
         print(writeJSON(value: all, wide: true))
@@ -39,7 +39,7 @@ function paletteFor {
     let ground: paletteBackground(text: background)
     ground = .absent -> return JSON?.absent
     state inks: JSON.object(Array<JSONSlot>())
-    for role in roles() {
+    roles().each { role in
         // Where it is declared a name stands out as far as its role says,
         // and is set a step heavier.
         let heavier: { role.weight > 600 -> 800;  role.weight + 200 }

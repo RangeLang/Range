@@ -95,7 +95,7 @@ extension Errors {
         let first: held(holder: form, fact: .fills)
         first < 0 -> return keyOf(kind: of)
         !isClosed(at: first) -> return -1
-        for one in forms {
+        forms.each { one in
             named(thing: one) = named(thing: form) & means(one: held(holder: one, fact: .fills), other: first) -> return graph.things.count * 2 + one
         }
         forms.append(form)
@@ -155,7 +155,7 @@ extension Errors {
         let one: Int
         let other: Int
         let fits: Bool
-        pairings.count = 0 -> { for each in 0..<1024 { pairings.append(Pairing(does: -2, one: -2, other: -2, fits: false)) } }
+        pairings.count = 0 -> { [0..<1024].each { each in pairings.append(Pairing(does: -2, one: -2, other: -2, fits: false)) } }
         pairings[placeOf(does: does, one: one, other: other)]: Pairing(does: does, one: one, other: other, fits: fits)
     }
 

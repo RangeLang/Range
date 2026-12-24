@@ -342,7 +342,7 @@ construct Graph {
         let tokens: Array<Token>
         let first: occurrences.count
         paths.append(path)
-        for token in tokens { add(token: token, text: text) }
+        tokens.each { token in add(token: token, text: text) }
         pairUp(from: first)
         return first
     }
@@ -353,12 +353,12 @@ construct Graph {
         let from: Int
         closers.count < occurrences.count { closers.append(-1) }
         state open: Array<Int>()
-        for at in from..<occurrences.count {
+        [from..<occurrences.count].each { at in
             let word: word(at: at)
             word.opens() -> open.append(at)
             word.closes() & open.count > 0 -> closers[open.remove(at: open.count - 1)]: at
         }
-        for at in open { closers[at]: occurrences.count - 1 }
+        open.each { at in closers[at]: occurrences.count - 1 }
     }
 
     // Adds a token of the source being read. Its spelling is kept, so the
@@ -483,7 +483,7 @@ construct Graph {
             | word = .case | word = .in -> return false
         only & word(at: at + 1) = .openParen -> return true
         let opens: { word(at: at + 1) = .less -> pastAngles(at: at + 1);  at + 1 }
-        for p in at..<opens { word(at: p) = .openBrace | word(at: p) = .closeBrace | word(at: p) = .semicolon -> return false }
+        [at..<opens].each { p in word(at: p) = .openBrace | word(at: p) = .closeBrace | word(at: p) = .semicolon -> return false }
         return word(at: opens) = .openBrace & !closure(at: opens)
     }
 

@@ -68,7 +68,7 @@ extension Graph {
         state found: -1
         state waits: false
         applications.count = 0 -> gatherApplications()
-        for at in applications {
+        applications.each { at in
             macroAt(applied: at) != macro_ -> continue
             let type: holders[at]
             let before: waiting
@@ -116,7 +116,7 @@ extension Graph {
             return seen(one: own, outer: by)
         }
         state functions: Array<Int>()
-        for line in lines { word(of: line) = .function -> functions.append(line) }
+        lines.each { line in word(of: line) = .function -> functions.append(line) }
         functions.count = 0 -> return -1
         let does: ofValues(functions: functions, call: call)
         does < 0 -> return -1
@@ -186,7 +186,7 @@ extension Graph {
     }
 
     function gatherApplications {
-        for at in 0..<gives.count {
+        [0..<gives.count].each { at in
             facts[at] = .applies & (word(of: holders[at]) = .construct | word(of: holders[at]) = .enum) -> applications.append(at)
         }
     }
@@ -300,11 +300,11 @@ extension Plan {
     // @fruit, `Box<Int>` and `Box<String>`: these are last, as they are met.
     function typesOf {
         let face: Int
-        for at in 0..<faces.count { faces[at] = face -> return facesOf[at] }
+        faces.each { one, at in one = face -> return facesOf[at] }
         // Each macro of that name, one for constructs and one for enums.
         let giving: graph.gives[face]
         state all: Array<Int>()
-        for type in types {
+        types.each { type in
             !graph.applies(declaration: type, giving: giving) | held(holder: type, fact: .takes) >= 0 -> continue
             // `@fruit construct #name` in a macro is what others are made of.
             graph.quoted(thing: type) & !graph.isGivenBy(thing: type) -> continue
@@ -345,7 +345,7 @@ extension Plan {
         let face: Int
         let kind: Int
         let all: typesOf(face: face)
-        for at in 0..<all.count { all[at] = kind -> return at }
+        all.each { one, at in one = kind -> return at }
         return -1
     }
 
@@ -362,10 +362,10 @@ extension Plan {
         it.given.count = 0 | it.open | isEndless(kind: kind) | !graph.applies(declaration: it.of, giving: graph.gives[face]) -> return -1
         state all: typesOf(face: face)
         all.append(kind)
-        for at in 0..<faces.count { faces[at] = face -> facesOf[at]: all }
+        faces.each { one, at in one = face -> facesOf[at]: all }
         met: true
         let one: kindPlain(of: face)
-        !apart -> { for at in 0..<wanted.count { wanted[at].on = one -> {
+        !apart -> { [0..<wanted.count].each { at in wanted[at].on = one -> {
             state laid_: wanted[at]
             laid_.laid: -1
             wanted[at]: laid_

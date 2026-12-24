@@ -9,7 +9,7 @@ function paletteInk {
     state near: Float<bits: 32>(0.0)
     state far: Float<bits: 32>(1.0)
     light -> { near: 1.0; far: 0.0 }
-    for step in 0..<24 {
+    [0..<24].each { step in
         let middle: (near + far) * 0.5
         let ink: OKLCH(lightness: middle, chroma: role.chroma, hue: role.hue)
         ink.color().contrast(against: ground) >= needed + 0.05 -> {
@@ -41,7 +41,7 @@ function paletteBackground {
     text.count != 7 -> return Color?.absent
     text.byte(at: 0) != "#" -> return Color?.absent
     state value: 0
-    for index in 1..<7 {
+    [1..<7].each { index in
         let digit: text.byte(at: index)
         value: value * 16
         digit >= "0" & digit <= "9" -> { value: value + Int(digit) - 48; continue }

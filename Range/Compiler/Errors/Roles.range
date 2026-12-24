@@ -11,7 +11,7 @@ extension Errors {
         let among: Array<Int>
         state iteration: -1
         state insertion: -1
-        for line in among {
+        among.each { line in
             word(of: line) != .function -> continue
             graph.applies(declaration: line, macro_: .iteration) -> iteration: line
             graph.applies(declaration: line, macro_: .insertion) -> insertion: line
@@ -47,7 +47,7 @@ extension Errors {
         is_ < 0 -> return
         let type: graph.reaches[is_].thing
         !isType(thing: type) | lacks(type: type) -> return
-        for line in members(of: type) { word(of: line) = .function & graph.applies(declaration: line, macro_: .iteration) -> return }
+        members(of: type).each { line in word(of: line) = .function & graph.applies(declaration: line, macro_: .iteration) -> return }
         let found: $graph.typeShown(reach: is_)
         found != "" -> say(at: sequence, message: "'for … in' cannot iterate \(found): it declares no @iteration function")
     }
@@ -59,7 +59,7 @@ extension Errors {
         at >= 0 {
             let macro_: { fact(of: at) = .applies -> graph.macroAt(applied: at);  -1 }
             graph.pattern(macro_: macro_) >= 0 -> {
-                for whole in graph.wholes {
+                graph.wholes.each { whole in
                     state line: held(holder: whole, fact: .line)
                     line >= 0 {
                         line != type & isType(thing: line) & isTold(one: type, other: line) & graph.applies(declaration: line, macro_: .default) -> {

@@ -50,30 +50,30 @@ extension Maker {
         binding seen: Array<Int>
         binding so: String
         kind < 0 -> { $so: so + "?;";  return }
-        for at in 0..<seen.count { seen[at] = kind -> { $so: so + "@\(at);";  return } }
+        seen.each { one, at in one = kind -> { $so: so + "@\(at);";  return } }
         $seen.append(kind)
         let whole: settler.kinds[kind]
         let first: spotsOf(kind: kind)
         $so: so + "\(settler.named(kind: kind)):\(strides[kind])("
-        for at in 0..<whole.parts.count {
+        [0..<whole.parts.count].each { at in
             let spot: spots[first + at]
             $so: so + "\(spot.offset),\(spot.bytes),\(spot.signed),\(spot.float);"
         }
         whole.of >= 0 & whole.size < 0 & whole.of != settler.plan.texts -> {
             let face: settler.isFace(of: whole.of)
-            face -> { for one in settler.plan.typesOf(face: whole.of) { $so: so + settler.plan.kindNamed(kind: one) + "," } }
+            face -> { settler.plan.typesOf(face: whole.of).each { one in $so: so + settler.plan.kindNamed(kind: one) + "," } }
             let enum_: settler.plan.graph.ledBy(thing: whole.of, word: .enum)
             state case_: { enum_ -> settler.plan.graph.things[whole.of].first;  -1 }
             case_ >= 0 {
                 settler.plan.held(holder: case_, fact: .name) >= 0 -> $so: so + "\(settler.plan.nameOf(declaration: case_)):\(settler.number(case_: case_)):\(settler.plan.heldBy(case_: case_)),"
                 case_: settler.plan.next(of: case_)
             }
-            !face & !enum_ -> { for line in settler.plan.shape(of: whole.of).lines { $so: so + settler.plan.nameOf(declaration: line) + "," } }
+            !face & !enum_ -> { settler.plan.shape(of: whole.of).lines.each { line in $so: so + settler.plan.nameOf(declaration: line) + "," } }
         }
-        for part in whole.parts { part.element >= 0 -> { description(kind: part.element);  layout(kind: part.element, seen: $seen, so: $so) } }
-        for at in 0..<whole.fields.count {
-            whole.apart[at] -> description(kind: whole.fields[at])
-            layout(kind: whole.fields[at], seen: $seen, so: $so)
+        whole.parts.each { part in part.element >= 0 -> { description(kind: part.element);  layout(kind: part.element, seen: $seen, so: $so) } }
+        whole.fields.each { field, at in
+            whole.apart[at] -> description(kind: field)
+            layout(kind: field, seen: $seen, so: $so)
         }
         $so: so + ")"
     }
@@ -101,9 +101,9 @@ extension Maker {
     function routineOutlives {
         let text: Bool
         code.subtractWritten(into: 31, a: 31, number: 192)
-        for pair in 0..<12 { let one: { pair < 4 -> 2 * pair;  2 * pair + 8 };  code.storeFloats(one: one, two: one + 1, at: 31, offset: 16 * pair) }
+        [0..<12].each { pair in let one: { pair < 4 -> 2 * pair;  2 * pair + 8 };  code.storeFloats(one: one, two: one + 1, at: 31, offset: 16 * pair) }
         code.subtractWritten(into: 31, a: 31, number: 176)
-        for pair in 0..<8 { code.storePair(one: 2 * pair, two: 2 * pair + 1, at: 31, offset: 16 * pair) }
+        [0..<8].each { pair in code.storePair(one: 2 * pair, two: 2 * pair + 1, at: 31, offset: 16 * pair) }
         code.storePair(one: 29, two: 30, at: 31, offset: 128)
         text -> {
             code.move(into: 0, from: 16)
@@ -112,10 +112,10 @@ extension Maker {
         }
         runSystem(name: { text -> "_rangeLiveBytes";  "_rangeLiveGeneration" })
         code.move(into: 16, from: 0)
-        for pair in 0..<8 { code.loadPair(one: 2 * pair, two: 2 * pair + 1, at: 31, offset: 16 * pair) }
+        [0..<8].each { pair in code.loadPair(one: 2 * pair, two: 2 * pair + 1, at: 31, offset: 16 * pair) }
         code.loadPair(one: 29, two: 30, at: 31, offset: 128)
         code.addWritten(into: 31, a: 31, number: 176)
-        for pair in 0..<12 { let one: { pair < 4 -> 2 * pair;  2 * pair + 8 };  code.loadFloats(one: one, two: one + 1, at: 31, offset: 16 * pair) }
+        [0..<12].each { pair in let one: { pair < 4 -> 2 * pair;  2 * pair + 8 };  code.loadFloats(one: one, two: one + 1, at: 31, offset: 16 * pair) }
         code.addWritten(into: 31, a: 31, number: 192)
         code.return_()
     }

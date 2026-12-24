@@ -8,8 +8,7 @@ import Math
 construct FirstFit {
     function selectChildren {
         let space: LayoutSpace
-        for index in 0..<space.children.count {
-            let child: space.children[index]
+        space.children.each { child, index in
             index + 1 = space.children.count | (child.size.width <= space.room.width & child.size.height <= space.room.height) ->
                 return LayoutSpace(gap: space.gap, alignment: space.alignment, children: [child], room: space.room)
         }
@@ -49,7 +48,7 @@ construct AlongAxis {
         let space: LayoutSpace
         state along: Length(0.0)
         state across: Length(0.0)
-        for one in space.children {
+        space.children.each { one in
             let row: axis != .y
             let main: { row -> one.size.width;  one.size.height }
             axis = .z -> along: larger(along, main)
@@ -66,7 +65,7 @@ construct AlongAxis {
         let inside: Frame
         state result: Array<Frame>()
         axis = .z -> {
-            for child in space.children { result.append(space.alignedChild(child: child, cell: inside)) }
+            space.children.each { child in result.append(space.alignedChild(child: child, cell: inside)) }
             return result
         }
         let row: axis = .x
@@ -76,7 +75,7 @@ construct AlongAxis {
         // weights of those that do.
         state used: Length(0.0)
         state weights: Float<bits: 32>(0.0)
-        for one in space.children {
+        space.children.each { one in
             state weight: Float<bits: 32>(0.0)
             one.sizing(x: row) = .fill(share) -> weight: share
             weights: weights + weight
@@ -86,7 +85,7 @@ construct AlongAxis {
         let left: larger(length - used, 0.0)
 
         state at: { row -> inside.position.x;  inside.position.y }
-        for one in space.children {
+        space.children.each { one in
             state along: { row -> one.size.width;  one.size.height }
             state across: { row -> one.size.height;  one.size.width }
             one.sizing(x: row) = .fill(share) & weights > 0.0 -> along: left * Length(share) / Length(weights)
@@ -138,7 +137,7 @@ construct Grid {
         space.children.isEmpty() -> return Size(width: 0.0, height: 0.0)
         state width: Length(0.0)
         state height: Length(0.0)
-        for child in space.children {
+        space.children.each { child in
             width: larger(width, child.size.width)
             height: larger(height, child.size.height)
         }
@@ -157,10 +156,10 @@ construct Grid {
         lines = 0 -> return result
         let width: larger(0.0, (inside.size.width - space.gap * Length(wide - 1)) / Length(wide))
         let height: larger(0.0, (inside.size.height - space.gap * Length(lines - 1)) / Length(lines))
-        for index in 0..<space.children.count {
+        space.children.each { child, index in
             let at: Position(x: Length(index % wide) * (width + space.gap), y: Length(index / wide) * (height + space.gap))
             let cell: Frame(position: inside.position + at, size: Size(width: width, height: height))
-            result.append(space.alignedChild(child: space.children[index], cell: cell))
+            result.append(space.alignedChild(child: child, cell: cell))
         }
         return result
     }
@@ -190,12 +189,12 @@ construct Wrap {
         state costs: [Length(0.0)]
         state ends: Array<Int>()
         let unit: larger(space.gap, Length(1.0))
-        for offset in 0..<count {
+        [0..<count].each { offset in
             let start: count - offset - 1
             state best: Length(0.0)
             state chosen: start + 1
             state used: Length(0.0)
-            for index in start..<count {
+            [start..<count].each { index in
                 let gaps: index - start
                 gaps > 0 -> used: used + space.gap
                 used: used + space.children[index].size.width
@@ -246,7 +245,7 @@ construct Wrap {
                 alignment = .trailing -> x: free
                 justify & gaps > 0 -> gap: gap + free / Length(gaps)
             }
-            for index in start..<end {
+            [start..<end].each { index in
                 let size: space.children[index].size
                 let top: y + aligned(alignment: space.alignment, length: high, size: size.height)
                 result.append(Frame(position: Position(x: x, y: top), size: size))
@@ -262,7 +261,7 @@ construct Wrap {
         let space: LayoutSpace
         state width: Length(0.0)
         state height: Length(0.0)
-        for frame in lines(space: space, width: space.room.width, placing: false) {
+        lines(space: space, width: space.room.width, placing: false).each { frame in
             width: larger(width, frame.position.x + frame.size.width)
             height: larger(height, frame.position.y + frame.size.height)
         }
@@ -273,7 +272,7 @@ construct Wrap {
         let space: LayoutSpace
         let inside: Frame
         state result: Array<Frame>()
-        for frame in lines(space: space, width: inside.size.width, placing: true) {
+        lines(space: space, width: inside.size.width, placing: true).each { frame in
             result.append(Frame(position: inside.position + frame.position, size: frame.size))
         }
         return result

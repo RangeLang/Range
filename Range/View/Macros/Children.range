@@ -8,7 +8,7 @@ macro children: Construct {
     names.count = 0 -> diagnostic("@children needs at least one name")
     let trace: #Construct.macros.contains { attached in attached.name = "traceChildren" }
     let children: names.map { name in #graph { state #name: #of } }
-    trace -> { for name in names { print("state \(name): \(of)") } }
+    trace -> { names.each { name in print("state \(name): \(of)") } }
     #graph {
         #children
         extension #Construct.name { function childViews { return [#children.map { child in #graph { aView(of: #child) } }] } }

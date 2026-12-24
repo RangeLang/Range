@@ -48,7 +48,7 @@ extension Maker {
         // How many of them come before each word.
         state before_: Array<Int>()
         state lentOnes: false
-        for word in 0..<words {
+        [0..<words].each { word in
             // Those of a value that is only lent are not this function's.
             let mine: { elements[word] >= 0 -> !isLent(word: word);  false }
             elements[word] >= 0 & !mine -> lentOnes: true
@@ -62,33 +62,32 @@ extension Maker {
         // Where each row goes, and whether it goes on.
         state tos: Array<Int>()
         state ons: Array<Bool>()
-        for row in rows { tos.append(goesTo(row: row));  ons.append(goesOn(row: row)) }
+        rows.each { row in tos.append(goesTo(row: row));  ons.append(goesOn(row: row)) }
         tallies: Array<Int>()
-        for word in 0..<words { tallies.append(0) }
+        [0..<words].each { word in tallies.append(0) }
         // Whether anything is let go before a row, and on its jump alone.
         state here: Array<Bool>()
         state away: Array<Bool>()
-        for at in 0..<rows.count + 1 { here.append(false);  away.append(false) }
+        [0..<rows.count + 1].each { at in here.append(false);  away.append(false) }
         needs: Needs(size: rows.count + 1)
         needs.begin(words: blocks.count, tos: tos)
         // Which rows have to do with each word, and then what they do.
         touchesAll(bits: bits)
         needs.lay(tos: tos, ons: ons)
         touchesAll(bits: bits)
-        for group in 0..<needs.lows.count { needs.settle(group: group, tos: tos, ons: ons, here: $here, away: $away) }
+        [0..<needs.lows.count].each { group in needs.settle(group: group, tos: tos, ons: ons, here: $here, away: $away) }
         needs.sort()
 
         let old: rows
         rows: Array<Row>()
         state places: Array<Int>()
-        for at in 0..<old.count {
+        old.each { row, at in
             needs.comes(to: at)
             // What the row before goes on with and neither this one nor any
             // that leads here needs; then what none of them needs here.
-            at > 0 & here[at] -> { ons[at - 1] -> { for group in needs.open { letGo(all: needs.passed(group: group, from: at - 1, to: at), group: group, blocks: blocks) } } }
+            at > 0 & here[at] -> { ons[at - 1] -> { needs.open.each { group in letGo(all: needs.passed(group: group, from: at - 1, to: at), group: group, blocks: blocks) } } }
             places.append(rows.count)
-            here[at] -> { for group in needs.open { letGo(all: needs.ended(group: group, at: at), group: group, blocks: blocks) } }
-            let row: old[at]
+            here[at] -> { needs.open.each { group in letGo(all: needs.ended(group: group, at: at), group: group, blocks: blocks) } }
             let to: tos[at]
             to >= 0 -> {
                 // What only the way of the jump is done with is let go on it:
@@ -96,7 +95,7 @@ extension Maker {
                 away[at] -> {
                     let test: rows.count
                     rows.append(row)
-                    for group in needs.open { letGo(all: needs.passed(group: group, from: at, to: to), group: group, blocks: blocks) }
+                    needs.open.each { group in letGo(all: needs.passed(group: group, from: at, to: to), group: group, blocks: blocks) }
                     rows.append(Row(does: Does.goes, a: to, b: 0, makes: -1, thing: row.thing, to: -1))
                     // -2 and below: a row of the new ones, not of the old.
                     rows[test]: Row(does: { row.does = .unless -> Does.whenever;  Does.unless }, a: row.a, b: -2 - rows.count, makes: -1, thing: row.thing, to: -1)
@@ -109,8 +108,8 @@ extension Maker {
         }
         places.append(rows.count)
         landings: Array<Bool>()
-        for at in 0..<rows.count + 1 { landings.append(false) }
-        for at in 0..<rows.count {
+        [0..<rows.count + 1].each { at in landings.append(false) }
+        [0..<rows.count].each { at in
             let row: rows[at]
             let to: goesTo(row: row)
             to = -1 -> continue
@@ -124,18 +123,17 @@ extension Maker {
     // Tells `needs` what each row reads and makes.
     function touchesAll {
         let bits: Array<Int>
-        for at in 0..<rows.count {
-            let row: rows[at]
-            for which in 0..<readCount(row: row) { needs.marks(which: bitOf(word: readAt(row: row, at: which), bits: bits), at: at, made: false) }
-            for which in 0..<madeCount(row: row) { needs.marks(which: bitOf(word: madeAt(row: row, at: which), bits: bits), at: at, made: true) }
+        rows.each { row, at in
+            [0..<readCount(row: row)].each { which in needs.marks(which: bitOf(word: readAt(row: row, at: which), bits: bits), at: at, made: false) }
+            [0..<madeCount(row: row)].each { which in needs.marks(which: bitOf(word: madeAt(row: row, at: which), bits: bits), at: at, made: true) }
             // The first row makes what the function is given.
-            row.does = .closes -> { for word in 0..<given { needs.marks(which: bits[word], at: at, made: true, apart: true) } }
-            row.touches >= 0 -> { for one in touches[row.touches] {
+            row.does = .closes -> { [0..<given].each { word in needs.marks(which: bits[word], at: at, made: true, apart: true) } }
+            row.touches >= 0 -> { touches[row.touches].each { one in
                 one.reads -> marks(first: one.first, count: one.count, at: at, made: false)
                 one.makes -> marks(first: one.first, count: one.count, at: at, made: true)
             } }
             // What is not its own in the end is whole when it leaves.
-            row.does = .closes | row.does = .leaves -> { for one in regions {
+            row.does = .closes | row.does = .leaves -> { regions.each { one in
                 one.base < 0 | one.base >= given | one.lent -> continue
                 marks(first: one.first, count: one.count, at: at, made: row.does = .closes)
             } }
@@ -149,7 +147,7 @@ extension Maker {
         let count: Int
         let at: Int
         let made: Bool
-        for which in blocksBefore[first]..<blocksBefore[first + count] { needs.marks(which: which, at: at, made: made, apart: true) }
+        [blocksBefore[first]..<blocksBefore[first + count]].each { which in needs.marks(which: which, at: at, made: made, apart: true) }
     }
 
     // The words from `first` on that hold a block, among those of `group`.
@@ -187,14 +185,14 @@ extension Maker {
         state done: Array<Int>()
         state beside: -1
         // Two for each time it is taken, and one where it is looked at.
-        for which in 0..<readCount(row: row) {
+        [0..<readCount(row: row)].each { which in
             let word: readAt(row: row, at: which)
             word < 0 -> continue
             elements[word] < 0 -> continue
             let so: tallies[word]
             tallies[word]: { takes(row: row, which: which) -> so + 2;  so % 2 = 0 -> so + 1;  so }
         }
-        for which in 0..<readCount(row: row) {
+        [0..<readCount(row: row)].each { which in
             let word: readAt(row: row, at: which)
             word < 0 -> continue
             let tally: tallies[word]
@@ -203,7 +201,7 @@ extension Maker {
             let taken: tally / 2
             let looks: tally % 2 = 1
             state made: false
-            for other in 0..<madeCount(row: row) { madeAt(row: row, at: other) = word -> made: true }
+            [0..<madeCount(row: row)].each { other in madeAt(row: row, at: other) = word -> made: true }
             // What the call finds in memory has to be there while it runs.
             let left: !made & { bits[word] < 0 | touchReads(row: row, word: word) | row.does = .leaves & baseOf(word: word) >= 0 -> true;  needs.isAfter(which: bits[word], at: at) }
             // `at: at.next` looks at the block it puts another in place of:
@@ -214,20 +212,20 @@ extension Maker {
             }
             // `text + "," + text` makes the first longer and still reads it.
             let more: { left | looks -> taken;  taken - 1 }
-            for one in 0..<more { row(does: Does.holds, a: word) }
+            [0..<more].each { one in row(does: Does.holds, a: word) }
             looks & !left -> done.append(word)
         }
         rows.append({ beside < 0 -> row;  Row(does: row.does, a: row.a, b: row.b, makes: beside, thing: row.thing, to: row.to, fits: row.fits) })
-        for word in done { row(does: Does.letsGo, a: word) }
+        done.each { word in row(does: Does.letsGo, a: word) }
         beside >= 0 -> row(does: Does.copies, a: beside, makes: row.makes, thing: row.thing)
-        row.touches >= 0 | row.does = .closes -> { for group in needs.open {
+        row.touches >= 0 | row.does = .closes -> { needs.open.each { group in
             state all: 0
-            row.touches >= 0 -> { for one in touches[row.touches] { !one.back -> all: all.or(bitsOf(first: one.first, count: one.count, group: group)) } }
-            row.does = .closes -> { for one in regions { one.base >= 0 & one.base < given & !one.lent & one.first != givesAt -> all: all.or(bitsOf(first: one.first, count: one.count, group: group)) } }
+            row.touches >= 0 -> { touches[row.touches].each { one in !one.back -> all: all.or(bitsOf(first: one.first, count: one.count, group: group)) } }
+            row.does = .closes -> { regions.each { one in one.base >= 0 & one.base < given & !one.lent & one.first != givesAt -> all: all.or(bitsOf(first: one.first, count: one.count, group: group)) } }
             letGo(all: all.and(needs.after(group: group, at: at).inverted()), group: group, blocks: blocks)
         } }
         let makes: { row.does = .closes -> given;  madeCount(row: row) }
-        for which in 0..<makes {
+        [0..<makes].each { which in
             let word: { row.does = .closes -> which;  madeAt(row: row, at: which) }
             elements[word] < 0 -> continue
             // A lent one is only looked at.
@@ -236,7 +234,7 @@ extension Maker {
         }
         // One that is not made on every way to where it is read holds nothing.
         row.does = .closes -> {
-            for word in blocks { word >= given & baseOf(word: word) < 0 & needs.isAfter(which: bits[word], at: at) -> row(does: Does.copies, a: known(of: 0), makes: word) }
+            blocks.each { word in word >= given & baseOf(word: word) < 0 & needs.isAfter(which: bits[word], at: at) -> row(does: Does.copies, a: known(of: 0), makes: word) }
         }
     }
 }
@@ -278,11 +276,10 @@ construct Needs {
     function begin {
         let words: Int
         let tos: Array<Int>
-        for word in 0..<words { wordLows.append(size);  wordHighs.append(-1);  straight.append(true) }
-        for group in 0..<(words + 61) / 62 { lows.append(size);  highs.append(-1) }
-        for at in 0..<size { firsts.append(size);  lasts.append(-1) }
-        for at in 0..<tos.count {
-            let to: tos[at]
+        [0..<words].each { word in wordLows.append(size);  wordHighs.append(-1);  straight.append(true) }
+        [0..<(words + 61) / 62].each { group in lows.append(size);  highs.append(-1) }
+        [0..<size].each { at in firsts.append(size);  lasts.append(-1) }
+        tos.each { to, at in
             to < 0 -> continue
             firsts[to] = size -> firsts[to]: at
             lasts[to]: at
@@ -319,12 +316,12 @@ construct Needs {
         // How often a way comes in before each row, or goes out after the one above.
         state ways: Array<Int>()
         state way: 0
-        for at in 0..<size {
+        [0..<size].each { at in
             firsts[at] < size -> way: way + 1
             at > 0 -> { tos[at - 1] >= 0 | !ons[at - 1] -> way: way + 1 }
             ways.append(way)
         }
-        for which in 0..<straight.count {
+        [0..<straight.count].each { which in
             let low: wordLows[which]
             let high: wordHighs[which]
             high < 0 -> continue
@@ -335,7 +332,7 @@ construct Needs {
             low < lows[group] -> lows[group]: low
             high > highs[group] -> highs[group]: high
         }
-        for group in 0..<lows.count {
+        [0..<lows.count].each { group in
             lows[group] > highs[group] -> lows[group]: 0
             highs[group]: highs[group] + 1
             starts.append(reads.count)
@@ -343,7 +340,7 @@ construct Needs {
         }
     }
 
-    function room { let for_: Int;  for at in 0..<for_ { reads.append(0);  makes.append(0);  befores.append(0);  afters.append(0);  ends.append(-1) } }
+    function room { let for_: Int;  [0..<for_].each { at in reads.append(0);  makes.append(0);  befores.append(0);  afters.append(0);  ends.append(-1) } }
 
     // Gives the group the rows from `low` to `high`.
     function widen {
@@ -354,7 +351,7 @@ construct Needs {
         let first: lows[group]
         let start: reads.count
         room(for_: high - low + 1)
-        for at in 0..<highs[group] - first + 1 {
+        [0..<highs[group] - first + 1].each { at in
             reads[start + first - low + at]: reads[from + at]
             makes[start + first - low + at]: makes[from + at]
         }
@@ -392,20 +389,20 @@ construct Needs {
         let low: lows[group]
         let high: highs[group]
         let start: starts[group] - low
-        for at in low..<high + 1 {
+        [low..<high + 1].each { at in
             // Nothing is needed after a row that is none of these.
             let apart: at = 0 | at = low & { at = low & at > 0 -> ons[at - 1];  false } | firsts[at] < low | lasts[at] > high
             apart -> ends[start + at]: 0
         }
-        for at in low..<high + 1 {
+        [low..<high + 1].each { at in
             at = size - 1 -> continue
             let to: tos[at]
             let out: afters[start + at]
             ons[at] & at < high -> ends[start + at + 1]: ends[start + at + 1].and(out)
             to >= low & to <= high -> ends[start + to]: ends[start + to].and(out)
         }
-        for at in low..<high + 1 { ends[start + at]: ends[start + at].and(befores[start + at].inverted()) }
-        for at in low..<high + 1 {
+        [low..<high + 1].each { at in ends[start + at]: ends[start + at].and(befores[start + at].inverted()) }
+        [low..<high + 1].each { at in
             at = size - 1 -> continue
             ends[start + at] != 0 -> $here[at]: true
             at > low -> { ons[at - 1] & passed(group: group, from: at - 1, to: at) != 0 -> $here[at]: true }
@@ -451,7 +448,7 @@ construct Needs {
         state most: high
         befores[start + low] != 0 & low > 0 -> { ons[low - 1] -> least: low - (high - low + 1) }
         high < size - 1 -> { afters[start + high] != 0 -> most: high + (high - low + 1) }
-        for at in low..<high + 1 {
+        [low..<high + 1].each { at in
             befores[start + at] != 0 -> {
                 firsts[at] < least -> least: firsts[at]
                 lasts[at] > most -> most: lasts[at] + 1
@@ -468,11 +465,11 @@ construct Needs {
 
     // Puts the groups by the row they begin at.
     function sort {
-        for at in 0..<size { begins.append(-1) }
-        for group in lows { nexts.append(-1) }
-        for group in 0..<lows.count {
-            nexts[group]: begins[lows[group]]
-            begins[lows[group]]: group
+        [0..<size].each { at in begins.append(-1) }
+        lows.each { group in nexts.append(-1) }
+        lows.each { low, group in
+            nexts[group]: begins[low]
+            begins[low]: group
         }
     }
 
@@ -480,10 +477,10 @@ construct Needs {
     function comes {
         let to row: Int
         state over: false
-        for group in open { highs[group] < row -> over: true }
+        open.each { group in highs[group] < row -> over: true }
         begins[row] < 0 & !over -> return
         state all: Array<Int>()
-        for group in open { highs[group] >= row -> all.append(group) }
+        open.each { group in highs[group] >= row -> all.append(group) }
         state next: begins[row]
         next >= 0 {
             // In their order.

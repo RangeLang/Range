@@ -60,7 +60,7 @@ function timeFrames {
     state fiberGpu: 0
     state marks: 0
     state fibers: 0
-    for frame in 0..<frames {
+    [0..<frames].each { frame in
         let pool: objc_autoreleasePoolPush()
         let a: clock_gettime_nsec_np(clock: 8)
         $stage.view.moving: true
@@ -75,7 +75,7 @@ function timeFrames {
         tell(to: commands, message: "waitUntilCompleted")
         let d: clock_gettime_nsec_np(clock: 8)
         state only: Array<Placed>()
-        for item in stage.view.viewport.shown { item.shader = "fiberPixel" -> only.append(item) }
+        stage.view.viewport.shown.each { item in item.shader = "fiberPixel" -> only.append(item) }
         let e: clock_gettime_nsec_np(clock: 8)
         let alone: $renderers.drawing(placed: only, scale: scale)
         whole: renderers.whole()

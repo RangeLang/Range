@@ -45,13 +45,13 @@ extension Errors {
         let run: runBy(value: value)
         let limited: ofLimit(value: value)
         limited.count > 0 -> {
-            for one in limited { !$graph.isEmpty(function_: one, deep: deep) -> return "" }
+            limited.each { one in !$graph.isEmpty(function_: one, deep: deep) -> return "" }
             return name(of: limited[0])
         }
         word(of: run) != .function -> return ""
         $graph.isEmpty(function_: run, deep: deep) -> return name(of: run)
         // Of a @fruit, what each macro of that name gives is run.
-        for other in alsoRun(run: run) { $graph.isEmpty(function_: other, deep: deep) -> return name(of: other) }
+        alsoRun(run: run).each { other in $graph.isEmpty(function_: other, deep: deep) -> return name(of: other) }
         return ""
     }
 
@@ -70,7 +70,7 @@ extension Errors {
         state types: Array<Int>()
         types(limit: held(holder: thing, fact: .value), to: $types)
         types.count = 0 -> return $graph.functionsOf(declaration: thing, spelled: spelled)
-        for type in types { for one in $graph.functionsOf(declaration: type, spelled: spelled) { all.append(one) } }
+        types.each { type in $graph.functionsOf(declaration: type, spelled: spelled).each { one in all.append(one) } }
         return all
     }
 
@@ -93,8 +93,8 @@ extension Errors {
         state macro_: run
         macro_ >= 0 & word(of: macro_) != .macro { macro_: holder(of: macro_) }
         macro_ < 0 -> return all
-        for other in besides(macro_: macro_) {
-            for line in $graph.linesOf(macro_: other, spelled: graph.gives[run]) { word(of: line) = .function -> all.append(line) }
+        besides(macro_: macro_).each { other in
+            $graph.linesOf(macro_: other, spelled: graph.gives[run]).each { line in word(of: line) = .function -> all.append(line) }
         }
         return all
     }
@@ -204,7 +204,7 @@ extension Errors {
             return
         }
         state first: -1
-        for value in values {
+        values.each { value in
             let is_: typeOf(value: value)
             is_ < 0 -> return
             first < 0 -> first: is_
@@ -366,10 +366,10 @@ extension Errors {
     // hold each other the first is told of.
     function circling {
         let type: Int
-        for line in graph.linesOf(declaration: type) {
+        graph.linesOf(declaration: type).each { line in
             state seen: [type]
             holds(line: line, by: -1, type: type, seen: $seen) -> {
-                for one in seen { one < type -> { circling(type: one) >= 0 -> return -1 } }
+                seen.each { one in one < type -> { circling(type: one) >= 0 -> return -1 } }
                 return line
             }
         }
@@ -389,7 +389,7 @@ extension Errors {
         own = type -> return true
         word(of: own) != .construct | seen.contains { one in one = own } -> return false
         $seen.append(own)
-        for inner in graph.linesOf(declaration: own) { holds(line: inner, by: reach, type: type, seen: $seen) -> return true }
+        graph.linesOf(declaration: own).each { inner in holds(line: inner, by: reach, type: type, seen: $seen) -> return true }
         return false
     }
 

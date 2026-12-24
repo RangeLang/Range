@@ -16,7 +16,7 @@ construct Neuron {
         let of: Array<Value>
         of.count != weights.count -> diagnostic("a neuron with \(weights.count) weights was given \(of.count) inputs")
         state sum: bias
-        for i in 0..<weights.count { sum: sum + weights[i] * of[i] }
+        weights.each { weight, i in sum: sum + weight * of[i] }
         bends -> return sum.relu()
         return sum
     }
@@ -41,7 +41,7 @@ construct Layer {
 
     function parameters {
         state all: Array<Value>()
-        for neuron in neurons { for parameter in neuron.parameters() { all.append(parameter) } }
+        neurons.each { neuron in neuron.parameters().each { parameter in all.append(parameter) } }
         return all
     }
 }
@@ -55,14 +55,14 @@ construct Network {
         let of: Array<Value>
         binding graph: Graph
         state values: of.map { input in $graph.record(value: input) }
-        for layer in layers { values: layer.outputs(of: values, graph: $graph) }
+        layers.each { layer in values: layer.outputs(of: values, graph: $graph) }
         return values
     }
 
     // Every weight and bias, layer by layer.
     function parameters {
         state all: Array<Value>()
-        for layer in layers { for parameter in layer.parameters() { all.append(parameter) } }
+        layers.each { layer in layer.parameters().each { parameter in all.append(parameter) } }
         return all
     }
 }
@@ -74,7 +74,7 @@ function neuron {
     binding graph: Graph
     binding random: Random
     state weights: Array<Value>()
-    for _ in 0..<inputs { weights.append($graph.parameter(number: $random.between(low: -1.0, high: 1.0))) }
+    [0..<inputs].each { _ in weights.append($graph.parameter(number: $random.between(low: -1.0, high: 1.0))) }
     return Neuron(weights: weights, bias: $graph.parameter(number: 0.0), bends: bends)
 }
 
@@ -86,9 +86,9 @@ function network {
     binding random: Random
     sizes.count < 2 -> diagnostic("a network has the number of its inputs and at least one layer")
     state layers: Array<Layer>()
-    for at in 1..<sizes.count {
+    [1..<sizes.count].each { at in
         state neurons: Array<Neuron>()
-        for _ in 0..<sizes[at] {
+        [0..<sizes[at]].each { _ in
             neurons.append(neuron(inputs: sizes[at - 1], bends: at < sizes.count - 1, graph: $graph, random: $random))
         }
         layers.append(Layer(neurons: neurons))

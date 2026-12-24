@@ -17,7 +17,7 @@ construct Machine {
     // The libraries beyond libSystem the imports name, in first-use order.
     function others {
         state found: Array<String>()
-        for library in libraries {
+        libraries.each { library in
             library != "" & !found.contains { known in known = library } -> found.append(library)
         }
         return found
@@ -83,13 +83,13 @@ construct Image {
 
     function putBytes {
         let more: Array<Byte>
-        for byte in more { bytes.append(byte) }
+        more.each { byte in bytes.append(byte) }
     }
 
     // A string and the zero byte that ends it.
     function putText {
         let text: String
-        for at in 0..<text.count { bytes.append(text.byte(at: at)) }
+        [0..<text.count].each { at in bytes.append(text.byte(at: at)) }
         put8(value: 0)
     }
 
@@ -97,7 +97,7 @@ construct Image {
     function putName {
         let name: String
         let width: Int
-        for at in 0..<width {
+        [0..<width].each { at in
             let byte: {
                 at < name.count -> name.byte(at: at)
                 Byte(0)
@@ -136,8 +136,8 @@ construct Image {
         let machine: Machine
         let code: Int
         let slots: Int
-        for index in 0..<machine.useAt.count {
-            let at: code + machine.useAt[index]
+        machine.useAt.each { use, index in
+            let at: code + use
             let slot: slots + 8 * machine.useSymbol[index]
             let pages: slot / 4096 - at / 4096
             patch32(at: at, value: 2415919120 + pages % 4 * 536870912 + pages / 4 % 524288 * 32)
@@ -199,7 +199,7 @@ construct Image {
         let size: roundUp(value: 8 + 4 * words.count + path.count + 1, to: 8)
         put32(value: command)
         put32(value: size)
-        for word in words { put32(value: word) }
+        words.each { word in put32(value: word) }
         putText(text: path)
         fill(to: start + size)
     }
@@ -277,7 +277,7 @@ construct Layout {
         dylib.append(65536)
         dylib.append(65536)
         out.pathCommand(command: 12, words: dylib, path: "/usr/lib/libSystem.B.dylib")
-        for library in machine.others() { out.pathCommand(command: 12, words: dylib, path: library) }
+        machine.others().each { library in out.pathCommand(command: 12, words: dylib, path: library) }
         // LC_BUILD_VERSION, 0x32: macOS, 14.0 (0x000E0000), no tools.
         out.put32(value: 50)
         out.put32(value: 24)
@@ -321,7 +321,7 @@ construct Layout {
         state names: Image()
         names.put8(value: 0)
         state nameOffsets: Array<Int>()
-        for symbol in machine.symbols {
+        machine.symbols.each { symbol in
             nameOffsets.append(names.size())
             names.putText(text: symbol)
         }
@@ -346,7 +346,7 @@ construct Layout {
         out.put32(value: 0)
         // Each segment's starts; only __DATA_CONST, segment 2, has any.
         out.put32(value: segments)
-        for index in 0..<segments {
+        [0..<segments].each { index in
             let offset: {
                 imports() & index = 2 -> startsSize
                 0
@@ -365,7 +365,7 @@ construct Layout {
             out.put16(value: 0)
         }
         // Each import: its library ordinal, then its name's offset from bit 9.
-        for index in 0..<count { out.put32(value: machine.ordinal(symbol: index) + nameOffsets[index] * 512) }
+        [0..<count].each { index in out.put32(value: machine.ordinal(symbol: index) + nameOffsets[index] * 512) }
         out.putBytes(more: names.bytes)
         out.pad(alignment: 8)
         return out
@@ -377,9 +377,9 @@ construct Layout {
 function identifierOf {
     let path: String
     state start: 0
-    for at in 0..<path.count { path.byte(at: at) = "/" -> start: at + 1 }
+    [0..<path.count].each { at in path.byte(at: at) = "/" -> start: at + 1 }
     state name: Array<Byte>()
-    for at in start..<path.count { name.append(path.byte(at: at)) }
+    [start..<path.count].each { at in name.append(path.byte(at: at)) }
     return name
 }
 
@@ -441,7 +441,7 @@ function writeExecutable {
     layout.imports() -> {
         // Each slot: a bind to import `index`, the next slot 8 bytes on
         // (2 strides of 4) unless it is the last, bit 63 marking a bind.
-        for index in 0..<count {
+        [0..<count].each { index in
             let next: {
                 index + 1 < count -> 2
                 0
@@ -489,7 +489,7 @@ function writeExecutable {
     image.putBig64(value: 1)
     image.putBytes(more: identifier)
     image.put8(value: 0)
-    for slot in 0..<slots {
+    [0..<slots].each { slot in
         let start: slot * layout.signaturePage()
         let rest: signatureOffset - start
         let size: { rest < layout.signaturePage() -> rest;  layout.signaturePage() }
@@ -522,11 +522,11 @@ function writeObjectFile {
     state strings: Image()
     strings.put8(value: 0)
     state names: Array<Int>()
-    for name in exports {
+    exports.each { name in
         names.append(strings.size())
         strings.putText(text: name)
     }
-    for name in machine.symbols {
+    machine.symbols.each { name in
         names.append(strings.size())
         strings.putText(text: name)
     }
@@ -595,7 +595,7 @@ function writeObjectFile {
     image.put32(value: exports.count)
     image.put32(value: exports.count)
     image.put32(value: machine.symbols.count)
-    for field in 0..<12 { image.put32(value: 0) }
+    [0..<12].each { field in image.put32(value: 0) }
     image.fill(to: textOffset)
     image.putBytes(more: machine.code)
     image.fill(to: relocationOffset)
@@ -615,7 +615,7 @@ function writeObjectFile {
     }
     // Each symbol: its name, defined in section 1 and external (0x0F), or
     // undefined and external (0x01).
-    for symbol in 0..<symbolCount {
+    [0..<symbolCount].each { symbol in
         let defined: exports.count > symbol
         image.put32(value: names[symbol])
         let kind: {

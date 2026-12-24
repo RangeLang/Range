@@ -96,7 +96,7 @@ construct Offers {
             rounds.count <= spelled { rounds.append(0) }
             let before: rounds[spelled]
             before != 0 & before != round -> return
-            before = round -> { for one in all { one.label = label -> return } }
+            before = round -> { all.each { one in one.label = label -> return } }
             rounds[spelled]: round
         }
         all.append(Offer(is: is, label: label, writes: writes, says: says))
@@ -113,7 +113,7 @@ construct Offers {
         let word: word(of: line)
         state labels: ""
         word = .function -> {
-            for slot in errors.inputs(of: line) {
+            errors.inputs(of: line).each { slot in
                 $errors.waits(line: slot) -> labels: labels + { errors.graph.labelOf(line: slot) < 0 -> "_:";  "\(errors.calledName(line: slot)):" }
             }
             labels: "(\(labels))"
@@ -141,8 +141,8 @@ construct Offers {
         let type: $errors.statesType(value: of)
         errors.graph.isFaced(reach: left) -> {
             let face: errors.graph.faceOf(reach: left)
-            for spelled in faces(face: face) {
-                for line in $errors.graph.faceLines(face: face, spelled: spelled) { offer(line: line, by: left) }
+            faces(face: face).each { spelled in
+                $errors.graph.faceLines(face: face, spelled: spelled).each { line in offer(line: line, by: left) }
             }
             return
         }
@@ -158,13 +158,13 @@ construct Offers {
         let by: Int
         let type: Bool
         let lines: errors.members(of: of)
-        for line in lines {
+        lines.each { line in
             let word: word(of: line)
             type & (word = .case | word = .construct | word = .enum) -> offer(line: line, by: by)
             // What is @many is storage: the functions of its type look after it.
             !type & (word.holdsValue() | word = .colon) & !errors.graph.applies(declaration: line, macro_: .many) -> offer(line: line, by: by)
         }
-        for line in lines {
+        lines.each { line in
             word(of: line) != .function -> continue
             let use: { type -> $errors.graph.use(function_: line, type: of);  Use.nothing }
             use != .reads & use != .changes -> offer(line: line, by: by)
@@ -179,7 +179,7 @@ construct Offers {
         inner >= 0 -> cases(reach: inner)
         let thing: errors.graph.reaches[reach].thing
         word(of: thing) != .enum -> return
-        for line in errors.members(of: thing) { word(of: line) = .case -> offer(line: line, by: reach) }
+        errors.members(of: thing).each { line in word(of: line) = .case -> offer(line: line, by: reach) }
     }
 
     // The spellings of what those known by `face` have: `@view`, or
@@ -191,7 +191,7 @@ construct Offers {
         let word: word(of: face)
         word = .or | word = .and | word = .equal -> {
             all: faces(face: held(holder: face, fact: .left))
-            word != .equal -> { for one in faces(face: held(holder: face, fact: .right)) { !all.contains { other in other = one } -> all.append(one) } }
+            word != .equal -> { faces(face: held(holder: face, fact: .right)).each { one in !all.contains { other in other = one } -> all.append(one) } }
             return all
         }
         word = .at -> return faces(face: errors.graph.macroAt(applied: face))
@@ -210,7 +210,7 @@ construct Offers {
             return all
         }
         let type: $errors.graph.follow(thing: face)
-        type >= 0 -> { for line in errors.members(of: errors.graph.reaches[type].thing) { errors.isNamed(line: line) -> all.append(errors.graph.gives[line]) } }
+        type >= 0 -> { errors.members(of: errors.graph.reaches[type].thing).each { line in errors.isNamed(line: line) -> all.append(errors.graph.gives[line]) } }
         return all
     }
 
@@ -242,7 +242,7 @@ construct Offers {
         several.count = 0 -> several.append(run)
         state values: false
         state optional: Array<Int>()
-        for one in several {
+        several.each { one in
             let lines: errors.inputs(of: one)
             lines.count = 0 & word = .case -> { held(holder: run, fact: .value) >= 0 -> values: true }
             // What is filled before the item, and after it: a function is
@@ -266,7 +266,7 @@ construct Offers {
                 other: next(of: other)
             }
             !fits & several.count > 1 -> continue
-            for line in lines {
+            lines.each { line in
                 given.contains { filled in filled = line } -> continue
                 word = .function & (after >= 0 & line < after | before >= 0 & line > before) -> continue
                 errors.graph.labelOf(line: line) < 0 -> { values: true;  continue }
@@ -274,7 +274,7 @@ construct Offers {
                 optional.append(line)
             }
         }
-        for line in optional { label(line: line) }
+        optional.each { line in label(line: line) }
         return values
     }
 
@@ -314,7 +314,7 @@ construct Offers {
         let applied: Int
         let before: { fact(of: applied) = .applies -> holder(of: applied);  -1 }
         let kind: { before >= 0 -> $errors.graph.describing(thing: before);  -1 }
-        for whole in nearest() {
+        nearest().each { whole in
             state line: errors.graph.firsts[whole]
             line >= 0 {
                 word(of: line) = .macro & !has(declaration: before, macro_: line, besides: applied) -> {
@@ -337,11 +337,11 @@ construct Offers {
             word.holdsMembers() -> [Described.let, Described.state, Described.function, Described.construct, Described.enum]
             [Described.parameter, Described.let, Described.state, Described.block, Described.expression]
         }
-        for whole in nearest() {
+        nearest().each { whole in
             state line: errors.graph.firsts[whole]
             line >= 0 {
                 state fits: false
-                word(of: line) = .macro -> { for kind in kinds { errors.isFor(macro_: line, kind: errors.graph.declared(as: kind)) -> fits: true } }
+                word(of: line) = .macro -> { kinds.each { kind in errors.isFor(macro_: line, kind: errors.graph.declared(as: kind)) -> fits: true } }
                 fits -> macro_(line: line)
                 line: next(of: line)
             }
@@ -350,7 +350,7 @@ construct Offers {
 
     // What a macro can be for: the types of the grammar.
     function grammar {
-        for whole in nearest() {
+        nearest().each { whole in
             state line: errors.graph.firsts[whole]
             line >= 0 {
                 word(of: line) = .construct & $errors.graph.describes(type: line) -> offer(line: line)
@@ -374,7 +374,7 @@ construct Offers {
     function macro_ {
         let line: Int
         state labels: ""
-        for slot in errors.inputs(of: line) { $errors.waits(line: slot) -> labels: labels + "\(errors.calledName(line: slot)):" }
+        errors.inputs(of: line).each { slot in $errors.waits(line: slot) -> labels: labels + "\(errors.calledName(line: slot)):" }
         let name: errors.name(of: line)
         offer(is: word(of: line), label: name + { labels = "" -> "";  "(\(labels))" }, writes: name, says: errors.text(of: held(holder: line, fact: .target)))
     }
@@ -418,8 +418,8 @@ construct Offers {
     // The types that are written in a type.
     function members {
         let of: Int
-        for line in errors.members(of: of) { errors.isType(thing: line) -> offer(line: line) }
-        for one in typesTaken(by: of) { taken(name: one) }
+        errors.members(of: of).each { line in errors.isType(thing: line) -> offer(line: line) }
+        typesTaken(by: of).each { one in taken(name: one) }
     }
 
     // Those between the < > of what an extension adds to.
@@ -445,7 +445,7 @@ construct Offers {
             word(of: one).holdsValue() | word(of: one) = .function -> lines.append(one)
             one: next(of: one)
         }
-        for at in 0..<lines.count { offer(line: lines[lines.count - 1 - at]) }
+        [0..<lines.count].each { at in offer(line: lines[lines.count - 1 - at]) }
     }
 
     // The names that a test gives: `size = .present(some)`. After a `$` it
@@ -464,7 +464,7 @@ construct Offers {
     // What the sources declare at their top, those of the nearest files first,
     // then what an `import Math` lends and the words that mean a case.
     function top {
-        for whole in nearest() {
+        nearest().each { whole in
             state line: errors.graph.firsts[whole]
             line >= 0 {
                 let word: word(of: line)
@@ -486,7 +486,7 @@ construct Offers {
         }
         let unit: errors.graph.unitAt(source: errors.graph.occurrence(of: name).source)
         unit < errors.graph.units.count -> {
-            for lends in errors.graph.units[unit].imports {
+            errors.graph.units[unit].imports.each { lends in
                 let space: errors.graph.top(name: lends)
                 errors.isType(thing: space) -> members(of: space, by: -1, type: true)
             }
@@ -496,7 +496,7 @@ construct Offers {
 
     // The words that mean a case, as `true`.
     function words {
-        for case_ in errors.graph.words { case_ >= 0 -> offer(is: .case, label: errors.name(of: case_), writes: errors.name(of: case_), says: errors.name(of: holder(of: case_))) }
+        errors.graph.words.each { case_ in case_ >= 0 -> offer(is: .case, label: errors.name(of: case_), writes: errors.name(of: case_), says: errors.name(of: holder(of: case_))) }
     }
 
     // The sources by how near they are to the name's own: how many folders
@@ -506,7 +506,7 @@ construct Offers {
         let path: errors.graph.paths[own]
         state shared: Array<Int>()
         state most: 0
-        for at in 0..<errors.graph.wholes.count {
+        [0..<errors.graph.wholes.count].each { at in
             let other: errors.graph.paths[at]
             state same: 0
             state byte: 0
@@ -520,8 +520,8 @@ construct Offers {
             shared.append(same)
         }
         state all: Array<Int>()
-        for less in 0..<most + 1 {
-            for at in 0..<shared.count { shared[at] = most - less -> all.append(errors.graph.wholes[at]) }
+        [0..<most + 1].each { less in
+            shared.each { count, at in count = most - less -> all.append(errors.graph.wholes[at]) }
         }
         return all
     }

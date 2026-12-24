@@ -41,7 +41,7 @@ extension Maker {
         code.write(into: 1, number: 0x4500000000)
         code.storePair(one: 0, two: 1, at: 31, offset: 0)
         let signals: { settler.tests -> [10, 11, 14, 30, 31];  [10, 11] }
-        for signal in signals {
+        signals.each { signal in
             code.write(into: 0, number: signal)
             code.addWritten(into: 1, a: 31, number: 0)
             code.write(into: 2, number: 0)
@@ -85,7 +85,7 @@ extension Maker {
         code.goNotZero(register: 9, target: 0)
         settler.tests -> {
             code.write(into: 23, number: 2)
-            for from in [asked, other] { code.land(from: from, target: code.words.count) }
+            [asked, other].each { from in code.land(from: from, target: code.words.count) }
             comesBack()
             restore()
             return
@@ -132,7 +132,7 @@ extension Maker {
         let said_: code.words.count
         code.go(target: 0)
         // It is in no function: the one that called it.
-        for from in [last, before_, routine_] { code.land(from: from, target: code.words.count) }
+        [last, before_, routine_].each { from in code.land(from: from, target: code.words.count) }
         code.compare(a: 27, b: 19)
         let low: code.words.count
         code.goWhen(test: Test.below, target: 0)
@@ -144,7 +144,7 @@ extension Maker {
         // Each is further up than the one before.
         code.pick(into: 27, test: Test.above, a: 9, b: 31)
         code.go(target: again)
-        for from in [low, high] { code.land(from: from, target: code.words.count) }
+        [low, high].each { from in code.land(from: from, target: code.words.count) }
         run(routine: Routine.tells)
         distance(to: text(of: "calls go too deep\n"))
         code.land(from: said_, target: code.words.count)
@@ -171,9 +171,9 @@ extension Maker {
     function placePlaces {
         placesAt < 0 -> return
         code.landAddress(from: placesAt, target: code.words.count)
-        for one in begun {
+        begun.each { one in
             code.put((4 * (one.from - code.words.count)).and(0xFFFFFFFF))
-            one.to < 0 -> { for word in 0..<5 { code.put(0) };  continue }
+            one.to < 0 -> { [0..<5].each { word in code.put(0) };  continue }
             let made: settler.all[one.to]
             let thing: { made.laid >= 0 -> settler.plan.laid[made.laid].function_;  startOf(steps: made.steps) }
             let at: settler.plan.graph.occurrence(of: { thing < 0 -> 0;  thing })
@@ -187,7 +187,7 @@ extension Maker {
     // The first place that steps say, of a closure, which is no declaration.
     function startOf {
         let steps: Array<Step>
-        for step in steps { step.thing >= 0 -> return step.thing }
+        steps.each { step in step.thing >= 0 -> return step.thing }
         return -1
     }
 }

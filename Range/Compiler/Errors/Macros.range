@@ -75,7 +75,7 @@ extension Errors {
             say(at: macro_, category: "", message: "a macro for an expression cannot be written in a program yet, only '@expect' is one")
             return false
         }
-        for one in describedAll() { one.name() = name -> return true }
+        describedAll().each { one in one.name() = name -> return true }
         say(at: macro_, category: "", message: "unknown macro target type '\(name)'")
         return false
     }
@@ -204,7 +204,7 @@ extension Errors {
     function appliersHave {
         let macro_: Int
         let spelled: Int
-        for whole in graph.wholes {
+        graph.wholes.each { whole in
             state line: held(holder: whole, fact: .line)
             line >= 0 {
                 isType(thing: line) -> {

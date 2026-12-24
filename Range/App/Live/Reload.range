@@ -116,14 +116,14 @@ construct Reload {
     // Appearance.range is evaluated separately, without replacing the tick.
     function sourcePaths {
         state paths: Array<String>()
-        for name in folderNames(path: root + "/Source") {
+        folderNames(path: root + "/Source").each { name in
             ends(text: name, with: ".range") & name != "Appearance.range" & name != "Static.range" -> paths.append(root + "/Source/" + name)
         }
-        for name in ["Reload.range", "Waiting.range", "Extern.range", "Module.c"] { paths.append(root + "/Live/" + name) }
-        for name in ["Mandelbrot", "Orbit"] { paths.append(root + "/Examples/Mandelbrot/" + name + ".range") }
+        ["Reload.range", "Waiting.range", "Extern.range", "Module.c"].each { name in paths.append(root + "/Live/" + name) }
+        ["Mandelbrot", "Orbit"].each { name in paths.append(root + "/Examples/Mandelbrot/" + name + ".range") }
         let view: parentOf(path: root) + "/View"
-        for folder in viewFolders(view: view) {
-            for name in folderNames(path: folder) { ends(text: name, with: ".range") -> paths.append(folder + "/" + name) }
+        viewFolders(view: view).each { folder in
+            folderNames(path: folder).each { name in ends(text: name, with: ".range") -> paths.append(folder + "/" + name) }
         }
         return paths
     }
@@ -142,7 +142,7 @@ construct Reload {
     function signatureOf {
         let paths: Array<String>
         state all: ""
-        for path in paths {
+        paths.each { path in
             let facts: sendTwo(to: fileManager(), message: selector(name: "attributesOfItemAtPath:error:"), first: text(value: path), second: Address(value: 0))
             facts.value = 0 -> continue
             let at: Math.nearestWhole(askFloat(to: tell(to: facts, message: "fileModificationDate"), message: selector(name: "timeIntervalSince1970")) * 1000.0)
@@ -153,12 +153,12 @@ construct Reload {
 
     // A save may replace a file, so every source is opened again each time.
     function watchSources {
-        for each in sources { close(file: each) }
+        sources.each { each in close(file: each) }
         sources: Array<Int<bits: 32>>()
         state paths: sourcePaths()
         paths.append(root + "/Examples/Mandelbrot")
-        for folder in viewFolders(view: parentOf(path: root) + "/View") { paths.append(folder) }
-        for path in paths {
+        viewFolders(view: parentOf(path: root) + "/View").each { folder in paths.append(folder) }
+        paths.each { path in
             let source: opened(path: path)
             source < 0 -> continue
             waiting.watch(file: source)
@@ -207,12 +207,12 @@ construct Reload {
         let front: Bool
         state words: ["\(getpid())", { front -> "front"; "back" }, parentOf(path: parentOf(path: programFolder()))]
         let given: arguments()
-        for index in 1..<given.count { words.append(given[index]) }
+        [1..<given.count].each { index in words.append(given[index]) }
         start(path: root + "/Live/relaunch", words: words, folder: "/")
     }
 
     function end {
-        for each in sources { close(file: each) }
+        sources.each { each in close(file: each) }
         rebuilding = .present(job) -> {
             job.stop()
             tell(to: job.task, message: "waitUntilExit")
@@ -236,7 +236,7 @@ function folderNames {
     let found: sendTwo(to: fileManager(), message: selector(name: "contentsOfDirectoryAtPath:error:"), first: text(value: path), second: Address(value: 0))
     state names: Array<String>()
     found.value = 0 -> return names
-    for index in 0..<askInteger(to: found, message: selector(name: "count")) {
+    [0..<askInteger(to: found, message: selector(name: "count"))].each { index in
         names.append(textFrom(string: sendInteger(to: found, message: selector(name: "objectAtIndex:"), value: index)))
     }
     return names
@@ -250,7 +250,7 @@ function viewFolders {
     state index: 0
     index < folders.count {
         let folder: folders[index]
-        for name in folderNames(path: folder) {
+        folderNames(path: folder).each { name in
             starts(text: name, with: ".") -> continue
             let path: folder + "/" + name
             isFolder(path: path) & resolved(path: path) = path -> folders.append(path)

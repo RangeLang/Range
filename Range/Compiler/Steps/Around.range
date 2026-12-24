@@ -37,7 +37,7 @@ extension Plan {
         state seen: [function_]
         state next: 0
         next < seen.count {
-            for name in namesRead(in_: seen[next]) {
+            namesRead(in_: seen[next]).each { name in
                 let meant: lineRead(name: name)
                 meant < 0 | given.contains { one in one = meant } | seen.contains { one in graph.isInside(thing: meant, holder: one) } | !isOfRun(line: meant) -> continue
                 graph.ledBy(thing: meant, word: .function) | graph.ledBy(thing: meant, word: .derived) -> { seen.append(meant);  continue }

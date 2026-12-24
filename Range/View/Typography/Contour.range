@@ -30,8 +30,7 @@ construct Contour {
     function edges {
         state result: Array<ContourEdge>()
         anchors.count < 2 -> return result
-        for i in 0..<anchors.count {
-            let a: anchors[i]
+        anchors.each { a, i in
             let b: anchors[(i + 1) % anchors.count]
             let chord: b.point - a.point
             // A corner may supply an incoming tangent and still leave
@@ -48,7 +47,7 @@ construct Contour {
             let last: { b.join = .curvature -> b.acceleration; zero }
             state previous: a.point
             state width: a.width
-            for j in 1..<steps + 1 {
+            [1..<steps + 1].each { j in
                 let t: Float<bits: 32>(j) / Float<bits: 32>(steps)
                 let u: 1.0 - t
                 let cube: t * t * t

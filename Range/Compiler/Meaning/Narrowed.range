@@ -12,7 +12,7 @@ extension Graph {
     // `size = .present & size > 3`, or `size = .absent -> return` before it.
     function isThere {
         let path: Int
-        for one in findings(path: path) { shows(test: one.test, holds: one.holds, path: path) -> return true }
+        findings(path: path).each { one in shows(test: one.test, holds: one.holds, path: path) -> return true }
         return false
     }
 
@@ -21,7 +21,7 @@ extension Graph {
     function keptAs {
         let path: Int
         !narrows(path: path) -> return -1
-        for one in findings(path: path) {
+        findings(path: path).each { one in
             let type: keptBy(test: one.test, holds: one.holds, path: path)
             type >= 0 -> return type
         }
@@ -62,7 +62,7 @@ extension Graph {
     // `fruit = Banana & fruit.length > 10`. -1 where none has.
     function typeFound {
         let path: Int
-        for one in findings(path: path) {
+        findings(path: path).each { one in
             let type: typeShown(test: one.test, holds: one.holds, path: path)
             type >= 0 -> return type
         }

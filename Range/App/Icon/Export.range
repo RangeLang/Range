@@ -11,8 +11,8 @@ import View
     state renderer: renderer2D()
     let size: Size(width: 1024.0, height: 1024.0)
     let placed: layout(root: project.icon, size: size, within: nothingProvided())
-    for side in [16, 32, 128, 256, 512] {
-        for density in [1, 2] {
+    [16, 32, 128, 256, 512].each { side in
+        [1, 2].each { density in
             let suffix: { density = 2 -> "@2x"; "" }
             let path: "\(arguments[1])/icon_\(side)x\(side)\(suffix).png"
             let scale: Float<bits: 32>(side * density) / 1024.0

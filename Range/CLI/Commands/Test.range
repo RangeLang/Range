@@ -32,22 +32,22 @@ function test {
     state programs: Array<Made>()
     state tested: Array<String>()
     state mains: 0
-    for path in found.ordered() {
+    found.ordered().each { path in
         found.read(path: path) = .done(source) -> {
             writes(macro_: "@test", in_: source.text) -> tested.append(path)
             writes(macro_: "@main", in_: source.text) -> mains: mains + 1
         }
     }
-    for path in tested {
+    tested.each { path in
         state made: Made()
         made.findTested(path: path, asked: { mains > 1 & path != place -> folderOf(path: path);  place }, sources: found)
         !programs.contains { one in one.roots = made.roots } -> programs.append(made)
     }
     state ends: Ends()
     state status: 0
-    for one in programs {
+    programs.each { one in
         state sources: Sources()
-        for root in one.roots {
+        one.roots.each { root in
             sources.collect(path: root) = .failed(why) -> { reportError(message: why);  return 66 }
         }
         // What is in a module below is a program of its own.

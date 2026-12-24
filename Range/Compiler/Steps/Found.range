@@ -147,5 +147,5 @@ extension Plan {
     // What `thing`, on the way to what is tested, is given or bound to stands
     // from `from` on.
     function caught { let thing: Int;  let from: Int;  let count: Int;  catching & isPlaced(thing: thing) -> copies(from: from, makes: placed[thing], count: count) }
-    function copies { let from: Int;  let makes: Int;  let count: Int;  for at in 0..<count { step(does: Does.copies, a: from + at, makes: makes + at) } }
+    function copies { let from: Int;  let makes: Int;  let count: Int;  [0..<count].each { at in step(does: Does.copies, a: from + at, makes: makes + at) } }
 }

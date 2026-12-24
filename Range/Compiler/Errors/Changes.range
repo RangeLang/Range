@@ -235,7 +235,7 @@ extension Errors {
         word(of: run) != .function -> return true
         let type: graph.typeAround(thing: run)
         type < 0 | !isType(thing: type) -> return true
-        for member in members(of: type) { word(of: member) = .state | word(of: member) = .binding -> return true }
+        members(of: type).each { member in word(of: member) = .state | word(of: member) = .binding -> return true }
         return replaced.contains { one in one = type }
     }
 
@@ -375,7 +375,7 @@ extension Errors {
         // `xs.append { x in 7 }`, of a function that no closure is given to.
         line < 0 -> {
             word(of: run) = .construct -> return true
-            for one in inputs(of: run) { word(of: held(holder: one, fact: .value)) = .arrow -> return true }
+            inputs(of: run).each { one in word(of: held(holder: one, fact: .value)) = .arrow -> return true }
             return word(of: run) != .function | isTrailingList(item: item)
         }
         // What a call is given it cannot keep.
@@ -391,7 +391,7 @@ extension Errors {
         flows.find()
         state derived_: Array<Int>()
         let from: first()
-        for at in flows.runs {
+        flows.runs.each { at in
             at < from -> continue
             let word: word(of: at)
             let derives: word = .derived & graph.gives[at] >= 0
@@ -407,16 +407,16 @@ extension Errors {
             asks -> flows.asked(of: at, type: type)
         }
         flows.run()
-        for line in derived_ {
+        derived_.each { line in
             $graph.quoted(thing: line) -> continue
             let value: held(holder: line, fact: .value)
             derives(line: line, in: value, writes: true, flows: $flows) -> continue
             derives(line: line, in: value, writes: false, flows: $flows)
         }
-        for flow in flows.flows {
-            for one in flow.outlived { one.value >= from -> outlives(one: one) }
+        flows.flows.each { flow in
+            flow.outlived.each { one in one.value >= from -> outlives(one: one) }
         }
-        for call in flows.calls { call >= from -> unusedCall(call: call, flows: $flows) }
+        flows.calls.each { call in call >= from -> unusedCall(call: call, flows: $flows) }
     }
 
     // A derived line is worked out from others whenever it is read, so it
@@ -471,7 +471,7 @@ extension Errors {
         let call: Int
         held(holder: run, fact: .takes) < 0 | !graph.isWritten(thing: run) -> return
         state by: -1
-        for at in run..<graph.things.count {
+        [run..<graph.things.count].each { at in
             graph.things[at].from > graph.things[run].pastBody -> return
             let of: { word(of: at) = .openParen -> held(holder: at, fact: .of);  -1 }
             let left: { word(of: of) = .dot -> held(holder: of, fact: .of);  -1 }
@@ -507,7 +507,7 @@ extension Errors {
         let line: Int
         let at: Int
         binding flows: Flows
-        for one in flows.through { one.derived_ = line & one.at = at -> return true }
+        flows.through.each { one in one.derived_ = line & one.at = at -> return true }
         return false
     }
 
@@ -535,8 +535,8 @@ extension Errors {
             item: next(of: item)
         }
         // A function that stands beside the line, and changes a state there.
-        for one in all {
-            for touch in $graph.touched(by: one.function_, type: one.type) {
+        all.each { one in
+            $graph.touched(by: one.function_, type: one.type).each { touch in
                 touch.writes & word(of: touch.root) = .state & !graph.isInside(thing: touch.root, holder: line) -> return "write '\(name(of: touch.root))' by calling '\(name)'"
             }
         }
@@ -561,7 +561,7 @@ extension Errors {
     function writeAll {
         let callees: Array<Callee>
         let item: Int
-        for one in callees {
+        callees.each { one in
             let line: { item >= 0 -> $graph.lineFilled(declaration: one.function_, item: item);  -1 }
             item >= 0 & line < 0 -> return false
             !$graph.writesItself(function_: one.function_, type: one.type, line: line) -> return false
@@ -578,7 +578,7 @@ extension Errors {
         let spelled: flows.spelled(call: call)
         spelled < 0 -> return ""
         !flows.leading[spelled] -> return ""
-        for callee in $graph.callees(call: call, type: graph.typeAround(thing: call)) {
+        $graph.callees(call: call, type: graph.typeAround(thing: call)).each { callee in
             let found: $flows.reached(callee: callee, call: call)
             found < 0 -> continue
             let name: text(of: calledName(call: call))

@@ -104,7 +104,7 @@ construct Files {
     function before {
         let a: String
         let b: String
-        for at in 0..<a.count {
+        [0..<a.count].each { at in
             at = b.count -> return false
             a.byte(at: at) != b.byte(at: at) -> return a.byte(at: at) < b.byte(at: at)
         }

@@ -163,7 +163,7 @@ extension Graph {
         let all: known
         all.count = 0 -> return
         let by: asking(function_: run, call: call)
-        for one in all {
+        all.each { one in
             // To be given one is asked where the T is this function's own.
             one.asks = .given -> continue
             // `slot(of: key)`, a function of the same type: the same T.
@@ -198,7 +198,7 @@ extension Graph {
         function_ < 0 -> return
         let all: needs(function_: function_)
         all = .absent -> return
-        for one in all {
+        all.each { one in
             one.asks != .given -> asksOf(reach: filled(name: one.of, by: reach), asks: one.asks, spelled: one.spelled, value: one.value, at: at, to: $to)
         }
     }
@@ -218,7 +218,7 @@ extension Graph {
     function add {
         let need: Need
         binding to: Array<Need>
-        for one in to { one.of = need.of & one.asks = need.asks & one.spelled = need.spelled -> return }
+        to.each { one in one.of = need.of & one.asks = need.asks & one.spelled = need.spelled -> return }
         $to.append(need)
     }
 }

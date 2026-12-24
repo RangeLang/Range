@@ -49,7 +49,7 @@ extension Maker {
         let first: spotsOf(kind: kind)
         count = 0 -> return 0
         state same: count <= 4
-        for at in 0..<count {
+        [0..<count].each { at in
             let cell: spots[first + at]
             let part: parts(kind: kind)[at]
             cell.element >= 0 | part.size < 0 -> return 0
@@ -65,7 +65,7 @@ extension Maker {
     function isLarge {
         let outside: Int
         let first: spotsOf(kind: outside)
-        for at in 0..<parts(kind: outside).count { spots[first + at].element >= 0 | parts(kind: outside)[at].size < 0 -> return false }
+        [0..<parts(kind: outside).count].each { at in spots[first + at].element >= 0 | parts(kind: outside)[at].size < 0 -> return false }
         return strides[outside] > 16 & strides[outside] <= 4096
     }
 
@@ -81,7 +81,7 @@ extension Maker {
         state lent: Array<Int>()
         state x: 0
         state d: 0
-        for line in 0..<settler.plan.openLines(function_: step.to).count {
+        [0..<settler.plan.openLines(function_: step.to).count].each { line in
             let place: step.b + line
             let kind: kindAt(place: place, of: of, thing: thing)
             kind < 0 -> { refuse(at: thing, what: "this value given to '\(name)'");  return }
@@ -100,7 +100,7 @@ extension Maker {
                 let whole: spotsOf(kind: kind)
                 let of_: spots[whole + it.starts[it.many]].element
                 let inner: spotsOf(kind: of_)
-                for at in 0..<parts(kind: of_).count { spots[inner + at].element >= 0 -> { refuse(at: thing, what: "\(settler.named(kind: kind)) given to '\(name)'");  return } }
+                [0..<parts(kind: of_).count].each { at in spots[inner + at].element >= 0 -> { refuse(at: thing, what: "\(settler.named(kind: kind)) given to '\(name)'");  return } }
                 words_.append(word(place: place, at: it.starts[it.many]))
                 blocks.append(true)
                 takes.append(x)
@@ -111,7 +111,7 @@ extension Maker {
             shape = 0 & isLarge(outside: kind) -> {
                 state all: new()
                 row(does: Does.lends, a: known(of: strides[kind]), b: known(of: 0), makes: all, thing: thing)
-                for at in 0..<parts(kind: kind).count {
+                [0..<parts(kind: kind).count].each { at in
                     let cell: spots[spotsOf(kind: kind) + at]
                     let one: given(word: word(place: place, at: at), float: cell.float, thing: thing)
                     let more: new()
@@ -128,7 +128,7 @@ extension Maker {
             shape = 0 -> { refuse(at: thing, what: "\(settler.named(kind: kind)) given to '\(name)'");  return }
             let first: spotsOf(kind: kind)
             shape > 0 -> {
-                for at in 0..<shape {
+                [0..<shape].each { at in
                     let one: given(word: word(place: place, at: at), float: spots[first + at].float, thing: thing)
                     words_.append(one)
                     blocks.append(false)
@@ -137,9 +137,9 @@ extension Maker {
                 }
                 continue
             }
-            for register in 0..<-shape {
+            [0..<-shape].each { register in
                 state all: known(of: 0)
-                for at in 0..<parts(kind: kind).count {
+                [0..<parts(kind: kind).count].each { at in
                     let cell: spots[first + at]
                     cell.offset / 8 != register -> continue
                     let one: given(word: word(place: place, at: at), float: cell.float, thing: thing)
@@ -162,20 +162,20 @@ extension Maker {
         let shape: { text -> -1;  kind >= 0 -> shapeOutside(kind: kind);  0 }
         kind >= 0 & shape = 0 -> { refuse(at: thing, what: "\(settler.named(kind: kind)) from '\(name)'");  return }
         state made: Array<Int>()
-        for at in 0..<{ shape < 0 -> -shape;  shape } {
+        [0..<{ shape < 0 -> -shape;  shape }].each { at in
             shape > 0 -> { gives_.append(firstFloat + at);  made.append(word(place: step.makes, at: at)) }
             shape < 0 -> { gives_.append(at);  made.append(new()) }
         }
         state floats_: Array<Given>()
-        shape != 0 & !text -> { for at in 0..<parts(kind: kind).count {
+        shape != 0 & !text -> { [0..<parts(kind: kind).count].each { at in
             let cell: spots[spotsOf(kind: kind) + at]
             cell.float = 0 -> continue
             let size: parts(kind: kind)[at].size
             floats_.append({ shape > 0 -> Given(register: firstFloat + at, from: 0, size: size);  Given(register: cell.offset / 8, from: cell.offset % 8 * 8, size: size) })
         } }
         let from: lists.count
-        for one in words_ { lists.append(one) }
-        for one in made { lists.append(one) }
+        words_.each { one in lists.append(one) }
+        made.each { one in lists.append(one) }
         // What a device has at an address is read and written at once.
         let moved: {
             name = "volatileLoad" -> spots[spotsOf(kind: kind)]
@@ -187,18 +187,18 @@ extension Maker {
         text -> {
             let at: lists.count
             lists.append(made[0])
-            for which in 0..<2 { lists.append(word(place: step.makes, at: which)) }
+            [0..<2].each { which in lists.append(word(place: step.makes, at: which)) }
             row(does: Does.takesText, a: at, b: 1, makes: 2, thing: thing, to: step.to)
         }
         shape < 0 & !text -> {
             let first: spotsOf(kind: kind)
-            for at in 0..<parts(kind: kind).count {
+            [0..<parts(kind: kind).count].each { at in
                 let cell: spots[first + at]
                 row(does: Does.unpacks, a: made[cell.offset / 8], makes: word(place: step.makes, at: at), thing: thing, to: packing(cell: cell))
             }
         }
         // It may have given one of the copies back.
-        for one in lent { row(does: Does.frees, a: one, thing: thing) }
+        lent.each { one in row(does: Does.frees, a: one, thing: thing) }
     }
 
     // Writes the call.
@@ -206,9 +206,9 @@ extension Maker {
         let outside: Outside
         let row: Row
         let at: Int
-        for which in 0..<row.b { outside.blocks[which] -> checks(block: lists[row.a + which]) }
+        [0..<row.b].each { which in outside.blocks[which] -> checks(block: lists[row.a + which]) }
         bring(first: row.a, stands: outside.takes, past: 0)
-        for which in 0..<row.b {
+        [0..<row.b].each { which in
             !outside.blocks[which] -> continue
             code.goZero(register: outside.takes[which], target: code.words.count + 2)
             code.addWritten(into: outside.takes[which], a: outside.takes[which], number: 16)
@@ -227,7 +227,7 @@ extension Maker {
         }
         runSystem(name: "_" + { symbol = "" -> settler.plan.nameOf(declaration: outside.function_);  symbol }, library: said(of: outside.function_, name: "library"))
         // A Float is always a number: what C gives in place of one stops here.
-        for one in outside.floats {
+        outside.floats.each { one in
             let wide: settler.plan.sizes[one.size].bits = 64
             state in: one.register - firstFloat
             in < 0 -> {

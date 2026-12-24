@@ -45,7 +45,7 @@ extension Maker {
         let count: Int
         let base: Int
         let lent: Bool
-        for at in first..<first + count { regionOf[at]: regions.count }
+        [first..<first + count].each { at in regionOf[at]: regions.count }
         regions.append(Stretch(first: first, count: count, base: base, lent: lent))
     }
 
@@ -75,10 +75,10 @@ extension Maker {
     // The words that must stand in the frame, as regions of it.
     function settleRegions {
         state fixed: Array<Bool>()
-        for at in 0..<words + 1 { fixed.append(false) }
-        for one in fixes { for at in one.first..<one.first + one.count { fixed[at]: true } }
+        [0..<words + 1].each { at in fixed.append(false) }
+        fixes.each { one in [one.first..<one.first + one.count].each { at in fixed[at]: true } }
         state from: -1
-        for at in 0..<words + 1 {
+        [0..<words + 1].each { at in
             fixed[at] & from < 0 -> from: at
             !fixed[at] & from >= 0 -> { region(first: from, count: at - from, base: -1, lent: false);  from: -1 }
         }
@@ -89,14 +89,14 @@ extension Maker {
         let row: Row
         let word: Int
         row.touches < 0 -> return false
-        for one in touches[row.touches] { one.makes & word >= one.first & word < one.first + one.count -> return true }
+        touches[row.touches].each { one in one.makes & word >= one.first & word < one.first + one.count -> return true }
         return false
     }
     function touchReads {
         let row: Row
         let word: Int
         row.touches < 0 -> return false
-        for one in touches[row.touches] { one.reads & word >= one.first & word < one.first + one.count -> return true }
+        touches[row.touches].each { one in one.reads & word >= one.first & word < one.first + one.count -> return true }
         return false
     }
 
@@ -137,7 +137,7 @@ extension Maker {
             return most_
         }
         does = .makes | does = .builds -> {
-            for at in 0..<step.b { meet(a: shareOf(place: step.a + at, of: of), b: span) -> return 1 }
+            [0..<step.b].each { at in meet(a: shareOf(place: step.a + at, of: of), b: span) -> return 1 }
             return 0
         }
         does = .calls | does = .asks | does = .outside -> {
@@ -145,9 +145,9 @@ extension Maker {
             does != .outside -> {
                 let to: settler.all[step.to]
                 does = .asks & on -> { meet(a: shareOf(place: step.a, of: of), b: span) -> { to.writes -> return 2;  most_: 1 } }
-                does = .calls & on -> { for at in 0..<to.fields { meet(a: shareOf(place: step.a + at, of: of), b: span) -> { to.writes -> return 2;  most_: 1 } } }
+                does = .calls & on -> { [0..<to.fields].each { at in meet(a: shareOf(place: step.a + at, of: of), b: span) -> { to.writes -> return 2;  most_: 1 } } }
             }
-            for at in 0..<lines_ {
+            [0..<lines_].each { at in
                 meet(a: shareOf(place: step.b + at, of: of), b: span) -> {
                     let binds: { does = .outside -> false;  settler.all[step.to].binds[at] }
                     binds -> return 2
@@ -185,7 +185,7 @@ extension Maker {
             let back: of.steps[end]
             back.does != .restores | back.b != step.makes | back.a != step.a -> return false
         }
-        for at in start + 1..<end + { changed -> 0;  1 } {
+        [start + 1..<end + { changed -> 0;  1 }].each { at in
             let one: of.steps[at]
             let does: one.does
             one.makes = step.a | changed & (does = .leaves | does = .follows) | reachesThere(step: one, of: of) -> return false
@@ -203,9 +203,9 @@ extension Maker {
         does = .stores | does = .borrows | does = .restores | does = .keeps -> return true
         does != .calls & does != .asks -> return false
         let to: settler.all[step.to]
-        for line in 0..<to.lines { step.b + line >= 0 -> { settler.hasBinding(kind: of.kinds[step.b + line]) -> return true } }
+        [0..<to.lines].each { line in step.b + line >= 0 -> { settler.hasBinding(kind: of.kinds[step.b + line]) -> return true } }
         does = .asks & step.a >= 0 -> { settler.hasBinding(kind: of.kinds[step.a]) -> return true }
-        does = .calls & step.a >= 0 -> { for field in step.a..<step.a + to.fields { settler.hasBinding(kind: of.kinds[field]) -> return true } }
+        does = .calls & step.a >= 0 -> { [step.a..<step.a + to.fields].each { field in settler.hasBinding(kind: of.kinds[field]) -> return true } }
         return false
     }
 
@@ -219,7 +219,7 @@ extension Maker {
         let of: Settled
         !reachesThere(step: step, of: of) -> return
         state all: Array<Reaches>()
-        for place in 0..<of.kinds.count {
+        [0..<of.kinds.count].each { place in
             thereBy[place] = 0 | place = step.makes | place = step.b & step.does = .restores -> continue
             let first: firsts[place]
             all.append(Reaches(first: first, count: regions[regionOf[first]].count, reads: false, makes: true, back: true))
@@ -233,7 +233,7 @@ extension Maker {
     function standsAsWords {
         let kind: Int
         let first: spotsOf(kind: kind)
-        for at in 0..<parts(kind: kind).count {
+        [0..<parts(kind: kind).count].each { at in
             let spot: spots[first + at]
             spot.offset != 8 * at | spot.signed & spot.bytes < 8 -> return false
         }
@@ -253,11 +253,11 @@ extension Maker {
         thereBy: Array<Int>()
         state large: Array<Int>()
         state index: Array<Int>()
-        for place in 0..<of.kinds.count {
+        of.kinds.each { kind, place in
             roots.append(place)
             startsAt.append(0)
             thereBy.append(0)
-            let is_: place >= of.lines + of.fields & isLarge(kind: of.kinds[place])
+            let is_: place >= of.lines + of.fields & isLarge(kind: kind)
             index.append({ is_ -> large.count;  -1 })
             is_ -> large.append(place)
         }
@@ -268,9 +268,8 @@ extension Maker {
         state last: Array<Int>()
         state made: Array<Int>()
         state changed: Array<Bool>()
-        for one in large { first.append(-1);  last.append(-1);  made.append(0);  changed.append(false) }
-        for at in 0..<of.steps.count {
-            let step: of.steps[at]
+        large.each { one in first.append(-1);  last.append(-1);  made.append(0);  changed.append(false) }
+        of.steps.each { step, at in
             step.does = .goes -> continue
             // Those that stand side by side: a call's, a value's.
             let does: step.does
@@ -279,8 +278,8 @@ extension Maker {
             let count: { makes -> step.b;  does = .calls | does = .asks -> settler.all[step.to].lines;  does = .outside -> settler.plan.openLines(function_: step.to).count;  0 }
             state places_: [step.makes, step.a]
             does != .unless & does != .whenever & does != .fits & does != .converts & does != .isThat & !makes & does != .lends -> places_.append(step.b)
-            for place in from..<from + count { places_.append(place) }
-            for place in places_ {
+            [from..<from + count].each { place in places_.append(place) }
+            places_.each { place in
                 place < 0 | place >= index.count -> continue
                 let which: index[place]
                 which < 0 -> continue
@@ -296,14 +295,14 @@ extension Maker {
                 }
             }
             does = .calls | does = .asks -> {
-                for line in 0..<count { settler.all[step.to].binds[line] -> { index[step.b + line] >= 0 -> changed[index[step.b + line]]: true } }
+                [0..<count].each { line in settler.all[step.to].binds[line] -> { index[step.b + line] >= 0 -> changed[index[step.b + line]]: true } }
             }
         }
         // In the order they are made: what one is a part of is known then.
         state madeAt_: Array<Int>()
-        for at in 0..<of.steps.count + 1 { madeAt_.append(-1) }
+        [0..<of.steps.count + 1].each { at in madeAt_.append(-1) }
         state others: Array<Int>()
-        for which in 0..<large.count {
+        [0..<large.count].each { which in
             let at: first[which]
             others.append(-1)
             at < 0 -> continue
@@ -311,9 +310,9 @@ extension Maker {
             madeAt_[at]: which
         }
         state order: Array<Int>()
-        for one in madeAt_ { state next: one;  next >= 0 { order.append(next);  next: others[next] } }
+        madeAt_.each { one in state next: one;  next >= 0 { order.append(next);  next: others[next] } }
         // What a call is lent first: that is so whatever else is.
-        for lends in [true, false] { for which in order {
+        [true, false].each { lends in order.each { which in
             let place: large[which]
             made[which] != 1 | first[which] < 0 -> continue
             let start: first[which]
@@ -326,7 +325,7 @@ extension Maker {
             lends -> {
                 state from: shareOf(place: step.a, of: of)
                 state kind: of.kinds[step.a]
-                for field in settler.paths[step.to] {
+                settler.paths[step.to].each { field in
                     let whole: settler.kinds[kind]
                     from: Share(root: from.root, start: from.start + whole.starts[field], count: 0)
                     kind: whole.fields[field]
@@ -348,7 +347,7 @@ extension Maker {
     function becomes {
         let place: Int
         let from: Share
-        for at in 0..<roots.count {
+        [0..<roots.count].each { at in
             roots[at] != place -> continue
             roots[at]: from.root
             startsAt[at]: startsAt[at] + from.start
@@ -364,8 +363,7 @@ extension Maker {
         let end: Int
         let changed: Bool
         let of: Settled
-        for at in 0..<of.steps.count {
-            let step: of.steps[at]
+        of.steps.each { step, at in
             let to: { step.does = .goes -> step.a;  step.does = .unless | step.does = .whenever -> step.b;  -1 }
             to < 0 -> continue
             let inside: at >= start & at <= end
@@ -387,9 +385,9 @@ extension Maker {
         !isWhole(start: start, end: end, changed: changed, of: of) -> return false
         // A part of what a binding says the place of goes on being that only
         // while nothing gets there another way.
-        thereBy[from.root] > 0 -> { for at in start + 1..<end + 1 { reachesThere(step: of.steps[at], of: of) -> return false } }
+        thereBy[from.root] > 0 -> { [start + 1..<end + 1].each { at in reachesThere(step: of.steps[at], of: of) -> return false } }
         !changed -> {
-            for at in start + 1..<end + 1 { uses(step: of.steps[at], span: from, of: of) = 2 -> return false }
+            [start + 1..<end + 1].each { at in uses(step: of.steps[at], span: from, of: of) = 2 -> return false }
             return true
         }
         // One that is changed has to be put back where it was, at last, and
@@ -399,7 +397,7 @@ extension Maker {
             back.does = .changes & back.b = place & back.a >= 0 -> shareOf(place: back.a, field: back.to, of: of)
             -> Share(root: -1, start: 0, count: 0) }
         to.root != from.root | to.start != from.start | to.count != from.count -> return false
-        for at in start + 1..<end {
+        [start + 1..<end].each { at in
             let step: of.steps[at]
             step.does = .leaves | uses(step: step, span: from, of: of) != 0 -> return false
         }
