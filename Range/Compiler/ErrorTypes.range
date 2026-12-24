@@ -131,7 +131,7 @@ extension Errors {
             let said: graph.typeShown(reach: one)
             let found: graph.typeShown(reach: other)
             said = "" | found = "" -> return
-            say(at: at, message: "'\(name(of: function_))' returns \(said) at \(standing(thing: returning(value: first))) and \(found) at \(standing(thing: at)); the returns of a function give one type")
+            say(at: at, message: "'\(name(of: function_))' returns \(said) at \(standing(thing: returning(value: first), from: at)) and \(found) at \(standing(thing: at, from: at)); the returns of a function give one type")
             return
         }
     }
@@ -292,10 +292,11 @@ extension Errors {
     // The `return` that gives `value`, or the value a branch does.
     function returning { let value: Int;  word(of: holder(of: value)) = .return -> return holder(of: value);  return value }
 
+    // Where `thing` is, in a message at `from`.
     function standing {
         let thing: Int
-        let one: graph.occurrence(of: thing)
-        return "\(graph.paths.read(at: one.source)):\(one.line):\(one.column)"
+        let from: Int
+        return graph.otherPlace(at: graph.things.read(at: thing).token, from: graph.occurrence(of: from).source)
     }
 
     // Whether the last that was said stands at `thing`.

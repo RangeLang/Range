@@ -155,8 +155,10 @@ def ask(given):
     with open(name + ".range", "w") as program:
         program.write(SAID % (sum_, shown))
     now, said = run([compiler, "--now"] + sources + [name + ".range"])
+    # A program that is made names its file without the folder.
+    said = said.replace(os.path.realpath(work.name) + "/", "")
     made, why = run([compiler, "--quiet", "-o", name] + sources + [name + ".range"])
-    if "time" in (now, made) or "memory" in (now, made) or now < 0 or now == 134 and name + ".range:" not in said:
+    if "time" in (now, made) or "memory" in (now, made) or now < 0 or now == 134 and "%d.range:" % at not in said:
         return "wrong", "%s: --now ended with %s, compiling with %s: %s" % (sum_, now, made, said[-300:])
     if made == 0:
         status, printed = run([name])

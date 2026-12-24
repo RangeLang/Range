@@ -126,6 +126,8 @@ construct Graph {
     state beside: ""
     // The modules that are found (Modules.range), those not imported too.
     state modules: Modules()
+    // The folders of the language and of what is imported.
+    state rooted: Array<String>()
     // What projects say an Int is (ProjectInt.range).
     state projectInts: Array<ProjectInt>()
     state unitsOf: Array<Int>()
@@ -350,6 +352,16 @@ construct Graph {
         let at: Int
         let one: occurrences.read(at: at)
         return "\(paths.read(at: one.source)):\(one.line):\(one.column)"
+    }
+
+    // Another place that a message names, which is said in `source`: `1:49` in
+    // the same file, and with its path in another.
+    function otherPlace {
+        let at: Int
+        let from source: Int
+        let one: occurrences.read(at: at)
+        one.source = source -> return "\(one.line):\(one.column)"
+        return place(at: at)
     }
 
     // ---- blocks and lists

@@ -242,7 +242,7 @@ extension Errors {
         all.count < 2 -> return
         let one: all.read(at: 0)
         let other: all.read(at: 1)
-        say(at: call, message: "this call fits the '\(name(of: one))' at \(standsAt(declaration: one)) and the one at \(standsAt(declaration: other)), and nothing written says which: make an argument by its type, as in 'Length(8.0)'")
+        say(at: call, message: "this call fits the '\(name(of: one))' at \(standing(thing: seenAt(declaration: one), from: call)) and the one at \(standing(thing: seenAt(declaration: other), from: call)), and nothing written says which: make an argument by its type, as in 'Length(8.0)'")
     }
 
     // `show(1.5)`, where one `show` takes an Int and another a String: the
@@ -271,13 +271,6 @@ extension Errors {
             }
             item: next(of: item)
         }
-    }
-
-    // `Shop.range:12`, where `declaration` is written.
-    function standsAt {
-        let declaration: Int
-        let one: graph.occurrence(of: seenAt(declaration: declaration))
-        return "\(graph.paths.read(at: one.source)):\(one.line)"
     }
 
     // ---- what is given

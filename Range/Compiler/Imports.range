@@ -339,6 +339,14 @@ function isIn {
     return path.count > length & { path.count > length -> byteRegion(text: path, from: 0, to: length + 1);  "" } = "\(folder)/"
 }
 
+// `Core/Math.range` of "/a/Range/Core/Math.range" below "/a/Range".
+function pathBelow {
+    let folder: String
+    let path: String
+    !isIn(folder: folder, path: path) -> return path
+    return byteRegion(text: path, from: folder.count + 1, to: path.count)
+}
+
 // What modules and libraries give at the top of their sources, read when a
 // name is not found, to say which has it.
 construct Libraries {

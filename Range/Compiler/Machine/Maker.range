@@ -154,6 +154,10 @@ construct Maker {
     // Whether it is to be run from memory, and where it is entered there
     // (Loaded.range): 0 where it was written.
     let loads: false
+    // Whether it is kept, and not only run here, and what it calls the sources
+    // (fileNamed).
+    let stays: true
+    state files: Array<String>()
     state enteredAt: Address(value: 0)
     state tableAt: Array<Int>()
     state turns: Array<Turn>()
@@ -450,7 +454,7 @@ construct Maker {
             !whole -> {
                 let at: settler.plan.graph.occurrence(of: called(at: row.thing))
                 let warns: { does = .warns -> "warning: ";  "" }
-                prints(row: row, to: 2, before: "\(settler.plan.graph.paths.read(at: at.source)):\(at.line):\(at.column): \(warns)")
+                prints(row: row, to: 2, before: "\(fileNamed(source: at.source)):\(at.line):\(at.column): \(warns)")
                 does = .stops -> run(routine: Routine.aborts)
                 return 0
             }

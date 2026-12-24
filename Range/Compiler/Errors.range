@@ -71,9 +71,10 @@ construct Errors {
     }
 
     // Whose code `at` is in, where a macro gave the function around it:
-    // `; in the code @fill emits for Solid at Shapes.range:4`.
+    // `; in the code @fill emits for Solid at 4:1`.
     function emitted {
         let at: Int
+        let from source: Int
         graph.isWritten(thing: at) -> return ""
         state function_: at
         word(of: function_) != .function & function_ >= 0 { function_: holder(of: function_) }
@@ -81,9 +82,8 @@ construct Errors {
         let application: graph.giver(of: function_)
         application < 0 -> return ""
         let target: holder(of: application)
-        let place: graph.occurrence(of: target)
         let named_: { isType(thing: target) | word(of: target) = .function -> name(of: target);  "block" }
-        return "; in the code @\(text(of: graph.applied(at: application))) emits for \(named_) at \(graph.paths.read(at: place.source)):\(place.line)"
+        return "; in the code @\(text(of: graph.applied(at: application))) emits for \(named_) at \(graph.otherPlace(at: graph.things.read(at: target).token, from: source))"
     }
 
     // Says `message` at `token`, of `thing`. After what is said of types
@@ -97,7 +97,7 @@ construct Errors {
         let severity: Severity.error
         let one: graph.occurrences.read(at: token)
         opened >= 0 & severity = .error -> keepGiven(thing: thing, one: one, category: category, message: message)
-        let whole: { types -> message + emitted(at: thing);  message }
+        let whole: { types -> message + emitted(at: thing, from: one.source);  message }
         !tests & standsInTest(thing: thing) -> return
         // What a macro gives is written once, wherever it lands.
         for before in problems {
@@ -134,17 +134,18 @@ construct Errors {
         let application: graph.giver(of: second)
         let whose: { application >= 0 -> "@\(text(of: graph.applied(at: application))) emits ";  "" }
         let which: { application >= 0 -> ", which";  "" }
-        say(at: broughtAt(declaration: second), category: "duplicate",
-            message: "\(whose)'\(name(of: second))'\(which) is declared more than once in \(scope); \(origin(declaration: first))")
+        let at: broughtAt(declaration: second)
+        say(at: at, category: "duplicate",
+            message: "\(whose)'\(name(of: second))'\(which) is declared more than once in \(scope); \(origin(declaration: first, from: at))")
     }
 
     // Where the first of two is, as the second's message says it.
     function origin {
         let declaration: Int
+        let from: Int
         let application: graph.giver(of: declaration)
-        let one: graph.occurrence(of: broughtAt(declaration: declaration))
         let how: { application >= 0 -> "emitted by @\(text(of: graph.applied(at: application)))";  "declared" }
-        return "first \(how) at \(graph.paths.read(at: one.source)):\(one.line)"
+        return "first \(how) at \(standing(thing: broughtAt(declaration: declaration), from: from))"
     }
 
     // ---- the graph
@@ -736,7 +737,7 @@ construct Errors {
                 let first: functions.read(at: before)
                 word(of: first) = .function & graph.gives.read(at: first) = graph.gives.read(at: second) -> {
                     takeTheSame(first: first, second: second) -> {
-                        sayAt(token: graph.things.read(at: broughtAt(declaration: second)).token, thing: broughtAt(declaration: second), category: "type", message: "ambiguous: \(name(of: second)) is declared twice with the same signature; \(origin(declaration: first))")
+                        sayAt(token: graph.things.read(at: broughtAt(declaration: second)).token, thing: broughtAt(declaration: second), category: "type", message: "ambiguous: \(name(of: second)) is declared twice with the same signature; \(origin(declaration: first, from: broughtAt(declaration: second)))")
                         break
                     }
                 }
@@ -1169,7 +1170,7 @@ construct Errors {
                         & !isProvider(name: name) -> {
                         let of: { graph.isAside(line: to) -> "this expression";  graph.gives.read(at: to) < 0 -> "'main'";  "'\(name(of: to))'" }
                         sayAt(token: mark(of: at), thing: at, category: "resolution",
-                            message: "@\(text(of: name)) is already applied to \(of) at \(graph.place(at: mark(of: before))); a macro applies once per declaration")
+                            message: "@\(text(of: name)) is already applied to \(of) at \(graph.otherPlace(at: mark(of: before), from: graph.occurrences.read(at: mark(of: at)).source)); a macro applies once per declaration")
                         return
                     }
                     before: next(of: before)

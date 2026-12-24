@@ -15,6 +15,9 @@ construct Module {
     // "" for a folder that a command is given and no project stands in.
     let name: ""
     let folder: String
+    // Whether a command is given one file of it, and nothing says that the
+    // rest of the folder is of the same program.
+    let loose: false
 
     function holds { let path: String;  return isIn(folder: folder, path: path) }
 }
@@ -48,7 +51,8 @@ construct Modules {
         let paths: Array<String>
         let root: String
         find(paths: paths, sources: Sources())
-        let _: add(module: Module(folder: { paths.contains { one in one = root } -> folderOf(path: root);  root }))
+        let loose: paths.contains { one in one = root }
+        let _: add(module: Module(folder: { loose -> folderOf(path: root);  root }, loose: loose))
         return outer(paths: paths, folder: root)
     }
 

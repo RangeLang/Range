@@ -75,7 +75,7 @@ diagnostic-branch!diagnostic-branch.range:1:49: n must be positive
 division-by-zero=134
 division-by-zero!division-by-zero.range:1:54: division by zero in '/'
 drop-outside=134
-drop-outside!Range/Language/Macros/Collection.range: no element at 1: count is 1
+drop-outside!Language/Macros/Collection.range: no element at 1: count is 1
 enum-derived=42
 enum-derived|left
 enum-derived|right
@@ -267,11 +267,11 @@ gpu-shared-log|    return float4(Math_log_instance1(x), Math_log_instance3(x), M
 gpu-shared-log|}
 gpu-shared-log|
 grad-cleared=134
-grad-cleared!Range/App/Examples/Moons/Grad/Grad.range: this value was recorded before the graph was cleared
+grad-cleared!Grad/Grad.range: this value was recorded before the graph was cleared
 grad-late-parameter=134
-grad-late-parameter!Range/App/Examples/Moons/Grad/Grad.range: a parameter is made before anything is recorded; clear the graph first
+grad-late-parameter!Grad/Grad.range: a parameter is made before anything is recorded; clear the graph first
 grad-unrecorded=134
-grad-unrecorded!Range/App/Examples/Moons/Grad/Grad.range: this value is not recorded; record(value:) gives the one to ask about
+grad-unrecorded!Grad/Grad.range: this value is not recorded; record(value:) gives the one to ask about
 inclusive-index=134
 inclusive-index!inclusive-index.range:1:72: byte index is outside the bytes
 kept-derived-paths=42
@@ -331,9 +331,9 @@ leading-dot|up 5 right left side
 let-call-place=134
 let-call-place!let-call-place.range:3:28: no element at 9: count is 1
 log-invalid-base=134
-log-invalid-base!Range/Core/Math.range: log: the base must be at least 2
+log-invalid-base!Core/Math.range: log: the base must be at least 2
 log-invalid-input=134
-log-invalid-input!Range/Core/Math.range: log: the argument must be positive
+log-invalid-input!Core/Math.range: log: the argument must be positive
 long-first-trap=134
 long-first-trap!long-first-trap.range:5:24: no element at 9: count is 3
 long-guarded=144
@@ -385,17 +385,17 @@ output|hello, world
 output|count: 5, last: 25, empty: false, capacity: 8
 output|-128 4294967295 -9223372036854775808 0 true
 output|done
-output!Testing/Compiler/Native/Output.range:22:21: count is 5, expected at most 3
+output!Output.range:22:21: count is 5, expected at most 3
 provided-collection=42
 provided-collection|hi
 provided-text-none=134
 provided-text-none!provided-text-none.range:2:26: 'getenv' gave no text
 random-empty=134
-random-empty!Range/Core/Random.range: random choice needs 1 to 2147483646 possibilities
+random-empty!Core/Random.range: random choice needs 1 to 2147483646 possibilities
 random-too-wide=134
-random-too-wide!Range/Core/Random.range: random choice needs 1 to 2147483646 possibilities
+random-too-wide!Core/Random.range: random choice needs 1 to 2147483646 possibilities
 random-zero-seed=134
-random-zero-seed!Range/Core/Random.range: a Random's seed is from 1 to 2147483646
+random-zero-seed!Core/Random.range: a Random's seed is from 1 to 2147483646
 read-before=134
 read-before!read-before.range:1:63: no element at -1: count is 3
 read-counted=134
@@ -407,11 +407,11 @@ read-text!read-text.range:1:71: no element at 1: count is 1
 read-values=134
 read-values!read-values.range:5:35: no element at 1: count is 1
 remove-outside=134
-remove-outside!Range/Language/Macros/Collection.range: no element at 1: count is 1
+remove-outside!Language/Macros/Collection.range: no element at 1: count is 1
 slice-backwards=134
-slice-backwards!Range/Language/Macros/Collection.range: slice(at:) begins at 1, past its end 0
+slice-backwards!Language/Macros/Collection.range: slice(at:) begins at 1, past its end 0
 slice-outside=134
-slice-outside!Range/Language/Macros/Collection.range: no element at 1: count is 1
+slice-outside!Language/Macros/Collection.range: no element at 1: count is 1
 slot-bounds=134
 slot-bounds!slot-bounds.range:1:61: no element at 1: count is 1
 step-overflow=134
@@ -419,9 +419,9 @@ step-overflow!step-overflow.range:1:70: result of '+' does not fit Int
 step-underflow=134
 step-underflow!step-underflow.range:1:85: result of '-' does not fit Int
 text-inside=134
-text-inside!Range/Language/Types/String.range: byte 1 is inside a character
+text-inside!Language/Types/String.range: byte 1 is inside a character
 text-outside=134
-text-outside!Range/Language/Types/String.range: no byte at 8: count is 3
+text-outside!Language/Types/String.range: no byte at 8: count is 3
 unsigned-negation=134
 unsigned-negation!unsigned-negation.range:1:62: result of '-' does not fit Int<signed: false>
 unsigned-underflow=134
@@ -429,9 +429,9 @@ unsigned-underflow!unsigned-underflow.range:1:63: result of '-' does not fit Int
 unused-values=7
 unused-values|
 volatile-store=134
-volatile-store!Range/Embedded/Register.range: misaligned volatile access
+volatile-store!Embedded/Register.range: misaligned volatile access
 volatile-unused=134
-volatile-unused!Range/Embedded/Register.range: misaligned volatile access
+volatile-unused!Embedded/Register.range: misaligned volatile access
 warning-run=0
 warning-run|ran
 warning-run!warning-run.range:3:15: warning: 3 is low
@@ -456,4 +456,4 @@ written-whole|said 7
 written-whole|said 8
 written-whole|in 6 15
 written-whole|said 9
-written-whole!Testing/Compiler/Native/WrittenWhole.range:22:29: no element at 9: count is 1
+written-whole!WrittenWhole.range:22:29: no element at 9: count is 1

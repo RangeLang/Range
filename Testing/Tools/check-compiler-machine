@@ -23,7 +23,8 @@ if [[ "${1:-}" == --one ]]; then
     # A function of C is only for a program that is made: --now says 70 to it.
     actual=0
     perl -e 'alarm 20; exec @ARGV' "$compiler" --quiet --now "${core[@]}" "$source" > "$to.out2" 2> "$to.said" || actual=$?
-    sed '/: warning\[/d' "$to.said" > "$to.err2"
+    # It names a file by where it is, and a program does not.
+    sed -E -e '/: warning\[/d' -e "s|^$REPO_ROOT/Testing/Compiler/Machine/||" "$to.said" > "$to.err2"
     [[ "$actual" == 70 ]] || { [[ "$actual" == "$status" ]] && cmp -s "$to.out" "$to.out2" && cmp -s "$to.err" "$to.err2"; } \
         || fail "$name by --now ends with $actual, made with $status: $(diff "$to.out" "$to.out2" | head -5) $(diff "$to.err" "$to.err2" | head -5)"
     "$compiler" --quiet -o "$to" "${core[@]}" "$source" > "$to.said" 2>&1 || fail "$name is not made: $(cat "$to.said")"
@@ -166,5 +167,48 @@ status=0
 "$work_root/host" "$work_root"/{second,third,incompatible}.bundle > "$work_root/out" 2>&1 || status=$?
 [[ $status == 0 ]] || fail "live modules give $status: $(cat "$work_root/out")"
 [[ "$(grep -o '^[a-z]*.range:.* computed label' "$work_root/out" | cut -d. -f1 | tr '\n' ' ')" == "first second third " ]] || fail "live modules keep what they should not: $(cat "$work_root/out")"
+# Two builds of the same sources in two folders are the same byte for byte: a
+# program calls its files by their modules, `Notes/Main.range`, and holds no
+# folder of the computer it was made on. Range itself is among them.
+for place in here there/below; do
+    at="$work_root/$place"
+    mkdir -p "$at/Notes/Drawing" "$at/made"
+    cp -R Range "$at/Range"
+    cp "$compiler" "$at/Range/range"
+    echo '@project(imports: [Shapes]) construct Notes {}' > "$at/Notes/About.range"
+    echo '@main { let words: Array<String>;  print("\(side(of: words.count))");  return 1 / (words.count - 1) }' > "$at/Notes/Main.range"
+    echo '@project construct Shapes {}
+function side { let of: Int;  of > 1 -> return [1].read(at: of);  return of }' > "$at/Notes/Drawing/Shapes.range"
+    grep -v "@project" "$at/Notes/Drawing/Shapes.range" > "$at/alone.range"
+    echo '@main { let words: Array<String>;  return side(of: words.count) }' >> "$at/alone.range"
+    (
+        cd "$at"
+        for one in Notes alone.range Range/App/Examples/{Counter.range,Moons,Server,Mandelbrot}; do Range/range build "$one" -o "made/$(basename "$one" .range)"; done
+        cd Range
+        ./range --quiet -o ../made/app Core Gpu Language/{Functions,Grammar,Macros,Types} View JSON App/Source App/Examples/*.range App/Examples/Mandelbrot/{Mandelbrot,Orbit,ASCII}.range
+        find Language/{Functions,Grammar,Macros,Types} Core Files Gpu JSON Highlighting Compiler CLI -name '*.range' -print0 | xargs -0 ./range --quiet -o ../made/range
+        ./range --quiet --object -o ../made/Counter.o Core Gpu Language/{Functions,Grammar,Macros,Types} View App/Examples/Counter.range
+    ) > "$work_root/out" 2>&1 || fail "$place does not build: $(head -c 600 "$work_root/out")"
+done
+folders=0
+for made in "$work_root"/here/made/*; do
+    name="$(basename "$made")"
+    cmp -s "$made" "$work_root/there/below/made/$name" || fail "$name is another program when it is built in another folder"
+    ! grep -aFq "$(basename "$work_root")" "$made" || fail "$name holds the folder it was made in: $(strings -a "$made" | grep -F "$(basename "$work_root")" | head -3)"
+    folders=$((folders + 1))
+done
+# stops NAME WHAT WORDS...: what a program that stops says.
+stops() {
+    local name="$1" what="$2"
+    shift 2
+    ran="$("$work_root/here/made/$name" "$@" 2>&1 > /dev/null)" && fail "$name does not stop"
+    [[ "$ran" == "$what" ]] || fail "$name says: $ran"
+}
+stops Notes "Notes/Main.range:1:81: division by zero in '/'"
+stops Notes "Drawing/Shapes.range:2:56: no element at 2: count is 1" word
+stops alone "alone.range:1:56: no element at 2: count is 1" word
+# What is run where it stands is named as a terminal opens it.
+ran="$("$work_root/here/Range/range" run "$work_root/here/Notes" 2>&1 > /dev/null)" && fail "Notes does not stop"
+[[ "$ran" == /*"/here/Notes/Main.range:1:81: division by zero in '/'" ]] || fail "Notes, run where it stands, says: $ran"
 echo "$sizes"
-echo "compiler machine: programs=$count the same made and run by --now, options=pass, icon=$drawn, live modules=pass"
+echo "compiler machine: programs=$count the same made and run by --now, options=pass, icon=$drawn, live modules=pass, folders=$folders the same made in two"

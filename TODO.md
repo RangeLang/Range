@@ -143,8 +143,6 @@ Decided by George on 2026-12-23, being built:
 - Macros resolve as Datalog does. Built for what a macro asks of the
   declaration it is applied to; what it asks of another, `of.members`, is
   answered with what is there when its turn comes.
-- A program names its files from the project's folder on, not by a path of the
-  computer it was built on.
 - `return` stays for now. Bits of an integer keep their functions,
   `flags.and(4)`, for `flags & 4 = 4` would read as `flags & (4 = 4)`; a shift
   by a negative number stops the program.
@@ -160,9 +158,6 @@ Wrong results or silence:
   run in its place by all that C, and nothing is said.
 - A compiled program whose calls go too deep ends with signal 11 and no
   message; `--now` says which call it was.
-- Every trap message is stored whole, with its source's full path: 17,109 of
-  them are 1.9 MB of `range`, made of only 46 paths and 89 sentences. Stored
-  once each they would take about 0.2 MB.
 
 Refused, and should work:
 - `keep(a: [1, 2], b: n)` of `function keep<T> { let a: Array<T>;  let b: T }`,

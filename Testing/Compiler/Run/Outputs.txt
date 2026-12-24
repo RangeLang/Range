@@ -176,7 +176,7 @@ KeptDerivedPaths|inner 6 big
 Words=42
 Words|north on
 bytes=134
-bytes!Range/Language/Types/String.range: byte index is outside the bytes
+bytes!Language/Types/String.range: byte index is outside the bytes
 call=0
 call|22 3
 closures=0
@@ -221,7 +221,7 @@ gpu|    return float4(level, level, level, 1.0);
 gpu|}
 gpu|
 inside=134
-inside!Range/Language/Types/String.range: byte 1 is inside a character
+inside!Language/Types/String.range: byte 1 is inside a character
 lands=5
 lands|a thing of 3 6 false 4
 lands|a thing of 5 5 shelf 2
@@ -293,7 +293,7 @@ reach6|9 24 24
 region=134
 region!region.range:1:25: byte region is outside the storage
 remove=134
-remove!Range/Language/Macros/Collection.range: no element at 1: count is 1
+remove!Language/Macros/Collection.range: no element at 1: count is 1
 run=27
 run|9 81 1 b"ox
 run|3 from disk

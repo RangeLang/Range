@@ -62,7 +62,8 @@ same() {
     diff "$work/built" "$work/run" >&2 || fail "$name $* does something else (> is what range run does)"
     # And here as well, with the words of the command.
     grep -v ' line [0-9]*: ' "$work/built.errors" > "$work/built.said" || true
-    grep -v ' line [0-9]*: ' "$work/run.errors" > "$work/run.said" || true
+    # What is run here names its files by where they are.
+    grep -v ' line [0-9]*: ' "$work/run.errors" | sed "s|^$work/||" > "$work/run.said" || true
     diff "$work/built.said" "$work/run.said" >&2 || fail "$name $* says something else (> is what range run says)"
     [[ -z "$(ls "$TMPDIR")" ]] || fail "range run of $name wrote $(ls "$TMPDIR")"
     cases=$((cases + 1))

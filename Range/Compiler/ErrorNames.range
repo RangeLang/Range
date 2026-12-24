@@ -143,7 +143,7 @@ extension Errors {
             graph.isOfLanguage(word: case_) -> { say(at: at, category: "resolution", message: "\(text) in the language, and nothing else can be called that");  return }
             word(of: thing) = .macro | !isWhole(thing: holder(of: thing)) -> continue
             graph.unitAt(source: graph.occurrence(of: case_).source) != graph.unitAt(source: graph.occurrence(of: thing).source) -> continue
-            say(at: at, category: "duplicate", message: "\(text), \(origin(declaration: case_)): call one of the two something else")
+            say(at: at, category: "duplicate", message: "\(text), \(origin(declaration: case_, from: at)): call one of the two something else")
             return
         }
     }

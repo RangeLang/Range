@@ -47,7 +47,7 @@ extension Errors {
         toldApart.contains { one in one = "\(at) \(whole)" } -> return
         toldApart.append("\(at) \(whole)")
         around = "" -> { say(at: at, message: whole);  return }
-        say(at: at, message: "\(whole), specialized at \(standing(thing: site))", type: false)
+        say(at: at, message: "\(whole), specialized at \(standing(thing: site, from: at))", type: false)
     }
 
     // Why `type` cannot be compared, or "".
@@ -219,7 +219,7 @@ extension Errors {
         let whole: "\(why); in \(around)"
         toldApart.contains { one in one = "\(dot) \(whole)" } -> return
         toldApart.append("\(dot) \(whole)")
-        say(at: dot, message: "\(whole), specialized at \(standing(thing: site))", type: false)
+        say(at: dot, message: "\(whole), specialized at \(standing(thing: site, from: dot))", type: false)
     }
 
     function openTests {

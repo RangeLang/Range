@@ -371,9 +371,10 @@ construct Lander {
         first < 0 -> { append(holder: declaration, thing: application);  return }
         graph.isCalled(applied: application, macro_: .builtin) | graph.isCalled(applied: application, macro_: .extern) -> return
         let again: { by >= 0 -> "; @\(graph.text(of: graph.applied(at: by))) emits it again";  "" }
-        let one: graph.problem(at: graph.sign(application: { by >= 0 -> by;  application }), application: application, category: { by >= 0 -> "macro-validation";  "resolution" },
+        let at: graph.sign(application: { by >= 0 -> by;  application })
+        let one: graph.problem(at: at, application: application, category: { by >= 0 -> "macro-validation";  "resolution" },
             message: "@\(graph.text(of: name)) is already applied to '\(graph.nameOf(thing: declaration))' at "
-                + "\(graph.place(at: graph.sign(application: first))); a macro applies once per declaration\(again)")
+                + "\(graph.otherPlace(at: graph.sign(application: first), from: graph.occurrences.read(at: at).source)); a macro applies once per declaration\(again)")
         // What is filled more than once is written in one place.
         refused.contains { other in other.line = one.line & other.source = one.source & other.message = one.message } -> return
         refused.append(one)

@@ -528,6 +528,7 @@ extension Graph {
         let roots: Array<UnitFolder>
         let imported: Array<Imported>
         units: [Unit(name: "Language"), Unit(name: "program")]
+        for root in roots { rooted.append(root.path) }
         for path in paths { unitsOf.append(unitOf(path: path, roots: roots));  sights.append(Sight()) }
         takeInt()
         for one in imported {
@@ -615,6 +616,30 @@ extension Graph {
             }
         }
         return 1
+    }
+
+    // What a program that is built calls each source: by the folder of its
+    // module or library, `Notes/Main.range` and `Core/Math.range`, and not by
+    // where that stands on this computer. A file of no module is called by its
+    // name alone, with its folder where another is called so.
+    function filesNamed {
+        state all: Array<String>()
+        state loose: Array<Bool>()
+        for path in paths {
+            state nearest: ""
+            for folder in rooted { folder.count > nearest.count & isIn(folder: folder, path: path) -> nearest: folder }
+            for one in modules.all { !one.loose & one.folder.count > nearest.count & one.holds(path: path) -> nearest: one.folder }
+            loose.append(nearest = "")
+            all.append(pathBelow(folder: { nearest = "" -> folderOf(path: path);  folderOf(path: nearest) }, path: path))
+        }
+        let short: all
+        for at in 0..<all.count {
+            !loose.read(at: at) -> continue
+            state others: 0
+            for one in short { one = short.read(at: at) -> others: others + 1 }
+            others > 1 -> all.write(at: at, value: pathBelow(folder: folderOf(path: folderOf(path: paths.read(at: at))), path: paths.read(at: at)))
+        }
+        return all
     }
 
     // The module or the library in `folder`, or -1.

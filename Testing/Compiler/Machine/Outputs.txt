@@ -68,7 +68,7 @@ BindingsWhere|Top
 BindingsWhere|7 12 t12
 BlockThatStops=134
 BlockThatStops|4
-BlockThatStops!Testing/Compiler/Machine/BlockThatStops.range:2:52: no
+BlockThatStops!BlockThatStops.range:2:52: no
 BranchesOfMacro=0
 BranchesOfMacro|2000 7
 ClosureAround=0
@@ -141,8 +141,8 @@ ClosureReturn|46 5
 ClosureState=0
 ClosureState|12
 Diagnostics=134
-Diagnostics!Testing/Compiler/Machine/Diagnostics.range:2:40: warning: seven at 7, 3.5
-Diagnostics!Testing/Compiler/Machine/Diagnostics.range:2:95: too large: 10 is true of a10
+Diagnostics!Diagnostics.range:2:40: warning: seven at 7, 3.5
+Diagnostics!Diagnostics.range:2:95: too large: 10 is true of a10
 EnvironmentValues=0
 EnvironmentValues|6 6 5
 FieldNames=0
@@ -295,7 +295,7 @@ LeftSideFirst=0
 LeftSideFirst|5 30
 LineWithoutUse=134
 LineWithoutUse|before
-LineWithoutUse!Testing/Compiler/Machine/LineWithoutUse.range:5:7: result of '+' does not fit Int
+LineWithoutUse!LineWithoutUse.range:5:7: result of '+' does not fit Int
 MacroCalls=0
 MacroCalls|12
 MacroFieldWritten=0
@@ -322,7 +322,7 @@ ManyFloats=0
 ManyFloats|1710.721069130868
 NoNumber=134
 NoNumber|inf
-NoNumber!Testing/Compiler/Machine/NoNumber.range:35:17: result of 'mixed' is not a number in Float<bits: 32>
+NoNumber!NoNumber.range:35:17: result of 'mixed' is not a number in Float<bits: 32>
 NumbersOnLeft=0
 NumbersOnLeft|true 0 true
 NumbersOnLeft|4
@@ -341,13 +341,13 @@ OutsideConstructs|0
 OutsideConstructs|1.0 2.0 8.0 4.0
 OutsideConstructs|-1.0 2.0 10.0 23.5
 OutsideConstructs|99.18238758269047 65
-OutsideConstructs!Testing/Compiler/Machine/OutsideConstructs.range:54:17: 'getenv' gave no text
+OutsideConstructs!OutsideConstructs.range:54:17: 'getenv' gave no text
 OutsideFloats=134
 OutsideFloats|127.0.200.1
 OutsideFloats|5.0 2.5
 OutsideFloats|42 12.75
 OutsideFloats|-7.0
-OutsideFloats!Testing/Compiler/Machine/OutsideFloats.range:41:19: result of 'reads' is not a number in Float
+OutsideFloats!OutsideFloats.range:41:19: result of 'reads' is not a number in Float
 OutsideTexts=0
 OutsideTexts|8.0
 OutsideTexts|two three

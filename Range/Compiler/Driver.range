@@ -197,7 +197,7 @@ function compilePaths {
             return 0
         }
         mode = .machine -> {
-            state maker: Maker(settler: Settler(plan: plan, checks: request.holders), loads: request.becomes)
+            state maker: Maker(settler: Settler(plan: plan, checks: request.holders), loads: request.becomes, stays: !request.becomes)
             let failed_: maker.program(path: request.output, object: request.object = 1, live: request.liveEntry)
             entry: maker.enteredAt
             failed_ = 0 & request.quiet = 0 -> reportError(message: "wrote \(request.output)")

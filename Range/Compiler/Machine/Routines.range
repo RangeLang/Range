@@ -28,7 +28,7 @@ extension Maker {
             moves(from: [one.at, one.count, one.block], to: [0, 1, 2])
             run(routine: Routine.noElement)
             let at: settler.plan.graph.occurrence(of: one.thing)
-            for text in [text(of: settler.plan.graph.paths.read(at: at.source)), text(of: ":\(at.line):\(at.column): no element at ")] { distance(to: text) }
+            for text in [text(of: fileNamed(source: at.source)), text(of: ":\(at.line):\(at.column): no element at ")] { distance(to: text) }
         }
         stops: Array<Stop>()
     }
@@ -38,9 +38,17 @@ extension Maker {
         let what: Int
         run(routine: Routine.stops)
         let at: settler.plan.graph.occurrence(of: thing)
-        for one in [text(of: settler.plan.graph.paths.read(at: at.source)), text(of: ":\(at.line):\(at.column): "), what] {
+        for one in [text(of: fileNamed(source: at.source)), text(of: ":\(at.line):\(at.column): "), what] {
             distance(to: one)
         }
+    }
+
+    // What the program calls a source. One that is run where it is made names
+    // it as `range` does, so that a terminal can open it.
+    function fileNamed {
+        let source: Int
+        files.count = 0 -> files: { stays -> settler.plan.graph.filesNamed();  settler.plan.graph.paths }
+        return files.read(at: source)
     }
 
     // A word that says how far it is from here to a text.

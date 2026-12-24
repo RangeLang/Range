@@ -786,7 +786,7 @@ reject type-call-copy "'copied' uses 'path', $of_folder" "$folder@main { return 
 reject type-call-derived "'shown' uses 'name', $of_folder" "$folder@main { return Folder.shown().count }"
 reject type-call-state "'open' uses 'opened', $of_folder" "$folder@main { Folder.open();  return 0 }"
 reject type-call-closure "'counted' uses 'path', $of_folder" "$folder@main { return Folder.counted() }"
-reject type-call-parameter "'size' uses 'path', so it is called on a Folder, not on 'Folder' itself; in sized<T: Folder>, specialized at type-call-parameter.range:17:21" "$folder@main { return sized(of: Folder(path: \"a\")) }"
+reject type-call-parameter "'size' uses 'path', so it is called on a Folder, not on 'Folder' itself; in sized<T: Folder>, specialized at 17:21" "$folder@main { return sized(of: Folder(path: \"a\")) }"
 reject type-call-generic "'first' uses 'a', so it is called on a Pair, not on 'Pair' itself" "$folder@main { return Pair<Int>.first() }"
 reject type-call-unspecialized "'Pair' needs its generic arguments here; the context does not supply them" "$folder@main { return Pair.one() }"
 reject type-call-enum "'isLet' uses 'Word', so it is called on a Word, not on 'Word' itself" \
@@ -1141,7 +1141,7 @@ function f { let d: Direction;  d = .north -> 1;  d = .north -> return 2;  retur
 reject unreachable-last "the last line is never reached: the branches above match every value" \
     'function f { let b: Bool;  b = .true -> 1;  b = .false -> 0;  return 2 }
 @main { return f(b: true) }'
-reject duplicate-declaration "'north' is declared more than once in Direction; first declared at duplicate-declaration.range:1" \
+reject duplicate-declaration "'north' is declared more than once in Direction; first declared at 1:23" \
     'enum Direction { case north, south, north }
 @main { return 0 }'
 reject binding-outside "no declaration for 'n' in the loaded sources" \
@@ -1206,11 +1206,11 @@ run results 42 "" Testing/Compiler/Native/Results.range
 reject result-written "result-written.range:1:42: error[type]: 'String' names a type, not a value" \
     'function ask { let text: String;  return String }
 @main { return 0 }'
-reject result-two-types "'mixed' returns Int at result-two-types.range:2:40 and String at result-two-types.range:2:51; the returns of a function give one type" \
+reject result-two-types "'mixed' returns Int at 2:40 and String at 2:51; the returns of a function give one type" \
     'function named { let name: String;  return name }
 function mixed { let n: Int;  n > 0 -> return n;  return named(name: "none") }
 @main { return 0 }'
-reject result-literal-family "'mixed' returns Int at result-literal-family.range:1:40 and String at result-literal-family.range:1:51; the returns of a function give one type" \
+reject result-literal-family "'mixed' returns Int at 1:40 and String at 1:51; the returns of a function give one type" \
     'function mixed { let n: Int;  n > 0 -> return n;  return "none" }
 @main { return 0 }'
 reject unknown-dot-argument "Light has no case 'missing'" \
@@ -1885,7 +1885,7 @@ function f { let p: Place;  p = .nowhere -> return 0;  return 1 }
 run case-test-compares-nothing 7 "" "$(case_file case-test-compares-nothing "$raw
 enum Place { case at: Bag, nowhere }
 @main { let p: Place.nowhere; p = .nowhere -> return 7; return 0 }")"
-reject uncomparable-specialization "'=' cannot compare Bag: field 'items' is Raw, and field 'slots' of Raw is @many storage, which the structural '=' does not compare; in Pair<Bag>, specialized at uncomparable-specialization.range:4:70" \
+reject uncomparable-specialization "'=' cannot compare Bag: field 'items' is Raw, and field 'slots' of Raw is @many storage, which the structural '=' does not compare; in Pair<Bag>, specialized at 4:70" \
     "$raw
 construct Pair<Value> { let first: Value;  let second: Value;  function same { return first = second } }
 @main { let a: Bag(items: Raw()); Pair<Bag>(first: a, second: a).same() -> return 1; return 0 }"
@@ -2019,28 +2019,26 @@ own_line='macro lined: Construct {
 @lined construct Pair<T, n: 1> { let first: T }'
 run law-own-line 42 "" "$(case_file law-own-line "$own_line
 @main { let pair: Pair<Int, n: 2>(first: 40);  return pair.first + pair.extra }")"
-reject law-own-line-refused "Pair<Bool, n: 3> does not satisfy @lined: law-own-line-refused.range:5:35: n is too big" "$own_line
+reject law-own-line-refused "Pair<Bool, n: 3> does not satisfy @lined: 5:35: n is too big" "$own_line
 @main { let pair: Pair<Bool, n: 3>(first: true);  return pair.extra }"
 # A macro applies to a declaration once, whatever its arguments: a second
 # application is an error where it is attached, written on the declaration,
 # on an extension of it, or emitted by another macro, before either runs.
-reject twice-written "twice-written.range:2:1: error[resolution]: @equatable is already applied to 'Twice' at twice-written.range:1:1; a macro applies once per declaration" \
+reject twice-written "twice-written.range:2:1: error[resolution]: @equatable is already applied to 'Twice' at 1:1; a macro applies once per declaration" \
     '@equatable
 @equatable
 construct Twice { let n: Int;  function = { let other: Twice;  return true } }
 @main { return 0 }'
-grep -Fq "twice-written.range:1:1; a macro applies once per declaration" "$work_root/log" || fail "twice-written named no first application"
-reject twice-extension "twice-extension.range:3:1: error[resolution]: @equatable is already applied to 'Twice' at twice-extension.range:1:1; a macro applies once per declaration" \
+reject twice-extension "twice-extension.range:3:1: error[resolution]: @equatable is already applied to 'Twice' at 1:1; a macro applies once per declaration" \
     '@equatable
 construct Twice { let n: Int;  function = { let other: Twice;  return true } }
 @equatable
 extension Twice {}
 @main { return 0 }'
-grep -Fq "twice-extension.range:1:1; a macro applies once per declaration" "$work_root/log" || fail "twice-extension named no first application"
-reject twice-literal "@literal is already applied to 'm' at twice-literal.range:1:1; a macro applies once per declaration" \
+reject twice-literal "@literal is already applied to 'm' at 1:1; a macro applies once per declaration" \
     '@literal(pattern: "a") @literal(pattern: "b") macro m: Construct {}
 @main { return 0 }'
-reject twice-arguments "@sized is already applied to 'Point' at twice-arguments.range:3:1; a macro applies once per declaration" \
+reject twice-arguments "@sized is already applied to 'Point' at 3:1; a macro applies once per declaration" \
     'macro sized: Construct { let width: Int }
 macro sized: Construct { let atLeast: Int }
 @sized(width: 2)
@@ -2145,10 +2143,9 @@ construct Box { let n: Int }
 reject parameter-macro-kind "parameter-macro-kind.range:1:18: error[resolution]: no macro 'equatable' targets Parameter" \
     'function keep { @equatable let value: Int;  return value }
 @main { return 0 }'
-reject parameter-macro-twice "parameter-macro-twice.range:4:26: error[resolution]: @counted is already applied to 'value' at parameter-macro-twice.range:4:17; a macro applies once per declaration" "$counted
+reject parameter-macro-twice "parameter-macro-twice.range:4:26: error[resolution]: @counted is already applied to 'value' at 4:17; a macro applies once per declaration" "$counted
 function keep { @counted @counted let value: Int;  return value }
 @main { return 0 }"
-grep -Fq "parameter-macro-twice.range:4:17; a macro applies once per declaration" "$work_root/log" || fail "parameter-macro-twice named no first application"
 reject parameter-macro-argument "argument 'below' of '@limited' requires Int; found String" \
     'macro limited: Parameter { let below: Int }
 function keep { @limited(below: "ten") let value: Int;  return value }
@@ -2254,10 +2251,10 @@ macro two: Construct { #graph { @one construct B { let y: 1 } } }
 @one construct Point { let x: Int }
 @main { return 0 }'
 # Overloads differ in labels or parameter types; identical ones are ambiguous.
-reject duplicate-method "ambiguous: f is declared twice with the same signature; first declared at duplicate-method.range:1" \
+reject duplicate-method "ambiguous: f is declared twice with the same signature; first declared at 1:41" \
     'construct Twice { let n: Int;  function f { let x: Int;  return x };  function f { let x: Int;  return true } }
 @main { return Twice(n: 1).f(x: 1) }'
-reject duplicate-function "ambiguous: g is declared twice with the same signature; first declared at duplicate-function.range:1" \
+reject duplicate-function "ambiguous: g is declared twice with the same signature; first declared at 1:10" \
     'function g { let x: Int<bits: 8>;  return 1 }
 function g { let y: Int<bits: 8>;  return 2 }
 function g { let x: Int<bits: 8>;  return 3 }
@@ -2425,7 +2422,7 @@ $larger
 reject generic-face "'&' is not declared on T: its constraint @integer does not give it; in both<T>" \
     'function both<T: @integer> { let a: T;  let b: T;  return a & b }
 @main { return both(a: 1, b: 2) }'
-reject generic-equality "'=' cannot compare Bag: field 'items' is Raw, and field 'slots' of Raw is @many storage, which the structural '=' does not compare; in same<T: Bag>, specialized at generic-equality.range:4:39" \
+reject generic-equality "'=' cannot compare Bag: field 'items' is Raw, and field 'slots' of Raw is @many storage, which the structural '=' does not compare; in same<T: Bag>, specialized at 4:39" \
     "$raw
 function same<T> { let a: T;  let b: T;  return a = b }
 @main { let b: Bag(items: Raw()); same(a: b, b: b) -> return 1; return 0 }"
@@ -2685,7 +2682,7 @@ reject piece-not-code "argument 'value' of 'append' requires Code; found Int" \
 @kit
 construct Pair { let a: Int; let b: Int }
 @main { print("\(Pair(a: 1, b: 2).f())") }'
-reject piece-type "operator '+' requires matching types; found Int and String; in the code @kit emits for Pair at piece-type.range:6" \
+reject piece-type "operator '+' requires matching types; found Int and String; in the code @kit emits for Pair at 6:1" \
     'macro kit: Construct {
     let p: #graph { "x" }
     #graph { extension #Construct.name { function f { return 1 + #p } } }
@@ -2712,7 +2709,7 @@ reject members-as-lines "#all stands for declarations, and lines are written her
 @kit
 construct Pair { let a: Int; let b: Int }
 @main { print("\(Pair(a: 1, b: 2).f())") }'
-reject members-no-such-function "Array<Int> has no function 'nothing'; in the code @kit emits for Pair at members-no-such-function.range:6" \
+reject members-no-such-function "Array<Int> has no function 'nothing'; in the code @kit emits for Pair at 6:1" \
     'macro kit: Construct {
     let all: #Construct.members
     #graph { extension #Construct.name { function f { return #all.nothing() } } }
@@ -2720,7 +2717,7 @@ reject members-no-such-function "Array<Int> has no function 'nothing'; in the co
 @kit
 construct Pair { let a: Int; let b: Int }
 @main { print("\(Pair(a: 1, b: 2).f())") }'
-reject members-as-one-value "argument 'all' of 'q' requires Int; found Array<Int>; in the code @kit emits for Pair at members-as-one-value.range:7" \
+reject members-as-one-value "argument 'all' of 'q' requires Int; found Array<Int>; in the code @kit emits for Pair at 7:1" \
     'function q { let all: Int;  return 1 }
 macro kit: Construct {
     let all: #Construct.members
@@ -2737,7 +2734,7 @@ reject members-first-of-none "#all.first() is absent, so there is nothing to wri
 @kit
 construct Pair { let a: Int; let b: Int }
 @main { print("\(Pair(a: 1, b: 2).f())") }'
-reject members-none-fits "nothing in Pair fits, so '#all' is empty and its type is not known; in the code @kit emits for Pair at members-none-fits.range:7" \
+reject members-none-fits "nothing in Pair fits, so '#all' is empty and its type is not known; in the code @kit emits for Pair at 7:1" \
     'extension Array { function sum { state sum: Element(0);  for at in 0..<count { sum: sum + read(at: at) };  return sum } }
 macro kit: Construct {
     let all: #Construct.members.filter { one in one.name = "c" }
@@ -2830,7 +2827,7 @@ reject constraint-splice "@wide cannot be a constraint: a #graph block it always
 function f<T: @wide> { let a: T;  return a }
 @main { return 0 }'
 # A literal is a value of T when every type T admits is written with it.
-reject constraint-literal-shared "'zero' returns T at constraint-literal-shared.range:1:76 and Int at constraint-literal-shared.range:1:87; the returns of a function give one type; in zero<T>" \
+reject constraint-literal-shared "'zero' returns T at 1:76 and Int at 1:87; the returns of a function give one type; in zero<T>" \
     'function zero<T: @integer | @string> { let t: T;  let keep: Bool;  keep -> return t;  return 0 }
 @main { return 0 }'
 reject constraint-literal-law "constraint-literal-law.range:1:83: error[law]: 300 does not fit Int<bits: 8>" \
@@ -3336,7 +3333,7 @@ run outcome-trap 134 "stopped" "$(case_file outcome-trap 'function checked {
     return x
 }
 @main { checked(x: -1.0) < 0.0 -> return 1; return 0 }')"
-reject outcome-two-types "outcome-two-types.range:1:44: error[type]: 'f' returns String at outcome-two-types.range:1:36 and Int at outcome-two-types.range:1:44; the returns of a function give one type" \
+reject outcome-two-types "outcome-two-types.range:1:44: error[type]: 'f' returns String at 1:36 and Int at 1:44; the returns of a function give one type" \
     'function f { let n: Int;  n > 0 -> "big";  return 0 }
 @main { return 0 }'
 reject outcome-in-macro "outcome-in-macro.range:1:47: error[type]: this function returns no value" \
@@ -3409,7 +3406,7 @@ reject main-bare "main-bare.range:1:1: error[type]: a top-level block is run by 
 reject main-twice "main-twice.range:2:7: error[entry]: @main is applied to 2 blocks; a program has one" \
     '@main { return 1 }
 @main { return 2 }'
-reject main-applied-twice "@main is already applied to 'main' at main-applied-twice.range:1:1; a macro applies once per declaration" '@main @main { return 1 }'
+reject main-applied-twice "@main is already applied to 'main' at 1:1; a macro applies once per declaration" '@main @main { return 1 }'
 reject main-on-function "no macro 'main' targets Function" \
     '@main function start { return 0 }'
 # A macro may target Block: #target is the block it is applied to.
@@ -3771,7 +3768,7 @@ run overload-operator 42 "" "$(case_file overload-operator 'construct Vector {
     dot = 11.0 & c.y = 1.0 & d.x = 2.0 -> return 42
     return 1
 }')"
-reject overload-undecided "this call fits the 'pick' at overload-undecided.range:1 and the one at overload-undecided.range:2, and nothing written says which: make an argument by its type, as in 'Length(8.0)'" \
+reject overload-undecided "this call fits the 'pick' at 1:10 and the one at 2:10, and nothing written says which: make an argument by its type, as in 'Length(8.0)'" \
     'function pick { let _ value: Int<bits: 8>; return 1 }
 function pick { let _ value: Int<bits: 16>; return 2 }
 @main { return pick(3) }'
@@ -4415,7 +4412,7 @@ reject view-stored-body "Panel is a @view, so it declares one derived body: the 
     '@view construct Panel { let body: Stack();  derived other: Rectangle(color: Colors.white()) }
 @main { return 0 }' Range/{Core,Gpu,View}
 if grep -q 'error\[undeclared\]' "$work_root/log"; then fail "failed view reported missing generated helpers"; fi
-reject view-wrong-body "argument 'of' of 'aView' requires @view; found Int; in the code @view emits for Panel at view-wrong-body.range:1" \
+reject view-wrong-body "argument 'of' of 'aView' requires @view; found Int; in the code @view emits for Panel at view-wrong-body.range:1:7" \
     '@view construct Panel { derived body: 42 }
 @main { return 0 }' Range/{Core,Gpu,View}
 reject scene-stored-body "Board is a @scene, so it declares one derived body: the view at its root" \

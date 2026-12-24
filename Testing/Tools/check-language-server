@@ -322,11 +322,11 @@ no declaration for 'notHere' in the loaded sources
 END
 hears Macros/Asks.range "$macros" <<END
 1:65-66
-operator '+' requires matching types; found $type and String; in the code @asks emits for Tom at Given/Main.range:1
+operator '+' requires matching types; found $type and String; in the code @asks emits for Tom at Given/Main.range:1:7
 1:95-103
 no declaration for 'notThere' in the loaded sources
 1:65-66
-operator '+' requires matching types; found $type and String; in the code @asks emits for Ann at Given/Main.range:2
+operator '+' requires matching types; found $type and String; in the code @asks emits for Ann at Given/Main.range:2:7
 4:43-47
 no declaration for 'nope' in the loaded sources
 END

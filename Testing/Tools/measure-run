@@ -121,6 +121,9 @@ def both(program):
                                    str(compiled[0]), os.path.join(folder, "out"), os.path.join(folder, "err")], capture_output=True, text=True)
             if kept.returncode != 0:
                 return program, "differs", "from what is kept of it: " + kept.stdout + kept.stderr
+    # A program that is made names its files without the folders they are in.
+    said = ran[2].replace(os.path.join(os.path.realpath(root), "Range").encode() + b"/", b"")
+    ran = (*ran[:2], re.sub(rb"(?m)^/[^:\n]*/(?=[^/:\n]*\.range:\d)", b"", said), *ran[3:])
     if ran[:2] == compiled[:2] and (ran[0] != 134 or ran[2] == compiled[2]):
         return program, "the same", "stops on a trap" if ran[0] == 134 else ""
     return program, "differs", "compiled %s %r %r, run %s %r %r" % (compiled[0], compiled[1][-80:], compiled[2][-120:], ran[0], ran[1][-80:], ran[2][-120:])
