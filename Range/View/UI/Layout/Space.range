@@ -40,9 +40,7 @@ construct Space {
     // Room between its edge and what is in it, which scrolls with that.
     function padding { let _ room: Length;  return made(padding: room) }
     function clipped { return made(cut: true) }
-    function frame { let width: Length;  return made(width: .fixed(points: width)) }
-    function frame { let height: Length;  return made(height: .fixed(points: height)) }
-    function resized { let requested: Size;  return made(width: .fixed(points: requested.width), height: .fixed(points: requested.height)) }
+    function resized { let requested: Asked;  return made(width: requested.across(or: width), height: requested.down(or: height)) }
     // It takes what is left where it stands, or its share of that.
     function grows { let weight: Float<bits: 32>(1.0);  return made(width: .fill(weight: weight), height: .fill(weight: weight)) }
     function grows {

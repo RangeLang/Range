@@ -233,7 +233,7 @@ construct Introduction {
                     let sky: { member -> samples.sky.soft; token.ink(shades: samples.sky.own()).color }
                     [0..<Letters.places(of: value).count].each { j in
                         let letter: lettersCut(text: value, from: j, to: j + 1)
-                        parts.append(Text(letter, onDark: Color?.present(sky), frameSize: Size(width: advance * size, height: size * 1.15))
+                        parts.append(Text(letter, onDark: Color?.present(sky)).frame(width: advance * size, height: size * 1.15)
                             .fontWeight(weight).color(tint))
                     }
                 }

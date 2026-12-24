@@ -213,6 +213,18 @@ construct Placed {
 @environment
 construct Looks { let states: Array<Kept>() }
 
+// The size that is asked of a view with a dot, less than 0 along an axis that
+// nothing is asked for.
+construct Asked {
+    let width: Length(-1.0)
+    let height: Length(-1.0)
+    // It, and `other` where it asks nothing.
+    function or { let _ other: Asked;  return Asked(width: { width < 0.0 -> other.width;  width }, height: { height < 0.0 -> other.height;  height }) }
+    function size { let or own: Size;  return Size(width: { width < 0.0 -> own.width;  width }, height: { height < 0.0 -> own.height;  height }) }
+    function across { let or own: Sizing;  width < 0.0 -> return own;  return .fixed(points: width) }
+    function down { let or own: Sizing;  height < 0.0 -> return own;  return .fixed(points: height) }
+}
+
 // What comes down to a view: what is provided above it, where it stands in the
 // tree, and what the views whose body it is ask of it. The outermost of those
 // says the paint, the rule, the shape and the frame; how far they are moved
@@ -230,7 +242,7 @@ construct Above {
     let rule: @layout?
     let boundary: @shape?
     let clips: false
-    let frameSize: Size?
+    let frameSize: Asked()
     // Whether one of the views it stands in takes clicks.
     let takes: false
     // Whether a view whose body it is reads `layout`, and the box of the
@@ -247,13 +259,13 @@ construct Above {
         let placement: @layout?
         let boundary edge: @shape?
         let clips cut: Bool
-        let frameSize requested: Size?
+        let frameSize requested: Asked
         let takes click: Bool
         let reads local: Bool
         return Above(within: provided, path: path, bodies: bodies + 1, room: room, paint: { paint = .present -> paint; fillPaint(value: coating) }, moved: moved + translation,
             growth: Magnification(x: growth.x * magnification.x, y: growth.y * magnification.y, z: growth.z * magnification.z),
             rule: { rule = .present -> rule; placement }, boundary: { boundary = .present -> boundary; edge },
-            clips: { boundary = .present -> clips; cut }, frameSize: { frameSize = .present -> frameSize; requested },
+            clips: { boundary = .present -> clips; cut }, frameSize: frameSize.or(requested),
             takes: takes | click, reads: reads | local, box: box)
     }
 
@@ -298,8 +310,7 @@ construct Above {
         let size: Size
         let across: Sizing
         let down: Sizing
-        frameSize = .present(fixed) -> return fixed
-        return Size(width: { across = .fixed(points) -> points; size.width }, height: { down = .fixed(points) -> points; size.height })
+        return frameSize.size(or: Size(width: { across = .fixed(points) -> points; size.width }, height: { down = .fixed(points) -> points; size.height }))
     }
 
     function fitted {
@@ -310,8 +321,7 @@ construct Above {
         let growth grown: growth
         let children: Array<Fitted>()
         return Fitted(path: path, size: held(size: size, across: across, down: down), room: room,
-            across: { frameSize = .present(fixed) -> Sizing.fixed(points: fixed.width); across },
-            down: { frameSize = .present(fixed) -> Sizing.fixed(points: fixed.height); down }, asked: frameSize,
+            across: frameSize.across(or: across), down: frameSize.down(or: down), asked: frameSize,
             moved: moved + by, growth: grown, reads: reads, children: children)
     }
 
@@ -373,7 +383,7 @@ construct Fitted {
     let across: Sizing
     let down: Sizing
     // The frame that was asked of it, whatever its parent has for it.
-    let asked: Size?
+    let asked: Asked
     let moved: Position<points: 3>
     let growth: Magnification
     let reads: Bool
@@ -563,7 +573,7 @@ function placing {
     // With no parent stack to place it, it takes the frame unless it
     // explicitly requested its own.
     place(into: $result, view: shown, fitted: fitted, above: above, at: Place(
-        frame: Frame(position: frame.position, size: { fitted.asked = .present(fixed) -> fixed; frame.size }),
+        frame: Frame(position: frame.position, size: fitted.asked.size(or: frame.size)),
         outer: Transform(viewport: frame), depth: depth, clip: clip, inLens: inLens))
     return result
 }

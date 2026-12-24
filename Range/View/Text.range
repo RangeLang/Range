@@ -34,7 +34,7 @@ construct Text {
         let above: Above
         let own: viewWears(above: above)
         let line: {
-            own.frameSize = .present(fixed) -> fixed
+            own.frameSize.width >= 0.0 & own.frameSize.height >= 0.0 -> Size(width: own.frameSize.width, height: own.frameSize.height)
             nearest(within: own.within, like: Typefaces()).of(faceWorn(within: own.within)).line(value: value, size: nearest(within: own.within, like: TextSize()).size)
         }
         return own.fitted(size: line)

@@ -146,7 +146,7 @@ macro view: Construct {
                 let boundary: @shape?
                 let clips: Bool
                 let translation: Position<points: 3>
-                let frameSize: Size?
+                let frameSize: Asked
                 return #Construct.name(#same)
             }
             function dressed { let worn: Array<@environment>;  return #Construct.name(#same) }
@@ -155,17 +155,34 @@ macro view: Construct {
     !ownFrame -> #graph {
         extension #Construct.name {
             function resized {
-                let requested: Size
+                let requested: Asked
                 return restyled(coating: coating, placement: placement, boundary: boundary, clips: clips,
-                    translation: translation, frameSize: requested)
+                    translation: translation, frameSize: requested.or(frameSize))
             }
+        }
+    }
+    // Room around a view, and whether it takes what is left or is cut off, is
+    // said of a Space that it stands in, unless it has a function of that name,
+    // as a Space itself does.
+    !methods.contains { method in method.name = "padding" } -> #graph {
+        extension #Construct.name { function padding { let _ room: Length;  return Space([aView(of: #Construct)]).padding(room) } }
+    }
+    !methods.contains { method in method.name = "clipped" } -> #graph {
+        extension #Construct.name { function clipped { return Space([aView(of: #Construct)]).clipped() } }
+    }
+    !methods.contains { method in method.name = "grows" } -> #graph {
+        extension #Construct.name {
+            function grows { let weight: Float<bits: 32>(1.0);  return Space([aView(of: #Construct)]).grows(weight: weight) }
+            function grows { let _ axis: Axis;  let weight: Float<bits: 32>(1.0);  return Space([aView(of: #Construct)]).grows(axis, weight: weight) }
         }
     }
     #graph {
         extension #Construct.name {
             // Requested size, not the absolute frame assigned during placement.
-            let frameSize: Size?
-            function frame { let width: Length; let height: Length; return resized(requested: Size(width: width, height: height)) }
+            let frameSize: Asked()
+            function frame { let width: Length; let height: Length; return resized(requested: Asked(width: width, height: height)) }
+            function frame { let width: Length; return resized(requested: Asked(width: width)) }
+            function frame { let height: Length; return resized(requested: Asked(height: height)) }
             function frame { let side: Length; return frame(width: side, height: side) }
             let translation: Position<points: 3>(x: 0.0, y: 0.0, z: 0.0)
             let magnification: Magnification()

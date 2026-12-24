@@ -26,9 +26,9 @@ construct Stack {
     derived origin: translation + Position<points: 3>(x: x, y: y, z: z)
     // Stack also exposes the chosen dimensions as its layout policies.
     function resized {
-        let requested: Size
-        return configured(horizontal: .fixed(points: requested.width), vertical: .fixed(points: requested.height),
-            requested: requested, items: children)
+        let requested: Asked
+        return configured(horizontal: requested.across(or: width), vertical: requested.down(or: height),
+            requested: requested.or(frameSize), items: children)
     }
     derived body: Stack(children)
 }
@@ -39,7 +39,7 @@ extension Stack {
     function configured {
         let horizontal: Sizing
         let vertical: Sizing
-        let requested: Size?
+        let requested: Asked
         let items: Array<@view>
         return Stack(axis: axis, placement: placement, linkURL: linkURL, padding: padding, gap: gap, alignment: alignment,
             width: horizontal, height: vertical, x: x, y: y, z: z, flatten: flatten, boundary: boundary, stroke: stroke, inset: inset, clips: clips,

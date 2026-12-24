@@ -1,0 +1,91 @@
+// Room and size are said of any view with a dot. A size is asked of the view
+// itself, along one axis or both; room around it, `grows` and `clipped` are
+// said of a Space that it stands in. Each line says where the things with a
+// color stand: across, down, width and height, or `words` in quotes.
+import View
+
+@view construct Card {
+    derived body: Space { Rectangle(width: .fixed(points: 20), height: .fixed(points: 10), color: Colors.red()) }.fill(color: Colors.blue())
+}
+@view construct Pile { derived body: Stack(padding: 2, color: Colors.blue()) { Rectangle(width: .fixed(points: 20), height: .fixed(points: 10), color: Colors.red()) } }
+@view construct Photo { derived body: Rectangle(width: .fixed(points: 30), height: .fixed(points: 40), color: Colors.red()) }
+@view construct Mark {
+    let name: String
+    binding total: Int
+    state on: false
+    derived body: Space { Text(name) }.frame(width: 40, height: 20).fill(color: { on -> Colors.red();  Colors.blue() })
+    function click { on: !on;  $total: total + 1 }
+}
+// A program's own view of the name of a layout, and one with a `padding` of
+// its own.
+@view construct Row { derived body: Photo() }
+@view construct Inset {
+    state by: 1
+    derived body: Photo()
+    function padding { return by }
+}
+
+function stage<S: @view> { let _ view: S;  return Stage<S>(view: view, size: Size(width: 100, height: 100)) }
+function click<S: @view> { binding stage: Stage<S>;  let x: Length;  let y: Length;  return $stage.answer(input: .click(at: Position(x: x, y: y))) }
+function seen<S: @view> {
+    let _ stage: Stage<S>
+    state all: ""
+    stage.placed.each { one in
+        one.words != "" | one.visible -> all: all + "\({ one.words = "" -> "";  "'\(one.words)' " })\(one.frame.position.x) \(one.frame.position.y) \(one.frame.size.width) \(one.frame.size.height)  "
+    }
+    return all
+}
+// How large a view is, and where what is in it stands at the top left.
+function sized<S: @view> {
+    let _ view: S
+    state one: view
+    let size: one.viewFits(above: Above(room: Size(width: 100, height: 100))).size
+    return "\(size.width) \(size.height): \(seen(stage(Space { view }.grows())))"
+}
+
+@main {
+    let blue: Colors.blue()
+    // 1. What is said after the room is said with it, what is before without.
+    print(sized(Text("Save")))
+    print(sized(Text("Save").padding(8).fill(color: blue).shape(as: RoundedRectangle(radius: 6))))
+    print(sized(Text("Save").fill(color: blue).padding(8)))
+    print(sized(Text("Save").padding(8).padding(2).font(size: 30)))
+    print(sized(Card().padding(20)))
+    print(sized(Card().padding(20).frame(width: 90)))
+    print(sized(Card().frame(width: 50).padding(20)))
+
+    // 2. A size along one axis is the view's own, as one along both is.
+    print(sized(Card().frame(width: 60)))
+    print(sized(Card().frame(width: 60, height: 30)))
+    print(sized(Card().frame(width: 60).frame(height: 30)))
+    print(sized(Card().frame(height: 30).frame(width: 70).frame(width: 60)))
+    print(sized(Pile().frame(width: 60)))
+    print(sized(Pile().frame(height: 60)))
+    print(sized(Stack(padding: 2, color: blue) { Photo() }.frame(width: 60).frame(height: 70)))
+    print(sized(Photo().frame(height: 50)))
+    print(sized(Rectangle(color: blue).frame(width: 9)))
+    // A line does not break, and runs out of a width that is too small.
+    print(sized(Text("a name that is too long").frame(width: 50)))
+    let cut: stage(Text("a name that is too long").frame(width: 50).clipped())
+    print("\(seen(cut)) \(cut.placed[cut.placed.count - 1].clip.size.width)")
+
+    // 3. It takes what is left; what is in it stays as large as it is.
+    print(seen(stage(Space { Photo().grows().fill(color: blue);  Photo() }.layout(AlongAxis(axis: .x, gap: 5)))))
+    print(seen(stage(Space { Photo().grows(.x, weight: 2).fill(color: blue);  Photo().grows(.y).fill(color: blue) }.layout(Column()))))
+
+    // 4. A view with a state and a click in the room, and what is around it.
+    state total: 0
+    state marks: stage(Space { Mark(name: "a", total: $total).padding(10);  Mark(name: "b", total: $total).padding(10).frame(width: 60).padding(1) }.layout(Column()).grows())
+    print(seen(marks))
+    print("\(click(stage: $marks, x: 15, y: 15)) \(click(stage: $marks, x: 5, y: 5)) \(click(stage: $marks, x: 20, y: 60)) \(click(stage: $marks, x: 20, y: 60)) \(click(stage: $marks, x: 15, y: 15)) \(click(stage: $marks, x: 15, y: 15)) \(total)")
+    marks.placed.each { one in one.color = Colors.red() -> print("red \(one.frame.position.y)") }
+    state count: 0
+    state buttons: stage(Space { Button { count: count + 1 } label: { Icon(.plus) }.padding(10) }.grows())
+    print("\(click(stage: $buttons, x: 25, y: 25)) \(click(stage: $buttons, x: 4, y: 4)) \(count)")
+    print(sized(Icon(.plus).padding(4).fill(color: blue)))
+
+    // 5. A program's own names stay its own.
+    print(sized(Row().padding(3)))
+    print("\(Inset().padding()) \(sized(Inset().frame(width: 12)))")
+    return 42
+}

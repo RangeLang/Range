@@ -90,7 +90,7 @@ construct Code {
                     let alternate: { onDark = .present(palette) -> Color?.present(span.ink(shades: palette.own()).color); Color?.absent }
                     // The typeface is known here, so it is measured once.
                     let bounds: { ink.heavy -> strong.line(value: value, size: size); font.line(value: value, size: size) }
-                    let plain: Text(value, onDark: alternate, frameSize: bounds).color(ink.color)
+                    let plain: Text(value, onDark: alternate).frame(width: bounds.width, height: bounds.height).color(ink.color)
                     let word: { ink.heavy -> plain.fontWeight(.semibold); plain }
                     span.depth = 0 & span.role = "function" -> {
                         parts.append(FunctionName(content: Stack([word])))
