@@ -60,8 +60,11 @@ extension Plan {
         line >= 0 -> { writesBound(place: place, line: line, from: from);  tell(place: from, thing: place);  return }
         word(of: place) = .dot -> {
             let left: held(holder: place, fact: .of)
-            // `made(n: $n).quantity: 1` writes what the binding in it is to.
-            let bound: word(of: left) = .openParen & means(name: held(holder: place, fact: .name), word: .binding)
+            // `made(n: $n).quantity: 1` writes what the binding in it is to,
+            // and so does `h.quantity: 1` of a derived h.
+            let read: { word(of: left) = .dot -> held(holder: left, fact: .name);  left }
+            let worked: { word(of: left) = .openParen -> true;  means(name: read, word: .derived) }
+            let bound: worked & means(name: held(holder: place, fact: .name), word: .binding)
             bound -> { field(does: Does.changes, of: value(of: left), b: from, makes: -1, name: held(holder: place, fact: .name));  return }
             !isPlace(thing: place) -> { refuse(at: place, what: "writing this");  return }
             !isRooted(place: left) -> { refuse(at: place, what: "writing a place that is not in this function");  return }

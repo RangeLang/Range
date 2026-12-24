@@ -100,7 +100,17 @@ extension Graph {
         // Literals alone are what is asked for there, a Length for the
         // block of `padding: { compact -> 6.0;  10.0 }`.
         isWritten(value: block) -> return writtenThere(value: block)
-        return agreed(values: valuesOf(block: block))
+        state values: valuesOf(block: block)
+        // `{ a -> { b -> 1;  2 };  -> return 0 }`: only the block within says it.
+        values.count = 0 -> {
+            state line: held(holder: block, fact: .line)
+            line >= 0 {
+                let within: held(holder: line, fact: .outcome)
+                word(of: within) = .openBrace & held(holder: within, fact: .of) < 0 -> { for value in valuesOf(block: within) { values.append(value) } }
+                line: nexts.read(at: line)
+            }
+        }
+        return agreed(values: values)
     }
 
     function writtenThere {

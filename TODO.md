@@ -240,6 +240,8 @@ Lifetimes of values holding bindings:
 - `state stepper: Stepper(quantity: $count)` beside `state count` is
   refused; `derived stepper: …` works.
 - A kept derived result is not kept when it reads through a held binding.
+- `h.at.x: 7` of a `derived h: H(at: $n)` is "not compiled yet: writing this";
+  `h.at: …` works.
 - The steps keep a derived of a construct, not one of an enum. What is written
   is told by the first field: `shop.cart.name: "b"` has shop work out again
   what reads `cart.count`. A type that an `@extern` or the GPU reads keeps
