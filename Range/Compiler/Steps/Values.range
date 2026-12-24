@@ -161,6 +161,11 @@ extension Plan {
         let there: { is_ >= 0 -> kinds[is_].of;  -1 }
         let meant: { graph.ledBy(thing: there, word: .enum) -> graph.caseNamed(enum_: there, spelled: spells(of: of));  meaning(of: of) }
         meant < 0 -> return refuse(at: of, what: "'\(text(of: of))', whose meaning is not found")
+        isSpread(name: of) -> {
+            let makes: space(into: into)
+            itself(at: of, into: makes)
+            return makes
+        }
         meant = true_ -> return bring(from: yes, into: into, thing: of)
         meant = false_ -> return bring(from: no, into: into, thing: of)
         graph.ledBy(thing: meant, word: .case) -> return caseAlone(case_: meant, at: of, into: into)
@@ -390,6 +395,7 @@ extension Plan {
         let case_: caseOf(written: of)
         case_ >= 0 -> return caseAlone(case_: case_, at: of, into: into)
         left < 0 -> return refuse(at: of, what: "'.\(text(of: name))', whose enum is not said here")
+        isOwn(dot: of) -> return nameValue(of: of, into: into)
         let filled: kindNamedBy(thing: left)
         filled >= 0 | typeNamed(type: left) >= 0 -> return ofType(name: name, left: left, filled: filled, into: into)
         looseLine(place: of) >= 0 -> return unbound(from: binder(place: of), line: looseLine(place: of), into: into, thing: of)
@@ -556,6 +562,8 @@ extension Plan {
         let declaration: Int
         let first: Int
         let shape: shape(of: declaration)
+        // `#Int` is where the one field of an Int is.
+        shape.whole -> put(thing: declaration, place: first)
         for place in 0..<shape.lines.count { put(thing: shape.lines[place], place: first + place) }
     }
 
@@ -566,6 +574,16 @@ extension Plan {
         let shape: shape(of: owns)
         shape.whole -> step(does: Does.copies, a: field, makes: into, thing: at)
         !shape.whole -> step(does: Does.makes, a: field, b: shape.lines.count, makes: into, thing: owns, kind: standsOn, to: toldKind(kind: standsOn))
+    }
+
+    // Makes the value whose fields are read here what is at `from`.
+    function becomes {
+        let from: Int
+        let thing: Int
+        let kinds_: kindsOfFields(kind: standsOn)
+        for place in 0..<fields { step(does: Does.member, a: from, b: top, makes: field + place, thing: thing, kind: kinds_[place], to: place) }
+        clearsAfter()
+        tell(place: from, thing: thing)
     }
 
     // Puts in a new place what `Grid<width: 4>` says of a value, with no other

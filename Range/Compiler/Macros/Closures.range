@@ -19,6 +19,8 @@
 // `twice(rule.act)`, where a function asks for a closure for as long as it
 // runs, is `twice { rule.act() }`.
 //
+// `#Person.age`, in a closure written in a Person, is `age`.
+//
 // It is written once nothing is wrong with the program as it stands (Errors),
 // and before what is bound is asked how long it lasts.
 
@@ -189,6 +191,9 @@ extension Graph {
             & (facts[name] != .name | word(of: around) != .dot & word(of: around) != .at & word(of: around) != .hash)
     }
 
+    // The `age` of `#Person.age`, or -1.
+    function ownName { let dot: Int;  word(of: dot) = .dot & isItself(name: held(holder: dot, fact: .of)) -> return held(holder: dot, fact: .name);  return -1 }
+
     // Whether `thing` stands in the lines of a source, and in no macro.
     function isLive {
         let thing: Int
@@ -207,6 +212,14 @@ extension Lander {
         let from: graph.things.count
         $graph.runs: $graph.index.apart(text: "run")
         $graph.spellings()
+        for dot in owned {
+            let name: graph.ownName(dot: dot)
+            name < 0 -> continue
+            let line: $graph.means(thing: name)
+            holds(holder: dot, all: Array<Int>())
+            turns(thing: dot, spells: graph.spells(of: name), word: .name)
+            tells(name: dot, line: line)
+        }
         writeFaces()
         // The inner ones stand after the one they are written in.
         for at in 0..<closures.count { site(of: closures.count - 1 - at) }
@@ -298,19 +311,22 @@ extension Lander {
         binding lines_: Array<Int>
         binding names: Array<Int>
         for at in heldBy(thing: in_) {
-            let line: { graph.isRead(name: at) -> $graph.means(thing: at);  -1 }
+            let own: graph.ownName(dot: at)
+            own >= 0 -> owned.append(at)
+            let name: { own >= 0 -> own;  at }
+            let line: { own >= 0 | graph.isRead(name: at) -> $graph.means(thing: name);  -1 }
             line >= 0 -> {
                 let word: graph.word(of: line)
                 let whole: graph.holders[line] < 0 | graph.holders[{ graph.holders[line] >= 0 -> graph.holders[line];  0 }] < 0
                 let known: whole | word = .case | word = .construct | word = .enum | word = .macro
                     | line != of & graph.isInside(thing: line, holder: of)
                 !known -> {
-                    $graph.told[at]: line
+                    $graph.told[name]: line
                     (word = .function | word = .derived) & all.contains { one in one = line } -> continue
                     word = .function | word = .derived -> $all.append(line)
                     word != .function & word != .derived & !lines_.contains { one in one = line } -> {
                         $lines_.append(line)
-                        $names.append(at)
+                        $names.append(name)
                     }
                 }
             }

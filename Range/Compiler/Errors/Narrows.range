@@ -110,9 +110,9 @@ extension Errors {
         }
     }
 
-    // What a macro fills in the code at `at`, but the name of what it is
-    // applied to and a `derived cases: #Enum.cases`, which is a list of it:
-    // the first, or -1.
+    // What a macro fills in the code at `at`, but what it is applied to
+    // and a `derived cases: #Enum.cases`, which is a list of it: the first,
+    // or -1.
     function filledIn {
         let at: Int
         word(of: at) = .dot & word(of: held(holder: at, fact: .of)) = .hash -> {
@@ -120,7 +120,7 @@ extension Errors {
             $graph.isTarget(thing: at) -> return -1
             return at
         }
-        word(of: at) = .hash & held(holder: at, fact: .block) < 0 -> return at
+        word(of: at) = .hash & held(holder: at, fact: .block) < 0 & graph.targeted(hash: at) < 0 -> return at
         state inner: graph.firsts[at]
         inner >= 0 {
             let found: filledIn(at: inner)

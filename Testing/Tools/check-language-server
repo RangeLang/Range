@@ -89,7 +89,7 @@ main="$project/Main.range"
 box="$project/Box.range"
 in="$main"
 ask initialize '{"capabilities":{}}'
-answers "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"capabilities\":{\"textDocumentSync\":1,\"definitionProvider\":true,\"hoverProvider\":true,\"completionProvider\":{\"triggerCharacters\":[\".\",\"@\",\"(\"]},\"semanticTokensProvider\":{\"legend\":{\"tokenTypes\":[\"type\",\"typeParameter\",\"enumMember\",\"function\",\"method\",\"macro\",\"decorator\",\"property\",\"variable\",\"parameter\",\"label\",\"keyword\",\"boolean\",\"number\",\"string\",\"operator\",\"punctuation\"],\"tokenModifiers\":[\"declaration\",\"depth0\",\"depth1\",\"depth2\"]},\"full\":true}},\"serverInfo\":{\"name\":\"range\"}}}"
+answers "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"capabilities\":{\"textDocumentSync\":1,\"definitionProvider\":true,\"hoverProvider\":true,\"completionProvider\":{\"triggerCharacters\":[\".\",\"@\",\"#\",\"(\"]},\"semanticTokensProvider\":{\"legend\":{\"tokenTypes\":[\"type\",\"typeParameter\",\"enumMember\",\"function\",\"method\",\"macro\",\"decorator\",\"property\",\"variable\",\"parameter\",\"label\",\"keyword\",\"boolean\",\"number\",\"string\",\"operator\",\"punctuation\"],\"tokenModifiers\":[\"declaration\",\"depth0\",\"depth1\",\"depth2\"]},\"full\":true}},\"serverInfo\":{\"name\":\"range\"}}}"
 tell initialized '{}'
 open "$main" "$typed"
 jump 1:13 "$box" 2 17 22                  # a type
@@ -189,6 +189,14 @@ offers 7:11 'held Int' 'width Int' 'twice() Int' 'wider(by:) Int'
 jump 3:37 "$main" 1 12 17
 jump 8:7 "$main" 6 12 17
 jump 8:13 "$box" 7 13 18
+answered
+# After a `#` stands the one at hand, which is what a function is asked of.
+change "$main" $'construct Add {\n    let by: 1\n    function twin { return # }\n    function twice { return #Add.by * 2 }\n}\nfunction none { return # }'
+offers 2:28 'Add construct'
+offers 5:24
+offers 3:33 'by Int' 'twin()' 'twice() Int'
+shows 3:30 "${code}construct Add { let by: 1 }$over"
+jump 3:30 "$main" 0 10 13
 answered
 # So can what a test found in a state, but not what it found in a let.
 change "$main" $'@main {\n    state one: Int?.present(3)\n    let two: one\n    one = .present(held) -> { $held: held + 1;  $ }\n    two = .present(held) -> { $ }\n}'

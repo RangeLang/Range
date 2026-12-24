@@ -165,7 +165,7 @@ construct LanguageServer {
         let coloured: JSON.object([JSONSlot(name: "legend", value: legend), JSONSlot(name: "full", value: JSON.truth(true))])
         // 1: the whole text comes with each change.
         let able: JSON.object([JSONSlot(name: "textDocumentSync", value: JSON.number("1")), JSONSlot(name: "definitionProvider", value: JSON.truth(true)),
-            JSONSlot(name: "hoverProvider", value: JSON.truth(true)), JSONSlot(name: "completionProvider", value: JSON.object([JSONSlot(name: "triggerCharacters", value: listJSON(names: [".", "@", "("]))])),
+            JSONSlot(name: "hoverProvider", value: JSON.truth(true)), JSONSlot(name: "completionProvider", value: JSON.object([JSONSlot(name: "triggerCharacters", value: listJSON(names: [".", "@", "#", "("]))])),
             JSONSlot(name: "semanticTokensProvider", value: coloured)])
         let server: JSON.object([JSONSlot(name: "name", value: JSON.text("range"))])
         return JSON.object([JSONSlot(name: "capabilities", value: able), JSONSlot(name: "serverInfo", value: server)])

@@ -236,7 +236,7 @@ extension Errors {
         let type: graph.typeAround(thing: run)
         type < 0 | !isType(thing: type) -> return true
         for member in members(of: type) { word(of: member) = .state | word(of: member) = .binding -> return true }
-        return false
+        return replaced.contains { one in one = type }
     }
 
     // `panel.body`, where body is derived and lends a state of the panel:

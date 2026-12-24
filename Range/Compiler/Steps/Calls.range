@@ -49,6 +49,12 @@ extension Plan {
         let line: -1
         word(of: written) != .dollar -> { value(of: written, into: into);  return }
         let place: held(holder: written, fact: .of)
+        isSpread(name: place) & lentWhole >= 0 & !graph.isLoose(line: line) -> {
+            itself(at: place, into: lentWhole)
+            step(does: Does.refers, a: lentWhole, makes: into, thing: place)
+            mayWrite(dollar: written) -> lending.append(place)
+            return
+        }
         !isPlace(thing: place) | !isRooted(place: place) -> { refuse(at: written, what: "a binding to this");  return }
         // While macros run it is not known yet which lines are loose.
         !graph.still & line >= 0 & graph.saysOptional(line: line) -> {
@@ -58,6 +64,18 @@ extension Plan {
         graph.isLoose(line: line) -> binds(place: place, line: line, into: into, thing: written)
         !graph.isLoose(line: line) -> refers(place: place, into: into)
         mayWrite(dollar: written) -> lending.append(place)
+    }
+
+    // Whether `call` is given `$#Person`.
+    function lendsItself {
+        let call: Int
+        state with: held(holder: call, fact: .with)
+        with >= 0 {
+            let written: written(with: with)
+            word(of: written) = .dollar -> { isSpread(name: held(holder: written, fact: .of)) -> return true }
+            with: next(of: with)
+        }
+        return false
     }
 
     // The binding that `written`, a `$`, is given to, or -1: what one call may
@@ -257,14 +275,23 @@ extension Plan {
         let closes: givesClosure(call: call)
         let around: quits
         closes -> quits: Quits(into: { graph.returnsIn(of: call) -> take(count: 1);  -1 })
+        // `$#Person` is lent as one value while the call runs.
+        let outer: lentWhole
+        lentWhole: { lendsItself(call: call) -> take(count: 1);  -1 }
         let makes: calledValue(call: call, into: into)
+        lentWhole >= 0 & makes >= 0 -> { kindOf(place: makes) >= 0 -> { holdsBinding(kind: kindOf(place: makes)) -> refuse(at: call, what: "a binding to all of this that is kept") } }
         lending.count > from -> {
             // What it may have written of what it was given with `$`.
             let given: lending
             lending: Array<Int>()
             for at in 0..<from { lending.append(given[at]) }
-            for at in from..<given.count { clearsLent(place: given[at]) }
+            for at in from..<given.count {
+                let whole: isSpread(name: given[at])
+                whole -> becomes(from: lentWhole, thing: given[at])
+                !whole -> clearsLent(place: given[at])
+            }
         }
+        lentWhole: outer
         closes -> {
             let own: quits
             quits: around
@@ -290,7 +317,9 @@ extension Plan {
         let name: { word(of: of) = .dot | said -> held(holder: of, fact: .name);  of }
         name < 0 -> return refuse(at: of, what: "calling this")
         !word(of: name).isName() -> return refuse(at: of, what: "calling this")
-        let left: { word(of: of) = .dot -> held(holder: of, fact: .of);  -1 }
+        // `#Person.joins()` is `joins()`, whatever else is called so.
+        let mine: word(of: of) = .dot & isSpread(name: held(holder: of, fact: .of))
+        let left: { word(of: of) = .dot & !mine -> held(holder: of, fact: .of);  -1 }
         // A known method still needs the value it was called on. Only
         // a type-qualified call can omit the receiver.
         let filled: { left >= 0 -> kindNamedBy(thing: left);  kindNamedBy(thing: name) }

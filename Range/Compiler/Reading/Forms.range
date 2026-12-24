@@ -363,7 +363,7 @@ construct Forms {
             return
         }
         word = .dollar -> {
-            !graph.isName(at: one.token + 1) & !(emits & graph.isSpliced(of: base)) -> {
+            !graph.isName(at: one.token + 1) & !(emits & graph.isSpliced(of: base)) & (inMacro | emits | graph.word(at: one.token + 1) != .hash) -> {
                 refuse(position: one.token + 1, message: "'$' passes a state to a binding: write $ before its name, as in $amount")
                 return
             }

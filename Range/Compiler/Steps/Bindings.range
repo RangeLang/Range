@@ -9,14 +9,15 @@ extension Plan {
         thing < 0 -> return false
         graph.around(found: thing) >= 0 -> return isPlace(thing: graph.around(found: thing))
         graph.isElement(call: thing) -> return isPlace(thing: graph.indexed(element: thing))
-        word(of: thing) = .dot -> {
+        word(of: thing) = .dot & !isOwn(dot: thing) -> {
             let left: held(holder: thing, fact: .of)
             left < 0 -> return false
             isPlace(thing: left) -> return true
             return isRooted(place: left) & means(name: held(holder: thing, fact: .name), word: .binding)
         }
-        !word(of: thing).isName() -> return false
+        !isNamed(thing: thing) -> return false
         let meant: meaning(of: thing)
+        graph.isItself(name: thing) -> return !isSpread(name: thing)
         return graph.ledBy(thing: meant, word: .state) | graph.ledBy(thing: meant, word: .binding)
     }
 
@@ -26,7 +27,7 @@ extension Plan {
 
     // Whether what a name means stands elsewhere: a binding, or a state around
     // this function, which it is given as one (Around.range).
-    function isBound { let name: Int;  return word(of: name).isName() & isGivenPlace(line: meaning(of: name)) }
+    function isBound { let name: Int;  return isNamed(thing: name) & isGivenPlace(line: meaning(of: name)) }
 
     function refers {
         let place: Int
@@ -47,7 +48,7 @@ extension Plan {
             inCase(does: Does.narrows, part: part, from: whole, asks: now, makes: into)
             return
         }
-        word(of: place) = .dot -> {
+        word(of: place) = .dot & !isOwn(dot: place) -> {
             let whole: take(count: 1)
             refers(place: held(holder: place, fact: .of), into: whole)
             field(does: Does.narrows, of: whole, b: 0, makes: into, name: held(holder: place, fact: .name))
@@ -67,7 +68,7 @@ extension Plan {
         state path: Array<Int>()
         state at: left
         looseLine(place: at) >= 0 -> return
-        word(of: at) = .dot {
+        word(of: at) = .dot & !isOwn(dot: at) {
             looseLine(place: held(holder: at, fact: .of)) >= 0 -> return
             let of: held(holder: at, fact: .of)
             of < 0 -> return
@@ -105,7 +106,7 @@ extension Plan {
         let place: Int
         let part: graph.found(place: place)
         part >= 0 -> return (word(of: part) != .let | isPlaced(thing: part)) & isRooted(place: graph.holding(part: part))
-        word(of: place) = .dot -> return isRooted(place: held(holder: place, fact: .of))
+        word(of: place) = .dot & !isOwn(dot: place) -> return isRooted(place: held(holder: place, fact: .of))
         graph.isElement(call: place) -> return isRooted(place: graph.indexed(element: place))
         return isPlaced(name: place)
     }
@@ -117,7 +118,7 @@ extension Plan {
         looseLine(place: place) >= 0 -> return 2
         let part: graph.found(place: place)
         part >= 0 -> { isOfLoose(part: part) -> return 2;  return dots(place: graph.holding(part: part)) + 1 }
-        word(of: place) = .dot -> return dots(place: held(holder: place, fact: .of)) + 1
+        word(of: place) = .dot & !isOwn(dot: place) -> return dots(place: held(holder: place, fact: .of)) + 1
         // What stands between its [ ], and the element.
         graph.isElement(call: place) -> return dots(place: graph.indexed(element: place)) + givenCount(call: place) + 1
         isBound(name: place) -> return 1
@@ -139,7 +140,7 @@ extension Plan {
         let into: Int
         let part: graph.found(place: place)
         part >= 0 -> { !isOfLoose(part: part) -> indexes(place: graph.holding(part: part), into: into);  return }
-        word(of: place) = .dot -> indexes(place: held(holder: place, fact: .of), into: into)
+        word(of: place) = .dot & !isOwn(dot: place) -> indexes(place: held(holder: place, fact: .of), into: into)
         !graph.isElement(call: place) -> return
         indexes(place: graph.indexed(element: place), into: into)
         state at: into + dots(place: graph.indexed(element: place))
@@ -217,7 +218,7 @@ extension Plan {
             element(place: place, of: from, first: first, back: false)
             return first + givenCount(call: place)
         }
-        word(of: place) != .dot -> return placed[meaning(of: place)]
+        isNamed(thing: place) -> return placed[meaning(of: place)]
         let left: held(holder: place, fact: .of)
         let from: lifted(place: left, into: into)
         let makes: into + dots(place: left)
@@ -254,7 +255,7 @@ extension Plan {
             putBack(place: left, from: within, clears: clears)
             return
         }
-        word(of: place) != .dot -> {
+        isNamed(thing: place) -> {
             clears -> tell(place: from, thing: place)
             isBound(name: place) -> step(does: Does.restores, a: placed[meaning(of: place)], b: from, thing: place)
             clears & !isBound(name: place) -> clearsName(line: meaning(of: place))

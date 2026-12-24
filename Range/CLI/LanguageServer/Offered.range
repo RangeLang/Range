@@ -47,6 +47,7 @@ construct Offers {
         let around: holder(of: name)
         let fact: fact(of: name)
         around < 0 -> return
+        errors.graph.isItself(name: name) -> { let type: errors.graph.atHand(thing: name);  type >= 0 -> offer(line: type);  return }
         fact = .label | fact = .element -> return
         fact = .name -> {
             word(of: around) = .dot -> afterDot(dot: around)

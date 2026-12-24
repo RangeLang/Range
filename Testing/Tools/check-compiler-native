@@ -454,6 +454,7 @@ run found-types 42 "" Testing/Compiler/Native/FoundTypes.range
 run found-calls 42 "" Testing/Compiler/Native/FoundCalls.range
 run leading-dot 42 "" Testing/Compiler/Native/LeadingDot.range
 run enum-derived 42 "" Testing/Compiler/Native/EnumDerived.range
+run itself 42 "" Testing/Compiler/Native/Itself.range
 run macro-optional 42 "" Testing/Compiler/Native/MacroOptional.range
 run macro-made 42 "" Testing/Compiler/Native/MacroMade.range
 run macro-types 42 "" Testing/Compiler/Native/MacroTypes.range

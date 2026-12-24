@@ -490,7 +490,7 @@ extension Lander {
         spell(thing: at, text: "[", at: graph.things[at].token, word: Word.openBracket, value: LiteralValue.none)
         pieces.count = 0 -> return
         let all: graph.things.count
-        inner(of: at, fact: Fact.with, text: "#", word: Word.hash, value: LiteralValue.none)
+        inner(of: at, fact: Fact.with, text: "_", word: Word.name, value: LiteralValue.none)
         lay(at: all, pieces: pieces, within: within, as: Fact.with, application: application, target: target, lives: $lives)
     }
 

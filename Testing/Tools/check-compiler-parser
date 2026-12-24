@@ -262,6 +262,13 @@ printf 'construct Row { let _ inside: Array<Int>();  let label: 0 }\n@main { let
 "$compiler" --roles "$probe" > "$work_root/roles"
 grep -qx '2 28 5 label' "$work_root/roles" || fail "--roles of a second block lacks its label"
 
+# `#Box` is the one at hand, and its `#` is a part of the name.
+printf 'construct Box { let width: 1;  function wide { return #Box.width } }\n' > "$probe"
+"$compiler" --roles "$probe" > "$work_root/roles"
+for expected in '1 55 1 type' '1 56 3 type' '1 60 5 property'; do
+    grep -qx "$expected" "$work_root/roles" || fail "--roles of the one at hand lacks '$expected'"
+done
+
 # An input's label, and the name after it, which is what is declared.
 printf 'function copy { let to place: String;  let _ mode: Int }\n' > "$probe"
 "$compiler" --roles "$probe" > "$work_root/roles"

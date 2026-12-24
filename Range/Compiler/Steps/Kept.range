@@ -481,7 +481,7 @@ extension Plan {
             clearsLent(place: graph.holding(part: part))
             return
         }
-        word(of: place) != .dot -> { !isBound(name: place) -> clearsName(line: meaning(of: place));  return }
+        isNamed(thing: place) -> { !isBound(name: place) -> clearsName(line: meaning(of: place));  return }
         clearsAlong(place: place) -> {
             let left: held(holder: place, fact: .of)
             let mark: top

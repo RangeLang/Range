@@ -900,7 +900,7 @@ extension Graph {
     function isTypeName {
         let at: Int
         at < 0 -> return false
-        word(of: at) != .name -> return false
+        word(of: at) != .name | isItself(name: at) -> return false
         let meant: named(thing: at)
         return ledBy(thing: meant, word: .construct) | ledBy(thing: meant, word: .enum)
     }

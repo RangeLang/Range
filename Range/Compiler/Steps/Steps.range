@@ -307,6 +307,9 @@ construct Plan {
     state statesAround: Array<Int>()
     // The places the call being laid out is given as `$place`.
     state lending: Array<Int>()
+    // Where the value stands whose fields are read here, while that call has
+    // it as `$#Person`; or -1.
+    state lentWhole: -1
 
     // What the language's files give a role: the construct a number is, the
     // one a text is, what `a..<b` makes, `T?` and its two cases, and the case
@@ -561,9 +564,27 @@ construct Plan {
     function meaning {
         let of: Int
         of < 0 -> return -1
-        known[of] = -2 -> known[of]: graph.means(thing: of)
+        // Of `#Person.age` it is what `age` is.
+        known[of] = -2 -> known[of]: graph.means(thing: { word(of: of) = .dot & graph.isItself(name: held(holder: of, fact: .of)) -> held(holder: of, fact: .name);  of })
         return known[of]
     }
+
+    // Whether `dot` is `#Person.age`, a field or a derived value of the one
+    // whose fields are read here.
+    function isOwn {
+        let dot: Int
+        word(of: dot) != .dot | owns < 0 -> return false
+        !isSpread(name: held(holder: dot, fact: .of)) -> return false
+        let line: graph.means(thing: held(holder: dot, fact: .name))
+        return isPlaced(thing: line) | graph.ledBy(thing: line, word: .derived)
+    }
+
+    // Whether `name` is `#Person`, whose fields each have a place here and
+    // which has none itself. The one of an enum is at a place, as any name is.
+    function isSpread { let name: Int;  return graph.isItself(name: name) & owns >= 0 & { owns >= 0 -> !shape(of: owns).whole;  false } }
+
+    // Whether what is written at `thing` is a name, or read as one.
+    function isNamed { let thing: Int;  return word(of: thing).isName() | isOwn(dot: thing) }
 
     // Whether what `name` means is a line that `word` leads. Its meaning is
     // found first: what is asked of a value has it as it was before, and the

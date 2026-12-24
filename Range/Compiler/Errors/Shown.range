@@ -11,6 +11,7 @@ extension Graph {
     function writtenText {
         let at: Int
         isElement(call: at) -> return "\(writtenText(at: indexed(element: at)))[…]"
+        isItself(name: at) -> return "#" + text(of: at)
         word(of: at) != .dot -> return text(of: at)
         let of: held(holder: at, fact: .of)
         let name: text(of: held(holder: at, fact: .name))

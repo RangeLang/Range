@@ -77,7 +77,7 @@ extension Plan {
             assigns(part: part, from: from, place: place)
             return
         }
-        word(of: place) = .dot -> {
+        word(of: place) = .dot & !isOwn(dot: place) -> {
             let left: held(holder: place, fact: .of)
             isWorkedOut(place: place) -> { field(does: Does.changes, of: value(of: left), b: from, makes: -1, name: held(holder: place, fact: .name));  return }
             !isPlace(thing: place) -> { refuse(at: place, what: "writing this");  return }
@@ -88,6 +88,7 @@ extension Plan {
             putBack(place: left, from: owner)
             return
         }
+        isSpread(name: place) -> { becomes(from: from, thing: place);  return }
         !isPlace(thing: place) | !isPlaced(name: place) -> {
             refuse(at: place, what: "writing '\(text(of: place))'")
             return
@@ -235,7 +236,7 @@ extension Plan {
             let place: held(holder: line, fact: .place)
             let written: held(holder: line, fact: .value)
             graph.isTurn(at: line) -> { turns(place: place, to: { graph.letsGo(line: line) -> -1;  held(holder: written, fact: .of) });  return }
-            word(of: place).isName() & graph.found(place: place) < 0 & isPlace(thing: place) -> {
+            isNamed(thing: place) & graph.found(place: place) < 0 & isPlace(thing: place) -> {
                 isPlaced(name: place) & !isBound(name: place) -> {
                     let into: placed[meaning(of: place)]
                     value(of: written, into: into)
@@ -245,7 +246,7 @@ extension Plan {
                 }
             }
             // What stands between the [ ] on the way is worked out first.
-            let left: { word(of: place) = .dot -> held(holder: place, fact: .of);  -1 }
+            let left: { word(of: place) = .dot & !isOwn(dot: place) -> held(holder: place, fact: .of);  -1 }
             let first: left >= 0 & graph.isWithinElement(place: left) & isPlace(thing: place) & looseLine(place: place) < 0 & !isWorkedOut(place: place)
             let lifted_: { first -> lifts(place: left);  -1 }
             assign(place: place, from: value(of: written), lifted_: lifted_)

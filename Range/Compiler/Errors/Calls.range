@@ -174,7 +174,7 @@ extension Errors {
     // `@size(of: #Construct.members.count)`: says it, of the first there.
     function readsTarget {
         let value: Int
-        word(of: value) = .hash -> {
+        word(of: value) = .hash | graph.isItself(name: value) -> {
             say(at: value, message: "what a macro is attached to is read only in the macro's body")
             return true
         }
@@ -563,7 +563,7 @@ extension Errors {
         let passed: word(of: value) = .dollar
         word(of: line) = .binding -> {
             passed -> { statePassed(dollar: value);  return }
-            let shown: { word(of: value).isName() -> text(of: value);  calledName(line: line) }
+            let shown: { word(of: value).isName() -> writtenText(at: value);  calledName(line: line) }
             sayItem(item: item, message: "'\(calledName(line: line))' is a binding; pass a state with $, as in $\(shown)")
             return
         }

@@ -41,6 +41,8 @@ construct Errors {
     // The extensions that macros write, `extension Other { … }` in a
     // `#graph { }`: each found once.
     state quotedExtensions: Array<Int>()
+    // The types of which a function writes the whole value it is called on.
+    state replaced: Array<Int>()
     // What each name was found to mean, by its thing, and -2 before.
     state meanings: Array<Int>()
     // What each function and construct takes, by its thing (Taken.range).
@@ -335,6 +337,18 @@ construct Errors {
         }
     }
 
+    // All of `#Person` in a closure that is held: only its lines are bound.
+    function wholly {
+        let in_: Int
+        graph.ownName(dot: in_) >= 0 -> return
+        graph.isItself(name: in_) -> say(at: in_, message: "a closure that is held cannot use all of '\(writtenText(at: in_))' yet: name what it is before the closure, as in let one: \(writtenText(at: in_)), and use that")
+        state inner: graph.firsts[in_]
+        inner >= 0 {
+            wholly(in_: inner)
+            inner: next(of: inner)
+        }
+    }
+
     // The T in what was reached, `Array<T>`, or -1.
     function open {
         let reach: Int
@@ -361,7 +375,8 @@ construct Errors {
         for at in lander.types { opens(in_: at, what: "take or give") }
         for one in lander.closures {
             opens(in_: one.closure, what: "use")
-            for run in one.runs { opens(in_: run, what: "use") }
+            wholly(in_: one.closure)
+            for run in one.runs { opens(in_: run, what: "use");  wholly(in_: run) }
             // What a function is given to run ends with its call.
             for at in 0..<one.lines.count {
                 let type: held(holder: one.lines[at], fact: .value)
@@ -390,6 +405,8 @@ construct Errors {
             fitting.append(false)
             let given: graph.gives[at]
             given >= 0 -> { word(of: at).holdsValue() -> local[given]: true }
+            // `#Way: .east` and `$#Way`.
+            graph.isItself(name: at) & (fact(of: at) = .place | word(of: holder(of: at)) = .dollar) -> replaced.append(graph.itself(name: at))
             word(of: at) = .extension & fact(of: holder(of: at)) = .block -> { word(of: holder(of: holder(of: at))) = .hash -> quotedExtensions.append(at) }
         }
         let from: first()
@@ -1424,7 +1441,7 @@ construct Errors {
         }
         !word(of: target).isName() -> return
         let meant: named(thing: target)
-        meant < 0 -> return
+        meant < 0 | graph.isItself(name: target) -> return
         let written: text(of: target)
         $graph.found(place: target) >= 0 -> { through(place: target, at: at, target: target);  return }
         starts(at: target) = .found -> { needsDollar(at: target, written: "\(written): …");  return }
@@ -1487,6 +1504,7 @@ construct Errors {
             let dotted: word(of: root) = .dot
             let name: { dotted -> held(holder: root, fact: .name);  root }
             !word(of: name).isName() -> break
+            graph.isItself(name: name) -> return
             let through: $graph.means(thing: name)
             through < 0 | word(of: through) = .binding -> return
             let kind: kindOf(meant: through)

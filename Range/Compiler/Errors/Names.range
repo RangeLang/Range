@@ -196,6 +196,7 @@ extension Errors {
             !applied & word(of: around) = .at & graph.macroNamed(name: name) < 0 -> undeclared(name: name, called: "macro '\(text(of: name))'")
             return
         }
+        graph.isItself(name: name) -> { atHand(name: name);  return }
         // `1<T>` gives nothing a type, and is 1.
         as = .fills & !word(of: around).isName() & word(of: around) != .dot -> return
         ofSeveral(word: name) -> return
@@ -258,6 +259,27 @@ extension Errors {
         let wanted: $graph.asks(at: name)
         let enum_: { wanted >= 0 -> graph.reaches[wanted].thing;  readers.count = 1 -> readers[0];  -1 }
         readers.contains { one in one = enum_ } -> say(at: name, message: "\(name(of: enum_)) has no case '\(text(of: name))'")
+    }
+
+    // `#Person`, where there is none, or where it is no value that is written.
+    function atHand {
+        let name: Int
+        let called: text(of: name)
+        let around: holder(of: name)
+        let calls: fact(of: name) = .of & (word(of: around) = .openParen | word(of: around) = .openBrace)
+        let typed: graph.isTypePlace(thing: name) | held(holder: name, fact: .fills) >= 0 | isLimit(thing: name)
+        let own: graph.itself(name: name)
+        let type: { own >= 0 -> own;  $graph.lookup(from: name, spelled: graph.spells(of: name)) }
+        !isType(thing: type) -> {
+            say(at: name, category: "", message: "'#\(called)' names nothing here; in macro code, # with the type the macro is for, as in #Construct, is the declaration it is attached to")
+            return
+        }
+        typed -> { say(at: name, message: "'#\(called)' is a value, and a type is written here: write \(called)");  return }
+        own < 0 -> {
+            say(at: name, message: "'#\(called)' is the \(called) that a function, an operator or a derived value of \(called) is asked of, and here is none")
+            return
+        }
+        calls -> say(at: name, message: "'#\(called)' is a value, and is not called: \(called)(…) makes one")
     }
 
     // Whether the macro that gave `name` has a line called that: `period`,

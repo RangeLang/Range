@@ -191,7 +191,7 @@ extension Graph {
         let type: Int
         let name: { word(of: type) = .dot -> held(holder: type, fact: .name);  type }
         name < 0 -> return -1
-        !word(of: name).isName() -> return -1
+        !word(of: name).isName() | isItself(name: name) -> return -1
         let meant: named(thing: name)
         !ledBy(thing: meant, word: .construct) & !ledBy(thing: meant, word: .enum) -> return -1
         return filling(declaration: meant, by: name)
@@ -308,6 +308,8 @@ construct Lander {
     state calls: Array<Int>()
     state lent: Array<Int>()
     state moved: Array<Int>()
+    // The `#Person.age` in them.
+    state owned: Array<Int>()
     // The first thing that `landings` does not say yet who gave.
     state noted: 0
 
@@ -799,6 +801,10 @@ construct Lander {
         return one.fact = .of & (graph.word(of: one.holder) = .extension | graph.word(of: one.holder) = .openParen)
     }
 
+    // Whether `#Construct` at `splice` is the one at hand where it lands, as
+    // `#Person` is in a function of Person: a value stands there.
+    function isValuePlace { let splice: Int;  return graph.word(of: splice) = .hash & !isNamePlace(splice: splice) & !isTypePlace(splice: splice) }
+
     // Whether a type stands at `splice`: `Array<#one>`, `#one?`, `#one<Int>`.
     function isTypePlace { let splice: Int;  return graph.isTypePlace(thing: splice) | graph.isTyped(splice: splice) }
 
@@ -1071,6 +1077,7 @@ construct Lander {
             held = .sized(n, _) -> number(at: at, n: n)
             floating(held: held) = .present(real) -> literal(at: at, text: "\(real)", word: .float, value: LiteralValue.none)
             held = .thing(thing) -> {
+                thing = target & graph.gives[thing] >= 0 & graph.word(of: thing).holdsMembers() & isValuePlace(splice: splice) -> hash(at: at)
                 written(at: at, thing: stands(thing: thing))
                 isCall(line: at) -> calls(line: at)
                 isNamePlace(splice: splice) -> gives(at: at)
@@ -1246,6 +1253,15 @@ construct Lander {
         holder >= 0 -> { graph.gives[holder] >= 0 -> $graph.gives[holder]: graph.spells(of: graph.givenBy(thing: holder)) }
     }
 
+    // Puts a `#` before the name that is written next, at `at`.
+    function hash {
+        let at: Int
+        let there: graph.occurrences[graph.things[at].token]
+        let spells: $graph.index.spelling(of: Word.hash)
+        $graph.occurrences.append(Occurrence(source: there.source, word: Word.hash, offset: there.offset, length: there.length,
+            line: there.line, column: there.column, spells: spells, inside: -1, value: -1))
+    }
+
     // `let #name: Int`: the line is called as the text says.
     function named {
         let at: Int
@@ -1350,13 +1366,13 @@ construct Lander {
             let type: graph.isParameter(thing: name)
             let value: { type -> -1;  $graph.valueFilled(name: name, by: reach) }
             type -> {
-                inner(of: at, fact: Fact.fills, text: "#", word: Word.hash, value: LiteralValue.none)
+                inner(of: at, fact: Fact.fills, text: "_", word: Word.name, value: LiteralValue.none)
                 typed(at: made, reach: $graph.filled(name: name, by: reach))
             }
             value >= 0 -> {
                 inner(of: at, fact: Fact.fills, text: ":", word: Word.colon, value: LiteralValue.none)
                 inner(of: made, fact: Fact.place, text: graph.index.spellings[graph.gives[name]], word: Word.name, value: LiteralValue.none)
-                inner(of: made, fact: Fact.value, text: "#", word: Word.hash, value: LiteralValue.none)
+                inner(of: made, fact: Fact.value, text: "_", word: Word.name, value: LiteralValue.none)
                 written(at: made + 2, thing: value)
             }
             name: graph.nexts[name]
@@ -1390,7 +1406,7 @@ construct Lander {
         twice -> {
             names(at: at, thing: $graph.optional())
             let made: graph.things.count
-            inner(of: at, fact: Fact.fills, text: "#", word: Word.hash, value: LiteralValue.none)
+            inner(of: at, fact: Fact.fills, text: "_", word: Word.name, value: LiteralValue.none)
             written(at: made, thing: thing, bare: true)
             angles(at: at)
             return

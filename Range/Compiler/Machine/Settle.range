@@ -2354,6 +2354,21 @@ construct Settler {
                 cellMade >= 0 -> add(does: Does.stores, a: cellMade, b: made, thing: thing)
                 continue
             }
+            // `#Person`, made of the run's own fields, some of which stand
+            // elsewhere.
+            state apart: false
+            (does = .makes | does = .builds) & step.b > 1 -> { for at in step.a..<step.a + step.b { cellOf(place: at) >= 0 -> apart: true } }
+            apart -> {
+                let first: places.count
+                for at in step.a..<step.a + step.b { new(kind: places[held(place: at, value: value)]) }
+                for at in 0..<step.b {
+                    let there: cellOf(place: step.a + at)
+                    add(does: { there >= 0 -> Does.follows;  Does.copies }, a: { there >= 0 -> there;  step.a + at }, makes: first + at, thing: thing)
+                }
+                add(does: does, a: first, b: step.b, makes: made, thing: thing, to: step.to)
+                cellMade >= 0 -> add(does: Does.stores, a: cellMade, b: made, thing: thing)
+                continue
+            }
             // A call may read or write more: the fields it is on.
             let calls_: does = .calls | does = .asks
             let writes_: { calls_ -> all[step.to].writes;  does = .changes | does.changesSlots() }

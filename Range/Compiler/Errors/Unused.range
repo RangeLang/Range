@@ -249,7 +249,7 @@ extension Errors {
         let thing: Int
         // `Float` for `return Float`.
         word(of: thing) = .name & fact(of: thing) = .line -> {
-            isDropped(thing: thing) & isType(thing: named(thing: thing)) -> { noValue(name: thing);  return }
+            isDropped(thing: thing) & isType(thing: named(thing: thing)) & !graph.isItself(name: thing) -> { noValue(name: thing);  return }
         }
         fact(of: thing) != .line | !onlyReads(value: thing) -> return
         !isDropped(thing: thing) -> return

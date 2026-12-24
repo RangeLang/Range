@@ -782,7 +782,7 @@ extension Graph {
         led = .at | held(holder: value, fact: .optional) >= 0 | held(holder: value, fact: .fills) >= 0 -> return true
         let name: { led = .dot -> held(holder: value, fact: .name);  value }
         name < 0 -> return false
-        !word(of: name).isName() -> return false
+        !word(of: name).isName() | isItself(name: name) -> return false
         let meant: named(thing: name)
         meant < 0 -> return isTarget(thing: value) & !isCases(thing: value)
         return ledBy(thing: meant, word: .construct) | ledBy(thing: meant, word: .enum) | isParameter(thing: meant)
@@ -1223,8 +1223,35 @@ extension Graph {
         return standing(line: found, name: thing)
     }
 
+    // Whether `name` is `#Person`: not the type, but the one of it at hand.
+    function isItself {
+        let name: Int
+        name < 0 -> return false
+        wordsAt[name] != .name -> return false
+        let token: things[name].token
+        return token > 0 & { token > 0 -> occurrences[token - 1].word = .hash;  false } & word(of: holders[name]) != .hash
+    }
+
+    // The type whose value `#Person` at `name` is, or -1.
+    function itself { let name: Int;  let type: atHand(thing: name);  type >= 0 -> { gives[type] = spells(of: name) -> return type };  return -1 }
+
+    // The type of the value that the function, the operator or the derived
+    // value around `thing` is asked of, or -1.
+    function atHand {
+        let thing: Int
+        state around: holders[thing]
+        state runs: false
+        around >= 0 & !word(of: around).holdsMembers() {
+            ledBy(thing: around, word: .function) | ledBy(thing: around, word: .derived) -> runs: true
+            around: holders[around]
+        }
+        runs -> return typeAround(thing: thing)
+        return -1
+    }
+
     function foundThere {
         let thing: Int
+        isItself(name: thing) -> return itself(name: thing)
         let holder: holders[thing]
         thing < told.count -> { told[thing] >= 0 -> return told[thing] }
         facts[thing] != .name -> {
