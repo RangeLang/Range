@@ -562,6 +562,9 @@ nested|true more x2 4  4
 nested|true more x3 52 
 nested|true more x2 4 more x0 0 
 nested|true low 2 
+nested|act
+nested|act
+nested|true true beside 1 keep 2 
 nested|+3 3 0 
 nested|+9 4 0 
 nested|other 7 1  false other 7 1 

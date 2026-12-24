@@ -5085,6 +5085,10 @@ run taps 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Taps.range
 run nested 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Nested.range
 "$compiler" --now "${core[@]}" Range/{Core,Gpu} Testing/Compiler/Native/Nested.range > "$work_root/now" 2>&1 || true
 cmp -s "$work_root/now" "$work_root/stdout" || fail "--now of views inside of others printed: $(cat "$work_root/now")"
+reject nested-keeps "nested-keeps.range:3:65: error[type]: this value holds a binding to 'n' and cannot outlive it, as 'act' does, a state of Odd: write 'let act' where it need not be kept" 'import View
+@view construct Odd { state act: () -> Void;  derived body: Text("own");  function click { act() } }
+@view construct Parent { state n: 0;  derived body: Stack { Odd { n: n + 1 };  Text("n\(n)") } }
+@main { state on: Stage<Stack>(view: Stack { Parent() }, size: Size(width: 200, height: 200));  on.answer(input: .click(at: Position(x: 1, y: 1))) }' Range/{Core,Gpu}
 run button 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Button.range
 "$compiler" --now "${core[@]}" Range/{Core,Gpu} Testing/Compiler/Native/Button.range > "$work_root/now" 2>&1 || true
 cmp -s "$work_root/now" "$work_root/stdout" || fail "--now of buttons printed: $(cat "$work_root/now")"

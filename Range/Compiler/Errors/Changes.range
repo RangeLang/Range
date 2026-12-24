@@ -605,6 +605,14 @@ extension Errors {
             say(at: one.at, message: "this value holds a binding to what '\(what)' holds and cannot outlive it, as '\(what)' may be of another type a line later: use it in a function of the value itself")
             return
         }
+        // A function of an open value keeps what one of its lines holds:
+        // `Odd { n: n + 1 }`, where a view keeps its states.
+        one.lead.from >= 0 & one.lead.born >= 0 -> {
+            let line: one.lead.from
+            let kept: { word(of: line) = .state -> ", as '\(name(of: line))' does, a state of \(name(of: graph.typeAround(thing: line))): write 'let \(name(of: line))' where it need not be kept";  "" }
+            say(at: one.lead.born, message: "this value holds a binding to '\(writtenText(at: held(holder: one.lead.born, fact: .of)))' and cannot outlive it\(kept)")
+            return
+        }
         // `ada.friend: $inner`, or $inner given to a function that does that.
         word(of: one.value) = .dollar & one.lead.at >= 0 -> {
             let what: "'\(writtenText(at: one.lead.at))'"

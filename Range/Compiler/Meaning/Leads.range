@@ -25,8 +25,13 @@ construct Lead {
     let deep: Int
     // The `$` that leads there, or -1.
     let at: Int
+    // The line of the value a function is called on that this is read from, or
+    // -1: `act` in `kept.append(act)`. What was never put there is not meant.
+    let from: -1
+    // The `$` it began as, wherever it went since, or -1.
+    let born: -1
 
-    function same { let other: Lead;  return root = other.root & deep = other.deep }
+    function same { let other: Lead;  return root = other.root & deep = other.deep & from = other.from & born = other.born }
 }
 
 // `what` is put into the place `into`: into what a line of the function was
@@ -34,6 +39,12 @@ construct Lead {
 construct Stored {
     let into: Lead
     let what: Lead
+}
+
+// That a `$` was put into the line `into`, and the one before it, or -1.
+construct Put {
+    let into: Int
+    let before: Int
 }
 
 // What a value put at a place, or given back, binds that ends before it.
@@ -92,6 +103,8 @@ construct Flow {
     // for none and -2 before it is asked.
     state outside: -2
     state waits: true
+    // Whether it left out what was not put into a line yet.
+    state leaves: false
 }
 
 // That a flow asked another, and who asked that before it, or -1.
@@ -115,6 +128,13 @@ construct Flows {
     // asked: 0 before it is, 1 where it may, 2 where not, 3 while it is asked,
     // and 4 for a type that holds none whatever is given between its < >.
     state holding: Array<Int>()
+    // Whether a value whose type is a macro may be of a type, by its thing.
+    state opens: Array<Bool>()
+    // The last line each `$` was put into, -1 for none, and whether there are
+    // new ones.
+    state puts: Array<Put>()
+    state lastPut: Array<Int>()
+    state putMore: false
     // How many are being asked, and whether one was met again meanwhile: a
     // `Row { let all: Array<@part> }` that is a @part itself. That those in
     // between hold none is then known of the first alone.
@@ -168,6 +188,8 @@ construct Flows {
         for each in 0..<graph.things.count {
             last.append(-1)
             holding.append(0)
+            opens.append(false)
+            lastPut.append(-1)
             concerned.append(false)
         }
         for at in 0..<graph.things.count {
@@ -236,6 +258,10 @@ construct Flows {
         done < waiting.count {
             done: done + 1
             over(flow: waiting[done - 1])
+            done = waiting.count & putMore -> {
+                putMore: false
+                for at in 0..<flows.count { flows[at].leaves -> again(flow: at) }
+            }
         }
     }
 
@@ -431,6 +457,7 @@ construct Flows {
             let of: { word(of: place) = .dot -> held(holder: place, fact: .of);  -1 }
             let into: { of >= 0 -> places(at: of);  [Lead(root: -1, deep: 0, at: -1)] }
             let what: leads(value: value)
+            for lead in what { put(line: -3, lead: lead) }
             for each in into { for lead in what { store(into: each, what: lead, at: at, value: value) } }
             // What is held where the program does not say, may outlast it.
             into.count = 0 -> outlived(at: at, value: value, lead: Lead(root: -2, deep: 0, at: -1))
@@ -439,6 +466,7 @@ construct Flows {
         let all: places(at: place)
         $graph.spot(at: place, type: one.type).through -> { for each in all { wrote(place: each, at: at) } }
         let given: leads(value: value)
+        put(at: place, leads: given)
         for each in all { for lead in given { store(into: each, what: lead, at: at, value: value) } }
     }
 
@@ -483,6 +511,83 @@ construct Flows {
         grew: true
     }
 
+    // What is put into a line of a value, by the line, so that a function that
+    // is called on an open value is asked only for what its own lines hold:
+    //
+    //     Row(all: [Press { n: n + 1 }, Odd { m: m + 1 }])
+    //
+    // `act` of an Odd in it is never bound to n. -3 is any line, where the
+    // program does not say which.
+    function put {
+        let line: Int
+        let lead: Lead
+        line = -1 | lead.root = -2 -> return
+        lead.born < 0 -> {
+            // Who calls the function says what that is.
+            let into: Lead(root: line, deep: 0, at: -1)
+            for before in one.stores { before.into.root = line & before.what.same(other: lead) -> return }
+            one.stores.append(Stored(into: into, what: lead))
+            grew: true
+            return
+        }
+        isPut(line: line, born: lead.born) -> return
+        puts.append(Put(into: line, before: lastPut[lead.born]))
+        lastPut[lead.born]: puts.count - 1
+        putMore: true
+    }
+
+    function put {
+        let at place: Int
+        let leads: Array<Lead>
+        leads.count = 0 | place < 0 -> return
+        let spot: $graph.spot(at: place, type: one.type)
+        let said: spot.known & !spot.through & !spot.element
+        !said -> { for lead in leads { put(line: -3, lead: lead) } }
+        said -> { for line in spot.path { for lead in leads { put(line: line, lead: lead) } } }
+    }
+
+    function isPut {
+        let line: Int
+        let born: Int
+        state at: lastPut[born]
+        at >= 0 {
+            puts[at].into = line | puts[at].into = -3 -> return true
+            at: puts[at].before
+        }
+        return false
+    }
+
+    function isLine { let root: Int;  return root = -3 | root >= 0 & graph.isMember(line: root) }
+
+    // Those of `leads` that may be in the line `from` of a value.
+    function only {
+        let leads: Array<Lead>
+        let from: Int
+        from < 0 -> return leads
+        state all: Array<Lead>()
+        for lead in leads {
+            let known: lead.born >= 0
+            lead.root = -2 -> { all.append(lead);  continue }
+            known -> { !isPut(line: from, born: lead.born) -> { one.leaves: true;  continue } }
+            add(lead: Lead(root: lead.root, deep: lead.deep, at: lead.at, from: { known & lead.deep > 0 -> lead.from;  from }, born: lead.born), to: $all)
+        }
+        return all
+    }
+
+    // What `lead` is, where `leads` are what the value it is in leads to.
+    function onward {
+        let leads: Array<Lead>
+        let lead: Lead
+        return began(leads: further(leads: only(leads: leads, from: lead.from), deep: lead.deep - 1), as: lead)
+    }
+
+    function began {
+        let leads: Array<Lead>
+        let as lead: Lead
+        lead.born < 0 -> return leads
+        return leads.map { each in Lead(root: each.root, deep: each.deep, at: each.at, from: { lead.deep = 0 -> lead.from;  each.from }, born: lead.born) }
+    }
+
     function hold {
         let line: Int
         let lead: Lead
@@ -505,7 +610,7 @@ construct Flows {
         let value: Int
         let lead: Lead
         let into: -1
-        for before in one.outlived { before.value = value -> return }
+        for before in one.outlived { before.value = value & (lead.from < 0 | before.lead.born = lead.born) -> return }
         one.outlived.append(Outlived(at: at, value: value, lead: lead, into: into))
     }
 
@@ -554,7 +659,7 @@ construct Flows {
         state all: Array<Lead>()
         of.root = -2 -> { all.append(of);  return all }
         of.deep > 0 -> {
-            all.append(Lead(root: of.root, deep: { of.deep < 3 -> of.deep + 1;  3 }, at: of.at))
+            all.append(Lead(root: of.root, deep: { of.deep < 3 -> of.deep + 1;  3 }, at: of.at, from: of.from))
             return all
         }
         // What it had before this function was called.
@@ -589,7 +694,7 @@ construct Flows {
         word = .dollar -> {
             let all: places(at: held(holder: value, fact: .of))
             all.count = 0 -> return unsaid()
-            return all
+            return all.map { lead in Lead(root: lead.root, deep: lead.deep, at: lead.at, from: lead.from, born: value) }
         }
         // In a list, `n > 1 -> Toggle(on: $lit)` and `for each in all { … }`.
         word = .arrow -> return leads(value: held(holder: value, fact: .outcome))
@@ -628,7 +733,11 @@ construct Flows {
             return contents(of: Lead(root: line, deep: 0, at: -1))
         }
         word(of: line) = .derived -> return result(function_: line, type: one.type, call: -1, on: -1)
-        let own: contents(of: Lead(root: -1, deep: 0, at: -1))
+        let from: { one.type >= 0 -> { opens[one.type] -> line;  -1 };  -1 }
+        let own: contents(of: Lead(root: -1, deep: 0, at: -1)).map { lead in
+            lead.root = -1 & lead.deep = 1 & lead.born < 0 & lead.from < 0 -> Lead(root: -1, deep: 1, at: -1, from: from)
+            lead
+        }
         word(of: line) = .binding -> return further(leads: own, deep: 1)
         return own
     }
@@ -677,7 +786,12 @@ construct Flows {
         // What is made holds what it is given, and what is not known may.
         state item: held(holder: call, fact: .with)
         item >= 0 {
-            join(leads: leads(value: graph.givenValue(item: item)), to: $all)
+            let given: leads(value: graph.givenValue(item: item))
+            word(of: run) = .construct & given.count > 0 -> {
+                let line: $graph.lineFilled(declaration: run, item: item)
+                for lead in given { put(line: { line < 0 -> -3;  line }, lead: lead) }
+            }
+            join(leads: given, to: $all)
             item: next(of: item)
         }
         !makes -> join(leads: leads(value: on(call: call)), to: $all)
@@ -700,7 +814,12 @@ construct Flows {
         let call: Int
         let on: Int
         state all: Array<Lead>()
-        for lead in doing(function_: function_, type: type).gives { join(leads: there(lead: lead, function_: function_, call: call, on: on), to: $all) }
+        let does: doing(function_: function_, type: type)
+        // What a call puts where is asked with it (effects).
+        call < 0 -> { for each in does.stores {
+            isLine(root: each.into.root) -> { for lead in there(lead: each.what, function_: function_, call: call, on: on) { put(line: each.into.root, lead: lead) } }
+        } }
+        for lead in does.gives { join(leads: there(lead: lead, function_: function_, call: call, on: on), to: $all) }
         return all
     }
 
@@ -719,12 +838,12 @@ construct Flows {
                 // One of its own functions, called by its name.
                 call >= 0 -> { word(of: held(holder: call, fact: .of)) = .dot -> return all }
                 // It is asked of the same value, which holds what it did.
-                !one.kept -> { all.append(lead);  return all }
+                !one.kept | lead.deep = 0 -> { all.append(lead);  return all }
                 all.append(Lead(root: -1, deep: 0, at: -1))
-                return further(leads: all, deep: lead.deep)
+                return onward(leads: further(leads: all, deep: 1), lead: lead)
             }
-            lead.deep = 0 -> return places(at: on)
-            return further(leads: leads(value: on), deep: lead.deep - 1)
+            lead.deep = 0 -> return began(leads: places(at: on), as: lead)
+            return onward(leads: leads(value: on), lead: lead)
         }
         !graph.isInside(thing: lead.root, holder: function_) | isGone(lead: lead, function_: function_) -> {
             all.append(lead)
@@ -732,18 +851,22 @@ construct Flows {
         }
         let value: $graph.filling(line: lead.root, function_: function_, call: call)
         value < 0 -> return all
-        word(of: value) = .dollar -> return further(leads: places(at: held(holder: value, fact: .of)), deep: lead.deep)
+        word(of: value) = .dollar -> {
+            let its: places(at: held(holder: value, fact: .of))
+            lead.deep = 0 -> return began(leads: its, as: lead)
+            return onward(leads: further(leads: its, deep: 1), lead: lead)
+        }
         lead.deep = 0 -> return all
         word(of: held(holder: lead.root, fact: .value)) = .arrow & word(of: value) = .openBrace -> {
             for each in graph.valuesOf(block: value) { join(leads: leads(value: each), to: $all) }
-            return further(leads: all, deep: lead.deep - 1)
+            return onward(leads: all, lead: lead)
         }
         word(of: held(holder: lead.root, fact: .value)) = .arrow -> {
             let line: $graph.line(of: value, type: one.type)
-            line >= 0 -> all.append(Lead(root: line, deep: 1, at: -1))
+            line >= 0 -> all.append(Lead(root: line, deep: 1, at: -1, from: lead.from, born: lead.born))
             return all
         }
-        return further(leads: leads(value: value), deep: lead.deep - 1)
+        return onward(leads: leads(value: value), lead: lead)
     }
 
     // Whether `lead` is a state of `function_` itself.
@@ -797,6 +920,9 @@ construct Flows {
                 let value: { given >= 0 -> given;  call }
                 let what: there(lead: each.what, function_: callee.function_, call: call, on: on)
                 what.count = 0 -> continue
+                isLine(root: each.into.root) -> { for lead in what { put(line: each.into.root, lead: lead) };  continue }
+                let place: { each.into.root < 0 -> on;  held(holder: $graph.filling(line: each.into.root, function_: callee.function_, call: call), fact: .of) }
+                put(at: place, leads: what)
                 for into in there(lead: each.into, function_: callee.function_, call: call, on: on) {
                     for lead in what { store(into: into, what: lead, at: value, value: value) }
                 }
@@ -930,6 +1056,7 @@ construct Flows {
             for lead in what { feed(closure: name, lead: lead) }
             return
         }
+        into.count > 0 -> { for lead in what { put(line: -3, lead: lead) } }
         for place in into { for lead in what { store(into: place, what: lead, at: call, value: call) } }
     }
 
@@ -992,7 +1119,11 @@ construct Flows {
         state kinds: Array<Int>()
         $graph.kinds(of: type, into: $kinds)
         state found: false
-        for kind in kinds { !found -> found: hasBinding(type: kind) }
+        for kind in kinds {
+            opens[kind]: true
+            // One of a `Held<T>` may hold anything.
+            !found -> found: hasBinding(type: kind) | graph.isParameter(thing: held(holder: kind, fact: .takes))
+        }
         knows(type: type, found: found)
         return found
     }

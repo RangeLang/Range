@@ -82,6 +82,18 @@ import View
     derived body: Stack { one();  Text("\(shown)") }
 }
 
+// Keeps a closure that binds nothing, while the Press beside it binds a state of
+// what is made again.
+@view construct Keeps {
+    state act: () -> Void
+    state count: 0
+    derived body: Stack(axis: .x) { Press(title: "keep") { count: count + 1;  act() };  Text("\(count)") }
+}
+@view construct Beside {
+    state count: 0
+    derived body: Stack { Press(title: "beside") { count: count + 1 };  Text("\(count)");  Keeps { print("act") } }
+}
+
 function stage<S: @view> { let of: S;  return Stage<S>(view: of, size: Size(width: 200, height: 200)) }
 
 // The words a stage shows.
@@ -144,6 +156,9 @@ function clicks<S: @view> {
     state scrolled: stage(of: Scrolled())
     scrolled.answer(input: .scroll(at: Position(x: 5, y: 50), by: Position(x: 0, y: -200)))
     print("\(clicks(stage: $scrolled, word: "low", times: 2)) \(words(on: scrolled))")
+
+    state beside: stage(of: Stack { Beside() })
+    print("\(clicks(stage: $beside, word: "keep", times: 2)) \(clicks(stage: $beside, word: "beside")) \(words(on: beside))")
 
     // Until a click in it, a state follows what the parent gives.
     state changing: stage(of: Changing())
