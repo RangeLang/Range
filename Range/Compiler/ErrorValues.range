@@ -44,13 +44,13 @@ extension Errors {
         let run: runBy(value: value)
         let limited: ofLimit(value: value)
         limited.count > 0 -> {
-            for one in limited { !isEmpty(run: one, deep: deep) -> return "" }
+            for one in limited { !graph.isEmpty(function_: one, deep: deep) -> return "" }
             return name(of: limited.read(at: 0))
         }
         word(of: run) != .function -> return ""
-        isEmpty(run: run, deep: deep) -> return name(of: run)
+        graph.isEmpty(function_: run, deep: deep) -> return name(of: run)
         // Of a @fruit, what each macro of that name gives is run.
-        for other in alsoRun(run: run) { isEmpty(run: other, deep: deep) -> return name(of: other) }
+        for other in alsoRun(run: run) { graph.isEmpty(function_: other, deep: deep) -> return name(of: other) }
         return ""
     }
 
@@ -80,18 +80,6 @@ extension Errors {
         let reach: graph.follow(thing: value)
         reach < 0 -> return false
         return !graph.isLeft(thing: graph.reaches.read(at: reach).thing)
-    }
-
-    // Whether `run` gives nothing, and comes back. What `return own()` gives
-    // is what own does.
-    function isEmpty {
-        let run: Int
-        let deep: Int
-        state values: Array<Int>()
-        graph.gather(block: run, values: $values)
-        for value in values { deep > 8 | isKnown(value: value) | givesNothing(value: value, deep: deep + 1) = "" -> return false }
-        values.count > 0 -> return true
-        return graph.coming(from: run, deep: 0) = .on
     }
 
     // The functions of the name of `run` in the other macros called as the

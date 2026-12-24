@@ -957,16 +957,12 @@ construct Errors {
     }
 
     // Branches in a row that leave are asked together, with the `return`
-    // after them; in a block that is a value every line is.
+    // after them, or the last line of a block given as a value.
     function reached {
         let in_: Int
-        isValueBlock(thing: in_) -> {
-            state all: Array<Int>()
-            addLines(holder: in_, to: $all)
-            sayHandled(branches: all)
+        graph.isLines(block: in_) & graph.blockAround(line: held(holder: in_, fact: .line)) = in_ -> {
             yields(block: in_)
             branches(block: in_)
-            return
         }
         givesOne(block: in_) -> branches(block: in_, perhaps: true)
         let breaking: isLooping(thing: in_)
@@ -974,7 +970,7 @@ construct Errors {
         state line: held(holder: in_, fact: .line)
         line >= 0 {
             let leaves: graph.leaving(line: line, breaking: breaking) = .leaves
-            leaves | run.count > 0 & word(of: line) = .return -> run.append(line)
+            leaves | run.count > 0 & (word(of: line) = .return | graph.isLast(line: line)) -> run.append(line)
             !leaves -> {
                 run.count > 1 -> sayHandled(branches: run)
                 run: Array<Int>()
@@ -995,21 +991,12 @@ construct Errors {
         }
     }
 
-    // Whether `{ n > 0 -> 1;  2 }` stands where a value does, or is what a
-    // branch of such a block gives.
-    function isValueBlock {
-        let thing: Int
-        word(of: thing) != .openBrace | held(holder: thing, fact: .takes) >= 0 | held(holder: thing, fact: .condition) >= 0
-            | held(holder: thing, fact: .of) >= 0 | graph.things.read(at: thing).trailing -> return false
-        let first: held(holder: thing, fact: .line)
-        first < 0 -> return false
-        let as: fact(of: thing)
-        as = .line | as = .block -> return as = .line & isValueBlock(thing: holder(of: thing))
-        as != .outcome -> return word(of: holder(of: thing)) != .case
-        // One line that gives nothing, or several, are run.
-        let start: word(of: first)
-        let gives: start = .arrow | next(of: first) < 0 & start != .colon & !start.holdsValue() & start != .return & start != .break & start != .continue
-        return gives & isValueBlock(thing: holder(of: holder(of: thing)))
+    // Whether what the branches of `block` give is given by a block that
+    // stands where a value does: itself, or one it is in.
+    function givesHere {
+        let block: Int
+        let first: { graph.isLines(block: block) -> held(holder: block, fact: .line);  -1 }
+        return first >= 0 & graph.blockAround(line: first) >= 0
     }
 
     // Whether a loop runs `thing`, the lines of a block.
@@ -1024,24 +1011,20 @@ construct Errors {
         return false
     }
 
-    // Each branch of a block that is a value gives one, or leaves.
+    // A block given as a value gives one on every path, or leaves.
     function yields {
         let block: Int
-        let breaking: isLooping(thing: block)
-        state gives: false
-        state line: held(holder: block, fact: .line)
-        line >= 0 {
-            let outcome: { word(of: line) = .arrow -> held(holder: line, fact: .outcome);  line }
-            let word: word(of: outcome)
-            let runs: word = .openBrace & held(holder: outcome, fact: .line) >= 0 & held(holder: outcome, fact: .of) < 0
-                & held(holder: outcome, fact: .takes) < 0 & !isValueBlock(thing: outcome)
-            let leaves: word = .return | word = .break | word = .continue
-            runs -> { graph.going(thing: outcome, breaking: breaking) = .on ->
-                say(at: outcome, message: "a branch of a block given as a value yields a value or diverges; this block ends without return, break, continue, or a call that never returns") }
-            !runs & !leaves -> gives: true
-            line: next(of: line)
-        }
-        !gives -> say(at: block, message: "no branch of this block given as a value yields a value")
+        state last: held(holder: block, fact: .line)
+        next(of: last) >= 0 { last: next(of: last) }
+        // What a call there gives none of is said of that.
+        let outcome: { word(of: last) = .arrow -> held(holder: last, fact: .outcome);  last }
+        // A closure is refused as one that is kept.
+        graph.isValue(outcome: outcome) | held(holder: outcome, fact: .takes) >= 0 -> return
+        graph.valuesOf(block: block).count = 0 -> { say(at: block, message: "no branch of this block given as a value yields a value");  return }
+        // `-> { … }` ends the block where that ends.
+        let ends: { graph.isLines(block: outcome) -> outcome;  block }
+        graph.going(block: ends, breaking: isLooping(thing: block), deep: 0) != .on -> return
+        say(at: outcome, message: "a value is needed here; the end of this block can be reached without one")
     }
 
     // A function that gives a value gives one on every path.

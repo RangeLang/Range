@@ -569,7 +569,7 @@ extension Errors {
             let all: graph.functionsOf(declaration: type, spelled: spelled)
             all.count != 1 -> continue
             let gives: graph.follow(thing: all.read(at: 0))
-            gives < 0 & none < 0 -> { isEmpty(run: all.read(at: 0), deep: 0) -> none: type }
+            gives < 0 & none < 0 -> { graph.isEmpty(function_: all.read(at: 0), deep: 0) -> none: type }
             // Its own type is a @fruit as well.
             gives < 0 | { gives >= 0 -> graph.reaches.read(at: gives).thing;  -1 } = type -> continue
             first < 0 -> { first: gives;  from: type;  continue }
@@ -988,14 +988,15 @@ extension Errors {
         // `.count * 2`
         word.binds() >= 4 & (fact = .left | fact = .right) -> return graph.isLiteral(value: held(holder: around, fact: { fact = .left -> .right;  .left }))
         word = .equal | word = .unequal -> return onlyCases(values: [held(holder: around, fact: .left), held(holder: around, fact: .right)])
-        list | fact = .line & word = .openBrace & held(holder: around, fact: .takes) < 0 & isValueBlock(thing: around) -> {
+        let block: { fact = .line -> graph.blockAround(line: value);  -1 }
+        list | block >= 0 -> {
             state others: Array<Int>()
             list -> {
                 state item: held(holder: around, fact: .with)
                 item >= 0 { others.append(item);  item: next(of: item) }
             }
-            !list -> others: graph.valuesOf(block: around)
-            return onlyCases(values: others) & isUnsaid(value: around)
+            !list -> others: graph.valuesOf(block: block)
+            return onlyCases(values: others) & isUnsaid(value: { list -> around;  block })
         }
         asks = -2 -> return true
         // The returns of a function that are all so.

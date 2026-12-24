@@ -325,6 +325,20 @@ printf '%s\n' "tally 21" "signs -1 0 1 2 0" "apples 2" \
 run value-blocks 42 "" Testing/Compiler/Native/ValueBlocks.range
 printf '%s\n' "zero negative positive" "7 3 0" "2 1 -1 0" "5 0" "none one many" "5 21" \
     | cmp -s - "$work_root/stdout" || fail "value blocks printed: $(cat "$work_root/stdout")"
+# With lines in it, and what leaves from within: in a loop, in a branch's
+# block, in what a call is given after another value was made for it.
+run value-lines 42 "" Testing/Compiler/Native/ValueLines.range
+printf '%s\n' "big 16" "103 2 105" "small 11, big 38" "one! two! two?" \
+    "one! two! three! four! threefour?" "one! two! six! six?" "one one?" "3 of 3 1 of 0 6" "9 2 18 0" "true 3" \
+    | cmp -s - "$work_root/stdout" || fail "value lines printed: $(cat "$work_root/stdout")"
+# A branch of a closure's block that only runs something ends nothing.
+run closure-block-runs 0 "" "$(case_file closure-block-runs 'function each { let _ all: Array<Int>;  let _ do: (Int) -> Void;  for one in all { do(one) } }
+@main {
+    each([1, 2]) { n in { n > 1 -> print("a");  print("b") } }
+    each([1, 2]) { n in n > 1 -> print("c");  print("d") }
+    return 0
+}')"
+[[ "$(paste -sd ' ' "$work_root/stdout")" == "b a b d c d" ]] || fail "a block in a closure printed: $(cat "$work_root/stdout")"
 # An Int? in one function and a state beside a binding in a construct.
 run binding-beside 0 "" "$(case_file binding-beside 'function clear { binding value: Int?;  value: Int?.absent }
 construct Counter { state own: 0;  binding shared: Int }
@@ -1165,7 +1179,7 @@ reject break-outside "'break' is only allowed inside a loop" \
 reject continue-outside "'continue' is only allowed inside a loop" \
     'function f { let b: Bool;  b -> continue;  return 0 }
 @main { return f(b: true) }'
-reject branch-falls-through "a branch of a block given as a value yields a value or diverges; this block ends without return, break, continue, or a call that never returns" \
+reject branch-falls-through "a value is needed here; the end of this block can be reached without one" \
     'function f { let n: Int;  let m: { n > 0 -> n;  -> { print("no");  print("again") } }; return m }
 @main { return f(n: 1) }'
 # print, diagnostic, and warning are ordinary builtin functions: calls with
@@ -1376,9 +1390,6 @@ reject empty-branch-in-value "'{}' does nothing, so it is not a branch of a bloc
 @main { return f(b: true) }'
 reject mismatched-branches "the branches of a block given as a value yield one type; this one yields Bool, an earlier one Int" \
     'function f { let b: Bool;  let v: { b -> 1;  false }; return 0 }
-@main { return f(b: true) }'
-reject assignment-in-value "an assignment yields no value; a branch of a block given as a value yields its value or diverges" \
-    'function f { let b: Bool;  state x: 0; let v: { b -> x: 1;  2 } return v }
 @main { return f(b: true) }'
 reject no-branch-yields "no branch of this block given as a value yields a value" \
     'function f { let b: Bool;  let v: { b -> { return 1 };  -> return 2 }; return 0 }
@@ -3303,12 +3314,26 @@ reject end-reached-loop "'first' returns Int, and its end can be reached without
 reject value-block-open "a block given as a value yields on every path; its last line has no condition" \
     '@main { let n: 3;  let x: { n > 0 -> 1 };  return x }'
 reject value-block-empty "'{}' yields no value" '@main { let x: {};  return 0 }'
-reject value-block-early "a line with no condition ends its block; nothing follows it" \
-    '@main { let n: 3;  let x: { 1;  n > 0 -> 2 };  return x }'
-reject value-block-let "'let' in a block given as a value is not implemented: its lines are branches, as in n = 0 -> \"zero\", and a last value" \
-    '@main { let n: 3;  let x: { let m: n;  m };  return x }'
-reject value-block-assignment "an assignment in a block given as a value is not implemented: its lines are branches and a last value" \
+reject value-block-let "value-block-let.range:1:42: a value is needed here; a 'let' gives none" \
+    '@main { let n: 3;  let x: { n > 0 -> n;  let m: n };  return x }'
+reject value-block-assignment "a value is needed here; an assignment gives none" \
     '@main { state n: 3;  let x: { n > 0 -> 1;  n: 2 };  return x }'
+reject value-block-loop "a value is needed here; a loop gives none" \
+    '@main { let n: 3;  let x: { for m in 0..<n { m > 0 -> m } };  return x }'
+reject value-block-call "value-block-call.range:1:73: error[type]: a value is needed here; 'append' gives none" \
+    '@main { let n: 3;  let x: { state all: Array<Int>();  n > 9 -> all;  all.append(n) };  return x.count }'
+reject value-block-ends "a value is needed here; the end of this block can be reached without one" \
+    '@main { let n: 3;  let x: { n > 9 -> 1;  -> { let m: n * 2;  m > 9 -> m } };  return x }'
+reject value-block-name "no declaration for 'm' in the loaded sources" \
+    '@main { let n: 3;  let x: { let m: n;  m };  return x + m }'
+reject value-block-binding "this value holds a binding to 'm' and cannot outlive it" \
+    'construct Step { binding at: Int }
+@main { let s: { state m: 4;  Step(at: $m) };  return s.at }'
+reject value-block-derived "'d' is derived; it cannot write 'n'" \
+    '@main { state n: 3;  derived d: { n: n + 1;  n };  return d }'
+reject value-block-lines-reached "the last line is never reached: the branches above match every value" \
+    'enum Light { case red, green }
+@main { let light: Light.red;  let x: { let now: light;  now = .red -> 1;  now = .green -> 2;  3 };  return x }'
 reject branch-after-value "a branch is a statement and its condition starts it; found '->' after a value" \
     '@main { state n: 1; let x: n = 1 -> 2; return 0 }'
 reject branch-declaration "'let' is not a branch's action by itself; write the action as a block, { let … }" \
@@ -4294,6 +4319,10 @@ printf '%s\n' '#include <metal_stdlib>' 'using namespace metal;' \
 reject gpu-effect "'print' has an effect, and GPU code has none" \
     '@gpu
 function tell { let value: Float<bits: 32>;  print("on the GPU");  return value }
+@main { return 0 }' Range/{Gpu,Core}
+reject gpu-value-lines "gpu-value-lines.range:2:52: error[gpu]: in GPU code the lines of a block given as a value are branches, and a last value" \
+    '@gpu
+function half { let by: Float<bits: 32>;  let a: { let m: by * 0.5;  m > 1.0 -> 1.0;  m };  return a }
 @main { return 0 }' Range/{Gpu,Core}
 reject gpu-recursion "GPU code does not recurse; 'down' calls itself through this call" \
     '@gpu

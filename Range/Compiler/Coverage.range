@@ -67,6 +67,8 @@ extension Graph {
             return Going.unsure
         }
         facts.read(at: thing) = .outcome -> { isValue(outcome: thing) & !isRun(value: thing) -> return Going.leaves }
+        // What a block given as a value gives ends it.
+        isYielded(thing: thing) -> return Going.leaves
         word = .openParen | word = .openBrace -> return going(call: thing, deep: deep)
         return Going.on
     }

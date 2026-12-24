@@ -315,7 +315,7 @@ construct Metal {
         let top: Bool
         let branch: word(of: line) = .arrow
         let outcome: { branch -> held(holder: line, fact: .outcome);  line }
-        !plan.givesValue(thing: outcome) -> return refuse(at: line, what: "a branch of a value GPU code computes gives a value")
+        !plan.givesValue(thing: outcome) -> return refuse(at: line, what: "in GPU code the lines of a block given as a value are branches, and a last value")
         let condition: { branch -> held(holder: line, fact: .condition);  -1 }
         condition < 0 | next(of: line) < 0 -> return value(of: outcome, top: top)
         let test: value(of: condition)

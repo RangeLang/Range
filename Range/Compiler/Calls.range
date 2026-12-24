@@ -162,7 +162,9 @@ extension Plan {
         let was: inClosure
         let around: loops
         let reached: most
+        let gives: giving
         inClosure: true
+        giving: Giving(into: -1, faced: false)
         loops: 0
         most: top
         state place: takes
@@ -184,6 +186,7 @@ extension Plan {
             leave(from: nothing, thing: of)
         }
         inClosure: was
+        giving: gives
         loops: around
         // What its lines take stays its own while the call runs.
         top: most

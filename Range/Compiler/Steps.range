@@ -218,6 +218,14 @@ construct Root {
     let path: Array<Int>
 }
 
+// The place a block given as a value puts what it gives, whether that is made
+// as what it is first, and the steps that go on after the block.
+construct Giving {
+    let into: Int
+    let faced: Bool
+    state ends: Array<Int>()
+}
+
 construct Plan {
     state graph: Graph
     let records: Bool
@@ -331,6 +339,8 @@ construct Plan {
     state breaks: Array<Int>()
     state continues: Array<Int>()
     state loops: 0
+    // The block given as a value whose lines are laid out.
+    state giving: Giving(into: -1, faced: false)
 
     // Every type there is a value of (Kinds.range); by the thing the last of
     // its kinds, and the last of those of no thing; what each has in its

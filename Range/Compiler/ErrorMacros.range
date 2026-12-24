@@ -218,8 +218,7 @@ extension Errors {
         }
         let written: word.isName() | word = .integer | word = .float | word = .string | word = .dot
         !written | word = .break | word = .continue -> return
-        let around: holder(of: holder(of: outcome))
-        isValueBlock(thing: around) | isInClosure(thing: outcome) -> return
+        graph.blockAround(line: holder(of: outcome)) >= 0 | isInClosure(thing: outcome) -> return
         say(at: outcome, message: "this function returns no value")
     }
 

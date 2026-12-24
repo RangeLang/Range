@@ -98,8 +98,8 @@ extension Plan {
         return word(of: line) != .arrow & graph.facts.read(at: line) = .line & givesValue(thing: line)
     }
 
-    // A block given as a value: the first branch that holds gives it, or
-    // its last line.
+    // A block given as a value: its lines run in their order, until a branch
+    // gives it, or the last line.
     function blockValue {
         let of: Int
         let into: Int
@@ -109,37 +109,31 @@ extension Plan {
         let whole: { apart -> kindHere(reach: graph.follow(thing: of));  -1 }
         let faced: isFace(kind: whole)
         faced -> holds(place: makes, kind: whole)
-        let mark: top
-        let here_: here.count
-        state ends: Array<Int>()
-        // Whether one gives it without a condition, and nothing is past it.
-        state sure: false
-        state line: graph.firsts.read(at: of)
-        line >= 0 {
-            let outcome: {
-                word(of: line) = .arrow -> held(holder: line, fact: .outcome)
-                next(of: line) < 0 & givesValue(thing: line) -> line
-                -> -1
-            }
-            outcome < 0 -> statement(line: line)
-            outcome >= 0 -> {
-                let past: branch(line: line)
-                !givesValue(thing: outcome) -> statement(line: outcome)
-                givesValue(thing: outcome) -> {
-                    !faced -> value(of: outcome, into: makes)
-                    faced -> bring(from: value(of: outcome), into: makes, thing: outcome)
-                    ends.append(step(does: Does.goes, thing: outcome))
-                }
-                past >= 0 -> land(from: past)
-                sure: past < 0 & givesValue(thing: outcome)
-            }
-            line: next(of: line)
-        }
-        !sure -> refuse(at: of, what: "a block that gives no value")
-        for end in ends { land(from: end) }
-        forgets(count: here_)
-        frees(from: mark)
+        let around: giving
+        giving: Giving(into: makes, faced: faced)
+        lines(of: of, last: true)
+        !endsGiven(block: of) -> refuse(at: of, what: "a block that gives no value")
+        for end in giving.ends { land(from: end) }
+        giving: around
         return makes
+    }
+
+    // Whether the last line of `block` gives or leaves without a condition.
+    function endsGiven {
+        let block: Int
+        state line: held(holder: block, fact: .line)
+        line >= 0 & next(of: line) >= 0 { line: next(of: line) }
+        word(of: line) = .arrow -> return held(holder: line, fact: .condition) < 0
+        return word(of: line) = .return | word(of: line) = .break | word(of: line) = .continue | line >= 0 & givesValue(thing: line)
+    }
+
+    // Puts the value written at `of` where the block it stands in gives it,
+    // and goes on after that.
+    function give {
+        let of: Int
+        !giving.faced -> value(of: of, into: giving.into)
+        giving.faced -> bring(from: value(of: of), into: giving.into, thing: of)
+        giving.ends.append(step(does: Does.goes, thing: of))
     }
 
     // ---- names and texts

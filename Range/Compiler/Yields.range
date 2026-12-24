@@ -22,6 +22,8 @@ extension Graph {
             waiting: before
             open -> waits: true
             open -> continue
+            // `n > 3 -> rest.append(n)` is only run, and gives nothing.
+            one < 0 & isOnlyRun(value: value) -> continue
             one < 0 -> return unsaid()
             isNothing(reach: one) -> { nothing: one;  continue }
             // `return a` beside `return doubled(a + a)`: what the `+` of a T
@@ -100,17 +102,7 @@ extension Graph {
         // Literals alone are what is asked for there, a Length for the
         // block of `padding: { compact -> 6.0;  10.0 }`.
         isWritten(value: block) -> return writtenThere(value: block)
-        state values: valuesOf(block: block)
-        // `{ a -> { b -> 1;  2 };  -> return 0 }`: only the block within says it.
-        values.count = 0 -> {
-            state line: held(holder: block, fact: .line)
-            line >= 0 {
-                let within: held(holder: line, fact: .outcome)
-                word(of: within) = .openBrace & held(holder: within, fact: .of) < 0 -> { for value in valuesOf(block: within) { values.append(value) } }
-                line: nexts.read(at: line)
-            }
-        }
-        return agreed(values: values)
+        return agreed(values: valuesOf(block: block))
     }
 
     function writtenThere {
@@ -128,16 +120,116 @@ extension Graph {
         return plain(value: value)
     }
 
+    // The values that `{ let half: n / 2;  half > 9 -> half;  9 }` gives: what
+    // its branches do, also within its loops and the blocks of its branches,
+    // and its last line.
     function valuesOf {
         let block: Int
         state values: Array<Int>()
+        addGiven(block: block, last: true, to: $values)
+        return values
+    }
+
+    function addGiven {
+        let block: Int
+        // Whether its last line is one: not in a loop.
+        let last: Bool
+        binding to: Array<Int>
         state line: held(holder: block, fact: .line)
         line >= 0 {
-            let outcome: { word(of: line) = .arrow -> held(holder: line, fact: .outcome);  line }
-            isValue(outcome: outcome) -> values.append(outcome)
+            let word: word(of: line)
+            let outcome: { word = .arrow -> held(holder: line, fact: .outcome);  line }
+            let ends: last & nexts.read(at: line) < 0
+            word = .for -> addGiven(block: held(holder: line, fact: .block), last: false, to: $to)
+            isLines(block: outcome) -> addGiven(block: outcome, last: { word = .arrow -> true;  ends }, to: $to)
+            isLoop(line: outcome) -> addGiven(block: outcome, last: false, to: $to)
+            (word = .arrow | ends) & isValue(outcome: outcome) -> to.append(outcome)
             line: nexts.read(at: line)
         }
-        return values
+    }
+
+    // Whether `block` is lines alone, `{ … }`: no loop, no closure, no call.
+    function isLines {
+        let block: Int
+        return word(of: block) = .openBrace & held(holder: block, fact: .of) < 0 & held(holder: block, fact: .takes) < 0
+            & held(holder: block, fact: .condition) < 0 & !things.read(at: { block >= 0 -> block;  0 }).trailing
+    }
+
+    // `n < 9 { … }`
+    function isLoop { let line: Int;  return word(of: line) = .openBrace & held(holder: line, fact: .condition) >= 0 }
+
+    // The block given as a value that a branch of it, `line`, gives to; -1
+    // where the function or the closure around it is what it gives to.
+    function blockAround {
+        let line: Int
+        state at: line
+        at >= 0 {
+            let holder: holders.read(at: at)
+            let fact: facts.read(at: at)
+            holder < 0 | word(of: holder) = .hash -> return -1
+            at: holder
+            fact = .outcome | fact = .block -> continue
+            fact != .line | !isLines(block: holder) & !isLoop(line: holder) -> return -1
+            let as: facts.read(at: holder)
+            as != .line & as != .outcome & as != .block -> {
+                word(of: holders.read(at: holder)) = .case -> return -1
+                return holder
+            }
+        }
+        return -1
+    }
+
+    // Whether `line`, no branch, is the last of a block given as a value, or
+    // of what a branch of that does.
+    function isLast {
+        let line: Int
+        state at: line
+        facts.read(at: at) = .line & nexts.read(at: at) < 0 {
+            at: holders.read(at: at)
+            at < 0 -> return false
+            !isLines(block: at) -> return false
+            facts.read(at: at) = .outcome -> return blockAround(line: holders.read(at: at)) >= 0
+            facts.read(at: at) != .line -> return blockAround(line: held(holder: at, fact: .line)) = at
+        }
+        return false
+    }
+
+    // Whether `thing`, what a branch does or a line, is what a block given as
+    // a value gives.
+    function isYielded {
+        let thing: Int
+        facts.read(at: thing) = .outcome & blockAround(line: holders.read(at: thing)) < 0 -> return false
+        facts.read(at: thing) != .outcome & !isLast(line: thing) -> return false
+        return givesAny(value: thing)
+    }
+
+    // Whether there is a value in `value`, which is no line that is only run.
+    function givesAny { let value: Int;  return isValue(outcome: value) & !isOnlyRun(value: value) }
+
+    // Whether `value` is a call of a function that gives nothing, `print("a")`.
+    function isOnlyRun {
+        let value: Int
+        !isRun(value: value) -> return false
+        let run: called(call: value)
+        word(of: run) != .function -> return false
+        return isEmpty(function_: run, deep: 0)
+    }
+
+    // Whether `function_` gives nothing, and comes back. What `return own()`
+    // gives is what own does.
+    function isEmpty {
+        let function_: Int
+        let deep: Int
+        state values: Array<Int>()
+        gather(block: function_, values: $values)
+        for value in values {
+            deep > 8 -> return false
+            let run: { isRun(value: value) -> called(call: value);  -1 }
+            word(of: run) != .function -> return false
+            !isEmpty(function_: run, deep: deep + 1) -> return false
+        }
+        values.count > 0 -> return true
+        return coming(from: function_, deep: 0) = .on
     }
 
     // The values a function that runs `block` gives: what `return` gives, and

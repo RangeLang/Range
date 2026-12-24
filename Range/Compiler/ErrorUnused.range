@@ -218,7 +218,7 @@ extension Errors {
         // `@expect n > 1` gives its value to the macro before it.
         fact(of: line) != .line | graph.isAside(line: line) -> return false
         let block: holder(of: line)
-        !runs(thing: block) | isValueBlock(thing: block) -> return false
+        !runs(thing: block) | graph.isYielded(thing: thing) -> return false
         state around: block
         around >= 0 {
             let word: word(of: around)

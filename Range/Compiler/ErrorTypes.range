@@ -85,7 +85,7 @@ extension Errors {
         state around: holder(of: return_)
         around >= 0 {
             word(of: around) = .function | held(holder: around, fact: .takes) >= 0 -> return false
-            isValueBlock(thing: around) -> return true
+            givesHere(block: around) -> return true
             around: holder(of: around)
         }
         return false
@@ -601,7 +601,7 @@ extension Errors {
         // `first(xs, 7)`, where a closure is asked for.
         word(of: graph.reaches.read(at: wanted).thing) = .arrow -> {
             let is_: typeOf(value: value)
-            is_ < 0 | word(of: value) = .openBrace & !isValueBlock(thing: value) -> return
+            is_ < 0 | word(of: value) = .openBrace & !givesHere(block: value) -> return
             let asks: graph.typeShown(reach: wanted)
             let found: { isType(thing: graph.reaches.read(at: is_).thing) -> graph.typeShown(reach: is_);  "" }
             let line: { word = .function -> graph.lineFilled(declaration: run, item: item);  -1 }

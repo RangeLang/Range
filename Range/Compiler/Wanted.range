@@ -191,7 +191,8 @@ extension Graph {
         let block: Int
         let branch: word(of: at) = .arrow
         // `2 * 3` on a line of its own.
-        isWritten(value: at) & isStep(thing: at) -> return -2
+        let own: isStep(thing: at) | !branch & !isLast(line: at)
+        own & isWritten(value: at) -> return -2
         word(of: block) = .function -> { branch -> return follow(thing: block);  return -1 }
         word(of: block) != .openBrace -> return -1
         let takes: held(holder: block, fact: .takes) >= 0
@@ -205,8 +206,10 @@ extension Graph {
             facts.read(at: block) = .line -> return asks(at: block)
             return -1
         }
-        let whole: asks(at: block)
-        whole = -2 & !isWritten(value: block) -> return follow(thing: block)
+        let of: blockAround(line: at)
+        of < 0 | !branch & !isLast(line: at) -> return -1
+        let whole: asks(at: of)
+        whole = -2 & !isWritten(value: of) -> return follow(thing: of)
         return whole
     }
 
@@ -337,6 +340,7 @@ extension Graph {
     // that is a value.
     function isStep {
         let thing: Int
+        blockAround(line: thing) >= 0 -> return false
         holders.read(at: thing) < 0 | facts.read(at: thing) = .block -> return true
         facts.read(at: thing) != .line & facts.read(at: thing) != .outcome -> return false
         let block: facts.read(at: thing) = .line & word(of: holders.read(at: thing)) = .openBrace

@@ -1,0 +1,98 @@
+// A block given as a value holds lines: `let`, `state`, loops, assignments.
+// A branch that gives a value gives the block's, from a loop and from a block
+// in it too, the last line gives it otherwise, and `return` leaves the
+// function around it.
+
+function inner {
+    let n: Int
+    let a: { n > 0 -> { for m in 0..<n { m > 1 -> 5 };  return 2 };  3 }
+    return a + 100
+}
+
+construct Box {
+    let size: Int
+    // A default and a derived value.
+    let twice: { let half: 4;  half * 2 }
+    derived label: {
+        let more: size + twice
+        more > 20 -> "big \(more)"
+        "small \(more)"
+    }
+}
+
+function joined {
+    let words: Array<String>
+    let end: String
+    state all: ""
+    for word in words { all: all + word + " " }
+    return all + end
+}
+
+// What was made for a call is let go where the block leaves.
+function left {
+    let words: Array<String>
+    let made: joined(words: words.map { word in word + "!" }, end: {
+        let last: words.read(at: words.count - 1) + "?"
+        words.count > 2 -> { for word in words { word.count > 3 -> word + last } }
+        words.count = 1 -> return "one " + last
+        last
+    })
+    return made
+}
+
+function least {
+    let of numbers: Array<Int>
+    return joined(words: [{
+        state least: numbers.read(at: 0)
+        for n in numbers { n < least -> least: n }
+        "\(least)"
+    }, "of"], end: "\({ state count: 0;  for n in numbers { n > 1 -> count: count + 1 };  count })")
+}
+
+macro counted: Construct {
+    #graph {
+        extension #Construct.name {
+            derived sum: { state all: 0;  for n in [1, 2, 3] { all: all + n };  all }
+        }
+    }
+}
+
+@counted
+construct Sums {}
+
+@main {
+    let count: 30
+    let label: {
+        let half: count / 2
+        half > 10 -> "big"
+        "small"
+    }
+    let numbers: [3, 9, 4]
+    print("\(label) \({ state all: 0;  for n in numbers { all: all + n };  all })")
+    print("\(inner(n: 0)) \(inner(n: 1)) \(inner(n: 4))")
+    print("\(Box(size: 3).label), \(Box(size: 30).label)")
+    print(left(words: ["one", "two"]))
+    print(left(words: ["one", "two", "three", "four"]))
+    print(left(words: ["one", "two", "six"]))
+    print(left(words: ["one"]))
+    print("\(least(of: numbers)) \(least(of: [1])) \(Sums().sum)")
+    // Within another block, a loop, and a closure.
+    let best: {
+        state best: 0
+        for n in numbers {
+            let near: { let rest: n / 4;  rest * 4 = n -> n + 1;  n }
+            near > 100 -> break
+            near > best -> best: near
+        }
+        best
+    }
+    let kept: { state rest: Array<Int>();  for n in numbers { n > 3 -> rest.append(n) };  rest }
+    let doubled: numbers.map { n in { let twice: n * 2;  twice > 10 -> twice;  0 } }
+    print("\(best) \(kept.count) \(doubled.read(at: 1)) \(doubled.read(at: 2))")
+    // It may also say what is absent, and be asked for an optional.
+    let found: Int?.present({ for n in numbers { n > 5 -> n };  1 })
+    state count_: 0
+    count_ < 3 { count_: { let next: count_ + 1;  next = 2 -> 3;  next } }
+    print("\(found = .present(9)) \(count_)")
+    return 42
+}

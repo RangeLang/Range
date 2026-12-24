@@ -565,61 +565,35 @@ construct Forms {
         }
         word = .openBrace & thing(at: action).body >= 0 & held(by: action, fact: .takes) < 0 -> {
             let first: held(by: action, fact: .line)
-            let start: word(at: first)
             gives & first < 0 -> {
                 refuse(position: thing(at: action).token,
                     message: "'{}' does nothing, so it is not a branch of a block given as a value; yield a value, or leave with return, break, continue, or a call that never returns",
                     noticed: thing(at: action).pastBody - 1)
                 return
             }
-            let yields: start = .arrow | first >= 0 & thing(at: first).next < 0 & start != .colon & !start.holdsValue()
-            gives & yields & start != .return & start != .break & start != .continue -> { branches(at: action);  return }
-            lines(of: action)
+            lines(of: action, values: gives)
             return
         }
-        gives & word = .colon -> {
-            valueAt(at: held(by: action, fact: .place))
-            refuse(position: thing(at: action).token,
-                message: "an assignment yields no value; a branch of a block given as a value yields its value or diverges")
-            return
-        }
-        gives & word != .return & word != .break & word != .continue -> { valueAt(at: action);  return }
+        gives & word != .colon & word != .return & word != .break & word != .continue -> { valueAt(at: action);  return }
         statement(at: action, outcome: true)
     }
+    // The lines of a block given as a value: the last gives it.
     function branches {
         let at: Int
-        state before: false
         state line: held(by: at, fact: .line)
-        line >= 0 {
-            let next: thing(at: line).next
-            let word: word(at: line)
-            word = .arrow -> {
-                branch(at: line, gives: true)
-                held(by: line, fact: .condition) < 0 -> { next >= 0 -> endless(line: next);  return }
-                before: true
-                line: next
-                continue
-            }
-            word = .for | word.holdsValue() -> {
-                refuse(position: thing(at: line).token,
-                    message: "'\(word.value())' in a block given as a value is not implemented: its lines are branches, as in n = 0 -> \"zero\", and a last value")
-                return
-            }
-            word = .colon -> {
-                held(by: line, fact: .place) < 0 -> { refuse(position: thing(at: line).token, message: "unexpected ':' in expression");  return }
-                valueAt(at: held(by: line, fact: .place))
-                refuse(position: thing(at: line).token, message: "an assignment in a block given as a value is not implemented: its lines are branches and a last value")
-                return
-            }
-            state read: false
-            word = .openBrace & held(by: line, fact: .condition) >= 0 -> read: made(at: line)
-            !read -> valueAt(at: line)
-            next >= 0 -> endless(line: next)
+        line < 0 -> { refuse(position: thing(at: at).token, message: "'{}' yields no value", noticed: thing(at: at).pastBody);  return }
+        lines(of: at, values: true)
+        stopped | !reaches(position: thing(at: at).pastBody - 1) -> return
+        thing(at: line).next >= 0 { line: thing(at: line).next }
+        let word: word(at: line)
+        word = .arrow & held(by: line, fact: .condition) >= 0 -> {
+            refuse(position: thing(at: at).token,
+                message: "a block given as a value yields on every path; its last line has no condition", noticed: thing(at: at).pastBody)
             return
         }
-        refuse(position: thing(at: at).token,
-            message: { before -> "a block given as a value yields on every path; its last line has no condition"; "'{}' yields no value" },
-            noticed: thing(at: at).pastBody)
+        let loop: word = .openBrace & held(by: line, fact: .condition) >= 0 & !made(at: line)
+        let what: { word = .colon -> "an assignment";  word = .for | loop -> "a loop";  word.holdsValue() | word = .function -> "a '\(word.value())'";  "" }
+        what != "" -> refuse(position: thing(at: line).token, message: "a value is needed here; \(what) gives none")
     }
     function endless {
         let line: Int
@@ -914,6 +888,8 @@ construct Forms {
         let owner: -1
         let provided: false
         let closure: false
+        // Whether what its branches and its last line give is a block's.
+        let values: false
         state gives: false
         state line: held(by: of, fact: .line)
         line >= 0 & goes(line: line) {
@@ -979,7 +955,13 @@ construct Forms {
             }
             // A name with a block and `< >` is no condition.
             graph.word(at: one.from + 1) = .less & graph.wordless(at: one.from, operators: false) -> { refuse(position: one.from, message: wordlessMessage());  return }
-            statement(at: at, outcome: closure)
+            values & word = .arrow -> {
+                branch(at: at, gives: true)
+                held(by: at, fact: .condition) < 0 & line >= 0 -> endless(line: line)
+                continue
+            }
+            values & line < 0 & word = .openBrace -> { made(at: at) -> continue }
+            statement(at: at, outcome: closure | values & line < 0)
         }
     }
 

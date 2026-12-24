@@ -146,6 +146,11 @@ Decided by George on 2026-12-23, being built:
 - `return` stays for now. Bits of an integer keep their functions,
   `flags.and(4)`, for `flags & 4 = 4` would read as `flags & (4 = 4)`; a shift
   by a negative number stops the program.
+- To settle with `return`: the last line of a block given as a value gives it,
+  `let a: { let b: 2;  b * 3 }`, where a function's needs `return b * 3`. And a
+  call in a branch is only run in a function, `function f { let n: Int;
+  n > 3 -> double(n: n);  return n }`, where in a block given as a value it is
+  what the block gives, `{ n > 3 -> double(n: n);  n }`.
 
 ## Language and compiler
 
@@ -174,8 +179,6 @@ Refused, and should work:
 - `"\(problem)"` for a case without a payload, where another case has one.
 - A generic argument is not found from the expected result (`nothing()`
   where `Int?` is wanted).
-- In a block given as a value: `let`, `state`, `for` and assignments, and a
-  function calling itself.
 - A case's fixed value that is worked out, `case heavy: 10 + 1`, or is a
   list: "not compiled yet: the fixed value of 'heavy'".
 - Between < >, a text, a list or a sum: `Grid<name: "a">()` of a
@@ -388,8 +391,9 @@ Still in shell, in this order:
 
 ## GPU
 
-- Not in GPU code: for loops, derived locals, enums other than Bool, case
-  tests, optionals; derived members only on `@metal` types.
+- Not in GPU code: for loops, `let`, `state` and assignments in a block given
+  as a value, derived locals, enums other than Bool, case tests, optionals;
+  derived members only on `@metal` types.
 - Metal's words are not checked (a local named `half` breaks the shaders),
   and Metal's error is not reported.
 - Stages and Fragment shaders are named by text.

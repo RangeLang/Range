@@ -116,12 +116,16 @@ extension Plan {
 
     function lines {
         let of: Int
+        // Whether its last line is what a block given as a value gives.
+        let last: false
         of < 0 -> return
         let mark: top
         let here_: here.count
         state line: graph.firsts.read(at: of)
         line >= 0 {
-            graph.facts.read(at: line) = .line -> statement(line: line)
+            let gives: last & next(of: line) < 0 & word(of: line) != .arrow & graph.givesAny(value: line)
+            gives -> give(of: line)
+            graph.facts.read(at: line) = .line & !gives -> statement(line: line, last: last & next(of: line) < 0)
             line: next(of: line)
         }
         forgets(count: here_)
@@ -130,6 +134,7 @@ extension Plan {
 
     function statement {
         let line: Int
+        let last: false
         let word: word(of: line)
         let mark: top
         word = .let | word = .state -> {
@@ -147,13 +152,14 @@ extension Plan {
             frees(from: { hereAt(line: line) >= 0 -> mark + 1;  mark })
             return
         }
-        act(line: line, word: word)
+        act(line: line, word: word, last: last)
         frees(from: mark)
     }
 
     function act {
         let line: Int
         let word: Word
+        let last: false
         graph.isAside(line: line) -> { step(does: Does.expects, a: value(of: line), thing: line);  return }
         word = .derived | word = .function | word = .construct | word = .enum -> return
         word = .colon -> {
@@ -191,7 +197,7 @@ extension Plan {
         word = .openBrace -> {
             // `total { 1; 2 }` is a call.
             held(holder: line, fact: .of) >= 0 -> { value(of: line);  return }
-            held(holder: line, fact: .condition) < 0 -> lines(of: line)
+            held(holder: line, fact: .condition) < 0 -> lines(of: line, last: last)
             held(holder: line, fact: .condition) >= 0 -> repeats(loop: line)
             return
         }
@@ -223,6 +229,12 @@ extension Plan {
     function outcome {
         let line: Int
         let of: held(holder: line, fact: .outcome)
+        giving.into >= 0 -> {
+            let gives: graph.givesAny(value: of)
+            gives -> give(of: of)
+            !gives -> statement(line: of, last: true)
+            return
+        }
         leaves(line: line) -> {
             leave(from: value(of: of), thing: of)
             return

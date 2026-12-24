@@ -850,8 +850,9 @@ construct Outliner {
                 continue
             }
             let applied: at
-            // In a block given as a value, `@name` starts a value.
-            of != .branches -> at: pastApplied(at: at)
+            // In a block given as a value, `@name` alone is a value.
+            let after: pastApplied(at: at)
+            of != .branches | after < close & word(at: after) != .semicolon & !fresh(at: after) -> at: after
             let start: at
             // Past the block's end when what the line opens is not closed.
             state end: pastLine(from: at, listed: false)
