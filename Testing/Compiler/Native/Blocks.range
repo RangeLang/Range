@@ -43,6 +43,22 @@ function sums { let xs: Array<Int>;  state all: Array<String>()
 function loops { let xs: Array<Int>;  state t: 0
     for k in 0..<3 { xs.each { x in x = 2 -> continue;  for y in 0..<9 { y = x -> break;  t: t + 1 };  x = 3 & k = 1 -> return 1000 + t } ;  k = 2 -> break }
     return t }
+// With a second name the closure gets the place too, from 0.
+construct Marks { state xs: [3, 4, 5];  state sum: 0
+    function upTo { let most: Int
+        xs.each { x, at in at = 0 -> xs.append(9);  at = 1 -> continue;  x = 5 & most = 1 -> break;  at > most -> return at * 100 + x;  sum: sum + x * at }
+        return sum }
+}
+function givesOne { let _ run: (Int) -> Void;  [7, 8].each(run) }
+function givesTwo { let _ run: (Int, Int) -> Void;  [7, 8].each(run) }
+function places {
+    ["fig", "pear"].each { fruit, at in print("\(at + 1). \(fruit)") }
+    [5..<8].each { n, at in print("\(n) at \(at)") }
+    "ab".bytes.each { byte, at in print("\(byte) at \(at)") }
+    [[1, 2], [3]].each { row, down in row.each { n, across in print("\(down),\(across) \(n)") } }
+    state marks: Marks();  print("\(marks.upTo(most: 1)) \(marks.upTo(most: 9)) \(marks.upTo(most: 2)) \(marks.xs.count)")
+    givesOne { n in print("one \(n)") };  givesTwo { n, at in print("two \(n) \(at)") }
+}
 // A macro's closures follow the same rules.
 macro told: Construct {
     let made: #Construct.members.map { member in
@@ -91,6 +107,7 @@ macro told: Construct {
     none(xs: [1, 2, 3]);  none(xs: [1])
     for one in sums(xs: [1, 2]) { print(one) };  for one in sums(xs: [1, 9, 2]) { print(one) }
     print("\(loops(xs: [1, 2, 3])) \(loops(xs: [1, 2]))")
+    places()
     [1, 2, 3].each { x in x = 2 -> return 42;  print("m\(x)") }
     return 0
 }

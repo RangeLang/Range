@@ -3324,6 +3324,10 @@ reject function-without-result "'Int' names a type, not a value" \
 reject closure-parameters "this closure takes 2 parameters; (Int) -> Bool takes 1" \
     "$take
 @main { state xs: Array<Int>(); return count(xs: xs, { a, b in a > b }) }"
+reject closure-parameters-each "this closure takes 3 parameters; 'each' takes { fruit in … } or { fruit, at in … }" \
+    '@main { ["fig"].each { fruit, at, more in print(fruit) };  return 0 }'
+reject closure-each-number "argument 'run' of 'each' requires (String) -> Void or (String, Int) -> Void; found Int" \
+    '@main { ["fig"].each(3);  return 0 }'
 reject closure-result "the result of this closure requires Bool; found Int" \
     "$take
 @main { state xs: Array<Int>(); return count(xs: xs) { x in x + 1 } }"

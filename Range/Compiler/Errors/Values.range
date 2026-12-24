@@ -155,14 +155,7 @@ extension Errors {
     function count {
         let of: Int
         let fact: Fact
-        state found: 0
-        state at: held(holder: of, fact: fact)
-        at >= 0 {
-            fact(of: at) != fact -> return found
-            found: found + 1
-            at: next(of: at)
-        }
-        return found
+        return graph.count(of: of, fact: fact)
     }
 
     // Whether `thing` is asked for by a test, `e = .loaded(_)`, itself or as

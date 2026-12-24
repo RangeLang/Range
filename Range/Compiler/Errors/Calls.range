@@ -256,15 +256,24 @@ extension Errors {
         item >= 0 {
             fact(of: item) != .with -> return
             let value: valueGiven(item: item)
+            let names: count(of: value, fact: .takes)
             state asked: ""
             state line: -1
             for function_ in functions {
                 line: $graph.lineFilled(declaration: function_, item: item)
-                let wanted: $graph.follow(thing: line)
-                wanted < 0 | fits(wanted: wanted, value: value) -> { asked: "";  break }
-                let type: $graph.typeShown(reach: wanted)
+                let wanted: $graph.seen(one: $graph.follow(thing: line), outer: $graph.asking(function_: function_, call: call))
+                let same: { wanted < 0 -> true;  names > 0 -> $graph.fitsIn(wanted: wanted, value: value) > 0;  fits(wanted: wanted, value: value) }
+                same -> { asked: "";  break }
+                let thing: graph.reaches[wanted].thing
+                state type: { names > 0 -> written(closure: value, for: thing);  $graph.typeShown(reach: wanted) }
+                // `(Int) -> Result`, whose Result only a closure says.
+                type = "" & word(of: thing) = .arrow -> type: "a closure"
                 type = "" -> { asked: "";  break }
-                asked: asked + { asked = "" -> "";  " or " } + type
+                asked != type -> asked: asked + { asked = "" -> "";  " or " } + type
+            }
+            names > 0 & asked != "" -> {
+                say(at: value, message: "this closure takes \(names) parameter\({ names = 1 -> "";  "s" }); '\(name(of: functions[0]))' takes \(asked)")
+                return
             }
             let found: $graph.typeShown(reach: typeOf(value: value))
             asked != "" & found != "" -> {
@@ -273,6 +282,21 @@ extension Errors {
             }
             item: next(of: item)
         }
+    }
+
+    // `{ a, b in … }`: how `closure`, `{ a, b, c in … }`, is written where
+    // the type `for` takes two.
+    function written {
+        let closure: Int
+        let for type: Int
+        state said: ""
+        state at: held(holder: closure, fact: .takes)
+        for place in 0..<count(of: type, fact: .takes) {
+            let names: at >= 0 & { at >= 0 -> fact(of: at) = .takes;  false }
+            said: said + { place = 0 -> "";  ", " } + { names -> name(of: at);  "…" }
+            names -> at: next(of: at)
+        }
+        return "{ " + said + " in … }"
     }
 
     // ---- what is given

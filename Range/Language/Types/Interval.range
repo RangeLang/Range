@@ -22,4 +22,14 @@ construct Interval {
             at: at + 1
         }
     }
+
+    // `[5..<8].each { n, place in … }`: 5 and 0, 6 and 1, 7 and 2.
+    function each {
+        let _ run: (Int, Int) -> Void
+        state at: lower
+        at < upper {
+            run(at, at - lower)
+            at: at + 1
+        }
+    }
 }

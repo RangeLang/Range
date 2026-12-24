@@ -72,6 +72,21 @@ blocks|s2
 blocks|2
 blocks|nine
 blocks|1008 3
+blocks|1. fig
+blocks|2. pear
+blocks|5 at 0
+blocks|6 at 1
+blocks|7 at 2
+blocks|97 at 0
+blocks|98 at 1
+blocks|0,0 1
+blocks|0,1 2
+blocks|1,0 3
+blocks|0 37 309 6
+blocks|one 7
+blocks|one 8
+blocks|two 7 0
+blocks|two 8 1
 blocks|m1
 bitwise-negative=134
 bitwise-negative!bitwise-negative.range:1:72: 'shiftedLeft' by a negative count

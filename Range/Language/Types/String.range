@@ -72,6 +72,16 @@ construct StringBytes {
         }
     }
 
+    // `"abc".bytes.each { byte, at in … }`, each with its place, from 0.
+    function each {
+        let _ run: (Byte, Int) -> Void
+        state index: 0
+        index < count {
+            run(read(at: index), index)
+            index: index + 1
+        }
+    }
+
     function slice {
         let at: Interval
         at.lower < 0 | at.upper < at.lower | at.upper > count ->

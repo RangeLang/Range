@@ -141,6 +141,20 @@ extension Graph {
         return all
     }
 
+    // How many `of` holds by `fact`: the names a closure takes.
+    function count {
+        let of: Int
+        let fact: Fact
+        state found: 0
+        state at: held(holder: of, fact: fact)
+        at >= 0 {
+            facts[at] != fact -> break
+            found: found + 1
+            at: nexts[at]
+        }
+        return found
+    }
+
     // Whether `line` waits for a call to fill it: `let by: Int`.
     function isOpen {
         let line: Int
@@ -220,11 +234,17 @@ extension Graph {
         let thing: reaches[wanted].thing
         isOpen(thing: thing) -> return 3
         let closure: held(holder: value, fact: .takes) >= 0
-        closure | word(of: thing) = .arrow -> {
-            closure & word(of: thing) = .arrow -> return 4
-            closure -> return 0
-            return 3
+        word(of: thing) = .arrow -> {
+            // `{ fruit, at in … }` is for the one that gives two, and so is a
+            // name that holds such a closure.
+            !closure & isWritten(value: value) -> return 0
+            let given: { closure -> -1;  follow(thing: value) }
+            let own: { closure -> value;  given >= 0 -> reaches[given].thing;  -1 }
+            !closure & (own < 0 | isOpen(thing: own)) -> return 3
+            (closure | word(of: own) = .arrow) & count(of: own, fact: .takes) = count(of: thing, fact: .takes) -> return 4
+            return 0
         }
+        closure -> return 0
         let case_: casesName(value: value)
         case_ >= 0 -> {
             enumOf(reach: wanted, case_: spells(of: case_)) >= 0 -> return 4
