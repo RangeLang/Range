@@ -52,9 +52,9 @@ macro view: Construct {
     // with a field of its own by that name retains its ordinary meaning.
     let local: #Construct.readNames.contains { name in name = "layout" } & !#Construct.members.contains { member in member.name = "layout" }
     local -> #graph { extension #Construct.name { let layout: LocalLayout() } }
-    let same: stored.map { member in givenAs(member: member, value: #graph { #member }) }
+    let same: stored.map { member in givenAs(member: member, value: passedOn(member: member)) }
     let filled: stored.map { member in
-        member.environment = .absent -> return givenAs(member: member, value: #graph { #member })
+        member.environment = .absent -> return givenAs(member: member, value: passedOn(member: member))
         return givenAs(member: member, value: #graph { nearest(within: within, like: #member) })
     }
     let again: {

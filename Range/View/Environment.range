@@ -49,6 +49,14 @@ function providedCode {
     return #graph { layered(values: [#members], over: over) }
 }
 
+// `member` as a value of its construct gives it to another of the same type:
+// what a binding is bound to, the other is bound to also.
+function passedOn {
+    let member: @member
+    member = Binding -> return #graph { $#member }
+    return #graph { #member }
+}
+
 // `value` as a call of its construct is given it for `member`: with the label
 // it is asked by, where it has one.
 function givenAs {

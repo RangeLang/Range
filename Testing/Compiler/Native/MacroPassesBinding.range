@@ -1,0 +1,53 @@
+// A macro passes on a binding that it finds: `$#member` in the code it gives
+// is that binding, and what it is bound to is read and changed through each
+// value made so.
+macro copied: Construct {
+    let stored: #Construct.members.map { member in
+        member = Binding -> return #graph { #member: $#member }
+        return #graph { #member: #member }
+    }
+    #graph { extension #Construct.name {
+        function itself { return #Construct.name(#stored) }
+        function twice { return [#Construct.name(#stored), #Construct.name(#stored)] }
+    } }
+}
+
+construct Person { state name: String }
+
+@copied construct Card {
+    binding person: Person
+    binding ages: Array<Int>
+    let title: String
+    function grows { ages.append(ages.count);  person.name: "\(person.name)!" }
+}
+
+// It is said by a piece also, and that can be a part of what is bound.
+construct Depth { state level: Int }
+construct Meter { binding level: Int }
+
+macro metered: Construct {
+    let place: #graph { depth.level }
+    #graph { extension #Construct.name { function meter { return Meter(level: $#place) } } }
+}
+
+@metered construct Drone { binding depth: Depth }
+
+@main {
+    state ada: Person(name: "Ada")
+    state ages: [1, 2]
+    let card: Card(person: $ada, ages: $ages, title: "one")
+    let same: card.itself()
+    same.grows()
+    card.twice().read(at: 1).grows()
+    print("\(ada.name) \(ages.count) \(card.ages.read(at: 3)) \(same.title)")
+    ada.name: "Ben"
+    print("\(same.person.name)")
+    state depth: Depth(level: 2)
+    let drone: Drone(depth: $depth)
+    let meter: drone.meter()
+    meter.level: 7
+    print("\(drone.depth.level) \(depth.level)")
+    depth.level: 9
+    print("\(meter.level)")
+    return 42
+}

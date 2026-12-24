@@ -4,7 +4,7 @@ macro shape: Construct {
     // A shape is also usable as a painted leaf. Copy its stored inputs
     // into the boundary, without introducing a stack or a new primitive.
     let stored: #Construct.members.filter { member in member != Derived }
-    let inputs: stored.map { member in givenAs(member: member, value: #graph { #member }) }
+    let inputs: stored.map { member in givenAs(member: member, value: passedOn(member: member)) }
     // Only outline is required when reading an erased @shape.
     #Construct.functions.contains { method in method.name = "geometry" } -> #graph {
         extension #Construct.name { function shapeView { return Rectangle().shape(as: #Construct.name(#inputs)) } }

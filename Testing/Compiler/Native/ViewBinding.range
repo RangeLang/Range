@@ -1,0 +1,62 @@
+// A view and a shape hold a binding: what they show is what it is bound to
+// when they are laid out, also once they are placed, painted or read from
+// what is around them. So does an action that a view holds.
+import Math, View
+
+@environment construct Room { let wide: Length(3.0) }
+
+@view construct Bar {
+    binding level: Length
+    @environment room: Room
+    derived body: Rectangle(id: 7, width: .fixed(points: level + room.wide), height: .fixed(points: 10.0), color: Colors.white())
+    function grows { level: level + 5.0 }
+}
+
+@view construct Panel {
+    let room: Room(wide: 10.0)
+    binding level: Length
+    derived body: Stack { Bar(level: $level) }
+}
+
+@shape construct Bump {
+    binding deep: Length
+    function geometry { let inside: ShapeSpace;  return RoundedRectangle(radius: deep).geometry(inside: inside) }
+}
+
+construct Press { binding count: Int;  function run { count: count + 1 } }
+
+@view construct Key {
+    let press: Press
+    derived body: Rectangle(id: 8, width: .fixed(points: 20.0), height: .fixed(points: 10.0), color: Colors.white())
+    function click { let id: Int;  id = 8 -> press.run() }
+}
+
+function placed { let root: @view;  return layout(root: Stack { root }, size: Size(width: 200.0, height: 200.0), looks: Array<Look>(), within: nothingProvided()) }
+
+function widthOf {
+    let bar: @view
+    for item in placed(root: bar) { item.id = 7 -> return item.frame.size.width }
+    return -1.0
+}
+
+@main {
+    state level: Length(40.0)
+    let bar: Bar(level: $level)
+    let moved: bar.position(x: 1.0, y: 1.0)
+    let panel: Panel(level: $level)
+    print("\(widthOf(bar: bar)) \(widthOf(bar: moved)) \(widthOf(bar: panel))")
+    level: 60.0
+    print("\(widthOf(bar: bar)) \(widthOf(bar: moved)) \(widthOf(bar: panel))")
+    moved.grows()
+    print("\(level) \(widthOf(bar: panel.fill(color: Colors.black())))")
+    state deep: Length(4.0)
+    let bump: Bump(deep: $deep).frame(side: 50.0)
+    deep: 9.0
+    for item in placed(root: bump) { item.corners.topLeft != 0.0 -> print("\(item.corners.topLeft)") }
+    state count: 0
+    let key: Key(press: Press(count: $count))
+    key.position(x: 1.0, y: 1.0).previewClick(id: 8)
+    key.click(id: 8)
+    print("\(count)")
+    return 42
+}

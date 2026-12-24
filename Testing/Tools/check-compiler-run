@@ -186,6 +186,10 @@ ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/N
 status=0
 ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/MacroFilledTypes.range" 2>&1)" || status=$?
 [[ "$status" = 42 && -z "$ran" ]] || fail "--now of macro-filled-types gave $status: $ran"
+# A macro passes on a binding that it finds.
+status=0
+ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/MacroPassesBinding.range" 2>&1)" || status=$?
+[[ "$status" = 42 && "$ran" = $'Ada!! 4 3 one\nBen\n7 7\n9' ]] || fail "--now of macro-passes-binding gave $status: $ran"
 # What a function gives itself is made what it takes.
 status=0
 ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/GivenAgain.range" 2>&1)" || status=$?
