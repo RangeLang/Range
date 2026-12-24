@@ -5,7 +5,8 @@
 // drawn once. Started with RANGE_BACKGROUND set, windows open behind
 // everything; with RANGE_CLICK set to "x,y", one click at that point in the
 // first window, from its top left, is handed to its view as it opens, and
-// with RANGE_SCROLL set to "dy", one scroll down by dy points in its middle.
+// with RANGE_SCROLL set to "dy", one scroll by dy points in its middle, down
+// where dy is less than 0, as a wheel tells it.
 // With RANGE_PICTURE set to a path, the first window, after those, is drawn
 // into a PNG there and none opens.
 //
