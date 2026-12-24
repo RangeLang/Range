@@ -247,8 +247,8 @@ macro view: Construct {
             }
             // Drawn less strong, all that is in it, and with a line around it
             // (Drawn.range).
-            function opacity { let _ by: Float<bits: 32>;  return viewDrawn(still(), opacity: by, boundary: boundary, clips: clips, translation: translation, madeBy: madeBy) }
-            function border { let _ line: Color;  let width: Length(1.0);  return viewDrawn(still(), line: line, width: width, boundary: boundary, clips: clips, translation: translation, madeBy: madeBy) }
+            function opacity { let _ by: Float<bits: 32>;  return Drawn(still(), opacity: by, boundary: boundary, clips: clips, translation: translation, madeBy: madeBy) }
+            function border { let _ line: Color;  let width: Length(1.0);  return Drawn(still(), line: line, width: width, boundary: boundary, clips: clips, translation: translation, madeBy: madeBy) }
             // Where it is moved to it gets by and by (Spring.range). A program that
             // says so of no view has none of it.
             function animation<S: @motion> { let _ spring: S;  return Sprung<S>(still(), spring: spring, translation: translation, madeBy: madeBy) }

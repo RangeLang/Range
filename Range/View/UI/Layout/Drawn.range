@@ -5,16 +5,15 @@ import Math
 //     Card().opacity(0.5)
 //     Text("#graph").padding(8).shape(as: Capsule()).border(line, width: 1)
 //
-// It is where the view is and as large. A type with a name between < > is only
-// in a program that makes one: where neither is said there is no Drawn.
+// It is where the view is and as large.
 @view
-construct Drawn<Points: @float> {
+construct Drawn {
     let _ view: @view
     // How strong each thing in it is drawn, by itself.
     let opacity: Float<bits: 32>(1.0)
     // A line along the edge of its shape, inside of it and over what is in it.
     let line: Colors.clear()
-    let width: Points
+    let width: Length(0.0)
     derived body: view
 
     function wears { let _ above: Above;  return viewWears(above: above, madeBy: view.viewMadeBy()) }
@@ -63,19 +62,6 @@ construct Drawn<Points: @float> {
         return Placed(path: above.path, frame: edge.frame, color: line, ramp: Ramp(plateau: thick),
             corners: edge.corners, eased: edge.eased, contour: edge.contour, z: depth, clip: at.clip.frame, cuts: at.clip.cuts, inLens: at.inLens)
     }
-}
-
-// `view` drawn so. Within Drawn its own name is only that very type.
-function viewDrawn {
-    let _ view: @view
-    let opacity: Float<bits: 32>(1.0)
-    let line: Colors.clear()
-    let width: Length(0.0)
-    let boundary: @shape?
-    let clips: Bool
-    let translation: Position<points: 3>
-    let madeBy: Int
-    return Drawn(view, opacity: opacity, line: line, width: width, boundary: boundary, clips: clips, translation: translation, madeBy: madeBy)
 }
 
 extension Placed {
