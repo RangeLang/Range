@@ -249,6 +249,14 @@ Integer bit functions:
   functions, to read and to write, on the thread that calls it. For the second
   it needs to call a function by an address that `dlsym` gives, and a place
   that lasts as long as the program and that two loaded pieces share.
+- A list of values of a type with names between `<` and `>`, written without
+  them, `[Box(v: 1), Box(v: 2), …]`, costs the square of its length: 200 of them
+  1,280 million instructions, 400 of them 3,950. What `v` is given says which
+  `Box` each is, and to find it each asks the list what it wants, which asks all
+  the others. The kinds in check-compiler-growth go with their length.
+- A list of numbers or texts that are written out is made one by one: 16,000 of
+  them take 0.9 seconds and 364 MB to build. Laid beside the program as they are
+  in memory, they would take next to nothing.
 
 ## The compiler in Range
 
@@ -391,9 +399,7 @@ Still in shell, in this order:
   an `import` brought stays until another file is written in. After a change
   it lands what the macros of the whole program give anew; only what their
   bodies came to is kept (Bodies.range). It offers no keywords, and
-  nothing after `import`. One expression of very many operators grows with the
-  square: `a + a + …` of 4,000 terms takes 0.3 seconds to read and give its
-  colours, one of 50,000 more than 30. Which folders make up Range's own sources
+  nothing after `import`. Which folders make up Range's own sources
   is written in build-range and again in
   LanguageServer/OpenProgram.range.
 - Website samples still show `macro name()`, `<let …>`, bare-name
