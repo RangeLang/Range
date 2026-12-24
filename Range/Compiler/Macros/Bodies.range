@@ -97,6 +97,6 @@ extension Graph {
         let of: Int
         binding to: Array<String>
         gives[of] < 0 -> return
-        to.append("\(text(of: of)) \(index.spellings[gives[of]])")
+        $to.append("\(text(of: of)) \(index.spellings[gives[of]])")
     }
 }

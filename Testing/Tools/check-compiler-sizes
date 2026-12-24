@@ -171,15 +171,15 @@ construct Outer {{
 construct Runner {{
     binding whole: Whole
     let more: 5
-    function change {{ whole.change() }}
-    function marks {{ let n: Int;  whole.front.number: n;  whole.back.number: n + more;  whole.back.text: "by \\(n)" }}
+    function change {{ $whole.change() }}
+    function marks {{ let n: Int;  $whole.front.number: n;  $whole.back.number: n + more;  $whole.back.text: "by \\(n)" }}
     function ends {{ return whole.back.number }}
 }}
 function sum {{ let _ list: Array<Int>;  state all: 0;  for one in list {{ all: all + one }};  return all }}
 function said {{ let _ whole: Whole;  return "{show("front")} | \\(whole.large.{first}) \\(whole.large.{last}) | {show("back")}" }}
 function given {{ let whole: Whole;  let n: Int;  state other: whole;  other.back.number: n;  other.front.text: "given";  return other }}
-function lent {{ binding whole: Whole;  let n: Int;  whole.back.number: whole.back.number + n;  whole.front.list.append(n) }}
-function deeper {{ binding whole: Whole;  let n: Int;  n > 0 -> {{ deeper(whole: $whole, n: n - 1);  return }};  whole.change() }}
+function lent {{ binding whole: Whole;  let n: Int;  $whole.back.number: whole.back.number + n;  $whole.front.list.append(n) }}
+function deeper {{ binding whole: Whole;  let n: Int;  n > 0 -> {{ deeper(whole: $whole, n: n - 1);  return }};  $whole.change() }}
 function runs {{ let _ body: (Int) -> Void;  body(8) }}
 function backs {{ state whole: Whole();  let runner: Runner(whole: $whole);  runner.marks(n: 70);  return whole.back.number }}
 function backsText {{ state whole: Whole();  let runner: Runner(whole: $whole);  runner.marks(n: 71);  return whole.back.text }}
@@ -281,8 +281,8 @@ function backsAll {{ state whole: Whole();  let runner: Runner(whole: $whole);  
     out += ["state far: start()", "let runner: Runner(whole: $far)", "runner.marks(n: 9)"]
     tells("\\(far.back.number) \\(far.back.text) \\(far.front.number)", "14 by 9 9")
     tells(f"\\(far.large.{first}) \\(far.large.{last}) \\(far.back.byte) \\(far.back.half)", f"{far.first} {far.last} {far.back.held['byte']} {far.back.held['half']}")
-    out.append(f"runner.whole.large.{last}: 11")
-    out.append("runner.whole.back.short: Int<bits: 32>(12)")
+    out.append(f"$runner.whole.large.{last}: 11")
+    out.append("$runner.whole.back.short: Int<bits: 32>(12)")
     tells(f"\\(far.large.{last}) \\(far.back.short) \\(runner.ends())", "11 12 14")
     part("far")
     declared += "function start {\n    state one: Whole()\n" + body(begun, 4) + "    return one\n}\n"

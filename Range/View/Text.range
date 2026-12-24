@@ -41,7 +41,7 @@ construct Text {
         let faint: fitting.faint
         let accent: fitting.accent
         let highlight: fitting.highlight
-        editor.fit(text: text, across: width, style: fitting, most: most, id: id, axis: axis, density: scale)
+        $editor.fit(text: text, across: width, style: fitting, most: most, id: id, axis: axis, density: scale)
         let trace: editor.scroll.trace(scale: scale)
         let row: editor.row()
         state children: Array<@view>()

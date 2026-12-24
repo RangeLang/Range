@@ -66,7 +66,7 @@ extension Plan {
     function addSaid {
         let in_: Int
         binding to: Array<Int>
-        word(of: in_) = .hash & held(holder: in_, fact: .block) < 0 -> to.append(held(holder: in_, fact: .name))
+        word(of: in_) = .hash & held(holder: in_, fact: .block) < 0 -> $to.append(held(holder: in_, fact: .name))
         state at: graph.firsts[in_]
         at >= 0 {
             addSaid(in_: at, to: $to)

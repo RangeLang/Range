@@ -60,7 +60,7 @@ construct Metal {
         binding all: Array<Int>
         state line: within
         line >= 0 {
-            word(of: line) = .function -> { isStage(function_: line) | has(declaration: line, macro_: .gpu) -> all.append(line) }
+            word(of: line) = .function -> { isStage(function_: line) | has(declaration: line, macro_: .gpu) -> $all.append(line) }
             word(of: line) = .construct | word(of: line) = .enum -> {
                 // One that is filled once more for each size is only the
                 // pattern of those.
@@ -68,7 +68,7 @@ construct Metal {
                 for one in plan.graph.fillings { one.of = line -> filled: true }
                 !filled -> {
                     for own in plan.graph.linesOf(declaration: line) {
-                        word(of: own) = .function -> { isStage(function_: own) | has(declaration: own, macro_: .gpu) -> all.append(own) }
+                        word(of: own) = .function -> { isStage(function_: own) | has(declaration: own, macro_: .gpu) -> $all.append(own) }
                     }
                 }
             }

@@ -1,7 +1,7 @@
 construct Pair { let a: Float<bits: 32>;  let b: Float<bits: 32>;  let c: Int<bits: 8> }
 construct Scaled { let scale: 1.5;  derived twice: scale * 2.0 }
 construct Counter { state amount: 0.5;  function bump { amount: amount + 0.25 } }
-construct Gauge { binding level: Float;  function raise { level: level + 1.0 } }
+construct Gauge { binding level: Float;  function raise { $level: level + 1.0 } }
 function offset<T: @float> { let a: T;  return a + 1.5 }
 function pick { let on: Bool;  on -> 2.5;  return -2.5 }
 function maybe { let on: Bool;  on -> return 1.5;  return Float?.absent }

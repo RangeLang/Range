@@ -47,7 +47,7 @@ extension Errors {
         word(of: in_) = .openBrace -> return
         word(of: in_) = .let -> {
             let name: held(holder: in_, fact: .name)
-            name >= 0 -> to.append(name)
+            name >= 0 -> $to.append(name)
             return
         }
         state at: graph.firsts[in_]
@@ -109,9 +109,9 @@ extension Errors {
         let in_: Int
         let type: Int
         state all: Array<Touch>()
-        graph.useFrames: graph.useFrames + 1
-        graph.useFrame: graph.useFrames
-        graph.touch(in_: in_, type: type, into: $all)
+        $graph.useFrames: graph.useFrames + 1
+        $graph.useFrame: graph.useFrames
+        $graph.touch(in_: in_, type: type, into: $all)
         return all
     }
 
@@ -145,20 +145,20 @@ extension Errors {
         word = .function | word = .construct | word = .enum -> return false
         word = .at | word = .hash -> return true
         (word = .openParen | word = .openBrace) & held(holder: in_, fact: .of) >= 0 -> {
-            let run: graph.called(call: in_)
+            let run: $graph.called(call: in_)
             run < 0 -> return true
             let makes: isType(thing: run) | word(of: run) = .case
-            let all: { makes -> Array<Callee>();  graph.callees(call: in_, type: type) }
+            let all: { makes -> Array<Callee>();  $graph.callees(call: in_, type: type) }
             !makes & all.count = 0 -> return true
             for callee in all {
                 graph.applies(declaration: callee.function_, macro_: .extern) -> return true
                 isProvided(function_: callee.function_) -> {
-                    let gives: graph.follow(thing: in_)
+                    let gives: $graph.follow(thing: in_)
                     gives >= 0 -> { graph.isNothing(reach: gives) -> return true }
                     continue
                 }
                 seen.contains { one in one.function_ = callee.function_ & one.type = callee.type } -> continue
-                seen.append(callee)
+                $seen.append(callee)
                 state line: held(holder: callee.function_, fact: .line)
                 line >= 0 {
                     mayEnd(in_: line, type: callee.type, seen: $seen) -> return true
@@ -186,7 +186,7 @@ extension Errors {
             line < 0 -> return false
             // `Row { 3 }` in a list makes a Row.
             word(of: line) = .derived | word(of: line) = .binding | word(of: line) = .function | isType(thing: line) -> return false
-            word(of: line).holdsValue() -> names: names + 1
+            word(of: line).holdsValue() -> $names: names + 1
         }
         state at: graph.firsts[in_]
         at >= 0 {
@@ -220,7 +220,7 @@ extension Errors {
         // `@expect n > 1` gives its value to the macro before it.
         fact(of: line) != .line | graph.isAside(line: line) -> return false
         let block: holder(of: line)
-        !runs(thing: block) | graph.isYielded(thing: thing) -> return false
+        !runs(thing: block) | $graph.isYielded(thing: thing) -> return false
         state around: block
         around >= 0 {
             let word: word(of: around)
@@ -262,7 +262,7 @@ extension Errors {
     function onlyReads {
         let value: Int
         let word: word(of: value)
-        word = .integer | word = .float | graph.isWord(thing: value) -> return true
+        word = .integer | word = .float | $graph.isWord(thing: value) -> return true
         word = .dot -> {
             let of: held(holder: value, fact: .of)
             of < 0 -> return false
@@ -290,7 +290,7 @@ extension Errors {
         !isDropped(thing: call) -> return
         state seen: Array<Callee>()
         acts(in_: call, type: graph.typeAround(thing: call), own: true, seen: $seen, flows: $flows) -> return
-        let run: graph.called(call: call)
+        let run: $graph.called(call: call)
         run < 0 -> return
         // `n > 0 -> .present(n)` gives what it makes, as a value there does.
         fact(of: call) = .outcome & word(of: run) = .case -> return
@@ -335,10 +335,10 @@ extension Errors {
         own & isClosure(name: in_) -> return true
         let closure: { word = .openParen -> isClosure(name: held(holder: in_, fact: .of));  false }
         flows.isCall(thing: in_) & !closure -> {
-            let run: graph.called(call: in_)
+            let run: $graph.called(call: in_)
             run < 0 -> return true
             let makes: isType(thing: run) | word(of: run) = .case
-            let all: graph.callees(call: in_, type: type)
+            let all: $graph.callees(call: in_, type: type)
             !makes & all.count = 0 -> return true
             !makes -> {
                 for callee in all { acts(callee: callee, call: in_, own: own, seen: $seen, flows: $flows) -> return true }
@@ -367,15 +367,15 @@ extension Errors {
         binding seen: Array<Callee>
         binding flows: Flows
         let run: callee.function_
-        own -> { for one in graph.touched(by: run, type: callee.type) { one.writes | one.maybe | one.beyond | one.lent -> return true } }
+        own -> { for one in $graph.touched(by: run, type: callee.type) { one.writes | one.maybe | one.beyond | one.lent -> return true } }
         flows.isProvided(function_: run) -> {
             graph.applies(declaration: run, macro_: .extern) | flows.isOutside(function_: run, call: call) -> return true
             // One that never comes back ends the program.
-            let gives: graph.follow(thing: call)
+            let gives: $graph.follow(thing: call)
             return gives >= 0 & { gives >= 0 -> graph.isNothing(reach: gives);  false }
         }
         seen.contains { one in one.function_ = run & one.type = callee.type } -> return false
-        seen.append(callee)
+        $seen.append(callee)
         state line: held(holder: run, fact: .line)
         line >= 0 {
             acts(in_: line, type: callee.type, own: false, seen: $seen, flows: $flows) -> return true

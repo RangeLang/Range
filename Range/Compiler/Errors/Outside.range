@@ -85,7 +85,7 @@ extension Flows {
         word = .construct | word = .enum | word = .extension | word = .macro | word = .hash | word = .at -> return -1
         let name: { isCall(thing: thing) -> spelled(call: thing);  -1 }
         name >= 0 & leading[{ name >= 0 -> name;  0 }] -> {
-            for callee in graph.callees(call: thing, type: type) {
+            for callee in $graph.callees(call: thing, type: type) {
                 let found: outsideBy(callee: callee, call: thing)
                 found >= 0 -> return found
             }
@@ -138,7 +138,7 @@ extension Flows {
         let function_: Int
         let call: Int
         graph.isMember(line: function_) | graph.applies(declaration: function_, macro_: .pure) -> return false
-        let gives: graph.follow(thing: call)
+        let gives: $graph.follow(thing: call)
         gives < 0 -> return true
         return !graph.isNothing(reach: gives)
     }

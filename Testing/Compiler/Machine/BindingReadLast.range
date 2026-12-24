@@ -3,7 +3,7 @@
 construct Small { state said: 0;  state g0: 0;  state g1: 0;  state g2: 0;  state g3: 0;  state g4: 0;  state g5: 0;  state g6: 0;  state g7: 0;  state g8: 0;  state g9: 0;  state g10: 0;  state g11: 0;  state g12: 0;  state g13: 0;  state g14: 0;  state g15: 0;  state g16: 0;  state g17: 0;  state g18: 0;  state g19: 0;  state g20: 0;  state g21: 0;  state g22: 0;  state g23: 0;  state g24: 0;  state g25: 0;  state g26: 0;  state g27: 0;  state g28: 0;  state g29: 0 }
 construct Whole { state h0: 0;  state h1: 0;  state h2: 0;  state h3: 0;  state h4: 0;  state h5: 0;  state h6: 0;  state h7: 0;  state h8: 0;  state h9: 0;  state h10: 0;  state h11: 0;  state h12: 0;  state h13: 0;  state h14: 0;  state h15: 0;  state h16: 0;  state h17: 0;  state h18: 0;  state h19: 0;  state h20: 0;  state h21: 0;  state h22: 0;  state h23: 0;  state h24: 0;  state h25: 0;  state h26: 0;  state h27: 0;  state h28: 0;  state h29: 0;  state small: Small() }
 construct Runner { binding whole: Whole
-    function run { whole.small.said: 7 }
+    function run { $whole.small.said: 7 }
 }
 @main {
     state whole: Whole()

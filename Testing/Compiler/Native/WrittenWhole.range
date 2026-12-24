@@ -5,7 +5,7 @@ function said { let n: Int;  print("said \(n)");  return n }
 function text { let of: Int;  print("text \(of)");  return "<\(of)>" }
 enum Side { case left, right }
 function side { let n: Int;  print("side");  n > 1 -> return Side.right;  return Side.left }
-function change { binding value: String;  value: value + "!";  return value.count }
+function change { binding value: String;  $value: value + "!";  return value.count }
 construct Named { state name: "n\(arguments().count)" }
 
 @main {

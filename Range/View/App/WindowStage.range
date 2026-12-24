@@ -14,7 +14,7 @@ function updateWindowStage {
     let input: Input
     let time: Int<bits: 64>
     let current: frame.content
-    frame: current.updateStage(frame: frame, input: input, time: time)
+    $frame: current.updateStage(frame: frame, input: input, time: time)
 }
 
 function updatedStage<S: @scene> {

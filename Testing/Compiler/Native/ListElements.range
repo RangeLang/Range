@@ -20,9 +20,9 @@ construct Person {
     function birthday { age: age + 1 }
 }
 construct Log { state said: "";  function next { let _ word: String;  let _ n: Int;  said: said + word;  return n } }
-function change { binding all: Array<Int>;  all[1]: all[0] + 40;  all[0]: 1 }
-function grow { binding rows: Array<Array<Int>>;  let at: Int;  rows[at].append(9);  rows[at][0]: 8 }
-function put<T> { binding all: Array<T>;  let value: T;  all[0]: value;  return all[all.count - 1] }
+function change { binding all: Array<Int>;  $all[1]: all[0] + 40;  $all[0]: 1 }
+function grow { binding rows: Array<Array<Int>>;  let at: Int;  $rows[at].append(9);  $rows[at][0]: 8 }
+function put<T> { binding all: Array<T>;  let value: T;  $all[0]: value;  return all[all.count - 1] }
 function names { return ["Ada", "Ben"] }
 
 @main {

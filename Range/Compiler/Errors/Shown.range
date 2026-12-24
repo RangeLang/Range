@@ -7,6 +7,18 @@
 //     Array<Int<bits: 64, signed: true>>                 Array<Int>
 
 extension Graph {
+    // `ada.friend` as it is written, with nothing that stands in [ ].
+    function writtenText {
+        let at: Int
+        isElement(call: at) -> return "\(writtenText(at: indexed(element: at)))[…]"
+        word(of: at) != .dot -> return text(of: at)
+        let of: held(holder: at, fact: .of)
+        let name: text(of: held(holder: at, fact: .name))
+        of < 0 -> return name
+        word(of: of) != .dot & !word(of: of).isName() & !isElement(call: of) -> return name
+        return "\(writtenText(at: of)).\(name)"
+    }
+
     // The type that was reached as a program writes it, in a message, at a
     // stop, in an editor and in the text a macro makes of it: `Int`,
     // `Int<bits: 8>`, `Array<Person?>`; what its declaration says without is
@@ -171,11 +183,11 @@ extension Errors {
         let value: held(holder: line, fact: .value)
         value >= 0 & graph.isWritten(thing: line) -> {
             let own: graph.things[value]
-            graph.isType(value: value) -> return "\(head): \(asWritten(from: own.from, to: own.until))"
+            $graph.isType(value: value) -> return "\(head): \(asWritten(from: own.from, to: own.until))"
             let given: givenShown(line: line)
             within & given != "" -> return "\(head): \(given)"
         }
-        let kind: graph.typeShown(reach: graph.follow(thing: line), whose: false)
+        let kind: $graph.typeShown(reach: $graph.follow(thing: line), whose: false)
         kind = "" -> return head
         return "\(head): \(kind)"
     }
@@ -187,7 +199,7 @@ extension Errors {
         let line: Int
         let value: { fact(of: line) = .takes -> graph.headValue(name: line);  held(holder: line, fact: .value) }
         value < 0 | !graph.isWritten(thing: line) -> return ""
-        graph.isType(value: value) -> return ""
+        $graph.isType(value: value) -> return ""
         let own: graph.things[value]
         own.until - own.from > 11 -> return ""
         return asWritten(from: own.from, to: own.until)
@@ -202,7 +214,7 @@ extension Errors {
         let word: word(of: line)
         let one: graph.things[line]
         one.fact = .element | one.fact = .takes & word(of: one.holder) = .openBrace -> {
-            let kind: graph.typeShown(reach: graph.follow(thing: line), whose: false)
+            let kind: $graph.typeShown(reach: $graph.follow(thing: line), whose: false)
             kind = "" -> return name(of: line)
             return "\(name(of: line)): \(kind)"
         }
@@ -214,7 +226,7 @@ extension Errors {
         state lines: Array<String>()
         word = .function | word = .macro -> {
             for slot in inputs(of: line) { lines.append(lineShown(line: slot, within: true)) }
-            let gives: { word = .function -> graph.typeShown(reach: graph.follow(thing: line), whose: false);  "" }
+            let gives: { word = .function -> $graph.typeShown(reach: $graph.follow(thing: line), whose: false);  "" }
             gives != "" & gives != "Void" -> lines.append("return \(gives)")
         }
         word = .construct | word = .enum -> {
@@ -276,7 +288,7 @@ extension Errors {
         line >= 0 {
             let value: held(holder: line, fact: .value)
             word(of: line) != .let & word(of: line) != .binding -> break
-            word(of: line) = .binding | graph.isType(value: value) | value >= 0 & isPlain(value: value) -> all.append(line)
+            word(of: line) = .binding | $graph.isType(value: value) | value >= 0 & isPlain(value: value) -> all.append(line)
             line: next(of: line)
         }
         return all
@@ -287,7 +299,7 @@ extension Errors {
     function waits {
         let line: Int
         let value: held(holder: line, fact: .value)
-        word(of: holder(of: line)) = .function | word(of: holder(of: line)) = .macro -> return word(of: line) = .binding | graph.isType(value: value)
+        word(of: holder(of: line)) = .function | word(of: holder(of: line)) = .macro -> return word(of: line) = .binding | $graph.isType(value: value)
         return isRequired(line: line)
     }
 
@@ -297,11 +309,11 @@ extension Errors {
         let value: Int
         let word: word(of: value)
         word.isName() & fact(of: value) != .name & !graph.labels(thing: value) -> {
-            let meant: graph.named(thing: value)
+            let meant: $graph.named(thing: value)
             meant < 0 | word(of: meant) = .function | word(of: meant).holdsValue() -> return false
         }
         word = .openBrace & held(holder: value, fact: .takes) >= 0 -> return true
-        word = .openParen & word(of: held(holder: value, fact: .of)) = .dot -> { word(of: graph.called(call: value)) = .function -> return false }
+        word = .openParen & word(of: held(holder: value, fact: .of)) = .dot -> { word(of: $graph.called(call: value)) = .function -> return false }
         state inner: graph.firsts[value]
         inner >= 0 {
             !isPlain(value: inner) -> return false

@@ -61,7 +61,7 @@ extension Progress {
         let bounds: Size(width: size * 3.6 + 48.0, height: 36.0)
         let start: Position(x: (clip.size.width - bounds.width) * 0.5, y: larger(Length(14.0), y - 18.0))
         let fitted: fit(view: chip, within: nothingProvided(), path: viewport.chipPath, room: bounds)
-        result: place(fitted: fitted, given: Frame(position: clip.position + start, size: bounds), outer: Transform(),
+        $result: place(fitted: fitted, given: Frame(position: clip.position + start, size: bounds), outer: Transform(),
             depth: 1.0, clip: Clip(frame: clip), placed: result)
     }
 }
@@ -111,7 +111,7 @@ extension Progress {
             let inverse: 1.0 / (Float<bits: 32>(span) * 0.24 * bloom)
             let ramp: Ramp(end: Colors.white().with(alpha: 0.0), x: inverse,
                 u: -Float<bits: 32>(head) * inverse, radial: 1.0, blend: 2.0)
-            result.append(Placed(id: 0, frame: frame, color: Colors.white(), ramp: ramp,
+            $result.append(Placed(id: 0, frame: frame, color: Colors.white(), ramp: ramp,
                 corners: rounded(radius: frame.size.height * 0.5), z: 0.0, clip: clip, lens: Looking?.absent, owner: sideLens()))
         }
     }
@@ -179,7 +179,7 @@ construct FigureSweep {
             let a: points[i]
             let b: points[(i + 1) % count]
             let path: Path(size: size, points: [a, b], stroke: rhythmStroke(), color: accent)
-            still -> { parts.append(path); continue }
+            still -> { $parts.append(path); continue }
             // Unroll the perimeter onto this edge, continuing the light
             // through the vertex instead of across the polygon's interior.
             let offset: head - Float<bits: 32>(i)
@@ -192,7 +192,7 @@ construct FigureSweep {
                 Length((b - a).vector.length() * smaller(Float<bits: 32>(1.0), lap * 0.18 * bloom))
             }
             let radius: reach / smaller(size.width, size.height)
-            parts.append(path.fill(with: Gradient(from: Colors.white(), to: accent,
+            $parts.append(path.fill(with: Gradient(from: Colors.white(), to: accent,
                 axis: .radial, center: origin, radius: radius)))
         }
     }
@@ -242,7 +242,7 @@ extension Progress {
             sweep.draw(points: points, size: frame.size, accent: accent, still: reducedMotion, parts: $parts)
             let drawing: Stack(axis: .z, parts)
             let fitted: fit(view: drawing, within: nothingProvided(), path: stage.path, room: frame.size)
-            result: place(fitted: fitted, given: frame, outer: Transform(), depth: 0.0,
+            $result: place(fitted: fitted, given: frame, outer: Transform(), depth: 0.0,
                 clip: Clip(frame: clip), placed: result, owner: sideLens())
         }
     }
@@ -335,7 +335,7 @@ extension Progress {
             }
             let drawing: Stack(axis: .z, parts)
             let fitted: fit(view: drawing, within: nothingProvided(), path: viewport.macroPath, room: clip.size)
-            result: place(fitted: fitted, given: Frame(position: Position(x: 0.0, y: 0.0), size: clip.size),
+            $result: place(fitted: fitted, given: Frame(position: Position(x: 0.0, y: 0.0), size: clip.size),
                 outer: Transform(), depth: 0.0, clip: Clip(frame: clip), placed: result)
         }
     }
@@ -375,7 +375,7 @@ extension Viewport {
                 let y: top - window.position.y
                 let enter: skyEase(value: Float<bits: 32>(y / (clip.size.height * 0.09)))
                 let leave: skyEase(value: Float<bits: 32>((window.size.height - y) / (clip.size.height * 0.5)))
-                result.append(translated(item: line, by: by, clip: visible, opacity: enter * leave))
+                $result.append(translated(item: line, by: by, clip: visible, opacity: enter * leave))
             }
         }
     }
@@ -509,7 +509,7 @@ construct MapDrawing {
             let overlap: bounds.overlap(with: visible)
             overlap.size.width <= 0.0 | overlap.size.height <= 0.0 -> continue
             let light: (0.3 + strength * 0.6) * reveal
-            result.append(Placed(id: 0, shader: "fiberPixel", frame: bounds,
+            $result.append(Placed(id: 0, shader: "fiberPixel", frame: bounds,
                 color: Colors.hex(value: 0x83BFFF).with(alpha: light),
                 ramp: Ramp(end: Color(red: exit.x, green: exit.y, blue: 0.0, alpha: 0.0),
                     u: axis.x, v: axis.y, radial: handle.x, blend: handle.y,
@@ -545,18 +545,18 @@ construct MapDrawing {
             }
             labels.append(Frame(position: start - Position(x: 8.0, y: 2.0),
                 size: Size(width: bounds.width + 16.0, height: bounds.height + 4.0)))
-            result.append(Placed(id: 0, frame: Frame(position: start - Position(x: 4.0, y: 1.0),
+            $result.append(Placed(id: 0, frame: Frame(position: start - Position(x: 4.0, y: 1.0),
                 size: Size(width: bounds.width + 8.0, height: bounds.height + 2.0)),
                 color: Colors.hex(value: 0x080B16).with(alpha: 0.9 * opacity), corners: rounded(radius: 4.0), z: 0.0,
                 clip: visible, lens: Looking?.absent))
-            result.append(Placed(id: faceId(face: .strongGeistMono), frame: Frame(position: start, size: bounds),
+            $result.append(Placed(id: faceId(face: .strongGeistMono), frame: Frame(position: start, size: bounds),
                 color: Colors.white().with(alpha: opacity), corners: rounded(radius: 0.0), z: 0.0, clip: visible,
                 words: node.name, letters: size, lens: Looking?.absent))
         }
         let size: smaller(Length(12.0), stage.size.width / 32.0)
         let bounds: style.fonts.geistMono.line(value: caption, size: size)
         let start: stage.position + Position(x: (stage.size.width - bounds.width) * 0.5, y: h * 0.92)
-        result.append(Placed(id: faceId(face: .geistMono), frame: Frame(position: start, size: bounds),
+        $result.append(Placed(id: faceId(face: .geistMono), frame: Frame(position: start, size: bounds),
             color: Colors.white().with(alpha: easedProgress(of: (reveal - 0.92) / 0.08)), corners: rounded(radius: 0.0), z: 0.0,
             clip: visible, words: caption, letters: size, lens: Looking?.absent))
     }

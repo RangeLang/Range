@@ -196,9 +196,9 @@ construct OpenProgram {
         binding program: Program
         state imports: Imports(beside: made.beside, modules: modules)
         for one in program.graph.wholes { imports.collect(graph: $program.graph, whole: one) }
-        program.graph.beside: made.beside
-        program.graph.separate(roots: roots, imported: imports.meanings(graph: $program.graph))
-        program.graph.rests()
+        $program.graph.beside: made.beside
+        $program.graph.separate(roots: roots, imported: imports.meanings(graph: $program.graph))
+        $program.graph.rests()
     }
 
     // Lands what macros give and asks what they say. One that was only asked

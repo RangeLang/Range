@@ -256,7 +256,7 @@ extension Maker {
         // Where it is, in memory.
         let at: Int
         binding room: Int
-        room: room - 1
+        $room: room - 1
         kind < 0 | room < 0 -> return Held.nothing
         let whole: settler.kinds[kind]
         whole.known < 0 -> return settler.plan.constants[-1 - whole.known]

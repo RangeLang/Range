@@ -97,7 +97,7 @@ construct Testing {
         line >= 0 {
             let word: plan.word(of: line)
             word = .function & plan.graph.facts[line] = .line & plan.applies(declaration: line, macro_: .test) -> {
-                asked.name = "" | asked.name = called(test: line) | asked.name = plan.nameOf(declaration: line) | asked.name = home(test: line) -> tests.append(line)
+                asked.name = "" | asked.name = called(test: line) | asked.name = plan.nameOf(declaration: line) | asked.name = home(test: line) -> $tests.append(line)
             }
             word = .construct | word = .extension -> collect(of: line, tests: $tests)
             line: plan.next(of: line)
@@ -185,9 +185,9 @@ construct Testing {
                     came <= 0 -> break
                     for at in 0..<came {
                         let how: heard[at]
-                        how = "h" -> ends.held: ends.held + 1
-                        how = "f" -> ends.failed: ends.failed + 1
-                        how = "n" -> ends.notRun: ends.notRun + 1
+                        how = "h" -> $ends.held: ends.held + 1
+                        how = "f" -> $ends.failed: ends.failed + 1
+                        how = "n" -> $ends.notRun: ends.notRun + 1
                         next: next + 1
                     }
                     since: testClock(clock: 8)
@@ -214,7 +214,7 @@ construct Testing {
                 let end: { told != 0 -> why(how: told);  signal != 0 -> "it ended the process it runs in, with signal \(signal)";  "it ended the process it runs in, with status \(status[0].shiftedRight(by: 8).and(255))" }
                 codes[next] < 0 | maker.kept(at: 8) = 0 -> misses.append(Miss(thing: test, said: [end]))
                 tells(test: test)
-                ends.failed: ends.failed + 1
+                $ends.failed: ends.failed + 1
                 next: next + 1
             }
         }
@@ -458,11 +458,11 @@ construct Testing {
         binding until: Int
         let graph: maker.settler.plan.graph
         let one: graph.things[of]
-        one.token < from -> from: one.token
-        one.from < from -> from: one.from
-        one.until > until -> until: one.until
+        one.token < from -> $from: one.token
+        one.from < from -> $from: one.from
+        one.until > until -> $until: one.until
         let closer: graph.closers[one.token]
-        closer >= until -> until: closer + 1
+        closer >= until -> $until: closer + 1
         // A string is one token, and its texts stand after the source's.
         graph.word(of: of) = .string -> return
         state inner: one.first

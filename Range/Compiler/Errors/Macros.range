@@ -103,7 +103,7 @@ extension Errors {
         state inner: graph.firsts[at]
         inner >= 0 {
             // `#times(n: 3)` is the macro's own, and asked as its lines are.
-            graph.isReckoned(call: inner) -> {
+            $graph.isReckoned(call: inner) -> {
                 let before: inCode
                 inCode: true
                 check(thing: inner)
@@ -130,13 +130,13 @@ extension Errors {
         let kind: graph.top(name: target)
         !isType(thing: kind) -> return
         let line: graph.within(declaration: kind, spelled: graph.spells(of: held(holder: field, fact: .name)))
-        let reach: { line >= 0 -> graph.follow(thing: line);  -1 }
+        let reach: { line >= 0 -> $graph.follow(thing: line);  -1 }
         reach < 0 -> return
         let type: graph.reaches[reach].thing
         let spelled: graph.spells(of: name)
         !isType(thing: type) | word(of: type) = .macro -> return
         graph.within(declaration: type, spelled: spelled) >= 0 | mayHave(declaration: type, spelled: spelled) -> return
-        say(at: dot, message: "\(graph.typeShown(reach: reach)) has no member '\(text(of: name))'")
+        say(at: dot, message: "\($graph.typeShown(reach: reach)) has no member '\(text(of: name))'")
     }
 
     // `#Float` and `#gone` in what a macro writes: a line of the macro, one
@@ -153,10 +153,10 @@ extension Errors {
         }
         // One that a macro writes for a macro reads the lines of both.
         macros != 1 -> return
-        let block: graph.saidFrom(hash: hash)
+        let block: $graph.saidFrom(hash: hash)
         // `function on { return #on }` reads the macro's `on`, not itself, and
         // no line that comes after the #graph.
-        let meant: graph.lookup(from: block, spelled: graph.spells(of: name))
+        let meant: $graph.lookup(from: block, spelled: graph.spells(of: name))
         meant >= 0 & meant < block & !isType(thing: meant) & !isWhole(thing: holder(of: meant)) & !isIn(thing: block, line: meant) -> return
         plainly(at: hash, message: "#\(text(of: name)) names no macro local declared before this #graph block; # with the type the macro is for, as in #Construct, is the declaration it is attached to")
     }

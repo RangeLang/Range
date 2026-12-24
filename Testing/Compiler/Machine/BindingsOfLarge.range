@@ -1,6 +1,6 @@
 // Bindings of fields of a large value, in a list.
-construct Dial { binding value: Int; function reset { value: value + 100 }; function read_ { return value } }
-construct Toggle { binding on: Bool; function flip { on: !on } }
+construct Dial { binding value: Int; function reset { $value: value + 100 }; function read_ { return value } }
+construct Toggle { binding on: Bool; function flip { $on: !on } }
 construct Big {
     state a: 1
     state b: 2
@@ -19,10 +19,10 @@ construct Big {
     function toggle { b: b + 1;  all.append(b);  name: name + "."; return Toggle(on: $on) }
     function both { let t: toggle();  t.flip();  let ds: dials();  for d in ds { d.reset() };  return ds.count + a + b }
     function said { return "\(a) \(b) \(c) \(name) \(on) \(all.count) \(d) \(e) \(f) \(g) \(h) \(i) \(k)" }
-    function mixed { binding other: Int;  let one: Dial(value: $a);  other: other + 1;  one.reset();  return other + a }
+    function mixed { binding other: Int;  let one: Dial(value: $a);  $other: other + 1;  one.reset();  return other + a }
 }
 construct Outer { state n: 1; state big: Big(); function dials { return big.dials() }; function more { n: n + 1; let t: big.toggle(); t.flip(); return n } }
-function late { binding big: Big;  let d: big.dials();  for one in d { one.reset() };  big.toggle().flip();  return d }
+function late { binding big: Big;  let d: big.dials();  for one in d { one.reset() };  $big.toggle().flip();  return d }
 @main {
     state x: 3;  state one: Big()
     for d in one.dials() { d.reset() }

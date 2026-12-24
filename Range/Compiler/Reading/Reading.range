@@ -8,12 +8,12 @@
 function readSource {
     binding graph: Graph
     let source: Source
-    graph.index.held = 0 -> graph.index.holdReserved()
+    graph.index.held = 0 -> $graph.index.holdReserved()
     let lexed: lexSource(index: $graph.index, source: source, end: source.text.count)
     let place: graph.paths.count
     let found: checkTokens(index: graph.index, source: place, text: source, tokens: lexed.tokens())
     let read: readLines(graph: $graph, source: source, lexed: { found.count = 0 -> lexed;  whole(lexed: lexed) })
-    graph.indexNames()
+    $graph.indexNames()
     // The rest may follow from a string that its line leaves open.
     found.count > 0 & lexed.failure() = .absent -> return found
     return read

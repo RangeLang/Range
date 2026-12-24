@@ -179,7 +179,7 @@ extension Plan {
         word = .colon -> {
             let place: held(holder: line, fact: .place)
             let written: held(holder: line, fact: .value)
-            graph.isTurn(at: line) -> { turns(place: place, to: held(holder: written, fact: .of));  return }
+            graph.isTurn(at: line) -> { turns(place: place, to: { graph.letsGo(line: line) -> -1;  held(holder: written, fact: .of) });  return }
             word(of: place).isName() & graph.found(place: place) < 0 & isPlace(thing: place) -> {
                 isPlaced(name: place) & !isBound(name: place) -> {
                     let into: placed[meaning(of: place)]

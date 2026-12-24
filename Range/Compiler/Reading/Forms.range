@@ -303,7 +303,7 @@ construct Forms {
     }
     // A name that a test binds cannot stand where it does. It may turn out to
     // be none, so that is said once all is read (Errors/Errors.range).
-    function refuse { let let_: Int;  let message: String;  graph.doubted.append(Doubt(let_: let_, message: message)) }
+    function refuse { let let_: Int;  let message: String;  $graph.doubted.append(Doubt(let_: let_, message: message)) }
     // A `?` no case follows. It ends a type written as a member's value, so
     // there it is the token after it that cannot stand.
     function optioned {
@@ -481,8 +481,8 @@ construct Forms {
             for name in other { !has(names: one, at: name) -> oneSided(name: name) }
             for name in one { !has(names: other, at: name) -> oneSided(name: name) }
             for name in one {
-                made.append(name)
-                seen.append(name)
+                $made.append(name)
+                $seen.append(name)
             }
             return
         }
@@ -510,8 +510,8 @@ construct Forms {
                 item: thing(at: item).next
             }
             for name in own {
-                made.append(name)
-                seen.append(name)
+                $made.append(name)
+                $seen.append(name)
             }
             return
         }

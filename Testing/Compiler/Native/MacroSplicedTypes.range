@@ -56,7 +56,7 @@ macro worked: Construct {
             function nested { return Array<Array<#first.type>>() }
             function several { let of: Array<#list>;  return of.count }
             function piece { let of: #list?;  of = .present(all) -> return all.count;  return 0 }
-            function change { binding one: #first.type;  one: #first }
+            function change { binding one: #first.type;  $one: #first }
             function drafted { let from: #draft?;  return Array<#draft>().count + { from = .present -> 1;  0 } }
             function notes { let all: Array<#last.type>;  return all.count }
         }

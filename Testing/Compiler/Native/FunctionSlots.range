@@ -27,7 +27,7 @@ function ask {
 function bump {
     binding count: Int
     let by: Int
-    count: count + by
+    $count: count + by
 }
 
 function first<Element> {

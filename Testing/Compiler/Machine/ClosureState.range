@@ -1,5 +1,5 @@
 // A state of a closure that something holds a binding of.
-construct Dial { binding at: Int;  function up { at: at + 1 } }
+construct Dial { binding at: Int;  function up { $at: at + 1 } }
 @main {
     state sum: 0
     for n in [1, 2, 3].map { n in state t: n;  let d: Dial(at: $t);  d.up();  d.up();  return t } { sum: sum + n }

@@ -49,30 +49,30 @@ extension Maker {
         let kind: Int
         binding seen: Array<Int>
         binding so: String
-        kind < 0 -> { so: so + "?;";  return }
-        for at in 0..<seen.count { seen[at] = kind -> { so: so + "@\(at);";  return } }
-        seen.append(kind)
+        kind < 0 -> { $so: so + "?;";  return }
+        for at in 0..<seen.count { seen[at] = kind -> { $so: so + "@\(at);";  return } }
+        $seen.append(kind)
         let whole: settler.kinds[kind]
         let first: spotsOf(kind: kind)
-        so: so + "\(settler.named(kind: kind)):\(strides[kind])("
+        $so: so + "\(settler.named(kind: kind)):\(strides[kind])("
         for at in 0..<whole.parts.count {
             let spot: spots[first + at]
-            so: so + "\(spot.offset),\(spot.bytes),\(spot.signed),\(spot.float);"
+            $so: so + "\(spot.offset),\(spot.bytes),\(spot.signed),\(spot.float);"
         }
         whole.of >= 0 & whole.size < 0 & whole.of != settler.plan.texts -> {
             let face: settler.isFace(of: whole.of)
-            face -> { for one in settler.plan.typesOf(face: whole.of) { so: so + settler.plan.kindNamed(kind: one) + "," } }
+            face -> { for one in settler.plan.typesOf(face: whole.of) { $so: so + settler.plan.kindNamed(kind: one) + "," } }
             let enum_: settler.plan.graph.ledBy(thing: whole.of, word: .enum)
             state case_: { enum_ -> settler.plan.graph.things[whole.of].first;  -1 }
             case_ >= 0 {
-                settler.plan.held(holder: case_, fact: .name) >= 0 -> so: so + "\(settler.plan.nameOf(declaration: case_)):\(settler.number(case_: case_)):\(settler.plan.heldBy(case_: case_)),"
+                settler.plan.held(holder: case_, fact: .name) >= 0 -> $so: so + "\(settler.plan.nameOf(declaration: case_)):\(settler.number(case_: case_)):\(settler.plan.heldBy(case_: case_)),"
                 case_: settler.plan.next(of: case_)
             }
-            !face & !enum_ -> { for line in settler.plan.shape(of: whole.of).lines { so: so + settler.plan.nameOf(declaration: line) + "," } }
+            !face & !enum_ -> { for line in settler.plan.shape(of: whole.of).lines { $so: so + settler.plan.nameOf(declaration: line) + "," } }
         }
         for part in whole.parts { part.element >= 0 -> { description(kind: part.element);  layout(kind: part.element, seen: $seen, so: $so) } }
         for field in whole.fields { layout(kind: field, seen: $seen, so: $so) }
-        so: so + ")"
+        $so: so + ")"
     }
 
     // The block of a text of the source, in `into`: the one the host keeps.

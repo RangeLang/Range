@@ -31,7 +31,7 @@ extension Errors {
         }
         let type: owner(line: line)
         word.holdsValue() -> {
-            type >= 0 & (graph.describes(type: type) | isGiven(name: name, type: type)) -> return
+            type >= 0 & ($graph.describes(type: type) | isGiven(name: name, type: type)) -> return
             undone(at: at, what: "member '\(name)'")
             return
         }
@@ -176,7 +176,7 @@ extension Errors {
         let around: holder(of: name)
         let dotted: fact(of: name) = .name & word(of: around) = .dot
         !dotted & (fact(of: name) = .name | !graph.reads(thing: name) | graph.labels(thing: name)) -> return
-        let meant: { dotted -> graph.means(thing: name);  named(thing: name) }
+        let meant: { dotted -> $graph.means(thing: name);  named(thing: name) }
         meant < 0 -> return
         word(of: meant).holdsValue() & graph.applies(declaration: meant, macro_: .many) ->
             say(at: name, message: "'\(name(of: meant))' holds @many storage and is not a value")

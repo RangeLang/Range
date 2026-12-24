@@ -187,7 +187,7 @@ construct IconRows {
             next.append(line)
             let at: origin + Position(x: 0.0, y: Length(row) * codeHeight())
             for item in line {
-                item.visible -> result.append(translated(item: item, by: at, clip: clip))
+                item.visible -> $result.append(translated(item: item, by: at, clip: clip))
             }
         }
         first: sight.lower

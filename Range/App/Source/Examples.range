@@ -123,13 +123,13 @@ extension Progress {
         let name: nameOf(path: sample.files[gallery.file])
         preview -> {
             let dark: sample.kind = .preview
-            columns.append(WindowColumn(line: light.line, toolbarColor: light.page,
+            $columns.append(WindowColumn(line: light.line, toolbarColor: light.page,
                 tools: exampleToolbar(title: sample.title, style: style, actions: tools)) {
                 Stack(id: previewID(), width: .fill(weight: 1.0), height: .fill(weight: 1.0),
                     color: { dark -> Colors.hex(value: 0x171C28); Colors.white() })
             })
             !split -> return
-            columns.append(Separator(color: light.line))
+            $columns.append(Separator(color: light.line))
             let empty: Array<@view>()
             tools: empty
         }
@@ -139,7 +139,7 @@ extension Progress {
             file.there -> content.append(sourceLens(file: file, style: style))
             !file.there -> content.append(words(value: "Could not read \(name)", style: style, color: light.faint))
         }
-        columns.append(WindowColumn(line: light.line, toolbarColor: light.page,
+        $columns.append(WindowColumn(line: light.line, toolbarColor: light.page,
             tools: exampleToolbar(title: name, style: style, actions: tools), content))
     }
 }
@@ -251,7 +251,7 @@ construct Gallery {
         for item in local {
             !item.visible -> continue
             let clip: Frame(position: item.clip.position + origin, size: item.clip.size)
-            result.append(translated(item: item, by: origin, clip: bounds.overlap(with: clip)))
+            $result.append(translated(item: item, by: origin, clip: bounds.overlap(with: clip)))
         }
     }
 }

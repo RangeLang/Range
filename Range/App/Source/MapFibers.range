@@ -213,7 +213,7 @@ extension MapDrawing {
                 let frame: Frame(position: start, size: size)
                 let overlap: frame.overlap(with: clip)
                 overlap.size.width <= 0.0 | overlap.size.height <= 0.0 -> continue
-                result.append(Placed(id: 0, shader: "fiberPixel", frame: frame,
+                $result.append(Placed(id: 0, shader: "fiberPixel", frame: frame,
                     color: node.color.with(alpha: fiberLight(node: node, depth: depth)),
                     ramp: Ramp(end: Color(red: exit.x, green: exit.y, blue: 0.0, alpha: 0.0),
                         u: axis.x, v: axis.y, radial: handle.x, blend: handle.y,

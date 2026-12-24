@@ -52,7 +52,7 @@ construct TextEditor {
             }
             value: value + words.slice(at: from..<words.count)
         }
-        text: text.slice(at: 0..<start) + value + text.slice(at: upper()..<text.count)
+        $text: text.slice(at: 0..<start) + value + text.slice(at: upper()..<text.count)
         seek(to: start + value.count)
     }
 

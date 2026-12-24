@@ -11,12 +11,12 @@ construct Reach {
     binding n: Int
     binding text: String
     let first: n
-    function step { let by: Int;  n: (n + by) % 10000;  text.count < 30 -> text: text + "s\(n % 10)";  return n }
+    function step { let by: Int;  $n: (n + by) % 10000;  text.count < 30 -> $text: text + "s\(n % 10)";  return n }
     function both { bump(value: $n, by: first);  let more: Reach(n: $n, text: $text);  return more.step(by: 3) }
 }
-construct Lists { binding all: Array<Int>;  state own: 0;  function put { let n: Int;  own: own + 1;  all.append(n);  return all.count + own } }
+construct Lists { binding all: Array<Int>;  state own: 0;  function put { let n: Int;  own: own + 1;  $all.append(n);  return all.count + own } }
 construct Over { binding point: Point
-    function go { let by: Int;  point.move(by: by);  bump(value: $point.y, by: by);  let r: Reach(n: $point.x, text: $point.name);  return r.step(by: by) } }
+    function go { let by: Int;  $point.move(by: by);  bump(value: $point.y, by: by);  let r: Reach(n: $point.x, text: $point.name);  return r.step(by: by) } }
 construct Bag {
     state items: Array<Int>()
     state names: Array<String>()
@@ -33,16 +33,16 @@ extension Array {
     function each { let _ body: (Element) -> Void;  for one in 0..<count { body(read(at: one)) } }
     function without { let _ where: (Element) -> Bool;  return filter { one in !where(one) } }
 }
-function bump { binding value: Int;  let by: Int;  value: (value + by) % 100000 }
+function bump { binding value: Int;  let by: Int;  $value: (value + by) % 100000 }
 function twice { binding value: Int;  let by: Int;  bump(value: $value, by: by);  bump(value: $value, by: value % 3) }
-function push { binding all: Array<Int>;  let n: Int;  all.append(n);  return all.count }
+function push { binding all: Array<Int>;  let n: Int;  $all.append(n);  return all.count }
 function pushTwo { binding all: Array<Int>;  let n: Int;  let c: push(all: $all, n: n);  return push(all: $all, n: c) }
-function add { binding text: String;  let more: String;  text: text + more }
-function shift { binding point: Point;  let by: Int;  point.move(by: by);  bump(value: $point.y, by: by);  add(text: $point.name, more: "'") }
-function swap<T> { binding a: T;  binding b: T;  let held: a;  a: b;  b: held }
-function down { binding value: Int;  let n: Int;  n <= 0 -> return value;  value: (value * 3 + n) % 1000;  return down(value: $value, n: n - 1) + 1 }
+function add { binding text: String;  let more: String;  $text: text + more }
+function shift { binding point: Point;  let by: Int;  $point.move(by: by);  bump(value: $point.y, by: by);  add(text: $point.name, more: "'") }
+function swap<T> { binding a: T;  binding b: T;  let held: a;  $a: b;  $b: held }
+function down { binding value: Int;  let n: Int;  n <= 0 -> return value;  $value: (value * 3 + n) % 1000;  return down(value: $value, n: n - 1) + 1 }
 function feed { binding total: Int;  let times: Int;  let _ step: (Int) -> Int
-    for i in 0..<times { total: (total + step(i)) % 100000 } }
+    for i in 0..<times { $total: (total + step(i)) % 100000 } }
 function repeat { let times: Int;  let _ body: (Int) -> Void;  for i in 0..<times { body(i) } }
 function both { let xs: Array<Int>;  let _ where: (Int) -> Bool;  return xs.filter(where).count + xs.filter { x in !where(x) }.count * 10 }
 function pick { let a: Int;  let b: Int;  let _ with: (Int, Int) -> Int;  return with(a, b) }

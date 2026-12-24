@@ -14,7 +14,7 @@ construct Counter {
     function add { let _ change: (Int) -> Int;  count: count + change(count);  return count }
     function take { let by: Int;  count: count + by;  return count }
     function plus { let by: Int;  return count + by }
-    function with { binding other: Int;  other: 8;  return count }
+    function with { binding other: Int;  $other: 8;  return count }
     function twice { let by: Int;  return after { n in count: count + by;  return n } * 100 + count }
     function on { let _ change: (Int) -> Int;  return after(change) }
     function many { let by: Int;  state i: 0
@@ -40,8 +40,8 @@ enum Way { case north;  case south
 function one { let x: Array<Int>;  let _ change: (Int) -> Int;  state gave: 0;  gave: change(1);  return x.count }
 function pass { let x: Int;  let _ change: (Int) -> Int;  return change(x) }
 function lists { let a: Array<Int>;  let b: Int;  let c: Int; return a.count * 100 + b * 10 + c }
-function grow { binding list: Array<Int>;  list.append(1);  return list.count }
-construct Stepper { binding quantity: Int;  function step { quantity: quantity + 5;  return quantity } }
+function grow { binding list: Array<Int>;  $list.append(1);  return list.count }
+construct Stepper { binding quantity: Int;  function step { $quantity: quantity + 5;  return quantity } }
 function make { binding x: Int;  return Stepper(quantity: $x) }
 
 function after { let k: Int;  state a: Counter(count: k);  let r: a.after { n in a.count: a.count + 5;  return n };  return r * 100 + a.count }

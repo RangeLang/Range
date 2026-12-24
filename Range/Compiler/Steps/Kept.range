@@ -206,7 +206,7 @@ extension Plan {
         binding seen: Array<Int>
         kind < 0 -> return true
         seen.contains { one in one = kind } -> return false
-        seen.append(kind)
+        $seen.append(kind)
         let it: kinds[kind]
         it.size >= 0 | it.of < 0 -> return false
         word(of: it.of) = .arrow -> return true

@@ -101,9 +101,9 @@ function compileRequest {
 function writeMetal {
     binding graph: Graph
     state metal: Metal(plan: Plan(graph: graph, records: false, listed: false, keeping: false))
-    graph: Graph()
+    $graph: Graph()
     metal.write()
-    graph: metal.plan.graph
+    $graph: metal.plan.graph
     metal.plan.graph: Graph()
     return metal
 }
@@ -134,12 +134,12 @@ function compilePaths {
         mode = .lexed | mode = .outline -> {
             let lexed: lexSource(index: $graph.index, source: text, end: text.text.count)
             let tokens: lexed.tokens()
-            lexed.failure() != .absent -> failed: true
+            lexed.failure() != .absent -> $failed: true
             mode = .lexed -> listSpan(path: graph.fileShown(path: path), lexed: lexed, at: 0, indent: "")
             mode = .outline & isLexed(tokens: tokens) -> {
                 let unread: readOutline(graph: $graph, path: path, text: text, lexed: lexed)
                 graph.listOutline(stopped: unread.at)
-                unread.at >= 0 -> { reportError(message: "\(graph.place(at: unread.at)): \(unread.message)");  failed: true }
+                unread.at >= 0 -> { reportError(message: "\(graph.place(at: unread.at)): \(unread.message)");  $failed: true }
             }
             continue
         }
@@ -201,7 +201,7 @@ function compilePaths {
         mode = .machine -> {
             state maker: Maker(settler: Settler(plan: plan, checks: request.holders), loads: request.becomes, stays: !request.becomes)
             let failed_: maker.program(path: request.output, object: request.object = 1, live: request.liveEntry)
-            entry: maker.enteredAt
+            $entry: maker.enteredAt
             failed_ = 0 & request.quiet = 0 -> reportError(message: "wrote \(request.output)")
             return failed_
         }

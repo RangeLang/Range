@@ -147,7 +147,7 @@ construct Said {
             names[spelled] -> continue
             // A name that something around it has is not a library's, nor is a
             // type of the module's own; of functions a call says which.
-            let its: { over = .at -> -1;  graph.lookup(from: thing, spelled: spelled) }
+            let its: { over = .at -> -1;  $graph.lookup(from: thing, spelled: spelled) }
             its >= 0 -> {
                 graph.holders[graph.holders[its]] >= 0 -> continue
                 let isOwn: homes[graph.occurrence(of: its).source] = homes[graph.occurrence(of: thing).source]

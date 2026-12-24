@@ -25,7 +25,7 @@ extension Errors {
         let known: takenAt[run]
         known >= 0 -> return taken[known]
         let made: word(of: run) = .construct
-        state quiet: made & (graph.isUnfinished(declaration: run) | lacks(type: run))
+        state quiet: made & ($graph.isUnfinished(declaration: run) | lacks(type: run))
         state lines: Array<Int>()
         !quiet & made -> lines: inputLines(type: run)
         !made -> lines: slots(function_: run, unknown: $quiet)
@@ -47,7 +47,7 @@ extension Errors {
 
     function asked {
         let line: Int
-        let reach: graph.follow(thing: line)
+        let reach: $graph.follow(thing: line)
         reach < 0 -> return -1
         let one: graph.reaches[reach]
         // The Int a line of Int takes is the one that is asked.
@@ -65,12 +65,12 @@ extension Errors {
             of >= graph.things.count -> return false
             let kind: keyBeside(value: value, reach: -1)
             paired(does: -1, one: of, other: kind) = .on -> return true
-            !graph.reads(type: of, value: value) -> return false
+            !$graph.reads(type: of, value: value) -> return false
             pair(does: -1, one: of, other: kind, fits: true)
             return true
         }
         word != .name & word != .dot & word != .openParen & word != .string -> return false
-        let reach: graph.follow(thing: value)
+        let reach: $graph.follow(thing: value)
         reach < 0 -> return false
         let gives: keyOf(reach: reach)
         gives = of -> return true

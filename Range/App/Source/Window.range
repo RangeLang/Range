@@ -290,7 +290,7 @@ function run {
 // them for one event, including drawing and input, and always returns.
 function browserTick {
     binding session: BrowserSession
-    session.step()
+    $session.step()
 }
 
 construct BrowserSession {
@@ -413,9 +413,9 @@ function show {
     binding pane: Pane
     binding renderers: Renderers
     let placed: Array<Placed>
-    let drawing: renderers.drawing(placed: placed, scale: nearestSingle(of: pane.scale()))
+    let drawing: $renderers.drawing(placed: placed, scale: nearestSingle(of: pane.scale()))
     state whole: renderers.whole()
-    return pane.show(renderer: $whole, drawing: drawing)
+    return $pane.show(renderer: $whole, drawing: drawing)
 }
 
 // The application has peeked at this event and matched it to this window.
@@ -441,7 +441,7 @@ function next {
                 nextEvent(app: window.app, take: true)
                 target.linkURL != "" -> { openWebLink(navigation: target.linkURL); return true }
                 id = windowMenuButton() -> { showWindowMenu(window: window.window, controls: stage.scene.controls); return true }
-                stage.scene.click(id: id)
+                $stage.scene.click(id: id)
                 return true
             }
             askInteger(to: event, message: selector(name: "clickCount")) = 1 -> {
@@ -471,11 +471,11 @@ function next {
     }
     let input: window.nextInput()
     stage.scene.page = .font & input = .pinch(at, by) ->
-        return stage.scene.specimen.zoomAt(at: at, factor: 1.0 + by, shown: stage.scene.viewport.shown)
+        return $stage.scene.specimen.zoomAt(at: at, factor: 1.0 + by, shown: stage.scene.viewport.shown)
     stage.scene.page = .examples -> {
         let bounds: stage.scene.gallery.bounds
         input = .pinch(at, by) & bounds.holds(point: at) -> {
-            stage.scene.gallery.input(event: Input.pinch(at: at - bounds.position, by: by))
+            $stage.scene.gallery.input(event: Input.pinch(at: at - bounds.position, by: by))
             return true
         }
     }
@@ -484,16 +484,16 @@ function next {
         return click(stage: $stage, at: at, waiting: $waiting, extend: shift)
     }
     input = .drag(at) & stage.scene.page = .font & stage.scene.specimen.navigating ->
-        return stage.scene.specimen.navigateCanvas(at: at)
+        return $stage.scene.specimen.navigateCanvas(at: at)
     input = .drag(at) & stage.scene.page = .font & stage.scene.specimen.node >= 0 ->
-        return stage.scene.specimen.moveNode(at: at, bounds: stage.scene.specimen.boardFrame)
+        return $stage.scene.specimen.moveNode(at: at, bounds: stage.scene.specimen.boardFrame)
     input = .drag(at) & stage.scene.page = .font & stage.scene.specimen.dragging >= 0 ->
-        return stage.scene.specimen.drag(x: at.x)
+        return $stage.scene.specimen.drag(x: at.x)
     input = .drag(at) & stage.scene.scrolls.grab >= 0.0 -> {
-        return stage.scene.dragThumb(at: at)
+        return $stage.scene.dragThumb(at: at)
     }
     input = .drag(at) & stage.scene.selecting -> return selectText(scene: $stage.scene, at: at, extend: true)
-    kind = 2 -> { stage.scene.selecting: false; stage.scene.scrolls.grab: -1.0; stage.scene.specimen.dragging: -1; stage.scene.specimen.node: -1; stage.scene.specimen.navigating: false }
+    kind = 2 -> { $stage.scene.selecting: false; $stage.scene.scrolls.grab: -1.0; $stage.scene.specimen.dragging: -1; $stage.scene.specimen.node: -1; $stage.scene.specimen.navigating: false }
     return false
 }
 
@@ -508,12 +508,12 @@ function selectText {
     let at: Position
     let extend: Bool
     scene.directory.editing -> {
-        scene.moving: false
-        return scene.directory.input.editor.point(text: scene.directory.input.text, at: at, extend: extend)
+        $scene.moving: false
+        return $scene.directory.input.editor.point(text: scene.directory.input.text, at: at, extend: extend)
     }
     scene.finder.active & scene.finder.field.editor.scroll.frame.holds(point: at) -> {
-        scene.moving: false
-        return scene.finder.field.editor.point(text: scene.finder.field.text, at: at, extend: extend)
+        $scene.moving: false
+        return $scene.finder.field.editor.point(text: scene.finder.field.text, at: at, extend: extend)
     }
     return false
 }
@@ -527,12 +527,12 @@ function click {
     let extend: false
     stage.scene.page = .examples & stage.scene.gallery.bounds.holds(point: at) -> {
         let local: at - stage.scene.gallery.bounds.position
-        stage.scene.gallery.input(event: Input.click(at: local))
+        $stage.scene.gallery.input(event: Input.click(at: local))
         return true
     }
-    stage.scene.grabThumb(at: at) -> return true
+    $stage.scene.grabThumb(at: at) -> return true
     stage.scene.page = .introduction & targetAt(placed: stage.scene.viewport.shown, point: at, kind: "GraphChip").path.kind != "" -> {
-        stage.scene.toggleSound()
+        $stage.scene.toggleSound()
         return true
     }
     stage.scene.page = .introduction & targetAt(placed: stage.scene.viewport.shown, point: at, kind: "RunInTerminal").path.kind != "" -> {
@@ -541,46 +541,46 @@ function click {
     }
     stage.scene.page = .introduction & stage.scene.commandAt(point: at) = .present(command) ->
         return copyText(value: command + "\n")
-    stage.scene.selecting: selectText(scene: $stage.scene, at: at, extend: extend)
+    $stage.scene.selecting: selectText(scene: $stage.scene, at: at, extend: extend)
     stage.scene.selecting -> return true
     let target: targetAt(placed: stage.scene.viewport.shown, point: at, positiveOnly: true)
     target.linkURL != "" -> { openWebLink(navigation: target.linkURL); return true }
     let id: target.id
     stage.scene.page = .font -> {
-        stage.scene.specimen.node: -1
-        stage.scene.specimen.navigating: false
-        stage.scene.specimen.dragging: -1
+        $stage.scene.specimen.node: -1
+        $stage.scene.specimen.navigating: false
+        $stage.scene.specimen.dragging: -1
         id = glyphCanvas() | id = fontBoard() -> {
-            stage.scene.specimen.navigating: true
-            stage.scene.specimen.panning: extend
-            stage.scene.specimen.previous: at
+            $stage.scene.specimen.navigating: true
+            $stage.scene.specimen.panning: extend
+            $stage.scene.specimen.previous: at
             return true
         }
     }
     stage.scene.page = .font & id >= fontNode() & id < glyphTile() -> {
         for item in stage.scene.viewport.shown {
             item.id != fontBoard() -> continue
-            stage.scene.specimen.boardFrame: item.frame
-            stage.scene.specimen.node: id - fontNode()
-            stage.scene.specimen.focusKnot: id - fontNode()
-            stage.scene.specimen.recorded: false
+            $stage.scene.specimen.boardFrame: item.frame
+            $stage.scene.specimen.node: id - fontNode()
+            $stage.scene.specimen.focusKnot: id - fontNode()
+            $stage.scene.specimen.recorded: false
             return true
         }
     }
     stage.scene.page = .font & id >= fontSlider() & id < fontSlider() + stage.scene.specimen.values.count -> {
         for item in stage.scene.viewport.shown {
             item.id != id -> continue
-            stage.scene.specimen.dragging: id - fontSlider()
-            stage.scene.specimen.left: item.frame.position.x
-            stage.scene.specimen.span: item.frame.size.width
-            stage.scene.specimen.drag(x: at.x)
+            $stage.scene.specimen.dragging: id - fontSlider()
+            $stage.scene.specimen.left: item.frame.position.x
+            $stage.scene.specimen.span: item.frame.size.width
+            $stage.scene.specimen.drag(x: at.x)
             return true
         }
     }
-    id <= 0 & stage.scene.directory.editing -> { stage.scene.close(); return true }
-    id <= 0 & stage.scene.finder.active -> { stage.scene.finder.active: false; stage.scene.moving: false; return true }
+    id <= 0 & stage.scene.directory.editing -> { $stage.scene.close(); return true }
+    id <= 0 & stage.scene.finder.active -> { $stage.scene.finder.active: false; $stage.scene.moving: false; return true }
     id <= 0 -> return false
-    stage.scene.click(id: id)
+    $stage.scene.click(id: id)
     return true
 }
 
@@ -596,23 +596,23 @@ function scroll {
     binding stage: Stage<Progress>
     let at: Position
     let by: Position
-    stage.scene.page = .font & stage.scene.specimen.panAt(at: at, by: by, shown: stage.scene.viewport.shown) -> return true
+    stage.scene.page = .font & $stage.scene.specimen.panAt(at: at, by: by, shown: stage.scene.viewport.shown) -> return true
     stage.scene.page = .examples & stage.scene.gallery.bounds.holds(point: at) -> {
         let local: at - stage.scene.gallery.bounds.position
-        stage.scene.gallery.input(event: Input.scroll(at: local, by: by))
+        $stage.scene.gallery.input(event: Input.scroll(at: local, by: by))
         return true
     }
-    stage.scene.directory.choosing -> { stage.scene.directory.choosing: false; return true }
+    stage.scene.directory.choosing -> { $stage.scene.directory.choosing: false; return true }
     stage.scene.directory.editing & stage.scene.directory.input.editor.scroll.frame.holds(point: at) -> {
-        stage.scene.moving: false
-        return stage.scene.directory.input.editor.scroll.move(by: by)
+        $stage.scene.moving: false
+        return $stage.scene.directory.input.editor.scroll.move(by: by)
     }
     for id in stage.scene.viewport.areas {
         state area: stage.scene.scrolls.get(id: id)
         !area.frame.holds(point: at) & !stage.scene.overTrack(id: id, at: at) -> continue
         let before: area.offset
         let moved: area.move(by: by)
-        stage.scene.scrolls.keep(view: area)
+        $stage.scene.scrolls.keep(view: area)
         stage.scene.scrolls.tracing -> {
             let trace: area.trace(scale: stage.scene.scrolls.scale)
             state target: ""
@@ -620,7 +620,7 @@ function scroll {
             trace.content(at: at) = .present(point) -> print("scroll \(id) screen(\(at.x),\(at.y)) content(\(point.x),\(point.y)) offset(\(before.x),\(before.y)) -> (\(area.offset.x),\(area.offset.y))" + target)
         }
         !moved -> return false
-        stage.scene.moving: true
+        $stage.scene.moving: true
         return true
     }
     return false
@@ -631,13 +631,13 @@ function scroll {
 function settle {
     binding stage: Stage<Progress>
     !stage.scene.moving -> {
-        stage.scene.compose()
+        $stage.scene.compose()
         let placed: stage.placed
-        stage.scene.measure(placed: placed)
+        $stage.scene.measure(placed: placed)
     }
-    stage.scene.moving: false
+    $stage.scene.moving: false
     let within: stage.within()
-    stage.scene.project(within: within)
+    $stage.scene.project(within: within)
 }
 
 function typed {
@@ -661,30 +661,30 @@ function press {
     let window: NativeWindow
     binding stage: Stage<Progress>
     binding waiting: Waiting
-    key = .escape & stage.scene.page != .examples -> { stage.scene.close();  return true }
+    key = .escape & stage.scene.page != .examples -> { $stage.scene.close();  return true }
     key = .text(letter) & command & letter = "w" -> { tell(to: window.window, message: "close"); return false }
     stage.scene.page = .font -> return false
     stage.scene.page = .introduction -> return false
     stage.scene.page = .examples -> {
-        !command & !control & stage.scene.gallery.bounds.size.width > 0.0 -> { stage.scene.gallery.input(event: Input.key(pressed: key)); return true }
+        !command & !control & stage.scene.gallery.bounds.size.width > 0.0 -> { $stage.scene.gallery.input(event: Input.key(pressed: key)); return true }
         return false
     }
     stage.scene.directory.choosing & !command -> {
         let focus: stage.scene.directory.focus
-        key = .up -> stage.scene.directory.focus: (focus + 3) % 4
-        key = .down -> stage.scene.directory.focus: (focus + 1) % 4
-        key = .enter -> stage.scene.directoryClick(id: sortChoice() + focus)
+        key = .up -> $stage.scene.directory.focus: (focus + 3) % 4
+        key = .down -> $stage.scene.directory.focus: (focus + 1) % 4
+        key = .enter -> $stage.scene.directoryClick(id: sortChoice() + focus)
         return true
     }
     key = .text(letter) & command & letter = "f" -> {
-        stage.scene.click(id: searchButton())
+        $stage.scene.click(id: searchButton())
         return true
     }
-    stage.scene.directory.editing & !control -> return stage.scene.pathKey(key: key, shift: shift, command: command)
+    stage.scene.directory.editing & !control -> return $stage.scene.pathKey(key: key, shift: shift, command: command)
     stage.scene.finder.active & !control -> return searchKey(scene: $stage.scene, key: key, shift: shift, command: command)
     key = .text(letter) & command -> {
         letter = "r" & stage.scene.page = .files -> {
-            stage.scene.refreshBrowser(waiting: $waiting)
+            $stage.scene.refreshBrowser(waiting: $waiting)
             return true
         }
     }

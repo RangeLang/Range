@@ -9,8 +9,8 @@ construct Bag { state total: 5;  state at: Point()
 function pair { let a: Int;  let b: Int;  return "\(a) \(b)" }
 function look { let a: Point;  let b: Int;  return "\(a.x) \(a.name) \(b)" }
 function three { let a: Point;  let b: Int;  let c: Point;  return "\(a.x) \(a.name) \(b) \(c.x) \(c.name)" }
-function moved { binding point: Point;  let by: Int;  point.move(by: by);  return point.x }
-function down { binding value: Int;  let n: Int;  value: value * 3 + n;  return value + 1 }
+function moved { binding point: Point;  let by: Int;  $point.move(by: by);  return point.x }
+function down { binding value: Int;  let n: Int;  $value: value * 3 + n;  return value + 1 }
 @main {
     state v: 4
     print("1 \(pair(a: v, b: down(value: $v, n: 2)))")

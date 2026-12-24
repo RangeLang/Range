@@ -68,7 +68,7 @@ construct Roles {
             around = .extension -> return Named(role: "type")
             around != .dot & around != .import -> return Named(role: declared(by: holder), declares: true)
         }
-        let meant: graph.meansLanded(thing: thing)
+        let meant: $graph.meansLanded(thing: thing)
         meant < 0 -> return Named(role: "")
         return Named(role: declared(by: meant))
     }
@@ -101,7 +101,7 @@ construct Roles {
         let line: Int
         let around: graph.word(of: graph.holders[line])
         around.holdsMembers() -> return "property"
-        (around = .function | around = .macro) & graph.isGiven(line: line) -> return "parameter"
+        (around = .function | around = .macro) & $graph.isGiven(line: line) -> return "parameter"
         return "variable"
     }
 
@@ -166,7 +166,7 @@ construct Roles {
         let given: word = .name | fact = .name | fact = .label | fact = .place
         // `true`, or a word that a type of the program reads. In a line half
         // written its spelling says it.
-        let says: { thing < 0 -> word = .name & isWord(token: tokens[at]);  graph.isWord(thing: thing) }
+        let says: { thing < 0 -> word = .name & isWord(token: tokens[at]);  $graph.isWord(thing: thing) }
         says -> { write(at: at, role: "boolean");  return }
         !given | text.slice(start: tokens[at].offset, length: tokens[at].length) = "_" -> { write(at: at, role: "keyword");  return }
         let known: { thing < 0 -> Named(role: "");  named(thing: thing) }
@@ -273,7 +273,7 @@ function rolesOf {
     state roles: Roles(text: text, tokens: tokens, graph: $program.graph)
     roles.writeAll(source: source)
     !roles.asks | program.landed -> return roles.coloured
-    program.finish(says: false)
+    $program.finish(says: false)
     state again: Roles(text: text, tokens: tokens, graph: $program.graph)
     again.writeAll(source: source)
     return again.coloured

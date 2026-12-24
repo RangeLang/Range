@@ -41,7 +41,7 @@ extension Errors {
         let thing: Int
         state around: holder(of: thing)
         around >= 0 {
-            graph.ledBy(thing: around, word: .function) -> return graph.isOfPieces(thing: around)
+            graph.ledBy(thing: around, word: .function) -> return $graph.isOfPieces(thing: around)
             around: holder(of: around)
         }
         return false
@@ -56,7 +56,7 @@ extension Errors {
         name < 0 -> return
         let meant: named(thing: name)
         !graph.ledBy(thing: meant, word: .function) -> return
-        !graph.isOfPieces(thing: meant) -> return
+        !$graph.isOfPieces(thing: meant) -> return
         state around: holder(of: call)
         around >= 0 {
             graph.ledBy(thing: around, word: .function) | graph.ledBy(thing: around, word: .macro) -> return

@@ -710,7 +710,7 @@ extension Graph {
         binding to: Array<Int>
         state at: held(holder: holder, fact: .line)
         at >= 0 {
-            held(holder: at, fact: .label) >= 0 -> { labelOf(line: at) < 0 & isInput(line: at, declaration: declaration) -> to.append(at) }
+            held(holder: at, fact: .label) >= 0 -> { labelOf(line: at) < 0 & isInput(line: at, declaration: declaration) -> $to.append(at) }
             at: nexts[at]
         }
     }

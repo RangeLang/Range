@@ -14,9 +14,9 @@ function grow {
     return cell.sum()
 }
 // A value that holds a binding writes the construct it was given by.
-construct Dial { binding value: Int;  function reset { value: 9 } }
+construct Dial { binding value: Int;  function reset { $value: 9 } }
 construct Panel { state n: 1;  function dial { return Dial(value: $n) } }
-function turn { let of: Dial;  let by: Int;  of.value: of.value + by }
+function turn { let of: Dial;  let by: Int;  $of.value: of.value + by }
 function dials {
     state p: Panel()
     p.dial().reset()
@@ -25,7 +25,7 @@ function dials {
     p.n != 15 -> return false
     let held: p.dial()
     p.n: 1
-    held.value: held.value + 1
+    $held.value: held.value + 1
     return p.n = 2
 }
 @main {

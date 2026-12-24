@@ -9,7 +9,7 @@ construct Holder {
     state shape: Shape
     function grow { shape = .circle(size) -> { $size: size * 2;  return size };  return 0 }
 }
-function grow { binding n: Int;  n: n + 100 }
+function grow { binding n: Int;  $n: n + 100 }
 function through { binding shape: Shape;  shape = .box(width, height: high) -> { $high: width + high;  $width: 0;  print("\(width) \(high)") } }
 
 construct Friend { state name: String;  binding friend: Friend?;  derived loud: name + "!" }
@@ -26,8 +26,8 @@ construct Deck {
     derived total: { held = .big(big) -> big.a + big.b;  0 }
     function bump { held = .big(big) -> { $big.a: big.a + 1;  $big.d.append(big.a) } }
 }
-function put { binding text: String;  text: text + "?" }
-function swap { binding a: Big;  binding b: Big;  let was: a;  a: b;  b: was }
+function put { binding text: String;  $text: text + "?" }
+function swap { binding a: Big;  binding b: Big;  let was: a;  $a: b;  $b: was }
 function leave { binding tree: Tree<Int>;  tree = .leaf(value) -> { value > 2 -> { $value: 0;  return true };  $value: value + 1 };  return false }
 
 function further {

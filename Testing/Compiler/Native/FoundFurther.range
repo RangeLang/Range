@@ -6,7 +6,7 @@ construct Vault { let shape: Shape;  state other: Shape.circle(1);  derived twic
   function set { let _ n: Int;  other = .circle(old) -> { $old: n;  return old + twice };  return 0 } }
 function first<T> { binding found: T?;  let _ to: T;  found = .present(one) -> { $one: to;  return true };  return false }
 function pick { binding shape: Shape;  let one: { shape = .items(all) & all.count > 1 -> { $all.append(9);  $all.remove(at: 0) };  0 };  return one }
-function add { let _ n: Int;  binding to: Array<Int>;  to.append(n) }
+function add { let _ n: Int;  binding to: Array<Int>;  $to.append(n) }
 @main {
     state vault: Vault(shape: .none)
     print("\(vault.set(5)) \(vault.twice)")

@@ -302,7 +302,7 @@ construct Outliner {
     // A new thing at a token, held by nothing yet.
     function thing {
         let token: Int
-        graph.adds(thing: Thing(token: token, from: token, until: token + 1))
+        $graph.adds(thing: Thing(token: token, from: token, until: token + 1))
         return graph.things.count - 1
     }
 
@@ -317,7 +317,7 @@ construct Outliner {
         let inside: unread.at >= from & unread.at < at
         !inside -> one.until: at
         inside & one.until != unread.at -> one.until: unread.at + 1
-        graph.puts(at: whole, thing: one)
+        $graph.puts(at: whole, thing: one)
     }
 
     // Says `holder` holds `held`, by `fact`, after what it holds already.
@@ -330,16 +330,16 @@ construct Outliner {
         state one: graph.things[held]
         one.fact: fact
         one.holder: holder
-        graph.puts(at: held, thing: one)
+        $graph.puts(at: held, thing: one)
         state whole: graph.things[holder]
         whole.last < 0 -> whole.first: held
         whole.last >= 0 -> {
             state before: graph.things[whole.last]
             before.next: held
-            graph.puts(at: whole.last, thing: before)
+            $graph.puts(at: whole.last, thing: before)
         }
         whole.last: held
-        graph.puts(at: holder, thing: whole)
+        $graph.puts(at: holder, thing: whole)
     }
 
     // `@expect all.contains(3)`: the macros that `line` holds after `last`
@@ -355,11 +355,11 @@ construct Outliner {
         let first: last.next
         macros.next: whole.first
         last.next: -1
-        graph.puts(at: whole.last, thing: macros)
-        graph.puts(at: after, thing: last)
+        $graph.puts(at: whole.last, thing: macros)
+        $graph.puts(at: after, thing: last)
         whole.first: first
         whole.last: after
-        graph.puts(at: line, thing: whole)
+        $graph.puts(at: line, thing: whole)
     }
 
     // The thing at the token being read, past it.
@@ -490,8 +490,8 @@ construct Outliner {
         changes < 0 -> return
         state one: graph.things[changes]
         one.dollar: dollar
-        graph.puts(at: changes, thing: one)
-        graph.dollars.append(changes)
+        $graph.puts(at: changes, thing: one)
+        $graph.dollars.append(changes)
     }
 
     // The token past the `#name` or `#member.name` at `at`, all of it the
@@ -576,7 +576,7 @@ construct Outliner {
                 argument < 0 -> return argument
                 state last: graph.things[argument]
                 last.trailing: true
-                graph.puts(at: argument, thing: last)
+                $graph.puts(at: argument, thing: last)
                 calls(whole: whole) -> {
                     hold(holder: whole, fact: .with, held: argument)
                     continue
@@ -599,12 +599,12 @@ construct Outliner {
         let word: Word
         let name: word.value()
         let there: graph.occurrences[at]
-        graph.add(token: Token(offset: there.offset, length: there.length, line: there.line, column: there.column, word: word, spells: graph.index.spelling(text: name)), text: text)
+        $graph.add(token: Token(offset: there.offset, length: there.length, line: there.line, column: there.column, word: word, spells: $graph.index.spelling(text: name)), text: text)
         let whole: thing(token: graph.occurrences.count - 1)
         state one: graph.things[whole]
         one.from: at
         one.until: at + 1
-        graph.puts(at: whole, thing: one)
+        $graph.puts(at: whole, thing: one)
         return whole
     }
 
@@ -675,7 +675,7 @@ construct Outliner {
             close = at + 1 -> { stop(message: "\(within.value()) cannot be empty", place: close); within: around; return }
             one.angles: at
             one.pastAngles: close + 1
-            graph.puts(at: holder, thing: one)
+            $graph.puts(at: holder, thing: one)
         }
         word(at: close - 1) = .comma -> {
             stop(message: "no ',' after the last of the \(within.value())", place: close)
@@ -760,7 +760,7 @@ construct Outliner {
         asked & alone & word(at: at) != .let -> {
             let whole: made(word: .let)
             hold(holder: whole, fact: .name, held: take())
-            graph.alone.append(whole)
+            $graph.alone.append(whole)
             return whole
         }
         asked & word(at: at) = .let & isName(at: at + 1) -> {
@@ -849,8 +849,8 @@ construct Outliner {
             let around: within
             within: Within.interpolation
             at: graph.occurrences.count
-            for inner in span.ended() { graph.add(token: inner, text: text) }
-            graph.pairUp(from: at)
+            for inner in span.ended() { $graph.add(token: inner, text: text) }
+            $graph.pairUp(from: at)
             to: graph.occurrences.count - 1
             hold(holder: whole, fact: .part, held: value(level: 0))
             at < to -> left()
@@ -870,7 +870,7 @@ construct Outliner {
         let of: Occurrence
         let from: Int
         let to: Int
-        graph.add(token: Token(offset: from, length: to - from, line: of.line, column: of.column, word: Word.string), text: text, piece: true)
+        $graph.add(token: Token(offset: from, length: to - from, line: of.line, column: of.column, word: Word.string), text: text, piece: true)
         return thing(token: graph.occurrences.count - 1)
     }
 
@@ -931,7 +931,7 @@ construct Outliner {
             state one: graph.things[holder]
             one.body: at - 1
             one.pastBody: close + 1
-            graph.puts(at: holder, thing: one)
+            $graph.puts(at: holder, thing: one)
         }
         at < close {
             word(at: at) = .semicolon -> {
@@ -1260,7 +1260,7 @@ construct Outliner {
     function build {
         let end: graph.occurrences.count - 1
         let whole: thing(token: end)
-        graph.wholes.append(whole)
+        $graph.wholes.append(whole)
         lines(holder: whole, close: end, of: Within.declarations)
         return Unread(at: unread.at, place: unread.place, message: unread.message, past: past)
     }
@@ -1279,7 +1279,7 @@ function readOutline {
     let path: String
     let text: Source
     let lexed: Lexed
-    let first: graph.add(path: path, text: text, tokens: lexed.tokens())
+    let first: $graph.add(path: path, text: text, tokens: lexed.tokens())
     state outliner: Outliner(graph: $graph, text: text, spans: lexed.spans, at: first)
     return outliner.build()
 }

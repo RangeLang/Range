@@ -41,7 +41,7 @@ function noise {
     let spread: Float
     binding random: Random
     state sum: 0.0
-    for _ in 0..<12 { sum: sum + random.between(low: -0.5, high: 0.5) }
+    for _ in 0..<12 { sum: sum + $random.between(low: -0.5, high: 0.5) }
     return sum * spread
 }
 
@@ -85,13 +85,13 @@ function judge {
     for sample in samples {
         let inputs: [constant(number: sample.x), constant(number: sample.y)]
         let score: model.outputs(of: inputs, graph: $graph)[0]
-        cost: graph.record(value: cost + (constant(number: 1.0) - score * constant(number: sample.side)).relu())
+        cost: $graph.record(value: cost + (constant(number: 1.0) - score * constant(number: sample.side)).relu())
         graph.number(of: score) * sample.side > 0.0 -> right: right + 1
     }
     state squares: constant(number: 0.0)
-    for parameter in model.parameters() { squares: graph.record(value: squares + parameter * parameter) }
+    for parameter in model.parameters() { squares: $graph.record(value: squares + parameter * parameter) }
     let loss: cost / constant(number: Float(samples.count)) + squares * constant(number: 0.0001)
-    return Score(loss: graph.record(value: loss), right: right)
+    return Score(loss: $graph.record(value: loss), right: right)
 }
 
 @main {

@@ -8,11 +8,11 @@ construct Body { binding lot: Lot;  state seen: 0
         for at in 0..<3 {
             let was: lot.things.count
             let before: run.lot.n
-            run.go(by: at + 1) -> {
+            $run.go(by: at + 1) -> {
                 for one in run.said { seen: seen + one }
-                lot.mark(thing: 10)
-                lot.a: lot.a * 2
-                run.turns: run.turns + 1
+                $lot.mark(thing: 10)
+                $lot.a: lot.a * 2
+                $run.turns: run.turns + 1
             }
             print("\(was) \(before) \(lot.things.count) \(run.lot.things.count) \(run.lot.a) \(lot.n) \(run.lot.n) \(seen) \(run.turns)")
         }

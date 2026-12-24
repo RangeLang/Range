@@ -311,7 +311,7 @@ construct Two { let f: Float;  let o: Int? }
 function id<T> { let v: T;  return v }
 function pick<T> { let a: T;  let b: T;  return a }
 function none<T> { return T?.absent }
-function clear { binding value: Int?;  value: Int?.absent }
+function clear { binding value: Int?;  $value: Int?.absent }
 @main {
     let small: Int<bits: 8>(3)
     state count: 1
@@ -334,7 +334,7 @@ function clear { binding value: Int?;  value: Int?.absent }
 }
 """)
 range_ = [(error[0].split(".range:")[1], error[2]) for error in errors(run([compiler, "--means"] + language + [limits])[1])]
-if range_ != [("6:45", "'value' may be bound to a state that cannot be absent; a binding is let go where it is held, as in ada.friend: .absent"),
+if range_ != [("6:46", "'value' is bound to an Int, which cannot be absent"),
               ("14:31", "operator '+' requires matching types; found %s and %s" % (int_[8], int_[64])),
               ("15:34", "type parameter T of 'pick' is %s from an earlier argument, but argument 'b' is Bool" % (int_[8])),
               ("16:30", "type parameter T of 'id' is Bool from an earlier argument, but argument 'v' is %s" % (int_[64])),
@@ -397,7 +397,7 @@ if "not run yet" in text or range_ != [
 # One error each: what a call, an operator, a return or a test is given, what
 # stands between < >, and what is called or assigned and cannot be.
 PERSON = 'construct Person { state name: String;  binding friend: Person? }\nconstruct View { binding current: Person }\n'
-FOUND = 'enum Shape { case circle: Int, list: Array<Int>, none }\nconstruct Dial { binding value: Int }\nfunction grow { binding n: Int;  n: n + 1 }\nfunction make { return Shape.circle(3) }\n'
+FOUND = 'enum Shape { case circle: Int, list: Array<Int>, none }\nconstruct Dial { binding value: Int }\nfunction grow { binding n: Int;  $n: n + 1 }\nfunction make { return Shape.circle(3) }\n'
 COUNTER = 'construct Counter { state n: 0;  function next { n: n + 1;  return n };  function read { return n } }\n'
 whole, bits, tree = "Int", "Array<Int>", "enum Tree { case leaf: Int;  case node: { let left: Tree;  let right: Tree } }\n"
 r = "construct R { let w: Int;  derived double: w * 2 }\n"
@@ -427,7 +427,7 @@ for program, at, says in [
     ("function f { let e: Int?;  return 1 }\n@main { let e: Int?.present(3);  return f(e: { true -> e;  [1] }) }", "2:60", "the branches of a block given as a value yield one type; this one yields Array<Int>, an earlier one Int?"),
     ("macro toy: Construct { #graph { extension #Construct.name { let width: 3;  function kind { return own() };  function own { } } } }\n@toy construct Plain { let b: 1 }\nfunction ask { let of: @toy;  return of.kind() }\n@main { print(\"\\(ask(of: Plain()))\");  return 0 }", "4:18", "a value is needed here; 'ask' gives none"),
     ("function own { }\nfunction kind { return own() }\n@main { print(\"\\(kind())\");  return 0 }", "3:18", "a value is needed here; 'kind' gives none"),
-    ("construct Dial { binding value: Int;  function add { let n: Int;  value: value + n } }\nfunction made { binding n: Int;  let d: Dial(value: $n);  return }\nfunction change { binding n: Int;  return made(n: $n) }\n@main { state n: 1;  change(n: $n).add(n: 2);  return n }", "4:22", "a value is needed here; 'change' gives none"),
+    ("construct Dial { binding value: Int;  function add { let n: Int;  $value: value + n } }\nfunction made { binding n: Int;  let d: Dial(value: $n);  return }\nfunction change { binding n: Int;  return made(n: $n) }\n@main { state n: 1;  change(n: $n).add(n: 2);  return n }", "4:22", "a value is needed here; 'change' gives none"),
     ("construct Cat { function says { } }\nconstruct Bird { function says { } }\nfunction heard<T: Cat | Bird> { let a: T;  let b: a.says();  return 1 }\n@main { return heard(a: Bird()) + heard(a: Cat()) }", "3:52", "a value is needed here; 'says' gives none; in heard<T>"),
     # A name once, what a call fills among them.
     ("function f { let a: Int;  let a: 3;  return a }\n@main { return f(a: 1) }", "1:27", "'a' is declared more than once in this block; first declared at 1:14"),
@@ -474,9 +474,9 @@ for program, at, says in [
     ("function each { let _ f: (Int) -> Int;  return f(1) }\n@main { return each({ true -> 1;  2 }) }", "2:21", "argument 'f' of 'each' requires (Int) -> Int; found Int"),
     ("function each { let _ f: (Int) -> Int;  return f(1) }\n@main { return each { 2 } }", "2:21", "a trailing list needs a collection input with one @insertion function"),
     ("macro fruit: Construct { }\n@fruit construct Apple { let n: 1 }\n@fruit construct Pear { let m: 2 }\nfunction pick<T: @fruit> { let a: @fruit;  let b: T;  let x: Bool;  x -> return a;  return b }\n@main { let k: pick(a: Pear(), b: Apple(), x: true);  k = Pear -> return 3;  return 1 }", "4:85", "'pick' returns @fruit at 4:74 and T at 4:85; the returns of a function give one type; in pick<T>"),
-    ("function set { binding a: Int;  a: 2 }\n@main { for one in [1] { set(a: $one) };  return 0 }", "2:33", "$ binds to a state; 'one' is a let"),
-    ("function set { binding a: Int;  a: 2 }\n@main { [1].map { one in set(a: $one);  return 1 };  return 0 }", "2:33", "$ binds to a state; 'one' is a parameter"),
-    ("function set { binding a: Int;  a: 2 }\n@main { let k: Int?.present(1);  k = .present(v) -> set(a: $v);  return 0 }", "2:60", "$ binds to a state; 'k' is a let"),
+    ("function set { binding a: Int;  $a: 2 }\n@main { for one in [1] { set(a: $one) };  return 0 }", "2:33", "$ binds to a state; 'one' is a let"),
+    ("function set { binding a: Int;  $a: 2 }\n@main { [1].map { one in set(a: $one);  return 1 };  return 0 }", "2:33", "$ binds to a state; 'one' is a parameter"),
+    ("function set { binding a: Int;  $a: 2 }\n@main { let k: Int?.present(1);  k = .present(v) -> set(a: $v);  return 0 }", "2:60", "$ binds to a state; 'k' is a let"),
     ("import SpA, SpB\nconstruct SpA { function pick { return 1 };  function own { return pick() } }\nconstruct SpB { function pick { return 2 } }\nfunction f { return pick() }", "4:21", "'pick' is in SpA and in SpB, and both are imported here: write SpA.pick or SpB.pick"),
     ("construct Own { let n: Int;  function = { let other: Own;   true } }\n@main { return 0 }", "1:39", "Own's '=' must return Bool; it returns no value"),
     (r + "function x { let r: R;  return r.double() }", "2:33", "R has no function 'double'"),
@@ -535,8 +535,8 @@ for program, at, says in [
     (PERSON + '@main { print([Person(name: "A")].first().name) }', "3:42", "this may be absent: its 'name' is read after a test, as in … = .present(found) -> found.name"),
     (PERSON + '@main { let ada: Person?;  print(ada.nmae) }', "3:37", "Person? has no member 'nmae'"),
     (PERSON + '@main { state ada: Person(name: "A");  true -> { state inner: Person(name: "I");  ada.friend: $inner } }', "3:93", "'inner' ends before 'ada', so 'ada.friend' cannot be bound to it"),
-    (PERSON + 'function meet { binding who: Person;  binding other: Person;  who.friend: $other };  @main { state ada: Person(name: "A");  true -> { state inner: Person(name: "I");  meet(who: $ada, other: $inner) } }', "3:191", "'inner' ends before 'ada', which would be bound to it"),
-    (PERSON + 'function lose { binding who: Person;  state inner: Person(name: "I");  who.friend: $inner }', "3:82", "'inner' ends with this function before what holds 'who.friend', so that cannot be bound to it"),
+    (PERSON + 'function meet { binding who: Person;  binding other: Person;  $who.friend: $other };  @main { state ada: Person(name: "A");  true -> { state inner: Person(name: "I");  meet(who: $ada, other: $inner) } }', "3:192", "'inner' ends before 'ada', which would be bound to it"),
+    (PERSON + 'function lose { binding who: Person;  state inner: Person(name: "I");  $who.friend: $inner }', "3:83", "'inner' ends with this function before what holds 'who.friend', so that cannot be bound to it"),
     (PERSON + 'extension Person { function meet { state inner: Person(name: "I");  friend: $inner } }', "3:75", "'inner' ends with this function before what holds 'friend', so that cannot be bound to it"),
     (PERSON + '@main { state ada: Person(name: "A");  true -> { state b: Person(name: "B");  state c: Person(name: "C", friend: $b);  ada.friend: $c.friend } }', "3:130", "'b' ends before 'ada', so 'ada.friend' cannot be bound to it"),
     (PERSON + '@main { state ben: Person(name: "B");  let ada: Person(name: "A");  ada.friend: $ben }', "3:79", "cannot assign through let 'ada'"),
@@ -546,8 +546,18 @@ for program, at, says in [
     (PERSON + '@main { state n: 1;  state m: 2;  n: $m }', "3:38", "$m passes a state to a binding input; this is not one"),
     (PERSON + 'function f { binding who: Person?;  binding other: Person;  who: $other }', "3:66", "'who' is bound by the call; a binding that a value holds is turned to another state, as in ada.friend: $other"),
     (PERSON + '@main { state ben: Person(name: "B");  Person(name: "Z").friend: $ben }', "3:64", "'friend' is assigned in a value a call gave, which nothing keeps: assign to a state, or to members from one"),
-    (PERSON + '@main { state ben: Person(name: "B");  state v: View(current: $ben);  v.current: .absent }', "3:82", "'.absent' names an enum case, but the context expects Person"),
+    (PERSON + '@main { state ben: Person(name: "B");  state v: View(current: $ben);  $v.current: .absent }', "3:83", "'.absent' names an enum case, but the context expects Person"),
     (PERSON + '@main { state v: View() }', "3:18", "View requires input 'current'"),
+    # What changes something somewhere else begins with a `$`.
+    ('construct Add { binding total: Int;  function run { total: total + 1 } }', "1:53", "'total' is a binding: what changes it begins with $, as in $total: …"),
+    (COUNTER + 'function f { binding found: Array<Counter>;  found.append(Counter()) }', "2:46", "'found' is a binding: what changes it begins with $, as in $found.append(…)"),
+    (COUNTER + 'function f { binding c: Counter;  return c.next() + $c.next() }', "2:42", "'c' is a binding: what changes it begins with $, as in $c.next(…)"),
+    (PERSON + '@main { state ben: Person(name: "B");  state v: View(current: $ben);  v.current.name: "A" }', "3:71", "'current' is a binding: what changes it begins with $, as in $v.current.name: …"),
+    (PERSON + 'function f { binding who: Person;  binding other: Person;  who.friend: $other }', "3:60", "'who' is a binding: what changes it begins with $, as in $who.friend: …"),
+    (PERSON + 'function f { binding who: Person;  who.friend: .absent }', "3:46", "'friend' is let go of in a function of Person, as in function leaves { friend: .absent }, called by $who.leaves()"),
+    (PERSON + '@main { state ben: Person(name: "B");  state ada: Person(name: "A", friend: $ben);  $ada.friend: .absent }', "3:96", "'friend' is bound to a Person, which cannot be absent; 'ada.friend: .absent' lets go of it"),
+    (PERSON + 'function f { binding n: Int?;  $n: .absent }\n@main { state one: 1;  f(n: $one) }', "3:34", "'n' is bound to an Int, which cannot be absent"),
+    ('macro m: Construct { let all: #Construct.members.map { one in #graph { #one: 3 } };  #graph { extension #Construct.name { function go { #all } } } }\n@m construct Z { binding a: Int }', "1:72", "'a' is a binding: what changes it begins with $, as in $a: …; in the code @m emits for Z at 2:4"),
     # A `$` before what is changed where it is, or not at all.
     (COUNTER + '@main { state k: 1;  $k: 2 }', "2:22", "'k' is a state of this function: it is changed without $"),
     (COUNTER + '@main { state c: Counter();  $c.n: 4 }', "2:30", "'c' is a state of this function: it is changed without $"),
@@ -562,9 +572,10 @@ for program, at, says in [
     (FOUND + '@main { make() = .circle(n) -> $n: 4 }', "5:34", "'n' is assigned in a value a call gave, which nothing keeps: assign to a state, or to members from one"),
     (FOUND + '@main { let s: Shape.list([3]);  s = .list(all) -> $all.append(4) }', "5:63", "'append' changes its receiver, which must be declared with state"),
     (FOUND + '@main { let s: Shape.circle(3);  s = .circle(n) -> grow(n: $n) }', "5:60", "$ binds to a state; 's' is a let"),
-    (FOUND + '@main { state s: Shape.circle(3);  s = .circle(n) -> n: 4 }', "5:55", "this changes what a test found only with a $ in front, as in $n: …"),
-    (FOUND + '@main { state s: Shape.list([3]);  s = .list(all) -> all.append(4) }', "5:64", "this changes what a test found only with a $ in front, as in $all.append(…)"),
-    (FOUND + '@main { state s: Shape.list([3]);  s = .list(all) -> all[0]: 4 }', "5:57", "this changes what a test found only with a $ in front, as in $all[…]: …"),
+    (FOUND + '@main { state s: Shape.circle(3);  s = .circle(n) -> n: 4 }', "5:54", "'n' is what a test found: what changes it begins with $, as in $n: …"),
+    (FOUND + '@main { state s: Shape.list([3]);  s = .list(all) -> all.append(4) }', "5:54", "'all' is what a test found: what changes it begins with $, as in $all.append(…)"),
+    (FOUND + '@main { state s: Shape.list([3]);  s = .list(all) -> all[0]: 4 }', "5:54", "'all' is what a test found: what changes it begins with $, as in $all[…]: …"),
+    (PERSON + '@main { state k: Person?.present(Person(name: "K"));  k = .present(who) -> who.friend: .absent }', "3:86", "'friend' is let go of in a function of Person, as in function leaves { friend: .absent }, called by $who.leaves()"),
     (FOUND + '@main { state s: Shape.circle(3);  state t: s;  s = .circle(n) | t = .circle(n) -> $n: 4 }', "5:85", "'n' is found in one of two places here, so $n does not say which is changed: test them in two branches"),
     (FOUND + '@main { state s: Shape.circle(3);  s = .circle(n) -> { let d: Dial(value: $n);  print("\\(d.value)") } }', "5:75", "$n is there as long as what holds it is still that case, so nothing can stay bound to it"),
     (FOUND + '@main { state all: [Shape.circle(3)];  all[0] = .circle(n) -> grow(n: $n) }', "5:71", "$ binds to a state; this is an expression"),
@@ -630,8 +641,8 @@ for program, at, says in [
     ("@extern function length { let text: String;  return text.count }\n@main { return 0 }", "1:57", "'length' is done outside Range, and returns only the type it gives, as in 'return Int'; 'text' is a value"),
     ("construct P { let x;  let y: Int }\n@main { let p: P(y: 1);  return p.y }", "1:15", "'x' needs a type or a value, as in 'let x: 0'"),
     ("function twice { let n: Int;  n * 2 }\n@main { let total: 3;  let argued: twice(n: { total > 10 -> 15;  0 });  return argued }", "2:36", "a value is needed here; 'twice' gives none"),
-    ("function up { binding x: Int;  let _ change: (Int) -> Int;  x: change(x) }\nfunction up { binding x: Int;  let _ change: (Int) -> Int;  x: change(x);  return x }\n@main { return 0 }", "2:10", "ambiguous: up is declared twice with the same signature; first declared at 1:10"),
-    ("construct Counter { state n: 0;  function twice { up(what: $Counter) };  function grow { n: n + 1 } }\nfunction up { binding what: Counter;  what.grow() }\n@main { let c: Counter();  c.twice();  return c.n }", "3:35", "'twice' changes its receiver, which must be declared with state"),
+    ("function up { binding x: Int;  let _ change: (Int) -> Int;  $x: change(x) }\nfunction up { binding x: Int;  let _ change: (Int) -> Int;  $x: change(x);  return x }\n@main { return 0 }", "2:10", "ambiguous: up is declared twice with the same signature; first declared at 1:10"),
+    ("construct Counter { state n: 0;  function twice { up(what: $Counter) };  function grow { n: n + 1 } }\nfunction up { binding what: Counter;  $what.grow() }\n@main { let c: Counter();  c.twice();  return c.n }", "3:35", "'twice' changes its receiver, which must be declared with state"),
     ("construct Res<V, P> { let v: V;  let p: P? }\nfunction half { let n: Int;  return Res<Int, String>(v: n) }\nfunction nested { let n: Int;  n = 1 -> return Res<Res<Int, String>, String>(v: half(n: 1));  return Res<Res<Int, String>, Int>(v: half(n: 1)) }\n@main { return 0 }", "3:95", "'nested' returns Res<Res<Int, String>, String> at 3:41 and Res<Res<Int, String>, Int> at 3:95; the returns of a function give one type"),
     ("construct Box<T> { let v: T }\nfunction f { let n: Int;  n = 1 -> return Box<Int>(v: 1);  return Box<String>(v: \"a\") }\n@main { return 0 }", "2:60", "'f' returns Box<Int> at 2:36 and Box<String> at 2:60; the returns of a function give one type"),
     ("function name { let n: Int;  n + 1 }\n@main { print(\"\\(name(n: 1))\") }", "2:18", "a value is needed here; 'name' gives none"),
@@ -682,7 +693,7 @@ for program, expected in [
     ("construct Box<T> {\n    let item: T\n    function other<U> { let a: Box<U>;  return same(b: a) }\n    function same { let b: Box<T>;  return 1 }\n}", [("3:56", "argument 'b' of 'same' requires Box<T>; found Box<U>; in other<U>")]),
     ("construct Pair<A, B> { state left: A;  state right: B;  function turn { left: right } }", [("1:79", "assignment to 'left' requires A; found B; in Pair<A, B>")]),
     ("construct Pair<A, B> { let left: A;  let right: B;  function turned { return Pair<B, A>(left: left, right: right) } }", [("1:95", "input 'left' of Pair<B, A> requires B; found A; in Pair<A, B>"), ("1:108", "input 'right' of Pair<B, A> requires A; found B; in Pair<A, B>")]),
-    ("construct Box<T> { state item: T;  function swap { binding with: T;  with: item } }\nfunction g<T, U> { let a: T;  let b: U;  state box: Box<T>(item: a);  state c: b;  box.swap(with: $c);  return 1 }", [("2:99", "argument 'with' of 'swap' requires T; found U; in g<T, U>")]),
+    ("construct Box<T> { state item: T;  function swap { binding with: T;  $with: item } }\nfunction g<T, U> { let a: T;  let b: U;  state box: Box<T>(item: a);  state c: b;  box.swap(with: $c);  return 1 }", [("2:99", "argument 'with' of 'swap' requires T; found U; in g<T, U>")]),
     ("construct Box<T> { state item: T;  function put { let a: T;  item: a } }\nfunction g<T, U> { let a: T;  let b: U;  state box: Box(item: a);  box.put(a: b);  return 1 }", [("2:79", "argument 'a' of 'put' requires T; found U; in g<T, U>")]),
     ("construct Box<T> { state item: T;  function put<T> { let a: T;  item: a } }", [("1:71", "assignment to 'item' requires Box.T; found put.T; in put<T>")]),
     ("extension Array { function odd<U> { let a: U;  return contains { one in one = a } } }", [("1:77", "operator '=' requires matching types; found Element and U; in odd<U>")]),
@@ -735,7 +746,7 @@ for program, expected in [
     ("function g<T> { let a: T;  let list: Array<T>;  return list.count }\nfunction h<U> { let a: U;  return g(a: a, list: [a, a]) }\n@main { return h(a: \"x\") }", 2),
     ("function g<T: Int> { let a: Int;  let b: T;  state n: a;  n: T;  return n + b }\n@main { return g<T: 1>(a: 1, b: 1) }", 2),
     ("function g<T: @integer> { let a: T;  let n: 1;  state b: a;  b: 0;  b = 0 -> return a + 1;  return a }\n@main { return g(a: 1) }", 2),
-    ("function swap<A> { binding a: A;  binding b: A;  let c: a;  a: b;  b: c }\nfunction g<T> { let x: T;  let y: T;  state a: x;  state b: y;  swap(a: $a, b: $b);  return a }\n@main { return g(x: 1, y: 2) }", 2),
+    ("function swap<A> { binding a: A;  binding b: A;  let c: a;  $a: b;  $b: c }\nfunction g<T> { let x: T;  let y: T;  state a: x;  state b: y;  swap(a: $a, b: $b);  return a }\n@main { return g(x: 1, y: 2) }", 2),
     ("function pick<T> { let yes: Bool;  let a: T;  let b: T;  let c: { yes -> a;  b };  return c }\n@main { return pick(yes: true, a: 2, b: 1) }", 2),
     ("function g<T: @integer> { let a: T;  let yes: Bool;  yes -> return 1;  return a }\n@main { return g(a: 2, yes: true) }", 1),
     ("function g<T: @integer> { let a: T;  let yes: Bool;  let c: { yes -> a;  1 };  return [c, a, 1].count }\n@main { return g(a: 2, yes: true) }", 3),
@@ -764,8 +775,8 @@ for program, warnings_ in [
     ("construct C { state n: 0;  state m: 0;  function add { m: m + 1 };  function f { n < 3 { add() } } }", ["1:84: warning[loop]: this loop never ends"]),
     # What a call writes, or what it may end.
     ("construct C { state n: 0;  function add { n: n + 1 };  function f { n < 3 { add() } } }", []),
-    ("construct S { binding to: Int;  function up { to: to + 1 } }\nfunction f { state i: 0;  state s: S(to: $i);  i < 3 { s.up() } }", []),
-    ("function up { binding n: Int;  n: n + 1 }\nfunction f { state i: 0;  i < 3 { up(n: $i) } }", []),
+    ("construct S { binding to: Int;  function up { $to: to + 1 } }\nfunction f { state i: 0;  state s: S(to: $i);  i < 3 { s.up() } }", []),
+    ("function up { binding n: Int;  $n: n + 1 }\nfunction f { state i: 0;  i < 3 { up(n: $i) } }", []),
     ("function f { state xs: Array<Int>();  xs != [1] { xs.append(1) } }", []),
     ('function check { let n: Int;  n < 3 -> diagnostic("small") }\nfunction f { state i: 0;  i < 3 { check(n: i) } }', []),
     ("@extern function step { }\nfunction f { let n: Int;  n < 3 { step() } }", []),
@@ -787,10 +798,10 @@ for program, warnings_ in [
 function say { let n: Int;  print("\\(n)");  return n }
 function told { let n: Int;  return say(n: n) }
 function positive { let n: Int;  n < 0 -> diagnostic("negative");  return n }
-function to { binding n: Int;  n: 3;  return n }
+function to { binding n: Int;  $n: 3;  return n }
 function each { let _ body: (Int) -> Bool;  return body(1) }
 function f { state c: C();  state n: 1;  state xs: [1];  c.next();  told(n: 1);  positive(n: 2);  to(n: $n);  each { x in n: x;  return true };  xs.append(3);  return n }""", []),
-    ("construct Counter { state n: 0;  function twice { up(what: $Counter) };  function grow { n: n + 1 } }\nfunction up { binding what: Counter;  what.grow() }\nfunction f { state c: Counter();  c.twice();  return c.n }", []),
+    ("construct Counter { state n: 0;  function twice { up(what: $Counter) };  function grow { n: n + 1 } }\nfunction up { binding what: Counter;  $what.grow() }\nfunction f { state c: Counter();  c.twice();  return c.n }", []),
     ("construct Counter { let n: Int;  function made { return Counter(n: 1) } }\nfunction f { return Counter.made().n }", []),
 ]:
     path = work.name + "/warned.range"
@@ -884,7 +895,7 @@ if range_ != [("5:24", unsaid % ("right", "'Way.right'")), ("7:12", unsaid % ("r
 # What is bound is followed to where it stands.
 # The first two of these write nothing.
 bound = work.name + "/bound.range"
-STEPPER = "construct Stepper { binding quantity: Int;  function bump { quantity: quantity + 1;  return quantity } }\n"
+STEPPER = "construct Stepper { binding quantity: Int;  function bump { $quantity: quantity + 1;  return quantity } }\n"
 SHARED = STEPPER + """function read { binding x: Int;  return x }
 function pass { binding x: Int;  return read(x: $x) }
 construct Pair { let one: Stepper;  let n: Int;  function next { return one.bump() };  function plain { return n } }
@@ -920,9 +931,9 @@ FOLLOWED += [
      OUTLIVES % "b"),
 ]
 SHARED += """construct Holder { state inner: Stepper;  function put { let s: Stepper;  inner: s } }
-construct Keeper { binding kept: Stepper;  function keep { let s: Stepper;  kept: s } }
+construct Keeper { binding kept: Stepper;  function keep { let s: Stepper;  $kept: s } }
 construct Two { let a: Stepper;  let b: Stepper }
-function lend { binding into: Holder;  binding n: Int;  into.inner: Stepper(quantity: $n) }
+function lend { binding into: Holder;  binding n: Int;  $into.inner: Stepper(quantity: $n) }
 function copied { binding a: Int;  state first: Stepper(quantity: $a);  let k: Keeper(kept: $first);  return k.kept }
 function with { let body: (Stepper) -> Int;  state n: 0;  return body(Stepper(quantity: $n)) }
 """

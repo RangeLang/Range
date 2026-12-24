@@ -248,7 +248,7 @@ extension Graph {
         binding to: Array<Int>
         state line: firstGiving(holder: holder, spelled: spelled)
         line >= 0 {
-            word(of: line) != .macro & facts[line] = .line -> to.append(line)
+            word(of: line) != .macro & facts[line] = .line -> $to.append(line)
             line: nextGiving(thing: line)
         }
     }

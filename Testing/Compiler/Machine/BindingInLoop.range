@@ -21,7 +21,7 @@ construct Lot {
 construct Land {
     binding lot: Lot
     state turns: 0
-    function more { let by: Int;  turns: turns + 1;  for i in 0..<by { lot.mark(thing: i) };  lot.a: lot.a * 3 % 1000 }
+    function more { let by: Int;  turns: turns + 1;  for i in 0..<by { $lot.mark(thing: i) };  $lot.a: lot.a * 3 % 1000 }
     function join {
         for at in 0..<4 {
             let from: lot.things.count
@@ -39,26 +39,26 @@ construct Land {
         for at in first..<past {
             state one: lot.things[at]
             one: { one > 2 -> one + by;  one }
-            lot.things.append(one)
-            lot.marks.append(lot.marks[0])
+            $lot.things.append(one)
+            $lot.marks.append(lot.marks[0])
         }
     }
     function copies {
-        lot.marks.append(7)
+        $lot.marks.append(7)
         for at in 0..<3 {
             let from: lot.things.count
             copy(first: at, past: at + 2)
-            lot.marks.append(from)
+            $lot.marks.append(from)
             print("\(from) \(lot.things.count) \(lot.marks.count) \(lot.things[from + 1])")
         }
     }
     function both {
         state at: 0
         at < 3 {
-            lot.b: lot.b + lot.things.count
-            lot.things.append(lot.b)
+            $lot.b: lot.b + lot.things.count
+            $lot.things.append(lot.b)
             more(by: 1)
-            lot.marks.append(lot.things.count)
+            $lot.marks.append(lot.things.count)
             at: at + 1
             print("\(lot.b) \(lot.marks.count) \(lot.marks[at - 1]) \(turns)")
         }

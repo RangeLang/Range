@@ -9,10 +9,10 @@ function trimFold {
     let spine: Vector
     binding reversal: Int
     let n: rail.count
-    n = 0 -> { rail.append(point); return }
+    n = 0 -> { $rail.append(point); return }
     let start: rail[n - 1]
     let d: point - start
-    d.x * spine.x + d.y * spine.y < 0.0 & reversal < 0 -> reversal: n
+    d.x * spine.x + d.y * spine.y < 0.0 & reversal < 0 -> $reversal: n
     reversal >= 0 & n - reversal <= 16 -> {
         state j: smaller(reversal - 1, n - 2)
         j > 0 & j + 16 >= reversal {
@@ -24,17 +24,17 @@ function trimFold {
                 let t: (r.x * e.y - r.y * e.x) / det
                 let u: (r.x * d.y - r.y * d.x) / det
                 t >= 0.0 & t <= 1.0 & u >= 0.0 & u <= 1.0 -> {
-                    rail.count > j { rail.remove(at: rail.count - 1) }
-                    rail.append(start + d.scaled(by: t))
-                    reversal: -1
+                    rail.count > j { $rail.remove(at: rail.count - 1) }
+                    $rail.append(start + d.scaled(by: t))
+                    $reversal: -1
                     break
                 }
             }
             j: j - 1
         }
     }
-    n - reversal > 16 -> reversal: -1
-    rail.append(point)
+    n - reversal > 16 -> $reversal: -1
+    $rail.append(point)
 }
 
 // One shared cross-section at every sample, rather than a new pen cap

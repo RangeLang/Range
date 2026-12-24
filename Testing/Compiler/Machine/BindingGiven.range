@@ -3,7 +3,7 @@ construct Order { binding quantity: Int }
 function made { binding n: Int;  return Order(quantity: $n) }
 @main {
     state n: 5
-    made(n: $n).quantity: 1
+    $made(n: $n).quantity: 1
     print("\(n)")
     return 0
 }

@@ -271,7 +271,7 @@ extension Plan {
         binding given: Array<Int>
         binding seen: Array<Int>
         seen.contains { one in one = line } -> return true
-        seen.append(line)
+        $seen.append(line)
         refersIn(thing: held(holder: line, fact: .value)) -> return false
         state all: Array<Int>()
         for name in readsOf(line: line) {
@@ -286,7 +286,7 @@ extension Plan {
                 !gathers(line: meant, given: $given, seen: $seen) -> return false
                 // Where it is kept, it is kept for those that read it too.
                 let kept_: (hereAt(line: meant) >= 0 | isPlaced(thing: meant)) & !given.contains { one in one = meant }
-                kept_ -> given.append(meant)
+                kept_ -> $given.append(meant)
                 continue
             }
             !isPlaced(thing: meant) | given.contains { one in one = meant } | graph.isInside(thing: meant, holder: line) -> continue
@@ -295,7 +295,7 @@ extension Plan {
             let is_: kindOf(place: placed[meant])
             let says: kindAsWritten(thing: meant)
             is_ >= 0 & is_ != says -> return false
-            given.append(meant)
+            $given.append(meant)
         }
         return true
     }

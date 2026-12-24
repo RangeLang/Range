@@ -90,7 +90,7 @@ extension Errors {
             say(at: name, message: "@literal captures '\(text(of: name))' twice")
             return false
         }
-        found.append(member)
+        $found.append(member)
         return true
     }
 
@@ -98,10 +98,10 @@ extension Errors {
 
     function ofList {
         let list: Int
-        let wanted: graph.asks(at: list)
+        let wanted: $graph.asks(at: list)
         wanted >= 0 -> {
             let type: graph.reaches[wanted].thing
-            let captures: graph.captures(type: type)
+            let captures: $graph.captures(type: type)
             captures.count = 0 | captures.count = 1 & { captures.count = 1 -> graph.isMany(capture: captures[0]);  false } -> return
             state count: 0
             state item: held(holder: list, fact: .with)
@@ -151,7 +151,7 @@ extension Errors {
         let takes: taking(run: adds)
         takes.quiet -> return true
         takes.lines.count != 1 -> return false
-        let given: graph.follow(thing: takes.lines[0])
+        let given: $graph.follow(thing: takes.lines[0])
         given < 0 -> return true
         return graph.reaches[given].thing = element
     }
@@ -169,7 +169,7 @@ extension Errors {
             }
         }
         // Without the language's sources there is no `true` either.
-        found = 0 & graph.truth(of: true) < 0 -> return
+        found = 0 & $graph.truth(of: true) < 0 -> return
         found != 1 -> say(at: at, category: "undeclared", message: "'..<' needs exactly one construct applying @interval; found \(found)")
     }
 }

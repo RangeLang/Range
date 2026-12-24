@@ -407,9 +407,9 @@ construct Needs {
         for at in low..<high + 1 { ends[start + at]: ends[start + at].and(befores[start + at].inverted()) }
         for at in low..<high + 1 {
             at = size - 1 -> continue
-            ends[start + at] != 0 -> here[at]: true
-            at > low -> { ons[at - 1] & passed(group: group, from: at - 1, to: at) != 0 -> here[at]: true }
-            tos[at] >= 0 -> { passed(group: group, from: at, to: tos[at]) != 0 -> away[at]: true }
+            ends[start + at] != 0 -> $here[at]: true
+            at > low -> { ons[at - 1] & passed(group: group, from: at - 1, to: at) != 0 -> $here[at]: true }
+            tos[at] >= 0 -> { passed(group: group, from: at, to: tos[at]) != 0 -> $away[at]: true }
         }
     }
 

@@ -14,7 +14,7 @@ extension Errors {
         word(of: call) = .at -> return
         makesAny(call: call)
         unmet(call: call)
-        let run: graph.called(call: call)
+        let run: $graph.called(call: call)
         run < 0 -> { undecided(call: call);  return }
         // Of a Grid that the file does not import only that is said.
         let of: held(holder: call, fact: .of)
@@ -58,7 +58,7 @@ extension Errors {
         let call: Int
         // Of two of one name, one for constructs and one for macros, the one
         // that is for what stands here, whatever it is given.
-        let run: graph.called(call: call)
+        let run: $graph.called(call: call)
         let macro_: { run >= 0 -> run;  macroFor(call: call) }
         macro_ < 0 & isProvider(name: graph.applied(at: call)) -> {
             // `@extern(symbol: name)`: it is written, and nothing is there yet.
@@ -109,7 +109,7 @@ extension Errors {
             let value: valueGiven(item: item)
             !readsTarget(value: value) -> {
                 check(thing: item)
-                unfilled(value: value, line: graph.lineFilled(declaration: macro_, item: item), macro_: macro_)
+                unfilled(value: value, line: $graph.lineFilled(declaration: macro_, item: item), macro_: macro_)
             }
             item: next(of: item)
         }
@@ -119,7 +119,7 @@ extension Errors {
     function macroFor {
         let call: Int
         let spelled: graph.spells(of: graph.applied(at: call))
-        let kind: graph.describing(thing: holder(of: call))
+        let kind: $graph.describing(thing: holder(of: call))
         spelled < 0 | kind < 0 -> return -1
         for whole in graph.wholes {
             state line: graph.firsts[whole]
@@ -147,11 +147,11 @@ extension Errors {
                 }
             }
         }
-        let kind: graph.describing(thing: holder(of: call))
+        let kind: $graph.describing(thing: holder(of: call))
         kind < 0 -> return false
         state found: 0
         for line in namesakes {
-            graph.gives[line] = graph.gives[macro_] & graph.fits(function_: line, call: call) -> {
+            graph.gives[line] = graph.gives[macro_] & $graph.fits(function_: line, call: call) -> {
                 // `macro describe: @member` is for a State, too.
                 let target: held(holder: line, fact: .target)
                 graph.top(name: target) = kind | word(of: target) = .at & isOfKind(target: target, kind: kind) -> found: found + 1
@@ -232,9 +232,9 @@ extension Errors {
             item: next(of: item)
         }
         state all: Array<Int>()
-        let fitting: graph.fitting(first: first, call: call)
+        let fitting: $graph.fitting(first: first, call: call)
         for function_ in fitting {
-            let takes: graph.taking(function_: function_, call: call)
+            let takes: $graph.taking(function_: function_, call: call)
             takes = 1 -> return
             takes = 2 -> all.append(function_)
         }
@@ -257,14 +257,14 @@ extension Errors {
             state asked: ""
             state line: -1
             for function_ in functions {
-                line: graph.lineFilled(declaration: function_, item: item)
-                let wanted: graph.follow(thing: line)
+                line: $graph.lineFilled(declaration: function_, item: item)
+                let wanted: $graph.follow(thing: line)
                 wanted < 0 | fits(wanted: wanted, value: value) -> { asked: "";  break }
-                let type: graph.typeShown(reach: wanted)
+                let type: $graph.typeShown(reach: wanted)
                 type = "" -> { asked: "";  break }
                 asked: asked + { asked = "" -> "";  " or " } + type
             }
-            let found: graph.typeShown(reach: typeOf(value: value))
+            let found: $graph.typeShown(reach: typeOf(value: value))
             asked != "" & found != "" -> {
                 sayItem(item: item, message: "argument '\(calledName(line: line))' of '\(name(of: functions[0]))' requires \(asked); found \(found)")
                 return
@@ -385,7 +385,7 @@ extension Errors {
         state at: held(holder: name, fact: .fills)
         at < 0 -> return
         // `Stack<axis: .z>(…)` calls the function that shares its name.
-        word(of: graph.called(call: graph.callOf(thing: name))) = .function -> return
+        word(of: $graph.called(call: graph.callOf(thing: name))) = .function -> return
         state taken: held(holder: type, fact: .takes)
         taken < 0 -> { sayItem(item: at, message: "'\(name(of: type))' takes no generic arguments");  return }
         state types: 0
@@ -412,14 +412,14 @@ extension Errors {
         past >= 0 -> sayItem(item: past, message: "'\(name(of: type))' takes \(types) type argument\({ types = 1 -> "";  "s" }); \(place) supplied")
         // What a call makes is asked where it is called.
         let call: graph.callOf(thing: name)
-        word(of: { call >= 0 -> graph.called(call: call);  -1 }) = .construct | past >= 0 -> return
-        let by: graph.follow(thing: name)
+        word(of: { call >= 0 -> $graph.called(call: call);  -1 }) = .construct | past >= 0 -> return
+        let by: $graph.follow(thing: name)
         by < 0 -> return
         taken: held(holder: type, fact: .takes)
         taken >= 0 {
             fact(of: taken) != .takes -> return
             let limit: { graph.isParameter(thing: taken) -> held(holder: taken, fact: .value);  -1 }
-            limit >= 0 -> limited(name: taken, limit: limit, type: graph.filled(name: taken, by: by), of: type, at: name)
+            limit >= 0 -> limited(name: taken, limit: limit, type: $graph.filled(name: taken, by: by), of: type, at: name)
             taken: next(of: taken)
         }
     }
@@ -467,7 +467,7 @@ extension Errors {
             fact(of: item) != .with -> break
             place: place + 1
             let label: written(item: item)
-            state top: { label >= 0 -> topLine(run: run, spelled: graph.spells(of: label), inside: false);  graph.lineFilled(declaration: run, item: item) }
+            state top: { label >= 0 -> topLine(run: run, spelled: graph.spells(of: label), inside: false);  $graph.lineFilled(declaration: run, item: item) }
             top >= 0 & provided -> { !isSlot(thing: top) -> top: -1 }
             let refused: label >= 0 & (top < 0 & replaceable | top >= 0 & (word(of: top) = .state | word(of: top) = .derived))
             refused & top < 0 -> {
@@ -511,7 +511,7 @@ extension Errors {
             // A value without a label, where this line hides its own, is told
             // of at the one before it that lacks a label.
             let told: written(item: one) < 0 & graph.labelOf(line: line) < 0
-            !told & graph.lineFilled(declaration: run, item: one) != line -> sayLabel(item: one, place: at + 1, callee: said, line: line)
+            !told & $graph.lineFilled(declaration: run, item: one) != line -> sayLabel(item: one, place: at + 1, callee: said, line: line)
             passes(item: one, line: line, generic: generic)
         }
     }
@@ -562,7 +562,7 @@ extension Errors {
     function dollarAlone {
         let dollar: Int
         let around: holder(of: dollar)
-        graph.isTurn(at: around) -> { turned(dollar: dollar, place: held(holder: around, fact: .place));  return }
+        $graph.isTurn(at: around) -> { turned(dollar: dollar, place: held(holder: around, fact: .place));  return }
         let item: { word(of: around) = .colon & fact(of: around) = .with -> around;  dollar }
         let call: holder(of: item)
         fact(of: item) = .with & (held(holder: call, fact: .of) >= 0 | word(of: call) = .at) -> return
@@ -588,9 +588,9 @@ extension Errors {
     function staysBound {
         let dollar: Int
         let around: holder(of: dollar)
-        graph.isTurn(at: around) -> return true
+        $graph.isTurn(at: around) -> return true
         let call: { fact(of: dollar) = .value -> holder(of: around);  around }
-        let run: graph.called(call: call)
+        let run: $graph.called(call: call)
         return word(of: run) = .construct | word(of: run) = .case
     }
 
@@ -600,9 +600,9 @@ extension Errors {
         state step: held(holder: dollar, fact: .of)
         step >= 0 {
             let member: word(of: step) = .dot
-            graph.around(found: step) >= 0 -> {
+            $graph.around(found: step) >= 0 -> {
                 staysBound(dollar: dollar) -> { say(at: dollar, message: "\(dollarText(dollar: dollar)) is there as long as what holds it is still that case, so nothing can stay bound to it");  return }
-                step: graph.around(found: step)
+                step: $graph.around(found: step)
                 continue
             }
             !member & !word(of: step).isName() -> { say(at: dollar, message: "$ binds to a state; this is an expression");  return }
@@ -664,7 +664,7 @@ extension Errors {
             let word: word(of: line)
             // `@environment spacing: Spacing` has no word before it.
             word = .let | word = .state | word = .binding | word = .colon & graph.gives[line] >= 0 -> {
-                !isHeld(line: line) & !graph.applies(declaration: line, macro_: .many) -> to.append(line)
+                !isHeld(line: line) & !graph.applies(declaration: line, macro_: .many) -> $to.append(line)
             }
             line: next(of: line)
         }
@@ -692,7 +692,7 @@ extension Errors {
         state found: -1
         for line in inputs {
             graph.labelOf(line: line) < 0 | given.contains { one in one = line } -> continue
-            list -> { graph.isList(line: line) -> found: line }
+            list -> { $graph.isList(line: line) -> found: line }
             !list & found < 0 -> found: line
         }
         return found
@@ -703,7 +703,7 @@ extension Errors {
         let type: Int
         let takes: taking(run: type)
         takes.quiet -> return
-        state said: graph.typeShown(reach: graph.follow(thing: call))
+        state said: $graph.typeShown(reach: $graph.follow(thing: call))
         // `Crate(1)`, whose T nothing says, is given what it does not take.
         said = "" & !fills(call: call) & held(holder: call, fact: .with) >= 0 -> said: name(of: type)
         said = "" -> return
@@ -737,7 +737,7 @@ extension Errors {
                 }
             }
             label < 0 -> {
-                line: graph.lineFilled(declaration: type, item: item)
+                line: $graph.lineFilled(declaration: type, item: item)
                 let missing: { line < 0 -> labelMissing(item: item, inputs: inputs, given: given);  -1 }
                 missing >= 0 -> {
                     sayLabel(item: item, place: place + 1, callee: said, line: missing)
@@ -748,7 +748,7 @@ extension Errors {
                 }
                 line < 0 -> {
                     // A list for a type that is not known.
-                    isTrailingList(item: item) -> { for one in inputs { graph.follow(thing: one) < 0 -> return } }
+                    isTrailingList(item: item) -> { for one in inputs { $graph.follow(thing: one) < 0 -> return } }
                     refused: "\(said) has no other input without a label"
                 }
             }
@@ -837,7 +837,7 @@ extension Errors {
         word(of: type) != .arrow | !isSlot(thing: line) -> return
         let takes: count(of: type, fact: .takes)
         let given: count(of: call, fact: .with)
-        let said: graph.typeShown(reach: graph.follow(thing: held(holder: line, fact: .value)))
+        let said: $graph.typeShown(reach: $graph.follow(thing: held(holder: line, fact: .value)))
         given != takes & said != "" ->
             say(at: call, message: "'\(name(of: line))' is \(said): it takes \(takes) argument\({ takes = 1 -> "";  "s" }); \(given) supplied")
         state item: held(holder: call, fact: .with)

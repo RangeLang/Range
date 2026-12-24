@@ -5,7 +5,7 @@ construct Row { let name: String;  binding on: Counter }
 @main {
     state counter: Counter()
     let rows: [Row(name: "one", on: $counter), Row(name: "lines", on: $counter)]
-    for row in rows { row.on.count: row.on.count + row.name.count - 1 }
+    for row in rows { $row.on.count: row.on.count + row.name.count - 1 }
     let far: Int<bits: 64>(2000000000)
     print("\(Narrow().identifier) \(rows[0].name.count) \(rows[1].name) \(far * 4) \(counter.count) \(largest())")
     return past(by: 1)

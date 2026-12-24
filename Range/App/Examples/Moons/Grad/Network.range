@@ -36,7 +36,7 @@ construct Layer {
     function outputs {
         let of: Array<Value>
         binding graph: Graph
-        return neurons.map { neuron in graph.record(value: neuron.output(of: of)) }
+        return neurons.map { neuron in $graph.record(value: neuron.output(of: of)) }
     }
 
     function parameters {
@@ -54,7 +54,7 @@ construct Network {
     function outputs {
         let of: Array<Value>
         binding graph: Graph
-        state values: of.map { input in graph.record(value: input) }
+        state values: of.map { input in $graph.record(value: input) }
         for layer in layers { values: layer.outputs(of: values, graph: $graph) }
         return values
     }
@@ -74,8 +74,8 @@ function neuron {
     binding graph: Graph
     binding random: Random
     state weights: Array<Value>()
-    for _ in 0..<inputs { weights.append(graph.parameter(number: random.between(low: -1.0, high: 1.0))) }
-    return Neuron(weights: weights, bias: graph.parameter(number: 0.0), bends: bends)
+    for _ in 0..<inputs { weights.append($graph.parameter(number: $random.between(low: -1.0, high: 1.0))) }
+    return Neuron(weights: weights, bias: $graph.parameter(number: 0.0), bends: bends)
 }
 
 // A network by its sizes: how many inputs it reads, then how many neurons

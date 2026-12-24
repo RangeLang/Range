@@ -28,7 +28,7 @@ construct Outer {
         return inner
     }
 }
-function change { binding inner: Inner;  let by: Int;  inner.a: inner.a + by;  inner.names.append("c\(by)");  return inner.names.count }
+function change { binding inner: Inner;  let by: Int;  $inner.a: inner.a + by;  $inner.names.append("c\(by)");  return inner.names.count }
 function look { let inner: Inner;  let also: Inner;  return inner.text() + "|" + also.text() }
 @main {
  state o: Outer()

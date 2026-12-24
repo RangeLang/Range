@@ -134,7 +134,7 @@ extension Graph {
         binding to: Array<Int>
         word(of: at) = .macro -> return
         let from: { known -> reckonedFrom(thing: at);  word(of: at) = .dot | word(of: at) = .hash -> spliceUnder(thing: at);  -1 }
-        from >= 0 -> to.append(at)
+        from >= 0 -> $to.append(at)
         state inner: firsts[at]
         inner >= 0 {
             // Of a splice only what stands between its < > is code.
@@ -312,7 +312,7 @@ construct Lander {
                 line: graph.nexts[line]
             }
         }
-        graph.pastWritten: graph.things.count
+        $graph.pastWritten: graph.things.count
         fill()
         join()
         state from: 0
@@ -342,7 +342,7 @@ construct Lander {
         for at in 0..<graph.extensions.count {
             let from: graph.things.count
             join(extension_: graph.extensions[at], by: -1)
-            graph.things.count > from -> graph.landings.append(Landed(first: from, past: graph.things.count, application: -1, block: -1))
+            graph.things.count > from -> $graph.landings.append(Landed(first: from, past: graph.things.count, application: -1, block: -1))
         }
     }
 
@@ -450,8 +450,8 @@ construct Lander {
             }
             name: graph.nexts[name]
         }
-        graph.fillings.append(Filled(of: declaration, thing: made, values: values, by: by))
-        graph.landings.append(Landed(first: from, past: graph.things.count, application: -1, block: -1))
+        $graph.fillings.append(Filled(of: declaration, thing: made, values: values, by: by))
+        $graph.landings.append(Landed(first: from, past: graph.things.count, application: -1, block: -1))
     }
 
     // ---- applications
@@ -464,7 +464,7 @@ construct Lander {
         let macro_: macroFor(first: first, application: application, target: target)
         macro_ < 0 -> return
         !hasQuotes(macro_: macro_) -> return
-        !graph.isGivenBy(thing: application) & graph.quoted(thing: application) -> return
+        !graph.isGivenBy(thing: application) & $graph.quoted(thing: application) -> return
         for at in 0..<quotes.count {
             let quote: quotes[at]
             quote.macro_ = macro_ & quote.lands & isParameter(target: target) -> {
@@ -504,7 +504,7 @@ construct Lander {
                 checks -> return
                 weighsLanded()
                 checks: true
-                runner.checks: true
+                $runner.checks: true
             }
         }
     }
@@ -563,10 +563,10 @@ construct Lander {
             let before: runner.problems.count
             state emitted: Array<Emitted>()
             state ended: true
-            runner.strangers: bodies.strays
-            known >= 0 -> { emitted: bodies.all[known].emitted;  runner.strayed: false }
+            $runner.strangers: bodies.strays
+            known >= 0 -> { emitted: bodies.all[known].emitted;  $runner.strayed: false }
             known < 0 -> {
-                ended: runner.runs(macro_: macro_, target: target, application: application)
+                ended: $runner.runs(macro_: macro_, target: target, application: application)
                 emitted: runner.emitted
                 application < bodies.things & runner.strayed -> {
                     stray(thing: application)
@@ -591,7 +591,7 @@ construct Lander {
                     // What the body did after that it does not come to.
                     state before: Array<Problem>()
                     for said in 0..<one.said { before.append(runner.problems[said]) }
-                    runner.problems: before
+                    $runner.problems: before
                 }
             }
             wrong = .absent & !ended & runner.failed >= 0 -> wrong: {
@@ -599,7 +599,7 @@ construct Lander {
                 graph.problem(at: { runner.failed = application -> graph.sign(application: application);  graph.things[runner.failed].token }, message: runner.reason)
             }
             let filled: runner.lacks & runner.failed >= 0 & isFilled(declaration: target)
-            wrong = .present(problem) & !filled -> { !isSaid(problem: problem, in_: runner.problems) -> runner.problems.append(problem) }
+            wrong = .present(problem) & !filled -> { !isSaid(problem: problem, in_: runner.problems) -> $runner.problems.append(problem) }
             let nowhere: all.count > 0 & isParameter(target: target)
             nowhere -> refuseQuote(block: all[0].block, application: application, target: target)
             let lands: wrong = .absent & ended & !nowhere
@@ -607,21 +607,21 @@ construct Lander {
                 for at in 0..<all.count {
                     land(quote: all[at], application: application, target: target, values: values[at])
                 }
-                graph.ran.append(application)
+                $graph.ran.append(application)
             }
-            !lands & !filled -> graph.stopped.append(application)
+            !lands & !filled -> $graph.stopped.append(application)
         }
         from = graph.things.count -> return
         let anew: graph.moved
-        graph.pairUp(landed: from)
+        $graph.pairUp(landed: from)
         renames(anew: anew)
         findsOutward(from: from)
-        runner.grows(target: target)
+        $runner.grows(target: target)
         // What another declaration is given.
         for at in from..<graph.things.count {
             graph.word(of: at) = .extension & graph.facts[at] = .line -> {
-                let type: graph.named(thing: graph.held(holder: at, fact: .of))
-                type >= 0 -> runner.grows(target: type)
+                let type: $graph.named(thing: graph.held(holder: at, fact: .of))
+                type >= 0 -> $runner.grows(target: type)
                 type >= 0 & runner.strayed & waits & application < bodies.things -> stray(thing: type)
             }
         }
@@ -693,7 +693,7 @@ construct Lander {
     function hasMore {
         let macro_: Int
         for line in heldBy(thing: macro_) {
-            graph.facts[line] != .line | graph.isGiven(line: line) -> continue
+            graph.facts[line] != .line | $graph.isGiven(line: line) -> continue
             let block: { graph.word(of: line) = .hash -> graph.held(holder: line, fact: .block);  -1 }
             block < 0 -> return true
             !hasLanded(block: block) -> return true
@@ -714,7 +714,7 @@ construct Lander {
         let block: Int
         let macro_: Int
         let known: false
-        let splices: graph.splicesOf(block: block, known: known)
+        let splices: $graph.splicesOf(block: block, known: known)
         state lands: true
         for splice in splices { !graph.asksName(splice: splice) -> lands: false }
         return Quote(macro_: macro_, block: block, first: lowest(of: block), past: highest(of: block) + 1, splices: splices, lands: lands)
@@ -728,7 +728,7 @@ construct Lander {
         state found: -1
         for macro_ in macros {
             graph.gives[macro_] = graph.gives[first] & isFor(macro_: macro_, target: target) -> {
-                found >= 0 -> { graph.fits(function_: found, call: application) -> return found }
+                found >= 0 -> { $graph.fits(function_: found, call: application) -> return found }
                 found: macro_
             }
         }
@@ -738,7 +738,7 @@ construct Lander {
     // Whether `target` is a line that a call of a function fills.
     function isParameter {
         let target: Int
-        return graph.word(of: graph.holders[target]) = .function & graph.isGiven(line: target)
+        return graph.word(of: graph.holders[target]) = .function & $graph.isGiven(line: target)
     }
 
     function isFor {
@@ -844,9 +844,9 @@ construct Lander {
         }
         // `true` is written as the literal it is.
         held = .choice(case_, payload) -> {
-            let literal: payload.count = 0 & graph.readsLiteral(type: graph.holders[case_], value: graph.held(holder: case_, fact: .name))
+            let literal: payload.count = 0 & $graph.readsLiteral(type: graph.holders[case_], value: graph.held(holder: case_, fact: .name))
             literal -> return Problem?.absent
-            payload.count = 0 & graph.holders[case_] = graph.optional() -> return says(at: splice, what: "\(spelled(splice: splice)) is absent, so there is nothing to write")
+            payload.count = 0 & graph.holders[case_] = $graph.optional() -> return says(at: splice, what: "\(spelled(splice: splice)) is absent, so there is nothing to write")
             return says(at: splice, what: "cannot splice a compile-time enum value")
         }
         held = .closure(_, _, _, _, _, _) -> return says(at: splice, what: "cannot splice a compile-time closure value")
@@ -859,7 +859,7 @@ construct Lander {
     function carries {
         let case_: Int
         let value: graph.held(holder: case_, fact: .value)
-        return value >= 0 & !graph.isLiteral(value: value)
+        return value >= 0 & !$graph.isLiteral(value: value)
     }
 
     function cannotList {
@@ -923,9 +923,9 @@ construct Lander {
         given.first: -1
         given.last: -1
         given.trailing: true
-        graph.adds(thing: given)
-        graph.gives.append(-1)
-        graph.alike.append(-1)
+        $graph.adds(thing: given)
+        $graph.gives.append(-1)
+        $graph.alike.append(-1)
         for one in all {
             one = head -> continue
             isCall(line: one) -> calls(line: one)
@@ -943,7 +943,7 @@ construct Lander {
         call.first: -1
         call.last: -1
         call.from: graph.things[head].from
-        graph.puts(at: line, thing: call)
+        $graph.puts(at: line, thing: call)
         whole -> { for one in inside { append(holder: line, thing: one) } }
         !whole -> append(holder: line, thing: head, by: .of)
         append(holder: line, thing: list, by: .with)
@@ -955,7 +955,7 @@ construct Lander {
         let by: Fact
         state one: graph.things[thing]
         one.fact: by
-        graph.puts(at: thing, thing: one)
+        $graph.puts(at: thing, thing: one)
         append(holder: holder, thing: thing)
     }
 
@@ -1005,28 +1005,28 @@ construct Lander {
                 continue
             }
             let extended: { word = .extension -> graph.held(holder: line, fact: .of);  -1 }
-            extended >= 0 -> to.append(graph.named(thing: extended))
+            extended >= 0 -> to.append($graph.named(thing: extended))
             let own: { extended >= 0 -> isSplice(thing: extended - by, of: quote);  false }
             word = .extension & own & type -> {
                 let all: heldBy(thing: line)
                 for inner in all {
                     enum_ -> refuseStored(line: inner, application: application)
-                    graph.facts[inner] = .line -> { append(holder: target, thing: inner);  graph.share(line: inner, type: target) }
+                    graph.facts[inner] = .line -> { append(holder: target, thing: inner);  $graph.share(line: inner, type: target) }
                 }
                 for inner in all { graph.facts[inner] = .applies -> join(application: inner, declaration: target, by: application) }
             }
             word = .extension & !(own & type) -> {
                 append(holder: whole, thing: line)
-                graph.extend(line: line)
-                graph.share(extension_: line)
+                $graph.extend(line: line)
+                $graph.share(extension_: line)
                 join(extension_: line, by: application)
             }
-            word != .extension & type & word != .openBrace -> { append(holder: target, thing: line);  graph.share(line: line, type: target) }
+            word != .extension & type & word != .openBrace -> { append(holder: target, thing: line);  $graph.share(line: line, type: target) }
             word != .extension & !(type & word != .openBrace) -> {
                 append(holder: whole, thing: line)
-                graph.settle(line: line, whole: whole)
+                $graph.settle(line: line, whole: whole)
                 let gives: graph.gives[line]
-                gives >= 0 -> { graph.tops[gives] < 0 -> graph.tops[gives]: line }
+                gives >= 0 -> { graph.tops[gives] < 0 -> $graph.tops[gives]: line }
             }
         }
         ends(block: quote.block, application: application)
@@ -1054,7 +1054,7 @@ construct Lander {
             let live: graph.live(splice: splice)
             live >= 0 -> {
                 spell(thing: live + by, text: graph.nameOf(thing: target), at: graph.things[at].token, word: Word.name, value: LiteralValue.none)
-                lives.append(live + by)
+                $lives.append(live + by)
                 continue
             }
             let held: values[which]
@@ -1135,9 +1135,9 @@ construct Lander {
                 one.first: one.first + by
                 one.last: one.last + by
             }
-            graph.adds(thing: one)
-            graph.gives.append(graph.gives[at])
-            graph.alike.append(-1)
+            $graph.adds(thing: one)
+            $graph.gives.append(graph.gives[at])
+            $graph.alike.append(-1)
         }
     }
 
@@ -1151,9 +1151,9 @@ construct Lander {
         one.next: -1
         one.first: -1
         one.last: -1
-        graph.adds(thing: one)
-        graph.gives.append(graph.gives[thing])
-        graph.alike.append(-1)
+        $graph.adds(thing: one)
+        $graph.gives.append(graph.gives[thing])
+        $graph.alike.append(-1)
         for inner in heldBy(thing: thing) { append(holder: made, thing: again(thing: inner)) }
         return made
     }
@@ -1202,16 +1202,16 @@ construct Lander {
         state one: graph.things[thing]
         one.holder: holder
         one.next: -1
-        graph.puts(at: thing, thing: one)
+        $graph.puts(at: thing, thing: one)
         state whole: graph.things[holder]
         whole.last < 0 -> whole.first: thing
         whole.last >= 0 -> {
             state before: graph.things[whole.last]
             before.next: thing
-            graph.puts(at: whole.last, thing: before)
+            $graph.puts(at: whole.last, thing: before)
         }
         whole.last: thing
-        graph.puts(at: holder, thing: whole)
+        $graph.puts(at: holder, thing: whole)
     }
 
     // The splice at `splice`, `by` further on, says what the target is
@@ -1234,7 +1234,7 @@ construct Lander {
     function gives {
         let at: Int
         let holder: graph.holders[at]
-        holder >= 0 -> { graph.gives[holder] >= 0 -> graph.gives[holder]: graph.spells(of: graph.givenBy(thing: holder)) }
+        holder >= 0 -> { graph.gives[holder] >= 0 -> $graph.gives[holder]: graph.spells(of: graph.givenBy(thing: holder)) }
     }
 
     // `let #name: Int`: the line is called as the text says.
@@ -1310,9 +1310,9 @@ construct Lander {
         let value: LiteralValue
         let made: graph.things.count
         let one: graph.things[of]
-        graph.adds(thing: Thing(token: one.token, fact: fact, from: one.from, until: one.until))
-        graph.gives.append(-1)
-        graph.alike.append(-1)
+        $graph.adds(thing: Thing(token: one.token, fact: fact, from: one.from, until: one.until))
+        $graph.gives.append(-1)
+        $graph.alike.append(-1)
         spell(thing: made, text: text, at: one.token, word: word, value: value)
         append(holder: of, thing: made)
     }
@@ -1325,7 +1325,7 @@ construct Lander {
         spell(thing: at, text: graph.nameOf(thing: thing, marked: true), at: graph.things[at].token, word: Word.name, value: LiteralValue.none)
         state one: graph.things[at]
         one.from: one.token
-        graph.puts(at: at, thing: one)
+        $graph.puts(at: at, thing: one)
     }
 
     // Writes the type at `reach`, that no one wrote, `Array<Int>` for
@@ -1339,10 +1339,10 @@ construct Lander {
         name >= 0 & graph.facts[name] = .takes {
             let made: graph.things.count
             let type: graph.isParameter(thing: name)
-            let value: { type -> -1;  graph.valueFilled(name: name, by: reach) }
+            let value: { type -> -1;  $graph.valueFilled(name: name, by: reach) }
             type -> {
                 inner(of: at, fact: Fact.fills, text: "#", word: Word.hash, value: LiteralValue.none)
-                typed(at: made, reach: graph.filled(name: name, by: reach))
+                typed(at: made, reach: $graph.filled(name: name, by: reach))
             }
             value >= 0 -> {
                 inner(of: at, fact: Fact.fills, text: ":", word: Word.colon, value: LiteralValue.none)
@@ -1362,7 +1362,7 @@ construct Lander {
         one.angles >= 0 | graph.held(holder: at, fact: .fills) < 0 -> return
         one.angles: one.token
         one.pastAngles: one.token + 1
-        graph.puts(at: at, thing: one)
+        $graph.puts(at: at, thing: one)
     }
 
     // `#of`, that holds a type, is that type as it is written where the macro
@@ -1379,7 +1379,7 @@ construct Lander {
         // `#member.type?` of a String? is an Optional<String>?.
         let twice: !bare & graph.held(holder: at, fact: .optional) >= 0 & graph.held(holder: thing, fact: .optional) >= 0
         twice -> {
-            names(at: at, thing: graph.optional())
+            names(at: at, thing: $graph.optional())
             let made: graph.things.count
             inner(of: at, fact: Fact.fills, text: "#", word: Word.hash, value: LiteralValue.none)
             written(at: made, thing: thing, bare: true)
@@ -1394,11 +1394,11 @@ construct Lander {
         one.next: there.next
         one.first: -1
         one.last: -1
-        graph.puts(at: at, thing: one)
+        $graph.puts(at: at, thing: one)
         for held in heldBy(thing: thing) { !bare | graph.facts[held] != .optional -> append(holder: at, thing: again(thing: held)) }
         for held in after { append(holder: at, thing: held) }
         angles(at: at)
-        graph.gives[at]: graph.gives[thing]
+        $graph.gives[at]: graph.gives[thing]
     }
 
     // Has what holds `thing` hold the things `by` there in its place.
@@ -1411,7 +1411,7 @@ construct Lander {
         state whole: graph.things[holder]
         whole.first: -1
         whole.last: -1
-        graph.puts(at: holder, thing: whole)
+        $graph.puts(at: holder, thing: whole)
         for one in all {
             one != thing -> append(holder: holder, thing: one)
             one = thing -> { for line in by { append(holder: holder, thing: line, by: as) } }
@@ -1419,7 +1419,7 @@ construct Lander {
         state gone: graph.things[thing]
         gone.holder: -1
         gone.next: -1
-        graph.puts(at: thing, thing: gone)
+        $graph.puts(at: thing, thing: gone)
     }
 
     // Puts `thing` at an occurrence of its own, at the place of the one at
@@ -1431,15 +1431,15 @@ construct Lander {
         let word: Word
         let value: LiteralValue
         let there: graph.occurrences[at]
-        let spells: graph.index.spelling(text: text)
-        graph.spellings()
+        let spells: $graph.index.spelling(text: text)
+        $graph.spellings()
         let says: value != .none
-        says -> graph.values.append(value)
-        graph.occurrences.append(Occurrence(source: there.source, word: word, offset: there.offset, length: there.length,
+        says -> $graph.values.append(value)
+        $graph.occurrences.append(Occurrence(source: there.source, word: word, offset: there.offset, length: there.length,
             line: there.line, column: there.column, spells: spells, inside: -1, value: { says -> graph.values.count - 1;  -1 }))
         let one: graph.things[thing]
         let after: letGo(of: thing)
-        graph.puts(at: thing, thing: Thing(token: graph.occurrences.count - 1, fact: one.fact,
+        $graph.puts(at: thing, thing: Thing(token: graph.occurrences.count - 1, fact: one.fact,
             holder: one.holder, first: -1, last: -1, next: one.next, from: one.from, until: one.until))
         for inner in after { append(holder: thing, thing: inner) }
         angles(at: thing)
@@ -1458,7 +1458,7 @@ construct Lander {
             state gone: graph.things[held]
             gone.holder: -1
             gone.next: -1
-            graph.puts(at: held, thing: gone)
+            $graph.puts(at: held, thing: gone)
         }
         return after
     }
@@ -1479,27 +1479,27 @@ function landMacros {
     let from: 0
     // Whether what macros say is asked for, and not only what they give.
     let says: true
-    graph.bindAlone()
-    graph.changes()
+    $graph.bindAlone()
+    $graph.changes()
     state lander: Lander(graph: $graph, bodies: kept)
     let unsettled: lander.land()
-    kept: lander.bodies
-    graph.pastWritten >= 0 -> graph.pairUp(landed: graph.pastWritten)
-    graph.rests()
+    $kept: lander.bodies
+    graph.pastWritten >= 0 -> $graph.pairUp(landed: graph.pastWritten)
+    $graph.rests()
     state problems: unsettled
     for one in lander.refused { problems.append(one) }
-    unsettled.count = 0 & lander.anyWaits() & graph.canRun() -> {
+    unsettled.count = 0 & lander.anyWaits() & $graph.canRun() -> {
         // The graph is the runner's while the bodies run: held twice, all of
         // it would be copied at the first thing that lands.
         state runner: Runner(plan: Plan(graph: graph, records: false, listed: false), quiet: true)
-        graph: Graph()
+        $graph: Graph()
         state bodies: Lander(graph: $runner.plan.graph, quotes: lander.quotes, macros: lander.macros, known: lander.known, waiting: lander.waiting, bodies: lander.bodies)
         runner.rest: kept.things
         runner.file: kept.source
         let ready: runner.readies()
         ready -> {
             bodies.run(runner: $runner)
-            kept: bodies.bodies
+            $kept: bodies.bodies
             runner.plan.graph.rests()
             runner.plan.graph.stood.count > 0 -> {
                 let before: runner.plan.graph.things.count
@@ -1514,10 +1514,10 @@ function landMacros {
         }
         for one in runner.problems { problems.append(one) }
         for one in bodies.refused { problems.append(one) }
-        graph: runner.plan.graph
+        $graph: runner.plan.graph
         runner.plan.graph: Graph()
         // What the laws asked of the graph is still so: nothing landed since.
-        !ready -> graph.rests()
+        !ready -> $graph.rests()
     }
     return Macros(settled: unsettled.count = 0, problems: problems)
 }

@@ -219,6 +219,6 @@ extension Graph {
         let need: Need
         binding to: Array<Need>
         for one in to { one.of = need.of & one.asks = need.asks & one.spelled = need.spelled -> return }
-        to.append(need)
+        $to.append(need)
     }
 }

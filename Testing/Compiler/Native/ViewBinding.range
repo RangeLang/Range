@@ -9,7 +9,7 @@ import Math, View
     binding level: Length
     @environment room: Room
     derived body: Rectangle(id: 7, width: .fixed(points: level + room.wide), height: .fixed(points: 10.0), color: Colors.white())
-    function grows { level: level + 5.0 }
+    function grows { $level: level + 5.0 }
 }
 
 @view construct Panel {
@@ -23,7 +23,7 @@ import Math, View
     function geometry { let inside: ShapeSpace;  return RoundedRectangle(radius: deep).geometry(inside: inside) }
 }
 
-construct Press { binding count: Int;  function run { count: count + 1 } }
+construct Press { binding count: Int;  function run { $count: count + 1 } }
 
 @view construct Key {
     let press: Press

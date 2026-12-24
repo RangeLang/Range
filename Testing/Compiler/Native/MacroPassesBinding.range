@@ -18,7 +18,7 @@ construct Person { state name: String }
     binding person: Person
     binding ages: Array<Int>
     let title: String
-    function grows { ages.append(ages.count);  person.name: "\(person.name)!" }
+    function grows { $ages.append(ages.count);  $person.name: "\(person.name)!" }
 }
 
 // It is said by a piece also, and that can be a part of what is bound.
@@ -45,7 +45,7 @@ macro metered: Construct {
     state depth: Depth(level: 2)
     let drone: Drone(depth: $depth)
     let meter: drone.meter()
-    meter.level: 7
+    $meter.level: 7
     print("\(drone.depth.level) \(depth.level)")
     depth.level: 9
     print("\(meter.level)")

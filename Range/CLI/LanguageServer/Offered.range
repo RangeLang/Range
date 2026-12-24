@@ -113,14 +113,14 @@ construct Offers {
         state labels: ""
         word = .function -> {
             for slot in errors.inputs(of: line) {
-                errors.waits(line: slot) -> labels: labels + { errors.graph.labelOf(line: slot) < 0 -> "_:";  "\(errors.calledName(line: slot)):" }
+                $errors.waits(line: slot) -> labels: labels + { errors.graph.labelOf(line: slot) < 0 -> "_:";  "\(errors.calledName(line: slot)):" }
             }
             labels: "(\(labels))"
         }
         state says: ""
         word = .construct | word = .enum -> says: word.value()
         word = .case -> { held(holder: line, fact: .value) >= 0 -> says: errors.caseShown(case_: line) }
-        says = "" & word != .case -> says: errors.graph.typeShown(reach: errors.graph.seen(one: errors.graph.follow(thing: line), outer: by), whose: false)
+        says = "" & word != .case -> says: $errors.graph.typeShown(reach: $errors.graph.seen(one: $errors.graph.follow(thing: line), outer: by), whose: false)
         offer(is: word(of: line), label: name + labels, writes: name, says: says, placed: placed)
     }
 
@@ -130,18 +130,18 @@ construct Offers {
         let dot: Int
         let of: held(holder: dot, fact: .of)
         of < 0 -> {
-            let asked: errors.graph.wanted(at: errors.graph.valueOf(case_: dot))
+            let asked: $errors.graph.wanted(at: errors.graph.valueOf(case_: dot))
             asked >= 0 -> cases(reach: asked)
             return
         }
-        let left: errors.graph.follow(thing: of)
+        let left: $errors.graph.follow(thing: of)
         left < 0 -> return
         let thing: errors.graph.reaches[left].thing
-        let type: errors.statesType(value: of)
+        let type: $errors.statesType(value: of)
         errors.graph.isFaced(reach: left) -> {
             let face: errors.graph.faceOf(reach: left)
             for spelled in faces(face: face) {
-                for line in errors.graph.faceLines(face: face, spelled: spelled) { offer(line: line, by: left) }
+                for line in $errors.graph.faceLines(face: face, spelled: spelled) { offer(line: line, by: left) }
             }
             return
         }
@@ -165,7 +165,7 @@ construct Offers {
         }
         for line in lines {
             word(of: line) != .function -> continue
-            let use: { type -> errors.graph.use(function_: line, type: of);  Use.nothing }
+            let use: { type -> $errors.graph.use(function_: line, type: of);  Use.nothing }
             use != .reads & use != .changes -> offer(line: line, by: by)
         }
     }
@@ -174,7 +174,7 @@ construct Offers {
     // before the optional's own.
     function cases {
         let reach: Int
-        let inner: errors.graph.unwrapped(reach: reach)
+        let inner: $errors.graph.unwrapped(reach: reach)
         inner >= 0 -> cases(reach: inner)
         let thing: errors.graph.reaches[reach].thing
         word(of: thing) != .enum -> return
@@ -208,7 +208,7 @@ construct Offers {
             }
             return all
         }
-        let type: errors.graph.follow(thing: face)
+        let type: $errors.graph.follow(thing: face)
         type >= 0 -> { for line in errors.members(of: errors.graph.reaches[type].thing) { errors.isNamed(line: line) -> all.append(errors.graph.gives[line]) } }
         return all
     }
@@ -219,7 +219,7 @@ construct Offers {
         state line: held(holder: of, fact: .line)
         line >= 0 {
             let spelled: errors.graph.gives[line]
-            word(of: line) != .extension & errors.isNamed(line: line) -> { !to.contains { one in one = spelled } -> to.append(spelled) }
+            word(of: line) != .extension & errors.isNamed(line: line) -> { !to.contains { one in one = spelled } -> $to.append(spelled) }
             line: next(of: line)
         }
     }
@@ -231,12 +231,12 @@ construct Offers {
     function labels {
         let item: Int
         let call: Int
-        let run: errors.graph.called(call: call)
+        let run: $errors.graph.called(call: call)
         let word: word(of: run)
         // Between [ and ] nobody writes the label of what a change is given.
         run < 0 | word.holdsValue() | errors.graph.isElement(call: call) -> return true
         state choice: Choice(lists: true, any: true)
-        word = .function -> errors.graph.weigh(first: run, call: call, to: $choice)
+        word = .function -> $errors.graph.weigh(first: run, call: call, to: $choice)
         state several: choice.all
         several.count = 0 -> several.append(run)
         state values: false
@@ -256,7 +256,7 @@ construct Offers {
                 fact(of: other) != .with -> break
                 other = item -> past: true
                 other != item -> {
-                    let line: errors.graph.lineFilled(declaration: one, item: other)
+                    let line: $errors.graph.lineFilled(declaration: one, item: other)
                     line < 0 -> fits: false
                     line >= 0 -> given.append(line)
                     line >= 0 & !past -> after: line
@@ -269,7 +269,7 @@ construct Offers {
                 given.contains { filled in filled = line } -> continue
                 word = .function & (after >= 0 & line < after | before >= 0 & line > before) -> continue
                 errors.graph.labelOf(line: line) < 0 -> { values: true;  continue }
-                errors.waits(line: line) -> { label(line: line);  continue }
+                $errors.waits(line: line) -> { label(line: line);  continue }
                 optional.append(line)
             }
         }
@@ -280,7 +280,7 @@ construct Offers {
     function label {
         let line: Int
         let name: errors.calledName(line: line)
-        let kind: errors.graph.typeShown(reach: errors.graph.follow(thing: line), whose: false)
+        let kind: $errors.graph.typeShown(reach: $errors.graph.follow(thing: line), whose: false)
         let given: errors.givenShown(line: line)
         offer(is: .colon, label: "\(name):", writes: "\(name): ", says: { given = "" -> kind;  "\(kind) = \(given)" })
     }
@@ -289,7 +289,7 @@ construct Offers {
     function numbers {
         let item: Int
         let type: Int
-        let declared: errors.graph.named(thing: type)
+        let declared: $errors.graph.named(thing: type)
         state taken: held(holder: declared, fact: .takes)
         taken >= 0 {
             fact(of: taken) != .takes -> return
@@ -312,7 +312,7 @@ construct Offers {
     function macros {
         let applied: Int
         let before: { fact(of: applied) = .applies -> holder(of: applied);  -1 }
-        let kind: { before >= 0 -> errors.graph.describing(thing: before);  -1 }
+        let kind: { before >= 0 -> $errors.graph.describing(thing: before);  -1 }
         for whole in nearest() {
             state line: errors.graph.firsts[whole]
             line >= 0 {
@@ -352,7 +352,7 @@ construct Offers {
         for whole in nearest() {
             state line: errors.graph.firsts[whole]
             line >= 0 {
-                word(of: line) = .construct & errors.graph.describes(type: line) -> offer(line: line)
+                word(of: line) = .construct & $errors.graph.describes(type: line) -> offer(line: line)
                 line: next(of: line)
             }
         }
@@ -373,7 +373,7 @@ construct Offers {
     function macro_ {
         let line: Int
         state labels: ""
-        for slot in errors.inputs(of: line) { errors.waits(line: slot) -> labels: labels + "\(errors.calledName(line: slot)):" }
+        for slot in errors.inputs(of: line) { $errors.waits(line: slot) -> labels: labels + "\(errors.calledName(line: slot)):" }
         let name: errors.name(of: line)
         offer(is: word(of: line), label: name + { labels = "" -> "";  "(\(labels))" }, writes: name, says: errors.text(of: held(holder: line, fact: .target)))
     }
@@ -411,7 +411,7 @@ construct Offers {
 
     function taken {
         let name: Int
-        offer(is: word(of: name), label: errors.name(of: name), writes: errors.name(of: name), says: { errors.graph.isParameter(thing: name) -> "";  errors.graph.typeShown(reach: errors.graph.follow(thing: name), whose: false) })
+        offer(is: word(of: name), label: errors.name(of: name), writes: errors.name(of: name), says: { errors.graph.isParameter(thing: name) -> "";  $errors.graph.typeShown(reach: $errors.graph.follow(thing: name), whose: false) })
     }
 
     // The types that are written in a type.
@@ -452,7 +452,7 @@ construct Offers {
     function tested {
         let at: Int
         at < 0 | at >= name | word(of: at) = .openBrace -> return
-        word(of: at) = .let -> { offer(line: at, placed: errors.starts(at: errors.graph.holding(part: at)) = .state);  return }
+        word(of: at) = .let -> { offer(line: at, placed: $errors.starts(at: errors.graph.holding(part: at)) = .state);  return }
         state inner: errors.graph.firsts[at]
         inner >= 0 {
             tested(at: inner)

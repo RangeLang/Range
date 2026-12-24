@@ -106,7 +106,7 @@ construct SpaceBall {
         let bounds: edge.frame.overlap(with: clip)
         bounds.size.width <= 0.0 | bounds.size.height <= 0.0 -> return
         let count: result.count
-        result.append(Placed(path: ViewPath(kind: viewKind()), id: 0, frame: bounds,
+        $result.append(Placed(path: ViewPath(kind: viewKind()), id: 0, frame: bounds,
             shader: "spacePixel", samples: field(), color: Colors.white(), corners: rounded(radius: 0.0),
             z: 0.0, clip: clip, lens: Looking?.absent))
         for index in 0..<count {
@@ -131,7 +131,7 @@ construct SpaceBall {
                 item.color = paper.blue -> sky.blue
                 item.color
             }
-            result.append(Placed(path: item.path, id: { item.words = "" -> 0; item.id }, frame: item.frame, color: tint,
+            $result.append(Placed(path: item.path, id: { item.words = "" -> 0; item.id }, frame: item.frame, color: tint,
                 ramp: item.ramp, corners: item.corners, eased: item.eased, contour: item.contour, z: item.z,
                 clip: item.clip.overlap(with: clip), cuts: masks, lens: Looking?.absent, words: item.words, letters: item.letters))
         }
@@ -177,7 +177,7 @@ construct BallRoom {
         let frame: Frame(position: at, size: Size(width: 14.0, height: 14.0))
         let overlap: frame.overlap(with: clip)
         overlap.size.width <= 0.0 | overlap.size.height <= 0.0 -> return
-        result.append(Placed(id: 0, frame: frame, color: ink, corners: rounded(radius: 7.0),
+        $result.append(Placed(id: 0, frame: frame, color: ink, corners: rounded(radius: 7.0),
             contour: 1.0, z: 0.0, clip: clip, lens: Looking?.absent))
     }
 }

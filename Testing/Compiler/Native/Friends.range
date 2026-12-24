@@ -18,7 +18,7 @@ construct Person {
         friend = .present(one) -> { one.friend = .present(me) -> return "\(me.name) \(me.seen)" }
         return "-"
     }
-    function rename { let to: String;  friend: .present(Person(name: to)) }
+    function rename { let to: String;  $friend: .present(Person(name: to)) }
 }
 
 // What is written of friends in TODO.md, as it was asked for.

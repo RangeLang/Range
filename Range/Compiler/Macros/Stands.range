@@ -48,16 +48,16 @@ extension Lander {
             one.application > application -> { inner_ < 0 -> inner_: at;  layers[inner_].application > one.application -> inner_: at }
             one.application < application -> { outer < 0 -> outer: at;  layers[outer].application < one.application -> outer: at }
         }
-        turns(thing: line, spells: graph.index.spelling(of: .derived), word: .derived)
+        turns(thing: line, spells: $graph.index.spelling(of: .derived), word: .derived)
         append(holder: holder, thing: line)
         outer >= 0 -> {
             // The one before it reads this one now, and this one what that read.
             let one: layers[outer]
             let named: graph.held(holder: line, fact: .name)
-            let own: graph.index.apart(text: graph.text(of: named))
-            graph.spellings()
+            let own: $graph.index.apart(text: graph.text(of: named))
+            $graph.spellings()
             turns(thing: named, spells: own, word: .name)
-            graph.gives[line]: own
+            $graph.gives[line]: own
             let within: { inner_ >= 0 -> layers[inner_].line;  target }
             for live in lives { turns(thing: live, spells: graph.gives[within], word: .name) }
             for live in one.lives { turns(thing: live, spells: own, word: .name) }
@@ -71,16 +71,16 @@ extension Lander {
         let spelled: graph.gives[before]
         let name: graph.held(holder: before, fact: .name)
         let called: graph.text(of: name)
-        let hidden: graph.index.apart(text: called)
-        graph.spellings()
+        let hidden: $graph.index.apart(text: called)
+        $graph.spellings()
         place < 0 & graph.held(holder: target, fact: .label) < 0 ->
             inner(of: target, fact: .label, text: called, word: .name, value: LiteralValue.none)
         turns(thing: name, spells: hidden, word: .name)
-        graph.gives[before]: hidden
+        $graph.gives[before]: hidden
         for live in lives { turns(thing: live, spells: hidden, word: .name) }
         let one: Stood(state_: target, derived_: line)
-        place < 0 -> graph.stood.append(one)
-        place >= 0 -> graph.stood[place]: one
+        place < 0 -> $graph.stood.append(one)
+        place >= 0 -> $graph.stood[place]: one
         renamed.append(before)
         renamed.append(spelled)
     }
@@ -91,10 +91,10 @@ extension Lander {
         let spells: Int
         let word: Word
         let there: graph.occurrence(of: thing)
-        graph.occurrences.append(Occurrence(source: there.source, word: word, offset: there.offset, length: there.length,
+        $graph.occurrences.append(Occurrence(source: there.source, word: word, offset: there.offset, length: there.length,
             line: there.line, column: there.column, spells: spells, inside: -1, value: -1))
         let one: graph.things[thing]
-        graph.puts(at: thing, thing: Thing(token: graph.occurrences.count - 1, fact: one.fact, holder: one.holder,
+        $graph.puts(at: thing, thing: Thing(token: graph.occurrences.count - 1, fact: one.fact, holder: one.holder,
             first: one.first, last: one.last, next: one.next, from: one.from, until: one.until, angles: one.angles, pastAngles: one.pastAngles))
     }
 
@@ -111,26 +111,26 @@ extension Lander {
             let type: graph.typeAround(thing: one.state_)
             type < 0 | done.contains { each in each = type } -> continue
             done.append(type)
-            graph.hasEqual(type: type) | !graph.isCompared(type: type, deep: 0) -> continue
+            graph.hasEqual(type: type) | !$graph.isCompared(type: type, deep: 0) -> continue
             let from: graph.things.count
             compares(type: type)
-            graph.landings.append(Landed(first: from, past: graph.things.count, application: -1, block: -1))
+            $graph.landings.append(Landed(first: from, past: graph.things.count, application: -1, block: -1))
         }
     }
 
     function compares {
         let type: Int
-        let spelled: graph.index.spelling(text: "other")
+        let spelled: $graph.index.spelling(text: "other")
         let run: made(of: type, fact: .line, text: "function", word: .function)
         state whole: graph.things[run]
         whole.body: whole.from
         whole.pastBody: whole.until
-        graph.puts(at: run, thing: whole)
+        $graph.puts(at: run, thing: whole)
         let name: made(of: run, fact: .name, text: "=", word: .equal)
-        graph.gives[run]: graph.spells(of: name)
+        $graph.gives[run]: graph.spells(of: name)
         let input: made(of: run, fact: .line, text: "let", word: .let)
         let called: made(of: input, fact: .name, text: "other", word: .name)
-        graph.gives[input]: spelled
+        $graph.gives[input]: spelled
         let typed: made(of: input, fact: .value, text: graph.nameOf(thing: type, marked: true), word: .name)
         let gives_: made(of: run, fact: .line, text: "return", word: .return)
         state fields: Array<Int>()
@@ -181,8 +181,8 @@ extension Lander {
         anew -> { renamed: Array<Int>();  return }
         state at: 0
         at < renamed.count {
-            graph.unpair(thing: renamed[at], spelled: renamed[at + 1])
-            graph.pair(thing: renamed[at])
+            $graph.unpair(thing: renamed[at], spelled: renamed[at + 1])
+            $graph.pair(thing: renamed[at])
             at: at + 2
         }
         renamed: Array<Int>()

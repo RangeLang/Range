@@ -5,13 +5,13 @@
 // result again, and one that was not marked traps.
 function id { let n: Int;  return n }
 function text { let n: Int;  n > 2 -> "big";  return "small" }
-function bump { binding value: Int;  value: value + 1 }
+function bump { binding value: Int;  $value: value + 1 }
 function swap<T> {
     binding a: T
     binding b: T
     let held: a
-    a: b
-    b: held
+    $a: b
+    $b: held
 }
 function sum {
     let xs: Array<Int>
@@ -26,7 +26,7 @@ function feed {
     let _ step: (Int) -> Int
     state index: 0
     index < times {
-        total: total + step(index)
+        $total: total + step(index)
         index: index + 1
     }
 }
@@ -78,7 +78,7 @@ construct Account {
     function take {
         binding from: Int
         total: total + from
-        from: 0
+        $from: 0
     }
 }
 function peek { let tree: Tree;  return tree.top + tree.all }

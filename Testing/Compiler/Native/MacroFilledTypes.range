@@ -173,7 +173,7 @@ construct Many {
     }
 }
 // A binding in one: what it does is done to the state it is bound to.
-@counter construct Dial<T> { binding value: Int;  let t: T;  function next { value: value + 1;  return value } }
+@counter construct Dial<T> { binding value: Int;  let t: T;  function next { $value: value + 1;  return value } }
 construct Panel {
     state n: 5
     function turns {
@@ -181,7 +181,7 @@ construct Panel {
         return many.step() * 100 + n
     }
 }
-function twice { binding one: @counter;  one.step();  return one.step() }
+function twice { binding one: @counter;  $one.step();  return $one.step() }
 construct Turned { state one: @counter;  function steps { return twice(one: $one) } }
 
 function isChanged {

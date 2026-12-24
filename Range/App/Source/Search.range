@@ -29,13 +29,13 @@ construct Finder {
 // steps (TODO.md, Macro gaps).
 function narrow {
     binding scene: Progress
-    scene.directory.filter: scene.finder.field.text
+    $scene.directory.filter: scene.finder.field.text
     scene.page = .files -> {
-        scene.clearInspector()
-        scene.directory.load(folder: scene.directory.path)
-        scene.scrolls.directory.navigate(to: Position(x: 0.0, y: 0.0))
+        $scene.clearInspector()
+        $scene.directory.load(folder: scene.directory.path)
+        $scene.scrolls.directory.navigate(to: Position(x: 0.0, y: 0.0))
     }
-    scene.redo()
+    $scene.redo()
 }
 
 function searchKey {
@@ -43,10 +43,10 @@ function searchKey {
     let key: Key
     let shift: Bool
     let command: Bool
-    scene.moving: false
-    key = .enter -> { scene.finder.active: false; return true }
+    $scene.moving: false
+    key = .enter -> { $scene.finder.active: false; return true }
     let before: scene.finder.field.text
-    let changed: scene.finder.field.edit(key: key, shift: shift, command: command)
+    let changed: $scene.finder.field.edit(key: key, shift: shift, command: command)
     scene.finder.field.text != before -> narrow(scene: $scene)
     return changed
 }

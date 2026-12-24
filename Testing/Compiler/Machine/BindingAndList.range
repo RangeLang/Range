@@ -4,9 +4,9 @@ construct Bag { state items: Array<Int>();  state total: 0;  state a: 1
 construct Keep {
     binding bag: Bag
     state turns: 0
-    function more { let by: Int;  turns: turns + 1;  bag.items.append(by);  bag.total: bag.total + by;  return bag.items.count }
+    function more { let by: Int;  turns: turns + 1;  $bag.items.append(by);  $bag.total: bag.total + by;  return bag.items.count }
     function k0 { let by: Int;  let a: more(by: by);  return a + bag.total }
-    function k1 { let by: Int;  let a: bag.total;  more(by: by);  bag.a: 7;  let c: bag.take(n: 5);  return a * 100 + bag.total + c }
+    function k1 { let by: Int;  let a: bag.total;  more(by: by);  $bag.a: 7;  let c: $bag.take(n: 5);  return a * 100 + bag.total + c }
 }
 @main {
     state bag: Bag()

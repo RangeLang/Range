@@ -15,8 +15,8 @@ extension Errors {
         state asked: Array<Int>()
         for at in first()..<graph.things.count {
             let word: graph.word(of: at)
-            word != .openParen & word != .openBrace | !graph.givesPlaces(call: at) -> continue
-            let touches: graph.overlap(call: at)
+            word != .openParen & word != .openBrace | !$graph.givesPlaces(call: at) -> continue
+            let touches: $graph.overlap(call: at)
             touches < 0 -> continue
             let token: graph.things[touches].token
             state before: false
@@ -32,16 +32,16 @@ extension Errors {
     function overlapping {
         let call: Int
         let touches: Int
-        let run: name(of: graph.called(call: call))
+        let run: name(of: $graph.called(call: call))
         let type: graph.typeAround(thing: call)
-        let on: graph.receiver(call: call, type: type)
-        let place: graph.spot(at: { word(of: touches) = .dollar -> held(holder: touches, fact: .of);  touches }, type: type)
+        let on: $graph.receiver(call: call, type: type)
+        let place: $graph.spot(at: { word(of: touches) = .dollar -> held(holder: touches, fact: .of);  touches }, type: type)
         let item: itemAround(thing: touches, call: call)
         let value: graph.givenValue(item: item)
         let given: value = touches & word(of: touches) = .dollar
         let one: touchAt(call: call, value: value, touches: touches, type: type, place: place, on: on)
         // What the call has alone: the value it is called on, or a `$`.
-        let changes: graph.use(call: call) = .changes & graph.isPlace(spot: on) & graph.meets(spot: on, touch: one)
+        let changes: $graph.use(call: call) = .changes & graph.isPlace(spot: on) & graph.meets(spot: on, touch: one)
         let alone: { changes -> on;  writtenPlace(call: call, item: item, type: type, touch: one) }
         let changed: "'\(run)' \({ given -> "changes";  "is still changing" }) \(placeText(root: alone.root, path: alone.path, type: type))"
         given -> {
@@ -80,9 +80,9 @@ extension Errors {
         state found: Touch(root: place.root, path: place.path, writes: false, whole: true, maybe: false, at: touches)
         value != touches -> {
             state all: Array<Touch>()
-            graph.useFrames: graph.useFrames + 1
-            graph.useFrame: graph.useFrames
-            graph.touch(in_: value, type: type, into: $all)
+            $graph.useFrames: graph.useFrames + 1
+            $graph.useFrame: graph.useFrames
+            $graph.touch(in_: value, type: type, into: $all)
             for one in all {
                 one.at != touches | found.writes -> continue
                 let its: graph.isPlace(spot: on) & graph.meets(spot: on, touch: one) | writtenPlace(call: call, item: value, type: type, touch: one).root != -2
@@ -101,7 +101,7 @@ extension Errors {
         let touch: Touch
         state at: held(holder: call, fact: .with)
         at >= 0 {
-            at != item & graph.isOf(item: at, type: type, touch: touch) -> return graph.spot(at: held(holder: graph.givenValue(item: at), fact: .of), type: type)
+            at != item & $graph.isOf(item: at, type: type, touch: touch) -> return $graph.spot(at: held(holder: graph.givenValue(item: at), fact: .of), type: type)
             at: next(of: at)
         }
         return graph.nowhere()
@@ -128,16 +128,7 @@ extension Errors {
     }
 
     // `a.left.count` as it is written, and `a.copy` for a call.
-    function writtenText {
-        let at: Int
-        graph.isElement(call: at) -> return "\(writtenText(at: graph.indexed(element: at)))[…]"
-        word(of: at) != .dot -> return text(of: at)
-        let of: held(holder: at, fact: .of)
-        let name: text(of: held(holder: at, fact: .name))
-        of < 0 -> return name
-        word(of: of) != .dot & !word(of: of).isName() & !graph.isElement(call: of) -> return name
-        return "\(writtenText(at: of)).\(name)"
-    }
+    function writtenText { let at: Int;  return graph.writtenText(at: at) }
 
     function same {
         let one: Spot

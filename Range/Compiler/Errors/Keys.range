@@ -81,7 +81,7 @@ extension Errors {
     // `Size?`, by the Size its `?` stands after.
     function keyOf {
         let optional: Int
-        let inner: graph.bare(thing: optional)
+        let inner: $graph.bare(thing: optional)
         inner < 0 -> return -1
         let key: keyOf(reach: inner)
         key < 0 | key >= graph.things.count -> return -1

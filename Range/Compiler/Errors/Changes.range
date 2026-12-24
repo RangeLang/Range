@@ -18,6 +18,7 @@ extension Errors {
         let thing: Int
         let word: word(of: thing)
         graph.things[thing].dollar >= 0 -> needless(at: thing)
+        missing(at: thing, word: word)
         word = .dot -> { lends(dot: thing);  return }
         word = .openParen | word = .openBrace -> {
             held(holder: thing, fact: .of) >= 0 -> { changed(call: thing);  return }
@@ -36,12 +37,12 @@ extension Errors {
         let of: held(holder: call, fact: .of)
         word(of: of) != .dot -> return
         let start: starts(at: held(holder: of, fact: .of))
-        start = .unsaid | start = .state & !graph.isWithinElement(place: held(holder: of, fact: .of)) -> return
+        start = .unsaid | start = .state & !$graph.isWithinElement(place: held(holder: of, fact: .of)) -> return
         !mayChange(call: call) -> return
-        !graph.changesSurely(call: call) -> return
+        !$graph.changesSurely(call: call) -> return
         start = .state -> {
             isUnwritten(place: held(holder: of, fact: .of), at: call) -> return
-            !graph.lends(call: call) -> return
+            !$graph.lends(call: call) -> return
             say(at: call, message: bindsElement(run: text(of: held(holder: of, fact: .name))))
             return
         }
@@ -56,19 +57,26 @@ extension Errors {
             return
         }
         let element: graph.isElement(call: call)
-        start = .found -> { needsDollar(at: call, written: writtenText(at: { element -> call;  of }) + { element -> ": …";  "(…)" });  return }
+        start = .found -> { needsDollar(at: begins(place: of), written: writtenText(at: { element -> call;  of }) + { element -> ": …";  "(…)" });  return }
         say(at: call, message: "'\(run)' changes its receiver, which must be declared with state")
     }
 
     // ---- what a test found
 
-    function needsDollar { let at: Int;  let written: String;  say(at: at, message: "this changes what a test found only with a $ in front, as in $\(written)") }
+    function needsDollar {
+        // The name the place begins with.
+        let at: Int
+        let written: String
+        let name: text(of: at)
+        let is_: "what a test found"
+        say(at: at, message: "'\(name)' is \(is_): what changes it begins with $, as in $\(written)")
+    }
 
     // `a = .circle(n) | b = .circle(n) -> $n: 1`: which of them n was found
     // in is not said.
     function twice {
         let name: Int
-        let let_: graph.found(place: name)
+        let let_: $graph.found(place: name)
         let_ < 0 -> return
         state all: Array<Int>()
         lets(in_: graph.condition(of: let_), to: $all)
@@ -93,8 +101,8 @@ extension Errors {
         here >= 0 {
             let of: held(holder: here, fact: .of)
             word(of: here) != .dot & word(of: of) = .dot -> {
-                let use: graph.use(call: here)
-                use = .unsaid | use = .changes & graph.isElsewhere(place: held(holder: of, fact: .of)) -> return
+                let use: $graph.use(call: here)
+                use = .unsaid | use = .changes & $graph.isElsewhere(place: held(holder: of, fact: .of)) -> return
                 use = .changes -> own: true
                 called_: of
             }
@@ -104,20 +112,81 @@ extension Errors {
         sayAt(token: dollar, thing: at, category: "type", message: "'\(text(of: held(holder: called_, fact: .name)))' does not change '\(writtenText(at: held(holder: called_, fact: .of)))': it is called without $")
     }
 
+    // `$ada.friend: .absent`, where friend is only ever bound to a Person.
+    function absent {
+        let line: Int
+        !$graph.isAbsence(value: held(holder: line, fact: .value)) -> return
+        let place: held(holder: line, fact: .place)
+        let bound: $graph.boundLine(place: place)
+        !$graph.isLoose(line: bound) -> return
+        graph.saysOptional(line: bound) & $graph.isAlwaysThere(line: bound) -> say(at: line, message: $graph.cannotBeAbsent(place: place))
+    }
+
+    // `total: 1` and `found.append(4)` of bindings, where nobody sees that
+    // something else changes.
+    function missing {
+        let at: Int
+        let word: Word
+        state whole: at
+        word = .colon -> {
+            !isAssignment(thing: at) | !writesElsewhere(line: at) -> return
+            let place: held(holder: at, fact: .place)
+            // What is not known is told of elsewhere.
+            word(of: place) = .dot & $graph.means(thing: held(holder: place, fact: .name)) < 0 -> return
+            $graph.letsGo(line: at) -> { letsGoThere(line: at);  return }
+            graph.things[at].dollar >= 0 -> { absent(line: at);  return }
+        }
+        word != .colon -> {
+            let of: { word = .openParen | word = .openBrace -> held(holder: at, fact: .of);  -1 }
+            word(of: of) != .dot -> return
+            !$graph.isElsewhere(place: held(holder: of, fact: .of)) | !$graph.changes(call: at) -> return
+            // The `$` stands before all of `found.first().name`.
+            fact(of: whole) = .of | word(of: holder(of: whole)) = .dot & fact(of: whole) = .name { whole: holder(of: whole) }
+            fact(of: whole) = .place -> whole: holder(of: whole)
+        }
+        graph.things[whole].dollar >= 0 -> return
+        let element: graph.isElement(call: at)
+        let place: { word = .colon -> held(holder: at, fact: .place);  element -> at;  held(holder: at, fact: .of) }
+        needsDollar(at: begins(place: place), written: writtenText(at: place) + { word = .colon | element -> ": …";  "(…)" }, name: boundIn(place: place), is_: "a binding")
+    }
+
+    // `who.friend: .absent`, where somebody else would be without the friend.
+    function letsGoThere {
+        let line: Int
+        let place: held(holder: line, fact: .place)
+        say(at: line, message: $graph.lettingGo(place: place, elsewhere: true))
+    }
+
+    // What a place begins with, `found` of `found.first().name`.
+    function begins {
+        let place: Int
+        state root: place
+        held(holder: root, fact: .of) >= 0 { root: held(holder: root, fact: .of) }
+        return root
+    }
+
+    // The binding a place goes through first.
+    function boundIn {
+        let place: Int
+        let of: held(holder: place, fact: .of)
+        $graph.isElsewhere(place: of) -> return boundIn(place: of)
+        word(of: place) = .dot -> return text(of: held(holder: place, fact: .name))
+        return text(of: place)
+    }
+
     // Whether the line `$total: 1` writes what is somewhere else. One that
     // turns a binding, `ada.friend: $cleo`, changes what holds that.
     function writesElsewhere {
         let line: Int
         let place: held(holder: line, fact: .place)
-        return graph.isElsewhere(place: { graph.isTurn(at: line) -> held(holder: place, fact: .of);  place })
+        return $graph.isElsewhere(place: { $graph.isTurn(at: line) -> held(holder: place, fact: .of);  place })
     }
 
     // What cannot be changed at all is told of elsewhere.
     function sayOwn {
         let place: Int
         let dollar: Int
-        state root: place
-        held(holder: root, fact: .of) >= 0 { root: held(holder: root, fact: .of) }
+        let root: begins(place: place)
         let line: named(thing: root)
         word(of: line) != .state -> return
         sayAt(token: dollar, thing: place, category: "type", message: "'\(text(of: root))' is a state of this \({ graph.isMember(line: line) -> "type";  "function" }): it is changed without $")
@@ -130,14 +199,14 @@ extension Errors {
         let at: Int
         state here: place
         here >= 0 {
-            graph.around(found: here) >= 0 -> { here: graph.around(found: here);  continue }
+            $graph.around(found: here) >= 0 -> { here: $graph.around(found: here);  continue }
             let element: graph.isElement(call: here)
-            let reader: { element -> graph.called(call: here);  -1 }
-            reader >= 0 & graph.elementWriter(call: here) < 0 -> {
+            let reader: { element -> $graph.called(call: here);  -1 }
+            reader >= 0 & $graph.elementWriter(call: here) < 0 -> {
                 say(at: at, message: onlyRead(reader: reader))
                 return true
             }
-            !element & word(of: here) != .dot | graph.isThroughBinding(dot: here) -> return false
+            !element & word(of: here) != .dot | $graph.isThroughBinding(dot: here) -> return false
             here: { element -> graph.indexed(element: here);  held(holder: here, fact: .of) }
         }
         return false
@@ -158,7 +227,7 @@ extension Errors {
     // String or a Point of two lets has not, and is most of what is called.
     function mayChange {
         let call: Int
-        let run: graph.called(call: call)
+        let run: $graph.called(call: call)
         word(of: run) != .function -> return true
         let type: graph.typeAround(thing: run)
         type < 0 | !isType(thing: type) -> return true
@@ -175,9 +244,9 @@ extension Errors {
         line < 0 -> return
         word(of: line) != .derived | !graph.isMember(line: line) -> return
         let start: starts(at: held(holder: dot, fact: .of))
-        let element: start = .state & graph.isWithinElement(place: held(holder: dot, fact: .of))
+        let element: start = .state & $graph.isWithinElement(place: held(holder: dot, fact: .of))
         start = .state & !element | start = .unsaid -> return
-        graph.use(function_: line, type: graph.typeAround(thing: line)) != .changes -> return
+        $graph.use(function_: line, type: graph.typeAround(thing: line)) != .changes -> return
         element -> { say(at: dot, message: bindsElement(run: name(of: line)));  return }
         say(at: dot, message: "'\(name(of: line))' binds its receiver's state, so the receiver must be declared with state")
     }
@@ -189,7 +258,7 @@ extension Errors {
         state derived_: -1
         here >= 0 {
             let dot: word(of: here) = .dot
-            graph.around(found: here) >= 0 -> { here: graph.around(found: here);  continue }
+            $graph.around(found: here) >= 0 -> { here: $graph.around(found: here);  continue }
             // What stands in a list is changed where that is.
             graph.isElement(call: here) -> { here: graph.indexed(element: here);  continue }
             // What a call gives, or a literal, is no place.
@@ -246,7 +315,7 @@ extension Errors {
         fact(of: item) != .with -> return false
         let call: holder(of: item)
         word(of: call) = .openBracket -> return false
-        let run: graph.called(call: call)
+        let run: $graph.called(call: call)
         run < 0 -> return true
         // `change(change)`, of a `let _ change: (Int) -> Int`.
         let type: { word(of: run) = .let -> held(holder: run, fact: .value);  -1 }
@@ -259,7 +328,7 @@ extension Errors {
             return false
         }
         word(of: run) != .function & word(of: run) != .construct & word(of: run) != .case -> return true
-        let line: graph.lineFilled(declaration: run, item: item)
+        let line: $graph.lineFilled(declaration: run, item: item)
         // `xs.append { x in 7 }`, of a function that no closure is given to.
         line < 0 -> {
             word(of: run) = .construct -> return true
@@ -286,7 +355,7 @@ extension Errors {
             let runs: word = .function & graph.gives[at] >= 0 | derives & graph.isMember(line: at)
                 | word = .openBrace & holder(of: at) >= 0 & isWhole(thing: { holder(of: at) >= 0 -> holder(of: at);  0 })
             !runs -> continue
-            graph.quoted(thing: at) -> continue
+            $graph.quoted(thing: at) -> continue
             let type: graph.typeAround(thing: at)
             // What only reads or writes the bindings its type holds is asked
             // where a call reaches it.
@@ -295,7 +364,7 @@ extension Errors {
         }
         flows.run()
         for line in derived_ {
-            graph.quoted(thing: line) -> continue
+            $graph.quoted(thing: line) -> continue
             let value: held(holder: line, fact: .value)
             derives(line: line, in: value, writes: true, flows: $flows) -> continue
             derives(line: line, in: value, writes: false, flows: $flows)
@@ -346,7 +415,7 @@ extension Errors {
     function rootOf {
         let place: Int
         state at: place
-        word(of: at) = .dot | graph.around(found: at) >= 0 { at: { word(of: at) = .dot -> held(holder: at, fact: .of);  graph.around(found: at) } }
+        word(of: at) = .dot | $graph.around(found: at) >= 0 { at: { word(of: at) = .dot -> held(holder: at, fact: .of);  $graph.around(found: at) } }
         at >= 0 & word(of: at).isName() -> return at
         return -1
     }
@@ -364,18 +433,18 @@ extension Errors {
             let left: { word(of: of) = .dot -> held(holder: of, fact: .of);  -1 }
             let line: { word(of: left) = .name -> named(thing: left);  -1 }
             word(of: line) != .let -> continue
-            let reach: graph.follow(thing: line)
+            let reach: $graph.follow(thing: line)
             let name: { reach >= 0 -> graph.reaches[reach].thing;  -1 }
             !graph.isParameter(thing: name) -> continue
             holder(of: name) != run -> continue
-            by < 0 -> by: graph.asking(function_: run, call: call)
-            let type: graph.filled(name: name, by: by)
+            by < 0 -> by: $graph.asking(function_: run, call: call)
+            let type: $graph.filled(name: name, by: by)
             type < 0 -> continue
             !isType(thing: graph.reaches[type].thing) -> continue
-            let does: graph.functionFor(declaration: graph.reaches[type].thing, spelled: graph.spells(of: held(holder: of, fact: .name)), call: at)
+            let does: $graph.functionFor(declaration: graph.reaches[type].thing, spelled: graph.spells(of: held(holder: of, fact: .name)), call: at)
             does < 0 -> continue
-            graph.writesItself(function_: does, type: graph.reaches[type].thing, line: -1) ->
-                say(at: at, message: "'\(name(of: does))' changes its receiver, which must be declared with state; '\(name(of: run))' is given a \(graph.typeShown(reach: type)) at \(standing(thing: call, from: at))")
+            $graph.writesItself(function_: does, type: graph.reaches[type].thing, line: -1) ->
+                say(at: at, message: "'\(name(of: does))' changes its receiver, which must be declared with state; '\(name(of: run))' is given a \($graph.typeShown(reach: type)) at \(standing(thing: call, from: at))")
         }
     }
 
@@ -405,9 +474,9 @@ extension Errors {
         let call: Int
         let line: Int
         binding flows: Flows
-        let run: graph.called(call: call)
+        let run: $graph.called(call: call)
         word(of: run) = .construct | word(of: run) = .case -> return ""
-        let all: graph.callees(call: call, type: graph.typeAround(thing: call))
+        let all: $graph.callees(call: call, type: graph.typeAround(thing: call))
         all.count = 0 -> return ""
         let name: text(of: calledName(call: call))
         state item: held(holder: call, fact: .with)
@@ -423,7 +492,7 @@ extension Errors {
         }
         // A function that stands beside the line, and changes a state there.
         for one in all {
-            for touch in graph.touched(by: one.function_, type: one.type) {
+            for touch in $graph.touched(by: one.function_, type: one.type) {
                 touch.writes & word(of: touch.root) = .state & !graph.isInside(thing: touch.root, holder: line) -> return "write '\(name(of: touch.root))' by calling '\(name)'"
             }
         }
@@ -449,9 +518,9 @@ extension Errors {
         let callees: Array<Callee>
         let item: Int
         for one in callees {
-            let line: { item >= 0 -> graph.lineFilled(declaration: one.function_, item: item);  -1 }
+            let line: { item >= 0 -> $graph.lineFilled(declaration: one.function_, item: item);  -1 }
             item >= 0 & line < 0 -> return false
-            !graph.writesItself(function_: one.function_, type: one.type, line: line) -> return false
+            !$graph.writesItself(function_: one.function_, type: one.type, line: line) -> return false
         }
         return true
     }
@@ -461,12 +530,12 @@ extension Errors {
         let call: Int
         let line: Int
         binding flows: Flows
-        flows.leading.count = 0 -> flows.findOutside()
+        flows.leading.count = 0 -> $flows.findOutside()
         let spelled: flows.spelled(call: call)
         spelled < 0 -> return ""
         !flows.leading[spelled] -> return ""
-        for callee in graph.callees(call: call, type: graph.typeAround(thing: call)) {
-            let found: flows.reached(callee: callee, call: call)
+        for callee in $graph.callees(call: call, type: graph.typeAround(thing: call)) {
+            let found: $flows.reached(callee: callee, call: call)
             found < 0 -> continue
             let name: text(of: calledName(call: call))
             found = callee.function_ -> return "call '\(name)', which writes outside the program"
@@ -490,7 +559,7 @@ extension Errors {
         // `ada.friend: $inner`, or $inner given to a function that does that.
         word(of: one.value) = .dollar & one.lead.at >= 0 -> {
             let what: "'\(writtenText(at: one.lead.at))'"
-            let place: { graph.isTurn(at: one.at) -> writtenText(at: held(holder: one.at, fact: .place));  "" }
+            let place: { $graph.isTurn(at: one.at) -> writtenText(at: held(holder: one.at, fact: .place));  "" }
             one.into >= 0 -> {
                 say(at: at, message: "\(what) ends before '\(name(of: one.into))', \({ place = "" -> "which would be bound to it";  "so '" + place + "' cannot be bound to it" })")
                 return

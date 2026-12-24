@@ -491,7 +491,7 @@ construct Card {
     derived total: { count > width -> spacing.gap;  near.gap }
     function sum { let of: Int;  let other: Card;  binding more: Array<Int>;  state n: of;  for one in all { n: n + one }
         n > 3 -> return other.width
-        more.append(n)
+        $more.append(n)
         title = .absent & first(all: all) -> return 1
         return 2 }
     function first { let all: Array<Int>;  return all.first { one in one = width } = .present }
@@ -547,7 +547,7 @@ construct Card {
         way != .on & -m < 2 -> { return a }
         -> return Card(a: m, b: n).c
     }
-    function j { binding all: Array<Int>;  all.append(a);  state o: Int?.present(b);  o = .present -> return o;  return Int?.present(sum(of: $all) - 1) }
+    function j { binding all: Array<Int>;  $all.append(a);  state o: Int?.present(b);  o = .present -> return o;  return Int?.present(sum(of: $all) - 1) }
     function sum { binding of: Array<Int>;  return of.count }
     function k<T> { let one: T;  return [one].count + a }
 }
@@ -860,7 +860,7 @@ both="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root/nearest.r
 # to that of what it was called on. A construct that is only a number is one
 # too, where a compile loses it: its answer is written here.
 cat > "$work_root/own-binding.range" <<'OWN'
-construct Dial { binding value: Int;  function reset { value: 0 };  function add { let n: Int;  value: value + n } }
+construct Dial { binding value: Int;  function reset { $value: 0 };  function add { let n: Int;  $value: value + n } }
 construct Row { let name: "r";  let dials: Array<Dial>() }
 construct Panel { state weight: 7;  state more: 5
     function shelf { return Dial(value: $weight) }
@@ -889,7 +889,7 @@ function deep { binding house: House;  return change(panel: $house.other) }
 OWN
 both="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root/own-binding.range")" || fail "a binding to a field of its own is another: $both"
 [[ "$both" == *'1 the same'* ]] || fail "a binding to a field of its own did not run: $both"
-printf '%s\n' 'construct Dial { binding value: Int;  function reset { value: 9 } }' \
+printf '%s\n' 'construct Dial { binding value: Int;  function reset { $value: 9 } }' \
     'construct Panel { state n: 1;  function dial { return Dial(value: $n) } }' \
     '@main { state p: Panel();  p.dial().reset();  return p.n }' > "$work_root/one-field.range"
 status=0
@@ -1068,8 +1068,8 @@ construct Bag { state items: Array<Int>();  state total: 0
     function bump { grow(by: $total);  return total }
     function link { let s: Holder(at: $total);  s.up();  s.up();  return total }
 }
-function grow { binding by: Int;  by: by + 7 }
-construct Holder { binding at: Int;  derived twice: at * 2;  function up { at: at + 1;  return at } }
+function grow { binding by: Int;  $by: by + 7 }
+construct Holder { binding at: Int;  derived twice: at * 2;  function up { $at: at + 1;  return at } }
 construct Outer { state bag: Bag();  state n: 0;  function run { bag.each { x in n: n + x };  bag.add(n: 1);  return n } }
 function apply { let n: Int;  let _ f: (Int) -> Int;  return f(n) + f(n + 1) }
 function deeper { let n: Int;  let _ f: (Int) -> Int;  n = 0 -> return f(0);  let part: apply(n: n) { x in f(x) * 2 };  return part }
@@ -1098,7 +1098,7 @@ function make { let n: Int;  state xs: Array<Int>();  for i in 0..<n { xs.append
     print("\(some.count) \(all.map { x in x * 3 }[5]) \(all.reduce(initial: 0) { a, x in a * 2 + x }) \(all.contains { x in x = 4 })")
     let holder: Holder(at: $outer.bag.total)
     holder.up()
-    holder.at: holder.at + 10
+    $holder.at: holder.at + 10
     print("\(holder.twice) \(outer.bag.total) \(bag.total)")
     grow(by: $outer.n)
     return 0
@@ -1137,10 +1137,10 @@ construct C { state n: 1;  state names: ["a"]
     function own { return some { x in n: n + x;  return n } }
     derived twice: n * 2 }
 construct D { state c: C();  binding out: Int
-    function go { out: out + c.up();  c.names.append("b\(out)");  return c.names.count }
+    function go { $out: out + c.up();  c.names.append("b\(out)");  return c.names.count }
     function pass { return more(by: $out) + more(by: $c.n) } }
-function more { binding by: Int;  by: by * 3;  return by }
-function swap { binding a: C;  binding b: C;  let held: a;  a: b;  b: held;  a.up();  a.names.append("z") }
+function more { binding by: Int;  $by: by * 3;  return by }
+function swap { binding a: C;  binding b: C;  let held: a;  $a: b;  $b: held;  $a.up();  $a.names.append("z") }
 @main {
     state c: C()
     print("\(c.read(k: c.up())) \(c.mixed()) \(c.add(to: c.up())) \(c.both()) \(c.own()) \(c.n)")
@@ -1148,7 +1148,7 @@ function swap { binding a: C;  binding b: C;  let held: a;  a: b;  b: held;  a.u
     state d: D(out: $total)
     print("\(d.go()) \(d.go()) \(total) \(d.out) \(d.c.n) \(d.c.twice)")
     print("\(d.pass()) \(total) \(d.c.n)")
-    d.out: 7
+    $d.out: 7
     swap(a: $c, b: $d.c)
     print("\(c.n) \(d.c.n) \(c.names.count) \(d.c.names.count) \(total)")
     state list: [C(), C()]
@@ -1233,7 +1233,7 @@ construct B { state n: Byte(1);  function set { n: 200;  return n + n } }
 construct B { state n: Byte(1);  let m: Int<bits: 8> }
 @main { state b: B(m: 100);  b.n: 200;  print("\(b.m) \(b.n)");  let c: { b.n = 200 -> b;  B(m: 3) };  print("\(c.n + c.n)");  return 0 }
 ---
-function up { binding n: Byte;  n: 200 }
+function up { binding n: Byte;  $n: 200 }
 @main { state b: Byte(1);  up(n: $b);  print("\(b + 55)");  print("\(b + b)");  return 0 }
 ---
 construct W { let x: Byte;  derived twice: x + x;  function half { let by: Byte;  return x / by } }
@@ -1309,7 +1309,7 @@ widths="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root"/open*.
 # value, through a place inside another, and in what is given.
 reach='construct P {
   state a: 1;  state b: 2
-  function mix { binding other: Int;  other: 9;  return b }
+  function mix { binding other: Int;  $other: 9;  return b }
   function look { let _ f: (Int) -> Int;  return f(b) * 10 + b }
   function bump { b: b + 5;  return b }
   function add { let by: Int;  b: b + by;  return b }
@@ -1494,7 +1494,7 @@ function height { let of: Pile;  return of.top * 10 + of.count }
 @main {
     state n: 5
     n + 1
-    made(n: $n).quantity: 1
+    $made(n: $n).quantity: 1
     let some: [Apple(), Melon()]
     let more: [Apple(), Stone()]
     state all: 0
@@ -1544,8 +1544,8 @@ construct Bag { state count: 3;  state notes: Array<Int>()
     function more { let by: Int;  return count + by }
     function add { let _ change: (Int) -> Int;  count: count + change(count);  return count }
     function after { let _ change: (Int) -> Int;  state gave: 0;  gave: change(count);  return count }
-    function with { binding other: Int;  other: 9;  return count }
-    function both { binding other: Int;  other: 9;  count: 1;  return count }
+    function with { binding other: Int;  $other: 9;  return count }
+    function both { binding other: Int;  $other: 9;  count: 1;  return count }
     function note { let n: Int;  notes.append(n) }
     function inner { return add { n in bump() } }
     function outer { let _ f: (Int) -> Int;  count: 1;  return add(f) }
@@ -1557,9 +1557,9 @@ construct Bag { state count: 3;  state notes: Array<Int>()
 }
 construct Pair { state left: Bag();  state right: Bag();  derived sum: left.count
     function go { let _ f: () -> Int;  left.count: f();  return 1 } }
-function up { binding x: Int;  let _ f: () -> Int;  x: f();  return x }
-function two { binding x: Int;  binding y: Int;  x: 1;  y: 2;  return x }
-function wide { binding x: Bag;  binding y: Int;  y: x.count }
+function up { binding x: Int;  let _ f: () -> Int;  $x: f();  return x }
+function two { binding x: Int;  binding y: Int;  $x: 1;  $y: 2;  return x }
+function wide { binding x: Bag;  binding y: Int;  $y: x.count }
 function read { binding x: Int;  return x }
 enum Turn { case a, b;  function other { Turn = .a -> return Turn.b;  return Turn.a };  function none { return 1 } }
 macro shape: Construct {
@@ -1568,7 +1568,7 @@ macro shape: Construct {
 @shape construct Square { let side: Int;  function area { return side * side } }
 construct Frame { state held: @shape;  function size { return held.scaled(by: 2) }
     function lend { let s: Lent(x: $held);  return 1 } }
-construct Lent { binding x: @shape;  function grow { x: Square(side: 2) } }
+construct Lent { binding x: @shape;  function grow { $x: Square(side: 2) } }
 @main {
     state a: Bag();  state b: 0;  state n: 1;  state p: Pair()
     a.add { n in a.count: a.count + 5;  return n }
@@ -1707,7 +1707,7 @@ construct Cart<Element> {
     function same { let it: Element;  derived x: it;  derived y: [x, one];  derived z: y;  return z.count + y.count }
 }
 function many<T> { let of: Array<T>;  derived a: of.count;  derived b: a + a;  derived c: b + b;  return c }
-function bound { binding n: Int;  derived a: n + 1;  derived b: a + a;  n: b;  return b }
+function bound { binding n: Int;  derived a: n + 1;  derived b: a + a;  $n: b;  return b }
 function ran { let _ body: (Int) -> Int;  derived a: body(3);  derived b: a + a;  derived c: b + a;  return c }
 @main {
     let sums: Sums()
@@ -1822,7 +1822,7 @@ construct Cart {
 construct Shop { state cart: Cart();  derived total: slow(cart.doubled) }
 function slow { let _ n: Int;  return n * 2 + 1 }
 function look { binding n: Int;  return n }
-function bump { binding n: Int;  n: n + 1 }
+function bump { binding n: Int;  $n: n + 1 }
 @main {
     state shop: Shop()
     print("\(shop.cart.own()) \(shop.cart.doubled) \(shop.cart.shown) \(shop.total) first")

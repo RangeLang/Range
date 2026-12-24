@@ -23,6 +23,8 @@ bitwise-negative=134
 bitwise-negative!bitwise-negative.range:1:72: 'shiftedLeft' by a negative count
 bitwise-negative-known=134
 bitwise-negative-known!bitwise-negative-known.range:1:30: 'rotatedRight' by a negative count
+bound-to-none=134
+bound-to-none!bound-to-none.range:1:220: 'friend' is bound to a Person, which cannot be absent; 'ada.friend: .absent' lets go of it
 byte-bounds=134
 byte-bounds!byte-bounds.range:1:43: byte index is outside the bytes
 call-receivers=42

@@ -1,5 +1,5 @@
 // The run writes what the closure writes too, and a construct holds where it is.
-construct Dial { binding at: Int;  function up { let by: Int;  at: at + by } }
+construct Dial { binding at: Int;  function up { let by: Int;  $at: at + by } }
 construct Counter {
     state count: 0
     state names: ["a"]

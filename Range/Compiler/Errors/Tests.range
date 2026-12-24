@@ -143,10 +143,10 @@ extension Errors {
         let word: word(of: thing)
         word = .openParen | word = .openBrace -> {
             held(holder: thing, fact: .of) < 0 -> return -1
-            return graph.called(call: thing)
+            return $graph.called(call: thing)
         }
         !word.isName() | fact(of: thing) = .name & word(of: holder(of: thing)) != .dot -> return -1
-        let meant: graph.means(thing: thing)
+        let meant: $graph.means(thing: thing)
         meant < 0 -> return -1
         word(of: meant) = .derived -> return meant
         return -1
@@ -170,19 +170,19 @@ extension Errors {
         let line: Int
         let around: holder(of: line)
         held(holder: around, fact: .takes) < 0 | held(holder: around, fact: .line) != line | next(of: line) >= 0 -> return
-        let wanted: graph.wantedOf(return_: line)
+        let wanted: $graph.wantedOf(return_: line)
         wanted < 0 -> return
-        !graph.isNothing(reach: wanted) -> say(at: line, message: "'@expect' gives nothing, and this closure gives \(graph.typeShown(reach: wanted)): write that on a line after it")
+        !graph.isNothing(reach: wanted) -> say(at: line, message: "'@expect' gives nothing, and this closure gives \($graph.typeShown(reach: wanted)): write that on a line after it")
     }
 
     function needsTruth {
         let line: Int
-        let truth: graph.truth(of: true)
+        let truth: $graph.truth(of: true)
         let is_: typeOf(value: line)
         truth < 0 | is_ < 0 -> return
         let type: graph.reaches[is_].thing
         type = holder(of: truth) | !isType(thing: type) -> return
-        let found: graph.typeShown(reach: is_)
+        let found: $graph.typeShown(reach: is_)
         found != "" -> say(at: line, message: "'@expect' is about a \(name(of: holder(of: truth))), as a = b is; found \(found)")
     }
 }

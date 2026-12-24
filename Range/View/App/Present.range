@@ -101,7 +101,7 @@ construct Pane {
     function show {
         binding renderer: Renderer2D
         let placed: Array<Placed>
-        let drawing: renderer.drawing(placed: placed, scale: nearestSingle(of: scale()))
+        let drawing: $renderer.drawing(placed: placed, scale: nearestSingle(of: scale()))
         return show(renderer: $renderer, drawing: drawing)
     }
 
@@ -148,7 +148,7 @@ construct Pane {
         !image.kept -> mask: Scissor(x: 0, y: 0, width: 0, height: 0)
         image.kept: backing.value != target.value
         let commands: renderer.draw(drawing: drawing, surface: Surface(texture: backing, size: points, scale: scaleNow), mask: mask)
-        image.kept -> renderer.copy(commands: commands, from: backing, to: target)
+        image.kept -> $renderer.copy(commands: commands, from: backing, to: target)
         sendAddress(to: commands, message: selector(name: "presentDrawable:"), value: drawable)
         tell(to: commands, message: "commit")
         image.previous: drawing

@@ -28,8 +28,8 @@ function fill {
     binding text: String
     let tree: Tree
     state count: 0
-    tree.walk({ one, deep in text: text + one.name + ",";  count: count + 1;  return true }, deep: 0)
-    text: text + "\(count)"
+    tree.walk({ one, deep in $text: text + one.name + ",";  count: count + 1;  return true }, deep: 0)
+    $text: text + "\(count)"
 }
 @main {
     let leaf: Tree(name: "leaf", inner: Array<Tree>())

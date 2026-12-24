@@ -151,7 +151,7 @@ extension Graph {
             word = .for -> addGiven(block: held(holder: line, fact: .block), last: false, to: $to)
             isLines(block: outcome) -> addGiven(block: outcome, last: { word = .arrow -> true;  ends }, to: $to)
             isLoop(line: outcome) -> addGiven(block: outcome, last: false, to: $to)
-            (word = .arrow | ends) & isValue(outcome: outcome) -> to.append(outcome)
+            (word = .arrow | ends) & isValue(outcome: outcome) -> $to.append(outcome)
             line: nexts[line]
         }
     }
@@ -251,10 +251,10 @@ extension Graph {
             let word: word(of: line)
             let outcome: { word = .arrow -> held(holder: line, fact: .outcome);  line }
             let given: held(holder: outcome, fact: .value)
-            word(of: outcome) = .return & given >= 0 -> values.append(given)
+            word(of: outcome) = .return & given >= 0 -> $values.append(given)
             word = .arrow -> {
                 let runs: isRun(value: outcome) & (nexts[line] >= 0 | held(holder: line, fact: .condition) >= 0)
-                isValue(outcome: outcome) & !runs -> values.append(outcome)
+                isValue(outcome: outcome) & !runs -> $values.append(outcome)
             }
             word = .for -> gather(block: held(holder: line, fact: .block), values: $values)
             word(of: outcome) = .openBrace & held(holder: outcome, fact: .of) < 0 -> gather(block: outcome, values: $values)

@@ -537,7 +537,7 @@ construct Settler {
         // What a closure reaches, it does not say.
         isHanded(kind: from) -> return true
         for one in passed { one = from -> return false }
-        passed.append(from)
+        $passed.append(from)
         let whole: kinds[from]
         whole.of = addressed -> {
             state inside: Array<Int>()
@@ -555,7 +555,7 @@ construct Settler {
         of < 0 -> return false
         of = kind -> return true
         for one in passed { one = of -> return false }
-        passed.append(of)
+        $passed.append(of)
         let whole: kinds[of]
         whole.of = addressed -> return false
         for one in whole.fields { isWithin(kind: kind, of: one, passed: $passed) -> return true }
@@ -1594,7 +1594,7 @@ construct Settler {
         binding all_: Array<Int>
         place < one.lines | place >= one.lines + one.fields -> return
         let field: place - one.lines
-        all_[field]: { writes | all_[field] = 2 -> 2;  1 }
+        $all_[field]: { writes | all_[field] = 2 -> 2;  1 }
     }
 
     function moved {

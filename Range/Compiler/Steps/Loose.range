@@ -6,11 +6,12 @@
 //     state ada: Person(name: "Ada", friend: $ben)   bound to a Person
 //     ada.friend: $cleo                              to another
 //     ada.friend: .absent                            to nothing again
+//     $ada.friend: .present(zoe)                     writes who it is bound to
 //
 // Such a line is loose. It says itself what it is bound to, as a value of the
 // enum with @bound: nothing, where a Person is, or where a Person? is. A value
-// read through it is absent for nothing. `.absent` written to it lets go of a
-// Person, which cannot be absent, and is written to a Person?.
+// read through it is absent for nothing. `$ada.friend: .absent` is written to
+// a Person?, and ends the program where friend is bound to a Person.
 //
 // A line that is always given a `$` of just its type, and never turned, is not
 // loose, and stays the one word that says where its state is.
@@ -37,12 +38,70 @@ extension Graph {
     // Whether it is written `T?`, and not only a T that may be one.
     function saysOptional { let line: Int;  return held(holder: held(holder: line, fact: .value), fact: .optional) >= 0 }
 
-    // `ada.friend: $cleo`, which binds friend to another state.
+    // `ada.friend: $cleo`, which binds friend to another state, and
+    // `ada.friend: .absent`, which lets go. Both change ada, and not who
+    // friend was bound to.
     function isTurn {
         let at: Int
         at < 0 -> return false
         word(of: at) != .colon | gives[at] >= 0 | facts[at] != .line & facts[at] != .outcome -> return false
-        return word(of: held(holder: at, fact: .value)) = .dollar
+        return word(of: held(holder: at, fact: .value)) = .dollar | letsGo(line: at)
+    }
+
+    // With a `$` the absence is written to the state instead.
+    function letsGo {
+        let line: Int
+        !isAbsence(value: held(holder: line, fact: .value)) | things[line].dollar >= 0 -> return false
+        let bound: boundLine(place: held(holder: line, fact: .place))
+        bound < 0 -> return false
+        return isMember(line: bound) & saysOptional(line: bound)
+    }
+
+    // Whether `value` is `.absent` of what may be absent.
+    function isAbsence {
+        let value: Int
+        word(of: value) != .dot -> return false
+        let case_: means(thing: held(holder: value, fact: .name))
+        return ledBy(thing: case_, word: .case) & holders[case_] = optional() & held(holder: case_, fact: .value) < 0
+    }
+
+    // What is said where an absence is written to `place`, which is bound to
+    // what is always there.
+    function cannotBeAbsent {
+        let place: Int
+        let line: boundLine(place: place)
+        let is_: unwrapped(reach: follow(thing: line))
+        let type: typeShown(reach: is_, whose: false)
+        let first: { type = "" -> "";  type.slice(at: 0..<1) }
+        let said: "'\(nameOf(thing: line))' is bound to \({ first = "A" | first = "E" | first = "I" | first = "O" -> "an";  "a" }) \(type), which cannot be absent"
+        !isMember(line: line) -> return said
+        return "\(said); \(lettingGo(place: place))"
+    }
+
+    // How one lets go of what `place`, `ada.friend`, is bound to.
+    function lettingGo {
+        let place: Int
+        let elsewhere: isElsewhere(place: held(holder: place, fact: .of))
+        !elsewhere -> return "'\(writtenText(at: place)): .absent' lets go of it"
+        let line: boundLine(place: place)
+        let name: nameOf(thing: line)
+        return "'\(name)' is let go of in a function of \(nameOf(thing: typeAround(thing: line))), as in function leaves { \(name): .absent }, called by $\(writtenText(at: held(holder: place, fact: .of))).leaves()"
+    }
+
+    // Whether the binding `line` is given a `$` somewhere, and always one of
+    // what cannot be absent.
+    function isAlwaysThere {
+        let line: Int
+        state found: false
+        for thing in 0..<things.count {
+            word(of: thing) != .dollar -> continue
+            !linesGiven(dollar: thing).contains { one in one = line } -> continue
+            let reach: follow(thing: held(holder: thing, fact: .of))
+            reach < 0 -> return false
+            unwrapped(reach: reach) >= 0 -> return false
+            found: true
+        }
+        return found
     }
 
     // The line of the binding that `place` ends with, `friend` or
@@ -269,12 +328,14 @@ extension Plan {
     // `ada.friend: $cleo`, and `friend: $other` in a function of a Person.
     function turns {
         let place: Int
+        // -1 for `.absent`.
         let to: Int
         let line: looseLine(place: place)
         line < 0 -> { refuse(at: place, what: "turning this to another state");  return }
-        !isPlace(thing: to) | !isRooted(place: to) -> { refuse(at: to, what: "a binding to this");  return }
+        to >= 0 -> { !isPlace(thing: to) | !isRooted(place: to) -> { refuse(at: to, what: "a binding to this");  return } }
         let made: take(count: 1)
-        binds(place: to, line: line, into: made, thing: to)
+        to < 0 -> unbinds(line: line, into: made, kind: kindOf(place: binder(place: place)), thing: place)
+        to >= 0 -> binds(place: to, line: line, into: made, thing: to)
         rebinds(place: place, from: made)
     }
 
@@ -316,6 +377,8 @@ extension Plan {
         step(does: Does.stores, a: there, b: given, thing: place)
         state ends: [step(does: Does.goes, thing: place)]
         land(from: first)
+        let other: take(count: 1)
+        let second: boundAs(case_: boundValue, from: holds, there: other, thing: place)
         // A constant here is `.absent`: a value is made one that is there.
         from >= 0 -> {
             let is_: take(count: 1)
@@ -323,19 +386,14 @@ extension Plan {
             let absent_: step(does: Does.unless, a: is_, thing: place)
             let what: take(count: 1)
             step(does: Does.part, a: from, b: 0, makes: what, thing: place, kind: within_, to: present)
-            let other: take(count: 1)
-            let second: boundAs(case_: boundValue, from: holds, there: other, thing: place)
             step(does: Does.stores, a: other, b: what, thing: place)
             ends.append(step(does: Does.goes, thing: place))
-            land(from: second)
-            step(does: Does.stops, a: constant(held: Held.text("'\(text(of: { word(of: place) = .dot -> held(holder: place, fact: .name);  place }))' is bound to nothing, so there is no place to write to")), thing: place)
             land(from: absent_)
         }
+        step(does: Does.stops, a: constant(held: Held.text(graph.cannotBeAbsent(place: place))), thing: place)
+        land(from: second)
+        step(does: Does.stops, a: constant(held: Held.text("'\(graph.nameOf(thing: line))' is bound to nothing, so there is no place to write to")), thing: place)
         through: false
-        // It lets go.
-        let nothing_: take(count: 1)
-        unbinds(line: line, into: nothing_, kind: kindMade(of: bound, size: -1, given: [within_]), thing: place)
-        word(of: place) != .dot | isStated(place: { word(of: place) = .dot -> held(holder: place, fact: .of);  -1 }) -> rebinds(place: place, from: nothing_)
         for end in ends { land(from: end) }
         frees(from: mark)
     }

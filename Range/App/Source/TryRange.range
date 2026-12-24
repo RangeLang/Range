@@ -240,7 +240,7 @@ extension Progress {
             let bounds: fonts.geistMono.line(value: terminalZoom.rows[0], size: size)
             for row in 0..<28 {
                 let start: frame.position + Position(x: 0.0, y: Length(row) * size * 1.25 + (size * 1.25 - bounds.height) * 0.5)
-                result.append(Placed(id: faceId(face: .geistMono), frame: Frame(position: start, size: bounds),
+                $result.append(Placed(id: faceId(face: .geistMono), frame: Frame(position: start, size: bounds),
                     color: light.ink, corners: rounded(radius: 0.0), z: 0.0, clip: clip, lens: Looking?.absent,
                     words: terminalZoom.rows[row], letters: size))
             }

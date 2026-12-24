@@ -352,9 +352,9 @@ run closure-block-runs 0 "" "$(case_file closure-block-runs 'function each { let
 }')"
 [[ "$(paste -sd ' ' "$work_root/stdout")" == "b a b d c d" ]] || fail "a block in a closure printed: $(cat "$work_root/stdout")"
 # An Int? in one function and a state beside a binding in a construct.
-run binding-beside 0 "" "$(case_file binding-beside 'function clear { binding value: Int?;  value: Int?.absent }
+run binding-beside 0 "" "$(case_file binding-beside 'function clear { binding value: Int?;  $value: Int?.absent }
 construct Counter { state own: 0;  binding shared: Int }
-@main { state amount: 3;  state counter: Counter(shared: $amount);  counter.shared: 4;  print("\(amount)");  return 0 }')"
+@main { state amount: 3;  state counter: Counter(shared: $amount);  $counter.shared: 4;  print("\(amount)");  return 0 }')"
 [[ "$(cat "$work_root/stdout")" == 4 ]] || fail "a binding beside a state printed: $(cat "$work_root/stdout")"
 # A function's open slots are top lines of its body: a type and no value.
 # A bare name that is a member's, a literal word, or a member read is a copy.
@@ -397,7 +397,7 @@ run branch-return 3 "" "$(case_file branch-return 'function bump {
     binding n: Int
     let stop: Bool
     stop -> return
-    n: n + 1
+    $n: n + 1
 }
 @main {
     state n: 1
@@ -420,6 +420,8 @@ printf '%s\n' "4" "count 2 start 0 double 4 read 2" "count 10" "count 12" "count
 run friends 42 "" Testing/Compiler/Native/Friends.range
 run friends-further 42 "" Testing/Compiler/Native/FriendsFurther.range
 run bindings-turned 42 "" Testing/Compiler/Native/BindingsTurned.range
+run bound-to-none 134 "'friend' is bound to a Person, which cannot be absent; 'ada.friend: .absent' lets go of it" \
+    "$(case_file bound-to-none 'construct Person { state name: String; binding friend: Person? }; @main { state ben: Person(name: "B"); state may: Person?.absent; state ada: Person(name: "A", friend: $may); $ada.friend: .absent; ada.friend: $ben; $ada.friend: .absent }')"
 # A `$` before what a line or a call changes through a binding.
 run dollar 42 "" Testing/Compiler/Native/Dollar.range
 # A `$` before what a test found: it is changed where it stands, as long as that is there.
@@ -864,7 +866,7 @@ reject element-at "argument 'at' of '[]' requires Int; found String" \
 reject element-value "argument 'value' of '[]' requires Int; found String" \
     '@main { state all: [1, 2];  all[0]: "a";  return 0 }'
 reject element-bound "\$ binds to a state; this is an expression" \
-    'function up { binding n: Int;  n: n + 1 }
+    'function up { binding n: Int;  $n: n + 1 }
 @main { state all: [1, 2];  up(n: $all[0]);  return 0 }'
 # A function changes the value it is called on through any it calls, also one that calls it back.
 reject changes-in-a-circle "'up' changes its receiver, which must be declared with state" \
@@ -933,7 +935,7 @@ counter='construct Counter {
     function grow { let _ change: (Int) -> Int;  count: count + change(count);  return count }
     function after { let _ change: (Int) -> Int;  return count + change(count) }
     function bump { count: count + 5;  return count }
-    function both { binding other: Int;  count: count + 1;  other: 2;  return count }
+    function both { binding other: Int;  count: count + 1;  $other: 2;  return count }
     function add { let by: Int;  count: count + by;  return count }
 }
 construct Pair {
@@ -942,8 +944,8 @@ construct Pair {
     derived sum: left.count
     function go { let _ change: (Int) -> Int;  left.add(by: change(1));  return 1 }
 }
-function two { binding x: Int;  binding y: Int;  x: 1;  y: 2;  return 1 }
-function up { binding x: Int;  let _ change: (Int) -> Int;  x: change(x);  return x }
+function two { binding x: Int;  binding y: Int;  $x: 1;  $y: 2;  return 1 }
+function up { binding x: Int;  let _ change: (Int) -> Int;  $x: change(x);  return x }
 '
 reject alone-reads "alone-reads.range:18:57: error[type]: 'grow' is still changing 'fifth' here, so 'fifth.count' cannot be used; read it before the call" \
     "$counter"'@main { state fifth: Counter();  fifth.grow { n in fifth.count };  return 0 }'
@@ -971,13 +973,13 @@ reject alone-nested "'grow' is still changing 'a' here, so 'a.count' cannot be u
 reject alone-two "alone-two.range:18:36: error[type]: 'two' changes 'n', so it cannot be given '\$n' twice" \
     "$counter"'@main { state n: 1;  two(x: $n, y: $n);  return n }'
 reject alone-two-parts "'mix' changes 'a', so it cannot be given '\$a.count' as well" \
-    "$counter"'function mix { binding x: Counter;  binding y: Int;  x.count: 1;  y: 2;  return 1 }
+    "$counter"'function mix { binding x: Counter;  binding y: Int;  $x.count: 1;  $y: 2;  return 1 }
 @main { state a: Counter();  return mix(x: $a, y: $a.count) }'
 reject alone-given "'up' is still changing 'n' here, so it cannot be used; read it before the call" \
     "$counter"'@main { state n: 1;  return up(x: $n) { v in n } }'
 # Another value, another part, what is worked out before the call, and a call that only reads are all fine.
 run alone-fine 42 "" "$(case_file alone-fine "$counter"'function outer { let _ change: (Int) -> Int;  state a: Counter();  return a.grow(change) }
-function one { binding x: Int;  let y: Int;  x: x + y;  return x }
+function one { binding x: Int;  let y: Int;  $x: x + y;  return x }
 @main {
     state a: Counter()
     state b: Counter()
@@ -2806,7 +2808,7 @@ reject macro-stands-binding "$ binds to a state; @cyclic stands before 'hue', wh
     #graph { binding #State.name: #State.value % #period }
 }
 construct Color { @cyclic(period: 360) state hue: Int }
-function raise { binding it: Int;  it: it + 1 }
+function raise { binding it: Int;  $it: it + 1 }
 @main { state color: Color(hue: 370);  raise(it: $color.hue);  return color.hue }'
 reject macro-stands-call "'grow' changes its receiver, and @same stands before 'at': give it a value with ':'" \
     'macro same: State { #graph { binding #State.name: #State.value } }
@@ -3471,7 +3473,7 @@ reject derived-default-order "the default of 'first' refers to 'last', which is 
 @main { return Pair().first }'
 reject binding-local "a binding is a construct member or an open slot at the top of a function, given a state with \$; a block inside declares none" '@main { binding x: 1; return 0 }'
 # A binding is given a state with $, and $ gives only a state, only to a binding.
-stepper='construct Stepper { binding quantity: Int;  function bump { quantity: quantity + 1 } }'
+stepper='construct Stepper { binding quantity: Int;  function bump { $quantity: quantity + 1 } }'
 reject binding-without-dollar "'quantity' is a binding; pass a state with \$, as in \$amount" \
     "$stepper
 @main { state amount: 3; let s: Stepper(quantity: amount); return 0 }"
@@ -3514,7 +3516,7 @@ reject dollar-splice-nothing "'\$' passes a state to a binding: write \$ before 
     'macro given: Construct { #graph { extension #Construct.name { function itself { return #Construct.name(depth: $#) } } } }
 '"$drone"
 # A function's binding parameter is given a state with $, of the parameter's own type.
-bump='function bump { binding value: Int;  value: value + 1 }'
+bump='function bump { binding value: Int;  $value: value + 1 }'
 reject parameter-without-dollar "'value' is a binding; pass a state with \$, as in \$amount" \
     "$bump
 @main { state amount: 3; bump(value: amount); return 0 }"
@@ -3524,14 +3526,14 @@ reject parameter-dollar-let "\$ binds to a state; 'amount' is a let" \
 reject parameter-type "argument 'value' of 'bump' requires Int; found String" \
     "$bump
 @main { state name: \"a\"; bump(value: \$name); return 0 }"
-reject parameter-not-promoted "'value' may be bound to a state that cannot be absent; a binding is let go where it is held, as in ada.friend: .absent" \
-    'function clear { binding value: Int?;  value: Int?.absent }
+reject parameter-not-promoted "'value' is bound to an Int, which cannot be absent" \
+    'function clear { binding value: Int?;  $value: Int?.absent }
 @main { state amount: 3; clear(value: $amount); return 0 }'
 reject parameter-generic-value "'b' is a binding; pass a state with \$, as in \$b" \
-    'function swap<T> { binding a: T;  binding b: T;  let held: a;  a: b;  b: held }
+    'function swap<T> { binding a: T;  binding b: T;  let held: a;  $a: b;  $b: held }
 @main { state x: 1; swap(a: $x, b: 2); return 0 }'
 reject parameter-generic-types "type parameter T of 'swap' is Int from an earlier argument, but argument 'b' is String" \
-    'function swap<T> { binding a: T;  binding b: T;  let held: a;  a: b;  b: held }
+    'function swap<T> { binding a: T;  binding b: T;  let held: a;  $a: b;  $b: held }
 @main { state x: 1; state s: "p"; swap(a: $x, b: $s); return 0 }'
 reject parameter-let-assigned "cannot assign to parameter 'value'" \
     'function set { let value: Int;  value: 2 }
@@ -3545,16 +3547,16 @@ reject parameter-receiver-state "'tick' changes its receiver, which must be decl
 construct C { state own: 0;  function tick { bump(value: \$own) } }
 @main { let c: C(); c.tick(); return 0 }"
 reject parameter-derived-writes "'next' is derived; it cannot write 'amount' by calling 'bump'" \
-    "function bump { binding value: Int;  value: value + 1;  return value }
+    "function bump { binding value: Int;  \$value: value + 1;  return value }
 @main { state amount: 3; derived next: bump(value: \$amount); return 0 }"
 reject parameter-derived-passes-on "'next' is derived; it cannot write 'amount' by calling 'twice'" \
-    "function bump { binding value: Int;  value: value + 1;  return value }
+    "function bump { binding value: Int;  \$value: value + 1;  return value }
 function twice { binding value: Int;  return bump(value: \$value) }
 @main { state amount: 3; derived next: twice(value: \$amount); return 0 }"
 # Giving a state to a binding member binds it and writes nothing; a derived
 # value calls nothing that writes through the binding.
 reject derived-gives-binding "'next' is derived; it cannot call 'bump', which writes a state through a binding" \
-    'construct Stepper { binding quantity: Int;  function bump { quantity: quantity + 1; return quantity } }
+    'construct Stepper { binding quantity: Int;  function bump { $quantity: quantity + 1; return quantity } }
 @main { state count: 0; derived next: Stepper(quantity: $count).bump(); return next }'
 # Statements on one line are separated by `;`, and so are declarations; a
 # line end separates them without one, and `;` is written nowhere else.
@@ -3588,7 +3590,7 @@ function three { return 3 }
 function count { let xs: Array<Int>;  return xs.filter { x in x > 1 }.count }
 function nothing { return }
 function shout { let text: String;  print(text) }
-function bump { binding count: Int;  count: count + 1 }
+function bump { binding count: Int;  $count: count + 1 }
 function positive { let n: Int;  n < 0 -> diagnostic("negative");  return n }
 construct Counter {
     state total: 0
@@ -3819,7 +3821,7 @@ reject return-nothing "return-nothing.range:1:16: error[type]: a value is needed
 run value-block-within 12 "" "$(case_file value-block-within 'function f { let maybe: Int?;  let value: { maybe = .present(v) -> { v > 1 -> 2;  1 };  -> return 0 };  return value }
 construct H { binding at: Int }
 construct B { state n: 1;  derived h: H(at: $n) }
-@main { state n: 1;  derived h: H(at: $n);  h.at: h.at + 3;  state b: B();  b.h.at: 6;  return n + b.n + f(maybe: 2) }')"
+@main { state n: 1;  derived h: H(at: $n);  $h.at: h.at + 3;  state b: B();  $b.h.at: 6;  return n + b.n + f(maybe: 2) }')"
 reject value-block-after-otherwise "value-block-after-otherwise.range:1:49: a line with no condition ends its block; nothing follows it" \
     '@main { let n: 3;  let x: { n > 0 -> 1;  -> 2;  3 };  return x }'
 # Only a branch that never falls through narrows, only by what its failing
@@ -3864,7 +3866,7 @@ reject binding-value "binding 'q' has no initial value; it is given a state at c
     'construct B { binding q: 4 }
 @main { return 0 }'
 reject binding-own-state "'tick' changes its receiver, which must be declared with state" \
-    'construct C { state own: 0;  binding total: Int;  function tick { own: own + 1;  total: total + 1 } }
+    'construct C { state own: 0;  binding total: Int;  function tick { own: own + 1;  $total: total + 1 } }
 @main { state sum: 0; let c: C(total: $sum); c.tick(); return 0 }'
 reject binding-receiver-state "'link' changes its receiver, which must be declared with state" \
     "$stepper
@@ -3887,13 +3889,13 @@ function make { state amount: 3;  let h: Holder(inner: Stepper(quantity: \$amoun
 # A state member holds one as a let member does: what is written to it later
 # binds nothing that ends before its owner, as with any other place.
 actions='macro action: Construct { #graph { extension #Construct.name { function run { let x: Int; return perform(x: x) } } } }
-@action construct Add { binding total: Int; let by: Int; function perform { let x: Int; total: total + by + x; return total } }
+@action construct Add { binding total: Int; let by: Int; function perform { let x: Int; $total: total + by + x; return total } }
 @action construct Twice { let by: Int; function perform { let x: Int; return x * by } }
 construct Button { let pressed: @action }
 construct Form { state pressed: @action; function set { let to: @action; pressed: to } }
-function keep { binding into: Array<Button>; let b: Button; into.append(b) }
+function keep { binding into: Array<Button>; let b: Button; $into.append(b) }
 function keepOn { binding into: Array<Button>; let b: Button; keep(into: $into, b: b) }
-function give { binding form: Form; let a: @action; form.pressed: a }'
+function give { binding form: Form; let a: @action; $form.pressed: a }'
 run binding-state-member 42 "" "$(case_file binding-state-member "$actions"'
 @main {
     state t: 30
@@ -3945,13 +3947,13 @@ reject binding-given-member "this value holds a binding to 't' and cannot outliv
 @main { state f: Form(pressed: Twice(by: 1)); 1 > 0 -> { state t: 39; give(form: $f, a: Add(total: $t, by: 1)) }; return 0 }'
 reject binding-given-local "this value holds a binding to 'mine' and cannot outlive it" \
     "$actions"'
-function bad { binding form: Form; state mine: 0; form.pressed: Add(total: $mine, by: 1) }
+function bad { binding form: Form; state mine: 0; $form.pressed: Add(total: $mine, by: 1) }
 @main { return 0 }'
 alone binding-given-binding 42 "$actions"'
-function lend { binding form: Form;  binding n: Int;  form.pressed: Add(total: $n, by: 1) }
+function lend { binding form: Form;  binding n: Int;  $form.pressed: Add(total: $n, by: 1) }
 @main { state n: 38;  state f: Form(pressed: Twice(by: 2));  lend(form: $f, n: $n);  f.pressed.run(x: 1);  f.pressed.run(x: 1);  return n }'
 alone binding-given-receiver 42 "$actions"'
-construct Has { state n: 0;  function lend { binding form: Form;  form.pressed: Add(total: $n, by: 1) } }
+construct Has { state n: 0;  function lend { binding form: Form;  $form.pressed: Add(total: $n, by: 1) } }
 @main { state h: Has(n: 40);  state f: Form(pressed: Twice(by: 2));  h.lend(form: $f);  f.pressed.run(x: 1);  return h.n }'
 reject binding-given-passed-on "this value holds a binding to 't' and cannot outlive it" \
     "$actions"'
@@ -3972,7 +3974,7 @@ reject binding-captured "'t' holds a binding to 'inner' and cannot outlive it" \
     return 0
 }"
 alone binding-written-through 42 "$stepper"'
-construct Keeper { binding kept: Stepper;  function keep { let s: Stepper;  kept: s } }
+construct Keeper { binding kept: Stepper;  function keep { let s: Stepper;  $kept: s } }
 @main {
     state amount: 3;  state other: 40
     state first: Stepper(quantity: $amount)
@@ -4006,8 +4008,8 @@ function make { state amount: 3; state xs: Array<Stepper>(); for i in 0..<2 { xs
 # each. A method and a derived member bind their receiver's state, which a
 # function returns only while the receiver outlives the result.
 things='macro thing: Construct { }
-@thing construct Toggle { binding on: Bool; function reset { on: false } }
-@thing construct Dial { binding value: Int; function reset { value: 0 } }
+@thing construct Toggle { binding on: Bool; function reset { $on: false } }
+@thing construct Dial { binding value: Int; function reset { $value: 0 } }
 @thing construct Label { let words: String }
 construct Shelf { let _ things: Array<@thing>() }
 construct Panel {
@@ -4063,7 +4065,7 @@ reject binding-derived-writes "'z' is derived; it cannot call 'quiet', which wri
     "$things"'
 @main { state lit: true; derived z: quiet(shelf: Shelf { Toggle(on: $lit) }); return z }'
 reject binding-held-written "'next' is derived; it cannot call 'bump', which writes a state through a binding" \
-    'construct Stepper { binding quantity: Int;  function bump { quantity: quantity + 1; return quantity } }
+    'construct Stepper { binding quantity: Int;  function bump { $quantity: quantity + 1; return quantity } }
 @main { state count: 0; let s: Stepper(quantity: $count); derived next: s.bump(); return next }'
 # An operand is a value: a call that gives nothing is none.
 quiet='function quiet { let n: Int }'
@@ -4087,7 +4089,7 @@ run assign-through-call 42 "" "$(case_file assign-through-call 'construct P { st
 construct Holder { state p: P }
 construct Stepper { binding quantity: Int }
 function made { binding n: Int; return Stepper(quantity: $n) }
-@main { state h: Holder(p: P(x: 1)); h.p.x: 41; state n: 0; made(n: $n).quantity: 1; return h.p.x + n }')"
+@main { state h: Holder(p: P(x: 1)); h.p.x: 41; state n: 0; $made(n: $n).quantity: 1; return h.p.x + n }')"
 # A receiver a method only reads is its value where the call is written,
 # whatever an argument then writes: with the receiver written, or inside
 # another method, where the receiver is the running one.
@@ -4469,7 +4471,7 @@ reject label-type "argument 'to' of 'copy' requires Int; found Bool" \
     'function copy { let to place: Int;  return place }
 @main { return copy(to: true) }'
 reject label-binding "'on' is a binding; pass a state with \$, as in \$amount" \
-    'function raise { binding on total: Int;  total: total + 1 }
+    'function raise { binding on total: Int;  $total: total + 1 }
 @main { state amount: 1;  raise(on: amount);  return amount }'
 reject label-hidden-twice "input 'value' of Length requires Int; found Bool" \
     'construct Length { let _ value: Int }

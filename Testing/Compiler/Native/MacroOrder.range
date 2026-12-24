@@ -56,7 +56,7 @@ macro reaches: Construct {
 // The lines of a function come from elsewhere in the file.
 macro keeps: Construct {
     let inputs: #Construct.members.map { member in #graph { let #member: #member.type } }
-    #graph { extension #Construct.name { function made { #inputs;  binding into: Int;  into: a + b;  return a - b } } }
+    #graph { extension #Construct.name { function made { #inputs;  binding into: Int;  $into: a + b;  return a - b } } }
 }
 @keeps construct Pair { let b: Int;  let a: Int }
 

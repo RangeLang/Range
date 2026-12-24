@@ -20,8 +20,8 @@ function pullBar {
         let point: bar.thumb.position + Position(x: bar.thumb.size.width * 0.5, y: bar.thumb.size.height * 0.5)
         !click(stage: $stage, at: point, waiting: $waiting) -> return false
         let far: { end -> Position(x: stage.size.width, y: stage.size.height); Position(x: 0.0, y: 0.0) }
-        let changed: stage.scene.dragThumb(at: far)
-        stage.scene.scrolls.grab: -1.0
+        let changed: $stage.scene.dragThumb(at: far)
+        $stage.scene.scrolls.grab: -1.0
         settle(stage: $stage)
         return changed
     }

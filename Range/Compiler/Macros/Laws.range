@@ -87,10 +87,10 @@ construct Laws {
     function openOnes {
         for call in 0..<runner.plan.graph.things.count {
             let word: runner.plan.word(of: call)
-            word != .openParen & word != .openBrace | runner.plan.graph.quoted(thing: call) -> continue
-            let does: runner.plan.graph.called(call: call)
-            runner.plan.graph.ledBy(thing: does, word: .function) -> { let from: runner.plan.graph.asking(function_: does, call: call) }
-            does >= 0 & !runner.plan.graph.ledBy(thing: does, word: .function) -> { let made: runner.plan.graph.follow(thing: call) }
+            word != .openParen & word != .openBrace | $runner.plan.graph.quoted(thing: call) -> continue
+            let does: $runner.plan.graph.called(call: call)
+            runner.plan.graph.ledBy(thing: does, word: .function) -> { let from: $runner.plan.graph.asking(function_: does, call: call) }
+            does >= 0 & !runner.plan.graph.ledBy(thing: does, word: .function) -> { let made: $runner.plan.graph.follow(thing: call) }
         }
         state next: 0
         next < open.count {
@@ -99,7 +99,7 @@ construct Laws {
             let holder: runner.plan.graph.holders[one.name]
             for reach in 0..<runner.plan.graph.reaches.count {
                 runner.plan.graph.reaches[reach].thing != holder -> continue
-                let type: runner.plan.graph.filled(name: one.name, by: reach)
+                let type: $runner.plan.graph.filled(name: one.name, by: reach)
                 type < 0 -> continue
                 let of: runner.plan.graph.reaches[type].thing
                 runner.plan.graph.isParameter(thing: of) -> keepOpen(at: one.at, name: of)
@@ -117,8 +117,8 @@ construct Laws {
 
     function type {
         let at: Int
-        runner.plan.graph.quoted(thing: at) -> return
-        let reach: runner.plan.graph.follow(thing: at)
+        $runner.plan.graph.quoted(thing: at) -> return
+        let reach: $runner.plan.graph.follow(thing: at)
         reach < 0 -> return
         let of: runner.plan.graph.reaches[reach].thing
         // What is written in the head was asked where it is declared, and so
@@ -130,7 +130,7 @@ construct Laws {
         whole.from >= 0 -> return
         whole.from: at
         ruled[which]: whole
-        for one in whole.always { say(at: runner.usedAt(type: at), broken: one) }
+        for one in whole.always { say(at: $runner.usedAt(type: at), broken: one) }
     }
 
     // What the literal at `at` makes: the Byte of `Byte(300)`, whose own line
@@ -138,17 +138,17 @@ construct Laws {
     function made {
         let at: Int
         runner.plan.graph.facts[at] = .with & runner.plan.word(of: runner.plan.graph.holders[at]) = .openParen -> {
-            let type: runner.plan.graph.follow(thing: runner.plan.graph.holders[at])
+            let type: $runner.plan.graph.follow(thing: runner.plan.graph.holders[at])
             let of: { type >= 0 -> runner.plan.graph.reaches[type].thing;  -1 }
-            let whole: { runner.plan.graph.ledBy(thing: of, word: .construct) -> runner.plan.shape(of: of).whole;  false }
+            let whole: { runner.plan.graph.ledBy(thing: of, word: .construct) -> $runner.plan.shape(of: of).whole;  false }
             whole -> {
-                let named: runner.plan.graph.called(call: runner.plan.graph.holders[at])
+                let named: $runner.plan.graph.called(call: runner.plan.graph.holders[at])
                 named = of -> { lineFor(literal: at, of: of) >= 0 -> return type }
             }
         }
-        let own: runner.plan.graph.follow(thing: at)
+        let own: $runner.plan.graph.follow(thing: at)
         own < 0 -> return -1
-        let inner: runner.plan.graph.unwrapped(reach: own)
+        let inner: $runner.plan.graph.unwrapped(reach: own)
         inner >= 0 -> return inner
         return own
     }
@@ -166,7 +166,7 @@ construct Laws {
         !signed & runner.plan.graph.facts[at] = .right & runner.plan.word(of: holder) = .minus -> {
             runner.plan.held(holder: holder, fact: .left) < 0 -> return
         }
-        runner.plan.graph.quoted(thing: at) -> return
+        $runner.plan.graph.quoted(thing: at) -> return
         let reach: made(at: at)
         reach < 0 -> return
         let one: runner.plan.graph.reaches[reach]
@@ -209,7 +209,7 @@ construct Laws {
             before: one.next
         }
         state rule: Rule(type: reach)
-        rule.literal: runner.plan.writtenHeld(of: literal)
+        rule.literal: $runner.plan.writtenHeld(of: literal)
         rule.line: lineFor(literal: literal, of: runner.plan.graph.reaches[reach].thing)
         state all: Array<Broken>()
         rule.literal != .nothing & rule.line >= 0 -> {
@@ -261,7 +261,7 @@ construct Laws {
 
     function ruledAt {
         let reach: Int
-        let exact: runner.plan.graph.described(reach: reach, within: 0)
+        let exact: $runner.plan.graph.described(reach: reach, within: 0)
         exact = "" -> return -1
         for which in 0..<ruled.count { ruled[which].exact = exact -> return which }
         let of: runner.plan.graph.reaches[reach].thing
@@ -281,12 +281,12 @@ construct Laws {
         let one: Applied
         let rule: Rule
         let said: runner.problems.count
-        runner.rule: rule
-        let ended: runner.runs(macro_: one.macro_, target: one.target, application: one.application)
+        $runner.rule: rule
+        let ended: $runner.runs(macro_: one.macro_, target: one.target, application: one.application)
         // What it prints and warns of was said where the type is declared.
         state before: Array<Problem>()
         for place in 0..<said { before.append(runner.problems[place]) }
-        runner.problems: before
+        $runner.problems: before
         ended | runner.failed < 0 -> return Broken()
         runner.lacks -> {
             problems.append(runner.plan.graph.problem(at: runner.plan.graph.things[runner.failed].token, severity: .notRun,
@@ -297,7 +297,7 @@ construct Laws {
         // program's own is told with the line that says it.
         let source: runner.plan.graph.occurrence(of: runner.failed).source
         runner.plan.graph.unitAt(source: source) != 1 -> return Broken(why: runner.reason)
-        let type: runner.plan.graph.typeShown(reach: rule.type)
+        let type: $runner.plan.graph.typeShown(reach: rule.type)
         return Broken(what: "\(type) does not satisfy @\(runner.plan.graph.nameOf(thing: one.macro_)): ", at: runner.plan.graph.things[runner.failed].token, why: runner.reason)
     }
 

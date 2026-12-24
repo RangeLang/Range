@@ -1,5 +1,5 @@
 // A large value that another holds a binding of.
-construct Dial { binding value: Int; function reset { value: value + 100 } }
+construct Dial { binding value: Int; function reset { $value: value + 100 } }
 construct Graph { state things: [1, 2]; state count: 2; state name: "g" }
 construct Errors {
     binding graph: Graph
@@ -7,7 +7,7 @@ construct Errors {
     state problems: Array<String>()
     state entries: 0
     state entry: -1
-    function add { let more: Int;  graph.things.append(more);  graph.count: graph.count + 1;  problems.append("p\(more)") }
+    function add { let more: Int;  $graph.things.append(more);  $graph.count: graph.count + 1;  problems.append("p\(more)") }
     function dial { add(more: entries);  return Dial(value: $entries) }
     function deep { let n: Int;  n = 0 -> return entries;  let d: dial();  d.reset();  return deep(n: n - 1) + even(n: n - 1) }
     function even { let n: Int;  n = 0 -> return 1;  let d: Dial(value: $entry);  d.reset();  return deep(n: n - 1) }

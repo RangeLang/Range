@@ -68,7 +68,7 @@ extension Graph {
         binding to: Array<Int>
         state line: firstGiving(holder: holder, spelled: spelled)
         line >= 0 {
-            word(of: line) = .function & facts[line] = .line -> to.append(line)
+            word(of: line) = .function & facts[line] = .line -> $to.append(line)
             line: nextGiving(thing: line)
         }
     }
@@ -113,12 +113,12 @@ extension Graph {
         let function_: Int
         let call: Int
         binding to: Choice
-        to.lists -> { to.all.append(function_);  return }
-        to.fits: to.fits + 1
-        to.fits = 1 -> { to.first: function_;  return }
+        to.lists -> { $to.all.append(function_);  return }
+        $to.fits: to.fits + 1
+        to.fits = 1 -> { $to.first: function_;  return }
         to.sures > 1 -> return
-        to.fits = 2 -> to.count(function_: to.first, takes: taking(function_: to.first, call: call))
-        to.count(function_: function_, takes: taking(function_: function_, call: call))
+        to.fits = 2 -> $to.count(function_: to.first, takes: taking(function_: to.first, call: call))
+        $to.count(function_: function_, takes: taking(function_: function_, call: call))
     }
 
     // Whether `function_` takes the values of `call`: 2 when it does, 0 when

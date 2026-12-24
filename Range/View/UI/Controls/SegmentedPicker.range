@@ -12,7 +12,7 @@ construct SegmentedPicker {
     function click {
         let id: Int
         id < firstID | id - firstID >= options.count -> return false
-        selection: options[id - firstID]
+        $selection: options[id - firstID]
         return true
     }
 

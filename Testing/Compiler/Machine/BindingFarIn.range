@@ -33,7 +33,7 @@ construct All {
 construct Small { state said: 0;  state g0: 0;  state g1: 0;  state g2: 0;  state g3: 0;  state g4: 0;  state g5: 0;  state g6: 0;  state g7: 0;  state g8: 0;  state g9: 0;  state g10: 0;  state g11: 0;  state g12: 0;  state g13: 0;  state g14: 0;  state g15: 0;  state g16: 0;  state g17: 0;  state g18: 0;  state g19: 0 }
 construct Whole { state all: All();  state small: Small() }
 construct Runner { binding whole: Whole
-    function run { whole.small.said: 7 }
+    function run { $whole.small.said: 7 }
 }
 @main {
     state whole: Whole()

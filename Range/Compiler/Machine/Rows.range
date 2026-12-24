@@ -1411,8 +1411,8 @@ extension Maker {
         binding since: Array<Int>
         binding has: Array<Int>
         homes[word]: register
-        since[register]: froms[word]
-        has[register]: word
+        $since[register]: froms[word]
+        $has[register]: word
         register >= firstFloat -> {
             let kept: register - firstFloat - 7
             kept > savedFloats & kept < 9 -> savedFloats: kept

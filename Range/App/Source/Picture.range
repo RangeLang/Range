@@ -29,12 +29,12 @@ function takePicture {
 function rest {
     binding stage: Stage<Progress>
     binding waiting: Waiting
-    stage.scene.follow(waiting: $waiting)
+    $stage.scene.follow(waiting: $waiting)
     stage.scene.asking() {
         let pool: objc_autoreleasePoolPush()
         let event: nextEvent(app: waiting.app, take: true)
         askInteger(to: event, message: selector(name: "type")) = ownEvent() -> waiting.filesChanged()
-        stage.scene.follow(waiting: $waiting)
+        $stage.scene.follow(waiting: $waiting)
         objc_autoreleasePoolPop(pool: pool)
     }
     settle(stage: $stage)
@@ -47,7 +47,7 @@ function saveDrawing {
     let size: Size
     let path: String
     let pool: objc_autoreleasePoolPush()
-    let drawing: renderers.drawing(placed: placed, scale: 2.0)
+    let drawing: $renderers.drawing(placed: placed, scale: 2.0)
     state whole: renderers.whole()
     let written: savePNG(renderer: $whole, drawing: drawing, size: size, scale: 2.0, path: path)
     objc_autoreleasePoolPop(pool: pool)
@@ -84,10 +84,10 @@ function timeFrames {
     for frame in 0..<frames {
         let pool: objc_autoreleasePoolPush()
         let a: clock_gettime_nsec_np(clock: 8)
-        stage.scene.moving: true
+        $stage.scene.moving: true
         settle(stage: $stage)
         let b: clock_gettime_nsec_np(clock: 8)
-        let drawing: renderers.drawing(placed: stage.scene.viewport.shown, scale: scale)
+        let drawing: $renderers.drawing(placed: stage.scene.viewport.shown, scale: scale)
         // The sheets a drawing names exist once it has been made.
         state whole: renderers.whole()
         let c: clock_gettime_nsec_np(clock: 8)
@@ -98,7 +98,7 @@ function timeFrames {
         state only: Array<Placed>()
         for item in stage.scene.viewport.shown { item.shader = "fiberPixel" -> only.append(item) }
         let e: clock_gettime_nsec_np(clock: 8)
-        let alone: renderers.drawing(placed: only, scale: scale)
+        let alone: $renderers.drawing(placed: only, scale: scale)
         whole: renderers.whole()
         let f: clock_gettime_nsec_np(clock: 8)
         let again: whole.draw(drawing: alone, surface: surface)

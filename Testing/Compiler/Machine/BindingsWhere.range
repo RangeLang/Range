@@ -20,10 +20,10 @@ function hand { binding of: Holder;  return Deep(inner: Holder(who: of.who), top
     h.who.rename("Hal")
     h.who.friend: $ada
     state d: hand(of: $h)
-    d.top.also: $ben
+    $d.top.also: $ben
     d.inner.also: $h.also
     d.inner.who.friend: $d.inner.who
-    d.top.who.rename("Top")
+    $d.top.who.rename("Top")
     d.inner.who.rename("In")
     h.also = .present(a) -> print("\(a.name) \(h.who.name)")
     d.inner.also = .present(a) -> print(a.name)
@@ -31,8 +31,8 @@ function hand { binding of: Holder;  return Deep(inner: Holder(who: of.who), top
     ada.turnAll(one: $h.who, two: $ben);  ada.friend = .present(z) -> print(z.name)
     pots()
 }
-construct Leaf { state n: 1;  state text: "t";  function bump { let by: Tie;  n: n + 1;  by.at.n: by.at.n + 10;  text: text + "\(n)" } }
+construct Leaf { state n: 1;  state text: "t";  function bump { let by: Tie;  n: n + 1;  $by.at.n: by.at.n + 10;  text: text + "\(n)" } }
 construct Tie { binding at: Leaf }
 construct Pot { state other: 7;  state leaf: Leaf() }
 construct Shelf { binding pot: Pot }
-function pots { state pot: Pot();  state shelf: Shelf(pot: $pot);  shelf.pot.leaf.bump(by: Tie(at: $shelf.pot.leaf));  print("\(pot.other) \(pot.leaf.n) \(pot.leaf.text)") }
+function pots { state pot: Pot();  state shelf: Shelf(pot: $pot);  $shelf.pot.leaf.bump(by: Tie(at: $shelf.pot.leaf));  print("\(pot.other) \(pot.leaf.n) \(pot.leaf.text)") }

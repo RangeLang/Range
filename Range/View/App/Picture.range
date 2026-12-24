@@ -11,7 +11,7 @@ function savePicture {
     let path: String
     let scale: Float<bits: 32>(2.0)
     let transparent: false
-    let drawing: renderer.drawing(placed: placed, scale: scale)
+    let drawing: $renderer.drawing(placed: placed, scale: scale)
     return savePNG(renderer: $renderer, drawing: drawing, size: size, scale: scale, transparent: transparent, path: path)
 }
 

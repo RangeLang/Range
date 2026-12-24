@@ -21,11 +21,11 @@ construct Session {
 
 function browserTick {
     binding session: Session
-    session.events: session.events + 1
-    session.previous: session.title
-    session.title: "first"
-    session.shown: session.label
-    session.installed: rangeStage(path: session.next)
+    $session.events: session.events + 1
+    $session.previous: session.title
+    $session.title: "first"
+    $session.shown: session.label
+    $session.installed: rangeStage(path: session.next)
 }
 
 @main {

@@ -2,7 +2,7 @@
 // state there. Two of them can call one another, whichever comes first.
 construct Point { state x: Int;  state y: Int }
 construct Three<A, B, C> { let a: A;  let b: B;  let c: C }
-construct Stepper { binding quantity: Int;  function more { quantity: quantity + 1 } }
+construct Stepper { binding quantity: Int;  function more { $quantity: quantity + 1 } }
 enum Mode { case idle, busy: Int }
 
 function priced {
@@ -78,8 +78,8 @@ function through {
     binding all: Array<Int>
     binding count: Int
     let stepper: Stepper
-    function add { let n: Int;  all.append(n);  raise(what: $count);  stepper.more() }
-    function raise { binding what: Int;  what: what + 10 }
+    function add { let n: Int;  $all.append(n);  raise(what: $count);  stepper.more() }
+    function raise { binding what: Int;  $what: what + 10 }
     add(n: 7)
     add(n: 8)
 }

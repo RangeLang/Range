@@ -309,7 +309,7 @@ extension Graph {
         around >= 0 {
             // One that a macro gives is the program's.
             let runs: ledBy(thing: around, word: .macro) | ledBy(thing: around, word: .function) & !quoted(thing: around)
-            runs & !to.contains { one in one = around } -> to.append(around)
+            runs & !to.contains { one in one = around } -> $to.append(around)
             around: holders[around]
         }
     }
@@ -565,9 +565,9 @@ extension Lander {
         let at: Int
         let there: graph.things[at]
         let made: graph.things.count
-        graph.adds(thing: Thing(token: there.token, from: there.from, until: there.until))
-        graph.gives.append(-1)
-        graph.alike.append(-1)
+        $graph.adds(thing: Thing(token: there.token, from: there.from, until: there.until))
+        $graph.gives.append(-1)
+        $graph.alike.append(-1)
         spell(thing: made, text: name, at: there.token, word: Word.name, value: LiteralValue.none)
         return made
     }
@@ -579,9 +579,9 @@ extension Lander {
         let at: Int
         let there: graph.things[at]
         let made: graph.things.count
-        graph.adds(thing: Thing(token: there.token, from: there.from, until: there.until))
-        graph.gives.append(-1)
-        graph.alike.append(-1)
+        $graph.adds(thing: Thing(token: there.token, from: there.from, until: there.until))
+        $graph.gives.append(-1)
+        $graph.alike.append(-1)
         !graph.ledBy(thing: thing, word: .case) -> { written(at: made, thing: thing);  return made }
         spell(thing: made, text: ".", at: there.token, word: Word.dot, value: LiteralValue.none)
         inner(of: made, fact: Fact.of, text: graph.nameOf(thing: graph.holders[thing], marked: true), word: Word.name, value: LiteralValue.none)
@@ -629,7 +629,7 @@ extension Lander {
         let block: Int
         let application: Int
         graph.things.count = noted -> return
-        graph.landings.append(Landed(first: noted, past: graph.things.count, application: application, block: block))
+        $graph.landings.append(Landed(first: noted, past: graph.things.count, application: application, block: block))
         noted: graph.things.count
     }
 }

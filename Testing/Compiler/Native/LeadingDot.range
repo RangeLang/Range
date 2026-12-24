@@ -27,7 +27,7 @@ function none { let big: Bool;  big -> return Way?.present(Way.left);  return .a
 
 function last { let all: Array<Way>;  return told(way: all[all.count - 1]) }
 function given { let f: (Bool) -> Way;  return told(way: f(true)) }
-function set { binding way: Way;  way: .up(by: 5) }
+function set { binding way: Way;  $way: .up(by: 5) }
 function id<T> { let v: T;  return v }
 
 // The one whose enum has the case.

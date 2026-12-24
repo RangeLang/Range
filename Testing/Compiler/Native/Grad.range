@@ -19,16 +19,16 @@ function expression {
     binding graph: Graph
     let one: constant(number: 1.0)
     let two: constant(number: 2.0)
-    state c: graph.record(value: a + b)
-    state d: graph.record(value: a * b + b.power(by: 3.0))
-    c: graph.record(value: c + c + one)
-    c: graph.record(value: c + one + c + -a)
-    d: graph.record(value: d + d * two + (b + a).relu())
-    d: graph.record(value: d + constant(number: 3.0) * d + (b - a).relu())
-    let e: graph.record(value: c - d)
-    let f: graph.record(value: e.power(by: 2.0))
-    let g: graph.record(value: f / two)
-    return graph.record(value: g + constant(number: 10.0) / f)
+    state c: $graph.record(value: a + b)
+    state d: $graph.record(value: a * b + b.power(by: 3.0))
+    c: $graph.record(value: c + c + one)
+    c: $graph.record(value: c + one + c + -a)
+    d: $graph.record(value: d + d * two + (b + a).relu())
+    d: $graph.record(value: d + constant(number: 3.0) * d + (b - a).relu())
+    let e: $graph.record(value: c - d)
+    let f: $graph.record(value: e.power(by: 2.0))
+    let g: $graph.record(value: f / two)
+    return $graph.record(value: g + constant(number: 10.0) / f)
 }
 
 // The squared output of a network over a few inputs, and its value again
@@ -39,7 +39,7 @@ function squared {
     state total: constant(number: 0.0)
     for x in [-1.5, 0.25, 2.0] {
         let output: model.outputs(of: [constant(number: x), constant(number: 0.5 - x)], graph: $graph)[0]
-        total: graph.record(value: total + (output - constant(number: 1.0)).power(by: 2.0))
+        total: $graph.record(value: total + (output - constant(number: 1.0)).power(by: 2.0))
     }
     return total
 }
@@ -51,13 +51,13 @@ function moved {
     let by: Float
     let model: Network
     binding graph: Graph
-    graph.clear()
-    graph.zeroGradients()
-    graph.gradients[at]: 1.0
-    graph.descend(rate: -by)
+    $graph.clear()
+    $graph.zeroGradients()
+    $graph.gradients[at]: 1.0
+    $graph.descend(rate: -by)
     let output: squared(model: model, graph: $graph)
     let result: graph.number(of: output)
-    graph.descend(rate: by)
+    $graph.descend(rate: by)
     return result
 }
 

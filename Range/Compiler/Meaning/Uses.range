@@ -327,6 +327,14 @@ extension Graph {
         return false
     }
 
+    // Whether one of the functions `call` may run changes the value it is
+    // called on, and does not only give a `$` of it to what it makes.
+    function changes {
+        let call: Int
+        for one in callees(call: call, type: typeAround(thing: call)) { writesItself(function_: one.function_, type: one.type, line: -1) -> return true }
+        return false
+    }
+
     // Whether what `call` runs gives a `$` of the value it is called on to what
     // it makes.
     function lends {
@@ -1009,13 +1017,12 @@ extension Graph {
                 add(touch: Touch(root: -1, path: Array<Int>(), writes: false, whole: false, maybe: true, at: at), to: $into)
             return
         }
-        // What holds such a binding is changed then, as where one is let go.
         // The calls that read the elements on the way, `rows[0].name`.
         place.element -> {
             touch(in_: { isElement(call: at) -> indexed(element: at);  held(holder: at, fact: .of) }, type: type, into: $into)
             !writes -> return
         }
-        let itself: place.through & (turns | writes & { writes -> isLoose(line: boundLine(place: at));  false })
+        let itself: place.through & turns
         add(touch: Touch(root: place.root, path: place.path, writes: writes & (itself | !place.through & place.derived_ < 0),
                          whole: place.known, maybe: false, at: at, beyond: writes & place.through), to: $into)
         place.derived_ >= 0 -> {
@@ -1075,7 +1082,7 @@ extension Graph {
         places.frame != useFrame -> gather(touches: to)
         places.isSaid(place: touched.place, way: touched.way) -> return
         places.says(place: touched.place, way: touched.way)
-        to.append(touchOf(touched: touched, at: at))
+        $to.append(touchOf(touched: touched, at: at))
     }
 
     // Marks what `touches` say, those of the run that is worked out now.
@@ -1298,14 +1305,14 @@ extension Graph {
     function kinds {
         let of: Int
         binding into: Array<Int>
-        ledBy(thing: of, word: .construct) | ledBy(thing: of, word: .enum) -> { into.append(of);  return }
+        ledBy(thing: of, word: .construct) | ledBy(thing: of, word: .enum) -> { $into.append(of);  return }
         word(of: of) = .macro -> {
             applications.count = 0 -> gatherApplications()
             for at in applications {
                 macroAt(applied: at) != of -> continue
                 let holder: holders[at]
                 let type: { word(of: holder) = .extension -> top(name: held(holder: holder, fact: .of));  holder }
-                type >= 0 -> into.append(type)
+                type >= 0 -> $into.append(type)
             }
             return
         }

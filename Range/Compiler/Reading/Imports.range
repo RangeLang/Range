@@ -56,7 +56,7 @@ construct Imports {
         for name in waiting {
             let spelled: graph.spells(of: name)
             let there: meant(graph: $graph, name: name)
-            there.folder != "" -> graph.foldersNamed.append(spelled)
+            there.folder != "" -> $graph.foldersNamed.append(spelled)
             there.isModule -> { bring(folder: there.folder, isModule: true);  continue }
             let declared: declares(graph: $graph, spelled: spelled)
             !declared & there.folder = "" -> { left.append(name);  continue }
@@ -171,7 +171,7 @@ construct Imports {
     function roots {
         binding graph: Graph
         state all: Array<UnitFolder>()
-        graph.modules: modules
+        $graph.modules: modules
         beside = "" -> return all
         all: given()
         state inner: Array<UnitFolder>()
