@@ -42,8 +42,8 @@ construct OrbitPoint {
             }
         }
         let at: block + 2
-        real.write(at: at, value: real.read(at: at) + lroundf(of: by.x * 4294967296.0))
-        imaginary.write(at: at, value: imaginary.read(at: at) + lroundf(of: by.y * 4294967296.0))
+        real.write(at: at, value: real.read(at: at) + nearestWhole(by.x * 4294967296.0))
+        imaginary.write(at: at, value: imaginary.read(at: at) + nearestWhole(by.y * 4294967296.0))
         normalize()
     }
 
@@ -189,7 +189,7 @@ function orbitCount {
     let block: Int
     let prefix: orbit.read(at: 2)
     state delta: firstDelta(slope: orbit.read(at: 1), blocks: prefix.x, offset: offset, original: Float<bits: 32>(block))
-    let skipped: lroundf(of: prefix.y)
+    let skipped: nearestWhole(prefix.y)
     state i: 4 + skipped
     for count in skipped..<limit {
         let z: orbit.read(at: i)

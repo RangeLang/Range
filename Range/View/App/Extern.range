@@ -31,10 +31,6 @@ function askText { let to: Address;  let message: Address;  return String }
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
 function askShort { let to: Address;  let message: Address;  return Int<bits: 16, signed: false> }
 
-// A message whose answer is a 32-bit float.
-@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function askSingle { let to: Address;  let message: Address;  return Float<bits: 32> }
-
 // A message whose answer is a point, such as an event's locationInWindow,
 // and one whose answer is a rectangle, such as a view's bounds.
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")

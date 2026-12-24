@@ -84,8 +84,6 @@ function moved {
     let sum: a + b
     graph.backward(from: graph.record(value: sum * sum + b.power(by: 2.5) + a.power(by: 0.0)))
     !same(a: graph.gradient(of: a), b: -4.0) | !same(a: graph.gradient(of: b), b: 3.0710678118654755) -> return 5
-    Math.raised(3.0, to: 4.0) != 81.0 | Math.raised(-2.0, to: -3.0) != -0.125 -> return 6
-    !same(a: Math.raised(10.0, to: -2.7), b: 0.001995262314968879) -> return 7
 
     // Every gradient of a network against the slope between two outputs.
     state random: Random(seed: 7)

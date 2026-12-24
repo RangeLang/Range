@@ -4708,8 +4708,7 @@ printf '%s\n' '#include <metal_stdlib>' 'using namespace metal;' \
     'fragment float4 paint(Corner corner [[stage_in]]) {' \
     '    return dim(corner.tint, ((corner.place.x < 0.5) && (!(corner.place.y > 0.5))) ? 0.5 : saturate(corner.place.z));' \
     '}' '' | cmp -s - "$work_root/stdout" || fail "gpu source written: $(cat "$work_root/stdout")"
-# The same types and math run on the CPU: Range bodies, and libSystem's sinf,
-# cosf and sqrtf behind Math's sine, cosine and squareRoot.
+# The same types and math run on the CPU, by their bodies in Range.
 run gpu-on-cpu 42 "" Range/{Gpu,Core} "$(case_file gpu-on-cpu 'import Math
 @main {
     let a: Vector(x: 3.0, y: -4.0)
@@ -4861,7 +4860,7 @@ function shade {
     return 42
 }')"
 [[ $(grep -c '^float Math_log_instance' "$work_root/stdout") == 2 ]] || fail "log instances"
-[[ $(grep -c '^float Math_binaryLog(' "$work_root/stdout") == 1 ]] || fail "shared binary logarithm"
+grep -Fq 'return divide(log2(of), log2(float(long(3))));' "$work_root/stdout" || fail "logarithm by Metal's own"
 grep -Fq 'return Math_add_instance' "$work_root/stdout" || fail "generic helper in ordinary GPU callee"
 run log-invalid-base 134 "log: the base must be at least 2" Range/{Gpu,Core} "$(case_file log-invalid-base \
     '@main { let value: Math.log<base: 1>(2.0); return 0 }')"

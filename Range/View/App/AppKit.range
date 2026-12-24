@@ -14,15 +14,6 @@ construct Point {
     let y: Float
 }
 
-// The 32-bit float nearest `of`. Range's own conversion traps when a value
-// does not fit exactly, and the system measures in doubles that need not,
-// so an NSNumber rounds it.
-function nearestSingle {
-    let of: Float
-    return askSingle(to: sendFloat(to: classNamed(name: "NSNumber"), message: sel_registerName(name: "numberWithDouble:"), value: of),
-        message: sel_registerName(name: "floatValue"))
-}
-
 // Whether the program was started with RANGE_BACKGROUND set: then its
 // windows open behind whatever is in front, and the app never comes
 // forward, so it can be run and captured while someone works.

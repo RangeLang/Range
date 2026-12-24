@@ -120,7 +120,7 @@ construct Graph {
         }
         value.form = .power(let base, let exponent) -> {
             let a: computed(value: base)
-            return added(operation: Step.Operation.power(base: a, exponent: exponent), number: Math.raised(steps.read(at: a).number, to: exponent))
+            return added(operation: Step.Operation.power(base: a, exponent: exponent), number: Math.power(steps.read(at: a).number, exponent: exponent))
         }
         value.form = .relu(let input) -> {
             let a: computed(value: input)
@@ -176,7 +176,7 @@ construct Graph {
                 pass(to: right, gradient: gradient * steps.read(at: left).number)
             }
             step.operation = .power(let base, let exponent) & exponent != 0.0 ->
-                pass(to: base, gradient: gradient * exponent * Math.raised(steps.read(at: base).number, to: exponent - 1.0))
+                pass(to: base, gradient: gradient * exponent * Math.power(steps.read(at: base).number, exponent: exponent - 1.0))
             step.operation = .relu(let input) & step.number > 0.0 -> pass(to: input, gradient: gradient)
             at: at - 1
         }

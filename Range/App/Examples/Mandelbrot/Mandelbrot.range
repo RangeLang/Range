@@ -176,7 +176,7 @@ construct Mandelbrot {
             limit: 192
             return
         }
-        limit: lroundf(of: detail())
+        limit: nearestWhole(detail())
         orbit: anchor.reference(block: block, limit: limit)
     }
 
@@ -219,7 +219,7 @@ construct Mandelbrot {
 
     function escape {
         let at: Vector
-        orbit.isEmpty() -> return lroundf(of: mandelbrotEscape(c: at).x)
+        orbit.isEmpty() -> return nearestWhole(mandelbrotEscape(c: at).x)
         return orbitCount(orbit: orbit, offset: at, limit: limit, block: block)
     }
 

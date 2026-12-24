@@ -164,7 +164,7 @@ function examples {
             "Mandelbrot/ASCII.range", "Mandelbrot/Main.range"]),
         Example(title: "Drift", kind: .drift, files: ["Drift.range"]),
         Example(title: "Moons", kind: .language, files: ["Moons/Moons.range", "Moons/Project.range",
-            "Moons/Grad/Grad.range", "Moons/Grad/Network.range", "Moons/Grad/Math.range"]),
+            "Moons/Grad/Grad.range", "Moons/Grad/Network.range"]),
         Example(title: "Server", kind: .language, files: ["Server/Server.range", "Server/Project.range"])
     ] { result.append(sample) }
     return result

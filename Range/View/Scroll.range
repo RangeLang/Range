@@ -75,8 +75,8 @@ construct ScrollCamera {
     function trace {
         let scale: Length(1.0)
         let pixels: larger(scale, 1.0)
-        let focus: Position(x: Length(roundf(of: Float<bits: 32>(offset.x * pixels))) / pixels,
-            y: Length(roundf(of: Float<bits: 32>(offset.y * pixels))) / pixels)
+        let focus: Position(x: Length(Float<bits: 32>(nearestWhole(Float<bits: 32>(offset.x * pixels)))) / pixels,
+            y: Length(Float<bits: 32>(nearestWhole(Float<bits: 32>(offset.y * pixels)))) / pixels)
         return ScrollTrace(frame: frame, lens: lens(focus: focus))
     }
 }
@@ -121,7 +121,7 @@ construct ScrollTrace {
 
 function rowBelow {
     let value: Length
-    let nearest: Int(lroundf(of: Float<bits: 32>(value)))
+    let nearest: Int(nearestWhole(Float<bits: 32>(value)))
     Length(nearest) > value -> nearest - 1
     return nearest
 }

@@ -63,8 +63,8 @@ function timeFrames {
     binding renderers: Renderers
     let scale: Float<bits: 32>(2.0)
     let size: stage.size
-    let width: lroundf(of: Float<bits: 32>(size.width) * scale)
-    let height: lroundf(of: Float<bits: 32>(size.height) * scale)
+    let width: Math.nearestWhole(Float<bits: 32>(size.width) * scale)
+    let height: Math.nearestWhole(Float<bits: 32>(size.height) * scale)
     let device: renderers.whole().device
     let described: sendFourIntegers(to: classNamed(name: "MTLTextureDescriptor"), message: selector(name: "texture2DDescriptorWithPixelFormat:width:height:mipmapped:"),
         first: 80, second: width, third: height, fourth: 0)

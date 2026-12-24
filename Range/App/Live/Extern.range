@@ -5,7 +5,6 @@
 // app has to start again.
 @extern function rangeStage { let path: String; return Int }
 
-// libSystem: this process, a file taken away, and a time as a whole number.
+// libSystem: this process, and a file taken away.
 @extern function getpid { return Int<bits: 32> }
 @extern function unlink { let path: String; return Int<bits: 32> }
-@extern function lround { let of: Float;  return Int }

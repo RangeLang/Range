@@ -1,0 +1,24 @@
+// What a float has of its own (Range/Language/Macros/Float.range): its root,
+// the nearest of its size, and its bits.
+
+@test
+function nearestRounds {
+    let short: Float<bits: 32>(0.0)
+    @expect short.nearest(to: 16777217.0) = 16777216.0
+    @expect short.nearest(to: 1.0e39) > 3.4028234663852886e38
+    @expect 0.0.nearest(to: 0.1) = 0.1
+}
+
+@test
+function patternIsTheBits {
+    @expect 1.0.pattern() = 0x3FF0000000000000
+    @expect (-0.0).pattern().shiftedRight(by: 63) = -1
+    @expect Float<bits: 32>(1.0).pattern() = 0x3F800000
+    @expect 0.0.withPattern(1) = 5.0e-324
+    @expect Float<bits: 32>(0.0).withPattern(0x3F800000) = 1.0
+}
+
+@test
+function patternComesBack {
+    for x in [0.1, -2.5, 1.0e300, 5.0e-324] { @expect 0.0.withPattern(x.pattern()) = x }
+}

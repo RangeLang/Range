@@ -11,9 +11,6 @@
 // classes exist once it is loaded. Mode 2 resolves every symbol now.
 @extern function dlopen { let path: String;  let mode: Int<bits: 32>;  return Address }
 
-// libSystem: a float rounded to a whole number.
-@extern function roundf { let of: Float<bits: 32>; return Float<bits: 32> }
-
 // The Objective-C runtime: a message's selector by its name.
 @extern(library: "/usr/lib/libobjc.A.dylib")
 function sel_registerName { let name: String;  return Address }
@@ -108,9 +105,6 @@ function copySoundBytes { let to: Address;  let message: Address;  let bytes: Ar
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
 function setSoundLevel { let to: Address; let message: Address; let value: Float<bits: 32> }
 
-// libSystem: a sample as a whole number, and a wait while a sound plays.
-@extern(symbol: "lrintf")
-function roundedSample { let value: Float<bits: 32>;  return Int<bits: 64> }
-
+// libSystem: a wait while a sound plays.
 @extern(symbol: "usleep")
 function waitForSound { let microseconds: Int<bits: 32, signed: false>;  return Int<bits: 32> }

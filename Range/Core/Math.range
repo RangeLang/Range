@@ -1,10 +1,13 @@
 // Math holds no value of its own, so its functions are called through its
 // name, Math.clamp(x, low: 0, high: 10), or after `import Math` by
 // their own, clamp(x, low: 0, high: 10). The CPU runs each one's
-// Range body, or libSystem's function where one exists; GPU code calls
-// Metal's function of the name @metal gives. The generic ones take integers
-// and floats alike; a result that does not fit traps, as the operators they
-// use do.
+// Range body; GPU code calls Metal's function of the name @metal gives. The
+// generic ones take integers and floats alike; a result that does not fit
+// traps, as the operators they use do.
+//
+// Sines, powers and their like are off by less than one unit in the last
+// place of 64 bits, for every number. 32 bits are worked out in 64 and
+// rounded once.
 construct Math {
     // a + b, for a sum that reads as a call.
     function add<T: @integer | @float> {
@@ -61,83 +64,469 @@ construct Math {
         return value
     }
 
-    // A finite single in the signed 32-bit range, rounded toward zero.
-    // The rounding rule is explicit: Int(value) cannot choose one.
-    @metal(name: "int")
-    function truncated {
-        let _ of: Float<bits: 32>
-        let nearest: Int<bits: 32>(lroundf(of: of))
-        of > 0.0 & Float<bits: 32>(nearest) > of -> return nearest - 1
-        of < 0.0 & Float<bits: 32>(nearest) < of -> return nearest + 1
-        return nearest
-    }
+    // ---- whole numbers
 
-    function floor {
-        let _ of: Float<bits: 32>
-        let whole: Float<bits: 32>(truncated(of))
-        whole > of -> return whole - 1.0
+    // The whole number nearest to `of`; a half goes away from zero, so 2.5
+    // is 3 and -2.5 is -3. One that no Int holds traps.
+    function nearestWhole<T: @float> {
+        let _ of: T
+        let x: Float(of)
+        let size: { x < 0.0 -> -x;  x }
+        let whole: wholeOf(size)
+        x < 0.0 -> return -whole
         return whole
     }
 
-    // Sine and cosine of an angle in radians, and the square root.
-    @metal(name: "sin")
-    function sine { let _ of: Float<bits: 32>;  return sinf(of: of) }
-
-    @metal(name: "cos")
-    function cosine { let _ of: Float<bits: 32>;  return cosf(of: of) }
-
-    @metal(name: "sqrt")
-    function squareRoot { let _ of: Float<bits: 32>;  return sqrtf(of: of) }
-
-    // `of` raised to `exponent`. A negative `of` with an exponent that is
-    // not a whole number has no real power, and gives NaN, as libSystem's
-    // powf does.
-    @metal(name: "pow")
-    function power { let _ of: Float<bits: 32>;  let exponent: Float<bits: 32>;  return powf(of: of, exponent: exponent) }
-
-    // The exponent that raises base to `of`. For example, log<base: 2>(8.0) is 3.
-    function log<base: Int> {
-        let _ of: Float<bits: 32>
-        base < 2 -> diagnostic("log: the base must be at least 2")
-        let result: binaryLog(of)
-        base = 2 -> return result
-        return result / binaryLog(Float<bits: 32>(base))
+    function wholeOf {
+        let _ size: Float
+        size < 4503599627370496.0 -> {
+            // From 2^52 on a float has no bits below 1, and ends in those of
+            // the number it is.
+            let sum: size + 4503599627370496.0
+            let whole: sum.pattern() - 4841369599423283200
+            size - (sum - 4503599627370496.0) = 0.5 -> return whole + 1
+            return whole
+        }
+        size >= 9223372036854775808.0 -> diagnostic("nearestWhole: no Int is so large")
+        // 53 bits, and zeros after them.
+        let bits: size.pattern()
+        return (bits.and(4503599627370495) + 4503599627370496).shiftedLeft(by: Int(bits.shiftedRight(by: 52)) - 1075)
     }
 
-    // Write of = 2^e * m. Scaling by powers of two is exact. Keep m
-    // near 1 so values just below 1 don't lose precision by subtraction.
-    function binaryLog {
-        let _ of: Float<bits: 32>
-        of <= 0.0 -> diagnostic("log: the argument must be positive")
-        state m: of
-        state e: Float<bits: 32>(0.0)
-        m < 0.7071067812 { m: m * 256.0; e: e - 8.0 }
-        m >= 256.0 {
-            m: m * 0.00390625
-            e: e + 8.0
-            // No finite single reaches this exponent. Infinity stays infinite.
-            e = 128.0 -> return of
-        }
-        m >= 16.0 -> { m: m * 0.0625; e: e + 4.0 }
-        m >= 4.0 -> { m: m * 0.25; e: e + 2.0 }
-        m >= 2.0 -> { m: m * 0.5; e: e + 1.0 }
-        m > 1.4142135624 -> { m: m * 0.5; e: e + 1.0 }
+    // The whole number between `of` and zero nearest to `of`.
+    // The rounding rule is explicit: Int(value) cannot choose one.
+    @metal(name: "int")
+    function truncated<T: @float> {
+        let _ of: T
+        let x: Float(of)
+        let near: nearestWhole(x)
+        x > 0.0 & Float(near) > x -> return Int<bits: 32>(near - 1)
+        x < 0.0 & Float(near) < x -> return Int<bits: 32>(near + 1)
+        return Int<bits: 32>(near)
+    }
 
-        // ln(m) = 2 * (t + t^3/3 + t^5/5 + ...). Here |t| < 0.172,
-        // so stopping at t^9 contributes less than 1.1e-9 in base two.
-        let t: (m - 1.0) / (m + 1.0)
-        let u: t * t
-        // Fold 2 / ln(2) into each coefficient.
-        let series: 2.8853900818 + u * (0.9617966939 + u * (0.5770780164 + u * (0.4121985831 + u * 0.3205988980)))
-        return e + t * series
+    // The largest whole number that is not above `of`.
+    @metal(name: "floor")
+    function floor<T: @float> {
+        let _ of: T
+        let x: Float(of)
+        // From 2^52 on each float is whole.
+        x >= 4503599627370496.0 | x <= -4503599627370496.0 | x = 0.0 -> return of
+        let far: { x < 0.0 -> -4503599627370496.0;  4503599627370496.0 }
+        let near: x + far - far
+        near > x -> return of.nearest(to: near - 1.0)
+        return of.nearest(to: near)
+    }
+
+    // ---- sine and cosine
+
+    // Sine and cosine of an angle in radians.
+    @metal(name: "sin")
+    function sine<T: @float> { let _ of: T;  return of.nearest(to: wave(Float(of), ahead: 0)) }
+
+    @metal(name: "cos")
+    function cosine<T: @float> { let _ of: T;  return of.nearest(to: wave(Float(of), ahead: 1)) }
+
+    // The sine of x + rest and so many quarters of a circle: of what is left
+    // of x from -pi/4 to pi/4 once whole quarters are taken away, the sine or
+    // the cosine, as it is or turned round.
+    function wave {
+        let _ x: Float
+        let ahead: Int<bits: 64>
+        let rest: 0.0
+        let square: x * x
+        square < 2500000000000.0 -> {
+            // The sum has no bits below 1, and ends in those of the number.
+            let sum: x * 0.6366197723675814 + 6755399441055744.0
+            let n: sum - 6755399441055744.0
+            let quarters: sum.pattern() + ahead
+            // Half of pi in two parts, the first of 33 bits, so that n of them
+            // are exact.
+            let first: x - n * 1.5707963267341256
+            let second: n * 0.00000000006077100506506192
+            let y: first - second
+            let less: first - y - second + rest
+            let z: y * y
+            let w: z * z
+            // Where little of x is left, more bits of pi count.
+            z >= square * 0.00000000000000005 -> {
+                // The coefficients are those of the least worst error.
+                quarters.and(1) = 0 -> {
+                    // The sine is y + y^3 * p(y^2), to 2^-58 of it.
+                    z = 0.0 -> return x
+                    let p: 0.008333333333322413 + z * -0.00019841269829807808 + w * (0.000002755731369191723 + z * -0.000000025050758115082998 + w * 0.00000000015896795640309571)
+                    let sine: y + (z * y * (-0.16666666666666632 + z * p) + less * (1.0 - 0.5 * z))
+                    quarters.and(2) = 0 -> return sine
+                    return -sine
+                }
+                // The cosine is 1 - y^2 / 2 + y^4 * p(y^2), to 2^-64.
+                let p: 0.0416666666666666 + z * -0.0013888888888874125 + w * (0.000024801587289482174 + z * -0.00000027557314352329176 + w * (0.0000000020875723272671395 + z * -0.000000000011359647772151477))
+                let half: 0.5 * z
+                let most: 1.0 - half
+                // What `most` lost where it was rounded comes back with the
+                // small terms.
+                let cosine: most + (1.0 - most - half + (w * p - y * less))
+                quarters.and(2) = 0 -> return cosine
+                return -cosine
+            }
+        }
+        return waveFar(x, ahead: ahead)
+    }
+
+    // The same for any x, with 192 bits of 2 / pi. x is a whole number of 53 bits times
+    // 16^power; the digits of 2 / pi, in base 16, whose places make whole
+    // circles of it are left out, and those that come then are taken.
+    function waveFar {
+        let _ x: Float
+        let ahead: Int<bits: 64>
+        x > 1.7976931348623157e308 | x < -1.7976931348623157e308 -> diagnostic("an infinite angle has no sine and no cosine")
+        let digits: "A2F9836E4E441529FC2757D1F534DDC0DB6295993C439041FE5163ABDEBBC561B7246E3A424DD2E006492EEA09D1921CFE1DEB1CB129A73EE88235F52EBB4484E99C7026B45F7E413991D639835339F49C845F8BBDF9283B1FF897FFDE05980FEF2F118B5A0A6D1F6D367ECF27CB09B74F463F669E5FEA2D7527BAC7EBE5F17B3D0739F78A5292EA6BFB5FB11F8D5D0856033046FC7B6BABF0CFBC20"
+        let bits: x.pattern()
+        let doublings: Int(bits.shiftedRight(by: 52).and(2047)) - 1075
+        let whole: (bits.and(4503599627370495) + 4503599627370496).shiftedLeft(by: doublings.and(3))
+        // Six digits, 24 bits, at a time: `one`, `two` and `three` of them
+        // meet the three such parts of the number.
+        state two: Int<bits: 64>(0)
+        state three: Int<bits: 64>(0)
+        state carried: Int<bits: 64>(0)
+        state angle: 0.0
+        state rest: 0.0
+        state at: doublings.shiftedRight(by: 2) + 48
+        for part in 0..<9 {
+            state one: Int<bits: 64>(0)
+            at: at - 6
+            for digit in at..<at + 6 {
+                let byte: { digit < 0 -> 48;  Int<bits: 64>(digits.byte(at: digit)) }
+                one: one * 16 + { byte > 57 -> byte - 55;  byte - 48 }
+            }
+            let sum: carried + one * whole.and(16777215) + two * whole.shiftedRight(by: 24).and(16777215) + three * whole.shiftedRight(by: 48)
+            // Each part is the one nearest to zero, so that no large ones
+            // take each other away.
+            carried: (sum + 8388608).shiftedRight(by: 24)
+            let own: sum - carried.shiftedLeft(by: 24)
+            part = 8 -> carried: own
+            part < 8 -> {
+                let next: Float(own) + angle
+                rest: (angle - (next - Float(own)) + rest) / 16777216.0
+                angle: next / 16777216.0
+            }
+            three: two
+            two: one
+        }
+        // From quarters to radians, and a product in two parts: the numbers
+        // are cut in two for it, whose products fit.
+        let near: angle * 1.5707963267948966
+        let angle1: angle.withPattern(angle.pattern().and(-134217728))
+        let angle2: angle - angle1
+        let lost: angle1 * 1.5707963109016418 - near + angle1 * 0.000000015893254712295857 + angle2 * 1.5707963267948966
+            + angle * 0.00000000000000006123233995736766 + rest * 1.5707963267948966
+        x < 0.0 -> return wave(-near, ahead: ahead - carried, rest: -lost)
+        return wave(near, ahead: ahead + carried, rest: lost)
+    }
+
+    // ---- powers and logarithms
+
+    // e, 2.718…, raised to `of`.
+    @metal(name: "exp")
+    function exponential<T: @float> {
+        let _ of: T
+        let x: Float(of)
+        // Past the largest Float, and below half the smallest.
+        x > 709.782712893384 -> return of.nearest(to: x * 1.0e306)
+        x < -745.2 -> return of.nearest(to: 0.0)
+        // e^x is 2^n * e^r, with r = x - n * ln(2) from -0.35 to 0.35. The
+        // sum has n in its last bits.
+        let sum: x * 1.4426950408889634 + 6755399441055744.0
+        let n: sum - 6755399441055744.0
+        // ln(2) in two parts, the first with zeros behind it: exact times n.
+        return of.nearest(to: raised(x - n * 0.6931471805598903, rest: n * -0.00000000000005497923018708371, times: sum.pattern() - 4843621399236968448))
+    }
+
+    // 2^times * e^(x + rest), for x from -0.35 to 0.35. e^y is
+    // 1 + 2y / (2 - c), where c is y - y^2 * p(y^2), with the coefficients of
+    // the least worst error, 2^-63.
+    function raised {
+        let _ x: Float
+        let rest: Float
+        let times: Int<bits: 64>
+        let y: x + rest
+        let lost: x - y + rest
+        let z: y * y
+        let w: z * z
+        let c: y - z * (0.16666666666666555 + z * -0.00277777777766993 + w * (0.00006613756250758365 + z * -0.000001653383771948037 + w * 0.000000041360649462660546))
+        let near: 1.0 + (y + (y * c / (2.0 - c) + (lost + lost * y)))
+        times > -1022 -> return near.withPattern(near.pattern() + times.shiftedLeft(by: 52))
+        // The smallest have fewer digits, and are rounded once, at the end.
+        return near.withPattern(near.pattern() + (times + 60).shiftedLeft(by: 52)) * 0.0000000000000000008673617379884035
+    }
+
+    function infinite { return 0.0.withPattern(9218868437227405312) }
+
+    // `of` raised to `exponent`. A number below zero with an exponent that is
+    // not whole has no real power, and traps.
+    @metal(name: "pow")
+    function power<T: @float> {
+        let _ of: T
+        let exponent: T
+        return of.nearest(to: raising(Float(of), exponent: Float(exponent)))
+    }
+
+    // It is 2^(y * log2(x)). Up to 1024 of that product are whole powers of
+    // two, so it has to be right to 2^-64 of it.
+    function raising {
+        let _ x: Float
+        let exponent: Float
+        x > 0.0 & x <= 1.7976931348623157e308 & exponent < 1.0e20 & exponent > -1.0e20 -> {
+            let long: longLog(x)
+            let y1: exponent.withPattern(exponent.pattern().and(-134217728))
+            let most: y1 * long.near
+            let rest: exponent * long.rest + (exponent - y1) * long.near
+            let near: most + rest
+            let less: most - near + rest
+            near > -1080.0 & (near < 1024.0 | near = 1024.0 & less <= 0.0) -> {
+                let sum: near + 6755399441055744.0
+                let part: near - (sum - 6755399441055744.0)
+                // From powers of 2 to those of e, by ln(2) in two parts.
+                let part1: part.withPattern(part.pattern().and(-134217728))
+                return raised(part1 * 0.6931471675634384, rest: (part - part1) * 0.6931471675634384 + part * 0.000000012996506893889889 + less * 0.6931471805599453,
+                    times: sum.pattern() - 4843621399236968448)
+            }
+            near > 0.0 -> return infinite()
+            return 0.0
+        }
+        x < 0.0 | x.pattern() < 0 -> {
+            let whole: floor(exponent) = exponent
+            !whole & x >= -1.7976931348623157e308 -> diagnostic("power: a number below 0 has no real power that is not whole")
+            let size: raising(-x, exponent: exponent)
+            // -2.0 three times is below zero, twice it is not; so is -0.0.
+            whole & floor(0.5 * exponent) != 0.5 * exponent -> return -size
+            return size
+        }
+        exponent = 0.0 | x = 1.0 -> return 1.0
+        (x > 1.0) = (exponent > 0.0) -> return infinite()
+        return 0.0
+    }
+
+    // The exponent that raises e to `of`.
+    @metal(name: "log")
+    function naturalLog<T: @float> {
+        let _ of: T
+        let x: Float(of)
+        x <= 0.0 -> diagnostic("log: the argument must be positive")
+        x > 1.7976931348623157e308 -> return of
+        // The smallest are brought into the reach of the others first.
+        let small: x < 2.2250738585072014e-308
+        return of.nearest(to: logNear({ small -> x * 18014398509481984.0;  x }, times: { small -> -54;  0 }))
+    }
+
+    // The same of x * 2^times. With x = 2^n * m, and m from the root of a
+    // half, whose bits are 4604544271217802188, to that of 2, it is
+    // n * ln(2) + ln(m).
+    function logNear {
+        let _ x: Float
+        let times: Int<bits: 64>
+        let more: (x.pattern() - 4604544271217802188).shiftedRight(by: 52)
+        let f: x.withPattern(x.pattern() - more.shiftedLeft(by: 52)) - 1.0
+        let n: Float(more + times)
+        // ln(m) is 2s + s^3 * p(s^2), with s = (m - 1) / (m + 1) from -0.17 to
+        // 0.17 and the coefficients of the least worst error, 2^-59.
+        let s: f / (2.0 + f)
+        let z: s * s
+        let w: z * z
+        let p: 0.6666666666666734 + z * 0.39999999999413965 + w * (0.2857142874256215 + z * 0.22222198553783237 + w * (0.18183565407453364 + z * 0.1531402111176894 + w * 0.1479626125004522))
+        // 2s is f - s * f, and f is exact.
+        let half: 0.5 * f * f
+        return n * 0.6931471805598903 - (half - (s * (half + z * p) + n * 0.00000000000005497923018708371) - f)
+    }
+
+    // The exponent that raises base to `of`. For example, log<base: 2>(8.0) is 3.
+    function log<base: Int, T: @float> {
+        let _ of: T
+        base < 2 -> diagnostic("log: the base must be at least 2")
+        base = 2 -> return binaryLog(of)
+        return quotient<T>(longLog(of), longLog(T(base)))
+    }
+
+    @metal(name: "log2")
+    function binaryLog<T: @float> { let _ of: T;  let long: longLog(of);  return of.nearest(to: long.near + long.rest) }
+
+    // The same in two parts, the first of 26 bits, so that a product with
+    // another such one is exact. It is off by 2^-67 of it.
+    @metal(name: "log2")
+    function longLog<T: @float> {
+        let _ of: T
+        let x: Float(of)
+        x <= 0.0 -> diagnostic("log: the argument must be positive")
+        x > 1.7976931348623157e308 -> return Long(near: x, rest: 0.0)
+        let small: x < 2.2250738585072014e-308
+        return longLogNear({ small -> x * 18014398509481984.0;  x }, times: { small -> -54;  0 })
+    }
+
+    // As logNear, here with what each step loses. `and(-134217728)` leaves 26
+    // of the 53 bits.
+    function longLogNear {
+        let _ x: Float
+        let times: Int<bits: 64>
+        let more: (x.pattern() - 4604544271217802188).shiftedRight(by: 52)
+        let f: x.withPattern(x.pattern() - more.shiftedLeft(by: 52)) - 1.0
+        let n: Float(more + times)
+        let below: 2.0 + f
+        let below1: below.withPattern(below.pattern().and(-134217728))
+        let s: f / below
+        let s1: s.withPattern(s.pattern().and(-134217728))
+        let s2: (f - s1 * below1 - s1 * (f - (below1 - 2.0))) / below
+        // ln(m) is 2/3 * s * (3 + z + z^2 * p(z)), with z = s^2 and the
+        // coefficients of the least worst error, 2^-66.
+        let z1: s1 * s1
+        let z2: s2 * (s1 + s)
+        let z: z1 + z2
+        let w: z * z
+        let p: 0.6000000000000338 + z * 0.42857142855147634 + w * (0.33333333780197855 + z * 0.27272676522822176 + w * (0.2308013730091209 + z * 0.19885195763824615 + w * 0.19794784024373324))
+        let small: z2 + w * p
+        let sum: 3.0 + z1 + small
+        let sum1: sum.withPattern(sum.pattern().and(-134217728))
+        let most: s1 * sum1
+        let rest: s2 * sum1 + s * (small - (sum1 - 3.0 - z1))
+        let made: most + rest
+        let made1: made.withPattern(made.pattern().and(-134217728))
+        // 2/3 / ln(2), in two parts too.
+        let own: made1 * 0.9617966860532761
+        let less: made1 * 0.000000007872699542894897 + (rest - (made1 - most)) * 0.9617966939259756
+        let all: n + own + less
+        let near: all.withPattern(all.pattern().and(-134217728))
+        return Long(near: near, rest: less - (near - n - own))
+    }
+
+    @metal(name: "divide")
+    function quotient<T: @float> {
+        let _ a: Long
+        let _ b: Long
+        let like: T(0.0)
+        a.near > 1.7976931348623157e308 -> return like.nearest(to: a.near)
+        let near: (a.near + a.rest) / (b.near + b.rest)
+        let near1: near.withPattern(near.pattern().and(-134217728))
+        let rest: a.near - near1 * b.near + a.rest - (near - near1) * b.near - near * b.rest
+        return like.nearest(to: near + rest / b.near)
+    }
+
+    // ---- roots
+
+    @metal(name: "sqrt")
+    function squareRoot<T: @float> {
+        let _ of: T
+        of < 0.0 -> diagnostic("squareRoot: a number below 0 has no real root")
+        return of.squareRoot()
     }
 
     // The cube root, negative for a negative `of`. Metal has none, so it
     // runs on the CPU only.
-    function cubeRoot { let _ of: Float<bits: 32>;  return cbrtf(of: of) }
+    function cubeRoot<T: @float> {
+        let _ of: T
+        let x: Float(of)
+        let size: { x < 0.0 -> -x;  x }
+        size > 1.7976931348623157e308 | x = 0.0 -> return of
+        // The smallest are brought into the reach of the others first.
+        let small: size < 2.2250738585072014e-308
+        let root: cubeRootNear({ small -> size * 18014398509481984.0;  size }) * { small -> 0.000003814697265625;  1.0 }
+        return of.nearest(to: { x < 0.0 -> -root;  root })
+    }
+
+    function cubeRootNear {
+        let _ size: Float
+        // A third of the bits is about a third of the exponent: right to 1/28.
+        let first: size.withPattern(size.pattern() / 3 + 3071314208378322944)
+        // By a polynomial for 1 / cube root of first^3 / size: right to 2^-19.
+        let r: first * first * (first / size)
+        let second: first * (1.7259348857491212 + r * -1.2876335382780415 + r * r * (0.7308112670798538 + r * -0.16911400848854866))
+        // With 26 bits its square is exact. The last step cubes the error.
+        let near: second.withPattern(second.pattern().and(-134217728))
+        let other: size / (near * near)
+        return near + near * ((other - near) / (near + near + other))
+    }
+
+    // ---- the angle of a point
 
     // The angle in radians, from -pi to pi, of the point x, y, measured
     // from the positive x axis toward the positive y axis.
     @metal(name: "atan2")
-    function arcTangent { let y: Float<bits: 32>;  let x: Float<bits: 32>;  return atan2f(y: y, x: x) }
+    function arcTangent<T: @float> {
+        let y: T
+        let x: T
+        return y.nearest(to: angled(y: Float(y), x: Float(x)))
+    }
+
+    function angled {
+        let y: Float
+        let x: Float
+        let up: y.pattern() >= 0
+        let left: x.pattern() < 0
+        let high: { up -> y;  -y }
+        let wide: { left -> -x;  x }
+        let steep: high > wide
+        let b: { steep -> high;  wide }
+        let a: { steep -> wide;  high }
+        a >= b * 1.0e-20 & b <= 1.0e300 & b >= 1.0e-250 -> {
+            // Nearer to pi/4 the angle is counted from there, so that the
+            // quotient t stays below 0.42: what it is off by is `rest`, where
+            // what the sum and the difference lose counts too.
+            let far: a > 0.4142135623730951 * b
+            let top: { far -> a - b;  a }
+            let below: { far -> a + b;  b }
+            let topRest: { far -> a - (top + b);  0.0 }
+            let belowRest: { far -> a - (below - b);  0.0 }
+            let t: top / below
+            let t1: t.withPattern(t.pattern().and(-134217728))
+            let below1: below.withPattern(below.pattern().and(-134217728))
+            let rest: top - t1 * below1 - t1 * (below - below1) - (t - t1) * below + topRest - t * belowRest
+            // Its angle is t + t^3 * p(t^2), with the coefficients of the least
+            // worst error, 2^-59.
+            let z: t * t
+            let w: z * z
+            let v: w * w
+            let p: -0.333333333333332 + z * 0.19999999999954 + w * (-0.1428571428023971 + z * 0.11111110785677296)
+                + v * (-0.09090897822672907 + z * 0.07692061383462696 + w * (-0.06663117411003822 + z * 0.05847986682831793)
+                + v * (-0.05039742809936252 + z * 0.038075651711304836 + w * -0.017919294487643293))
+            let small: t * z * p + rest / below
+            // Steep ones are counted back from pi/2, and those to the left
+            // from pi: from so many eighths of a circle, on or back.
+            let eighths: { left -> 4.0 - { steep -> 2.0 - { far -> 1.0;  0.0 };  far -> 1.0;  0.0 };  steep -> 2.0 - { far -> 1.0;  0.0 };  far -> 1.0;  0.0 }
+            let back: steep != left
+            let most: { eighths = 3.0 -> 2.356194490192345;  eighths * 0.7853981633974483 }
+            let add: { back -> -t;  t }
+            let sum: most + add
+            let angle: sum + (most - sum + add + ({ back -> -small;  small } + eighths * 0.00000000000000003061616997868383))
+            up -> return angle
+            return -angle
+        }
+        // Along an axis, or too large or too small for the products.
+        a >= b * 1.0e-20 & b > 0.0 -> {
+            b > 1.7976931348623157e308 -> return angled(y: outmost(y), x: outmost(x))
+            let by: { b > 1.0 -> 0.00000000000000000005421010862427522;  4.149515568880993e180 }
+            return angled(y: y * by, x: x * by)
+        }
+        let angle: { b = 0.0 & !left -> 0.0;  steep -> 1.5707963267948966;  left -> 3.141592653589793;  a / b }
+        up -> return angle
+        return -angle
+    }
+
+    // 1 for an infinite side, and nothing for another beside it.
+    function outmost {
+        let _ side: Float
+        side > 1.7976931348623157e308 -> return 1.0
+        side < -1.7976931348623157e308 -> return -1.0
+        side.pattern() < 0 -> return -0.0
+        return 0.0
+    }
 }
+
+// A number in two parts, the second what the first is off by: twice as many
+// bits. Math works with it; GPU code has one of 32 bits in its place.
+@metal(name: "float")
+construct Long {
+    let near: Float
+    let rest: Float
+}
+
+// The Float<bits: 32> nearest to `of`. Float<bits: 32>(x) traps where x does
+// not fit exactly, and what the system measures in 64 bits need not.
+function nearestSingle { let of: Float;  return Float<bits: 32>(0.0).nearest(to: of) }

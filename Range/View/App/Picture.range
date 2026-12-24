@@ -22,8 +22,8 @@ function savePNG {
     let scale: Float<bits: 32>
     let transparent: false
     let path: String
-    let width: lroundf(of: Float<bits: 32>(size.width) * scale)
-    let height: lroundf(of: Float<bits: 32>(size.height) * scale)
+    let width: Math.nearestWhole(Float<bits: 32>(size.width) * scale)
+    let height: Math.nearestWhole(Float<bits: 32>(size.height) * scale)
     let texture: pictureTexture(device: renderer.device, width: width, height: height, shared: true)
     texture.value = 0 -> return false
     let commands: renderer.draw(drawing: drawing, surface: Surface(texture: texture, size: size, scale: scale, transparent: transparent))

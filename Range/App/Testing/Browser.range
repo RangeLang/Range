@@ -770,7 +770,7 @@ function checkExamples {
             grid.write(at: 18 * 49 + 32, value: 0)
             nav.seek(grid: grid, fewest: 0, half: Vector(x: 24.0, y: 18.0), origin: nav.center)
             let chosen: nav.destination - nav.center
-            let sampleIndex: (18 + lroundf(of: chosen.y)) * 49 + 24 + lroundf(of: chosen.x)
+            let sampleIndex: (18 + Math.nearestWhole(chosen.y)) * 49 + 24 + Math.nearestWhole(chosen.x)
             !nav.found | grid.read(at: sampleIndex) != 12 -> return 30
             // Keep going beyond the old 4096× cap and the first precision
             // boundary. A screen-width displacement must still be visible.

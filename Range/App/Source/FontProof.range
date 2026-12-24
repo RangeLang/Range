@@ -88,7 +88,7 @@ extension FontPreview {
         items.append(words(value: "Inspector", style: style, color: style.shades.ink, size: 14.0, face: .strong))
         items.append(room())
         items.append(toolbarAction(id: zoomOutFont(), label: "-", style: style, ink: style.shades.blue))
-        items.append(toolbarAction(id: fitFont(), label: "\(lroundf(of: camera.scale * 100.0))%", style: style, ink: style.shades.ink))
+        items.append(toolbarAction(id: fitFont(), label: "\(nearestWhole(camera.scale * 100.0))%", style: style, ink: style.shades.ink))
         items.append(toolbarAction(id: zoomInFont(), label: "+", style: style, ink: style.shades.blue))
         items.append(toolbarAction(id: orbitFont(), label: { camera.orbit -> "Edit"; "3D" }, style: style, ink: style.shades.blue))
         camera.orbit -> return Stack(axis: .x, alignment: .center, width: .fill(weight: 1.0), items)

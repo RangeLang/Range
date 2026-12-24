@@ -195,73 +195,33 @@ gpu-nested|
 gpu-shared-log=42
 gpu-shared-log|#include <metal_stdlib>
 gpu-shared-log|using namespace metal;
-gpu-shared-log|float Math_binaryLog(float of) {
-gpu-shared-log|    if (of <= 0.0) {
-gpu-shared-log|        __builtin_trap();
-gpu-shared-log|    }
-gpu-shared-log|    float m = of;
-gpu-shared-log|    float e = float(0.0);
-gpu-shared-log|    while (m < 0.7071067812) {
-gpu-shared-log|        m = m * 256.0;
-gpu-shared-log|        e = e - 8.0;
-gpu-shared-log|    }
-gpu-shared-log|    while (m >= 256.0) {
-gpu-shared-log|        m = m * 0.00390625;
-gpu-shared-log|        e = e + 8.0;
-gpu-shared-log|        if (e == 128.0) {
-gpu-shared-log|            return of;
-gpu-shared-log|        }
-gpu-shared-log|    }
-gpu-shared-log|    if (m >= 16.0) {
-gpu-shared-log|        m = m * 0.0625;
-gpu-shared-log|        e = e + 4.0;
-gpu-shared-log|    }
-gpu-shared-log|    if (m >= 4.0) {
-gpu-shared-log|        m = m * 0.25;
-gpu-shared-log|        e = e + 2.0;
-gpu-shared-log|    }
-gpu-shared-log|    if (m >= 2.0) {
-gpu-shared-log|        m = m * 0.5;
-gpu-shared-log|        e = e + 1.0;
-gpu-shared-log|    }
-gpu-shared-log|    if (m > 1.4142135624) {
-gpu-shared-log|        m = m * 0.5;
-gpu-shared-log|        e = e + 1.0;
-gpu-shared-log|    }
-gpu-shared-log|    float t = (m - 1.0) / (m + 1.0);
-gpu-shared-log|    float u = t * t;
-gpu-shared-log|    float series = 2.8853900818 + (u * (0.9617966939 + (u * (0.5770780164 + (u * (0.4121985831 + (u * 0.3205988980)))))));
-gpu-shared-log|    return e + (t * series);
-gpu-shared-log|}
 gpu-shared-log|float Math_log_instance1(float of) {
 gpu-shared-log|    if (long(2) < 2) {
 gpu-shared-log|        __builtin_trap();
 gpu-shared-log|    }
-gpu-shared-log|    float result = Math_binaryLog(of);
 gpu-shared-log|    if (long(2) == 2) {
-gpu-shared-log|        return result;
+gpu-shared-log|        return log2(of);
 gpu-shared-log|    }
-gpu-shared-log|    return result / Math_binaryLog(float(long(2)));
+gpu-shared-log|    return divide(log2(of), log2(float(long(2))));
 gpu-shared-log|}
-gpu-shared-log|float Math_log_instance3(float of) {
+gpu-shared-log|float Math_log_instance2(float of) {
 gpu-shared-log|    if (long(3) < 2) {
 gpu-shared-log|        __builtin_trap();
 gpu-shared-log|    }
-gpu-shared-log|    float result = Math_binaryLog(of);
 gpu-shared-log|    if (long(3) == 2) {
-gpu-shared-log|        return result;
+gpu-shared-log|        return log2(of);
 gpu-shared-log|    }
-gpu-shared-log|    return result / Math_binaryLog(float(long(3)));
+gpu-shared-log|    return divide(log2(of), log2(float(long(3))));
 gpu-shared-log|}
-gpu-shared-log|float Math_add_instance5(float a, float b) {
+gpu-shared-log|float Math_add_instance4(float a, float b) {
 gpu-shared-log|    return a + b;
 gpu-shared-log|}
 gpu-shared-log|float twice(float value) {
-gpu-shared-log|    return Math_add_instance5(value, value);
+gpu-shared-log|    return Math_add_instance4(value, value);
 gpu-shared-log|}
 gpu-shared-log|fragment float4 shade(constant float *values [[buffer(0)]]) {
 gpu-shared-log|    float x = values[0];
-gpu-shared-log|    return float4(Math_log_instance1(x), Math_log_instance3(x), Math_log_instance1(twice(x)), 1.0);
+gpu-shared-log|    return float4(Math_log_instance1(x), Math_log_instance2(x), Math_log_instance1(twice(x)), 1.0);
 gpu-shared-log|}
 gpu-shared-log|
 grad-cleared=134

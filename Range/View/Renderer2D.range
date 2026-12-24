@@ -437,7 +437,7 @@ construct Renderer2D {
                         Position(x: Length(along * glyph.axis.x - down * glyph.axis.y), y: Length(along * glyph.axis.y + down * glyph.axis.x))
                     result.quads.append(Quad(position: center - Position(x: Length(ink.x * 0.5), y: Length(ink.y * 0.5)),
                         size: Size(width: Length(ink.x), height: Length(ink.y)), contour: Float<bits: 32>(5 + glyph.letter),
-                        angle: Angle(radians: atan2f(y: glyph.axis.y, x: glyph.axis.x)), color: glyph.color, clip: each.clip, span: span))
+                        angle: Angle(radians: arcTangent(y: glyph.axis.y, x: glyph.axis.x)), color: glyph.color, clip: each.clip, span: span))
                 }
                 result.add(run: DrawingRun(sheet: 0, first: first, count: result.quads.count - first))
                 continue
@@ -449,7 +449,7 @@ construct Renderer2D {
                 continue
             }
             let size: Float<bits: 32>(each.letters)
-            let stand: roundf(of: Float<bits: 32>(each.frame.position.y + typeface.ascent * each.letters) * scale) / scale
+            let stand: Float<bits: 32>(nearestWhole(Float<bits: 32>(each.frame.position.y + typeface.ascent * each.letters) * scale)) / scale
             let first: result.quads.count
             state at: each.frame.position.x
             for letter in Letters.places(of: each.words) {

@@ -79,7 +79,7 @@ construct FontPreview {
         let control: fontControls().read(at: dragging)
         let progress: sliderProgress(width: span, x: x - left)
         let delta: Float<bits: 32>(progress) * Float<bits: 32>(control.high - control.low)
-        let value: control.low + lroundf(of: delta)
+        let value: control.low + nearestWhole(delta)
         values.read(at: dragging) = value -> return false
         values.write(at: dragging, value: value)
         return true

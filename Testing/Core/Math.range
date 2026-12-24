@@ -39,3 +39,112 @@ function saturateHoldsBetweenZeroAndOne {
     @expect Math.saturate(0.5) = 0.5
     @expect Math.saturate(3.0) = 1.0
 }
+
+// The values below are the floats nearest to the true ones, which were worked
+// out to 60 digits.
+
+@test
+function sineOfAnyAngle {
+    @expect Math.sine(0.5) = 0.479425538604203
+    @expect Math.sine(-2.0) = -0.9092974268256817
+    @expect Math.sine(3.141592653589793) = 1.2246467991473532e-16
+    @expect Math.sine(100.0) = -0.5063656411097588
+    @expect Math.sine(1000000000.0) = 0.5458434494486996
+    @expect Math.sine(1.0e22) = -0.8522008497671888
+    @expect Math.sine(1.7976931348623157e308) = 0.004961954789184062
+}
+
+@test
+function cosineOfAnyAngle {
+    @expect Math.cosine(0.0) = 1.0
+    @expect Math.cosine(1.0) = 0.5403023058681398
+    @expect Math.cosine(1.5707963267948966) = 6.123233995736766e-17
+    @expect Math.cosine(100.0) = 0.8623188722876839
+    @expect Math.cosine(1.0e22) = 0.523214785395139
+}
+
+@test
+function exponentialFromTheSmallestToTheLargest {
+    @expect Math.exponential(0.0) = 1.0
+    @expect Math.exponential(1.0) = 2.718281828459045
+    @expect Math.exponential(-0.001) = 0.999000499833375
+    @expect Math.exponential(10.0) = 22026.465794806718
+    @expect Math.exponential(-740.0) = 4.2e-322
+    @expect Math.exponential(-746.0) = 0.0
+    @expect Math.exponential(710.0) > 1.7976931348623157e308
+}
+
+@test
+function logarithms {
+    @expect Math.naturalLog(1.0) = 0.0
+    @expect Math.naturalLog(10.0) = 2.302585092994046
+    @expect Math.naturalLog(1.0000001) = 9.999999505838704e-08
+    @expect Math.naturalLog(1.0e-310) = -713.8013788281542
+    @expect Math.log<base: 2>(10.0) = 3.321928094887362
+    @expect Math.log<base: 10>(0.001) = -3.0
+    for whole in 0..<300 { @expect Math.log<base: 10>(Math.power(10.0, exponent: Float(whole))) = Float(whole) }
+}
+
+@test
+function powers {
+    @expect Math.power(0.3, exponent: 1.7) = 0.12915348607498026
+    @expect Math.power(1.0594630943592953, exponent: 69.0) = 53.81737057623789
+    @expect Math.power(1.0000001, exponent: 1000000000.0) = 2.6881038582144647e+43
+    @expect Math.power(2.0, exponent: -1074.0) = 5.0e-324
+    @expect Math.power(-2.0, exponent: 3.0) = -8.0
+    @expect Math.power(-2.0, exponent: -2.0) = 0.25
+    @expect Math.power(0.0, exponent: 0.0) = 1.0
+    @expect Math.power(2.0, exponent: 1024.0) > 1.7976931348623157e308
+}
+
+@test
+function roots {
+    @expect Math.squareRoot(2.0) = 1.4142135623730951
+    @expect Math.squareRoot(1.0e300) = 1.0e150
+    @expect Math.cubeRoot(27.0) = 3.0
+    @expect Math.cubeRoot(-10.0) = -2.154434690031884
+    @expect Math.cubeRoot(1.0e-320) = 2.1544266950262728e-107
+}
+
+@test
+function arcTangentAllRound {
+    @expect Math.arcTangent(y: 0.0, x: 1.0) = 0.0
+    @expect Math.arcTangent(y: 0.0, x: -1.0) = 3.141592653589793
+    @expect Math.arcTangent(y: 0.2, x: 0.7) = 0.2782996590051114
+    @expect Math.arcTangent(y: 1.0, x: -2.0) = 2.677945044588987
+    @expect Math.arcTangent(y: -3.0, x: 0.5) = -1.4056476493802699
+    @expect Math.arcTangent(y: 1.0e-300, x: 100000000.0) = 1.0e-308
+}
+
+// What has a sign keeps it where it is zero.
+@test
+function zeroKeepsItsSign {
+    let zero: -0.0
+    @expect "\(Math.sine(zero)) \(Math.cubeRoot(zero)) \(Math.squareRoot(zero)) \(Math.floor(zero))" = "-0.0 -0.0 -0.0 -0.0"
+    @expect "\(Math.power(zero, exponent: 3.0)) \(Math.power(zero, exponent: 2.0)) \(Math.arcTangent(y: zero, x: 1.0))" = "-0.0 0.0 -0.0"
+}
+
+// 32 bits are those of 64, rounded once.
+@test
+function shortFloats {
+    let x: Float<bits: 32>(0.75)
+    @expect Math.sine(x) = 0.6816388
+    @expect Math.exponential(x) = 2.117
+    @expect Math.power(x, exponent: 3.0) = 0.421875
+    @expect Math.log<base: 2>(x) = -0.4150375
+    @expect Math.arcTangent(y: x, x: 1.0) = 0.6435011
+    @expect nearestSingle(of: 0.1) = 0.1
+    @expect Float(nearestSingle(of: 0.1)) = 0.10000000149011612
+}
+
+@test
+function wholeNumbers {
+    @expect Math.nearestWhole(2.5) = 3
+    @expect Math.nearestWhole(-2.5) = -3
+    @expect Math.nearestWhole(0.49999999999999994) = 0
+    @expect Math.nearestWhole(4503599627370495.5) = 4503599627370496
+    @expect Math.nearestWhole(-9223372036854774784.0) = -9223372036854774784
+    @expect Math.floor(-0.25) = -1.0
+    @expect Math.floor(4503599627370495.5) = 4503599627370495.0
+    @expect Math.truncated(-1.75) = -1
+}

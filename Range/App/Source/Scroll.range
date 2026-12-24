@@ -275,13 +275,13 @@ extension Progress {
                 // Keep extra columns on either side. Slide their ink under
                 // the fixed gutter until we need another group of columns.
                 let across: trace.lens.focus.x
-                let column: lroundf(of: Float<bits: 32>(across / letter))
+                let column: nearestWhole(Float<bits: 32>(across / letter))
                 state skipped: viewport.column
                 column < skipped + 1 | column > skipped + 31 -> skipped: { column > 16 -> column - 16; 0 }
                 let gutter: codeGutter()
                 let ink: Frame(position: Position(x: clip.position.x + gutter, y: clip.position.y),
                     size: Size(width: larger(clip.size.width - gutter, 0.0), height: clip.size.height))
-                let shown: lroundf(of: Float<bits: 32>(ink.size.width / letter)) + 34
+                let shown: nearestWhole(Float<bits: 32>(ink.size.width / letter)) + 34
                 let style: Style(fonts: fonts, shades: light)
                 state lines: Array<Array<Placed>>()
                 for index in sight {

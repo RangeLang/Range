@@ -27,5 +27,15 @@ macro float: Construct {
     function > { let other: #Construct.name;  return Bool }
     function <= { let other: #Construct.name;  return Bool }
     function >= { let other: #Construct.name;  return Bool }
+    // Of these too each is one instruction. `nearest` is `to` as a float of
+    // this one's size, rounded where it does not fit exactly, which
+    // Float<bits: 32>(x) refuses: `Float<bits: 32>(0.0).nearest(to: x)`.
+    // `pattern` is the bits it is made of, as a number: the sign, how often it
+    // is doubled, and the fraction. `withPattern` is the float of this size
+    // that has these.
+    function squareRoot { return #Construct.name }
+    function nearest { let to: Float<bits: 64>;  return #Construct.name }
+    function pattern { return Int<bits: 64> }
+    function withPattern { let _ bits: Int<bits: 64>;  return #Construct.name }
   }
 }

@@ -79,7 +79,7 @@ construct Cut {
         contour >= 5.0 -> {
             !frame.holds(point: point) | frame.size.width <= 0.0 | frame.size.height <= 0.0 -> return false
             let offset: point.vector - frame.position.vector
-            let letter: Int(lroundf(of: contour)) - 5
+            let letter: Int(nearestWhole(contour)) - 5
             letter >= Letters.count() -> {
                 let style: cutRadii(cut: Cut(corners: corners))
                 let slot: letter - Letters.count()

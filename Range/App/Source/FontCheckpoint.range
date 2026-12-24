@@ -70,11 +70,11 @@ function exact {
     let of: Float<bits: 32>
     state value: of
     state doublings: 0
-    doublings < 200 & Float<bits: 32>(lroundf(of: value)) != value {
+    doublings < 200 & Float<bits: 32>(Math.nearestWhole(value)) != value {
         value: value * 2.0
         doublings: doublings + 1
     }
-    return "\(lroundf(of: value))/\(doublings)"
+    return "\(Math.nearestWhole(value))/\(doublings)"
 }
 
 extension FontPreview {

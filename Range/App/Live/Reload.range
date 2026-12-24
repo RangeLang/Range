@@ -140,7 +140,7 @@ construct Reload {
         for path in paths {
             let facts: sendTwo(to: fileManager(), message: selector(name: "attributesOfItemAtPath:error:"), first: text(value: path), second: Address(value: 0))
             facts.value = 0 -> continue
-            let at: lround(of: askFloat(to: tell(to: facts, message: "fileModificationDate"), message: selector(name: "timeIntervalSince1970")) * 1000.0)
+            let at: Math.nearestWhole(askFloat(to: tell(to: facts, message: "fileModificationDate"), message: selector(name: "timeIntervalSince1970")) * 1000.0)
             all: all + "\(path) \(at)\n"
         }
         return all

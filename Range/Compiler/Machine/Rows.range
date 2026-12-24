@@ -82,24 +82,12 @@ extension Maker {
     function floatOf { let part: Part;  part.size < 0 -> return 0;  return floatOf(size: part.size) }
     function floatOf { let size: Int;  size < 0 -> return 0;  let one: settler.plan.sizes.read(at: size);  one.float -> return one.bits;  return 0 }
 
-    // The bits of a float, `digits` of them its fraction: its sign, how often
-    // it is doubled, and the fraction.
+    // The bits of a float, 64 of them or the 32 of the one nearest to it.
     function bitsOf {
         let x: Float
         let bits: Int
-        let sign: { signBit(x: x) != 0 -> Int(1).shiftedLeft(by: bits - 1);  0 }
-        x = 0.0 -> return sign
-        let digits: { bits = 64 -> 52;  23 }
-        let least: { bits = 64 -> -1022;  -126 }
-        let most_: { bits = 64 -> 2047;  255 }
-        let size: { x < 0.0 -> -x;  x }
-        let power: Int(doublings(x: size))
-        // One past the largest.
-        power > -least + 1 -> return sign.or(most_.shiftedLeft(by: digits))
-        // The smallest have fewer digits, and 0 where the others say power.
-        let from: { power < least -> least;  power }
-        let whole: nearest(x: doubled(x: size, times: Int<bits: 32>(digits - from)))
-        return sign.or(whole + { power < least -> 0;  (from - least).shiftedLeft(by: digits) })
+        bits = 64 -> return x.pattern()
+        return Float<bits: 32>(0.0).nearest(to: x).pattern()
     }
 
     // A word that is a float also when what it is is known, for what gives

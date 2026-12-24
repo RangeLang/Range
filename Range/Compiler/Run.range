@@ -455,7 +455,7 @@ construct Runner {
         held = .text(let text) & size = plan.bytes & text.count = 1 -> return Held.sized(value: Int(text.byte(at: 0)), size: size)
         held = .real(let x) & to.float -> {
             plan.isPlain(size: size) -> return held
-            to.bits = 32 & isShort(x: rounded(x: x)) -> return Held.short(value: Float<bits: 32>(rounded(x: x)), size: size)
+            to.bits = 32 & (isInfinite(x: x) | !isInfinite(x: Float(rounded(x: x)))) -> return Held.short(value: rounded(x: x), size: size)
         }
         return held
     }
@@ -468,40 +468,13 @@ construct Runner {
         return held
     }
 
-    // The nearest number a Float<bits: 32> has, for one of a common size.
-    function rounded {
-        let x: Float
-        isInfinite(x: x) -> return x
-        // The smallest are so many of 2 to the -149, and no fewer digits.
-        size(x: x) < 0.00000000000000000000000000000000000001175494350822287507968736537222245677818665556772 -> {
-            let whole: size(x: x) * 1267650600228229401496703205376.0 * 562949953421312.0 + 4503599627370496.0 - 4503599627370496.0
-            let near: whole / 562949953421312.0 / 1267650600228229401496703205376.0
-            x < 0.0 -> return -near
-            return near
-        }
-        // A large one is brought into the reach of the split first.
-        let large: size(x: x) > 1000000000000.0
-        let near: { large -> x / 1267650600228229401496703205376.0;  x }
-        let split: near * 536870913.0
-        let found: split - (split - near)
-        large -> return found * 1267650600228229401496703205376.0
-        return found
-    }
-
-    function size { let x: Float;  x < 0.0 -> return -x;  return x }
+    // The nearest number a Float<bits: 32> has.
+    function rounded { let x: Float;  return Float<bits: 32>(0.0).nearest(to: x) }
 
     function isInfinite { let x: Float;  return x = infinite | x = -infinite }
 
-    // Whether a Float<bits: 32> has `x`. The smallest ones, under 2^-126, are
-    // whole counts of 2^-149.
-    function isShort {
-        let x: Float
-        x = 0.0 | isInfinite(x: x) -> return true
-        size(x: x) > 340282346638528859811704183484516925440.0 -> return false
-        size(x: x) >= 0.00000000000000000000000000000000000001175494350822287507968736537222245677818665556772 -> return rounded(x: x) = x
-        let count: size(x: x) * 1267650600228229401496703205376.0 * 562949953421312.0
-        return count >= 1.0 & count + 4503599627370496.0 - 4503599627370496.0 = count
-    }
+    // Whether a Float<bits: 32> has `x`.
+    function isShort { let x: Float;  return Float(rounded(x: x)) = x }
 
     // `Byte(n)`, `Float(n)`: the same value as a number of `size`, or a trap.
     function converted {
@@ -713,6 +686,37 @@ construct Runner {
         let whole: kept(n: made, bits: bits, signed: signed)
         size < 0 -> return Held.number(whole)
         return Held.sized(value: whole, size: size)
+    }
+
+    // What is asked of the float `on`: its root, the one of its size nearest to
+    // `by`, its bits, or the one that has the bits `by`.
+    function ofFloat {
+        let does: Does
+        let on: Held
+        let by: Held
+        let thing: Int
+        let short: on = .short(_, _)
+        let x: { on = .real(let x) -> x;  on = .short(let x, _) -> Float(x);  0.0 }
+        does = .patterns -> { short -> return Held.number(rounded(x: x).pattern());  return Held.number(x.pattern()) }
+        let n: { by = .number(let n) -> n;  0 }
+        // Past the bits of infinity a float is no number.
+        let isNone: {
+            does = .roots -> x < 0.0
+            does = .takesPattern -> { short -> n.and(2147483647) > 2139095040;  n.and(9223372036854775807) > 9218868437227405312 }
+            -> false
+        }
+        isNone -> {
+            trap(at: thing, what: "result of '\(plan.text(of: nameIn(call: thing)))' is not a number in \({ on = .short(_, let size) -> plan.sizeNamed(size: size);  plan.nameOf(declaration: plan.floats) })")
+            return Held.nothing
+        }
+        let made: {
+            does = .roots -> x.squareRoot()
+            does = .nears -> { by = .real(let y) -> y;  0.0 }
+            short -> Float(Float<bits: 32>(0.0).withPattern(n))
+            -> x.withPattern(n)
+        }
+        on = .short(_, let size) -> return Held.short(value: rounded(x: made), size: size)
+        return Held.real(made)
     }
 
     // Moves the bits right and fills with zeros.
@@ -1375,6 +1379,7 @@ construct Runner {
                 return Held.nothing
             }
         }
+        does = .roots | does = .nears | does = .patterns | does = .takesPattern -> return ofFloat(does: does, on: read(place: on), by: { does = .nears | does = .takesPattern -> read(place: from);  Held.nothing }, thing: thing)
         plan.onBits(does: does) -> return moved(does: does, on: read(place: on), by: { does = .inverts -> Held.nothing;  does = .ands | does = .ors | does = .xors -> read(place: from);  read(place: from) }, thing: thing)
         does = .byteAt -> {
             read(place: on) = .text(let text) & read(place: from) = .number(let place) -> {
