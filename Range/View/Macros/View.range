@@ -203,6 +203,8 @@ macro view: Construct {
             function frame { let width: Length; return resized(requested: Asked(width: .fixed(points: width))) }
             function frame { let height: Length; return resized(requested: Asked(height: .fixed(points: height))) }
             function frame { let side: Length; return frame(width: side, height: side) }
+            // Where it stands goes into a state (Into.range).
+            function frame { binding into viewStands: Frame;  return Into(still(), at: $viewStands, translation: translation, madeBy: madeBy) }
             let translation: Position<points: 3>(x: 0.0, y: 0.0, z: 0.0)
             let magnification: Magnification()
             let placement: @layout?

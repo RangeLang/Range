@@ -96,7 +96,7 @@ construct Lens {
         let origin: (now.focus - look.focus - now.focus).scaled(by: Length(now.magnification))
         let outer: here.outer
         let looking: Transform(scale: Vector(x: outer.scale.x * now.magnification, y: outer.scale.y * now.magnification),
-            viewport: { outer.viewport = .present(bounds) -> bounds.overlap(with: window); window },
+            viewport: { outer.viewport = .present(bounds) -> bounds.overlap(with: window); window }, scrolled: outer.scrolled,
             shift: Vector(x: outer.scale.x * Float<bits: 32>(frame.position.x + { axes.x -> origin.x;  Length(0.0) }) + outer.shift.x,
                 y: outer.scale.y * Float<bits: 32>(frame.position.y + { axes.y -> origin.y;  Length(0.0) }) + outer.shift.y))
         children.each { child, index in

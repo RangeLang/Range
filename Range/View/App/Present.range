@@ -44,12 +44,13 @@ function shows {
         stage.read(renderer: $renderer)
         open.isEmpty() -> {
             stage.time: Time(seconds: startingTime())
-            startingScroll() = .present(down) -> {
-                stage.answer(input: Input.scroll(at: Position(x: spec.width * 0.5, y: spec.height * 0.5), by: Position(x: 0.0, y: down)))
+            state inputs: Array<Input>()
+            startingScroll() = .present(down) -> inputs.append(.scroll(at: Position(x: spec.width * 0.5, y: spec.height * 0.5), by: Position(x: 0.0, y: down)))
+            startingClick() = .present(point) -> inputs.append(.click(at: point))
+            inputs.each { input in
+                stage.answer(input: input)
                 stage.read(renderer: $renderer)
             }
-            startingClick() = .present(point) -> stage.answer(input: Input.click(at: point))
-            stage.read(renderer: $renderer)
             environmentText(name: "RANGE_PICTURE") = .present(path) -> {
                 let pool: objc_autoreleasePoolPush()
                 let saved: savePicture(renderer: $renderer, placed: stage.placed, size: stage.size, path: path)
@@ -80,7 +81,13 @@ function shows {
         }
         let pool: objc_autoreleasePoolPush()
         state waiting: beside.goes(with: $open)
-        [0..<open.count].each { index in open[index].draw(renderer: $renderer) -> waiting: true }
+        // A view may lend its states to what its click calls, or to what is told
+        // of its place, and what stands in a list cannot.
+        [0..<open.count].each { index in
+            state item: open[index]
+            item.draw(renderer: $renderer) -> waiting: true
+            open[index]: item
+        }
         let app: open[0].native.app
         let event: windowEvent(app: app, wait: { waiting -> 0.016; nextProgram() = .present -> 0.1; -1.0 })
         event.value != 0 -> {
@@ -93,8 +100,6 @@ function shows {
                 quits | open[index].native.window.value != target.value -> continue
                 handled: true
                 command = "w" -> { tell(to: target, message: "close"); break }
-                // A view may lend its states to what its click calls, and
-                // what stands in a list cannot.
                 state item: open[index]
                 item.answer(event: event)
                 open[index]: item
@@ -123,11 +128,14 @@ function windowBefore {
 }
 
 extension Stage {
-    // Lays the view out in the faces it wears, once they are read.
+    // Lays the view out in the faces it wears, once they are read, and with
+    // what is told of its place, which can show words in others.
     function read {
         binding renderer: Renderer2D
-        $renderer.reads(placed: placed, over: typefaces) { typefaces: renderer.typefaces }
+        wears(renderer: $renderer)
+        settle() -> wears(renderer: $renderer)
     }
+    function wears { binding renderer: Renderer2D;  $renderer.reads(placed: placed, over: typefaces) { typefaces: renderer.typefaces } }
 }
 
 construct OpenWindow {

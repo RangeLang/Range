@@ -17,8 +17,8 @@ import Math
 
 // A rectangle in points: its top left at `position`, and its size.
 construct Frame {
-    let position: Position
-    let size: Size
+    let position: Position()
+    let size: Size(width: 0.0, height: 0.0)
 
     // This frame with `by` taken off every side, or added when negative.
     // It never turns inside out: at most it shrinks to its center.
@@ -129,12 +129,14 @@ construct Transform {
     // Stack frames share an untransformed plane; a lens starts a new one.
     let parentOrigin: Position(x: 0.0, y: 0.0)
     let viewport: Frame?
+    // How far the spaces around are scrolled that a state says the place of.
+    let scrolled: Vector(x: 0.0, y: 0.0)
 
     // It for what is seen through a look, along the axes that has.
     function looking {
         let at: Looking
-        return Transform(scale: scale, parentOrigin: parentOrigin, viewport: viewport,
-            shift: Vector(x: shift.x - { at.axes.x -> scale.x * Float<bits: 32>(at.focus.x);  0.0 }, y: shift.y - { at.axes.y -> scale.y * Float<bits: 32>(at.focus.y);  0.0 }))
+        let by: Vector(x: { at.axes.x -> scale.x * Float<bits: 32>(at.focus.x);  0.0 }, y: { at.axes.y -> scale.y * Float<bits: 32>(at.focus.y);  0.0 })
+        return Transform(scale: scale, shift: shift - by, parentOrigin: parentOrigin, viewport: viewport, scrolled: { at.bound -> scrolled + by;  scrolled })
     }
 
     // The frame mapped by this transform.
@@ -526,7 +528,7 @@ construct Place {
         let local: Vector(x: center.x - center.x * growth.x, y: center.y - center.y * growth.y)
         return Place(frame: own, depth: depth + moved.z, clip: clip, inLens: inLens, children: by.children, unmoved: isSeen(),
             outer: Transform(scale: Vector(x: outer.scale.x * growth.x, y: outer.scale.y * growth.y),
-                parentOrigin: own.position, viewport: outer.viewport,
+                parentOrigin: own.position, viewport: outer.viewport, scrolled: outer.scrolled,
                 shift: Vector(x: outer.scale.x * local.x + outer.shift.x, y: outer.scale.y * local.y + outer.shift.y)))
     }
 
@@ -550,6 +552,8 @@ construct Placing {
     state kept: Array<Kept>()
     // Whether one that is seen asks for the time (Time.range).
     state moves: false
+    // The views that are to be told where they stand (Into.range).
+    state stands: Array<Standing>()
 
     // The box of the view at `path`, if it reads `layout`.
     function box {

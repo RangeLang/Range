@@ -1,0 +1,148 @@
+// Where a view stands, in a state of the program: in the page, whatever is
+// scrolled, and before anything is drawn.
+import View
+
+@view construct Bar { let high: Length(40);  derived body: Rectangle(color: Colors.red()).frame(width: 60, height: high) }
+@view construct Mark { derived body: Rectangle(color: Colors.blue()).frame(side: 10) }
+// The mark stands at the middle of the thing, over a page that is scrolled.
+@view construct Page {
+    let above: false
+    state eye: Position()
+    state thing: Frame()
+    derived body: Space {
+        Space {
+            above -> Bar(high: 30)
+            Bar()
+            Bar(high: 20).frame(into: $thing)
+            Bar(high: 300)
+        }.layout(Column(gap: 10)).seen(from: $eye).grows()
+        Mark().position(x: thing.center().x, y: thing.center().y - eye.y)
+    }
+}
+// It is there or not, and as wide as the window, moved by its own position.
+@view construct Comes {
+    let there: true
+    state thing: Frame()
+    derived body: Space { there -> Bar().position(x: 3).grows(.x).frame(into: $thing);  Text("\(thing.size.width)") }.grows()
+}
+
+// A click in what is told and in what is around, whose states stay: a page in a
+// page, both seen from somewhere, and the state lies in neither.
+@view construct Counts {
+    let name: String
+    binding stands: Frame
+    state count: 0
+    derived body: Space { Bar().frame(into: $stands);  Text("\(name)\(count)") }
+    function click { count: count + 1 }
+}
+@view construct Nested {
+    state eye: Position()
+    state inner: Position()
+    state one: Frame()
+    state two: Frame()
+    derived body: Space {
+        Counts(name: "a", stands: $one)
+        Space { Bar();  Counts(name: "b", stands: $two) }.layout(Column()).seen(from: $inner).frame(width: 60, height: 50)
+        Bar(high: 100)
+    }.layout(Column()).seen(from: $eye).grows()
+}
+// The state is kept beside the view; the frame is said of what has a click, a
+// size and a frame said of it already; and all is drawn twice as large.
+@view construct Deep { derived body: Space { Holds() } }
+@view construct Holds {
+    state a: Frame()
+    state b: Frame()
+    state c: Frame()
+    derived body: Space {
+        Counts(name: "c", stands: $a).frame(into: $b).frame(into: $c).frame(height: 30).position(x: 5, y: 7)
+        Text("\(at(a)), \(at(b)), \(at(c))").position(y: 60)
+    }
+}
+@view construct Large { derived body: Space([aView(of: Holds())], magnification: Magnification(x: 2.0, y: 2.0)) }
+
+// Moved by what it is told: `by` of the way, and 10.
+@view construct Moved {
+    let by: Length
+    state thing: Frame()
+    derived body: Space { Bar().position(x: thing.position.x * by + 10).frame(into: $thing) }.grows()
+}
+// Nobody reads it.
+@view construct Unread { state thing: Frame();  derived body: Space { Bar().frame(into: $thing) } }
+
+function stage<S: @view> { let _ view: S;  return Stage<S>(view: view, size: Size(width: 100, height: 100)) }
+function at { let _ frame: Frame;  return "\(frame.position.x) \(frame.position.y) \(frame.size.width) \(frame.size.height)" }
+// The last that is placed.
+function last<S: @view> { let _ stage: Stage<S>;  return at(stage.placed[stage.placed.count - 1].frame) }
+function words<S: @view> {
+    let _ stage: Stage<S>
+    state all: ""
+    stage.placed.each { one in one.words != "" -> all: all + one.words + "  " }
+    return all
+}
+function click<S: @view> {
+    binding _ stage: Stage<S>
+    let y: Length
+    let took: $stage.answer(input: .click(at: Position(x: 8, y: y)))
+    return "\(took) \($stage.settle())"
+}
+function scroll<S: @view> {
+    binding _ stage: Stage<S>
+    let y: Length
+    let at: Length(20)
+    let took: $stage.answer(input: .scroll(at: Position(x: 5, y: at), by: Position(x: 0, y: -y)))
+    return "\(took) \($stage.settle())"
+}
+
+@main {
+    // 1. Told before the first picture, and once; a scroll tells nothing.
+    state page: stage(Page())
+    print("\(page.settle()) \(at(page.view.thing)) | \(last(page)) \(page.settle()) \(page.moving)")
+    print("\(scroll($page, y: 25)) \(page.view.eye.y) \(at(page.view.thing)) | \(last(page))")
+    // Past the end the end is shown, and the frame is what it was.
+    page.view.eye: Position(y: 100000)
+    print("\(page.settle()) \(at(page.view.thing))")
+    // A line above comes and goes.
+    [true, false].each { above in
+        page.view: Page(above: above, eye: Position(y: 25), thing: page.view.thing)
+        print("\(page.settle()) \(at(page.view.thing)) | \(last(page))")
+    }
+
+    // 2. A larger window; and one that is gone leaves what it wrote.
+    state comes: stage(Comes())
+    print("\(comes.settle()) \(at(comes.view.thing)) \(words(comes))")
+    comes.size: Size(width: 250, height: 100)
+    print("\(comes.settle()) \(at(comes.view.thing)) \(words(comes))")
+    comes.view: Comes(there: false, thing: comes.view.thing)
+    print("\(comes.settle()) \(at(comes.view.thing)) \(comes.moving)")
+
+    // 3. A view in a view, in a page in a page.
+    state nested: stage(Nested())
+    print("\(nested.settle()) \(at(nested.view.one)) | \(at(nested.view.two))")
+    print("\(scroll($nested, y: 20, at: 60)) \(scroll($nested, y: 30, at: 60)) \(nested.view.inner.y) \(nested.view.eye.y) | \(at(nested.view.one)) | \(at(nested.view.two))")
+    print("\(click($nested, y: 5)) \(click($nested, y: 45)) \(click($nested, y: 45)) \(words(nested))")
+
+    // 4. A state that is kept, two of the same view, and twice as large.
+    state deep: stage(Deep())
+    print("\(deep.settle()) \(words(deep)) | \(click($deep, y: 20)) \(words(deep)) \(deep.kept.count)")
+    state large: stage(Large())
+    print("\(large.settle()) \(words(large))")
+
+    // 5. Half of the way ends, a picture at a time, and then it is still; all of
+    // it goes on, and twice of it until it is out of all sight.
+    [Length(0.5), Length(1), Length(2)].each { by in
+        state moved: stage(Moved(by: by))
+        state pictures: 0
+        state first: ""
+        pictures < 200 & (pictures = 0 | moved.moving) {
+            moved.settle()
+            pictures = 0 -> first: "\(moved.view.thing.position.x) \(moved.moving)"
+            pictures: pictures + 1
+        }
+        print("\(first) \(pictures) \(moved.view.thing.position.x) \(moved.moving)")
+    }
+
+    // 6. One round, and none after it.
+    state unread: stage(Unread())
+    print("\(unread.moving) \(unread.settle()) \(unread.moving) \(unread.settle()) \(unread.advance(to: 5))")
+    return 42
+}

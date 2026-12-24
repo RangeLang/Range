@@ -5222,6 +5222,8 @@ printf '%s\n' "0: true true 0.0" "1: true true 1.0" "2: true true 2.0" "0: false
     | cmp -s - "$work_root/stdout" || fail "views that move printed: $(cat "$work_root/stdout")"
 # A Space that is seen from a state, and a scroll that goes on to the one around.
 run seen-from 42 "" Range/{Core,Gpu} Testing/Compiler/Native/SeenFrom.range
+# Where a view stands goes into a state, before it is drawn and whatever is scrolled.
+run into 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Into.range
 # A view is known by the call that made it, which an input can be told.
 run made-by 42 "" Range/{Core,Gpu} Testing/Compiler/Native/MadeBy.range
 # Any view less strong, and with a line along its shape: what is placed and clicked.

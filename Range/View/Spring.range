@@ -138,7 +138,7 @@ extension Place {
         let fitted: Fitted
         let by: to.center() - frame.center()
         return Place(frame: to, depth: depth, clip: clip, inLens: inLens, children: fitted.children, unmoved: unmoved,
-            outer: Transform(scale: outer.scale, parentOrigin: to.position, viewport: outer.viewport,
+            outer: Transform(scale: outer.scale, parentOrigin: to.position, viewport: outer.viewport, scrolled: outer.scrolled,
                 shift: outer.shift + Vector(x: regrown(by: by.x, scale: outer.scale.x, growth: fitted.growth.x), y: regrown(by: by.y, scale: outer.scale.y, growth: fitted.growth.y))))
     }
 }

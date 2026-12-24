@@ -1,0 +1,60 @@
+// Where a view stands goes into a state, for another that has to know it:
+//
+//     state eye: Position()
+//     state thing: Frame()
+//     derived body: Space {
+//         Space { Thing().frame(into: $thing) }.seen(from: $eye).grows()
+//         Ball().position(x: thing.center().x, y: thing.center().y - eye.y)
+//     }
+//
+// It is the frame in the window as it is when nothing around is scrolled that a
+// state says the place of (Space.seen), so a scroll does not change it. A view
+// that is not placed any more leaves what it wrote.
+
+// It is where the view is and as large, and notes that where the state says
+// something else. The stage then writes it (Stage.settle).
+@view construct Into {
+    let _ view: @view
+    binding at: Frame
+    derived body: view
+    function ownFits { let above: Above;  state inner: view;  return inner.viewFits(above: viewWears(above: above, madeBy: inner.viewMadeBy())) }
+    function ownPlaces {
+        binding into: Placing
+        let above: Above
+        let at here: Place
+        let shown: here.shown()
+        let frame: Frame(position: shown.position + Position(x: Length(here.outer.scrolled.x), y: Length(here.outer.scrolled.y)), size: shown.size)
+        let far: unclipped()
+        // One that what it is told moves on and on is told no more once it is
+        // further out than anything drawn.
+        differs(from: frame) & far.holds(point: frame.position) & far.holds(point: frame.point(horizontal: .end, vertical: .end)) -> {
+            $into.stands.append(Standing(path: above.path, frame: frame))
+            // Where that does not end, it goes on with the next picture.
+            $into.moves: true
+        }
+        state inner: view
+        inner.viewPlaces(into: $into, above: viewWears(above: above, madeBy: inner.viewMadeBy()), at: here)
+    }
+    function ownTaps {
+        let target: Array<Int>
+        let above: Above
+        let laid: Placing
+        let scrolled: Array<Scrolled>
+        binding states: Array<Kept>
+        state inner: view
+        let took: inner.viewTaps(target: target, above: viewWears(above: above, madeBy: inner.viewMadeBy()), laid: laid, scrolled: scrolled, states: $states)
+        laid.stands.each { one in one.path.slots = above.path.slots -> { $at: one.frame;  return true } }
+        return took
+    }
+
+    // Less than a hundredth of a point is only what adding up leaves.
+    function differs {
+        let from: Frame
+        let moved: from.position - at.position
+        let grown: from.size - at.size
+        return [moved.x, moved.y, grown.width, grown.height].contains { one in one >= 0.01 | one <= -0.01 }
+    }
+}
+
+// A view whose state does not say yet where it stands, and where that is.
+construct Standing { let path: ViewPath;  let frame: Frame }
