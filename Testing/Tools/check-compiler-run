@@ -527,7 +527,7 @@ construct Card {
         m < 3 { m: m + 1 }
         let way: { h -> Way.north;  f }
         way = .on(let held) -> return i(n: held)
-        way != .north & -m < 2 -> { return a }
+        way != .on & -m < 2 -> { return a }
         -> return Card(a: m, b: n).c
     }
     function j { binding all: Array<Int>;  all.append(a);  state o: Int?.present(b);  o = .present -> return o;  return Int?.present(sum(of: $all) - 1) }

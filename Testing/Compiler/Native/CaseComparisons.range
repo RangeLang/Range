@@ -199,7 +199,8 @@ enum Direction {
     !(odd = .a) | odd = .b | odd = .value -> return 17
     let valued: Odd.value(1)
     valued = .value(1) | !(valued = .value) -> return 18
-    odd = Odd.b | !(odd != .b) -> return 19
+    let differs: odd != .b
+    odd = Odd.b | !differs -> return 19
 
     unwrapped(value: 7) != 7 | unwrapped(value: Int?.absent) != 0 -> return 20
     guarded(o: 5, limit: 3) != 2 | guarded(o: 2, limit: 3) != 1 | guarded(o: Int?.absent, limit: 3) != 0 -> return 21

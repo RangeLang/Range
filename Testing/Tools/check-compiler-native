@@ -3345,6 +3345,28 @@ function pair { let a: Light;  let b: Bool
     pair(a: Light.red, b: false) != 2 | pair(a: Light.green, b: true) != 3 -> return 4
     return 7
 }')"
+# A condition and its opposite cover everything, too.
+run opposites 0 "" "$(case_file opposites 'enum Light { case red, green, blue }
+enum Shape { case at: Int, none }
+construct Box { state on: false;  function shown { on -> "on";  !on -> "off" } }
+function word { let maybe: Int?;  maybe != .absent -> "some";  maybe = .absent -> "none" }
+function near { let n: Int;  let m: Int;  n < m -> "below";  n >= m & n = 0 -> "zero";  n >= m & n != 0 -> "not below" }
+function both { let a: Bool;  let b: Bool;  !(a & b) -> "not both";  a & b -> "both" }
+function either { let a: Bool;  let b: Bool;  !(a | b) -> "none";  a -> "a";  b -> "b" }
+function kind { let l: Light;  !(l = .red) -> "not red";  l = .red -> "red" }
+function mixed { let on: Bool;  on = true -> 1;  !on -> 2 }
+function hold { let s: Shape;  s != .none -> 1;  s = .none -> 2 }
+@main {
+    state box: Box()
+    let half: 0.5
+    let text: { half = 0.5 -> "half";  half != 0.5 -> "other" }
+    let name: { text = "half" -> 1;  text != "half" -> 2 }
+    print("\(box.shown()) \(word(maybe: 3)) \(word(maybe: Int?.absent)) \(near(n: 1, m: 2)) \(near(n: 0, m: -1)) \(near(n: 3, m: 1))")
+    print("\(both(a: true, b: true)) \(both(a: true, b: false)) \(either(a: false, b: false)) \(either(a: false, b: true)) \(kind(l: Light.red)) \(kind(l: Light.blue))")
+    print("\(mixed(on: true)) \(mixed(on: false)) \(hold(s: Shape.at(3))) \(hold(s: Shape.none)) \(text) \(name)")
+}')"
+printf '%s\n' "off some none below zero not below" "both not both none b red not red" "1 2 1 2 half 1" \
+    | cmp -s - "$work_root/stdout" || fail "opposites printed: $(cat "$work_root/stdout")"
 reject case-missing "case-missing.range:2:10: error[type]: 'describe' returns String, and returns nothing for '.yellow'" \
     'enum Light { case red, yellow, green }
 function describe { let light: Light;  light = .red -> "stop";  light = .green -> "go" }
@@ -3359,8 +3381,25 @@ reject case-guarded "'guarded' returns Int, and returns nothing for '.yellow'" \
 function guarded { let a: Light;  let n: Int;  a = .red -> 1;  a = .yellow & n > 0 -> 2;  a = .green -> 3 }
 @main { return guarded(a: Light.red, n: 1) }'
 reject end-reached "'sign' returns Int, and its end can be reached without returning" \
-    'function sign { let n: Int;  n > 0 -> 1;  n <= 0 -> 2 }
+    'function sign { let n: Int;  n > 0 -> 1;  n < 0 -> 2 }
 @main { return sign(n: 1) }'
+# A Float that is not a number is neither above another nor at most it.
+reject end-reached-float "'sign' returns Int, and its end can be reached without returning" \
+    'function sign { let n: Float;  n > 0.0 -> 1;  n <= 0.0 -> 2 }
+@main { return sign(n: 1.0) }'
+# A call between a state and its opposite may have written it.
+reject opposite-after-call "'f' returns Int, and its end can be reached without returning" \
+    'construct Box { state on: true;  function flip { on: !on;  return on };  function f { on -> 1;  flip() -> 2;  !on -> 3 } }
+@main { state b: Box();  return b.f() }'
+reject opposite-one "'f' returns Int, and returns nothing for '.false'" \
+    'function f { let on: Bool;  on -> 1 }
+@main { return f(on: true) }'
+reject opposite-twice "opposite-twice.range:1:56: error[type]: this condition is already handled by earlier branches" \
+    'function f { let n: Int;  n < 3 -> 1;  n >= 3 -> 2;  n >= 3 -> 3;  return 0 }
+@main { return f(n: 1) }'
+reject opposite-last "the last line is never reached: the branches above match every value" \
+    'function f { let name: String;  name = "a" -> 1;  name != "a" -> 2;  return 0 }
+@main { return f(name: "a") }'
 reject end-reached-loop "'first' returns Int, and its end can be reached without returning" \
     'function first { let xs: Array<Int>;  for x in xs { return x } }
 @main { state xs: Array<Int>();  xs.append(1);  return first(xs: xs) }'
@@ -3822,7 +3861,8 @@ function area { let of: @shape; of = Circle -> return of.r * 3; of = Square -> r
 function pick { let big: Bool; big -> return Circle(r: 2); return Square(s: 5) }
 @main {
     let flag: true
-    let one: { flag -> Circle(r: 1); !flag -> Dot(); Square(s: 2) }
+    let dotted: false
+    let one: { flag -> Circle(r: 1); dotted -> Dot(); Square(s: 2) }
     let many: [Circle(r: 1), Square(s: 3), Dot()]
     state total: area(of: one) + area(of: pick(big: false))
     for each in many { total: total + area(of: each) }

@@ -9,8 +9,9 @@
 // The branches are a table. A column is something the conditions test, a
 // name or a member of one that is the same in each, and a row what one
 // condition asks of them: a case each, or anything at all. `a | b` is two
-// rows. A row that asks for more than cases, as `n > 0` does, says nothing
-// of the rows after it.
+// rows. A comparison beside its opposite, `n > 0` and `n <= 0`, is a column
+// too, answered with yes or no. A row that asks for more than that says
+// nothing of the rows after it.
 //
 // What is asked is whether a row finds a value that none before it takes. It
 // is asked a column at a time: a case leaves the rows that ask for it or for
@@ -31,8 +32,8 @@ construct TestRow {
     state guarded: false
 }
 
-// What a row asks of each column: a case as it is written or declared, or
-// -1 for anything.
+// What a row asks of each column: a case as it is written or declared, -1
+// for anything, or less than that for all but a case: `size != .absent`.
 construct Wants {
     state cells: Array<Int>()
 }
@@ -200,16 +201,21 @@ extension Graph {
 
     // ---- the table
 
-    // The rows `condition` asks, and none when there are too many.
+    // The rows `condition` asks, and none when there are too many; where it is
+    // `turned`, what `!condition` asks.
     function rows {
         let of: Int
         let condition: Int
+        let turned: false
         let word: word(of: of)
+        let subject: held(holder: of, fact: .left)
+        let asked: held(holder: of, fact: .right)
+        word = .not -> return rows(of: asked, condition: condition, turned: !turned)
         state all: Array<TestRow>()
         word = .and | word = .or -> {
-            let left: rows(of: held(holder: of, fact: .left), condition: condition)
-            let right: rows(of: held(holder: of, fact: .right), condition: condition)
-            word = .or -> {
+            let left: rows(of: subject, condition: condition, turned: turned)
+            let right: rows(of: asked, condition: condition, turned: turned)
+            (word = .or) != turned -> {
                 for row in left { all.append(row) }
                 for row in right { all.append(row) }
                 return all
@@ -225,14 +231,97 @@ extension Graph {
             }
             return all
         }
+        // Whether it holds where the subject is the case, or what is asked is so.
+        let holds: (word = question(word: word)) != turned
+        let tests: (word = .equal | word = .unequal) & isStill(path: subject, condition: condition) & isForm(value: asked)
         state row: TestRow()
-        let subject: held(holder: of, fact: .left)
-        let asked: held(holder: of, fact: .right)
-        let tests: word = .equal & subject >= 0 & isStill(path: subject, condition: condition) & isForm(value: asked)
-        tests -> row.tests.append(CaseTest(subject: subject, asked: asked))
-        !tests -> row.guarded: true
+        tests -> {
+            // `n != .some(.red)` is asked of what n holds as well.
+            !holds & word(of: asked) = .openParen -> row.guarded: true
+            holds | word(of: asked) != .openParen -> row.tests.append(CaseTest(subject: subject, asked: { holds -> asked;  allBut(case_: asked) }))
+        }
+        !tests -> {
+            let answer: { isStill(path: of, condition: condition) & !isWord(thing: of) | isComparison(value: of, condition: condition) -> truth(of: holds);  -1 }
+            answer >= 0 -> row.tests.append(CaseTest(subject: of, asked: answer))
+            answer < 0 -> row.guarded: true
+        }
         all.append(row)
         return all
+    }
+
+    // The cell that asks for every case but `case_`, and that again.
+    function allBut { let case_: Int;  return -2 - case_ }
+
+    // The question that `word` answers with yes or with no: `a != b` is no to
+    // `a = b`, and `a >= b` to `a < b`.
+    function question {
+        let word: Word
+        word = .unequal -> return Word.equal
+        word = .atLeast -> return Word.less
+        word = .atMost -> return Word.more
+        return word
+    }
+
+    // Whether `value` compares two that are the same in every branch. A Float
+    // that is not a number is neither below another nor at least it.
+    function isComparison {
+        let value: Int
+        let condition: Int
+        let word: question(word: word(of: value))
+        word != .equal & word != .less & word != .more -> return false
+        for side in [held(holder: value, fact: .left), held(holder: value, fact: .right)] {
+            !isPlain(value: side) & !isStill(path: side, condition: condition) -> return false
+            word != .equal -> {
+                let type: follow(thing: side)
+                type < 0 -> return false
+                !applies(declaration: reaches.read(at: type).thing, macro_: .integer) -> return false
+            }
+        }
+        return true
+    }
+
+    // Whether `value` is written out, 5 or "on", with nothing worked out in it.
+    function isPlain {
+        let value: Int
+        word(of: value) != .string -> return isNumber(value: value) & literal(at: value) != ""
+        let piece: firsts.read(at: value)
+        piece < 0 -> return true
+        return facts.read(at: piece) = .text & nexts.read(at: piece) < 0
+    }
+
+    // Whether two conditions ask the same, or are the same name or literal.
+    function isAlike {
+        let a: Int
+        let b: Int
+        question(word: word(of: a)) != question(word: word(of: b)) -> return false
+        isPlain(value: a) -> {
+            !isPlain(value: b) -> return false
+            word(of: a) != .string -> return literal(at: a) = literal(at: b)
+            return value(of: held(holder: a, fact: .text)) = value(of: held(holder: b, fact: .text))
+        }
+        isNamed(subject: a) -> return writtenAlike(a: a, b: b)
+        return isAlike(a: held(holder: a, fact: .left), b: held(holder: b, fact: .left)) & isAlike(a: held(holder: a, fact: .right), b: held(holder: b, fact: .right))
+    }
+
+    // Whether `subject` is the same after a call.
+    function isSteady {
+        let subject: Int
+        isPlain(value: subject) -> return true
+        isNamed(subject: subject) -> return stays(path: subject)
+        return isSteady(subject: held(holder: subject, fact: .left)) & isSteady(subject: held(holder: subject, fact: .right))
+    }
+
+    // Whether something in `condition` is run, which may write a state.
+    function isCalling {
+        let condition: Int
+        let word: word(of: condition)
+        (word = .openParen | word = .openBrace) & held(holder: condition, fact: .of) >= 0 & !isForm(value: condition) -> return true
+        state at: firsts.read(at: condition)
+        at >= 0 {
+            isCalling(condition: at) -> return true
+            at: nexts.read(at: at)
+        }
+        return false
     }
 
     // Whether `path` is the same in every branch: a name or a member of
@@ -352,8 +441,11 @@ extension Graph {
         state left: Array<Wants>()
         for one in after {
             let cell: one.cells.read(at: 0)
-            state same: cell < 0
-            cell >= 0 -> same: caseOf(cell: cell, type: types.read(at: 0)) = case_
+            let same: {
+                cell = -1 -> true
+                cell < 0 -> caseOf(cell: allBut(case_: cell), type: types.read(at: 0)) != case_
+                caseOf(cell: cell, type: types.read(at: 0)) = case_
+            }
             same -> left.append(within(row: one, case_: case_, count: lines.count))
         }
         return finds(row: within(row: row, case_: case_, count: lines.count), after: left, types: inner)
@@ -382,19 +474,17 @@ extension Graph {
                 line: nexts.read(at: line)
             }
         }
-        // Where each case is asked for by some row, one of them may be left.
-        state each: cases.count > 0
-        state asked: Array<Int>()
-        for one in after { one.cells.read(at: 0) >= 0 -> asked.append(caseOf(cell: one.cells.read(at: 0), type: type)) }
-        for case_ in cases {
-            state found: false
-            for one in asked { one = case_ -> found: true }
-            !found -> each: false
+        // A case that no row speaks of stands for all of those.
+        let but: { first < -1 -> caseOf(cell: allBut(case_: first), type: type);  -1 }
+        state spoken: { but >= 0 -> [but];  Array<Int>() }
+        for one in after {
+            let cell: one.cells.read(at: 0)
+            cell = -1 -> continue
+            let case_: caseOf(cell: { cell >= 0 -> cell;  allBut(case_: cell) }, type: type)
+            !spoken.contains { one in one = case_ } -> spoken.append(case_)
         }
-        each -> {
-            for case_ in cases { finds(row: row, after: after, types: types, case_: case_) -> return true }
-            return false
-        }
+        for case_ in cases { case_ != but & spoken.contains { one in one = case_ } -> { finds(row: row, after: after, types: types, case_: case_) -> return true } }
+        cases.count > 0 & cases.filter { case_ in !spoken.contains { one in one = case_ } }.count = 0 -> return false
         state rest: Array<Wants>()
         for one in after { one.cells.read(at: 0) < 0 -> rest.append(pastFirst(row: one)) }
         state others: Array<Int>()
@@ -416,18 +506,28 @@ extension Graph {
     function table {
         let branches: Array<Int>
         state table: Table()
+        state asked: Array<Array<TestRow>>()
         for branch in branches {
-            let condition: held(holder: branch, fact: .condition)
-            state each: Array<TestRow>()
-            condition < 0 | word(of: branch) != .arrow -> each.append(TestRow())
-            condition >= 0 & word(of: branch) = .arrow -> each: rows(of: condition, condition: condition)
+            let condition: { word(of: branch) = .arrow -> held(holder: branch, fact: .condition);  -1 }
+            state each: { condition < 0 -> [TestRow()];  rows(of: condition, condition: condition) }
             each.count = 0 -> each.append(TestRow(guarded: true))
-            for row in each {
+            asked.append(each)
+        }
+        // A state asked of before the column `since` may be another by now.
+        state since: 0
+        for at in 0..<branches.count {
+            let branch: branches.read(at: at)
+            let condition: { word(of: branch) = .arrow -> held(holder: branch, fact: .condition);  -1 }
+            let calls: { condition >= 0 -> isCalling(condition: condition);  false }
+            calls -> since: table.subjects.count
+            for row in asked.read(at: at) {
                 state cells: Array<Int>()
                 state guarded: row.guarded
                 for test in row.tests {
-                    state column: 0
-                    column < table.subjects.count & !writtenAlike(a: table.subjects.read(at: column), b: test.subject) { column: column + 1 }
+                    // `n > 0` says something only beside `n <= 0`.
+                    !isNamed(subject: test.subject) & !isOpposed(test: test, by: asked) -> { guarded: true;  continue }
+                    state column: { isSteady(subject: test.subject) -> 0;  since }
+                    column < table.subjects.count & !isAlike(a: table.subjects.read(at: column), b: test.subject) { column: column + 1 }
                     column = table.subjects.count -> {
                         table.subjects.append(test.subject)
                         let type: follow(thing: test.subject)
@@ -436,13 +536,14 @@ extension Graph {
                     }
                     cells.count <= column { cells.append(-1) }
                     // A second test of one name asks for more than a case.
-                    cells.read(at: column) >= 0 -> guarded: true
-                    cells.read(at: column) < 0 -> cells.write(at: column, value: test.asked)
+                    cells.read(at: column) != -1 -> { guarded: true;  continue }
+                    cells.write(at: column, value: test.asked)
                 }
                 table.rows.append(Wants(cells: cells))
                 table.guarded.append(guarded)
                 table.branches.append(branch)
             }
+            calls -> since: table.subjects.count
         }
         // Every row has a cell for each column.
         state wide: Array<Wants>()
@@ -455,6 +556,19 @@ extension Graph {
         return table
     }
 
+    // Whether `subject` is a name or a member, not a comparison.
+    function isNamed { let subject: Int;  return held(holder: subject, fact: .right) < 0 }
+
+    // Whether another of the tests asks for the opposite of `test`.
+    function isOpposed {
+        let test: CaseTest
+        let by: Array<Array<TestRow>>
+        for each in by { for row in each { for one in row.tests {
+            one.asked != test.asked & !isNamed(subject: one.subject) & isAlike(a: one.subject, b: test.subject) -> return true
+        } } }
+        return false
+    }
+
     // Those of `branches` that the ones before them leave nothing for. The
     // last may be a line without a condition.
     function handled {
@@ -464,14 +578,22 @@ extension Graph {
         let table: table(branches: branches)
         untold | table.subjects.count = 0 -> return all
         state before: Array<Wants>()
+        // Those of the branches before alone: in `d != .south | d = .north`
+        // the second part says nothing more, and nothing is wrong.
+        state earlier: Array<Wants>()
+        state unguarded: Array<Wants>()
         for at in 0..<table.rows.count {
+            at > 0 & table.branches.read(at: at) != table.branches.read(at: { at > 0 -> at - 1;  0 }) -> { earlier: unguarded;  before: unguarded }
             let row: table.rows.read(at: at)
-            let left: finds(row: row, after: before, types: table.types)
+            let turned: row.cells.contains { cell in cell < -1 }
+            let left: finds(row: row, after: { turned -> earlier;  before }, types: table.types)
             untold -> return Array<Int>()
             // One of the ways a condition can hold is enough to say it.
             let branch: table.branches.read(at: at)
             !left & (all.count = 0 | all.read(at: all.count - 1) != branch) -> all.append(branch)
-            !table.guarded.read(at: at) -> before.append(row)
+            table.guarded.read(at: at) -> continue
+            unguarded.append(row)
+            !turned -> before.append(row)
         }
         return all
     }
@@ -492,6 +614,13 @@ extension Graph {
         return Going.on
     }
 
+    // Whether two columns are one name, which a call may have written between.
+    function isTwice {
+        let in_: Table
+        for at in 0..<in_.subjects.count { for before in 0..<at { isAlike(a: in_.subjects.read(at: at), b: in_.subjects.read(at: before)) -> return true } }
+        return false
+    }
+
     // The values those branches leave over, as they are written, or "". Only
     // a message asks for them: each case is looked for by itself.
     function missing {
@@ -499,6 +628,7 @@ extension Graph {
         let breaking: Bool
         covered(from: from, breaking: breaking) != .on -> return ""
         let table: leavers(from: from, breaking: breaking)
+        isTwice(in_: table) -> return ""
         return leftOver(table: table, taken: taken(by: table))
     }
 
@@ -530,6 +660,8 @@ extension Graph {
         let table: Table
         let taken: Array<Wants>
         let width: table.subjects.count
+        // A comparison has no case to name.
+        let names: table.subjects.filter { one in isNamed(subject: one) }.count
         state said: ""
         state at: Array<Int>()
         for column in 0..<width { at.append(0) }
@@ -537,9 +669,10 @@ extension Graph {
             state row: Wants()
             state text: ""
             for column in 0..<width {
-                let case_: caseAt(type: table.types.read(at: column), at: at.read(at: column))
+                let named_: isNamed(subject: table.subjects.read(at: column))
+                let case_: { named_ -> caseAt(type: table.types.read(at: column), at: at.read(at: column));  -1 }
                 row.cells.append(case_)
-                let subject: { width > 1 -> path(at: table.subjects.read(at: column)) + " = ";  "" }
+                let subject: { names > 1 & named_ -> path(at: table.subjects.read(at: column)) + " = ";  "" }
                 case_ >= 0 -> text: text + { text = "" -> "";  " & " } + "\(subject).\(text(of: held(holder: case_, fact: .name)))"
             }
             let left: finds(row: row, after: taken, types: table.types)
@@ -547,7 +680,7 @@ extension Graph {
             // The next of them: the last name's case changes first.
             state column: width - 1
             column >= 0 {
-                let count: caseCount(type: table.types.read(at: column))
+                let count: { isNamed(subject: table.subjects.read(at: column)) -> caseCount(type: table.types.read(at: column));  1 }
                 at.read(at: column) + 1 < count -> {
                     at.write(at: column, value: at.read(at: column) + 1)
                     break
