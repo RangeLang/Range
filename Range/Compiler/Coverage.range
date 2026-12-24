@@ -20,10 +20,14 @@
 // Whether what runs goes on to the line after it.
 enum Going { case on, leaves, unsure }
 
+// What a row asks of a column: a case as it is written or declared, every
+// case but some, as `size != .absent` does, or anything.
+enum Taking { case any, only: Int, but: Array<Int> }
+
 // `subject = .red`, one test of a condition.
 construct CaseTest {
     let subject: Int
-    let asked: Int
+    let asked: Taking
 }
 
 // The tests that hold together, and whether the condition asks for more.
@@ -32,10 +36,8 @@ construct TestRow {
     state guarded: false
 }
 
-// What a row asks of each column: a case as it is written or declared, -1
-// for anything, or less than that for all but a case: `size != .absent`.
 construct Wants {
-    state cells: Array<Int>()
+    state cells: Array<Taking>()
 }
 
 extension Graph {
@@ -238,19 +240,43 @@ extension Graph {
         tests -> {
             // `n != .some(.red)` is asked of what n holds as well.
             !holds & word(of: asked) = .openParen -> row.guarded: true
-            holds | word(of: asked) != .openParen -> row.tests.append(CaseTest(subject: subject, asked: { holds -> asked;  allBut(case_: asked) }))
+            holds | word(of: asked) != .openParen -> row.tests.append(CaseTest(subject: subject, asked: { holds -> Taking.only(asked);  Taking.but([asked]) }))
         }
         !tests -> {
             let answer: { isStill(path: of, condition: condition) & !isWord(thing: of) | isComparison(value: of, condition: condition) -> truth(of: holds);  -1 }
-            answer >= 0 -> row.tests.append(CaseTest(subject: of, asked: answer))
+            answer >= 0 -> row.tests.append(CaseTest(subject: of, asked: Taking.only(answer)))
             answer < 0 -> row.guarded: true
         }
         all.append(row)
         return all
     }
 
-    // The cell that asks for every case but `case_`, and that again.
-    function allBut { let case_: Int;  return -2 - case_ }
+    // Whether `cell`, asked of a value that is `type`, takes `case_`.
+    function takes {
+        let cell: Taking
+        let case_: Int
+        let type: Int
+        cell = .only(let form) -> return caseOf(cell: form, type: type) = case_
+        cell = .but(let forms) -> return !forms.contains { form in caseOf(cell: form, type: type) = case_ }
+        return true
+    }
+
+    // What two tests of one name ask together, or absence where a cell cannot
+    // say it.
+    function both {
+        let a: Taking
+        let b: Taking
+        let type: Int
+        a = .any -> return b
+        a = .but(let some) & b = .but(let others) -> {
+            state all: some
+            for one in others { all.append(one) }
+            return Taking.but(all)
+        }
+        a = .only(let form) & b = .but -> { takes(cell: b, case_: caseOf(cell: form, type: type), type: type) -> return a }
+        a = .but & b = .only(let form) -> { takes(cell: a, case_: caseOf(cell: form, type: type), type: type) -> return b }
+        return Taking?.absent
+    }
 
     // The question that `word` answers with yes or with no: `a != b` is no to
     // `a = b`, and `a >= b` to `a < b`.
@@ -413,15 +439,14 @@ extension Graph {
         let case_: Int
         let count: Int
         state one: Wants()
-        let cell: row.cells.read(at: 0)
-        let given: { cell >= 0 & word(of: cell) = .openParen -> held(holder: cell, fact: .with);  -1 }
+        let given: { row.cells.read(at: 0) = .only(let form) -> { word(of: form) = .openParen -> held(holder: form, fact: .with) };  -1 }
         state item: given
         for at in 0..<count {
             // A case asked with less than it holds, or more, is said elsewhere.
             given >= 0 & item < 0 -> untold: true
             let asks: { item >= 0 -> payload(item: item);  -1 }
             let any: asks < 0 | word(of: asks) = .let | text(of: asks) = "_"
-            one.cells.append({ any -> -1;  asks })
+            one.cells.append({ any -> Taking.any;  Taking.only(asks) })
             item >= 0 -> item: nexts.read(at: item)
         }
         item >= 0 -> untold: true
@@ -440,13 +465,7 @@ extension Graph {
         for at in 1..<types.count { inner.append(types.read(at: at)) }
         state left: Array<Wants>()
         for one in after {
-            let cell: one.cells.read(at: 0)
-            let same: {
-                cell = -1 -> true
-                cell < 0 -> caseOf(cell: allBut(case_: cell), type: types.read(at: 0)) != case_
-                caseOf(cell: cell, type: types.read(at: 0)) = case_
-            }
-            same -> left.append(within(row: one, case_: case_, count: lines.count))
+            takes(cell: one.cells.read(at: 0), case_: case_, type: types.read(at: 0)) -> left.append(within(row: one, case_: case_, count: lines.count))
         }
         return finds(row: within(row: row, case_: case_, count: lines.count), after: left, types: inner)
     }
@@ -460,8 +479,8 @@ extension Graph {
         types.count = 0 -> return after.count = 0
         let type: types.read(at: 0)
         let first: row.cells.read(at: 0)
-        first >= 0 -> {
-            let case_: caseOf(cell: first, type: type)
+        first = .only(let form) -> {
+            let case_: caseOf(cell: form, type: type)
             case_ < 0 -> return true
             return finds(row: row, after: after, types: types, case_: case_)
         }
@@ -475,18 +494,19 @@ extension Graph {
             }
         }
         // A case that no row speaks of stands for all of those.
-        let but: { first < -1 -> caseOf(cell: allBut(case_: first), type: type);  -1 }
-        state spoken: { but >= 0 -> [but];  Array<Int>() }
-        for one in after {
-            let cell: one.cells.read(at: 0)
-            cell = -1 -> continue
-            let case_: caseOf(cell: { cell >= 0 -> cell;  allBut(case_: cell) }, type: type)
-            !spoken.contains { one in one = case_ } -> spoken.append(case_)
+        state spoken: Array<Int>()
+        for at in 0..<after.count + 1 {
+            let cell: { at = 0 -> first;  after.read(at: at - 1).cells.read(at: 0) }
+            let forms: { cell = .only(let form) -> [form];  cell = .but(let some) -> some;  Array<Int>() }
+            for form in forms {
+                let case_: caseOf(cell: form, type: type)
+                !spoken.contains { one in one = case_ } -> spoken.append(case_)
+            }
         }
-        for case_ in cases { case_ != but & spoken.contains { one in one = case_ } -> { finds(row: row, after: after, types: types, case_: case_) -> return true } }
+        for case_ in cases { takes(cell: first, case_: case_, type: type) & spoken.contains { one in one = case_ } -> { finds(row: row, after: after, types: types, case_: case_) -> return true } }
         cases.count > 0 & cases.filter { case_ in !spoken.contains { one in one = case_ } }.count = 0 -> return false
         state rest: Array<Wants>()
-        for one in after { one.cells.read(at: 0) < 0 -> rest.append(pastFirst(row: one)) }
+        for one in after { one.cells.read(at: 0) != .only -> rest.append(pastFirst(row: one)) }
         state others: Array<Int>()
         for at in 1..<types.count { others.append(types.read(at: at)) }
         return finds(row: pastFirst(row: row), after: rest, types: others)
@@ -521,7 +541,7 @@ extension Graph {
             let calls: { condition >= 0 -> isCalling(condition: condition);  false }
             calls -> since: table.subjects.count
             for row in asked.read(at: at) {
-                state cells: Array<Int>()
+                state cells: Array<Taking>()
                 state guarded: row.guarded
                 for test in row.tests {
                     // `n > 0` says something only beside `n <= 0`.
@@ -534,10 +554,10 @@ extension Graph {
                         type < 0 -> untold: true
                         table.types.append(type)
                     }
-                    cells.count <= column { cells.append(-1) }
-                    // A second test of one name asks for more than a case.
-                    cells.read(at: column) != -1 -> { guarded: true;  continue }
-                    cells.write(at: column, value: test.asked)
+                    cells.count <= column { cells.append(Taking.any) }
+                    let both: both(a: cells.read(at: column), b: test.asked, type: table.types.read(at: column))
+                    both = .present(let cell) -> cells.write(at: column, value: cell)
+                    both = .absent -> guarded: true
                 }
                 table.rows.append(Wants(cells: cells))
                 table.guarded.append(guarded)
@@ -549,7 +569,7 @@ extension Graph {
         state wide: Array<Wants>()
         for row in table.rows {
             state cells: row.cells
-            cells.count < table.subjects.count { cells.append(-1) }
+            cells.count < table.subjects.count { cells.append(Taking.any) }
             wide.append(Wants(cells: cells))
         }
         table.rows: wide
@@ -559,12 +579,14 @@ extension Graph {
     // Whether `subject` is a name or a member, not a comparison.
     function isNamed { let subject: Int;  return held(holder: subject, fact: .right) < 0 }
 
+    function isSame { let a: Taking;  let b: Taking;  a = .only(let one) & b = .only(let other) -> return one = other;  return false }
+
     // Whether another of the tests asks for the opposite of `test`.
     function isOpposed {
         let test: CaseTest
         let by: Array<Array<TestRow>>
         for each in by { for row in each { for one in row.tests {
-            one.asked != test.asked & !isNamed(subject: one.subject) & isAlike(a: one.subject, b: test.subject) -> return true
+            !isSame(a: one.asked, b: test.asked) & !isNamed(subject: one.subject) & isAlike(a: one.subject, b: test.subject) -> return true
         } } }
         return false
     }
@@ -585,7 +607,7 @@ extension Graph {
         for at in 0..<table.rows.count {
             at > 0 & table.branches.read(at: at) != table.branches.read(at: { at > 0 -> at - 1;  0 }) -> { earlier: unguarded;  before: unguarded }
             let row: table.rows.read(at: at)
-            let turned: row.cells.contains { cell in cell < -1 }
+            let turned: row.cells.contains { cell in cell = .but }
             let left: finds(row: row, after: { turned -> earlier;  before }, types: table.types)
             untold -> return Array<Int>()
             // One of the ways a condition can hold is enough to say it.
@@ -607,7 +629,7 @@ extension Graph {
         untold -> return Going.unsure
         table.subjects.count = 0 -> return Going.on
         state any: Wants()
-        for subject in table.subjects { any.cells.append(-1) }
+        for subject in table.subjects { any.cells.append(Taking.any) }
         let left: finds(row: any, after: taken(by: table), types: table.types)
         untold -> return Going.unsure
         !left -> return Going.leaves
@@ -671,7 +693,7 @@ extension Graph {
             for column in 0..<width {
                 let named_: isNamed(subject: table.subjects.read(at: column))
                 let case_: { named_ -> caseAt(type: table.types.read(at: column), at: at.read(at: column));  -1 }
-                row.cells.append(case_)
+                row.cells.append({ case_ >= 0 -> Taking.only(case_);  Taking.any })
                 let subject: { names > 1 & named_ -> path(at: table.subjects.read(at: column)) + " = ";  "" }
                 case_ >= 0 -> text: text + { text = "" -> "";  " & " } + "\(subject).\(text(of: held(holder: case_, fact: .name)))"
             }

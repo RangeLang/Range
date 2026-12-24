@@ -3403,6 +3403,8 @@ function either { let a: Bool;  let b: Bool;  !(a | b) -> "none";  a -> "a";  b 
 function kind { let l: Light;  !(l = .red) -> "not red";  l = .red -> "red" }
 function mixed { let on: Bool;  on = true -> 1;  !on -> 2 }
 function hold { let s: Shape;  s != .none -> 1;  s = .none -> 2 }
+function rest { let l: Light;  l != .red & l != .green -> "blue";  l = .red -> "red";  l = .green -> "green" }
+function last { let l: Light;  !(l = .red | l = .green) -> "blue";  l != .blue & l = .red -> "red";  l = .green -> "green" }
 @main {
     state box: Box()
     let half: 0.5
@@ -3411,8 +3413,9 @@ function hold { let s: Shape;  s != .none -> 1;  s = .none -> 2 }
     print("\(box.shown()) \(word(maybe: 3)) \(word(maybe: Int?.absent)) \(near(n: 1, m: 2)) \(near(n: 0, m: -1)) \(near(n: 3, m: 1))")
     print("\(both(a: true, b: true)) \(both(a: true, b: false)) \(either(a: false, b: false)) \(either(a: false, b: true)) \(kind(l: Light.red)) \(kind(l: Light.blue))")
     print("\(mixed(on: true)) \(mixed(on: false)) \(hold(s: Shape.at(3))) \(hold(s: Shape.none)) \(text) \(name)")
+    for l in [Light.red, Light.green, Light.blue] { print("\(rest(l: l)) \(last(l: l))") }
 }')"
-printf '%s\n' "off some none below zero not below" "both not both none b red not red" "1 2 1 2 half 1" \
+printf '%s\n' "off some none below zero not below" "both not both none b red not red" "1 2 1 2 half 1" "red red" "green green" "blue blue" \
     | cmp -s - "$work_root/stdout" || fail "opposites printed: $(cat "$work_root/stdout")"
 reject case-missing "case-missing.range:2:10: error[type]: 'describe' returns String, and returns nothing for '.yellow'" \
     'enum Light { case red, yellow, green }
@@ -3441,6 +3444,10 @@ reject opposite-after-call "'f' returns Int, and its end can be reached without 
 reject opposite-one "'f' returns Int, and returns nothing for '.false'" \
     'function f { let on: Bool;  on -> 1 }
 @main { return f(on: true) }'
+reject opposite-rest "'rest' returns String, and returns nothing for '.green'" \
+    'enum Light { case red, green, blue }
+function rest { let l: Light;  l != .red & l != .green -> "blue";  l = .red -> "red" }
+@main { print(rest(l: Light.red)) }'
 reject opposite-twice "opposite-twice.range:1:56: error[type]: this condition is already handled by earlier branches" \
     'function f { let n: Int;  n < 3 -> 1;  n >= 3 -> 2;  n >= 3 -> 3;  return 0 }
 @main { return f(n: 1) }'
