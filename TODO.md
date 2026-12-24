@@ -152,9 +152,9 @@ before that date is in git history.
   picture is one of a point, `function wave { let time: Float;  … }`, and larger
   sounds are made of smaller ones, as views are. `Waterfall().sound(Water())`,
   `Button("Save").sound(Click(), on: .press)` are there, `import Sound`, with `Loop`,
-  `Beats`, `tone` and `Scale`; nobody has heard them by ear yet. Missing: `Ball().sound(Rolling()) {
-  ball in ball.speed / 10.0 }`; `Space { … }.reverb(0.3)`; a sound that knows the moment
-  before, as a filter does; how a modifier is written outside of View, not as
+  `Beats`, `tone` and `Scale`; nobody has heard them by ear yet. `.below(900)` and
+  `.above(1800)` take from a sound what is higher or lower. Missing: `Ball().sound(Rolling()) {
+  ball in ball.speed / 10.0 }`; `Space { … }.reverb(0.3)`; how a modifier is written outside of View, not as
   `extension @view { function sound { … } }`, says George, who thinks of another system
   for modifiers and will tell it. The player ends where nothing is heard, so the first
   click after that may ring late; headphones that are taken out while it plays were not tried.
@@ -178,7 +178,7 @@ before that date is in git history.
   `Space { … }.layout(Column(gap: 28)).padding(40)`, which scrolls where it has less room
   than it takes, and is seen from where a state says, `Walk().seen(from: $eye)`. Not yet:
   what only Stack, Scroll and Lens can say, which is a
-  stroke, an inset, a transition, an opacity, a link, a depth, zooming and looking in all
+  stroke, an inset, a transition, a depth, zooming and looking in all
   directions; and those three gone, with the introduction written anew, which has most of
   their uses. What a space cannot take of a scroll goes on to the one around it at once; it
   should stay with the one it began in until the fingers leave. A pinch over a Space that
@@ -226,9 +226,8 @@ before that date is in git history.
   has changed since: the app's is older from the macro's code on, and lacks the end and the
   song. It is to be written anew on View's own window, section by section, each figure
   with its own sound, `LineFigure().sound(Bass())`, and takes the old one's place when it is
-  whole. It needs of View: texts that wrap, in pieces of different looks and with space
-  between letters; a view that goes where it is moved to by a spring; where another view
-  stands; an opacity and a border; and a place for About and Set Up beside `present`. Since
+  whole. It needs of View: a view that is told how time passes; the color that lies under a
+  pixel; and a place for About and Set Up in the app's menu. Since
   the cut only pictures of the app were looked at, not its window. Nothing goes out before
   he says so.
 - The Mandelbrot dives for a minute, 281 trillion times, as each doubling asks for 16
@@ -409,7 +408,15 @@ Integer bit functions:
 - What still makes programs large: the address of a block is brought from the
   frame again for each word that is stored in it; what a call gives back in 14
   registers is stored and then copied to where it lives; a field of a large value
-  that is reached through a binding is loaded before it is written over.
+  that is reached through a binding is loaded before it is written over; a call that
+  may write a large value copies all of it, which costs a counter 12 KB where a view is
+  told of its place. A function of the graphics chip gives back several numbers one by
+  one, `thread float &o`, where one struct would take a third of the room.
+- What a value of several types may be is met as a program is laid out, and each new one
+  has all laid out once more: 100 types that each make the next take 2.6 times as long
+  as before, 200 of them 4 times.
+- `--check-holders` says "'twice' is Int, and the graph says twice" of a macro's
+  `derived twice: size() * 2`.
 - `build-range-app <folder> --compiler <range>` stopped once with "division by
   zero in '%'" (GraphIndex.range, `bucketOf`, with no spelling yet), with a `range`
   that lay in a folder of its own. `build`, `run`, `test` and `highlight` of such a
@@ -531,8 +538,7 @@ Still in shell, in this order:
 - How a text looks is said with a dot, as in SwiftUI (George, 2026-12-24):
   `Text("Range").font(Font.geist, size: 96).bold()`, on a Stack for every Text in it that
   says nothing else. To come: `.font(.geist)`, for `.geist` without `Font` names only the
-  case of an enum (asked of George, as is `.white` for a color); an Icon, which has a size, a
-  weight and a color of its own and takes none of what is around it; `editable`, which sees
+  case of an enum (asked of George, as is `.white` for a color); `editable`, which sees
   only what is said on the Text itself. `.color(blue)` on a Stack is the letters in it, and
   what lies behind them is its `color:` or `.fill(color:)`. A new word of this kind is a line
   in Macros/View.range.
@@ -573,11 +579,28 @@ Still in shell, in this order:
 - 20 `Rectangle(` remain where a stack can be the shape.
 - A font whose letters have a thousand edges and more is read slowly, Chalkduster in 1.3
   seconds: `InkBands` (Typography/Letters.range) asks every edge at every height.
-- A letter that a font does not have is drawn as a question mark, `ā` and `č` in
-  Source Serif, and `−` (U+2212) in a window. It could be taken from the system's
-  font, as macOS does.
+- Of a font about 400 letters are read, and all others are drawn as question marks:
+  Georgian, Russian, Greek, `−` and `€`. Being built: any letter, read when it is shown, and
+  from the font macOS takes where this one does not have it.
 - No `@modifier<@view>` functions: `@view` emits the modifiers.
-- The text editor lacks composed characters, IME and undo.
+- The text editor lacks composed characters, IME and undo, and in a text field Cmd-C, -V,
+  -X and -A do nothing.
+- An opacity fades each thing in a view by itself, so two strokes that cross are brighter
+  there. A view faded as one would need a picture of its own first. A spring moves and
+  resizes; a color or an opacity it does not reach.
+- A program cannot add lines to the menu, and Quit in the Dock ends the process where it
+  is. Of two windows that share a state only the one that was clicked is drawn again.
+- `$frames[at]`, a row of a list that is told where it stands, waits for a binding to an
+  element.
+- A text breaks at spaces only, not after a hyphen. Rows in rows that lack room are
+  measured twice at each level.
+- `import Charts, View`, both with a macro @view: `Stage(view: Card(), …)` says "Card does
+  not apply @view". A member of a view that is called as a modifier, `let font: …`, has
+  `.font(size: 40)` refused with "a number whose width is not known here". A function a
+  type writes itself beside a macro's of the same name is "declared twice", so the macro
+  has to ask first. `let laid: Placing` without a value is refused where `laid` is lent,
+  "a write to what is only lent", and with `: other` it is not.
+- A Loop cuts a sound that still rings through a sharp filter where the next stretch begins.
 - The introduction's graph layout is JavaScript at build time, and its code
   samples are read from `Website/src/lib/code-pieces.ts`, but for the four
   that only the app still shows, in `App/Introduction/code-pieces.ts`. The
