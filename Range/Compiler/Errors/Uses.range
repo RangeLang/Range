@@ -2,6 +2,7 @@
 // return that gives nothing (Errors.range):
 //
 //     let m: mirror(p: print)          'print' is a function; call it
+//     [1, 2].map(twice)                'twice' is a function; here it is written { n in twice(n: n) }
 //     n(message: "a")                  'n' is not a function
 //     "a"(message: "b")                call target is not a function
 //     function f { n > 3 -> return;  return 1 }     return requires Int<…>
@@ -26,7 +27,77 @@ extension Errors {
         }
         let calls: as = .of & around != .dot
         calls | as = .place | as = .fills | as = .takes | as = .gives | as = .target | as = .applies -> return
-        say(at: name, message: "'\(text(of: name))' is a function; call it")
+        notCalled(at: name, run: meant, said: text(of: name))
+    }
+
+    // `at`, `twice` or `ann.greets`, means the function `run`. Where a closure
+    // is asked for, one that calls it is what to write: its name alone would
+    // lose the labels.
+    function notCalled {
+        let at: Int
+        let run: Int
+        let said: String
+        let waiting: { run < 0 -> Array<Int>();  inputs(of: run).filter { line in waits(line: line) } }
+        let handed: handed(at: at, best: waiting.count)
+        handed < 0 -> { say(at: at, message: "'\(said)' is a function; call it");  return }
+        let one: graph.things[at]
+        state left: handed
+        state names: ""
+        state given: ""
+        waiting.each { line in
+            let label: graph.labelOf(line: line)
+            // A name that stands in what is called would hide it.
+            let hides: [one.from..<one.until].contains { token in graph.spelling(at: token) = name(of: line) }
+            let known: left > 0 & word(of: line) != .binding
+            let own: { known -> name(of: line) + { hides -> "_";  "" };  word(of: line) = .binding -> "$…";  "…" }
+            known -> { names: names + { names = "" -> "";  ", " } + own;  left: left - 1 }
+            given: given + { given = "" -> "";  ", " } + { label >= 0 -> "\(graph.index.spellings[label]): ";  "" } + own
+        }
+        left > 0 { names: names + { names = "" -> "_";  ", _" };  left: left - 1 }
+        say(at: at, message: "'\(text(of: nameAt(value: at)))' is a function; here it is written { \(names)\({ names = "" -> "";  " in " })\(asWritten(from: one.from, to: one.until))(\(given)) }")
+    }
+
+    // How many values the closure asked for at `at` is given, or -1: `best`,
+    // where one of several functions gives it that many, as `map` does.
+    function handed {
+        let at: Int
+        let best: Int
+        let type: $graph.closureAsked(at: at)
+        type >= 0 -> return count(of: graph.reaches[type].thing, fact: .takes)
+        let item: { fact(of: at) = .value & word(of: holder(of: at)) = .colon -> holder(of: at);  at }
+        let of: { fact(of: item) = .with -> held(holder: holder(of: item), fact: .of);  -1 }
+        of < 0 -> return -1
+        let first: named(thing: nameAt(value: of))
+        word(of: first) != .function -> return -1
+        state found: -1
+        $graph.fitting(first: first, call: holder(of: item)).each { function_ in
+            let asked: graph.typeHeld(line: $graph.lineFilled(declaration: function_, item: item))
+            word(of: asked) != .arrow -> continue
+            let takes: count(of: asked, fact: .takes)
+            found < 0 | takes = best -> found: takes
+        }
+        return found
+    }
+
+    // Whether `value` is a function's name where `wanted` asks for a closure:
+    // then that is said, and not what the function gives.
+    function isUncalled {
+        let value: Int
+        let wanted: Int
+        let asked: $graph.innermost(reach: wanted)
+        let name: nameAt(value: value)
+        word(of: graph.reaches[asked].thing) != .arrow | !word(of: name).isName() -> return false
+        let run: named(thing: name)
+        word(of: run) != .function -> return false
+        notCalled(at: value, run: run, said: text(of: name))
+        return true
+    }
+
+    // The `greets` of `ann.greets`, or `value` itself.
+    function nameAt {
+        let value: Int
+        word(of: value) = .dot -> return held(holder: value, fact: .name)
+        return value
     }
 
     // What `call` calls, where that is a value and no closure.

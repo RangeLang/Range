@@ -563,7 +563,7 @@ extension Errors {
             lines.count = 0 & written -> { appliersHave(macro_: thing, spelled: spelled) -> return }
             // A `width: 3` it gives is read, and not called.
             lines.count = 0 | runs -> { hasNo(type: type, dot: dot, called: called, why: { written -> "";  givenBy(macro_: thing) });  return }
-            lines.count > 0 & !called -> { word(of: lines[0]) = .function -> say(at: dot, message: "'\(type).\(text(of: name))' is a function; call it") }
+            lines.count > 0 & !called -> { word(of: lines[0]) = .function -> notCalled(at: dot, run: lines[0], said: "\(type).\(text(of: name))") }
             return
         }
         !isType(thing: thing) -> return
@@ -579,7 +579,7 @@ extension Errors {
             say(at: dot, message: "\(type) has no member '\(text(of: name))'; '\(text(of: name))' is a case, tested with =")
             return
         }
-        found >= 0 & !runs & !taken_ | !called & $graph.readsFixed(declaration: thing, spelled: spelled) -> { say(at: dot, message: "'\(name(of: thing)).\(text(of: name))' is a function; call it");  return }
+        found >= 0 & !runs & !taken_ | !called & $graph.readsFixed(declaration: thing, spelled: spelled) -> { notCalled(at: dot, run: found, said: "\(name(of: thing)).\(text(of: name))");  return }
         !runs & !taken_ & mayHave(declaration: thing, spelled: spelled) -> return
         ofPresent(dot: dot, name: name, of: of, reach: left, called: called) -> return
         hasNo(type: type, dot: dot, called: called, why: ofProjectInt(project: thing, spelled: spelled))

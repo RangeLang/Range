@@ -341,6 +341,7 @@ extension Errors {
         // What is to be said of a closure is said where it is given.
         (word(of: value) = .openBrace | is_ < 0) & word(of: graph.reaches[wanted].thing) = .arrow -> return
         is_ >= 0 -> { let of: graph.reaches[is_].thing;  word(of: of) = .arrow & graph.isSlot(arrow: of) -> return }
+        isUncalled(value: value, wanted: wanted) -> return
         word(of: value) = .openBracket & linesLack(reach: wanted) -> return
         let asked: $graph.typeShown(reach: wanted)
         asked = "" -> return
@@ -680,7 +681,7 @@ extension Errors {
         // `first(xs, 7)`, where a closure is asked for.
         word(of: graph.reaches[wanted].thing) = .arrow -> {
             let is_: typeOf(value: value)
-            is_ < 0 | word(of: value) = .openBrace & !givesHere(block: value) | fits(wanted: wanted, value: value) -> return
+            is_ < 0 | word(of: value) = .openBrace & !givesHere(block: value) | fits(wanted: wanted, value: value) | isUncalled(value: value, wanted: wanted) -> return
             let asks: $graph.typeShown(reach: wanted)
             let found: { isType(thing: graph.reaches[is_].thing) | word(of: graph.reaches[is_].thing) = .arrow -> $graph.typeShown(reach: is_);  "" }
             let line: { word = .function | word = .construct -> $graph.lineFilled(declaration: run, item: item);  -1 }
