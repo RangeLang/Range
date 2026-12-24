@@ -5094,6 +5094,10 @@ reject nested-keeps "nested-keeps.range:3:65: error[type]: this value holds a bi
 run button 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Button.range
 "$compiler" --now "${core[@]}" Range/{Core,Gpu} Testing/Compiler/Native/Button.range > "$work_root/now" 2>&1 || true
 cmp -s "$work_root/now" "$work_root/stdout" || fail "--now of buttons printed: $(cat "$work_root/now")"
+# Functions and derived lines that give a part of a body, with buttons in it.
+run split-body 42 "" Range/{Core,Gpu} Testing/Compiler/Native/SplitBody.range
+"$compiler" --now "${core[@]}" Range/{Core,Gpu} Testing/Compiler/Native/SplitBody.range > "$work_root/now" 2>&1 || true
+cmp -s "$work_root/now" "$work_root/stdout" || fail "--now of a body in parts printed: $(cat "$work_root/now")"
 # What the program was started with: argumentCount and argument(at:) read it
 # from the system, and arguments, written in Range, gives every word in
 # order. A position outside them stops the program.

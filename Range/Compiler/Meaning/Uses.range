@@ -36,8 +36,9 @@ construct Touch {
     let at: Int
     // Whether another place is written, through a binding that stands there.
     state beyond: false
-    // Whether it is written only by what was made with a `$` of it:
-    // `Stepper(quantity: $count)`.
+    // Whether it is written only by what was made with a `$` of it,
+    // `Stepper(quantity: $count)`, or by a closure that is held, `Button {
+    // count: count + 1 }`.
     state lent: false
 }
 
@@ -261,6 +262,8 @@ construct UseLink {
     let next: Int
     // How many of its touches were handed on.
     state had: 0
+    // Whether it stands in a closure that is held.
+    state held: false
 }
 
 // A function a call may run, and the type it is asked of.
@@ -610,6 +613,8 @@ extension Graph {
         let back: useBack
         let frame: useFrame
         let begun: useBegun
+        let held: useHeld
+        useHeld: false
         state one: it
         one.begun: begun
         one.below: useOpen
@@ -632,6 +637,7 @@ extension Graph {
         whole -> settle(first: at)
         useNow: around
         useFrame: frame
+        useHeld: held
         whole | back < useBack -> useBack: back
         return at
     }
@@ -682,7 +688,9 @@ extension Graph {
                 useFrame: useFrames
                 gather(touched: its.touches)
             }
+            useHeld: link.held
             hands(link: link, into: $all)
+            useHeld: false
             link.had: count
             useLinks[at]: link
         }
@@ -721,6 +729,7 @@ extension Graph {
         its.known | useNow < 0 -> return
         state kept: link
         kept.had: its.touches.count
+        kept.held: useHeld
         state now: usings[useNow]
         now.link: useLinks.count
         useLinks.append(kept)
@@ -825,6 +834,8 @@ extension Graph {
             touchCall(call: in_, type: type, into: $into)
             return
         }
+        let around: useHeld
+        word = .openBrace & held(holder: in_, fact: .takes) >= 0 -> { isHeld(closure: in_) -> useHeld: true }
         state at: firsts[in_]
         at >= 0 {
             let its: facts[at]
@@ -832,6 +843,7 @@ extension Graph {
             !skips & !ledBy(thing: at, word: .function) -> touch(in_: at, type: type, into: $into)
             at: nexts[at]
         }
+        useHeld: around
     }
 
     // ---- places
@@ -1079,10 +1091,12 @@ extension Graph {
         let touched: Touched
         let at: Int
         binding to: Array<Touch>
+        let its: touched.way
+        let way: { useHeld -> Way(writes: its.writes, whole: its.whole, maybe: its.maybe, beyond: its.beyond, lent: its.lent | its.writes);  its }
         places.frame != useFrame -> gather(touches: to)
-        places.isSaid(place: touched.place, way: touched.way) -> return
-        places.says(place: touched.place, way: touched.way)
-        $to.append(touchOf(touched: touched, at: at))
+        places.isSaid(place: touched.place, way: way) -> return
+        places.says(place: touched.place, way: way)
+        $to.append(touchOf(touched: Touched(place: touched.place, way: way), at: at))
     }
 
     // Marks what `touches` say, those of the run that is worked out now.
@@ -1156,7 +1170,7 @@ extension Graph {
             let at: worked(of: one.function_, type: one.type)
             let before: usings[at]
             let said: same & before.frame = useFrame & before.place = place
-            same & !said -> {
+            same & !said & !useHeld -> {
                 state its: before
                 its.frame: useFrame
                 its.place: place

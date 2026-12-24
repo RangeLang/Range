@@ -411,6 +411,7 @@ macro part: Construct { #graph { extension #Construct.name { function taps { bin
 """
 KEEPS = "this value holds a binding to 'n' and cannot outlive it, as 'act' does, a state of Odd: write 'let act' where it need not be kept"
 OPENS = "this value holds a binding to what 'open' holds and cannot outlive it, as 'open' may be of another type a line later: use it in a function of the value itself"
+SPLIT = "construct Press { let act: () -> Void }\nconstruct Card { state n: 0;  function add { n: n + 1 };  derived d: f();  function f { "
 FOUND = 'enum Shape { case circle: Int, list: Array<Int>, none }\nconstruct Dial { binding value: Int }\nfunction grow { binding n: Int;  $n: n + 1 }\nfunction make { return Shape.circle(3) }\n'
 COUNTER = 'construct Counter { state n: 0;  function next { n: n + 1;  return n };  function read { return n } }\n'
 whole, bits, tree = "Int", "Array<Int>", "enum Tree { case leaf: Int;  case node: { let left: Tree;  let right: Tree } }\n"
@@ -561,6 +562,10 @@ for program, at, says in [
     (KEPT + "function f { state n: 0;  return anOpen(of: Held(value: Odd { n: n + 1 })) }", "7:27", "this value holds a binding to 'n' and cannot outlive it"),
     (KEPT + "@part construct Parent { state n: 0;  derived body: Row(all: [Odd { n: n + 1 }]);  function ownTaps { binding into: Array<@held>;  body.taps(into: $into) } }\n@main { state all: Array<@held>();  state open: aPart(of: Parent());  open.taps(into: $all) }", "7:67", KEEPS),
     (KEPT + "function odd { binding n: Int;  state o: Odd { };  o.act: { $n: n + 1 };  return o }\nfunction f { binding into: Array<@held>;  state n: 0;  state open: aPart(of: odd(n: $n));  open.taps(into: $into) }", "7:59", KEEPS),
+    # A function that gives a closure changes nothing by it, but one that writes as well does, or has it run at once.
+    (SPLIT + "let one: Press { add() };  add();  return one } }", "2:70", "'d' is derived; it cannot call 'f', which changes its receiver"),
+    (SPLIT + "[1, 2].each { x in n: n + x };  return 3 } }", "2:70", "'d' is derived; it cannot call 'f', which changes its receiver"),
+    (SPLIT + "let one: Press { n: 1 };  one.act();  return 3 };  derived e: Press { add() } }", "2:70", "'d' is derived; it cannot call 'f', which writes a state through a binding"),
     # A binding that is turned to another state, and what ends first.
     (PERSON + '@main { state ada: Person(name: "A");  ada.friend.name: "B" }', "3:50", "'ada.friend' may be absent: its 'name' is written after a test, as in ada.friend = .present(friend) -> $friend.name: …"),
     (PERSON + '@main { let ada: Person?.present(Person(name: "A"));  ada.name: "B" }', "3:58", "'ada' may be absent: its 'name' is not written here, only read after a test, as in ada = .present -> ada.name"),

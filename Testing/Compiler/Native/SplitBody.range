@@ -1,0 +1,52 @@
+// The body of a view in parts: a function or a derived line gives some of it,
+// and what a button in there will change is not changed by asking for it.
+import View
+
+@view construct Card {
+    let of: ""
+    state count: 0
+    function top { return Stack(axis: .x) { Button { count: count + 1 } label: { Icon(.plus) } } }
+    derived body: Stack { Text("\(of)\(count)");  top();  middle;  rows();  more() }
+    derived middle: Stack { Button("100") { add(n: 100) } }
+}
+extension Card {
+    function add { let n: Int;  count: count + n }
+    function row { let n: Int;  return Button("\(n)") { count: n } }
+    function rows { return Stack([7, 8].map { n in aView(of: row(n: n)) }) }
+    function more { return Stack([1, 2].map { n in aView(of: Button("+\(n)") { add(n: n) }) }) }
+}
+// One in another, and one that is asked for before anything else is.
+@view construct Page {
+    state title: "page"
+    derived body: Stack { Text(title);  cards();  Button("a") { title: title + "!" } }
+    function cards { return Stack { Card(of: "a ");  Card(of: "b ") } }
+}
+construct Counter {
+    state count: 0
+    derived held: button()
+    function button { return Presser { count: count + 1 } }
+}
+construct Presser { let action: () -> Void }
+function twice { binding counter: Counter;  let one: counter.button();  one.action();  counter.held.action() }
+
+// Clicks each button there is, and shows the words after it.
+function clicks<S: @view> {
+    let _ view: S
+    state stage: Stage<S>(view: view, size: Size(width: 300, height: 900))
+    let all: stage.placed.filter { one in one.frame.size.height >= 40 & one.corners.topLeft > 0 }
+    for one in all {
+        let hit: stage.answer(input: .click(at: one.frame.center()))
+        state shown: "\(hit)"
+        stage.placed.each { each in each.words != "" -> shown: shown + " " + each.words }
+        print(shown)
+    }
+}
+
+@main {
+    clicks(Card())
+    clicks(Page())
+    state counter: Counter()
+    twice(counter: $counter)
+    print("\(counter.count)")
+    return 42
+}

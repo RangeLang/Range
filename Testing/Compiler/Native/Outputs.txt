@@ -676,6 +676,27 @@ spans|in 2
 spans|span 1
 spans|span 2
 spans|true
+split-body=42
+split-body|true 1 100 7 8 +1 +2
+split-body|true 101 100 7 8 +1 +2
+split-body|true 7 100 7 8 +1 +2
+split-body|true 8 100 7 8 +1 +2
+split-body|true 9 100 7 8 +1 +2
+split-body|true 11 100 7 8 +1 +2
+split-body|true page a 1 100 7 8 +1 +2 b 0 100 7 8 +1 +2 a
+split-body|true page a 101 100 7 8 +1 +2 b 0 100 7 8 +1 +2 a
+split-body|true page a 7 100 7 8 +1 +2 b 0 100 7 8 +1 +2 a
+split-body|true page a 8 100 7 8 +1 +2 b 0 100 7 8 +1 +2 a
+split-body|true page a 9 100 7 8 +1 +2 b 0 100 7 8 +1 +2 a
+split-body|true page a 11 100 7 8 +1 +2 b 0 100 7 8 +1 +2 a
+split-body|true page a 11 100 7 8 +1 +2 b 1 100 7 8 +1 +2 a
+split-body|true page a 11 100 7 8 +1 +2 b 101 100 7 8 +1 +2 a
+split-body|true page a 11 100 7 8 +1 +2 b 7 100 7 8 +1 +2 a
+split-body|true page a 11 100 7 8 +1 +2 b 8 100 7 8 +1 +2 a
+split-body|true page a 11 100 7 8 +1 +2 b 9 100 7 8 +1 +2 a
+split-body|true page a 11 100 7 8 +1 +2 b 11 100 7 8 +1 +2 a
+split-body|true page! a 11 100 7 8 +1 +2 b 11 100 7 8 +1 +2 a
+split-body|2
 step-overflow=134
 step-overflow!step-overflow.range:1:70: result of '+' does not fit Int
 step-underflow=134
