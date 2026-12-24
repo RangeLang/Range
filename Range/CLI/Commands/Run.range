@@ -29,15 +29,23 @@ function run {
     let words: programWords(program: program, arguments: arguments)
     let request: Compilation(quiet: 1, output: program, becomes: true, words: words)
     state running: Running()
+    let left: "\(program)-\(testProcess()).left"
+    running.finds(at: left) -> return follow(source: source, request: request, arguments: arguments, running: running)
     let status: compile(source: source, request: request, running: $running)
     status != 0 -> return status
-    running.isFollowed -> return follow(source: source, request: request, arguments: arguments, running: running)
+    running.isFollowed -> {
+        // It begins anew as the same process, and lets go of all that the
+        // compile took. Where it cannot, it follows as it is.
+        running.leaves(at: left) -> execv(path: compilerProgram(), words: wordsForC(words: arguments))
+        return follow(source: source, request: request, arguments: arguments, running: running)
+    }
     return execute(program: program, arguments: arguments)
 }
 
 // Starts the program in a process of its own, and makes the next one at each
 // change: one that runs goes on with it, and one that a mistake has stopped is
-// started again. It ends when the program does.
+// started again. It ends when the program does. Each next one is made in a
+// process of its own, whose memory goes with it.
 function follow {
     let source: String
     let request: Compilation
@@ -71,17 +79,61 @@ function follow {
         now != stamp(sources: running.sources) -> continue
         seen: now
         // One that is not to follow any is a first one.
-        state tried: running
-        tried.age: { child > 0 -> running.age + 1;  1 }
-        child = 0 -> tried.shapes: Array<Array<Int>>()
-        let status: compile(source: source, request: request, running: $tried)
+        running.age: { child > 0 -> running.age + 1;  1 }
+        child = 0 -> running.shapes: Array<Array<Int>>()
+        let maker: testFork()
+        maker < 0 -> { perror(path: "range run");  continue }
+        maker = 0 -> testEnds(status: Int<bits: 32>(makes(source: source, request: request, running: running, next: next)))
+        testWaits(child: maker, status: ended, options: 0)
+        let sources: running.sources
         // Even one that is refused may have been read from others.
-        tried.sources != running.sources -> { running.sources: tried.sources;  seen: stamp(sources: tried.sources) }
-        status != 0 -> continue
-        running: tried
-        child = 0 -> { child: start(program: program, arguments: arguments);  continue }
-        FileSystem.write(text: byteStorage(bytes: tried.image, length: tried.image.count), at: next) = .failed(problem) ->
-            reportError(message: "cannot write \(next): \(problem.message())")
+        running.finds(at: "\(next).left")
+        running.sources != sources -> seen: stamp(sources: running.sources)
+        ended[0] = 0 & child = 0 -> child: start(program: program, arguments: arguments)
+    }
+}
+
+// Makes the program after `running`, and leaves what the one after that needs.
+function makes {
+    let source: String
+    let request: Compilation
+    let running before: Running
+    let next: String
+    state running: before
+    let status: compile(source: source, request: request, running: $running)
+    status != 0 -> running.shapes: before.shapes
+    !running.leaves(at: "\(next).left") -> return 66
+    status = 0 & running.age > 1 & FileSystem.write(text: byteStorage(bytes: running.image, length: running.image.count), at: next) = .failed(problem) ->
+        reportError(message: "cannot write \(next): \(problem.message())")
+    return status
+}
+
+// What a next program is made with, from one process to another: a file, which
+// is read once.
+extension Running {
+    function leaves {
+        let at: String
+        let all: JSON.list([
+            JSON.list(shapes.map { shape in JSON.list(shape.map { one in JSON.number("\(one)") }) }),
+            JSON.list(sources.map { path in JSON.text(path) })
+        ])
+        FileSystem.write(text: writeJSON(value: all), at: at) = .failed(problem) -> {
+            reportError(message: "cannot write \(at): \(problem.message())")
+            return false
+        }
+        return true
+    }
+
+    function finds {
+        let at: String
+        FileSystem.bytes(at: at) = .done(text) & readJSON(text: text) = .present(all) -> {
+            unlink(path: at)
+            isFollowed: true
+            shapes: all.values()[0].values().map { shape in shape.values().map { one in Int(one.whole()) } }
+            sources: all.values()[1].values().map { path in path.words() }
+            return true
+        }
+        return false
     }
 }
 
