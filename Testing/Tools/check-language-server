@@ -235,6 +235,10 @@ open untitled:2 $'/// é😀 /// let n: "é😀" + 1\nlet'
 colours untitled:2
 answers "{\"jsonrpc\":\"2.0\",\"id\":$((asked-1)),\"result\":{\"data\":[1,0,1,6,0,0,1,4,6,0,0,5,9,11,0,0,10,1,0,3,0,2,1,16,0,0,2,3,11,0,0,5,1,16,0,0,2,1,13,0,0,2,1,16,0,1,0,3,11,0,0,4,1,8,3,0,1,1,16,0,0,2,4,14,0]}}"
 answers "{\"jsonrpc\":\"2.0\",\"id\":$asked,\"result\":{\"data\":[0,12,3,11,0,0,4,1,8,3,0,1,1,16,0,0,2,5,14,0,0,6,1,15,0,0,2,1,13,0,1,0,3,11,0]}}"
+# What stands in a string's \( ), counted from one piece to the next.
+open untitled:3 $'let n: "é😀\\(1 + 2)b"'
+colours untitled:3
+answers "{\"jsonrpc\":\"2.0\",\"id\":$asked,\"result\":{\"data\":[0,0,3,11,0,0,4,1,8,3,0,1,1,16,0,0,2,4,14,0,0,4,2,16,0,0,2,1,13,0,0,2,1,15,0,0,2,1,13,0,0,1,1,16,0,0,1,2,14,0]}}"
 ask textDocument/unknown '{}'
 answers "{\"jsonrpc\":\"2.0\",\"id\":$asked,\"error\":{\"code\":-32601,\"message\":\"Range does not know 'textDocument/unknown'\"}}"
 send '{"id": '

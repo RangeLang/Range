@@ -17,8 +17,8 @@
 // holds it, and any other what it means (Compiler/Meaning/Means.range), in the
 // program the source is a part of. Only where the graph has nothing to say, of
 // a line half written or a name nobody declares, does the spelling: a capital
-// letter begins a type, and `(` follows a function. The tokens inside a
-// string's \( ) are left out.
+// letter begins a type, and `(` follows a function. A string with \( ) is
+// written in pieces: its text, and between `\(` and `)` the tokens inside.
 
 // One token with its role; `depth` is asked of a declaration only.
 construct Coloured {
@@ -185,42 +185,32 @@ construct Roles {
     // text's own in the graph, whose things hold what stands at a token.
     function writeAll {
         let source: Int
-        let whole: graph.wholes[source]
-        let last: graph.things[whole].token
-        state first: last
-        first > 0 & graph.occurrences[first - 1].source = source { first: first - 1 }
-        // The thing at each token, and whether it is a list's `<` or `>`. A
+        // The thing at each byte, and whether it is a list's `<` or `>`. A
         // token read twice is what it was the second time
         // (Compiler/Reading/Outline.range).
         state thingAt: Array<Int>()
         state lists: Array<Bool>()
-        for _ in first..<last + 1 { thingAt.append(-1);  lists.append(false) }
-        for thing in whole..<graph.things.count {
-            !graph.isWritten(thing: thing) -> break
+        for _ in 0..<text.text.count + 1 { thingAt.append(-1);  lists.append(false) }
+        for thing in graph.wholes[source]..<graph.things.count {
             let one: graph.things[thing]
-            one.token >= first & one.token <= last -> thingAt[one.token - first]: thing
-            one.angles >= first & one.pastAngles <= last + 1 -> {
-                lists[one.angles - first]: true
-                lists[one.pastAngles - 1 - first]: true
+            !graph.isWritten(thing: thing) | graph.occurrences[one.token].source != source -> break
+            thingAt[graph.occurrences[one.token].offset]: thing
+            one.angles >= 0 -> {
+                lists[graph.occurrences[one.angles].offset]: true
+                lists[graph.occurrences[one.pastAngles - 1].offset]: true
             }
         }
-        state read: 0
         for at in 0..<tokens.count {
             let token: tokens[at]
             let word: token.word
-            read < thingAt.count & graph.occurrences[first + read].offset < token.offset { read: read + 1 }
-            // A closer put where one is missing stands nowhere
-            // (Compiler/Reading/Mending.range).
-            read < thingAt.count & graph.occurrences[first + read].length = 0 & graph.occurrences[first + read].word != .end { read: read + 1 }
-            let known: read < thingAt.count & graph.occurrences[first + read].offset = token.offset
-            let thing: { known -> thingAt[read];  -1 }
+            let thing: thingAt[token.offset]
             word = .openBrace -> depth: depth + 1
             word = .closeBrace & depth > 0 -> depth: depth - 1
             word.isName() -> { name(at: at, thing: thing);  continue }
             word = .integer | word = .float -> { write(at: at, role: "number");  continue }
             word = .string -> { write(at: at, role: "string");  continue }
             word = .end | (word = .at | word = .hash) & word(at: at + 1).isName() -> continue
-            write(at: at, role: symbol(word: word, lists: { known -> lists[read];  false }))
+            write(at: at, role: symbol(word: word, lists: lists[token.offset]))
         }
     }
 }
@@ -231,6 +221,53 @@ function listRoles {
         let place: "\(one.token.line) \(one.token.column) \(one.token.length) \(one.role)"
         one.declaration -> print("\(place) declaration \(one.depth)")
         !one.declaration -> print(place)
+    }
+}
+
+extension Scanner {
+    // The tokens it read, a string with \( ) in pieces.
+    function pieces {
+        binding index: GraphIndex
+        state all: Array<Token>()
+        for token in row {
+            token.inside < 0 -> all.append(token)
+            token.inside >= 0 -> { for piece in apart(index: $index, token: token) { all.append(piece) } }
+        }
+        return all
+    }
+
+    // A string's pieces in their order. One that is half written, or holds
+    // what cannot be read, stays whole.
+    function apart {
+        binding index: GraphIndex
+        let token: Token
+        let past: token.offset + token.length
+        state all: Array<Token>()
+        state from: token.offset
+        state at: token.inside
+        at >= 0 {
+            let span: spans[at - known]
+            state inner: Scanner(source: source, end: span.end, cursor: span.start, line: span.line, column: span.column)
+            inner.tokens(index: $index)
+            inner.failure != .absent | checkPairs(source: 0, tokens: inner.row).count > 0 -> return [token]
+            from < span.start - 2 -> all.append(piece(of: token, from: from, to: span.start - 2, word: Word.string))
+            all.append(piece(of: token, from: span.start - 2, to: span.start, word: Word.openParen))
+            for one in inner.pieces(index: $index) { one.word != .end -> all.append(one) }
+            all.append(piece(of: token, from: span.end, to: span.end + 1, word: Word.closeParen))
+            from: span.end + 1
+            at: span.next
+        }
+        from >= past | source.byte(at: past - 1) != "\"" -> return [token]
+        all.append(piece(of: token, from: from, to: past, word: Word.string))
+        return all
+    }
+
+    function piece {
+        let of: Token
+        let from: Int
+        let to: Int
+        let word: Word
+        return Token(offset: from, length: to - from, line: of.line, column: of.column + from - of.offset, word: word)
     }
 }
 
@@ -257,10 +294,10 @@ function tokensOf {
             line: failure.line + 1
             column: 1
         }
-        scanner: Scanner(source: text, end: end, cursor: next, line: line, column: column, row: scanner.row)
+        scanner: Scanner(source: text, end: end, cursor: next, line: line, column: column, spans: scanner.spans, row: scanner.row)
         scanner.tokens(index: $index)
     }
-    return scanner.row
+    return scanner.pieces(index: $index)
 }
 
 // The roles of a source of `program`, whose text it is. What
