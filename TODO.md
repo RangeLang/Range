@@ -75,13 +75,16 @@ before that date is in git history.
             ada.friend: .present(copy)
         }
 
-    George (2026-12-24) wants no word in a pattern, only a name, and what it
-    is depends on what is done with it. Proposed by Claude: read, it is what
-    was found; written, the thing itself changes, `ada.friend =
-    .present(friend) -> friend.name: "Benny"`; `let` goes from patterns. To
-    decide: a name that is already there compares today, `shape =
-    .circle(limit)`, in 7 places of ours, where over 800 give a new one. To be
-    refused, and written `shape = .circle(size) & size = limit`.
+    George (2026-12-24) wants no word in a pattern, only a name, and in front
+    of what is written through a binding a `$`, everywhere, so that a line
+    without one changes nothing outside: `ada.friend = .present(friend) ->
+    $friend.name: "Benny"`, and `$total: total + 1` of a `binding total: Int`.
+    So `let` goes from patterns, to be built once lists have `[ ]`. A name that
+    is already there compares today, `shape = .circle(limit)`, in 7 places of
+    ours, where over 800 give a new one. Proposed by Claude: refused, and
+    written `shape = .circle(size) & size = limit`. To decide: whether a call
+    that changes such a value has the `$` too, `$found.append(4)`; of ours
+    about 620, beside 74 lines that write one.
   - A binding a function is given, `binding who: Person?`, is not turned, nor
     let go: `who: .absent` is refused where `who` was given a Person.
   - A list of friends.
@@ -134,18 +137,32 @@ before that date is in git history.
   runner; the routines of the machine code written in Range, five times slower.
 - Whether `for` goes (George, 2026-12-24): going through a collection is
   something a collection can do. It was taken out in July, for `each`, `map` and
-  `filter`, and came back in October. Proposed by Claude: a block after a
-  collection runs once for each, `fruits { fruit in … }`, `1..<4 { n in … }`, as a
-  block after a condition repeats while that holds. It stays a loop, with
-  `break`, `continue` and `return`, and a collection what has @iteration. Such a
-  line is refused today. The price: `graph.items(of: call) { item in … }` is a loop
-  because `items` gives a collection, and does not say so.
-- Sound (George, 2026-12-24): first a sound at a piece of UI, louder as that
-  scrolls into the window; then a place in the app where a changed line changes
-  what is playing, as in Strudel; and something around it, such as a scale, for
-  every note. Proposed by Claude, being sketched: a sound is a function of
-  time, as a picture is one of a point, `function wave { let time: Float;  … }`, and
-  larger sounds are made of smaller ones, as views are.
+  `filter`, and came back in October. George thinks it over; nothing changes
+  until then. Proposed by Claude: `fruits.each { fruit in … }`, where `break`,
+  `continue` and `return` do in the block what they do in a loop, `return` always
+  leaves the function it is written in, and any block gives its last line.
+  `each` can be written in Range today, but its `return` ends only the block and
+  its `break` is refused. The price: `(1..<4).each { n in … }`, and of our 2,165
+  loops 940 go over numbers.
+- Sound (George, 2026-12-24): a modifier of the view it belongs to, louder as
+  that scrolls into the window, with something that sets it off and maths of
+  one's own; then a place in the app where a changed line changes what is
+  playing, as in Strudel; and something around it, such as a scale, for every
+  note. Proposed by Claude, being sketched: a sound is a function of time, as a
+  picture is one of a point, `function wave { let time: Float;  … }`, and larger
+  sounds are made of smaller ones, as views are. `Waterfall().sound(Water())`,
+  `Button("Save").sound(Click(), on: .press)`, `Ball().sound(Rolling()) { ball in
+  ball.speed / 10.0 }`. Missing for it: a function for every view, written
+  outside of View, `extension @view { function sound { … } }`; something done at
+  each frame of `present`; the name `Sound`, which View has for a clip.
+- A space under everything (George, 2026-12-24): `Space` in place of `Stack`,
+  `Scroll` and `Lens`, of three dimensions, in which a page is a plane. What can
+  be seen or touched goes inside, what cannot comes after it with a dot: the
+  layout, which says where things go and is how a page is flat; a sound;
+  reverb, which is the room. Proposed by Claude: a space that holds more than it
+  has room for scrolls, with nothing to write, and `Space { point in … }` gives
+  each point a colour, of which very many make Gaussian splats. Still talked
+  over.
 - How UI is written: a discussion of its own, says George (2026-12-22). Until
   then View and the app change only where the language does. What he has said
   of it (2026-12-23): View is too big and says the same thing in many ways, and
@@ -316,6 +333,8 @@ Integer bit functions:
   named or left to wait by which is asked first (13 of 18,000 made-up
   programs); no such value can be built. The
   text a macro builds is read into a graph of its own, which ends with it.
+- Two blocks after a call, `both(1) { a in a + 1 } { b in b * 10 }`: "not compiled
+  yet: 'first', which nothing filled", inside of `both`.
 - As a value, a call's block that names no input cannot `return`:
   `p.go { return 1 }` is read, `let r: p.go { return 1 }` is refused with
   "values on one line are separated by ';'".
@@ -409,6 +428,11 @@ Still in shell, in this order:
   argument shape; overloads by argument type can make them one name.
 - `@scene(space: Plane())` does not work. No rotation, no min or max sizes.
 - An alignment line is matched by a String and is a slot of Stack only.
+- A `Scroll` at its end does not hand the rest of a scroll to the one around
+  it. A view that reads `@environment lens: Looking` is built before the lens
+  has a size: after the window shrank it has the old focus until the next scroll.
+- `nearestSingle(of:)`, how a Float becomes one of 32 bits, asks NSNumber: a
+  `derived` may not call it, and in a program without a window it gives 0.0.
 - 87 `Rectangle(` remain where a stack can be the shape.
 - No `@modifier<@view>` functions: `@view` emits the modifiers.
 - The text editor lacks composed characters, IME and undo.
@@ -424,6 +448,10 @@ Still in shell, in this order:
 
 - `generate-code-roles.ts --view-only` asks for `--tree --names-all`.
   The compiler has neither, only `--outline`; the site keeps its previous graph.
+- `range run` and `range build` name a file in an error by its whole path,
+  `range test` and a built program from the project's folder on. An error in a
+  `derived` that calls what it may not says "in the code @shape emits for
+  Glyph" of a line that no macro wrote.
 - `range highlight` gives a `///` comment no role, and names inside a
   string's `\( )` none either.
 - `range highlight` reads the language and the project a file is part of: 39
