@@ -186,8 +186,16 @@ Refused, and should work:
   when the type holds nothing, as Math does.
 - A Float that is not a number still comes in through a list C writes into, `memcpy(to: floats, …)`, and out of GPU code.
 - `Int<signed: Bool.true>` is "not compiled yet: making Int"; `Int<signed: true>` works.
-- A generic type as a value of a macro's type, `@fruit construct Box<T> { … }`,
-  held, given or in a list: "not compiled yet: @fruit given Box<Int>".
+- A list as it is written, given where a `@collection` is asked, `many(a: [1, 2])`:
+  "a list where another type is asked for". One that has a name works as machine
+  code, and `--now` says "not run yet: 'count' of this value": there a list does
+  not say of what it is.
+- What a macro gives that gives each type its own, `function bigger { return own() }`,
+  called on a `@fruit`: "not compiled yet: calling 'bigger' of this value". It could be a
+  `@fruit` again; through `F: @fruit` it works.
+- A `Pear?` is not taken where a `@fruit?` is asked, though a Pear is where a `@fruit` is.
+- A derived value that reads a `@fruit` is worked out at each read once a type with
+  names between < > applies the macro: it may hold a binding (Kept.range).
 - What a macro gives under a condition is not known through `T: @document`, though
   every type has it: `use(t: S()) + 1` is "not compiled yet: a number whose width
   is not known here", `use(t: S()) + use(t: R())` "a value whose type is not found". File
