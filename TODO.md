@@ -58,7 +58,7 @@ before that date is in git history.
     (Construct.Identity.md at 5979ef76), and only in a list that somebody binds
     into: 16 bytes for each, and of 100,000 the first is removed in 0.41 ms
     where it takes 0.30. One that is taken out reads as absent, a copy is
-    somebody else. Then `for person in $people { $person.name: "Zoe" }`
+    somebody else. Then `$people.each { person in $person.name: "Zoe" }`
     changes them where they are.
   - `=` of a value with a binding is refused, and a text cannot hold a
     person: neither may go round for ever between two who are each other's
@@ -110,15 +110,14 @@ before that date is in git history.
 - Asking a type what it holds (George, 2026-12-23: to be weighed). Only a macro
   can, and what a program needs of it a macro writes in, for the types that
   apply it. Proposed by Claude: to stay with that; later perhaps ordinary code
-  too, `for member in #Color.members`, which the compiler would write out, a
+  too, `#Color.members.each { member in … }`, which the compiler would write out, a
   `#` keeping it apart from the type's own names; never a program that carries
   the names of all its types.
 - When the app's own file code, `Files.range`, moves to `Range/Files`. George reviews
   the library in depth then.
 - The compiler, 35,262 lines of code, was read as a whole on 2026-12-24.
   Proposed by Claude, each tried on a copy that gave the same output: 233 loops
-  written by hand become `for item in graph.items(of: call, .with)` (or what
-  takes the place of `for`, below), 448 lines
+  written by hand become `graph.items(of: call, .with).each { item in … }`, 448 lines
   fewer, and a check takes 3.5 in 100 longer once a function with @iteration of
   up to 60 steps is put in place of its call (`isShort`,
   Compiler/Machine/Settle.range); `facts`, `holders`, `firsts` and `nexts` of
@@ -126,18 +125,12 @@ before that date is in git history.
   in 100 less. Not worth it: macros as machine code, for a small program would
   take longer and tests need the runner; the routines of the machine code
   written in Range, five times slower.
-- `fruits.each { fruit in … }` takes the place of `for` (George, 2026-12-24), and
-  `fruits.each { fruit, at in … }` where the place is wanted. Both are there, and Range
-  itself is written with them, but for four loops. Next `for` is refused, with how to
-  write it, and goes from the tests, the examples and the website. To see to on the way:
-  a line in an `each` cannot give the value of the block it stands in, as `let at: { for
-  i in 0..<3 { list[i] = 5 -> i };  -1 }` does ("the result of this closure requires Void;
-  found Int"), nor of a function without `return`; a type with @iteration has no `each`,
-  as the windows of an `@app` (View/Macros/App.range); a program's own `each` on Array
-  clashes with the language's; `map`, `filter` and `count` of a span make the list first;
-  Zed's grammar does not know `...`. A loop that writes the list it goes through counts,
-  `[0..<all.count].each { at in … }`. To build Range takes 4 in 100 more work than with
-  `for`, since each block is a closure that is written in.
+- `fruits.each { fruit in … }` is the loop, and `for` is gone (George, 2026-12-24). What
+  is left of it: a line in an `each` cannot give the value of the block it stands in, `let at:
+  { list.each { one, i in one = 5 -> i };  -1 }` ("the result of this closure requires Void;
+  found Int"); a program's own `each` on Array clashes with the language's; `map`,
+  `filter` and `count` of a span make the list first; Zed's grammar does not know `...`. A
+  loop that writes the list it goes through counts, `[0..<all.count].each { at in … }`.
 - A program that is changed while it runs, "like how Svelte HMR works" (George,
   2026-12-24). `range run` does it for one with a window: the next program takes the
   place of the one that runs and finds its windows open and each state with its value,
@@ -307,8 +300,8 @@ Refused, and should work:
 - `$fruits[0]`, an element handed on as a binding: "$ binds to a state; this is an
   expression". `fruits[]` says only "unexpected ']' in expression".
 - `all: all + [n]` in a loop copies the list each time, where `append` does not.
-- What a line holds has no type in a macro that asks for it: `for each in
-  member.value`, `member.value.read(at: 0)` and `member.value.isEmpty()` are "not
+- What a line holds has no type in a macro that asks for it: `member.value.each { one
+  in … }`, `member.value.read(at: 0)` and `member.value.isEmpty()` are "not
   run yet". Given to a function that says the type it works, `first(all:
   member.value)`; one of another type is then said where it is used, not where
   it is given.
@@ -574,7 +567,9 @@ Still in shell, in this order:
   is written in build-range and again in
   LanguageServer/OpenProgram.range.
 - Website samples still show `macro name()`, `<let …>`, bare-name
-  declarations and "RangeView".
+  declarations and "RangeView", and `for`: black-hole-ml-new.ts, black-hole-view-source.ts and
+  routes/posts/intro-to-range-shapes (range-render.ts lists it as a word). Those the app shows
+  too are written with `each`; the page has them with its next release.
 - The introduction shows `@cyclic` as plain Range (`macro cyclic: State`
   emitting `binding #State.name: #State.value % period` through `#graph`).
   No macro stands before a member's value yet: the piece is only coloured by
