@@ -933,13 +933,15 @@ construct Plan {
         let compares: graph.ledBy(thing: function_, word: .construct) | graph.ledBy(thing: function_, word: .case)
         compares -> comparison(of: function_, count: given.count)
         !each & !compares & !applied & !holding & word(of: function_) != .derived -> {
+            let outside: applies(declaration: function_, macro_: .extern)
             state line: graph.firsts[function_]
             line >= 0 {
                 state filled: false
                 given.each { one in one = line -> filled: true }
-                graph.facts[line] = .line & !filled -> statement(line: line)
+                graph.facts[line] = .line & !filled & (!outside | word(of: line) = .let) -> statement(line: line)
                 line: next(of: line)
             }
+            outside -> provides(function_: function_)
             // A last line that gave its value is not followed by another.
             let last: { steps.count > start -> steps[steps.count - 1].does;  Does.copies }
             // @main that returns a number somewhere gives 0 at its end.
@@ -957,6 +959,18 @@ construct Plan {
         one.laid: laid.count - 1
         wanted[at]: one
         return laid.count - 1
+    }
+
+    // Calls `function_` of C with what all its lines hold by now.
+    function provides {
+        let function_: Int
+        let lines_: graph.handedLines(function_: function_)
+        let first: take(count: lines_.count)
+        lines_.each { line, at in bring(from: placed[line], into: first + at, thing: line) }
+        let gives: kindReached(reach: graph.follow(thing: function_))
+        let makes: { gives >= 0 -> take(count: 1);  nothing }
+        step(does: Does.outside, b: first, makes: makes, thing: function_, kind: gives, to: function_)
+        leave(from: makes, thing: function_)
     }
 
     // The block of the program that applies @main, or -1.

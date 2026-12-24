@@ -766,7 +766,7 @@ extension Maker {
             // Those that stand side by side for a call or a value.
             let makes: does = .makes | does = .builds
             let first: { makes -> step.a;  step.b }
-            let count: { makes -> step.b;  does = .calls | does = .asks -> settler.all[step.to].lines;  does = .outside -> settler.plan.openLines(function_: step.to).count;  does = .slotWrites | does = .joins -> 2;  does = .cuts -> 3;  0 }
+            let count: { makes -> step.b;  does = .calls | does = .asks -> settler.all[step.to].lines;  does = .outside -> settler.plan.graph.handedLines(function_: step.to).count;  does = .slotWrites | does = .joins -> 2;  does = .cuts -> 3;  0 }
             [first..<first + count].each { place in place >= 0 & place < others.count -> others[place]: true }
             does = .calls & step.a >= 0 -> { [step.a..<step.a + settler.all[step.to].fields].each { place in others[place]: true } }
         }

@@ -175,6 +175,20 @@ extension Graph {
         return open
     }
 
+    // What `function_` is handed that is done outside Range, in their order:
+    // its open lines, and for C those with a value of their own as well.
+    function handedLines {
+        let function_: Int
+        let all_: applies(declaration: function_, macro_: .extern)
+        state all: Array<Int>()
+        state line: firsts[function_]
+        line >= 0 {
+            isOpen(line: line) | all_ & ledBy(thing: line, word: .let) -> all.append(line)
+            line: nexts[line]
+        }
+        return all
+    }
+
     // The `[]` of `type` that writes what its `[]` `reader` reads: it takes
     // the same, and one of what that gives as its `value`. -1 without one.
     function writerOf {

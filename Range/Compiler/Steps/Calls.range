@@ -345,13 +345,16 @@ extension Plan {
         let owner: ownerOf(function_: meant)
         state lines_: linesFor(function_: meant, call: call)
         lines_.count != givenCount(call: call) -> return nothing
+        // C has no values of its own for what is not given: it is then called
+        // from a function that works them out (provides).
+        let fills: apart & applies(declaration: meant, macro_: .extern) & lines_.count < graph.handedLines(function_: meant).count
         let names: valueNames(of: meant)
         names.each { name in lines_.append(name) }
         let refused: refusals
         let around: readAround(function_: meant)
         refusals != refused -> return nothing
         around.each { line in lines_.append(line) }
-        graph.isBuiltinLine(line: meant) | applies(declaration: meant, macro_: .extern) -> {
+        !fills & (graph.isBuiltinLine(line: meant) | applies(declaration: meant, macro_: .extern)) -> {
             let does: { graph.isBuiltinLine(line: meant) -> primitive(line: meant);  apart -> Does.outside;  Does.refuses }
             // metalSource() is there before the program runs.
             does = .copies -> return bring(from: constant(held: Held.text(metal)), into: into, thing: call)

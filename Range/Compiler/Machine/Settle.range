@@ -1376,7 +1376,8 @@ construct Settler {
         plan.isEndless(kind: asks.on, most: 110) -> { refuse(at: thing, what: "'\(plan.nameOf(declaration: asks.function_))' of \(plan.kindNamed(kind: asks.on))\(endless(kind: asks.on))");  return }
         let laid: plan.layWanted(at: wanted)
         // What the graphics chip has itself is only named there (Metal.range).
-        plan.gpu & plan.graph.applies(declaration: asks.function_, macro_: .metal) -> {
+        // Where a call replaces one of its values it is run as it is written.
+        plan.gpu & plan.graph.applies(declaration: asks.function_, macro_: .metal) & asks.given.count = plan.openLines(function_: asks.function_).count + plan.valueNames(of: asks.function_).count -> {
             let fields: plan.laid[laid].fields
             let value: { own & fields > 0 -> new(kind: kind(of: plan.laid[laid].on));  on }
             value != on -> add(does: Does.makes, a: all[now].lines, b: fields, makes: value, thing: thing)
@@ -1715,7 +1716,7 @@ construct Settler {
             // How many a list holds, to ask whether the position is one.
             does.isOfSlots() -> marks(place: step.to, one: one, writes: false, all_: $all_)
             many | does = .unless | does = .whenever | does = .fits | does = .converts | does = .isThat -> continue
-            let count: { does = .calls | does = .asks -> all[step.to].lines;  does = .outside -> plan.openLines(function_: step.to).count;  does = .runs -> 8;  does = .cuts -> 3;  does = .slotWrites | does = .joins -> 2;  1 }
+            let count: { does = .calls | does = .asks -> all[step.to].lines;  does = .outside -> plan.graph.handedLines(function_: step.to).count;  does = .runs -> 8;  does = .cuts -> 3;  does = .slotWrites | does = .joins -> 2;  1 }
             let binds_: { does = .calls | does = .asks -> true;  false }
             [0..<count].each { at in step.b >= 0 -> marks(place: step.b + at, one: one, writes: binds_, all_: $all_) }
         }
@@ -2146,7 +2147,7 @@ construct Settler {
             step.makes >= 0 & step.makes < count -> all_.append(step.makes)
             does.isOfSlots() & step.to >= 0 & step.to < count -> all_.append(step.to)
             many | does = .unless | does = .whenever | does = .fits | does = .converts | does = .isThat | step.b < 0 -> continue
-            let read: { does = .calls | does = .asks -> all[step.to].lines;  does = .outside -> plan.openLines(function_: step.to).count;  does = .cuts -> 3;  does = .slotWrites | does = .joins -> 2;  readsTwo(step: step) -> 1;  0 }
+            let read: { does = .calls | does = .asks -> all[step.to].lines;  does = .outside -> plan.graph.handedLines(function_: step.to).count;  does = .cuts -> 3;  does = .slotWrites | does = .joins -> 2;  readsTwo(step: step) -> 1;  0 }
             [0..<read].each { at in step.b + at < count -> all_.append(step.b + at) }
         }
         return all_

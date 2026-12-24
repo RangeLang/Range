@@ -263,7 +263,7 @@ extension Plan {
                 !graph.ledBy(thing: thing, word: .function) -> continue
                 !applies(declaration: thing, macro_: .extern) & !applies(declaration: thing, macro_: .vertex) & !applies(declaration: thing, macro_: .fragment)
                     & !applies(declaration: thing, macro_: .metal) -> continue
-                openLines(function_: thing).each { line in goesOut(kind: kindReached(reach: graph.follow(thing: line))) }
+                graph.handedLines(function_: thing).each { line in goesOut(kind: kindReached(reach: graph.follow(thing: line))) }
                 goesOut(kind: kindReached(reach: graph.follow(thing: thing)))
             }
         }

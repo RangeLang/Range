@@ -4684,6 +4684,35 @@ run provided-float 0 "" "$(case_file provided-float '@extern function sqrt { let
     classNamed(name: "NoSuchClass").value != 0 -> return 4
     return 0
 }')"
+# What a call leaves out goes to C as well: the value of its own that the
+# line has, which may be made from the lines before it.
+run provided-own-value 42 "" "$(case_file provided-own-value 'construct Two { let quotient: Int;  let rest: Int }
+construct Box { let x: Float;  let y: Float;  let width: Float;  let height: Float }
+@extern(symbol: "labs") function plain { let of: -7;  return Int }
+@extern(symbol: "lldiv") function split { let a: Int;  let b: a / 2 - 1;  return Two }
+@extern(symbol: "strtol") function number { let text: "0x1f";  let end: Address(value: 0);  let base: Int<bits: 32>(16);  return Int }
+@extern function pow { let x: 2.0;  let y: x + 1.0;  return Float }
+@extern(symbol: "CGRectInset", library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics") function inset {
+    let box: Box(x: 0.0, y: 0.0, width: 10.0, height: 20.0)
+    let by: 1.0
+    let down: by * 2.0
+    return Box
+}
+@extern function free { let block: Address(value: 0) }
+@main {
+    plain() != 7 | plain(of: -9) != 9 -> return 1
+    let one: split(a: 100)
+    let two: split(a: 100, b: 7)
+    one.quotient != 2 | one.rest != 2 | two.quotient != 14 | two.rest != 2 -> return 2
+    number() != 31 | number(text: "77") != 119 | number(base: 0) != 31 | number(text: "77", base: 8) != 63 -> return 3
+    pow() != 8.0 | pow(x: 3.0) != 81.0 | pow(y: 5.0) != 32.0 | pow(x: 5.0, y: 2.0) != 25.0 -> return 4
+    inset().height != 16.0 | inset(down: 0.0).height != 20.0 | inset(by: 3.0).width != 4.0 -> return 5
+    free()
+    return 42
+}')"
+later provided-own-optional \
+    '@extern function labs { let of: Int?.present(3);  return Int }
+@main { return labs() }'
 later provided-collection-text \
     '@extern function keep { let words: Array<String> }
 @main { state words: Array<String>();  keep(words: words);  return 0 }'
@@ -4824,6 +4853,18 @@ for line in '#include <metal_stdlib>' 'float4 place_ [[position]];' 'float4 tint
     ' a0 [[stage_in]], constant char *a1 [[buffer(0)]]) {' ' corners(' 'fragment float4 paint('; do
     grep -Fq "$line" "$work_root/stdout" || fail "gpu source has no '$line': $(cat "$work_root/stdout")"
 done
+# Metal's own function takes the open lines; where a call replaces a value of
+# the others, the body in Range is written.
+run gpu-own-value 0 "" Range/{Gpu,Core} "$(case_file gpu-own-value '@metal(name: "clamp")
+function hold { let _ x: Float<bits: 32>;  let low: Float<bits: 32>(0.25);  x < low -> return low;  return x }
+@fragment
+function shade {
+    @buffer(index: 0) let values: Array<Float<bits: 32>>
+    return Vector<dimensions: 4>(x: hold(values[0]), y: hold(values[1], low: 0.5), z: 0.0, w: 1.0)
+}
+@main { print(metalSource()) }')"
+[[ "$(grep -Ec '= clamp\(w[0-9]+\)' "$work_root/stdout")" == 1 ]] && grep -Fq ' < 0.5;' "$work_root/stdout" \
+    || fail "a value given to Metal's own function is lost: $(cat "$work_root/stdout")"
 # The same types and math run on the CPU, by their bodies in Range.
 run gpu-on-cpu 42 "" Range/{Gpu,Core} "$(case_file gpu-on-cpu 'import Math
 @main {

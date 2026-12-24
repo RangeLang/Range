@@ -141,7 +141,7 @@ extension Maker {
             return 0
         }
         does = .calls | does = .asks | does = .outside -> {
-            let lines_: { does = .outside -> settler.plan.openLines(function_: step.to).count;  settler.all[step.to].lines }
+            let lines_: { does = .outside -> settler.plan.graph.handedLines(function_: step.to).count;  settler.all[step.to].lines }
             does != .outside -> {
                 let to: settler.all[step.to]
                 does = .asks & on -> { meet(a: shareOf(place: step.a, of: of), b: span) -> { to.writes -> return 2;  most_: 1 } }
@@ -275,7 +275,7 @@ extension Maker {
             let does: step.does
             let makes: does = .makes | does = .builds
             let from: { makes -> step.a;  step.b }
-            let count: { makes -> step.b;  does = .calls | does = .asks -> settler.all[step.to].lines;  does = .outside -> settler.plan.openLines(function_: step.to).count;  0 }
+            let count: { makes -> step.b;  does = .calls | does = .asks -> settler.all[step.to].lines;  does = .outside -> settler.plan.graph.handedLines(function_: step.to).count;  0 }
             state places_: [step.makes, step.a]
             does != .unless & does != .whenever & does != .fits & does != .converts & does != .isThat & !makes & does != .lends -> places_.append(step.b)
             [from..<from + count].each { place in places_.append(place) }

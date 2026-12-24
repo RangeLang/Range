@@ -90,7 +90,7 @@ extension Maker {
         state lent: Array<Int>()
         state x: 0
         state d: 0
-        [0..<settler.plan.openLines(function_: step.to).count].each { line in
+        [0..<settler.plan.graph.handedLines(function_: step.to).count].each { line in
             let place: step.b + line
             let kind: kindAt(place: place, of: of, thing: thing)
             kind < 0 -> { refuse(at: thing, what: "this value given to '\(name)'");  return }
