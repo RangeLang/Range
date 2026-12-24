@@ -649,6 +649,12 @@ seen-from|true in -40.0  out 40.0   2
 seen-from|true in -5.0  out 45.0  
 seen-from|true 0 -50.0  1 -8.0  2 32.0  3 72.0  4 112.0  
 seen-from|true 30.0 0.0 wide -10.0  out 30.0  
+seen-from|a 0.0  b 40.0  under 81.25  true 30.0 a -30.0  b 10.0  under 81.25   true 118.75
+seen-from|a 10.625  b 50.625  under 70.625  true 30.0 a -19.375  b 20.625  under 70.625   true 140.0
+seen-from|a 10.625  b 50.625  under 70.625  true 30.0 a -19.375  b 20.625  under 70.625   true 140.0
+seen-from|a 0.0  b 40.0  under 81.25  true 30.0 a -30.0  b 10.0  under 81.25   true 118.75
+seen-from|a 0.0  b 40.0  under 81.25  true 30.0 a -30.0  b 10.0  under 81.25   true 118.75
+seen-from|a 20.625  b 60.625  under 70.625  true 30.0 a -9.375  b 30.625  under 70.625   true 140.0
 seen-from|false 30.0 a 30.0  
 sizes-of-views=42
 sizes-of-views|30.0 18.75: 'Save' 0.0 0.0 30.0 18.75  

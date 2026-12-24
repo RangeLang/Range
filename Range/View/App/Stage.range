@@ -112,7 +112,9 @@ construct Stage<S: @view> {
         state scrolled: Array<Scrolled>()
         state target: ViewPath()
         state others: Array<Kept>()
-        lensesAt(placed: placed, point: at).each { on in
+        let all: placed
+        lensesAt(placed: all, point: at).each { index in
+            let on: all[index]
             on.lens = .present(from) -> {
                 let look: from.scrolled(by: left)
                 left: from.left(of: left)

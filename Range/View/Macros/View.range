@@ -173,6 +173,16 @@ macro view: Construct {
     !methods.contains { method in method.name = "clipped" } -> #graph {
         extension #Construct.name { function clipped { return Space([still()], cut: true, translation: translation) } }
     }
+    // So is where it is seen from, and then how large it is to be is said of that
+    // Space, in whichever order the two are written.
+    !methods.contains { method in method.name = "seen" } -> #graph {
+        extension #Construct.name {
+            function seen {
+                binding from viewEye: Position
+                return Space([still(frameSize: Asked())], eye: .present(Eye(at: $viewEye)), translation: translation).resized(requested: frameSize)
+            }
+        }
+    }
     // It takes what is left where it stands, or its share of that.
     !methods.contains { method in method.name = "grows" } -> #graph {
         extension #Construct.name {
@@ -213,8 +223,9 @@ macro view: Construct {
             function viewWithin { let above: Above;  worn.isEmpty() -> return above.within;  return layered(values: worn, over: above.within) }
             // It where it is not moved, for what it stands in to be moved.
             function still {
+                let frameSize asked: frameSize
                 return restyled(coating: coating, placement: placement, boundary: boundary, clips: clips,
-                    translation: Position<points: 3>(x: 0.0, y: 0.0, z: 0.0), frameSize: frameSize)
+                    translation: Position<points: 3>(x: 0.0, y: 0.0, z: 0.0), frameSize: asked)
             }
             function link {
                 let navigation: String

@@ -75,6 +75,23 @@ import View
     state eye: Position(y: 30)
     derived body: Space { Row(name: "a") }.seen(from: $eye)
 }
+// Any view can be seen from a state, also one whose body grows. How large it is
+// to be is said before or after, and means the same.
+@view construct Walk { derived body: Space { Row(name: "a");  Row(name: "b", high: 160) }.layout(Column()).grows() }
+@view construct Short { derived body: Space { Row(name: "a");  Row(name: "b", high: 160) }.layout(Column()) }
+@view construct Shown {
+    let way: Int
+    state eye: Position()
+    derived body: Space {
+        way = 0 -> Walk().seen(from: $eye)
+        way = 1 -> Walk().frame(height: 60).seen(from: $eye)
+        way = 2 -> Walk().seen(from: $eye).frame(height: 60)
+        way = 3 -> Short().grows().seen(from: $eye)
+        way = 4 -> Short().seen(from: $eye).grows()
+        way = 5 -> Short().position(y: 10).frame(height: 60).seen(from: $eye)
+        Text("under")
+    }.layout(Column())
+}
 
 function stage<S: @view> { let _ view: S;  return Stage<S>(view: view, size: Size(width: 100, height: 100)) }
 function scroll<S: @view> {
@@ -141,6 +158,13 @@ function words<S: @view> {
     // 6. Down goes on where the inner has only across.
     state crossed: stage(Crossed())
     print("\(scroll(stage: $crossed, x: 30, y: 10)) \(crossed.view.across.x) \(crossed.view.across.y) \(words(crossed))")
+
+    // 7. Any view, and its size before or after.
+    [0..<6].each { way in
+        state shown: stage(Shown(way: way))
+        let first: words(shown)
+        print("\(first)\(scroll(stage: $shown, y: 30)) \(shown.view.eye.y) \(words(shown)) \(scroll(stage: $shown, y: 900)) \(shown.view.eye.y)")
+    }
 
     state whole: stage(Whole())
     print("\(scroll(stage: $whole, y: 5)) \(whole.view.eye.y) \(words(whole))")

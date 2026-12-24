@@ -137,9 +137,10 @@ extension Space {
             all: rule.measured(space: space)
         }
         // What grows takes what is left. Only when the others alone have too
-        // little room is each thing as large as it fits.
+        // little room is each thing as large as it fits, or where a state says
+        // where the space is seen from: then it scrolls, not what grows in it.
         let least: {
-            exceeds(all.width, room: room.width) | exceeds(all.height, room: room.height) -> rule.measured(space: space.with(children: space.children.map { one in
+            eye = .absent & (exceeds(all.width, room: room.width) | exceeds(all.height, room: room.height)) -> rule.measured(space: space.with(children: space.children.map { one in
                 one.with(size: Size(width: { one.across = .fill(_) -> Length(0.0);  one.size.width }, height: { one.down = .fill(_) -> Length(0.0);  one.size.height }))
             }))
             all
