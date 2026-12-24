@@ -180,12 +180,13 @@ extension Graph {
     function takesCall {
         let function_: Int
         let call: Int
+        // Whether a Float takes a 2 as well.
+        let asked: false
         !ledBy(thing: function_, word: .function) -> return false
         state choice: Choice()
         weigh(first: function_, call: call, to: $choice)
-        choice.fits = 0 -> return false
-        choice.fits = 1 -> return taking(function_: choice.first, call: call) > 0
-        return choice.sures + choice.maybes > 0
+        let best: { choice.fits = 1 -> taking(function_: choice.first, call: call);  choice.best }
+        return best > { asked -> 0;  2 }
     }
 
     // Of the declarations of `spelled`, the one nearest to `source`; with
@@ -324,6 +325,7 @@ extension Graph {
         let type: Int
         let spelled: Int
         let from: Int
+        let asked: false
         !isAdded(spelled: spelled) | type < 0 | from < 0 -> return spelled
         let source: occurrence(of: from).source
         let call: callOf(thing: from)
@@ -338,10 +340,11 @@ extension Graph {
             near <= best -> continue
             let line: within(declaration: type, spelled: one.spells)
             line < 0 | ledBy(thing: line, word: .function) != (call >= 0) -> continue
-            call >= 0 -> { !takesCall(function_: line, call: call) -> continue }
+            call >= 0 -> { !takesCall(function_: line, call: call, asked: asked) -> continue }
             best: near
             found: one.spells
         }
+        best = 0 & plain < 0 & call >= 0 & !asked -> return member(type: type, spelled: spelled, from: from, asked: true)
         return found
     }
 

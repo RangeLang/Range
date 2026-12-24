@@ -32,8 +32,16 @@ extension Errors {
     // `@literal(pattern: "[")`: a rule that cannot be read reads nothing.
     function unread {
         let macro_: Int
-        let given: graph.givenTo(macro_: .literal, of: macro_)
-        given < 0 -> return
+        state one: held(holder: graph.applying(macro_: .literal, to: macro_), fact: .with)
+        one >= 0 {
+            unread(macro_: macro_, given: valueGiven(item: one))
+            one: next(of: one)
+        }
+    }
+
+    function unread {
+        let macro_: Int
+        let given: Int
         let written: held(holder: given, fact: .text)
         written < 0 | held(holder: given, fact: .part) >= 0 -> {
             say(at: given, category: "", message: "literal pattern requires a non-interpolated string")

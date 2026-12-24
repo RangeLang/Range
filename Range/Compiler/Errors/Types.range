@@ -49,7 +49,8 @@ extension Errors {
                 fits(wanted: $graph.wanted(at: thing), value: thing) -> return
                 let place: held(holder: around, fact: .place)
                 let last: { word(of: place) = .dot -> held(holder: place, fact: .name);  place }
-                fitted(value: thing, wanted: $graph.wanted(at: thing), what: "assignment to '\(text(of: last))'")
+                let is_: typeOf(value: thing)
+                fitted(value: thing, wanted: $graph.wanted(at: thing), what: "assignment to '\(text(of: last))'", more: { is_ >= 0 -> beginning(assignment: around, as: is_);  "" })
                 return
             }
             word = .colon & fact(of: around) = .fills -> ofGeneric(value: thing, pair: around)
@@ -315,6 +316,8 @@ extension Errors {
         let what: String
         // What a T was said to be before, where that is what asks.
         let by: ""
+        // What to write instead, where that is known.
+        let more: ""
         // Which types a macro nobody declares would have made fit is unknown.
         let is_: typeOf(value: value)
         lacksOne(reach: wanted) | lacksOne(reach: is_) -> return
@@ -332,7 +335,42 @@ extension Errors {
         }
         let found: $graph.typeShown(reach: is_)
         found = "" | found = asked -> return
-        say(at: value, message: { by != "" -> "\(by), but \(what) is \(found)";  "\(what) requires \(asked); found \(found)" })
+        say(at: value, message: { by != "" -> "\(by), but \(what) is \(found)";  "\(what) requires \(asked); found \(found)\(more)" })
+    }
+
+    // How to begin `x`, of `state x: 0` and `x: x + 0.5`, so that it can be
+    // what `as` is; "" for what does not begin at a whole number.
+    function beginning {
+        let assignment: Int
+        let as: Int
+        let place: held(holder: assignment, fact: .place)
+        let line: { word(of: place).isName() -> named(thing: place);  -1 }
+        word(of: line) != .state | !graph.applies(declaration: graph.reaches[as].thing, macro_: .float) -> return ""
+        let first: held(holder: line, fact: .value)
+        first < 0 | !graph.isNumber(value: { first >= 0 -> first;  0 }) -> return ""
+        let is_: $graph.follow(thing: first)
+        is_ >= 0 & graph.applies(declaration: { is_ >= 0 -> graph.reaches[is_].thing;  -1 }, macro_: .integer) ->
+            return ": '\(text(of: place))' is an \($graph.typeShown(reach: is_)) by the \(writtenText(at: first)) it begins with: begin it with \(writtenText(at: first)).0"
+        return ""
+    }
+
+    // What to write for an Int that has a name beside a Float, which it does
+    // not become by itself: `Float(count)` for the count of `count * 2.5`.
+    function madeFloat {
+        let at: Int
+        let left: Int
+        let right: Int
+        let one: Int
+        let other: Int
+        let whole: graph.applies(declaration: graph.reaches[one].thing, macro_: .integer)
+        let count: { whole -> left;  right }
+        let float: { whole -> other;  one }
+        !graph.applies(declaration: graph.reaches[float].thing, macro_: .float) | !graph.applies(declaration: graph.reaches[{ whole -> one;  other }].thing, macro_: .integer) -> return ""
+        let begins: { fact(of: at) = .value & word(of: holder(of: at)) = .colon -> beginning(assignment: holder(of: at), as: float);  "" }
+        begins != "" -> return begins
+        $graph.isWritten(value: count) -> return ""
+        let named: word(of: count).isName() | word(of: count) = .dot
+        return ": write \($graph.typeShown(reach: float))(\({ named -> writtenText(at: count);  "…" }))"
     }
 
     // Whether nothing is to be said of `value` where `wanted` is: what is not
@@ -999,7 +1037,7 @@ extension Errors {
             say(at: right, message: "'\(text(of: held(holder: left, fact: .name)))' is a type, not a text: write it without the quotes, as in = \({ named >= 0 & held(holder: right, fact: .part) < 0 -> graph.said(of: named);  "Int" })")
             return
         }
-        same -> { say(at: at, message: "operator '\(text(of: at))' requires matching types; found \(asks) and \(found)");  return }
+        same -> { say(at: at, message: "operator '\(text(of: at))' requires matching types; found \(asks) and \(found)\(madeFloat(at: at, left: left, right: right, one: one, other: other))");  return }
         say(at: right, message: "the right operand of '\(text(of: at))' requires \(asks); found \(found)")
     }
 }

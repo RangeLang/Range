@@ -36,12 +36,12 @@ extension Graph {
         }
         found < 0 -> found: asked
         waits & !late & found < 0 -> { waiting: true;  return -1 }
-        let typed: found >= 0 & !late
-        for value in values {
-            typed | !isLight(value: value) -> continue
-            let one: plain(value: value)
-            found < 0 -> found: one
-            !same(a: found, b: one) -> return unsaid()
+        let typed: found >= 0
+        typed & late -> { for value in values { isLight(value: value) -> { !same(a: found, b: plain(value: value)) & !couldBe(value: value, by: found) -> return unsaid() } } }
+        !typed -> {
+            let light: values.filter { one in isLight(value: one) }
+            found: together(values: light)
+            found < 0 & light.count > 0 -> return unsaid()
         }
         // All of them never return: neither does the whole.
         found < 0 & nothing >= 0 & (late | !waits) -> return nothing
@@ -58,6 +58,24 @@ extension Graph {
             caseNamed(enum_: optional(), spelled: spells(of: name)) < 0 -> continue
             found: { same(a: found, b: follow(thing: first)) -> reach(thing: optional(), written: first);  optionalOf(reach: found) }
         }
+        return found
+    }
+
+    // What `values`, written of literals, are together: Ints, or Floats where
+    // one of them is, as in `[1, 2.5]`. -1 where they are no one thing.
+    function together {
+        let values: Array<Int>
+        state found: -1
+        state differ: false
+        for value in values {
+            let one: plain(value: value)
+            one < 0 -> return -1
+            found < 0 -> found: one
+            same(a: found, b: one) -> continue
+            differ: true
+            !couldBe(value: value, by: found) -> found: one
+        }
+        differ -> { for value in values { !couldBe(value: value, by: found) -> return -1 } }
         return found
     }
 

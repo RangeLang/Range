@@ -2,7 +2,12 @@
 // Recognition only. A word a rule selects is the case with its text, in the enum
 // that rule's macro selects; converting numbers and strings is deferred.
 @builtin
-macro literal: Macro { let pattern: String }
+macro literal: Macro {
+    let pattern: String
+    // What it reads only where a type is asked for that applies the macro: a
+    // 2 is a Float where a Float is, and alone an Int.
+    let asked: ""
+}
 
 // A structured spelling captures expressions into the target's members.
 // Quoted marks match exactly. A repeated capture supplies the collection

@@ -486,17 +486,7 @@ extension Graph {
         return literal(thing: digits)
     }
 
-    function plainParts {
-        let of whole: Int
-        state found: -1
-        for one in partsOf(value: whole) {
-            let is_: plain(value: one)
-            is_ < 0 -> return -1
-            found < 0 -> found: is_
-            !same(a: found, b: is_) -> return -1
-        }
-        return found
-    }
+    function plainParts { let of whole: Int;  return together(values: partsOf(value: whole)) }
 
     // The 2 and the 3 of `2 * 3`, and what the branches of a block give.
     function partsOf {

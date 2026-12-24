@@ -186,8 +186,16 @@ extension Graph {
     // The text of the pattern `macro_` reads literals by, or -1.
     function pattern {
         let macro_: Int
+        // The one of what it reads only where one of its types is asked for.
+        let asked: false
         macro_ < 0 -> return -1
-        return held(holder: givenTo(macro_: .literal, of: macro_), fact: .text)
+        state one: held(holder: applying(macro_: .literal, to: macro_), fact: .with)
+        one >= 0 {
+            word(of: one) != .colon -> { asked -> return -1;  return held(holder: one, fact: .text) }
+            (text(of: held(holder: one, fact: .place)) = "asked") = asked -> return held(holder: held(holder: one, fact: .value), fact: .text)
+            one: nexts[one]
+        }
+        return -1
     }
 
     // What `[1, 2]` makes: the construct with @default whose @literal says

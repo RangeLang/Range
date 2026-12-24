@@ -1,4 +1,4 @@
-@literal(pattern: "[0-9]+[.][0-9]+|([0-9]+|[0-9]+[.][0-9]+)[eE]([0-9]+|[+-][0-9]+)")
+@literal(pattern: "[0-9]+[.][0-9]+|([0-9]+|[0-9]+[.][0-9]+)[eE]([0-9]+|[+-][0-9]+)", asked: "[0-9]+|0x[0-9A-Fa-f]+")
 macro float: Construct {
   // The law runs per specialization, so bits is the specialized one here.
   let stored: #Construct.members.first { member in member.name = "value" }

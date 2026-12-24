@@ -466,6 +466,9 @@ extension Errors {
         let run: Int
         let name: Int
         state first: -1
+        // The literal that said it, which a later one may say more of: the 1
+        // of `larger(1, 2.5)`.
+        state from: -1
         for literals in [false, true] {
             state item: held(holder: call, fact: .with)
             item >= 0 {
@@ -484,7 +487,9 @@ extension Errors {
                     let one: $graph.matched(name: name, type: type, value: value)
                     let whole: graph.spells(of: type) = graph.gives[name]
                     let apart: { first < 0 | one < 0 -> false;  literals -> whole & !takes(type: first, literal: value);  differs(a: first, b: one, at: value) }
-                    apart -> {
+                    let more: apart & from >= 0 & $graph.couldBe(value: { from >= 0 -> from;  value }, by: one)
+                    more -> first: one
+                    apart & !more -> {
                         let said: $graph.typeShown(reach: first)
                         let found: $graph.typeShown(reach: { literals -> one;  $graph.follow(thing: value) })
                         said = "" | found = "" -> return false
@@ -501,7 +506,7 @@ extension Errors {
                             return true
                         }
                     }
-                    first < 0 -> first: one
+                    first < 0 -> { first: one;  literals & one >= 0 -> from: value }
                 }
                 item: next(of: item)
             }

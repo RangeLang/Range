@@ -111,7 +111,7 @@ extension Graph {
             kept >= 0 -> { spells(of: kept) = gives[name] -> return narrowed(line: line, value: value, function_: of, call: call) }
             type >= 0 & mentions(name: name, at: type) -> {
                 let closes: word(of: type) = .arrow
-                let light: !closes & (isLiteral(value: value) | casesName(value: value) >= 0)
+                let light: !closes & (isLight(value: value) | casesName(value: value) >= 0)
                 closes -> { closure < 0 -> closure: item }
                 light -> { literal < 0 -> literal: item }
                 !closes & !light -> {
@@ -141,24 +141,51 @@ extension Graph {
         return takenFrom(item: closure, name: name, of: of, call: call, closes: true)
     }
 
-    // The same, by the first of the literals or closures from `item` on.
+    // The same, by the first of the literals or closures from `item` on, or a
+    // later literal that the first can be too, the 2.5 of `larger(1, 2.5)`.
     function takenFrom {
         let item: Int
         let name: Int
         let of: Int
         let call: Int
         let closes: Bool
+        state found: -1
+        state first: -1
         state at: item
         at >= 0 & facts[at] = .with {
             let value: { word(of: at) = .colon -> held(holder: at, fact: .value);  at }
             let type: typeHeld(line: lineFilled(declaration: of, item: at))
             type >= 0 & (word(of: type) = .arrow) = closes & mentions(name: name, at: type) -> {
                 let one: matched(name: name, type: type, value: value)
-                one >= 0 -> return one
+                one >= 0 & closes -> return one
+                one >= 0 & (found < 0 | !couldBe(value: value, by: found) & couldBe(value: first, by: one)) -> { found: one;  first: value }
             }
             at: nexts[at]
         }
-        return -1
+        let limit: held(holder: name, fact: .value)
+        found < 0 | limit < 0 -> return found
+        meets(limit: limit, type: reaches[found].thing) -> return found
+        // The 2 of `squareRoot(2)`, whose T is a @float.
+        for rule in rules {
+            let own: reach(thing: rule.type, written: first)
+            meets(limit: limit, type: rule.type) & couldBe(value: first, by: own) -> return own
+        }
+        return found
+    }
+
+    // Whether a type that is known is one that `limit`, `@integer | @float`,
+    // lets through.
+    function meets {
+        let limit: Int
+        let type: Int
+        let word: word(of: limit)
+        let one: held(holder: limit, fact: .left)
+        let other: held(holder: limit, fact: .right)
+        word = .equal -> return meets(limit: one, type: type)
+        word = .or -> return meets(limit: one, type: type) | meets(limit: other, type: type)
+        word = .and -> return meets(limit: one, type: type) & meets(limit: other, type: type)
+        word = .at -> return appliesThe(declaration: type, macro_: macroAt(applied: limit))
+        return named(thing: limit) = type
     }
 
     // The type of what fills `line`: what stands after its `:`, or all of it
@@ -381,13 +408,18 @@ extension Graph {
     // says T is, so a 7 is not asked that.
     function element {
         let list: Int
+        return agreed(values: itemsOf(list: list))
+    }
+
+    function itemsOf {
+        let list: Int
         state values: Array<Int>()
         state at: held(holder: list, fact: .with)
         at >= 0 {
             values.append(at)
             at: nexts[at]
         }
-        return agreed(values: values)
+        return values
     }
 
     // Whether two are one: the same thing, its names filled with the same.

@@ -232,12 +232,14 @@ extension Errors {
             item: next(of: item)
         }
         state all: Array<Int>()
+        state best: 0
         let fitting: $graph.fitting(first: first, call: call)
         for function_ in fitting {
             let takes: $graph.taking(function_: function_, call: call)
-            takes = 1 -> return
-            takes = 2 -> all.append(function_)
+            takes > best -> { best: takes;  all: Array<Int>() }
+            takes > 0 & takes = best -> all.append(function_)
         }
+        best = 3 | best = 1 -> return
         all.count = 0 -> noneTakes(functions: fitting, call: call)
         all.count < 2 -> return
         let one: all[0]

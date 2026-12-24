@@ -920,9 +920,11 @@ extension Graph {
         own -> {
             // Another unit's runs where none of this one's takes the values.
             let one: { choice.fits > 0 -> choice.one();  -1 }
-            choice.fits > 0 & { choice.fits > 1 -> choice.sures + choice.maybes > 0;  taking(function_: { one < 0 -> first;  one }, call: call) > 0 } -> return one
+            let best: { choice.fits = 1 -> taking(function_: one, call: call);  choice.best }
+            best > 2 -> return one
             let other: further(first: first, call: call)
-            other >= 0 -> return other
+            other >= 0 & { best > 0 -> taking(function_: other, call: call) > 2;  true } -> return other
+            best > 0 -> return one
         }
         choice.fits = 0 -> return nearest(first: first, call: call)
         return choice.one()

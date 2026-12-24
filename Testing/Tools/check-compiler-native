@@ -1046,6 +1046,13 @@ printf '%s\n' "0.30000000000000004 false 3.75 1.0" "100.0 1000000.0 1.5 -1.5 -0.
     "1e+16 1000000000000000.0 0.0001 1e-05" "inf -inf 0.0 inf true true true" \
     "0.1 1.5 0.3 -0.1" "true true false true true false" "1.5 -2.5 true true" "0.5 0.0 2.5" "3.75 2 0.0" \
     | cmp -s - "$work_root/stdout" || fail "floats printed: $(cat "$work_root/stdout")"
+# A 2 where a Float is asked for is a 2.0: written so, the same program is made.
+run whole-floats 42 "" Range/{Core,Gpu} Testing/Compiler/Native/WholeFloats.range
+mkdir "$work_root/written"
+sed -E 's/([0-9])  /\1.0/g' Testing/Compiler/Native/WholeFloats.range > "$work_root/written/WholeFloats.range"
+"$compiler" --quiet -o "$work_root/written/whole-floats" "${core[@]}" Range/{Core,Gpu} "$work_root/written/WholeFloats.range" > /dev/null 2> "$work_root/log" \
+    || fail "whole-floats with .0 did not compile: $(cat "$work_root/log")"
+cmp "$work_root/whole-floats" "$work_root/written/whole-floats" || fail "whole-floats is another program with .0"
 # "\r" is the byte 13, in a text and as a Byte.
 alone text-return 42 '@main {
     let a: "a\r\nb";  let b: Byte("\r");  let n: 5
@@ -1154,8 +1161,9 @@ function gap { let x: Float; let y: Float; x < y -> y - x; return x - y }
 @main { let h: huge(); gap(x: h, y: h) >= 0.0 -> return 1; return 0 }")"
 run float-narrow-divide 134 "division by zero in '/'" "$(case_file float-narrow-divide 'function divide { let a: Float<bits: 32>;  let b: Float<bits: 32>;  return a / b }
 @main { let a: divide(a: 1.5, b: 0.0); return 0 }')"
-reject float-int-operand "operator '+' requires matching types; found Float and Int" '@main { let a: 1.5 + 1; return 0 }'
-reject int-float-operand "operator '+' requires matching types; found Int and Float" '@main { let a: 1 + 1.5; return 0 }'
+# An Int that has a name stays an Int.
+reject float-int-operand "operator '+' requires matching types; found Float and Int: write Float(n)" '@main { let n: 1;  let a: 1.5 + n; return 0 }'
+reject int-float-operand "operator '+' requires matching types; found Int and Float: write Float(n)" '@main { let n: 1;  let a: n + 1.5; return 0 }'
 reject float-widths "operator '+' requires matching types; found Float<bits: 32> and Float" \
     '@main { let a: Float<bits: 32>(1.5); let b: Float<bits: 64>(1.5); let c: a + b; return 0 }'
 # A Float does not convert to an Int yet, and the value of a conversion has no label.
@@ -1163,7 +1171,7 @@ reject conversion-float-to-int "Int is not made from Float: how a fraction round
     '@main { state f: 2.5; let n: Int(f); return n }'
 reject conversion-labeled "argument 1 of 'Float' takes no label: 'value' is declared with '_' before it" \
     '@main { state n: 3; let f: Float(value: n);  return 0 }'
-reject float-argument "argument 'n' of 'f' requires Float; found Int" 'function f { let n: Float;  return 1 }; @main { return f(n: 1) }'
+reject float-argument "argument 'n' of 'f' requires Float; found Int" 'function f { let n: Float;  return 1 }; @main { let k: 1;  return f(n: k) }'
 reject float-bits "Float bits must be 32 or 64" '@main { let a: Float<bits: 16>(1.5); return 0 }'
 reject float-remainder "'%' is not declared on Float" '@main { let a: 7.5 % 2.0; return 0 }'
 reject float-interval "input 'lower' of Interval requires Int; found Float" '@main { let a: 0.0..<1.0; return 0 }'

@@ -12,9 +12,9 @@
 //     or what it is alone          an Int or a Float: `let x: 5`
 //
 // where the type can be written so, and otherwise what it is alone. Written
-// numbers together are one: the 2.0, the 3.0 and the 1.0 of
-// `2.0 * 3.0 - 1.0 - level` are what level is. Nothing else says what one is:
-// the steps, the kinds and what is wrong all ask `asks`.
+// numbers together are one: the 2, the 3 and the 1 of `2 * 3 - 1 - level` are
+// what level is, and in `1 / 2.5` both are a Float. Nothing else says what one
+// is: the steps, the kinds and what is wrong all ask `asks`.
 
 extension Graph {
     // What is asked of `item`, one of the values a call is given: the line
@@ -136,11 +136,24 @@ extension Graph {
             return beside(operator: operator, left: left)
         }
         // `n * 2` in `Length(n * 2)` is made a Length: nothing is asked of n.
-        word(of: operator).binds() < 4 | !isWritten(value: at) & isMadeOf(item: operator) -> return -2
-        let whole: asks(at: operator)
+        let written: isWritten(value: at)
+        let joins: word(of: operator).binds() >= 4
+        !written & (!joins | isMadeOf(item: operator)) -> return -2
+        let whole: { joins -> asks(at: operator);  -2 }
+        whole = -2 & written & word(of: operator) != .upTo -> return asksTogether(values: partsOf(value: operator))
         whole < 0 -> return whole
         // The n of `n / 2` is an Int where an Int? is asked for.
         return innermost(reach: whole)
+    }
+
+    // What `values`, written numbers, ask of each other where nothing else
+    // does: the 2.5 of `1 / 2.5` that the 1 is a Float.
+    function asksTogether {
+        let values: Array<Int>
+        let whole: together(values: values)
+        whole < 0 -> return -2
+        for value in values { !same(a: whole, b: plain(value: value)) -> return whole }
+        return -2
     }
 
     // An item of a list is what the list asked for there holds, or else what
@@ -157,7 +170,7 @@ extension Graph {
         // `[1]` alone on a line is a list of what a 1 is by itself.
         let found: {
             one >= 0 & !lone -> element(list: list)
-            asks(at: list) = -2 | facts[list] = .line -> -2
+            asks(at: list) = -2 | facts[list] = .line -> { lone -> -2;  asksTogether(values: itemsOf(list: list)) }
             -> -1
         }
         // The same is asked of all but one that is alone to say it, and is
@@ -190,7 +203,12 @@ extension Graph {
         !isNumber(value: at) & !applies(declaration: called(call: call), macro_: .float) -> return -2
         let made: follow(thing: call)
         made < 0 -> return -1
-        reads(type: reaches[made].thing, value: at) -> return made
+        // `Float(1 / 2)` is worked out as Ints, and `Float(1 / 2.5)` is not.
+        let type: reaches[made].thing
+        reads(type: type, value: at, alone: true) -> return made
+        let own: plain(value: at)
+        own < 0 -> return -2
+        !reads(type: reaches[own].thing, value: at, alone: true) & reads(type: type, value: at) -> return made
         return -2
     }
 
@@ -214,7 +232,12 @@ extension Graph {
         let branch: word(of: at) = .arrow
         // `2 * 3` on a line of its own.
         let own: isStep(thing: at) | !branch & !isLast(line: at)
-        own & isWritten(value: at) -> return -2
+        own & isWritten(value: at) -> {
+            // The 3 of `{ x in 3 }` is what the closure is asked to give.
+            let gives_: { held(holder: block, fact: .takes) >= 0 & held(holder: block, fact: .line) = at & nexts[at] < 0 -> wantedOf(return_: at);  -1 }
+            gives_ < 0 -> return -2
+            return gives_
+        }
         word(of: block) = .function -> { branch -> return follow(thing: block);  return -1 }
         word(of: block) != .openBrace -> return -1
         let takes: held(holder: block, fact: .takes) >= 0
@@ -231,7 +254,10 @@ extension Graph {
         let of: blockAround(line: at)
         of < 0 | !branch & !isLast(line: at) -> return -1
         let whole: asks(at: of)
-        whole = -2 & !isWritten(value: of) -> return follow(thing: of)
+        whole = -2 -> {
+            !isWritten(value: of) -> return follow(thing: of)
+            return asksTogether(values: partsOf(value: of))
+        }
         return whole
     }
 

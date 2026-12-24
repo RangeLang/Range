@@ -230,7 +230,7 @@ says: literal pattern requires a non-interpolated string
 says: @literal on a construct needs a pattern block; a regex targets a macro
 @literal(pattern: "[0-9]+") construct Invalid {}
 
-says: argument 1 of '@literal' requires label 'pattern'
+says: '@literal' has no open slot or let named 'regex'
 @literal(regex: "[0-9]+") macro labeled: Construct {}
 
 says: literal macro 'integer' has two defaults: 'Int' and 'Other' both apply @default

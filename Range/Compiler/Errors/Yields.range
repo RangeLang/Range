@@ -35,6 +35,8 @@ extension Errors {
                 differs(a: first, b: one, at: value) & !shares(a: first, b: one, at: value)
             }
             !apart -> { !written & literal >= 0 -> { first: one;  literal: -1 };  continue }
+            // The 2.5 after a 1 says that both are a Float.
+            literal >= 0 & written -> { takes(type: within(reach: one), literal: literal) -> { first: one;  literal: value;  continue } }
             let found: $graph.typeShown(reach: one)
             let said: $graph.typeShown(reach: first)
             found != "" & said != "" & found != said -> {

@@ -104,6 +104,13 @@ extension Plan {
         return -1
     }
 
+    // `2`, `0.5` or `-0.5` as a float.
+    function real {
+        let of: Int
+        word(of: of) = .minus -> return Held.real(-strtod(text: text(of: held(holder: of, fact: .right)), end: Address(value: 0)))
+        return Held.real(strtod(text: text(of: of), end: Address(value: 0)))
+    }
+
     // Whether it is `5`, `-0.5` or `2 * 3`: written numbers alone.
     function isLiteral { let of: Int;  return graph.isWritten(value: of, numbers: true) }
 
@@ -145,6 +152,11 @@ extension Plan {
         }
         text & size != bytes -> return bring(from: from, into: into, thing: of)
         size < 0 -> return refuse(at: of, what: "a number where another type is asked for")
+        // The 2 where a Float is asked for is the 2.0.
+        sizes[size].float -> {
+            let real: real(of: of)
+            return fitted(from: constant(held: real), held: real, size: size, into: into, at: of)
+        }
         return fitted(from: from, held: held, size: size, into: into, at: of)
     }
 
