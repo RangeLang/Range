@@ -10,7 +10,7 @@ enum LanguageMacro {
     case many: "many", filled: "filled", insertion: "insertion", optional: "optional", interval: "interval"
     case test: "test", expect: "expect"
     case gpu: "gpu", vertex: "vertex", fragment: "fragment", vertexIndex: "vertexIndex", instanceIndex: "instanceIndex"
-    case buffer: "buffer", position: "position", flat: "flat", metal: "metal"
+    case buffer: "buffer", behind: "behind", position: "position", flat: "flat", metal: "metal"
     // Written in Range. What applies one is what a number, a condition, a text
     // or a project is to the compiler.
     case boolean: "boolean", integer: "integer", float: "float", character: "character", string: "string", project: "project", bound: "bound"

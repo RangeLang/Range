@@ -163,7 +163,7 @@ construct Metal {
         let at: held(holder: function_, fact: .name)
         maker.settler.plan.graph.isBuiltinLine(line: function_) | has(declaration: function_, macro_: .extern) -> { refuse(at: at, what: "GPU code has a body in Range");  return }
         maker.settler.plan.openLines(function_: function_).each { line in
-            has(declaration: line, macro_: .buffer) | has(declaration: line, macro_: .vertexIndex) | has(declaration: line, macro_: .instanceIndex) ->
+            has(declaration: line, macro_: .buffer) | has(declaration: line, macro_: .behind) | has(declaration: line, macro_: .vertexIndex) | has(declaration: line, macro_: .instanceIndex) ->
                 { refuse(at: held(holder: line, fact: .name), what: "only a stage's entry takes '\(nameOf(line))' from Metal");  return }
         }
         isGeneric(declaration: function_) | isGeneric(declaration: maker.settler.plan.ownerOf(function_: function_)) -> return
@@ -771,19 +771,24 @@ construct Metal {
         let buffer: has(declaration: line, macro_: .buffer)
         let corner: has(declaration: line, macro_: .vertexIndex)
         let instance: has(declaration: line, macro_: .instanceIndex)
-        let blended: !buffer & !corner & !instance & !vertex & isStageValue(kind: kind)
+        let behind: has(declaration: line, macro_: .behind)
+        let color: "float4 behind [[color(0)]]"
+        let blended: !buffer & !behind & !corner & !instance & !vertex & isStageValue(kind: kind)
         let whole: { kind >= 0 -> maker.settler.kinds[kind];  maker.settler.kinds[0] }
         let written: maker.settler.plan.graph.givenTo(macro_: .buffer, of: line)
         let index: { word(of: written) = .integer -> maker.settler.plan.number(of: written);  -1 }
         let wrong: {
             maker.settler.plan.graph.ledBy(thing: line, word: .binding) -> "a stage takes no binding"
-            corner & instance | (corner | instance) & buffer -> "a parameter takes one role"
+            corner & instance | (corner | instance) & buffer | behind & (corner | instance | buffer) -> "a parameter takes one role"
             (corner | instance) & !vertex -> "only the vertex stage knows which corner and instance it runs for"
             (corner | instance) & { corner | instance -> whole.size < 0 | type(size: whole.size, at: at) != "uint";  false } -> "'\(nameOf(line))' is an Int<bits: 32, signed: false>"
+            behind & vertex -> "only the fragment stage knows what is behind its pixel"
+            behind & metalName(kind: kind) != "float4" -> "'\(nameOf(line))' is a Vector<dimensions: 4>"
+            behind & head.contains { one in one = color } -> "a fragment stage takes only one @behind"
             buffer & whole.many < 0 -> "a @buffer parameter is a collection, such as Array<Quad>"
             buffer & (index < 0 | index > 30) -> "Metal numbers buffers from 0 to 30"
             blended & staged -> "a fragment stage takes only one vertex result"
-            !buffer & !corner & !instance & !blended -> "each parameter of a stage's entry takes a role: @vertexIndex, @instanceIndex or @buffer, or, in a fragment stage, what the vertex stage returned"
+            !buffer & !corner & !instance & !behind & !blended -> "each parameter of a stage's entry takes a role: @vertexIndex, @instanceIndex or @buffer, or, in a fragment stage, @behind or what the vertex stage returned"
             ""
         }
         wrong != "" -> { refuse(at: at, what: wrong);  return }
@@ -792,6 +797,7 @@ construct Metal {
             $head.append("constant char *\(name) [[buffer(\(index))]]")
             whole.parts.each { part in $given.append({ part.element >= 0 -> name;  "0" }) }
         }
+        behind -> { $head.append(color);  [0..<4].each { word in $given.append("behind" + letter(word)) } }
         blended -> {
             $staged: true
             members(kind: kind).each { one in $given.append(name + one) }
