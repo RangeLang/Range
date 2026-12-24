@@ -73,6 +73,8 @@ construct Maker {
     state elements: Array<Int>()
     // How many bits a float in it has, or 0.
     state floats: Array<Int>()
+    // Which of the plan's sizes the number in it has, or -1: asked for the GPU.
+    state sizes: Array<Int>()
     state outsides: Array<Outside>()
     state bands: Array<Band>()
     state words: 0

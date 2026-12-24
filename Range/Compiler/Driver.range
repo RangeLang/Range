@@ -100,11 +100,11 @@ function compileRequest {
 // copied.
 function writeMetal {
     binding graph: Graph
-    state metal: Metal(plan: Plan(graph: graph, records: false, listed: false, keeping: false))
+    state metal: Metal(maker: Maker(settler: Settler(plan: Plan(graph: graph, records: false, listed: false, keeping: false, apart: true, gpu: true), checks: false, wide: 1000000)))
     $graph: Graph()
     metal.write()
-    $graph: metal.plan.graph
-    metal.plan.graph: Graph()
+    $graph: metal.maker.settler.plan.graph
+    metal.maker.settler.plan.graph: Graph()
     return metal
 }
 

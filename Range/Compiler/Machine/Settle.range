@@ -186,7 +186,7 @@ construct Settler {
         let at: Int
         let what: String
         failed: true
-        tests -> { why = "" -> { why: what;  whyAt: at };  return -1 }
+        tests | plan.gpu -> { why = "" -> { why: what;  whyAt: at };  return -1 }
         // It is settled once more, and may be settled then.
         !plan.met -> reportError(message: "\(plan.graph.place(of: at)): not compiled yet: \(what)")
         return -1
@@ -1376,6 +1376,15 @@ construct Settler {
         // The list that `deep(x: [x])` gives is made before, and is as long.
         plan.isEndless(kind: asks.on, most: 110) -> { refuse(at: thing, what: "'\(plan.nameOf(declaration: asks.function_))' of \(plan.kindNamed(kind: asks.on))\(endless(kind: asks.on))");  return }
         let laid: plan.layWanted(at: wanted)
+        // What the graphics chip has itself is only named there (Metal.range).
+        plan.gpu & plan.graph.applies(declaration: asks.function_, macro_: .metal) -> {
+            let fields: plan.laid[laid].fields
+            let value: { own & fields > 0 -> new(kind: kind(of: plan.laid[laid].on));  on }
+            value != on -> add(does: Does.makes, a: all[now].lines, b: fields, makes: value, thing: thing)
+            makes >= 0 -> places[makes]: kind(of: plan.laid[laid].gives)
+            add(does: Does.outside, a: value, b: from, makes: makes, thing: thing, to: asks.function_)
+            return
+        }
         let which: settle(laid: laid)
         let one: all[which]
         failed -> return

@@ -1,0 +1,125 @@
+import Math, View
+
+// What the graphics chip runs is ordinary Range. Each function here is run
+// there for eight numbers, and by the processor for the same: both give the
+// same. It prints what it gives, and ends with how many are not so.
+
+function twice { let _ n: Float<bits: 32>;  let by: Float<bits: 32>(0.5);  let _ change: (Float<bits: 32>) -> Float<bits: 32>;  return change(change(n * by)) }
+@gpu function closure { let n: Float<bits: 32>;  let more: n + 1.0;  return twice(n) { x in x * more + 0.25 } }
+@gpu function changes { let n: Float<bits: 32>;  state sum: Float<bits: 32>(0.0);  [0..<8].each { at in sum: sum + Float<bits: 32>(at) * n };  return sum }
+
+@gpu function loops {
+    let n: Float<bits: 32>
+    state sum: Float<bits: 32>(0.0)
+    for row in 0..<6 {
+        Float<bits: 32>(row) = n -> continue
+        for column in 0..<6 {
+            column = 1 -> continue
+            column > row -> break
+            Float<bits: 32>(row * column) > n * 3.0 -> return sum + 100.0
+            sum: sum + Float<bits: 32>(row * 6 + column)
+        }
+        sum > 200.0 -> break
+        sum: sum + 0.5
+    }
+    return sum
+}
+
+construct Rational {
+    state above: Float<bits: 32>;  let below: Float<bits: 32>(1.0)
+    derived value: above / below
+    function + { let other: Rational;  return Rational(above: above * other.below + other.above * below, below: below * other.below) }
+    function raise { above: above + below }
+}
+@gpu function operator { let n: Float<bits: 32>;  state one: Rational(above: n) + Rational(above: 1.0, below: 4.0);  one.raise();  return one.value }
+
+enum Shape {
+    case nothing
+    case circle: Float<bits: 32>
+    case box: { let width: Float<bits: 32>;  let height: Float<bits: 32> }
+    derived area: Float<bits: 32>({ Shape = .circle(radius) -> 3.0 * radius * radius;  Shape = .box(width, height) -> width * height;  0.0 })
+}
+function shapeOf { let _ n: Float<bits: 32>;  n < 2.0 -> return Shape.nothing;  n < 5.0 -> return Shape.circle(n);  return Shape.box(width: n, height: 0.5) }
+@gpu function cases {
+    let n: Float<bits: 32>;  let one: shapeOf(n)
+    one = .nothing -> return -1.0
+    return one.area
+}
+
+function half { let _ n: Float<bits: 32>;  n > 3.0 -> return Float<bits: 32>?.absent;  return Float<bits: 32>?.present(n * 0.5) }
+@gpu function optional { let n: Float<bits: 32>;  half(n) = .present(some) -> return some;  return -2.0 }
+
+function most<count: Int, T: @integer | @float> { let _ a: T;  let _ b: T;  a > b -> return a * T(count);  return b }
+@gpu function generic { let n: Float<bits: 32>;  return most<count: 3>(n, 4.0) + Float<bits: 32>(most<count: 2>(Int<bits: 32>(5), 4)) }
+
+@gpu function blocks {
+    let n: Float<bits: 32>
+    let a: { let m: n * 0.5;  m > 1.0 -> { state more: m;  more: more + 1.0;  more };  m }
+    return a
+}
+function grows { binding value: Float<bits: 32>;  let by: Float<bits: 32>;  $value: value + by;  return value > 4.0 }
+@gpu function bound { let n: Float<bits: 32>;  state sum: n;  grows(value: $sum, by: 1.5) -> return sum * 2.0;  return sum }
+@gpu function bits { let n: Float<bits: 32>;  let whole: Math.truncated(n) + 40;  return Float<bits: 32>(whole.and(43).xor(5).shiftedLeft(by: 2) + (whole % 7)) }
+// Metal has names of its own that are no names here.
+@gpu function words { let n: Float<bits: 32>;  let half: n * 0.5;  let kernel: half + 1.0;  let device: Vector(x: half, y: kernel);  return device.larger(than: Vector(x: 1.0, y: 2.0)).length() }
+
+construct Shading { @gpu function soften { let value: Float<bits: 32>;  return Math.clamp(value * 0.5, low: 0.0, high: larger(value, 0.25)) } }
+@gpu function space { let n: Float<bits: 32>;  return Shading.soften(value: Math.squareRoot(n)) }
+@gpu function truth { let n: Float<bits: 32>;  state on: true;  n < 1.5 -> on: false;  on = false -> return 0.0;  return n }
+
+function all {
+    let n: Float<bits: 32>;  let which: Int<bits: 32>
+    which = 0 -> return closure(n: n)
+    which = 1 -> return changes(n: n)
+    which = 2 -> return loops(n: n)
+    which = 3 -> return operator(n: n)
+    which = 4 -> return cases(n: n)
+    which = 5 -> return optional(n: n)
+    which = 6 -> return generic(n: n)
+    which = 7 -> return blocks(n: n)
+    which = 8 -> return bound(n: n)
+    which = 9 -> return bits(n: n)
+    which = 10 -> return words(n: n)
+    which = 11 -> return space(n: n)
+    return truth(n: n)
+}
+
+// The number in thousandths, in the four bytes of a pixel.
+@fragment function probes {
+    let corner: Corner
+    let made: all(n: floor(corner.position.x), which: Math.truncated(corner.position.y))
+    let whole: Math.truncated(floor(made * 1000.0 + 0.5)) + 1000000
+    return Vector<dimensions: 4>(x: Float<bits: 32>(whole % 256), y: Float<bits: 32>(whole / 256 % 256), z: Float<bits: 32>(whole / 65536 % 256), w: Float<bits: 32>(whole / 16777216)).scaled(by: 1.0 / 255.0)
+}
+
+@extern(symbol: "memcpy") function copyBytes { let to: Array<Int<bits: 32, signed: false>>;  let from: Address;  let count: Int<bits: 64>;  return Address }
+
+@main {
+    let count: 13
+    state renderer: renderer2D()
+    let size: Size(width: 8.0, height: Length(count))
+    let texture: pictureTexture(device: renderer.device, width: 8, height: Int<bits: 64>(count), shared: true)
+    let drawing: Drawing(quads: [Quad(position: Position(x: 0.0, y: 0.0), size: size, color: Colors.clear())],
+        runs: [DrawingRun(sheet: -1, first: 0, count: 1, pipeline: drawingPipeline(device: renderer.device, library: renderer.library, vertex: "quadVertex", fragment: "probes"))])
+    let commands: renderer.draw(drawing: drawing, surface: Surface(texture: texture, size: size, scale: 1.0, transparent: true))
+    tell(to: commands, message: "commit")
+    tell(to: commands, message: "waitUntilCompleted")
+    // A row begins at a multiple of 256 bytes.
+    state pixels: Array<Int<bits: 32, signed: false>>()
+    for at in 0..<64 * count { pixels.append(0) }
+    copyBytes(to: pixels, from: tell(to: tell(to: texture, message: "buffer"), message: "contents"), count: Int<bits: 64>(256 * count))
+    state wrong: 0
+    for which in 0..<count {
+        state line: "\(which):"
+        for n in 0..<8 {
+            let here: all(n: Float<bits: 32>(n), which: Int<bits: 32>(which))
+            // Blue, green, red and alpha.
+            let pixel: Int(pixels[64 * which + n])
+            let there: Float<bits: 32>(pixel / 65536 % 256 + pixel / 256 % 256 * 256 + pixel % 256 * 65536 + pixel / 16777216 * 16777216 - 1000000) / 1000.0
+            absolute(here - there) > 0.0015 -> { wrong: wrong + 1;  line: line + " \(there) for" }
+            line: line + " \(here)"
+        }
+        print(line)
+    }
+    return wrong
+}

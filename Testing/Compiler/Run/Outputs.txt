@@ -202,24 +202,6 @@ given|2 3 7 7 3 6
 given|30 21 9
 given|10 22 4 1 7
 given|6 1 2
-gpu=0
-gpu|#include <metal_stdlib>
-gpu|using namespace metal;
-gpu|float lit(float level) {
-gpu|    bool on = true;
-gpu|    if (level < 0.5) {
-gpu|        on = false;
-gpu|    }
-gpu|    if (on == false) {
-gpu|        return 0.0;
-gpu|    }
-gpu|    return level;
-gpu|}
-gpu|vertex float4 tone(uint corner [[vertex_id]]) {
-gpu|    float level = lit(float(corner));
-gpu|    return float4(level, level, level, 1.0);
-gpu|}
-gpu|
 inside=134
 inside!Language/Types/String.range: byte 1 is inside a character
 lands=5

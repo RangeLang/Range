@@ -932,11 +932,9 @@ function tone {
     return 0
 }' > "$work_root/gpu.range"
 text="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT"/Range/{Gpu,Core} "$work_root/gpu.range")" || fail "metalSource() gave: $text"
-[[ "$text" = '#include <metal_stdlib>'*'bool on = true;'* ]] || fail "metalSource() gave: $text"
+[[ "$text" = '#include <metal_stdlib>'*'vertex float4 tone('* ]] || fail "metalSource() gave: $text"
 "$compiler" --quiet -o "$work_root/gpu" "${language_sources[@]}" "$REPO_ROOT"/Range/{Gpu,Core} "$work_root/gpu.range" || fail "metalSource() was not compiled"
 [[ "$text" = "$("$work_root/gpu")" ]] || fail "metalSource() of the compiled program is another"
-"$work_root/gpu" > "$work_root/out"
-kept gpu 0 "$work_root/out"
 # Every program of the native check, with the sources it gives them: one that
 # runs does what its compiled one does, and no fewer run than did.
 native="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root/run.range" "$REPO_ROOT"/Testing/Compiler/Native/*.range)" \

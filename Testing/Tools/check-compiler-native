@@ -4777,53 +4777,43 @@ construct Quad { let x: Float<bits: 32>;  let y: Float<bits: 32>;  let size: Flo
     return 42
 }')"
 # GPU code: functions marked @gpu, @vertex and @fragment are written in the
-# Metal Shading Language, and metalSource() gives the text. It holds the
-# stage entries and what they reach, each before its first use; the
-# constructs they use are Metal structs with the same members in order.
+# Metal Shading Language, and metalSource() gives the text. What it does is
+# asked where it is drawn (check-compiler-machine, Testing/Compiler/Gpu); here
+# only how its stages stand in it, which Metal asks for. A buffer may hold any
+# construct: it is read as Range lays it out.
 run gpu-source 0 "" Range/{Gpu,Core} "$(case_file gpu-source 'import Math
 construct Corner {
     @position let place: Vector<dimensions: 4>
     @flat let tint: Vector<dimensions: 4>
 }
+construct Spot { let size: Float<bits: 32>;  let offset: Vector;  let color: Color;  let name: String }
 @gpu
 function dim { let color: Vector<dimensions: 4>;  let by: Float<bits: 32>;  return color.scaled(by: by) }
 @vertex
 function corners {
     @vertexIndex let corner: Int<bits: 32, signed: false>
     @buffer(index: 0) let points: Array<Vector>
-    let point: points[Int(corner)]
+    @buffer(index: 1) let spots: Array<Spot>
+    let point: points[Int(corner)] + spots[0].offset
     state depth: Float<bits: 32>(corner % 2)
     corner > 2 -> depth: depth * 0.5
-    return Corner(place: Vector<dimensions: 4>(x: point.x, y: point.y, z: depth, w: 1.0), tint: Vector<dimensions: 4>(x: 1.0, y: 0.5, z: 0.0, w: 1.0))
+    return Corner(place: Vector<dimensions: 4>(x: point.x, y: point.y, z: depth, w: 1.0), tint: Vector<dimensions: 4>(x: 1.0, y: 0.5, z: spots[1].color.blue, w: 1.0))
 }
 @fragment
 function paint {
     let corner: Corner
-    return dim(color: corner.tint, by: { corner.place.x < 0.5 & !(corner.place.y > 0.5) -> 0.5;  saturate(corner.place.z) })
+    @buffer(index: 0) let weights: Array<Float<bits: 32>>
+    return dim(color: corner.tint, by: { corner.place.x < 0.5 & !(corner.place.y > 0.5) -> weights[2];  saturate(corner.place.z) })
 }
 @main {
     print(metalSource())
     return 0
 }')"
-printf '%s\n' '#include <metal_stdlib>' 'using namespace metal;' \
-    'struct Corner { float4 place [[position]]; float4 tint [[flat]]; };' \
-    'vertex Corner corners(uint corner [[vertex_id]], constant float2 *points [[buffer(0)]]) {' \
-    '    float2 point = points[long(corner)];' \
-    '    float depth = float(corner % 2u);' \
-    '    if (corner > 2u) {' \
-    '        depth = depth * 0.5;' \
-    '    }' \
-    '    return Corner{float4(point.x, point.y, depth, 1.0), float4(1.0, 0.5, 0.0, 1.0)};' \
-    '}' \
-    'float4 Vector_dimensions_4_scaled(float4 receiver, float by) {' \
-    '    return float4(receiver.x * by, receiver.y * by, receiver.z * by, receiver.w * by);' \
-    '}' \
-    'float4 dim(float4 color, float by) {' \
-    '    return Vector_dimensions_4_scaled(color, by);' \
-    '}' \
-    'fragment float4 paint(Corner corner [[stage_in]]) {' \
-    '    return dim(corner.tint, ((corner.place.x < 0.5) && (!(corner.place.y > 0.5))) ? 0.5 : saturate(corner.place.z));' \
-    '}' '' | cmp -s - "$work_root/stdout" || fail "gpu source written: $(cat "$work_root/stdout")"
+for line in '#include <metal_stdlib>' 'float4 place_ [[position]];' 'float4 tint_ [[flat]];' \
+    'uint a0 [[vertex_id]], constant char *a1 [[buffer(0)]], constant char *a2 [[buffer(1)]]) {' \
+    ' a0 [[stage_in]], constant char *a1 [[buffer(0)]]) {' ' corners(' 'fragment float4 paint('; do
+    grep -Fq "$line" "$work_root/stdout" || fail "gpu source has no '$line': $(cat "$work_root/stdout")"
+done
 # The same types and math run on the CPU, by their bodies in Range.
 run gpu-on-cpu 42 "" Range/{Gpu,Core} "$(case_file gpu-on-cpu 'import Math
 @main {
@@ -4840,113 +4830,15 @@ run gpu-on-cpu 42 "" Range/{Gpu,Core} "$(case_file gpu-on-cpu 'import Math
 }')"
 printf '%s\n' "5.0 3.0 1.375 2.75 1.375 -3.0" "-2.0 3.0 -4.0 1.0 0.0" "0.0 1.0 1.5 0.5" \
     | cmp -s - "$work_root/stdout" || fail "gpu math on the cpu printed: $(cat "$work_root/stdout")"
-# A buffer may hold constructs of constructs of 32-bit scalars, such as a
-# spot holding a Color: Range and Metal both lay them out 4 bytes apart.
-run gpu-nested 0 "" Range/{Gpu,Core} "$(case_file gpu-nested 'construct Spot {
-    let x: Float<bits: 32>
-    let color: Color
-}
-@vertex
-function shade {
-    @vertexIndex let corner: Int<bits: 32, signed: false>
-    @buffer(index: 0) let spots: Array<Spot>
-    let spot: spots[Int(corner)]
-    return Vector<dimensions: 4>(x: spot.color.red, y: spot.color.green, z: spot.color.blue, w: spot.color.alpha * spot.x)
-}
-@main {
-    print(metalSource())
-    return 0
-}')"
-for line in 'struct Color { float red; float green; float blue; float alpha; };' 'struct Spot { float x; Color color; };'; do
-    grep -Fq "$line" "$work_root/stdout" || fail "gpu nested source written: $(cat "$work_root/stdout")"
-done
-# A space's functions take no receiver in Metal: Math's by their Metal
-# names, called through Math's name or by their own after `import Math`,
-# and a space's own @gpu function by the space's name and its own.
-run gpu-space 0 "" Range/{Gpu,Core} "$(case_file gpu-space 'import Math
-construct Shading {
-    @gpu
-    function soften { let value: Float<bits: 32>;  return Math.clamp(value * 0.5, low: 0.0, high: larger(value, 0.25)) }
-}
-@vertex
-function tone {
-    @vertexIndex let corner: Int<bits: 32, signed: false>
-    let level: Shading.soften(value: Math.squareRoot(Float<bits: 32>(corner)))
-    return Vector<dimensions: 4>(x: level, y: level, z: level, w: 1.0)
-}
-@main {
-    print(metalSource())
-    return 0
-}')"
-printf '%s\n' '#include <metal_stdlib>' 'using namespace metal;' \
-    'float Shading_soften(float value) {' \
-    '    return clamp(value * 0.5, 0.0, max(value, 0.25));' \
-    '}' \
-    'vertex float4 tone(uint corner [[vertex_id]]) {' \
-    '    float level = Shading_soften(sqrt(float(corner)));' \
-    '    return float4(level, level, level, 1.0);' \
-    '}' '' | cmp -s - "$work_root/stdout" || fail "gpu space source written: $(cat "$work_root/stdout")"
-# A Bool is Metal's bool, and `true` and `false` are its words too.
-run gpu-bool 0 "" Range/{Gpu,Core} "$(case_file gpu-bool '@gpu
-function lit {
-    let level: Float<bits: 32>
-    state on: true
-    level < 0.5 -> on: false
-    on = false -> return 0.0
-    return level
-}
-@vertex
-function tone {
-    @vertexIndex let corner: Int<bits: 32, signed: false>
-    let level: lit(level: Float<bits: 32>(corner))
-    return Vector<dimensions: 4>(x: level, y: level, z: level, w: 1.0)
-}
-@main {
-    print(metalSource())
-    return 0
-}')"
-printf '%s\n' '#include <metal_stdlib>' 'using namespace metal;' \
-    'float lit(float level) {' \
-    '    bool on = true;' \
-    '    if (level < 0.5) {' \
-    '        on = false;' \
-    '    }' \
-    '    if (on == false) {' \
-    '        return 0.0;' \
-    '    }' \
-    '    return level;' \
-    '}' \
-    'vertex float4 tone(uint corner [[vertex_id]]) {' \
-    '    float level = lit(float(corner));' \
-    '    return float4(level, level, level, 1.0);' \
-    '}' '' | cmp -s - "$work_root/stdout" || fail "gpu bool source written: $(cat "$work_root/stdout")"
 # What GPU code may not do is reported where it is written.
 reject gpu-effect "'print' has an effect, and GPU code has none" \
     '@gpu
 function tell { let value: Float<bits: 32>;  print("on the GPU");  return value }
 @main { return 0 }' Range/{Gpu,Core}
-reject gpu-value-lines "gpu-value-lines.range:2:52: error[gpu]: in GPU code the lines of a block given as a value are branches, and a last value" \
-    '@gpu
-function half { let by: Float<bits: 32>;  let a: { let m: by * 0.5;  m > 1.0 -> 1.0;  m };  return a }
-@main { return 0 }' Range/{Gpu,Core}
 reject gpu-recursion "GPU code does not recurse; 'down' calls itself through this call" \
     '@gpu
 function down { let value: Float<bits: 32>;  value > 1.0 -> return down(value: value * 0.5);  return value }
 @main { return 0 }' Range/{Gpu,Core}
-run gpu-fragment-buffer 0 "" Range/{Gpu,Core} "$(case_file gpu-fragment-buffer \
-    'construct SamplePoint { @position let point: Vector<dimensions: 4> }
-@fragment
-function shade {
-    let samplePoint: SamplePoint
-    @buffer(index: 0) let weights: Array<Float<bits: 32>>
-    state i: Int<bits: 32>(0)
-    state total: Float<bits: 32>(0.0)
-    i < 3 { total: total + weights[Int(i)]; i: i + 1 }
-    return Vector<dimensions: 4>(x: total, y: samplePoint.point.y, z: 0.0, w: 1.0)
-}
-@main { print(metalSource()); return 0 }')"
-grep -Fq 'SamplePoint samplePoint [[stage_in]], constant float *weights [[buffer(0)]]' "$work_root/stdout" || fail "fragment buffer signature"
-grep -Fq 'while (i < 3)' "$work_root/stdout" || fail "fragment buffer loop"
 reject gpu-stage-twice "a fragment stage takes only one vertex result" \
     'construct SamplePoint { @position let point: Vector<dimensions: 4> }
 @fragment
@@ -4975,9 +4867,7 @@ function shade {
     print(metalSource())
     return 42
 }')"
-[[ $(grep -c '^float Math_log_instance' "$work_root/stdout") == 2 ]] || fail "log instances"
-grep -Fq 'return divide(log2(of), log2(float(long(3))));' "$work_root/stdout" || fail "logarithm by Metal's own"
-grep -Fq 'return Math_add_instance' "$work_root/stdout" || fail "generic helper in ordinary GPU callee"
+grep -Fq '= log2(' "$work_root/stdout" || fail "logarithm by Metal's own"
 run log-invalid-base 134 "log: the base must be at least 2" Range/{Gpu,Core} "$(case_file log-invalid-base \
     '@main { let value: Math.log<base: 1>(2.0); return 0 }')"
 run log-invalid-input 134 "log: the argument must be positive" Range/{Gpu,Core} "$(case_file log-invalid-input \
@@ -4986,14 +4876,23 @@ reject gpu-helper-effect "'print' has an effect, and GPU code has none" \
     'function tell { print("not allowed"); return 1 }
 @gpu function callHelper { return tell() }
 @main { return 0 }' Range/{Gpu,Core}
-reject gpu-wide "GPU code holds 32-bit floats and integers; this is Float" \
+reject gpu-wide "GPU code holds floats of 32 bits, as Float<bits: 32>(1.0) is; this is Float" \
     '@gpu
 function wide { let value: Float;  return value }
 @main { return 0 }' Range/{Gpu,Core}
-reject gpu-buffer-layout "a buffer's constructs hold 32-bit numbers, or constructs of them, which Range and Metal lay out alike; 'offset' of Spot is not one" \
-    'construct Spot { let size: Float<bits: 32>;  let offset: Vector }
-@vertex
-function place { @buffer(index: 0) let spots: Array<Spot>;  return Vector<dimensions: 4>(x: 0.0, y: 0.0, z: 0.0, w: 1.0) }
+reject gpu-count "GPU code has no list of its own, and is not told how many a buffer holds: it reads its elements with [ ]" \
+    '@vertex
+function place { @buffer(index: 0) let sizes: Array<Float<bits: 32>>;  return Vector<dimensions: 4>(x: Float<bits: 32>(sizes.count), y: 0.0, z: 0.0, w: 1.0) }
+@main { return 0 }' Range/{Gpu,Core}
+reject gpu-memory "GPU code has no memory for a list of its own, or for a state that a value is bound to" \
+    'construct Kept { let act: () -> Void }
+@gpu
+function keep { let value: Int<bits: 32>;  state sum: value;  let kept: Kept(act: { sum: sum + 1 });  kept.act();  return sum }
+@main { return 0 }' Range/{Gpu,Core}
+reject gpu-closure-recursion "GPU code gives no closure to a function that calls itself" \
+    'function deep { let _ n: Int<bits: 32>;  let _ change: (Int<bits: 32>) -> Int<bits: 32>;  n > 3 -> return change(n);  return deep(n + 1) { x in change(x) } }
+@gpu
+function dive { let value: Int<bits: 32>;  return deep(value) { x in x + value } }
 @main { return 0 }' Range/{Gpu,Core}
 reject gpu-only "'pixelChange' has a value only in GPU code" \
     '@main { let rate: pixelChange(of: 1.0);  return 0 }' Range/{Gpu,Core}

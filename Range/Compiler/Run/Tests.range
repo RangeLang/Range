@@ -703,7 +703,7 @@ function testProgram {
     refused(problems: errors.ask(), graph: graph) + wrong > 0 -> return 65
     // The macros that ask for what is not run yet.
     macros.problems.contains { one in one.severity = .notRun } -> return 65
-    let metal: { asked.now -> Metal(plan: Plan(graph: Graph(), records: false, listed: false));  writeMetal(graph: $graph) }
+    let metal: { asked.now -> Metal(maker: maker(plan: Plan(graph: Graph(), records: false, listed: false)));  writeMetal(graph: $graph) }
     refused(problems: metal.problems, graph: graph) > 0 -> return 65
     state testing: Testing(maker: maker(plan: Plan(graph: graph, records: false, listed: false, apart: true, metal: metal.text)), sources: sources, asked: asked)
     graph: Graph()

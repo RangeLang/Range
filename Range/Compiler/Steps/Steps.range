@@ -382,6 +382,8 @@ construct Plan {
     // Whether each value has a place of its own, so that a place holds one
     // kind from beginning to end: what machine code is made from.
     state apart: false
+    // Whether they are made for the graphics chip (Machine/Metal.range).
+    let gpu: false
     // Lines whose values are being laid out where they are read.
     state inside: Array<Int>()
     // Steps that leave a loop or its turn, whose target is not known yet.
@@ -457,7 +459,7 @@ construct Plan {
     function again {
         state none: Array<Array<Int>>()
         for _ in kinds { none.append(Array<Int>()) }
-        return Plan(graph: graph, records: records, listed: listed, keeping: keeping, doubts: doubts, traces: traces, apart: apart, metal: metal,
+        return Plan(graph: graph, records: records, listed: listed, keeping: keeping, doubts: doubts, traces: traces, apart: apart, gpu: gpu, metal: metal,
             sizes: sizes, between: between, kinds: kinds, lastKind: lastKind, lastValue: lastValue, fieldKinds: none, arrow: arrow, faces: faces, facesOf: facesOf)
     }
 
@@ -757,6 +759,7 @@ construct Plan {
     // The step that does what `line` declares @builtin (Primitive.range).
     function primitive {
         let line: Int
+        gpu & applies(declaration: line, macro_: .metal) -> return Does.outside
         primitiveCalled(name: nameOf(declaration: line), given: openLines(function_: line).count) = .present(found) -> { found.on != .address | apart -> return found.does }
         return Does.refuses
     }

@@ -76,7 +76,8 @@ extension Maker {
     }
 
     // A word of its own; `element` as in Part.
-    function new { let element: -1;  let float: 0;  elements.append(element);  floats.append(float);  regionOf.append(-1);  words: words + 1;  return words - 1 }
+    function new { let element: -1;  let float: 0;  elements.append(element);  floats.append(float);  sizes.append(-1);  regionOf.append(-1);  words: words + 1;  return words - 1 }
+    function new { let part: Part;  let made: new(element: part.element, float: floatOf(part: part));  sizes[made]: part.size;  return made }
 
     // How many bits the float `part` is of, or 0 where it is none.
     function floatOf { let part: Part;  part.size < 0 -> return 0;  return floatOf(size: part.size) }
@@ -146,6 +147,7 @@ extension Maker {
         literals: Array<Int>()
         elements: Array<Int>()
         floats: Array<Int>()
+        sizes: Array<Int>()
         outsides: Array<Outside>()
         bands: Array<Band>()
         firsts: Array<Int>()
@@ -209,7 +211,7 @@ extension Maker {
         given: words
         gives >= 0 -> {
             givesAt: words
-            for part in parts(kind: one.gives) { new(element: part.element, float: floatOf(part: part)) }
+            for part in parts(kind: one.gives) { new(part: part) }
             region(first: givesAt, count: words - givesAt, base: gives, lent: false)
         }
         for line in 0..<one.lines {
@@ -235,7 +237,7 @@ extension Maker {
         let place: Int
         let kind: Int
         firsts[place]: words
-        for part in parts(kind: kind) { new(element: part.element, float: floatOf(part: part)) }
+        for part in parts(kind: kind) { new(part: part) }
     }
 
     // How many words the fields have that `of` runs on.
@@ -413,7 +415,7 @@ extension Maker {
             return
         }
         does = .calls | does = .asks -> { calls(step: step, of: of);  return }
-        does = .outside -> { outside(step: step, of: of);  return }
+        does = .outside -> { settler.plan.gpu -> named(step: step, of: of);  !settler.plan.gpu -> outside(step: step, of: of);  return }
         does = .leaves -> {
             let mine: settler.all[running]
             // The end of one that gives a value on every way: never reached. A
@@ -532,7 +534,7 @@ extension Maker {
                 for at in 0..<parts(kind: kind).count {
                     let part: parts(kind: kind)[at]
                     beside.append(word(place: place, at: at))
-                    new(element: part.element, float: floatOf(part: part))
+                    new(part: part)
                 }
             } }
             for at in 0..<beside.count { row(does: Does.copies, a: beside[at], makes: standing + at, thing: thing) }
@@ -561,7 +563,7 @@ extension Maker {
         state results: Array<Int>()
         for at in 0..<count {
             let part: parts(kind: made)[at]
-            results.append({ gives >= 0 -> word(place: step.makes, at: at);  new(element: part.element, float: floatOf(part: part)) })
+            results.append({ gives >= 0 -> word(place: step.makes, at: at);  new(part: part) })
         }
         let large: count > settler.wide
         state late: Array<Int>()
@@ -575,7 +577,7 @@ extension Maker {
                 for one in asks { one.makes & word >= one.first & word < one.first + one.count -> twice: true }
             }
             late.append({ twice -> word;  -1 })
-            twice -> results[at]: new(element: elements[word], float: floats[word])
+            twice -> results[at]: new(part: parts(kind: made)[at])
         }
         state place: -1
         large -> {
