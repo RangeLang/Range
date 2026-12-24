@@ -43,8 +43,8 @@ function textValue {
         written.byte(at: at) != "\\" -> { at: at + 1;  continue }
         at + 1 = written.count -> return LiteralValue.unknownEscape("")
         let mark: byteRegion(text: written, from: at + 1, to: at + 2)
-        mark != "n" & mark != "t" & mark != "0" & mark != "\\" & mark != "\"" -> return LiteralValue.unknownEscape(mark)
-        let byte: { mark = "n" -> "\n";  mark = "t" -> "\t";  mark = "0" -> "\0";  mark }
+        mark != "n" & mark != "t" & mark != "r" & mark != "0" & mark != "\\" & mark != "\"" -> return LiteralValue.unknownEscape(mark)
+        let byte: { mark = "n" -> "\n";  mark = "t" -> "\t";  mark = "r" -> byteStorage(bytes: [13], length: 1);  mark = "0" -> "\0";  mark }
         said: said + byteRegion(text: written, from: from, to: at) + byte
         at: at + 2
         from: at

@@ -254,7 +254,7 @@ construct Scanner {
         binding index: GraphIndex
         cursor < end {
             let c: here()
-            // 13 is a carriage return, which a string has no escape for.
+            // 13 is a carriage return.
             c = " " | c = "\t" | c = 13 | c = "\n" -> {
                 advance()
                 continue

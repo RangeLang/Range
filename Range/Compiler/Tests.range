@@ -531,7 +531,7 @@ extension Plan {
         state from: 0
         for at in 0..<end {
             let byte: text.byte(at: at)
-            let written: { byte = "\n" -> "\\n";  byte = "\t" -> "\\t";  byte = "\"" -> "\\\"";  byte = "\\" -> "\\\\";  "" }
+            let written: { byte = "\n" -> "\\n";  byte = "\t" -> "\\t";  byte = 13 -> "\\r";  byte = "\"" -> "\\\"";  byte = "\\" -> "\\\\";  "" }
             written = "" -> continue
             so: so + byteRegion(text: text, from: from, to: at) + written
             from: at + 1

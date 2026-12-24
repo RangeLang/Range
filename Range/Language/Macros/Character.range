@@ -2,5 +2,5 @@
 // one byte: Byte. String's rule matches it too, and String is the default,
 // so it is a Byte only where a Byte is expected. Escapes are the ones a
 // string has: \n, \t, \0, \\ and \".
-@literal(pattern: "\"([^\"\\\\]|\\\\[nt0\\\\\"])\"")
+@literal(pattern: "\"([^\"\\\\]|\\\\[ntr0\\\\\"])\"")
 macro character: Construct {}
