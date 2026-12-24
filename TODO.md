@@ -229,9 +229,6 @@ Decided by George on 2026-12-23, being built:
 Wrong results or silence:
 - `Array<Int>(count: 3)` compiles and says that it holds 3, with nothing in it;
   so does `list.count: 9`. The first read stops: "no element at 0: count is 0".
-- What is written through a binding is lost in the compiled program, where `--now` is
-  right, when a derived line gives it at the end of a longer path:
-  `page.counter.more.up()` of `derived more: Stepper(n: $count)`. Being repaired.
 - A body that holds a binding to its own view is not refused where the program has a
   view with a type between < >, `Row<Content: @view>`.
 - In a program linked with C (`--object`), a function
@@ -260,6 +257,9 @@ Refused, and should work:
   `Grid<name: "b">`, and `Grid<width: 1 + 2>`. Numbers, true and false
   are compiled.
 - The expected result does not choose among functions.
+- A change through a binding in what a call gives, `made().page.counter.more.up()`, and
+  in an open value for as long as one line, `open.content().action()`: a `let` first,
+  or a function of the value itself.
 - A value that holds a binding, `let s: Stepper(quantity: $a.count)`, reads
   and writes `a` wherever it is used, so a call on `a` that is given `s`
   while it changes `a` is not refused; nor is `a.grow(by: Stepper(quantity: $a.count))`.
