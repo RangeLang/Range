@@ -1,13 +1,13 @@
 // exits 42
 // What the program adds goes first where it takes what the call gives.
 import View
-extension Button { derived id: 40;  function position { let x: Int;  return x };  derived more: id + 0 }
+extension Stack { derived id: 40;  function position { let x: Int;  return x };  derived more: id + 0 }
 extension Array { function append { let value: Bool;  return 1 } }
 extension String { derived count: 1 }
 @main {
     state a: [1, 2]
     a.append(3)
-    let b: Button(id: 7)
+    let b: Stack(id: 7)
     let moved: b.position(x: 1.0, y: 2.0)
     b.more != 40 -> return 2
     "abc".count != 1 -> return 3

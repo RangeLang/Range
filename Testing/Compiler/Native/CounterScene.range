@@ -1,8 +1,13 @@
+// The example counter, pressed at each of its buttons, minus first, and by a key.
 import View
 
 @main {
-    state counter: Counter()
-    counter.click(id: 2)
-    counter.count != 1 | counter.label.value != "1" -> return 1
+    state stage: Stage<Counter>(view: Counter(), size: Size(width: 520, height: 360))
+    for one in stage.placed.filter { one in one.frame.size.height >= 40 & one.corners.topLeft > 0 } {
+        stage.answer(input: .click(at: one.frame.center()))
+        print("\(stage.view.count)")
+    }
+    stage.answer(input: .key(pressed: .up))
+    stage.view.count != 1 | stage.placed.filter { one in one.words = "1" }.count != 1 -> return 1
     return 42
 }

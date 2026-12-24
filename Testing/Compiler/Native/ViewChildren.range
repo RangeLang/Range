@@ -6,7 +6,7 @@ import View
 construct Counter {
     let id: Int
     state taps: 0
-    derived body: Stack { Button(id: id, title: "\(id) has \(taps)") }
+    derived body: Stack(id: id) { Text("\(id) has \(taps)") }
 }
 
 @traceChildren

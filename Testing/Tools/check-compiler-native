@@ -5027,16 +5027,16 @@ run counter 42 "" Range/{Core,Gpu} Range/App/Examples/Counter.range Testing/Comp
 # What a window hands a view, and what the view shows then, without a window.
 run stage 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Counter.range
 printf '%s\n' \
-    "'0' 10.0 10.0 10.0 20.0  button 1 10.0 25.0  '-' 20.0 45.0 5.0 10.0  button 2 40.0 40.0  'Add' 50.0 45.0 20.0 10.0  " \
+    "'0' 10.0 10.0 10.0 20.0  button 10.0 39.0  '-' 25.75 47.0 7.5 15.0  button 54.0 66.0  'Add' 72.0 47.0 30.0 15.0  " \
     "add true 1" \
-    "'1' 10.0 10.0 10.0 20.0  button 1 10.0 25.0  '-' 20.0 45.0 5.0 10.0  button 2 40.0 40.0  'Add' 50.0 45.0 20.0 10.0  " \
+    "'1' 10.0 10.0 10.0 20.0  button 10.0 39.0  '-' 25.75 47.0 7.5 15.0  button 54.0 66.0  'Add' 72.0 47.0 30.0 15.0  " \
     "beside false 1" \
     "up true 11" \
-    "'11' 10.0 10.0 20.0 20.0  button 1 10.0 25.0  '-' 20.0 45.0 5.0 10.0  button 2 40.0 40.0  'Add' 50.0 45.0 20.0 10.0  " \
+    "'11' 10.0 10.0 20.0 20.0  button 10.0 39.0  '-' 25.75 47.0 7.5 15.0  button 54.0 66.0  'Add' 72.0 47.0 30.0 15.0  " \
     "take true 10" \
     "typed true 0" \
     "scroll false" \
-    "'0' 10.0 10.0 10.0 20.0  button 1 10.0 25.0  '-' 20.0 45.0 5.0 10.0  button 2 40.0 40.0  'Add' 50.0 45.0 20.0 10.0  " \
+    "'0' 10.0 10.0 10.0 20.0  button 10.0 39.0  '-' 25.75 47.0 7.5 15.0  button 54.0 66.0  'Add' 72.0 47.0 30.0 15.0  " \
     "still false false" \
     "33:65 201:233 371:8211 377:8217 31:63 94:126 " \
     "25.0 15.0" \
@@ -5072,6 +5072,9 @@ run region-drawing 42 "" Range/{Core,Gpu} Testing/Compiler/Native/RegionDrawing.
 run damage 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Damage.range
 run glyphs 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Glyphs.range
 run taps 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Taps.range
+run button 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Button.range
+"$compiler" --now "${core[@]}" Range/{Core,Gpu} Testing/Compiler/Native/Button.range > "$work_root/now" 2>&1 || true
+cmp -s "$work_root/now" "$work_root/stdout" || fail "--now of buttons printed: $(cat "$work_root/now")"
 # What the program was started with: argumentCount and argument(at:) read it
 # from the system, and arguments, written in Range, gives every word in
 # order. A position outside them stops the program.

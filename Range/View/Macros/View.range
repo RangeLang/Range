@@ -170,12 +170,6 @@ macro view: Construct {
                 return restyled(coating: with, placement: placement, boundary: boundary, clips: clips, translation: translation, frameSize: frameSize)
             }
             function fill { let color: Color; return fill(with: Solid(color: color)) }
-            function buttonStyle {
-                let with: ButtonStyle
-                let original: restyled(coating: coating, placement: placement, boundary: boundary, clips: clips,
-                    translation: translation, frameSize: frameSize)
-                return StyledButtons(style: with, contentViews: [original])
-            }
             function respond { let id: Int; return clicked(id: id) }
             function press { let key: Key; return typed(key: key) }
             // Its body, for what looks through a tree of views, with nothing

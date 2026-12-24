@@ -1,38 +1,35 @@
-// A title or custom label, optionally alongside an icon. The button owns
-// the hit area even when its style hides the label.
+import Math
+
+// Something to press: it runs its action. Its label stands in the middle of a
+// capsule, which is a circle around an icon.
 //
-//     Button(id: 1, title: "Add one")
+//     Button("Save") { saved: true }
+//     Button { count: count + 1 } label: { Icon(.plus) }
 @view
 construct Button {
-    let id: Int
-    @environment style: ButtonStyle
-    let title: ""
-    let icon: Stack?
-    let height: Length?
-    let color: Colors.hex(value: 0x3A66D6)
-    let ink: Colors.white()
-    let size: Length(15.0)
-    let _ children: Array<@view>()
+    let _ title: ""
+    let action: () -> Void
+    let label: @view?
+    derived body: Stack(axis: .z, alignment: .center, padding: 12) {
+        // As high as a line of words, so that all in a row are as high.
+        Text("")
+        face()
+    }.layout(by: Pill()).shape(as: Capsule()).fill(color: Colors.white().with(alpha: 0.1))
 
-    function contentRow {
-        state parts: Array<@view>()
-        icon = .present(symbol) -> {
-            style.expanded & !style.iconOnly -> parts.append(
-                Stack(axis: .z, alignment: .center, width: .fixed(points: style.column)) { symbol })
-            !style.expanded | style.iconOnly -> parts.append(symbol)
-        }
-        let centered: style.iconOnly & icon = .present
-        !centered -> {
-            children.isEmpty() -> parts.append(Text(title, size: size, color: ink))
-            for child in children { parts.append(child) }
-        }
-        !style.expanded -> return Stack(axis: { parts.count = 1 -> Axis.z; Axis.x }, id: id, padding: 10.0, gap: style.gap,
-            alignment: .center, parts).shape(as: RoundedRectangle(radius: style.radius))
-        let high: { height = .present(points) -> points; style.height }
-        return Stack(axis: { centered -> Axis.z; Axis.x }, id: id, alignment: .center, gap: style.gap,
-            width: .fill(weight: 1.0), height: .fixed(points: high), parts)
-            .shape(as: ContinuousRectangle(radius: style.radius))
+    function click { action() }
+    function face { label = .present(own) -> return own;  return aView(of: Text(title)) }
+}
+
+// One on top of another: what is wider than high has 6 more at each side, and
+// all else is as wide as high. Its height is whole, so that an icon, which stands
+// on whole points, stands in the middle.
+@layout
+construct Pill {
+    function measure {
+        let space: LayoutSpace
+        let size: AlongAxis(axis: .z).measure(space: space)
+        let high: Length(nearestWhole(Float<bits: 32>(size.height)))
+        return Size(width: { size.width > high -> size.width + 12;  high }, height: high)
     }
-
-    derived body: contentRow().fill(color: color)
+    function frames { let space: LayoutSpace;  let inside: Frame;  return AlongAxis(axis: .z).frames(space: space, inside: inside) }
 }

@@ -59,10 +59,21 @@ function setupCard {
         words(value: notice, style: style, color: { ready -> ink.blue; ink.bad }, size: 13.0)
         gapOf(height: 20.0)
         Stack(axis: .x, gap: 12.0) {
-            Button(id: 1, title: { ready -> "Done"; "Not Now" }, color: ink.tint, ink: ink.blue).frame(width: 108.0, height: 40.0)
-            Button(id: 2, title: { ready -> "Copy Command"; "Install Range" }, color: ink.blue).frame(width: 158.0, height: 40.0)
+            setupButton(id: 1, title: { ready -> "Done"; "Not Now" }, color: ink.tint, ink: ink.blue, width: 108.0)
+            setupButton(id: 2, title: { ready -> "Copy Command"; "Install Range" }, color: ink.blue, ink: Colors.white(), width: 158.0)
         }
     }
+}
+
+// The panel reads which one was clicked by its number (`handle`).
+function setupButton {
+    let id: Int
+    let title: String
+    let color: Color
+    let ink: Color
+    let width: Length
+    return Stack(axis: .z, id: id, alignment: .center) { Text(title, color: ink) }
+        .shape(as: RoundedRectangle(radius: 8.0)).fill(color: color).frame(width: width, height: 40.0)
 }
 
 construct SetupPanel {

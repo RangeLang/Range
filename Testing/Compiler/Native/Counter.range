@@ -11,14 +11,12 @@ import View
 construct Counter {
     state count: 0
     derived label: counted(count: count)
-    derived buttons: controls()
+    derived buttons: Stack(axis: .x, gap: 5.0) {
+        Button("-") { count: count - 1 }
+        Button("Add") { count: count + 1 }
+    }
     derived body: Stack(width: .fill(weight: 1.0), height: .fill(weight: 1.0), padding: 10.0, gap: 5.0, [label, buttons])
 
-    function click {
-        let id: Int
-        id = 1 -> count: count - 1
-        id = 2 -> count: count + 1
-    }
     function key {
         let pressed: Key
         pressed = .up -> count: count + 10
@@ -27,7 +25,6 @@ construct Counter {
 }
 
 function counted { let count: Int;  return Text("\(count)", size: 20.0) }
-function controls { return Stack(axis: Axis.x, gap: 5.0, [Button(id: 1, title: "-", size: 10.0), Button(id: 2, title: "Add", size: 10.0)]) }
 
 // A view without `key` takes no keys, and one without `click` no clicks.
 @view
@@ -41,7 +38,7 @@ function shown {
     state text: ""
     for each in placed {
         each.words != "" -> text: text + "'\(each.words)' \(each.frame.position.x) \(each.frame.position.y) \(each.frame.size.width) \(each.frame.size.height)  "
-        each.id > 0 -> text: text + "button \(each.id) \(each.frame.position.x) \(each.frame.size.width)  "
+        each.corners.topLeft > 0.0 -> text: text + "button \(each.frame.position.x) \(each.frame.size.width)  "
     }
     return text
 }

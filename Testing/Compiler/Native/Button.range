@@ -1,0 +1,73 @@
+// A Button is pressed anywhere on its capsule, and its action changes the state
+// of the view that wrote it.
+import View
+
+@view construct Words {
+    state said: "none"
+    derived body: Stack {
+        Text(said)
+        Stack(axis: .x, gap: 10) {
+            Button("Save") { said: "saved" }
+            Button { said: "more" } label: { Icon(.plus) }
+            Button { said: "words" } label: { Text("Own") }
+        }
+        Button("Wide") { said: "wide" }.frame(width: 120, height: 40)
+    }
+}
+
+@view construct Names {
+    state last: "none"
+    let names: ["Ada", "Bo", "Cy"]
+    derived body: Stack { Text(last);  Stack(names.map { name in aView(of: Button(name) { last: name }) }) }
+}
+
+// Its action changes what it binds.
+@view construct Stepper {
+    binding value: Int
+    derived body: Stack(axis: .x) {
+        Button { $value: value - 1 } label: { Icon(.minus) }
+        Button { $value: value + 1 } label: { Icon(.plus) }
+    }
+}
+@view construct Row { binding value: Int;  derived body: Stack { Text("row");  Stepper(value: $value) } }
+@view construct Page { state value: 5;  derived body: Stack { Text("\(value)");  Row(value: $value) } }
+
+function stage<S: @view> { let of: S;  return Stage<S>(view: of, size: Size(width: 300, height: 200)) }
+
+// The capsules a stage shows, in order.
+function buttons<S: @view> { let on: Stage<S>;  return on.placed.filter { one in one.frame.size.height >= 40 & one.corners.topLeft > 0 } }
+
+// Clicks the middle of the button at `index`, or `x` and `y` from its top left.
+function press<S: @view> {
+    binding stage: Stage<S>
+    let _ index: Int
+    let frame: buttons(on: stage)[index].frame
+    return $stage.answer(input: .click(at: frame.center()))
+}
+function press<S: @view> {
+    binding stage: Stage<S>
+    let _ index: Int
+    let x: Length
+    let y: Length
+    return $stage.answer(input: .click(at: buttons(on: stage)[index].frame.position + Position(x: x, y: y)))
+}
+
+@main {
+    state words: stage(of: Words())
+    for one in buttons(on: words) { print("\(one.frame.size.width) \(one.frame.size.height)") }
+    print("\(press(stage: $words, 0)) \(words.view.said)")
+    print("\(press(stage: $words, 1)) \(words.view.said)")
+    print("\(press(stage: $words, 2)) \(words.view.said)")
+    print("\(press(stage: $words, 3)) \(words.view.said)")
+    // On the capsule beside its words, and past its round corner.
+    print("\(press(stage: $words, 0, x: 3, y: 21)) \(words.view.said)")
+    print("\(press(stage: $words, 1, x: 1, y: 1)) \(words.view.said)")
+
+    state names: stage(of: Names())
+    for index in 0..<3 { print("\(press(stage: $names, index)) \(names.view.last)") }
+
+    state page: stage(of: Page())
+    print("\(press(stage: $page, 1)) \(press(stage: $page, 1)) \(page.view.value)")
+    print("\(press(stage: $page, 0)) \(page.view.value)")
+    return 42
+}

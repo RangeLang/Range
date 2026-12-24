@@ -2,43 +2,20 @@ import View
 
 @preview { Counter() }
 
-@view
-construct Counter {
+@view construct Counter {
     state count: 0
 
-    derived label: Text("\(count)", size: 72.0, color: Colors.hex(value: 0x172033))
-    derived body: Stack(axis: .z, alignment: .center,
-        width: .fill(weight: 1.0), height: .fill(weight: 1.0), color: Colors.white()) {
-        Stack(alignment: .center, gap: 20.0) {
-            label
-            Stack(axis: .x, gap: 16.0) {
-                CounterButton(increment: false)
-                CounterButton(increment: true)
-            }
+    derived body: Stack(alignment: .center, gap: 24) {
+        Text("\(count)", size: 96)
+        Stack(axis: .x, gap: 16) {
+            Button { count: count - 1 } label: { Icon(.minus) }
+            Button { count: count + 1 } label: { Icon(.plus) }
         }
-    }
-
-    function click {
-        let id: Int
-        id = 1 -> count: count - 1
-        id = 2 -> count: count + 1
     }
 
     function key {
         let pressed: Key
         pressed = .down -> count: count - 1
         pressed = .up -> count: count + 1
-    }
-}
-
-@view
-construct CounterButton {
-    let increment: Bool
-    derived body: Stack(axis: .z, id: { increment -> 2; 1 }, alignment: .center,
-        width: .fixed(points: 72.0), height: .fixed(points: 48.0),
-        boundary: Capsule(), color: Colors.hex(value: 0x257DE0)) {
-        Rectangle(width: .fixed(points: 18.0), height: .fixed(points: 2.0), color: Colors.white())
-        Rectangle(width: .fixed(points: 2.0), height: .fixed(points: 18.0),
-            color: { increment -> Colors.white(); Colors.clear() })
     }
 }

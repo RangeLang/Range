@@ -99,6 +99,22 @@ bound-to-none=134
 bound-to-none!bound-to-none.range:1:220: 'friend' is bound to a Person, which cannot be absent; 'ada.friend: .absent' lets go of it
 byte-bounds=134
 byte-bounds!byte-bounds.range:1:43: byte index is outside the bytes
+button=42
+button|66.0 43.0
+button|43.0 43.0
+button|58.5 43.0
+button|120.0 40.0
+button|true saved
+button|true more
+button|true words
+button|true wide
+button|true saved
+button|false saved
+button|true Ada
+button|true Bo
+button|true Cy
+button|true true 7
+button|true 6
 call-receivers=42
 call-receivers|after 308 308 308
 call-receivers|whole 350 350 350
@@ -141,6 +157,9 @@ conversion-negative=134
 conversion-negative!conversion-negative.range:1:22: the value does not fit Int<signed: false>
 conversion-sign=134
 conversion-sign!conversion-sign.range:1:52: the value does not fit Int<bits: 8>
+counter=42
+counter|-1
+counter|0
 diagnostic-branch=134
 diagnostic-branch|2
 diagnostic-branch!diagnostic-branch.range:1:49: n must be positive
