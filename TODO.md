@@ -12,14 +12,14 @@ before that date is in git history.
   to, and `let pressed: () -> Void` is refused. Written by hand it works:
 
       macro action: Construct { #graph { extension #Construct.name { function run { perform() } } } }
-      @action construct Add { binding total: Int; let by: Int; function perform { total: total + by } }
+      @action construct Add { binding total: Int; let by: Int; function perform { $total: total + by } }
       construct Button { let pressed: @action }
 
       state total: 40
       let button: Button(pressed: Add(total: $total, by: 2))
       button.pressed.run()        // total is 42
 
-  Proposed by Claude, not accepted: `Button(pressed: { total: total + 2 })`
+  Proposed by Claude, not accepted: `Button(pressed: { $total: total + 2 })`
   is that, written for you. `() -> Void` holds any closure written for it,
   as a tag and the captured values; a `state` is captured as a binding and
   a `let` as a copy. To decide: whether this is the model, and how a
@@ -59,24 +59,16 @@ before that date is in git history.
     (Construct.Identity.md at 5979ef76), and only in a list that somebody binds
     into: 16 bytes for each, and of 100,000 the first is removed in 0.41 ms
     where it takes 0.30. One that is taken out reads as absent, a copy is
-    somebody else. Then `for person in $people { person.name: "Zoe" }` changes
-    them where they are.
+    somebody else. Then `for person in $people { $person.name: "Zoe" }`
+    changes them where they are.
   - `=` of a value with a binding is refused, and a text cannot hold a
     person: neither may go round for ever between two who are each other's
     friend. Proposed by Claude: two bindings are equal when they are bound to
     the same state, and in a text a friend is written one step deep, the
     friend's own as `$…`.
-  - No word in a pattern, only a name, and in front of what is written through
-    a binding a `$`, everywhere, so that a line without one changes nothing
-    outside (George, 2026-12-24): `ada.friend = .present(friend) ->
-    $friend.name: "Benny"`, `$total: total + 1` of a `binding total: Int`, and
-    `$found.append(4)`. The old way is read too. Left: ours are rewritten,
-    1,088 patterns and 1,137 lines that get a `$`, and then it is refused. To
-    decide, both proposed by Claude: `ada.friend: .absent` lets go of the
-    friend, and `$ada.friend: .absent` is written into what it is bound to, as
-    everything with a `$` is; and where `limit` is a value already,
-    `shape = .circle(limit)` is refused, as it is now, and written
-    `shape = .circle(size) & size = limit`.
+  - A `$` is written into what a binding leads to, so nothing says the friend of
+    one who is reached through a binding: `who.friend: .absent` is refused, and
+    a function of Person does it, `$who.leaves()`.
   - What a test found in an element of a list is not handed on, `rows[0] =
     .circle(n) -> grow(n: $n)`, as `$rows[0]` is not, nor written in a function
     that stands in the branch: "not compiled yet: writing 'n'".
@@ -84,10 +76,19 @@ before that date is in git history.
     let go: `who: .absent` is refused where `who` was given a Person.
   - A list of friends.
 - A name for the value a function is called on. In a function of Array nothing
-  names the list itself, so `read(at: 0)` has no `[ ]` there; a function of a
-  construct cannot hand itself on, "'Counter' names a type, not a value"; and
-  one of an enum says the type's name for it, `return Way = .left`. Proposed by
-  Claude: `self`, as in `self[0]`, `friends.append(self)`, `self = .left`.
+  names the list itself, so `read(at: 0)` has no `[ ]` there, and a function of a
+  construct cannot hand itself on, "'Counter' names a type, not a value". `self`
+  bothers George (2026-12-24). Proposed by Claude: the type's own name, as one of
+  an enum says it today, `return Way = .left`: `Array[0]`, `friends.append(Person)`,
+  and in a macro `append(#Construct.name)`. Where a `@fruit` is compared with it,
+  `one = Apple`, it asks which type that is, as now.
+- A name in a pattern is always a new one, so `shape = .circle(limit)` is refused
+  where `limit` is a value already, and written `shape = .circle(size) & size =
+  limit`, or `.circle((limit))`. Proposed by Claude, asked of George.
+- A whole number where a Float is asked, `2 * pitch`, `half(of: 3)`: "operator '*'
+  requires matching types; found Int and Float". George wrote it at once when he
+  changed a piece of music. Proposed by Claude: a number written without a point
+  is a Float where one is asked, and an Int that has a name stays an Int.
 - What an enum says of a case: `way.name` and `way.value`, for
   `enum Way { case west: "w";  … }`, in place of the `value()` that the compiler makes.
   Proposed by Claude. The list of the cases is decided, below.
@@ -358,6 +359,9 @@ Integer bit functions:
 - What Range's errors do not see yet: `#Parameter.type = .absent` asked twice;
   an application inside a `#graph` that fits two macros: the first is taken.
 
+- 42 places take an element out of a list, change it and put it back, from before
+  `rows[at].name: "b"`.
+
 ## Tests
 
 `range test` runs the functions with `@test` (Testing/Core has the first).
@@ -375,6 +379,8 @@ Still in shell, in this order:
   itself, the package, `range test` itself.
 - A test that stops inside a function of the library that takes a closure may
   be said to stop at the call around it, or at the test, not at the call itself.
+- An endless loop with nothing in it, `true { }`, is said to stand where its test
+  begins, 1:7.
 - A macro for an Expression can only be the language's `@expect`; one of a
   program is refused.
 - Put off (George, 2026-12-23): laws, tests with inputs that Range fills
