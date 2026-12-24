@@ -681,7 +681,7 @@ extension Errors {
         graph.isWritten(value: value) -> { graph.reads(type: type, value: value) -> return }
         !graph.isWritten(value: value) & admits(limit: limit, type: is_) != .leaves -> return
         let found: graph.typeShown(reach: is_)
-        found != "" -> sayValue(token: graph.things.read(at: value).token, message: "\(name(of: type)) is not made from \(found)")
+        found != "" -> sayValue(token: graph.things.read(at: value).token, of: value, message: "\(name(of: type)) is not made from \(found)")
     }
 
     // `type parameter T of 'id' is Bool from an earlier argument`, of the

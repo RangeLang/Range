@@ -124,14 +124,16 @@ extension Errors {
         let none: givesNothing(value: call)
         none = "" -> return false
         let of: held(holder: call, fact: .of)
-        sayValue(token: graph.things.read(at: { of >= 0 -> of;  call }).token, message: "a value is needed here; '\(none)' gives none")
+        sayValue(token: graph.things.read(at: { of >= 0 -> of;  call }).token, of: call, message: "a value is needed here; '\(none)' gives none")
         return true
     }
 
+    // Says `message` at `token`, of `thing`.
     function sayValue {
         let token: Int
+        let of thing: Int
         let message: String
-        sayAt(token: token, thing: asking, category: "type", message: message + generic(at: asking), types: true)
+        sayAt(token: token, thing: thing, category: "type", message: message + generic(at: thing), types: true)
     }
 
     // ---- what a case holds
@@ -315,7 +317,7 @@ extension Errors {
         let type: graph.reaches.read(at: reach).thing
         let at: made(call: call)
         graph.isNothing(reach: reach) -> {
-            graph.isNever(reach: reach) -> sayValue(token: at, message: "an enum is not constructed, and \(name(of: type)) has no cases, so it has no values")
+            graph.isNever(reach: reach) -> sayValue(token: at, of: call, message: "an enum is not constructed, and \(name(of: type)) has no cases, so it has no values")
             return
         }
         word(of: type) != .enum -> return
@@ -324,17 +326,17 @@ extension Errors {
         let given: held(holder: call, fact: .with)
         let case_: { given >= 0 -> casesName(value: given);  -1 }
         case_ >= 0 -> {
-            sayValue(token: at, message: "an enum value is written \(said).\(text(of: case_)), or .\(text(of: case_)) where the context names its type; \(said)(.\(text(of: case_))) is not Range")
+            sayValue(token: at, of: call, message: "an enum value is written \(said).\(text(of: case_)), or .\(text(of: case_)) where the context names its type; \(said)(.\(text(of: case_))) is not Range")
             return
         }
         optional -> {
             state holder: held(holder: type, fact: .line)
             holds(case_: holder) = 0 & next(of: holder) >= 0 { holder: next(of: holder) }
-            sayValue(token: at, message: "an enum is not constructed: write \(said).\(name(of: holder))(value), or bind the value directly to infer \(said)")
+            sayValue(token: at, of: call, message: "an enum is not constructed: write \(said).\(name(of: holder))(value), or bind the value directly to infer \(said)")
             return
         }
         let first: held(holder: type, fact: .line)
-        word(of: first) = .case -> sayValue(token: at, message: "an enum is not constructed: write \(said).\(name(of: first)), or bind a value of \(said) directly")
+        word(of: first) = .case -> sayValue(token: at, of: call, message: "an enum is not constructed: write \(said).\(name(of: first)), or bind a value of \(said) directly")
     }
 
     // The name of `.on` or `.on(3)`, or of `true`.

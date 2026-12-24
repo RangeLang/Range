@@ -23,9 +23,7 @@ construct Errors {
     // What is wrong in what macros gave, by their applications, for an editor
     // (ErrorGiven.range).
     state given: Array<GivenWrong>()
-    // The thing that is asked, for the words after a message.
-    state asking: 0
-    // Whether it stands in the body of a macro (ErrorMacros.range).
+    // Whether what is asked stands in the body of a macro (ErrorMacros.range).
     state inMacro: false
     // Whether it is worked out by the macro in a `#graph { … }` of it.
     state inCode: false
@@ -72,16 +70,12 @@ construct Errors {
         sayAt(token: graph.things.read(at: at).token, thing: at, category: category, message: { type -> message + generic(at: at);  message }, types: type)
     }
 
-    // Whose code `at` is in, where a macro gave the function around it:
+    // Whose code `at` is in, where a macro gave it:
     // `; in the code @fill emits for Solid at 4:1`.
     function emitted {
         let at: Int
         let from source: Int
-        graph.isWritten(thing: at) -> return ""
-        state function_: at
-        word(of: function_) != .function & function_ >= 0 { function_: holder(of: function_) }
-        function_ < 0 -> return ""
-        let application: graph.giver(of: function_)
+        let application: graph.giver(of: at)
         application < 0 -> return ""
         let target: holder(of: application)
         let named_: { isType(thing: target) | word(of: target) = .function -> name(of: target);  "block" }
@@ -370,7 +364,6 @@ construct Errors {
         word = .hash & inMacro -> ofTarget(hash: thing)
         word = .hash & !inMacro -> graphAlone(hash: thing)
         word = .hash | fact(of: thing) = .applies | isFilledAgain(thing: thing) -> return
-        asking: thing
         inMacro -> { fact(of: thing) = .outcome | word = .return -> givesNothing(outcome: thing) }
         // Most things are names and what is written of itself.
         word = .name | word = .integer | word = .float | word = .string -> {

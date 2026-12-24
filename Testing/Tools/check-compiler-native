@@ -2830,19 +2830,19 @@ $on_book"
 reject spliced-type-piece "a type is written where this goes, and '3' is none" "$typed
     #graph { extension #Construct.name { derived all: Array<#three>() } }
 $on_book"
-reject spliced-type-member "'name' names a value, not a type" "$typed
+reject spliced-type-member "'name' names a value, not a type; in the code @odd emits for Book at 10:1" "$typed
     #graph { extension #Construct.name { derived all: Array<#first>() } }
 $on_book"
-reject spliced-type-filled "'Book' takes no generic arguments" "$typed
+reject spliced-type-filled "'Book' takes no generic arguments; in the code @odd emits for Book at 10:1" "$typed
     #graph { extension #Construct.name { derived all: Array<#Construct.name<Int>>() } }
 $on_book"
 reject spliced-type-outside "expected a name, found '#'" "$typed
     let none: Array<#Construct.name>()
 $on_book"
-reject spliced-type-alone "derived 'all' needs the expression it is computed from" "$typed
+reject spliced-type-alone "derived 'all' needs the expression it is computed from; in the code @odd emits for Book at 10:1" "$typed
     #graph { extension #Construct.name { derived all: #Construct.name? } }
 $on_book"
-reject spliced-case-value "every name of Way has a fixed value, or none does" "$typed
+reject spliced-case-value "every name of Way has a fixed value, or none does; in the code @odd emits for Book at 10:1" "$typed
     #graph { enum Way { case left: #count;  case right } }
 $on_book"
 # A call in what a macro gives is asked as one in its own lines is.
@@ -2871,7 +2871,7 @@ $on_told"
 reject said-call-code "no declaration for 'pages' in the loaded sources" "$calling
     derived one: #times(n: pages)
 $on_told"
-reject said-call-gives "Int has no member 'away'" "$calling
+reject said-call-gives "Int has no member 'away'; in the code @told emits for Book at 12:1" "$calling
     derived one: #times(n: 3).away
 $on_told"
 reject said-call-nothing "a value is needed here; 'nothing' gives none" "$calling
@@ -3145,7 +3145,7 @@ reject texts-as-code "'#p' is a list of texts, not code: write each, as in #p.ma
 @kit
 construct Pair { let a: Int; let b: Int }
 @main { print("\(Pair(a: 1, b: 2).f())") }'
-reject text-as-a-type "Element of 'Array' is a type, and a value is written: name the type, without quotes" \
+reject text-as-a-type "Element of 'Array' is a type, and a value is written: name the type, without quotes; in the code @kit emits for Pair at 6:1" \
     'macro kit: Construct {
     let t: "Int"
     #graph { extension #Construct.name { let d: Array<Element: #t>() } }

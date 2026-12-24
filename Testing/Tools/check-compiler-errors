@@ -249,6 +249,22 @@ if range_ != [
     ("9:23", "no declaration for 'missingToo' in the loaded sources"),
 ]:
     wrong.append("of what a macro gives, Range says\n  %s" % "\n  ".join(map(str, range_)))
+# Whose code a line is that calls what it may not: nobody's where it is written by hand,
+# and that of each type a macro gives it to.
+byhand = work.name + "/byhand.range"
+with open(byhand, "w") as program:
+    program.write("""function noisy { print("x");  return 1 }
+macro adds: Construct { #graph { extension #Construct.name { derived cry: noisy() } } }
+construct Dial { derived small: noisy() }
+@main { return Dial().small }
+@adds construct A {}
+@adds construct B {}
+""")
+range_ = [(error[0].split(".range:")[1], error[2]) for error in errors(run([compiler, "--means"] + language + [byhand])[1])]
+if range_ != [("3:33", "'small' is derived; it cannot call 'noisy', which reaches 'print'"),
+              ("2:75", "'cry' is derived; it cannot call 'noisy', which reaches 'print'; in the code @adds emits for A at 5:7"),
+              ("2:75", "'cry' is derived; it cannot call 'noisy', which reaches 'print'; in the code @adds emits for B at 6:7")]:
+    wrong.append("of a line beside what a macro gives, Range says %s" % range_)
 # The name of a type is no value of it, in its own functions neither.
 named = work.name + "/named.range"
 with open(named, "w") as program:

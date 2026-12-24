@@ -251,7 +251,7 @@ extension Errors {
         flows.isCall(thing: thing) -> {
             let said: { writes -> written(call: thing, line: line, flows: $flows);  outside(call: thing, line: line, flows: $flows) }
             said != "" -> {
-                sayValue(token: made(call: thing), message: "'\(name(of: line))' is derived; it cannot \(said)")
+                sayValue(token: made(call: thing), of: thing, message: "'\(name(of: line))' is derived; it cannot \(said)")
                 return true
             }
         }
