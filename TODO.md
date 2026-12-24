@@ -312,7 +312,6 @@ Integer bit functions:
   it, `Crate(of: v)` of an `Int<bits: n>` is "not compiled yet: a value whose type is not found".
 - `Crate(of: 5)` in the lines of Crate<T> itself is refused: that Crate is the
   one it stands in, and 5 is no T.
-- Nothing is said of a slot and a line of one name, `function f { let a: Int;  let a: 3 }`.
 - What Range's errors do not see yet: `#Parameter.type = .absent` asked twice;
   an application inside a `#graph` that fits two macros: the first is taken.
 
