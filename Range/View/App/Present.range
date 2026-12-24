@@ -3,10 +3,10 @@
 // that writes nothing draws nothing; after one that may have written
 // something, or a change of a window's size, its view is placed again and
 // drawn once. Started with RANGE_BACKGROUND set, windows open behind
-// everything; with RANGE_CLICK set to "x,y", one click at that point in the
-// first window, from its top left, is handed to its view as it opens, and
-// with RANGE_SCROLL set to "dy", one scroll by dy points in its middle, down
-// where dy is less than 0, as a wheel tells it.
+// everything; with RANGE_SCROLL set to "dy", one scroll by dy points in the
+// middle of the first window, down where dy is less than 0, as a wheel tells
+// it, is handed to its view as it opens, and after it, with RANGE_CLICK set to
+// "x,y", one click at that point, from its top left.
 // With RANGE_PICTURE set to a path, the first window, after those, is drawn
 // into a PNG there and none opens; with RANGE_TIME set to "2.5", as it is
 // after so many seconds.
@@ -44,9 +44,11 @@ function shows {
         stage.read(renderer: $renderer)
         open.isEmpty() -> {
             stage.time: Time(seconds: startingTime())
+            startingScroll() = .present(down) -> {
+                stage.answer(input: Input.scroll(at: Position(x: spec.width * 0.5, y: spec.height * 0.5), by: Position(x: 0.0, y: down)))
+                stage.read(renderer: $renderer)
+            }
             startingClick() = .present(point) -> stage.answer(input: Input.click(at: point))
-            startingScroll() = .present(down) -> stage.answer(input: Input.scroll(
-                at: Position(x: spec.width * 0.5, y: spec.height * 0.5), by: Position(x: 0.0, y: down)))
             stage.read(renderer: $renderer)
             environmentText(name: "RANGE_PICTURE") = .present(path) -> {
                 let pool: objc_autoreleasePoolPush()
