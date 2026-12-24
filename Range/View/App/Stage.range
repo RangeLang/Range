@@ -48,8 +48,9 @@ construct Stage<S: @view> {
 
     // Hands the view what happened, and gives whether anything may have
     // been written. A click opens the link it is on, or else goes to the
-    // view it is on that has a `click`, a key to the shown view's `key`, and
-    // a scroll or a pinch to the innermost lens under it. A click on nothing,
+    // view it is on that has a `click`, a key to the shown view's `key`, a
+    // pinch to the innermost lens under it, and a scroll to that one and, with
+    // what it cannot take, to those around it. A click on nothing,
     // a key the view does not take and a scroll over no lens write nothing,
     // so nothing is worked out or drawn after them.
     function answer {
@@ -61,20 +62,23 @@ construct Stage<S: @view> {
             return target.takes & tap(at: target.path)
         }
         input = .key(pressed) -> return view.press(key: pressed)
-        input = .scroll(at, by) -> return look(at: at) { lens in lens.scrolled(by: by) }
-        input = .pinch(at, by) -> return look(at: at) { lens in lens.pinched(by: by) }
+        input = .scroll(at, by) -> return scroll(at: at, by: by)
+        input = .pinch(at, by) -> {
+            lensAt(placed: placed, point: at) = .present(on) & on.lens = .present(from) -> return look(on: on, from: from, to: from.pinched(by: by))
+        }
         return false
     }
 
-    // Hands a click to the view it is on, by its place in the tree. It goes to
+    // Hands a click to the view it is on, or a scroll to the spaces it moves, by its place in the tree. It goes to
     // the view itself, not to its copy in the window's root, whose path is one
     // slot shorter.
     function tap {
         let at path: ViewPath
+        let scrolled: Array<Scrolled>()
         let root: windowRoot(view: view)
         let below: root.beneath(above: root.viewWears(above: Above(within: around())))
         let own: ViewPath(slots: [0], kind: view.viewKind())
-        return view.viewTaps(target: path.slots, above: below.under(path: own, box: laid.box(of: own)), laid: laid, states: $kept)
+        return view.viewTaps(target: path.slots, above: below.under(path: own, box: laid.box(of: own)), laid: laid, scrolled: scrolled, states: $kept)
     }
 
     // Forgets what is kept of the views that are not placed any more.
@@ -98,17 +102,48 @@ construct Stage<S: @view> {
         return next.moved | moves
     }
 
-    // Keeps where the lens under a point looks now, if that is somewhere else: a
-    // scroll across a lens that scrolls only down leaves it where it is.
-    function look {
+    // Moves the lenses under a point, the innermost first, each by what is left
+    // of the scroll. Where a state of the program says the place, the view that
+    // has it writes it, and all others are kept here.
+    function scroll {
         let at: Position
-        let _ to: (Looking) -> Look
-        lensAt(placed: placed, point: at) = .present(on) & on.lens = .present(from) -> {
-            let look: to(from)
-            look.focus = from.focus & look.magnification = from.magnification -> return false
-            Kept(slots: on.path.slots, bodies: from.bodies, kind: KindOf<Looking>(), view: "Looking", states: [Held(name: "look", value: look)]).keep(among: $kept)
-            return true
+        let by: Position
+        state left: by
+        state scrolled: Array<Scrolled>()
+        state target: ViewPath()
+        state others: Array<Kept>()
+        lensesAt(placed: placed, point: at).each { on in
+            on.lens = .present(from) -> {
+                let look: from.scrolled(by: left)
+                left: from.left(of: left)
+                changes(from: from, to: look) -> {
+                    !from.bound -> others.append(looking(on: on, from: from, to: look))
+                    from.bound -> {
+                        scrolled.isEmpty() -> target: on.path
+                        scrolled.append(Scrolled(depth: on.path.slots.count, focus: look.focus))
+                    }
+                }
+            }
         }
-        return false
+        let took: !scrolled.isEmpty() & tap(at: target, scrolled: scrolled)
+        others.each { one in one.keep(among: $kept) }
+        return took | !others.isEmpty()
+    }
+
+    // Keeps where a lens looks now, if that is somewhere else.
+    function look {
+        let on: Placed
+        let from: Looking
+        let to: Look
+        !changes(from: from, to: to) -> return false
+        looking(on: on, from: from, to: to).keep(among: $kept)
+        return true
+    }
+    function changes { let from: Looking;  let to: Look;  return to.focus != from.focus | to.magnification != from.magnification }
+    function looking {
+        let on: Placed
+        let from: Looking
+        let to: Look
+        return Kept(slots: on.path.slots, bodies: from.bodies, kind: KindOf<Looking>(), view: "Looking", states: [Held(name: "look", value: to)])
     }
 }

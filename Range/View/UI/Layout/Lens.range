@@ -110,9 +110,10 @@ construct Lens {
         let target: Array<Int>
         let above: Above
         let laid: Placing
+        let scrolled: Array<Scrolled>
         binding states: Array<Kept>
         let own: viewWears(above: above)
-        return tapChild(of: children, target: target, path: own.path, below: own.beneath(value: now(above: own)), laid: laid, states: $states)
+        return tapChild(of: children, target: target, path: own.path, below: own.beneath(value: now(above: own)), laid: laid, scrolled: scrolled, states: $states)
     }
 }
 
@@ -124,6 +125,8 @@ construct Looking {
     // How many bodies down from its place it is kept (Kept.range).
     let bodies: 0
     let axes: Axes()
+    // Whether its focus is a state of the program (Space.seen).
+    let bound: false
     let zoom: Zoom()
     let focus: Position(x: 0.0, y: 0.0)
     let magnification: Float<bits: 32>(1.0)
@@ -136,7 +139,7 @@ construct Looking {
         let reach: Position
         let size: Size
         let last: Position(x: larger(reach.x - size.width / Length(magnification), 0.0), y: larger(reach.y - size.height / Length(magnification), 0.0))
-        return Looking(bodies: bodies, axes: axes, zoom: zoom, focus: held(focus: focus, last: last), magnification: magnification, last: last)
+        return Looking(bodies: bodies, axes: axes, zoom: zoom, focus: held(focus: focus, last: last), magnification: magnification, last: last, bound: bound)
     }
 
     // Its look after a scroll of `by` points, along the axes it allows:
@@ -146,9 +149,21 @@ construct Looking {
         // A depth-only camera uses the wheel as a zoom gesture. With
         // planar axes enabled the wheel pans and a pinch controls depth.
         axes.z & !axes.x & !axes.y -> return pinched(by: Float<bits: 32>(by.y) * 0.01)
-        let x: { axes.x -> focus.x - by.x / Length(magnification);  focus.x }
-        let y: { axes.y -> focus.y - by.y / Length(magnification);  focus.y }
-        return Look(focus: held(focus: Position(x: x, y: y), last: last), magnification: magnification)
+        return Look(focus: held(focus: moved(by: by), last: last), magnification: magnification)
+    }
+    function moved {
+        let by: Position
+        return Position(x: { axes.x -> focus.x - by.x / Length(magnification);  focus.x }, y: { axes.y -> focus.y - by.y / Length(magnification);  focus.y })
+    }
+
+    // What it cannot take of a scroll: what goes past its ends, or along an
+    // axis it does not have.
+    function left {
+        let of by: Position
+        axes.z & !axes.x & !axes.y -> return Position()
+        let far: moved(by: by)
+        let past: (held(focus: far, last: last) - far).scaled(by: Length(magnification))
+        return Position(x: { axes.x -> past.x;  by.x }, y: { axes.y -> past.y;  by.y })
     }
 
     // Its look after a pinch of `by`, 0.1 for ten percent closer, kept

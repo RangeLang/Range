@@ -27,5 +27,5 @@ construct Rectangle {
         $into.placed.append(own.quad(at: at, edge: own.edge(at: at, inset: inset, corners: corners, eased: eased), color: color))
     }
 
-    function ownTaps { let target: Array<Int>;  let above: Above;  let laid: Placing;  binding states: Array<Kept>;  return false }
+    function ownTaps { let target: Array<Int>;  let above: Above;  let laid: Placing;  let scrolled: Array<Scrolled>;  binding states: Array<Kept>;  return false }
 }

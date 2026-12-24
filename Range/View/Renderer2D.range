@@ -339,6 +339,19 @@ function lensAt {
     return found
 }
 
+// That one and those it stands in, the innermost first.
+function lensesAt {
+    let placed: Array<Placed>
+    let point: Position
+    state all: Array<Placed>()
+    lensAt(placed: placed, point: point) = .present(on) -> placed.each { each in
+        each.lens = .absent -> continue
+        let slots: each.path.slots
+        slots.count <= on.path.slots.count & slots = on.path.slots.slice(at: 0..<slots.count) -> all: [each] + all
+    }
+    return all
+}
+
 // `view` as a window shows it: in the middle, as large as it is, or as large
 // as the window across or down where it fills. One that is larger can be
 // scrolled, as in any Space.

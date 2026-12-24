@@ -19,11 +19,16 @@ macro list: Construct {
     let count: String
     let of: @nominal
     let names: Array<String>
+    // Whether a member that is left out is 0.
+    let optional: false
   let size: #Construct.generics.first { generic in generic.name = count }
   size = .absent -> diagnostic("list: the target has no value generic of that name")
   size.value < 1 -> diagnostic("list: a list holds at least one member")
   names.count < size.value -> diagnostic("list: \(#Construct.name) has more members than names: this list holds at most \(names.count); a longer one is a @list of its own with more names")
-  let members: names.slice(at: 0..<Int(size.value)).map { name in #graph { let #name: #of } }
+  let members: names.slice(at: 0..<Int(size.value)).map { name in
+    optional -> #graph { let #name: #of.name(0.0) }
+    #graph { let #name: #of }
+  }
   #graph {
     #members
     extension #Construct.name {

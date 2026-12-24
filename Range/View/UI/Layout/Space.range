@@ -12,6 +12,16 @@ import Math
 // top left, moved by its own position, one on top of another. A space that has
 // less room than it takes can be scrolled as far as what it holds reaches.
 //
+// A state says where it is seen from, for whom it matters: the point of the
+// space at its top left. A scroll writes it, and what else writes it scrolls:
+//
+//     state eye: Position()
+//     Space { … }.seen(from: $eye).grows()
+//     Button("Up") { eye: Position() }
+//
+// The state may lie past an end, `Position(y: 100000)`: the end is shown, and
+// the next scroll begins there.
+//
 // A block with names gives each point of the space a color instead, measured in
 // points from its top left. Such a space takes the room there is, and the
 // graphics chip runs the block, for all points at once:
@@ -27,6 +37,8 @@ construct Space {
     let height: Sizing.fit
     // Whether what has no room is only cut off.
     let cut: false
+    // The point of it at its top left, where a state says so.
+    let eye: Eye?
     derived body: Space(things)
     // What stands in it: its things, or the one that has a color at each point.
     derived held: {
@@ -45,6 +57,7 @@ construct Space {
         coating = .absent & boundary = .absent & width = .fit & height = .fit & !cut & padding = 0.0 -> return made(padding: room)
         return Space([still()], padding: room, translation: translation)
     }
+    function seen { binding from at: Position;  return made(eye: .present(Eye(at: $at))) }
     function clipped { return made(cut: true) }
     function resized { let requested: Asked;  return made(width: requested.across(or: width), height: requested.down(or: height)) }
     function made {
@@ -52,11 +65,15 @@ construct Space {
         let width across: width
         let height down: height
         let cut cuts: cut
+        let eye one: eye
         let rule: placement
-        return Space(things, color: color, padding: room, width: across, height: down, cut: cuts, placement: rule, boundary: boundary, clips: clips,
+        return Space(things, color: color, padding: room, width: across, height: down, cut: cuts, eye: one, placement: rule, boundary: boundary, clips: clips,
             coating: coating, translation: translation, magnification: magnification, worn: worn)
     }
 }
+
+// The state that says where a space is seen from.
+construct Eye { binding at: Position }
 
 extension Space {
     function beneath { let above: Above;  return above.beneath(value: StackDirection(axis: above.direction(axis: .z))) }
@@ -141,10 +158,13 @@ extension Space {
         let axes: Axes(x: !cut & exceeds(reach.width, room: here.frame.size.width), y: !cut & exceeds(reach.height, room: here.frame.size.height))
         let scrolls: axes.x | axes.y
         let look: {
-            scrolls -> Looking?.present(own.looking(axes: axes).stopping(reach: Position(x: reach.width, y: reach.height), size: here.frame.size))
+            scrolls -> {
+                let look: { eye = .present(from) -> Looking(axes: axes, focus: from.at, bound: true);  own.looking(axes: axes) }
+                Looking?.present(look.stopping(reach: Position(x: reach.width, y: reach.height), size: here.frame.size))
+            }
             Looking?.absent
         }
-        scrolls -> { !own.looks().isEmpty() -> $into.kept.append(own.looks()) }
+        scrolls & eye = .absent -> { !own.looks().isEmpty() -> $into.kept.append(own.looks()) }
         let edge: own.edge(at: here)
         let inside: { scrolls | cut | own.clips -> here.clip.intersect(edge: edge);  here.clip }
         $into.placed.append(own.quad(at: here, edge: edge, color: Colors.clear(), lens: look))
@@ -162,8 +182,11 @@ extension Space {
         let target: Array<Int>
         let above: Above
         let laid: Placing
+        let scrolled: Array<Scrolled>
         binding states: Array<Kept>
-        return tapChild(of: held, target: target, path: above.path, below: beneath(above: viewWears(above: above)), laid: laid, states: $states)
+        let took: tapChild(of: held, target: target, path: above.path, below: beneath(above: viewWears(above: above)), laid: laid, scrolled: scrolled, states: $states)
+        scrolled.each { one in one.depth = above.path.slots.count & eye = .present(from) -> { $from.at: one.focus;  return true } }
+        return took
     }
 }
 

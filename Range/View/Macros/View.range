@@ -22,7 +22,7 @@
 // points across and down and z as depth toward the viewer, at zero unless
 // given; `magnification`, 1 unless given; and what layout asks of it
 // (Layout.range): `viewFits`, how large it is, `viewPlaces`, where it and what
-// is in it stand, and `viewTaps`, a click on its way to a view in it. A view
+// is in it stand, and `viewTaps`, a click or a scroll on its way to a view in it. A view
 // does all three through its body, with each member it reads filled from the
 // environment, and the primitives, which declare `ownFits`, `ownPlaces` and
 // `ownTaps`, in their own way. Only stored inputs
@@ -124,11 +124,12 @@ macro view: Construct {
                 let target viewTarget: Array<Int>
                 let above viewAbove: Above
                 let laid viewLaid: Placing
+                let scrolled viewScrolled: Array<Scrolled>
                 binding states viewStates: Array<Kept>
                 #restored
                 #again
                 state viewInner: aView(of: #inner)
-                let viewTook: viewInner.viewTaps(target: viewTarget, above: viewWears(above: viewAbove), laid: viewLaid, states: $viewStates) | #clicked
+                let viewTook: viewInner.viewTaps(target: viewTarget, above: viewWears(above: viewAbove), laid: viewLaid, scrolled: viewScrolled, states: $viewStates) | (viewScrolled.isEmpty() & #clicked)
                 viewTook -> {
                     #changed.map { member in #graph { #member: viewAgain.#member } }
                     #keeps
@@ -220,8 +221,8 @@ macro view: Construct {
                 return Stack(axis: .z, linkURL: navigation, boundary: boundary, translation: translation, [still()])
             }
             function position {
-                let x: Length
-                let y: Length
+                let x: Length(0.0)
+                let y: Length(0.0)
                 return restyled(coating: coating, placement: placement, boundary: boundary, clips: clips,
                     translation: Position<points: 3>(x: x, y: y, z: translation.z), frameSize: frameSize)
             }
@@ -254,7 +255,7 @@ macro view: Construct {
             // above write or a primitive has.
             function viewFits { let above: Above;  return ownFits(above: above) }
             function viewPlaces { binding into: Placing;  let above: Above;  let at: Place;  ownPlaces(into: $into, above: above, at: at) }
-            function viewTaps { let target: Array<Int>;  let above: Above;  let laid: Placing;  binding states: Array<Kept>;  return ownTaps(target: target, above: above, laid: laid, states: $states) }
+            function viewTaps { let target: Array<Int>;  let above: Above;  let laid: Placing;  let scrolled: Array<Scrolled>;  binding states: Array<Kept>;  return ownTaps(target: target, above: above, laid: laid, scrolled: scrolled, states: $states) }
             // Its states, for the next program, and those of the one before.
             function viewStates { return ownStates() }
             function viewRestored { let states: Kept;  states.view != declaredKind() -> return false;  takesOwn(states: states);  return true }

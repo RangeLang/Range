@@ -103,8 +103,9 @@ extension Stack {
         let target: Array<Int>
         let above: Above
         let laid: Placing
+        let scrolled: Array<Scrolled>
         binding states: Array<Kept>
-        return tapChild(of: children, target: target, path: above.path, below: beneath(above: viewWears(above: above)), laid: laid, states: $states)
+        return tapChild(of: children, target: target, path: above.path, below: beneath(above: viewWears(above: above)), laid: laid, scrolled: scrolled, states: $states)
     }
 
     function inset { let by: Length; return drawn(across: x, down: y, inside: by, ink: color, moving: transition) }

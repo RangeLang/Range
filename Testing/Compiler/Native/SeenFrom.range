@@ -1,0 +1,148 @@
+// Where a Space is seen from as a state of the program, and a scroll that goes
+// on to the space around when the one it is over cannot take it. Each line says
+// how far down the words stand.
+import View
+
+@view construct Row {
+    let name: String
+    let high: Length(40)
+    derived body: Space { Text(name) }.frame(width: 100, height: high)
+}
+@view construct Up {
+    binding eye: Position
+    derived body: Space { Text("up") }.frame(width: 100, height: 20)
+    function click { $eye: Position() }
+}
+// Rows that end at 200, a picture among them that moves half as fast, and under
+// them a button, in a window of 100.
+@view construct Page {
+    state eye: Position()
+    derived body: Space {
+        Space {
+            Text("sky").position(y: eye.y * 0.5)
+            Space { Row(name: "a");  Row(name: "b", high: 160) }.layout(Column())
+        }.seen(from: $eye).grows()
+        Up(eye: $eye)
+    }.layout(Column())
+}
+// The state lies two views further out than the space, and one of them is the
+// body of the other and has a state of its own.
+@view construct Rows {
+    binding eye: Position
+    state clicks: 0
+    derived body: Space { Row(name: "a\(clicks)", high: 200) }.seen(from: $eye).frame(width: 100, height: 50)
+    function click { clicks: clicks + 1 }
+}
+@view construct Around { binding eye: Position;  derived body: Rows(eye: $eye) }
+@view construct Outer {
+    state eye: Position()
+    derived body: Space { Text("at \(eye.y)");  Around(eye: $eye).position(y: 20) }
+}
+// The same, one deeper: the state is kept beside the view.
+@view construct Deep { derived body: Space { Outer() } }
+// A list in a list, both seen from a state, or neither.
+@view construct Nested {
+    state eye: Position()
+    state inner: Position()
+    derived body: Space {
+        Space { Row(name: "in", high: 80) }.seen(from: $inner).frame(width: 100, height: 50)
+        Row(name: "out", high: 100)
+    }.layout(Column()).seen(from: $eye).grows()
+}
+@view construct Mixed {
+    state inner: Position()
+    derived body: Space {
+        Space { Row(name: "in", high: 80) }.seen(from: $inner).frame(width: 100, height: 50)
+        Row(name: "out", high: 100)
+    }.layout(Column()).grows()
+}
+@view construct Kept {
+    derived body: Space {
+        Space { Row(name: "in", high: 80) }.frame(width: 100, height: 50)
+        Row(name: "out", high: 100)
+    }.layout(Column()).grows()
+}
+// What takes a scroll across stands in what takes one down.
+@view construct Crossed {
+    state across: Position()
+    derived body: Space {
+        Space { Row(name: "wide").frame(width: 300, height: 40) }.seen(from: $across).frame(width: 100, height: 40)
+        Row(name: "out", high: 160)
+    }.layout(Column()).grows()
+}
+// As large as what it holds: there is nothing to look for.
+@view construct Whole {
+    state eye: Position(y: 30)
+    derived body: Space { Row(name: "a") }.seen(from: $eye)
+}
+
+function stage<S: @view> { let _ view: S;  return Stage<S>(view: view, size: Size(width: 100, height: 100)) }
+function scroll<S: @view> {
+    binding stage: Stage<S>
+    let x: Length(0)
+    let y: Length(0)
+    let at: Length(30)
+    return $stage.answer(input: .scroll(at: Position(x: 50, y: at), by: Position(x: -x, y: -y)))
+}
+function click<S: @view> { binding stage: Stage<S>;  let y: Length;  return $stage.answer(input: .click(at: Position(x: 5, y: y))) }
+function words<S: @view> {
+    let _ stage: Stage<S>
+    state all: ""
+    stage.placed.each { one in one.words != "" -> all: all + "\(one.words) \(one.frame.position.y)  " }
+    return all
+}
+
+@main {
+    // A point says only what is not 0.
+    print("\(Position() = Position(x: 0, y: 0)) \(Position(y: 3).y) \(Position(y: 3).x) \(Position(x: 3).x)")
+
+    // 1. A scroll writes the state, and what reads it moves along.
+    state page: stage(Page())
+    print("\(words(page))")
+    print("\(scroll(stage: $page, y: 30)) \(page.view.eye.y) \(words(page))")
+    // What else writes it scrolls: the view itself, or a view inside.
+    page.view.eye: Position(y: 50)
+    print("\(words(page))")
+    print("\(click(stage: $page, y: 90)) \(page.view.eye.y) \(words(page))")
+    // 2. Past the end the end is shown, 120 here, and a scroll begins there.
+    // The state is as it was written until then.
+    page.view.eye: Position(y: 140)
+    print("\(page.view.eye.y) \(words(page))")
+    print("\(scroll(stage: $page, y: 5)) \(page.view.eye.y)")
+    print("\(scroll(stage: $page, y: -10)) \(page.view.eye.y) \(words(page))")
+    print("\(scroll(stage: $page, y: -900)) \(page.view.eye.y) \(scroll(stage: $page, y: -5)) \(scroll(stage: $page, y: 900)) \(page.view.eye.y)")
+    page.view.eye: Position(x: 7, y: -20)
+    print("\(words(page))")
+
+    // 3. A state further out, and a click still goes where it did.
+    state outer: stage(Outer())
+    print("\(scroll(stage: $outer, y: 25, at: 50)) \(outer.view.eye.y) \(words(outer))")
+    print("\(click(stage: $outer, y: 50)) \(outer.view.eye.y) \(words(outer))")
+    state deep: stage(Deep())
+    print("\(scroll(stage: $deep, y: 25, at: 50)) \(words(deep))")
+    print("\(click(stage: $deep, y: 50)) \(scroll(stage: $deep, y: 25, at: 50)) \(words(deep))")
+
+    // 4. The inner takes 30, and what is left goes to the outer.
+    state nested: stage(Nested())
+    print("\(scroll(stage: $nested, y: 20)) \(nested.view.inner.y) \(nested.view.eye.y)")
+    print("\(scroll(stage: $nested, y: 20)) \(nested.view.inner.y) \(nested.view.eye.y) \(words(nested))")
+    print("\(scroll(stage: $nested, y: 900)) \(nested.view.eye.y) \(scroll(stage: $nested, y: 9)) \(words(nested))")
+    print("\(scroll(stage: $nested, y: -40, at: 10)) \(nested.view.inner.y) \(nested.view.eye.y)")
+    state mixed: stage(Mixed())
+    print("\(scroll(stage: $mixed, y: 40)) \(mixed.view.inner.y) \(words(mixed))")
+    state kept: stage(Kept())
+    print("\(scroll(stage: $kept, y: 40)) \(words(kept)) \(kept.kept.count)")
+    print("\(scroll(stage: $kept, y: -35, at: 10)) \(words(kept))")
+
+    // 5. A row 2 points higher than its frame does not hold up the list.
+    state list: stage(Space([0..<5].map { n in aView(of: Space { Row(name: "\(n)", high: 42) }.frame(width: 100, height: 40)) }).layout(Column()))
+    print("\(scroll(stage: $list, y: 50)) \(words(list))")
+
+    // 6. Down goes on where the inner has only across.
+    state crossed: stage(Crossed())
+    print("\(scroll(stage: $crossed, x: 30, y: 10)) \(crossed.view.across.x) \(crossed.view.across.y) \(words(crossed))")
+
+    state whole: stage(Whole())
+    print("\(scroll(stage: $whole, y: 5)) \(whole.view.eye.y) \(words(whole))")
+    return 42
+}

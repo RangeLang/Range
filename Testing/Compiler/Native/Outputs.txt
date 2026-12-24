@@ -625,6 +625,31 @@ scrolls|gone 0.0   0
 scrolls|a0 100.0  
 scrolls|true false w0 -10.0   true w0 -120.0  
 scrolls|true l -30.0   true l -35.0  
+seen-from=42
+seen-from|true 3.0 0.0 3.0
+seen-from|sky 0.0  a 0.0  b 40.0  up 80.0  
+seen-from|true 30.0 sky -15.0  a -30.0  b 10.0  up 80.0  
+seen-from|sky -25.0  a -50.0  b -10.0  up 80.0  
+seen-from|true 0.0 sky 0.0  a 0.0  b 40.0  up 80.0  
+seen-from|140.0 sky -50.0  a -120.0  b -80.0  up 80.0  
+seen-from|false 140.0
+seen-from|true 110.0 sky -55.0  a -110.0  b -70.0  up 80.0  
+seen-from|true 0.0 false true 120.0
+seen-from|sky -10.0  a 0.0  b 40.0  up 80.0  
+seen-from|true 25.0 at 25.0 15.0  a0 10.0  
+seen-from|true 25.0 at 25.0 15.0  a1 10.0  
+seen-from|true at 25.0 15.0  a0 10.0  
+seen-from|true true at 50.0 15.0  a1 -15.0  
+seen-from|true 20.0 0.0
+seen-from|true 30.0 10.0 in -40.0  out 40.0  
+seen-from|true 50.0 false in -80.0  out 0.0  
+seen-from|true 30.0 10.0
+seen-from|true 30.0 in -40.0  out 40.0  
+seen-from|true in -40.0  out 40.0   2
+seen-from|true in -5.0  out 45.0  
+seen-from|true 0 -50.0  1 -8.0  2 32.0  3 72.0  4 112.0  
+seen-from|true 30.0 0.0 wide -10.0  out 30.0  
+seen-from|false 30.0 a 30.0  
 sizes-of-views=42
 sizes-of-views|30.0 18.75: 'Save' 0.0 0.0 30.0 18.75  
 sizes-of-views|46.0 34.75: 0.0 0.0 46.0 34.75  'Save' 8.0 8.0 30.0 18.75  

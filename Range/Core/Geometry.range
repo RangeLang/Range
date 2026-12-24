@@ -13,7 +13,7 @@
 
 // A point: x across, y down, and z as depth, toward the viewer. A bare
 // Position has x and y.
-@list(count: "points", of: Length, names: ["x", "y", "z"])
+@list(count: "points", of: Length, names: ["x", "y", "z"], optional: true)
 construct Position<points: 2> {
     // x and y as a Vector, for the math only a Vector has.
     derived vector: Vector(x: Float<bits: 32>(x), y: Float<bits: 32>(y))

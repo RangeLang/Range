@@ -9,8 +9,8 @@
 // its children as it looks into its space, cut to its frame. The result is in
 // window points. A view other than a primitive is laid out as its body, which
 // it works out for each pass and never gives away: a body can hold closures
-// on the view's own state. A third, `viewTaps`, takes a click down to the view
-// it belongs to. What a view provides to the environment goes down with it, to
+// on the view's own state. A third, `viewTaps`, takes a click or a scroll
+// down to the view it belongs to. What a view provides to the environment goes down with it, to
 // its body and its children (Environment.range).
 
 import Math
@@ -557,20 +557,26 @@ function fitChildren {
     return result
 }
 
-// Takes a click down to the child of a stack or a lens at `path` that it is on
-// its way to, and gives whether a view took it.
+// Where a scroll takes a space whose place is a state of the program: the one
+// `depth` views down on its way.
+construct Scrolled { let depth: Int;  let focus: Position }
+
+// Takes a click, or a scroll where `scrolled` says something, down to the child
+// of a stack or a lens at `path` that it is on its way to, and gives whether a
+// view took it.
 function tapChild {
     let of children: Array<@view>
     let target: Array<Int>
     let path: ViewPath
     let below: Above
     let laid: Placing
+    let scrolled: Array<Scrolled>
     binding states: Array<Kept>
     let depth: path.slots.count
     depth >= target.count -> return false
     state child: children[target[depth]]
     let own: path.child(index: target[depth], name: child.viewKind())
-    return child.viewTaps(target: target, above: below.under(path: own, box: laid.box(of: own)), laid: laid, states: $states)
+    return child.viewTaps(target: target, above: below.under(path: own, box: laid.box(of: own)), laid: laid, scrolled: scrolled, states: $states)
 }
 
 // `view` placed in a frame of its own, after what is `after`, where `within` is

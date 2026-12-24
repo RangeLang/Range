@@ -52,7 +52,7 @@ construct Text {
             letters: nearest(within: own.within, like: TextSize()).size * Length(smaller(here.outer.scale.x, here.outer.scale.y))))
     }
 
-    function ownTaps { let target: Array<Int>;  let above: Above;  let laid: Placing;  binding states: Array<Kept>;  return false }
+    function ownTaps { let target: Array<Int>;  let above: Above;  let laid: Placing;  let scrolled: Array<Scrolled>;  binding states: Array<Kept>;  return false }
 
     // The text as something to edit: its lines in a lens as wide as `width`
     // and up to `most` lines high, with the selection and, when `focused`,
