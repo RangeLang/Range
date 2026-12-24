@@ -8,7 +8,7 @@
 // `magnification`. Four views are
 // primitive, the ones layout knows: Stack, which lays out its children,
 // Rectangle, a filled rounded rectangle, and Lens, and Text,
-// a line of text (Text.range). Layout reads any other view through its body,
+// a text (Text.range). Layout reads any other view through its body,
 // and that body's body, down to those.
 //
 //     @view
@@ -224,6 +224,12 @@ macro view: Construct {
             function fontWeight { let _ weight: Weight;  return saying(TextWeight(weight: weight)) }
             function bold { return fontWeight(.bold) }
             function color { let _ color: Color;  return saying(TextColor(color: color)) }
+            // More room after each letter, or less, and between two lines of a text.
+            function tracking { let _ points: Length;  return saying(TextTracking(points: points)) }
+            function lineSpacing { let _ points: Length;  return saying(LineSpacing(points: points)) }
+            // No more lines of a text than that, and how they stand in its width.
+            function lineLimit { let _ lines: Int;  return saying(LineLimit(lines: lines)) }
+            function multilineTextAlignment { let _ alignment: FlowAlignment;  return saying(TextAlignment(alignment: alignment)) }
             // What is provided to it, with that.
             function viewWithin { let above: Above;  worn.isEmpty() -> return above.within;  return layered(values: worn, over: above.within) }
             // It where it is not moved, for what it stands in to be moved.

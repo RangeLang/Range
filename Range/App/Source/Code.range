@@ -72,7 +72,7 @@ construct Code {
             }
             // Intersect, rather than re-lex, each visual row. A string or
             // comment can carry its colour across any number of wraps.
-            let pieces: wrapped(text: line, typeface: font, size: size, width: width - padding * 2.0)
+            let pieces: wrapped(text: line, runs: [TextRun(typeface: font, size: size)], width: width - padding * 2.0)
             state first: 0
             pieces.each { piece in
                 state parts: Array<@view>()

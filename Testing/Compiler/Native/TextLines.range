@@ -1,0 +1,73 @@
+// A text breaks into lines where it has less room than one takes, is put
+// together of pieces, and is set as is said with a dot. Each letter is as wide
+// as the letters are large, 10, and those of a bold one twice that.
+import View
+
+function read { let weight: Weight;  let width: Length;  return ReadFace(face: Face(weight: weight), typeface: Typeface(ascent: 0.75, descent: 0.25, widths: [0..<Letters.count()].map { _ in width })) }
+// How large `view` is in a room as wide as `room`, and where its words stand.
+function set {
+    let _ view: @view
+    let room: Length
+    let within: layered(values: [Typefaces(read: [read(weight: .regular, width: 1), read(weight: .bold, width: 2)]), TextSize(size: 10)], over: nothingProvided())
+    state shown: view
+    let size: shown.viewFits(above: Above(within: within, room: Size(width: room, height: 900))).size
+    state all: "\(size.width) \(size.height):"
+    layout(root: view, size: size, within: within).each { one in one.words != "" -> all: all + " '\(one.words)' \(one.frame.position.x) \(one.frame.position.y) \(one.frame.size.width)" }
+    print(all)
+}
+
+@view construct Pressed {
+    state times: 0
+    derived body: Text({ times = 0 -> "aa bb";  "cc" }).lineSpacing(20).frame(width: 100)
+    function click { times: times + 1 }
+}
+function paragraph { return Text("aa bb ") + Text("cc").bold() + Text(" dd") }
+
+@main {
+    // 1. Between words, in a word that is longer than the room, and where the text says so.
+    set(Text("aa bb cc"), room: 80)
+    set(Text("aa bb cc"), room: 79)
+    set(Text("aa bbbbbbb c"), room: 40)
+    set(Text("a\n\nbb"), room: 80)
+
+    // 2. Of pieces, which break as one, and one that is larger.
+    set(paragraph(), room: 900)
+    set(paragraph(), room: 60)
+    set((Text("a").color(Colors.red()) + Text("b")).bold(), room: 90)
+    set(Text("a") + Text("b").font(size: 20), room: 90)
+
+    // 3. How the lines stand in its width.
+    set(Text("aaaa b").multilineTextAlignment(.center), room: 50)
+    set(Text("aaaa b").multilineTextAlignment(.trailing), room: 50)
+    // Filled, with breaks that open no line much wider than another.
+    set(Text("a b c d eeee").multilineTextAlignment(.leading), room: 70)
+    set(Text("a b c d eeee").multilineTextAlignment(.justified), room: 70)
+    set(Text("a b").multilineTextAlignment(.justified), room: 70)
+    set(Text("a b").multilineTextAlignment(.justified).frame(width: 70), room: 90)
+
+    // 4. Between the lines, and how many.
+    set(Stack { Text("aa bb") }.lineSpacing(6), room: 40)
+    set(Text("aa bb cc").lineLimit(1), room: 70)
+    set(Text("aa bb cc dd ee").lineLimit(2), room: 50)
+    set(paragraph().lineLimit(1), room: 80)
+    set(Text("aa bb").lineLimit(1), room: 90)
+
+    // 5. After each letter.
+    set(Text("abc").tracking(-2), room: 90)
+    set(Text("ab cd").tracking(2), room: 59)
+
+    // 6. In a row what cannot break comes first, and the texts share the rest.
+    set(Space { Text("aa bb cc");  Rectangle(width: .fixed(points: 30), height: .fixed(points: 5)) }.layout(Row(gap: 10)), room: 100)
+    set(Space { Text("a");  Text("aa bb cc");  Text("dd ee") }.layout(Row()), room: 70)
+    set(Space { Rectangle(width: .fixed(points: 30), height: .fixed(points: 5));  Space { Text("aa bb") }.grows(.x) }.layout(Row()), room: 60)
+    set(Space { Text("aa bb");  Text("c") }.layout(Grid(columns: 2)), room: 60)
+
+    // 7. What had to break did not fit.
+    set(Space { Text("aa bb cc");  Text("dd") }.layout(FirstFit()), room: 80)
+    set(Space { Text("aa bb cc");  Text("dd") }.layout(FirstFit()), room: 50)
+
+    // 8. A click between two lines is one on the text.
+    state stage: Stage<Pressed>(view: Pressed().font(size: 60), size: Size(width: 150, height: 200))
+    print("\(stage.placed.filter { one in one.words != "" }.count) \(stage.answer(input: .click(at: Position(x: 75, y: 100)))) \(stage.placed.filter { one in one.words = "cc" }.count)")
+    return 42
+}

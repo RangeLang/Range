@@ -2,7 +2,7 @@ import Math
 
 // Stack { detailed; compact; icon }.layout(by: FirstFit())
 // Prefer the first alternative that fits both dimensions, falling back
-// to the last. Check again at placement: siblings can take some of the
+// to the last. One whose text had to break did not fit. Check again at placement: siblings can take some of the
 // space offered during measurement.
 @layout
 construct FirstFit {
@@ -11,7 +11,7 @@ construct FirstFit {
     function selectChildren {
         let space: LayoutSpace
         space.children.each { child, index in
-            index + 1 = space.children.count | (child.size.width <= space.room.width & child.size.height <= space.room.height) ->
+            index + 1 = space.children.count | (!child.broken & child.size.width <= space.room.width & child.size.height <= space.room.height) ->
                 return LayoutSpace(gap: space.gap, alignment: space.alignment, children: [child], room: space.room)
         }
         return space
@@ -79,6 +79,43 @@ construct AlongAxis {
         axis != .z & space.children.count > 1 -> along: along + space.gap * Length(space.children.count - 1)
         axis = .y -> return Size(width: across, height: along)
         return Size(width: along, height: across)
+    }
+
+    // In a row, what keeps its width comes first. What can break shares the
+    // rest, where one that takes less than its share leaves it to the others,
+    // and what grows has what is left then.
+    function childWidths {
+        let space given: LayoutSpace
+        axis != .x -> return Array<Length>()
+        state space: given.with(gap: gap, alignment: alignment)
+        state left: space.room.width - space.gap * Length(space.children.count - 1)
+        state weights: Float<bits: 32>(0.0)
+        state open: space.children.map { one in one.bends & one.across = .fit }
+        state count: 0
+        space.children.each { one, at in
+            open[at] -> { count: count + 1;  continue }
+            one.across = .fill(share) -> { weights: weights + share;  continue }
+            left: left - one.size.width
+        }
+        state again: true
+        again & count > 0 {
+            again: false
+            let share: left / Length(count)
+            space.children.each { one, at in
+                open[at] & one.size.width <= share -> {
+                    open[at]: false
+                    left: left - one.size.width
+                    count: count - 1
+                    again: true
+                }
+            }
+        }
+        left: larger(left, 0.0)
+        return space.children.map { one, at in
+            open[at] -> left / Length(count)
+            one.across = .fill(share) -> { count > 0 -> Length(0.0);  left * Length(share) / Length(weights) }
+            one.size.width
+        }
     }
 
     function frames {
@@ -156,6 +193,15 @@ construct Grid {
         return count / across + { count % across = 0 -> 0; 1 }
     }
 
+    // Each cell is as wide as its column.
+    function childWidths {
+        let space given: LayoutSpace
+        state space: given.with(gap: gap, alignment: alignment)
+        let wide: columnsIn(width: space.room.width, gap: space.gap)
+        let cell: larger(0.0, (space.room.width - space.gap * Length(wide - 1)) / Length(wide))
+        return space.children.map { _ in cell }
+    }
+
     function measure {
         let space given: LayoutSpace
         state space: given.with(gap: gap, alignment: alignment)
@@ -193,6 +239,58 @@ construct Grid {
 
 enum FlowAlignment { case leading, center, trailing, justified }
 
+// Where lines of things end that stand one after another in `width`, each with
+// its gap after it: past which of them, for each line.
+//
+// `evenly`, like the website's textBox, chooses breaks for the whole paragraph.
+// It prices a line by how far each gap must open, and works from the end so
+// every possible next line already knows the cost of its suffix.
+function lineEnds {
+    let widths: Array<Length>
+    let gaps: Array<Length>
+    let width: Length
+    let evenly: Bool
+    let count: widths.count
+    state costs: [Length(0.0)]
+    state chosen: Array<Int>()
+    evenly -> [0..<count].each { offset in
+        let start: count - offset - 1
+        state best: Length(0.0)
+        state end: start + 1
+        state used: Length(0.0)
+        state open: Length(0.0)
+        [start..<count].each { index in
+            index > start -> {
+                used: used + gaps[index - 1]
+                open: open + larger(gaps[index - 1], Length(1.0))
+            }
+            used: used + widths[index]
+            index > start & used > width -> break
+            // A lone one cannot spread: charge all the slack to it.
+            let opened: larger(width - used, Length(0.0)) / { index = start -> larger(gaps[index], Length(1.0));  open }
+            let cost: costs[count - index - 1] + opened * opened * (opened + 0.25)
+            index = start | cost < best -> { best: cost;  end: index + 1 }
+        }
+        costs.append(best)
+        chosen.append(end)
+    }
+    state ends: Array<Int>()
+    state start: 0
+    start < count {
+        state end: start + 1
+        state used: widths[start]
+        evenly -> end: chosen[count - start - 1]
+        !evenly & end < count {
+            used: used + gaps[end - 1] + widths[end]
+            used > width -> break
+            end: end + 1
+        }
+        ends.append(end)
+        start: end
+    }
+    return ends
+}
+
 // Flow across a stack. The stack aligns children vertically within each
 // line; the flow aligns whole lines horizontally. Justification distributes
 // the spare width between children, including on the last line.
@@ -207,38 +305,6 @@ construct Wrap {
     // Where the children of a line stand in its height.
     let inLine: Alignment?
 
-    // Like the website's textBox, choose breaks for the whole paragraph.
-    // Price a line by how far each gap must open. Work from the end so
-    // every possible next line already knows the cost of its suffix.
-    function breaks {
-        let space: LayoutSpace
-        let width: Length
-        let count: space.children.count
-        state costs: [Length(0.0)]
-        state ends: Array<Int>()
-        let unit: larger(space.gap, Length(1.0))
-        [0..<count].each { offset in
-            let start: count - offset - 1
-            state best: Length(0.0)
-            state chosen: start + 1
-            state used: Length(0.0)
-            [start..<count].each { index in
-                let gaps: index - start
-                gaps > 0 -> used: used + space.gap
-                used: used + space.children[index].size.width
-                gaps > 0 & used > width -> break
-                let extra: larger(width - used, Length(0.0))
-                // A lone child cannot spread: charge all the slack to it.
-                let opened: { gaps = 0 -> extra / unit; extra / (Length(gaps) * unit) }
-                let cost: costs[count - index - 1] + opened * opened * (opened + 0.25)
-                gaps = 0 | cost < best -> { best: cost; chosen: index + 1 }
-            }
-            costs.append(best)
-            ends.append(chosen)
-        }
-        return ends
-    }
-
     // The frames from the top left, in a width.
     function lines {
         let space given: LayoutSpace
@@ -246,24 +312,18 @@ construct Wrap {
         let placing: Bool
         state space: given.with(gap: gap, alignment: inLine)
         let between: { lineGap < 0.0 -> space.gap; lineGap }
-        let count: space.children.count
         let justify: alignment = .justified & bounded(length: width)
-        let ends: { justify -> breaks(space: space, width: width); Array<Int>() }
+        let ends: lineEnds(widths: space.children.map { one in one.size.width }, gaps: space.children.map { _ in space.gap }, width: width, evenly: justify)
         state result: Array<Frame>()
         state y: Length(0.0)
         state start: 0
-        start < count {
-            let limit: { justify -> ends[count - start - 1]; count }
-            state end: start
+        ends.each { end in
             state used: Length(0.0)
             state high: Length(0.0)
-            end < limit {
-                let size: space.children[end].size
-                let next: used + { end > start -> space.gap; Length(0.0) } + size.width
-                !justify & end > start & next > width -> break
-                used: next
+            [start..<end].each { index in
+                let size: space.children[index].size
+                used: used + { index > start -> space.gap; Length(0.0) } + size.width
                 high: larger(high, size.height)
-                end: end + 1
             }
             let free: larger(width - used, Length(0.0))
             let gaps: end - start - 1

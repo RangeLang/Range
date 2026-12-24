@@ -5,8 +5,12 @@ macro layout: Construct {
     // have no drawing, click targets or scroll areas.
     let selects: #Construct.functions.contains { method in method.name = "selectChildren" }
     !selects -> #graph { extension #Construct.name { function selectChildren { let space: LayoutSpace; return space } } }
+    // It can also say how wide each child is to be, which is measured again in
+    // that when a text in it needs more: a text is as wide as its room lets it.
+    !#Construct.functions.contains { method in method.name = "childWidths" } -> #graph { extension #Construct.name { function childWidths { let space: LayoutSpace; return Array<Length>() } } }
     #graph {
         extension #Construct.name {
+            function shared { let space: LayoutSpace; return childWidths(space: space) }
             function selectedChildren { let space: LayoutSpace; return selectChildren(space: space) }
             function measured { let space: LayoutSpace; return measure(space: selectChildren(space: space)) }
             function distributed { let space: LayoutSpace; let inside: Frame; return frames(space: space, inside: inside) }

@@ -53,7 +53,7 @@ construct Lens {
         let own: viewWears(above: above)
         let bound: own.held(size: own.room, across: width, down: height)
         let seen: Size(width: { axes.x -> unbounded().width; bound.width }, height: { axes.y -> unbounded().height; bound.height })
-        let parts: fitChildren(of: children, path: own.path, below: own.beneath(value: now(above: own)), room: seen)
+        let parts: fitChildren(of: children, path: own.path, below: own.beneath(value: now(above: own)), room: seen, by: aLayout(of: AlongAxis(axis: .z)))
         // Its magnification enlarges what it shows, not the lens.
         return own.fitted(size: largest(of: parts), across: width, down: height, growth: above.growth, children: parts)
     }

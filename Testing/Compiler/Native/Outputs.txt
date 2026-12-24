@@ -870,8 +870,8 @@ sizes-of-views|24.0 60.0: 0.0 0.0 24.0 60.0  2.0 2.0 20.0 10.0
 sizes-of-views|60.0 70.0: 0.0 0.0 60.0 70.0  2.0 2.0 30.0 40.0  
 sizes-of-views|30.0 50.0: 0.0 0.0 30.0 50.0  
 sizes-of-views|9.0 0.0: 0.0 0.0 9.0 100.0  
-sizes-of-views|50.0 18.75: 'a name that is too long' 0.0 0.0 50.0 18.75  
-sizes-of-views|'a name that is too long' 25.0 40.625 50.0 18.75   50.0
+sizes-of-views|50.0 75.0: 'a name' 0.0 0.0 45.0 18.75  'that' 0.0 18.75 30.0 18.75  'is too' 0.0 37.5 45.0 18.75  'long' 0.0 56.25 30.0 18.75  
+sizes-of-views|'a name' 25.0 12.5 45.0 18.75  'that' 25.0 31.25 30.0 18.75  'is too' 25.0 50.0 45.0 18.75  'long' 25.0 68.75 30.0 18.75   50.0
 sizes-of-views|0.0 0.0 65.0 100.0  70.0 0.0 30.0 40.0  
 sizes-of-views|0.0 0.0 100.0 40.0  0.0 40.0 30.0 60.0  
 sizes-of-views|0.0 0.0 100.0 100.0  
@@ -1077,3 +1077,32 @@ written-whole|said 8
 written-whole|in 6 15
 written-whole|said 9
 written-whole!WrittenWhole.range:22:24: no element at 9: count is 1
+text-lines=42
+text-lines|80.0 10.0: 'aa bb cc' 0.0 0.0 80.0
+text-lines|50.0 20.0: 'aa bb' 0.0 0.0 50.0 'cc' 0.0 10.0 20.0
+text-lines|40.0 40.0: 'aa' 0.0 0.0 20.0 'bbbb' 0.0 10.0 40.0 'bbb' 0.0 20.0 30.0 'c' 0.0 30.0 10.0
+text-lines|20.0 30.0: 'a' 0.0 0.0 10.0 'bb' 0.0 20.0 20.0
+text-lines|130.0 10.0: 'aa bb ' 0.0 0.0 60.0 'cc' 60.0 0.0 40.0 ' dd' 100.0 0.0 30.0
+text-lines|50.0 30.0: 'aa bb' 0.0 0.0 50.0 'cc' 0.0 10.0 40.0 'dd' 0.0 20.0 20.0
+text-lines|40.0 10.0: 'a' 0.0 0.0 20.0 'b' 20.0 0.0 20.0
+text-lines|30.0 20.0: 'a' 0.0 7.5 10.0 'b' 10.0 0.0 20.0
+text-lines|40.0 20.0: 'aaaa' 0.0 0.0 40.0 'b' 15.0 10.0 10.0
+text-lines|40.0 20.0: 'aaaa' 0.0 0.0 40.0 'b' 30.0 10.0 10.0
+text-lines|70.0 20.0: 'a b c d' 0.0 0.0 70.0 'eeee' 0.0 10.0 40.0
+text-lines|70.0 20.0: 'a b c' 0.0 0.0 70.0 'd eeee' 0.0 10.0 70.0
+text-lines|30.0 10.0: 'a b' 0.0 0.0 30.0
+text-lines|70.0 10.0: 'a b' 0.0 0.0 70.0
+text-lines|20.0 26.0: 'aa' 0.0 0.0 20.0 'bb' 0.0 16.0 20.0
+text-lines|70.0 10.0: 'aa b…' 0.0 0.0 70.0
+text-lines|50.0 20.0: 'aa bb' 0.0 0.0 50.0 'cc…' 0.0 10.0 50.0
+text-lines|80.0 10.0: 'aa bb…' 0.0 0.0 80.0
+text-lines|50.0 10.0: 'aa bb' 0.0 0.0 50.0
+text-lines|24.0 10.0: 'abc' 0.0 0.0 24.0
+text-lines|24.0 20.0: 'ab' 0.0 0.0 24.0 'cd' 0.0 10.0 24.0
+text-lines|90.0 20.0: 'aa bb' 0.0 0.0 50.0 'cc' 0.0 10.0 20.0
+text-lines|50.0 30.0: 'a' 0.0 0.0 10.0 'aa' 10.0 0.0 20.0 'bb' 10.0 10.0 20.0 'cc' 10.0 20.0 20.0 'dd' 30.0 0.0 20.0 'ee' 30.0 10.0 20.0
+text-lines|50.0 20.0: 'aa' 30.0 0.0 20.0 'bb' 30.0 10.0 20.0
+text-lines|40.0 20.0: 'aa' 0.0 0.0 20.0 'bb' 0.0 10.0 20.0 'c' 20.0 0.0 10.0
+text-lines|80.0 10.0: 'aa bb cc' 0.0 0.0 80.0
+text-lines|20.0 10.0: 'dd' 0.0 0.0 20.0
+text-lines|2 true 1

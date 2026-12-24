@@ -176,7 +176,7 @@ extension Introduction {
                 code.codeRows(lineHeight: leading).each { row in rows.append(row) }
             }
             program & index > 0 & index < lines.count - 1 -> continue
-            wrapped(text: line, typeface: font, size: size, width: span - 32.0).each { piece in
+            wrapped(text: line, runs: [TextRun(typeface: font, size: size)], width: span - 32.0).each { piece in
                 rows.append(Stack(height: .fixed(points: leading)) {
                     Text(line.slice(at: piece.from..<piece.to)).color(ink.ink)
                 })

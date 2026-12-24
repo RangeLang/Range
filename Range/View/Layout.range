@@ -239,6 +239,9 @@ construct Placed {
     // letters are.
     let words: ""
     let letters: Length(0.0)
+    // How much more there is after each of them, and after each space.
+    let tracking: Length(0.0)
+    let spread: Length(0.0)
     state onDark: Color?.absent
     // Individually positioned glyphs sharing a face and clip, in local points.
     state glyphs: Array<PositionedGlyph>()
@@ -359,10 +362,13 @@ construct Above {
         let moved by: Position<points: 3>(x: 0.0, y: 0.0, z: 0.0)
         let growth grown: growth
         let children: Array<Fitted>()
+        let bends: children.contains { one in one.bends }
+        let broken: children.contains { one in one.broken }
+        let loose: frameSize.across(or: across) != .fixed
         // The view stands there itself, whichever body of it this is.
         return Fitted(path: ViewPath(slots: path.slots, kind: path.kind), size: held(size: size, across: across, down: down), room: room,
             across: frameSize.across(or: across), down: frameSize.down(or: down), asked: frameSize,
-            moved: moved + by, growth: grown, reads: reads, children: children)
+            moved: moved + by, growth: grown, reads: reads, bends: bends & loose, broken: broken & loose, children: children)
     }
 
     // The shape of a primitive that stands at `at`, drawn `inset` inside its
@@ -427,6 +433,10 @@ construct Fitted {
     let moved: Position<points: 3>
     let growth: Magnification
     let reads: Bool
+    // Whether a text in it takes more lines where there is less room, and
+    // whether one had to.
+    let bends: Bool
+    let broken: Bool
     let children: Array<Fitted>
     // Its place among the children of what it stands in.
     state place: 0
@@ -436,7 +446,7 @@ construct Fitted {
         let size own: size
         let across wide: across
         let down high: down
-        return Fitted(path: path, size: own, room: room, across: wide, down: high, asked: asked, moved: moved, growth: growth, reads: reads, children: children, place: place)
+        return Fitted(path: path, size: own, room: room, across: wide, down: high, asked: asked, moved: moved, growth: growth, reads: reads, bends: bends, broken: broken, children: children, place: place)
     }
 }
 
@@ -575,20 +585,29 @@ function place {
     shown.viewPlaces(into: $into, above: boxed, at: at.moved(by: again))
 }
 
-// What each child of a stack or a lens at `path` fits in `room`.
+// What each child of a stack or a lens at `path` fits in `room`: all of it,
+// or where a text in it can break, what `rule` has for it.
 function fitChildren {
     let of children: Array<@view>
     let path: ViewPath
     let below: Above
     let room: Size
-    state result: Array<Fitted>()
+    let by rule: @layout
+    let gap: Length(0.0)
     let known: path.known(children)
-    children.each { one, at in
-        state child: one
-        state fitted: child.viewFits(above: below.under(path: path.child(known: known[at], name: child.viewKind()), room: room))
+    function fits {
+        let at: Int
+        let width: Length
+        state child: children[at]
+        state fitted: child.viewFits(above: below.under(path: path.child(known: known[at], name: child.viewKind()), room: Size(width: width, height: room.height)))
         fitted.place: at
-        result.append(fitted)
+        return fitted
     }
+    state result: children.map { _, at in fits(at: at, width: room.width) }
+    bounded(length: room.width) & result.contains { one in one.bends } ->
+        rule.shared(space: LayoutSpace(gap: gap, alignment: .start, children: result, room: room)).each { width, at in
+            result[at].bends & exceeds(result[at].size.width, room: width) -> result[at]: fits(at: at, width: width)
+        }
     return result
 }
 

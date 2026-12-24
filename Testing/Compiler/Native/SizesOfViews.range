@@ -65,7 +65,7 @@ function sized<S: @view> {
     print(sized(Stack(padding: 2, color: blue) { Photo() }.frame(width: 60).frame(height: 70)))
     print(sized(Photo().frame(height: 50)))
     print(sized(Rectangle(color: blue).frame(width: 9)))
-    // A line does not break, and runs out of a width that is too small.
+    // A text breaks in a width that is too small.
     print(sized(Text("a name that is too long").frame(width: 50)))
     let cut: stage(Text("a name that is too long").frame(width: 50).clipped())
     print("\(seen(cut)) \(cut.placed[cut.placed.count - 1].clip.size.width)")

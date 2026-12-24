@@ -515,7 +515,7 @@ construct Renderer2D {
                     result.quads.append(Quad(position: origin, size: cut.frame.size, corners: cut.corners, eased: cut.eased, contour: cut.contour, color: each.color,
                         ramp: each.ramp.starting(at: origin, relativeTo: each.frame.position), clip: each.clip, span: span))
                 }
-                at: at + typeface.width(letter: letter, size: each.letters)
+                at: at + typeface.width(letter: letter, size: each.letters) + each.tracking + { letter = 0 -> each.spread;  Length(0.0) }
             }
             result.add(run: DrawingRun(sheet: sheet, first: first, count: result.quads.count - first))
         }

@@ -40,7 +40,7 @@ import View
 @view construct Boxed {
     state count: 0
     derived body: Stack(axis: .x, width: .fill(weight: 1)) {
-        Stack(width: .fixed(points: layout.width * 0.5))
+        Stack(width: .fixed(points: layout.width * 0.1))
         Press(title: "box") { count: count + 1 }
         Text("\(count)")
     }
