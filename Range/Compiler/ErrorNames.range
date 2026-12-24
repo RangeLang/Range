@@ -410,7 +410,7 @@ extension Errors {
         let returned: as = .value & word = .return & !isProvided(function_: holder(of: around))
         let given: as = .with & !isMacro(call: around) | as = .value & word = .colon & fact(of: around) = .with & !isMacro(call: holder(of: around))
         let held_: as = .value & word.holdsValue() & grouped & word(of: name) != .openParen
-        graph.asksType(value: name) -> return
+        graph.asksType(value: name) | joinsTypes(at: around) -> return
         returned | given | held_ | as = .left | as = .right | as = .condition & isRunning(thing: name) -> noValue(name: name)
     }
 
@@ -1153,6 +1153,11 @@ extension Errors {
         right < 0 -> return
         isLimit(thing: at) -> return
         divided(at: at, left: left, by: right)
+        joinsTypes(at: at) -> {
+            joinsTypes(at: holder(of: at)) -> return
+            say(at: at, message: "a type is a single name, not several joined by '|'; related: an enum's cases are its alternatives")
+            return
+        }
         // `2 * width` asks what a width is.
         let turned: { left >= 0 -> graph.isLiteral(value: left) & !graph.isLiteral(value: right);  true }
         let side: { turned -> right;  left }
@@ -1189,6 +1194,18 @@ extension Errors {
         }
         let type: graph.typeShown(reach: of)
         type != "" -> say(at: at, message: "'\(text(of: at))' is not declared on \(type)")
+    }
+
+    // `Int | Bool`, where a value stands.
+    function joinsTypes {
+        let at: Int
+        word(of: at) != .or -> return false
+        for side in [Fact.right, Fact.left] {
+            let one: held(holder: at, fact: side)
+            one < 0 -> return false
+            !joinsTypes(at: one) & !(word(of: one).isName() & isType(thing: named(thing: one))) -> return false
+        }
+        return true
     }
 
     // `15 / zero`, where zero is a 0 for certain. A macro is run, and says it.

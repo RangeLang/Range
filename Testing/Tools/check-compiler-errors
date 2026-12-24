@@ -401,6 +401,9 @@ for program, at, says in [
     # A name once, what a call fills among them.
     ("function f { let a: Int;  let a: 3;  return a }\n@main { return f(a: 1) }", "1:27", "'a' is declared more than once in this block; first declared at 1:14"),
     ("function f { let a: Int;  binding a: Bool;  return 1 }\n@main { return 0 }", "1:27", "'a' is declared more than once in this block; first declared at 1:14"),
+    # Two types where a value stands.
+    ("@main { let v: Int | Bool;  return 0 }", "1:20", "a type is a single name, not several joined by '|'; related: an enum's cases are its alternatives"),
+    ("construct Box { let v: Int | Bool | String }\n@main { return 0 }", "1:35", "a type is a single name, not several joined by '|'; related: an enum's cases are its alternatives"),
     ("construct Cat { function says { } }\nconstruct Bird { function says { return \"a\" } }\nfunction heard<T: Cat | Bird> { let a: T;  return a.says().count }\n@main { return heard(a: Bird()) + heard(a: Cat()) }", "3:52", "a value is needed here; 'says' of a Cat gives none; in heard<T>"),
     ("macro doc: Construct { #graph { extension #Construct.name { function opened { let at: Int;  return } } } }\n@doc construct Page { let text: 1 }\nfunction read<T: @doc> { let a: T;  let n: a.opened(at: 1);  return 1 }\n@main { return read(a: Page()) }", "3:45", "a value is needed here; 'opened' gives none; in read<T>"),
     ("@main { let xs: [1, 2].map { n in state t: n;  return };  return xs.count }", "1:28", "the result of this closure is not known: return a value, or make its body one expression"),

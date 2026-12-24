@@ -206,7 +206,6 @@ Refused, and should work:
   `let payload: 3 + 4`, "not run yet: what 'payload' holds".
 
 Messages:
-- `let v: Int | Bool` says "'|' is not declared on Int" and "names a type, not a value".
 - The unused-call warning misses calls that take a closure.
 
 Macros:
