@@ -74,11 +74,14 @@ before that date is in git history.
   - A binding a function is given, `binding who: Person?`, is not turned, nor
     let go: `who: .absent` is refused where `who` was given a Person.
   - A list of friends.
-- The value a function is called on is `#Person` in a function of Person, as `#View`
-  is the view at hand in a macro for views; `#Array[1]`, and `#Way = .west` in an enum,
-  for `Way` alone is the type (George, 2026-12-24: "we'll have to see"). Being
-  built. After it `Way = .west` goes, `read(at: 0)` in Array is `#Array[0]`, and a
-  modifier of View need not copy a dozen members.
+- `#Person` is the value a function of Person is called on: built, for George to judge in
+  real code (2026-12-24: "we'll have to see"). When he keeps it: `Way = .west` in an
+  enum's own functions becomes `#Way = .west`, about 240 places, by a script that is
+  written, and `Way` alone is refused there; `read(at: 0)` in Array is `#Array[0]`. Missing:
+  all of `#Person` in a closure that is held, which says to name it before the closure;
+  `$#Person` given to what keeps the binding, `return Dial(value: $#Person)`; `#Int.twice()`
+  in an extension of Int, "not compiled yet", as `b.twice()` is; and a `$` that is not
+  needed, `$#Person.age: 1`, is not told.
 - What an enum says of a case: `way.name` and `way.value`, for
   `enum Way { case west: "w";  … }`, in place of the `value()` that the compiler makes.
   Proposed by Claude. The list of the cases is decided, below.
@@ -396,9 +399,6 @@ Integer bit functions:
 - As a value, a call's block that names no input cannot `return`:
   `p.go { return 1 }` is read, `let r: p.go { return 1 }` is refused with
   "values on one line are separated by ';'".
-- A binding to the value a function is called on, `up(what: $Counter)` in a
-  function of Counter, is "not compiled yet: a binding to this", and `--now`
-  refuses it too.
 - A function written in another cannot read a binding around it that may be
   bound to nothing, `binding other: Person?`: "'other', which stands around this
   function and may be bound to nothing". A plain binding is read and changed.
