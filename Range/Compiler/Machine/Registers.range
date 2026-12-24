@@ -105,7 +105,7 @@ extension Maker {
         let from: { at = 31 -> offset;  offset % 4096 }
         float -> code.loadFloat(into: into, at: at, offset: from, wide: true)
         !float -> code.load(into: into, at: at, offset: from)
-        at = 29 -> code.addWritten(into: 29, a: 31, number: 0)
+        at = 29 -> chains()
     }
     function toFrame {
         let from: Int
@@ -115,7 +115,7 @@ extension Maker {
         let to: { at = 31 -> offset;  offset % 4096 }
         float -> code.storeFloat(from: from, at: at, offset: to, wide: true)
         !float -> code.store(from: from, at: at, offset: to)
-        at = 29 -> code.addWritten(into: 29, a: 31, number: 0)
+        at = 29 -> chains()
     }
     function near { let offset: Int;  offset <= 32760 -> return 31;  code.addPages(into: 29, a: 31, pages: offset / 4096);  return 29 }
 

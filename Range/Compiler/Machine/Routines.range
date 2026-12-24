@@ -65,7 +65,7 @@ extension Maker {
         Routine.holds, Routine.letsGo, Routine.copies, Routine.resizes, Routine.addsText, Routine.addsNumber, Routine.addsUnsigned, Routine.matches,
         Routine.writesFloat, Routine.writesShort, Routine.tellsUnsigned, Routine.tellsText, Routine.tellsFloat, Routine.tellsShort, Routine.aborts,
         Routine.addsFloat, Routine.addsShort, Routine.lends, Routine.takesText, Routine.frees, Routine.counts, Routine.tellsWord,
-        Routine.outlives, Routine.asksAge, Routine.checks, Routine.lost, Routine.starts, Routine.ends
+        Routine.outlives, Routine.asksAge, Routine.hears, Routine.checks, Routine.lost, Routine.starts, Routine.ends
     ]
 
     function run { let routine: Routine;  shared.append(Bound(from: code.words.count, to: number(of: routine)));  code.call(target: 0) }
@@ -344,6 +344,7 @@ extension Maker {
     function ended { return byteStorage(bytes: [0], length: 1) }
 
     function placeShared {
+        hears -> begun.append(Bound(from: code.words.count, to: -1))
         // One may run another that is not there yet.
         state entries: Array<Int>()
         for one in every { entries.append(-1) }
@@ -362,6 +363,7 @@ extension Maker {
         }
         for one in shared { code.land(from: one.from, target: entries.read(at: one.to)) }
         placeTable()
+        placePlaces()
         // The texts, each how many bytes it has and those.
         state at: Array<Int>()
         for text in texts {

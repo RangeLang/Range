@@ -307,6 +307,10 @@ refuses unclosed-brace "1:7: error[pairs]: this '{' is never closed" '@main { le
 refuses extra-closer "2:1: error[pairs]: this '}' closes nothing" '@main { let n: 1 }\n}\n'
 refuses wrong-closer "1:22: error[pairs]: this ']' does not close the '(' at 1:16" '@main { let n: (1 + 2] }\n'
 refuses unclosed-twice "1:14: error[pairs]: this '(' is never closed" '@main { print("on"\n' 2
+# What stands inside a thousand others is refused, before a call of ours for
+# each goes too deep.
+many="$(printf '(%.0s' {1..1000})"
+refuses nested-most "1:1008: error[pairs]: this '(' is nested too deep: it stands inside 1000 others" "@main { $many(1)${many//(/)} }\n"
 # Where the lines say it earlier than the count does: how far they are moved in.
 refuses line-unclosed "3:10: error[pairs]: this '(' is never closed" '@main {\n    let n: 1\n    print("on"\n    return n\n}\n'
 refuses line-unclosed-both "3:16: error[pairs]: this '(' is never closed" '@main {\n    let n: 1\n    return wide(of: high(n\n}\n' 2

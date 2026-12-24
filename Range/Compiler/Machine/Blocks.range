@@ -563,6 +563,7 @@ extension Maker {
         of = .resizes -> routineResizes()
         of = .addsText -> routineAddsText()
         of = .matches -> routineMatches()
+        of = .hears -> routineHears()
         of = .checks -> {
             let out: begins()
             code.goZero(register: 16, target: out)

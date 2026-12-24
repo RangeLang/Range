@@ -3849,6 +3849,104 @@ function shared { state a: Node?.absent; state i: 0
     i < 3 { state h: Node?.absent; state j: 0; j < 100000 { h: Node(value: j, next: h); j: j + 1 }; xs.append(h); i: i + 1 }
     return 42
 }')"
+# So does what is deep along any other branch, or in a list: what waits to be
+# let go is a chain in the blocks themselves.
+run release-tree 42 "" "$(case_file release-tree 'construct Link { let before: Link?;  let value: Int }
+construct Wide { let kids: Array<Wide>;  let name: String }
+enum Tree { case leaf;  case fork: { let left: Tree;  let right: Tree } }
+function left { let n: Int
+    state tree: Tree.leaf
+    for at in 0..<n { tree: Tree.fork(left: tree, right: Tree.leaf) }
+    return tree
+}
+function both { let n: Int
+    state tree: Tree.leaf
+    for at in 0..<n {
+        at % 2 = 0 -> { tree: Tree.fork(left: tree, right: Tree.fork(left: Tree.leaf, right: Tree.leaf));  continue }
+        tree: Tree.fork(left: Tree.leaf, right: tree)
+    }
+    return tree
+}
+function links { let n: Int
+    state link: Link(before: .absent, value: 0)
+    for at in 1..<n { link: Link(before: link, value: at) }
+    return link
+}
+function wide { let n: Int
+    state wide: Wide(kids: Array<Wide>(), name: "a\(n)")
+    for at in 0..<n { wide: Wide(kids: [Wide(kids: Array<Wide>(), name: "b\(at)"), wide, Wide(kids: Array<Wide>(), name: "c\(at)")], name: "d\(at)") }
+    return wide
+}
+function forks { let tree: Tree;  tree = .fork(_, _) -> return 1;  return 0 }
+@main {
+    forks(tree: left(n: 700000)) + forks(tree: both(n: 700000)) != 2 -> return 1
+    links(n: 700000).value != 699999 -> return 2
+    wide(n: 300000).kids.count != 3 -> return 3
+    return 42
+}')"
+# Calls that go too deep are told of at the function, whoever it is that finds
+# no room: the function itself, with a small frame or one of many pages, what
+# C does for it, or the closure it gives a list.
+run too-deep 134 "too-deep.range:1:1: calls go too deep, in 'down'" "$(case_file too-deep \
+    'function down { let n: Int;  return n + down(n: n + 1) }
+@main { return down(n: 1) }')"
+run too-deep-blocks 134 "too-deep-blocks.range:1:1: calls go too deep, in 'grow'" "$(case_file too-deep-blocks 'function grow { let n: Int;  let of: Array<Int>
+    n < 0 -> return 0
+    state more: of
+    more.append(n)
+    return grow(n: n + 1, of: [n]) + more.count }
+@main { return grow(n: 1, of: [1]) }')"
+run too-deep-floats 134 "too-deep-floats.range:1:1: calls go too deep, in 'writes'" "$(case_file too-deep-floats 'function writes { let n: Int
+    n < 0 -> return 0
+    let text: "\(Float(n) + 0.1)"
+    return writes(n: n + 1) + text.count }
+@main { return writes(n: 1) }')"
+run too-deep-large 134 "too-deep-large.range:5:1: calls go too deep, in 'down'" "$(case_file too-deep-large 'construct Eight { state a: 1;  state b: 2;  state c: 3;  state d: 4;  state e: 5;  state f: 6;  state g: 7;  state h: 8 }
+construct Many { state a: Eight();  state b: Eight();  state c: Eight();  state d: Eight();  state e: Eight();  state f: Eight();  state g: Eight();  state h: Eight() }
+construct Large { state a: Many();  state b: Many();  state c: Many();  state d: Many();  state e: Many();  state f: Many();  state g: Many();  state h: Many() }
+function sum { let of: Large;  return of.a.a.a + of.d.e.f + of.h.h.h }
+function down {
+    let deep: Int
+    deep < 0 -> return 0
+    state one: Large()
+    state two: Large()
+    state five: Large()
+    one.a.a.a: deep
+    state more: down(deep: deep + 1)
+    five.b.b.b: more
+    return one.b.b.b + sum(of: one) + sum(of: two) + sum(of: five) + { one = five -> 1;  0 }
+}
+@main { print("\(down(deep: 9))") }')"
+# Of two that call one another it is either, as much as there was on the stack
+# before them.
+deep() {
+    local actual=0
+    printf '%s\n' "$3" > "$work_root/$1.range"
+    "$compiler" -o "$work_root/$1" "${core[@]}" "$work_root/$1.range" > /dev/null 2> "$work_root/log" || fail "$1 did not compile: $(cat "$work_root/log")"
+    "$work_root/$1" > /dev/null 2> "$work_root/stderr" || actual=$?
+    [[ $actual == 134 ]] && grep -Eq "^$1.range:[0-9]+:[0-9]+: calls go too deep, in ($2)$" "$work_root/stderr" || fail "$1 exits $actual: $(cat "$work_root/stderr")"
+    programs=$((programs + 1))
+}
+deep too-deep-member "'even'|'odd'" 'construct Node { let value: Int
+    function even { let n: Int;  n < 0 -> return 0;  return odd(n: n + value) + 1 }
+    function odd { let n: Int;  n < 0 -> return 0;  return even(n: n + value) + 2 } }
+@main { return Node(value: 1).even(n: 1) }'
+deep too-deep-closure "'sum'|'map'|a closure" 'construct Tree { let kids: Array<Tree>;  let n: Int
+    function sum { let depth: Int
+        depth < 0 -> return 0
+        let all: kids.map { kid in kid.sum(depth: depth + 1) }
+        return all.count + n } }
+@main { state tree: Tree(kids: Array<Tree>(), n: 1)
+    for at in 0..<1000000 { tree: Tree(kids: [tree], n: at) }
+    return tree.sum(depth: 0) }'
+# Any other place that may not be touched is none of that, and macOS says how
+# the program ended.
+printf '%s\n' '@extern function strlen { let of: Address;  return Int }' 'function reads { let at: Int;  return strlen(of: Address(value: 0)) + at }' \
+    '@main { return reads(at: 0) }' > "$work_root/no-place.range"
+"$compiler" -o "$work_root/no-place" "${core[@]}" "$work_root/no-place.range" > /dev/null 2> "$work_root/log" || fail "no-place did not compile: $(cat "$work_root/log")"
+actual=0; { "$work_root/no-place" 2> "$work_root/stderr" || actual=$?; } 2> /dev/null
+[[ $actual == 139 && ! -s "$work_root/stderr" ]] || fail "a place that may not be read exits $actual: $(cat "$work_root/stderr")"
+programs=$((programs + 1))
 # A program may have a Byte of its own beside the language's; written twice it
 # is said alone.
 run own-byte 42 "" "$(case_file own-byte 'construct Byte { let v: Int }
@@ -4533,6 +4631,8 @@ for mode in --check-holders ""; do
     "$work_root/linked" || actual=$?
     [[ "$actual" == 42 ]] || fail "object $mode linked with C exited $actual, expected 42"
 done
+# Who is told of a fault is the host's to say.
+! nm "$work_root/core.o" | grep -q sigaction || fail "an object asks to be told of faults"
 # Text across a linked object, both ways: C reads a zero-ended copy and
 # gives an address; a Range function C calls takes the value itself, an
 # address, a byte count and the block that owns the bytes.

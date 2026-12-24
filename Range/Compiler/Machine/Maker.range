@@ -48,6 +48,8 @@ enum Routine {
     case lends, takesText, frees, counts, tellsWord
     // For a program that is replaced while it runs (Live.range).
     case outlives, asksAge
+    // Calls that go too deep (Deep.range).
+    case hears
     // Of the checking mode.
     case checks, lost, starts, ends
 }
@@ -160,6 +162,11 @@ construct Maker {
     state files: Array<String>()
     state enteredAt: Address(value: 0)
     state tableAt: Array<Int>()
+    // Whether it says itself that its calls go too deep, and where each
+    // function begins and what says that needs them (Deep.range).
+    state hears: false
+    state begun: Array<Bound>()
+    state placesAt: -1
     state turns: Array<Turn>()
     // By the kind: where in `spots` its words are, and how many bytes one is.
     state spotsFrom: Array<Int>()
@@ -350,9 +357,15 @@ construct Maker {
         let at: saves()
         let from: { at = 31 -> outside;  0 }
         code.storePair(one: 29, two: 30, at: at, offset: from)
-        code.addWritten(into: 29, a: 31, number: 0)
+        chains()
         for pair in 0..<(saved + 1) / 2 { code.storePair(one: 19 + 2 * pair, two: 20 + 2 * pair, at: at, offset: from + 16 + 16 * pair) }
         for pair in 0..<(savedFloats + 1) / 2 { code.storeFloats(one: 8 + 2 * pair, two: 9 + 2 * pair, at: at, offset: from + 16 + 16 * ((saved + 1) / 2 + pair)) }
+    }
+
+    // x29 is where the x29 before it is kept.
+    function chains {
+        outside >= 4096 -> { code.addPages(into: 29, a: 31, pages: outside / 4096);  code.addWritten(into: 29, a: 29, number: outside % 4096);  return }
+        code.addWritten(into: 29, a: 31, number: outside)
     }
 
     function leave {
@@ -378,6 +391,7 @@ construct Maker {
         does = .closes -> {
             begin()
             settler.checks & running = 0 -> run(routine: Routine.starts)
+            hears & running = 0 & !isLeaf -> run(routine: Routine.hears)
             state list: Array<Int>()
             for word in 0..<given { list.append(word) }
             take(list: list, stands: stands(all: list), past: frameSize(), row: at)
@@ -509,6 +523,7 @@ construct Maker {
         state exports: Array<String>()
         state offsets: Array<Int>()
         // Those whose steps stand in place of every call of them are not made.
+        hears: !object
         state begins: Array<Int>()
         for one in settler.all { begins.append(-1) }
         state wanted: { runs -> [0];  Array<Int>() }
@@ -520,6 +535,7 @@ construct Maker {
             next: next + 1
             begins.read(at: which) >= 0 -> continue
             begins.write(at: which, value: code.words.count)
+            hears -> begun.append(Bound(from: code.words.count, to: which))
             // For whoever samples the program: each function by its name.
             object & (which != 0 | !runs) -> {
                 exports.append("\(nameOf(which: which)).\(which)")

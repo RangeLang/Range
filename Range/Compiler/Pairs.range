@@ -29,6 +29,23 @@ function checkPairs {
         message: "this '\(one.word.value())' \({ opens -> "is never closed";  "closes nothing" })") }
 }
 
+// How many pairs may stand one inside the other. What reads and makes a
+// program goes into each by a call of its own, and the stack has an end.
+function deepest { return 1000 }
+
+// The tokens, whose pairs close, but for those that stand deeper.
+function shallow {
+    let tokens: Array<Token>
+    state depth: 0
+    return tokens.filter { token in
+        let word: token.word
+        word.closes() -> depth: depth - 1
+        let stays: depth < deepest() | depth = deepest() & !word.opens() & !word.closes()
+        word.opens() -> depth: depth + 1
+        return stays
+    }
+}
+
 // What counting them from the source's start finds. A closer that closes
 // another opener ends it: what follows cannot be told apart from its
 // consequences.
@@ -40,6 +57,11 @@ function countPairs {
     for token in tokens {
         let word: token.word
         word.opens() -> open.append(token)
+        open.count > deepest() -> {
+            found.append(Problem(source: source, line: token.line, column: token.column, length: token.length, category: "pairs",
+                message: "this '\(word.value())' is nested too deep: it stands inside \(deepest()) others"))
+            return found
+        }
         !word.closes() -> continue
         open.count = 0 -> {
             found.append(Problem(source: source, line: token.line, column: token.column, length: token.length, category: "pairs",

@@ -1,0 +1,181 @@
+// Calls that go too deep. Below the stack is one page that nobody may touch
+// (Maker.begin), so the call that has no room left stops there, and macOS
+// tells the program. What it tells is heard on a stack of its own:
+//
+//     Notes/Main.range:3:10: calls go too deep, in 'down'
+//
+// That is asked for once, as the program starts, and costs a call nothing.
+// Of any other place that may not be touched nothing is said: macOS ends the
+// program there as it does any. An object leaves all that to its host.
+
+extension Maker {
+    // A stack for what is told, 64 KB of it, and who is told of the two
+    // faults that a page nobody may touch gives.
+    function routineHears {
+        hush()
+        // mmap, to be read and written (3), its own and of no file (0x1002);
+        // it is no block, so that nothing takes it for one that was lost.
+        code.write(into: 0, number: 0)
+        code.write(into: 1, number: 65536)
+        code.write(into: 2, number: 3)
+        code.write(into: 3, number: 0x1002)
+        code.write(into: 4, number: -1)
+        code.write(into: 5, number: 0)
+        runSystem(name: "_mmap")
+        // Without room it gives -1.
+        code.addWritten(into: 9, a: 0, number: 1)
+        let none: code.words.count
+        code.goZero(register: 9, target: 0)
+        code.subtractWritten(into: 31, a: 31, number: 32)
+        // sigaltstack: where it is, its size, and no flags.
+        code.write(into: 1, number: 65536)
+        code.storePair(one: 0, two: 1, at: 31, offset: 0)
+        code.store(from: 31, at: 31, offset: 16)
+        code.addWritten(into: 0, a: 31, number: 0)
+        code.write(into: 1, number: 0)
+        runSystem(name: "_sigaltstack")
+        // sigaction: what is run, no signal held back, and the flags: it is
+        // told where the fault was (0x40), on that stack (1), and once (4).
+        let told: code.words.count
+        code.address(into: 0, target: code.words.count)
+        code.write(into: 1, number: 0x4500000000)
+        code.storePair(one: 0, two: 1, at: 31, offset: 0)
+        for signal in [10, 11] {
+            code.write(into: 0, number: signal)
+            code.addWritten(into: 1, a: 31, number: 0)
+            code.write(into: 2, number: 0)
+            runSystem(name: "_sigaction")
+        }
+        code.addWritten(into: 31, a: 31, number: 32)
+        code.land(from: none, target: code.words.count)
+        wake()
+        code.landAddress(from: told, target: code.words.count)
+        tellsDeep()
+    }
+
+    // What macOS runs: x1 + 24 is where the fault is said to be, x2 + 48 where
+    // the registers of the program are, x29 of them at 248 and the place it
+    // was at 272. x29 is where a function keeps the x29 and the way back of
+    // the one before it, so where C or a routine had the last word, who called
+    // it is found.
+    //
+    //     x19 the fault   x22 the end of the stack   x25 a place   x27 an x29
+    function tellsDeep {
+        save()
+        code.load(into: 19, at: 1, offset: 24)
+        code.load(into: 20, at: 2, offset: 48)
+        runSystem(name: "_pthread_self")
+        code.move(into: 21, from: 0)
+        runSystem(name: "_pthread_get_stackaddr_np")
+        code.move(into: 22, from: 0)
+        code.move(into: 0, from: 21)
+        runSystem(name: "_pthread_get_stacksize_np")
+        // The 16,384 bytes below it, or it is another fault: back there, which
+        // happens again and is not told to anyone.
+        code.subtract(into: 9, a: 22, b: 0)
+        code.subtract(into: 9, a: 9, b: 19)
+        code.subtractWritten(into: 9, a: 9, number: 1)
+        code.right(into: 9, from: 9, by: 14)
+        let other: code.words.count
+        code.goNotZero(register: 9, target: 0)
+        code.load(into: 27, at: 20, offset: 248)
+        code.load(into: 25, at: 20, offset: 272)
+        // The function it is in is the last that begins before it.
+        let again: code.words.count
+        code.lowest48(into: 25, from: 25)
+        placesAt: code.words.count
+        code.address(into: 9, target: code.words.count)
+        code.write(into: 26, number: 0)
+        let next: code.words.count
+        code.loadSized(into: 11, at: 9, offset: 0, bytes: 4, signed: true)
+        let last: code.words.count
+        code.goZero(register: 11, target: 0)
+        code.add(into: 11, a: 11, b: 9)
+        code.compare(a: 11, b: 25)
+        let past: code.words.count
+        code.goWhen(test: Test.above, target: 0)
+        code.move(into: 26, from: 9)
+        code.addWritten(into: 9, a: 9, number: 20)
+        code.go(target: next)
+        code.land(from: past, target: code.words.count)
+        // There is none before the first, and what follows the last has no name.
+        let before_: code.words.count
+        code.goZero(register: 26, target: 0)
+        code.addWritten(into: 26, a: 26, number: 4)
+        code.loadSized(into: 9, at: 26, offset: 0, bytes: 4, signed: true)
+        let routine_: code.words.count
+        code.goZero(register: 9, target: 0)
+        tellsText()
+        run(routine: Routine.tells)
+        distance(to: text(of: ":"))
+        code.loadNext(into: 16, at: 26)
+        run(routine: Routine.tellsNumber)
+        run(routine: Routine.tells)
+        distance(to: text(of: ":"))
+        code.loadNext(into: 16, at: 26)
+        run(routine: Routine.tellsNumber)
+        run(routine: Routine.tells)
+        distance(to: text(of: ": calls go too deep, in "))
+        tellsText()
+        let said_: code.words.count
+        code.go(target: 0)
+        // It is in no function: the one that called it.
+        for from in [last, before_, routine_] { code.land(from: from, target: code.words.count) }
+        code.compare(a: 27, b: 19)
+        let low: code.words.count
+        code.goWhen(test: Test.below, target: 0)
+        code.compare(a: 27, b: 22)
+        let high: code.words.count
+        code.goWhen(test: Test.notBelow, target: 0)
+        code.loadPair(one: 9, two: 25, at: 27, offset: 0)
+        code.compare(a: 9, b: 27)
+        // Each is further up than the one before.
+        code.pick(into: 27, test: Test.above, a: 9, b: 31)
+        code.go(target: again)
+        for from in [low, high] { code.land(from: from, target: code.words.count) }
+        run(routine: Routine.tells)
+        distance(to: text(of: "calls go too deep\n"))
+        code.land(from: said_, target: code.words.count)
+        code.write(into: 0, number: 134)
+        runSystem(name: "_exit")
+        code.land(from: other, target: code.words.count)
+        restore()
+    }
+
+    // Writes the text that the word at x26 says the distance of, and goes past
+    // the word.
+    function tellsText {
+        code.move(into: 1, from: 26)
+        code.loadNext(into: 9, at: 26)
+        code.add(into: 1, a: 1, b: 9)
+        code.loadNext(into: 2, at: 1)
+        code.write(into: 0, number: 2)
+        runSystem(name: "_write")
+    }
+
+    // The functions in the order they stand: how far each begins, its file,
+    // line, column and name; then the routines, with a 0 for all of that, and
+    // a 0 that ends them.
+    function placePlaces {
+        placesAt < 0 -> return
+        code.landAddress(from: placesAt, target: code.words.count)
+        for one in begun {
+            code.put((4 * (one.from - code.words.count)).and(0xFFFFFFFF))
+            one.to < 0 -> { for word in 0..<5 { code.put(0) };  continue }
+            let made: settler.all.read(at: one.to)
+            let thing: { made.laid >= 0 -> settler.plan.laid.read(at: made.laid).function_;  startOf(steps: made.steps) }
+            let at: settler.plan.graph.occurrence(of: { thing < 0 -> 0;  thing })
+            distance(to: text(of: fileNamed(source: at.source)))
+            code.put(at.line)
+            code.put(at.column)
+            distance(to: text(of: { made.laid >= 0 -> "'\(nameOf(which: one.to))'\n";  "a closure\n" }))
+        }
+    }
+
+    // The first place that steps say, of a closure, which is no declaration.
+    function startOf {
+        let steps: Array<Step>
+        for step in steps { step.thing >= 0 -> return step.thing }
+        return -1
+    }
+}

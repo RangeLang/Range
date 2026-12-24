@@ -422,6 +422,14 @@ text-inside=134
 text-inside!Language/Types/String.range: byte 1 is inside a character
 text-outside=134
 text-outside!Language/Types/String.range: no byte at 8: count is 3
+too-deep=134
+too-deep!too-deep.range:1:1: calls go too deep, in 'down'
+too-deep-blocks=134
+too-deep-blocks!too-deep-blocks.range:1:1: calls go too deep, in 'grow'
+too-deep-floats=134
+too-deep-floats!too-deep-floats.range:1:1: calls go too deep, in 'writes'
+too-deep-large=134
+too-deep-large!too-deep-large.range:5:1: calls go too deep, in 'down'
 unsigned-negation=134
 unsigned-negation!unsigned-negation.range:1:62: result of '-' does not fit Int<signed: false>
 unsigned-underflow=134

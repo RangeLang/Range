@@ -60,11 +60,11 @@ function checkTokens {
 }
 
 // A source whose tokens stop at what cannot be read ends there, and one whose
-// pairs do not close has them closed.
+// pairs do not close has them closed. What is nested too deep is left out.
 function whole {
     let lexed: Lexed
     state whole: lexed.spans.read(at: 0)
-    whole.tokens: mended(tokens: whole.ended()).tokens
+    whole.tokens: shallow(tokens: mended(tokens: whole.ended()).tokens)
     state result: lexed
     result.spans.write(at: 0, value: whole)
     return result
