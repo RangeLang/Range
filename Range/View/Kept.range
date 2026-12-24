@@ -1,0 +1,39 @@
+// A view that stands inside of another is made again each time the body of that
+// is, and keeps its states all the same: after a click in it the stage keeps
+// them, by where the view stands and of what type it is, and hands them down
+// the tree. As long as nothing was clicked in it, it has the states that it was
+// written with. One that is not placed any more is forgotten, and begins anew
+// when it comes back.
+
+// A value of any type, kept beside others.
+macro held: Construct {}
+@held construct Held<T> { let value: T }
+// Which view it is, `Row<Int>` or `Row<String>`, with nothing of it.
+@held construct KindOf<View> {}
+
+// The states of one view, in the order of its `state` lines. The view itself
+// is not kept: it can hold a binding to its parent, which is made again.
+construct Kept {
+    let slots: Array<Int>
+    // How many bodies down from there it is: a view can be the body of another.
+    let bodies: Int
+    let kind: @held
+    let states: Array<@held>()
+
+    // Its state at `at`, or `own` when none is kept.
+    function value<T> {
+        let at: Int
+        let own: T
+        at < states.count -> { let one: states[at];  one = Held<T> -> return one.value }
+        return own
+    }
+
+    // Keeps these states in place of what was kept there. The window's own
+    // view, the one child of its root, is none of them: the stage has it.
+    function keep {
+        binding among: Array<Kept>
+        slots.count = 1 & bodies = 0 -> return
+        $among: among.filter { one in one.slots != slots | one.bodies != bodies }
+        $among.append(Kept(slots: slots, bodies: bodies, kind: kind, states: states))
+    }
+}

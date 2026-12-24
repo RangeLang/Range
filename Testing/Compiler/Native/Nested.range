@@ -1,0 +1,162 @@
+// A view inside of another keeps its states as long as it stands at its place,
+// though it is made again each time the body around it is.
+import View
+
+@view construct Press {
+    let title: ""
+    let action: () -> Void
+    derived body: Stack(padding: 5) { Text(title) }
+    function click { action() }
+}
+
+@view construct Counter {
+    let name: "+"
+    state count: 0
+    derived body: Stack(axis: .x) { Press(title: name) { count: count + 1 };  Text("\(count)") }
+}
+
+@view construct Two { derived body: Stack { Counter(name: "a");  Counter(name: "b") } }
+@view construct Within { derived body: Stack(padding: 1) { Two();  Counter(name: "c") } }
+@view construct Rows { let names: Array<String>;  derived body: Stack(names.map { name in aView(of: Counter(name: name)) }) }
+
+// Its body is itself a view with a state, which stands at the same place.
+@view construct Outer {
+    state opened: 0
+    derived body: Inner { opened: opened + 1 }
+}
+@view construct Inner {
+    let action: () -> Void
+    state count: 10
+    derived body: Stack(axis: .x) { Press(title: "in") { count: count + 1 };  Press(title: "out") { action() };  Text("\(count)") }
+}
+
+@environment construct Step { let by: 1 }
+@view construct Stepping { let step: Step(by: 5);  derived body: Stack { Reader();  Boxed() } }
+@view construct Reader {
+    @environment step: Step
+    state count: 0
+    derived body: Stack(axis: .x) { Press(title: "step") { count: count + step.by };  Text("\(count)") }
+}
+@view construct Boxed {
+    state count: 0
+    derived body: Stack(axis: .x, width: .fill(weight: 1)) {
+        Stack(width: .fixed(points: layout.width * 0.5))
+        Press(title: "box") { count: count + 1 }
+        Text("\(count)")
+    }
+}
+
+// Writes the state of its parent, and has one of its own.
+@view construct Stepper {
+    binding value: Int
+    state times: 0
+    derived body: Stack(axis: .x) { Press(title: "more") { $value: value + 2;  times: times + 1 };  Text("x\(times)") }
+}
+@view construct Holds {
+    state count: 0
+    derived body: Stack { Stepper(value: $count);  Text("\(count)") }
+}
+@view construct HoldsTwo { derived body: Stack { Holds();  Holds() } }
+
+@view construct Scrolled {
+    derived body: Lens(id: 4) { Stack(height: .fixed(points: 300));  Counter(name: "low").position(x: 0, y: 300) }
+}
+
+@view construct Named<T> {
+    let value: T
+    state count: 0
+    derived body: Stack(axis: .x) { Press(title: "same") { count: count + 1 };  Text("\(count)") }
+}
+@view construct Other { state count: 7;  derived body: Text("other \(count)") }
+
+@view construct Changing {
+    state shown: 0
+    state given: 1
+    function one {
+        shown = 0 -> return aView(of: Counter(name: "+\(given)", count: given))
+        shown = 1 -> return aView(of: Other())
+        shown = 2 -> return aView(of: Named(value: 1))
+        shown = 3 -> return aView(of: Named(value: "a"))
+        return aView(of: Text("none"))
+    }
+    derived body: Stack { one();  Text("\(shown)") }
+}
+
+function stage<S: @view> { let of: S;  return Stage<S>(view: of, size: Size(width: 200, height: 200)) }
+
+// The words a stage shows.
+function words<S: @view> {
+    let on: Stage<S>
+    state all: ""
+    for one in on.placed { one.words != "" -> all: all + one.words + " " }
+    return all
+}
+
+// Clicks where `word` is shown, `times` times, and gives whether each was taken.
+function clicks<S: @view> {
+    binding stage: Stage<S>
+    let word: String
+    let times: 1
+    state taken: 0
+    for time in 0..<times {
+        for one in stage.placed {
+            one.words = word -> { $stage.answer(input: .click(at: one.frame.position + Position(x: 1, y: 1))) -> taken: taken + 1;  break }
+        }
+    }
+    return taken = times
+}
+
+@main {
+    state two: stage(of: Two())
+    print("\(clicks(stage: $two, word: "a", times: 2)) \(clicks(stage: $two, word: "b")) \(words(on: two))")
+    // One that no view takes keeps nothing more.
+    print("\(two.answer(input: .click(at: Position(x: 199, y: 199)))) \(clicks(stage: $two, word: "2")) \(two.kept.count)")
+
+    state within: stage(of: Within())
+    print("\(clicks(stage: $within, word: "b", times: 3)) \(clicks(stage: $within, word: "c")) \(words(on: within))")
+
+    // What is given with `let` is always the newest. A row keeps the states of
+    // its place, whichever name comes to stand there.
+    state rows: stage(of: Rows(names: ["ada", "bob", "cleo"]))
+    clicks(stage: $rows, word: "bob", times: 2)
+    clicks(stage: $rows, word: "cleo")
+    print(words(on: rows))
+    rows.view: Rows(names: ["bob", "ada"])
+    print("\(words(on: rows)) \(clicks(stage: $rows, word: "bob")) \(rows.kept.count)")
+    rows.view: Rows(names: ["ada", "bob", "cleo"])
+    print(words(on: rows))
+
+    state outer: stage(of: Outer())
+    print("\(clicks(stage: $outer, word: "in", times: 2)) \(clicks(stage: $outer, word: "out")) \(words(on: outer)) \(outer.view.opened)")
+    state deeper: stage(of: Stack { Outer() })
+    print("\(clicks(stage: $deeper, word: "in", times: 2)) \(clicks(stage: $deeper, word: "out")) \(words(on: deeper)) \(deeper.kept.count)")
+
+    state stepping: stage(of: Stepping())
+    print("\(clicks(stage: $stepping, word: "step", times: 2)) \(clicks(stage: $stepping, word: "box", times: 3)) \(words(on: stepping))")
+
+    state holds: stage(of: Holds())
+    print("\(clicks(stage: $holds, word: "more", times: 2)) \(words(on: holds)) \(holds.view.count)")
+    holds.view.count: 50
+    print("\(clicks(stage: $holds, word: "more")) \(words(on: holds))")
+    state both: stage(of: HoldsTwo())
+    print("\(clicks(stage: $both, word: "more", times: 2)) \(words(on: both))")
+
+    state scrolled: stage(of: Scrolled())
+    scrolled.answer(input: .scroll(at: Position(x: 5, y: 50), by: Position(x: 0, y: -200)))
+    print("\(clicks(stage: $scrolled, word: "low", times: 2)) \(words(on: scrolled))")
+
+    // Until a click in it, a state follows what the parent gives.
+    state changing: stage(of: Changing())
+    changing.view.given: 3
+    print(words(on: changing))
+    clicks(stage: $changing, word: "+3")
+    changing.view.given: 9
+    print(words(on: changing))
+    // Another type at its place begins anew, and so does the first after it.
+    for shown in [1, 0, 2, 3, 4, 3] {
+        changing.view.shown: shown
+        changing.advance(to: 0)
+        print("\(words(on: changing)) \(clicks(stage: $changing, word: "same")) \(words(on: changing))")
+    }
+    return 42
+}

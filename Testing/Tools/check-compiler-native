@@ -5080,6 +5080,10 @@ run edges 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Edges.range
 run damage 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Damage.range
 run glyphs 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Glyphs.range
 run taps 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Taps.range
+# A view inside of another keeps its states at its place, also with --now.
+run nested 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Nested.range
+"$compiler" --now "${core[@]}" Range/{Core,Gpu} Testing/Compiler/Native/Nested.range > "$work_root/now" 2>&1 || true
+cmp -s "$work_root/now" "$work_root/stdout" || fail "--now of views inside of others printed: $(cat "$work_root/now")"
 run button 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Button.range
 "$compiler" --now "${core[@]}" Range/{Core,Gpu} Testing/Compiler/Native/Button.range > "$work_root/now" 2>&1 || true
 cmp -s "$work_root/now" "$work_root/stdout" || fail "--now of buttons printed: $(cat "$work_root/now")"

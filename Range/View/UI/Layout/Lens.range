@@ -110,8 +110,9 @@ construct Lens {
         let target: Array<Int>
         let above: Above
         let laid: Placing
+        binding states: Array<Kept>
         let own: viewWears(above: above)
-        return tapChild(of: children, target: target, path: own.path, below: own.beneath(value: now(above: own)), laid: laid)
+        return tapChild(of: children, target: target, path: own.path, below: own.beneath(value: now(above: own)), laid: laid, states: $states)
     }
 }
 

@@ -15,6 +15,8 @@ construct Stage<S: @view> {
     state view: S
     state size: Size
     state looks: Array<Look>()
+    // The states of the views inside of it that took a click (Kept.range).
+    state kept: Array<Kept>()
     // How far each view with a transition is (Transition.range).
     state motions: Motions(tracked: true)
     let typeface: Typeface()
@@ -24,7 +26,7 @@ construct Stage<S: @view> {
 
     derived laid: placing(view: windowRoot(view: view), in: Frame(position: Position(x: 0.0, y: 0.0), size: size), within: around())
     derived placed: laid.placed
-    function around { return layered(values: [Looks(kept: looks), motions], over: within()) }
+    function around { return layered(values: [Looks(kept: looks, states: kept), motions], over: within()) }
 
     // Hands the view what happened, and gives whether anything may have
     // been written. A click goes to the view's `click`, a key to its `key`,
@@ -33,6 +35,7 @@ construct Stage<S: @view> {
     // lens write nothing, so nothing is worked out or drawn after them.
     function answer {
         let input: Input
+        forget()
         input = .click(at) -> {
             let target: targetAt(placed: placed, point: at)
             target.linkURL != "" -> { openWebLink(navigation: target.linkURL); return true }
@@ -54,8 +57,11 @@ construct Stage<S: @view> {
         let root: windowRoot(view: view)
         let below: root.beneath(above: root.viewWears(above: Above(within: around())))
         let own: ViewPath(slots: [0], kind: view.viewKind())
-        return view.viewTaps(target: path.slots, above: below.under(path: own, box: laid.box(of: own)), laid: laid)
+        return view.viewTaps(target: path.slots, above: below.under(path: own, box: laid.box(of: own)), laid: laid, states: $kept)
     }
+
+    // Forgets the states of the views that are not placed any more.
+    function forget { !kept.isEmpty() & laid.kept.count != kept.count -> kept: laid.kept }
 
     // Whether a view is still on its way: the window asks for another
     // frame only then.
@@ -66,6 +72,7 @@ construct Stage<S: @view> {
     // nothing is written, so nothing is worked out or drawn.
     function advance {
         let to: Int<bits: 64>
+        forget()
         let next: motions.advanced(placed: placed, to: to)
         next.moved -> motions: next.motions
         return next.moved

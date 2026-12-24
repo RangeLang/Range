@@ -202,10 +202,11 @@ construct Placed {
     function quad { let span: CutSpan; return Quad(position: frame.position, size: frame.size, corners: corners, eased: eased, contour: contour, color: color, ramp: ramp, clip: clip, span: span) }
 }
 
-// The looks present keeps for a window's lenses, which layout hands down
-// the tree as it does what a view provides.
+// The looks present keeps for a window's lenses, and the states of the views
+// inside of its own, which layout hands down the tree as it does what a view
+// provides.
 @environment
-construct Looks { let kept: Array<Look>() }
+construct Looks { let kept: Array<Look>();  let states: Array<Kept>() }
 
 // What comes down to a view: what is provided above it, where it stands in the
 // tree, and what the views whose body it is ask of it. The outermost of those
@@ -214,6 +215,8 @@ construct Looks { let kept: Array<Look>() }
 construct Above {
     let within: nothingProvided()
     let path: ViewPath()
+    // How many bodies down from there.
+    let bodies: 0
     // The most it may take.
     let room: unbounded()
     let paint: Paint?
@@ -242,7 +245,7 @@ construct Above {
         let frameSize requested: Size?
         let takes click: Bool
         let reads local: Bool
-        return Above(within: provided, path: path, room: room, paint: { paint = .present -> paint; fillPaint(value: coating) }, moved: moved + translation,
+        return Above(within: provided, path: path, bodies: bodies + 1, room: room, paint: { paint = .present -> paint; fillPaint(value: coating) }, moved: moved + translation,
             growth: Magnification(x: growth.x * magnification.x, y: growth.y * magnification.y, z: growth.z * magnification.z),
             rule: { rule = .present -> rule; placement }, boundary: { boundary = .present -> boundary; edge },
             clips: { boundary = .present -> clips; cut }, frameSize: { frameSize = .present -> frameSize; requested },
@@ -269,6 +272,17 @@ construct Above {
     }
 
     function under { let path: ViewPath;  let room: unbounded();  let box: LocalLayout?.absent;  return Above(within: within, path: path, room: room, takes: takes, box: box) }
+
+    // What is kept of the view that stands here, if it is of the type `like`
+    // says, and else none.
+    function kept<View> {
+        let like: KindOf<View>
+        for one in nearest(within: within, like: Looks()).states {
+            one.slots = path.slots & one.bodies = bodies & one.kind = KindOf<View> -> return one
+        }
+        return kept(as: like, states: Array<@held>())
+    }
+    function kept { let as: @held;  let states: Array<@held>;  return Kept(slots: path.slots, bodies: bodies, kind: as, states: states) }
 
     // What a view that reads `layout` is told of it.
     function geometry { box = .present(known) -> return known;  return LocalLayout(proposal: room) }
@@ -441,6 +455,8 @@ construct Boxed { let slots: Array<Int>;  let box: LocalLayout }
 construct Placing {
     state placed: Array<Placed>()
     state boxes: Array<Boxed>()
+    // What is kept of the views that stand here.
+    state kept: Array<Kept>()
 
     // The box of the view at `path`, if it reads `layout`.
     function box {
@@ -493,11 +509,12 @@ function tapChild {
     let path: ViewPath
     let below: Above
     let laid: Placing
+    binding states: Array<Kept>
     let depth: path.slots.count
     depth >= target.count -> return false
     state child: children[target[depth]]
     let own: path.child(index: target[depth], name: child.viewKind())
-    return child.viewTaps(target: target, above: below.under(path: own, box: laid.box(of: own)), laid: laid)
+    return child.viewTaps(target: target, above: below.under(path: own, box: laid.box(of: own)), laid: laid, states: $states)
 }
 
 // `view` placed in a frame of its own, after what is `after`, where `within` is

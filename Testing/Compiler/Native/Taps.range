@@ -102,7 +102,7 @@ function clicks<S: @view> {
     state reader: stage(of: Reader())
     print("\(clicks(stage: $reader, word: "0")) \(words(on: reader)) \(reader.view.room) \(reader.view.step.by)")
 
-    // What is inside of a view is made again each time, with its states.
+    // A view inside of another keeps its states (Nested.range).
     state given: stage(of: Given(views: [Reader(), Counter()]))
     print("\(clicks(stage: $given, word: "+")) \(words(on: given))")
 

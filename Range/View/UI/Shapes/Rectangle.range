@@ -29,5 +29,5 @@ construct Rectangle {
             backdrop: { id != 0 -> nearest(within: own.within, like: LocalLight()).background; Colors.clear() }))
     }
 
-    function ownTaps { let target: Array<Int>;  let above: Above;  let laid: Placing;  return false }
+    function ownTaps { let target: Array<Int>;  let above: Above;  let laid: Placing;  binding states: Array<Kept>;  return false }
 }
