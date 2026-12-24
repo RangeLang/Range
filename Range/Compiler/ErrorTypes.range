@@ -72,8 +72,7 @@ extension Errors {
             let wanted: graph.wantedOf(return_: thing)
             // What gives nothing only runs the line.
             wanted >= 0 -> { graph.isNothing(reach: wanted) -> return }
-            fits(wanted: wanted, value: thing) -> return
-            fitted(value: thing, wanted: wanted, what: "the result of this closure")
+            wanted >= 0 -> given(value: thing, wanted: wanted, what: "the result of this closure")
             return
         }
         fact = .condition -> { ofCondition(value: thing, around: around);  return }
@@ -594,8 +593,8 @@ extension Errors {
         }
         held(holder: valueGiven(item: item), fact: .takes) >= 0 -> { ofClosure(closure: valueGiven(item: item), wanted: graph.slot(item: item));  return }
         let run: graph.called(call: call)
-        run < 0 -> return
         let value: valueGiven(item: item)
+        run < 0 | graph.isParameter(thing: { run >= 0 -> run;  0 }) -> { ofOpen(value: value, call: call);  return }
         let word: word(of: run)
         tooMany(call: call, run: run) -> return
         let wanted: graph.slot(item: item)
@@ -653,6 +652,31 @@ extension Errors {
         let made: graph.typeShown(reach: graph.follow(thing: held(holder: call, fact: .of)))
         let whole: { made = "" -> graph.typeShown(reach: graph.follow(thing: call));  made }
         whole != "" -> given(value: value, wanted: wanted, what: "input '\(calledName(line: line))' of \(whole)")
+    }
+
+    // `T(1.5)` in a function of `T: @integer`: what no such type is made of.
+    function ofOpen {
+        let value: Int
+        let call: Int
+        let of: held(holder: call, fact: .of)
+        let type: { word(of: of).isName() -> named(thing: of);  -1 }
+        type < 0 -> return
+        !graph.isParameter(thing: type) -> return
+        let limit: held(holder: type, fact: .value)
+        word(of: limit) != .at -> return
+        let macro_: graph.macroAt(applied: limit)
+        macro_ < 0 -> return
+        graph.pattern(macro_: macro_) < 0 -> return
+        let is_: typeOf(value: value)
+        is_ < 0 -> return
+        let thing: graph.reaches.read(at: is_).thing
+        !isType(thing: thing) | lacks(type: thing) -> return
+        // A whole number is made any other, as in Float(n).
+        graph.applies(declaration: thing, macro_: .integer) -> return
+        graph.isWritten(value: value) -> { graph.reads(type: type, value: value) -> return }
+        !graph.isWritten(value: value) & admits(limit: limit, type: is_) != .leaves -> return
+        let found: graph.typeShown(reach: is_)
+        found != "" -> sayValue(token: graph.things.read(at: value).token, message: "\(name(of: type)) is not made from \(found)")
     }
 
     // `type parameter T of 'id' is Bool from an earlier argument`, of the
@@ -792,6 +816,10 @@ extension Errors {
         slot >= 0 & graph.isLiteral(value: value) & graph.isParameter(thing: { slot >= 0 -> slot;  0 }) -> {
             say(at: value, message: "\(text(of: label)) of '\(text(of: name))' is a type, and a value is written: name the type, without quotes")
             return
+        }
+        !graph.isParameter(thing: { slot >= 0 -> slot;  0 }) & statesType(value: value) -> {
+            let type: { word(of: value).isName() -> named(thing: value);  -1 }
+            isType(thing: type) -> { say(at: value, message: "'\(text(of: value))' names a type, not a value");  return }
         }
         // `times<n: k>`, where k is a line; an n it is given itself stays open.
         word(of: meant) = .function & isRead(value: value) -> {

@@ -377,7 +377,9 @@ extension Errors {
         let around: holder(of: name)
         let as: fact(of: name)
         let called: as = .of & (word(of: around) = .openParen | word(of: around) = .openBrace) & fact(of: around) != .applies
-        let stated: as = .value & (word(of: around).holdsValue() | word(of: around) = .case) | as = .fills | as = .gives | as = .takes & word(of: around) = .arrow
+        // `<width: Array>`, a value; `<T: Array>` limits a type.
+        let held_: as = .value & fact(of: around) = .takes & { as = .value -> !graph.isParameter(thing: around);  false }
+        let stated: held_ | as = .value & (word(of: around).holdsValue() | word(of: around) = .case) | as = .fills | as = .gives | as = .takes & word(of: around) = .arrow
         // `Opt.none` is of the Opt that is asked for there.
         let through: as = .of & word(of: around) = .dot
         let wraps: through & held(holder: name, fact: .optional) >= 0

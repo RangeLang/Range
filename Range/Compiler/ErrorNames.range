@@ -371,7 +371,11 @@ extension Errors {
     function typeRead {
         let name: Int
         let type: Int
-        isLimit(thing: name) -> return
+        isLimit(thing: name) -> {
+            // `<width: Array>` is a value, an Array of nothing.
+            !graph.isParameter(thing: holder(of: name)) -> needs(name: name, type: type)
+            return
+        }
         needs(name: name, type: type)
         let as: fact(of: name)
         let around: holder(of: name)
@@ -527,6 +531,7 @@ extension Errors {
             return
         }
         found >= 0 & !runs & !taken_ -> { say(at: dot, message: "'\(name(of: thing)).\(text(of: name))' is a function; call it");  return }
+        !called & graph.readsFixed(declaration: thing, spelled: spelled) -> { say(at: dot, message: "'\(name(of: thing)).\(text(of: name))' is a function; call it");  return }
         !runs & !taken_ & mayHave(declaration: thing, spelled: spelled) -> return
         ofPresent(dot: dot, name: name, of: of, reach: left, called: called) -> return
         say(at: dot, message: "\(type) has no \({ called -> "function";  "member" }) '\(text(of: name))'\(ofProjectInt(project: thing, spelled: spelled))")
@@ -669,7 +674,11 @@ extension Errors {
             why != "" -> say(at: dot, message: why)
             return
         }
-        found < 0 & mayHave(declaration: type, spelled: graph.spells(of: name)) -> return
+        found < 0 & called & graph.readsFixed(declaration: type, spelled: graph.spells(of: name)) -> {
+            say(at: dot, message: "'\(text(of: name))' uses '\(name(of: type))', so it is called on \({ startsWithVowel(name: name(of: type)) -> "an";  "a" }) \(name(of: type)), not on '\(name(of: type))' itself")
+            return
+        }
+        found < 0 & !graph.readsFixed(declaration: type, spelled: graph.spells(of: name)) & mayHave(declaration: type, spelled: graph.spells(of: name)) -> return
         word(of: type) = .enum -> {
             let said: graph.typeShown(reach: reach)
             // Which Either it is may not be said: `Either.gone(1)`.
@@ -907,6 +916,8 @@ extension Errors {
         let around: holder(of: value)
         around < 0 -> return false
         let word: word(of: around)
+        // `-.on`, `!.on`
+        fact(of: value) = .right & held(holder: around, fact: .left) < 0 -> return true
         let fact: fact(of: value)
         // `[.left, .right]` and `{ big -> .left;  .right }`.
         let list: fact = .with & word = .openBracket
@@ -1014,6 +1025,8 @@ extension Errors {
     function mayGive {
         let applied: Int
         let spelled: Int
+        // What an extension applies, its type does.
+        word(of: applied) = .extension & graph.isWritten(thing: applied) -> { extended(extension_: applied) >= 0 -> return false }
         state at: held(holder: applied, fact: .applies)
         at >= 0 {
             let applies: { fact(of: at) = .applies -> !gave(application: at);  false }
@@ -1076,7 +1089,8 @@ extension Errors {
         let at: Int
         let left: held(holder: at, fact: .left)
         let right: held(holder: at, fact: .right)
-        right < 0 | graph.follow(thing: at) >= 0 -> return
+        right < 0 -> return
+        graph.follow(thing: at) >= 0 -> { ofSides(at: at, left: left);  return }
         isLimit(thing: at) -> return
         // `2 * width` asks what a width is.
         let turned: { left >= 0 -> graph.isLiteral(value: left) & !graph.isLiteral(value: right);  true }
@@ -1111,6 +1125,23 @@ extension Errors {
         }
         let type: graph.typeShown(reach: of)
         type != "" -> say(at: at, message: "'\(text(of: at))' is not declared on \(type)")
+    }
+
+    // `-v` of a type that has only the `-` of `v - w`, or the other way round.
+    function ofSides {
+        let at: Int
+        let left: Int
+        let is_: graph.follow(thing: { left >= 0 -> left;  held(holder: at, fact: .right) })
+        is_ < 0 -> return
+        let type: graph.reaches.read(at: is_).thing
+        !isType(thing: type) -> return
+        graph.applies(declaration: type, macro_: .integer) | graph.applies(declaration: type, macro_: .float) -> return
+        let all: graph.functionsOf(declaration: type, spelled: graph.spells(of: at))
+        all.count = 0 -> return
+        for one in all { (graph.opened(declaration: one) < 0) = (left < 0) -> return }
+        left >= 0 & all.contains { one in inputs(of: one).count > 0 } -> return
+        let said: graph.typeShown(reach: is_)
+        said != "" -> say(at: at, message: "'\(text(of: at))' is not declared on \(said)")
     }
 
     // ---- what a type parameter is limited to
@@ -1174,7 +1205,11 @@ extension Errors {
             let all: graph.functionsOf(declaration: type, spelled: spelled)
             all.count != 1 -> return
             let gives: graph.follow(thing: all.read(at: 0))
-            gives < 0 -> continue
+            gives < 0 -> {
+                !isEmpty(run: all.read(at: 0), deep: 0) -> continue
+                say(at: up, message: "a value is needed here; '\(graph.index.spellings.read(at: spelled))' of a \(name(of: type)) gives none")
+                return
+            }
             let thing: graph.reaches.read(at: gives).thing
             !isType(thing: thing) -> continue
             graph.within(declaration: thing, spelled: graph.spells(of: next)) >= 0 | mayHave(declaration: thing, spelled: graph.spells(of: next)) -> continue

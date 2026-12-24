@@ -227,9 +227,16 @@ extension Graph {
         let of: follow(thing: left)
         let word: word(of: operator)
         of < 0 | word = .equal | word = .unequal -> return of
-        let does: functionFor(declaration: reaches.read(at: of).thing, spelled: spells(of: operator), call: operator)
+        let type: reaches.read(at: of).thing
+        state does: functionFor(declaration: type, spelled: spells(of: operator), call: operator)
         does = -2 -> return of
-        does < 0 -> return -1
+        does < 0 -> {
+            // Beside the `-` of `-n`, which takes nothing, `n - .on` can only
+            // mean the other.
+            let taking: functionsOf(declaration: type, spelled: spells(of: operator)).filter { one in opened(declaration: one) >= 0 }
+            taking.count != 1 -> return -1
+            does: taking.read(at: 0)
+        }
         let line: opened(declaration: does)
         line < 0 -> return -1
         let own: follow(thing: line)

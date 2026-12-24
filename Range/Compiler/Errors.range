@@ -509,6 +509,7 @@ construct Errors {
             return
         }
         twice(line: line)
+        word = .derived & { value >= 0 -> bareName(thing: value) = line;  false } -> { say(at: line, message: "derived '\(name(of: line))' needs the expression it is computed from");  return }
         // `state i: i`
         !states & word != .derived & { value >= 0 -> bareName(thing: value) = line;  false } -> { say(at: line, message: "'\(name(of: line))' needs an initial value");  return }
         !states | word = .derived | held(holder: value, fact: .optional) >= 0 -> return
@@ -601,7 +602,9 @@ construct Errors {
         let from: Int
         binding path: Array<Int>
         from < 0 -> return false
-        let meant: bareName(thing: from)
+        // `slow(a)`, where slow is a derived line, reads it too.
+        let called: { graph.callOf(thing: from) >= 0 -> named(thing: from);  -1 }
+        let meant: { word(of: called) = .derived -> called;  bareName(thing: from) }
         meant = goal -> return true
         word(of: meant) = .derived & holder(of: meant) = holder(of: goal) -> {
             for one in path { one = meant -> return false }

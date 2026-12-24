@@ -145,7 +145,7 @@ extension Errors {
         // It gives a value on every path, if one is asked for.
         let own: graph.follow(thing: held(holder: type, fact: .gives))
         let result: graph.seen(one: own, outer: wanted)
-        result < 0 -> return
+        result < 0 -> { unknown(closure: closure, gives: own);  return }
         graph.isNothing(reach: result) -> return
         let line: held(holder: closure, fact: .line)
         let word: word(of: line)
@@ -153,6 +153,26 @@ extension Errors {
         graph.going(block: closure, breaking: false, deep: 0) != .on -> return
         let gives: graph.typeShown(reach: result)
         gives != "" -> say(at: closure, message: "this closure returns \(gives): return a value on every path, or make its body one expression")
+    }
+
+    // `xs.map { n in print(n) }`: what `closure` gives says what the Result of
+    // map is, and it gives nothing.
+    function unknown {
+        let closure: Int
+        let gives: Int
+        gives < 0 -> return
+        !graph.isParameter(thing: graph.reaches.read(at: gives).thing) -> return
+        state values: Array<Int>()
+        graph.gather(block: closure, values: $values)
+        values.count > 0 -> return
+        let line: held(holder: closure, fact: .line)
+        next(of: line) < 0 & graph.isValue(outcome: line) -> {
+            let none: { graph.follow(thing: line) < 0 -> givesNothing(value: line);  "" }
+            none != "" -> sayValue(token: made(call: line), message: "a value is needed here; '\(none)' gives none")
+            return
+        }
+        graph.going(block: closure, breaking: false, deep: 0) = .on | graph.returnsIn(of: closure) ->
+            say(at: closure, message: "the result of this closure is not known: return a value, or make its body one expression")
     }
 
     // `@test { … }`, where nothing the macro gives has the block in it, and no

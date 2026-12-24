@@ -251,6 +251,8 @@ extension Errors {
         }
         fact(of: thing) != .line | !onlyReads(value: thing) -> return
         !isDropped(thing: thing) -> return
+        let meant: forgotten(line: thing)
+        meant != "" -> { warn(at: thing, message: "this value is used by nothing\(meant)");  return }
         warn(at: thing, message: "this value is used by nothing; related: after '->' a value is the outcome, as in n > 10 -> \"big\", and a block given as a value yields one")
     }
 
@@ -259,16 +261,17 @@ extension Errors {
         let value: Int
         let word: word(of: value)
         word = .integer | word = .float | graph.isWord(thing: value) -> return true
-        word = .string -> return held(holder: value, fact: .part) < 0
         word = .dot -> {
             let of: held(holder: value, fact: .of)
             of < 0 -> return false
             return onlyReads(value: of)
         }
         word = .name -> return held(holder: value, fact: .fills) < 0 & held(holder: value, fact: .applies) < 0
-        word != .not & word.binds() < 0 -> return false
+        let made: word = .string | word = .openBracket & held(holder: value, fact: .of) < 0
+        !made & word != .not & word.binds() < 0 -> return false
         state at: graph.firsts.read(at: value)
         at >= 0 {
+            fact(of: at) = .text -> { at: next(of: at);  continue }
             !onlyReads(value: at) -> return false
             at: next(of: at)
         }
@@ -289,7 +292,28 @@ extension Errors {
         run < 0 -> return
         // `n > 0 -> .present(n)` gives what it makes, as a value there does.
         fact(of: call) = .outcome & word(of: run) = .case -> return
-        warn(at: call, message: "nothing uses what '\(name(of: run))' gives, and the call changes nothing: it writes no state and performs no effect")
+        warn(at: call, message: "nothing uses what '\(name(of: run))' gives, and the call changes nothing: it writes no state and performs no effect\(forgotten(line: call))")
+    }
+
+    // What is most likely meant by the last line of a function, for
+    // nothing takes it there: `function name { let n: Int;  n + 1 }`.
+    function forgotten {
+        let line: Int
+        let run: holder(of: line)
+        fact(of: line) != .line | word(of: run) != .function | next(of: line) >= 0 -> return ""
+        givesNothing(value: line) != "" -> return ""
+        let one: graph.things.read(at: line)
+        state written: ""
+        state end: -1
+        for at in one.from..<one.until {
+            let token: graph.occurrences.read(at: at)
+            // What stands in a text is in its spelling.
+            end > token.offset -> continue
+            written: written + { end >= 0 & end < token.offset -> " ";  "" } + graph.index.spellings.read(at: token.spells)
+            end: token.offset + token.length
+            written.count > 40 | token.line != graph.occurrences.read(at: one.from).line -> return "; to give it, write return before it"
+        }
+        return "; to give it, write return \(written)"
     }
 
     // Whether `in_`, in what `type` is asked, may do more than give a value.

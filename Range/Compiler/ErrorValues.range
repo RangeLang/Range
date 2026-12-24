@@ -40,20 +40,57 @@ extension Errors {
     // and comes back; "" for any other value.
     function givesNothing {
         let value: Int
+        let deep: 0
         let run: runBy(value: value)
+        let limited: ofLimit(value: value)
+        limited.count > 0 -> {
+            for one in limited { !isEmpty(run: one, deep: deep) -> return "" }
+            return name(of: limited.read(at: 0))
+        }
         word(of: run) != .function -> return ""
-        isEmpty(run: run) -> return name(of: run)
+        isEmpty(run: run, deep: deep) -> return name(of: run)
         // Of a @fruit, what each macro of that name gives is run.
-        for other in alsoRun(run: run) { isEmpty(run: other) -> return name(of: other) }
+        for other in alsoRun(run: run) { isEmpty(run: other, deep: deep) -> return name(of: other) }
         return ""
     }
 
-    // Whether `run` gives nothing, and comes back.
+    // The functions that `Holds.opened()` may run, where Holds has to be a
+    // @page, or a `Cat | Bird`; none for any other call.
+    function ofLimit {
+        let value: Int
+        state all: Array<Int>()
+        let of: held(holder: value, fact: .of)
+        word(of: value) != .openParen | word(of: of) != .dot -> return all
+        let reach: graph.follow(thing: held(holder: of, fact: .of))
+        reach < 0 -> return all
+        let thing: graph.reaches.read(at: reach).thing
+        !graph.isParameter(thing: thing) -> return all
+        let spelled: graph.spells(of: held(holder: of, fact: .name))
+        state types: Array<Int>()
+        types(limit: held(holder: thing, fact: .value), to: $types)
+        types.count = 0 -> return graph.functionsOf(declaration: thing, spelled: spelled)
+        for type in types { for one in graph.functionsOf(declaration: type, spelled: spelled) { all.append(one) } }
+        return all
+    }
+
+    // Whether what `value` gives is known: what a call through a T
+    // gives is asked of its function.
+    function isKnown {
+        let value: Int
+        let reach: graph.follow(thing: value)
+        reach < 0 -> return false
+        return !graph.isLeft(thing: graph.reaches.read(at: reach).thing)
+    }
+
+    // Whether `run` gives nothing, and comes back. What `return own()` gives
+    // is what own does.
     function isEmpty {
         let run: Int
+        let deep: Int
         state values: Array<Int>()
         graph.gather(block: run, values: $values)
-        values.count > 0 -> return false
+        for value in values { deep > 8 | isKnown(value: value) | givesNothing(value: value, deep: deep + 1) = "" -> return false }
+        values.count > 0 -> return true
         return graph.coming(from: run, deep: 0) = .on
     }
 
@@ -87,7 +124,7 @@ extension Errors {
         let other: as = .part | as = .of & word != .extension | as = .sequence | as = .condition
         !operand & !line & !returned & !element & !other -> return
         // What a call gives is known where the function it runs gives any.
-        graph.follow(thing: call) >= 0 -> { alsoRun(run: runBy(value: call)).count = 0 -> return }
+        isKnown(value: call) -> { alsoRun(run: runBy(value: call)).count = 0 -> return }
         let none: givesNothing(value: call)
         none = "" -> return
         let of: held(holder: call, fact: .of)

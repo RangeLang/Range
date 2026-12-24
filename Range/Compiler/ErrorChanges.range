@@ -148,7 +148,12 @@ extension Errors {
         }
         word(of: run) != .function & word(of: run) != .construct & word(of: run) != .case -> return true
         let line: graph.lineFilled(declaration: run, item: item)
-        line < 0 -> return true
+        // `xs.append { x in 7 }`, of a function that no closure is given to.
+        line < 0 -> {
+            word(of: run) = .construct -> return true
+            for one in inputs(of: run) { word(of: held(holder: one, fact: .value)) = .arrow -> return true }
+            return word(of: run) != .function | isTrailingList(item: item)
+        }
         return word(of: held(holder: line, fact: .value)) = .arrow
     }
 

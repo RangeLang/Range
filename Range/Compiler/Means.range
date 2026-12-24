@@ -1296,6 +1296,9 @@ extension Graph {
 
     function unlanded {
         let declaration: Int
+        // What an extension applies, its type does.
+        let type: { word(of: declaration) = .extension & isWritten(thing: declaration) -> named(thing: held(holder: declaration, fact: .of));  -1 }
+        type >= 0 -> return unlanded(declaration: type)
         state at: held(holder: declaration, fact: .applies)
         at >= 0 {
             let macro_: { facts.read(at: at) = .applies & !hasRun(application: at) -> macroLanded(application: at);  -1 }

@@ -181,6 +181,11 @@ Refused, and should work:
   where `Int?` is wanted).
 - In a block given as a value: `let`, `state`, `for` and assignments, and a
   function calling itself.
+- A case's fixed value that is worked out, `case heavy: 10 + 1`, or is a
+  list: "not compiled yet: the fixed value of 'heavy'".
+- Between < >, a text, a list or a sum: `Grid<name: "a">()` of a
+  `Grid<name: "b">`, and `Grid<width: 1 + 2>`. Numbers, true and false
+  are compiled.
 - The expected result does not choose among functions.
 - A value that holds a binding, `let s: Stepper(quantity: $a.count)`, reads
   and writes `a` wherever it is used, so a call on `a` that is given `s`
