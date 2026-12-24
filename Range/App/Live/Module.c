@@ -31,10 +31,10 @@ const char *rangeLiveBytes(const char *bytes, size_t length) {
     return p->bytes;
 }
 
-extern void browserTick(void *);
+extern void rangeTick(void *);
 extern const char rangeLiveLayout[];
 typedef void (*Tick)(void *);
-static Tick tick = browserTick;
+static Tick tick = rangeTick;
 static void *current, *pending;
 static Tick replacement;
 static unsigned generation = 1;
@@ -50,7 +50,7 @@ void rangeLiveDispatch(void *state) {
     pending = NULL;
     tick = replacement;
     ++generation;
-    fprintf(stderr, "Range[%d] installed browser generation %u\n", getpid(), generation);
+    fprintf(stderr, "Range[%d] installed generation %u\n", getpid(), generation);
 }
 
 long rangeStage(const char *path) {
@@ -59,7 +59,7 @@ long rangeStage(const char *path) {
         fprintf(stderr, "Range: %s\n", dlerror());
         return 0;
     }
-    Tick candidate = (Tick)dlsym(next, "browserTick");
+    Tick candidate = (Tick)dlsym(next, "rangeTick");
     const char *layout = dlsym(next, "rangeLiveLayout");
     if (!candidate || !layout || pending) { dlclose(next); return 0; }
     // A derived cache mark is a byte. Never wrap back to an old mark.

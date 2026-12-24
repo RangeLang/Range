@@ -1,4 +1,4 @@
-// Git, highlighting and live builds run asynchronously without a shell.
+// The terminal's zoom and live builds run beside the app, without a shell.
 
 // An open file with no name.
 function namelessFile {
@@ -19,9 +19,6 @@ construct Program {
     // Asks it to end, this one program and no other.
     function stop { running() -> tell(to: task, message: "terminate") }
 
-    // Everything it wrote.
-    function all { return readFrom(file: output, from: 0) }
-
     // Gives back what it held. It must have ended.
     function finish {
         close(file: output)
@@ -33,7 +30,7 @@ construct Program {
     // What it wrote, once it has ended: failed when it said so itself, or
     // never started. Gives back what it held, so it is asked once.
     function result {
-        let written: all()
+        let written: readFrom(file: output)
         let failed: task.value = 0 | askInteger(to: task, message: selector(name: "terminationStatus")) != 0
         finish()
         failed -> return Result<String, String>.failed(written)
@@ -41,32 +38,26 @@ construct Program {
     }
 }
 
-// Starts the program at `path` in `folder` with `words`, and `input` to
-// read.
+// Starts the program at `path` in `folder` with `words`, and nothing to read.
 function start {
     let path: String
     let words: Array<String>
     let folder: String
-    let input: String
     let stdout: Address(value: 0)
     let output: namelessFile()
     let nothing: Program(task: Address(value: 0), output: output)
     !runnable(path: path) | !isFolder(path: folder) -> return nothing
-    let given: namelessFile()
-    input != "" -> writeText(file: given, text: input, count: input.count)
-    lseek(file: given, by: 0, from: 0)
     let list: tell(to: classNamed(name: "NSMutableArray"), message: "array")
     for word in words { sendAddress(to: list, message: selector(name: "addObject:"), value: stringOf(value: word)) }
     let task: tell(to: allocate(name: "NSTask"), message: "init")
     sendAddress(to: task, message: selector(name: "setLaunchPath:"), value: stringOf(value: path))
     sendAddress(to: task, message: selector(name: "setArguments:"), value: list)
     sendAddress(to: task, message: selector(name: "setCurrentDirectoryPath:"), value: stringOf(value: folder))
-    sendAddress(to: task, message: selector(name: "setStandardInput:"), value: handleOf(file: given))
+    sendAddress(to: task, message: selector(name: "setStandardInput:"), value: tell(to: classNamed(name: "NSFileHandle"), message: "fileHandleWithNullDevice"))
     let written: handleOf(file: output)
     sendAddress(to: task, message: selector(name: "setStandardOutput:"), value: { stdout.value = 0 -> written; stdout })
     sendAddress(to: task, message: selector(name: "setStandardError:"), value: written)
     let started: askOf(to: task, message: selector(name: "launchAndReturnError:"), value: Address(value: 0)) != 0
-    close(file: given)
     !started -> {
         tell(to: task, message: "release")
         return nothing

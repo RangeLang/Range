@@ -96,7 +96,7 @@ construct SpaceBall {
     }
 
     // Paint the sky over the article and repeat only the intersecting ink
-    // through the same circular cut. Never cover the toolbar or add targets.
+    // through the same circular cut. Never cover what is fixed or add targets.
     function paint {
         let clip: Frame
         let paper: Shades
@@ -111,7 +111,7 @@ construct SpaceBall {
             z: 0.0, clip: clip, lens: Looking?.absent))
         for index in 0..<count {
             let item: result[index]
-            item.owner != sideLens() | !item.visible -> continue
+            item.owner != articleLens() | !item.visible -> continue
             // A glyph can extend past its advance, especially with tight
             // tracking. Cull conservatively; the circle clips the actual ink.
             let pad: Position(x: item.letters, y: item.letters)
@@ -138,8 +138,7 @@ construct SpaceBall {
     }
 }
 
-// SpaceBall.svelte uses pane-local points. Only the final projection adds
-// the window's toolbar and sidebar offsets.
+// SpaceBall.svelte uses pane-local points.
 function ballRoom {
     let pane: Size
     let side: smaller(pane.width, pane.height)

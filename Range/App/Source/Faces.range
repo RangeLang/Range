@@ -6,20 +6,19 @@
 //
 // A Text has no word for its face, so it is said by its id: a text that
 // takes no clicks has an id nothing else has, below zero, and `ids` are left
-// out where a click is looked up (Stage of Main.range).
+// out where a click is looked up.
 
-enum Face { case plain, strong, code, strongCode, reading, geist, geistMono, strongGeistMono, boldGeistMono }
+enum Face { case plain, strong, code, reading, geist, geistMono, strongGeistMono, boldGeistMono }
 
 function faceId {
     let face: Face
     face = .strong -> return -11
     face = .code -> return -12
-    face = .strongCode -> return -13
-    face = .reading -> return -14
-    face = .geist -> return -15
-    face = .geistMono -> return -16
-    face = .strongGeistMono -> return -17
-    face = .boldGeistMono -> return -18
+    face = .reading -> return -13
+    face = .geist -> return -14
+    face = .geistMono -> return -15
+    face = .strongGeistMono -> return -16
+    face = .boldGeistMono -> return -17
     return 0
 }
 
@@ -28,7 +27,6 @@ construct Fonts {
     let plain: Typeface()
     let strong: Typeface()
     let code: Typeface()
-    let strongCode: Typeface()
     let reading: Typeface()
     let geist: Typeface()
     let geistMono: Typeface()
@@ -39,7 +37,6 @@ construct Fonts {
         let face: Face
         face = .strong -> return strong
         face = .code -> return code
-        face = .strongCode -> return strongCode
         face = .reading -> return reading
         face = .geist -> return geist
         face = .geistMono -> return geistMono
@@ -79,8 +76,7 @@ construct Renderers {
 
     function fonts {
         return Fonts(plain: plain.typeface, strong: measures(face: .strong), code: measures(face: .code),
-            strongCode: measures(face: .strongCode), reading: measures(face: .reading),
-            geist: measures(face: .geist), geistMono: measures(face: .geistMono),
+            reading: measures(face: .reading), geist: measures(face: .geist), geistMono: measures(face: .geistMono),
             strongGeistMono: measures(face: .strongGeistMono), boldGeistMono: measures(face: .boldGeistMono))
     }
 
@@ -131,15 +127,6 @@ construct Renderers {
         return result
     }
 
-    // How many sheets come before a face's first.
-    function before {
-        let kind: Int
-        kind = 0 -> return 0
-        state count: plain.sheets.count
-        for index in 0..<kind - 1 { count: count + others[index].sheets.count }
-        return count
-    }
-
     // One renderer that knows every sheet, to draw a drawing with.
     function whole {
         state all: plain
@@ -176,7 +163,6 @@ function renderers {
     let made: Renderers(plain: plain, others: [
         rendererWith(of: plain, font: fontOf(message: "systemFontOfSize:weight:", weight: 0.3)),
         rendererWith(of: plain, font: fontOf(message: "monospacedSystemFontOfSize:weight:", weight: 0.0)),
-        rendererWith(of: plain, font: fontOf(message: "monospacedSystemFontOfSize:weight:", weight: 0.3)),
         rendererWith(of: plain, font: articleFont(file: "SourceSerif4-latin-opsz-normal.woff2",
             axes: [FontAxes.weight(value: 400.0), FontAxes.opticalSize(value: 17.0)])),
         rendererWith(of: plain, font: articleFont(file: "geist/Geist-Variable.woff2", axes: [FontAxes.weight(value: 520.0)])),

@@ -9,15 +9,13 @@ function opened { let path: String;  return open(path: path, mode: 16777216) }
 // How many bytes an open file holds: the place its end is at (2).
 function sizeOf { let file: Int<bits: 32>;  return lseek(file: file, by: 0, from: 2) }
 
-// What an open file holds from byte `from` on. A zero byte, which text does
-// not hold, ends it.
+// What an open file holds. A zero byte, which text does not hold, ends it.
 function readFrom {
     let file: Int<bits: 32>
-    let from: Int
-    let size: sizeOf(file: file) - from
+    let size: sizeOf(file: file)
     size <= 0 -> return ""
     let memory: calloc(count: size + 1, size: 1)
-    let count: pread(file: file, into: memory, count: size, at: from)
+    let count: pread(file: file, into: memory, count: size, at: 0)
     let text: { count <= 0 -> "";  textIn(memory: memory, from: memory, count: 0) }
     free(memory: memory)
     return text
@@ -28,19 +26,9 @@ function readFile {
     let file: opened(path: path)
     file < 0 -> return String?.absent
     // A folder opens too, and has no bytes to read.
-    let text: readFrom(file: file, from: 0)
+    let text: readFrom(file: file)
     close(file: file)
     return String?.present(text)
-}
-
-// Writes `text` as the whole of the file at `path`, making the file; gives
-// whether it was all written. The system writes it beside the file first and
-// then puts it in its place, so the file is never half of one.
-function saveFile {
-    let path: String
-    let content: String
-    return askWritten(to: text(value: content), message: selector(name: "writeToFile:atomically:encoding:error:"), path: text(value: path),
-        whole: 1, encoding: 4, error: Address(value: 0)) != 0
 }
 
 // The system's object for files and folders.
@@ -55,18 +43,6 @@ function makeFolder {
     let path: String
     sendFolder(to: fileManager(), message: selector(name: "createDirectoryAtPath:withIntermediateDirectories:attributes:error:"), path: text(value: path),
         between: 1, attributes: Address(value: 0), error: Address(value: 0))
-}
-
-// The names of what a folder holds; none when it is not there.
-function folderNames {
-    let path: String
-    let found: sendTwo(to: fileManager(), message: selector(name: "contentsOfDirectoryAtPath:error:"), first: text(value: path), second: Address(value: 0))
-    state names: Array<String>()
-    found.value = 0 -> return names
-    for index in 0..<askInteger(to: found, message: selector(name: "count")) {
-        names.append(textFrom(string: sendInteger(to: found, message: selector(name: "objectAtIndex:"), value: index)))
-    }
-    return names
 }
 
 // The path with every link in it followed.

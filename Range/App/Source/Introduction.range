@@ -1,6 +1,6 @@
 import Math
 
-extension Progress {
+extension Page {
     function toggleSound {
         mix: SoundMix(enabled: !mix.enabled)
         // The chip is projected over the article, not part of its layout.
@@ -22,16 +22,9 @@ extension Progress {
         }
         rhythm.start(clip: phrase)
     }
-
-    function leaveIntroduction {
-        rhythm.stop()
-        mix: SoundMix()
-        terminalZoom.stop()
-        terminalZoom: TerminalPreview()
-    }
 }
 
-// Loaded once when this window first shows the article.
+// One of the pieces of code in the article, and the roles of its words.
 function introductionSource {
     let name: String
     let path: resourceFolder() + "/Introduction/" + name + ".range"
@@ -107,8 +100,7 @@ function introductionSamples {
         processor: processor, program: introductionSource(name: "Mandelbrot"))
 }
 
-// Viewport units in the essay are relative to the scrolling pane, not
-// the entire window. The column is laid out once per resize.
+// The column is laid out once per resize.
 construct Introduction {
     let style: Style
     let width: Length
@@ -130,18 +122,6 @@ construct Introduction {
         }
         return Code(text: source.text, syntax: source.syntax, style: style, onDark: samples.sky, size: size, padding: 0.0,
             width: smaller(limit, span + 1.0), lineGap: size * 0.08).background(.transparent)
-    }
-
-    function tools {
-        return toolbarItems {
-            Stack(axis: .x, gap: 6.0, alignment: .center) {
-                words(value: "Read on rangelang.org", style: style, color: ink.blue, size: 13.0)
-                Path(size: Size(width: 10.0, height: 10.0), points: [
-                    Position(x: 1.0, y: 9.0), Position(x: 9.0, y: 1.0), Position(x: 2.0, y: 1.0),
-                    Position(x: 9.0, y: 1.0), Position(x: 9.0, y: 8.0)
-                ], stroke: 1.5, color: ink.blue)
-            }.link(navigation: "https://rangelang.org/introduction")
-        }
     }
 
     // Each word is a view. Flow chooses the breaks and opens the spaces
@@ -223,7 +203,7 @@ construct Introduction {
         }
     }
 
-    // EnumFigure uses the same source and roles as the editor, but lays
+    // EnumFigure uses the same source and roles as the rest, but lays
     // out a four-space indent as 1.7ch, independently of letter spacing.
     function directionFigure {
         let limit: Length
@@ -340,6 +320,6 @@ construct Introduction {
             words(value: "Range   ·   An applied programming language", style: style, color: ink.soft, size: 12.0, face: .geist)
             gapOf(height: 40.0)
         }
-        return Scroll(id: sideLens(), [column])
+        return Scroll(id: articleLens(), [column])
     }
 }

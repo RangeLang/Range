@@ -1,7 +1,7 @@
 import View
 
 // range run Range/App/Examples/Mandelbrot
-// The same ASCII panel as the gallery, here filling its own window.
+// The Mandelbrot in letters, filling a window.
 @main {
     let base: renderer2D()
     let font: sendFloat(to: classNamed(name: "NSFont"), message: selector(name: "userFixedPitchFontOfSize:"),

@@ -18,12 +18,12 @@ sources=()
 for file in App/Source/*.range; do
     [[ "$file" == */Main.range || "$file" == */Static.range ]] || sources+=("$file")
 done
-"$compiler" --quiet --object --live-entry browserTick -o "$work/check.o" Core Gpu Language/{Functions,Grammar,Macros,Types} View JSON "${sources[@]}" App/Examples/*.range App/Examples/Mandelbrot/{Mandelbrot,Orbit,ASCII}.range App/Live/{Reload,Extern}.range App/Testing/Reload.range
+"$compiler" --quiet --object --live-entry rangeTick -o "$work/check.o" Core Gpu Language/{Functions,Grammar,Macros,Types} View JSON "${sources[@]}" App/Examples/Mandelbrot/{Mandelbrot,Orbit}.range App/Live/{Reload,Waiting,Extern}.range App/Testing/Reload.range
 clang -Wall -Wextra -Werror "$work/check.o" App/Live/Module.c -o "$work/check" \
     -framework Foundation -framework CoreGraphics -framework CoreText -framework ImageIO -framework Metal
-RANGE_FONT_CHECKPOINT="$work/font-checkpoint.txt" perl -e 'alarm 25; exec @ARGV' "$work/check" "$work" "$compiler"
+perl -e 'alarm 25; exec @ARGV' "$work/check" "$work" "$compiler"
 
-# Drive the same dispatch used by the browser. The last edit changes a
+# Drive the same dispatch used by the app. The last edit changes a
 # nested array element without changing the size of the root state.
 for version in first second third incompatible; do
     source="$work/$version.range"
@@ -31,7 +31,7 @@ for version in first second third incompatible; do
     if [[ $version == incompatible ]]; then
         sed -i '' 's/selected: 42/selected: Int<bits: 32>(42)/' "$source"
     fi
-    "$compiler" --quiet --object --live-entry browserTick -o "$work/$version.o" \
+    "$compiler" --quiet --object --live-entry rangeTick -o "$work/$version.o" \
         Language/{Functions,Grammar,Macros,Types} "$source"
     if [[ $version == first ]]; then
         clang -Wl,-export_dynamic "$work/$version.o" App/Live/Module.c -o "$work/host"

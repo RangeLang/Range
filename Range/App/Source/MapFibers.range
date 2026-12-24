@@ -1,7 +1,7 @@
 import Math
 
 // Fade only the graph, never the stars behind it. Use stage coordinates
-// rather than the visible intersection so scrolling past the toolbar
+// rather than the visible intersection so scrolling past the top
 // doesn't move the gradient through the tree.
 function mapFade {
     let y: Float<bits: 32>

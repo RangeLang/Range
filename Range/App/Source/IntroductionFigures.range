@@ -45,7 +45,7 @@ construct GraphChip {
     }
 }
 
-extension Progress {
+extension Page {
     function projectChip {
         let trace: ScrollTrace
         binding result: Array<Placed>
@@ -94,7 +94,7 @@ function identityPosition {
     return 1.0 - Math.absolute(Length(elapsed % 1800 - 900) / 900.0)
 }
 
-extension Progress {
+extension Page {
     function projectIdentity {
         let shift: Position
         let clip: Frame
@@ -112,7 +112,7 @@ extension Progress {
             let ramp: Ramp(end: Colors.white().with(alpha: 0.0), x: inverse,
                 u: -Float<bits: 32>(head) * inverse, radial: 1.0, blend: 2.0)
             $result.append(Placed(id: 0, frame: frame, color: Colors.white(), ramp: ramp,
-                corners: rounded(radius: frame.size.height * 0.5), z: 0.0, clip: clip, lens: Looking?.absent, owner: sideLens()))
+                corners: rounded(radius: frame.size.height * 0.5), z: 0.0, clip: clip, lens: Looking?.absent, owner: articleLens()))
         }
     }
 }
@@ -198,7 +198,7 @@ construct FigureSweep {
     }
 }
 
-extension Progress {
+extension Page {
     function projectFigures {
         let shift: Position
         let clip: Frame
@@ -243,14 +243,14 @@ extension Progress {
             let drawing: Stack(axis: .z, parts)
             let fitted: fit(view: drawing, within: nothingProvided(), path: stage.path, room: frame.size)
             $result: place(fitted: fitted, given: frame, outer: Transform(), depth: 0.0,
-                clip: Clip(frame: clip), placed: result, owner: sideLens())
+                clip: Clip(frame: clip), placed: result, owner: articleLens())
         }
     }
 }
 
 // A sixth turn brings Enum to the front as Macro rises above the
 // original triangle. As in MacroFigure.svelte, the edges are 220 units.
-extension Progress {
+extension Page {
     function projectMacro {
         let shift: Position
         let clip: Frame

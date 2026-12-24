@@ -1,5 +1,4 @@
-// Range/Highlighting/Colors.range supplies two reference palettes. Keep
-// the highlighter's roles independent of where a file is displayed.
+// Range/Highlighting/Colors.range supplies two reference palettes.
 
 // One role's colour, and whether it is set heavier.
 construct Ink {
@@ -26,38 +25,6 @@ construct Shades {
     function own {
         dark -> return night
         return day
-    }
-
-    function syntax {
-        let background: Color
-        let paper: background.over(under: card)
-        let light: LocalLight(background: paper)
-        let floor: Colors.hex(value: 0x191919).oklab().lightness
-        let level: paper.oklab().lightness
-        level >= 0.99999 -> return day
-        level <= floor -> return night
-        let amount: (level - floor) / (1.0 - floor)
-        state roles: Array<Ink>()
-        state declared: Array<Ink>()
-        for item in day.roles {
-            roles.append(item.adapt(other: night.role(name: item.name), on: light, amount: amount))
-        }
-        for index in 0..<day.declared.count {
-            declared.append(day.declared[index].adapt(other: night.declaration(depth: index), on: light, amount: amount))
-        }
-        return SyntaxPalette(roles: roles, declared: declared,
-            ink: AdaptiveColor(light: day.ink, dark: night.ink).interpolate(on: light, amount: amount),
-            faint: AdaptiveColor(light: day.faint, dark: night.faint).interpolate(on: light, amount: amount))
-    }
-}
-
-extension Ink {
-    function adapt {
-        let other: Ink
-        let on: LocalLight
-        let amount: Float<bits: 32>
-        let pair: AdaptiveColor(light: color, dark: other.color)
-        return Ink(name: name, color: pair.interpolate(on: on, amount: amount), heavy: heavy)
     }
 }
 
@@ -155,14 +122,8 @@ function hexColor {
 }
 
 // The folder the app keeps what it reads in, Contents/Resources of the app
-// the program is in, and the folder the program itself is in, wherever the app
-// was put.
+// the program is in, wherever it was put.
 function resourceFolder { return textFrom(string: tell(to: tell(to: classNamed(name: "NSBundle"), message: "mainBundle"), message: "resourcePath")) }
-function programFolder {
-    let path: textFrom(string: tell(to: tell(to: classNamed(name: "NSBundle"), message: "mainBundle"), message: "executablePath"))
-    findLast(part: "/", text: path) = .present(slash) -> return path.slice(at: 0..<slash)
-    return ""
-}
 
 function readPalette {
     let name: String

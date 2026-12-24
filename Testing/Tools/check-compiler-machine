@@ -158,7 +158,7 @@ for version in first second third incompatible; do
         | sed 's/derived label: \(".*"\)/derived label: named();  function named { return \1 }/' > "$source"
     grep -q "derived label: named" "$source" || fail "Generations.range has no label to keep"
     [[ $version != incompatible ]] || sed -i '' 's/selected: 42/selected: Int<bits: 32>(42)/' "$source"
-    "$compiler" --quiet --trace-derived --object --live-entry browserTick -o "$work_root/$version.o" "${core[@]}" "$source" > "$work_root/out" 2>&1 \
+    "$compiler" --quiet --trace-derived --object --live-entry rangeTick -o "$work_root/$version.o" "${core[@]}" "$source" > "$work_root/out" 2>&1 \
         || fail "a live module is not made: $(cat "$work_root/out")"
     if [[ $version == first ]]; then clang -Wl,-export_dynamic "$work_root/$version.o" Range/App/Live/Module.c -o "$work_root/host"
     else clang -bundle -undefined dynamic_lookup "$work_root/$version.o" -o "$work_root/$version.bundle"; fi
@@ -185,7 +185,7 @@ function side { let of: Int;  of > 1 -> return [1][of];  return of }' > "$at/Not
         cd "$at"
         for one in Notes alone.range Range/App/Examples/{Counter.range,Moons,Server,Mandelbrot}; do Range/range build "$one" -o "made/$(basename "$one" .range)"; done
         cd Range
-        ./range --quiet -o ../made/app Core Gpu Language/{Functions,Grammar,Macros,Types} View JSON App/Source App/Examples/*.range App/Examples/Mandelbrot/{Mandelbrot,Orbit,ASCII}.range
+        ./range --quiet -o ../made/app Core Gpu Language/{Functions,Grammar,Macros,Types} View JSON App/Source App/Examples/Mandelbrot/{Mandelbrot,Orbit}.range
         find Language/{Functions,Grammar,Macros,Types} Core Files Gpu JSON Highlighting Compiler CLI -name '*.range' -print0 | xargs -0 ./range --quiet -o ../made/range
         ./range --quiet --object -o ../made/Counter.o Core Gpu Language/{Functions,Grammar,Macros,Types} View App/Examples/Counter.range
     ) > "$work_root/out" 2>&1 || fail "$place does not build: $(head -c 600 "$work_root/out")"

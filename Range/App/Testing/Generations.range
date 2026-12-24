@@ -19,7 +19,7 @@ construct Session {
     derived label: "first \(value)"
 }
 
-function browserTick {
+function rangeTick {
     binding session: Session
     $session.events: session.events + 1
     $session.previous: session.title
@@ -34,19 +34,19 @@ function browserTick {
     session.rows[0]: RowState(scroll: 160)
     session.label != "first 5" -> return 1
     session.next: arguments[1]
-    browserTick(session: $session)
+    rangeTick(session: $session)
     session.title != "first" | session.installed != 1 -> return 2
     session.next: arguments[2]
-    browserTick(session: $session)
+    rangeTick(session: $session)
     session.title != "second" | session.installed != 1 -> return 3
     session.shown != "second 5" -> return 8
     // The second image has been unloaded. Its text is still in the session.
     session.next: arguments[3]
-    browserTick(session: $session)
+    rangeTick(session: $session)
     session.previous != "second" | session.title != "third" -> return 4
     session.shown != "third 5" -> return 9
     session.installed != -1 -> return 5
-    browserTick(session: $session)
+    rangeTick(session: $session)
     session.title != "third" | session.events != 4 -> return 6
     let row: session.rows[0]
     row.selected != 42 | row.scroll != 160 -> return 7

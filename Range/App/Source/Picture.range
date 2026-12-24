@@ -1,43 +1,22 @@
 // A picture of the app as a file, with no window. Started with RANGE_PICTURE
-// set to a path, the app reads what it would show, waits until git and the
-// highlighter have answered, draws itself there and ends. RANGE_CLICK and
+// set to a path, the app draws itself there and ends. RANGE_CLICK and
 // RANGE_SCROLL are done first, as View's `present` does them.
 
 function takePicture {
-    let app: Progress
+    let stage: Stage<Page>
     let renderers: Renderers
     let path: String
     state drawn: renderers
-    state stage: Stage<Progress>(scene: app, size: Size(width: app.width, height: app.height), typeface: renderers.plain.typeface)
-    state waiting: waiting()
-    rest(stage: $stage, waiting: $waiting)
-    startingClick() = .present(point) -> {
-        click(stage: $stage, at: point, waiting: $waiting)
-        rest(stage: $stage, waiting: $waiting)
-    }
-    startingScroll() = .present(down) -> {
-        scroll(stage: $stage, at: Position(x: app.width * 0.5, y: app.height * 0.6), by: Position(x: 0.0, y: -down))
-        rest(stage: $stage, waiting: $waiting)
-    }
-    environmentText(name: "RANGE_FRAMES") = .present -> return timeFrames(stage: $stage, renderers: $drawn)
-    saveDrawing(renderers: $drawn, placed: stage.scene.viewport.shown, size: stage.size, path: path) -> return 0
+    state shown: stage
+    settle(stage: $shown)
+    startingClick() = .present(point) -> { shown.scene.tap(at: point); settle(stage: $shown) }
+    startingScroll() = .present(down) -> { shown.scene.wheel(by: Position(x: 0.0, y: -down)); settle(stage: $shown) }
+    environmentText(name: "RANGE_FRAMES") = .present -> return timeFrames(stage: $shown, renderers: $drawn)
+    let saved: saveDrawing(renderers: $drawn, placed: shown.scene.viewport.shown, size: shown.size, path: path)
+    shown.scene.end()
+    saved -> return 0
     print("The picture could not be written at \(path)")
     return 1
-}
-
-// Follows everything until no program the app started is still running.
-function rest {
-    binding stage: Stage<Progress>
-    binding waiting: Waiting
-    $stage.scene.follow(waiting: $waiting)
-    stage.scene.asking() {
-        let pool: objc_autoreleasePoolPush()
-        let event: nextEvent(app: waiting.app, take: true)
-        askInteger(to: event, message: selector(name: "type")) = ownEvent() -> waiting.filesChanged()
-        $stage.scene.follow(waiting: $waiting)
-        objc_autoreleasePoolPop(pool: pool)
-    }
-    settle(stage: $stage)
 }
 
 // Draws what is placed, two pixels a point, and writes it at `path`.
@@ -59,7 +38,7 @@ function saveDrawing {
 // projecting, batching for the GPU, and the GPU finishing the frame. The
 // last two are also given for the graph's fibers alone.
 function timeFrames {
-    binding stage: Stage<Progress>
+    binding stage: Stage<Page>
     binding renderers: Renderers
     let scale: Float<bits: 32>(2.0)
     let size: stage.size

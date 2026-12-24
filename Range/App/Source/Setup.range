@@ -92,11 +92,11 @@ construct SetupPanel {
 
     function draw {
         binding drawn: Renderers
-        let settings: Settings
+        let look: String
         let accents: AccentPair
         !window.isOpen() -> { density: 0.0; notice: ""; return false }
         let scale: pane.scale()
-        let night: looksDark(settings: settings)
+        let night: looksDark(look: look)
         scale = density & night = dark -> return false
         ready: tools.installed()
         placed: layoutCard(drawn: drawn, night: night, accents: accents)

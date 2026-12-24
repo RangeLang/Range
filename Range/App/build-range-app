@@ -36,7 +36,6 @@ trap 'rm -rf "$work"' EXIT
 
 app="$work/app/Contents"
 mkdir -p "$app/MacOS" "$app/Resources"
-cp -R "$SCRIPT_DIR/Examples" "$app/Resources/"
 # Keep the command beside its own Language and View trees. compilerLanguage
 # follows the user's link back here, including after an in-place app update.
 tools="$app/Resources/Toolchain"
@@ -57,7 +56,8 @@ VERSION="$("$tools/range" version)"
 VERSION="${VERSION#Range }"
 cp -R "${CORE[@]}" "$tools/Language/"
 cp -R "$PLATFORM"/{Core,Files,Gpu,JSON,View,Server} "$tools/"
-ln -s ../Examples/Mandelbrot "$tools/Mandelbrot"
+# What "Set Up Range…" has one run first.
+cp -R "$SCRIPT_DIR/Examples/Mandelbrot" "$tools/"
 library="$PLATFORM"
 if [[ "$compiler" == "$tools/range" ]]; then library="$tools"; fi
 VIEW=("$library"/{Core,Gpu,Language/Functions,Language/Grammar,Language/Macros,Language/Types,View,JSON})
@@ -74,20 +74,21 @@ cp -R "$PLATFORM/../Website/public/fonts/geist" "$app/Resources/Fonts/"
 bash "$SCRIPT_DIR/Introduction/prepare-introduction" "$compiler" "$app/Resources" "$library/Language"
 mv "$app/Resources/Introduction/Mandelbrot" "$app/MacOS/Mandelbrot"
 codesign --force --sign - "$app/MacOS/Mandelbrot"
-examples=("$SCRIPT_DIR"/Examples/*.range "$SCRIPT_DIR"/Examples/Mandelbrot/{Mandelbrot,Orbit,ASCII}.range)
+# The terminal in the article is the example's camera.
+camera=("$SCRIPT_DIR"/Examples/Mandelbrot/{Mandelbrot,Orbit}.range)
 if $live; then
     sources=()
     for file in "$SCRIPT_DIR"/Source/*.range; do
         [[ "$file" == */Static.range ]] || sources+=("$file")
     done
-    "$compiler" --quiet --object --live-entry browserTick -o "$work/range.o" "${VIEW[@]}" "${sources[@]}" "${examples[@]}" "$SCRIPT_DIR"/Live/{Reload,Extern}.range
+    "$compiler" --quiet --object --live-entry rangeTick -o "$work/range.o" "${VIEW[@]}" "${sources[@]}" "${camera[@]}" "$SCRIPT_DIR"/Live/{Reload,Waiting,Extern}.range
     clang -Wall -Wextra -Werror -Wl,-export_dynamic "$work/range.o" "$SCRIPT_DIR/Live/Module.c" -o "$app/MacOS/$NAME" \
         -framework Foundation -framework CoreGraphics -framework CoreText -framework ImageIO -framework Metal
     cp "$compiler" "$app/MacOS/range-compiler"
     codesign --force --sign - "$app/MacOS/range-compiler"
     printf %s "$SCRIPT_DIR" > "$app/Resources/live-root"
 else
-    "$compiler" --quiet -o "$app/MacOS/$NAME" "${VIEW[@]}" "$SCRIPT_DIR/Source" "${examples[@]}"
+    "$compiler" --quiet -o "$app/MacOS/$NAME" "${VIEW[@]}" "$SCRIPT_DIR/Source" "${camera[@]}"
 fi
 
 "$tools/range" colors "#FFFFFF" > "$app/Resources/light.json"

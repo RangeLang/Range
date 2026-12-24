@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# check-introduction [compiler] measures and draws the article without a window.
+set -euo pipefail
+if [[ $# != 0 && "$1" != /* ]]; then set -- "$PWD/$1"; fi
+cd "$(dirname "$0")/../.."
+work="$(mktemp -d "${TMPDIR:-/tmp}/range-introduction.XXXXXXXX")"
+trap 'rm -rf "$work"' EXIT
+compiler="${1:-$work/range}"
+if [[ $# == 0 ]]; then Compiler/Tools/build-range "$compiler"; fi
+bash App/Introduction/prepare-introduction "$compiler" "$work"
+sources=()
+for file in App/Source/*.range; do
+    [[ "$file" == */Main.range ]] || sources+=("$file")
+done
+"$compiler" --quiet -o "$work/check" Core Gpu Language/{Functions,Grammar,Macros,Types} View JSON "${sources[@]}" App/Examples/Mandelbrot/{Mandelbrot,Orbit}.range App/Testing/Introduction.range
+cp -R App/Fonts "$work/"
+cp -R ../Website/public/fonts/geist "$work/Fonts/"
+"$compiler" colors "#FFFFFF" > "$work/light.json"
+"$compiler" colors "#191919" > "$work/dark.json"
+"$work/check"
+echo "Range introduction checks passed"

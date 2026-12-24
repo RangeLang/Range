@@ -1,18 +1,8 @@
-function startOf { let text: String; let most: Int; return text.slice(at: 0..<text.characterStart(at: most)) }
-
 // The whole number `text` is written as, or 0 when it is none.
 function numberOf {
     let text: String
     number(text: text) = .present(value) -> return value
     return 0
-}
-
-// `text`, or its first `most` bytes when it is longer, ended by three dots.
-function shortened {
-    let text: String
-    let most: Int
-    text.count <= most -> return text
-    return text.slice(at: 0..<text.characterStart(at: most)) + "..."
 }
 
 // Where `part` is first written in `text`, from `from` on, or absence.
@@ -29,18 +19,6 @@ function find {
         }
         step = part.count -> return at
         at: at + 1
-    }
-    return Int?.absent
-}
-
-// Where `part` is last written in `text`, or absence.
-function findLast {
-    let part: String
-    let text: String
-    state at: text.count - part.count
-    at >= 0 {
-        startsAt(part: part, text: text, at: at) -> return at
-        at: at - 1
     }
     return Int?.absent
 }
@@ -124,16 +102,18 @@ function number {
     return value
 }
 
-// The last part of a path.
-function nameOf {
-    let path: String
-    let slash: findLast(part: "/", text: path)
-    slash = .present -> return path.slice(at: slash + 1..<path.count)
-    return path
-}
-
-// A capital or small letter, a digit or `_`: what a word is made of.
-function wordByte {
-    let byte: Byte
-    return byte >= "a" & byte <= "z" | byte >= "A" & byte <= "Z" | byte >= "0" & byte <= "9" | byte = "_"
+// `text` with each `part` in it written as `with`.
+function replaced {
+    let text: String
+    let part: String
+    let with: String
+    state pieces: Array<String>()
+    state from: 0
+    from <= text.count {
+        let at: { find(part: part, text: text, from: from) = .present(found) -> found;  -> -1 }
+        pieces.append(text.slice(at: from..<{ at < 0 -> text.count;  at }))
+        at < 0 -> { from = 0 -> return text;  break }
+        from: at + part.count
+    }
+    return joined(pieces: pieces, between: with)
 }

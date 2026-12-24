@@ -1,5 +1,7 @@
+import View
+
 // No Range app state, system font, window or clipboard needed.
-function checkTextField {
+@main {
     state field: Editable(axis: Axis.y)
     let initial: field.view(width: 90.0, placeholder: "Write")
     !initial.children.contains { item in item = Text & item.value = "Write" } -> return 101

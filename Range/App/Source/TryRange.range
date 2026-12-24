@@ -131,7 +131,7 @@ construct TerminalPreview {
         worker = .absent -> {
             let pipe: tell(to: classNamed(name: "NSPipe"), message: "pipe")
             let path: textFrom(string: tell(to: tell(to: classNamed(name: "NSBundle"), message: "mainBundle"), message: "executablePath"))
-            let job: start(path: path, words: ["--mandelbrot-frames"], folder: "/", input: "", stdout: pipe)
+            let job: start(path: path, words: ["--mandelbrot-frames"], folder: "/", stdout: pipe)
             job.task.value = 0 -> { job.finish(); return }
             reader: tell(to: tell(to: pipe, message: "fileHandleForReading"), message: "retain")
             worker: Program?.present(job)
@@ -223,7 +223,7 @@ extension Introduction {
     }
 }
 
-extension Progress {
+extension Page {
     function projectTerminal {
         let shift: Position
         let clip: Frame
@@ -251,14 +251,12 @@ extension Progress {
         let point: Position
         let hit: targetAt(placed: viewport.shown, point: point, kind: "CopyCommand")
         hit.path.kind = "" -> return String?.absent
-        samples = .present(source) -> {
-            let commands: source.commands()
-            state index: 0
-            for item in viewport.sliding {
-                item.path.kind != "CopyCommand" -> continue
-                item.path.slots = hit.path.slots & index < commands.count -> return String?.present(commands[index])
-                index: index + 1
-            }
+        let commands: samples.commands()
+        state index: 0
+        for item in viewport.sliding {
+            item.path.kind != "CopyCommand" -> continue
+            item.path.slots = hit.path.slots & index < commands.count -> return String?.present(commands[index])
+            index: index + 1
         }
         return String?.absent
     }

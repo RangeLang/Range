@@ -1,9 +1,9 @@
 // A program one of whose functions is replaced while it runs: the browser's,
 // at each save of its sources.
 //
-//     function browserTick { binding session: Session … }
+//     function rangeTick { binding session: Session … }
 //
-// `--live-entry browserTick` makes an object a program in C hosts
+// `--live-entry rangeTick` makes an object a program in C hosts
 // (App/Live/Module.c). A call of the function goes to the host, which calls
 // the one that is newest and lends it the same state. So what the state holds
 // has to be as the next program expects it, and may not be in the program

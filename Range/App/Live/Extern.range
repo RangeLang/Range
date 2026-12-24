@@ -8,3 +8,18 @@
 // libSystem: this process, and a file taken away.
 @extern function getpid { return Int<bits: 32> }
 @extern function unlink { let path: String; return Int<bits: 32> }
+
+// libSystem: the kernel's queue, which tells of changes to files.
+@extern function kqueue { return Int<bits: 32> }
+@extern function kevent { let queue: Int<bits: 32>;  let tell: Array<Watch>;  let count: Int<bits: 32>;  let into: Address;  let room: Int<bits: 32>;  let until: Address;  return Int<bits: 32> }
+
+// Core Graphics: an event of the app's own.
+@extern(library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
+function CGEventCreate { let source: Address;  return Address }
+
+@extern(library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
+function CGEventSetType { let event: Address;  let type: Int<bits: 32> }
+
+// setArgument:atIndex:, whose argument is read from memory.
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function sendArgument { let to: Address;  let message: Address;  let value: Array<Address>;  let index: Int;  return Address }

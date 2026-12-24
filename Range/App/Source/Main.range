@@ -1,29 +1,13 @@
-// Range [--folder <folder>] [--range-icon | --range-font | --example <title>] [--look light|dark]
+// Range [--look light|dark] [--setup]
 @app
-construct Browsing {
-    derived body: Window(title: "Range", width: 1180.0, height: 820.0) {
-        browser()
-    }
+construct RangeApp {
+    derived body: Window(title: "Range", width: 1180.0, height: 820.0) { Page() }
 
     function launch {
         let windows: Array<Window>
-        // A destination chooses the initial page, not a second application.
-        let font: arguments.contains { word in word = "--range-font" }
         arguments.count = 2 & arguments[1] = "--mandelbrot-frames" -> return streamMandelbrot()
         environmentText(name: "RANGE_PICTURE") = .absent & activateRange() -> return 0
-        let folder: wordAfter(arguments: arguments, option: "--folder")
-        folder != "" & !isFolder(path: folder) -> {
-            print("There is no folder at \(folder)")
-            return 66
-        }
-        let start: initialDirectory(folder: folder)
-        let icon: arguments.contains { word in word = "--range-icon" }
-        let settings: Settings(highlighter: programFolder() + "/../Resources/Toolchain/range",
-            look: wordAfter(arguments: arguments, option: "--look"))
-        let example: wordAfter(arguments: arguments, option: "--example")
-        let initial: BrowserLocation(folder: start,
-            page: { example != "" -> Page.examples; font -> Page.font; icon -> Page.icon; Page.files }, example: example)
-        return run(windows: windows, renderers: renderers(), settings: settings, initial: initial, resumed: resumedLocations(arguments: arguments, fallback: start),
+        return run(spec: windows[0], look: wordAfter(arguments: arguments, option: "--look"),
             showSetup: arguments.contains { word in word = "--setup" })
     }
 }
@@ -35,17 +19,11 @@ function wordAfter {
     return ""
 }
 
-// One Range runs at a time. A copy built while the bundle was
-// org.rangelang.frontier counts as Range too.
+// One Range runs at a time: a second one brings the first forward.
 function activateRange {
-    return activateRunning(identifier: Range().identifier) | activateRunning(identifier: "org.rangelang.frontier")
-}
-
-function activateRunning {
-    let identifier: String
     let kind: classNamed(name: "NSRunningApplication")
     let current: tell(to: kind, message: "currentApplication")
-    let apps: sendAddress(to: kind, message: selector(name: "runningApplicationsWithBundleIdentifier:"), value: text(value: identifier))
+    let apps: sendAddress(to: kind, message: selector(name: "runningApplicationsWithBundleIdentifier:"), value: text(value: Range().identifier))
     for index in 0..<askInteger(to: apps, message: selector(name: "count")) {
         let other: sendInteger(to: apps, message: selector(name: "objectAtIndex:"), value: index)
         askInteger(to: other, message: selector(name: "processIdentifier")) = askInteger(to: current, message: selector(name: "processIdentifier")) -> continue

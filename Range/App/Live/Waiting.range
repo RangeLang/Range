@@ -1,9 +1,8 @@
-// What the app waits for. It sleeps in one place, where every Mac app
-// does: asking AppKit for the next event. A key or a click comes there by
-// itself. File changes and program exits are
-// turned into an event of the app's own, so they end the same sleep, and
-// between them nothing runs: no timer ticks and no file is asked whether it
-// changed.
+// What live reload waits for. The app sleeps in one place, where every Mac
+// app does: asking AppKit for the next event. A key or a click comes there
+// by itself. File changes and program exits are turned into an event of the
+// app's own, so they end the same sleep, and between them nothing runs: no
+// timer ticks and no file is asked whether it changed.
 //
 // Files go through one queue of the kernel (kqueue), told once of each file.
 // An NSFileHandle waits on that queue and says so with a notification; an
@@ -24,7 +23,6 @@ construct Watch {
 }
 
 construct Waiting {
-    let app: Address
     // The kernel's queue, the handle that waits on it, and room for what it
     // says: 16 changes of 32 bytes, and a wait of no time.
     let queue: Int<bits: 32>
@@ -54,12 +52,9 @@ construct Waiting {
 
 }
 
-// The event the app posts to itself is of the type AppKit leaves to apps.
-function ownEvent { return 15 }
-
 // Sets up the waiting, for the app AppKit runs.
 function waiting {
-    let app: tell(to: classNamed(name: "NSApplication"), message: "sharedApplication")
+    let app: Address
     let drawn: CGEventCreate(source: Address(value: 0))
     CGEventSetType(event: drawn, type: 15)
     let event: tell(to: sendAddress(to: classNamed(name: "NSEvent"), message: selector(name: "eventWithCGEvent:"), value: drawn), message: "retain")
@@ -77,5 +72,5 @@ function waiting {
     sendObserver(to: center, message: observe, observer: wake, call: selector(name: "invoke"), name: text(value: "NSFileHandleDataAvailableNotification"), object: handle)
     sendObserver(to: center, message: observe, observer: wake, call: selector(name: "invoke"), name: text(value: "NSTaskDidTerminateNotification"), object: Address(value: 0))
     tell(to: handle, message: "waitForDataInBackgroundAndNotify")
-    return Waiting(app: app, queue: queue, handle: handle, room: calloc(count: 16, size: 32), atOnce: calloc(count: 2, size: 8), wake: wake)
+    return Waiting(queue: queue, handle: handle, room: calloc(count: 16, size: 32), atOnce: calloc(count: 2, size: 8), wake: wake)
 }

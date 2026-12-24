@@ -15,53 +15,6 @@ construct Stretch {
     }
 }
 
-construct OpenedFile {
-    let path: String
-    state lines: Array<String>()
-    state widest: 0
-    state stretches: Array<Array<Stretch>>()
-    state there: true
-    state hasPreview: false
-    state roles: Program?.absent
-
-    function follow {
-        roles = .present(run) -> {
-            run.running() -> return false
-            stretches: RangeSyntax(roles: run.all()).analyze(lines: lines)
-            run.finish()
-            roles: Program?.absent
-        }
-        return true
-    }
-
-    function leave {
-        roles = .present(run) -> { run.stop(); run.finish() }
-    }
-}
-
-function openFile {
-    let folder: String
-    let path: String
-    let highlighter: String
-    let full: folder + "/" + path
-    state opened: OpenedFile(path: path)
-    let prefix: { folder = "/" -> "/"; resolved(path: folder) + "/" }
-    !starts(text: resolved(path: full), with: prefix) -> { opened.there: false; return opened }
-    let content: readFile(path: full)
-    content != .present -> { opened.there: false; return opened }
-    let facts: sendTwo(to: fileManager(), message: selector(name: "attributesOfItemAtPath:error:"), first: text(value: full), second: Address(value: 0))
-    content.count != askInteger(to: facts, message: selector(name: "fileSize")) | text(value: content).value = 0 -> { opened.there: false; return opened }
-    opened.lines: linesOf(text: content)
-    // This only offers the Run button. The compiler resolves the block.
-    ends(text: path, with: ".range") -> opened.hasPreview: opened.lines.contains { line in
-        let code: trimmed(text: line)
-        starts(text: code, with: "@preview") & (code.count = 8 | blank(byte: code.byte(at: 8)) | code.byte(at: 8) = "{")
-    }
-    opened.widest: longestLine(lines: opened.lines)
-    highlighter != "" & ends(text: path, with: ".range") -> opened.roles: Program?.present(start(path: highlighter, words: ["highlight", full], folder: "/", input: ""))
-    return opened
-}
-
 // Text with each tab as four spaces, to draw: a tab has no letter.
 function untabbed {
     let text: String
