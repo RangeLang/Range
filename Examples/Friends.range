@@ -1,0 +1,50 @@
+// Friends, with a normal binding. All of this runs:
+//
+//     range run Examples/Friends.range
+//
+// Each line that prints has what it prints beneath it.
+
+construct Person {
+    state name: String
+    binding friend: Person?
+
+    function meet { binding other: Person;  friend: $other }
+
+    function tell {
+        friend = .present(one) -> print("\(name) likes \(one.name)")
+        friend = .absent -> print("\(name) likes nobody")
+    }
+}
+
+@main {
+    state ben: Person(name: "Ben")
+    state cleo: Person(name: "Cleo")
+    state ada: Person(name: "Ada", friend: $ben)
+
+    // The friend is Ben himself, not a copy of him.
+    ada.tell()
+    // Ada likes Ben
+    ben.name: "Benjamin"
+    ada.tell()
+    // Ada likes Benjamin
+
+    // Two can be each other's friend.
+    ben.meet(other: $ada)
+    ben.tell()
+    // Benjamin likes Ada
+
+    // Another friend, and then none. Cleo is still there.
+    ada.friend: $cleo
+    ada.tell()
+    // Ada likes Cleo
+    ada.friend: .absent
+    ada.tell()
+    // Ada likes nobody
+    print(cleo.name)
+    // Cleo
+}
+
+// Not there yet:
+//
+//     ada.friend = .present(binding friend) -> friend.name: "Benny"      changing the friend through Ada
+//     ada.friend: $people[1]                                             a friend who is in a list

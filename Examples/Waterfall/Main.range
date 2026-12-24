@@ -1,0 +1,78 @@
+import View
+
+// A page that is higher than its window. Far down is a waterfall, and it is
+// heard as far as it is seen.
+@scene
+construct Page {
+    state space: Plane()
+    let time: Float<bits: 32>
+    derived body: Scroll(id: 1) {
+        Stack(padding: 40.0, gap: 28.0, width: .fill(weight: 1.0), color: Colors.hex(value: 0xF6F1E7)) {
+            Text(value: "The walk up", size: 40.0, color: Colors.hex(value: 0x2B3A36))
+            Lines(lines: ["The path begins between two meadows.", "There is nothing to hear yet.", "Go on down."])
+            Hills()
+            Lines(lines: ["After an hour the trees stand closer.", "Something rushes, far off."])
+            Hills()
+            Heard(Waterfall(time: time), sound: Water())
+            Lines(lines: ["Behind it the valley is quiet again."])
+            Hills()
+            Hills()
+        }
+    }
+    function click { let id: Int }
+}
+
+@view
+construct Lines {
+    let lines: Array<String>
+    derived body: Stack(gap: 8.0, lines.map { line in aView(of: Text(value: line, size: 18.0, color: Colors.hex(value: 0x2B3A36))) })
+}
+
+@view
+construct Hills {
+    derived body: Stack(axis: .z, clips: true, color: Colors.hex(value: 0xCFE3E6)) {
+        Circle().frame(side: 64.0).position(x: 320.0, y: 28.0).fill(color: Colors.hex(value: 0xF5C76B))
+        Circle().frame(side: 420.0).position(x: -120.0, y: 150.0).fill(color: Colors.hex(value: 0x8FB08C))
+        Circle().frame(side: 460.0).position(x: 130.0, y: 190.0).fill(color: Colors.hex(value: 0x5F8A6B))
+    }.frame(width: 440.0, height: 300.0)
+}
+
+// The picture: a colour for every point, at this time.
+@view
+construct Waterfall {
+    let time: Float<bits: 32>
+    derived body: Fragment(shader: "falling", samples: [Vector(x: time, y: 0.0)], coordinates: Ramp(x: 1.0 / 440.0, y: 1.0 / 380.0))
+        .frame(width: 440.0, height: 380.0)
+}
+
+@fragment
+function falling {
+    let corner: Corner
+    @buffer(index: 1) let given: Array<Vector>
+    let time: given[0].x
+    let x: corner.coordinates.x
+    let y: corner.coordinates.y
+    let bend: Math.sine(17.0 * x) + Math.sine(41.0 * x + 1.0)
+    let threads: 0.5 + 0.25 * Math.sine(90.0 * x + 4.0 * bend) + 0.25 * Math.sine(9.0 * bend + 11.0 * y - 9.0 * time)
+    let foam: Math.smaller(1.0, Math.power(y, exponent: 6.0) * (1.2 + 0.5 * Math.sine(30.0 * x + 5.0 * time) * Math.sine(23.0 * x - 3.0 * time)))
+    let light: threads + (1.0 - threads) * foam
+    return Vector<dimensions: 4>(x: 0.30 + 0.66 * light, y: 0.52 + 0.46 * light, z: 0.60 + 0.39 * light, w: 1.0)
+}
+
+// The sound: a number for every moment. Rushes of many pitches at once, and a
+// slow heaving in them.
+@sound construct Water {
+    function wave {
+        let time: Float
+        let rush: 0.5 * noise(300.0 * time) + 0.4 * noise(900.0 * time) + 0.3 * noise(2700.0 * time) + 0.15 * noise(8000.0 * time)
+        return 0.3 * (0.8 + 0.2 * noise(3.0 * time)) * rush
+    }
+}
+
+@main {
+    let arguments: Array<String>
+    arguments.count = 1 -> return present(title: "The walk up", width: 520.0, height: 640.0) { time in Page(time: time) }
+    // Down past the waterfall and halfway back, a jump every half second.
+    return write(into: arguments[1], height: 640.0, scrolls: [0.0, 0.0, 300.0, 100.0, 100.0, 100.0, 100.0, 100.0, 0.0, 0.0,
+        200.0, 100.0, 100.0, 100.0, 100.0, 100.0, 0.0, -500.0, 0.0, 0.0, -900.0, 0.0]) { time in Page(time: time) }
+}

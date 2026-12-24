@@ -1,0 +1,40 @@
+// Another program that this one started. It writes into the same Terminal,
+// and Ctrl-C there ends both.
+construct Started {
+    let path: String
+    let number: Int<bits: 32>
+
+    // How it ended, 0 for well: absent while it runs. To be asked until it is
+    // there, and not again.
+    function status {
+        number = 0 -> return 127
+        state said: [Int<bits: 32>(0)]
+        ended(program: number, status: said, how: 1) = 0 -> return Int?.absent
+        return Int(said[0])
+    }
+
+    // Waits until it has ended by itself, and ends it when it takes too long.
+    function ends {
+        let within: Int
+        let late: milliseconds() + within
+        true {
+            status() = .present(how) -> return how
+            milliseconds() > late -> end(program: number, signal: 9)
+            waits(microseconds: 2000)
+        }
+    }
+}
+
+function start {
+    let words: Array<String>
+    state number: [Int<bits: 32>(0)]
+    state given: words.map { word in strdup(word) }
+    given.append(Address(value: 0))
+    let path: words[0]
+    let settings: Address(value: Int<bits: 64, signed: false>(FileSystem.whole(at: settings(), from: 0, size: 8)))
+    begin(number: number, path: path, files: Address(value: 0), how: Address(value: 0), words: given, settings: settings) != 0 -> {
+        print("cannot start \(path)")
+        return Started(path: path, number: 0)
+    }
+    return Started(path: path, number: number[0])
+}

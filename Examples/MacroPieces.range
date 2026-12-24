@@ -1,0 +1,37 @@
+// A macro writes code for you. This one writes the total of all numbers in a
+// type. It runs.
+
+@total
+construct Cart {
+    let owner: String
+    let apples: Int
+    let pears: Int
+}
+
+// It picks the members that are numbers, and adds them up. For Cart it writes
+//
+//     derived total: [apples, pears].sum()
+
+macro total: Construct {
+    let integers: #Construct.members.filter { member in member.type = Int }
+
+    #graph {
+        extension #Construct.name { derived total: #integers.sum() }
+    }
+}
+
+@main {
+    let cart: Cart(owner: "Ada", apples: 2, pears: 3)
+    print("\(cart.total)")      // 5
+}
+
+// A list has no sum() of its own yet. It comes with the everyday things, and
+// then this goes.
+
+extension Array {
+    function sum {
+        state all: Element(0)
+        for at in 0..<count { all: all + read(at: at) }
+        return all
+    }
+}

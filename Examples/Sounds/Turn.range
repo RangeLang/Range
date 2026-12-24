@@ -1,0 +1,42 @@
+// Whose turn it is to be heard. While a piece is changed as it plays
+// (Examples/Live), each version of it is a program of its own, and RANGE_TURN
+// names a file in which the last one wrote who it is, from when on it is heard,
+// with which second of the piece, and its tempo. The one before reads that and
+// ends there; so the new one goes on at the place where the old one was.
+construct Turn {
+    let tempo: Float
+    let file: environmentText(name: "RANGE_TURN")
+    // By the clock, in milliseconds, and the second of the piece.
+    state at: 0.0
+    state from: 0.0
+
+    // Finds the next moment to take the turn at: in time for the other to
+    // hear of it, and where one stretch of it ends.
+    function comes {
+        let soon: Float(milliseconds()) + 150.0
+        let last: last()
+        last.count < 4 -> { at: soon;  return }
+        let stretches: -Math.floor((last[1] - soon) / 50.0)
+        at: last[1] + 50.0 * stretches
+        from: (last[2] + 0.05 * stretches) * last[3] / tempo
+    }
+
+    function takes {
+        file = .present(place) -> FileSystem().file<String>(at: place).write(value: "\(thisProgram()) \(at) \(from) \(tempo)")
+    }
+
+    // The second of the piece at which another goes on with it. When the
+    // program that started this one is gone, that is at once.
+    function passed {
+        file = .absent -> return Float?.absent
+        starter() = 1 -> return 0.0
+        let last: last()
+        last.count < 4 | last[0] = Float(thisProgram()) -> return Float?.absent
+        return from + (last[1] - at) / 1000.0
+    }
+
+    function last {
+        file = .present(place) & FileSystem().file<String>(at: place).read() = .done(text) -> return text.words.map { word in amount(word) }
+        return Array<Float>()
+    }
+}

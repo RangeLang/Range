@@ -1,0 +1,3 @@
+// range run Examples/Waterfall                    opens the page: scroll down
+// range run Examples/Waterfall waterfall.wav      writes what is heard on a way down and back
+@project(imports: [View, Sounds]) construct Falls {}

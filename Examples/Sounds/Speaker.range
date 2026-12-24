@@ -1,0 +1,84 @@
+// The Mac's loudspeaker: the engine it plays sound with, and in it a player
+// that is given one stretch after another. Both are objects of Objective-C.
+//
+// Where SOUND_HEARD names a file that is there, each stretch is written into it
+// instead, with the time it would be heard at: a test can listen in silence.
+construct Speaker {
+    state engine: Address(value: 0)
+    state player: Address(value: 0)
+    state form: Address(value: 0)
+    // When it begins by the clock, in milliseconds, and with which second of
+    // the sound.
+    state at: 0.0
+    state from: 0.0
+    state heard: Int<bits: 32>(-1)
+
+    // Whether there is a loudspeaker to play on.
+    function starts {
+        // 9: written at the end, as several programs do at once.
+        environmentText(name: "SOUND_HEARD") = .present(file) -> { heard: opens(path: file, how: 9);  return heard >= 0 }
+        dlopen(path: "/System/Library/Frameworks/AVFAudio.framework/AVFAudio", mode: 2)
+        engine: made("AVAudioEngine").asked("init")
+        player: made("AVAudioPlayerNode").asked("init")
+        form: formed(made("AVAudioFormat"), message: named(name: "initStandardFormatWithSampleRate:channels:"), rate: 48000.0, channels: 2)
+        engine.asked("attachNode:", player)
+        engine.asked("connect:to:format:", player, engine.asked("mainMixerNode"), form)
+        return engine.asked("startAndReturnError:").value % 256 != 0
+    }
+
+    function begins {
+        let by: Float
+        let with: Float
+        at: by
+        from: with
+        engine.asked("isRunning").value % 256 = 0 -> return
+        let time: clocked(classNamed(name: "AVAudioTime"), message: named(name: "hostTimeForSeconds:"), seconds: at / 1000.0)
+        player.asked("playAtTime:", classNamed(name: "AVAudioTime").asked("timeWithHostTime:", time))
+    }
+
+    // Which second of the sound is heard now. The player counts what it has
+    // played, as a loudspeaker's seconds are not quite those of the clock;
+    // before it begins, the clock says it.
+    function now {
+        let clock: from + (Float(milliseconds()) - at) / 1000.0
+        let last: player.asked("lastRenderTime")
+        last.asked("isSampleTimeValid").value % 256 = 0 -> return clock
+        let played: player.asked("playerTimeForNodeTime:", last)
+        played.asked("isSampleTimeValid").value % 256 = 0 -> return clock
+        return from + Float(samples(played, message: named(name: "sampleTime"))) / rate(played, message: named(name: "sampleRate"))
+    }
+
+    function takes {
+        let _ stretch: Stretch
+        heard >= 0 -> {
+            state all: [at + (stretch.from - from) * 1000.0, Float(milliseconds()), Float(stretch.count)]
+            for index in 0..<stretch.count { all.append(stretch.left[index]);  all.append(stretch.right[index]) }
+            keeps(file: heard, numbers: all, size: all.count * 8)
+            return
+        }
+        let count: Int<bits: 32>(stretch.count)
+        let sheet: roomy(made("AVAudioPCMBuffer"), message: named(name: "initWithPCMFormat:frameCapacity:"), form: form, count: count)
+        counted(sheet, message: named(name: "setFrameLength:"), count: count)
+        state ears: [Address(value: 0), Address(value: 0)]
+        copyPlaces(into: ears, from: sheet.asked("floatChannelData"), size: 16)
+        copyRounded(from: stretch.left, every: 1, into: ears[0], each: 1, count: stretch.count)
+        copyRounded(from: stretch.right, every: 1, into: ears[1], each: 1, count: stretch.count)
+        player.asked("scheduleBuffer:completionHandler:", sheet)
+        sheet.asked("release")
+    }
+
+    function stops { player.asked("stop");  engine.asked("stop");  for one in [player, engine, form] { one.asked("release") } }
+}
+
+function made { let _ class_: String;  return classNamed(name: class_).asked("alloc") }
+
+// What an object answers to a message.
+extension Address {
+    function asked {
+        let _ message: String
+        let _ one: Address(value: 0)
+        let _ two: Address(value: 0)
+        let _ three: Address(value: 0)
+        return sent(to: Address(value: value), message: named(name: message), one, two, three)
+    }
+}

@@ -1,0 +1,2 @@
+// range run Examples/Galaxy
+@project(imports: [View]) construct Galaxy {}

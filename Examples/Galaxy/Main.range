@@ -1,0 +1,27 @@
+import Math, View
+
+// A galaxy of 60,000 stars: `dot` says where each one is, how large and in what colour.
+// It has a name, for the graphics chip takes no closure yet, as in Points(60000) { n, time in Dot(…) }.
+@main { return points(60000) }
+
+@gpu function dot {
+    let n: Float<bits: 32>;  let time: Float<bits: 32>
+    // How far out it goes round: many near the middle, few at the rim.
+    let out: 0.04 - 0.36 * naturalLog(1.0 - 0.96 * chance(n, 1.0))
+    // Each path is a long circle, turned a little more than the one inside of
+    // it. Where the paths come close to each other we see the arms.
+    let twist: 4.4 * naturalLog(out + 0.06) + 0.5 * chance(n, 8.0) * chance(n, 9.0)
+    // The inner ones go round faster, and the arms trail behind.
+    let round: 6.2832 * chance(n, 2.0) - 0.08 * time / (out + 0.1)
+    let flat: turned(Vector(x: out * cosine(round), y: 0.76 * out * sine(round)), by: twist)
+    let high: (chance(n, 3.0) + chance(n, 4.0) - 1.0) * (0.03 + 0.3 * exponential(-7.0 * out))
+    let place: Vector<dimensions: 3>(x: flat.x, y: high, z: flat.y)
+    // Old and golden inside, young and blue outside; one in thirty is a cloud.
+    let young: saturate(1.6 * out + 0.5 * chance(n, 5.0) - 0.25)
+    let kind: chance(n, 6.0)
+    kind < 0.033 -> return Dot(at: place, size: 0.16,
+        color: Color(red: 1.0 - 0.6 * young, green: 0.64 - 0.18 * young, blue: 0.3 + 0.7 * young, alpha: 0.03 * saturate(0.15 + 2.0 * out)))
+    let bright: saturate(0.18 + out) * (0.4 + 2.2 * power(chance(n, 7.0), exponent: 8.0))
+    return Dot(at: place, size: 0.0025 + 0.006 * power(kind, exponent: 12.0),
+        color: Color(red: 1.0 - 0.5 * young, green: 0.8, blue: 0.5 + 0.5 * young, alpha: bright))
+}

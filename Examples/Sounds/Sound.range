@@ -1,0 +1,112 @@
+// A sound is a number for every moment, as a picture is a colour for every
+// point. A type says what it sounds like in one of two ways: `wave` is a
+// function that gives the number at a time, the seconds since the sound began,
+// and `body` is the sounds it is made of, as a view's is the views it is made of.
+//
+//     @sound construct Bell {
+//         let pitch: Float
+//         function wave { let time: Float;  return sine(pitch * time) * fading(time / 0.5) }
+//     }
+//     @sound construct Two { derived body: Together { Bell(pitch: 220.0);  Bell(pitch: 330.0).at(1.5) } }
+//
+// @sound gives each what puts it elsewhere: `at`, `loud`, `side` and `again`.
+macro sound: Construct {
+    let waves: #Construct.functions.contains { one in one.name = "wave" }
+    let bodies: #Construct.members.contains { member in member.name = "body" }
+    let fills: #Construct.functions.contains { one in one.name = "fills" }
+    !waves & !bodies & !fills -> diagnostic("\(#Construct.name) is a @sound, so it declares a function wave, the number at a time, or a derived body, the sounds it is made of")
+    // What one value of the type gives to another.
+    let same: #Construct.members.filter { member in member != Derived }.map { member in
+        let value: { member = Binding -> #graph { $#member };  #graph { #member } }
+        member.label = .present(label) -> #graph { #label: #value }
+        value
+    }
+    let adding: {
+        waves -> #graph {
+            for index in 0..<to.count {
+                let time: to.time(of: index) - at.at
+                time >= 0.0 -> $to.add(at: index, value: at.loud * wave(time: time), side: at.side)
+            }
+        }
+        bodies -> #graph { body.adds(to: $to, at: at) }
+        #graph { fills(to: $to, at: at) }
+    }
+    #graph {
+        extension #Construct.name {
+            // Adds what is heard of it to a stretch of time.
+            function adds { binding to: Stretch;  let at: Place;  #adding }
+
+            function at { let _ seconds: Float;  return placed(at: [Place(at: seconds)]) }
+            function loud { let _ much: Float;  return placed(at: [Place(loud: much)]) }
+            // -1 is left, 1 is right.
+            function side { let _ far: Float;  return placed(at: [Place(side: far)]) }
+            // An echo is a sound again and again, each time softer.
+            function again {
+                let every: Float
+                let times: Int
+                let softer: 1.0
+                state places: [Place()]
+                for time in 1..<times { places.append(Place(at: every, loud: softer).inside(of: places[time - 1])) }
+                return placed(at: places)
+            }
+            function placed { let at: Array<Place>;  return Elsewhere(sound: #Construct.name(#same), places: at) }
+        }
+    }
+}
+
+// What a wave is made of, each a function of one number. A tone, one swing for
+// every whole: `sine(220.0 * time)` swings 220 times a second.
+function sine { let _ swings: Float;  return Math.sine(6.283185307179586 * swings) }
+
+// A rush: at every whole a number from -1 to 1 that follows no rule one could
+// hear, and between two of them the way from one to the next.
+function noise {
+    let _ at: Float
+    let before: Math.nearestWhole(Math.floor(at))
+    let way: at - Float(before)
+    return scattered(before) + (scattered(before + 1) - scattered(before)) * way * way * (3.0 - 2.0 * way)
+}
+
+function scattered {
+    let _ whole: Int
+    let once: (whole * whole + 12345) % 2147483647
+    return Float((once * once + whole) % 2147483647) / 1073741823.0 - 1.0
+}
+
+// From 1 towards nothing, and from 0 up to 1, where it stays.
+function fading { let _ far: Float;  return Math.exponential(-far) }
+function rising { let _ far: Float;  return Math.clamp(far, low: 0.0, high: 1.0) }
+
+// Where a sound is: when it begins, how loud it is and on which side. A place
+// inside another adds up, as a view's does.
+construct Place {
+    let at: 0.0
+    let loud: 1.0
+    let side: 0.0
+    function inside { let of: Place;  return Place(at: of.at + at, loud: of.loud * loud, side: of.side + side) }
+}
+
+@sound construct Elsewhere {
+    let sound: @sound
+    let places: Array<Place>
+    function fills { binding to: Stretch;  let at: Place;  for place in places { sound.adds(to: $to, at: place.inside(of: at)) } }
+}
+
+// Sounds at once.
+@sound construct Together {
+    let _ sounds: Array<@sound>
+    function fills { binding to: Stretch;  let at: Place;  for sound in sounds { sound.adds(to: $to, at: at) } }
+}
+
+// Sounds one after another, each on its beat.
+@sound construct Line {
+    let beat: Float
+    let _ sounds: Array<@sound>
+    function fills {
+        binding to: Stretch
+        let at: Place
+        for index in 0..<sounds.count { sounds[index].adds(to: $to, at: Place(at: beat * Float(index)).inside(of: at)) }
+    }
+}
+
+@sound construct Rest { function wave { let time: Float;  return 0.0 } }

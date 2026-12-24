@@ -1,0 +1,101 @@
+// Plays a piece of music while it is being changed. Each time a file of it is
+// saved, `range run` starts it again beside the one that is heard, and it takes
+// over from that where the music is (Sounds/Turn.range). One that does not
+// compile, or stops before it is heard, changes nothing.
+
+construct Stage {
+    let piece: String
+    let range: String
+    let folder: String
+    state files: ""
+    state heard: Started?.absent
+    // Started, and not heard yet.
+    state next: Started?.absent
+    // What is heard, built as a program, and what was heard before it, for
+    // when the one that is heard stops.
+    state kept: ""
+    state before: ""
+
+    derived turn: "\(folder)/turn"
+
+    function goes {
+        let now: seen()
+        now != files -> {
+            // Saving may take more than one step.
+            waits(microseconds: 5000)
+            seen() != now -> return
+            files: now
+            next = .present(one) -> one.ends(within: 0)
+            next: start(words: [range, "run", piece])
+        }
+        next = .present(one) & last() = "\(one.number)" -> {
+            heard = .present(old) -> old.ends(within: 1000)
+            heard: one
+            next: Started?.absent
+            print("\(Files.name(of: piece)) plays")
+            kept != "" -> before: kept
+            kept: { one.path = range -> built();  one.path }
+        }
+        next = .present(one) & one.status() = .present -> {
+            next: Started?.absent
+            heard = .present -> print("what was heard before goes on")
+        }
+        heard = .present(one) & one.status() = .present(how) -> {
+            heard: Started?.absent
+            // One that is over begins at its beginning the next time.
+            how = 0 | before = "" -> {
+                FileSystem.remove(at: turn, whole: false)
+                print("\(Files.name(of: piece)) is over; save it to hear it again")
+                return
+            }
+            print("it stopped; what was heard before it is heard again")
+            next = .absent -> next: start(words: [before])
+            kept: ""
+            before: ""
+        }
+    }
+
+    // The program of the files as they are, "" when they have changed again.
+    function built {
+        let program: "\(folder)/\({ before = "\(folder)/a" -> "b";  "a" })"
+        seen() = files & start(words: [range, "build", piece, "-o", program]).ends(within: 60000) = 0 -> return program
+        return ""
+    }
+
+    // Who wrote last that it is heard.
+    function last {
+        FileSystem().file<String>(at: turn).read() = .done(text) & text.words.count > 0 -> return text.words[0]
+        return ""
+    }
+
+    // The files of the piece and of the folders beside it, which it may be
+    // using, with the time each was changed at.
+    function seen { return seen(in: Files.folder(of: piece), deep: 1) + seen(in: piece, deep: 9) }
+    function seen {
+        let in folder: String
+        let deep: Int
+        state all: ""
+        FileSystem.folder(at: folder) = .done(found) -> {
+            for file in found.files {
+                file.ending = ".range" & file.facts() = .done(facts) -> all: "\(all)\(file.path) \(facts.changed)\n"
+            }
+            deep > 0 -> { for inner in found.folders { all: all + seen(in: inner.path, deep: deep - 1) } }
+        }
+        return all
+    }
+}
+
+@main {
+    let arguments: Array<String>
+    arguments.count != 2 -> { print("usage: range run Examples/Live <folder of a piece>");  return 64 }
+    let disk: FileSystem()
+    let piece: arguments[1]
+    disk.facts(at: piece) = .failed(problem) -> { print("\(piece): \(problem.message())");  return 66 }
+    // The `range` that runs this one, where the shell says which it was.
+    let range: { environmentText(name: "_") = .present(path) & Files.name(of: path) = "range" -> path;  "range" }
+    let folder: Files.joined(folder: Folder.temporary().path, name: "range-live-\(thisProgram())")
+    disk.makeFolder(at: folder) = .failed(problem) -> { print("\(folder): \(problem.message())");  return 73 }
+    state stage: Stage(piece: piece, range: range, folder: folder)
+    setenv(name: "RANGE_TURN", value: stage.turn, replacing: 1)
+    true { stage.goes();  waits(microseconds: 20000) }
+}

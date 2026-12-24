@@ -1,0 +1,25 @@
+import View
+
+// Shows a scene that goes round: `scene` is given how much of a round is over, from 0 to 1, until its window is closed.
+function moving<S: @scene> {
+    let title: String;  let width: Length;  let height: Length;  let seconds: Int
+    let _ scene: (Float<bits: 32>, Size) -> S
+    let first: scene(0.3, Size(width: width, height: height))
+    environmentText(name: "RANGE_PICTURE") = .present -> return present(scene: first, title: title, width: width, height: height)
+    state renderer: renderer2D()
+    state stage: Stage<S>(scene: first, size: Size(width: width, height: height), typeface: renderer.typeface)
+    let window: openWindow(title: title, width: Float(Float<bits: 32>(width)), height: Float(Float<bits: 32>(height)))
+    state pane: paneOf(window: window.window, device: renderer.device)
+    window.reveal()
+    let began: milliseconds()
+    window.isOpen() {
+        let pool: objc_autoreleasePoolPush()
+        let over: (milliseconds() - began) % (seconds * 1000)
+        stage.size: pane.size()
+        stage.scene: scene(nearestSingle(of: Float(over) / Float(seconds * 1000)), stage.size)
+        pane.show(renderer: $renderer, placed: stage.placed)
+        stage.answer(input: window.nextInput(wait: 0.016))
+        objc_autoreleasePoolPop(pool: pool)
+    }
+    return 0
+}

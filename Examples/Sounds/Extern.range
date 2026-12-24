@@ -1,0 +1,31 @@
+// What the library asks of the system: libSystem's functions, and a message
+// to an object of the engine that a Mac plays sound with.
+@extern function dlopen { let path: String;  let mode: Int<bits: 32>;  return Address }
+@extern(symbol: "usleep") function waits { let microseconds: Int<bits: 32>;  return Int<bits: 32> }
+@extern(symbol: "memcpy") function copyPlaces { let into: Array<Address>;  let from: Address;  let size: Int }
+@extern(symbol: "vDSP_vdpsp", library: "/System/Library/Frameworks/Accelerate.framework/Accelerate")
+function copyRounded { let from: Array<Float>;  let every: Int;  let into: Address;  let each: Int;  let count: Int }
+@extern(symbol: "open") function opens { let path: String;  let how: Int<bits: 32>;  return Int<bits: 32> }
+@extern(symbol: "write") function keeps { let file: Int<bits: 32>;  let numbers: Array<Float>;  let size: Int;  return Int }
+@extern(symbol: "getpid") function thisProgram { return Int<bits: 32> }
+@extern(symbol: "getppid") function starter { return Int<bits: 32> }
+@extern(symbol: "atof") function amount { let _ text: String;  return Float }
+
+@extern(symbol: "objc_autoreleasePoolPush", library: "/usr/lib/libobjc.A.dylib") function pool { return Address }
+@extern(symbol: "objc_autoreleasePoolPop", library: "/usr/lib/libobjc.A.dylib") function drained { let _ pool: Address }
+@extern(symbol: "objc_getClass", library: "/usr/lib/libobjc.A.dylib") function classNamed { let name: String;  return Address }
+@extern(symbol: "sel_registerName", library: "/usr/lib/libobjc.A.dylib") function named { let name: String;  return Address }
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function sent { let to: Address;  let message: Address;  let _ one: Address;  let _ two: Address;  let _ three: Address;  return Address }
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function formed { let _ to: Address;  let message: Address;  let rate: Float;  let channels: Int<bits: 32>;  return Address }
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function roomy { let _ to: Address;  let message: Address;  let form: Address;  let count: Int<bits: 32>;  return Address }
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function counted { let _ to: Address;  let message: Address;  let count: Int<bits: 32> }
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function clocked { let _ to: Address;  let message: Address;  let seconds: Float;  return Address }
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function rate { let _ of: Address;  let message: Address;  return Float }
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function samples { let _ of: Address;  let message: Address;  return Int }

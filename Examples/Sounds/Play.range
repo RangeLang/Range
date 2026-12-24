@@ -1,0 +1,96 @@
+// Plays a sound and waits until it is over, or writes it into a file where one
+// is named. `before` is run before each stretch is worked out, a tenth of a
+// second ahead of what is heard, with the time it begins at: it may change what
+// the sound reads. `tempo`, the beats in a minute, is for a piece that is
+// changed while it plays: at a new tempo it goes on with the same beat.
+function play {
+    let _ sound: @sound
+    let seconds: Float
+    let into: String?
+    let tempo: 60.0
+    let _ before: (Float) -> Void
+    into = .present(file) -> {
+        state wave: Wave(samples: Math.nearestWhole(seconds * 10.0 + 1.0) * 4800)
+        wave.begins()
+        worked(sound, seconds: seconds, before) { stretch in wave.takes(stretch) }
+        return wave.ends(at: file)
+    }
+    state live: Live()
+    !live.speaker.starts() -> { print("there is no loudspeaker to play on");  return 1 }
+    state turn: Turn(tempo: tempo)
+    // A mistake that stops the program stops it here, while another is heard.
+    turn.comes()
+    before(turn.from)
+    state tried: Worked(at: Math.nearestWhole(turn.from * 48000.0))
+    tried.next(sound)
+    turn.comes()
+    turn.takes()
+    live.begins(at: turn.at, from: turn.from)
+    state ends: seconds
+    live.speaker.now() < ends + 0.1 {
+        live.goes { now in
+            now > ends - 0.001 -> Rest()
+            before(now)
+            sound
+        }
+        turn.passed() = .present(at) & at < ends -> ends: at
+        waits(microseconds: 10000)
+    }
+    live.speaker.stops()
+    return 0
+}
+
+// All of a sound, which is faded into silence where it ends.
+function worked {
+    let _ sound: @sound
+    let seconds: Float
+    let _ before: (Float) -> Void
+    let _ takes: (Stretch) -> Void
+    state work: Worked()
+    for _ in 0..<Math.nearestWhole(seconds * 10.0) { before(work.from);  takes(work.next(sound)) }
+    takes(work.next(Rest()))
+}
+
+// Plays what goes on for as long as somebody asks for it, and may be another
+// sound for each twentieth of a second. Those run into one another, so what
+// changes in jumps is heard as if it had slid.
+construct Live {
+    state work: Worked(count: 2400, fade: 2400)
+    state speaker: Speaker()
+    state plays: false
+    state began: false
+
+    // Plays from a time by the clock on, and from a second of the sound; out
+    // of silence, unless that is the first.
+    function begins {
+        let at: Float
+        let from: Float
+        speaker.begins(by: at, with: from)
+        work.at: Math.nearestWhole(from * 48000.0)
+        from > 0.0 -> work.old: silence(from: from, count: 4800)
+        plays: true
+        began: true
+    }
+
+    // To be called often: works out what is missing up to a tenth of a second
+    // from now, and after a pause goes on with what is due by then. Gives
+    // whether anything was missing.
+    function goes {
+        let _ sound: (Float) -> @sound
+        !began -> {
+            let there: speaker.starts()
+            begins(at: Float(milliseconds()) + 50.0, from: 0.0)
+            plays: there
+        }
+        let pool: pool()
+        let now: speaker.now()
+        work.from < now -> work.at: Math.nearestWhole(now * 48000.0)
+        let missing: work.from < now + 0.1
+        work.from < now + 0.1 {
+            let stretch: work.next(sound(work.from))
+            plays -> speaker.takes(stretch)
+        }
+        drained(pool)
+        return missing
+    }
+}

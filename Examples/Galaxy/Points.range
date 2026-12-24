@@ -1,0 +1,72 @@
+import Math, View
+
+// A soft dot of light in space. The colour's alpha is how bright it is.
+construct Dot { let at: Vector<dimensions: 3>;  let size: Float<bits: 32>;  let color: Color }
+
+// What looks like chance, from 0 to 1, but is the same each time for the same n.
+@gpu function chance {
+    let _ n: Float<bits: 32>;  let _ which: Float<bits: 32>
+    let far: sine(n * 12.9898 + which * 78.233) * 43758.547;  return far - floor(far)
+}
+
+@gpu function turned {
+    let _ at: Vector;  let by: Float<bits: 32>
+    return Vector(x: at.x * cosine(by) - at.y * sine(by), y: at.x * sine(by) + at.y * cosine(by))
+}
+
+// What the fragment stage gets: where a pixel is, from the middle of its dot, and the light there.
+construct Spot { let from: Vector;  @position let position: Vector<dimensions: 4>;  @flat let color: Vector<dimensions: 4> }
+
+// One corner of the square around one dot, seen by an eye that goes slowly round.
+@vertex function dotVertex {
+    @vertexIndex let corner: Int<bits: 32, signed: false>;  @instanceIndex let number: Int<bits: 32, signed: false>
+    @buffer(index: 0) let given: Array<Quad>
+    @buffer(index: 1) let window: Array<Vector>
+    let time: given[1].angle.radians
+    let one: dot(n: Float<bits: 32>(number), time: time)
+    let round: turned(Vector(x: one.at.x, y: one.at.z), by: -0.06 * time)
+    let tilted: turned(Vector(x: round.y, y: one.at.y), by: 0.75 + 0.25 * sine(0.11 * time))
+    let depth: 1.9 + tilted.x
+    // Out of focus it is wider, and never thinner than a pixel; its light stays the same.
+    let wide: larger(one.size + 0.006 * absolute(depth - 1.7), 1.6 * depth / window[0].y)
+    let light: one.size * one.size / (wide * wide) * saturate(4.0 * depth - 1.0) * smaller(1.0, 3.0 / (depth * depth))
+    let from: Vector(x: Float<bits: 32>(corner % 2) * 2.0 - 1.0, y: Float<bits: 32>(corner / 2) * 2.0 - 1.0)
+    let at: (Vector(x: round.x, y: tilted.y + 0.1) + from.scaled(by: wide)).scaled(by: 1.7)
+    return Spot(from: from, position: Vector<dimensions: 4>(x: at.x * window[0].y / window[0].x, y: at.y, z: 0.0, w: depth),
+        color: Vector<dimensions: 4>(x: one.color.red, y: one.color.green, z: one.color.blue, w: 0.6).scaled(by: one.color.alpha * light))
+}
+
+@fragment function dotFragment {
+    let spot: Spot;  let soft: saturate(1.0 - spot.from.x * spot.from.x - spot.from.y * spot.from.y)
+    return spot.color.scaled(by: soft * soft)
+}
+
+// Shows `count` dots, each where `dot` says, until the window is closed.
+function points {
+    let _ count: Int
+    state renderer: renderer2D()
+    let dots: drawingPipeline(device: renderer.device, library: renderer.library, vertex: "dotVertex", fragment: "dotFragment")
+    // The night, and over it the dots. The second square is only there for its angle, which is the time.
+    function at {
+        let time: Float<bits: 32>;  let size: Size
+        let night: Quad(position: Position(x: 0.0, y: 0.0), size: size, color: Color(red: 0.012, green: 0.012, blue: 0.028))
+        return Drawing(quads: [night, Quad(position: Position(x: 0.0, y: 0.0), size: size, angle: Angle(radians: time), color: Colors.clear())],
+            runs: [DrawingRun(sheet: -1, first: 0, count: 1), DrawingRun(sheet: -1, first: 0, count: count, pipeline: dots)])
+    }
+    environmentText(name: "RANGE_PICTURE") = .present(path) -> {
+        let size: Size(width: 1040.0, height: 1040.0)
+        savePNG(renderer: $renderer, drawing: at(time: 20.0, size: size), size: size, scale: 1.0, path: path) -> return 0
+        diagnostic("the picture could not be written at \(path)")
+    }
+    let window: openWindow(title: "Galaxy", width: 1040.0, height: 1040.0)
+    state pane: paneOf(window: window.window, device: renderer.device)
+    window.reveal()
+    let began: milliseconds()
+    window.isOpen() {
+        let pool: objc_autoreleasePoolPush()
+        pane.show(renderer: $renderer, drawing: at(time: 20.0 + nearestSingle(of: Float(milliseconds() - began) / 1000.0), size: pane.size()))
+        window.nextInput(wait: 0.016)
+        objc_autoreleasePoolPop(pool: pool)
+    }
+    return 0
+}

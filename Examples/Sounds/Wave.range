@@ -1,0 +1,36 @@
+// A sound as a file: a wave of 48000 pairs a second of 16-bit numbers.
+construct Wave {
+    let samples: Int
+    derived size: samples * 4
+    state bytes: Array<Byte>()
+
+    function begins {
+        name("RIFF");  long(36 + size);  name("WAVE")
+        name("fmt ");  long(16);  short(1);  short(2);  long(48000);  long(192000);  short(4);  short(16)
+        name("data");  long(size)
+    }
+
+    function takes {
+        let _ stretch: Stretch
+        for at in 0..<stretch.count { sample(stretch.left[at]);  sample(stretch.right[at]) }
+    }
+
+    function ends {
+        let at: String
+        FileSystem().file<String>(at: at).write(value: byteStorage(bytes: bytes, length: bytes.count)) = .failed(problem) -> {
+            print("cannot write \(at): \(problem.message())")
+            return 1
+        }
+        return 0
+    }
+
+    function sample { let _ value: Float;  short(Math.nearestWhole(32767.0 * Math.clamp(value, low: -1.0, high: 1.0))) }
+    function name { let _ letters: String;  for at in 0..<4 { bytes.append(letters.byte(at: at)) } }
+    function long { let _ value: Int;  short(value % 65536);  short(value / 65536) }
+    function short {
+        let _ value: Int
+        let low: { value < 0 -> value + 65536;  value }
+        bytes.append(Byte(low % 256))
+        bytes.append(Byte(low / 256))
+    }
+}

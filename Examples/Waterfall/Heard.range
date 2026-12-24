@@ -1,0 +1,106 @@
+import View
+
+// A view that is heard as far as it is seen: not at all outside of the window,
+// and in full when all of it is there.
+//
+//     Heard(Waterfall(), sound: Water())
+@view
+construct Heard {
+    let _ view: @view
+    let sound: @sound
+    derived body: view
+}
+
+// A sound of a page, and where in the page the view stands that it is of.
+construct Sounding {
+    let slots: Array<Int>
+    let sound: @sound
+}
+
+function soundings {
+    let in view: @view
+    let within: Array<@environment>
+    let path: ViewPath()
+    binding found: Array<Sounding>
+    view = Heard -> $found.append(Sounding(slots: path.slots, sound: view.sound))
+    let below: view.providing(into: within)
+    view = Rectangle | view = Text -> return
+    let children: { view = Stack -> view.children;  view = Lens -> view.children;  Array<@view>() }
+    for index in 0..<children.count { soundings(in: children[index], within: below, path: path.child(index: index, name: ""), found: $found) }
+    view != Stack & view != Lens -> soundings(in: view.content(within: within), within: below, path: path, found: $found)
+}
+
+// What is heard of a page: each of its sounds as loud as much is seen of its
+// view. `seen` follows the scroll, a quarter of the way each twentieth of a
+// second, so a jump is heard as a swell.
+construct Ears {
+    state seen: Array<Float>()
+    derived quiet: !seen.contains { one in one > 0.0 }
+
+    function hears<S: @scene> {
+        let stage: Stage<S>
+        state found: Array<Sounding>()
+        soundings(in: windowRoot(body: stage.scene.content(), within: stage.within()), within: stage.within(), found: $found)
+        state sounds: Array<@sound>()
+        for index in 0..<found.count {
+            let one: found[index]
+            state now: 0.0
+            for item in stage.placed {
+                item.path.slots = one.slots -> { now: Float(LocalLayout(window: item.frame, viewport: item.clip).visibility);  break }
+            }
+            index = seen.count -> seen.append(0.0)
+            let before: seen[index]
+            let next: before + 0.25 * (now - before)
+            seen[index]: { now = 0.0 & next < 0.001 -> 0.0;  next }
+            sounds.append(one.sound.loud(seen[index]))
+        }
+        return Together(sounds)
+    }
+}
+
+// Shows a page, which may be another one at each time, and lets it be heard.
+function present<S: @scene> {
+    let title: String
+    let width: Length
+    let height: Length
+    let _ page: (Float<bits: 32>) -> S
+    environmentText(name: "RANGE_PICTURE") = .present -> return present(scene: page(0.0), title: title, width: width, height: height)
+    state renderer: renderer2D()
+    state stage: Stage<S>(scene: page(0.0), size: Size(width: width, height: height), typeface: renderer.typeface)
+    let window: openWindow(title: title, width: Float(Float<bits: 32>(width)), height: Float(Float<bits: 32>(height)))
+    state pane: paneOf(window: window.window, device: renderer.device)
+    window.reveal()
+    let began: milliseconds()
+    state ears: Ears()
+    state live: Live()
+    window.isOpen() {
+        let pool: objc_autoreleasePoolPush()
+        stage.size: pane.size()
+        stage.scene: page(nearestSingle(of: Float(milliseconds() - began) / 1000.0))
+        pane.show(renderer: $renderer, placed: stage.placed)
+        let listened: live.goes { _ in ears.hears(stage: stage) }
+        // While nothing is heard, nothing moves either: it waits for a scroll.
+        stage.answer(input: window.nextInput(wait: { listened & ears.quiet -> -1.0;  0.016 }))
+        objc_autoreleasePoolPop(pool: pool)
+    }
+    return 0
+}
+
+// Writes what is heard of the page into a file, when every half second
+// somebody scrolls down by the next of `scrolls`, in points.
+function write<S: @scene> {
+    let into file: String
+    let height: Length
+    let scrolls: Array<Length>
+    let _ page: (Float<bits: 32>) -> S
+    state stage: Stage<S>(scene: page(0.0), size: Size(width: 520.0, height: height))
+    state ears: Ears()
+    state work: Worked(count: 2400, fade: 2400)
+    state wave: Wave(samples: scrolls.count * 24000)
+    wave.begins()
+    for by in scrolls {
+        stage.answer(input: Input.scroll(at: Position(x: 260.0, y: height * 0.5), by: Position(x: 0.0, y: -by)))
+        for _ in 0..<10 { stage.scene: page(Float<bits: 32>(work.at / 2400) / 20.0);  wave.takes(work.next(ears.hears(stage: stage))) }
+    }
+    return wave.ends(at: file)
+}

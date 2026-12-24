@@ -1,0 +1,54 @@
+// A row of steps that begins again when it is over, for ever. With each step
+// one of its sounds begins, which is heard for `rings` seconds at most.
+//
+//     Row(step: 0.15, rhythm("x..x..o.", Drum()))
+//     Row(step: 0.3, tune([1, 0, 3, 5], in: Key(pitch: 110.0)) { pitch in Bell(pitch: pitch) })
+@sound construct Row {
+    let step: Float
+    let rings: 2.0
+    let _ sounds: Array<@sound>
+    function fills {
+        binding to: Stretch
+        let at: Place
+        let from: to.from - at.at
+        // The first step that may still ring: (from - rings) / step where that is
+        // whole, and else the next whole number up.
+        state number: Math.larger(0, -Math.nearestWhole(Math.floor((rings - from) / step)))
+        step * Float(number) < from + Float(to.count) / 48000.0 {
+            sounds[number % sounds.count].adds(to: $to, at: Place(at: step * Float(number)).inside(of: at))
+            number: number + 1
+        }
+    }
+}
+
+// A letter for each step: x is the sound, o the same half as loud, and any
+// other is a rest. Spaces are only for the eye.
+function rhythm {
+    let _ steps: String
+    let _ sound: @sound
+    state all: Array<@sound>()
+    for letter in steps.bytes {
+        letter = " " -> continue
+        all.append({ letter = "x" -> sound;  letter = "o" -> sound.loud(0.5);  Rest() })
+    }
+    return all
+}
+
+// A number for each step: 1 is the first note of the key, 8 the same an octave
+// above, and 0 is a rest.
+function tune {
+    let _ notes: Array<Int>
+    let in key: Key
+    let _ sound: (Float) -> @sound
+    return notes.map { note in { note = 0 -> Rest();  sound(key.pitch(of: note)) } }
+}
+
+// The seven notes a tune is made of: how many half steps each is above the
+// first, whose pitch is given.
+construct Key {
+    let pitch: Float
+    let steps: minor()
+    function pitch { let of: Int;  return pitch * Math.power(2.0, exponent: Float((of - 1) / 7) + Float(steps[(of - 1) % 7]) / 12.0) }
+}
+function minor { return [0, 2, 3, 5, 7, 8, 10] }
+function major { return [0, 2, 4, 5, 7, 9, 11] }
