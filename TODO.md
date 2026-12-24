@@ -177,8 +177,8 @@ before that date is in git history.
   its middle, a node is a line of code. `Space { point, size in Color(…) }` is there, and
   its closure runs on the graphics chip. So is a Space that holds things,
   `Space { … }.layout(Column(gap: 28)).padding(40)`, which scrolls where it has less room
-  than it takes, and is seen from where a state says, `.seen(from: $eye)`. Not yet: that on
-  any view, `Walk().seen(from: $eye)`; what only Stack, Scroll and Lens can say, which is a
+  than it takes, and is seen from where a state says, `Walk().seen(from: $eye)`. Not yet:
+  what only Stack, Scroll and Lens can say, which is a
   stroke, an inset, a transition, an opacity, a link, a depth, zooming and looking in all
   directions; and those three gone, with the introduction written anew, which has most of
   their uses. What a space cannot take of a scroll goes on to the one around it at once; it
@@ -252,6 +252,8 @@ Decided by George on 2026-12-23, being built:
 ## Language and compiler
 
 Wrong results or silence:
+- `construct Box<T: @shape> { let v: T;  derived show: "\(v)" }` with a Square, which cannot
+  be written in a text, compiles, and `show` is empty.
 - `Array<Int>(count: 3)` compiles and says that it holds 3, with nothing in it;
   so does `list.count: 9`. The first read stops: "no element at 0: count is 0".
 - A body that holds a binding to its own view is not refused where the program has a
@@ -267,9 +269,6 @@ Refused, and should work:
 - A whole number where a Float is asked: `Float(1 / 2)` is 0.0, where `1 / 2 * pitch` is
   half of the pitch; a function that calls itself and gives `1` beside; `reduce(0, …)`
   over Floats.
-- `keep(a: [1, 2], b: n)` of `function keep<T> { let a: Array<T>;  let b: T }`,
-  where n is an Int<bits: 8>: "not compiled yet". T is taken from the list
-  first, whose numbers could be of 8 bits.
 - A block with a condition given to a `many<T>`, `many { a -> 1;  2 }`, says "a closure
   stands where one is asked for".
 - `%` of two Floats.
@@ -553,6 +552,8 @@ Still in shell, in this order:
 - A view that reads `@environment lens: Looking` is built before the lens
   has a size: after the window shrank it has the old focus until the next scroll.
 - 20 `Rectangle(` remain where a stack can be the shape.
+- A font whose letters have a thousand edges and more is read slowly, Chalkduster in 1.3
+  seconds: `InkBands` (Typography/Letters.range) asks every edge at every height.
 - A letter that a font does not have is drawn as a question mark, `ā` and `č` in
   Source Serif, and `−` (U+2212) in a window. It could be taken from the system's
   font, as macOS does.
