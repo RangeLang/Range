@@ -492,7 +492,8 @@ extension Errors {
         let none: { graph.follow(thing: value) < 0 -> givesNothing(value: value);  "" }
         none = "" -> { !fits(wanted: wanted, value: value) -> fitted(value: value, wanted: wanted, what: what);  return }
         let asked: graph.typeShown(reach: wanted)
-        asked != "" -> sayValue(token: graph.things.read(at: Math.larger(held(holder: value, fact: .of), value)).token, message: "\(what) requires \(asked); '\(none)' gives no value")
+        let of: held(holder: value, fact: .of)
+        asked != "" -> sayValue(token: graph.things.read(at: { of >= 0 -> of;  value }).token, message: "\(what) requires \(asked); '\(none)' gives no value")
     }
 
     // `Float(n)`: a number is made of another, and a text or a truth of none.

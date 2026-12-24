@@ -98,7 +98,7 @@ extension Errors {
         }
         // A derived line that changes what it reads is wrong before that.
         word = .derived & word(of: of) = .dot -> return
-        let at: graph.things.read(at: Math.larger(of, call)).token
+        let at: graph.things.read(at: { of >= 0 -> of;  call }).token
         other -> sayValue(token: at, message: "a value is needed here; '\(none)' gives none")
         operand -> sayValue(token: at, message: "an operand of '\(text(of: around))' needs a value; '\(none)' gives none")
         element -> {
