@@ -386,7 +386,7 @@ Integer bit functions:
   differ is their name in the menu bar and the Dock, `range`.
 - What Range's machine code does not make yet, and says so at its place: a
   function of more than 16 MB of machine code, since each word of a large
-  value is copied by itself; a construct of
+  value is copied by itself (up to 47 KB of a counter with a window); a construct of
   more than 16 bytes that C gives back; a ninth input, or a list of texts, given
   to C. As a macro runs,
   `m.value = .present(1)` is not asked yet.
@@ -470,8 +470,19 @@ Still in shell, in this order:
   makes each constant in a register, and knows no multiply-and-add in one.
 - A value generic cannot hold names
   (`Space<axes: x, y>`), so spaces spell dimensions as text.
-- `@extern` cannot return `String?` or take a construct over 16 bytes. A
-  provided function missing from libSystem fails when the program starts.
+- `@extern` cannot return `String?` or a construct over 16 bytes, and a
+  `binding` of one cannot be to a construct with a Bool in it, which takes 2
+  bytes in Range and 1 in C. A provided function missing from libSystem fails
+  when the program starts.
+- Functions of C that write into a list are still given it as a `let`, so C
+  writes into one that another may hold too: `binding` is right for them, once
+  the kept copy of range knows it. Compiler/Graph: programPlace, signedAs,
+  testPolls, readWords, readBytes, readFloats, readShorts, testPipe, testHears,
+  testWaits, testMemory; LanguageServer: readBytes, waitToRead; Files/Mac:
+  systemOpenFacts, systemFacts, systemLinkFacts, systemDisk, systemResolved,
+  systemPath, systemCurrent, systemCopyOut, systemPlace; Next: readFile; Server:
+  socketAddress, receiveBytes, receiveNumber, pollSockets; App: pollFrame; View:
+  copyHeld, CTFontGetGlyphsForCharacters, pathElement.
 - `range run` needs TMPDIR.
 
 ## GPU
