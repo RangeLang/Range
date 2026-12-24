@@ -120,42 +120,13 @@ extension Errors {
         for value in values { typeOf(value: value) < 0 & inTurn(call: value, first: first, type: one) -> return }
         for value in values { typeOf(value: value) < 0 -> ofItself(value: value, function_: function_, type: one) }
         // `return .absent`, `return first` and `return found` may all be an Int?.
-        let held_: within(reach: one)
-        let type: graph.reaches.read(at: held_).thing
-        let open: isOwnOpen(reach: held_, at: first)
-        // `return "a"` beside a `return apple` that gives a @fruit.
-        word(of: type) = .macro -> {
-            for value in values {
-                let other: typeOf(value: value)
-                other < 0 -> continue
-                // Of `T: @fruit` the caller says which.
-                let its: isOwnOpen(reach: within(reach: other), at: value)
-                !its & fits(wanted: held_, value: value) -> continue
-                let at: returning(value: value)
-                let said: graph.typeShown(reach: one)
-                let found: graph.typeShown(reach: other)
-                said = "" | found = "" | !its & lacksOne(reach: other) -> return
-                say(at: at, message: "'\(name(of: function_))' returns \(said) at \(standing(thing: returning(value: first))) and \(found) at \(standing(thing: at)); the returns of a function give one type")
-                return
-            }
-        }
-        !open & !isType(thing: type) -> return
+        let holds: within(reach: one)
+        let type: graph.reaches.read(at: holds).thing
+        word(of: type) != .macro & !isOwnOpen(reach: holds, at: first) & !isType(thing: type) -> return
         for value in values {
             let other: typeOf(value: value)
             other < 0 -> continue
-            let holds: within(reach: other)
-            let its: graph.reaches.read(at: holds).thing
-            // A T beside a U, or beside an Int.
-            let other_: !open & isOwnOpen(reach: holds, at: value)
-            other_ -> { !isApart(a: held_, b: holds, at: value) -> continue }
-            // A Box<Int> and a Box<Bool> are two types.
-            let one_: its = type
-            one_ & (!isApart(a: held_, b: holds, at: value) | !isFilled(value: value) | !isFilled(value: first)) | !other_ & !isType(thing: its) & !open -> continue
-            !open & !other_ & !one_ -> { shares(a: held_, b: holds, at: value) -> continue }
-            open -> { fits(wanted: held_, value: value) -> continue }
-            // An Int does for an Int?, and an Int? for no Bool?.
-            let both: held_ != one & holds != other
-            !open & !other_ & !one_ & !both -> { graph.fitsIn(wanted: one, value: value) != 0 | graph.fitsIn(wanted: other, value: first) != 0 -> continue }
+            !partsFrom(first: first, one: one, value: value, other: other) -> continue
             let at: returning(value: value)
             let said: graph.typeShown(reach: one)
             let found: graph.typeShown(reach: other)
@@ -163,6 +134,31 @@ extension Errors {
             say(at: at, message: "'\(name(of: function_))' returns \(said) at \(standing(thing: returning(value: first))) and \(found) at \(standing(thing: at)); the returns of a function give one type")
             return
         }
+    }
+
+    // Whether what `value` gives, `other`, is not the type of `first`, `one`.
+    function partsFrom {
+        let first: Int
+        let one: Int
+        let value: Int
+        let other: Int
+        let a: within(reach: one)
+        let b: within(reach: other)
+        let type: graph.reaches.read(at: a).thing
+        let its: graph.reaches.read(at: b).thing
+        // A T is that T, `return b` of a `let b: T` beside a @fruit or an Int.
+        let open: isOwnOpen(reach: a, at: first)
+        let open_: !open & isOwnOpen(reach: b, at: value)
+        word(of: type) = .macro -> return open_ | !fits(wanted: a, value: value) & !lacksOne(reach: other)
+        open_ -> return isApart(a: a, b: b, at: value)
+        // A Box<Int> and a Box<Bool> are two types.
+        its = type & (!isApart(a: a, b: b, at: value) | !isFilled(value: value) | !isFilled(value: first)) -> return false
+        open -> return !fits(wanted: a, value: value)
+        its = type -> return true
+        !isType(thing: its) | shares(a: a, b: b, at: value) -> return false
+        // An Int does for an Int?, and an Int? for no Bool?.
+        a != one & b != other -> return true
+        return graph.fitsIn(wanted: one, value: value) = 0 & graph.fitsIn(wanted: other, value: first) = 0
     }
 
     // Whether `value` makes a type whose types are written, `Box<Int>(v: 1)`:
@@ -506,16 +502,15 @@ extension Errors {
         return false
     }
 
-    // The same, of a call that may give nothing at all.
+    // The same, of a call that may give nothing at all: `return warning(…)`
+    // is right where nothing is asked for.
     function given {
         let value: Int
         let wanted: Int
         let what: String
-        let none: { graph.follow(thing: value) < 0 -> givesNothing(value: value);  "" }
-        none = "" -> { !fits(wanted: wanted, value: value) -> fitted(value: value, wanted: wanted, what: what);  return }
-        let asked: graph.typeShown(reach: wanted)
-        let of: held(holder: value, fact: .of)
-        asked != "" -> sayValue(token: graph.things.read(at: { of >= 0 -> of;  value }).token, message: "\(what) requires \(asked); '\(none)' gives no value")
+        wanted < 0 -> return
+        valueless(call: value) | fits(wanted: wanted, value: value) -> return
+        fitted(value: value, wanted: wanted, what: what)
     }
 
     // `Float(n)`: a number is made of another, and a text or a truth of none.
@@ -525,12 +520,7 @@ extension Errors {
         let call: Int
         let type: Int
         let is_: typeOf(value: value)
-        is_ < 0 -> {
-            let none: givesNothing(value: value)
-            let asked: { none = "" -> "";  graph.typeShown(reach: graph.follow(thing: held(holder: call, fact: .of))) }
-            asked != "" -> say(at: value, message: "input '\(calledName(line: line))' of \(asked) requires \(asked); '\(none)' gives no value")
-            return
-        }
+        is_ < 0 -> return
         let thing: graph.reaches.read(at: is_).thing
         !isType(thing: thing) | thing = type | lacks(type: thing) -> return
         graph.isLiteral(value: value) & graph.readsLiteral(type: type, value: value) -> return
@@ -627,9 +617,7 @@ extension Errors {
             return
         }
         known & fits(wanted: wanted, value: value) -> return
-        state place: 1
-        state before: held(holder: call, fact: .with)
-        before != item & before >= 0 { place: place + 1;  before: next(of: before) }
+        let place: placeIn(list: call, item: item)
         word = .case -> { given(value: value, wanted: wanted, what: "payload field \(place) of '\(name(of: run))'");  return }
         word != .function & word != .construct & word != .macro -> {
             word(of: held(holder: run, fact: .value)) = .arrow -> given(value: value, wanted: wanted, what: "argument \(place) of '\(name(of: run))'")
@@ -786,6 +774,7 @@ extension Errors {
         given(value: item, wanted: wanted, what: "value \(placeIn(list: list, item: item)) of this list")
     }
 
+    // Which `item` is of what `list`, a list or a call, is given.
     function placeIn {
         let list: Int
         let item: Int
@@ -842,7 +831,7 @@ extension Errors {
         }
         !graph.isParameter(thing: { slot >= 0 -> slot;  0 }) & statesType(value: value) -> {
             let type: { word(of: value).isName() -> named(thing: value);  -1 }
-            isType(thing: type) -> { say(at: value, message: "'\(text(of: value))' names a type, not a value");  return }
+            isType(thing: type) -> { noValue(name: value);  return }
         }
         // `times<n: k>`, where k is a line; an n it is given itself stays open.
         word(of: meant) = .function & isRead(value: value) -> {

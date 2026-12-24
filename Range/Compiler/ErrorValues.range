@@ -1,7 +1,7 @@
 // Values that are not there to be used, and cases asked for or made with
 // what they do not hold:
 //
-//     1 + print("a")                  an operand of '+' needs a value; 'print' gives none
+//     1 + print("a")                  a value is needed here; 'print' gives none
 //     e = .loaded(let a, let b)       case 'loaded' has 1 payload fields; the pattern matches 2
 //     Token.end(3)                    case 'end' has no payload; write Token.end
 //     Light(.on)                      an enum value is written Light.on, …
@@ -110,46 +110,34 @@ extension Errors {
         return all
     }
 
-    // A call that stands where a value is asked for.
+    // A call that stands where a value is asked for: beside an operator, in
+    // a list or a text, before a dot, given to a call, held by a line, or
+    // asked by a loop or a branch. What is returned is asked in `returned`.
     function needed {
         let call: Int
-        let around: holder(of: call)
         let as: fact(of: call)
+        let around: holder(of: call)
         let word: word(of: around)
         let operand: (as = .left | as = .right) & word.binds() >= 0 | word = .not
-        let line: as = .value & (word.holdsValue() | word = .colon)
-        let returned: as = .value & word = .return
-        let element: as = .with & word = .openBracket
-        // In a text, before a dot, or what a loop or a branch asks.
-        let other: as = .part | as = .of & word != .extension | as = .sequence | as = .condition
-        !operand & !line & !returned & !element & !other -> return
-        // What a call gives is known where the function it runs gives any.
-        isKnown(value: call) -> { alsoRun(run: runBy(value: call)).count = 0 -> return }
-        let none: givesNothing(value: call)
-        none = "" -> return
-        let of: held(holder: call, fact: .of)
+        let held_: as = .value & (word.holdsValue() | word = .colon)
+        let given: as = .with & !isMacro(call: around)
+        let read: as = .part | as = .of & word != .extension | as = .sequence | as = .condition
+        !operand & !held_ & !given & !read -> return
         // A derived line that changes what it reads is wrong before that.
-        word = .derived & word(of: of) = .dot -> return
-        let at: graph.things.read(at: { of >= 0 -> of;  call }).token
-        other -> sayValue(token: at, message: "a value is needed here; '\(none)' gives none")
-        operand -> sayValue(token: at, message: "an operand of '\(text(of: around))' needs a value; '\(none)' gives none")
-        element -> {
-            state place: 1
-            state before: held(holder: around, fact: .with)
-            before != call { place: place + 1;  before: next(of: before) }
-            sayValue(token: at, message: "value \(place) of this list needs a value; '\(none)' gives none")
-        }
-        line & word.holdsValue() -> {
-            // What a call fills is the call's to ask for.
-            runs(thing: holder(of: around)) | owner(line: around) >= 0 -> sayValue(token: made(call: call), message: "'\(name(of: around))' needs a value; '\(none)' gives none")
-        }
-        !returned & !(line & word = .colon & (fact(of: around) = .line | fact(of: around) = .outcome)) -> return
-        let type: graph.typeShown(reach: graph.wanted(at: call))
-        type = "" -> return
-        returned -> sayValue(token: at, message: "return requires \(type); '\(none)' gives no value")
-        let place: held(holder: around, fact: .place)
-        let last: { word(of: place) = .dot -> held(holder: place, fact: .name);  place }
-        !returned -> sayValue(token: at, message: "assignment to '\(text(of: last))' requires \(type); '\(none)' gives no value")
+        word = .derived & word(of: held(holder: call, fact: .of)) = .dot -> return
+        valueless(call: call)
+    }
+
+    // Whether the function that `call` runs gives nothing, and says so.
+    function valueless {
+        let call: Int
+        // What a call gives is known where the function it runs gives any.
+        isKnown(value: call) -> { alsoRun(run: runBy(value: call)).count = 0 -> return false }
+        let none: givesNothing(value: call)
+        none = "" -> return false
+        let of: held(holder: call, fact: .of)
+        sayValue(token: graph.things.read(at: { of >= 0 -> of;  call }).token, message: "a value is needed here; '\(none)' gives none")
+        return true
     }
 
     function sayValue {

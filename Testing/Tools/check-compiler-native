@@ -1176,7 +1176,7 @@ run diagnostic-branch 134 "diagnostic-branch.range:1:49: n must be positive" "$(
     'function f { let n: Int;  let m: { n > 0 -> n;  diagnostic("n must be positive") }; return m }
 @main { print("\(f(n: 2))"); return f(n: 0) }')"
 [[ "$(cat "$work_root/stdout")" == "2" ]] || fail "diagnostic branch printed: $(cat "$work_root/stdout")"
-reject print-branch "a branch of a block given as a value yields a value or diverges; 'print' returns no value" \
+reject print-branch "a value is needed here; 'print' gives none" \
     'function f { let n: Int;  let m: { n > 0 -> n;  print("no") }; return m }
 @main { return f(n: 1) }'
 # Any function whose result type has no values never returns, so every path
@@ -1196,7 +1196,7 @@ function halt { let n: Int;  diagnostic("one") }
 function pick { let n: Int;  n > 5 -> n;  halt(n: n) }
 @main { stop(n: 2); print("\(pick(n: 6))"); return pick(n: 1) }')"
 [[ "$(cat "$work_root/stdout")" == "6" ]] || fail "never inferred printed: $(cat "$work_root/stdout")"
-reject never-not-inferred "a branch of a block given as a value yields a value or diverges; 'stop' returns no value" \
+reject never-not-inferred "a value is needed here; 'stop' gives none" \
     'function stop { let n: Int;  n = 1 -> diagnostic("one") }
 function pick { let n: Int;  let v: { n > 5 -> n;  stop(n: n) };  return v }
 @main { return pick(n: 1) }'
@@ -3345,15 +3345,15 @@ reject outcome-in-macro "outcome-in-macro.range:1:47: error[type]: this function
 @main { return 0 }'
 reject outcome-in-main "outcome-in-main.range:1:29: error[type]: return requires Int; found String" \
     '@main { let n: 1;  n > 0 -> "x";  return 0 }'
-reject outcome-nothing "outcome-nothing.range:1:50: error[type]: return requires Int; 'print' gives no value" \
+reject outcome-nothing "outcome-nothing.range:1:50: error[type]: a value is needed here; 'print' gives none" \
     'function f { let n: Int;  n > 0 -> return 1;  -> print("x") }
 @main { return f(n: 1) }'
-reject argument-nothing "argument-nothing.range:2:16: error[type]: argument 'n' of 'one' requires Int; 'print' gives no value" \
+reject argument-nothing "argument-nothing.range:2:16: error[type]: a value is needed here; 'print' gives none" \
     'function one { let n: Int;  return n }
 @main { one(n: print("x"));  return 0 }'
-reject let-nothing "let-nothing.range:1:16: error[type]: 'x' needs a value; 'print' gives none" \
+reject let-nothing "let-nothing.range:1:16: error[type]: a value is needed here; 'print' gives none" \
     '@main { let x: print("x");  return 0 }'
-reject list-nothing "list-nothing.range:1:17: error[type]: value 1 of this list needs a value; 'print' gives none" \
+reject list-nothing "list-nothing.range:1:17: error[type]: a value is needed here; 'print' gives none" \
     '@main { let x: [print("x")];  return 0 }'
 reject list-empty "list-empty.range:1:16: error[type]: '[ ]' holds no value to take a type from; an empty collection is made by its type, as in Array<Int>()" \
     '@main { let x: [];  return 0 }'
@@ -3373,7 +3373,7 @@ reject list-last-comma "list-last-comma.range:1:18: error[separators]: this ',' 
     '@main { let x: [1,];  return 0 }'
 reject list-label "list-label.range:1:18: expected ',' between values or ']', found ':'" \
     '@main { let x: [a: 1];  return 0 }'
-reject return-nothing "return-nothing.range:1:16: error[type]: return requires Int; 'print' gives no value" \
+reject return-nothing "return-nothing.range:1:16: error[type]: a value is needed here; 'print' gives none" \
     '@main { return print("x") }'
 run value-block-within 12 "" "$(case_file value-block-within 'function f { let maybe: Int?;  let value: { maybe = .present(let v) -> { v > 1 -> 2;  1 };  -> return 0 };  return value }
 construct H { binding at: Int }
@@ -3626,12 +3626,12 @@ reject binding-held-written "'next' is derived; it cannot call 'bump', which wri
 @main { state count: 0; let s: Stepper(quantity: $count); derived next: s.bump(); return next }'
 # An operand is a value: a call that gives nothing is none.
 quiet='function quiet { let n: Int }'
-reject operand-nothing "an operand of '+' needs a value; 'print' gives none" '@main { return 1 + print("x") }'
-reject operand-nothing-left "an operand of '+' needs a value; 'quiet' gives none" "$quiet
+reject operand-nothing "a value is needed here; 'print' gives none" '@main { return 1 + print("x") }'
+reject operand-nothing-left "a value is needed here; 'quiet' gives none" "$quiet
 @main { let a: quiet(n: 1) + 2; return 0 }"
-reject operand-nothing-compared "an operand of '<' needs a value; 'quiet' gives none" "$quiet
+reject operand-nothing-compared "a value is needed here; 'quiet' gives none" "$quiet
 @main { let a: 1 < quiet(n: 1) & true; return 0 }"
-reject operand-nothing-negated "an operand of '-' needs a value; 'quiet' gives none" "$quiet
+reject operand-nothing-negated "a value is needed here; 'quiet' gives none" "$quiet
 @main { let a: -quiet(n: 1); return 0 }"
 # What is assigned is a place. A call gives a value, which nothing keeps;
 # through a binding it holds, the state the binding names is written.

@@ -2,7 +2,7 @@
 // what is asked for (Errors.range):
 //
 //     { flag -> Circle(r: 1);  Loose(s: 2) }        the branches of a block given as a value yield one type; …
-//     { n > 0 -> n;  print("no") }                  … 'print' returns no value
+//     { n > 0 -> n;  print("no") }                  a value is needed here; 'print' gives none
 //     xs.count { a, b in a > b }                    this closure takes 2 parameters; (Int) -> Bool takes 1
 //     function loop { let n: Int;  return loop(n: n + 1) }     'loop' has no result to take
 
@@ -16,9 +16,8 @@ extension Errors {
         state literal: -1
         let wanted: within(reach: graph.wanted(at: block))
         for value in valuesWithin(block: block) {
-            let none: { graph.follow(thing: value) < 0 -> givesNothing(value: value);  "" }
-            none != "" & perhaps -> return
-            none != "" -> { say(at: value, message: "a branch of a block given as a value yields a value or diverges; '\(none)' returns no value");  continue }
+            perhaps & graph.follow(thing: value) < 0 -> { givesNothing(value: value) != "" -> return }
+            !perhaps -> { valueless(call: value) -> continue }
             graph.casesName(value: value) >= 0 -> continue
             // A literal is what is asked for, if it can be, or of the others.
             let light: graph.isWritten(value: value) | graph.isGiven(value: value)
@@ -170,8 +169,7 @@ extension Errors {
         values.count > 0 -> return
         let line: held(holder: closure, fact: .line)
         next(of: line) < 0 & graph.isValue(outcome: line) -> {
-            let none: { graph.follow(thing: line) < 0 -> givesNothing(value: line);  "" }
-            none != "" -> sayValue(token: made(call: line), message: "a value is needed here; '\(none)' gives none")
+            valueless(call: line)
             return
         }
         graph.going(block: closure, breaking: false, deep: 0) = .on | graph.returnsIn(of: closure) ->
