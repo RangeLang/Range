@@ -224,13 +224,25 @@ describe("search discovery contract", () => {
     const html = await (await request("/introduction")).text();
     const source = await readFile("src/lib/try/Mandelbrot.range", "utf8");
     const ending = html.split('id="download"')[1]!;
-    expect(ending).not.toMatch(/git clone|build-range|commands below|Copy:|range run/);
+    expect(ending).not.toMatch(/commands below|Copy:/);
     const [example, picture] = ending.split('id="mandelbrot-source"')[1]!.split('id="mandelbrot"');
     const text = (raw: string) => raw.replace(/<[^>]+>/g, "").replaceAll("&lt;", "<")
       .replaceAll("&gt;", ">").replaceAll("&quot;", '"').replaceAll("&#39;", "'").replaceAll("&amp;", "&");
     expect(text(example!).replace(/\s/g, "")).toContain(source.replace(/\s/g, ""));
     const printed = await readFile("src/lib/try/Mandelbrot.txt", "utf8");
     expect(text(picture!.split("</pre>")[0]!)).toContain(printed.trimEnd());
+  });
+
+  test("both pages tell how to try Range below the GitHub link", async () => {
+    const lines = `git clone --depth 1 ${repositoryUrl}\ncd Range\nRange/Compiler/Tools/build-range\n.build/range run Examples/Galaxy`;
+    for (const path of expectedPaths) {
+      const html = await (await request(path)).text();
+      const section = html.split('id="download"')[1]!.split("</section>")[0]!;
+      const below = section.split(">GitHub</span>")[1]!;
+      expect(below).toContain('aria-label="Try Range from the Terminal"');
+      expect(below.match(/<code[^>]*>([^<]*)<\/code>/)?.[1]).toBe(lines);
+      expect(below).toContain("macOS 14 or later · Apple silicon");
+    }
   });
 
   test("the Mac preview is offered only with a downloadable archive", async () => {

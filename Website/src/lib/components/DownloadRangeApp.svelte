@@ -7,6 +7,11 @@
 
   // In the introduction, the ball of space closes as this comes to the middle.
   const places = getIntroduction()?.places;
+
+  const commands = `git clone --depth 1 ${githubUrl}
+cd Range
+Range/Compiler/Tools/build-range
+.build/range run Examples/Galaxy`;
 </script>
 
 <section id="download" aria-labelledby="get-range" {@attach places?.at("download")}>
@@ -29,6 +34,10 @@
       <span>GitHub</span>
     </Link>
   </div>
+  <div class="terminal" role="group" aria-label="Try Range from the Terminal">
+    <pre><code>{commands}</code></pre>
+    <p>macOS 14 or later · Apple silicon</p>
+  </div>
 </section>
 
 <style>
@@ -36,7 +45,7 @@
     display: grid;
     justify-items: center;
     align-self: center;
-    gap: clamp(24px, 4vw, 36px);
+    gap: clamp(20px, 3.2vw, 28px);
     max-width: 100%;
     margin: 0 auto 36px;
     text-align: center;
@@ -62,6 +71,35 @@
 
   .actions :global([role="separator"]) {
     margin-block: 12px;
+  }
+
+  .terminal {
+    display: grid;
+    justify-items: center;
+    gap: 10px;
+    max-width: 100%;
+    margin-top: -8px; /* the link's own height leaves room already */
+  }
+
+  /* One click marks all four lines. On a narrow window the letters get
+     smaller: the longest line, 54 letters of 0.6em, always fits. */
+  .terminal pre {
+    margin: 0;
+    font: min(13px, calc((100vw - 48px) / 33)) / 1.6 var(--font-geist-mono), monospace;
+    letter-spacing: 0;
+    text-align: left;
+    white-space: pre;
+    -webkit-user-select: all;
+    user-select: all;
+  }
+
+  .terminal code { font: inherit; }
+
+  .terminal p {
+    margin: 0;
+    color: var(--muted);
+    font-size: min(11px, calc((100vw - 48px) / 36));
+    line-height: 1.5;
   }
 
   #download > h2 {
