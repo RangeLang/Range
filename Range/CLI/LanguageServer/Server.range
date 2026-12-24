@@ -258,7 +258,7 @@ construct LanguageServer {
         let at: opened(address: address)
         let text: text(address: address)
         at < 0 -> program.look(text: text)
-        at >= 0 -> program.read(file: open.read(at: at), open: open)
+        let source: { at >= 0 -> program.place(file: open.read(at: at), open: open);  program.whole.last }
         let types: tokenTypes()
         state data: Array<JSON>()
         // Where the last one was, and a byte of its line with its unit.
@@ -266,7 +266,7 @@ construct LanguageServer {
         state previous: 0
         state byte: 0
         state unit: 0
-        for one in rolesOf(text: text, program: $program.whole) {
+        for one in rolesOf(text: text, program: $program.whole, source: source) {
             state type: -1
             for at in 0..<types.count { types.read(at: at) = one.role -> { type: at;  break } }
             type < 0 -> continue

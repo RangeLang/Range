@@ -9,7 +9,7 @@ function highlight {
     read = .done(let text) -> {
         state program: OpenProgram()
         program.look(text: Source(text: text.text, path: Sources.known(path: path)))
-        listRoles(roles: rolesOf(text: text, program: $program.whole))
+        listRoles(roles: rolesOf(text: text, program: $program.whole, source: program.whole.last))
         return 0
     }
     return 66

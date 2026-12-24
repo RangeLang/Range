@@ -32,6 +32,7 @@ extension Crate {
 }
 END
 echo '@main { return 0 }' > "$work/My Notes/Main.range"
+echo 'function side { let turn: Turn;  return turn }' > "$work/My Notes/Side.range"
 # A folder that is a project only as the editor has its Project.range.
 mkdir "$work/New"
 : > "$work/New/Project.range"
@@ -187,6 +188,15 @@ refused "$asked" -32801 'the text has changed'
 change "$main" '@main { 3 }'
 colours "$main"
 answers "{\"jsonrpc\":\"2.0\",\"id\":$asked,\"result\":{\"data\":[0,0,1,6,0,0,1,4,6,0,0,5,1,16,0,0,2,1,13,0,0,2,1,16,0]}}"
+# Another file of that program, as the disk has it, and then with other text.
+side="$project/Side.range"
+open "$side" 'function side { let turn: Turn;  return turn }'
+colours "$side"
+answers "{\"jsonrpc\":\"2.0\",\"id\":$asked,\"result\":{\"data\":[0,0,8,11,0,0,9,4,3,3,0,5,1,16,0,0,2,3,11,0,0,4,4,9,5,0,4,1,16,0,0,2,4,0,0,0,4,1,16,0,0,3,6,11,0,0,7,4,9,0,0,5,1,16,0]}}"
+answered
+change "$side" 'function side { return Turn.left }'
+colours "$side"
+answers "{\"jsonrpc\":\"2.0\",\"id\":$asked,\"result\":{\"data\":[0,0,8,11,0,0,9,4,3,3,0,5,1,16,0,0,2,6,11,0,0,7,4,0,0,0,4,1,16,0,0,1,4,2,0,0,5,1,16,0]}}"
 open "file://$work/New/Project.range" '@project construct New {'
 in="file://$work/New/Main.range"
 open "$in" '@main { let one: Apple() }'

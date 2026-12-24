@@ -261,17 +261,18 @@ function tokensOf {
     return scanner.row
 }
 
-// The roles of the source added last to `program`, whose text it is. What
+// The roles of a source of `program`, whose text it is. What
 // macros give is not waited for unless a name means nothing without it.
 function rolesOf {
     let text: Source
     binding program: Program
+    let source: Int
     let tokens: tokensOf(text: text, known: program.graph.index)
     state roles: Roles(text: text, tokens: tokens, graph: $program.graph)
-    roles.writeAll(source: program.last)
+    roles.writeAll(source: source)
     !roles.asks | program.landed -> return roles.coloured
     program.finish(says: false)
     state again: Roles(text: text, tokens: tokens, graph: $program.graph)
-    again.writeAll(source: program.last)
+    again.writeAll(source: source)
     return again.coloured
 }

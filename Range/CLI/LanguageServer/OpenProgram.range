@@ -46,6 +46,14 @@ construct Made {
         ranges -> known: roots.contains { one in one = path | path.count > one.count & byteRegion(text: path, from: 0, to: one.count + 1) = "\(one)/" }
     }
 
+    // Whether what `other` is made of is all here, at the same place.
+    function holds {
+        let other: Made
+        folder != other.folder | beside != other.beside | roots.count < other.roots.count -> return false
+        for at in 0..<other.roots.count { roots.read(at: at) != other.roots.read(at: at) -> return false }
+        return true
+    }
+
     // Whether it is there, and new.
     function add {
         let root: String
@@ -157,6 +165,28 @@ construct OpenProgram {
         separate(program: $whole)
     }
 
+    // Which source of the program a file is: the last, read for it, or where
+    // it stands in what was read for another file, if nothing changed since.
+    // So a file that is opened has its colours without all being read again.
+    function place {
+        let file: OpenText
+        let open: Array<OpenText>
+        let sources: Sources(open: open.map { one in one.source })
+        for at in 0..<texts.count {
+            let text: texts.read(at: at).source
+            text.path != file.source.path | text.text != file.source.text -> continue
+            state its: Made()
+            its.find(path: text.path, sources: sources)
+            !made.holds(other: its) -> break
+            sources.read(path: writing) = .done(let now) -> {
+                let last: OpenText(address: "", source: written, version: version, counted: JSON.nothing)
+                now.text = written.text & sameTexts(a: current(file: last, open: open, sources: sources), b: texts) -> return at
+            }
+        }
+        read(file: file, open: open)
+        return whole.last
+    }
+
     // Finds in `program`, read as this one, whose each name is.
     function separate {
         binding program: Program
@@ -199,16 +229,22 @@ construct OpenProgram {
         state next: 0
         for path in found.ordered() {
             path = file.source.path -> continue
+            // Both rows are in the order of their paths.
+            state kept: -1
+            for at in next..<texts.count { texts.read(at: at).source.path = path -> { kept: at;  break } }
             state typed: false
-            for one in open { one.source.path = path -> { typed: true;  now.append(KeptText(source: one.source, changed: 0.0, size: 0, version: one.version, project: { projectIn(source: one.source) = .present(let name) -> name;  "" })) } }
+            for one in open {
+                one.source.path != path -> continue
+                typed: true
+                // The text it was read with stands, whoever has it open.
+                kept >= 0 -> { texts.read(at: kept).source.text = one.source.text -> { now.append(texts.read(at: kept));  break } }
+                now.append(KeptText(source: one.source, changed: 0.0, size: 0, version: one.version, project: { projectIn(source: one.source) = .present(let name) -> name;  "" }))
+            }
             typed -> continue
             state changed: 0.0
             state size: -1
             FileSystem.facts(at: path) = .done(let facts) -> { changed: facts.changed;  size: facts.size }
             size < 0 -> continue
-            // Both rows are in the order of their paths.
-            state kept: -1
-            for at in next..<texts.count { texts.read(at: at).source.path = path -> { kept: at;  break } }
             kept >= 0 -> {
                 let before: texts.read(at: kept)
                 next: kept + 1
