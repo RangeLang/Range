@@ -95,5 +95,12 @@ construct OffsetRows {
     let back: Chevron(direction: .back, color: Colors.red())
     let glyph: quads(placed: layout(root: back, size: Size(width: 12.0, height: 18.0), looks: Array<Look>(), within: nothingProvided()))
     glyph.count != 2 | glyph[0].contour != 4.0 | glyph[1].contour != 3.0 -> return 24
+    // A minus is the bar of a plus, and begins on a whole point though its
+    // row puts it between two.
+    let icons: Stack(axis: .z, x: 0.3, y: 0.3) { Icon(.plus, size: 16.0); Icon(.minus, size: 16.0); Icon(.up, size: 16.0) }
+    let drawn: quads(placed: layout(root: icons, size: Size(width: 20.0, height: 20.0), looks: Array<Look>(), within: nothingProvided()))
+    drawn.count != 5 | drawn[0].position != drawn[2].position | drawn[0].size != drawn[2].size -> return 25
+    drawn[0].position.y != 8.0 | drawn[0].size.height != 1.5 | drawn[1].position.x != 8.0 | drawn[1].size.width != 1.5 -> return 26
+    drawn[3].contour != 4.0 | drawn[4].contour != 3.0 -> return 27
     return 42
 }

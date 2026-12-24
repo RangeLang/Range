@@ -1,0 +1,63 @@
+import Math
+
+// Range's own icons, as if drawn by one hand: strokes with round ends, all
+// as heavy, on a square of 24 by 24.
+//
+//     Icon(.plus)
+//     Icon(.minus, size: 32, color: Colors.red())
+//
+// A new one is a name, and a line in `strokes`.
+enum IconName {
+    case plus, minus, check, cross, left, right, up, down
+
+    // Each stroke is the points it goes through: across, down, across, down, …
+    function strokes {
+        IconName = .plus -> return [[5, 12, 19, 12], [12, 5, 12, 19]]
+        IconName = .minus -> return [[5, 12, 19, 12]]
+        IconName = .check -> return [[5, 12.5, 9.5, 17, 19, 7]]
+        IconName = .cross -> return [[6.5, 6.5, 17.5, 17.5], [17.5, 6.5, 6.5, 17.5]]
+        IconName = .down -> return turned(IconName.right.strokes())
+        IconName = .left -> return turned(IconName.down.strokes())
+        IconName = .up -> return turned(IconName.left.strokes())
+        return [[9, 6, 15, 12, 9, 18]]
+    }
+
+    // An arrowhead, its three points a quarter of a turn on, as a clock goes.
+    function turned {
+        let _ strokes: Array<Array<Length>>
+        return strokes.map { stroke in [24 - stroke[1], stroke[0], 24 - stroke[3], stroke[2], 24 - stroke[5], stroke[4]] }
+    }
+}
+
+// As large as a Text of the same `size` beside it in a row, `alignment: .center`:
+// it stands at the middle of the capitals, about as heavy as they are.
+@view
+construct Icon {
+    let _ name: IconName
+    let size: Length(15.0)
+    let color: Colors.white()
+    // How thick its strokes are: unless given, as a letter's, to the half
+    // point, which is a pixel of a fine screen.
+    let weight: Length?
+    derived body: drawn(at: layout.window.position)
+
+    // A bar begins on a whole point of the window, so that it covers whole
+    // pixels wherever a row puts the icon. All else goes with its middle.
+    function drawn {
+        let at: Position
+        let thick: { weight = .present(given) -> given; larger(whole(size * 0.175) * 0.5, 1.0) }
+        let edge: (size - thick) * 0.5
+        let middle: Position(x: whole(at.x + edge) - at.x + thick * 0.5, y: whole(at.y + edge) - at.y + thick * 0.5)
+        return Stack(axis: .z, name.strokes().map { stroke in
+            state points: Array<Position>()
+            state next: 0
+            next < stroke.count {
+                points.append(middle + Position(x: stroke[next] - 12, y: stroke[next + 1] - 12).scaled(by: size / 24))
+                next: next + 2
+            }
+            aView(of: Path(size: Size(width: size, height: size), points: points, stroke: thick, color: color))
+        })
+    }
+
+    function whole { let _ length: Length; return Length(nearestWhole(Float<bits: 32>(length))) }
+}
