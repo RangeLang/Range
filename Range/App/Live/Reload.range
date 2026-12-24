@@ -4,7 +4,7 @@ function newId { return textFrom(string: tell(to: tell(to: tell(to: classNamed(n
 
 function generationPath {
     let suffix: String
-    let temporary: { environmentText(name: "TMPDIR") = .present(let folder) -> folder; "/tmp" }
+    let temporary: { environmentText(name: "TMPDIR") = .present(folder) -> folder; "/tmp" }
     let separator: { ends(text: temporary, with: "/") -> ""; "/" }
     return temporary + separator + "range-" + newId() + suffix
 }
@@ -37,7 +37,7 @@ construct Reload {
 
     function begin {
         binding waiting: Waiting
-        root = "" & readFile(path: resourceFolder() + "/live-root") = .present(let folder) -> root: folder
+        root = "" & readFile(path: resourceFolder() + "/live-root") = .present(folder) -> root: folder
         compiler = "" -> compiler: programFolder() + "/range-compiler"
         root = "" -> { report(status: " · Missing source"); return }
         directory: opened(path: root + "/Source")
@@ -56,8 +56,8 @@ construct Reload {
         let output: String
         let fields: output.words
         fields.count != 2 -> return false
-        number(text: fields[0]) = .present(let day) &
-            number(text: fields[1]) = .present(let night) &
+        number(text: fields[0]) = .present(day) &
+            number(text: fields[1]) = .present(night) &
             day <= 0xFFFFFF & night <= 0xFFFFFF -> {
             accents: AccentPair(day: day, night: night)
             return true
@@ -80,13 +80,13 @@ construct Reload {
             }
             file < 0 -> latest: ""
         }
-        child = .present(let job) -> {
+        child = .present(job) -> {
             job.running() -> return false
             let built: job.result()
-            built = .failed(let said) -> print("Range kept the previous appearance.\n" + said)
+            built = .failed(said) -> print("Range kept the previous appearance.\n" + said)
             child: Program?.absent
             let current: latest = building
-            let loaded: { current & built = .done(let output) -> accept(output: output);  false }
+            let loaded: { current & built = .done(output) -> accept(output: output);  false }
             current & built = .done & !loaded -> print("Range kept the previous appearance. Check both color values.")
             current -> {
                 loaded -> generation: generation + 1
@@ -171,10 +171,10 @@ construct Reload {
         directory < 0 | ready -> return false
         !files & rebuilding = .absent -> return false
         files -> watchSources(waiting: $waiting)
-        rebuilding = .present(let job) -> {
+        rebuilding = .present(job) -> {
             job.running() -> return false
             let built: job.result()
-            built = .failed(let said) -> print("Range kept running: the build failed.\n" + said)
+            built = .failed(said) -> print("Range kept running: the build failed.\n" + said)
             rebuilding: Program?.absent
             let current: signature() = stamp
             let installed: {
@@ -229,7 +229,7 @@ construct Reload {
 
     function end {
         for each in sources { close(file: each) }
-        rebuilding = .present(let job) -> {
+        rebuilding = .present(job) -> {
             job.stop()
             tell(to: job.task, message: "waitUntilExit")
             job.finish()
@@ -237,7 +237,7 @@ construct Reload {
         }
         file >= 0 -> close(file: file)
         directory >= 0 -> close(file: directory)
-        child = .present(let job) -> {
+        child = .present(job) -> {
             job.stop()
             tell(to: job.task, message: "waitUntilExit")
             job.finish()

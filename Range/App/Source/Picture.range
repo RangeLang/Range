@@ -11,11 +11,11 @@ function takePicture {
     state stage: Stage<Progress>(scene: app, size: Size(width: app.width, height: app.height), typeface: renderers.plain.typeface)
     state waiting: waiting()
     rest(stage: $stage, waiting: $waiting)
-    startingClick() = .present(let point) -> {
+    startingClick() = .present(point) -> {
         click(stage: $stage, at: point, waiting: $waiting)
         rest(stage: $stage, waiting: $waiting)
     }
-    startingScroll() = .present(let down) -> {
+    startingScroll() = .present(down) -> {
         scroll(stage: $stage, at: Position(x: app.width * 0.5, y: app.height * 0.6), by: Position(x: 0.0, y: -down))
         rest(stage: $stage, waiting: $waiting)
     }

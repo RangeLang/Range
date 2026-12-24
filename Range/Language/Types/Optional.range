@@ -1,6 +1,6 @@
 // `Wrapped?` is Optional<Wrapped>; a Wrapped value is promoted where an
 // optional is expected. In a branch's condition,
-// `optional = .present(let value)` binds the payload of the present case, and
+// `optional = .present(value)` binds the payload of the present case, and
 // `optional = .present` alone narrows a stable optional (a let, a parameter, a
 // value of what a macro is attached to, or a member path of one) to that payload for the rest
 // of the condition's `&` chain and the branch's action.

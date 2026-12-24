@@ -24,8 +24,8 @@ enum Nested {
 // that ignores its payload; the case left, loading, is the last line.
 function describe {
     let phase: Phase
-    phase = .loaded(let n) & n > 10 -> return n
-    phase = .loaded(let n) -> return n + 100
+    phase = .loaded(n) & n > 10 -> return n
+    phase = .loaded(n) -> return n + 100
     phase = .failed -> return 1000
     return 1
 }
@@ -33,9 +33,9 @@ function describe {
 // The same subject with its type written on the right.
 function described {
     let phase: Phase
-    phase = Phase.loaded(let n) & n > 10 -> return n
-    phase = Phase.loaded(let n) -> return n + 100
-    phase = Phase.failed(reason: let r, code: _) -> return r.count + 1000
+    phase = Phase.loaded(n) & n > 10 -> return n
+    phase = Phase.loaded(n) -> return n + 100
+    phase = Phase.failed(reason: r, code: _) -> return r.count + 1000
     -> return 1
 }
 
@@ -44,8 +44,8 @@ function described {
 function combine {
     let a: Phase
     let b: Phase
-    a = .loaded(let x) & b = .loaded(let y) -> x + y
-    a = .loaded(let x) | b = .loaded(let x) -> x
+    a = .loaded(x) & b = .loaded(y) -> x + y
+    a = .loaded(x) | b = .loaded(x) -> x
     return 0
 }
 
@@ -61,7 +61,7 @@ function lights {
 // A nested test binds and covers.
 function deep {
     let n: Nested
-    n = .outer(.loaded(let v)) -> return v
+    n = .outer(.loaded(v)) -> return v
     n = .outer(.loading) -> return 1
     n = .outer(.failed) -> return 2
     return 3
@@ -82,8 +82,8 @@ function compared {
 // in a group, or on each side of `|`, which bind the same names.
 function coded {
     let phase: Phase
-    phase = .failed(reason: let r, code: let c) & (c = 0 | c = 1) -> return r.count
-    phase = .failed(reason: let r, code: let c) & c = 2 | phase = .failed(reason: let r, code: let c) & c = 3 -> return 10 + r.count
+    phase = .failed(reason: r, code: c) & (c = 0 | c = 1) -> return r.count
+    phase = .failed(reason: r, code: c) & c = 2 | phase = .failed(reason: r, code: c) & c = 3 -> return 10 + r.count
     return 0
 }
 
@@ -110,7 +110,7 @@ function unwrapped {
 function guarded {
     let o: Int?
     let limit: Int
-    o = .present(let v) & v > limit -> return 2
+    o = .present(v) & v > limit -> return 2
     o = Int?.present -> return 1
     return 0
 }
@@ -133,8 +133,8 @@ enum Message {
     case empty
 
     function length {
-        Message = .text(let s) -> return s.count
-        Message = .pair(let a, let b) -> return a.count + b.count
+        Message = .text(s) -> return s.count
+        Message = .pair(a, b) -> return a.count + b.count
         return 0
     }
 
@@ -160,7 +160,7 @@ extension Either {
     function isLeft { return Either = .left }
     function leftOr {
         let fallback: Left
-        let value: { Either = .left(let value) -> value;  -> return fallback }
+        let value: { Either = .left(value) -> value;  -> return fallback }
         return value
     }
 }
@@ -214,7 +214,7 @@ enum Direction {
     messages.append(Message.empty)
     messages.append(Message.text("x"))
     state total: 0
-    for m in messages { m = .text(let s) & s.count > 1 -> { total: total + s.count } }
+    for m in messages { m = .text(s) & s.count > 1 -> { total: total + s.count } }
     total != 5 -> return 24
     state lengths: 0
     for m in messages { m != .empty -> { lengths: lengths + m.length() } }
@@ -251,7 +251,7 @@ enum Direction {
 
     // A block's value reads what its branch's test bound.
     let doubled: {
-        maybe = .present(let x) -> { x > 3 -> x * 2;  x }
+        maybe = .present(x) -> { x > 3 -> x * 2;  x }
         0
     }
     doubled != 8 -> return 35

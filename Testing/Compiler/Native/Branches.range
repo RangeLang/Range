@@ -40,7 +40,7 @@ function nothing {
     state score: tally(fruits: fruits)
     print("tally \(score)")
     let phase: Phase.loaded(items: 7)
-    phase = .loaded(let items) & items > 3 -> score: score + items
+    phase = .loaded(items) & items > 3 -> score: score + items
     phase = .idle -> score: 0
     score > 20 -> { score: score + 10;  score: score + 3 }
     score = 41 -> score: score + 1

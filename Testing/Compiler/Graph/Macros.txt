@@ -4,7 +4,7 @@
 
 $policy: macro assess: Construct { let payload: #Construct.members.first { m in m.name = "payload" }; let ceiling: #Construct.generics.first { g in g.name = "ceiling" }; payload = .absent -> diagnostic("missing payload"); ceiling = .absent -> diagnostic("missing ceiling"); !accepts(candidate: payload.value, limit: ceiling.value) -> diagnostic("source policy rejected") }; function accepts { let candidate: Int;  let limit: Int;  state remaining: candidate; state consumed: 0; remaining > 0 { remaining: remaining - 1; consumed: consumed + 1 }; return consumed <= limit }
 
-$sizes: macro assess: Construct { let first: #Construct.members.first(); first = .present(let m) -> { let n: m.value; n = 1 | n = 2 -> diagnostic("small");  n < 0 -> diagnostic("negative");  n > 100 -> diagnostic("big \(n)");  n = 7 -> diagnostic("seven") } }
+$sizes: macro assess: Construct { let first: #Construct.members.first(); first = .present(m) -> { let n: m.value; n = 1 | n = 2 -> diagnostic("small");  n < 0 -> diagnostic("negative");  n > 100 -> diagnostic("big \(n)");  n = 7 -> diagnostic("seven") } }
 
 $light: enum Light { case red; case green: Int; case blue }; extension Array { function last { count > 0 -> return read(at: count - 1); return Element?.absent } }
 
@@ -48,16 +48,16 @@ says: source policy rejected
 $policy; @assess construct First<ceiling: 7> { let payload: 7 }; @assess construct Second<ceiling: 2> { let payload: 3 }
 
 fine:
-macro assess: Construct { #Construct.members.first() = .present(let m) & m.value < 0 -> diagnostic("negative") }; macro assess: Function { let input: #Function.parameters.first(); input = .absent -> diagnostic("missing input") }; @assess construct Parcel { let payload: 8 }; @assess function start { let input: Int;  return input }
+macro assess: Construct { #Construct.members.first() = .present(m) & m.value < 0 -> diagnostic("negative") }; macro assess: Function { let input: #Function.parameters.first(); input = .absent -> diagnostic("missing input") }; @assess construct Parcel { let payload: 8 }; @assess function start { let input: Int;  return input }
 
 says: selected effect
 macro diagnostic: Construct {}; macro assess: Function { diagnostic("selected effect") }; @assess function start { return }
 
 says: too small
-macro assess: Construct { let first: #Construct.members.first(); first = .present(let m) -> { m.value < 10 -> diagnostic("too small") } }; @assess construct Parcel { let payload: 8 }
+macro assess: Construct { let first: #Construct.members.first(); first = .present(m) -> { m.value < 10 -> diagnostic("too small") } }; @assess construct Parcel { let payload: 8 }
 
 fine:
-macro assess: Construct { let first: #Construct.members.first(); first = .present(let m) -> { m.value > 10 -> diagnostic("too large") } }; @assess construct Parcel { let payload: 8 }
+macro assess: Construct { let first: #Construct.members.first(); first = .present(m) -> { m.value > 10 -> diagnostic("too large") } }; @assess construct Parcel { let payload: 8 }
 
 fine:
 macro assess: Construct { false & 1 / 0 = 0 -> diagnostic("bad"); true | 1 / 0 = 0 -> { let ok: true } }; @assess construct Parcel {}
@@ -108,7 +108,7 @@ says: Parcel is empty
 macro assess: Construct { let first: #Construct.members.first(); let kind: { first = .present -> "filled";  "empty" }; diagnostic("\(#Construct.name) is \(kind)") }; @assess construct Parcel {}
 
 says: thirty
-macro assess: Construct { let first: #Construct.members.first(); let size: { first = .present(let m) -> { m.value = 3 -> 30;  0 };  0 }; size = 30 -> diagnostic("thirty") }; @assess construct Parcel { let payload: 3 }
+macro assess: Construct { let first: #Construct.members.first(); let size: { first = .present(m) -> { m.value = 3 -> 30;  0 };  0 }; size = 30 -> diagnostic("thirty") }; @assess construct Parcel { let payload: 3 }
 
 says: named
 macro assess: Construct { #Construct.name = "Parcel" -> diagnostic("named") }; @assess construct Parcel {}
@@ -123,13 +123,13 @@ says: no primitive is implemented for builtin function 'nothing'
 @builtin function nothing { return Int }; @main { return nothing() }
 
 says: no declaration for 'leaked' in the loaded sources
-macro assess: Construct { let leaked: 7; let first: #Construct.members.first(); first = .present(let m) -> { m.value = 7 -> {} } }; @assess construct Parcel { let payload: leaked }
+macro assess: Construct { let leaked: 7; let first: #Construct.members.first(); first = .present(m) -> { m.value = 7 -> {} } }; @assess construct Parcel { let payload: leaked }
 
 says: @pure is reserved for primitive functions in the language library
 @pure function noisy { print("side effect") }
 
 fine:
-$light; macro probe: Enum { #Enum.cases.count != 3 -> diagnostic("count"); let first: { #Enum.cases.first() = .present(let c) & c.name = "red" -> c;  -> diagnostic("first") }; let last: { #Enum.cases.last() = .present(let c) & c.name = "blue" -> c;  -> diagnostic("last") }; let green: #Enum.cases.first { c in c.name = "green" }; green = .absent -> diagnostic("missing green");  green.name != "green" -> diagnostic("named"); #Enum.cases.first { c in c.name = "purple" } != .absent -> diagnostic("purple"); #Enum.cases.filter { c in c.name = "blue" }.count != 1 -> diagnostic("filter"); let mapped: { #Enum.cases.map { c in c.name }.last() = .present(let n) & n = "blue" -> n;  -> diagnostic("map") } }; @probe extension Light {}
+$light; macro probe: Enum { #Enum.cases.count != 3 -> diagnostic("count"); let first: { #Enum.cases.first() = .present(c) & c.name = "red" -> c;  -> diagnostic("first") }; let last: { #Enum.cases.last() = .present(c) & c.name = "blue" -> c;  -> diagnostic("last") }; let green: #Enum.cases.first { c in c.name = "green" }; green = .absent -> diagnostic("missing green");  green.name != "green" -> diagnostic("named"); #Enum.cases.first { c in c.name = "purple" } != .absent -> diagnostic("purple"); #Enum.cases.filter { c in c.name = "blue" }.count != 1 -> diagnostic("filter"); let mapped: { #Enum.cases.map { c in c.name }.last() = .present(n) & n = "blue" -> n;  -> diagnostic("map") } }; @probe extension Light {}
 
 says: Array<EnumCase> has no function 'second'
 $light; macro probe: Enum { let none: #Enum.cases.second() }; @probe extension Light {}
@@ -144,7 +144,7 @@ says: no body
 macro probe: Function { let body: #Function.body; body = .absent -> diagnostic("no body");  body.members.count != 2 -> diagnostic("members") }; @probe function work { let a: 1; let b: 2; return a + b }; construct Holder { @probe @builtin function read { return Int } }
 
 fine:
-macro probe: Function { let body: #Function.body; body = .present(let b) & b.members.count != 2 -> diagnostic("members") }; @probe function work { let a: 1; let b: 2; return a + b }
+macro probe: Function { let body: #Function.body; body = .present(b) & b.members.count != 2 -> diagnostic("members") }; @probe function work { let a: 1; let b: 2; return a + b }
 
 fine:
 macro probe: Function { #Function.macros.count != 1 -> diagnostic("macros"); #Function.generics.count != 1 -> diagnostic("generics") }; @probe function identity<T> { let input: T; return input }

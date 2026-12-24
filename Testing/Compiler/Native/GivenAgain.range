@@ -19,13 +19,13 @@ function total {
 function maybe {
     let one: @fruit?
     let n: Int
-    n = 0 -> { one = .present(let it) -> return it.mass();  return 7 }
+    n = 0 -> { one = .present(it) -> return it.mass();  return 7 }
     n = 1 -> return maybe(one: Pear(k: 5), n: 0)
     n = 2 -> return other(one: Fig(k: "", more: 0), n: 0)
     return maybe(one: .absent, n: 0)
 }
 function other { let one: @fruit?;  let n: Int;  n > 3 -> return other(one: Pear(k: 1), n: 0);  return maybe(one: one, n: n) }
-function late { let one: Int?;  let n: Int;  n = 0 -> { one = .present(let it) -> return it;  return 100 };  n = 1 -> return late(one: 7, n: 0);  return late(one: .absent, n: 0) }
+function late { let one: Int?;  let n: Int;  n = 0 -> { one = .present(it) -> return it;  return 100 };  n = 1 -> return late(one: 7, n: 0);  return late(one: .absent, n: 0) }
 // On a value, in a list, and by a closure.
 construct Scale {
     state seen: 0

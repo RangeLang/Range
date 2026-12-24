@@ -2,7 +2,7 @@
 // too, one that holds files:
 //
 //     let pictures: disk.file<Folder>(at: "Pictures")
-//     pictures.read() = .done(let folder) -> {
+//     pictures.read() = .done(folder) -> {
 //         for one in folder.files { print(one.name) }
 //         for inner in folder.folders { … }
 //     }

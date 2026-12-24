@@ -3,5 +3,5 @@ macro view: Construct { #graph { extension #Construct.name { let grow: Growth();
 construct Growth { let x: 1;  let y: 2 }
 @view construct A { let n: 1 }
 @view construct B { let m: 2 }
-function sum { let view: @view;  let own: view.grow;  return own.x * 10 + own.y + { view.clips -> 100;  0 } + { view.size = .present(let s) -> s;  1000 } + view.twice() }
+function sum { let view: @view;  let own: view.grow;  return own.x * 10 + own.y + { view.clips -> 100;  0 } + { view.size = .present(s) -> s;  1000 } + view.twice() }
 @main { print("\(sum(view: A())) \(sum(view: B(grow: Growth(x: 5), clips: true, size: 7)))");  return 0 }

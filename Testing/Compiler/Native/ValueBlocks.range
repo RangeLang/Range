@@ -20,7 +20,7 @@ function label {
 // A case test binds and narrows inside its branch's value.
 function size {
     let phase: Phase
-    let result: { phase = .loaded(let items) -> items;  phase = .failed(_, let code) -> code;  0 }
+    let result: { phase = .loaded(items) -> items;  phase = .failed(_, code) -> code;  0 }
     return result
 }
 
@@ -33,13 +33,13 @@ function sign {
 
 function next {
     let found: Int?
-    let result: { found = .present(let value) -> value + 1;  0 }
+    let result: { found = .present(value) -> value + 1;  0 }
     return result
 }
 
 function twice { let n: Int;  return n * 2 }
 
-function may { let be: Int?;  be = .present(let n) -> return n;  return 0 }
+function may { let be: Int?;  be = .present(n) -> return n;  return 0 }
 
 @main {
     print("\(label(n: 0)) \(label(n: -4)) \(label(n: 9))")

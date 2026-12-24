@@ -44,7 +44,7 @@ extension Errors {
         }
         state unknown: false
         let given: slots(function_: line, unknown: $unknown).count
-        primitiveCalled(name: name, given: given) = .present(let one) -> {
+        primitiveCalled(name: name, given: given) = .present(one) -> {
             !one.isMember() & one.on.isOfType() = (type >= 0) & isOn(type: type, primitive: one) -> {
                 given != one.takes ->
                     say(at: at, category: "builtin", message: "builtin function '\(name)' takes \(one.takes) \({ one.takes = 1 -> "value";  "values" })")
@@ -62,7 +62,7 @@ extension Errors {
     function isGiven {
         let name: String
         let type: Int
-        primitiveCalled(name: name) = .present(let one) -> return one.isMember() & isOn(type: type, primitive: one)
+        primitiveCalled(name: name) = .present(one) -> return one.isMember() & isOn(type: type, primitive: one)
         return false
     }
 

@@ -2,7 +2,7 @@
 // before anything else is asked of them:
 //
 //     count > 0 -> state n: 1     an action is one statement or a block
-//     a = .failed(let r) | b      r is bound on one side of `|` only
+//     a = .failed(r) | b      r is bound on one side of `|` only
 //
 // It goes through the lines in the order they are written and stops at the
 // first of them. A compile asks it before it writes the nodes, and so does
@@ -295,29 +295,15 @@ construct Forms {
     function bound {
         let at: Int
         let name: held(by: at, fact: .name)
-        name < 0 | !word(at: name).isName() -> { missing();  return }
         negated -> {
-            refuse(let_: at, position: thing(at: at).token, message: "a negated test binds nothing; '\(bound(let_: at))' is under a negation")
+            refuse(let_: at, message: "a negated test binds nothing; '\(text(at: name))' is under a negation")
             return
         }
-        // Where its line was not read whole, it can be in a condition.
-        !binds -> refuse(let_: at, position: thing(at: at).token,
-            message: "'\(bound(let_: at))' binds a name only in the condition of a branch",
-            noticed: pastLine(at: at))
+        !binds -> refuse(let_: at, message: "'\(text(at: name))' binds a name only in the condition of a branch")
     }
-    // What a test binds as it is written: `let reason`, or `reason`.
-    function bound { let let_: Int;  return { graph.isAlone(let_: let_) -> "";  "let " } + text(at: held(by: let_, fact: .name)) }
-    // A name that a test binds cannot stand where it does. One without `let`
-    // may turn out to be none, so that is said once all is read
-    // (Errors/Errors.range).
-    function refuse {
-        let let_: Int
-        let position: Int
-        let message: String
-        let noticed: -1
-        graph.isAlone(let_: let_) -> { graph.doubted.append(Doubt(let_: let_, message: message));  return }
-        refuse(position: position, message: message, noticed: noticed)
-    }
+    // A name that a test binds cannot stand where it does. It may turn out to
+    // be none, so that is said once all is read (Errors/Errors.range).
+    function refuse { let let_: Int;  let message: String;  graph.doubted.append(Doubt(let_: let_, message: message)) }
     // A `?` no case follows. It ends a type written as a member's value, so
     // there it is the token after it that cannot stand.
     function optioned {
@@ -350,7 +336,7 @@ construct Forms {
         word = .string -> {
             state part: one.first
             part >= 0 {
-                graph.value(of: part) = .unknownEscape(let mark) -> {
+                graph.value(of: part) = .unknownEscape(mark) -> {
                     refuse(position: one.token, message: "unknown string escape '\\\(mark)'")
                     return
                 }
@@ -514,9 +500,8 @@ construct Forms {
                 for name in own { before.append(name) }
                 word(at: one) = .let -> {
                     let name: held(by: one, fact: .name)
-                    !joined -> refuse(let_: one, position: thing(at: name).token,
-                        message: "'\(bound(let_: one))' binds a name only in a case test that '&' or '|' joins into the condition")
-                    has(names: before, at: name) -> refuse(let_: one, position: thing(at: name).token, message: "'\(text(at: name))' is bound twice in this condition")
+                    !joined -> refuse(let_: one, message: "'\(text(at: name))' binds a name only in a case test that '&' or '|' joins into the condition")
+                    has(names: before, at: name) -> refuse(let_: one, message: "'\(text(at: name))' is bound twice in this condition")
                     own.append(name)
                 }
                 let called: { word(at: one) = .openParen -> held(by: one, fact: .of);  -1 }
@@ -545,7 +530,7 @@ construct Forms {
     }
     function oneSided {
         let name: Int
-        refuse(let_: thing(at: name).holder, position: thing(at: name).token, message: "'\(text(at: name))' is bound on one side of '|' only; both sides bind the same names")
+        refuse(let_: thing(at: name).holder, message: "'\(text(at: name))' is bound on one side of '|' only; both sides bind the same names")
     }
 
     // ---- blocks

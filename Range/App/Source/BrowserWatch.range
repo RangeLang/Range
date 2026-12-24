@@ -32,8 +32,8 @@ extension Progress {
         page != .files -> { browser.folder != "" -> browser.end(); return }
         repository.discover(path: directory.path)
         let item: {
-            coming = .present(let next) -> directory.path + "/" + next.path
-            opened = .present(let shown) -> directory.path + "/" + shown.path
+            coming = .present(next) -> directory.path + "/" + next.path
+            opened = .present(shown) -> directory.path + "/" + shown.path
             directory.chosen >= 0 -> directory.inspected()
             ""
         }
@@ -50,11 +50,11 @@ extension Progress {
         browser.end()
         moving: false
         let selected: directory.inspected()
-        let name: { coming = .present(let next) -> next.path; opened = .present(let shown) -> shown.path; "" }
+        let name: { coming = .present(next) -> next.path; opened = .present(shown) -> shown.path; "" }
         state folder: absoluteFolder(path: directory.path)
         folder != "/" & !isFolder(path: folder) { folder: parentOf(path: folder) }
         folder != directory.path -> {
-            coming = .present(let pending) -> pending.leave()
+            coming = .present(pending) -> pending.leave()
             coming: OpenedFile?.absent
             opened: OpenedFile?.absent
             browse(folder: folder)
@@ -67,7 +67,7 @@ extension Progress {
             entry.name = nameOf(path: selected) & selected != folder -> { directory.choose(index: index); break }
         }
         name != "" -> {
-            coming = .present(let previous) -> previous.leave()
+            coming = .present(previous) -> previous.leave()
             coming: OpenedFile?.absent
             previewFile(name: name)
             directory.message != "" -> opened: OpenedFile?.absent

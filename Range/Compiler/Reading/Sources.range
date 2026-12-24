@@ -16,7 +16,7 @@ construct Sources {
     // not on the disk is known by the path it is given.
     function known {
         let path: String
-        FileSystem.resolved(at: path) = .done(let real) -> return real
+        FileSystem.resolved(at: path) = .done(real) -> return real
         return path
     }
 
@@ -25,8 +25,8 @@ construct Sources {
         let path: String
         for one in open { one.path = path -> return Result<Source, FileProblem>.done(one) }
         let held: FileSystem.file<String>(at: path).read()
-        held = .failed(let problem) -> return Result<Source, FileProblem>.failed(problem)
-        held = .done(let text) -> return Result<Source, FileProblem>.done(Source(text: text, path: path))
+        held = .failed(problem) -> return Result<Source, FileProblem>.failed(problem)
+        held = .done(text) -> return Result<Source, FileProblem>.done(Source(text: text, path: path))
     }
 
     // A file or a folder that is named. A link to a folder is followed here
@@ -35,13 +35,13 @@ construct Sources {
     function collect {
         let path: String
         let there: FileSystem.facts(at: path)
-        there = .failed(let problem) -> return unloaded(path: path, why: problem.message())
-        there = .done(let facts) -> {
+        there = .failed(problem) -> return unloaded(path: path, why: problem.message())
+        there = .done(facts) -> {
             facts.kind = .file -> return add(file: File<String>(path: path))
             facts.kind = .folder -> {
                 let real: File<Folder>(path: path).resolved()
-                real = .failed(let problem) -> return unloaded(path: path, why: problem.message())
-                real = .done(let found) -> return gather(folder: File<Folder>(path: path), real: found.path)
+                real = .failed(problem) -> return unloaded(path: path, why: problem.message())
+                real = .done(found) -> return gather(folder: File<Folder>(path: path), real: found.path)
             }
         }
         return unloaded(path: path, why: "expected a regular file or directory")
@@ -54,8 +54,8 @@ construct Sources {
         let folder: File<Folder>
         let real: String
         let inside: folder.read()
-        inside = .failed(let problem) -> return unloaded(path: folder.path, why: problem.message())
-        inside = .done(let held) -> {
+        inside = .failed(problem) -> return unloaded(path: folder.path, why: problem.message())
+        inside = .done(held) -> {
             for one in held.files {
                 one.ending != ".range" -> continue
                 !held.links.contains { link in link.path = one.path } -> { paths.append(Files.joined(folder: real, name: one.name));  continue }
@@ -68,7 +68,7 @@ construct Sources {
             }
             // A link that leads nowhere is a source that is missing.
             for one in held.others {
-                one.facts() = .failed(let problem) -> return unloaded(path: one.path, why: problem.message())
+                one.facts() = .failed(problem) -> return unloaded(path: one.path, why: problem.message())
             }
         }
         return Result<Void, String>.done(Void())
@@ -78,8 +78,8 @@ construct Sources {
     function add {
         let file: File<String>
         let real: file.resolved()
-        real = .failed(let problem) -> return unloaded(path: file.path, why: problem.message())
-        real = .done(let found) -> paths.append(found.path)
+        real = .failed(problem) -> return unloaded(path: file.path, why: problem.message())
+        real = .done(found) -> paths.append(found.path)
         return Result<Void, String>.done(Void())
     }
 

@@ -31,8 +31,8 @@ function serveSecurely {
     // in is asked for only by a program that serves securely.
     let started: rangeListenSecurely(certificate: certificate, key: key, port: Int<bits: 64>(port), clients: Int<bits: 64>(limits.clients), handshake: Int<bits: 64>(limits.asking))
     let listening: secureListener(started: started, port: port, certificate: certificate, key: key)
-    listening = .failed(let problem) -> { complain(message: problem);  return 1 }
-    listening = .done(let listener) -> {
+    listening = .failed(problem) -> { complain(message: problem);  return 1 }
+    listening = .done(listener) -> {
         print("listening on https://127.0.0.1:\(listener.port)")
         return answerClients(listener: listener, limits: limits, answer: answer)
     }

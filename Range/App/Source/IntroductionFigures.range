@@ -100,7 +100,7 @@ extension Progress {
         let clip: Frame
         let elapsed: Int
         binding result: Array<Placed>
-        viewport.identityTrack = .present(let track) -> {
+        viewport.identityTrack = .present(track) -> {
             let frame: Frame(position: track.position + shift, size: track.size)
             frame.overlap(with: clip).size.height <= 0.0 -> return
             let t: identityPosition(elapsed: elapsed)
@@ -256,7 +256,7 @@ extension Progress {
         let clip: Frame
         let elapsed: Int
         binding result: Array<Placed>
-        viewport.macroStage = .present(let stage) -> {
+        viewport.macroStage = .present(stage) -> {
             let top: stage.position.y + shift.y
             let high: clip.size.height
             top > clip.position.y + high | top + stage.size.height < clip.position.y -> return
@@ -358,7 +358,7 @@ extension Viewport {
         let shift: Position
         let clip: Frame
         binding result: Array<Placed>
-        fileWindow = .present(let file) & !processorLines.isEmpty() -> {
+        fileWindow = .present(file) & !processorLines.isEmpty() -> {
             let window: Frame(position: file.position + shift, size: file.size)
             let visible: window.overlap(with: clip)
             visible.size.height <= 0.0 -> return
@@ -563,7 +563,7 @@ construct MapDrawing {
 }
 
 function mapDrawing {
-    readFile(path: resourceFolder() + "/Introduction/Graph.txt") = .present(let text) -> {
+    readFile(path: resourceFolder() + "/Introduction/Graph.txt") = .present(text) -> {
         let lines: linesOf(text: text)
         lines.isEmpty() -> return MapDrawing()
         state nodes: Array<MapNode>()

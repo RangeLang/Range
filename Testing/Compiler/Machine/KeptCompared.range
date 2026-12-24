@@ -15,9 +15,9 @@ construct Holder {
 @main {
     state h: Holder()
     print("\(h.point.x) \(h.all.count) \(h.all[1].y.count) \(h.halves.count) \(h.real)")
-    h.way = .on(let p) -> print("on \(p.x)")
+    h.way = .on(p) -> print("on \(p.x)")
     h.n: 5
     print("\(h.point.x) \(h.all.count) \(h.point.y[1])")
-    h.way = .on(let p) -> print("on \(p.x)")
-    h.maybe = .present(let q) -> print("maybe \(q.x)")
+    h.way = .on(p) -> print("on \(p.x)")
+    h.maybe = .present(q) -> print("maybe \(q.x)")
 }

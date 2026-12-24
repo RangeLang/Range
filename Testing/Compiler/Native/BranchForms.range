@@ -51,9 +51,9 @@ function loop {
 function measure {
     let s: Shape
     let result: {
-        (s = .circle(radius: let n) | s = .square(side: let n)) & n > 10 -> 1000
-        s = .circle(let n) | s = .square(let n) -> n
-        s = .group(let items) -> items.count
+        (s = .circle(radius: n) | s = .square(side: n)) & n > 10 -> 1000
+        s = .circle(n) | s = .square(n) -> n
+        s = .group(items) -> items.count
         0
     }
     return result
@@ -185,7 +185,7 @@ function partial {
     shapes.append(Shape.group(made(n: 5)))
     shapes.append(Shape.circle(radius: 1))
     state counted: 0
-    for s in shapes { s = .group(let items) & items.count > 3 -> { counted: counted + items.count } }
+    for s in shapes { s = .group(items) & items.count > 3 -> { counted: counted + items.count } }
     for s in shapes { s = .group -> { counted: counted + 100 } }
     counted != 205 -> return 20
     return 42

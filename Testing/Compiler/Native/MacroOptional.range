@@ -20,7 +20,7 @@ construct T {
 
 function g { return Int?.present(4) }
 
-function inner { let a: Optional<Optional<Int>>;  a = .present(let one) -> { one = .present(let two) -> return two };  return 9 }
+function inner { let a: Optional<Optional<Int>>;  a = .present(one) -> { one = .present(two) -> return two };  return 9 }
 
 @main {
     let b: Optional<Int>.present(5)

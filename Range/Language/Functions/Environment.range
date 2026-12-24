@@ -1,5 +1,5 @@
 // What the program finds set where it was started, or absence:
-// environmentText(name: "HOME") = .present(let home) -> print(home)
+// environmentText(name: "HOME") = .present(home) -> print(home)
 function environmentText {
     let name: String
     environmentPlace(name: name).value = 0 -> return String?.absent

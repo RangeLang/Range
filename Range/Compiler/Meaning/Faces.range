@@ -337,7 +337,7 @@ extension Plan {
 
     // The kind that what is held says, after all it holds, or -1; and what it
     // holds.
-    function kindSaid { let all: Array<Held>;  all.count = 0 -> return -1;  all[all.count - 1] = .kind(let kind) -> return kind;  return -1 }
+    function kindSaid { let all: Array<Held>;  all.count = 0 -> return -1;  all[all.count - 1] = .kind(kind) -> return kind;  return -1 }
     function withoutKind { let all: Array<Held>;  kindSaid(all: all) < 0 -> return all;  return all.slice(at: 0..<all.count - 1) }
 
     // Which of them `kind` is, or -1.

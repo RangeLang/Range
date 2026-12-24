@@ -281,7 +281,7 @@ function checkCollapse {
         Math.absolute(offset - distance) < 0.1 -> right: true
     }
     !left | !middle | !right -> return false
-    stage.scene.viewport.thing = .present(let box) -> {
+    stage.scene.viewport.thing = .present(box) -> {
         let level: box.position.y + box.size.height * 0.5
         stage.scene.scrolls.files.navigate(to: Position(x: 0.0, y: level - half))
         stage.scene.moving: true
@@ -366,7 +366,7 @@ function checkArticleInk {
     state phrases: 0
     for item in article {
         item.words != "Phrase" -> continue
-        item.onDark = .present(let color) & color = sky.own().declaration(depth: 0).color -> phrases: phrases + 1
+        item.onDark = .present(color) & color = sky.own().declaration(depth: 0).color -> phrases: phrases + 1
     }
     phrases < 2 -> return false
     !middle.contains { item in item.words = "clamp" & !item.cuts.isEmpty() &
@@ -431,7 +431,7 @@ function checkIntroduction {
             item.owner = sideLens() & item.letters > 36.0 -> heading: heading + item.words
         }
         heading != "Intro to Range" -> return 57
-        stage.scene.samples = .present(let samples) &
+        stage.scene.samples = .present(samples) &
             !checkHeadingMask(shown: shown, clip: stage.scene.scrolls.files.frame, samples: samples) -> return 109
         !shown.contains { item in item.shader = "spacePixel" } -> return 79
         shown.contains { item in item.words = "Sound: off" | item.words = "Sound: on" } -> return 95
@@ -468,7 +468,7 @@ function checkIntroduction {
         }
         stage.scene.viewport.functionName != .present -> return 81
         stage.scene.reducedMotion: false
-        stage.scene.viewport.identityTrack = .present(let track) -> {
+        stage.scene.viewport.identityTrack = .present(track) -> {
             track.size.height != rhythmStroke() -> return 102
         }
         stage.scene.viewport.identityTrack = .absent -> return 102
@@ -493,7 +493,7 @@ function checkIntroduction {
         }
         let halfHeight: stage.scene.scrolls.files.frame.size.height * 0.5
         stage.scene.viewport.slots.contains { slot in slot.at.y < -halfHeight & slot.alpha > 0.101 } -> return 107
-        stage.scene.viewport.macroStage = .present(let figure) -> {
+        stage.scene.viewport.macroStage = .present(figure) -> {
             let clip: stage.scene.scrolls.files.frame
             let end: figure.position.y + figure.size.height - clip.position.y - clip.size.height
             for step in [1, 2, 3, 4] {
@@ -518,7 +518,7 @@ function checkIntroduction {
         }
         !checkCollapse(stage: $stage) -> return 99
         !checkWhirlpool(stage: $stage, drawn: drawn) -> return 96
-        stage.scene.viewport.functionName = .present(let name) -> {
+        stage.scene.viewport.functionName = .present(name) -> {
             let clip: stage.scene.scrolls.files.frame
             let center: name.position.y + name.size.height * 0.5
             stage.scene.scrolls.files.navigate(to: Position(x: 0.0, y: center - clip.size.height * 0.5))
@@ -541,7 +541,7 @@ function checkIntroduction {
                 item.frame.holds(point: label + Position(x: name.size.width * 0.5, y: name.size.height * 0.5)) } -> return 82
             !checkArticleInk(article: article, middle: middle, palette: scene.light) -> return 83
         }
-        stage.scene.viewport.map = .present(let map) -> {
+        stage.scene.viewport.map = .present(map) -> {
             let pane: stage.scene.scrolls.files.frame
             let entry: map.position.y - pane.position.y
             let center: pane.position.x + pane.size.width * 0.5
@@ -558,7 +558,7 @@ function checkIntroduction {
             !overview.contains { item in item.words = "Range" & item.id = faceId(face: .strongGeistMono) &
                 Math.absolute(item.frame.position.x + item.frame.size.width * 0.5 - center) < 0.1 } -> return 121
             !overview.contains { item in item.words = "Compiler" } | !overview.contains { item in item.words = "View" } -> return 93
-            stage.scene.samples = .present(let source) -> {
+            stage.scene.samples = .present(source) -> {
                 let graph: source.graph
                 graph.nodes.isEmpty() | graph.links.isEmpty() -> return 113
                 state fibers: Array<Placed>()
@@ -595,7 +595,7 @@ function checkIntroduction {
                 labels.count < 3 -> return 116
             }
         }
-        stage.scene.samples = .present(let source) -> {
+        stage.scene.samples = .present(source) -> {
             let commands: source.commands()
             state index: 0
             for item in article {

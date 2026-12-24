@@ -35,8 +35,8 @@ extension Progress {
 function introductionSource {
     let name: String
     let path: resourceFolder() + "/Introduction/" + name + ".range"
-    readFile(path: path) = .present(let text) -> {
-        readFile(path: path + ".roles") = .present(let roles) -> return CodeSource(text: text, syntax: RangeSyntax(roles: roles))
+    readFile(path: path) = .present(text) -> {
+        readFile(path: path + ".roles") = .present(roles) -> return CodeSource(text: text, syntax: RangeSyntax(roles: roles))
         warning("Missing syntax for \(path)")
         return CodeSource(text: text)
     }

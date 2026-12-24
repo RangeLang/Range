@@ -198,7 +198,7 @@ function openBrowser {
     window.reveal(first: index = 0)
     stage.scene.scrolls.scale: Length(nearestSingle(of: pane.scale()))
     stage.scene.orbit.live: true
-    index = 0 & scene.page = .introduction & startingScroll() = .present(let down) -> {
+    index = 0 & scene.page = .introduction & startingScroll() = .present(down) -> {
         settle(stage: $stage)
         scroll(stage: $stage, at: Position(x: scene.width * 0.5, y: scene.height * 0.6), by: Position(x: 0.0, y: -down))
     }
@@ -261,7 +261,7 @@ function run {
     state about: aboutPanel(app: app, device: drawn.plain.device)
     state setup: setupPanel(app: app, device: drawn.plain.device)
     installRangeMenu(app: app, panel: about.window.window, setup: setup.window.window)
-    showSetup & environmentText(name: "RANGE_PICTURE") = .present(let path) -> {
+    showSetup & environmentText(name: "RANGE_PICTURE") = .present(path) -> {
         let placed: setup.layoutCard(drawn: drawn, night: looksDark(settings: settings))
         saveDrawing(renderers: $drawn, placed: placed, size: setup.pane.size(), path: path) -> return 0
         return 1
@@ -274,7 +274,7 @@ function run {
         state scene: restoreScene(spec: spec, settings: settings, fonts: drawn.fonts(), location: location)
         // A live reload can remove the open example. Keep its folder open.
         location.example != "" & scene.page != .examples & resumed.isEmpty() -> { print("Unknown example: \(location.example)"); return 64 }
-        environmentText(name: "RANGE_PICTURE") = .present(let path) -> return takePicture(app: scene, renderers: drawn, path: path)
+        environmentText(name: "RANGE_PICTURE") = .present(path) -> return takePicture(app: scene, renderers: drawn, path: path)
         active.append(openBrowser(spec: spec, scene: scene, drawn: drawn, index: active.count, waiting: $watching))
     }
     showSetup | (resumed.isEmpty() & !inBackground() & setup.firstLaunch()) -> setup.window.reveal(first: false)
@@ -459,7 +459,7 @@ function next {
         for _ in 0..<32 {
             let precise: ask(to: wheel, message: selector(name: "hasPreciseScrollingDeltas")) != 0
             let input: window.nextInput()
-            input = .scroll(let at, let by) -> {
+            input = .scroll(at, by) -> {
                 scroll(stage: $stage, at: at, by: wheelMotion(by: by, precise: precise)) -> moved: true
             }
             wheel: sendNextEvent(to: window.app, message: selector(name: "nextEventMatchingMask:untilDate:inMode:dequeue:"),
@@ -470,29 +470,29 @@ function next {
         return moved
     }
     let input: window.nextInput()
-    stage.scene.page = .font & input = .pinch(let at, let by) ->
+    stage.scene.page = .font & input = .pinch(at, by) ->
         return stage.scene.specimen.zoomAt(at: at, factor: 1.0 + by, shown: stage.scene.viewport.shown)
     stage.scene.page = .examples -> {
         let bounds: stage.scene.gallery.bounds
-        input = .pinch(let at, let by) & bounds.holds(point: at) -> {
+        input = .pinch(at, by) & bounds.holds(point: at) -> {
             stage.scene.gallery.input(event: Input.pinch(at: at - bounds.position, by: by))
             return true
         }
     }
-    input = .click(let at) -> {
+    input = .click(at) -> {
         let shift: askInteger(to: event, message: selector(name: "modifierFlags")) / 131072 % 2 = 1
         return click(stage: $stage, at: at, waiting: $waiting, extend: shift)
     }
-    input = .drag(let at) & stage.scene.page = .font & stage.scene.specimen.navigating ->
+    input = .drag(at) & stage.scene.page = .font & stage.scene.specimen.navigating ->
         return stage.scene.specimen.navigateCanvas(at: at)
-    input = .drag(let at) & stage.scene.page = .font & stage.scene.specimen.node >= 0 ->
+    input = .drag(at) & stage.scene.page = .font & stage.scene.specimen.node >= 0 ->
         return stage.scene.specimen.moveNode(at: at, bounds: stage.scene.specimen.boardFrame)
-    input = .drag(let at) & stage.scene.page = .font & stage.scene.specimen.dragging >= 0 ->
+    input = .drag(at) & stage.scene.page = .font & stage.scene.specimen.dragging >= 0 ->
         return stage.scene.specimen.drag(x: at.x)
-    input = .drag(let at) & stage.scene.scrolls.grab >= 0.0 -> {
+    input = .drag(at) & stage.scene.scrolls.grab >= 0.0 -> {
         return stage.scene.dragThumb(at: at)
     }
-    input = .drag(let at) & stage.scene.selecting -> return selectText(scene: $stage.scene, at: at, extend: true)
+    input = .drag(at) & stage.scene.selecting -> return selectText(scene: $stage.scene, at: at, extend: true)
     kind = 2 -> { stage.scene.selecting: false; stage.scene.scrolls.grab: -1.0; stage.scene.specimen.dragging: -1; stage.scene.specimen.node: -1; stage.scene.specimen.navigating: false }
     return false
 }
@@ -539,7 +539,7 @@ function click {
         runInTerminal()
         return true
     }
-    stage.scene.page = .introduction & stage.scene.commandAt(point: at) = .present(let command) ->
+    stage.scene.page = .introduction & stage.scene.commandAt(point: at) = .present(command) ->
         return copyText(value: command + "\n")
     stage.scene.selecting: selectText(scene: $stage.scene, at: at, extend: extend)
     stage.scene.selecting -> return true
@@ -616,8 +616,8 @@ function scroll {
         stage.scene.scrolls.tracing -> {
             let trace: area.trace(scale: stage.scene.scrolls.scale)
             state target: ""
-            id = codeLens() & stage.scene.opened = .present(let file) & trace.row(at: at, height: codeHeight(), count: file.lines.count) = .present(let index) -> target: " line \(index + 1)"
-            trace.content(at: at) = .present(let point) -> print("scroll \(id) screen(\(at.x),\(at.y)) content(\(point.x),\(point.y)) offset(\(before.x),\(before.y)) -> (\(area.offset.x),\(area.offset.y))" + target)
+            id = codeLens() & stage.scene.opened = .present(file) & trace.row(at: at, height: codeHeight(), count: file.lines.count) = .present(index) -> target: " line \(index + 1)"
+            trace.content(at: at) = .present(point) -> print("scroll \(id) screen(\(at.x),\(at.y)) content(\(point.x),\(point.y)) offset(\(before.x),\(before.y)) -> (\(area.offset.x),\(area.offset.y))" + target)
         }
         !moved -> return false
         stage.scene.moving: true
@@ -662,7 +662,7 @@ function press {
     binding stage: Stage<Progress>
     binding waiting: Waiting
     key = .escape & stage.scene.page != .examples -> { stage.scene.close();  return true }
-    key = .text(let letter) & command & letter = "w" -> { tell(to: window.window, message: "close"); return false }
+    key = .text(letter) & command & letter = "w" -> { tell(to: window.window, message: "close"); return false }
     stage.scene.page = .font -> return false
     stage.scene.page = .introduction -> return false
     stage.scene.page = .examples -> {
@@ -676,13 +676,13 @@ function press {
         key = .enter -> stage.scene.directoryClick(id: sortChoice() + focus)
         return true
     }
-    key = .text(let letter) & command & letter = "f" -> {
+    key = .text(letter) & command & letter = "f" -> {
         stage.scene.click(id: searchButton())
         return true
     }
     stage.scene.directory.editing & !control -> return stage.scene.pathKey(key: key, shift: shift, command: command)
     stage.scene.finder.active & !control -> return searchKey(scene: $stage.scene, key: key, shift: shift, command: command)
-    key = .text(let letter) & command -> {
+    key = .text(letter) & command -> {
         letter = "r" & stage.scene.page = .files -> {
             stage.scene.refreshBrowser(waiting: $waiting)
             return true

@@ -36,7 +36,7 @@ construct Repository {
 
     function readHead {
         head = "" -> return
-        readFile(path: head) = .present(let value) -> {
+        readFile(path: head) = .present(value) -> {
             let ref: trimmed(text: value)
             let prefix: "ref: refs/heads/"
             branch: {
@@ -65,14 +65,14 @@ extension Progress {
     function updateRepository {
         binding waiting: Waiting
         watchBrowser(waiting: $waiting)
-        repository.job = .present(let task) & !task.running() -> {
+        repository.job = .present(task) & !task.running() -> {
             let ended: task.result()
             repository.job: Program?.absent
-            repository.action = .change & ended = .failed(let said) -> gitNotice(title: "Could not switch branches", detail: said)
+            repository.action = .change & ended = .failed(said) -> gitNotice(title: "Could not switch branches", detail: said)
             page != .files | directory.path != repository.folder -> { watchBrowser(waiting: $waiting); return true }
             moving: false
             repository.action = .discover -> {
-                let paths: { ended = .done(let output) -> linesOf(text: output);  Array<String>() }
+                let paths: { ended = .done(output) -> linesOf(text: output);  Array<String>() }
                 paths.count != 2 -> return false
                 repository.root: paths[0]
                 repository.head: paths[1] + "/HEAD"
@@ -81,8 +81,8 @@ extension Progress {
                 return true
             }
             repository.action = .list -> {
-                ended = .failed(let said) -> gitNotice(title: "Could not list branches", detail: said)
-                ended = .done(let output) -> {
+                ended = .failed(said) -> gitNotice(title: "Could not list branches", detail: said)
+                ended = .done(output) -> {
                     let names: linesOf(text: output).filter { name in name != repository.branch }
                     names.isEmpty() -> { gitNotice(title: "No other local branches", detail: repository.root); return true }
                     let selected: chooseBranch(root: repository.root, current: repository.branch, names: names)

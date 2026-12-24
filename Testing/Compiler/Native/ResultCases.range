@@ -16,14 +16,14 @@ function half {
 function shown {
     let of: Int
     let found: half(of: of)
-    found = .failed(let problem) -> return Result<String, String>.failed(problem)
-    found = .done(let value) -> return Result<String, String>.done("half is \(value)")
+    found = .failed(problem) -> return Result<String, String>.failed(problem)
+    found = .done(value) -> return Result<String, String>.done("half is \(value)")
 }
 
 function again {
     let of: Int
     let found: half(of: of)
-    found = .done(let value) -> return half(of: value)
+    found = .done(value) -> return half(of: value)
     return found
 }
 
@@ -44,13 +44,13 @@ construct Attempt {
 // Both types are the caller's.
 function swapped<Value, Problem> {
     let of: Result<Value, Problem>
-    of = .done(let value) -> return Result<Problem, Value>.failed(value)
-    of = .failed(let problem) -> return Result<Problem, Value>.done(problem)
+    of = .done(value) -> return Result<Problem, Value>.failed(value)
+    of = .failed(problem) -> return Result<Problem, Value>.done(problem)
 }
 
 function kept<Value, Problem> {
     let of: Result<Value, Problem>
-    of = .done(let value) -> return Value?.present(value)
+    of = .done(value) -> return Value?.present(value)
     return Value?.absent
 }
 
@@ -63,8 +63,8 @@ function nested {
 
 function code {
     let of: Result<Result<Int, String>, Trouble>
-    of = .done(.done(let value)) -> return value
-    of = .done(.failed(let problem)) -> return 100 + problem.count
+    of = .done(.done(value)) -> return value
+    of = .done(.failed(problem)) -> return 100 + problem.count
     return 200
 }
 
@@ -77,15 +77,15 @@ function code {
     again(of: 12) != .done(3) | again(of: 6) != .failed("3 is odd") | again(of: 5) != .failed("5 is odd") -> return 5
 
     check(size: 3) = .failed | check(size: 0) != .failed(Trouble.none) -> return 6
-    check(size: 12) = .failed(.tooBig(let size)) & size = 12 -> print("too big: \(size)")
+    check(size: 12) = .failed(.tooBig(size)) & size = 12 -> print("too big: \(size)")
 
     state all: Array<Result<Int, String>>()
     for size in 1..<7 { all.append(half(of: size)) }
     state sum: 0
     state said: ""
     for one in all {
-        one = .done(let value) -> sum: sum + value
-        one = .failed(let problem) -> said: "\(said)\(problem); "
+        one = .done(value) -> sum: sum + value
+        one = .failed(problem) -> said: "\(said)\(problem); "
     }
     sum != 6 -> return 7
     print(said)

@@ -85,7 +85,7 @@ extension Progress {
     // Leave the current source visible while highlighting its replacement.
     // showComing keeps the scroll offset when the path hasn't changed.
     function refreshExample {
-        coming = .present(let pending) -> pending.leave()
+        coming = .present(pending) -> pending.leave()
         let folder: exampleFolder()
         let path: examples()[gallery.index].files[gallery.file]
         coming: OpenedFile?.present(openFile(folder: folder, path: path, highlighter: settings.highlighter))
@@ -135,7 +135,7 @@ extension Progress {
         }
         state content: Array<@view>()
         content.append(gapOf(height: 12.0))
-        opened = .present(let file) -> {
+        opened = .present(file) -> {
             file.there -> content.append(sourceLens(file: file, style: style))
             !file.there -> content.append(words(value: "Could not read \(name)", style: style, color: light.faint))
         }

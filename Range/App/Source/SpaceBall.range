@@ -124,7 +124,7 @@ construct SpaceBall {
             // The circle selects the dark appearance, not a white overlay.
             // Explicit token colors take precedence over the article palette.
             let tint: {
-                item.onDark = .present(let ink) -> ink
+                item.onDark = .present(ink) -> ink
                 item.color = paper.ink -> sky.ink
                 item.color = paper.soft -> sky.soft
                 item.color = paper.faint -> sky.faint
@@ -185,7 +185,7 @@ construct BallRoom {
 extension Viewport {
     function includeThing {
         let frame: Frame
-        thing = .present(let before) -> {
+        thing = .present(before) -> {
             let x: smaller(frame.position.x, before.position.x)
             let y: smaller(frame.position.y, before.position.y)
             let right: larger(frame.position.x + frame.size.width, before.position.x + before.size.width)
@@ -216,7 +216,7 @@ function ballFall {
     unit <= 0.0 -> return BallFall()
     state name: Position(x: size.width * 0.25, y: hole - h * 0.9)
     state radius: unit * 0.16
-    anchor = .present(let box) -> {
+    anchor = .present(box) -> {
         name: box.position + Position(x: box.size.width * 0.5, y: box.size.height * 0.5)
         radius: larger(Length(24.0), smaller(unit * 0.1, Length(box.size.vector.length()) * 0.625))
     }
@@ -328,7 +328,7 @@ function ballTarget {
         y: h * (0.5 + Length(sine(turn * 2.3)) * 0.17),
         size: ballMix(a: ballSize(radius: room.small), b: ballSize(radius: 7.0),
             t: ballEase(from: h * 1.5, to: h * 0.9, at: focus) * dotSize))
-    view.thing = .present(let box) -> {
+    view.thing = .present(box) -> {
         let at: box.position + Position(x: box.size.width * 0.5, y: box.size.height * 0.5 - down)
         let off: absolute(at.y - h * 0.5)
         wish.align(at: at, logSize: ballSize(radius: Length(box.size.vector.length()) * 0.65),

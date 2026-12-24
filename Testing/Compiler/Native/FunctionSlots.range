@@ -53,7 +53,7 @@ function late {
 function orElse {
     let value: Int?
     let other: Int
-    value = .present(let v) -> return v;  return other
+    value = .present(v) -> return v;  return other
 }
 
 @main {

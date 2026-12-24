@@ -38,7 +38,7 @@ function overflowed {
 
 function value {
     let reading: Reading
-    reading = .known(let x) -> return x
+    reading = .known(x) -> return x
     return 0.0
 }
 

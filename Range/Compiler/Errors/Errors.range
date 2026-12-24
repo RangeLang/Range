@@ -448,8 +448,7 @@ construct Errors {
         word = .or -> oneBinding(either: thing)
         word = .for -> goesThrough(for_: thing)
         line & word = .colon -> aroundIt(line: thing)
-        word = .let -> givesBinding(let_: thing)
-        word = .let & !line -> { !bindsAgain(let_: thing) & graph.isAlone(let_: thing) -> alone(let_: thing) }
+        word = .let & graph.isAlone(let_: thing) -> { !bindsAgain(let_: thing) -> alone(let_: thing) }
         changes(thing: thing)
         lines(of: thing)
     }
@@ -1161,7 +1160,7 @@ construct Errors {
         for one in graph.doubted { isOnePlace(a: graph.things[one.let_].token, b: token) -> { say(at: name, category: "", message: one.message);  return } }
     }
 
-    // `.failed(reason: let r, code: 0)` would bind one and compare the
+    // `.failed(reason: r, code: 0)` would bind one and compare the
     // other: a test does one of them.
     function mixed {
         let test: Int

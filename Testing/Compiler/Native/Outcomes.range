@@ -75,13 +75,13 @@ function grows {
 }
 
 // A case test binds in an outcome branch's condition.
-function orElse { let value: Int?;  let other: Int;  value = .present(let v) -> return v;  return other }
+function orElse { let value: Int?;  let other: Int;  value = .present(v) -> return v;  return other }
 
 // In a block given as a value the last line may be written with `->`, and
 // may leave.
 function pick {
     let o: Int?
-    let w: { o = .present(let v) -> v;  -> return 7 }
+    let w: { o = .present(v) -> v;  -> return 7 }
     return w + 1
 }
 

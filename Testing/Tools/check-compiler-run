@@ -108,7 +108,7 @@ construct Box {
 function factorial { let n: Int;  n <= 1 -> return 1;  return n * factorial(n: n - 1) }
 function told {
     let phase: Phase
-    phase = .loaded(items: let n, from: let place) & n > 1 -> "\(n) from \(place)"
+    phase = .loaded(items: n, from: place) & n > 1 -> "\(n) from \(place)"
     -> "nothing"
 }
 @main {
@@ -205,7 +205,7 @@ ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/N
 [[ "$status" = 42 && "$ran" = $'other a\nint b\nint c\nother d\nlist e\nother e\nint f\nother h\n5 9 3' ]] || fail "--now of macro-optional gave $status: $ran"
 # A value without a label fills the first line that hides its own and has
 # nothing yet, beside a line with a value of its own and in a case.
-printf 'enum Phase { case failed: { let _: Int;  let at: Int } }\nfunction sum { let a: 1;  let _ b: Int;  return a * 10 + b }\nconstruct Trip { let to place: 1;  let _ days: Int }\nextension Trip { let _ legs: Array<Int>() }\n@main { let t: Trip(4) { 1; 2 };  Phase.failed(5, at: 6) = .failed(let n, at: let m) -> return sum(a: 2, 3) + sum(3) + t.days + t.legs.count - n + m;  return 0 }\n' > "$work_root/unlabelled.range"
+printf 'enum Phase { case failed: { let _: Int;  let at: Int } }\nfunction sum { let a: 1;  let _ b: Int;  return a * 10 + b }\nconstruct Trip { let to place: 1;  let _ days: Int }\nextension Trip { let _ legs: Array<Int>() }\n@main { let t: Trip(4) { 1; 2 };  Phase.failed(5, at: 6) = .failed(n, at: m) -> return sum(a: 2, 3) + sum(3) + t.days + t.legs.count - n + m;  return 0 }\n' > "$work_root/unlabelled.range"
 status=0
 ran="$("$compiler" --now "${language_sources[@]}" "$work_root/unlabelled.range" 2>&1)" || status=$?
 [[ "$status" = 43 ]] || fail "--now of values without labels gave $status: $ran"
@@ -268,10 +268,10 @@ function half { let n: Int;  n % 2 = 0 -> return n / 2;  return Int?.absent }
     let ways: [Way.up, Way.far(at: corner, name: text), Way.down(3)]
     state total: 0
     for way in ways {
-        way = .down(let n) -> total: total + n
-        way = .far(let at, let name) -> total: total + at.x + name.count
+        way = .down(n) -> total: total + n
+        way = .far(at, name) -> total: total + at.x + name.count
     }
-    half(n: total) = .present(let h) -> total: h
+    half(n: total) = .present(h) -> total: h
     let twice: ways.map { way in way = Way.up }
     let known: { total > 3 -> half(n: 4);  Int?.absent }
     print("\(total) \(twice.count) \(known = 2) \(box.all[0].y)")
@@ -374,8 +374,8 @@ function named { let on: Int
 }
 @main {
     let words: Array<String>
-    named(on: 1) = .present(let n) -> print(n)
-    named(on: 2) = .present(let n) -> print(n)
+    named(on: 1) = .present(n) -> print(n)
+    named(on: 2) = .present(n) -> print(n)
     print("\(named(on: 3) = .absent) \(Point(x: 4).y) \(words.count)")
     return 0
 }
@@ -447,9 +447,9 @@ macro told: Construct {
         said: said + member.name
         member.hasInitializer -> said: said + "="
         member.isOptional -> said: said + "?"
-        member.type = .present(let type) -> said: said + ":" + type.name
+        member.type = .present(type) -> said: said + ":" + type.name
         member.environment = .present -> said: said + " read"
-        member.provided = .present(let name) -> said: said + " gives " + name
+        member.provided = .present(name) -> said: said + " gives " + name
         said: said + ", "
     }
     state reads: ""
@@ -459,7 +459,7 @@ macro told: Construct {
         calls: calls + one.name + "("
         for parameter in one.parameters {
             calls: calls + parameter.name
-            parameter.type = .present(let type) -> calls: calls + ":" + type.name
+            parameter.type = .present(type) -> calls: calls + ":" + type.name
             parameter.type = .absent -> calls: calls + ":none"
             parameter.type = one.receiver -> calls: calls + " own"
             calls: calls + " "
@@ -537,13 +537,13 @@ construct Card {
     let d: Array<Int>()
     state e: [a, b + c]
     let f: Way.on(a)
-    derived g: { a > b & b < c -> e.count;  f = .on(let x) & x > 2 -> x;  c }
+    derived g: { a > b & b < c -> e.count;  f = .on(x) & x > 2 -> x;  c }
     derived h: d.map { one in one + a }.first { it in it = c } = .present
     function i { let n: Int;  state m: n
         for at in 0..<n { m: m + at;  at > 3 -> break;  at = 2 -> { m: a;  continue } }
         m < 3 { m: m + 1 }
         let way: { h -> Way.north;  f }
-        way = .on(let held) -> return i(n: held)
+        way = .on(held) -> return i(n: held)
         way != .on & -m < 2 -> { return a }
         -> return Card(a: m, b: n).c
     }
@@ -655,13 +655,13 @@ macro gives: Construct { #graph { @says extension #Construct.name { let w: 2 } }
 macro asks: Construct {
     for one in #Construct.functions {
         state all: "\(one.name): "
-        one.body = .present(let body) -> {
+        one.body = .present(body) -> {
             all: all + "\(body.fileStem) "
             for inner in body.members { all: all + inner.name + " " }
             all: all + "\(body.graph.count)"
         }
         one.body = .absent -> all: all + "none"
-        one.output = .present(let output) -> all: all + " gives \(output.name)"
+        one.output = .present(output) -> all: all + " gives \(output.name)"
         print(all)
     }
 }
@@ -957,7 +957,7 @@ construct Shelf { state cup: Cup();  state left: Cup(size: 5);  let size: 3;  le
     function both { let a: size;  let total: use() + use() * 100;  return total + a } }
 enum Way { case up, down: Int, far: { let x: Int;  let y: Int } }
 function steps_ { let way: Way
-    way = .down(let n) | way = .far(_, let n) -> return n
+    way = .down(n) | way = .far(_, n) -> return n
     -> 0 }
 function sum { let n: Int;  n = 0 -> return 0;  return n + sum(n: n - 1) }
 function pick { let n: Int
@@ -1033,7 +1033,7 @@ function countAll { let of: Array<Array<Int>>;  state n: 0;  for a in of { for b
     state maybe: Array<Int?>()
     maybe.append(Int?.present(1));  maybe.append(Int?.absent);  maybe.append(Int?.present(3))
     state seen: 0
-    for one in maybe { seen: seen + 1;  one = .present(let n) -> seen: seen + n * 10 }
+    for one in maybe { seen: seen + 1;  one = .present(n) -> seen: seen + n * 10 }
     print("\(seen) \(countAll(of: [[1, 2], [3], Array<Int>()])) \([[1], [2]] = [[1], [2]]) \([[1], [2]] = [[1], [3]])")
     let words: "ab  cd\ne".words
     for word in words { print("[\(word)]") }
@@ -1042,7 +1042,7 @@ function countAll { let of: Array<Array<Int>>;  state n: 0;  for a in of { for b
     print("\("éa".slice(at: 0..<"éa".characterAfter(at: 0))) \("éa".characterStart(at: 1)) \(xs.slice(at: 1..<3)[1]) \(xs.first() = .present(1))")
     xs.remove(at: 0) + xs.remove(at: 0) != 3 -> return 1
     let r: 2..<5
-    r.element(at: 1) = .present(let third) -> print("\(third) \(r.lower) \(r = 2..<5) \(r = 2..<6)")
+    r.element(at: 1) = .present(third) -> print("\(third) \(r.lower) \(r = 2..<5) \(r = 2..<6)")
     return xs.count
 }
 LISTS
@@ -1114,7 +1114,7 @@ construct Moved<by: Int, times: 2> { let value: 3;  function here { return (valu
 function scaled<k: Int> { let n: Int;  return n * k }
 enum E { case a, b: Int
     function = { let other: E;  return true }
-    function size { E = .b(let n) -> return n;  return 0 } }
+    function size { E = .b(n) -> return n;  return 0 } }
 extension V { function sum { return x + y } }
 @main {
     let v: V(x: 1, y: 2) + V(x: 3, y: 4) - V(x: 1, y: 1)
@@ -1197,7 +1197,7 @@ function i { let x: Float;  return x - x }
 ---
 construct Box<T: @integer> { let a: T;  let b: T;  function sum { return a + b } }
 enum E { case one: Byte;  case two: { let a: Int<bits: 8>;  let b: Int } }
-function v { let e: E;  e = .one(let b) -> return Int(b + 100);  e = .two(let a, let b) -> return Int(a + 100) + b }
+function v { let e: E;  e = .one(b) -> return Int(b + 100);  e = .two(a, b) -> return Int(a + 100) + b }
 @main { print("\(v(e: E.one(100))) \(v(e: E.two(a: 27, b: 1000)))");  let s: "ab(c";  print("\(s.byte(at: 2) = "(") \(s.byte(at: 0) >= 97) \(Int(s.byte(at: 0)) - 100)")
   let box: Box<Int<bits: 8>>(a: 10, b: 20);  print("\(box.sum())");  print("\(Box<Int<bits: 8>>(a: 100, b: 100).sum())");  return 0 }
 ---
@@ -1274,7 +1274,7 @@ function first<T> { let xs: Array<T>;  xs.count > 0 -> return xs[0];  return T?.
     p.light: Light.off(5)
     p.light = .off(5) -> print("off")
     p.manager: maybe(n: 9)
-    let two: { maybe(n: 1) = .present(let n) -> n;  -> 7 }
+    let two: { maybe(n: 1) = .present(n) -> n;  -> 7 }
     state list: Array<Int?>();  list.append(1);  list.append(Int?.absent);  list.append(two)
     let some: { two > 5 -> 5;  Int?.absent }
     print("\(p.manager = 9) \(two) \(list.count) \(list[2] = 7) \(some = 5)")
@@ -1761,7 +1761,7 @@ function word { let of: Direction;  of = .north -> return "up";  of = .south -> 
     print("\(words.count) \(Direction.cases.count)")
     for name in Direction.cases { print("\(name)") }
     for i in 0..<3 { print("\(i) \(words[i]) \(i % 2 = 0)") }
-    find(words: words, of: "two") = .present(let found) -> print("found \(found)")
+    find(words: words, of: "two") = .present(found) -> print("found \(found)")
     find(words: words, of: "ten") = .absent -> print("no ten")
     let point: Point(x: 3, y: 1.5, name: "here")
     point.name = .present -> print("\(point.members_)\(point.size()) \(point.name) \(point.y * 2.0)")

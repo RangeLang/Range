@@ -16,7 +16,7 @@ construct Button {
 
     function contentRow {
         state parts: Array<@view>()
-        icon = .present(let symbol) -> {
+        icon = .present(symbol) -> {
             style.expanded & !style.iconOnly -> parts.append(
                 Stack(axis: .z, alignment: .center, width: .fixed(points: style.column)) { symbol })
             !style.expanded | style.iconOnly -> parts.append(symbol)
@@ -28,7 +28,7 @@ construct Button {
         }
         !style.expanded -> return Stack(axis: { parts.count = 1 -> Axis.z; Axis.x }, id: id, padding: 10.0, gap: style.gap,
             alignment: .center, parts).shape(as: RoundedRectangle(radius: style.radius))
-        let high: { height = .present(let points) -> points; style.height }
+        let high: { height = .present(points) -> points; style.height }
         return Stack(axis: { centered -> Axis.z; Axis.x }, id: id, alignment: .center, gap: style.gap,
             width: .fill(weight: 1.0), height: .fixed(points: high), parts)
             .shape(as: ContinuousRectangle(radius: style.radius))

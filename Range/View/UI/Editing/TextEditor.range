@@ -64,7 +64,7 @@ construct TextEditor {
         let shift: false
         let command: false
         normalize(text: text)
-        key = .text(let typed) -> {
+        key = .text(typed) -> {
             command & (typed = "a" | typed = "A") -> { anchor: 0; seek(to: text.count, extend: true); return true }
             command | typed = "" | !writable -> return false
             insert(words: typed, text: $text, axis: axis, writable: writable)
@@ -171,7 +171,7 @@ construct TextEditor {
         let at: Position
         let extend: false
         lines.isEmpty() -> return false
-        scroll.trace(scale: scale).content(at: at) = .present(let local) -> {
+        scroll.trace(scale: scale).content(at: at) = .present(local) -> {
             let row: clamp(rowBelow(value: local.y / high), low: 0, high: lines.count - 1)
             seek(to: index(text: text, row: row, x: local.x), extend: extend)
             return true

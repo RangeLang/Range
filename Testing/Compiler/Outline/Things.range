@@ -30,7 +30,7 @@ function walk { let list: Array<Int>
         + Int<bits: 8>.max }
     true { break }
     let lifted: combine(a: -1) { a, b in 100 + { a = 1 -> { return 7 };  b } }
-    phase = .failed(reason: let r, code: _) -> print("got \(r) of \(total)")
+    phase = .failed(reason: r, code: _) -> print("got \(r) of \(total)")
     -> "done"
 }
 enum Round { case circle: { let radius: Float }, none }

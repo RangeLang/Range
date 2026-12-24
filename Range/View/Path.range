@@ -27,7 +27,7 @@ function strokePath {
     let path: Placed
     let placed: Array<Placed>
     state result: placed
-    stack.stroke = .present(let line) -> {
+    stack.stroke = .present(line) -> {
         let points: line.points
         let stroke: line.weight * Length(smaller(transform.scale.x, transform.scale.y))
         stroke <= 0.0 | points.count < 2 -> return result

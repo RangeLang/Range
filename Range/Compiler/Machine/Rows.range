@@ -111,13 +111,13 @@ extension Maker {
         let place: Int
         let at: 0
         place >= 0 -> return firsts[place] + at
-        settler.plan.constants[-1 - place] = .number(let n) -> return known(of: n)
-        settler.plan.constants[-1 - place] = .sized(let n, _) -> return known(of: n)
-        settler.plan.constants[-1 - place] = .real(let x) -> return known(of: bitsOf(x: x, bits: 64))
-        settler.plan.constants[-1 - place] = .short(let x, _) -> return known(of: bitsOf(x: Float(x), bits: 32))
-        settler.plan.constants[-1 - place] = .choice(let case_, _) -> return known(of: { at = 0 -> settler.number(case_: case_);  0 })
+        settler.plan.constants[-1 - place] = .number(n) -> return known(of: n)
+        settler.plan.constants[-1 - place] = .sized(n, _) -> return known(of: n)
+        settler.plan.constants[-1 - place] = .real(x) -> return known(of: bitsOf(x: x, bits: 64))
+        settler.plan.constants[-1 - place] = .short(x, _) -> return known(of: bitsOf(x: Float(x), bits: 32))
+        settler.plan.constants[-1 - place] = .choice(case_, _) -> return known(of: { at = 0 -> settler.number(case_: case_);  0 })
         // A text of the source has a block in the program itself.
-        settler.plan.constants[-1 - place] = .text(let whole) -> {
+        settler.plan.constants[-1 - place] = .text(whole) -> {
             at = 0 | whole.count = 0 -> return known(of: { at = 0 -> whole.count;  0 })
             numbers.append(0)
             literals.append(text(of: whole))
@@ -352,11 +352,11 @@ extension Maker {
             step.a < 0 & does = .fits -> {
                 let held: settler.plan.constants[-1 - step.a]
                 floatOf(size: step.b) > 0 -> {
-                    let x: { held = .real(let x) -> x;  held = .short(let x, _) -> Float(x);  held = .number(let n) -> Float(n);  0.0 }
+                    let x: { held = .real(x) -> x;  held = .short(x, _) -> Float(x);  held = .number(n) -> Float(n);  0.0 }
                     row(does: Does.copies, a: known(of: bitsOf(x: x, bits: floatOf(size: step.b))), makes: word(place: step.makes), thing: thing)
                     return
                 }
-                let n: { held = .number(let n) -> n;  held = .sized(let n, _) -> n;  held = .text(let letter) -> { letter.count = 1 -> Int(letter.byte(at: 0));  0 };  0 }
+                let n: { held = .number(n) -> n;  held = .sized(n, _) -> n;  held = .text(letter) -> { letter.count = 1 -> Int(letter.byte(at: 0));  0 };  0 }
                 row(does: Does.copies, a: known(of: n), makes: word(place: step.makes), thing: thing)
                 return
             }
@@ -842,7 +842,7 @@ extension Maker {
         let kept: Bool
         let thing: Int
         place < 0 -> {
-            settler.plan.constants[-1 - place] = .text(let whole) -> {
+            settler.plan.constants[-1 - place] = .text(whole) -> {
                 whole.count > 0 -> return [Piece(text: text(of: whole), word: -1, kind: -1)]
             }
             return Array<Piece>()

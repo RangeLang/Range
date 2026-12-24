@@ -32,7 +32,7 @@ extension Graph {
     function said {
         let of: Int
         let value: value(of: of)
-        value = .text(let said) -> return said
+        value = .text(said) -> return said
         return ""
     }
 
@@ -296,7 +296,7 @@ extension Graph {
         }
     }
 
-    // Whether `let_` is a name alone, `.failed(reason)`, and no `let reason`.
+    // Whether `let_` is a name alone, `.failed(reason)`, and no line.
     function isAlone {
         let let_: Int
         let name: held(holder: let_, fact: .name)
@@ -1438,7 +1438,7 @@ extension Graph {
             // A rule Range cannot read reads nothing, so it is said.
             let said: said(of: written)
             state asked: Pattern(written: said, literal: "")
-            asked.reads() = .failed(let refusal) -> print("\(place(of: written)) refused: \(refusal)")
+            asked.reads() = .failed(refusal) -> print("\(place(of: written)) refused: \(refusal)")
         }
         for at in 0..<things.count {
             !reads(thing: at) -> continue

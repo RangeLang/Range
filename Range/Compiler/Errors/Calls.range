@@ -616,7 +616,7 @@ extension Errors {
                 return
             }
             // The n of `{ n in … }` is given, and the one of `for one in …` and
-            // the v of `.present(let v)` are held.
+            // the v of `.present(v)` are held.
             let given: isSlot(thing: line) | fact(of: line) = .takes & !graph.isParameter(thing: line)
             let let_: word(of: line) = .let | word(of: line).isName() & fact(of: line) != .line & !graph.isParameter(thing: line)
             let kind: { word(of: line) = .derived -> "derived";  given -> "a parameter";  let_ -> "a let";  "" }
@@ -785,7 +785,7 @@ extension Errors {
     // ---- what a case holds, and a closure
 
     // Whether the test that `form` is part of binds a name: the whole of
-    // `.node(.leaf(let a), .leaf(let b))` does.
+    // `.node(.leaf(a), .leaf(b))` does.
     function bindsAnywhere {
         let form: Int
         state whole: form
@@ -802,7 +802,7 @@ extension Errors {
     function fieldsOf {
         let call: Int
         let case_: Int
-        // `e = .failed(let reason)`: a test that binds may leave a label out,
+        // `e = .failed(reason)`: a test that binds may leave a label out,
         // and one it writes is the field's.
         let asked: isAsked(thing: call)
         let whole: { asked -> !bindsAnywhere(form: call);  true }

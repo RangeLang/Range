@@ -346,7 +346,7 @@ extension Runner {
         state splices: Array<Int>()
         for at in 0..<all.count {
             let one: there(held: all[at])
-            one = .made(let of, let fields) -> {
+            one = .made(of, fields) -> {
                 let many: { plan.word(of: of) = .construct -> plan.shape(of: of).many;  -1 }
                 many >= 0 -> {
                     splices.count = 0 -> splices: plan.graph.splicesOf(block: plan.held(holder: hash, fact: .block))
@@ -363,7 +363,7 @@ extension Runner {
     // What a value that may be absent holds, which is what stands there.
     function there {
         let held: Held
-        held = .choice(let case_, let payload) -> { payload.count = 1 & plan.graph.holders[case_] = plan.graph.optional() -> return there(held: payload[0]) }
+        held = .choice(case_, payload) -> { payload.count = 1 & plan.graph.holders[case_] = plan.graph.optional() -> return there(held: payload[0]) }
         return held
     }
 
@@ -374,11 +374,11 @@ extension Runner {
         let many: Int
         let filled: Int
         state all: Array<Held>()
-        let count: { fields[filled] = .number(let n) -> n;  0 }
-        fields[many] = .slots(_, let held) -> {
+        let count: { fields[filled] = .number(n) -> n;  0 }
+        fields[many] = .slots(_, held) -> {
             for at in 0..<count {
                 let one: { at < held.count -> held[at];  Held.nothing }
-                one = .made(let of, _) -> { plan.word(of: of) = .hash -> { all.append(one);  continue } }
+                one = .made(of, _) -> { plan.word(of: of) = .hash -> { all.append(one);  continue } }
                 one = .thing(_) -> { all.append(one);  continue }
                 return Array<Held>()
             }
@@ -392,8 +392,8 @@ extension Lander {
     // which can be declarations.
     function pieces {
         let held: Held
-        held = .slots(_, let all) -> return Array<Held>?.present(all)
-        held = .made(let of, _) -> { graph.word(of: of) = .hash -> return Array<Held>?.present([held]) }
+        held = .slots(_, all) -> return Array<Held>?.present(all)
+        held = .made(of, _) -> { graph.word(of: of) = .hash -> return Array<Held>?.present([held]) }
         return Array<Held>?.absent
     }
 
@@ -417,8 +417,8 @@ extension Lander {
             return misplaced(at: splice, application: application, what: "a name is written here, and \(name) stands for code with \(declarations(in: pieces)): one gives the name")
         }
         for piece in pieces {
-            piece = .thing(let thing) -> { graph.ledBy(thing: thing, word: .case) -> { carries(case_: thing) -> return cannotList(application: application, case_: thing) } }
-            piece = .made(let hash, let values) -> {
+            piece = .thing(thing) -> { graph.ledBy(thing: thing, word: .case) -> { carries(case_: thing) -> return cannotList(application: application, case_: thing) } }
+            piece = .made(hash, values) -> {
                 let block: graph.held(holder: hash, fact: .block)
                 fact != .line & declared(by: piece) != "" -> continue
                 fact != .line -> {
@@ -501,7 +501,7 @@ extension Lander {
     // `#graph { let #name: #of }`; "" for a piece that is anything else.
     function declared {
         let by: Held
-        by = .made(let hash, let values) -> {
+        by = .made(hash, values) -> {
             graph.word(of: hash) != .hash -> return ""
             let block: graph.held(holder: hash, fact: .block)
             state found: -1
@@ -529,16 +529,16 @@ extension Lander {
     // What `held` is called where a name is written.
     function nameOf {
         let held: Held
-        held = .text(let text) -> { isWord(text: text) -> return text }
-        held = .thing(let thing) -> { graph.gives[thing] >= 0 -> return graph.nameOf(thing: thing) }
+        held = .text(text) -> { isWord(text: text) -> return text }
+        held = .thing(thing) -> { graph.gives[thing] >= 0 -> return graph.nameOf(thing: thing) }
         return declared(by: held)
     }
 
     // Whether `held` is a list of texts, with one in it.
     function isTexts {
         let held: Held
-        held = .made(_, let fields) -> {
-            for field in fields { field = .slots(let count, let all) & count > 0 -> { all[0] = .text(_) -> return true } }
+        held = .made(_, fields) -> {
+            for field in fields { field = .slots(count, all) & count > 0 -> { all[0] = .text(_) -> return true } }
         }
         return false
     }
@@ -548,7 +548,7 @@ extension Lander {
         let in pieces: Array<Held>
         state count: 0
         for piece in pieces {
-            piece = .made(let hash, _) -> {
+            piece = .made(hash, _) -> {
                 for line in heldBy(thing: graph.held(holder: hash, fact: .block)) {
                     graph.facts[line] = .line & isDeclaration(line: line) -> count: count + 1
                 }
@@ -602,10 +602,10 @@ extension Lander {
         binding lives: Array<Int>
         state all: Array<Int>()
         for piece in pieces {
-            piece = .thing(let thing) -> all.append(one(of: thing, at: at))
+            piece = .thing(thing) -> all.append(one(of: thing, at: at))
             let name: { as = .line -> "";  declared(by: piece) }
             name != "" -> { all.append(called(name: name, at: at));  continue }
-            piece = .made(let hash, let values) -> {
+            piece = .made(hash, values) -> {
                 let quote: quoteOf(block: graph.held(holder: hash, fact: .block), macro_: -1)
                 ends(block: within, application: application)
                 let by: graph.things.count - quote.first

@@ -14,19 +14,19 @@ function first {
 
 function double {
     let maybe: Int?
-    let n: { maybe = .present(let n) -> n;  -> return -1 }
+    let n: { maybe = .present(n) -> n;  -> return -1 }
     return n * 2
 }
 
 function unwrap {
     let maybe: Int?
-    let value: { maybe = .present(let value) -> value;  -> return 0 }
+    let value: { maybe = .present(value) -> value;  -> return 0 }
     return value
 }
 
 function number {
     let t: Token
-    let n: { t = .value(let n) -> n;  -> return -1 }
+    let n: { t = .value(n) -> n;  -> return -1 }
     let twice: n + n
     return twice
 }
@@ -71,7 +71,7 @@ function longest {
     xs.append(3)
     xs.append(4)
     xs.append(5)
-    let f: { first(xs: xs) = .present(let f) -> f;  -> return 2 }
+    let f: { first(xs: xs) = .present(f) -> f;  -> return 2 }
     f != 1 -> return 3
     double(maybe: Int?.present(4)) != 8 | double(maybe: Int?.absent) != -1 -> return 4
     unwrap(maybe: Int?.present(7)) != 7 | unwrap(maybe: Int?.absent) != 0 -> return 5

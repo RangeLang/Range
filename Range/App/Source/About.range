@@ -60,8 +60,8 @@ construct AboutPanel {
         let event: Address
         windowCommand(event: event) = "w" -> { tell(to: window.window, message: "close"); return }
         let input: window.inputFor(event: event)
-        input = .key(let key) & key = .escape -> tell(to: window.window, message: "close")
-        input = .click(let at) -> {
+        input = .key(key) & key = .escape -> tell(to: window.window, message: "close")
+        input = .click(at) -> {
             let target: targetAt(placed: placed, point: at, positiveOnly: true)
             target.linkURL != "" -> openWebLink(navigation: target.linkURL)
         }

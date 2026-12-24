@@ -21,7 +21,7 @@ construct Counter {
     function key {
         let pressed: Key
         pressed = .up -> count: count + 10
-        pressed = .text(let typed) & typed = "0" -> count: 0
+        pressed = .text(typed) & typed = "0" -> count: 0
     }
 }
 

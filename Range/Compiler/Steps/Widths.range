@@ -100,7 +100,7 @@ extension Plan {
     // The number written there, or -1 when it is past the largest Int.
     function number {
         let of: Int
-        graph.value(of: of) = .number(let n) -> return n
+        graph.value(of: of) = .number(n) -> return n
         return -1
     }
 

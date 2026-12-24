@@ -37,7 +37,7 @@ function chain {
 function radius {
     let p: Person
     // The payload is an enum: its cases are tested on the narrowed value.
-    p.shape = .present & p.shape = .circle(let r) -> return r;  return -1
+    p.shape = .present & p.shape = .circle(r) -> return r;  return -1
 }
 function either {
     let a: Int?

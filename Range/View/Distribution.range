@@ -111,7 +111,7 @@ construct AlongAxis {
         state weights: Float<bits: 32>(0.0)
         for one in space.children {
             state weight: Float<bits: 32>(0.0)
-            sizing(leaf: one.found.leaf, x: row) = .fill(let share) -> weight: share
+            sizing(leaf: one.found.leaf, x: row) = .fill(share) -> weight: share
             weights: weights + weight
             weight = 0.0 -> used: used + { row -> one.size.width;  one.size.height }
         }
@@ -122,7 +122,7 @@ construct AlongAxis {
         for one in space.children {
             state along: { row -> one.size.width;  one.size.height }
             state across: { row -> one.size.height;  one.size.width }
-            sizing(leaf: one.found.leaf, x: row) = .fill(let share) & weights > 0.0 -> along: left * Length(share) / Length(weights)
+            sizing(leaf: one.found.leaf, x: row) = .fill(share) & weights > 0.0 -> along: left * Length(share) / Length(weights)
             sizing(leaf: one.found.leaf, x: !row) = .fill(_) -> across: breadth
             let offset: aligned(alignment: space.alignment, length: breadth, size: across)
             let placedFrame: {
@@ -315,7 +315,7 @@ construct Wrap {
 
 extension Stack {
     function distribution {
-        placement = .present(let selected) -> return selected
+        placement = .present(selected) -> return selected
         return aLayout(of: AlongAxis(axis: axis))
     }
 }

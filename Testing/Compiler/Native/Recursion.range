@@ -52,8 +52,8 @@ construct Pair {
 
 function total {
     let tree: Tree
-    tree = .leaf(let value) -> return value
-    tree = .node(let pair) -> return sides(pair: pair)
+    tree = .leaf(value) -> return value
+    tree = .node(pair) -> return sides(pair: pair)
 }
 
 function sides {

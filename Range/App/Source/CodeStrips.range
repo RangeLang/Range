@@ -18,7 +18,7 @@ function codeStrips {
     state strips: Array<Array<StripLetter>>()
     let lines: linesOf(text: source.text)
     let syntax: source.syntax.analyze(lines: lines)
-    readFile(path: resourceFolder() + "/Introduction/Strips.txt") = .present(let counts) -> {
+    readFile(path: resourceFolder() + "/Introduction/Strips.txt") = .present(counts) -> {
         state first: 0
         for count in linesOf(text: counts) {
             let end: first + numberOf(text: count)

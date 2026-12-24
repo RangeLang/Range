@@ -413,7 +413,7 @@ extension Plan {
         }
         let piece: graph.firsts[one]
         word = .string & piece >= 0 -> {
-            next(of: piece) < 0 & graph.value(of: piece) = .text(let whole) -> return Held.text(whole)
+            next(of: piece) < 0 & graph.value(of: piece) = .text(whole) -> return Held.text(whole)
         }
         return Held.nothing
     }

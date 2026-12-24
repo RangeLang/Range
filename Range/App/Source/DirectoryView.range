@@ -207,7 +207,7 @@ construct DirectoryInspector {
             .transition(duration: 0.18) { view in view.position(x: 14.0, y: 0.0) }
         state children: Array<@view>()
         children.append(content)
-        chosen & source = .present(let file) -> children.append(sourceLens(file: file, style: style))
+        chosen & source = .present(file) -> children.append(sourceLens(file: file, style: style))
         return Stack(width: .fill(weight: 1.0), height: .fill(weight: 1.0), children)
     }
 

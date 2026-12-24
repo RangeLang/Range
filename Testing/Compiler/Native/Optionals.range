@@ -18,7 +18,7 @@ function find {
 
 function describe {
     let maybe: Int?
-    maybe = .present(let value) -> return value
+    maybe = .present(value) -> return value
     return -1
     return -2
 }
@@ -28,7 +28,7 @@ function describe {
     xs.append(5)
     xs.append(9)
     let nine: find(xs: xs, wanted: 9)
-    nine = .present(let index) & index != 1 -> return 1
+    nine = .present(index) & index != 1 -> return 1
     nine = .absent -> return 2
     find(xs: xs, wanted: 4) = .present -> return 3
     let boss: Person(age: 40, manager: Int?.absent)

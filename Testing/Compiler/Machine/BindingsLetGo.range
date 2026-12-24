@@ -1,13 +1,13 @@
 // Values that hold blocks, turned and let go many times.
 construct Person { state name: String;  state notes: Array<String>();  binding friend: Person?
-    function note { let _ what: String;  notes.append(what);  friend = .present(let one) -> notes.append("\(one.name) \(one.notes.count)") }
+    function note { let _ what: String;  notes.append(what);  friend = .present(one) -> notes.append("\(one.name) \(one.notes.count)") }
     function both { binding other: Person;  other.note("from \(name)");  notes.append("\(other.notes.count)");  friend: $other;  other.friend: .absent;  other.note("again") }
 }
 construct Club { state head: Person;  state people: Array<Person>();  binding guest: Person?
-    function greet { head.note("hello");  guest = .present(let g) -> people.append(g);  guest: .absent }
+    function greet { head.note("hello");  guest = .present(g) -> people.append(g);  guest: .absent }
     function swap { binding with: Person;  guest: $with;  head.friend: $with;  head.both(other: $with) }
 }
-function deep { binding who: Person;  let left: Int;  left = 0 -> return who.notes.count;  who.note("d\(left)");  who.friend = .present(let f) & f.notes.count > 2 -> who.friend: .absent;  return deep(who: $who, left: left - 1) }
+function deep { binding who: Person;  let left: Int;  left = 0 -> return who.notes.count;  who.note("d\(left)");  who.friend = .present(f) & f.notes.count > 2 -> who.friend: .absent;  return deep(who: $who, left: left - 1) }
 @main {
     state ada: Person(name: "Ada Lovelace of the long name")
     state ben: Person(name: "Ben")
@@ -22,6 +22,6 @@ function deep { binding who: Person;  let left: Int;  left = 0 -> return who.not
     print("\(club.people.count) \(club.people[1].name) \({ club.guest = .absent -> "none";  "some" })")
     print("\(deep(who: $ada, left: 5)) \(deep(who: $club.head, left: 3))")
     ada: Person(name: "New", friend: $ben)
-    ada.friend = .present(let f) -> { state copy: f;  copy.name: "Benny";  ada.friend: .present(copy) }
+    ada.friend = .present(f) -> { state copy: f;  copy.name: "Benny";  ada.friend: .present(copy) }
     print(ben.name)
 }

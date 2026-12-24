@@ -137,7 +137,7 @@ construct Graph {
     state macros: Array<Int>()
     // How many functions a spelling names, in every source and in the code
     // that landed, and how many things of any kind; and whether one is the
-    // `let n` of a test, `value = .number(let n)`.
+    // `let n` of a test, `value = .number(n)`.
     state namesakes: Array<Int>()
     state givers: Array<Int>()
     state tests: Array<Bool>()

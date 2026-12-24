@@ -19,9 +19,9 @@ enum Tree {
 
 function size {
     let s: Shape
-    s = .circle(let n) | s = .square(let n) -> return n
-    s = .group(let xs) & xs.count > 2 -> return 1000
-    s = .group(let xs) -> {
+    s = .circle(n) | s = .square(n) -> return n
+    s = .group(xs) & xs.count > 2 -> return 1000
+    s = .group(xs) -> {
         state copy: xs
         copy.append(1)
         return copy.count
@@ -31,14 +31,14 @@ function size {
 
 function shallow {
     let t: Tree
-    t = .node(.leaf(let a), .leaf(let b)) -> return a * b
-    t = .leaf(let v) -> return v
+    t = .node(.leaf(a), .leaf(b)) -> return a * b
+    t = .leaf(v) -> return v
     return -1
 }
 
 function pick {
     let e: Either<Int, Bool>
-    e = .left(let n) -> return n
+    e = .left(n) -> return n
     e = .right(.true) -> return 1
     return 0
 }

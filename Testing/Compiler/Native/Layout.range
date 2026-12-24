@@ -114,7 +114,7 @@ function answer<S: @scene> {
     lensed.append(Lens(id: 10, axes: Axes(x: false, y: true), width: Sizing.fixed(points: 40.0), height: Sizing.fixed(points: 50.0), column))
     let before: layout(root: Stack(lensed), size: Size(width: 40.0, height: 100.0), looks: none, within: nothingProvided())
     state looks: Array<Look>()
-    lensAt(placed: before, point: Position(x: 5.0, y: 20.0)) = .present(let lens) -> {
+    lensAt(placed: before, point: Position(x: 5.0, y: 20.0)) = .present(lens) -> {
         print("lens \(lens.id) \(lens.axes.x) \(lens.axes.y)")
         looks: keeping(look: lens.scrolled(by: Position(x: 30.0, y: -20.0)), looks: looks)
     }
@@ -141,8 +141,8 @@ function answer<S: @scene> {
     let nested: Lens(id: 30, axes: Axes(x: false, y: true), outer)
     state nestedLooks: Array<Look>()
     let start: layout(root: nested, size: Size(width: 40.0, height: 60.0), looks: nestedLooks, within: nothingProvided())
-    lensAt(placed: start, point: Position(x: 5.0, y: 25.0)) = .present(let inner) -> nestedLooks: keeping(look: inner.scrolled(by: Position(x: 0.0, y: -5.0)), looks: nestedLooks)
-    lensAt(placed: start, point: Position(x: 5.0, y: 5.0)) = .present(let outerLens) -> nestedLooks: keeping(look: outerLens.scrolled(by: Position(x: 0.0, y: -10.0)), looks: nestedLooks)
+    lensAt(placed: start, point: Position(x: 5.0, y: 25.0)) = .present(inner) -> nestedLooks: keeping(look: inner.scrolled(by: Position(x: 0.0, y: -5.0)), looks: nestedLooks)
+    lensAt(placed: start, point: Position(x: 5.0, y: 5.0)) = .present(outerLens) -> nestedLooks: keeping(look: outerLens.scrolled(by: Position(x: 0.0, y: -10.0)), looks: nestedLooks)
     let scrolled: layout(root: nested, size: Size(width: 40.0, height: 60.0), looks: nestedLooks, within: nothingProvided())
     for each in scrolled { each.id != 0 -> print("\(describe(each: each)) clip \(each.clip.position.y) \(each.clip.size.height)") }
     return 42

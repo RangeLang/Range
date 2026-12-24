@@ -115,11 +115,11 @@ extension Graph {
         return writtenAlike(a: left, b: path)
     }
 
-    // Whether `form`, `.present(let n)`, is asked of an optional at `path`
+    // Whether `form`, `.present(n)`, is asked of an optional at `path`
     // that a test before has found to be there: that is still an Int? then,
     // and not the Int it is read as.
     //
-    //     { size = .absent -> 1;  size = .present(let n) & n > 3 -> 3;  4 }
+    //     { size = .absent -> 1;  size = .present(n) & n > 3 -> 3;  4 }
     function isAskedAgain {
         let path: Int
         let form: Int

@@ -26,8 +26,8 @@ function serve {
     let limits: Limits()
     let _ answer: (Request) -> Response
     let listening: listenLocally(port: port)
-    listening = .failed(let problem) -> { complain(message: problem);  return 1 }
-    listening = .done(let listener) -> {
+    listening = .failed(problem) -> { complain(message: problem);  return 1 }
+    listening = .done(listener) -> {
         print("listening on http://127.0.0.1:\(listener.port)")
         return answerClients(listener: listener, limits: limits, answer: answer)
     }
@@ -122,8 +122,8 @@ function answerClients {
                 let waited: client.reader.waits()
                 client.reader.take(more: bytes)
                 let arrival: client.reader.next()
-                arrival = .refused(let status) -> client.reply(response: failure(status: status), withBody: true, limits: limits)
-                arrival = .complete(let request) -> client.reply(response: answer(request), withBody: request.method != "HEAD", limits: limits)
+                arrival = .refused(status) -> client.reply(response: failure(status: status), withBody: true, limits: limits)
+                arrival = .complete(request) -> client.reply(response: answer(request), withBody: request.method != "HEAD", limits: limits)
                 // A client may ask whether to send its body: it is told once.
                 !waited & client.reader.waits() -> {
                     state word: Array<Byte>()

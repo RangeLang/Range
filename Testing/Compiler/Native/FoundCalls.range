@@ -21,8 +21,8 @@ function again<T> { let n: Int;  let of: T;  n = 0 -> return Crate<T>(of: of);  
 function byte { let of: Crate<Byte>;  return Int(of.of) }
 function count { let all: Array<Int>;  return all.count }
 function text { let of: Two<Int, String>;  return of.b.count }
-function opened { let o: Opt<Int>;  o = .some(let x) -> return x;  return 5 }
-function small { let b: Byte;  let may: Byte?;  may = .present(let x) -> return Int(b) + Int(x);  return 0 }
+function opened { let o: Opt<Int>;  o = .some(x) -> return x;  return 5 }
+function small { let b: Byte;  let may: Byte?;  may = .present(x) -> return Int(b) + Int(x);  return 0 }
 function wide { let f: Float;  return f }
 // The T of the function around it is asked for as any type is.
 function through<U> { let v: U;  state c: Crate<U>(of: v);  c: made(of: v);  return c.of }

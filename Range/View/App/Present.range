@@ -20,9 +20,9 @@ function present<S: @scene> {
     let height: Length(360.0)
     state renderer: renderer2D()
     state stage: Stage<S>(scene: scene, size: Size(width: width, height: height), typeface: renderer.typeface)
-    startingClick() = .present(let point) -> stage.answer(input: Input.click(at: point))
-    startingScroll() = .present(let down) -> stage.answer(input: Input.scroll(at: Position(x: width * 0.5, y: height * 0.5), by: Position(x: 0.0, y: down)))
-    environmentText(name: "RANGE_PICTURE") = .present(let path) -> {
+    startingClick() = .present(point) -> stage.answer(input: Input.click(at: point))
+    startingScroll() = .present(down) -> stage.answer(input: Input.scroll(at: Position(x: width * 0.5, y: height * 0.5), by: Position(x: 0.0, y: down)))
+    environmentText(name: "RANGE_PICTURE") = .present(path) -> {
         let pool: objc_autoreleasePoolPush()
         let saved: savePicture(renderer: $renderer, placed: stage.placed, size: stage.size, path: path)
         objc_autoreleasePoolPop(pool: pool)

@@ -57,12 +57,12 @@ function sum {
         shapes.append(Shape.nothing)
         shapes.append(Shape.group(make(n: 4)))
         for s in shapes {
-            s = .group(let items) -> {
+            s = .group(items) -> {
                 items.count = 3 -> continue
                 total: total + items.count
             }
         }
-        for s in shapes { s = .group(let items) & items.count > 3 -> { total: total + 100 } }
+        for s in shapes { s = .group(items) & items.count > 3 -> { total: total + 100 } }
         round: round + 1
     }
     // Each round: rows 1 + 3 + 3 + 3, shapes 4, matched groups 100.
@@ -75,7 +75,7 @@ function sum {
     maybes.append(Int?.present(9))
     state found: 0
     for m in maybes {
-        m = .present(let v) -> {
+        m = .present(v) -> {
             v = 9 -> break // a branch is not a break target: this ends the loop
             found: found + v
         }

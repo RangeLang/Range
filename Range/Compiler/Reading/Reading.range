@@ -27,7 +27,7 @@ function readLines {
     let lexed: Lexed
     let place: graph.paths.count
     let unread: readOutline(graph: $graph, path: source.path, text: source, lexed: { isLexed(tokens: lexed.tokens()) -> lexed;  whole(lexed: lexed) })
-    lexed.failure() = .present(let failure) ->
+    lexed.failure() = .present(failure) ->
         return [Problem(source: place, line: failure.line, column: failure.column, length: failure.length, category: "", message: failure.message)]
     // What was read before the outline stopped is asked too: the first that
     // is wrong is the one said.

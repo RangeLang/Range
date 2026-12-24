@@ -752,9 +752,9 @@ construct Outliner {
         return whole
     }
 
-    // A value, or the name a case test gives what the case holds:
-    // `.failed(reason)`, or `.failed(let reason)`. A name alone may turn out
-    // to be read, as `true` is (Meaning/Means.range).
+    // A value, or the name a case test gives what the case holds, which is
+    // read as a `let` of that name: `.failed(reason)`. It may turn out to be
+    // read, as `true` is (Meaning/Means.range).
     function given {
         let alone: isName(at: at) & (at + 1 = to | word(at: at + 1) = .comma) & graph.spelling(at: at) != "_"
         asked & alone & word(at: at) != .let -> {
@@ -763,12 +763,13 @@ construct Outliner {
             graph.alone.append(whole)
             return whole
         }
+        asked & word(at: at) = .let & isName(at: at + 1) -> {
+            state open: at - 1
+            graph.closing(at: open) != to { open: open - 1 }
+            return stop(message: "a name in a pattern stands alone: .\(graph.spelling(at: open - 1))(\(graph.spelling(at: at + 1)))")
+        }
         asks: asked
-        word(at: at) != .let -> return value(level: 0)
-        let whole: take()
-        !isName(at: at) -> return valueless(named: true)
-        hold(holder: whole, fact: .name, held: take())
-        return whole
+        return value(level: 0)
     }
 
     // Reads a value's first thing.

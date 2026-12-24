@@ -8,7 +8,7 @@ construct Glyph {
         let inside: ShapeSpace
         let letters: Letters.places(of: value)
         letters.count != 1 -> diagnostic("Glyph needs one character")
-        font = .present(let face) -> return face.cut(letter: letters[0], inside: inside)
+        font = .present(face) -> return face.cut(letter: letters[0], inside: inside)
         return Cut(frame: inside.frame, contour: Float<bits: 32>(5 + letters[0]))
     }
 }

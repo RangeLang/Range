@@ -53,7 +53,7 @@ construct Span {
     function ended {
         state all: tokens
         isLexed(tokens: all) -> return all
-        failure = .present(let stop) -> {
+        failure = .present(stop) -> {
             state place: Token(offset: stop.offset, length: 0, line: stop.line, column: stop.column, word: Word.end)
             // The failure may be of a string before the last token.
             all.count > 0 -> {
@@ -315,7 +315,7 @@ construct Scanner {
             let symbol: index.symbol(of: source, start: offset, end: end)
             let word: index.word(at: symbol)
             word = .lineComment | word = .blockComment -> {
-                comment(word: word) = .failed(let problem) -> { refuse(problem: problem);  return }
+                comment(word: word) = .failed(problem) -> { refuse(problem: problem);  return }
                 continue
             }
             word = .name -> {

@@ -13,11 +13,11 @@ construct Car {
 
 function told {
     let way: Way
-    way = .up(let by) -> return "up \(by)"
+    way = .up(by) -> return "up \(by)"
     way = .left -> return "left"
     return "right"
 }
-function held { let way: Way?;  way = .present(let one) -> return told(way: one);  return "nothing" }
+function held { let way: Way?;  way = .present(one) -> return told(way: one);  return "nothing" }
 
 // What another return says, before it and after it.
 function after { let big: Bool;  big -> return Way.left;  return .right }

@@ -29,7 +29,7 @@ construct Stack {
     // Children can read the direction of their nearest enclosing stack.
     derived direction: StackDirection(axis: childAxis())
     function childAxis {
-        placement = .present(let rule) & rule = AlongAxis -> return rule.axis
+        placement = .present(rule) & rule = AlongAxis -> return rule.axis
         return axis
     }
     // The local translation is added to the position common to all views.

@@ -6,7 +6,7 @@
     preview.reset()
     state before: ""
     arguments.count > 1 -> {
-        readFile(path: arguments[1]) = .present(let text) -> before: text
+        readFile(path: arguments[1]) = .present(text) -> before: text
         before = "" -> return 2
     }
     arguments.count <= 1 -> {

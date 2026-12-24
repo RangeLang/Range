@@ -86,7 +86,7 @@ function syntaxPalette {
     let palette: JSON
     state roles: Array<Ink>()
     state declared: Array<Ink>()
-    palette.at(name: "roles") = .object(let slots) -> {
+    palette.at(name: "roles") = .object(slots) -> {
         for slot in slots { roles.append(Ink(name: slot.name, color: hexColor(text: slot.value.at(name: "use").at(name: "hex").words()), heavy: weighs(value: slot.value.at(name: "weight")))) }
     }
     for level in palette.at(name: "declared").values() {
@@ -132,7 +132,7 @@ function paletteShades {
 
 function weighs {
     let value: JSON
-    value = .number(let written) -> return numberOf(text: written) >= 600
+    value = .number(written) -> return numberOf(text: written) >= 600
     return false
 }
 
@@ -160,7 +160,7 @@ function hexColor {
 function resourceFolder { return textFrom(string: tell(to: tell(to: classNamed(name: "NSBundle"), message: "mainBundle"), message: "resourcePath")) }
 function programFolder {
     let path: textFrom(string: tell(to: tell(to: classNamed(name: "NSBundle"), message: "mainBundle"), message: "executablePath"))
-    findLast(part: "/", text: path) = .present(let slash) -> return path.slice(at: 0..<slash)
+    findLast(part: "/", text: path) = .present(slash) -> return path.slice(at: 0..<slash)
     return ""
 }
 

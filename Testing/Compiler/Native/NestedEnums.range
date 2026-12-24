@@ -77,17 +77,17 @@ enum Statement {
 
 function evaluate {
     let e: Expr
-    e = .number(let n) -> return n
-    e = .add(let pair) -> return evaluate(e: pair.left) + evaluate(e: pair.right)
-    e = .negate(let inner) -> return -evaluate(e: inner)
-    e = .scaled(by: .double, let inner) -> return 2 * evaluate(e: inner)
-    e = .scaled(by: .triple, let inner) -> return 3 * evaluate(e: inner)
+    e = .number(n) -> return n
+    e = .add(pair) -> return evaluate(e: pair.left) + evaluate(e: pair.right)
+    e = .negate(inner) -> return -evaluate(e: inner)
+    e = .scaled(by: .double, inner) -> return 2 * evaluate(e: inner)
+    e = .scaled(by: .triple, inner) -> return 3 * evaluate(e: inner)
 }
 
 function run {
     let s: Statement
-    s = .print(let e) -> return evaluate(e: e)
-    s = .block(let statements) -> {
+    s = .print(e) -> return evaluate(e: e)
+    s = .block(statements) -> {
         state total: 0
         state i: 0
         i < statements.count {

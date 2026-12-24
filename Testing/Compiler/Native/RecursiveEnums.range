@@ -20,8 +20,8 @@ function build {
 
 function sum {
     let tree: Tree
-    tree = .leaf(let value) -> return value
-    tree = .node(let left, let right) -> return sum(tree: left) + sum(tree: right)
+    tree = .leaf(value) -> return value
+    tree = .node(left, right) -> return sum(tree: left) + sum(tree: right)
 }
 
 function count {
@@ -31,7 +31,7 @@ function count {
     state going: true
     going {
         rest = .end -> going: false
-        rest = .link(let value, let next) -> {
+        rest = .link(value, next) -> {
             total: total + value
             rest: next
         }

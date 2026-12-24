@@ -3,7 +3,7 @@ function startOf { let text: String; let most: Int; return text.slice(at: 0..<te
 // The whole number `text` is written as, or 0 when it is none.
 function numberOf {
     let text: String
-    number(text: text) = .present(let value) -> return value
+    number(text: text) = .present(value) -> return value
     return 0
 }
 

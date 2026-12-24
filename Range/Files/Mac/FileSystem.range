@@ -47,16 +47,16 @@ construct FileSystem {
         state place: at
         state mode: -1
         let there: facts(at: at)
-        there = .failed(let problem) & problem != .missing -> return Result<Void, FileProblem>.failed(problem)
+        there = .failed(problem) & problem != .missing -> return Result<Void, FileProblem>.failed(problem)
         // A link that leads nowhere is not taken for a free place.
         there = .failed & systemLinkFacts(path: at, into: noFacts()) = 0 -> return Result<Void, FileProblem>.failed(FileProblem.missing)
-        there = .done(let found) -> {
+        there = .done(found) -> {
             found.kind = .folder -> return Result<Void, FileProblem>.failed(FileProblem.isFolder)
             systemAllows(path: at, use: 2) != 0 -> return Result<Void, FileProblem>.failed(lastProblem())
             // Nothing can stand beside a device.
             found.kind = .other -> return fill(place: at, mode: "we", text: text)
             // The file a link leads to is written, and the link stays.
-            resolved(at: at) = .done(let real) -> place: real
+            resolved(at: at) = .done(real) -> place: real
             state facts: noFacts()
             systemFacts(path: at, into: facts) = 0 -> mode: Int(facts[0].shiftedRight(by: 32).and(4095))
         }
@@ -65,7 +65,7 @@ construct FileSystem {
             let beside: Files.joined(folder: Files.folder(of: place), name: ".range-\(systemProgram())-\(number)")
             // x: only when nothing is there.
             let filled: fill(place: beside, mode: "wxe", text: text)
-            filled = .failed(let problem) -> {
+            filled = .failed(problem) -> {
                 problem = .alreadyThere -> { number: number + 1;  continue }
                 return filled
             }
@@ -158,12 +158,12 @@ construct FileSystem {
             kind = 4 -> { folders.append(path);  continue }
             // A link, a device, or a disk that does not say.
             let there: facts(at: path)
-            there = .done(let found) & found.kind = .file -> {
+            there = .done(found) & found.kind = .file -> {
                 files.append(path)
                 found.link -> links.append(path)
                 continue
             }
-            there = .done(let found) & found.kind = .folder & !found.link -> { folders.append(path);  continue }
+            there = .done(found) & found.kind = .folder & !found.link -> { folders.append(path);  continue }
             others.append(path)
         }
         return Result<Folder, FileProblem>.done(Folder(
@@ -198,7 +198,7 @@ construct FileSystem {
         !spelled(path: from) | !spelled(path: to) -> return Result<Void, FileProblem>.failed(FileProblem.missing)
         systemLinkFacts(path: to, into: noFacts()) = 0 -> return Result<Void, FileProblem>.failed(FileProblem.alreadyThere)
         // A folder copied into itself would never end.
-        around(folder: from, path: Files.folder(of: to)) = .done(let itself) & itself -> return Result<Void, FileProblem>.failed(FileProblem.other(22))
+        around(folder: from, path: Files.folder(of: to)) = .done(itself) & itself -> return Result<Void, FileProblem>.failed(FileProblem.other(22))
         // 15: with its dates and who may use it; 0x8000: all a folder holds;
         // 0x20000: replace nothing; 0x40000: the link, not what it leads to;
         // 0x1000000: share the bytes until one of the two changes.
@@ -365,7 +365,7 @@ extension FileProblem {
         FileProblem = .isFolder -> return 21
         FileProblem = .full -> return 28
         FileProblem = .notEmpty -> return 66
-        FileProblem = .other(let number) -> return number
+        FileProblem = .other(number) -> return number
         return 0
     }
 

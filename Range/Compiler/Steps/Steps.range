@@ -715,7 +715,7 @@ construct Plan {
     // The step that does what `line` declares @builtin (Primitive.range).
     function primitive {
         let line: Int
-        primitiveCalled(name: nameOf(declaration: line), given: openLines(function_: line).count) = .present(let found) -> { found.on != .address | apart -> return found.does }
+        primitiveCalled(name: nameOf(declaration: line), given: openLines(function_: line).count) = .present(found) -> { found.on != .address | apart -> return found.does }
         return Does.refuses
     }
 

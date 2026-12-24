@@ -106,7 +106,7 @@ construct Imports {
         let from: modules.folder(of: graph.paths[graph.occurrence(of: name).source])
         for one in answers { one.name = called & one.from = from -> return one }
         state library: ""
-        FileSystem.resolved(at: "\(beside)/\(called)") = .done(let path) -> { isFolder(path: path) -> library: path }
+        FileSystem.resolved(at: "\(beside)/\(called)") = .done(path) -> { isFolder(path: path) -> library: path }
         // In range's own sources a library is a module beside the project too.
         state module: modules.named(name: called, from: from)
         module = library -> module: ""
@@ -195,7 +195,7 @@ construct Imports {
         state all: [UnitFolder(path: language(), unit: "")]
         for name in givenLibraries() {
             let own: name = "Core" | name = "Gpu"
-            FileSystem.resolved(at: "\(beside)/\(name)") = .done(let path) -> all.append(UnitFolder(path: path, unit: { own -> "";  name }, provided: !own))
+            FileSystem.resolved(at: "\(beside)/\(name)") = .done(path) -> all.append(UnitFolder(path: path, unit: { own -> "";  name }, provided: !own))
         }
         return all
     }
@@ -205,7 +205,7 @@ construct Imports {
 
     function isFolder {
         let path: String
-        FileSystem.facts(at: path) = .done(let there) -> return there.kind = .folder
+        FileSystem.facts(at: path) = .done(there) -> return there.kind = .folder
         return false
     }
 
@@ -240,7 +240,7 @@ construct Imports {
         folders.contains { one in one = folder } -> return
         folders.append(folder)
         state found: Sources()
-        found.collect(path: folder) = .failed(let why) -> { failure: why;  return }
+        found.collect(path: folder) = .failed(why) -> { failure: why;  return }
         let paths: found.ordered()
         asUsed & !isModule -> { libraries.append(Library(paths: paths));  return }
         isModule -> modules.find(paths: paths, sources: Sources())
@@ -352,7 +352,7 @@ function topNames {
     found.collect(path: folder) = .failed -> return names
     for path in modules.outer(paths: found.paths, folder: folder) {
         let read: found.read(path: path)
-        read = .done(let source) -> {
+        read = .done(source) -> {
             let tokens: lexSource(index: $index, source: source, end: source.text.count).tokens()
             state deep: 0
             for at in 0..<tokens.count {

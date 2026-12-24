@@ -72,7 +72,7 @@ construct Reader {
     // Whether the head is read, its body is not all here, and the client
     // waits for a word before sending it.
     function waits {
-        head = .present(let read) -> return read.waits & bytes.count < read.start + read.length
+        head = .present(read) -> return read.waits & bytes.count < read.start + read.length
         return false
     }
 
@@ -83,10 +83,10 @@ construct Reader {
             end > limits.head | end = -1 & bytes.count > limits.head -> return Arrival.refused(431)
             end = -1 -> return Arrival.more
             let reading: readHead(bytes: bytes, end: end, limits: limits)
-            reading = .failed(let status) -> return Arrival.refused(status)
-            reading = .done(let read) -> head: read
+            reading = .failed(status) -> return Arrival.refused(status)
+            reading = .done(read) -> head: read
         }
-        head = .present(let read) -> {
+        head = .present(read) -> {
             bytes.count < read.start + read.length -> return Arrival.more
             let asked: read.request
             return Arrival.complete(Request(method: asked.method, path: asked.path, query: asked.query, headers: asked.headers,

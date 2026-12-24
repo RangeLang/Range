@@ -46,7 +46,7 @@ construct Solid {
 
 function fillPaint {
     let value: @fill?
-    value = .present(let source) -> return Paint?.present(source.brush())
+    value = .present(source) -> return Paint?.present(source.brush())
     return Paint?.absent
 }
 

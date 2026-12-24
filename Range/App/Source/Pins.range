@@ -39,7 +39,7 @@ extension Directory {
         pinsLoaded: true
         pins: Array<DirectoryEntry>()
         for path in [pinsPath(), earlierPinsPath()] {
-            readFile(path: path) = .present(let kept) -> {
+            readFile(path: path) = .present(kept) -> {
                 for line in linesOf(text: kept) { line != "" -> pins.append(DirectoryEntry(name: line, folder: isFolder(path: line))) }
                 return
             }

@@ -27,7 +27,7 @@ function absoluteFolder {
 function initialDirectory {
     let folder: String
     folder != "" -> return absoluteFolder(path: folder)
-    readFile(path: resourceFolder() + "/live-root") = .present(let project) & isFolder(path: project) -> return parentOf(path: project)
+    readFile(path: resourceFolder() + "/live-root") = .present(project) & isFolder(path: project) -> return parentOf(path: project)
     return homeFolder()
 }
 
@@ -152,7 +152,7 @@ construct Directory {
 
 extension Progress {
     function clearInspector {
-        coming = .present(let previous) -> previous.leave()
+        coming = .present(previous) -> previous.leave()
         coming: OpenedFile?.absent
         opened: OpenedFile?.absent
         directory.chosen: -1
@@ -208,7 +208,7 @@ extension Progress {
 
     function canRunPreview {
         directory.chosen < 0 | directory.app >= 0 | coming = .present -> return false
-        opened = .present(let file) & file.hasPreview ->
+        opened = .present(file) & file.hasPreview ->
             return iconSourceRoot() != "" & runnable(path: programFolder() + "/range-compiler")
         return false
     }

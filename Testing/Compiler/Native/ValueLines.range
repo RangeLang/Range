@@ -66,8 +66,8 @@ enum Shape { case circle: Int;  case square: Int;  case none }
 function shown {
     let shape: Shape
     let size: {
-        shape = .circle(let radius) -> radius * radius * 3
-        shape = .square(let side) -> side * side
+        shape = .circle(radius) -> radius * radius * 3
+        shape = .square(side) -> side * side
         shape = .none -> return "nothing"
     }
     return "\(size)"
@@ -81,8 +81,8 @@ function covered {
         for n in 0..<3 {
             let next: {
                 n > 0 -> {
-                    shape = .circle(let radius) -> radius + n
-                    shape = .square(let side) -> { n = 2 -> break;  side * 10 }
+                    shape = .circle(radius) -> radius + n
+                    shape = .square(side) -> { n = 2 -> break;  side * 10 }
                     shape = .none -> continue
                 }
                 wide = true -> 7

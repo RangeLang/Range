@@ -18,7 +18,7 @@ function bucket {
 }
 function level {
     let s: Shade
-    let l: { s = .dark(let l) -> l;  -> return -1 }
+    let l: { s = .dark(l) -> l;  -> return -1 }
     return l
 }
 @main {
@@ -49,8 +49,8 @@ function level {
     a < b = true -> return 10
     // Case tests, payload bindings, and branch actions next to `=`.
     let maybe: Int?.present(3)
-    maybe = .present(let m) & !((m = a)) -> return 11
-    x: { maybe = .present(let m) -> m = 3;  -> return 13 }
+    maybe = .present(m) & !((m = a)) -> return 11
+    x: { maybe = .present(m) -> m = 3;  -> return 13 }
     !x -> return 14
     level(s: Shade.dark(level: 2)) != 2 | level(s: Shade.light) != -1 -> return 15
     bucket(n: 0) != 0 | bucket(n: 1) != 1 | bucket(n: 4) != 2 | bucket(n: 5) != 3 -> return 16

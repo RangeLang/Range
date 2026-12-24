@@ -6,17 +6,17 @@ extension Plan {
     function written {
         let held: Held
         held = .number(_) | held = .sized(_, _) | held = .real(_) | held = .short(_, _) -> return digits(held: held)
-        held = .text(let text) -> return "\"\(text)\""
+        held = .text(text) -> return "\"\(text)\""
         held = .at -> return "a binding"
         held = .closure -> return "a closure"
-        held = .slots(_, let all) -> return "[\(writtenAll(all: all, of: -1))]"
+        held = .slots(_, all) -> return "[\(writtenAll(all: all, of: -1))]"
         // A list is written as its source writes one.
-        held = .made(let declaration, let all) & all.count > 0 -> {
+        held = .made(declaration, all) & all.count > 0 -> {
             let many: shape(of: declaration).many
             many >= 0 -> return written(held: all[many])
         }
-        held = .made(let declaration, let all) -> return "\(nameOf(declaration: declaration))(\(writtenAll(all: all, of: declaration)))"
-        held = .choice(let case_, let holds) -> {
+        held = .made(declaration, all) -> return "\(nameOf(declaration: declaration))(\(writtenAll(all: all, of: declaration)))"
+        held = .choice(case_, holds) -> {
             let all: withoutKind(all: holds)
             graph.words[graph.gives[case_]] = case_ -> return nameOf(declaration: case_)
             // What a loose binding is bound to (Loose.range).
@@ -30,13 +30,13 @@ extension Plan {
 
     function digits {
         let held: Held
-        held = .number(let n) -> return "\(n)"
-        held = .sized(let n, let size) -> {
+        held = .number(n) -> return "\(n)"
+        held = .sized(n, size) -> {
             n < 0 & !sizes[size].signed -> return "\(unsigned(of: n))"
             return "\(n)"
         }
-        held = .real(let x) -> return "\(x)"
-        held = .short(let x, _) -> return "\(x)"
+        held = .real(x) -> return "\(x)"
+        held = .short(x, _) -> return "\(x)"
         return ""
     }
 

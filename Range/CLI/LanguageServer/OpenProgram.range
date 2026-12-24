@@ -182,7 +182,7 @@ construct OpenProgram {
             state its: Made()
             its.find(path: text.path, sources: sources)
             !made.holds(other: its) -> break
-            sources.read(path: writing) = .done(let now) -> {
+            sources.read(path: writing) = .done(now) -> {
                 let last: OpenText(address: "", source: written, version: version, counted: JSON.nothing)
                 now.text = written.text & sameTexts(a: current(file: last, open: open, sources: sources), b: texts) -> return at
             }
@@ -242,23 +242,23 @@ construct OpenProgram {
                 typed: true
                 // The text it was read with stands, whoever has it open.
                 kept >= 0 -> { texts[kept].source.text = one.source.text -> { now.append(texts[kept]);  break } }
-                now.append(KeptText(source: one.source, changed: 0.0, size: 0, version: one.version, project: { projectIn(source: one.source) = .present(let name) -> name;  "" }))
+                now.append(KeptText(source: one.source, changed: 0.0, size: 0, version: one.version, project: { projectIn(source: one.source) = .present(name) -> name;  "" }))
             }
             typed -> continue
             state changed: 0.0
             state size: -1
-            FileSystem.facts(at: path) = .done(let facts) -> { changed: facts.changed;  size: facts.size }
+            FileSystem.facts(at: path) = .done(facts) -> { changed: facts.changed;  size: facts.size }
             size < 0 -> continue
             kept >= 0 -> {
                 let before: texts[kept]
                 next: kept + 1
                 before.changed = changed & before.size = size & before.version = 0 -> { now.append(before);  continue }
             }
-            sources.read(path: path) = .done(let text) -> now.append(KeptText(source: text, changed: changed, size: size, version: 0, project: { projectIn(source: text) = .present(let name) -> name;  "" }))
+            sources.read(path: path) = .done(text) -> now.append(KeptText(source: text, changed: changed, size: size, version: 0, project: { projectIn(source: text) = .present(name) -> name;  "" }))
         }
         modules: Modules()
         for one in now { one.project != "" -> { let _: modules.add(module: Module(name: one.project, folder: folderOf(path: one.source.path))) } }
-        projectIn(source: file.source) = .present(let name) -> { let _: modules.add(module: Module(name: name, folder: folderOf(path: file.source.path))) }
+        projectIn(source: file.source) = .present(name) -> { let _: modules.add(module: Module(name: name, folder: folderOf(path: file.source.path))) }
         let _: modules.add(module: Module(folder: made.folder))
         // What is in a module below is read where it is imported.
         return now.filter { one in
@@ -285,7 +285,7 @@ construct OpenProgram {
     // One that means nothing yet may be what a macro gives.
     function declaration {
         let offset: Int
-        declared(offset: offset) = .present(let found) -> return Occurrence?.present(found)
+        declared(offset: offset) = .present(found) -> return Occurrence?.present(found)
         whole.landed -> return Occurrence?.absent
         whole.finish(says: false)
         return declared(offset: offset)

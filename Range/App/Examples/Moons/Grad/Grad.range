@@ -107,22 +107,22 @@ construct Graph {
     function computed {
         let value: Value
         value.form = .step -> return position(of: value)
-        value.form = .number(let number) -> return added(operation: Step.Operation.given, number: number)
-        value.form = .sum(let left, let right) -> {
+        value.form = .number(number) -> return added(operation: Step.Operation.given, number: number)
+        value.form = .sum(left, right) -> {
             let a: computed(value: left)
             let b: computed(value: right)
             return added(operation: Step.Operation.sum(left: a, right: b), number: steps[a].number + steps[b].number)
         }
-        value.form = .product(let left, let right) -> {
+        value.form = .product(left, right) -> {
             let a: computed(value: left)
             let b: computed(value: right)
             return added(operation: Step.Operation.product(left: a, right: b), number: steps[a].number * steps[b].number)
         }
-        value.form = .power(let base, let exponent) -> {
+        value.form = .power(base, exponent) -> {
             let a: computed(value: base)
             return added(operation: Step.Operation.power(base: a, exponent: exponent), number: Math.power(steps[a].number, exponent: exponent))
         }
-        value.form = .relu(let input) -> {
+        value.form = .relu(input) -> {
             let a: computed(value: input)
             return added(operation: Step.Operation.relu(a), number: Math.larger(steps[a].number, 0.0))
         }
@@ -142,7 +142,7 @@ construct Graph {
     // run, any other only in the run that recorded it.
     function position {
         let of: Value
-        let place: { of.form = .step(let place) -> place;  -> diagnostic("this value is not recorded; record(value:) gives the one to ask about") }
+        let place: { of.form = .step(place) -> place;  -> diagnostic("this value is not recorded; record(value:) gives the one to ask about") }
         place.at >= parameterCount & place.run != run -> diagnostic("this value was recorded before the graph was cleared")
         place.at >= steps.count -> diagnostic("this value is not in this graph; was it recorded inside the same call that asks about it?")
         return place.at
@@ -167,17 +167,17 @@ construct Graph {
         at >= parameterCount {
             let step: steps[at]
             let gradient: gradients[at]
-            step.operation = .sum(let left, let right) -> {
+            step.operation = .sum(left, right) -> {
                 pass(to: left, gradient: gradient)
                 pass(to: right, gradient: gradient)
             }
-            step.operation = .product(let left, let right) -> {
+            step.operation = .product(left, right) -> {
                 pass(to: left, gradient: gradient * steps[right].number)
                 pass(to: right, gradient: gradient * steps[left].number)
             }
-            step.operation = .power(let base, let exponent) & exponent != 0.0 ->
+            step.operation = .power(base, exponent) & exponent != 0.0 ->
                 pass(to: base, gradient: gradient * exponent * Math.power(steps[base].number, exponent: exponent - 1.0))
-            step.operation = .relu(let input) & step.number > 0.0 -> pass(to: input, gradient: gradient)
+            step.operation = .relu(input) & step.number > 0.0 -> pass(to: input, gradient: gradient)
             at: at - 1
         }
     }

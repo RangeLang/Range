@@ -27,7 +27,7 @@ cat > "$work/tells.range" <<'PROGRAM'
 @main {
     let arguments: Array<String>
     for at in 1..<arguments.count { print("[\(arguments[at])]") }
-    environmentText(name: "RANGE_SAYS") = .present(let says) -> print(says)
+    environmentText(name: "RANGE_SAYS") = .present(says) -> print(says)
     environmentText(name: "RANGE_SAYS") = .absent -> print("nothing said")
     print("\(access(path: "here.txt", mode: 0)) \(access(path: "there.txt", mode: 0)) \(isatty(file: 1))")
     state count: 0

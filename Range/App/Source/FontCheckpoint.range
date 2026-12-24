@@ -3,7 +3,7 @@
 // RANGE_FONT_CHECKPOINT names another file: checks run the font page, and
 // must neither read nor replace the checkpoint of the app in use.
 function fontCheckpointPath {
-    environmentText(name: "RANGE_FONT_CHECKPOINT") = .present(let path) -> return path
+    environmentText(name: "RANGE_FONT_CHECKPOINT") = .present(path) -> return path
     return homeFolder() + "/Library/Application Support/RangeFontCheckpoint.txt"
 }
 
@@ -100,7 +100,7 @@ extension FontPreview {
         !fontCheckpointKept() -> return
         let path: fontCheckpointPath()
         let text: checkpointText()
-        readFile(path: path) = .present(let saved) -> {
+        readFile(path: path) = .present(saved) -> {
             saved = text -> return
             // Edits about to be replaced by none are kept beside the file.
             edits.isEmpty() & corrections.isEmpty() -> saveFile(path: path + ".before-empty", content: saved)
@@ -179,7 +179,7 @@ extension FontPreview {
     function restoreCheckpoint {
         !fontCheckpointKept() -> return false
         let path: fontCheckpointPath()
-        readFile(path: path) = .present(let text) -> {
+        readFile(path: path) = .present(text) -> {
             saveFile(path: path + ".before-restore", content: text)
             return take(text: text)
         }

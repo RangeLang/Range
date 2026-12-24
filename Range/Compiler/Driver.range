@@ -39,7 +39,7 @@ function listSpan {
             inside: inner.next
         }
     }
-    span.failure = .present(let failure) ->
+    span.failure = .present(failure) ->
         print("\(indent)\(path):\(failure.line):\(failure.column) failure \(failure.offset) \(failure.message)")
 }
 
@@ -129,7 +129,7 @@ function compilePaths {
         let path: imports.sources[source]
         state text: Source(text: "", path: path)
         let read: Sources().read(path: path)
-        read = .done(let held) -> text: held
+        read = .done(held) -> text: held
         read = .failed -> { reportError(message: "cannot read \(graph.fileShown(path: path))");  return 66 }
         mode = .lexed | mode = .outline -> {
             let lexed: lexSource(index: $graph.index, source: text, end: text.text.count)
@@ -149,7 +149,7 @@ function compilePaths {
     }
     say(problems: imports.problems, graph: graph)
     imports.problems.count > 0 -> broken: true
-    imports.failure = .present(let why) -> { reportError(message: why);  return 66 }
+    imports.failure = .present(why) -> { reportError(message: why);  return 66 }
     broken & mode != .means -> return 65
     mode.isWhole() -> graph.separate(roots: imports.roots(graph: $graph), imported: imports.meanings(graph: $graph))
     // What reads each source alone is done.

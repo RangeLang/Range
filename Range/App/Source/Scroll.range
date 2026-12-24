@@ -139,7 +139,7 @@ extension Progress {
                     view.hole: local.y + item.frame.size.height * 0.5
                     view.slots: whirlpoolSlots(size: item.frame.size)
                     view.whirlpoolPath: item.path
-                    samples = .present(let source) -> {
+                    samples = .present(source) -> {
                         for strip in source.strips {
                             state colors: Array<Color>()
                             state onSky: Array<Color>()
@@ -234,7 +234,7 @@ extension Progress {
                         height: clamp(viewport.horizon + shift.y, low: Length(0.0), high: clip.size.height)))
                     !reducedMotion -> projectIdentity(shift: shift, clip: clip, elapsed: elapsed, result: $result)
                     projectFigures(shift: shift, clip: clip, elapsed: elapsed, result: $result)
-                    samples = .present(let source) -> {
+                    samples = .present(source) -> {
                         ball.paint(clip: sky, paper: light, sky: source.sky, result: $result)
                         source.projectStrips(view: viewport, trace: trace, ball: ball, elapsed: elapsed, result: $result)
                         source.projectStrands(trace: trace, horizon: viewport.horizon, ball: ball, result: $result)
@@ -242,7 +242,7 @@ extension Progress {
                     projectMacro(shift: shift, clip: clip, elapsed: elapsed, result: $result)
                     projectTerminal(shift: shift, clip: clip, result: $result)
                     viewport.mapVisible: false
-                    viewport.map = .present(let map) & samples = .present(let source) -> {
+                    viewport.map = .present(map) & samples = .present(source) -> {
                         let frame: Frame(position: map.position + shift, size: map.size)
                         frame.overlap(with: clip).size.height > 0.0 -> {
                             viewport.mapVisible: true
@@ -268,7 +268,7 @@ extension Progress {
                 }
                 continue
             }
-            opened = .present(let file) -> {
+            opened = .present(file) -> {
                 let high: codeHeight()
                 let sight: trace.rows(count: file.lines.count, height: high)
                 let letter: fonts.code.width(letter: 0, size: 13.0)

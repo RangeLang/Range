@@ -41,7 +41,7 @@ function heldDotted {
 function slotted {
     let s: Slot
     s = .pair(true, _) -> return 1
-    s = .pair(false, let n) -> return n
+    s = .pair(false, n) -> return n
     s = .flag(true) -> return 3
     s = .flag(.false) -> return 4
     return 5
@@ -60,7 +60,7 @@ function flipped { let b: Bool;  return true = b }
 function promoted { let o: Bool?;  return o = true }
 function nested {
     let s: Slot
-    s = .flag(let b) & b = true -> 1
+    s = .flag(b) & b = true -> 1
     return 0
 }
 

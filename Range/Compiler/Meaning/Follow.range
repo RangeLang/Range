@@ -645,7 +645,7 @@ extension Graph {
         let of: held(holder: call, fact: .of)
         let name: held(holder: of, fact: .of)
         let open: held(holder: enum_, fact: .takes) >= 0 & isParameter(thing: held(holder: enum_, fact: .takes))
-        // `v = .some(let x)` asks for what v is.
+        // `v = .some(x)` asks for what v is.
         !open | isTested(call: call) | name >= 0 & (!word(of: name).isName() | held(holder: name, fact: .fills) >= 0) -> return follow(thing: of)
         // `Int?.present(3)` says it.
         name >= 0 & (held(holder: name, fact: .optional) >= 0 | isOwnName(name: name, declaration: enum_)) -> return follow(thing: of)
@@ -840,7 +840,7 @@ extension Graph {
         return unwrapped(reach: from)
     }
 
-    // What `reason` is in `phase = .failed(let reason)`: what the case holds.
+    // What `reason` is in `phase = .failed(reason)`: what the case holds.
     function carried {
         let let_: Int
         let item: { facts[let_] = .value & word(of: holders[let_]) = .colon -> holders[let_];  let_ }

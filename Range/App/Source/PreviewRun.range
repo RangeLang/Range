@@ -8,7 +8,7 @@ construct PreviewRun {
     function running { let path: String; return job = .present & source = path }
 
     function stop {
-        job = .present(let child) -> { child.stop(); child.finish() }
+        job = .present(child) -> { child.stop(); child.finish() }
         job: Program?.absent
     }
 
@@ -26,8 +26,8 @@ construct PreviewRun {
     }
 
     function follow {
-        job = .present(let child) & !child.running() -> {
-            child.result() = .failed(let said) -> {
+        job = .present(child) & !child.running() -> {
+            child.result() = .failed(said) -> {
                 let message: trimmed(text: replaced(text: said, part: source + ":", with: ""))
                 error: { message = "" -> "Could not run preview"; linesOf(text: message)[0] }
                 print(message)

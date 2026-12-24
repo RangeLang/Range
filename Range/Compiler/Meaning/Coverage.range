@@ -256,8 +256,8 @@ extension Graph {
         let cell: Taking
         let case_: Int
         let type: Int
-        cell = .only(let form) -> return caseOf(cell: form, type: type) = case_
-        cell = .but(let forms) -> return !forms.contains { form in caseOf(cell: form, type: type) = case_ }
+        cell = .only(form) -> return caseOf(cell: form, type: type) = case_
+        cell = .but(forms) -> return !forms.contains { form in caseOf(cell: form, type: type) = case_ }
         return true
     }
 
@@ -268,13 +268,13 @@ extension Graph {
         let b: Taking
         let type: Int
         a = .any -> return b
-        a = .but(let some) & b = .but(let others) -> {
+        a = .but(some) & b = .but(others) -> {
             state all: some
             for one in others { all.append(one) }
             return Taking.but(all)
         }
-        a = .only(let form) & b = .but -> { takes(cell: b, case_: caseOf(cell: form, type: type), type: type) -> return a }
-        a = .but & b = .only(let form) -> { takes(cell: a, case_: caseOf(cell: form, type: type), type: type) -> return b }
+        a = .only(form) & b = .but -> { takes(cell: b, case_: caseOf(cell: form, type: type), type: type) -> return a }
+        a = .but & b = .only(form) -> { takes(cell: a, case_: caseOf(cell: form, type: type), type: type) -> return b }
         return Taking?.absent
     }
 
@@ -371,7 +371,7 @@ extension Graph {
     }
 
     // Whether `value` is a case, with what it holds asked for by a case,
-    // bound or left: `.failed`, `.failed(let at)`, `true`. One that holds a
+    // bound or left: `.failed`, `.failed(at)`, `true`. One that holds a
     // value, `.failed(3)`, is compared.
     function isForm {
         let value: Int
@@ -439,7 +439,7 @@ extension Graph {
         let case_: Int
         let count: Int
         state one: Wants()
-        let given: { row.cells[0] = .only(let form) -> { word(of: form) = .openParen -> held(holder: form, fact: .with) };  -1 }
+        let given: { row.cells[0] = .only(form) -> { word(of: form) = .openParen -> held(holder: form, fact: .with) };  -1 }
         state item: given
         for at in 0..<count {
             // A case asked with less than it holds, or more, is said elsewhere.
@@ -479,7 +479,7 @@ extension Graph {
         types.count = 0 -> return after.count = 0
         let type: types[0]
         let first: row.cells[0]
-        first = .only(let form) -> {
+        first = .only(form) -> {
             let case_: caseOf(cell: form, type: type)
             case_ < 0 -> return true
             return finds(row: row, after: after, types: types, case_: case_)
@@ -497,7 +497,7 @@ extension Graph {
         state spoken: Array<Int>()
         for at in 0..<after.count + 1 {
             let cell: { at = 0 -> first;  after[at - 1].cells[0] }
-            let forms: { cell = .only(let form) -> [form];  cell = .but(let some) -> some;  Array<Int>() }
+            let forms: { cell = .only(form) -> [form];  cell = .but(some) -> some;  Array<Int>() }
             for form in forms {
                 let case_: caseOf(cell: form, type: type)
                 !spoken.contains { one in one = case_ } -> spoken.append(case_)
@@ -556,7 +556,7 @@ extension Graph {
                     }
                     cells.count <= column { cells.append(Taking.any) }
                     let both: both(a: cells[column], b: test.asked, type: table.types[column])
-                    both = .present(let cell) -> cells[column]: cell
+                    both = .present(cell) -> cells[column]: cell
                     both = .absent -> guarded: true
                 }
                 table.rows.append(Wants(cells: cells))
@@ -579,7 +579,7 @@ extension Graph {
     // Whether `subject` is a name or a member, not a comparison.
     function isNamed { let subject: Int;  return held(holder: subject, fact: .right) < 0 }
 
-    function isSame { let a: Taking;  let b: Taking;  a = .only(let one) & b = .only(let other) -> return one = other;  return false }
+    function isSame { let a: Taking;  let b: Taking;  a = .only(one) & b = .only(other) -> return one = other;  return false }
 
     // Whether another of the tests asks for the opposite of `test`.
     function isOpposed {

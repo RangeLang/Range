@@ -130,7 +130,7 @@ extension Lander {
         let text: graph.firsts[right]
         whose < 0 | one < 0 | text < 0 -> return false
         graph.text(of: one) != "name" | graph.spells(of: whose) != graph.spells(of: of) | graph.nexts[text] >= 0 -> return false
-        graph.value(of: text) = .text(let said) -> {
+        graph.value(of: text) = .text(said) -> {
             to.append(graph.index.spelling(text: said))
             graph.spellings()
             return true
@@ -259,7 +259,7 @@ extension Lander {
                 unsure = .absent -> unsure: Wait?.present(Wait(for_: for_, asks: what, sure: false))
             }
         }
-        unsure = .present(let one) -> to.append(one)
+        unsure = .present(one) -> to.append(one)
     }
 
     // Whether the macro at `application` has to wait for another.
@@ -364,7 +364,7 @@ extension Lander {
             asks.count = 0 -> continue
             for landed in graph.landings {
                 landed.first < one.from | landed.application < 0 | landed.application = one.application -> continue
-                metBy(landed: landed, asks: asks, target: one.target) = .present(let what) -> {
+                metBy(landed: landed, asks: asks, target: one.target) = .present(what) -> {
                     let last: { landed.application > one.application -> landed.application;  one.application }
                     refused.append(graph.problem(at: graph.sign(application: last), application: last,
                         message: "@\(called(application: one.application)) asks for \(told(one: what)), which @\(called(application: landed.application)) "

@@ -164,7 +164,7 @@ construct Metal {
         let of: Int
         let given: plan.graph.givenTo(macro_: .metal, of: of)
         given < 0 -> return ""
-        plan.graph.value(of: held(holder: given, fact: .text)) = .text(let name) -> return name
+        plan.graph.value(of: held(holder: given, fact: .text)) = .text(name) -> return name
         return ""
     }
 

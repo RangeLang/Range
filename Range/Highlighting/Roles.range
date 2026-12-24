@@ -249,7 +249,7 @@ function tokensOf {
         state next: scanner.cursor + 1
         state line: scanner.line
         state column: scanner.column + 1
-        scanner.cursor >= end & scanner.failure = .present(let failure) -> {
+        scanner.cursor >= end & scanner.failure = .present(failure) -> {
             next: failure.offset
             next < end & text.byte(at: next) != "\n" { next: next + 1 }
             next >= end -> break

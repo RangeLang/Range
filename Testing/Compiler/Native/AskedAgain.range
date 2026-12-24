@@ -10,7 +10,7 @@ construct Box { let size: Int? }
 
 function over {
     let a: Int?
-    let found: { a = .absent -> 1;  a = .present(let c) & c > 3 -> c * 2;  4 }
+    let found: { a = .absent -> 1;  a = .present(c) & c > 3 -> c * 2;  4 }
     return found
 }
 
@@ -22,13 +22,13 @@ function plain {
 
 function held {
     let box: Box
-    let found: { box.size = .absent -> 1;  box.size = .present(let c) & c > 3 -> c + c;  4 }
+    let found: { box.size = .absent -> 1;  box.size = .present(c) & c > 3 -> c + c;  4 }
     return found
 }
 
 function pairs {
     let pair: Pair?
-    let found: { pair = .absent -> 1;  pair = .present(let one) & one.sum() > 3 -> one.a;  4 }
+    let found: { pair = .absent -> 1;  pair = .present(one) & one.sum() > 3 -> one.a;  4 }
     return found
 }
 
@@ -36,7 +36,7 @@ function pairs {
 function later {
     let a: Int?
     a = .absent -> return 1
-    a = .present(let c) & c > 3 -> return c + a
+    a = .present(c) & c > 3 -> return c + a
     return a * 10
 }
 
@@ -44,7 +44,7 @@ function none {
     let box: Box
     box.size = .absent -> return 1
     state sum: 0
-    for i in 0..<2 { box.size = .present(let c) -> { box.size != .absent -> sum: sum + c + i } }
+    for i in 0..<2 { box.size = .present(c) -> { box.size != .absent -> sum: sum + c + i } }
     return sum
 }
 

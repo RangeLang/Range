@@ -374,7 +374,7 @@ run macro-labels 12 "" "$(case_file macro-labels 'macro sized: Construct {
 # A macro that writes a call reads what each input is labelled with.
 run macro-member-label 9 "" "$(case_file macro-member-label 'macro copied: Construct {
     let given: #Construct.members.filter { member in member != Derived }.map { member in
-        member.label = .present(let label) -> return #graph { #label: #member }
+        member.label = .present(label) -> return #graph { #label: #member }
         return #graph { #member }
     }
     #graph { extension #Construct.name { function copy { return #Construct.name(#given) } } }
@@ -472,23 +472,23 @@ run promotion 42 "" Testing/Compiler/Native/Promotion.range
 run unused-bindings 1 "" "$(case_file unused-bindings 'enum Pair { case one: Int, two: { let _: Int;  let _: Int } }
 function f {
     let p: Pair
-    p = .one(let v) -> return 1;  p = .two(let a, let b) & a > 2 -> return a;  return 0
+    p = .one(v) -> return 1;  p = .two(a, b) & a > 2 -> return a;  return 0
 }
 function g {
     let o: Int?
     let p: Int?
-    o = .present(let x) & x > 0 | p = .present(let x) -> return 1;  return 0
+    o = .present(x) & x > 0 | p = .present(x) -> return 1;  return 0
 }
 macro checked: Enum {
     let on: #Enum.cases.first { c in c.name = "on" }
-    on = .present(let c) -> {};  on = .absent -> diagnostic("\(#Enum.name) has no case on")
+    on = .present(c) -> {};  on = .absent -> diagnostic("\(#Enum.name) has no case on")
 }
 @checked
 enum Light { case on, off }
 @main { return f(p: Pair.one(1)) + g(o: Int?.absent, p: Int?.absent) }')"
-for unused in "4:18: warning[unused]: 'v' is bound but never used; write the pattern without 'let v'" \
-    "4:55: warning[unused]: 'b' is bound but never used; write the pattern without 'let b'" \
-    "13:23: warning[unused]: 'c' is bound but never used; write the pattern without 'let c'"; do
+for unused in "4:14: warning[unused]: 'v' is bound but never used; write '_' in its place" \
+    "4:43: warning[unused]: 'b' is bound but never used; write '_' in its place" \
+    "13:19: warning[unused]: 'c' is bound but never used; write '_' in its place"; do
     grep -Fq "unused-bindings.range:$unused" "$work_root/log" || fail "unused binding was not warned: $unused"
 done
 ! grep -Eq "'(a|x)' is bound but never used" "$work_root/log" || fail "a binding read in a condition or body was warned"
@@ -625,7 +625,7 @@ grep -Fq "compile-time-closures.range:21:1: warning[macro]: Light has 2 other ca
 # Array's functions take closures at compile time too, on reflection lists.
 run compile-time-collections 0 "" "$(case_file compile-time-collections 'macro checked: Enum {
     let wanted: "on"
-    let found: { #Enum.cases.first { c in c.name = wanted } = .present(let c) -> c;  -> diagnostic("\(#Enum.name) has no case on") }
+    let found: { #Enum.cases.first { c in c.name = wanted } = .present(c) -> c;  -> diagnostic("\(#Enum.name) has no case on") }
     warning("\(#Enum.name) has \(found.name)")
     state seen: 0
     let others: #Enum.cases.filter { c in
@@ -634,7 +634,7 @@ run compile-time-collections 0 "" "$(case_file compile-time-collections 'macro c
     }
     let total: #Enum.cases.reduce(initial: 0) { sum, c in sum + 1 }
     let names: #Enum.cases.map { c in c.name }
-    names.first() = .present(let n) -> warning("\(#Enum.name) has \(others.count) other cases of \(seen), \(total) in all, first \(n)")
+    names.first() = .present(n) -> warning("\(#Enum.name) has \(others.count) other cases of \(seen), \(total) in all, first \(n)")
     #Enum.cases.contains { c in #Enum.cases.contains { d in d.name = c.name & c.name = "dim" } } -> warning("\(#Enum.name) dims")
 }
 @checked
@@ -650,7 +650,7 @@ printf '%s\n' "local: hi" "hello, world" "ababab ab! ababab?" | cmp -s - "$work_
 # A known value holding blocks is built from its image where it is used: an
 # array and a recursive enum; a let holding one is built once and read in place.
 run known-blocks 0 "" "$(case_file known-blocks 'enum Tree { case leaf: Int, node: { let _: Tree;  let _: Tree } }
-function sum { let t: Tree;  t = .leaf(let v) -> return v;  t = .node(let a, let b) -> return sum(t: a) + sum(t: b) }
+function sum { let t: Tree;  t = .leaf(v) -> return v;  t = .node(a, b) -> return sum(t: a) + sum(t: b) }
 function words { state ws: Array<String>();  ws.append("one");  ws.append("two");  return ws }
 @main {
     let ws: words()
@@ -1291,20 +1291,20 @@ reject duplicate-declaration "'north' is declared more than once in Direction; f
 @main { return 0 }'
 reject binding-outside "no declaration for 'n' in the loaded sources" \
     'enum Token { case value: Int, end }
-function f { let t: Token;  t.value(let n) -> return n;  return 0; return n }
+function f { let t: Token;  t.value(n) -> return n;  return 0; return n }
 @main { return f(t: Token.end) }'
 reject binding-outside-branch "no declaration for 'n' in the loaded sources" \
-    'function f { let o: Int?;  o = .present(let n) -> return n; return n }
+    'function f { let o: Int?;  o = .present(n) -> return n; return n }
 @main { return f(o: Int?.absent) }'
 reject unshared-binding "'b' is bound on one side of '|' only; both sides bind the same names" \
     'enum Pair { case one: Int, two: { let _: Int;  let _: Int } }
-function f { let p: Pair;  p.one(let a) | p.two(let a, let b) -> return a;  return 0 }
+function f { let p: Pair;  p = .one(a) | p = .two(a, b) -> return a;  return 0 }
 @main { return f(p: Pair.one(1)) }'
 reject missing-payload "case 'value' carries a payload; write Token.value(…)" \
     'enum Token { case value: Int, end }
 @main { let t: Token.value; return 0 }'
 reject case-of-integer "'.present' matches an enum case, but the subject is Int" \
-    '@main { let n: 3; n = .present(let m) -> return m; return 0 }'
+    '@main { let n: 3; n = .present(m) -> return m; return 0 }'
 reject break-outside "'break' is only allowed inside a loop" \
     '@main { break; return 0 }'
 reject continue-outside "'continue' is only allowed inside a loop" \
@@ -1431,7 +1431,7 @@ enum Held { case number: Int, words: Array<String>, side: Side, none }
 @main {
     let w: Weight.heavy;  let s: Shape.box;  let h: Held.number(3)
     print("\(w.value()) \(Weight.light.more()) \(s.value().count) \(Shape.line.value().count) \(Edge.two.value().twice) \(Said.a.value()) \(Said.b.value()) \(Tiny.b.value())")
-    h = .number(let n) -> return n + 39
+    h = .number(n) -> return n + 39
     return 1
 }')"
 [[ "$(cat "$work_root/stdout")" == "11 6 2 0 10 xy n2 4" ]] || fail "fixed values worked out printed: $(cat "$work_root/stdout")"
@@ -1445,7 +1445,7 @@ reject fixed-values-unknown "no declaration for 'missing' in the loaded sources"
 # What a function gives, as its macro is told: by its returns, or as it is
 # written of one that C provides.
 run function-output 42 "" "$(case_file function-output 'macro tell: Function {
-    #Function.output = .present(let type) -> print("\(#Function.name) \(type)")
+    #Function.output = .present(type) -> print("\(#Function.name) \(type)")
     #Function.output = .absent -> print("\(#Function.name) nothing")
 }
 construct Box<T> { let n: T }
@@ -1493,7 +1493,7 @@ run never-unreached 7 "" "$(case_file never-unreached 'enum Outcome { case done:
 function absurd { let n: Never;  return 1 }
 construct Box<T> { let value: T }
 function open { let b: Box<Never>;  return 0 }
-@main { let o: Outcome.done(7); o = .done(let v) -> return v;  return 0 }')"
+@main { let o: Outcome.done(7); o = .done(v) -> return v;  return 0 }')"
 reject print-label "argument 1 of 'print' takes no label: 'message' is declared with '_' before it" '@main { print(text: "hi"); return 0 }'
 reject print-arguments "'print' takes 1 arguments; 2 supplied" '@main { print("hi", message: "again"); return 0 }'
 reject print-interpolation "an interpolated value is an integer, a float, a case without payloads, or a string; this one is Array<Int>" \
@@ -1510,7 +1510,7 @@ run warning-run 0 "warning-run.range:3:15: warning: 3 is low" "$(case_file warni
     || fail "warning at run wrote: $(cat "$work_root/stdout") / $(cat "$work_root/stderr")"
 reject effect-attribute "'@print' applies to the declaration or the expression written after it, and none follows" '@main { @print("hi") return 0 }'
 reject binding-in-other-branch "no declaration for 'v' in the loaded sources" \
-    'function f { let o: Int?;  let w: { o = .present(let v) -> v;  -> return v }; return w }
+    'function f { let o: Int?;  let w: { o = .present(v) -> v;  -> return v }; return w }
 @main { return f(o: Int?.absent) }'
 # Branches are the only selector: if, else, and guard are ordinary names, so
 # what follows one on its line is read as a second statement.
@@ -1530,7 +1530,7 @@ reject removed-guard-let "removed-guard-let.range:1:34: error[names]: this 'let'
     'function f { let o: Int?;  guard let n: o else { return 0 }; return n }
 @main { return f(o: Int?.absent) }'
 reject removed-guard-case "removed-guard-case.range:1:34: error[names]: this 'case' follows 'guard' with no symbol between them" \
-    'function f { let o: Int?;  guard case .present(let n): o else { return 0 }; return n }
+    'function f { let o: Int?;  guard case .present(n): o else { return 0 }; return n }
 @main { return f(o: Int?.absent) }'
 # In a statement the brace opens a loop. In a return it supplies a
 # trailing list. Neither accepts the old switch labels.
@@ -1541,7 +1541,7 @@ reject removed-switch-value "removed-switch-value.range:1:45: values on one line
     'function f { let b: Bool;  return switch { b: 1, default: 0 } }
 @main { return f(b: true) }'
 reject removed-for-case "expected 'in', found '.'" \
-    '@main { state xs: Array<Int?>(); for case .present(let x) in xs { } return 0 }'
+    '@main { state xs: Array<Int?>(); for case .present(x) in xs { } return 0 }'
 # Arms are separated by commas, with none after the last; so are arguments.
 # A `,` or `;` that separates nothing is refused by the separator check
 # (Compiler/Reading/Separators.range).
@@ -1576,41 +1576,41 @@ reject no-branch-yields "no branch of this block given as a value yields a value
 # the function, and `=` tests the case.
 run case-member-names 42 "" "$(case_file case-member-names 'enum Power { case on, off;  function on { return Power = .on } }
 @main { let p: Power.on; p.on() & p = .on & !Power.off.on() -> return 42;  return 1 }')"
-reject binding-outside "'let x' binds a name only in the condition of a branch" \
-    'function f { let o: Int?;  let b: o = .present(let x) return b }
+reject binding-outside "'x' binds a name only in the condition of a branch" \
+    'function f { let o: Int?;  let b: o = .present(x); return b }
 @main { return 0 }'
-reject binding-negated "a negated test binds nothing; 'let x' is under a negation" \
-    'function f { let o: Int?;  !(o = .present(let x)) -> return 1;  return 0 }
+reject binding-negated "a negated test binds nothing; 'x' is under a negation" \
+    'function f { let o: Int?;  !(o = .present(x)) -> return 1;  return 0 }
 @main { return 0 }'
-reject binding-different "a negated test binds nothing; 'let x' is under a negation" \
-    'function f { let o: Int?;  o != .present(let x) -> return 1;  return 0 }
+reject binding-different "no declaration for 'x' in the loaded sources" \
+    'function f { let o: Int?;  o != .present(x) -> return 1;  return 0 }
 @main { return 0 }'
-reject binding-operand "'let x' binds a name only in a case test that '&' or '|' joins into the condition" \
+reject binding-operand "'x' binds a name only in a case test that '&' or '|' joins into the condition" \
     'function g { let b: Bool;  return b }
-function f { let o: Int?;  g(b: o = .present(let x)) -> return x;  return 0 }
+function f { let o: Int?;  g(b: o = .present(x)) -> return x;  return 0 }
 @main { return 0 }'
-reject binding-call "'let x' binds a payload field only in a case test" \
+reject binding-call "expected ',' between arguments or ')', found 'x'" \
     'function g { let a: Int;  return true }
 function f { let o: Int?;  g(a: let x) -> return 1;  return 0 }
 @main { return 0 }'
 reject binding-one-side "'y' is bound on one side of '|' only; both sides bind the same names" \
-    'function f { let o: Int?;  let p: Int?;  o = .present(let x) | p = .present(let y) -> return 1;  return 0 }
+    'function f { let o: Int?;  let p: Int?;  o = .present(x) | p = .present(y) -> return 1;  return 0 }
 @main { return 0 }'
 reject binding-types "both sides of '|' bind 'x' with one type; the left side binds Int, this side String" \
-    'function f { let o: Int?;  let p: String?;  o = .present(let x) | p = .present(let x) -> return 1;  return 0 }
+    'function f { let o: Int?;  let p: String?;  o = .present(x) | p = .present(x) -> return 1;  return 0 }
 @main { return 0 }'
 reject binding-before "no declaration for 'x' here; the case test that binds it is to its right" \
-    'function f { let o: Int?;  x > 0 & o = .present(let x) -> return x;  return 0 }
+    'function f { let o: Int?;  x > 0 & o = .present(x) -> return x;  return 0 }
 @main { return 0 }'
 reject binding-twice "'x' is bound twice in this condition" \
-    'function f { let o: Int?;  let p: Int?;  o = .present(let x) & p = .present(let x) -> return x;  return 0 }
+    'function f { let o: Int?;  let p: Int?;  o = .present(x) & p = .present(x) -> return x;  return 0 }
 @main { return 0 }'
 # In a block given as a value, case tests on one subject are a table: a
 # guarded branch covers nothing after it, and every branch, and the last
 # line, must be reachable.
 reject condition-unreachable "this condition is already handled by earlier branches" \
     'enum Phase { case loading, loaded: Int, failed: String }
-function f { let phase: Phase;  let v: { phase = .loading | phase = .failed -> 1;  phase = .failed(let s) -> 2;  0 };  return v }
+function f { let phase: Phase;  let v: { phase = .loading | phase = .failed -> 1;  phase = .failed(s) -> 2;  0 };  return v }
 @main { return 0 }'
 reject condition-last-unreached "the last line is never reached: the branches above match every value" \
     'function f { let o: Int?;  let v: { o = .present -> 1;  o = .absent -> 0;  2 };  return v }
@@ -1620,7 +1620,7 @@ paired='macro paired: Enum {
     let on: #Enum.cases.first { c in c.name = "on" }
     let off: #Enum.cases.first { c in c.name = "off" }
     let both: on = .present & off = .present
-    on = .present(let c) & c.name != "on" -> diagnostic("\(#Enum.name) misnames on")
+    on = .present(c) & c.name != "on" -> diagnostic("\(#Enum.name) misnames on")
     both -> return warning("\(#Enum.name) has on and off")
     diagnostic("\(#Enum.name) needs on and off")
 }'
@@ -1636,7 +1636,7 @@ enum Half { case on }
 reject macro-case-unreachable "this condition is already handled by earlier branches" \
     'macro both: Enum {
     let off: #Enum.cases.first { c in c.name = "off" }
-    let seen: { off = .present -> 1;  off = .absent -> 2;  off = .present(let c) -> 3;  4 }
+    let seen: { off = .present -> 1;  off = .absent -> 2;  off = .present(c) -> 3;  4 }
 }
 @both
 enum Light { case on, off }
@@ -1649,7 +1649,7 @@ function f { let phase: Phase;  phase = .loading -> 1;  phase = .loaded(0) -> 2;
 @main { return f(phase: Phase.loaded(1)) }")"
 reject equality-unreachable "this condition is already handled by earlier branches" \
     "$phase
-function f { let phase: Phase;  phase = .failed -> 1;  phase = Phase.failed(let s) -> 2;  return 0 }
+function f { let phase: Phase;  phase = .failed -> 1;  phase = Phase.failed(s) -> 2;  return 0 }
 @main { return 0 }"
 reject equality-last-unreached "the last line is never reached: the branches above match every value" \
     "$phase
@@ -1664,7 +1664,7 @@ reject equality-not-enum "'.gone' matches an enum case, but the subject is Int" 
 @main { return 0 }'
 reject equality-no-payload "case 'loading' has no payload to match" \
     "$phase
-function f { let phase: Phase;  phase = .loading(let x) -> return x;  return 0 }
+function f { let phase: Phase;  phase = .loading(x) -> return x;  return 0 }
 @main { return 0 }"
 reject equality-arity "case 'loaded' has 1 payload fields; the pattern matches 2" \
     "$phase
@@ -1678,13 +1678,13 @@ function f { let phase: Phase;  return phase = Other.loading }
 reject equality-other-type-bound "'Other.failed' is a case of Other; the subject is Phase" \
     "$phase
 enum Other { case failed: String }
-function f { let phase: Phase;  phase = Other.failed(let s) -> return s.count;  return 0 }
+function f { let phase: Phase;  phase = Other.failed(s) -> return s.count;  return 0 }
 @main { return 0 }"
-reject equality-binding-outside "'let x' binds a name only in the condition of a branch" \
-    'function f { let o: Int?;  let b: o = .present(let x) return b }
+reject equality-binding-outside "'x' binds a name only in the condition of a branch" \
+    'function f { let o: Int?;  let b: o = .present(x); return b }
 @main { return 0 }'
 reject equality-narrowing-shadow "'x' is already narrowed to the payload here; related: a test of an optional value for its present case narrows that value" \
-    'function f { let x: Int?;  x = .present(let x) -> return x;  return 0 }
+    'function f { let x: Int?;  x = .present(x) -> return x;  return 0 }
 @main { return f(x: 1) }'
 alone equality-negation-narrows-nothing 42 'function f { let x: Int?;  x != .absent -> return x + 1;  return 0 }
 @main { return f(x: 41) + f(x: .absent) }'
@@ -1697,11 +1697,11 @@ function f { let v: @fruit;  return v = .Apple }
 coded='enum Coded { case failed: { let reason: String;  let code: Int }, pair: { let _: Coded;  let _: Int }, done }'
 reject form-mixed "a case form binds or compares, not both: give 'code' a name and test that with &" \
     "$coded
-function f { let a: Coded;  a = .failed(reason: let r, code: 0) -> return r.count;  return 0 }
+function f { let a: Coded;  a = .failed(reason: r, code: 0) -> return r.count;  return 0 }
 @main { return 0 }"
 reject form-mixed-typed "a case form binds or compares, not both: give 'code' a name and test that with &" \
     "$coded
-function f { let a: Coded;  a = Coded.failed(reason: let r, code: 0) -> return r.count;  return 0 }
+function f { let a: Coded;  a = Coded.failed(reason: r, code: 0) -> return r.count;  return 0 }
 @main { return 0 }"
 reject form-mixed-ignored "a case form binds or compares, not both: give this field a name and test that with &" \
     "$coded
@@ -1713,11 +1713,11 @@ function f { let a: Coded;  return a != .pair(_, 0) }
 @main { return 0 }"
 reject form-mixed-nested "a case form binds or compares, not both: give 'code' a name and test that with &" \
     "$coded
-function f { let a: Coded;  a = .pair(.failed(reason: let r, code: 0), _) -> return r.count;  return 0 }
+function f { let a: Coded;  a = .pair(.failed(reason: r, code: 0), _) -> return r.count;  return 0 }
 @main { return 0 }"
 reject form-mixed-receiver "a case form binds or compares, not both: give 'code' a name and test that with &" \
     'enum Coded { case failed: { let reason: String;  let code: Int }, done
-    function f { Coded = .failed(reason: let r, code: 0) -> return r.count;  return 0 } }
+    function f { Coded = .failed(reason: r, code: 0) -> return r.count;  return 0 } }
 @main { return 0 }'
 # A literal of an enum is the case with the same text: it tests and covers as
 # the case does, and elsewhere is an ordinary value of its own enum.
@@ -1790,7 +1790,7 @@ reject receiver-construct "'Phase' names a type; its receiver is available only 
 construct Holder { function f { return Phase != Phase.loading } }
 @main { return 0 }"
 reject receiver-unreachable "this condition is already handled by earlier branches" \
-    'enum Phase { case loading, loaded: Int;  function f { Phase = .loaded -> 1;  Phase = .loaded(let n) -> n;  return 0 } }
+    'enum Phase { case loading, loaded: Int;  function f { Phase = .loaded -> 1;  Phase = .loaded(n) -> n;  return 0 } }
 @main { return 0 }'
 # Emitted functions are the enum's own, with its name written or spliced.
 run receiver-emitted 3 "" "$(case_file receiver-emitted 'macro emits: Enum {
@@ -1807,7 +1807,7 @@ run macro-case-comparisons 0 "" "$(case_file macro-case-comparisons 'macro paire
     let on: #Enum.cases.first { c in c.name = "on" }
     let off: #Enum.cases.first { c in c.name = "off" }
     let both: on = .present & off != .absent
-    on = .present(let c) & c.name != "on" -> diagnostic("\(#Enum.name) misnames on")
+    on = .present(c) & c.name != "on" -> diagnostic("\(#Enum.name) misnames on")
     both -> return warning("\(#Enum.name) has on and off")
     diagnostic("\(#Enum.name) needs on and off")
 }
@@ -1819,8 +1819,8 @@ grep -Fq "warning[macro]: Light has on and off" "$work_root/log" || fail "a comp
 # A test of a stable optional's present case, with no pattern, narrows it to
 # the payload: right of the test in its `&` chain and in the branch's action.
 run narrowing 42 "" Testing/Compiler/Native/Narrowing.range
-reject narrowing-shadow "narrowing-shadow.range:1:45: error[type]: 'x' is already narrowed to the payload here; related: a test of an optional value for its present case narrows that value" \
-    'function f { let x: Int?;  x = .present(let x) -> return x;  return 0 }
+reject narrowing-shadow "narrowing-shadow.range:1:41: error[type]: 'x' is already narrowed to the payload here; related: a test of an optional value for its present case narrows that value" \
+    'function f { let x: Int?;  x = .present(x) -> return x;  return 0 }
 @main { return f(x: 1) }'
 # A state can change in the action, and a call is computed again: neither narrows.
 reject narrowing-state "'s' may be absent: '+' is asked of it after a test, as in s = .present(found) -> found + …" \
@@ -1919,7 +1919,7 @@ grep -Fq "warning[macro]: Light has on" "$work_root/log" || fail "a compile-time
 reject macro-narrowing-shadow "'on' is already narrowed to the payload here; related: a test of an optional value for its present case narrows that value" \
     'macro named: Enum {
     let on: #Enum.cases.first { c in c.name = "on" }
-    on = .present(let on) -> warning("\(on.name)")
+    on = .present(on) -> warning("\(on.name)")
 }
 @named
 enum Light { case on, off }
@@ -1985,7 +1985,7 @@ function f { let phase: Phase;  return phase.loading }
 @main { return 0 }"
 reject case-off-value-call "Phase has no member 'failed'; 'failed' is a case, tested with =" \
     "$phase
-function f { let phase: Phase;  phase.failed(let r) -> return r.count;  return 0 }
+function f { let phase: Phase;  phase.failed(r) -> return r.count;  return 0 }
 @main { return 0 }"
 reject case-off-optional "Int? has no member 'present'; 'present' is a case, tested with =" \
     'function f { let o: Int?;  return o.present }
@@ -1997,7 +1997,7 @@ enum Light { case on, off }
 @main { return 0 }'
 reject case-off-macro-time "Int? has no member 'present'; 'present' is a case, tested with =" \
     'macro named: Construct {
-    #Construct.members.first() = .present(let m) -> { m.value.present -> {} }
+    #Construct.members.first() = .present(m) -> { m.value.present -> {} }
 }
 @named
 construct Holder { let x: Int? }
@@ -2011,7 +2011,7 @@ reject bare-case "no declaration for 'loading' in the loaded sources" \
     'enum Phase { case loading, done;  function busy { return loading } }
 @main { return 0 }'
 reject bare-case-call "no declaration for 'done' in the loaded sources" \
-    'enum Phase { case loading, done: Int;  function busy { done(let n) -> return n;  return 0 } }
+    'enum Phase { case loading, done: Int;  function busy { done(n) -> return n;  return 0 } }
 @main { return 0 }'
 reject for-non-iterable "'for … in' cannot iterate Int: it declares no @iteration function" \
     '@main { let n: 5; for x in n { }; return 0 }'
@@ -2477,14 +2477,14 @@ reject unreachable-last-rows "the last line is never reached: the branches above
 function f { let p: Power;  let q: Power;  p = .on -> 1;  p = .off -> 2;  return 0 }
 @main { return f(p: Power.on, q: Power.on) }"
 reject condition-other-branch "no declaration for 'x' in the loaded sources" \
-    'function f { let o: Int?;  o = .present(let x) -> return x;  o = .absent & x > 0 -> return 1;  return 0 }
+    'function f { let o: Int?;  o = .present(x) -> return x;  o = .absent & x > 0 -> return 1;  return 0 }
 @main { return f(o: Int?.absent) }'
 reject condition-type "condition requires Bool; found Int" \
     'function f { let n: Int;  n + 1 -> return n;  return 0 }
 @main { return f(n: 1) }'
 # `where` is not Range: a condition joins its parts with `&`.
-reject where-branch "where-branch.range:1:54: error[names]: this 'x' follows 'where' with no symbol between them" \
-    'function f { let o: Int?;  o = .present(let x) where x > 3 -> return x;  return 0 }
+reject where-branch "where-branch.range:1:50: error[names]: this 'x' follows 'where' with no symbol between them" \
+    'function f { let o: Int?;  o = .present(x) where x > 3 -> return x;  return 0 }
 @main { return f(o: Int?.absent) }'
 reject where-for "where-for.range:1:37: error[names]: this 'where' follows '5' with no symbol between them" \
     '@main { state n: 0;  for x in 0..<5 where x > 2 { n: n + x } return n }'
@@ -2494,7 +2494,7 @@ reject for-filter "'for … in' names a sequence; a condition on the element is 
 reject for-dot-case "for-dot-case.range:3:9: expected a name, found '.'" \
     'enum Shape { case circle: { let radius: Int }; case nothing }
 function f { let shapes: Array<Shape>;  state n: 0
-    for .circle(let r) in shapes { n: n + r }
+    for .circle(r) in shapes { n: n + r }
     return n }
 @main { return f(shapes: Array<Shape>()) }'
 # One symbol per gate: `&` and `|`; `&&` and `||` are no Range symbols.
@@ -2937,7 +2937,7 @@ later around-later 'function outer {
 later around-loose 'construct Person { let name: String;  binding friend: Person? }
 function shown {
     binding other: Person?
-    function word { other = .present(let one) -> return one.name;  return "none" }
+    function word { other = .present(one) -> return one.name;  return "none" }
     return word()
 }
 @main { state ben: Person(name: "Ben");  print(shown(other: $ben));  return 0 }' "'other', which stands around this function and may be bound to nothing"
@@ -2999,7 +2999,7 @@ run case-nested-type 7 "" "$(case_file case-nested-type 'construct Book { let na
 enum Kept { case one: Book.Draft;  case none }
 @main {
     let kept: Kept.one(Book.Draft(pages: 7))
-    kept = .one(let draft) -> return draft.pages
+    kept = .one(draft) -> return draft.pages
     return 0
 }')"
 # What a piece of code says has to fit where it lands.
@@ -3638,11 +3638,11 @@ function describe { let light: Light
     light = .green -> "go"
     light = .yellow -> "wait" }
 function orElse { let value: Int?;  let other: Int
-    value = .present(let v) -> v
+    value = .present(v) -> v
     value = .absent -> other }
 function area { let s: Shape
-    s = .circle(let r) -> r * r * 3
-    s = .square(let side) -> side * side
+    s = .circle(r) -> r * r * 3
+    s = .square(side) -> side * side
     s = .dot -> 0 }
 function pair { let a: Light;  let b: Bool
     a = .red & b = .true -> 1
@@ -3734,12 +3734,12 @@ reject value-block-call "value-block-call.range:1:73: error[type]: a value is ne
     '@main { let n: 3;  let x: { state all: Array<Int>();  n > 9 -> all;  all.append(n) };  return x.count }'
 reject value-block-ends "a value is needed here; the end of this block can be reached without one" \
     '@main { let n: 3;  let x: { n > 9 -> 1;  -> { let m: n * 2;  m > 9 -> m } };  return x }'
-reject value-block-missing "value-block-missing.range:2:95: error[type]: a value is needed here; this block gives none for '.none'" \
+reject value-block-missing "value-block-missing.range:2:87: error[type]: a value is needed here; this block gives none for '.none'" \
     'enum Shape { case circle: Int;  case square: Int;  case none }
-@main { let shape: Shape.none;  let x: { shape = .circle(let r) -> r;  shape = .square(let s) -> s };  return x }'
+@main { let shape: Shape.none;  let x: { shape = .circle(r) -> r;  shape = .square(s) -> s };  return x }'
 reject value-block-covered "the last line is never reached: the branches above match every value" \
     'enum Shape { case circle: Int;  case square: Int }
-@main { let shape: Shape.circle(1);  let x: { shape = .circle(let r) -> r;  shape = .square(let s) -> s;  0 };  return x }'
+@main { let shape: Shape.circle(1);  let x: { shape = .circle(r) -> r;  shape = .square(s) -> s;  0 };  return x }'
 reject value-block-inner-missing "a value is needed here; this block gives none for '.red'" \
     'enum Light { case red, green }
 @main { let l: Light.red;  let x: { l = .red -> { l = .green -> 4 };  l = .green -> 5 };  return x }'
@@ -3757,8 +3757,8 @@ reject branch-after-value "a branch is a statement and its condition starts it; 
     '@main { state n: 1; let x: n = 1 -> 2; return 0 }'
 reject branch-declaration "'let' is not a branch's action by itself; write the action as a block, { let … }" \
     '@main { state n: 1; n = 1 -> let m: 2; return 0 }'
-reject branch-binding-alone "'let v' binds a name only in the condition of a branch" \
-    'function f { let o: Int?;  o = .present(let v) }
+reject branch-binding-alone "the result of this comparison is unused; related: assigning a value is written name: value" \
+    'function f { let o: Int?;  o = .present(v) }
 @main { f(o: Int?.absent); return 0 }'
 reject branch-int-condition "condition requires Bool; found Int" '@main { let n: 1; n -> return 1; return 0 }'
 # After `->` a call, an assignment or a block is an action and the body
@@ -3816,7 +3816,7 @@ reject list-label "list-label.range:1:18: expected ',' between values or ']', fo
     '@main { let x: [a: 1];  return 0 }'
 reject return-nothing "return-nothing.range:1:16: error[type]: a value is needed here; 'print' gives none" \
     '@main { return print("x") }'
-run value-block-within 12 "" "$(case_file value-block-within 'function f { let maybe: Int?;  let value: { maybe = .present(let v) -> { v > 1 -> 2;  1 };  -> return 0 };  return value }
+run value-block-within 12 "" "$(case_file value-block-within 'function f { let maybe: Int?;  let value: { maybe = .present(v) -> { v > 1 -> 2;  1 };  -> return 0 };  return value }
 construct H { binding at: Int }
 construct B { state n: 1;  derived h: H(at: $n) }
 @main { state n: 1;  derived h: H(at: $n);  h.at: h.at + 3;  state b: B();  b.h.at: 6;  return n + b.n + f(maybe: 2) }')"
@@ -4249,7 +4249,7 @@ run release-chain 42 "" "$(case_file release-chain 'construct Node { let value: 
 enum Tree { case leaf; case fork: { let left: Tree; let right: Tree } }
 function chain { let n: Int; state head: Node?.absent; state i: 0
     i < n { head: Node(value: i, next: head); i: i + 1 }
-    head = .present(let node) -> return node.value
+    head = .present(node) -> return node.value
     return -1 }
 function lean { let n: Int; state t: Tree.leaf; state i: 0
     i < n { t: Tree.fork(left: Tree.leaf, right: t); i: i + 1 }
@@ -4258,7 +4258,7 @@ function shared { state a: Node?.absent; state i: 0
     i < 100000 { a: Node(value: i, next: a); i: i + 1 }
     let b: a
     a: Node?.absent
-    b = .present(let node) -> return node.value
+    b = .present(node) -> return node.value
     return -1 }
 @main {
     chain(n: 200000) != 199999 -> return 1
@@ -4444,19 +4444,19 @@ extension Trip { let to place: 3 }
 phase='enum Phase { case failed: { let reason: String;  let at: Int };  case ready: Int }'
 reject label-case-value "payload field 1 of 'failed' requires label 'reason'" \
     "$phase"'
-@main { let p: Phase.failed("x", at: 1);  p = .failed(let r, let n) -> return n;  return 0 }'
+@main { let p: Phase.failed("x", at: 1);  p = .failed(r, n) -> return n;  return 0 }'
 # A test may leave a label out; one that is written is the case'"'"'s.
 run label-case-asked 42 "" "$(case_file label-case-asked "$phase"'
-function at { let of: Phase;  of = .failed(let r, let n) -> return n;  return 0 }
-function count { let of: Phase;  of = .failed(reason: let r, at: let n) -> return r.count;  of = .ready(let n) -> return n }
+function at { let of: Phase;  of = .failed(r, n) -> return n;  return 0 }
+function count { let of: Phase;  of = .failed(reason: r, at: n) -> return r.count;  of = .ready(n) -> return n }
 @main { return at(of: Phase.failed(reason: "abc", at: 9)) + count(of: Phase.failed(reason: "abc", at: 9)) + count(of: Phase.ready(30)) }')"
 reject label-case-other "payload field 1 of 'failed' is reason" \
     "$phase"'
-function at { let of: Phase;  of = .failed(why: let r, at: let n) -> return n;  return 0 }
+function at { let of: Phase;  of = .failed(why: r, at: n) -> return n;  return 0 }
 @main { return at(of: Phase.ready(1)) }'
 reject label-case-none "payload field 1 of 'ready' is unlabeled" \
     "$phase"'
-function at { let of: Phase;  of = .ready(count: let n) -> return n;  return 0 }
+function at { let of: Phase;  of = .ready(count: n) -> return n;  return 0 }
 @main { return at(of: Phase.ready(1)) }'
 # What a call is told names an input as the call does.
 reject label-missing "Trip requires input 'to'" \
@@ -4566,7 +4566,7 @@ core=("${full[@]}")
 # A macro reads a reflection element's name as its own field; compiled code
 # has no declarations, and Array has no name lookup of its own.
 reject named-removed "argument 1 of 'first' takes no label: 'where' is declared with '_' before it" \
-    '@main { state xs: Array<Int>(); xs.append(3); xs.first(named: "a") = .present(let v) -> return v;  return 0 }'
+    '@main { state xs: Array<Int>(); xs.append(3); xs.first(named: "a") = .present(v) -> return v;  return 0 }'
 # A function another language provides is called by its name: integers go
 # and come back as C passes them, and a narrower result is read at its width.
 # A program written without a linker finds the function in libSystem.
@@ -5020,7 +5020,7 @@ programs=$((programs + 1))
 # The entry block's open slot: a top line that states a type alone is given
 # what the program was started with. It has one, of the type arguments gives.
 printf '%s\n' '@main {' '    let arguments: Array<String>' '    arguments.count < 3 -> { print("usage");  return 1 }' \
-    '    let command: arguments.element(at: 1)' '    command = .present(let word) & word = "build" -> { print("building \(argument(at: 2))");  return 0 }' \
+    '    let command: arguments.element(at: 1)' '    command = .present(word) & word = "build" -> { print("building \(argument(at: 2))");  return 0 }' \
     '    return arguments.count' '}' > "$work_root/slot.range"
 for mode in --check-holders ""; do
     "$compiler" $mode -o "$work_root/slot" "${core[@]}" "$work_root/slot.range" > /dev/null 2> "$work_root/log" \

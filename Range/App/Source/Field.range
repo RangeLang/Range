@@ -5,7 +5,7 @@ extension Editable {
         let key: Key
         let shift: Bool
         let command: Bool
-        key = .text(let letter) & command -> {
+        key = .text(letter) & command -> {
             letter = "v" -> { let value: pasted(); value != "" -> insert(words: value); return true }
             letter = "c" | letter = "x" -> {
                 let chosen: editor.selected(text: text)
@@ -54,7 +54,7 @@ function replaced {
     state pieces: Array<String>()
     state from: 0
     from <= text.count {
-        let at: { find(part: part, text: text, from: from) = .present(let found) -> found;  -> -1 }
+        let at: { find(part: part, text: text, from: from) = .present(found) -> found;  -> -1 }
         pieces.append(text.slice(at: from..<{ at < 0 -> text.count;  at }))
         at < 0 -> { from = 0 -> return text;  break }
         from: at + part.count

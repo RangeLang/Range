@@ -62,7 +62,7 @@ function names { return ["Ada", "Ben"] }
     put(all: $words, value: "z") != "b" | words[0] != "z" -> return 10
     state maybe: [Int?.present(4), Int?.absent]
     maybe[1]: 9
-    maybe[1] = .present(let n) -> { n != 9 -> return 11 }
+    maybe[1] = .present(n) -> { n != 9 -> return 11 }
     Pet().names() != "btitleage" -> return 12
     return 42
 }

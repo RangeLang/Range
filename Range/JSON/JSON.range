@@ -1,6 +1,6 @@
 // JSON, read and written: what `range colors` and the language server say.
 //
-//     readJSON(text: "{\"line\": 3}") = .present(let place) -> place.at(name: "line").whole()     3
+//     readJSON(text: "{\"line\": 3}") = .present(place) -> place.at(name: "line").whole()     3
 //     writeJSON(value: JSON.object([JSONSlot(name: "line", value: JSON.number("3"))]))     {"line":3}
 //
 // A number stays as it is written, so that nothing of it is lost.
@@ -17,7 +17,7 @@ enum JSON {
     // any value and never fails.
     function at {
         let name: String
-        JSON = .object(let slots) -> {
+        JSON = .object(slots) -> {
             for slot in slots { slot.name = name -> return slot.value }
         }
         return JSON.nothing
@@ -28,7 +28,7 @@ enum JSON {
         let name: String
         let value: JSON
         state slots: Array<JSONSlot>()
-        JSON = .object(let held) -> slots: held
+        JSON = .object(held) -> slots: held
         for at in 0..<slots.count {
             slots[at].name = name -> { slots[at]: JSONSlot(name: name, value: value);  return JSON.object(slots) }
         }
@@ -38,13 +38,13 @@ enum JSON {
 
     // A text's words; "" for any other value.
     function words {
-        JSON = .text(let written) -> return written
+        JSON = .text(written) -> return written
         return ""
     }
 
     // A list's values; none for any other value.
     function values {
-        JSON = .list(let held) -> return held
+        JSON = .list(held) -> return held
         state none: Array<JSON>()
         return none
     }
@@ -52,7 +52,7 @@ enum JSON {
     // A number without a fraction; -1 for any other value, and for one too
     // long to be held.
     function whole {
-        JSON = .number(let written) -> {
+        JSON = .number(written) -> {
             let below: written.byte(at: 0) = "-"
             state value: Int<bits: 64>(0)
             let first: { below -> 1;  0 }
@@ -68,7 +68,7 @@ enum JSON {
     }
 
     function isTrue {
-        JSON = .truth(let held) -> return held
+        JSON = .truth(held) -> return held
         return false
     }
 
@@ -288,10 +288,10 @@ construct JSONWriter {
     function write {
         let value: JSON
         value = .nothing -> put(text: "null")
-        value = .truth(let held) -> put(text: { held -> "true";  "false" })
-        value = .number(let written) -> put(text: written)
-        value = .text(let said) -> string(text: said)
-        value = .list(let held) -> {
+        value = .truth(held) -> put(text: { held -> "true";  "false" })
+        value = .number(written) -> put(text: written)
+        value = .text(said) -> string(text: said)
+        value = .list(held) -> {
             bytes.append("[")
             depth: depth + 1
             for at in 0..<held.count {
@@ -303,7 +303,7 @@ construct JSONWriter {
             held.count > 0 -> line()
             bytes.append("]")
         }
-        value = .object(let slots) -> {
+        value = .object(slots) -> {
             bytes.append("{")
             depth: depth + 1
             for at in 0..<slots.count {

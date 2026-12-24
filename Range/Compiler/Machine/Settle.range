@@ -497,7 +497,7 @@ construct Settler {
     function of {
         let place: Int
         place >= 0 -> return places[place]
-        plan.constants[-1 - place] = .sized(_, let size) -> return numberKind(size: size)
+        plan.constants[-1 - place] = .sized(_, size) -> return numberKind(size: size)
         return kind(of: plan.kindOf(place: place))
     }
 

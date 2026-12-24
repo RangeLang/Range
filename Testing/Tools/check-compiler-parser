@@ -124,11 +124,11 @@ range_refuses 'macro m: Construct { return #target }' "30: '#target' is written 
 range_refuses 'function f { extension Box {} }' '14: extension is a top-level declaration'
 range_refuses 'function f { import Test }' "14: 'import' is written at a file's top level"
 range_refuses 'function f { enum Bad {} }' '14: a block that runs declares functions'
-range_refuses 'function f { return .loaded(let x) }' "29: 'let x' binds a name only in the condition of a branch"
-range_refuses 'function f { let o: Int?;  !(o = .present(let x)) -> return 1;  return 0 }' '43: a negated test binds nothing'
-range_refuses 'function f { let o: Int?; let b: o = .present(let x); return b }' "47: 'let x' binds a name only in the condition"
-range_refuses 'function f { let x: { a = .x(let b) } }' "30: 'let b' binds a name only in the condition"
-range_refuses 'function f { a = .x(let b) | c -> return 1 }' "25: 'b' is bound on one side of '|' only"
+range_refuses 'function f { let a: Int?;  a = .present(let friend) -> return 1;  return 0 }' "41: a name in a pattern stands alone: .present(friend)"
+range_refuses 'function f { return .loaded(let x) }' "33: expected ',' between arguments or ')', found 'x'"
+range_refuses 'function f { let o: Int?;  !(o = .present(x)) -> return 1;  return 0 }' '43: a negated test binds nothing'
+range_refuses 'function f { let o: Int?; let b: o = .present(x); return b }' "47: 'x' binds a name only in the condition"
+range_refuses 'function f { a = .x(b) | c -> return 1 }' "21: 'b' is bound on one side of '|' only"
 range_refuses 'function f { a -> b -> return 1 }' "21: a branch's action is one statement or a block"
 range_refuses 'function f { return "a\(1)\q" }' "21: unknown string escape '\q'"
 range_refuses 'function f { return 99999999999999999999 }' '21: a number is written with at most 63 bits'
@@ -457,7 +457,7 @@ construct Box<T> {
 extension Box { function wide { return width } }
 function each { let true: Int;  let f: (Int) -> Box<Int>
     for at in 0..<at { f(at) }
-    let v: { found = .present(let found) & found > 1 -> found;  true }
+    let v: { found = .present(found) & found > 1 -> found;  true }
 }
 @main { let box: Box<Int>(width: 1);  box.width: 2;  box.grow(by: 3) }
 MEANT
@@ -491,9 +491,9 @@ a.range:10:24 f means a.range:9:33
 a.range:10:26 at means a.range:10:9
 a.range:11:14 found open
 a.range:11:23 present waits
-a.range:11:44 found means a.range:11:31
-a.range:11:57 found means a.range:11:31
-a.range:11:65 true means a.range:9:17
+a.range:11:40 found means a.range:11:31
+a.range:11:53 found means a.range:11:31
+a.range:11:61 true means a.range:9:17
 a.range:13:18 Box means a.range:3:1
 a.range:13:22 Int means b.range:3:1
 a.range:13:27 width means a.range:4:5
@@ -846,10 +846,10 @@ function lost { let at: Int;  at = 0 -> return .absent;  return .present(at) }
     let lamp: Lamp(shade: .green, spare: .red)
     lamp.end.x
     lamp.shade = .red -> lit(shade: .green)
-    lamp.shade = .other(let point) -> point.x
-    lamp.spare = .present(let spare) & spare = .green -> 1
+    lamp.shade = .other(point) -> point.x
+    lamp.spare = .present(spare) & spare = .green -> 1
     each(points: [Point(x: 1)]) { one in one.x }
-    find(at: 1) = .present(let found) -> found.x
+    find(at: 1) = .present(found) -> found.x
     let shade: .green
     lit(shade: .blue)
     lamp.spare.x
@@ -870,13 +870,13 @@ names.range:13:19 red means names.range:1:26
 names.range:13:38 green means names.range:1:19
 names.range:14:10 shade means names.range:3:18
 names.range:14:19 other means names.range:1:31
-names.range:14:45 x means names.range:2:19
+names.range:14:41 x means names.range:2:19
 names.range:15:10 spare means names.range:3:37
 names.range:15:19 present means Optional.range:10:10
-names.range:15:49 green means names.range:1:19
+names.range:15:45 green means names.range:1:19
 names.range:16:46 x means names.range:2:19
 names.range:17:20 present means Optional.range:10:10
-names.range:17:48 x means names.range:2:19
+names.range:17:44 x means names.range:2:19
 names.range:18:17 green waits
 names.range:19:17 blue waits
 names.range:20:10 spare means names.range:3:37
@@ -1189,9 +1189,9 @@ function each<T: @doc> { let of: T;  let file: File<T>(path: 1);  return file.re
     Way.Mark(at: 2).at.half()
     Outer.Inner.five().n.half()
     let disk: Disk()
-    disk.file<Page>(at: 1).read() = .done(let page) -> { print("\(page.text)") }
-    File<Total>(path: 1).again() = .done(let total) -> { print("\(total.sum)") }
-    each(of: Page()) = .done(let page) -> { print("\(page.text)") }
+    disk.file<Page>(at: 1).read() = .done(page) -> { print("\(page.text)") }
+    File<Total>(path: 1).again() = .done(total) -> { print("\(total.sum)") }
+    each(of: Page()) = .done(page) -> { print("\(page.text)") }
     return 0
 }
 PROGRAM
@@ -1222,12 +1222,12 @@ named.range:24:26 half means named.range:1:17
 named.range:26:10 file means named.range:18:18
 named.range:26:28 read means named.range:15:5
 named.range:26:38 done means named.range:9:24
-named.range:26:72 text means named.range:11:23
+named.range:26:68 text means named.range:11:23
 named.range:27:26 again means named.range:16:5
 named.range:27:37 done means named.range:9:24
-named.range:27:73 sum means named.range:12:24
+named.range:27:69 sum means named.range:12:24
 named.range:28:25 done means named.range:9:24
-named.range:28:59 text means named.range:11:23
+named.range:28:55 text means named.range:11:23
 MEANT
 
 # What a macro gives on a condition is known once its body is run: size() in
@@ -1376,7 +1376,7 @@ cat > "$work_root/patterns.range" <<'PATTERNS'
     at < arguments.count {
         state pattern: Pattern(written: arguments[at], literal: arguments[at + 1])
         let reads: pattern.reads()
-        print({ reads = .failed(let why) -> why;  reads = .done(true) -> "yes";  "no" })
+        print({ reads = .failed(why) -> why;  reads = .done(true) -> "yes";  "no" })
         at: at + 2
     }
     return 0

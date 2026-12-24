@@ -270,13 +270,13 @@ function checkDirectory {
     stage.scene.directory.entries.count != 2 | stage.scene.directory.chosen != 1 | nameOf(path: stage.scene.directory.inspected()) != "sample" -> return 104
     !saveFile(path: folder + "/repo/sub/sample", content: "updated") | !waiting.filesChanged() -> return 105
     stage.scene.refreshBrowser(waiting: $waiting)
-    let updated: { stage.scene.opened = .present(let file) -> file.lines = ["updated"]; false }
+    let updated: { stage.scene.opened = .present(file) -> file.lines = ["updated"]; false }
     !updated -> return 106
     stage.scene.repository.switchBranch(name: "second")
     rest(stage: $stage, waiting: $waiting)
     stage.scene.repository.branch != "second" -> return 107
     stage.scene.opened = .absent -> return 108
-    stage.scene.opened = .present(let shownFile) & shownFile.lines != ["updated"] -> return 109
+    stage.scene.opened = .present(shownFile) & shownFile.lines != ["updated"] -> return 109
     stage.scene.end()
     return 0
 }

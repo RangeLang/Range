@@ -30,9 +30,9 @@ function mix {
     let a: Int?
     let b: Int?
     let c: Power
-    a = .present(let x) & b = .present(let y) & c = .on -> x + y
-    a = .present(let x) & c = .off -> x
-    a = .absent & b = .present(let y) -> 100 + y
+    a = .present(x) & b = .present(y) & c = .on -> x + y
+    a = .present(x) & c = .off -> x
+    a = .absent & b = .present(y) -> 100 + y
     return -1
 }
 
@@ -59,8 +59,8 @@ function wholeArm {
 // left, and guards join with `&`.
 function single {
     let o: Int?
-    o = .present(let x) & x > 3 & x < 10 -> 1
-    o = .present(let x) & (x = 0 | x = 1) -> 2
+    o = .present(x) & x > 3 & x < 10 -> 1
+    o = .present(x) & (x = 0 | x = 1) -> 2
     o = .present -> 3
     return 4
 }
@@ -69,8 +69,8 @@ function single {
 function measure {
     let s: Shape
     let limit: Int
-    s = .circle(let n) & limit < 10 | s = .square(let n) & limit < 10 & n > 0 -> n
-    s = .group(let items) & items.count > 2 -> 1000
+    s = .circle(n) & limit < 10 | s = .square(n) & limit < 10 & n > 0 -> n
+    s = .group(items) & items.count > 2 -> 1000
     return 0
 }
 
@@ -131,7 +131,7 @@ function both {
     shapes.append(Shape.group(Array<Int>()))
     shapes.append(Shape.group(xs))
     state counted: 0
-    for s in shapes { s = .group(let items) & items.count > 2 & counted < 100 -> { counted: counted + items.count } }
+    for s in shapes { s = .group(items) & items.count > 2 & counted < 100 -> { counted: counted + items.count } }
     counted != 6 -> return 13
     state odd: 0
     for x in xs { (x = 1 | x = 3) -> { odd: odd + x } }

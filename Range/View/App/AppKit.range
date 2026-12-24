@@ -105,7 +105,7 @@ function windowCommand {
     let event: Address
     askInteger(to: event, message: selector(name: "type")) != 10 -> return ""
     askInteger(to: event, message: selector(name: "modifierFlags")) / 1048576 % 2 = 0 -> return ""
-    keyOf(event: event) = .text(let letter) -> return letter
+    keyOf(event: event) = .text(letter) -> return letter
     return ""
 }
 

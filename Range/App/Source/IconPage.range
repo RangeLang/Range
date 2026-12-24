@@ -19,7 +19,7 @@ function iconSizeLabel {
 // Where the sources are: the checkout a development bundle came from. A
 // production build carries no source, so it has none to show.
 function iconSourceRoot {
-    readFile(path: resourceFolder() + "/live-root") = .present(let project) & isFolder(path: project) -> return parentOf(path: project)
+    readFile(path: resourceFolder() + "/live-root") = .present(project) & isFolder(path: project) -> return parentOf(path: project)
     return ""
 }
 

@@ -9,7 +9,7 @@ function compilerProgram {
     programPlace(into: into, room: room) != 0 -> return ""
     state length: 0
     length < 4096 & into[{ length < 4096 -> length;  0 }] != 0 { length: length + 1 }
-    FileSystem.resolved(at: byteStorage(bytes: into, length: length)) = .done(let real) -> return real
+    FileSystem.resolved(at: byteStorage(bytes: into, length: length)) = .done(real) -> return real
     return ""
 }
 
@@ -20,7 +20,7 @@ function compilerProgram {
 function compilerLanguage {
     let beside: "\(folderOf(path: compilerProgram()))/Language"
     builtLanguage() = "Language" | hasTypes(folder: beside) -> {
-        FileSystem.resolved(at: beside) = .done(let real) -> return real
+        FileSystem.resolved(at: beside) = .done(real) -> return real
         return beside
     }
     return builtLanguage()
@@ -28,6 +28,6 @@ function compilerLanguage {
 
 function hasTypes {
     let folder: String
-    FileSystem.facts(at: "\(folder)/Types") = .done(let there) -> return there.kind = .folder
+    FileSystem.facts(at: "\(folder)/Types") = .done(there) -> return there.kind = .folder
     return false
 }

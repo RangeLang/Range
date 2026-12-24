@@ -9,7 +9,7 @@ construct Label {
 }
 function grow { let _ by: Int; let from: Int; return from + by }
 function weight { let _ tone: Tone; tone = .loud -> return 2; return 1 }
-function points { let _ size: Extent; size = .fixed(let n) -> return n; return 0 }
+function points { let _ size: Extent; size = .fixed(n) -> return n; return 0 }
 @main {
     let label: Label("Add one", size: 15)
     label.title != "Add one" | label.size != 15 -> return 1

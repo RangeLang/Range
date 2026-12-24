@@ -25,7 +25,7 @@ construct OpenedFile {
     state roles: Program?.absent
 
     function follow {
-        roles = .present(let run) -> {
+        roles = .present(run) -> {
             run.running() -> return false
             stretches: RangeSyntax(roles: run.all()).analyze(lines: lines)
             run.finish()
@@ -35,7 +35,7 @@ construct OpenedFile {
     }
 
     function leave {
-        roles = .present(let run) -> { run.stop(); run.finish() }
+        roles = .present(run) -> { run.stop(); run.finish() }
     }
 }
 
@@ -142,14 +142,14 @@ function gapped {
     here < to {
         inside -> {
             let end: find(part: "///", text: line, from: here)
-            let stop: { end = .present(let at) & at < to -> at + 3;  to }
-            end = .present(let at) & at < to -> inside: false
+            let stop: { end = .present(at) & at < to -> at + 3;  to }
+            end = .present(at) & at < to -> inside: false
             result.append(Stretch(from: here, to: stop, role: "comment", depth: -1))
             here: stop
             continue
         }
         let begins: find(part: "//", text: line, from: here)
-        let start: { begins = .present(let at) & at < to -> at;  to }
+        let start: { begins = .present(at) & at < to -> at;  to }
         start > here -> result.append(Stretch(from: here, to: start, role: "", depth: -1))
         here: start
         start = to -> break

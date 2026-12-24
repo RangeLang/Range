@@ -46,7 +46,7 @@ extension Errors {
             return
         }
         let run: text(of: held(holder: of, fact: .name))
-        start = .derived(let line) -> {
+        start = .derived(line) -> {
             let stands: graph.whoStands(line: line)
             stands != "" -> {
                 say(at: call, message: "'\(run)' changes its receiver, and \(stands) stands before '\(name(of: line))': give it a value with ':'")

@@ -10,7 +10,7 @@ macro said: Construct {
             one.type = Kind -> "kind"
             "other"
         }
-        one.type = .present(let type) -> print("\(one.name) \(type.name) \(kind)")
+        one.type = .present(type) -> print("\(one.name) \(type.name) \(kind)")
     }
 }
 

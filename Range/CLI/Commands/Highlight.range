@@ -6,7 +6,7 @@ function highlight {
     arguments.count != 3 -> { usage();  return 64 }
     let path: arguments[2]
     let read: Sources().read(path: path)
-    read = .done(let text) -> {
+    read = .done(text) -> {
         state program: OpenProgram()
         program.look(text: Source(text: text.text, path: Sources.known(path: path)))
         listRoles(roles: rolesOf(text: text, program: $program.whole, source: program.whole.last))

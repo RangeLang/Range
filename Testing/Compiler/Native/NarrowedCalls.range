@@ -62,5 +62,5 @@ function firstKept<Kept> {
     numbers.append(7)
     let big: firstKept(all: numbers) { n in n > 5 }
     print("\(apples.count) \(apples[0].color) \(apples[1].grams) \(bananas[0].length) \(heavy.count) \(present.count) \(present[1].count)")
-    big = .present(let b) -> return b + 35;  return 1
+    big = .present(b) -> return b + 35;  return 1
 }

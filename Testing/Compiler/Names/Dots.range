@@ -2,7 +2,7 @@
 // View has an Alignment too; a dot is asked of the one this file means.
 enum Alignment { case left, right, up: Int;  function n { Alignment = .left -> return 1;  return 2 } }
 construct Row { state to: Alignment.left }
-function of { let one: Alignment;  one = .up(let n) -> return n;  return one.n() }
+function of { let one: Alignment;  one = .up(n) -> return n;  return one.n() }
 function turned { let more: Bool;  more -> return .right;  return Alignment.left }
 @main {
     state row: Row()

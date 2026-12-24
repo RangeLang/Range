@@ -616,7 +616,7 @@ construct Flows {
         return own
     }
 
-    // `.loaded(let shelf)`: what is asked for it.
+    // `.loaded(shelf)`: what is asked for it.
     function tested {
         let let_: Int
         state at: let_

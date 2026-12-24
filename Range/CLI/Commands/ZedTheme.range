@@ -65,12 +65,12 @@ function zedNames {
 function zedTheme {
     let path: String
     state themes: Array<JSON>()
-    Sources().read(path: path) = .done(let text) -> {
-        readJSON(text: text.text) = .present(let base) -> {
+    Sources().read(path: path) = .done(text) -> {
+        readJSON(text: text.text) = .present(base) -> {
             for dark in [true, false] {
                 for one in base.at(name: "themes").values() {
                     one.at(name: "appearance").words() = { dark -> "dark";  "light" } -> {
-                        zedColours(base: one.at(name: "style"), dark: dark) = .present(let style) ->
+                        zedColours(base: one.at(name: "style"), dark: dark) = .present(style) ->
                             themes.append(JSON.object([JSONSlot(name: "name", value: JSON.text({ dark -> "Range Codability Dark";  "Range Codability Light" })),
                                 JSONSlot(name: "appearance", value: one.at(name: "appearance")), JSONSlot(name: "style", value: style)]))
                     }
@@ -91,7 +91,7 @@ function zedColours {
     let dark: Bool
     let background: base.at(name: "editor.background").words()
     background.count < 7 -> return JSON?.absent
-    paletteFor(background: byteRegion(text: background, from: 0, to: 7)) = .present(let palette) -> {
+    paletteFor(background: byteRegion(text: background, from: 0, to: 7)) = .present(palette) -> {
         state text: base.at(name: "syntax")
         for one in zedInks() {
             for name in one.names { text: text.with(name: name, value: zedStyle(hex: JSON.text({ dark -> one.dark;  one.light }), weight: JSON.number("\(one.weight)"))) }

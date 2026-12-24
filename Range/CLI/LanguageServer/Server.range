@@ -61,7 +61,7 @@ construct LanguageServer {
             waiting.count = 0 -> break
             let came: waiting.remove(at: first())
             came = .absent -> fail(id: JSON.nothing, code: -32700, message: "this is no JSON")
-            came = .present(let message) -> {
+            came = .present(message) -> {
                 message.at(name: "method").words() = "exit" -> break
                 answer(message: message)
             }
@@ -74,7 +74,7 @@ construct LanguageServer {
     // the other questions of the same text: one who types waits for it.
     function first {
         for at in 0..<waiting.count {
-            waiting[at] = .present(let message) -> {
+            waiting[at] = .present(message) -> {
                 message.at(name: "id") = .nothing -> return 0
                 message.at(name: "method").words() = "textDocument/completion" -> return at
             }
@@ -90,7 +90,7 @@ construct LanguageServer {
         let address: String
         let asked: writeJSON(value: id)
         for one in waiting {
-            one = .present(let message) -> {
+            one = .present(message) -> {
                 message.at(name: "method").words() = "$/cancelRequest" & writeJSON(value: message.at(name: "params").at(name: "id")) = asked -> {
                     fail(id: id, code: -32800, message: "cancelled")
                     return true
@@ -98,7 +98,7 @@ construct LanguageServer {
             }
         }
         for one in waiting {
-            one = .present(let message) -> {
+            one = .present(message) -> {
                 message.at(name: "method").words() = "textDocument/didChange" & message.at(name: "params").at(name: "textDocument").at(name: "uri").words() = address -> {
                     fail(id: id, code: -32801, message: "the text has changed")
                     return true
@@ -210,7 +210,7 @@ construct LanguageServer {
         let address: String
         let at: opened(address: address)
         at >= 0 -> return open[at].source
-        Sources().read(path: pathOf(address: address)) = .done(let text) -> return text
+        Sources().read(path: pathOf(address: address)) = .done(text) -> return text
         return Source(text: "")
     }
 
@@ -298,7 +298,7 @@ construct LanguageServer {
         offset < 0 -> return JSON.nothing
         let file: program.written
         let found: program.declaration(offset: offset)
-        found = .present(let one) -> {
+        found = .present(one) -> {
             // The file being written in is the last of the program.
             let own: one.source = program.texts.count
             let text: { own -> file;  program.texts[one.source].source }

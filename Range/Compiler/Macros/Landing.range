@@ -247,7 +247,7 @@ extension Graph {
     function numberAt {
         let thing: Int
         let negative: word(of: thing) = .minus & held(holder: thing, fact: .left) < 0
-        value(of: { negative -> held(holder: thing, fact: .right);  thing }) = .number(let n) -> {
+        value(of: { negative -> held(holder: thing, fact: .right);  thing }) = .number(n) -> {
             negative -> return 0 - n
             return n
         }
@@ -599,7 +599,7 @@ construct Lander {
                 graph.problem(at: { runner.failed = application -> graph.sign(application: application);  graph.things[runner.failed].token }, message: runner.reason)
             }
             let filled: runner.lacks & runner.failed >= 0 & isFilled(declaration: target)
-            wrong = .present(let problem) & !filled -> { !isSaid(problem: problem, in_: runner.problems) -> runner.problems.append(problem) }
+            wrong = .present(problem) & !filled -> { !isSaid(problem: problem, in_: runner.problems) -> runner.problems.append(problem) }
             let nowhere: all.count > 0 & isParameter(target: target)
             nowhere -> refuseQuote(block: all[0].block, application: application, target: target)
             let lands: wrong = .absent & ended & !nowhere
@@ -651,10 +651,10 @@ construct Lander {
     function isLasting {
         let held: Held
         held = .number | held = .text | held = .real | held = .nothing -> return true
-        held = .thing(let thing) -> return thing < bodies.things
-        held = .choice(let case_, let payload) -> return case_ < bodies.things & !payload.contains { one in !isLasting(held: one) }
-        held = .made(let of, let values) -> return of < bodies.things & !values.contains { one in !isLasting(held: one) }
-        held = .slots(_, let values) -> return !values.contains { one in !isLasting(held: one) }
+        held = .thing(thing) -> return thing < bodies.things
+        held = .choice(case_, payload) -> return case_ < bodies.things & !payload.contains { one in !isLasting(held: one) }
+        held = .made(of, values) -> return of < bodies.things & !values.contains { one in !isLasting(held: one) }
+        held = .slots(_, values) -> return !values.contains { one in !isLasting(held: one) }
         return false
     }
 
@@ -803,22 +803,22 @@ construct Lander {
         let application: Int
         graph.asksName(splice: splice) | graph.live(splice: splice) >= 0 -> return Problem?.absent
         let where: { place < 0 -> splice;  place }
-        pieces(held: held) = .present(let all) -> return wrongPieces(splice: splice, place: where, held: held, pieces: all, application: application)
+        pieces(held: held) = .present(all) -> return wrongPieces(splice: splice, place: where, held: held, pieces: all, application: application)
         let one: graph.things[splice]
         let name: graph.text(of: graph.held(holder: splice, fact: .name))
         let holder: graph.word(of: graph.holders[{ one.holder >= 0 -> one.holder;  0 }])
         isTypePlace(splice: where) -> {
             held = .thing(_) | held = .type(_) -> return Problem?.absent
-            held = .text(let text) & place < 0 -> { isWord(text: text) -> return Problem?.absent }
-            let what: { held = .text(let text) -> "is \"\(text)\"";  held = .number(_) | held = .sized(_, _) | held = .real(_) | held = .short(_, _) -> "is a number";  "is none" }
+            held = .text(text) & place < 0 -> { isWord(text: text) -> return Problem?.absent }
+            let what: { held = .text(text) -> "is \"\(text)\"";  held = .number(_) | held = .sized(_, _) | held = .real(_) | held = .short(_, _) -> "is a number";  "is none" }
             return misplaced(at: splice, application: application, what: "a type is written here, and '\(spelled(splice: splice))' \(what)")
         }
         isNamePlace(splice: splice) -> {
-            held = .text(let text) -> {
+            held = .text(text) -> {
                 isWord(text: text) -> return Problem?.absent
                 text.count > 0 -> return Problem?.present(graph.problem(at: graph.sign(application: application), message: "'\(text)' is not a member name"))
             }
-            held = .thing(let thing) -> { graph.gives[thing] >= 0 -> return Problem?.absent }
+            held = .thing(thing) -> { graph.gives[thing] >= 0 -> return Problem?.absent }
             return says(at: splice, what: "#\(name) names a member only when it holds text")
         }
         graph.facts[where] = .line -> {
@@ -831,19 +831,19 @@ construct Lander {
             return misplaced(at: splice, application: application, what: "'\(name)' is a list of texts, not code: write each, as in \(name).map { one in #graph { #one } }")
         }
         held = .number(_) | held = .sized(_, _) -> return Problem?.absent
-        floating(held: held) = .present(let real) -> {
+        floating(held: held) = .present(real) -> {
             let text: "\(real)"
             text = "inf" | text = "-inf" -> return says(at: splice, what: "cannot splice infinity: no literal writes it")
             isDecimal(text: text) -> return Problem?.absent
         }
         held = .type(_) -> return Problem?.absent
-        held = .thing(let thing) -> {
+        held = .thing(thing) -> {
             stands(thing: thing) >= 0 -> return Problem?.absent
             return Problem?.present(graph.problem(at: graph.sign(application: application),
                 message: "@\(graph.text(of: graph.applied(at: application))) needs one expression in its block"))
         }
         // `true` is written as the literal it is.
-        held = .choice(let case_, let payload) -> {
+        held = .choice(case_, payload) -> {
             let literal: payload.count = 0 & graph.readsLiteral(type: graph.holders[case_], value: graph.held(holder: case_, fact: .name))
             literal -> return Problem?.absent
             payload.count = 0 & graph.holders[case_] = graph.optional() -> return says(at: splice, what: "\(spelled(splice: splice)) is absent, so there is nothing to write")
@@ -1058,20 +1058,20 @@ construct Lander {
                 continue
             }
             let held: values[which]
-            held = .number(let n) -> number(at: at, n: n)
-            held = .sized(let n, _) -> number(at: at, n: n)
-            floating(held: held) = .present(let real) -> literal(at: at, text: "\(real)", word: .float, value: LiteralValue.none)
-            held = .thing(let thing) -> {
+            held = .number(n) -> number(at: at, n: n)
+            held = .sized(n, _) -> number(at: at, n: n)
+            floating(held: held) = .present(real) -> literal(at: at, text: "\(real)", word: .float, value: LiteralValue.none)
+            held = .thing(thing) -> {
                 written(at: at, thing: stands(thing: thing))
                 isCall(line: at) -> calls(line: at)
                 isNamePlace(splice: splice) -> gives(at: at)
             }
-            held = .type(let reach) -> typed(at: at, reach: reach)
-            held = .choice(let case_, _) -> {
+            held = .type(reach) -> typed(at: at, reach: reach)
+            held = .choice(case_, _) -> {
                 let name: graph.held(holder: case_, fact: .name)
                 spell(thing: at, text: graph.text(of: name), at: graph.things[at].token, word: graph.word(of: name), value: LiteralValue.none)
             }
-            held = .text(let text) -> {
+            held = .text(text) -> {
                 let names: isNamePlace(splice: splice) | isTypePlace(splice: splice)
                 names -> named(at: at, text: text)
                 !names -> string(at: at, text: text)
@@ -1080,7 +1080,7 @@ construct Lander {
             let list: { held = .slots -> !several;  false }
             let name: { isNamePlace(splice: splice) -> { held = .made -> declared(by: held);  "" };  "" }
             name != "" -> { named(at: at, text: name);  continue }
-            pieces(held: held) = .present(let all) -> {
+            pieces(held: held) = .present(all) -> {
                 list -> list(at: at, pieces: all, within: quote.block, application: application, target: target, lives: $lives)
                 !list -> lay(at: at, pieces: all, within: quote.block, as: lands, application: application, target: target, lives: $lives)
             }
@@ -1276,8 +1276,8 @@ construct Lander {
     // of it.
     function floating {
         let held: Held
-        held = .real(let real) -> return Float?.present(real)
-        held = .short(let real, _) -> return Float?.present(Float(real))
+        held = .real(real) -> return Float?.present(real)
+        held = .short(real, _) -> return Float?.present(Float(real))
         return Float?.absent
     }
 

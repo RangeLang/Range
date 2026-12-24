@@ -23,17 +23,17 @@ function test {
     given.count > 0 & given.byte(at: 0) = "-" -> { usage();  return 64 }
     let there: isThere(path: given)
     let looks: FileSystem.resolved(at: { there -> given;  "." })
-    looks = .failed(let why) -> { reportError(message: "cannot load \(given): \(why.message())");  return 66 }
-    let place: { looks = .done(let real) -> real;  "" }
+    looks = .failed(why) -> { reportError(message: "cannot load \(given): \(why.message())");  return 66 }
+    let place: { looks = .done(real) -> real;  "" }
     let name: { there -> "";  given }
     state found: Sources()
-    found.collect(path: place) = .failed(let why) -> { reportError(message: why);  return 66 }
+    found.collect(path: place) = .failed(why) -> { reportError(message: why);  return 66 }
     // The programs that the sources with a test in them are of.
     state programs: Array<Made>()
     state tested: Array<String>()
     state mains: 0
     for path in found.ordered() {
-        found.read(path: path) = .done(let source) -> {
+        found.read(path: path) = .done(source) -> {
             writes(macro_: "@test", in_: source.text) -> tested.append(path)
             writes(macro_: "@main", in_: source.text) -> mains: mains + 1
         }
@@ -48,7 +48,7 @@ function test {
     for one in programs {
         state sources: Sources()
         for root in one.roots {
-            sources.collect(path: root) = .failed(let why) -> { reportError(message: why);  return 66 }
+            sources.collect(path: root) = .failed(why) -> { reportError(message: why);  return 66 }
         }
         // What is in a module below is a program of its own.
         state modules: Modules()

@@ -48,7 +48,7 @@ function looped {
 
 function present {
     let perhaps: Int?
-    perhaps = .present(let found) -> {
+    perhaps = .present(found) -> {
         function more { return found + 1 }
         return more()
     }

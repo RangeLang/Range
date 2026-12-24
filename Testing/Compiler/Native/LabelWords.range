@@ -12,7 +12,7 @@ macro sized: Construct { let for width: Int;  let height: 1;  warning("\(width) 
     state t: 1
     take(from: $t, return: 4)
     print(w.said(case: "x"))
-    m = .go(for: let a, in: let b) -> return greet(for: who) + greet(
+    m = .go(for: a, in: b) -> return greet(for: who) + greet(
         for: 1, 2) + w.room * w.person + a * b + t
     return 0
 }

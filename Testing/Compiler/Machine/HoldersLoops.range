@@ -56,7 +56,7 @@ function reach { binding n: Int;  binding text: String;  return Reach(n: $n, tex
 function sum { let of: Array<Int>;  return of.reduce(initial: 0) { a, b in (a + b) % 100000 } }
 function join { let of: Array<String>;  return of.reduce(initial: "") { a, b in a.count > 60 -> return a;  return a + b + "," } }
 
-function orElse { let value: Int?;  let other: Int;  value = .present(let v) -> return v;  return other }
+function orElse { let value: Int?;  let other: Int;  value = .present(v) -> return v;  return other }
 function numbers { let n: Int;  state all: Array<Int>();  for i in 0..<n { all.append(i * 7 % 10) };  return all }
 function words { let n: Int;  return numbers(n: n).map { i in "w\(i)" } }
 function points { let n: Int;  return numbers(n: n).map { i in Point(x: i, y: i + 1) } }

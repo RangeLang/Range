@@ -172,7 +172,7 @@ extension Plan {
         let type: Int
         let word: word(of: value)
         // Which float it is, of those that stand between < >.
-        writtenHeld(of: value) = .real(let x) -> {
+        writtenHeld(of: value) = .real(x) -> {
             state at: 0
             at < between.count & { at < between.count -> between[at] != x;  false } { at: at + 1 }
             at = between.count -> between.append(x)
@@ -577,9 +577,9 @@ extension Plan {
         held = .number(_) -> return kindSized(size: plain)
         held = .real(_) -> return kindSized(size: sizeOf(declaration: floats, type: -1))
         held = .text(_) -> return kindPlain(of: texts)
-        held = .thing(let thing) -> return kindPlain(of: graph.describing(thing: thing))
-        held = .type(let reach) -> return kindPlain(of: graph.describing(thing: graph.reaches[reach].thing))
-        held = .choice(let case_, _) -> {
+        held = .thing(thing) -> return kindPlain(of: graph.describing(thing: thing))
+        held = .type(reach) -> return kindPlain(of: graph.describing(thing: graph.reaches[reach].thing))
+        held = .choice(case_, _) -> {
             let enum_: graph.holders[case_]
             held(holder: enum_, fact: .takes) < 0 -> return kindPlain(of: enum_)
         }
@@ -599,7 +599,7 @@ extension Plan {
             // The Int of an absent `Int?` is only said where it stands.
             let was: { step.makes >= 0 -> kindOf(place: step.makes);  -1 }
             was >= 0 -> return was
-            constants[-1 - step.a] = .choice(let case_, _) & thing >= 0 -> {
+            constants[-1 - step.a] = .choice(case_, _) & thing >= 0 -> {
                 let wanted: kindWanted(at: thing, of: graph.holders[case_])
                 wanted >= 0 -> return wanted
             }

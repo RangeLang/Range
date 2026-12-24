@@ -324,7 +324,7 @@ function lensAt {
     let point: Position
     state found: Looking?.absent
     for each in byDepth(placed: placed) {
-        each.lens = .present(let lens) & each.admits(point: point) -> found: Looking?.present(lens)
+        each.lens = .present(lens) & each.admits(point: point) -> found: Looking?.present(lens)
     }
     return found
 }

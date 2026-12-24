@@ -52,7 +52,7 @@ function repeated<Element> {
 function orDefault<Value> {
     let maybe: Value?
     let fallback: Value
-    maybe = .present(let v) -> return v
+    maybe = .present(v) -> return v
     return fallback
 }
 

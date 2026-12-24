@@ -129,8 +129,8 @@ construct Hold {
     }
 }
 enum Case { case has: @fruit, none }
-function inside { let hold: Case;  hold = .has(let one) -> return one.word();  return "nothing" }
-function heavy { let one: @fruit?;  one = .present(let it) -> return it.mass();  return 0 }
+function inside { let hold: Case;  hold = .has(one) -> return one.word();  return "nothing" }
+function heavy { let one: @fruit?;  one = .present(it) -> return it.mass();  return 0 }
 function picked {
     let n: Int
     n = 0 -> return Pear()
@@ -151,7 +151,7 @@ function isHeld {
     hold.v: Pear()
     hold.v.word() != "pear" | hold.maybe = .absent -> return false
     state seen: ""
-    for one in hold.all { one = .present(let it) -> seen: seen + it.word();  one = .absent -> seen: seen + "-" }
+    for one in hold.all { one = .present(it) -> seen: seen + it.word();  one = .absent -> seen: seen + "-" }
     return seen = "box-pearbox-"
 }
 

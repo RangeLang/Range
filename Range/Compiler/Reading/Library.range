@@ -55,7 +55,7 @@ construct Library {
         binding index: GraphIndex
         isListed: true
         for path in paths {
-            Sources().read(path: path) = .done(let source) -> files.append(contents(index: $index, source: source, path: path))
+            Sources().read(path: path) = .done(source) -> files.append(contents(index: $index, source: source, path: path))
         }
     }
 

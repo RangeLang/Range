@@ -45,7 +45,7 @@ construct Refused {
     }
     for one in refused {
         state pattern: Pattern(written: one.pattern, literal: "a")
-        let said: { pattern.reads() = .failed(let why) -> why;  "nothing" }
+        let said: { pattern.reads() = .failed(why) -> why;  "nothing" }
         said != "a literal's pattern \(one.why)" -> { print("'\(one.pattern)' is refused with: \(said)");  wrong: wrong + 1 }
     }
     return wrong

@@ -11,7 +11,7 @@
 // where one of them might give the name, nothing is said.
 
 // How what an optional holds is read, for what Range says of `ada.friend.name`:
-// 'ada.friend', `ada.friend = .present(let friend)`, and then `friend`.
+// 'ada.friend', `ada.friend = .present(friend)`, and then `friend`.
 construct Unwrapping {
     let is_: String
     let form: String
@@ -224,7 +224,7 @@ extension Errors {
         // language stand where they mean something.
         let reserved: graph.index.isReservedName(spells: graph.spells(of: name))
         reserved & (inMacro | !(as = .value | as = .left | as = .right | as = .with)) -> return
-        // `x > 0 & size = .present(let x)`: that x is there after its test.
+        // `x > 0 & size = .present(x)`: that x is there after its test.
         state inner: name
         state up: around
         up >= 0 {
@@ -691,7 +691,7 @@ extension Errors {
 
     // Whether tests found the optional line `value` names to be there in a
     // way that is not followed. It is for `size = .present ->` and after
-    // `size = .absent -> return`; `size = .present(let x)` leaves size an
+    // `size = .absent -> return`; `size = .present(x)` leaves size an
     // optional, which can be asked again.
     function isNarrowed {
         let value: Int

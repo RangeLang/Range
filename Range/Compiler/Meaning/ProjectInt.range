@@ -57,7 +57,7 @@ extension Graph {
         let bits: { numbers >= 0 -> held(holder: numbers, fact: .takes);  -1 }
         bits < 0 | spelled < 0 -> return
         let written: argument(name: bits, of: type)
-        let count: { value(of: written) = .number(let n) -> n;  0 }
+        let count: { value(of: written) = .number(n) -> n;  0 }
         let isWidth: word(of: line) = .let & top(name: type) = numbers & (count = 32 | count = 64) & nexts[{ written >= 0 -> holders[written];  type }] < 0
         projectInts.append(ProjectInt(line: line, project: project, spelled: spelled, isWidth: isWidth))
         unpair(thing: line, spelled: spelled)

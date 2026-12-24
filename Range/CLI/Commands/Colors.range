@@ -18,14 +18,14 @@ function colors {
         // Zed's dark and light editors, white pages, and the website's code
         // panels, which are a light gray.
         for one in [["zedDark", "#282C33"], ["zedLight", "#FAFAFA"], ["web", "#FFFFFF"], ["webPanel", "#F2F5F9"]] {
-            paletteFor(background: one[1]) = .present(let palette) -> all: all.with(name: one[0], value: palette)
+            paletteFor(background: one[1]) = .present(palette) -> all: all.with(name: one[0], value: palette)
         }
         print(writeJSON(value: all, wide: true))
         return 0
     }
     arguments.count = 4 & arguments[2] = "zed" -> return zedTheme(path: arguments[3])
     arguments.count != 3 -> { usage();  return 64 }
-    paletteFor(background: arguments[2]) = .present(let palette) -> {
+    paletteFor(background: arguments[2]) = .present(palette) -> {
         print(writeJSON(value: palette, wide: true))
         return 0
     }

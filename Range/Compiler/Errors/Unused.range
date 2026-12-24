@@ -1,7 +1,7 @@
 // What a program says and nothing uses. Each is a warning, for the program
 // still runs:
 //
-//     a = .present(let c) -> print("there")     'c' is bound but never used
+//     a = .present(c) -> print("there")     'c' is bound but never used
 //     i < n { k: k + 1 }                        this loop never ends
 //     n + 1                                     this value is used by nothing
 //     double(n: 2)                              nothing uses what 'double' gives
@@ -35,9 +35,8 @@ extension Errors {
             asked.append(spelled)
             uses(in_: branch, spelled: spelled) -> continue
             let said: text(of: name)
-            let alone: graph.isAlone(let_: holder(of: name))
-            alone & called(already: holder(of: name)) >= 0 -> continue
-            warn(at: name, message: "'\(said)' is bound but never used; \({ alone -> "write '_' in its place";  "write the pattern without 'let \(said)'" })")
+            called(already: holder(of: name)) >= 0 -> continue
+            warn(at: name, message: "'\(said)' is bound but never used; write '_' in its place")
         }
     }
 

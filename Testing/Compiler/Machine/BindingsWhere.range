@@ -1,14 +1,14 @@
 // What else a loose binding stands in: a @fruit, a field behind another binding,
 // a value a function gives; and what a call changes, read through one meanwhile.
-@fruit construct Apple { binding owner: Person?;  function said { owner = .present(let o) -> return o.name;  return "nobody" } }
-@fruit construct Pear { binding owner: Person?;  function said { owner = .present(let o) -> return "pear of \(o.name)";  return "wild" } }
+@fruit construct Apple { binding owner: Person?;  function said { owner = .present(o) -> return o.name;  return "nobody" } }
+@fruit construct Pear { binding owner: Person?;  function said { owner = .present(o) -> return "pear of \(o.name)";  return "wild" } }
 macro fruit: Construct { #graph { function twice { return said() + said() } } }
 construct Person { state name: String;  binding friend: Person? }
 construct Deep { state inner: Holder;  binding top: Holder }
 construct Holder { state who: Person;  binding also: Person? }
 extension Person {
     function rename { let _ to: String;  name: to }
-    function turnAll { binding one: Person;  binding two: Person;  friend: $one;  two.friend = .present(let x) & x.name != "" -> friend: $two }
+    function turnAll { binding one: Person;  binding two: Person;  friend: $one;  two.friend = .present(x) & x.name != "" -> friend: $two }
 }
 function show { let _ f: @fruit;  return f.twice() }
 function hand { binding of: Holder;  return Deep(inner: Holder(who: of.who), top: $of) }
@@ -25,10 +25,10 @@ function hand { binding of: Holder;  return Deep(inner: Holder(who: of.who), top
     d.inner.who.friend: $d.inner.who
     d.top.who.rename("Top")
     d.inner.who.rename("In")
-    h.also = .present(let a) -> print("\(a.name) \(h.who.name)")
-    d.inner.also = .present(let a) -> print(a.name)
-    d.inner.who.friend = .present(let a) -> print(a.name)
-    ada.turnAll(one: $h.who, two: $ben);  ada.friend = .present(let z) -> print(z.name)
+    h.also = .present(a) -> print("\(a.name) \(h.who.name)")
+    d.inner.also = .present(a) -> print(a.name)
+    d.inner.who.friend = .present(a) -> print(a.name)
+    ada.turnAll(one: $h.who, two: $ben);  ada.friend = .present(z) -> print(z.name)
     pots()
 }
 construct Leaf { state n: 1;  state text: "t";  function bump { let by: Tie;  n: n + 1;  by.at.n: by.at.n + 10;  text: text + "\(n)" } }

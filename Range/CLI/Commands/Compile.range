@@ -8,8 +8,8 @@ function compileArguments {
     state request: Compilation()
     let first: request.options(words: arguments)
     request.mode.isWhole() -> request.folders: platformFolder(language: compilerLanguage())
-    first = .done(let at) -> return compileSources(request: request, inputs: arguments, first: at)
-    first = .failed(let why) -> reportError(message: why)
+    first = .done(at) -> return compileSources(request: request, inputs: arguments, first: at)
+    first = .failed(why) -> reportError(message: why)
     return 64
 }
 
@@ -77,7 +77,7 @@ function compileSources {
     let platform: sources.known(path: request.folders)
     for at in first..<inputs.count {
         state found: Sources()
-        found.collect(path: inputs[at]) = .failed(let why) -> { reportError(message: why);  return 66 }
+        found.collect(path: inputs[at]) = .failed(why) -> { reportError(message: why);  return 66 }
         let root: found.known(path: inputs[at])
         // The language's own sources have no modules.
         let languages: ["Language", "Core", "Gpu"].contains { one in isIn(folder: "\(platform)/\(one)", path: "\(root)/") }

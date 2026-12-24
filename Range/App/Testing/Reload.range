@@ -29,7 +29,7 @@ function waitForBuild {
     !saveFile(path: conflict.command, content: "keep") | conflict.install() = .done -> return 19
     readFile(path: conflict.command) != .present("keep") -> return 20
     let path: root + "/Source/Appearance.range"
-    let original: { readFile(path: path) = .present(let value) -> value; "" }
+    let original: { readFile(path: path) = .present(value) -> value; "" }
     state watching: waiting()
     state reload: Reload(root: root, compiler: arguments[2])
     reload.begin(waiting: $watching)

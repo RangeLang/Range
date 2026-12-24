@@ -32,16 +32,16 @@ construct Stage<S: @scene> {
     // nothing, so nothing is worked out or drawn after them.
     function answer {
         let input: Input
-        input = .click(let at) -> {
+        input = .click(at) -> {
             let target: targetAt(placed: placed, point: at)
             target.linkURL != "" -> { openWebLink(navigation: target.linkURL); return true }
             let id: target.id
             // -1 is the window's own lens, under everything.
             return id != 0 & id != -1 & scene.respond(id: id)
         }
-        input = .key(let pressed) -> return scene.press(key: pressed)
-        input = .scroll(let at, let by) & lensAt(placed: placed, point: at) = .present(let lens) -> return look(to: lens.scrolled(by: by), from: lens)
-        input = .pinch(let at, let by) & lensAt(placed: placed, point: at) = .present(let lens) -> return look(to: lens.pinched(by: by), from: lens)
+        input = .key(pressed) -> return scene.press(key: pressed)
+        input = .scroll(at, by) & lensAt(placed: placed, point: at) = .present(lens) -> return look(to: lens.scrolled(by: by), from: lens)
+        input = .pinch(at, by) & lensAt(placed: placed, point: at) = .present(lens) -> return look(to: lens.pinched(by: by), from: lens)
         return false
     }
 

@@ -40,7 +40,7 @@ extension Errors {
             return
         }
         state pattern: Pattern(written: graph.said(of: written), literal: "")
-        pattern.reads() = .failed(let why) -> {
+        pattern.reads() = .failed(why) -> {
             state application: written
             application >= 0 & fact(of: application) != .applies { application: holder(of: application) }
             application >= 0 -> sayAt(token: markOf(application: application), thing: macro_, category: "", message: "invalid literal regex: \(why)")

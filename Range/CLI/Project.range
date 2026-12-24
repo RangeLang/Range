@@ -2,7 +2,7 @@
 // its file or folder name, without ".range".
 function programName {
     let path: String
-    projectName(folder: path, sources: Sources()) = .present(let name) -> return name
+    projectName(folder: path, sources: Sources()) = .present(name) -> return name
     state end: path.count
     end > 0 & path.byte(at: end - 1) = "/" { end: end - 1 }
     state start: end

@@ -35,8 +35,8 @@ enum Tree {
     case node: { let left: Tree;  let right: Tree }
 
     function sum {
-        Tree = .leaf(let value) -> return value
-        Tree = .node(let left, let right) -> return left.sum() + right.sum()
+        Tree = .leaf(value) -> return value
+        Tree = .node(left, right) -> return left.sum() + right.sum()
     }
 }
 
@@ -54,7 +54,7 @@ extension Either {
 
     function leftOr {
         let fallback: Left
-        let value: { Either = .left(let value) -> value;  -> return fallback }
+        let value: { Either = .left(value) -> value;  -> return fallback }
         return value
     }
 }
@@ -80,7 +80,7 @@ enum Light {
     }
 
     function color {
-        Light = .on(let c) -> return c
+        Light = .on(c) -> return c
         return Color.red
     }
 }

@@ -254,7 +254,7 @@ extension Graph {
     // Those without one fill the lines that hide theirs, `let _ where: …`,
     // each the next; a closure after the call the last that takes one, and a
     // list the last a list can fill. A test may leave the labels of a case out,
-    // `e = .failed(let reason, let at)`: each stands at its place. -1 for a
+    // `e = .failed(reason, at)`: each stands at its place. -1 for a
     // value that fills none.
     function lineFilled {
         let declaration: Int
@@ -282,7 +282,7 @@ extension Graph {
         return hidden[place]
     }
 
-    // Whether `call`, `.failed(let reason)`, is what a test asks for, `e = …`,
+    // Whether `call`, `.failed(reason)`, is what a test asks for, `e = …`,
     // itself or as part of it.
     function isTested {
         let call: Int
@@ -512,7 +512,7 @@ extension Graph {
         let at: Int
         at < 0 -> return ""
         let word: word(of: at)
-        numberAt(thing: at) = .present(let number) -> return "\(number)"
+        numberAt(thing: at) = .present(number) -> return "\(number)"
         word = .dot -> { held(holder: at, fact: .of) < 0 -> return text(of: held(holder: at, fact: .name));  return "" }
         word = .float | isWord(thing: at) -> return text(of: at)
         firsts[at] < 0 & word = .string -> return text(of: at)

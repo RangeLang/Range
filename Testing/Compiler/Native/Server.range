@@ -23,7 +23,7 @@ function status {
     state reader: Reader(limits: limits)
     reader.take(more: wire(text: text))
     let arrival: reader.next()
-    arrival = .refused(let status) -> return status
+    arrival = .refused(status) -> return status
     arrival = .more -> return 100
     return 200
 }
@@ -35,7 +35,7 @@ function slowly {
     for byte in wire(text: text) {
         reader.take(more: [byte])
         let arrival: reader.next()
-        arrival = .complete(let request) -> return Request?.present(request)
+        arrival = .complete(request) -> return Request?.present(request)
         arrival = .refused -> return Request?.absent
     }
     return Request?.absent
@@ -45,11 +45,11 @@ function shown { let response: Response;  let withBody: true;  return written(re
 
 @main {
     let asked: slowly(text: "POST /a%20b?x=1&y=2 HTTP/1.1~Host: here~X-Note: \t two words ~content-length: 5~~hello")
-    asked = .present(let request) -> {
+    asked = .present(request) -> {
         print("\(request.method) \(request.path) \(request.query) \(request.headers.count)")
-        request.header(named: "x-note") = .present(let note) -> print("[\(note)]")
+        request.header(named: "x-note") = .present(note) -> print("[\(note)]")
         request.header(named: "missing") = .present -> return 1
-        request.text() = .present(let body) -> print("\(body)")
+        request.text() = .present(body) -> print("\(body)")
     }
     asked = .absent -> return 2
 

@@ -10,7 +10,7 @@ construct Bordered {
     let height: Sizing.fit
     let _ children: Array<@view>
 
-    derived line: { edge = .present(let supplied) -> supplied; outside.edge(inside: surface) }
+    derived line: { edge = .present(supplied) -> supplied; outside.edge(inside: surface) }
     derived body: Stack<axis: Axis.z>(id: id, width: .fill(weight: 1.0), height: height,
         boundary: ContinuousRectangle(radius: radius), color: line) {
         Stack(axis: .z, width: .fill(weight: 1.0), height: height, inset: 1.0,

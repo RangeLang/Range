@@ -54,65 +54,65 @@ function raw {
 
     // A folder, with the one it is in.
     let deep: place.file<Folder>(at: "one/two")
-    disk.makeFolder(at: deep.path) = .failed(let problem) -> return wrong(what: "make: \(problem.message())")
+    disk.makeFolder(at: deep.path) = .failed(problem) -> return wrong(what: "make: \(problem.message())")
     disk.makeFolder(at: deep.path) = .failed -> return wrong(what: "make again")
     deep.folder().name != "one" -> return wrong(what: "folder of a file")
 
     // Text, and what is there of it.
     let notes: place.file<String>(at: "notes.txt")
     notes.read() != .failed(FileProblem.missing) | notes.exists() -> return wrong(what: "missing")
-    notes.write(value: "hello") = .failed(let problem) -> return wrong(what: "write: \(problem.message())")
+    notes.write(value: "hello") = .failed(problem) -> return wrong(what: "write: \(problem.message())")
     notes.read() != .done("hello") | notes.ending != ".txt" -> return wrong(what: "read")
     notes.write(value: "") = .failed -> return wrong(what: "write again")
     notes.read() != .done("") -> return wrong(what: "empty")
     let bytes: place.file<String>(at: "bytes")
     bytes.write(value: raw()) = .failed -> return wrong(what: "write bytes")
     bytes.read() != .done(raw()) -> return wrong(what: "read bytes")
-    bytes.facts() = .done(let facts) & facts.size = 300000 & facts.kind = .file & !facts.link & facts.changed > 1700000000.0 -> print("facts")
+    bytes.facts() = .done(facts) & facts.size = 300000 & facts.kind = .file & !facts.link & facts.changed > 1700000000.0 -> print("facts")
 
     // A type of one's own.
     let settings: place.file<Settings>(at: "settings")
     settings.write(value: Settings(theme: "dark", size: 3)) = .failed -> return wrong(what: "write settings")
-    settings.read() = .done(let found) -> print("\(found.theme) \(found.size)")
-    place.file<Settings>(at: "notes.txt").read() = .failed(let problem) -> print(problem.message())
+    settings.read() = .done(found) -> print("\(found.theme) \(found.size)")
+    place.file<Settings>(at: "notes.txt").read() = .failed(problem) -> print(problem.message())
 
     // A folder is a file that holds files.
-    place.read() = .done(let folder) -> {
+    place.read() = .done(folder) -> {
         print(names(of: folder.files))
         for inner in folder.folders {
-            inner.read() = .done(let more) -> print("\(inner.name): \(more.folders.count) \(more.files.count)")
+            inner.read() = .done(more) -> print("\(inner.name): \(more.folders.count) \(more.files.count)")
         }
     }
 
     // Each problem. `given` holds what the check made: files and folders
     // nobody may read or write, and links.
     let given: disk.file<Folder>(at: "\(scratch())/given")
-    place.file<String>(at: "one").read() = .failed(let problem) -> print(problem.message())
-    place.file<Folder>(at: "bytes").read() = .failed(let problem) -> print(problem.message())
-    place.file<String>(at: "one").write(value: "x") = .failed(let problem) -> print(problem.message())
-    disk.makeFolder(at: bytes.path) = .failed(let problem) -> print(problem.message())
-    place.file<Folder>(at: "one").remove() = .failed(let problem) -> print(problem.message())
-    notes.move(to: bytes.path) = .failed(let problem) -> print(problem.message())
-    notes.copy(to: bytes.path) = .failed(let problem) -> print(problem.message())
-    given.file<String>(at: "sealed").read() = .failed(let problem) -> print(problem.message())
-    place.file<Folder>(at: "one").copy(to: "\(deep.path)/three") = .failed(let problem) -> print(problem.message())
+    place.file<String>(at: "one").read() = .failed(problem) -> print(problem.message())
+    place.file<Folder>(at: "bytes").read() = .failed(problem) -> print(problem.message())
+    place.file<String>(at: "one").write(value: "x") = .failed(problem) -> print(problem.message())
+    disk.makeFolder(at: bytes.path) = .failed(problem) -> print(problem.message())
+    place.file<Folder>(at: "one").remove() = .failed(problem) -> print(problem.message())
+    notes.move(to: bytes.path) = .failed(problem) -> print(problem.message())
+    notes.copy(to: bytes.path) = .failed(problem) -> print(problem.message())
+    given.file<String>(at: "sealed").read() = .failed(problem) -> print(problem.message())
+    place.file<Folder>(at: "one").copy(to: "\(deep.path)/three") = .failed(problem) -> print(problem.message())
 
-    given.file<String>(at: "fixed").write(value: "x") = .failed(let problem) -> print(problem.message())
-    given.file<String>(at: "shut/new").write(value: "x") = .failed(let problem) -> print(problem.message())
-    given.file<String>(at: "none/new").write(value: "x") = .failed(let problem) -> print(problem.message())
-    disk.file<Folder>(at: "\(place.path)/new").write(value: Folder()) = .failed(let problem) -> print(problem.message())
+    given.file<String>(at: "fixed").write(value: "x") = .failed(problem) -> print(problem.message())
+    given.file<String>(at: "shut/new").write(value: "x") = .failed(problem) -> print(problem.message())
+    given.file<String>(at: "none/new").write(value: "x") = .failed(problem) -> print(problem.message())
+    disk.file<Folder>(at: "\(place.path)/new").write(value: Folder()) = .failed(problem) -> print(problem.message())
 
     // Links: written through, and never followed out of a folder.
-    given.read() = .done(let folder) -> print("\(names(of: folder.files))and \(names(of: folder.others))")
+    given.read() = .done(folder) -> print("\(names(of: folder.files))and \(names(of: folder.others))")
     let link: given.file<String>(at: "link")
-    link.write(value: "through") = .failed(let problem) -> return wrong(what: "write a link: \(problem.message())")
+    link.write(value: "through") = .failed(problem) -> return wrong(what: "write a link: \(problem.message())")
     given.file<String>(at: "real").read() != .done("through") -> return wrong(what: "through a link")
-    link.facts() = .done(let facts) & facts.link & facts.size = 7 -> print("still a link")
-    given.file<String>(at: "nowhere").write(value: "x") = .failed(let problem) -> print(problem.message())
+    link.facts() = .done(facts) & facts.link & facts.size = 7 -> print("still a link")
+    given.file<String>(at: "nowhere").write(value: "x") = .failed(problem) -> print(problem.message())
 
     // Taking away a folder takes a link in it, not what the link leads to.
     let held: place.file<Folder>(at: "held")
-    given.file<Folder>(at: "held").copy(to: held.path) = .failed(let problem) -> return wrong(what: "copy a link: \(problem.message())")
+    given.file<Folder>(at: "held").copy(to: held.path) = .failed(problem) -> return wrong(what: "copy a link: \(problem.message())")
     held.file<String>(at: "out/real").read() != .done("through") | !ours(path: held.path) -> return wrong(what: "copied link")
     held.remove(whole: true) = .failed | held.exists() -> return wrong(what: "remove held")
     given.file<String>(at: "real").read() != .done("through") -> return wrong(what: "removed through a link")
@@ -121,7 +121,7 @@ function raw {
     // names a scratch one here, and the one on record is only asked about.
     let home: Folder.home()
     !ours(path: home.path) -> return wrong(what: "home is not in the scratch folder")
-    home.remove(whole: true) = .failed(let problem) -> print(problem.message())
+    home.remove(whole: true) = .failed(problem) -> print(problem.message())
     home.exists() = false -> return wrong(what: "home")
     for one in [FileSystem.recordedHome(), Files.folder(of: FileSystem.recordedHome()), "/System/Volumes/Data", "/", "."] {
         FileSystem.mayGo(at: one) != .failed(FileProblem.notAllowed) -> return wrong(what: "\(one) may go")
@@ -141,19 +141,19 @@ function raw {
 
     // Moved, copied, removed.
     notes.write(value: "moved") = .failed -> return wrong(what: "write to move")
-    notes.move(to: "\(deep.path)/notes.txt") = .done(let moved) -> {
+    notes.move(to: "\(deep.path)/notes.txt") = .done(moved) -> {
         notes.exists() | moved.read() != .done("moved") -> return wrong(what: "move")
     }
-    place.file<Folder>(at: "one").copy(to: "\(place.path)/copy") = .failed(let problem) -> return wrong(what: "copy: \(problem.message())")
+    place.file<Folder>(at: "one").copy(to: "\(place.path)/copy") = .failed(problem) -> return wrong(what: "copy: \(problem.message())")
     place.file<String>(at: "copy/two/notes.txt").read() != .done("moved") -> return wrong(what: "copied")
     !ours(path: bytes.path) -> return wrong(what: "bytes")
     bytes.remove() = .failed | bytes.exists() -> return wrong(what: "remove")
     bytes.remove() != .failed(FileProblem.missing) -> return wrong(what: "remove again")
-    place.resolved() = .done(let real) -> print(real.name)
+    place.resolved() = .done(real) -> print(real.name)
 
     // All of it goes, once it is sure that it is ours.
     !ours(path: place.path) | place.name != "place" -> return wrong(what: "place")
-    place.remove(whole: true) = .failed(let problem) -> return wrong(what: "remove whole: \(problem.message())")
+    place.remove(whole: true) = .failed(problem) -> return wrong(what: "remove whole: \(problem.message())")
     place.exists() -> return wrong(what: "still there")
     return 42
 }

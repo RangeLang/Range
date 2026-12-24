@@ -86,7 +86,7 @@ extension Plan {
             let said: graph.saidBy(hash: of)
             graph.ledBy(thing: said, word: .derived) -> return derivedRead(line: said, at: of, into: into)
             graph.ledBy(thing: said, word: .function) -> return refuse(at: of, what: "a function given as a value")
-            // The `c` of `found = .present(let c)`.
+            // The `c` of `found = .present(c)`.
             let meant: meaning(of: name)
             meant >= 0 -> { isPlaced(thing: meant) -> return bring(from: placed[meant], into: into, thing: of) }
         }
@@ -350,13 +350,13 @@ extension Plan {
         let into: Int
         state piece: graph.firsts[of]
         // "(" is a Byte where one is asked for.
-        graph.value(of: piece) = .text(let whole) & next(of: piece) < 0 & graph.facts[piece] = .text ->
+        graph.value(of: piece) = .text(whole) & next(of: piece) < 0 & graph.facts[piece] = .text ->
             return literal(of: of, held: Held.text(whole), into: into)
         state so: blank
         piece >= 0 {
             let last: graph.nexts[piece] < 0
-            graph.value(of: piece) = .unknownEscape(let mark) -> return refuse(at: of, what: "the escape \\\(mark)")
-            let said: { graph.value(of: piece) = .text(let text) -> text;  "" }
+            graph.value(of: piece) = .unknownEscape(mark) -> return refuse(at: of, what: "the escape \\\(mark)")
+            let said: { graph.value(of: piece) = .text(text) -> text;  "" }
             let from: {
                 graph.facts[piece] = .text -> constant(held: Held.text(said))
                 graph.facts[piece] = .part -> shown(of: piece)

@@ -39,8 +39,8 @@ construct Modules {
         let paths: Array<String>
         let sources: Sources
         for path in paths {
-            sources.read(path: path) = .done(let source) -> {
-                projectIn(source: source) = .present(let name) -> { let _: add(module: Module(name: name, folder: folderOf(path: path))) }
+            sources.read(path: path) = .done(source) -> {
+                projectIn(source: source) = .present(name) -> { let _: add(module: Module(name: name, folder: folderOf(path: path))) }
             }
         }
     }
@@ -90,8 +90,8 @@ construct Modules {
         }
         found != "" -> return found
         for place in [folder, folderOf(path: folder)] {
-            FileSystem.resolved(at: "\(place)/\(name)") = .done(let there) -> {
-                there != folder & projectName(folder: there, sources: Sources()) = .present(let called) -> { called = name -> return there }
+            FileSystem.resolved(at: "\(place)/\(name)") = .done(there) -> {
+                there != folder & projectName(folder: there, sources: Sources()) = .present(called) -> { called = name -> return there }
             }
         }
         return ""
@@ -108,10 +108,10 @@ extension Modules {
         let around: folderOf(path: folder)
         state every: all
         around != "" & around != FileSystem.home() -> {
-            File<Folder>(path: around).read() = .done(let held) -> {
+            File<Folder>(path: around).read() = .done(held) -> {
                 for one in held.folders {
                     every.contains { known in known.folder = one.path & known.name != "" } -> continue
-                    projectName(folder: one.path, sources: Sources()) = .present(let name) -> every.append(Module(name: name, folder: one.path))
+                    projectName(folder: one.path, sources: Sources()) = .present(name) -> every.append(Module(name: name, folder: one.path))
                 }
             }
         }
@@ -175,10 +175,10 @@ extension Graph {
 function projectName {
     let folder: String
     let sources: Sources
-    File<Folder>(path: folder).read() = .done(let held) -> {
+    File<Folder>(path: folder).read() = .done(held) -> {
         for one in held.files {
             one.ending != ".range" -> continue
-            sources.read(path: one.path) = .done(let source) -> { projectIn(source: source) = .present(let name) -> return name }
+            sources.read(path: one.path) = .done(source) -> { projectIn(source: source) = .present(name) -> return name }
         }
     }
     return String?.absent

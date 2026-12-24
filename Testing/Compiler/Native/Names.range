@@ -27,8 +27,8 @@ enum Shape {
 
 function area {
     let shape: Shape
-    shape = .circle(let r) -> return 3 * r * r
-    shape = .square(let side) -> return side * side
+    shape = .circle(r) -> return 3 * r * r
+    shape = .square(side) -> return side * side
     return 0
 }
 

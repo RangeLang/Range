@@ -211,7 +211,7 @@ construct Runner {
     function holds {
         let held: Held
         let at: Int
-        held = .choice(let case_, let payload) & payload.count = 0 -> return case_ = plan.true_
+        held = .choice(case_, payload) & payload.count = 0 -> return case_ = plan.true_
         refuse(at: at, what: "this condition")
         return false
     }
@@ -221,12 +221,12 @@ construct Runner {
     // The declaration a value is of, or -1.
     function madeOf {
         let held: Held
-        held = .made(let of, _) -> return of
-        held = .choice(let case_, _) -> return plan.graph.holders[case_]
+        held = .made(of, _) -> return of
+        held = .choice(case_, _) -> return plan.graph.holders[case_]
         held = .number(_) -> return plan.numbers
         held = .text(_) -> return plan.texts
-        held = .sized(_, let size) -> return plan.sizes[size].of
-        held = .short(_, let size) -> return plan.sizes[size].of
+        held = .sized(_, size) -> return plan.sizes[size].of
+        held = .short(_, size) -> return plan.sizes[size].of
         held = .real(_) -> return plan.floats
         return -1
     }
@@ -234,7 +234,7 @@ construct Runner {
     // The kind it says it is of, or -1 (Meaning/Faces.range).
     function kindIn {
         let held: Held
-        held = .made(_, let all) | held = .choice(_, let all) -> return plan.kindSaid(all: all)
+        held = .made(_, all) | held = .choice(_, all) -> return plan.kindSaid(all: all)
         return -1
     }
 
@@ -255,11 +255,11 @@ construct Runner {
         let a: read(place: step.a)
         let b: read(place: step.b)
         let makes: at(of: step.makes)
-        a = .number(let x) & b = .number(let y) -> { now[makes]: truth(of: x = y);  return at + 1 }
-        a = .text(let x) & b = .text(let y) -> { now[makes]: truth(of: x = y);  return at + 1 }
-        a = .body(let x) & b = .body(let y) -> { now[makes]: truth(of: x = y);  return at + 1 }
+        a = .number(x) & b = .number(y) -> { now[makes]: truth(of: x = y);  return at + 1 }
+        a = .text(x) & b = .text(y) -> { now[makes]: truth(of: x = y);  return at + 1 }
+        a = .body(x) & b = .body(y) -> { now[makes]: truth(of: x = y);  return at + 1 }
         (a = .thing(_) | a = .type(_)) & (b = .thing(_) | b = .type(_)) -> {
-            a = .thing(let x) & b = .thing(let y) -> { x = y -> { now[makes]: truth(of: true);  return at + 1 } }
+            a = .thing(x) & b = .thing(y) -> { x = y -> { now[makes]: truth(of: true);  return at + 1 } }
             // `let other: Box`, in Box<T>, is of the type that Box itself is.
             let whole: isOpen(held: a) | isOpen(held: b)
             whole -> { now[makes]: truth(of: declares(held: a) = declares(held: b));  return at + 1 }
@@ -281,7 +281,7 @@ construct Runner {
             // A Box<Int> is no Box<String>.
             let kind: kindIn(held: a)
             kind >= 0 & kindIn(held: b) >= 0 & kind != kindIn(held: b) -> { now[makes]: truth(of: false);  return at + 1 }
-            a = .choice(let x, let all) & b = .choice(let y, let others) -> {
+            a = .choice(x, all) & b = .choice(y, others) -> {
                 let p: plan.withoutKind(all: all)
                 let q: plan.withoutKind(all: others)
                 equals = -1 & (x != y | p.count = 0) -> { now[makes]: truth(of: x = y);  return at + 1 }
@@ -289,7 +289,7 @@ construct Runner {
                 equals = -2 & p.count + q.count = 0 -> { now[makes]: truth(of: x = y);  return at + 1 }
             }
             // Its fields, and not what it keeps of them.
-            a = .made(_, let p) & b = .made(_, let q) & equals = -1 -> return comparesAll(at: at, step: step, of: of, kind: kind, a: p, b: q, count: plan.shape(of: of).stored)
+            a = .made(_, p) & b = .made(_, q) & equals = -1 -> return comparesAll(at: at, step: step, of: of, kind: kind, a: p, b: q, count: plan.shape(of: of).stored)
             equals >= 0 -> {
                 plan.openLines(function_: equals).count = 1 ->
                     return works(at: at, step: step, function_: equals, of: of, held: a, other: b)
@@ -298,7 +298,7 @@ construct Runner {
             return at
         }
         // Two values of one macro, `@fruit`, may be made of different things.
-        a = .made(let x, _) & b = .made(let y, _) & x != y -> { now[makes]: truth(of: false);  return at + 1 }
+        a = .made(x, _) & b = .made(y, _) & x != y -> { now[makes]: truth(of: false);  return at + 1 }
         step.to = -2 -> { now[makes]: truth(of: isIn(held: a, one: b));  return at + 1 }
         refuse(at: step.thing, what: "comparing these")
         return at
@@ -309,9 +309,9 @@ construct Runner {
     function isIn {
         let held: Held
         let one: Held
-        held = .choice(let case_, let payload) & case_ = plan.present & payload.count = 1 -> {
+        held = .choice(case_, payload) & case_ = plan.present & payload.count = 1 -> {
             let inner: payload[0]
-            inner = .text(let x) & one = .text(let y) -> return x = y
+            inner = .text(x) & one = .text(y) -> return x = y
             isNumber(held: inner) -> return isSameKind(a: inner, b: one) & inner = one
             return isIn(held: inner, one: one)
         }
@@ -366,7 +366,7 @@ construct Runner {
     function isThat {
         let held: Held
         let step: Step
-        held = .choice(let case_, _) -> {
+        held = .choice(case_, _) -> {
             case_ = step.b -> return true
             step.to = -2 & step.b < 0 -> return plan.nameOf(declaration: case_) = plan.text(of: plan.held(holder: step.thing, fact: .name))
             plan.graph.holders[case_] = plan.graph.holders[step.b] -> return false
@@ -382,16 +382,16 @@ construct Runner {
         let held: Held
         let at: Int
         let open: false
-        held = .number(let n) -> return "\(n)"
+        held = .number(n) -> return "\(n)"
         isNumber(held: held) -> return plan.digits(held: held)
-        held = .text(let text) -> return text
-        held = .choice(let case_, let payload) & plan.withoutKind(all: payload).count = 0 -> return plan.nameOf(declaration: case_)
-        held = .thing(let thing) -> {
+        held = .text(text) -> return text
+        held = .choice(case_, payload) & plan.withoutKind(all: payload).count = 0 -> return plan.nameOf(declaration: case_)
+        held = .thing(thing) -> {
             let type: { plan.graph.gives[thing] < 0 -> plan.graph.typeShown(reach: plan.graph.follow(thing: thing), whose: false, marked: true);  "" }
             type != "" -> return type
             return plan.graph.nameOf(thing: thing, marked: true)
         }
-        held = .type(let reach) -> return plan.graph.typeShown(reach: reach, whose: false, marked: true)
+        held = .type(reach) -> return plan.graph.typeShown(reach: reach, whose: false, marked: true)
         open & madeOf(held: held) >= 0 -> {
             trap(at: at, what: "an interpolated value is an integer, a float, a case without payloads, or a string; this one is of the type \(typeNamed(held: held))")
             return ""
@@ -410,15 +410,15 @@ construct Runner {
     function isSameKind {
         let a: Held
         let b: Held
-        a = .sized(_, let x) & b = .sized(_, let y) -> return x = y
-        a = .short(_, let x) & b = .short(_, let y) -> return x = y
+        a = .sized(_, x) & b = .sized(_, y) -> return x = y
+        a = .short(_, x) & b = .short(_, y) -> return x = y
         return a = .number(_) & b = .number(_) | a = .real(_) & b = .real(_)
     }
 
     function isOfSize {
         let held: Held
         let size: Int
-        held = .sized(_, let one) | held = .short(_, let one) -> return one = size
+        held = .sized(_, one) | held = .short(_, one) -> return one = size
         let of: plan.sizes[size]
         held = .number(_) -> return !of.float & plan.isPlain(size: size)
         return held = .real(_) & of.float & plan.isPlain(size: size)
@@ -448,12 +448,12 @@ construct Runner {
         let held: Held
         let size: Int
         let to: plan.sizes[size]
-        held = .number(let n) & !to.float -> {
+        held = .number(n) & !to.float -> {
             plan.isPlain(size: size) -> return held
             fits(n: n, bits: to.bits, signed: to.signed) -> return Held.sized(value: n, size: size)
         }
-        held = .text(let text) & size = plan.bytes & text.count = 1 -> return Held.sized(value: Int(text.byte(at: 0)), size: size)
-        held = .real(let x) & to.float -> {
+        held = .text(text) & size = plan.bytes & text.count = 1 -> return Held.sized(value: Int(text.byte(at: 0)), size: size)
+        held = .real(x) & to.float -> {
             plan.isPlain(size: size) -> return held
             to.bits = 32 & (isInfinite(x: x) | !isInfinite(x: Float(rounded(x: x)))) -> return Held.short(value: rounded(x: x), size: size)
         }
@@ -463,8 +463,8 @@ construct Runner {
     function adapted {
         let held: Held
         let like: Held
-        like = .sized(_, let size) & held != .sized(_, _) -> return fitted(held: held, size: size)
-        like = .short(_, let size) & held != .short(_, _) -> return fitted(held: held, size: size)
+        like = .sized(_, size) & held != .sized(_, _) -> return fitted(held: held, size: size)
+        like = .short(_, size) & held != .short(_, _) -> return fitted(held: held, size: size)
         return held
     }
 
@@ -487,19 +487,19 @@ construct Runner {
             refuse(at: at, what: "making \(name)")
             return Held.nothing
         }
-        held = .real(let x) & to.float -> {
+        held = .real(x) & to.float -> {
             to.bits = 64 -> return held
             isShort(x: x) -> return Held.short(value: Float<bits: 32>(x), size: size)
             trap(at: at, what: "the value has no exact \(name)")
             return Held.nothing
         }
-        held = .short(let x, _) & to.float -> {
+        held = .short(x, _) & to.float -> {
             to.bits = 32 -> return Held.short(value: x, size: size)
             return Held.real(Float(x))
         }
-        let n: { held = .number(let n) -> n;  held = .sized(let n, _) -> n;  0 }
+        let n: { held = .number(n) -> n;  held = .sized(n, _) -> n;  0 }
         // Past the largest Int, as an unsigned one may be.
-        let past: { held = .sized(let whole, let of) -> whole < 0 & !plan.sizes[of].signed;  false }
+        let past: { held = .sized(whole, of) -> whole < 0 & !plan.sizes[of].signed;  false }
         held != .number(_) & held != .sized(_, _) -> {
             refuse(at: at, what: "making \(name) of this value")
             return Held.nothing
@@ -539,14 +539,14 @@ construct Runner {
         let step: Step
         let a: Held
         let b: Held
-        a = .number(let x) & b = .number(let y) -> return operated(step: step, x: x, y: y)
-        a = .sized(let x, let size) & b = .sized(let y, let other) -> { size = other -> return whole(step: step, x: x, y: y, size: size) }
-        a = .real(let x) & b = .real(let y) -> {
+        a = .number(x) & b = .number(y) -> return operated(step: step, x: x, y: y)
+        a = .sized(x, size) & b = .sized(y, other) -> { size = other -> return whole(step: step, x: x, y: y, size: size) }
+        a = .real(x) & b = .real(y) -> {
             hasNoAnswer(step: step, x: x, y: y, name: plan.nameOf(declaration: plan.floats)) -> return Held.nothing
             isCompared(does: step.does) -> return truth(of: compared(does: step.does, x: x, y: y))
             return Held.real(floated(does: step.does, x: x, y: y))
         }
-        a = .short(let x, let size) & b = .short(let y, let other) -> {
+        a = .short(x, size) & b = .short(y, other) -> {
             size != other -> { refuse(at: step.thing, what: "'\(plan.text(of: step.thing))' of two sizes");  return Held.nothing }
             hasNoAnswer(step: step, x: Float(x), y: Float(y), name: plan.sizeNamed(size: size)) -> return Held.nothing
             isCompared(does: step.does) -> return truth(of: compared(does: step.does, x: Float(x), y: Float(y)))
@@ -616,7 +616,7 @@ construct Runner {
         }
         (does = .divides | does = .remains) & y = 0 -> return operated(step: step, x: 1, y: 0)
         let result: { wide -> unsigned(does: does, x: x, y: y);  passes(does: does, x: x, y: y) -> Int?.absent;  Int?.present(plain(does: does, x: x, y: y)) }
-        result = .present(let n) -> { wide | fits(n: n, bits: of.bits, signed: of.signed) -> return Held.sized(value: n, size: size) }
+        result = .present(n) -> { wide | fits(n: n, bits: of.bits, signed: of.signed) -> return Held.sized(value: n, size: size) }
         trap(at: step.thing, what: "result of '\(plan.text(of: step.thing))' does not fit \(plan.sizeNamed(size: size))")
         return Held.nothing
     }
@@ -659,19 +659,19 @@ construct Runner {
         let on: Held
         let by: Held
         let thing: Int
-        let n: { on = .number(let n) -> n;  on = .sized(let n, _) -> n;  0 }
-        let size: { on = .sized(_, let size) -> size;  -1 }
+        let n: { on = .number(n) -> n;  on = .sized(n, _) -> n;  0 }
+        let size: { on = .sized(_, size) -> size;  -1 }
         let of: plan.sizes[{ size >= 0 -> size;  plan.plain }]
         let bits: of.bits
         let signed: of.signed
         let other: by
-        let m: { other = .number(let m) -> m;  other = .sized(let m, _) -> m;  0 }
+        let m: { other = .number(m) -> m;  other = .sized(m, _) -> m;  0 }
         let moves: does = .shiftsLeft | does = .shiftsRight | does = .rotatesLeft | does = .rotatesRight
         on != .number(_) & on != .sized(_, _) | moves & by != .number(_) | !moves & does != .inverts & !isSameKind(a: on, b: other) -> {
             refuse(at: thing, what: "'\(plan.text(of: nameIn(call: thing)))' of these values")
             return Held.nothing
         }
-        let count: { by = .number(let count) -> count;  0 }
+        let count: { by = .number(count) -> count;  0 }
         moves & count < 0 -> { trap(at: thing, what: "'\(plan.text(of: nameIn(call: thing)))' by a negative count");  return Held.nothing }
         let made: {
             does = .ands -> n.and(m)
@@ -696,9 +696,9 @@ construct Runner {
         let by: Held
         let thing: Int
         let short: on = .short(_, _)
-        let x: { on = .real(let x) -> x;  on = .short(let x, _) -> Float(x);  0.0 }
+        let x: { on = .real(x) -> x;  on = .short(x, _) -> Float(x);  0.0 }
         does = .patterns -> { short -> return Held.number(rounded(x: x).pattern());  return Held.number(x.pattern()) }
-        let n: { by = .number(let n) -> n;  0 }
+        let n: { by = .number(n) -> n;  0 }
         // Past the bits of infinity a float is no number.
         let isNone: {
             does = .roots -> x < 0.0
@@ -706,16 +706,16 @@ construct Runner {
             -> false
         }
         isNone -> {
-            trap(at: thing, what: "result of '\(plan.text(of: nameIn(call: thing)))' is not a number in \({ on = .short(_, let size) -> plan.sizeNamed(size: size);  plan.nameOf(declaration: plan.floats) })")
+            trap(at: thing, what: "result of '\(plan.text(of: nameIn(call: thing)))' is not a number in \({ on = .short(_, size) -> plan.sizeNamed(size: size);  plan.nameOf(declaration: plan.floats) })")
             return Held.nothing
         }
         let made: {
             does = .roots -> x.squareRoot()
-            does = .nears -> { by = .real(let y) -> y;  0.0 }
+            does = .nears -> { by = .real(y) -> y;  0.0 }
             short -> Float(Float<bits: 32>(0.0).withPattern(n))
             -> x.withPattern(n)
         }
-        on = .short(_, let size) -> return Held.short(value: rounded(x: made), size: size)
+        on = .short(_, size) -> return Held.short(value: rounded(x: made), size: size)
         return Held.real(made)
     }
 
@@ -762,11 +762,11 @@ construct Runner {
         let step: Step
         let a: read(place: step.a)
         let b: read(place: step.b)
-        a = .number(let x) & b = .number(let y) -> {
+        a = .number(x) & b = .number(y) -> {
             now[at(of: step.makes)]: operated(step: step, x: x, y: y)
             return at + 1
         }
-        a = .text(let x) & b = .text(let y) & step.does = .adds -> {
+        a = .text(x) & b = .text(y) & step.does = .adds -> {
             testing & x.count + y.count > 1000000 -> {
                 heavy: true
                 x.count + y.count > 250000000 -> { trap(at: step.thing, what: "it makes a text of more than 250 MB");  return at }
@@ -916,7 +916,7 @@ construct Runner {
         let held: Held
         let at: Int
         let count: Int
-        held = .made(_, let fields) -> {
+        held = .made(_, fields) -> {
             for field in 0..<count { now[at + field]: fields[field] }
             return
         }
@@ -929,7 +929,7 @@ construct Runner {
         let at: Int
         let held: now[at]
         now[at]: Held.nothing
-        held = .made(_, let fields) -> return fields
+        held = .made(_, fields) -> return fields
         return Array<Held>()
     }
 
@@ -937,7 +937,7 @@ construct Runner {
         let at: Int
         let held: now[at]
         now[at]: Held.nothing
-        held = .slots(_, let all) -> return all
+        held = .slots(_, all) -> return all
         return Array<Held>()
     }
 
@@ -980,7 +980,7 @@ construct Runner {
     function outlives {
         let held: Held
         let of: Ended
-        held = .at(let place, let path) -> {
+        held = .at(place, path) -> {
             place < of.base -> return held
             let which: place - of.own
             let step: plan.steps[of.at]
@@ -999,7 +999,7 @@ construct Runner {
             state from: at(of: one.place)
             state longer: Array<Int>()
             one.bound -> {
-                now[from] = .at(let there, let inner) -> {
+                now[from] = .at(there, inner) -> {
                     from: there
                     longer: inner
                 }
@@ -1009,9 +1009,9 @@ construct Runner {
             for field in path { longer.append(field) }
             return Held.at(place: from, path: longer)
         }
-        held = .made(let made, let fields) -> return Held.made(of: made, fields: outlives(all: fields, of: of))
-        held = .choice(let case_, let payload) & payload.count > 0 -> return Held.choice(case_: case_, payload: outlives(all: payload, of: of))
-        held = .slots(let count, let all) -> return Held.slots(count: count, held: outlives(all: all, of: of))
+        held = .made(made, fields) -> return Held.made(of: made, fields: outlives(all: fields, of: of))
+        held = .choice(case_, payload) & payload.count > 0 -> return Held.choice(case_: case_, payload: outlives(all: payload, of: of))
+        held = .slots(count, all) -> return Held.slots(count: count, held: outlives(all: all, of: of))
         return held
     }
 
@@ -1026,10 +1026,10 @@ construct Runner {
     // Whether `held` holds a binding to a place of the run that is open.
     function pointsHere {
         let held: Held
-        held = .at(let place, _) -> return place >= base
-        held = .made(_, let fields) -> { for one in fields { pointsHere(held: one) -> return true } }
-        held = .choice(_, let payload) -> { for one in payload { pointsHere(held: one) -> return true } }
-        held = .slots(_, let all) -> { for one in all { pointsHere(held: one) -> return true } }
+        held = .at(place, _) -> return place >= base
+        held = .made(_, fields) -> { for one in fields { pointsHere(held: one) -> return true } }
+        held = .choice(_, payload) -> { for one in payload { pointsHere(held: one) -> return true } }
+        held = .slots(_, all) -> { for one in all { pointsHere(held: one) -> return true } }
         return false
     }
 
@@ -1056,7 +1056,7 @@ construct Runner {
     function runs {
         let at: Int
         let step: Step
-        read(place: step.a) = .closure(let first, let takes, let count, let base_, let own_, let layout_) -> {
+        read(place: step.a) = .closure(first, takes, count, base_, own_, layout_) -> {
             plan.givenCount(call: step.thing) != count -> { refuse(at: step.thing, what: "a closure given another count of values");  return at }
             depth + end > 2000000 -> { trap(at: step.thing, what: "calls go too deep: \(depth) are open");  return at }
             noteRun(step: step, count: count)
@@ -1077,7 +1077,7 @@ construct Runner {
     // What is where `held` says, or nothing.
     function target {
         let held: Held
-        held = .at(let place, let path) -> {
+        held = .at(place, path) -> {
             state found: now[place]
             for field in path { found: heldAt(held: found, field: field) }
             found = .nothing -> return targetOut(place: place, path: path)
@@ -1091,8 +1091,8 @@ construct Runner {
     function heldAt {
         let held: Held
         let field: Int
-        held = .made(_, let fields) -> return fields[field]
-        held = .choice(let case_, let payload) -> {
+        held = .made(_, fields) -> return fields[field]
+        held = .choice(case_, payload) -> {
             let at: field - plan.firstHeld(case_: case_)
             at >= 0 & at < payload.count -> return payload[at]
         }
@@ -1180,7 +1180,7 @@ construct Runner {
     function puts {
         let held: Held
         let value: Held
-        held = .at(let place, let path) -> {
+        held = .at(place, path) -> {
             pointed >= base & place < base -> { pointsHere(held: value) & !putOutside.contains { one in one = place } -> putOutside.append(place) }
             isAway(place: place, path: path) -> {
                 let there: moved(place: place, path: path)
@@ -1205,7 +1205,7 @@ construct Runner {
         let from: Int
         let value: Held
         from = path.count -> return value
-        held = .made(let of, let all) -> {
+        held = .made(of, all) -> {
             state fields: all
             let which: path[from]
             let inner: fields[which]
@@ -1213,7 +1213,7 @@ construct Runner {
             fields[which]: within(held: inner, path: path, from: from + 1, value: value)
             return Held.made(of: of, fields: fields)
         }
-        held = .choice(let case_, let payload) -> {
+        held = .choice(case_, payload) -> {
             state all: payload
             let which: path[from] - plan.firstHeld(case_: case_)
             which < 0 | which >= all.count -> return held
@@ -1234,7 +1234,7 @@ construct Runner {
         there != .nothing -> {
             let inner: heldAt(held: there, field: step.to)
             inner = .at -> return inner
-            from = .at(let place, let path) -> {
+            from = .at(place, path) -> {
                 state longer: path
                 longer.append(step.to)
                 return Held.at(place: place, path: longer)
@@ -1254,7 +1254,7 @@ construct Runner {
         step.does = .borrows -> {
             now[at(of: step.makes)]: target(held: where)
             puts(held: where, value: Held.nothing)
-            where = .at(let place, let path) -> takesOut(from: place, path: path, into: at(of: step.makes))
+            where = .at(place, path) -> takesOut(from: place, path: path, into: at(of: step.makes))
             return
         }
         let value: read(place: step.b)
@@ -1368,7 +1368,7 @@ construct Runner {
         let from: Int
         let thing: Int
         does = .slotReads -> {
-            read(place: from) = .number(let which) -> return slot(of: read(place: on), at: which, thing: thing)
+            read(place: from) = .number(which) -> return slot(of: read(place: on), at: which, thing: thing)
         }
         // Nothing is where it goes yet, and so in its slot.
         does = .slotLifts -> {
@@ -1401,20 +1401,20 @@ construct Runner {
         does = .roots | does = .nears | does = .patterns | does = .takesPattern -> return ofFloat(does: does, on: read(place: on), by: { does = .nears | does = .takesPattern -> read(place: from);  Held.nothing }, thing: thing)
         plan.onBits(does: does) -> return moved(does: does, on: read(place: on), by: { does = .inverts -> Held.nothing;  does = .ands | does = .ors | does = .xors -> read(place: from);  read(place: from) }, thing: thing)
         does = .byteAt -> {
-            read(place: on) = .text(let text) & read(place: from) = .number(let place) -> {
+            read(place: on) = .text(text) & read(place: from) = .number(place) -> {
                 place < 0 | place >= text.count -> { trap(at: thing, what: "byte index is outside the bytes");  return Held.nothing }
                 plan.bytes < 0 -> { refuse(at: thing, what: "a byte, which no construct is");  return Held.nothing }
                 return Held.sized(value: Int(text.byte(at: place)), size: plan.bytes)
             }
         }
         does = .cuts -> {
-            read(place: from) = .text(let text) & read(place: from + 1) = .number(let start) & read(place: from + 2) = .number(let past) -> {
+            read(place: from) = .text(text) & read(place: from + 1) = .number(start) & read(place: from + 2) = .number(past) -> {
                 start < 0 | past < start | past > text.count -> { trap(at: thing, what: "byte region is outside the storage");  return Held.nothing }
                 return Held.text(byteRegion(text: text, from: start, to: past))
             }
         }
         does = .joins -> {
-            read(place: from) = .made(let of, let fields) & read(place: from + 1) = .number(let length) -> {
+            read(place: from) = .made(of, fields) & read(place: from + 1) = .number(length) -> {
                 let many: plan.shape(of: of).many
                 many >= 0 -> return joined(slots: fields[many], length: length, thing: thing)
             }
@@ -1441,7 +1441,7 @@ construct Runner {
         }
         // The program's name is the first: the file that says @main.
         does = .counts -> return Held.number(1 + words.count)
-        does = .tellsWord & read(place: on) = .number(let which) -> {
+        does = .tellsWord & read(place: on) = .number(which) -> {
             which > 0 & which <= words.count -> return Held.text(words[which - 1])
             which != 0 -> { trap(at: thing, what: "argument position is outside the arguments");  return Held.nothing }
             let main: plan.graph.things[plan.main_()].token
@@ -1455,13 +1455,13 @@ construct Runner {
         let of: Held
         let at: Int
         let thing: Int
-        of = .slots(let count, let held) -> {
+        of = .slots(count, held) -> {
             at < 0 | at >= count -> { outside(at: at, count: count, thing: thing);  return Held.nothing }
             at < held.count -> { held[at] != .nothing -> return held[at] }
             refuse(at: thing, what: "reading a slot that nothing filled")
             return Held.nothing
         }
-        of = .made(let declaration, let fields) -> {
+        of = .made(declaration, fields) -> {
             let shape: plan.shape(of: declaration)
             let many: shape.many
             many >= 0 -> {
@@ -1499,8 +1499,8 @@ construct Runner {
         let count: Held
         let at: Held
         let thing: Int
-        at = .number(let which) & count != .nothing -> {
-            let many: { count = .number(let n) -> n;  count = .sized(let n, _) -> n;  0 }
+        at = .number(which) & count != .nothing -> {
+            let many: { count = .number(n) -> n;  count = .sized(n, _) -> n;  0 }
             which >= 0 & which < many -> return true
             trap(at: thing, what: "no element at \(which): count is \(many)")
             return false
@@ -1509,7 +1509,7 @@ construct Runner {
         return false
     }
 
-    function slotCount { let at: Int;  now[at] = .slots(let count, _) -> return count;  return 0 }
+    function slotCount { let at: Int;  now[at] = .slots(count, _) -> return count;  return 0 }
 
     function changesSlots {
         let does: Does
@@ -1517,7 +1517,7 @@ construct Runner {
         let from: Int
         let thing: Int
         let count: slotCount(at: at)
-        read(place: from) = .number(let which) -> {
+        read(place: from) = .number(which) -> {
             does = .resizes -> {
                 which < 0 -> { trap(at: thing, what: "resize to a negative slot count");  return }
                 state held: takenSlots(at: at)
@@ -1542,14 +1542,14 @@ construct Runner {
         let slots: Held
         let length: Int
         let thing: Int
-        slots = .slots(let count, let held) -> {
+        slots = .slots(count, held) -> {
             length < 0 | length > count -> { trap(at: thing, what: "byte region is outside the storage");  return Held.nothing }
             state bytes: Array<Byte>()
             for at in 0..<length {
                 let one: { at < held.count -> held[at];  Held.nothing }
-                let is: { one = .sized(_, let size) -> size = plan.bytes;  false }
+                let is: { one = .sized(_, size) -> size = plan.bytes;  false }
                 !is -> { refuse(at: thing, what: "a text of a slot that nothing filled");  return Held.nothing }
-                one = .sized(let byte, _) -> bytes.append(Byte(byte))
+                one = .sized(byte, _) -> bytes.append(Byte(byte))
             }
             return Held.text(byteStorage(bytes: bytes, length: length))
         }
@@ -1564,7 +1564,7 @@ construct Runner {
         let step: Step
         let owner: read(place: step.a)
         now[at(of: step.makes)]: owner
-        owner = .made(_, let fields) -> {
+        owner = .made(_, fields) -> {
             let inner: fields[step.to]
             now[at(of: step.makes)]: inner
             inner = .at -> now[at(of: step.makes)]: target(held: inner)
@@ -1581,9 +1581,9 @@ construct Runner {
         let makes: at(of: step.makes)
         let of: madeOf(held: owner)
         let spelled: plan.spells(of: step.thing)
-        owner = .text(let text) & plan.text(of: step.thing) = "count" -> { now[makes]: Held.number(text.count);  return at + 1 }
+        owner = .text(text) & plan.text(of: step.thing) = "count" -> { now[makes]: Held.number(text.count);  return at + 1 }
         let place: { of >= 0 -> plan.fieldOf(declaration: of, spelled: spelled);  -1 }
-        owner = .made(_, let fields) & place >= 0 -> { now[makes]: fields[place];  return at + 1 }
+        owner = .made(_, fields) & place >= 0 -> { now[makes]: fields[place];  return at + 1 }
         let line: { of >= 0 -> plan.lineOf(declaration: of, spelled: spelled);  -1 }
         plan.graph.ledBy(thing: line, word: .derived) -> return works(at: at, step: step, function_: line, of: of, held: owner, other: Held.nothing)
         trap(at: step.thing, what: "\(typeNamed(held: owner)) has no member '\(plan.text(of: step.thing))'")
@@ -1593,7 +1593,7 @@ construct Runner {
     // What the type of `held` is called.
     function typeNamed {
         let held: Held
-        held = .sized(_, let size) | held = .short(_, let size) -> return plan.sizeNamed(size: size)
+        held = .sized(_, size) | held = .short(_, size) -> return plan.sizeNamed(size: size)
         return plan.nameOf(declaration: madeOf(held: held))
     }
 
@@ -1610,7 +1610,7 @@ construct Runner {
             step.does = .lifts -> {
                 now[at(of: step.makes)]: target(held: inner)
                 puts(held: inner, value: Held.nothing)
-                inner = .at(let place, let path) -> takesOut(from: place, path: path, into: at(of: step.makes))
+                inner = .at(place, path) -> takesOut(from: place, path: path, into: at(of: step.makes))
                 return
             }
             let value: read(place: step.b)
@@ -1753,7 +1753,7 @@ construct Runner {
         }
         does = .refuses -> { refuse(at: step.thing, what: plan.refusals[step.a]);  return at }
         does = .traces -> {
-            read(place: step.a) = .text(let text) & !quiet -> writeOut(text: text)
+            read(place: step.a) = .text(text) & !quiet -> writeOut(text: text)
             return at + 1
         }
         does = .tells -> {
@@ -1841,34 +1841,34 @@ construct Runner {
         does = .isThat -> return truth(of: isThat(held: a, step: step))
         does = .turns -> return truth(of: !holds(held: a, at: step.thing))
         does = .shows -> return Held.text(shown(held: a, at: step.thing, open: step.to = -2))
-        does = .length -> { a = .text(let text) -> {
+        does = .length -> { a = .text(text) -> {
             !isWide & text.count > 2147483647 -> {
                 trap(at: step.thing, what: "the value does not fit \(plan.sizeNamed(size: plan.plain))")
                 return Held.nothing
             }
             return Held.number(text.count)
         } }
-        does = .part -> { a = .choice(_, let payload) -> { step.b < payload.count -> return payload[step.b] } }
+        does = .part -> { a = .choice(_, payload) -> { step.b < payload.count -> return payload[step.b] } }
         does = .negates -> {
-            a = .number(let n) -> {
+            a = .number(n) -> {
                 passes(does: Does.subtracts, x: 0, y: n) -> return unfit(step: step)
                 !isWide -> return held(n: -n, step: step)
                 return Held.number(-n)
             }
             // `-5` is written so; what holds a 5 may be a Byte, which has no -5.
-            a = .sized(_, let size) -> return whole(step: step, x: 0, y: { a = .sized(let n, _) -> n;  0 }, size: size)
-            a = .real(let x) -> return Held.real(-x)
-            a = .short(let x, let size) -> return Held.short(value: -x, size: size)
+            a = .sized(_, size) -> return whole(step: step, x: 0, y: { a = .sized(n, _) -> n;  0 }, size: size)
+            a = .real(x) -> return Held.real(-x)
+            a = .short(x, size) -> return Held.short(value: -x, size: size)
         }
         does = .isOf -> {
-            a = .made(let declaration, _) -> return truth(of: declaration = step.b & (step.to < 0 | step.to = kindIn(held: a)))
+            a = .made(declaration, _) -> return truth(of: declaration = step.b & (step.to < 0 | step.to = kindIn(held: a)))
             a = .thing(_) | a = .type(_) -> return isType(held: a, step: step)
             // `#Parameter.type = Int`: absent where it names no type.
-            a = .choice(let case_, let payload) & case_ = plan.present & payload.count = 1 -> {
+            a = .choice(case_, payload) & case_ = plan.present & payload.count = 1 -> {
                 let type: payload[0]
                 type = .thing(_) | type = .type(_) -> return isType(held: type, step: step)
             }
-            a = .choice(let case_, _) & case_ = plan.absent -> { plan.graph.ledBy(thing: step.b, word: .construct) -> return truth(of: false) }
+            a = .choice(case_, _) & case_ = plan.absent -> { plan.graph.ledBy(thing: step.b, word: .construct) -> return truth(of: false) }
             // A @fruit that is an enum; what an optional holds is not asked so.
             a = .choice(_, _) & madeOf(held: a) != plan.optional -> return truth(of: madeOf(held: a) = step.b & (step.to < 0 | step.to = kindIn(held: a)))
         }
@@ -1900,8 +1900,8 @@ construct Runner {
     function isType {
         let held: Held
         let step: Step
-        plan.graph.describes(type: step.b) -> return truth(of: plan.graph.describing(thing: { held = .thing(let thing) -> thing;  declares(held: held) }) = step.b)
-        held = .thing(let thing) -> looks(at: thing)
+        plan.graph.describes(type: step.b) -> return truth(of: plan.graph.describing(thing: { held = .thing(thing) -> thing;  declares(held: held) }) = step.b)
+        held = .thing(thing) -> looks(at: thing)
         looks(at: declares(held: held))
         let one: typeOf(held: held)
         let other: plan.typeWritten(at: step.thing)
@@ -1913,8 +1913,8 @@ construct Runner {
     // known.
     function typeOf {
         let held: Held
-        held = .thing(let thing) -> return plan.typeWritten(at: thing)
-        held = .type(let reach) -> {
+        held = .thing(thing) -> return plan.typeWritten(at: thing)
+        held = .type(reach) -> {
             let type: plan.graph.described(reach: reach, within: 0)
             type != "" -> return type
         }
@@ -1924,18 +1924,18 @@ construct Runner {
     // The construct or enum of a type, or -1.
     function declares {
         let held: Held
-        held = .thing(let thing) -> {
+        held = .thing(thing) -> {
             plan.graph.gives[thing] >= 0 -> return thing
             return plan.typeNamed(type: thing)
         }
-        held = .type(let reach) -> return plan.graph.filling(declaration: plan.graph.reaches[reach].thing, by: plan.graph.reaches[reach].written)
+        held = .type(reach) -> return plan.graph.filling(declaration: plan.graph.reaches[reach].thing, by: plan.graph.reaches[reach].written)
         return -1
     }
 
     // Whether it is a declaration itself, one that takes types.
     function isOpen {
         let held: Held
-        held = .thing(let thing) -> {
+        held = .thing(thing) -> {
             plan.graph.gives[thing] < 0 -> return false
             state name: plan.held(holder: thing, fact: .takes)
             name >= 0 & plan.graph.facts[name] = .takes {
@@ -2023,8 +2023,8 @@ construct Runner {
         let on: read(place: step.a)
         let body: on = .body(_)
         state thing: {
-            on = .thing(let thing) -> thing
-            on = .body(let of) -> of
+            on = .thing(thing) -> thing
+            on = .body(of) -> of
             -> declares(held: on)
         }
         let asked: questionCalled(field: plan.graph.nameOf(thing: step.to))
@@ -2047,7 +2047,7 @@ construct Runner {
                 return Held.number(listed.count)
             }
             question.isList() -> {
-                read(place: step.b) = .number(let at) -> {
+                read(place: step.b) = .number(at) -> {
                     question = .readNames -> return Held.text(plan.text(of: listed[at]))
                     return Held.thing(listed[at])
                 }
@@ -2196,7 +2196,7 @@ construct Runner {
                 isUnknown(application: application, macro_: macro_)
                 return false
             }
-            now[0] = .made(_, let all) -> { for one in all { values.append(one) } }
+            now[0] = .made(_, all) -> { for one in all { values.append(one) } }
         }
         return ends(of: lay(function_: macro_, given: given, declaration: -1), given: values)
     }
@@ -2281,7 +2281,7 @@ construct Runner {
         state at: plan.laid[first].first
         at >= 0 & !stopped { at: step(at: at) }
         stopped -> return ends
-        now[0] = .number(let status) -> return status
+        now[0] = .number(status) -> return status
         return 0
     }
 }

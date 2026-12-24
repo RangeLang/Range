@@ -16,7 +16,7 @@ macro view: Construct { #graph { extension #Construct.name {
 @view construct Text { let words: "w";  function again { let newEdge: @shape?;  let newClip: Bool;  return Text(words: words, boundary: newEdge, clips: newClip) } }
 function aView { let of: @view;  return of }
 function edgeOf { let leaf: @view
-    let edge: { leaf.boundary = .present(let form) -> form.outline(by: 100);  Cut() }
+    let edge: { leaf.boundary = .present(form) -> form.outline(by: 100);  Cut() }
     return "\(edge.a) \(edge.c) \(leaf.clips)" }
 @main {
     print(edgeOf(leaf: Stack()))

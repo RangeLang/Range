@@ -19,8 +19,8 @@ enum Region<Value> {
 
     // A leaf describes all four quadrants until more detail is available.
     function quadrants {
-        Region = .subdivision(let children) -> return children
-        let leaf: { Region = .value(let sample) -> Region<Value>.value(sample); Region<Value>.unresolved }
+        Region = .subdivision(children) -> return children
+        let leaf: { Region = .value(sample) -> Region<Value>.value(sample); Region<Value>.unresolved }
         return CornerSet<Region<Value>>(topLeft: leaf, topRight: leaf,
             bottomLeft: leaf, bottomRight: leaf)
     }

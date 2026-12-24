@@ -33,7 +33,7 @@ macro fruit: Construct { #graph { extension #Construct.name { function mass { re
     print("choice \(pick(on: true)) \(pick(on: false))")
     let m: maybe(on: true)
     print("optional \(m = 1.5) \(maybe(on: false) = 1.5)")
-    m = .present(let v) -> print("held \(v)")
+    m = .present(v) -> print("held \(v)")
     state fruits: Array<@fruit>()
     fruits.append(Apple())
     fruits.append(Pear(weight: 3.5))

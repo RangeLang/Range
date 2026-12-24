@@ -219,7 +219,7 @@ construct Resolved {
 
     function childEnvironment {
         let surface: {
-            paint = .present(let brush) -> {
+            paint = .present(brush) -> {
                 brush.shader != "" | brush.from.red != brush.to.red | brush.from.green != brush.to.green |
                     brush.from.blue != brush.to.blue | brush.from.alpha != brush.to.alpha -> Colors.clear()
                 brush.from
@@ -272,7 +272,7 @@ function resolve {
 function sizing {
     let leaf: @view
     let x: Bool
-    leaf.frameSize = .present(let fixed) -> return Sizing.fixed(points: { x -> fixed.width; fixed.height })
+    leaf.frameSize = .present(fixed) -> return Sizing.fixed(points: { x -> fixed.width; fixed.height })
     leaf = Stack -> { x -> leaf.width; return leaf.height }
     leaf = Rectangle -> { x -> leaf.width; return leaf.height }
     leaf = Lens -> { x -> leaf.width; return leaf.height }
@@ -305,13 +305,13 @@ function fit {
     let leaf: found.leaf
     state children: Array<Fitted>()
     leaf = Text -> {
-        leaf.frameSize = .present(let fixed) -> return Fitted(path: path, found: found, size: fixed, children: children)
+        leaf.frameSize = .present(fixed) -> return Fitted(path: path, found: found, size: fixed, children: children)
         return Fitted(path: path, found: found, size: nearest(within: found.within, like: Typeface()).line(value: leaf.value, size: leaf.size), children: children)
     }
     // A fixed size is the room, whatever was offered.
     state own: room
-    sizing(leaf: leaf, x: true) = .fixed(let points) -> own: Size(width: points, height: own.height)
-    sizing(leaf: leaf, x: false) = .fixed(let points) -> own: Size(width: own.width, height: points)
+    sizing(leaf: leaf, x: true) = .fixed(points) -> own: Size(width: points, height: own.height)
+    sizing(leaf: leaf, x: false) = .fixed(points) -> own: Size(width: own.width, height: points)
     let inner: { leaf = Stack -> roomInside(room: own, padding: leaf.padding); own }
     leaf = Stack & !leaf.children.isEmpty() -> {
         let below: found.childEnvironment()
@@ -342,8 +342,8 @@ function fit {
             height: larger(height, one.size.height)
         }
     }
-    sizing(leaf: leaf, x: true) = .fixed(let points) -> width: points
-    sizing(leaf: leaf, x: false) = .fixed(let points) -> height: points
+    sizing(leaf: leaf, x: true) = .fixed(points) -> width: points
+    sizing(leaf: leaf, x: false) = .fixed(points) -> height: points
     return Fitted(path: path, found: found, size: Size(width: width, height: height), children: children)
 }
 
@@ -416,7 +416,7 @@ function place {
     // A stack on a line starts where the line is, counted back through its
     // stacks' transform, and is as wide as the line when the line has a width.
     state stood: given
-    found.leaf = Stack & found.leaf.line != "" & lineNamed(name: found.leaf.line, within: found.within) = .present(let line) -> {
+    found.leaf = Stack & found.leaf.line != "" & lineNamed(name: found.leaf.line, within: found.within) = .present(line) -> {
         stood: Frame(position: Position(x: (line.x - Length(outer.shift.x)) / Length(outer.scale.x), y: given.position.y),
             size: Size(width: { line.width > 0.0 -> line.width; given.size.width }, height: given.size.height))
     }
@@ -432,8 +432,8 @@ function place {
     let shown: transform.applied(to: frame)
     // A reader gets one final evaluation in its assigned box. Its new
     // contents are measured inside that box, not fed back into its parent.
-    found.reader = .present(let reader) -> {
-        let viewport: { outer.viewport = .present(let bounds) -> bounds.overlap(with: clip.frame); clip.frame }
+    found.reader = .present(reader) -> {
+        let viewport: { outer.viewport = .present(bounds) -> bounds.overlap(with: clip.frame); clip.frame }
         let localFrame: Frame(position: frame.position - outer.parentOrigin, size: frame.size)
         let box: LocalLayout(proposal: reader.proposal, placed: true, intrinsic: fitted.size,
             frame: localFrame, window: shown, viewport: viewport)
@@ -444,11 +444,11 @@ function place {
     // A stack's or a rectangle's shape is drawn `inset` inside its frame.
     let inset: { leaf = Stack -> leaf.inset; leaf = Rectangle -> leaf.inset; Length(0.0) }
     let painted: shown.inset(by: Position(x: inset * Length(transform.scale.x), y: inset * Length(transform.scale.y)))
-    let ramp: { found.paint = .present(let fill) -> fill.ramp(size: painted.size); Ramp() }
-    let shader: { found.paint = .present(let fill) -> fill.shader; "" }
-    let samples: { found.paint = .present(let fill) -> fill.samples; Array<Vector>() }
+    let ramp: { found.paint = .present(fill) -> fill.ramp(size: painted.size); Ramp() }
+    let shader: { found.paint = .present(fill) -> fill.shader; "" }
+    let samples: { found.paint = .present(fill) -> fill.samples; Array<Vector>() }
     let color: {
-        found.paint = .present(let fill) -> fill.from
+        found.paint = .present(fill) -> fill.from
         leaf = Stack -> leaf.color
         leaf = Rectangle -> leaf.color
         leaf = Text -> leaf.color
@@ -456,7 +456,7 @@ function place {
     }
     let scale: smaller(transform.scale.x, transform.scale.y)
     let edge: {
-        leaf.boundary = .present(let form) -> form.outline(space: ShapeSpace(frame: painted, inset: inset, scale: Length(scale)))
+        leaf.boundary = .present(form) -> form.outline(space: ShapeSpace(frame: painted, inset: inset, scale: Length(scale)))
         leaf = Rectangle -> Cut(frame: painted, corners: scaledCorners(corners: insetCorners(corners: leaf.corners, by: inset), by: scale), eased: leaf.eased)
         Cut(frame: painted)
     }
@@ -504,7 +504,7 @@ function place {
         let origin: leaf.shown(at: leaf.focus - look.focus)
         let corner: frame.position
         let looking: Transform(scale: Vector(x: transform.scale.x * leaf.zoomed, y: transform.scale.y * leaf.zoomed),
-            viewport: { outer.viewport = .present(let bounds) -> bounds.overlap(with: shown); shown },
+            viewport: { outer.viewport = .present(bounds) -> bounds.overlap(with: shown); shown },
             shift: Vector(x: transform.scale.x * Float<bits: 32>(corner.x + { leaf.axes.x -> origin.x;  Length(0.0) }) + transform.shift.x,
                 y: transform.scale.y * Float<bits: 32>(corner.y + { leaf.axes.y -> origin.y;  Length(0.0) }) + transform.shift.y))
         for index in 0..<fitted.children.count {
@@ -550,7 +550,7 @@ function layout {
         path: ViewPath(kind: root.viewKind()), room: size)
     // With no parent stack to place it, the root takes the window unless
     // the view explicitly requested its own frame.
-    let extent: { fitted.found.leaf.frameSize = .present(let fixed) -> fixed; size }
+    let extent: { fitted.found.leaf.frameSize = .present(fixed) -> fixed; size }
     return place(fitted: fitted, given: Frame(position: Position(x: 0.0, y: 0.0), size: extent),
         outer: Transform(viewport: Frame(position: Position(x: 0.0, y: 0.0), size: size)),
         depth: 0.0, clip: Clip(frame: unclipped()), placed: Array<Placed>())

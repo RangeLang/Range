@@ -62,6 +62,6 @@ function passedOn {
 function givenAs {
     let member: @member
     let value: Code
-    member.label = .present(let label) -> return #graph { #label: #value }
+    member.label = .present(label) -> return #graph { #label: #value }
     return value
 }

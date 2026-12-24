@@ -12,7 +12,7 @@ construct ScrollCamera {
     state offset: Position(x: 0.0, y: 0.0)
     state frame: Frame(position: Position(x: 0.0, y: 0.0), size: Size(width: 0.0, height: 0.0))
     state extent: Size(width: 0.0, height: 0.0)
-    derived directions: { axes = .present(let allowed) -> allowed; Axes(x: axis = .x, y: axis = .y, z: axis = .z) }
+    derived directions: { axes = .present(allowed) -> allowed; Axes(x: axis = .x, y: axis = .y, z: axis = .z) }
 
     function limit {
         return Position(x: { directions.x -> larger(extent.width - frame.size.width, 0.0); Length(0.0) },
@@ -100,7 +100,7 @@ construct ScrollTrace {
         let at: Position
         let height: Length
         let count: Int
-        height > 0.0 & content(at: at) = .present(let point) -> {
+        height > 0.0 & content(at: at) = .present(point) -> {
             let index: rowBelow(value: point.y / height)
             index >= 0 & index < count -> return Int?.present(index)
         }

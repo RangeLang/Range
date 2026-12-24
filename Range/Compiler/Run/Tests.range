@@ -575,10 +575,10 @@ extension Plan {
         let held: Held
         let room: Int
         room <= 0 -> return "…"
-        held = .text(let text) -> return quoted(text: text, room: room)
-        held = .slots(_, let all) -> return "[\(allWritten(all: all, of: -1, names: Array<Int>(), room: room))]"
-        held = .thing(let thing) -> return graph.nameOf(thing: thing)
-        held = .choice(let case_, let holds) -> {
+        held = .text(text) -> return quoted(text: text, room: room)
+        held = .slots(_, all) -> return "[\(allWritten(all: all, of: -1, names: Array<Int>(), room: room))]"
+        held = .thing(thing) -> return graph.nameOf(thing: thing)
+        held = .choice(case_, holds) -> {
             let all: withoutKind(all: holds)
             // `true` is a word of its own.
             graph.words[graph.gives[case_]] = case_ -> return nameOf(declaration: case_)
@@ -586,12 +586,12 @@ extension Plan {
             let slots: held(holder: case_, fact: .value)
             return ".\(nameOf(declaration: case_))(\(allWritten(all: all, of: -1, names: namesIn(slots: slots), room: room)))"
         }
-        held = .made(let declaration, let all) -> {
+        held = .made(declaration, all) -> {
             let shape: shape(of: declaration)
             shape.many >= 0 & all.count > 0 -> {
-                all[{ shape.many >= 0 -> shape.many;  0 }] = .slots(_, let some) -> {
+                all[{ shape.many >= 0 -> shape.many;  0 }] = .slots(_, some) -> {
                     // What is past its count was let go.
-                    let filled: { shape.filled >= 0 -> { all[shape.filled] = .number(let n) -> n;  some.count };  some.count }
+                    let filled: { shape.filled >= 0 -> { all[shape.filled] = .number(n) -> n;  some.count };  some.count }
                     state inside: Array<Held>()
                     for at in 0..<some.count { at < filled -> inside.append(some[at]) }
                     return "[\(allWritten(all: inside, of: -1, names: Array<Int>(), room: room))]"
@@ -685,13 +685,13 @@ function testProgram {
         let path: imports.sources[next]
         next: next + 1
         let read: Sources().read(path: path)
-        read = .failed(let problem) -> { reportError(message: "cannot read \(graph.fileShown(path: path)): \(problem.message())");  return 66 }
-        read = .done(let source) -> {
+        read = .failed(problem) -> { reportError(message: "cannot read \(graph.fileShown(path: path)): \(problem.message())");  return 66 }
+        read = .done(source) -> {
             sources.append(source)
             for one in readSource(graph: $graph, source: source) { problems.append(one) }
         }
     }
-    imports.failure = .present(let why) -> { reportError(message: why);  return 66 }
+    imports.failure = .present(why) -> { reportError(message: why);  return 66 }
     for one in imports.problems { problems.append(one) }
     problems.count > 0 -> return refused(problems: problems, graph: graph)
     graph.separate(roots: imports.roots(graph: $graph), imported: imports.meanings(graph: $graph))

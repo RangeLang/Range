@@ -1,7 +1,7 @@
 // The files and folders of the computer the program runs on:
 //
 //     let disk: FileSystem()
-//     disk.file<String>(at: "notes.txt").read() = .done(let text) -> …
+//     disk.file<String>(at: "notes.txt").read() = .done(text) -> …
 //
 // A program needs `file(at:)` and `makeFolder(at:)`. The few things a system
 // does itself are in the folder of that system (Mac/FileSystem.range).
@@ -15,13 +15,13 @@ extension FileSystem {
     function makeFolder {
         let at: String
         let made: addFolder(at: at)
-        made = .failed(let problem) -> {
+        made = .failed(problem) -> {
             problem = .missing & Files.folder(of: at) != at & at != "" -> {
                 let outer: makeFolder(at: Files.folder(of: at))
                 outer = .failed -> return outer
                 return addFolder(at: at)
             }
-            problem = .alreadyThere & facts(at: at) = .done(let there) -> {
+            problem = .alreadyThere & facts(at: at) = .done(there) -> {
                 there.kind = .folder -> return Result<Void, FileProblem>.done(Void())
                 return Result<Void, FileProblem>.failed(FileProblem.isFile)
             }
@@ -34,8 +34,8 @@ extension FileSystem {
         let at: String
         let _ made: (String) -> Holds?
         let found: bytes(at: at)
-        found = .failed(let problem) -> return Result<Holds, FileProblem>.failed(problem)
-        found = .done(let bytes) & made(bytes) = .present(let value) -> return Result<Holds, FileProblem>.done(value)
+        found = .failed(problem) -> return Result<Holds, FileProblem>.failed(problem)
+        found = .done(bytes) & made(bytes) = .present(value) -> return Result<Holds, FileProblem>.done(value)
         return Result<Holds, FileProblem>.failed(FileProblem.malformed)
     }
 }

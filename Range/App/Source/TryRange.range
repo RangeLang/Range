@@ -110,7 +110,7 @@ construct TerminalPreview {
     state rows: Array<String>()
 
     function stop {
-        worker = .present(let job) -> {
+        worker = .present(job) -> {
             job.stop()
             job.finish()
             tell(to: reader, message: "closeFile")
@@ -229,7 +229,7 @@ extension Progress {
         let clip: Frame
         binding result: Array<Placed>
         viewport.terminalVisible: false
-        viewport.terminal = .present(let stage) -> {
+        viewport.terminal = .present(stage) -> {
             let frame: Frame(position: stage.position + shift, size: stage.size)
             // Stop draining the bounded pipe while offscreen. The writer
             // blocks without losing its orbit, ready to resume on scroll.
@@ -251,7 +251,7 @@ extension Progress {
         let point: Position
         let hit: targetAt(placed: viewport.shown, point: point, kind: "CopyCommand")
         hit.path.kind = "" -> return String?.absent
-        samples = .present(let source) -> {
+        samples = .present(source) -> {
             let commands: source.commands()
             state index: 0
             for item in viewport.sliding {

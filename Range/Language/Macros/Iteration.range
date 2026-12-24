@@ -10,7 +10,7 @@
 // function at positions 0, 1, 2, …; on absence the loop ends. Otherwise the
 // body runs with the element (a name or `_`), and the position advances by
 // one, also on `continue`. A condition on the element is a branch in the
-// body: `for s in shapes { s = .group(let items) -> … }`, or
+// body: `for s in shapes { s = .group(items) -> … }`, or
 // `s != .circle -> continue` to narrow the rest of the body. The compiler
 // finds the function by this role; it never names the function,
 // its parameter, or the type.

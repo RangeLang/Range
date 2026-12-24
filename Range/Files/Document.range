@@ -8,7 +8,7 @@
 //         function written { return "…" }
 //     }
 //
-//     disk.file<Score>(at: "score").read() = .done(let score) -> …
+//     disk.file<Score>(at: "score").read() = .done(score) -> …
 //
 // A type that is not made from bytes says instead how it is opened and saved
 // where it is, `opened(at:)` and `saved(at:)`, as Folder does.

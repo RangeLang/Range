@@ -78,7 +78,7 @@ macro grown: Construct {
     state sum: #graph { 0 }
     for member in #Construct.members { sum: #graph { #sum + #member } }
     let found: { #Construct.members.count > 5 -> Code?.absent;  Code?.present(#graph { total(of: [1, 2]) }) }
-    found = .present(let one) -> #graph { extension #Construct.name { function listed { return #one } } }
+    found = .present(one) -> #graph { extension #Construct.name { function listed { return #one } } }
     let leaves: #graph { return 7 }
     #graph {
         extension #Construct.name {

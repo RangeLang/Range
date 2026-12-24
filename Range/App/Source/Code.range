@@ -87,7 +87,7 @@ construct Code {
                     let ink: span.ink(shades: style.shades.own())
                     // Resolve both inks while the original role and depth
                     // are known. Never guess a role from an RGB value.
-                    let alternate: { onDark = .present(let palette) -> Color?.present(span.ink(shades: palette.own()).color); Color?.absent }
+                    let alternate: { onDark = .present(palette) -> Color?.present(span.ink(shades: palette.own()).color); Color?.absent }
                     let face: { ink.heavy -> Face.strongGeistMono; Face.geistMono }
                     // The face is known here. Measure once instead of
                     // providing a separate font environment for each token.

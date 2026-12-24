@@ -78,7 +78,7 @@ construct Bag {
     copied != 7 -> return 16
     let store: Store()
     let result: choose(store: store)
-    let nested: { result = .success(let nested) -> nested;  -> return 1 }
+    let nested: { result = .success(nested) -> nested;  -> return 1 }
     store.revision != 0 | nested.store.revision != 1 -> return 2
     nested.store.values[0] != 4294967297 | nested.store.values[1] != 42 -> return 3
     store.values.count != 0 -> return 4

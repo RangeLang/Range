@@ -79,7 +79,7 @@ construct Card {
 macro asking: Construct {
     state asked: ""
     for member in #Construct.members {
-        member.environment = .present(let name) -> asked: asked + name + " "
+        member.environment = .present(name) -> asked: asked + name + " "
     }
     asked != "spacing camera " -> diagnostic("asking: read '\(asked)'")
 }
@@ -87,7 +87,7 @@ macro asking: Construct {
 macro providing: Construct {
     state given: ""
     for member in #Construct.members {
-        member.provided = .present(let name) -> given: given + name + " "
+        member.provided = .present(name) -> given: given + name + " "
     }
     given != "camera spacing " -> diagnostic("providing: read '\(given)'")
 }
@@ -99,7 +99,7 @@ construct Probe { @environment spacing: Spacing;  @environment camera: Camera;  
 macro typing: Construct {
     state typed: ""
     for member in #Construct.members {
-        member.type = .present(let type) -> typed: typed + member.name + ":" + type.name + " "
+        member.type = .present(type) -> typed: typed + member.name + ":" + type.name + " "
         member.type = .absent -> typed: typed + member.name + " "
     }
     typed != "spacing:Spacing camera:Camera title:Int all:Array<Int> views:@environment " -> diagnostic("typing: read '\(typed)'")

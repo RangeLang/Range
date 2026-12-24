@@ -1,5 +1,5 @@
 // The steps of an operator, and of what tells whether two are the same:
-// `a = b`, `turn = .left(let by)`, `each = Apple`.
+// `a = b`, `turn = .left(by)`, `each = Apple`.
 
 extension Plan {
     function operation {
@@ -95,7 +95,7 @@ extension Plan {
         let a: Int
         let b: Int
         let makes: Int
-        graph.hoped(of: of) = .present(let so) -> {
+        graph.hoped(of: of) = .present(so) -> {
             let past: step(does: { so -> Does.whenever;  Does.unless }, a: makes, thing: of)
             step(does: Does.notes, a: a, b: b, thing: of)
             land(from: past)

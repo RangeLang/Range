@@ -241,7 +241,7 @@ extension Errors {
         return -1
     }
 
-    // `o = .present(let x) | p = .present(let x)`: x is one thing after it.
+    // `o = .present(x) | p = .present(x)`: x is one thing after it.
     function oneBinding {
         let either: Int
         state left: Array<Int>()

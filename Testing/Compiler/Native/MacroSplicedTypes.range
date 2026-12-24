@@ -20,7 +20,7 @@ macro kept: Construct {
             function longer {
                 let than: #Construct.name?
 
-                than = .present(let one) -> { one.pages > pages -> return one.name }
+                than = .present(one) -> { one.pages > pages -> return one.name }
                 return name
             }
 
@@ -55,7 +55,7 @@ macro worked: Construct {
             function turned { let _ by: (#first.type) -> #first.type;  return by(#first) }
             function nested { return Array<Array<#first.type>>() }
             function several { let of: Array<#list>;  return of.count }
-            function piece { let of: #list?;  of = .present(let all) -> return all.count;  return 0 }
+            function piece { let of: #list?;  of = .present(all) -> return all.count;  return 0 }
             function change { binding one: #first.type;  one: #first }
             function drafted { let from: #draft?;  return Array<#draft>().count + { from = .present -> 1;  0 } }
             function notes { let all: Array<#last.type>;  return all.count }
@@ -84,7 +84,7 @@ construct Song {
     let book: Book(name: "Dune", pages: 412, note: .absent)
     let short: Book(name: "Emma", pages: 90, note: "good")
     book.none.count != 0 | book.maybe != .absent | book.itself = .absent -> return 1
-    let there: { book.read(there: true) = .done(let one) -> one.name;  "" }
+    let there: { book.read(there: true) = .done(one) -> one.name;  "" }
     there != "Dune" -> return 2
     book.read(there: false) != .failed(.missing) -> return 3
     short.longer(than: book) != "Dune" | short.longer(than: .absent) != "Emma" -> return 4
@@ -116,7 +116,7 @@ construct Song {
     draft.pages != .present(3) | song.drafted(from: draft) != 1 | song.drafted(from: .absent) != 0 -> return 15
     song.notes(all: [.absent, "good", "bad"]) != 3 -> return 16
     let some: Song.Kept.several(["a", "b"])
-    let many: { some = .several(let all) -> all.count;  0 }
+    let many: { some = .several(all) -> all.count;  0 }
     many != 2 | Song.Kept.one("a") = .none -> return 17
     return 42
 }

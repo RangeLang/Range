@@ -4,13 +4,13 @@ macro fruit: Construct { #graph { extension #Construct.name { function mass { re
 @fruit construct Pear { let k: 1;  function own { return 10 } }
 @fruit construct Fig { let k: 1;  function own { return 20 } }
 
-function heavy { let one: @fruit?;  one = .present(let it) -> return it.mass();  return 0 }
+function heavy { let one: @fruit?;  one = .present(it) -> return it.mass();  return 0 }
 function given { let n: Int;  n = 0 -> return .absent;  n = 1 -> return Pear();  return Fig() }
 function last { let n: Int;  n = 1 -> return Pear();  n = 2 -> return Fig();  return .absent }
 function blocks { let n: Int;  let one: { n = 0 -> .absent;  n = 1 -> Pear();  Fig() };  return heavy(one: one) }
 function blocksLast { let n: Int;  let one: { n = 1 -> Pear();  n = 2 -> Fig();  .absent };  return heavy(one: one) }
 function blocksGiven { let n: Int;  return heavy(one: { n = 0 -> .absent;  n = 1 -> Pear();  Fig() }) }
-function one { let n: Int;  let one: { n = 0 -> .absent;  n = 1 -> Pear();  Pear(k: 2) };  one = .present(let it) -> return it.k;  return 0 }
+function one { let n: Int;  let one: { n = 0 -> .absent;  n = 1 -> Pear();  Pear(k: 2) };  one = .present(it) -> return it.k;  return 0 }
 construct Hold {
     state one: @fruit?
     function set { let n: Int;  one: given(n: n);  return heavy(one: one) }
@@ -21,13 +21,13 @@ function byte { let n: Int<bits: 8>;  n = 1 -> return .absent;  n = 2 -> return 
 @main {
     let all: [0, 1, 2]
     for n in all { print("\(heavy(one: given(n: n))) \(heavy(one: last(n: n))) \(blocks(n: n)) \(blocksLast(n: n)) \(blocksGiven(n: n)) \(one(n: n))") }
-    given(n: 2) = .present(let it) -> print("\(it.mass())")
+    given(n: 2) = .present(it) -> print("\(it.mass())")
     state hold: Hold(one: .absent)
     print("\(hold.set(n: 2)) \(hold.set(n: 1)) \(hold.set(n: 0))")
     let list: [.absent, Pear(), Fig()]
     print("\(list.map { one in heavy(one: one) }[2]) \(list.count)")
-    byte(n: 2) = .present(let it) -> print("\(it) \(it.and(4))")
-    byte(n: 3) = .present(let it) -> print("\(it)")
+    byte(n: 2) = .present(it) -> print("\(it) \(it.and(4))")
+    byte(n: 3) = .present(it) -> print("\(it)")
     byte(n: 1) = .absent -> return 42
     return 1
 }

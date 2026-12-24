@@ -18,13 +18,13 @@ extension Drawing {
         let region: Region<Color>
         let frame: Frame
         frame.size.width <= 0.0 | frame.size.height <= 0.0 -> return
-        region = .value(let color) -> {
+        region = .value(color) -> {
             let first: quads.count
             quads.append(Quad(position: frame.position, size: frame.size, color: color))
             add(run: DrawingRun(sheet: -1, first: first, count: 1))
             return
         }
-        region = .subdivision(let children) -> {
+        region = .subdivision(children) -> {
             let boxes: frame.quadrants()
             drawRegion(region: children.topLeft, frame: boxes.topLeft)
             drawRegion(region: children.topRight, frame: boxes.topRight)

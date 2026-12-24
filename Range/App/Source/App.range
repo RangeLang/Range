@@ -59,7 +59,7 @@ construct Progress {
         columns.append(Separator(color: light.line))
         page = .introduction -> {
             samples = .absent -> samples: IntroductionSamples?.present(introductionSamples())
-            samples = .present(let snippets) -> {
+            samples = .present(snippets) -> {
                 let essay: Introduction(style: style, width: contentWidth(), height: height - controls.height, samples: snippets)
                 columns.append(WindowColumn(line: light.line, tools: essay.tools()) { essay.article() })
             }
@@ -128,10 +128,10 @@ construct Progress {
     }
 
     function showComing {
-        coming = .present(let pending) -> {
+        coming = .present(pending) -> {
             state file: pending
             !file.follow() -> { coming: OpenedFile?.present(file); return false }
-            let again: { opened = .present(let before) & before.path = file.path -> true; false }
+            let again: { opened = .present(before) & before.path = file.path -> true; false }
             !again -> scrolls.code.navigate(to: Position(x: 0.0, y: 0.0))
             opened: OpenedFile?.present(file)
             coming: OpenedFile?.absent
@@ -158,12 +158,12 @@ construct Progress {
         previewRun.stop()
         gallery.leave()
         browser.end()
-        repository.job = .present(let request) -> {
+        repository.job = .present(request) -> {
             request.stop()
             request.finish()
             repository.job: Program?.absent
         }
-        coming = .present(let file) -> file.leave()
+        coming = .present(file) -> file.leave()
         for file in icons.files { file.leave() }
     }
 }

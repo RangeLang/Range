@@ -115,9 +115,9 @@ construct SetupPanel {
         windowCommand(event: event) = "w" -> { tell(to: window.window, message: "close"); return }
         let input: window.inputFor(event: event)
         let action: {
-            input = .click(let at) -> hit(placed: placed, point: at, positiveOnly: true)
-            input = .key(let key) & key = .escape -> 1
-            input = .key(let key) & key = .enter -> 2
+            input = .click(at) -> hit(placed: placed, point: at, positiveOnly: true)
+            input = .key(key) & key = .escape -> 1
+            input = .key(key) & key = .enter -> 2
             0
         }
         action = 1 -> tell(to: window.window, message: "close")
@@ -127,7 +127,7 @@ construct SetupPanel {
             notice: { copyText(value: tools.example()) -> "Command copied"; "Could not copy the command." }
             return
         }
-        notice: { tools.install() = .failed(let problem) -> problem;  "" }
+        notice: { tools.install() = .failed(problem) -> problem;  "" }
     }
 }
 

@@ -576,7 +576,7 @@ extension Errors {
         let call: Int
         fitting[item] -> return
         isTrailingList(item: item) -> { listGiven(item: item, call: call);  return }
-        // `t = .leaf(let n)` asks for a case, and what it binds is anything.
+        // `t = .leaf(n)` asks for a case, and what it binds is anything.
         isAsked(thing: call) -> {
             let asked: valueGiven(item: item)
             word(of: asked) = .let | text(of: asked) = "_" | graph.casesName(value: asked) >= 0 -> return
@@ -913,7 +913,7 @@ extension Errors {
         let word: word(of: at)
         word = .upTo -> { ofInterval(at: at);  return }
         let compares: word = .equal | word = .unequal
-        // A form that is asked for, `size = .present(let x)`, has rules of its own.
+        // A form that is asked for, `size = .present(x)`, has rules of its own.
         graph.casesName(value: right) >= 0 | graph.casesName(value: left) >= 0 | statesType(value: right) | statesType(value: left) -> return
         let one: typeOf(value: left)
         let other: typeOf(value: right)

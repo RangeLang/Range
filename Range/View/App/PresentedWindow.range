@@ -33,10 +33,10 @@ function presentWindows {
         state frame: spec.initialStage(typeface: renderer.typeface)
         // The single image requested by RANGE_PICTURE is the first window.
         active.isEmpty() -> {
-            startingClick() = .present(let point) -> updateWindowStage(frame: $frame, input: Input.click(at: point), time: milliseconds())
-            startingScroll() = .present(let down) -> updateWindowStage(frame: $frame, input: Input.scroll(
+            startingClick() = .present(point) -> updateWindowStage(frame: $frame, input: Input.click(at: point), time: milliseconds())
+            startingScroll() = .present(down) -> updateWindowStage(frame: $frame, input: Input.scroll(
                 at: Position(x: spec.width * 0.5, y: spec.height * 0.5), by: Position(x: 0.0, y: down)), time: milliseconds())
-            environmentText(name: "RANGE_PICTURE") = .present(let path) -> {
+            environmentText(name: "RANGE_PICTURE") = .present(path) -> {
                 updateWindowStage(frame: $frame, input: Input.none, time: milliseconds())
                 savePicture(renderer: $renderer, placed: frame.placed, size: frame.size, path: path) -> return 0
                 diagnostic("the picture could not be written at \(path)")

@@ -62,7 +62,7 @@ function present { let of: Array<Int?>
     return n
 }
 function maybe { let of: Array<Int>?
-    of = .present(let list) -> return list.count
+    of = .present(list) -> return list.count
     return 0
 }
 function twice<T> { let value: T;  return [value, value] }
