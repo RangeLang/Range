@@ -222,16 +222,17 @@ construct Placed {
 @environment
 construct Looks { let states: Array<Kept>() }
 
-// The size that is asked of a view with a dot, less than 0 along an axis that
-// nothing is asked for.
+// How a view is asked with a dot to be sized, `.fit` along an axis that nothing
+// is asked for.
 construct Asked {
-    let width: Length(-1.0)
-    let height: Length(-1.0)
+    let width: Sizing.fit
+    let height: Sizing.fit
     // It, and `other` where it asks nothing.
-    function or { let _ other: Asked;  return Asked(width: { width < 0.0 -> other.width;  width }, height: { height < 0.0 -> other.height;  height }) }
-    function size { let or own: Size;  return Size(width: { width < 0.0 -> own.width;  width }, height: { height < 0.0 -> own.height;  height }) }
-    function across { let or own: Sizing;  width < 0.0 -> return own;  return .fixed(points: width) }
-    function down { let or own: Sizing;  height < 0.0 -> return own;  return .fixed(points: height) }
+    function or { let _ other: Asked;  return Asked(width: across(or: other.width), height: down(or: other.height)) }
+    function across { let or own: Sizing;  width = .fit -> return own;  return width }
+    function down { let or own: Sizing;  height = .fit -> return own;  return height }
+    // `own`, but as large as it is fixed.
+    function size { let or own: Size;  return Size(width: { width = .fixed(points) -> points;  own.width }, height: { height = .fixed(points) -> points;  own.height }) }
 }
 
 // What comes down to a view: what is provided above it, where it stands in the
@@ -319,7 +320,7 @@ construct Above {
         let size: Size
         let across: Sizing
         let down: Sizing
-        return frameSize.size(or: Size(width: { across = .fixed(points) -> points; size.width }, height: { down = .fixed(points) -> points; size.height }))
+        return frameSize.or(Asked(width: across, height: down)).size(or: size)
     }
 
     function fitted {

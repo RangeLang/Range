@@ -37,18 +37,16 @@ construct Space {
     // Where its things go: Row, Column, Grid, Wrap, FirstFit, or a @layout of
     // your own.
     function layout { let _ rule: @layout;  return made(rule: .present(rule)) }
-    // Room between its edge and what is in it, which scrolls with that.
-    function padding { let _ room: Length;  return made(padding: room) }
+    // Room between its edge and what is in it, which scrolls with that. Once
+    // something was said that shows where its edge is, it is room around it:
+    // it stands in another space then, as any other view does.
+    function padding {
+        let _ room: Length
+        coating = .absent & boundary = .absent & width = .fit & height = .fit & !cut & padding = 0.0 -> return made(padding: room)
+        return Space([still()], padding: room, translation: translation)
+    }
     function clipped { return made(cut: true) }
     function resized { let requested: Asked;  return made(width: requested.across(or: width), height: requested.down(or: height)) }
-    // It takes what is left where it stands, or its share of that.
-    function grows { let weight: Float<bits: 32>(1.0);  return made(width: .fill(weight: weight), height: .fill(weight: weight)) }
-    function grows {
-        let _ axis: Axis
-        let weight: Float<bits: 32>(1.0)
-        axis = .x -> return made(width: .fill(weight: weight))
-        return made(height: .fill(weight: weight))
-    }
     function made {
         let padding room: padding
         let width across: width

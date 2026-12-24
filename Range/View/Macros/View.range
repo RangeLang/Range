@@ -163,28 +163,34 @@ macro view: Construct {
             }
         }
     }
-    // Room around a view, and whether it takes what is left or is cut off, is
-    // said of a Space that it stands in, unless it has a function of that name,
-    // as a Space itself does.
+    // Room around a view, and whether it is cut off, is said of a Space that it
+    // stands in, which is moved in its place. A function of one of these names
+    // that a view has itself, as a Space does, stays its own.
     !methods.contains { method in method.name = "padding" } -> #graph {
-        extension #Construct.name { function padding { let _ room: Length;  return Space([aView(of: #Construct)]).padding(room) } }
+        extension #Construct.name { function padding { let _ room: Length;  return Space([still()], padding: room, translation: translation) } }
     }
     !methods.contains { method in method.name = "clipped" } -> #graph {
-        extension #Construct.name { function clipped { return Space([aView(of: #Construct)]).clipped() } }
+        extension #Construct.name { function clipped { return Space([still()], cut: true, translation: translation) } }
     }
+    // It takes what is left where it stands, or its share of that.
     !methods.contains { method in method.name = "grows" } -> #graph {
         extension #Construct.name {
-            function grows { let weight: Float<bits: 32>(1.0);  return Space([aView(of: #Construct)]).grows(weight: weight) }
-            function grows { let _ axis: Axis;  let weight: Float<bits: 32>(1.0);  return Space([aView(of: #Construct)]).grows(axis, weight: weight) }
+            function grows { let weight: Float<bits: 32>(1.0);  return resized(requested: Asked(width: .fill(weight: weight), height: .fill(weight: weight))) }
+            function grows {
+                let _ axis: Axis
+                let weight: Float<bits: 32>(1.0)
+                axis = .x -> return resized(requested: Asked(width: .fill(weight: weight)))
+                return resized(requested: Asked(height: .fill(weight: weight)))
+            }
         }
     }
     #graph {
         extension #Construct.name {
             // Requested size, not the absolute frame assigned during placement.
             let frameSize: Asked()
-            function frame { let width: Length; let height: Length; return resized(requested: Asked(width: width, height: height)) }
-            function frame { let width: Length; return resized(requested: Asked(width: width)) }
-            function frame { let height: Length; return resized(requested: Asked(height: height)) }
+            function frame { let width: Length; let height: Length; return resized(requested: Asked(width: .fixed(points: width), height: .fixed(points: height))) }
+            function frame { let width: Length; return resized(requested: Asked(width: .fixed(points: width))) }
+            function frame { let height: Length; return resized(requested: Asked(height: .fixed(points: height))) }
             function frame { let side: Length; return frame(width: side, height: side) }
             let translation: Position<points: 3>(x: 0.0, y: 0.0, z: 0.0)
             let magnification: Magnification()
@@ -204,11 +210,14 @@ macro view: Construct {
             function color { let _ color: Color;  return saying(TextColor(color: color)) }
             // What is provided to it, with that.
             function viewWithin { let above: Above;  worn.isEmpty() -> return above.within;  return layered(values: worn, over: above.within) }
+            // It where it is not moved, for what it stands in to be moved.
+            function still {
+                return restyled(coating: coating, placement: placement, boundary: boundary, clips: clips,
+                    translation: Position<points: 3>(x: 0.0, y: 0.0, z: 0.0), frameSize: frameSize)
+            }
             function link {
                 let navigation: String
-                let label: restyled(coating: coating, placement: placement, boundary: boundary, clips: clips,
-                    translation: Position<points: 3>(x: 0.0, y: 0.0, z: 0.0), frameSize: frameSize)
-                return Stack(axis: .z, linkURL: navigation, boundary: boundary, translation: translation, [label])
+                return Stack(axis: .z, linkURL: navigation, boundary: boundary, translation: translation, [still()])
             }
             function position {
                 let x: Length

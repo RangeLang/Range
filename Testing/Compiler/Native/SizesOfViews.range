@@ -1,6 +1,6 @@
 // Room and size are said of any view with a dot. A size is asked of the view
-// itself, along one axis or both; room around it, `grows` and `clipped` are
-// said of a Space that it stands in. Each line says where the things with a
+// itself, along one axis or both, and so is `grows`; room around it and
+// `clipped` are said of a Space that it stands in. Each line says where the things with a
 // color stand: across, down, width and height, or `words` in quotes.
 import View
 
@@ -27,6 +27,7 @@ import View
 
 function stage<S: @view> { let _ view: S;  return Stage<S>(view: view, size: Size(width: 100, height: 100)) }
 function click<S: @view> { binding stage: Stage<S>;  let x: Length;  let y: Length;  return $stage.answer(input: .click(at: Position(x: x, y: y))) }
+function scrolled<S: @view> { binding stage: Stage<S>;  return $stage.answer(input: .scroll(at: Position(x: 50, y: 50), by: Position(x: 0, y: -900))) }
 function seen<S: @view> {
     let _ stage: Stage<S>
     state all: ""
@@ -69,9 +70,18 @@ function sized<S: @view> {
     let cut: stage(Text("a name that is too long").frame(width: 50).clipped())
     print("\(seen(cut)) \(cut.placed[cut.placed.count - 1].clip.size.width)")
 
-    // 3. It takes what is left; what is in it stays as large as it is.
+    // 3. It takes what is left, itself, before its paint is said or after; the
+    // later of two that say something of one axis counts.
     print(seen(stage(Space { Photo().grows().fill(color: blue);  Photo() }.layout(AlongAxis(axis: .x, gap: 5)))))
     print(seen(stage(Space { Photo().grows(.x, weight: 2).fill(color: blue);  Photo().grows(.y).fill(color: blue) }.layout(Column()))))
+
+    print(seen(stage(Photo().fill(color: blue).grows())))
+    print(seen(stage(Space { Photo() }.fill(color: blue).grows())))
+    print(seen(stage(Space { Photo() }.grows().fill(color: blue))))
+    print(seen(stage(Card().grows().frame(width: 60))))
+    print(seen(stage(Card().frame(width: 60).grows())))
+    print(seen(stage(Pile().frame(height: 60).grows(.x))))
+    print(seen(stage(Text("Save").grows().fill(color: blue).padding(8).fill(color: blue))))
 
     // 4. A view with a state and a click in the room, and what is around it.
     state total: 0
@@ -84,7 +94,29 @@ function sized<S: @view> {
     print("\(click(stage: $buttons, x: 25, y: 25)) \(click(stage: $buttons, x: 4, y: 4)) \(count)")
     print(sized(Icon(.plus).padding(4).fill(color: blue)))
 
-    // 5. A program's own names stay its own.
+    // 5. The order means the same on a Space: room said after what shows its
+    // edge is around it, and else it is its own.
+    print(sized(Space { Photo() }.padding(8).padding(2)))
+    print(sized(Space { Photo() }.fill(color: blue).padding(8)))
+    print(sized(Space { Photo() }.padding(8).fill(color: blue)))
+    print(sized(Space { Photo() }.shape(as: RoundedRectangle(radius: 6)).padding(8).fill(color: blue)))
+    print(sized(Space { Photo() }.frame(width: 50).padding(20).fill(color: blue)))
+    print(sized(Space { Photo() }.clipped().padding(8).padding(2)))
+    print(sized(Space { Photo();  Photo() }.padding(8).layout(AlongAxis(axis: .x))))
+    // Around one that grows the room stands still, and its own scrolls.
+    state still: stage(Space { Photo();  Photo();  Photo() }.layout(Column()).grows().padding(8).fill(color: blue))
+    print(seen(still))
+    print("\(scrolled(stage: $still)) \(seen(still)) \(still.placed[still.placed.count - 1].clip.position.y)")
+    state moves: stage(Space { Photo();  Photo();  Photo() }.layout(Column()).padding(8).grows(.x))
+    print("\(scrolled(stage: $moves)) \(seen(moves))")
+
+    // What was moved is moved with its room.
+    print(sized(Photo().position(x: 10, y: 0).padding(8).fill(color: blue)))
+    print(sized(Photo().padding(8).position(x: 10, y: 0).fill(color: blue)))
+    print(sized(Space { Photo() }.fill(color: blue).position(x: 10, y: 0).padding(8).fill(color: blue)))
+    print(sized(Photo().position(x: 10, y: 0).clipped()))
+
+    // 6. A program's own names stay its own.
     print(sized(Row().padding(3)))
     print("\(Inset().padding()) \(sized(Inset().frame(width: 12)))")
     return 42
