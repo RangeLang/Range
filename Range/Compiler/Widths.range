@@ -73,7 +73,7 @@ extension Plan {
             return own
         }
         // The Int an operator of Int takes is the one it is asked of.
-        it.asked >= 0 -> return sizeOf(reach: it.asked)
+        it.asked >= 0 -> { it.thing != graph.optional() -> return sizeOf(reach: it.asked) }
         !graph.ledBy(thing: it.thing, word: .construct) -> return -1
         let open: it.written < 0 & held(holder: it.thing, fact: .takes) >= 0
         let size: sizeOf(declaration: it.thing, type: it.written)

@@ -307,6 +307,15 @@ extension Plan {
         return word(of: kinds.read(at: kind).of) = .macro
     }
 
+    // The same, or a @fruit? that may be absent.
+    function isOfFace {
+        let kind: Int
+        isFace(kind: kind) -> return true
+        kind < 0 -> return false
+        let it: kinds.read(at: kind)
+        return it.of = optional & it.given.count = 1 & isOfFace(kind: it.given.read(at: 0))
+    }
+
     // Whether it is a number or a text, on which the operators are steps.
     function isPlainKind { let kind: Int;  return kinds.read(at: kind).size >= 0 | kinds.read(at: kind).of = texts }
 

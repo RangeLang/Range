@@ -31,7 +31,8 @@ construct Reach {
     // `Point(x: 3)`, `4`, or the `?` of `Int?`; -1 for the thing itself.
     let written: Int
     // For a function: what it is asked of, `numbers` in `numbers.first()`,
-    // which fills the names that are not the function's own; -1 for none.
+    // which fills the names that are not the function's own; -1 for none. For
+    // an optional that is written nowhere: what it holds (`optionalOf`).
     state asked: -1
     // For a call of a function, what is asked for where it stands: the
     // Crate<Byte> that says the T of `made(of: 5)`; -1 where nothing does.
@@ -193,6 +194,7 @@ extension Graph {
         }
         // `Int`, with nothing to fill, is the same from everywhere.
         it.written >= 0 & word(of: it.written).isName() -> { held(holder: it.written, fact: .fills) < 0 -> return one }
+        it.written < 0 & it.asked >= 0 -> { it.thing = optional() -> return optionalOf(reach: seen(one: it.asked, outer: outer)) }
         // The `Int` that Int's own `+` gives is the one it was asked of: a sum
         // of a thousand is what its first is, and no chain of a thousand.
         it.written < 0 & it.inner < 0 -> {

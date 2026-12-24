@@ -30,7 +30,10 @@ extension Graph {
             it.asked < 0 -> return reach(thing: name, written: -1)
             return filled(name: name, by: it.asked)
         }
-        it.written < 0 -> return reach(thing: name, written: -1)
+        it.written < 0 -> {
+            it.asked >= 0 -> { it.thing = optional() -> return it.asked }
+            return reach(thing: name, written: -1)
+        }
         let word: word(of: it.written)
         // The Int of `Int?` is what its `?` stands after, and that of an Int
         // given where an Int? is asked is what is given.
