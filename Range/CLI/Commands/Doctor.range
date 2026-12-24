@@ -4,12 +4,14 @@ function doctor {
     let arguments: Array<String>
     arguments.count != 2 -> { usage();  return 64 }
     let language: compilerLanguage()
-    let view: platformFolder(language: language) + "/View"
+    let platform: platformFolder(language: language)
+    let view: platform + "/View"
     print(commandVersion())
     print("Compiler: \(compilerProgram())")
     print("Language: \(language)")
     print("View: \(view)")
     state folders: toolchainFolders(language: language)
+    for one in givenLibraries() { folders.append("\(platform)/\(one)") }
     folders.append(view)
     for path in folders {
         access(path: "\(path)/.", mode: 5) != 0 -> {

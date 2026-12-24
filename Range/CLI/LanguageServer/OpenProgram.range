@@ -133,7 +133,11 @@ construct OpenProgram {
         let file: OpenText
         let open: Array<OpenText>
         let sources: Sources(open: open.map { one in one.source })
-        writing != file.source.path -> { made: Made();  made.find(path: file.source.path, sources: sources) }
+        writing != file.source.path -> {
+            made: Made()
+            made.find(path: file.source.path, sources: sources)
+            for one in givenLibraries() { made.add(root: "\(made.beside)/\(one)") }
+        }
         let now: current(file: file, open: open, sources: sources)
         let same: writing = file.source.path & sameTexts(a: now, b: texts)
         same & version = file.version -> return

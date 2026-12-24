@@ -1,5 +1,4 @@
-// The folder the language's folder is in, which holds Core, Gpu and the
-// libraries.
+// The folder the language's folder is in, which holds the libraries.
 function platformFolder {
     let language: String
     let end: language.count - "/Language".count
@@ -15,7 +14,5 @@ function toolchainFolders {
     for folder in ["Functions", "Grammar", "Macros", "Types"] {
         paths.append("\(language)/\(folder)")
     }
-    let platform: platformFolder(language: language)
-    for folder in ["Core", "Gpu"] { paths.append("\(platform)/\(folder)") }
     return paths
 }
