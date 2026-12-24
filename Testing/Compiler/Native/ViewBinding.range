@@ -55,7 +55,7 @@ function widthOf {
     for item in placed(root: bump) { item.corners.topLeft != 0.0 -> print("\(item.corners.topLeft)") }
     state count: 0
     let key: Key(press: Press(count: $count))
-    key.position(x: 1.0, y: 1.0).previewClick(id: 8)
+    key.position(x: 1.0, y: 1.0).respond(id: 8)
     key.click(id: 8)
     print("\(count)")
     return 42

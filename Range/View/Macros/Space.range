@@ -1,6 +1,0 @@
-// @space gives a space `dimensions` and `dimensionCount`.
-macro space: Construct {
-    let dimensions: String
-    dimensions.count < 1 -> diagnostic("a @space has at least one dimension")
-    #graph { extension #Construct.name { derived dimensions: #dimensions;  derived dimensionCount: #dimensions.count } }
-}

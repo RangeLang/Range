@@ -42,7 +42,7 @@ construct MotionKey {
     }
 }
 
-// The motions a stage keeps for a scene's views, which layout hands down
+// The motions a stage keeps for its views, which layout hands down
 // the tree as it does the looks of its lenses.
 @environment
 construct Motions {

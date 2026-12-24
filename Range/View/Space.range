@@ -1,23 +1,7 @@
-// A space is where a scene's views exist: unbounded, with as many
-// dimensions as it names. A Lens looks into it; the window is the lens of a
-// scene that has none of its own. A space is a construct that applies
-// @space with its dimensions; it may hold anything the views in it share.
-//
-//     @space(dimensions: "xy")
-//     Plane {}
-//
-// @space gives it `dimensions`, their names, and `dimensionCount`, how
-// many, both derived: a spliced `let` has no runtime layout yet. The
-// dimensions are written as a word of letters here, in this one
-// declaration: Range is to take them as a list of letters,
-// `Space<dimensions: .x, .y>`, once @list can.
+// How a Lens looks into the space its views are in: along which axes, how
+// far in and out, and where it looks now.
 
 import Math
-
-// The plane: two dimensions, x across and y down, the space a window's
-// views live in unless a scene names another.
-@space(dimensions: "xy")
-construct Plane {}
 
 // The camera pans in the plane. On z, wheel motion changes depth instead.
 construct Axes {
@@ -32,7 +16,7 @@ construct Zoom {
     let upper: Float<bits: 32>(1.0)
 }
 
-// Where the lens with `id` looks, kept while the scene's body is built
+// Where the lens with `id` looks, kept while the window's view is built
 // again each frame: what scrolling and pinching it last left.
 construct Look {
     let id: Int

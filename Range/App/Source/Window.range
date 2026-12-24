@@ -52,9 +52,9 @@ function pageStage {
     let look: String
     let drawn: Renderers
     let workspace: tell(to: classNamed(name: "NSWorkspace"), message: "sharedWorkspace")
-    let scene: Page(fonts: drawn.fonts(), light: windowShades(dark: looksDark(look: look)), width: spec.width, height: spec.height,
+    let page: Page(fonts: drawn.fonts(), light: windowShades(dark: looksDark(look: look)), width: spec.width, height: spec.height,
         reducedMotion: ask(to: workspace, message: selector(name: "accessibilityDisplayShouldReduceMotion")) != 0)
-    return Stage<Page>(scene: scene, size: Size(width: spec.width, height: spec.height), typeface: drawn.plain.typeface)
+    return Stage<Page>(view: page, size: Size(width: spec.width, height: spec.height), typeface: drawn.plain.typeface)
 }
 
 function run {
@@ -73,7 +73,7 @@ function run {
     }
     installRangeMenu(app: app, panel: about.window.window, setup: setup.window.window)
     state stage: pageStage(spec: spec, look: look, drawn: drawn)
-    stage.scene.orbit.live: true
+    stage.view.orbit.live: true
     let window: openPage(spec: spec)
     showSetup | (!inBackground() & setup.firstLaunch()) -> setup.window.reveal(first: false)
     state session: Session(window: window, look: look, pane: paneOf(window: window.window, device: drawn.plain.device),
@@ -120,7 +120,7 @@ construct Session {
         state deadline: frame
         draw() -> {
             arriving: true
-            stage.scene.animating() -> deadline: smaller(frame, nextFrame)
+            stage.view.animating() -> deadline: smaller(frame, nextFrame)
         }
         let event: windowEvent(app: window.app, wait: { arriving -> Float(larger(0, deadline - milliseconds())) / 1000.0; -1.0 })
         event.value != 0 -> answer(event: event)
@@ -128,7 +128,7 @@ construct Session {
     }
 
     function recolor {
-        stage.scene.recolor(to: windowShades(dark: looksDark(look: look), accents: reload.accents))
+        stage.view.recolor(to: windowShades(dark: looksDark(look: look), accents: reload.accents))
         behind: true
     }
 
@@ -137,19 +137,19 @@ construct Session {
         !window.isOpen() -> return false
         let size: pane.size()
         let scale: Length(nearestSingle(of: pane.scale()))
-        scale != stage.scene.scale -> { stage.scene.scale: scale; behind: true }
-        size != stage.size -> { stage.size: size; stage.scene.resize(to: size); behind: true }
-        looksDark(look: look) != stage.scene.light.dark -> recolor()
+        scale != stage.view.scale -> { stage.view.scale: scale; behind: true }
+        size != stage.size -> { stage.size: size; stage.view.resize(to: size); behind: true }
+        looksDark(look: look) != stage.view.light.dark -> recolor()
         // A graph frame takes about 10 ms, so it keeps the display's pace.
         let now: milliseconds()
-        behind | (stage.scene.animating() & now >= nextFrame) -> {
-            nextFrame: now + { stage.scene.viewport.terminalVisible -> terminalFrameTime(); 16 }
-            !behind -> stage.scene.moving: true
+        behind | (stage.view.animating() & now >= nextFrame) -> {
+            nextFrame: now + { stage.view.viewport.terminalVisible -> terminalFrameTime(); 16 }
+            !behind -> stage.view.moving: true
             settle(stage: $stage)
-            behind: !show(pane: $pane, renderers: $drawn, placed: stage.scene.viewport.shown)
-            !behind -> stage.scene.updatePlayback()
+            behind: !show(pane: $pane, renderers: $drawn, placed: stage.view.viewport.shown)
+            !behind -> stage.view.updatePlayback()
         }
-        return behind | stage.scene.animating()
+        return behind | stage.view.animating()
     }
 
     function answer {
@@ -177,13 +177,13 @@ construct Session {
                 bar: button.position.y * 2.0 + button.size.height
             }
             at.y < bar -> {
-                !stage.scene.tap(at: at) -> { forward(event: event); return }
+                !stage.view.tap(at: at) -> { forward(event: event); return }
                 behind: true
                 return
             }
         }
         let input: window.inputFor(event: event)
-        input = .click(at) & stage.scene.tap(at: at) -> behind: true
+        input = .click(at) & stage.view.tap(at: at) -> behind: true
         input = .scroll(_, by) -> scroll(event: event, by: by)
     }
 
@@ -209,12 +209,12 @@ construct Session {
         let wheel: Address
         let by: Position
         let line: { ask(to: wheel, message: selector(name: "hasPreciseScrollingDeltas")) != 0 -> Length(1.0); Length(24.0) }
-        stage.scene.wheel(by: by.scaled(by: line)) -> behind: true
+        stage.view.wheel(by: by.scaled(by: line)) -> behind: true
     }
 
     function finish {
         reload.ready -> reload.relaunch(front: ask(to: window.app, message: selector(name: "isActive")) != 0)
-        stage.scene.end()
+        stage.view.end()
         for each in [window, about.window, setup.window] { tell(to: each.window, message: "release") }
         return reload.end()
     }

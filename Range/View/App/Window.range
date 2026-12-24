@@ -1,19 +1,24 @@
+// A view in a window of its own, at first `width` by `height` points:
+//
+//     Window("Counter", width: 320.0) { Counter() }
 construct Window {
-    let title: String
+    let _ title: String
     let width: Length(520.0)
     let height: Length(360.0)
-    let _ scenes: Array<@scene>
+    let _ views: Array<@view>
 
-    function initialStage {
-        let typeface: Typeface
-        return WindowStage(content: scenes[0], size: Size(width: width, height: height), typeface: typeface)
+    function stage {
+        let typeface: Typeface()
+        views.count != 1 -> diagnostic("a Window shows one view")
+        width <= 0.0 | height <= 0.0 -> diagnostic("a Window needs positive width and height")
+        return Stage<@view>(view: views[0], size: Size(width: width, height: height), typeface: typeface)
     }
 
     // A single window and a list of windows share the same iteration rule.
     @iteration
     function element {
         let at: Int
-        at = 0 -> return Window(title: title, width: width, height: height, scenes)
+        at = 0 -> return Window(title, width: width, height: height, views)
         return Window?.absent
     }
 

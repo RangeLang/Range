@@ -110,18 +110,18 @@ function checkBallMotion {
 
 function checkCollapse {
     binding stage: Stage<Page>
-    let clip: stage.scene.scroll.frame
+    let clip: stage.view.scroll.frame
     let half: clip.size.height * 0.5
     let x: clip.position.x + clip.size.width * 0.5
     let distance: Math.smaller(Length(300.0), Math.smaller(clip.size.width, clip.size.height) * 0.4)
-    let down: stage.scene.viewport.collapse - half
-    $stage.scene.scroll.navigate(to: Position(x: 0.0, y: down))
-    $stage.scene.moving: true
+    let down: stage.view.viewport.collapse - half
+    $stage.view.scroll.navigate(to: Position(x: 0.0, y: down))
+    $stage.view.moving: true
     settle(stage: $stage)
     state left: false
     state middle: false
     state right: false
-    for item in stage.scene.viewport.shown {
+    for item in stage.view.viewport.shown {
         Math.absolute(item.frame.size.width - 14.0) > 0.1 -> continue
         Math.absolute(item.frame.position.y + 7.0 - clip.position.y - half) > 0.6 -> continue
         let offset: item.frame.position.x + 7.0 - x
@@ -130,10 +130,10 @@ function checkCollapse {
         Math.absolute(offset - distance) < 0.1 -> right: true
     }
     !left | !middle | !right -> return false
-    stage.scene.viewport.thing = .present(box) -> {
+    stage.view.viewport.thing = .present(box) -> {
         let level: box.position.y + box.size.height * 0.5
-        $stage.scene.scroll.navigate(to: Position(x: 0.0, y: level - half))
-        $stage.scene.moving: true
+        $stage.view.scroll.navigate(to: Position(x: 0.0, y: level - half))
+        $stage.view.moving: true
         settle(stage: $stage)
         let diameter: Length(box.size.vector.length()) * 1.3
         // Scrub from Thing to the leading margin. A brief detour to the
@@ -142,12 +142,12 @@ function checkCollapse {
         state previous: box.position.x + box.size.width * 0.5
         for i in 1..<13 {
             let scroll: level - half + Length(i) * half * 0.1
-            let target: ballTarget(view: stage.scene.viewport, room: room, seconds: 0.0, down: scroll, fallen: 0.0)
+            let target: ballTarget(view: stage.view.viewport, room: room, seconds: 0.0, down: scroll, fallen: 0.0)
             target.x > previous + 0.1 -> return false
             previous: target.x
         }
         Math.absolute(previous - room.margin) > 0.1 -> return false
-        return stage.scene.viewport.shown.contains { item in item.shader = "spacePixel" &
+        return stage.view.viewport.shown.contains { item in item.shader = "spacePixel" &
             Math.absolute(item.frame.size.width - diameter) < 0.1 &
             Math.absolute(item.frame.position.y + diameter * 0.5 - clip.position.y - half) < 0.6 }
     }
@@ -157,13 +157,13 @@ function checkCollapse {
 function checkWhirlpool {
     binding stage: Stage<Page>
     let drawn: Renderers
-    let hole: stage.scene.viewport.hole
-    $stage.scene.scroll.navigate(to: Position(x: 0.0, y: hole - stage.scene.scroll.frame.size.height * 0.5))
-    $stage.scene.moving: true
+    let hole: stage.view.viewport.hole
+    $stage.view.scroll.navigate(to: Position(x: 0.0, y: hole - stage.view.scroll.frame.size.height * 0.5))
+    $stage.view.moving: true
     settle(stage: $stage)
     state batches: 0
     state skyDrawn: false
-    for item in stage.scene.viewport.shown {
+    for item in stage.view.viewport.shown {
         item.shader = "spacePixel" -> skyDrawn: true
         item.glyphs.isEmpty() -> continue
         !skyDrawn -> return false
@@ -266,20 +266,20 @@ function checkIntroduction {
     fonts.geist.line(value: "Range", size: 17.0).width = fonts.plain.line(value: "Range", size: 17.0).width -> return 66
     for width in [Length(480.0), Length(1180.0)] {
         let size: Size(width: width, height: 680.0)
-        let scene: Page(fonts: fonts, width: size.width, height: size.height)
-        state stage: Stage<Page>(scene: scene, size: size, typeface: drawn.plain.typeface)
+        let page: Page(fonts: fonts, width: size.width, height: size.height)
+        state stage: Stage<Page>(view: page, size: size, typeface: drawn.plain.typeface)
         settle(stage: $stage)
-        let shown: stage.scene.viewport.shown
+        let shown: stage.view.viewport.shown
         state heading: ""
         for item in shown {
             item.owner = articleLens() & item.letters > 36.0 -> heading: heading + item.words
         }
         heading != "Intro to Range" -> return 57
-        !checkHeadingMask(shown: shown, clip: stage.scene.scroll.frame, samples: scene.samples) -> return 109
+        !checkHeadingMask(shown: shown, clip: stage.view.scroll.frame, samples: page.samples) -> return 109
         !shown.contains { item in item.shader = "spacePixel" } -> return 79
         shown.contains { item in item.words = "Sound: off" | item.words = "Sound: on" } -> return 95
-        !stage.scene.viewport.sliding.contains { item in item.words = "clamp" & item.id = faceId(face: .strongGeistMono) } -> return 78
-        let article: stage.scene.viewport.sliding
+        !stage.view.viewport.sliding.contains { item in item.words = "clamp" & item.id = faceId(face: .strongGeistMono) } -> return 78
+        let article: stage.view.viewport.sliding
         state cases: 0
         state enumX: Length(0.0)
         for item in article {
@@ -292,15 +292,15 @@ function checkIntroduction {
         cases != 4 -> return 112
         let opening: titleOrigin(shown: article, name: "Everything")
         let second: titleOrigin(shown: article, name: "The")
-        opening.y < scene.height | second.y <= opening.y -> return 67
+        opening.y < page.height | second.y <= opening.y -> return 67
         width > 640.0 & opening.x != second.x -> return 86
         let right: width - opening.x
         width > 640.0 & !article.contains { item in
             let edge: item.frame.position.x + item.frame.size.width
             item.words = "it." & item.frame.position.y = opening.y & edge > right - 0.01 & edge < right + 0.01
         } -> return 68
-        stage.scene.viewport.understanding <= opening.y | stage.scene.viewport.horizon <= stage.scene.viewport.understanding -> return 87
-        stage.scene.viewport.map = .absent | stage.scene.viewport.processorLines.isEmpty() -> return 88
+        stage.view.viewport.understanding <= opening.y | stage.view.viewport.horizon <= stage.view.viewport.understanding -> return 87
+        stage.view.viewport.map = .absent | stage.view.viewport.processorLines.isEmpty() -> return 88
         !article.contains { item in item.words = "Universe" } | !article.contains { item in item.words = "Write a program" } -> return 89
         for item in article {
             item.words = "" -> continue
@@ -309,22 +309,22 @@ function checkIntroduction {
                 return 58
             }
         }
-        stage.scene.viewport.functionName != .present -> return 81
-        stage.scene.reducedMotion: false
-        stage.scene.viewport.identityTrack = .present(track) -> {
+        stage.view.viewport.functionName != .present -> return 81
+        stage.view.reducedMotion: false
+        stage.view.viewport.identityTrack = .present(track) -> {
             track.size.height != rhythmStroke() -> return 102
         }
-        stage.scene.viewport.identityTrack = .absent -> return 102
-        stage.scene.viewport.figures.count != 2 -> return 105
-        for stageItem in stage.scene.viewport.figures {
-            let clip: stage.scene.scroll.frame
+        stage.view.viewport.identityTrack = .absent -> return 102
+        stage.view.viewport.figures.count != 2 -> return 105
+        for stageItem in stage.view.viewport.figures {
+            let clip: stage.view.scroll.frame
             let top: stageItem.frame.position.y - clip.position.y
             let middle: top + (stageItem.frame.size.height - clip.size.height) * 0.5
             let count: { stageItem.path.kind = "MembersStage" -> 4; 3 }
             for i in 0..<count {
                 let elapsed: i * (1800 / count)
                 state parts: Array<Placed>()
-                stage.scene.projectFigures(shift: Position(x: 0.0, y: -middle), clip: clip, elapsed: elapsed, result: $parts)
+                stage.view.projectFigures(shift: Position(x: 0.0, y: -middle), clip: clip, elapsed: elapsed, result: $parts)
                 state edges: 0
                 for part in parts {
                     part.ramp.radial != 1.0 -> continue
@@ -334,15 +334,15 @@ function checkIntroduction {
                 edges != count | !parts.contains { part in part.words != "" & part.color = Colors.hex(value: 0x0090FF) } -> return 106
             }
         }
-        let halfHeight: stage.scene.scroll.frame.size.height * 0.5
-        stage.scene.viewport.slots.contains { slot in slot.at.y < -halfHeight & slot.alpha > 0.101 } -> return 107
-        stage.scene.viewport.macroStage = .present(figure) -> {
-            let clip: stage.scene.scroll.frame
+        let halfHeight: stage.view.scroll.frame.size.height * 0.5
+        stage.view.viewport.slots.contains { slot in slot.at.y < -halfHeight & slot.alpha > 0.101 } -> return 107
+        stage.view.viewport.macroStage = .present(figure) -> {
+            let clip: stage.view.scroll.frame
             let end: figure.position.y + figure.size.height - clip.position.y - clip.size.height
             for step in [1, 2, 3, 4] {
                 let scroll: end - (figure.size.height - clip.size.height) * Length(4 - step) / 4.0
                 state parts: Array<Placed>()
-                stage.scene.projectMacro(shift: Position(x: 0.0, y: -scroll), clip: clip, elapsed: 300, result: $parts)
+                stage.view.projectMacro(shift: Position(x: 0.0, y: -scroll), clip: clip, elapsed: 300, result: $parts)
                 state dashes: 0
                 for part in parts {
                     part.color.alpha > 0.0 & part.color.alpha < 1.0 & part.words = "" &
@@ -350,58 +350,58 @@ function checkIntroduction {
                 }
                 dashes != 42 -> return 129
             }
-            stage.scene.scroll.navigate(to: Position(x: 0.0, y: end))
-            stage.scene.moving: true
+            stage.view.scroll.navigate(to: Position(x: 0.0, y: end))
+            stage.view.moving: true
             settle(stage: $stage)
-            let macro: titleOrigin(shown: stage.scene.viewport.shown, name: "MACRO")
-            macro.x < 0.0 | !stage.scene.viewport.shown.contains { item in
+            let macro: titleOrigin(shown: stage.view.viewport.shown, name: "MACRO")
+            macro.x < 0.0 | !stage.view.viewport.shown.contains { item in
                 item.color = Colors.hex(value: 0x11CBFF) & item.frame.size.width = item.frame.size.height &
                     item.frame.size.width = rhythmStroke() & item.frame.position.y > macro.y
             } -> return 103
         }
         !checkCollapse(stage: $stage) -> return 99
         !checkWhirlpool(stage: $stage, drawn: drawn) -> return 96
-        stage.scene.viewport.functionName = .present(named) -> {
-            let clip: stage.scene.scroll.frame
+        stage.view.viewport.functionName = .present(named) -> {
+            let clip: stage.view.scroll.frame
             let center: named.position.y + named.size.height * 0.5
-            stage.scene.scroll.navigate(to: Position(x: 0.0, y: center - clip.size.height * 0.5))
-            stage.scene.moving: true
+            stage.view.scroll.navigate(to: Position(x: 0.0, y: center - clip.size.height * 0.5))
+            stage.view.moving: true
             settle(stage: $stage)
-            let middle: stage.scene.viewport.shown
+            let middle: stage.view.viewport.shown
             let graph: titleOrigin(shown: middle, name: "#graph")
             let button: targetAt(placed: middle, point: graph + Position(x: 4.0, y: 4.0), kind: "GraphChip")
             button.path.kind != "GraphChip" | button.path.slots.isEmpty() -> return 91
             // Both changes reuse the measured essay. Audio starts only
             // after a window presents the chip, never during projection.
             for enabled in [true, false] {
-                !stage.scene.tap(at: graph + Position(x: 4.0, y: 4.0)) -> return 84
-                stage.scene.mix.enabled != enabled | !stage.scene.moving -> return 97
+                !stage.view.tap(at: graph + Position(x: 4.0, y: 4.0)) -> return 84
+                stage.view.mix.enabled != enabled | !stage.view.moving -> return 97
                 settle(stage: $stage)
-                stage.scene.rhythm.player.value != 0 -> return 98
+                stage.view.rhythm.player.value != 0 -> return 98
             }
             let label: titleOrigin(shown: middle, name: "clamp")
             !middle.contains { item in item.shader = "spacePixel" &
                 item.frame.holds(point: label + Position(x: named.size.width * 0.5, y: named.size.height * 0.5)) } -> return 82
-            !checkArticleInk(article: article, middle: middle, palette: scene.light) -> return 83
+            !checkArticleInk(article: article, middle: middle, palette: page.light) -> return 83
         }
-        stage.scene.viewport.map = .present(map) -> {
-            let pane: stage.scene.scroll.frame
+        stage.view.viewport.map = .present(map) -> {
+            let pane: stage.view.scroll.frame
             let entry: map.position.y - pane.position.y
             let center: pane.position.x + pane.size.width * 0.5
-            stage.scene.scroll.navigate(to: Position(x: 0.0, y: entry))
-            stage.scene.moving: true
+            stage.view.scroll.navigate(to: Position(x: 0.0, y: entry))
+            stage.view.moving: true
             settle(stage: $stage)
-            !stage.scene.viewport.shown.contains { item in item.words = "View" &
+            !stage.view.viewport.shown.contains { item in item.words = "View" &
                 Math.absolute(item.frame.position.x + item.frame.size.width * 0.5 - center) < 0.1 } -> return 120
             let offset: entry + map.size.height * 0.5
-            stage.scene.scroll.navigate(to: Position(x: 0.0, y: offset))
-            stage.scene.moving: true
+            stage.view.scroll.navigate(to: Position(x: 0.0, y: offset))
+            stage.view.moving: true
             settle(stage: $stage)
-            let overview: stage.scene.viewport.shown
+            let overview: stage.view.viewport.shown
             !overview.contains { item in item.words = "Range" & item.id = faceId(face: .strongGeistMono) &
                 Math.absolute(item.frame.position.x + item.frame.size.width * 0.5 - center) < 0.1 } -> return 121
             !overview.contains { item in item.words = "Compiler" } | !overview.contains { item in item.words = "View" } -> return 93
-            let graph: scene.samples.graph
+            let graph: page.samples.graph
             graph.nodes.isEmpty() | graph.links.isEmpty() -> return 113
             state fibers: Array<Placed>()
             for item in overview {
@@ -436,24 +436,24 @@ function checkIntroduction {
             }
             labels.count < 3 -> return 116
         }
-        let commands: scene.samples.commands()
+        let commands: page.samples.commands()
         state index: 0
         for item in article {
             item.path.kind != "CopyCommand" -> continue
-            stage.scene.scroll.navigate(to: Position(x: 0.0, y: item.frame.position.y - 200.0))
-            stage.scene.moving: true
+            stage.view.scroll.navigate(to: Position(x: 0.0, y: item.frame.position.y - 200.0))
+            stage.view.moving: true
             settle(stage: $stage)
-            let button: stage.scene.scroll.trace().screen(at: item.frame.position - stage.scene.scroll.frame.position)
-            let copied: stage.scene.commandAt(point: button + Position(x: 6.0, y: 6.0))
+            let button: stage.view.scroll.trace().screen(at: item.frame.position - stage.view.scroll.frame.position)
+            let copied: stage.view.commandAt(point: button + Position(x: 6.0, y: 6.0))
             copied != .present | copied != commands[index] -> return 90
             index: index + 1
         }
         index != 3 -> return 94
-        !stage.scene.wheel(by: Position(x: 0.0, y: -stage.scene.scroll.extent.height)) -> return 59
+        !stage.view.wheel(by: Position(x: 0.0, y: -stage.view.scroll.extent.height)) -> return 59
         settle(stage: $stage)
-        !stage.scene.viewport.shown.contains { item in item.words = "GitHub" } -> return 60
-        !stage.scene.viewport.terminalVisible -> return 120
-        let initial: stage.scene.terminalZoom.rows
+        !stage.view.viewport.shown.contains { item in item.words = "GitHub" } -> return 60
+        !stage.view.viewport.terminalVisible -> return 120
+        let initial: stage.view.terminalZoom.rows
         initial.count != 28 -> return 122
         for line in initial { line.count != 72 -> return 123 }
         // Crossing the old 240-frame loop must retain the current orbit.
@@ -462,17 +462,17 @@ function checkIntroduction {
             solver.update(now: frame * 50)
         }
         solver.camera.orbit.isEmpty() -> return 124
-        !stage.scene.reducedMotion -> {
+        !stage.view.reducedMotion -> {
             let deadline: milliseconds() + 3000
-            stage.scene.terminalZoom.rows = initial & milliseconds() < deadline {
+            stage.view.terminalZoom.rows = initial & milliseconds() < deadline {
                 waitForFrame(microseconds: 10000)
-                stage.scene.terminalZoom.update(still: false)
+                stage.view.terminalZoom.update(still: false)
             }
-            stage.scene.terminalZoom.rows = initial -> return 125
+            stage.view.terminalZoom.rows = initial -> return 125
         }
-        !stage.scene.viewport.shown.contains { item in item.path.kind = "RunInTerminal" } -> return 121
-        stage.scene.end()
-        stage.scene.terminalZoom.worker != .absent -> return 126
+        !stage.view.viewport.shown.contains { item in item.path.kind = "RunInTerminal" } -> return 121
+        stage.view.end()
+        stage.view.terminalZoom.worker != .absent -> return 126
     }
     return 0
 }

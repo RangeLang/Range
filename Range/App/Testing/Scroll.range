@@ -1,18 +1,16 @@
 import View
 
-@scene
+@view
 construct DepthCamera {
-    state space: Plane()
     derived body: Scroll<axis: .z>(id: 17, zoom: Zoom(lower: 0.5, upper: 2.0)) {
         Rectangle(id: 18, width: .fixed(points: 20.0), height: .fixed(points: 10.0))
     }
-    function click { let id: Int }
 }
 
 // Cameras, with no window and no font.
 @main {
     let bounds: Frame(position: Position(x: 5.0, y: 10.0), size: Size(width: 80.0, height: 60.0))
-    state camera: Stage<DepthCamera>(scene: DepthCamera(), size: bounds.size)
+    state camera: Stage<DepthCamera>(view: DepthCamera(), size: bounds.size)
     let closer: Input.scroll(at: bounds.position, by: Position(x: 10.0, y: 50.0))
     !camera.answer(input: closer) -> return 234
     !camera.placed.contains { item in item.id = 18 & item.frame.size.width = 30.0 } -> return 235

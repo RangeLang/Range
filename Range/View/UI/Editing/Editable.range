@@ -9,7 +9,7 @@ import Math
 //     name.press(key: Key.text(typed: "a"))
 //     let shown: name.view(width: 300.0, placeholder: "Folder name")
 //
-// The state is the view's own; a view drawn again keeps it while the scene
+// The state is the view's own; a view drawn again keeps it while the window
 // keeps it, which for now stands in for a stable id of the view.
 construct Editable {
     state text: ""

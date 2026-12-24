@@ -75,13 +75,11 @@ function over { let _ a: Vector;  let _ b: Vector;  return times(a, Vector(x: b.
     return Vector<dimensions: 4>(x: sum.x, y: sum.y, z: sum.z, w: 1.0)
 }
 
-@scene construct Pearls {
+@view construct Pearls {
     let time: Float<bits: 32>;  let size: Size
-    state space: Plane()
     derived high: Float<bits: 32>(size.height)
     derived body: Fragment(shader: "pearls", samples: [Vector(x: time, y: 1.0 / high)],
         coordinates: Ramp(x: 1.0 / high, y: 1.0 / high, u: -0.5 * Float<bits: 32>(size.width) / high, v: -0.5)).frame(width: size.width, height: size.height)
-    function click { let id: Int }
 }
 
 @main { return moving(title: "Indra's pearls", width: 1040.0, height: 1040.0, seconds: 16) { time, size in Pearls(time: time, size: size) } }

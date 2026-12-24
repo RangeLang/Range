@@ -1,9 +1,8 @@
 import Math
 
 // The window's one page: the introduction, from edge to edge.
-@scene
+@view
 construct Page {
-    state space: Plane()
     state fonts: Fonts()
     state light: windowShades(dark: false)
     state width: Length(0.0)
@@ -27,9 +26,6 @@ construct Page {
     derived body: Stack(width: .fill(weight: 1.0), height: .fill(weight: 1.0), color: light.card) {
         Introduction(style: Style(fonts: fonts, shades: light), width: width, height: height, samples: samples).article()
     }
-
-    // The page has no ids: what a click means is told by where it lands.
-    function click { let id: Int }
 
     function resize { let to: Size; width: to.width; height: to.height; moving: false }
     function recolor { let to: Shades; light: to; moving: false }
@@ -73,12 +69,12 @@ function articleLens { return -23 }
 // the lens or change the rows, so first measure the new layout once.
 function settle {
     binding stage: Stage<Page>
-    !stage.scene.moving -> {
+    !stage.view.moving -> {
         let placed: stage.placed
-        $stage.scene.measure(placed: placed)
+        $stage.view.measure(placed: placed)
     }
-    $stage.scene.moving: false
-    $stage.scene.project()
+    $stage.view.moving: false
+    $stage.view.project()
 }
 
 function looksDark {

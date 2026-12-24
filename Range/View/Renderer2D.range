@@ -1,5 +1,5 @@
 // Renderer2D: View's renderer for a window, through Metal. It reads a
-// scene's views as layout places them, through the lenses they are in, and
+// window's views as layout places them, through the lenses they are in, and
 // flattens them to a Drawing, ordered by z: a quad for each rectangle
 // or glyph (Letters.range). Every quad
 // is one instance of the same four corners; the fragment shader cuts the
@@ -329,15 +329,11 @@ function lensAt {
     return found
 }
 
-// What the window shows of a scene: its body, or, when the body holds no
-// lens, the body in one the size of the window, id -1, which the body
-// fills. That lens scrolls along no axis: a scene that scrolls says so
-// with a Lens of its own.
+// `view` as a window shows it: in the middle, as large as it is, or as large
+// as the window across or down where it fills.
 function windowRoot {
-    let body: @view
-    let within: Array<@environment>
-    holdsLens(view: body, within: within) -> return body
-    return aView(of: Lens(id: -1, axes: Axes(x: false, y: false), [body]))
+    let view: @view
+    return Stack(axis: .z, alignment: .center, width: .fill(weight: 1.0), height: .fill(weight: 1.0)) { view }
 }
 
 // Geometry and glyphs share the same ordered list of quads.

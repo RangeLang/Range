@@ -1,4 +1,4 @@
-// A picture of a scene as a file, drawn as a window's is, by the same
+// A picture of a view as a file, drawn as a window's is, by the same
 // renderer, with no window: into a texture whose pixels lie in a buffer,
 // which Core Graphics then writes as a PNG.
 

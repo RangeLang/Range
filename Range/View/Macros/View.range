@@ -1,8 +1,6 @@
 // View is a world engine. A view is the ability of a thing to exist
-// inside a space; a scene is that space, unbounded, and holds the state and
-// answers input; renderers read the same scene and show it: Renderer2D
-// through Metal in a window now, a 3D renderer later. A Lens looks into the
-// space; the window is the lens of a scene that has none.
+// inside a space, with its state; renderers show it: Renderer2D through
+// Metal in a window now, a 3D renderer later. A Lens looks into the space.
 //
 // A view is a construct that applies @view: what it holds, `let` and
 // `state`, and one `derived body`, the view it is made of. @view brings
@@ -31,15 +29,16 @@
 // down the tree: a view's position, z and magnification carry its
 // children.
 macro view: Construct {
-    // A window's root is an ordinary view. Input handlers are optional.
+    // What a view does with a click or a key when it is the one a window
+    // shows, and whether it takes them at all.
     let methods: #Construct.functions
     let clicks: methods.contains { method in method.name = "click" }
     let keys: methods.contains { method in method.name = "key" }
     let ownFrame: methods.contains { method in method.name = "resized" }
-    clicks -> #graph { extension #Construct.name { function previewClick { let id: Int; click(id: id) } } }
-    !clicks -> #graph { extension #Construct.name { function previewClick { let id: Int } } }
-    keys -> #graph { extension #Construct.name { function previewKey { let pressed: Key; key(pressed: pressed) } } }
-    !keys -> #graph { extension #Construct.name { function previewKey { let pressed: Key } } }
+    clicks -> #graph { extension #Construct.name { function clicked { let id: Int; click(id: id); return true } } }
+    !clicks -> #graph { extension #Construct.name { function clicked { let id: Int; return false } } }
+    keys -> #graph { extension #Construct.name { function typed { let key: Key; key(pressed: key); return true } } }
+    !keys -> #graph { extension #Construct.name { function typed { let key: Key; return false } } }
     let bodies: #Construct.members.filter { member in member = Derived & member.name = "body" }
     bodies.count != 1 -> diagnostic("\(#Construct.name) is a @view, so it declares one derived body: the view it is made of")
     // Code of its own, from its members: the values it provides, and its
@@ -146,6 +145,8 @@ macro view: Construct {
                     boundary: { edge = .present -> edge; boundary }, clips: { edge = .present -> cut; clips }, translation: translation,
                     frameSize: { requested = .present -> requested; frameSize }))
             }
+            function respond { let id: Int; return clicked(id: id) }
+            function press { let key: Key; return typed(key: key) }
             function readsLayout { return usesBox() }
             function content {
                 let within: Array<@environment>

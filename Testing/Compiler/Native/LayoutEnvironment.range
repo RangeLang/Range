@@ -4,7 +4,7 @@
 // its value and those beside it do not; one provider inside another wins
 // for what is in it, and a view that reads and provides the same type reads
 // what is above it. Sizes are measured from the same values, so a stack
-// fits its probes. A scene provides from its state, so a click changes what
+// fits its probes. A view provides from its state, so a click changes what
 // is read, and a lens provides how it looks, as scrolling last left it.
 
 import View
@@ -43,9 +43,8 @@ construct Depth {
     derived body: Stack(id: id, width: Sizing.fixed(points: lens.focus.y), height: Sizing.fixed(points: 2.0), color: Colors.red())
 }
 
-@scene
+@view
 construct Board {
-    state space: Plane()
     state width: Measure(points: 5.0)
     function click { let id: Int;  width: Measure(points: 7.0) }
     derived body: Stack(parts())
@@ -77,10 +76,10 @@ function widths {
     return text
 }
 
-function shown<S: @scene> {
-    let scene: S
+function shown<S: @view> {
+    let view: S
     let looks: Array<Look>
-    return layout(root: scene.content(), size: Size(width: 40.0, height: 40.0), looks: looks, within: scene.providing(into: nothingProvided()))
+    return layout(root: view, size: Size(width: 40.0, height: 40.0), looks: looks, within: nothingProvided())
 }
 
 @view
@@ -137,12 +136,12 @@ function localColors {
     print(widths(placed: layout(root: Stack(alone), size: Size(width: 40.0, height: 40.0), looks: none, within: nothingProvided())))
 
     state board: Board()
-    let first: shown(scene: board, looks: none)
+    let first: shown(view: board, looks: none)
     print(widths(placed: first))
     // The stack in the outer Within fits its widest probe, the 9.
     for each in first { each.id = 0 -> print("\(each.frame.position.y) \(each.frame.size.width) \(each.frame.size.height)") }
     board.respond(id: 1)
-    print(widths(placed: shown(scene: board, looks: none)))
+    print(widths(placed: shown(view: board, looks: none)))
 
     // A lens's own look, and then the one kept for it.
     state inside: Array<@view>()

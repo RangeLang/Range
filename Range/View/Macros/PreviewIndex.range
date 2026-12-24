@@ -4,7 +4,7 @@ macro previewIndex: Construct {
     let names: #Construct.members.map { member in #graph { #member.name } }
     let opened: #Construct.members.map { member in
         let preview: "Preview" + member.name
-        #graph { file = #member.name -> return Window(title: file) { #preview() } }
+        #graph { file = #member.name -> return #preview() }
     }
     #graph {
         extension #Construct.name {

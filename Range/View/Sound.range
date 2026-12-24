@@ -8,7 +8,7 @@
 //
 // Use clip.loop() { duration in ... } while a window runs.
 
-// The scene can expose the setting without handing a native player to
+// A view can expose the setting without handing a native player to
 // views. Playback belongs outside the layout pass.
 @environment
 construct SoundMix {

@@ -1,45 +1,43 @@
-// A scene being shown: the scene itself, with its state, and what showing it
+// A view being shown: the view itself, with its state, and what showing it
 // needs beside that, the size it is shown at, where each lens looks, and
 // the font it is measured in. It knows nothing of windows or the GPU:
 // present (Present.range) hands it what happens in a window and draws what
-// it places, and a test does the same without one.
+// it places, and a test does the same without one. A window holds a
+// Stage<@view>, for whatever view it shows; a Stage<Counter> knows its view,
+// so `stage.view.count` can be read and written.
 //
 // Where everything is, `placed`, is derived from those and kept. A write to
-// the scene, a look or the size marks it out of date, where the write is
-// compiled, and the next read works it out again; reading it when nothing was
-// written does nothing. What is worked out again is in two parts. In the
-// scene, only the derived members that read the state written: the others
-// give what they kept. Then layout, all of it: what reacts to a change has no
-// form in Range yet, so one changed part cannot say which places it moves.
+// the view, a look or the size marks it out of date, where the write is
+// compiled, and the next read works it out again, all of it; reading it when
+// nothing was written does nothing.
 
-construct Stage<S: @scene> {
-    state scene: S
+construct Stage<S: @view> {
+    state view: S
     state size: Size
     state looks: Array<Look>()
     // How far each view with a transition is (Transition.range).
     state motions: Motions(tracked: true)
     let typeface: Typeface()
 
-    // What is provided to the scene's body: the font, and what it holds.
-    function within { return scene.providing(into: layered(values: [typeface], over: nothingProvided())) }
+    // What is provided to the view: the font.
+    function within { return layered(values: [typeface], over: nothingProvided()) }
 
-    derived placed: layout(root: windowRoot(body: scene.content(), within: within()), size: size, looks: looks, within: within(), motions: motions)
+    derived placed: layout(root: windowRoot(view: view), size: size, looks: looks, within: within(), motions: motions)
 
-    // Hands the scene what happened, and gives whether anything may have
-    // been written. A click goes to the scene's `click`, a key to its `key`,
+    // Hands the view what happened, and gives whether anything may have
+    // been written. A click goes to the view's `click`, a key to its `key`,
     // and a scroll or a pinch to the innermost lens under it. A click on
-    // nothing, a key a scene does not take and a scroll over no lens write
-    // nothing, so nothing is worked out or drawn after them.
+    // nothing, a click or a key the view does not take and a scroll over no
+    // lens write nothing, so nothing is worked out or drawn after them.
     function answer {
         let input: Input
         input = .click(at) -> {
             let target: targetAt(placed: placed, point: at)
             target.linkURL != "" -> { openWebLink(navigation: target.linkURL); return true }
             let id: target.id
-            // -1 is the window's own lens, under everything.
-            return id != 0 & id != -1 & scene.respond(id: id)
+            return id != 0 & view.respond(id: id)
         }
-        input = .key(pressed) -> return scene.press(key: pressed)
+        input = .key(pressed) -> return view.press(key: pressed)
         input = .scroll(at, by) & lensAt(placed: placed, point: at) = .present(lens) -> return look(to: lens.scrolled(by: by), from: lens)
         input = .pinch(at, by) & lensAt(placed: placed, point: at) = .present(lens) -> return look(to: lens.pinched(by: by), from: lens)
         return false

@@ -59,7 +59,7 @@ construct NativeWindow {
     }
 
     // Waits for the next event and hands it to AppKit, and gives what it
-    // means to a scene: a left mouse-down (type 1) is a click, a scroll
+    // means to a view: a left mouse-down (type 1) is a click, a scroll
     // wheel or trackpad swipe (22) a scroll, a trackpad pinch (30) a zoom,
     // each where it happened, in points from the window's top left, and a
     // key pressed (10) a key.
@@ -74,7 +74,7 @@ construct NativeWindow {
         let event: Address
         event.value = 0 -> return Input.none
         let kind: askInteger(to: event, message: sel_registerName(name: "type"))
-        // A key goes to the scene alone: AppKit beeps at one no control of
+        // A key goes to the view alone: AppKit beeps at one no control of
         // its own takes. With Command held (bit 20) it is the system's.
         kind = 10 & askInteger(to: event, message: sel_registerName(name: "modifierFlags")) / 1048576 % 2 = 0 -> return Input.key(pressed: keyOf(event: event))
         let location: askPoint(to: event, message: sel_registerName(name: "locationInWindow"))
@@ -119,9 +119,9 @@ function windowEvent {
         mask: -1, until: until, mode: text(value: "kCFRunLoopDefaultMode"), dequeue: { take -> 1; 0 })
 }
 
-// What an event means to a scene, where it happened in the window: a
+// What an event means to a view, where it happened in the window: a
 // click; a scroll by so many points across and down; a pinch, zooming in by
-// the share it gives, 0.1 for ten percent; a key; or nothing a scene answers.
+// the share it gives, 0.1 for ten percent; a key; or nothing a view answers.
 enum Input {
     case none
     case click: { let at: Position }
@@ -131,7 +131,7 @@ enum Input {
     case key: { let pressed: Key }
 }
 
-// A key as a scene reads it: what it types, as text, or one of the keys that
+// A key as a view reads it: what it types, as text, or one of the keys that
 // type nothing.
 enum Key {
     case text: { let typed: String }

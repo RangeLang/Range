@@ -8,7 +8,7 @@
 //     Stack(line: "icon", alignment: .center) { Chevron(direction: .back) }
 //
 // `x` is counted across from the left of what layout was given (a window,
-// for a scene). A stack on the line starts there, as wide as the line when
+// for a view). A stack on the line starts there, as wide as the line when
 // the line has a width, and keeps the place down that its own stack gave it.
 // With no such line provided it stays where its stack put it.
 //

@@ -9,7 +9,7 @@ macro app: Construct {
     !custom -> #graph {
         function launch {
             let windows: Array<Window>
-            return presentWindows(windows: windows)
+            return present(windows)
         }
     }
     bodies.count = 1 -> #graph {
@@ -19,12 +19,7 @@ macro app: Construct {
             loadSystem()
             let application: #Construct.name(arguments: arguments)
             state windows: Array<Window>()
-            for window in application.body {
-                window.scenes.count != 1 -> diagnostic("a Window needs one scene")
-                window.width <= 0.0 | window.height <= 0.0 -> diagnostic("a Window needs positive width and height")
-                windows.append(window)
-            }
-            windows.isEmpty() -> diagnostic("an app needs at least one window")
+            for window in application.body { windows.append(window) }
             return application.launch(windows: windows)
         }
     }

@@ -9,7 +9,7 @@ import Math
 // scroll over it moves its focus along `axes`, and a pinch changes its
 // magnification within `zoom`; the renderer keeps both, by `id`, while the
 // body is built again. One that `stops` looks no further than its children
-// reach. A scene with no lens is shown through one the size of the window.
+// reach.
 @view
 construct Lens {
     let id: 0

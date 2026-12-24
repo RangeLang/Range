@@ -1,17 +1,18 @@
 // A whole view, from an event to what is shown, without a window: a Stage
 // holding a counter is handed what a window would hand it. A click on a
-// button changes the scene's state, and the label follows; so do the arrow
+// button changes the view's state, and the label follows; so do the arrow
 // keys and a typed letter. A click beside the buttons, or a scroll where
 // nothing scrolls, writes nothing. Text is measured by a Typeface, here one
 // whose letters are all one width but A, which is twice that.
 
-@scene
+import View
+
+@view
 construct Counter {
-    state space: Plane()
     state count: 0
     derived label: counted(count: count)
     derived buttons: controls()
-    derived body: Stack(padding: 10.0, gap: 5.0, children: [label, buttons])
+    derived body: Stack(width: .fill(weight: 1.0), height: .fill(weight: 1.0), padding: 10.0, gap: 5.0, [label, buttons])
 
     function click {
         let id: Int
@@ -26,14 +27,12 @@ construct Counter {
 }
 
 function counted { let count: Int;  return Text(value: "\(count)", size: 20.0) }
-function controls { return Stack(axis: Axis.x, gap: 5.0, children: [Button(id: 1, title: "-", size: 10.0), Button(id: 2, title: "Add", size: 10.0)]) }
+function controls { return Stack(axis: Axis.x, gap: 5.0, [Button(id: 1, title: "-", size: 10.0), Button(id: 2, title: "Add", size: 10.0)]) }
 
-// A scene without `key` takes no keys.
-@scene
+// A view without `key` takes no keys, and one without `click` no clicks.
+@view
 construct Still {
-    state space: Plane()
-    function click { let id: Int }
-    derived body: Rectangle(color: Colors.red())
+    derived body: Rectangle(id: 1, color: Colors.red())
 }
 
 // Each line of text, where it is, and how large; and each button.
@@ -54,20 +53,20 @@ function at { let x: Length;  let y: Length;  return Input.click(at: Position(x:
     state widths: Array<Length>()
     for place in 0..<Letters.count() { widths.append({ place = 33 -> 1.0;  0.5 }) }
     let typeface: Typeface(ascent: 0.75, descent: 0.25, widths: widths)
-    state stage: Stage<Counter>(scene: Counter(), size: Size(width: 200.0, height: 100.0), typeface: typeface)
+    state stage: Stage<Counter>(view: Counter(), size: Size(width: 200.0, height: 100.0), typeface: typeface)
     print(shown(placed: stage.placed))
-    print("add \(stage.answer(input: at(x: 60.0, y: 50.0))) \(stage.scene.count)")
+    print("add \(stage.answer(input: at(x: 60.0, y: 50.0))) \(stage.view.count)")
     print(shown(placed: stage.placed))
-    print("beside \(stage.answer(input: at(x: 150.0, y: 90.0))) \(stage.scene.count)")
-    print("up \(stage.answer(input: Input.key(pressed: Key.up))) \(stage.scene.count)")
+    print("beside \(stage.answer(input: at(x: 150.0, y: 90.0))) \(stage.view.count)")
+    print("up \(stage.answer(input: Input.key(pressed: Key.up))) \(stage.view.count)")
     print(shown(placed: stage.placed))
-    print("take \(stage.answer(input: at(x: 15.0, y: 50.0))) \(stage.scene.count)")
-    print("typed \(stage.answer(input: Input.key(pressed: Key.text(typed: "0")))) \(stage.scene.count)")
+    print("take \(stage.answer(input: at(x: 15.0, y: 50.0))) \(stage.view.count)")
+    print("typed \(stage.answer(input: Input.key(pressed: Key.text(typed: "0")))) \(stage.view.count)")
     print("scroll \(stage.answer(input: Input.scroll(at: Position(x: 5.0, y: 5.0), by: Position(x: 0.0, y: -9.0))))")
     stage.size: Size(width: 300.0, height: 100.0)
     print(shown(placed: stage.placed))
-    state still: Stage<Still>(scene: Still(), size: Size(width: 10.0, height: 10.0))
-    print("still \(still.answer(input: Input.key(pressed: Key.enter)))")
+    state still: Stage<Still>(view: Still(), size: Size(width: 10.0, height: 10.0))
+    print("still \(still.answer(input: Input.key(pressed: Key.enter))) \(still.answer(input: at(x: 5.0, y: 5.0)))")
 
     // Text is bytes; letters are not: e with an accent, a dash and a quote
     // each take one place, and what View does not draw is a question mark.
@@ -77,6 +76,6 @@ function at { let x: Length;  let y: Length;  return Input.click(at: Position(x:
     print("\(typeface.line(value: "AAb", size: 10.0).width) \(Typeface().line(value: "AAb", size: 10.0).width)")
     // Views made from values, one under another.
     let cards: [1, 2, 3].map { n in aView(of: Text(value: "\(n)", size: 10.0)) }
-    print(shown(placed: layout(root: Stack(children: cards), size: Size(width: 50.0, height: 50.0), looks: Array<Look>(), within: nothingProvided())))
+    print(shown(placed: layout(root: Stack(cards), size: Size(width: 50.0, height: 50.0), looks: Array<Look>(), within: nothingProvided())))
     return 42
 }

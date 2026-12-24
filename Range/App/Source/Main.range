@@ -1,7 +1,7 @@
 // Range [--look light|dark] [--setup]
 @app
 construct RangeApp {
-    derived body: Window(title: "Range", width: 1180.0, height: 820.0) { Page() }
+    derived body: Window("Range", width: 1180.0, height: 820.0) { Page() }
 
     function launch {
         let windows: Array<Window>

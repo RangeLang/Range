@@ -1,5 +1,5 @@
-// What a scene and its views hand down the tree: values of constructs marked
-// @environment, such as a palette or a spacing. A scene or a view provides
+// What views hand down the tree: values of constructs marked
+// @environment, such as a palette or a spacing. A view provides
 // one by holding a member of its type, to everything in its body, whatever
 // is between; a view reads one with `@environment palette: Palette`, and
 // layout fills it with the nearest provider's, or leaves its default where
@@ -24,13 +24,13 @@ function nearest<T: @environment> {
     return like
 }
 
-// What is provided above a scene.
+// What is provided above the view of a window.
 function nothingProvided {
     state none: Array<@environment>()
     return none
 }
 
-// What is provided below a view or scene that provides `values`, where
+// What is provided below a view that provides `values`, where
 // `over` is provided above it: its own first, so they are the nearest.
 function layered {
     let values: Array<@environment>
@@ -41,7 +41,7 @@ function layered {
 }
 
 // What is provided below a construct whose `members` provide to the
-// environment, for `provided(over:)` of @view and @scene: those, in order, and
+// environment, for `provided(over:)` of @view: those, in order, and
 // then what is provided above it.
 function providedCode {
     let members: Array<@member>

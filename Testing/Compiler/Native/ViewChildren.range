@@ -14,7 +14,7 @@ construct Counter {
 @view
 construct Pair {
     state reversed: false
-    derived body: Stack<axis: Axis.x>(gap: 8.0, ordered())
+    derived body: Stack<axis: Axis.x>(gap: 8.0, width: .fill(weight: 1.0), height: .fill(weight: 1.0), ordered())
 
     function ordered {
         reversed -> return [aView(of: second), aView(of: first)]
@@ -28,9 +28,8 @@ construct Pair {
     }
 }
 
-@scene
+@view
 construct Demo {
-    state space: Plane()
     state pair: Pair(first: Counter(id: 1), second: Counter(id: 2))
     derived body: pair
     function click { let id: Int; pair.tap(id: id) }
@@ -42,16 +41,16 @@ function labels {
 }
 
 @main {
-    state stage: Stage<Demo>(scene: Demo(), size: Size(width: 400.0, height: 120.0))
+    state stage: Stage<Demo>(view: Demo(), size: Size(width: 400.0, height: 120.0))
     let tap: Input.click(at: Position(x: 10.0, y: 10.0))
     labels(items: stage.placed) != ["1 has 0", "2 has 0"] -> return 1
     !stage.answer(input: tap) -> return 2
     labels(items: stage.placed) != ["1 has 1", "2 has 0"] -> return 3
-    stage.scene.pair.reversed: true
+    stage.view.pair.reversed: true
     stage.size: Size(width: 600.0, height: 120.0)
     labels(items: stage.placed) != ["2 has 0", "1 has 1"] -> return 4
     !stage.answer(input: tap) -> return 5
     labels(items: stage.placed) != ["2 has 1", "1 has 1"] -> return 6
-    stage.scene.pair.first.taps != 1 | stage.scene.pair.second.taps != 1 -> return 7
+    stage.view.pair.first.taps != 1 | stage.view.pair.second.taps != 1 -> return 7
     return 42
 }

@@ -3,12 +3,11 @@
 // keeps how far it is; a plain layout has it arrived.
 import Math, View
 
-@scene
+@view
 construct Panel {
-    state space: Plane()
     state open: false
     function click { let id: Int; id = 1 -> open: !open }
-    derived body: Stack({ open -> [toggle(), card()]; [toggle()] })
+    derived body: Stack(width: .fill(weight: 1.0), height: .fill(weight: 1.0), { open -> [toggle(), card()]; [toggle()] })
 }
 
 function toggle { return aView(of: Stack(id: 1, width: .fixed(points: 20.0), height: .fixed(points: 20.0), color: Colors.white())) }
@@ -21,7 +20,7 @@ function card {
 function found { let placed: Array<Placed>; let id: Int; for item in placed { item.id = id -> return item }; return placed[0] }
 
 @main {
-    state stage: Stage<Panel>(scene: Panel(), size: Size(width: 200.0, height: 200.0))
+    state stage: Stage<Panel>(view: Panel(), size: Size(width: 200.0, height: 200.0))
     // Nothing has a transition yet: nothing moves and nothing is written.
     stage.advance(to: 10000) | stage.moving -> return 1
     !stage.answer(input: Input.click(at: Position(x: 5.0, y: 5.0))) -> return 2

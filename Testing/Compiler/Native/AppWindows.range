@@ -7,9 +7,8 @@ import View
     Stack { Text(value: "Preview") }
 }
 
-@scene
+@view
 construct Tally {
-    state space: Plane()
     state count: 0
     derived body: Stack(id: 1, width: .fill(weight: 1.0), height: .fill(weight: 1.0))
     function click { let id: Int; count: count + id }
@@ -19,9 +18,14 @@ construct Tally {
 @app
 construct TestApp {
     derived body: [
-        Window(title: "First", width: 320.0) { Tally(count: 40) },
-        Window(title: "Second") { Tally() },
-        Window(title: "About") { ViewScene { Stack(id: 3) } }
+        Window("First", width: 320.0) { Tally(count: 40) },
+        Window("Second") { Tally() },
+        Window("Small", width: 240.0, height: 180.0) {
+            Stack(axis: .z, alignment: .center, width: .fill(weight: 1.0)) {
+                Stack(id: 3, width: .fixed(points: 40.0), height: .fixed(points: 20.0))
+                Stack(id: 4, width: .fill(weight: 1.0), height: .fixed(points: 4.0))
+            }
+        }
     ]
 
     function launch {
@@ -29,21 +33,22 @@ construct TestApp {
         arguments.isEmpty() | windows.count != 3 -> return 1
         let previews: PreviewFiles()
         previews.names() != ["AppWindows"] -> return 6
-        state sample: previews.open(file: "AppWindows").initialStage(typeface: Typeface())
-        updateWindowStage(frame: $sample, input: Input.none, time: 0)
-        !sample.placed.contains { item in item.words = "Preview" } -> return 7
-        state first: windows[0].initialStage(typeface: Typeface())
-        state second: windows[1].initialStage(typeface: Typeface())
-        state about: windows[2].initialStage(typeface: Typeface())
+        !previews.open(file: "AppWindows").stage().placed.contains { item in item.words = "Preview" } -> return 7
+        state first: windows[0].stage()
+        let second: windows[1].stage()
         first.size.width != 320.0 | second.size.width != 520.0 -> return 2
-        updateWindowStage(frame: $first, input: Input.key(pressed: Key.up), time: 0)
-        updateWindowStage(frame: $first, input: Input.click(at: Position(x: 10.0, y: 10.0)), time: 1)
-        updateWindowStage(frame: $second, input: Input.none, time: 2)
-        updateWindowStage(frame: $about, input: Input.none, time: 3)
-        !about.placed.contains { item in item.id = 3 } -> return 3
-        let unchanged: second.content
+        first.answer(input: Input.key(pressed: Key.up))
+        first.answer(input: Input.click(at: Position(x: 10.0, y: 10.0)))
+        // One that is smaller than its window stands in the middle, one that
+        // fills across is as wide as the window, and neither takes clicks.
+        state small: windows[2].stage()
+        let box: Position(x: 100.0, y: 80.0)
+        !small.placed.contains { item in item.id = 3 & item.frame = Frame(position: box, size: Size(width: 40.0, height: 20.0)) } -> return 3
+        !small.placed.contains { item in item.id = 4 & item.frame = Frame(position: Position(x: 0.0, y: 88.0), size: Size(width: 240.0, height: 4.0)) } -> return 8
+        small.answer(input: Input.click(at: box)) -> return 9
+        let unchanged: second.view
         unchanged = Tally & unchanged.count != 0 -> return 4
-        let changed: first.content
+        let changed: first.view
         changed = Tally -> return changed.count
         return 5
     }

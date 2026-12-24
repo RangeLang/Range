@@ -9,11 +9,11 @@ function takePicture {
     state drawn: renderers
     state shown: stage
     settle(stage: $shown)
-    startingClick() = .present(point) -> { shown.scene.tap(at: point); settle(stage: $shown) }
-    startingScroll() = .present(down) -> { shown.scene.wheel(by: Position(x: 0.0, y: -down)); settle(stage: $shown) }
+    startingClick() = .present(point) -> { shown.view.tap(at: point); settle(stage: $shown) }
+    startingScroll() = .present(down) -> { shown.view.wheel(by: Position(x: 0.0, y: -down)); settle(stage: $shown) }
     environmentText(name: "RANGE_FRAMES") = .present -> return timeFrames(stage: $shown, renderers: $drawn)
-    let saved: saveDrawing(renderers: $drawn, placed: shown.scene.viewport.shown, size: shown.size, path: path)
-    shown.scene.end()
+    let saved: saveDrawing(renderers: $drawn, placed: shown.view.viewport.shown, size: shown.size, path: path)
+    shown.view.end()
     saved -> return 0
     print("The picture could not be written at \(path)")
     return 1
@@ -33,7 +33,7 @@ function saveDrawing {
     return written
 }
 
-// With RANGE_FRAMES set, the scene is projected and drawn 120 times with no
+// With RANGE_FRAMES set, the page is projected and drawn 120 times with no
 // window, and the average time of each step is printed in microseconds:
 // projecting, batching for the GPU, and the GPU finishing the frame. The
 // last two are also given for the graph's fibers alone.
@@ -63,10 +63,10 @@ function timeFrames {
     for frame in 0..<frames {
         let pool: objc_autoreleasePoolPush()
         let a: clock_gettime_nsec_np(clock: 8)
-        $stage.scene.moving: true
+        $stage.view.moving: true
         settle(stage: $stage)
         let b: clock_gettime_nsec_np(clock: 8)
-        let drawing: $renderers.drawing(placed: stage.scene.viewport.shown, scale: scale)
+        let drawing: $renderers.drawing(placed: stage.view.viewport.shown, scale: scale)
         // The sheets a drawing names exist once it has been made.
         state whole: renderers.whole()
         let c: clock_gettime_nsec_np(clock: 8)
@@ -75,7 +75,7 @@ function timeFrames {
         tell(to: commands, message: "waitUntilCompleted")
         let d: clock_gettime_nsec_np(clock: 8)
         state only: Array<Placed>()
-        for item in stage.scene.viewport.shown { item.shader = "fiberPixel" -> only.append(item) }
+        for item in stage.view.viewport.shown { item.shader = "fiberPixel" -> only.append(item) }
         let e: clock_gettime_nsec_np(clock: 8)
         let alone: $renderers.drawing(placed: only, scale: scale)
         whole: renderers.whole()
@@ -89,7 +89,7 @@ function timeFrames {
         gpu: gpu + d - c
         fiberBatch: fiberBatch + f - e
         fiberGpu: fiberGpu + g - f
-        marks: stage.scene.viewport.shown.count
+        marks: stage.view.viewport.shown.count
         fibers: only.count
         objc_autoreleasePoolPop(pool: pool)
     }

@@ -37,10 +37,10 @@ construct Ears {
     state seen: Array<Float>()
     derived quiet: !seen.contains { one in one > 0.0 }
 
-    function hears<S: @scene> {
+    function hears<S: @view> {
         let stage: Stage<S>
         state found: Array<Sounding>()
-        soundings(in: windowRoot(body: stage.scene.content(), within: stage.within()), within: stage.within(), found: $found)
+        soundings(in: windowRoot(view: stage.view), within: stage.within(), found: $found)
         state sounds: Array<@sound>()
         for index in 0..<found.count {
             let one: found[index]
@@ -59,14 +59,14 @@ construct Ears {
 }
 
 // Shows a page, which may be another one at each time, and lets it be heard.
-function present<S: @scene> {
+function present<S: @view> {
     let title: String
     let width: Length
     let height: Length
     let _ page: (Float<bits: 32>) -> S
-    environmentText(name: "RANGE_PICTURE") = .present -> return present(scene: page(0.0), title: title, width: width, height: height)
+    environmentText(name: "RANGE_PICTURE") = .present -> return present(Window(title, width: width, height: height) { page(0.0) })
     state renderer: renderer2D()
-    state stage: Stage<S>(scene: page(0.0), size: Size(width: width, height: height), typeface: renderer.typeface)
+    state stage: Stage<S>(view: page(0.0), size: Size(width: width, height: height), typeface: renderer.typeface)
     let window: openWindow(title: title, width: Float(Float<bits: 32>(width)), height: Float(Float<bits: 32>(height)))
     state pane: paneOf(window: window.window, device: renderer.device)
     window.reveal()
@@ -76,7 +76,7 @@ function present<S: @scene> {
     window.isOpen() {
         let pool: objc_autoreleasePoolPush()
         stage.size: pane.size()
-        stage.scene: page(nearestSingle(of: Float(milliseconds() - began) / 1000.0))
+        stage.view: page(nearestSingle(of: Float(milliseconds() - began) / 1000.0))
         pane.show(renderer: $renderer, placed: stage.placed)
         let listened: live.goes { _ in ears.hears(stage: stage) }
         // While nothing is heard, nothing moves either: it waits for a scroll.
@@ -88,19 +88,19 @@ function present<S: @scene> {
 
 // Writes what is heard of the page into a file, when every half second
 // somebody scrolls down by the next of `scrolls`, in points.
-function write<S: @scene> {
+function write<S: @view> {
     let into file: String
     let height: Length
     let scrolls: Array<Length>
     let _ page: (Float<bits: 32>) -> S
-    state stage: Stage<S>(scene: page(0.0), size: Size(width: 520.0, height: height))
+    state stage: Stage<S>(view: page(0.0), size: Size(width: 520.0, height: height))
     state ears: Ears()
     state work: Worked(count: 2400, fade: 2400)
     state wave: Wave(samples: scrolls.count * 24000)
     wave.begins()
     for by in scrolls {
         stage.answer(input: Input.scroll(at: Position(x: 260.0, y: height * 0.5), by: Position(x: 0.0, y: -by)))
-        for _ in 0..<10 { stage.scene: page(Float<bits: 32>(work.at / 2400) / 20.0);  wave.takes(work.next(ears.hears(stage: stage))) }
+        for _ in 0..<10 { stage.view: page(Float<bits: 32>(work.at / 2400) / 20.0);  wave.takes(work.next(ears.hears(stage: stage))) }
     }
     return wave.ends(at: file)
 }

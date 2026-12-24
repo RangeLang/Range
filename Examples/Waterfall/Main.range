@@ -2,9 +2,8 @@ import View
 
 // A page that is higher than its window. Far down is a waterfall, and it is
 // heard as far as it is seen.
-@scene
+@view
 construct Page {
-    state space: Plane()
     let time: Float<bits: 32>
     derived body: Scroll(id: 1) {
         Stack(padding: 40.0, gap: 28.0, width: .fill(weight: 1.0), color: Colors.hex(value: 0xF6F1E7)) {
@@ -19,7 +18,6 @@ construct Page {
             Hills()
         }
     }
-    function click { let id: Int }
 }
 
 @view
