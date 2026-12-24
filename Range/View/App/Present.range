@@ -115,42 +115,40 @@ construct Pane {
         let points: size()
         let scaleNow: nearestSingle(of: density)
         let imageKey: selector(name: "rangeWindowImage")
-        let resized: image.texture.value = 0 | image.size != points | image.scale != scaleNow |
+        let resized: image.size != points | image.scale != scaleNow |
             objc_getAssociatedObject(object: layer, key: imageKey).value != image.texture.value
-        resized -> sendSize(to: layer, message: selector(name: "setDrawableSize:"), size: pixels)
+        resized -> {
+            sendSize(to: layer, message: selector(name: "setDrawableSize:"), size: pixels)
+            image: WindowImage()
+            objc_setAssociatedObject(object: layer, key: imageKey, value: image.texture, policy: 1)
+        }
         state mask: Scissor(x: 0, y: 0, width: 0, height: 0)
         !resized & image.sheets = renderer.sheets -> {
             let changed: drawing.damage(previous: image.previous, size: points)
             changed.right <= changed.left -> return true
-            let width: Int(askInteger(to: image.texture, message: selector(name: "width")))
-            let height: Int(askInteger(to: image.texture, message: selector(name: "height")))
-            let area: changed.pixels(scale: scaleNow, width: width, height: height)
+            let area: changed.pixels(scale: scaleNow, width: Int(image.width), height: Int(image.height))
             area.width <= 0 | area.height <= 0 -> return true
-            area.width < Int<bits: 64>(width) | area.height < Int<bits: 64>(height) -> mask: area
+            area.width < image.width | area.height < image.height -> mask: area
         }
         let drawable: tell(to: layer, message: "nextDrawable")
         drawable.value = 0 -> return false
         let target: tell(to: drawable, message: "texture")
-        resized -> {
-            let descriptor: sendFourIntegers(to: classNamed(name: "MTLTextureDescriptor"),
-                message: selector(name: "texture2DDescriptorWithPixelFormat:width:height:mipmapped:"), first: 80,
-                second: askInteger(to: target, message: selector(name: "width")),
-                third: askInteger(to: target, message: selector(name: "height")), fourth: 0)
-            sendInteger(to: descriptor, message: selector(name: "setUsage:"), value: 4)
-            sendInteger(to: descriptor, message: selector(name: "setStorageMode:"), value: 2)
-            image.texture: sendAddress(to: renderer.device, message: selector(name: "newTextureWithDescriptor:"), value: descriptor)
+        image.size: points
+        image.scale: scaleNow
+        image.width: askInteger(to: target, message: selector(name: "width"))
+        image.height: askInteger(to: target, message: selector(name: "height"))
+        let part: mask.width > 0
+        part & image.texture.value = 0 -> {
+            image.texture: pictureTexture(device: renderer.device, width: image.width, height: image.height)
             objc_setAssociatedObject(object: layer, key: imageKey, value: image.texture, policy: 1)
             image.texture.value != 0 -> tell(to: image.texture, message: "release")
-            image.size: points
-            image.scale: scaleNow
         }
-        let backing: { image.texture.value != 0 -> image.texture; target }
+        let backing: { part & image.texture.value != 0 -> image.texture; target }
+        // What the image has not kept is drawn whole.
+        !image.kept -> mask: Scissor(x: 0, y: 0, width: 0, height: 0)
+        image.kept: backing.value != target.value
         let commands: renderer.draw(drawing: drawing, surface: Surface(texture: backing, size: points, scale: scaleNow), mask: mask)
-        image.texture.value != 0 -> {
-            let copy: tell(to: commands, message: "blitCommandEncoder")
-            sendTwo(to: copy, message: selector(name: "copyFromTexture:toTexture:"), first: backing, second: target)
-            tell(to: copy, message: "endEncoding")
-        }
+        image.kept -> renderer.copy(commands: commands, from: backing, to: target)
         sendAddress(to: commands, message: selector(name: "presentDrawable:"), value: drawable)
         tell(to: commands, message: "commit")
         image.previous: drawing
@@ -167,7 +165,6 @@ function paneOf {
     let layer: tell(to: classNamed(name: "CAMetalLayer"), message: "layer")
     sendAddress(to: layer, message: selector(name: "setDevice:"), value: device)
     sendInteger(to: layer, message: selector(name: "setPixelFormat:"), value: 80)
-    sendInteger(to: layer, message: selector(name: "setFramebufferOnly:"), value: 0)
     sendFloat(to: layer, message: selector(name: "setContentsScale:"), value: askFloat(to: window, message: selector(name: "backingScaleFactor")))
     let view: tell(to: window, message: "contentView")
     sendAddress(to: view, message: selector(name: "setLayer:"), value: layer)

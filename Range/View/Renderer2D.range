@@ -254,6 +254,19 @@ function quadFragment {
     return blendedPixel(pixel: fillPixel(start: corner.color, end: corner.finish, coordinates: corner.coordinates, mode: corner.mode, coverage: clipped), mode: corner.mode)
 }
 
+// A pixel of a picture that lies in a buffer (Renderer2D.copy), as Metal
+// wrote it: blue, green, red and alpha, a byte each. The quad is as wide as
+// a row of the buffer.
+@fragment
+function pictureFragment {
+    let corner: Corner
+    @buffer(index: 0) let pixels: Array<Int<bits: 32, signed: false>>
+    let row: glyphIndex(value: corner.halfSize.x * 2.0)
+    let pixel: pixels.read(at: Int(glyphIndex(value: corner.position.y) * row + glyphIndex(value: corner.position.x)))
+    return Vector<dimensions: 4>(x: Float<bits: 32>(pixel / 65536 % 256), y: Float<bits: 32>(pixel / 256 % 256),
+        z: Float<bits: 32>(pixel % 256), w: Float<bits: 32>(pixel / 16777216)).scaled(by: 1.0 / 255.0)
+}
+
 // Geometry alone, for inspecting placement without a renderer. A Drawing
 // owns the mask buffer, so these quads carry no fragment-buffer indices.
 function quads {
@@ -516,6 +529,34 @@ construct Renderer2D {
         tell(to: cuts, message: "release")
         quads.value != 0 -> tell(to: quads, message: "release")
         return commands
+    }
+
+    // Copies a picture of pictureTexture onto a texture of its size, by
+    // drawing it: the first blit of a program costs it 130 MB for as long as
+    // it draws, which Metal sets aside for blits beside what drawing takes.
+    function copy {
+        let commands: Address
+        let from: Address
+        let to: Address
+        let width: askInteger(to: to, message: selector(name: "width"))
+        let height: askInteger(to: to, message: selector(name: "height"))
+        let row: askInteger(to: from, message: selector(name: "bufferBytesPerRow")) / 4
+        let pass: tell(to: classNamed(name: "MTLRenderPassDescriptor"), message: "renderPassDescriptor")
+        let target: sendInteger(to: tell(to: pass, message: "colorAttachments"), message: selector(name: "objectAtIndexedSubscript:"), value: 0)
+        sendAddress(to: target, message: selector(name: "setTexture:"), value: to)
+        // Cleared to nothing (2), so that blending over it changes no pixel.
+        sendInteger(to: target, message: selector(name: "setLoadAction:"), value: 2)
+        sendInteger(to: target, message: selector(name: "setStoreAction:"), value: 1)
+        sendColor(to: target, message: selector(name: "setClearColor:"), red: 0.0, green: 0.0, blue: 0.0, alpha: 0.0)
+        let encoder: sendAddress(to: commands, message: selector(name: "renderCommandEncoderWithDescriptor:"), value: pass)
+        sendAddress(to: encoder, message: selector(name: "setRenderPipelineState:"), value: pipelineFor(shader: "pictureFragment"))
+        let quad: Quad(position: Position(x: 0.0, y: 0.0), size: Size(width: Length(row), height: Length(height)), color: Colors.white())
+        sendQuads(to: encoder, message: selector(name: "setVertexBytes:length:atIndex:"), quads: [quad], length: Int<bits: 64>(quadSize()), options: 0)
+        sendVectors(to: encoder, message: selector(name: "setVertexBytes:length:atIndex:"),
+            vectors: [Vector(x: Float<bits: 32>(width), y: Float<bits: 32>(height))], length: 8, index: 1)
+        sendWithIntegers(to: encoder, message: selector(name: "setFragmentBuffer:offset:atIndex:"), object: tell(to: from, message: "buffer"), first: 0, second: 0)
+        sendDraw(to: encoder, message: selector(name: "drawPrimitives:vertexStart:vertexCount:instanceCount:baseInstance:"), primitive: 4, start: 0, vertices: 4, instances: 1, first: 0)
+        tell(to: encoder, message: "endEncoding")
     }
 }
 

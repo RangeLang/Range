@@ -38,10 +38,17 @@ construct Damage {
     }
 }
 
-// A drawable can change on every presentation. Keep one render target
-// alive with the layer, not with copies of the Range window state.
+// A drawable can change on every presentation. While only parts of a window
+// change, they are drawn into one image, which lives with the layer, not with
+// copies of the Range window state, and is copied from. Everything at once is
+// drawn into the drawable: a window at rest and one that scrolls need no image.
 construct WindowImage {
     state texture: Address(value: 0)
+    // Whether it holds the last drawing.
+    state kept: false
+    // The size of the last drawable, in pixels.
+    state width: Int<bits: 64>(0)
+    state height: Int<bits: 64>(0)
     state previous: Drawing()
     state sheets: Array<Address>()
     state size: Size(width: 0.0, height: 0.0)
