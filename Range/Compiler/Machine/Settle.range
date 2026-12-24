@@ -1005,7 +1005,11 @@ construct Settler {
             let takes_: does = .borrows | does = .restores
             let gets: does = .follows | does = .borrows
             let bound: boundOf(place: a)
-            bound < 0 & isAt(place: a) -> { add(does: does, a: a, b: { gets -> 0;  b }, makes: { gets -> makes;  -1 }, thing: thing);  return }
+            bound < 0 & isAt(place: a) -> {
+                add(does: does, a: a, b: { gets -> 0;  b }, makes: { gets -> makes;  -1 }, thing: thing)
+                does = .borrows -> comes(place: makes, from: CameFrom(of: a))
+                return
+            }
             bound < 0 & !isBound(place: a) -> { refuse(at: thing, what: "a binding to this");  return }
             // The line of a binding holds what is where it says.
             let lent: { bound >= 0 -> bounds[bound];  Lent(of: a, path: Array<Int>()) }
@@ -2126,7 +2130,7 @@ construct Settler {
         state at: bound.of
         for step in 0..<bound.path.count {
             let field: bound.path[step]
-            let next: { step = bound.path.count - 1 -> into;  new(kind: fieldOf(kind: places[at], field: field)) }
+            let next: { step = bound.path.count - 1 -> into;  new(kind: valueOf(kind: places[at], field: field)) }
             // Of what is further in, what stands around it stays.
             member(of: at, field: field, makes: next, thing: thing, took: took & bound.path.count = 1)
             at: next
@@ -2151,19 +2155,21 @@ construct Settler {
         state along: [bound.of]
         for step in 0..<count - 1 {
             let at: along[step]
-            let next: new(kind: fieldOf(kind: places[at], field: bound.path[step]))
+            let next: new(kind: valueOf(kind: places[at], field: bound.path[step]))
             member(of: at, field: bound.path[step], makes: next, thing: thing)
             along.append(next)
         }
         state value: from
         for back in 0..<count {
             let step: count - 1 - back
-            add(does: Does.changes, a: along[step], b: value, makes: { took & count = 1 -> taken;  -1 }, thing: thing, to: bound.path[step])
+            changes(of: along[step], field: bound.path[step], value: value, thing: thing, took: took & count = 1)
             value: along[step]
         }
     }
 
     function fieldOf { let kind: Int;  let field: Int;  kind < 0 | field < 0 -> return -1;  return kinds[kind].fields[field] }
+    // The same, or of a binding what is where it says.
+    function valueOf { let kind: Int;  let field: Int;  let is_: fieldOf(kind: kind, field: field);  isAddress(kind: is_) -> return there(kind: is_);  return is_ }
 
     // ---- a state that is reached from elsewhere
     //

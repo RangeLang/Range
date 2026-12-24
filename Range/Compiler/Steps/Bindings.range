@@ -20,6 +20,10 @@ extension Plan {
         return graph.ledBy(thing: meant, word: .state) | graph.ledBy(thing: meant, word: .binding)
     }
 
+    // `made().page.counter`, where page is a binding: it is somewhere, but no
+    // name says where.
+    function isPastCall { let place: Int;  return graph.isElsewhere(place: place) & !isPlace(thing: place) }
+
     // Whether what a name means stands elsewhere: a binding, or a state around
     // this function, which it is given as one (Around.range).
     function isBound { let name: Int;  return word(of: name).isName() & isGivenPlace(line: meaning(of: name)) }
@@ -72,8 +76,6 @@ extension Plan {
             let declaration: kinds[is_].of
             let which: fieldOf(declaration: declaration, name: held(holder: at, fact: .name))
             which < 0 -> return
-            // A field that is a binding is where its state is.
-            graph.ledBy(thing: shape(of: declaration).lines[which], word: .binding) -> return
             path.append(which)
             at: of
         }

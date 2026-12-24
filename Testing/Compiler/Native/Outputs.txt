@@ -526,6 +526,12 @@ open-bound|20 21
 open-bound|9
 open-bound|true true 2
 open-bound|6
+open-bound|t0 n0
+open-bound|t30 n30
+open-bound|t50 n50
+open-bound|t60 n60
+open-bound|t70 n70
+open-bound|t80 n80
 outcome-trap=134
 outcome-trap!outcome-trap.range:3:16: stopped
 output=134

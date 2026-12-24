@@ -42,6 +42,18 @@ macro still: Construct { #graph { extension #Construct.name { function says { re
 @still construct Quiet { let n: 3;  function said { return n } }
 function asks { binding still: @still;  return $still.says() + still.says() }
 function aStill { let of: @still;  return of }
+// What a derived line binds is where the value stands that it is read of, and
+// what is kept of that is worked out again.
+construct Adds { let action: () -> Void }
+construct Tally { state count: 0
+    derived more: Held(v: $count, o: Word());  derived adds: Adds { count: count + 1 };  derived text: "n\(tens(of: count))"
+    function given { return Held(v: $count, o: Word()) }
+}
+construct Sheet { state title: "t";  state tally: Tally();  derived more: tally.more;  derived text: "\(title)\(tens(of: tally.count))"
+    function given { return tally.given() }
+}
+construct Sees { binding sheet: Sheet;  function goes { let to: Int;  sheet.tally.more.write(to: to) } }
+function tens { let of: Int;  return of * 10 }
 
 @main {
     state v: 1
@@ -72,5 +84,18 @@ function aStill { let of: @still;  return of }
     print("\(counter.taps()) \(counter.taps()) \(counter.count)")
     state quiet: aStill(of: Quiet())
     print("\(asks(still: $quiet))")
+
+    state sheet: Sheet()
+    print("\(sheet.text) \(sheet.tally.text)")
+    sheet.tally.more.write(to: 3)
+    print("\(sheet.text) \(sheet.tally.text)")
+    let more: sheet.more;  more.write(to: 4);  sheet.tally.adds.action()
+    print("\(sheet.text) \(sheet.tally.text)")
+    let sees: Sees(sheet: $sheet);  sees.goes(to: 6)
+    print("\(sheet.text) \(sheet.tally.text)")
+    sees.sheet.more.write(to: 7)
+    print("\(sheet.text) \(sheet.tally.text)")
+    sees.sheet.given().write(to: 8)
+    print("\(sheet.text) \(sheet.tally.text)")
     return 42
 }

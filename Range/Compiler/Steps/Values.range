@@ -393,10 +393,14 @@ extension Plan {
         let filled: kindNamedBy(thing: left)
         filled >= 0 | typeNamed(type: left) >= 0 -> return ofType(name: name, left: left, filled: filled, into: into)
         looseLine(place: of) >= 0 -> return unbound(from: binder(place: of), line: looseLine(place: of), into: into, thing: of)
-        // What it keeps goes back to where the value stands.
-        let derived_: meaning(of: name)
-        let keeps_: { graph.ledBy(thing: derived_, word: .derived) -> keptAt(line: derived_) >= 0;  false }
-        let goesBack: keeps_ & isStored(thing: left) & dots(place: left) > 0
+        // What it keeps goes back to where the value stands, and what it binds
+        // is there: `page.counter.more`, of a `derived more: Stepper(n: $count)`.
+        let line: meaning(of: name)
+        let derived_: graph.ledBy(thing: line, word: .derived)
+        let keeps_: { derived_ -> keptAt(line: line) >= 0;  false }
+        let lends: { derived_ -> graph.use(function_: line, type: ownerOf(function_: line)) = .changes;  false }
+        lends & isPastCall(place: left) -> return refuse(at: name, what: "a binding to what a value that a call gave binds")
+        let goesBack: (keeps_ & isStored(thing: left) | lends & isPlace(thing: left) & isRooted(place: left)) & dots(place: left) > 0
         let lifts: { goesBack -> lifts(place: left);  -1 }
         state owner: nothing
         goesBack -> owner: lifted(place: left, into: lifts)

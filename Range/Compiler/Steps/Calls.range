@@ -446,6 +446,7 @@ extension Plan {
         // What is run is known when the value is there, and may only read it.
         written & (moves & !sure & !graph.changesSurely(call: call) | use = .unsaid & graph.isChanged(during: call)) ->
             return refuse(at: name, what: "'\(text(of: name))', which may change what it is called on")
+        asks = .changes & isPastCall(place: left) -> return refuse(at: name, what: "'\(text(of: name))' of what a value that a call gave binds")
         changes & !isRooted(place: left) -> return refuse(at: left, what: "'\(text(of: name))' of a place that is not in this function")
         // The run begins at the places the call gives, so what it is called
         // on stands before them.

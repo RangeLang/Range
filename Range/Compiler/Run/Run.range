@@ -1004,7 +1004,14 @@ construct Runner {
                     longer: inner
                 }
             }
-            for field in one.path { longer.append(field) }
+            // A field that is a binding is where its state is.
+            for field in one.path {
+                longer.append(field)
+                target(held: Held.at(place: from, path: longer)) = .at(there, inner) -> {
+                    from: there
+                    longer: inner
+                }
+            }
             !of.whole -> longer.append(which)
             for field in path { longer.append(field) }
             return Held.at(place: from, path: longer)
