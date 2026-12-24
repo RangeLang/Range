@@ -22,7 +22,8 @@ construct Part {
 
 // What a value of the kind `is` of the plan is made of. `fields` says it of
 // each field, or of what each case holds, one case after the other, and
-// `starts` which word that begins at.
+// `starts` which word that begins at. Only one case is ever there, so what
+// one holds stands in the words that another has for the same.
 construct Kind_ {
     let is: Int
     let of: Int
@@ -280,6 +281,11 @@ construct Settler {
             // Of others each stands apart, and one word says where, whichever
             // it is; but the graphics chip cannot go there.
             state wide_: false
+            // How many of what is held were there before the next case, and
+            // for each word the last case, by that count, that has it.
+            state past: 0
+            state case_: { enum_ -> plan.graph.things[it.of].first;  -1 }
+            state takenBy: [0]
             face -> {
                 state count: 0
                 held.each { own in
@@ -302,21 +308,60 @@ construct Settler {
                 !enum_ & !face -> field: whatFills(kind: of, line: plan.shape(of: it.of).lines[fields.count], own: field)
                 field < 0 -> refuse(at: it.of, what: "the field '\(plan.nameOf(declaration: plan.shape(of: it.of).lines[fields.count]))', whose type is not found")
                 fields.append(field)
-                starts.append({ wide_ -> 1;  parts.count })
                 // So is what is kept of a derived where it is large
                 // (Steps/Kept.range): a value whose derived is not worked out
                 // takes no room for it.
                 let most: { it.size = -2 -> 16;  wide_ -> 0;  1000000 }
                 let itself: endless_ | { field >= 0 -> kinds[field].parts.count > most;  false }
                 apart.append(itself)
-                itself & (!wide_ | parts.count = 1) -> parts.append(Part(size: -1, element: { wide_ -> at;  field }))
-                field >= 0 & !itself -> { kinds[field].parts.each { part in parts.append(part) } }
+                let words: { itself -> [Part(size: -1, element: { wide_ -> at;  field })];  field >= 0 -> kinds[field].parts;  Array<Part>() }
+                face -> past: fields.count
+                case_ >= 0 & past < fields.count { past: past + plan.heldBy(case_: case_);  case_: plan.next(of: case_) }
+                let start: { enum_ | face -> room(words: words, of: field, fields: fields, starts: starts, parts: parts, takenBy: takenBy, case_: past);  parts.count }
+                starts.append(start)
+                words.each { part, which in
+                    start + which = parts.count -> { parts.append(part);  takenBy.append(past) }
+                    takenBy[start + which]: past
+                }
             }
         }
         kinds[at]: Kind_(is: of, of: it.of, size: it.size, fields: fields, starts: starts, parts: parts, apart: apart, many: many, filled: filled)
         open[at]: false
         return at
     }
+
+    // Where what a case holds stands: in the first words of the same sort one by
+    // one that it has not taken, or behind all. In memory they must stand as its
+    // own do: one word does, several of 8 bytes, and what is there for one of
+    // the same kind, or for one of as many or more and all of them alike.
+    function room {
+        let words: Array<Part>
+        let of: Int
+        let fields: Array<Int>
+        let starts: Array<Int>
+        let parts: Array<Part>
+        let takenBy: Array<Int>
+        let case_: Int
+        state alike: true
+        words.each { part in bits(of: part) != bits(of: words[0]) -> alike: false }
+        state start: 1
+        start + words.count <= parts.count {
+            state same: words.count < 2 | alike & bits(of: words[0]) = 64
+            starts.each { one, field in one = start -> {
+                let count: { fields[field] >= 0 -> kinds[fields[field]].parts.count;  0 }
+                fields[field] = of | alike & count >= words.count -> same: true
+            } }
+            words.each { part, which in
+                let there: parts[start + which]
+                takenBy[start + which] = case_ | there.size != part.size | there.element != part.element -> same: false
+            }
+            same -> return start
+            start: start + 1
+        }
+        return parts.count
+    }
+
+    function bits { let of: Part;  of.element >= 0 -> return 64;  of.size < 0 -> return 16;  return plan.sizes[of.size].bits }
 
     // The kind of the field `line` of a value of the plan's `kind`: `own`, or
     // where it is a name between < > and a number fills it, that number.

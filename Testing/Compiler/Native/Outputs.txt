@@ -600,6 +600,29 @@ random-too-wide=134
 random-too-wide!Core/Random.range: random choice needs 1 to 2147483646 possibilities
 random-zero-seed=134
 random-zero-seed!Core/Random.range: a Random's seed is from 1 to 2147483646
+shared-cases=0
+shared-cases|8 16 12 48 32
+shared-cases|fit
+shared-cases|fill 1.5
+shared-cases|fixed 2.5
+shared-cases|none, none
+shared-cases|one 3, two 3 2
+shared-cases|two 6 7, two 7 3
+shared-cases|n4 fill 0.5, n4 fill 0.5
+shared-cases|last 5 10, two 10 5
+shared-cases|false true
+shared-cases|one 6
+shared-cases|(1*3 1)*2
+shared-cases|1 2 3
+shared-cases|2 3
+shared-cases|5 6
+shared-cases|7 8
+shared-cases|last 1 6
+shared-cases|afalsecde
+shared-cases|10 b true fixed 2.5 15
+shared-cases|bfixed 2.5true45
+shared-cases|4 3 77 3
+shared-cases|3 77 4 77
 read-before=134
 read-before!read-before.range:1:58: no element at -1: count is 3
 read-counted=134

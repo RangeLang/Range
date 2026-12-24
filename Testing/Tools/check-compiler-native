@@ -168,6 +168,7 @@ run recursive-enums 42 "" Testing/Compiler/Native/RecursiveEnums.range
 run recursion 42 "" Testing/Compiler/Native/Recursion.range
 run forever 42 "" Testing/Compiler/Native/Forever.range
 run nested-enums 42 "" Testing/Compiler/Native/NestedEnums.range
+run shared-cases 0 "" Testing/Compiler/Native/SharedCases.range
 run bound-inside 42 "" Testing/Compiler/Native/BoundInside.range
 "$compiler" --now "${core[@]}" Testing/Compiler/Native/BoundInside.range > "$work_root/now" 2>&1 || true
 cmp -s "$work_root/now" "$work_root/stdout" || fail "--now of bindings inside of values printed: $(cat "$work_root/now")"
@@ -731,7 +732,7 @@ a comment over lines: } ( " let
 printf '%s\n' "3 // not /// a comment" | cmp -s - "$work_root/stdout" || fail "comments printed: $(cat "$work_root/stdout")"
 # Every block is freed when its last reference ends, and none twice.
 if command -v leaks > /dev/null; then
-    for program in arrays copy-on-write lifetimes known-blocks type-names payloads patterns recursive-enums nested-enums optionals \
+    for program in arrays copy-on-write lifetimes known-blocks type-names payloads patterns recursive-enums nested-enums shared-cases optionals \
                    loops intervals guards branch-forms enum-methods equality equatable equality-syntax operators array-equality extension-equality member-defaults derived interpolation kept-derived kept-derived-paths kept-locals argument-order index-first bindings binding-parameters expressions generics promotion strings-native \
                    bytes control evaluation identity-references subjects case-tests closures collections generic-methods generic-bodies \
                    array-editing list-values partitioned partitioned-model; do

@@ -1,0 +1,158 @@
+// Only one case of an enum is ever there, so the cases share their room: what
+// one holds stands in the words another has for the same sort of thing.
+@pure @builtin function stride<T> { let of: Array<T>;  return Int }
+
+enum Sizing {
+    case fit
+    case fill: { let weight: Float<bits: 32> }
+    case fixed: { let points: Float<bits: 32> }
+}
+
+construct Asked {
+    let width: Sizing.fit
+    let height: Sizing.fit
+}
+
+// Two lists of one sort, a list of another, and a number before a list.
+enum Shape {
+    case none
+    case one: { let list: Array<Int> }
+    case two: { let list: Array<Int>;  let more: Array<Int> }
+    case named: { let name: String;  let size: Sizing }
+    case last: { let at: Int;  let list: Array<Int> }
+}
+
+// The same words one by one, which stand otherwise in a construct by itself.
+construct Inner { let small: Byte;  let large: Int }
+construct Apart { let first: Byte;  let inner: Inner }
+construct Beside { let first: Byte;  let second: Byte;  let large: Int }
+enum Bytes {
+    case apart: Apart
+    case beside: Beside
+    case swapped: { let large: Int;  let small: Byte }
+}
+
+construct Mixed { let small: Byte;  state n: Int;  state list: Array<Int> }
+enum Mixes {
+    case early: { let small: Byte;  let n: Int;  let list: Array<Int> }
+    case mixed: Mixed
+    case again: { let at: Int;  let mixed: Mixed }
+}
+
+enum Tree {
+    case leaf: Int
+    case node: { let left: Tree;  let right: Tree }
+    case turned: { let of: Tree;  let by: Int }
+}
+
+// More words than registers take.
+enum Wide {
+    case words: { let a: String;  let b: String;  let c: String;  let d: String;  let e: String }
+    case lists: { let a: Array<Int>;  let b: String;  let c: Bool;  let d: Sizing;  let e: Array<Int> }
+}
+
+construct Reaches<T> { binding value: T }
+
+function sizes {
+    print("\(stride(of: [Sizing.fit])) \(stride(of: [Asked()])) \(stride(of: Array<Sizing?>())) \(stride(of: [Bytes.swapped(large: 1, small: Byte(2))])) \(stride(of: [Tree.leaf(1)]))")
+}
+
+function said { let sizing: Sizing
+    sizing = .fill(weight) -> return "fill \(weight)"
+    sizing = .fixed(points) -> return "fixed \(points)"
+    return "fit"
+}
+
+function sum { let list: Array<Int>;  state all: 0;  list.each { one in all: all + one };  return all }
+
+function said { let shape: Shape
+    shape = .one(list) -> return "one \(sum(list: list))"
+    shape = .two(list, more) -> return "two \(sum(list: list)) \(sum(list: more))"
+    shape = .named(name, size) -> return "\(name) \(said(sizing: size))"
+    shape = .last(at, list) -> return "last \(at) \(sum(list: list))"
+    return "none"
+}
+
+function said { let tree: Tree
+    tree = .leaf(n) -> return "\(n)"
+    tree = .node(left, right) -> return "(\(said(tree: left)) \(said(tree: right)))"
+    tree = .turned(of, by) -> return "\(said(tree: of))*\(by)"
+}
+
+function said { let bytes: Bytes
+    bytes = .apart(it) -> return "\(it.first) \(it.inner.small) \(it.inner.large)"
+    bytes = .beside(it) -> return "\(it.first) \(it.second) \(it.large)"
+    bytes = .swapped(large, small) -> return "\(large) \(small)"
+}
+
+function said { let wide: Wide
+    wide = .words(a, b, c, d, e) -> return a + b + c + d + e
+    wide = .lists(a, b, c, d, e) -> return "\(sum(list: a)) \(b) \(c) \(said(sizing: d)) \(sum(list: e))"
+}
+
+// From one case into another while what it holds is read.
+function turned { let shape: Shape
+    state now: shape
+    now = .one(list) -> now: .two(list: list, more: list)
+    now = .two(list, more) -> now: .last(at: list.count, list: more)
+    now = .last(at, list) -> now: .two(list: [at], more: list)
+    now = .two(list, more) -> now: .two(list: more, more: list)
+    return now
+}
+
+function numbers { let count: Int;  state all: Array<Int>();  [0..<count].each { at in all.append(at + 1) };  return all }
+
+// A state that is reached from elsewhere stands in a block.
+function reached {
+    state bytes: Bytes.apart(Apart(first: Byte(1), inner: Inner(small: Byte(2), large: 3)))
+    let there: Reaches(value: $bytes)
+    print(said(bytes: bytes))
+    bytes = .apart(it) -> print("\(it.inner.small) \(it.inner.large)")
+    $there.value: .beside(Beside(first: Byte(4), second: Byte(5), large: 6))
+    bytes = .beside(it) -> print("\(it.second) \(it.large)")
+    $there.value: .swapped(large: 7, small: Byte(8))
+    print(said(bytes: bytes))
+    state shape: Shape.one(list: numbers(count: 3))
+    let other: Reaches(value: $shape)
+    shape = .one(list) -> $other.value: .two(list: list, more: [9])
+    shape = .two(list, more) -> shape: .last(at: more.count, list: list)
+    print(said(shape: other.value))
+    state wide: Wide.words(a: "a", b: "\(shape = .none)", c: "c", d: "d", e: "e")
+    let far: Reaches(value: $wide)
+    print(said(wide: wide))
+    $far.value: .lists(a: numbers(count: 4), b: "b", c: true, d: .fixed(points: 2.5), e: numbers(count: 5))
+    print(said(wide: wide))
+    wide = .lists(a, b, c, d, e) -> $far.value: .words(a: b, b: said(sizing: d), c: "\(c)", d: "\(a.count)", e: "\(e.count)")
+    print(said(wide: wide))
+}
+
+// What a case holds is written where it stands.
+function written {
+    state mixes: Mixes.early(small: Byte(3), n: 4, list: [1, 2])
+    let there: Reaches(value: $mixes)
+    mixes = .early(small, n, list) -> $there.value: .again(at: n, mixed: Mixed(small: small, n: 6, list: list))
+    mixes = .again(_, mixed) -> { $mixed.n: 77;  $mixed.list.append(8) }
+    there.value = .again(at, mixed) -> print("\(at) \(mixed.small) \(mixed.n) \(mixed.list.count)")
+    mixes = .again(_, mixed) -> $there.value: .mixed(mixed)
+    mixes = .mixed(mixed) -> { $mixed.list.append(mixed.n) }
+    there.value = .mixed(mixed) -> print("\(mixed.small) \(mixed.n) \(mixed.list.count) \(mixed.list[3])")
+}
+
+@main {
+    sizes()
+    [Sizing.fit, .fill(weight: 1.5), .fixed(points: 2.5)].each { one in print(said(sizing: one)) }
+    let all: [Shape.none, .one(list: numbers(count: 2)), .two(list: numbers(count: 3), more: [7]), .named(name: "n\(4)", size: .fill(weight: 0.5)), .last(at: 5, list: numbers(count: 4))]
+    all.each { one in print("\(said(shape: one)), \(said(shape: turned(shape: one)))") }
+    all.each { one, at in all.each { other, beside in (one = other) != (at = beside) -> print("wrong \(at) \(beside)") } }
+    print("\(Sizing.fill(weight: 1.5) = Sizing.fixed(points: 1.5)) \(Sizing.fixed(points: 1.5) = Sizing.fixed(points: 1.5))")
+    state maybe: Shape?.absent
+    maybe: .two(list: numbers(count: 2), more: numbers(count: 3))
+    maybe = .present(shape) -> { shape = .two(_, more) -> maybe: .one(list: more) }
+    maybe = .present(shape) -> print(said(shape: shape))
+    state tree: Tree.leaf(1)
+    tree: .node(left: tree, right: .turned(of: tree, by: 3))
+    tree = .node(left, right) -> tree: .turned(of: .node(left: right, right: left), by: 2)
+    print(said(tree: tree))
+    reached()
+    written()
+}
