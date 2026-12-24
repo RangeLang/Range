@@ -1,5 +1,6 @@
 <script lang="ts">
   // The macOS app is not offered yet: the language is still taking shape.
+  import { Check, Copy } from "@lucide/svelte";
   import { Link } from "sveltely";
   import GithubIcon from "./GithubIcon.svelte";
   import { githubUrl } from "$lib/benchmarks";
@@ -12,6 +13,21 @@
 cd Range
 Range/Compiler/Tools/build-range
 .build/range run Examples/Galaxy`;
+
+  let lines: HTMLElement;
+  let copied = $state(false);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(commands);
+    } catch {
+      getSelection()?.selectAllChildren(lines);
+      return;
+    }
+    copied = true;
+    clearTimeout(timer);
+    timer = setTimeout(() => (copied = false), 1600);
+  }
 </script>
 
 <section id="download" aria-labelledby="get-range" {@attach places?.at("download")}>
@@ -35,7 +51,12 @@ Range/Compiler/Tools/build-range
     </Link>
   </div>
   <div class="terminal" role="group" aria-label="Try Range from the Terminal">
-    <pre><code>{commands}</code></pre>
+    <div class="lines">
+      <pre bind:this={lines}><code>{commands}</code></pre>
+      <button type="button" aria-label={copied ? "Copied" : "Copy the four lines"} onclick={copy}>
+        {#if copied}<Check size={15} />{:else}<Copy size={15} />{/if}
+      </button>
+    </div>
     <p>macOS 14 or later · Apple silicon</p>
   </div>
 </section>
@@ -98,6 +119,32 @@ Range/Compiler/Tools/build-range
   }
 
   .terminal code { font: inherit; }
+
+  /* In the corner beside the short lines: the first one takes the whole width. */
+  .lines {
+    position: relative;
+    max-width: 100%;
+  }
+
+  .lines button {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    cursor: pointer;
+  }
+
+  .lines button:hover,
+  .lines button:focus-visible {
+    color: var(--ink);
+  }
 
   .terminal p {
     margin: 0;

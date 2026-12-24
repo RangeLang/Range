@@ -241,6 +241,7 @@ describe("search discovery contract", () => {
       const below = section.split(">GitHub</span>")[1]!;
       expect(below).toContain('aria-label="Try Range from the Terminal"');
       expect(below.match(/<code[^>]*>([^<]*)<\/code>/)?.[1]).toBe(lines);
+      expect(below).toContain('aria-label="Copy the four lines"');
       expect(below).toContain("macOS 14 or later · Apple silicon");
     }
   });
