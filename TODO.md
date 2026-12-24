@@ -10,9 +10,10 @@ before that date is in git history.
 
 - A button takes an action and a label, as in SwiftUI (George, 2026-12-24),
   `Button { count: count + 1 } label: { Icon(.plus) }`, and no number. That a value
-  holds a closure is there (Compiler/Macros/Closures.range). Being built: each view
-  lays itself out, and a click finds it by its place in the tree. After that the
-  button, and that a view inside of another keeps its states by its place.
+  holds a closure is there (Compiler/Macros/Closures.range), and a view takes its own
+  clicks, `function click` without an input, wherever it stands. Being built: the
+  button. After that a view inside of another keeps its states by its place, and the
+  numbers go, `id:`, `click { let id: Int }` and `respond(id:)`.
 - Of a closure that is held, missing: one that takes or gives a `T` of the type it
   stands in, `construct Row<T> { let row: (T) -> Int }`; and what a condition around
   it found, `p.f = .present { … }`, is not known in it. A block after a call is by
@@ -231,6 +232,8 @@ Wrong results or silence:
   so does `list.count: 9`. The first read stops: "no element at 0: count is 0".
 - A body that holds a binding to its own view is not refused where the program has a
   view with a type between < >, `Row<Content: @view>`.
+- `@main { n > 3 -> { return 0 };  print("a") }` prints `a` and stops with 134 as it comes
+  to its end; `--now` ends with 0. Being repaired.
 - In a program linked with C (`--object`), a function
   outside a type that is named as one of the C library's, such as `close`, is
   run in its place by all that C, and nothing is said.
@@ -515,8 +518,9 @@ Still in shell, in this order:
 
 - `generate-code-roles.ts --view-only` asks for `--tree --names-all`.
   The compiler has neither, only `--outline`; the site keeps its previous graph.
-- `range highlight` gives a `///` comment no role, and names inside a
-  string's `\( )` none either.
+- `range highlight` gives a `///` comment no role, and calls `state hue` of
+  `@cyclic(period: 360) state hue: Int` in a construct a variable until something in the
+  file makes it wait for what the macros give.
 - `range highlight` reads the language and the project a file is part of: 39
   milliseconds for a file of one line, 30 of them View, 86 for one that shows
   something and 227 for one of 3,600 lines. Nothing read is kept from one run to
