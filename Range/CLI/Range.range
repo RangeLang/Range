@@ -2,7 +2,7 @@
 //
 //     range build <file-or-folder> [-o program]
 //     range run [--now] <file-or-folder> [words for the program...]
-//     range test [file, folder or name]
+//     range test [--now] [file, folder or name]
 //     range version
 //     range doctor
 //     range install app
@@ -17,7 +17,7 @@
 function usage {
     print("usage: range build <file-or-folder> [-o program]")
     print("       range run [--now] <file-or-folder> [words for the program...]")
-    print("       range test [file, folder or name]")
+    print("       range test [--now] [file, folder or name]")
     print("       range version")
     print("       range doctor")
     print("       range install app")

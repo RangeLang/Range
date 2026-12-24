@@ -451,6 +451,18 @@ extension Maker {
         } }
         does = .restores & step.b >= 0 -> { thereBy.read(at: step.b) > 0 -> { marks(first: firsts.read(at: step.b), makes: false, thing: thing);  return } }
         does = .stays | does = .lends -> { row(does: Does.stays);  return }
+        // Each in a block of its own, whose kind that says.
+        does = .notes -> {
+            state blocks: Array<Int>()
+            for place in [step.a, step.b] {
+                let is_: { place = settler.plan.nothing -> -1;  kindAt(place: place, of: of, thing: thing) }
+                blocks.append({ is_ < 0 -> known(of: 0);  new(element: is_) })
+                is_ >= 0 -> standsApart(from: place, kind: is_, into: blocks.read(at: blocks.count - 1), thing: thing)
+            }
+            row(does: does, a: blocks.read(at: 0), b: blocks.read(at: 1), thing: thing)
+            return
+        }
+        does = .expects -> { row(does: does, a: word(place: step.a), thing: thing);  return }
         does = .keeps -> { row(does: does, a: word(place: step.a), thing: thing);  return }
         does = .refers | does = .narrows -> {
             let whole: settler.there(kind: kind)
@@ -1038,7 +1050,7 @@ extension Maker {
         let does: row.does
         isListed(does: does) -> return row.b
         does = .goes | does = .stays | does = .closes | does = .counts | does = .refers | does = .coded -> return 0
-        does = .copies | does = .negates | does = .turns | does = .inverts | does = .converts | does = .owns | does = .holds | does = .letsGo | does = .frees | does = .unpacks | does = .keeps | isTest(does: does) -> return 1
+        does = .copies | does = .negates | does = .turns | does = .inverts | does = .converts | does = .owns | does = .holds | does = .letsGo | does = .frees | does = .unpacks | does = .keeps | does = .expects | isTest(does: does) -> return 1
         return 2
     }
 

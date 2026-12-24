@@ -19,6 +19,7 @@ extension Maker {
         for which in 0..<stops.count {
             let one: stops.read(at: which)
             code.land(from: one.from, target: code.words.count)
+            settler.tests -> stands(thing: one.thing)
             // Several branches to one stop.
             which + 1 < stops.count -> {
                 let next: stops.read(at: which + 1)
@@ -27,8 +28,7 @@ extension Maker {
             one.at < 0 -> { says(thing: one.thing, what: one.what);  continue }
             moves(from: [one.at, one.count, one.block], to: [0, 1, 2])
             run(routine: Routine.noElement)
-            let at: settler.plan.graph.occurrence(of: one.thing)
-            for text in [text(of: fileNamed(source: at.source)), text(of: ":\(at.line):\(at.column): no element at ")] { distance(to: text) }
+            for text in spot(thing: one.thing, then: "no element at ") { distance(to: text) }
         }
         stops: Array<Stop>()
     }
@@ -37,10 +37,18 @@ extension Maker {
         let thing: Int
         let what: Int
         run(routine: Routine.stops)
+        for one in spot(thing: thing, then: "") { distance(to: one) }
+        distance(to: what)
+    }
+
+    // The texts that say where a program stops. A test only says that it does:
+    // a 0, which nothing else begins with (Tested.range).
+    function spot {
+        let thing: Int
+        let then: String
+        settler.tests -> return [text(of: ended()), text(of: then)]
         let at: settler.plan.graph.occurrence(of: thing)
-        for one in [text(of: fileNamed(source: at.source)), text(of: ":\(at.line):\(at.column): "), what] {
-            distance(to: one)
-        }
+        return [text(of: fileNamed(source: at.source)), text(of: ":\(at.line):\(at.column): \(then)")]
     }
 
     // What the program calls a source. One that is run where it is made names
@@ -65,7 +73,7 @@ extension Maker {
         Routine.holds, Routine.letsGo, Routine.copies, Routine.resizes, Routine.addsText, Routine.addsNumber, Routine.addsUnsigned, Routine.matches,
         Routine.writesFloat, Routine.writesShort, Routine.tellsUnsigned, Routine.tellsText, Routine.tellsFloat, Routine.tellsShort, Routine.aborts,
         Routine.addsFloat, Routine.addsShort, Routine.lends, Routine.takesText, Routine.frees, Routine.counts, Routine.tellsWord,
-        Routine.outlives, Routine.asksAge, Routine.hears, Routine.checks, Routine.lost, Routine.starts, Routine.ends
+        Routine.outlives, Routine.asksAge, Routine.hears, Routine.checks, Routine.lost, Routine.starts, Routine.ends, Routine.notes, Routine.misses
     ]
 
     function run { let routine: Routine;  shared.append(Bound(from: code.words.count, to: number(of: routine)));  code.call(target: 0) }
@@ -171,6 +179,8 @@ extension Maker {
         code.subtractWritten(into: 31, a: 31, number: 176)
         for pair in 0..<8 { code.storePair(one: 2 * pair, two: 2 * pair + 1, at: 31, offset: 16 * pair) }
         code.storePair(one: 29, two: 30, at: 31, offset: 128)
+        // For a test that is stopped here: who asked for the routine.
+        settler.tests -> code.addWritten(into: 29, a: 31, number: 128)
     }
 
     function wake {
@@ -194,6 +204,12 @@ extension Maker {
         runSystem(name: "_write")
         code.subtractWritten(into: 20, a: 20, number: 1)
         code.goNotZero(register: 20, target: again)
+        aborts()
+    }
+
+    // Ends the program as an abort does. A test goes back to who runs it.
+    function aborts {
+        settler.tests -> { backs();  return }
         code.write(into: 0, number: 134)
         runSystem(name: "_exit")
     }

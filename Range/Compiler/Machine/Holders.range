@@ -22,7 +22,7 @@ extension Maker {
         let row: Row
         let which: Int
         let does: row.does
-        does = .copies | does = .owns | does = .calls | does = .leaves -> return true
+        does = .copies | does = .owns | does = .calls | does = .leaves | does = .notes -> return true
         // The block at first; of `saves`, the value at last.
         does = .resizes -> return which = 0
         does = .saves -> return which = 2

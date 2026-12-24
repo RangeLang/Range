@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # `range test`: what our own tests in Range say, Testing/Core, and then what
 # it says of tests that fail, that never end, and that cannot be run, whose
-# output is compared. With a path, that `range` is asked instead of one built
-# here.
+# output is compared: as machine code, and with --now by Range's runner. With a
+# path, that `range` is asked instead of one built here.
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd -P)"
@@ -16,15 +16,17 @@ range="${1:-$work/range}"
 [[ "$range" == /* ]] || range="$PWD/$range"
 
 "$range" test "$REPO_ROOT/Testing/Core" || fail "Testing/Core does not hold"
+"$range" test --now "$REPO_ROOT/Testing/Core" || fail "Testing/Core does not hold with --now"
 
 cd "$work"
 cases=0
 # expect STATUS NAME WORDS...: `range test WORDS` in $work ends with STATUS
-# and says what is on standard input, but for how long it took.
+# and says what is on standard input, but for how long it took and how many
+# calls were open, which is as the stack has room.
 expect() {
     local wanted="$1" name="$2" status=0; shift 2
     "$range" test "$@" > said 2>&1 || status=$?
-    sed -E 's/, [0-9]+\.[0-9]+ s$/, 0 s/' said > "$name.said"
+    sed -E -e 's/, [0-9]+\.[0-9]+ s$/, 0 s/' -e 's/calls go too deep: [0-9]+ /calls go too deep: many /' said > "$name.said"
     diff - "$name.said" >&2 || fail "$name says something else (> is what it says now)"
     [[ $status = "$wanted" ]] || fail "$name ended with $status, not $wanted"
     cases=$((cases + 1))
@@ -52,7 +54,7 @@ construct CartTests {
 }
 @main { print("\(Cart(items: ["apple"]).items.count) in the cart") }
 END
-expect 1 cart Cart.range <<'END'
+cat > cart <<'END'
 fails CartTests.isFreshForEach
     Cart.range:5:62: cart.items.count = count
         left:  1
@@ -73,6 +75,8 @@ fails CartTests.goesWrong
     Cart.range:18:55: no element at 3: count is 1
 4 tests, 3 failed
 END
+expect 1 cart Cart.range < cart
+expect 1 cart-now --now Cart.range < cart
 expect 0 one adds <<<'1 test holds, 0 s'
 expect 0 one CartTests.adds <<<'1 test holds, 0 s'
 expect 1 none nobody <<<"there is no file and no folder 'nobody' here, and no test or construct with tests is called so"
@@ -88,24 +92,113 @@ cat > Ends/Ends.range <<'END'
 function down { let _ n: Int;  n = 0 -> return 0;  return down(n + 1) + 1 }
 @test function makesTooMuch { state text: "0123456789";  true { text: text + text } }
 @test function stops { diagnostic("too small") }
-@test function asksTheSystem { @expect process() = 1 }
+@test function asksTheSystem { @expect process() > 1 }
 @extern(symbol: "getpid") function process { return Int<bits: 32> }
+@test function readsNowhere { @expect length(of: Address(value: 8)) = 1 }
+@extern(symbol: "strlen") function length { let of: Address;  return Int }
+@test function leaves { print("bye");  exit(status: 3) }
+@extern function exit { let status: Int<bits: 32> }
 @test function holds { @expect 1 = 1 }
 END
 expect 1 ends Ends <<'END'
 Ends/Ends.range:1:41: warning[loop]: this loop never ends: its block changes nothing its condition reads, and nothing in it leaves; related: '->' runs its action once, when the condition holds
 Ends/Ends.range:4:58: warning[loop]: this loop never ends: its block changes nothing its condition reads, and nothing in it leaves; related: '->' runs its action once, when the condition holds
 fails neverEnds
+    Ends/Ends.range:1:41: it does not end: stopped after 10 seconds
+fails callsItself
+    Ends/Ends.range:3:63: calls go too deep: many are open
+fails makesTooMuch
+    Ends/Ends.range:4:76: it takes more than 1 GB of memory
+fails stops
+    Ends/Ends.range:5:24: too small
+fails readsNowhere
+    Ends/Ends.range:8:45: it touches memory it may not, with signal 11
+fails leaves
+    Ends/Ends.range:10:7: it ended the process it runs in, with status 3
+    it says: bye
+8 tests, 6 failed
+END
+expect 1 ends-now --now Ends <<'END'
+Ends/Ends.range:1:41: warning[loop]: this loop never ends: its block changes nothing its condition reads, and nothing in it leaves; related: '->' runs its action once, when the condition holds
+Ends/Ends.range:4:58: warning[loop]: this loop never ends: its block changes nothing its condition reads, and nothing in it leaves; related: '->' runs its action once, when the condition holds
+fails neverEnds
     Ends/Ends.range:1:46: it does not end: stopped after 20,000,000 steps
 fails callsItself
-    Ends/Ends.range:3:63: calls go too deep: 666667 are open
+    Ends/Ends.range:3:63: calls go too deep: many are open
 fails makesTooMuch
     Ends/Ends.range:4:76: it makes a text of more than 250 MB
 fails stops
     Ends/Ends.range:5:24: too small
 not run asksTheSystem
-    Ends/Ends.range:6:47: this asks the system, by 'process', which tests cannot do yet
-6 tests, 4 failed, 1 not run
+    Ends/Ends.range:6:47: this asks the system, by 'process', which Range's runner cannot do yet
+not run readsNowhere
+    Ends/Ends.range:8:45: this asks the system, by 'length', which Range's runner cannot do yet
+not run leaves
+    Ends/Ends.range:10:44: this asks the system, by 'exit', which Range's runner cannot do yet
+8 tests, 4 failed, 3 not run
+END
+
+# As a program runs: a test may write a file, read the time and call C.
+cat > System.range <<'END'
+@extern(symbol: "fopen") function opensFile { let path: String;  let how: String;  return Address }
+@extern(symbol: "fputs") function puts { let text: String;  let file: Address;  return Int<bits: 32> }
+@extern(symbol: "fgetc") function byteOf { let file: Address;  return Int<bits: 32> }
+@extern(symbol: "fclose") function closes { let file: Address;  return Int<bits: 32> }
+@extern(symbol: "remove") function removes { let path: String;  return Int<bits: 32> }
+@extern(symbol: "clock_gettime_nsec_np") function clock { let clock: Int<bits: 32>;  return Int }
+@extern(symbol: "getpid") function process { return Int<bits: 32> }
+@extern(symbol: "strlen") function length { let text: String;  return Int }
+@test function writesAFile {
+    let made: opensFile(path: "notes.txt", how: "w")
+    puts(text: "a fig", file: made)
+    closes(file: made)
+    let file: opensFile(path: "notes.txt", how: "r")
+    @expect byteOf(file: file) = 97
+    @expect byteOf(file: file) = 33
+    closes(file: file)
+    @expect removes(path: "notes.txt") = 0
+    @expect removes(path: "notes.txt") = 0
+}
+@test function readsTheTime { let began: clock(clock: 8);  @expect began > 0;  @expect clock(clock: 8) >= began }
+@test function callsC { @expect length(text: "apple") = 5;  @expect process() > 1;  @expect length(text: "fig") = 4 }
+END
+expect 1 system System.range <<'END'
+fails writesAFile
+    System.range:15:13: byteOf(file: file) = 33
+        left:  32
+        right: 33
+    System.range:18:13: removes(path: "notes.txt") = 0
+        left:  -1
+        right: 0
+fails callsC
+    System.range:21:93: length(text: "fig") = 4
+        left:  3
+        right: 4
+3 tests, 2 failed
+END
+[[ ! -e notes.txt ]] || fail "the test did not remove the file it wrote"
+expect 0 system-now --now System.range <<'END'
+not run writesAFile
+    System.range:10:24: this asks the system, by 'opensFile', which Range's runner cannot do yet
+not run readsTheTime
+    System.range:20:47: this asks the system, by 'clock', which Range's runner cannot do yet
+not run callsC
+    System.range:21:39: this asks the system, by 'length', which Range's runner cannot do yet
+0 tests hold, 3 not run, 0 s
+END
+# What cannot be machine code yet is run by Range's runner, which is said.
+cat > Endless.range <<'END'
+function deep<T> { let x: T;  let n: Int;  n = 0 -> return 0;  return deep(x: [x], n: n - 1) }
+@test function nests { @expect deep(x: 1, n: 3) = 1 }
+END
+expect 1 endless Endless.range <<'END'
+Range's runner does what nests says
+    Endless.range:1:75: not compiled yet: 'deep' for Array<Array<Array<Array<Array<…>>>>>: what it runs asks for a longer type each time, without end
+fails nests
+    Endless.range:2:32: deep(x: 1, n: 3) = 1
+        left:  0
+        right: 1
+1 test, 1 failed
 END
 
 # What is wrong in a test is said here, and building the program says only

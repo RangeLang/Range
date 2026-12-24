@@ -1,6 +1,7 @@
 // Runs the tests of a program, its functions with @test, and says which do
-// not hold (Language/Macros/Test.range). Range's own runner does what they
-// say (Run.range), so nothing is compiled:
+// not hold (Language/Macros/Test.range). They run as machine code, as the
+// program does (Machine/Tested.range); with --now, or where one is not
+// compiled yet, Range's own runner does what it says (Run.range):
 //
 //     fails CartTests.adds
 //         Cart.range:12:13: cart.count = 4
@@ -10,8 +11,8 @@
 //
 // One in a construct runs on a value made for it alone. A test ends where it
 // goes wrong itself, where it does not end, and where it takes too much
-// memory; the others go on. They run in a process beside the command's, so
-// that they go on even where a test ends that process.
+// memory; the others go on. They run in a process beside the command's, which
+// watches it, and gives the rest to another where a test ends that process.
 
 // What of a program is run.
 construct Asked {
@@ -21,6 +22,8 @@ construct Asked {
     let name: ""
     // The folder that places are said from.
     let from: ""
+    // Whether Range's runner does what they say, and no machine code is made.
+    let now: false
 
     function isIn {
         let path: String
@@ -57,8 +60,24 @@ construct Miss {
     state times: 1
 }
 
+// A test that is not made into machine code, and why.
+construct Unmade {
+    let test: Int
+    let what: String
+    let at: Int
+}
+
 construct Testing {
-    state runner: Runner
+    // Its plan has the program, whoever runs the tests.
+    state maker: Maker
+    // By the test: its place in maker.settler.all, or -1.
+    state codes: Array<Int>()
+    state unmade: Array<Unmade>()
+    // For those: made when the first of them runs.
+    state runner: Runner(plan: Plan(graph: Graph(), records: false, listed: false), quiet: true, testing: true)
+    state isReady: false
+    // The file that has what the test says that runs, for a while.
+    state said: Int<bits: 32>(0)
     // The texts of the sources, by their place.
     let sources: Array<Source>
     let asked: Asked
@@ -66,13 +85,15 @@ construct Testing {
     // The two that a @expect compared last and that were not as it hopes.
     state left: ""
     state right: ""
+    // What the test that runs printed, line by line.
+    state says: Array<String>()
     // How much memory there was when the tests began.
     state before: 0
 
     // Of a program that nothing is wrong with.
     function tests {
         state all: Array<Int>()
-        for whole in runner.plan.graph.wholes {
+        for whole in maker.settler.plan.graph.wholes {
             asked.isIn(path: path(of: whole)) -> collect(of: whole, tests: $all)
         }
         return all
@@ -81,7 +102,7 @@ construct Testing {
     function collect {
         let of: Int
         binding tests: Array<Int>
-        let plan: runner.plan
+        let plan: maker.settler.plan
         state line: plan.graph.firsts.read(at: of)
         line >= 0 {
             let word: plan.word(of: line)
@@ -93,22 +114,50 @@ construct Testing {
         }
     }
 
-    function path { let of: Int;  return runner.plan.graph.paths.read(at: runner.plan.graph.occurrence(of: of).source) }
+    function path { let of: Int;  return maker.settler.plan.graph.paths.read(at: maker.settler.plan.graph.occurrence(of: of).source) }
 
     // The construct a test stands in, or "".
     function home {
         let test: Int
-        let owner: runner.plan.ownerOf(function_: test)
+        let owner: maker.settler.plan.ownerOf(function_: test)
         owner < 0 -> return ""
-        return runner.plan.nameOf(declaration: owner)
+        return maker.settler.plan.nameOf(declaration: owner)
     }
 
     function called {
         let test: Int
         let home: home(test: test)
-        let name: runner.plan.nameOf(declaration: test)
+        let name: maker.settler.plan.nameOf(declaration: test)
         home = "" -> return name
         return "\(home).\(name)"
+    }
+
+    // Makes machine code of `tests`. One that cannot be made yet is left to
+    // the runner, and the others are made anew without it.
+    function make {
+        let tests: Array<Int>
+        for _ in tests { codes.append(-1) }
+        state again: !asked.now
+        again {
+            again: false
+            for at in 0..<tests.count {
+                let test: tests.read(at: at)
+                codes.write(at: at, value: -1)
+                unmade.contains { one in one.test = test } -> continue
+                let code: maker.settler.settle(laid: maker.settler.plan.layTest(test: test))
+                !maker.settler.failed & !maker.settler.plan.met -> maker.makes(all: [code])
+                codes.write(at: at, value: code)
+                // A @fruit was given a Box<Int>, which none was before.
+                again: maker.settler.failed | maker.settler.plan.met
+                again & !maker.settler.plan.met -> unmade.append(Unmade(test: test, what: maker.settler.why, at: maker.settler.whyAt))
+                again -> break
+            }
+            again -> { maker: maker(plan: maker.settler.plan.again());  maker.settler.plan.begin() }
+        }
+        asked.now | unmade.count = tests.count -> return
+        maker.loadsTests() -> return
+        print("this 'range' may not run machine code that it makes, so its runner does what the tests say")
+        for at in 0..<codes.count { codes.write(at: at, value: -1) }
     }
 
     // Runs `tests` one after another, and adds to `ends` how each ended.
@@ -116,6 +165,8 @@ construct Testing {
         let tests: Array<Int>
         binding ends: Ends
         state next: 0
+        said: testNumber(file: testFile())
+        let before: memoryUsed(process: testProcess())
         next < tests.count {
             state pipe: [Int<bits: 32>(0), Int<bits: 32>(0)]
             testPipe(into: pipe) != 0 -> { reportError(message: "range test cannot start its tests");  return false }
@@ -123,8 +174,9 @@ construct Testing {
             let child: testFork()
             Int(child) < 0 -> { reportError(message: "range test cannot start its tests");  return false }
             child = 0 -> {
+                let outs: [testCopies(file: 1), testCopies(file: 2)]
                 for at in next..<tests.count {
-                    let how: run(test: tests.read(at: at))
+                    let how: run(test: tests.read(at: at), code: codes.read(at: at), outs: outs)
                     testFlush(file: Address(value: 0))
                     testTells(file: pipe.read(at: 1), text: how, count: 1)
                 }
@@ -133,24 +185,45 @@ construct Testing {
             testClose(file: pipe.read(at: 1))
             state heard: Array<Byte>()
             for _ in 0..<1024 { heard.append(Byte(0)) }
-            state came: testHears(file: pipe.read(at: 0), into: heard, count: heard.count)
-            came > 0 {
-                for at in 0..<came {
-                    let how: heard.read(at: at)
-                    how = "h" -> ends.held: ends.held + 1
-                    how = "f" -> ends.failed: ends.failed + 1
-                    how = "n" -> ends.notRun: ends.notRun + 1
-                    next: next + 1
+            // When the one that runs began, and which signal it was told to
+            // stop by.
+            state since: testClock(clock: 8)
+            state told: 0
+            true {
+                testPolls(files: [pipe.read(at: 0), 1], count: 1, time: 10) > 0 -> {
+                    let came: testHears(file: pipe.read(at: 0), into: heard, count: heard.count)
+                    came <= 0 -> break
+                    for at in 0..<came {
+                        let how: heard.read(at: at)
+                        how = "h" -> ends.held: ends.held + 1
+                        how = "f" -> ends.failed: ends.failed + 1
+                        how = "n" -> ends.notRun: ends.notRun + 1
+                        next: next + 1
+                    }
+                    since: testClock(clock: 8)
+                    told: 0
+                    continue
                 }
-                came: testHears(file: pipe.read(at: 0), into: heard, count: heard.count)
+                // The runner looks after what it runs itself.
+                next = tests.count -> continue
+                codes.read(at: next) < 0 -> continue
+                let time: testClock(clock: 8) - since
+                told != 0 -> { time > 1000000000 -> testSignals(child: child, signal: 9);  continue }
+                told: { time > 10000000000 -> 14;  memoryUsed(process: child) - before > 1000000000 -> 30;  testGoes(file: said, to: 0, from: 1) > 100000000 -> 31;  0 }
+                told != 0 -> { testSignals(child: child, signal: Int<bits: 32>(told));  since: testClock(clock: 8) }
             }
             testClose(file: pipe.read(at: 0))
             state status: [Int<bits: 32>(0)]
             testWaits(child: child, status: status, options: 0)
             // The one that ran then ended the process.
             next < tests.count -> {
-                print("fails \(called(test: tests.read(at: next)))")
-                print("    \(place(of: tests.read(at: next))): it ended Range's runner, with signal \(status.read(at: 0).and(127))")
+                misses: Array<Miss>()
+                let test: tests.read(at: next)
+                codes.read(at: next) >= 0 -> kept(test: test, alive: false)
+                let signal: status.read(at: 0).and(127)
+                let end: { told != 0 -> why(how: told);  signal != 0 -> "it ended the process it runs in, with signal \(signal)";  "it ended the process it runs in, with status \(status.read(at: 0).shiftedRight(by: 8).and(255))" }
+                codes.read(at: next) < 0 | maker.kept(at: 8) = 0 -> misses.append(Miss(thing: test, said: [end]))
+                tells(test: test)
                 ends.failed: ends.failed + 1
                 next: next + 1
             }
@@ -162,7 +235,21 @@ construct Testing {
     // holds, "f" where it fails and "n" where it cannot run yet.
     function run {
         let test: Int
+        let code: Int
+        let outs: Array<Int<bits: 32>>
         misses: Array<Miss>()
+        says: Array<String>()
+        code >= 0 -> {
+            for at in 0..<2 { testPuts(file: said, over: Int<bits: 32>(at + 1)) }
+            maker.enters(test: code)
+            testFlush(file: Address(value: 0))
+            for at in 0..<2 { testPuts(file: outs.read(at: at), over: Int<bits: 32>(at + 1)) }
+            kept(test: test, alive: true)
+            misses.count = 0 -> return "h"
+            tells(test: test)
+            return "f"
+        }
+        !isReady -> { runner.plan: Plan(graph: maker.settler.plan.graph, records: false, listed: false);  isReady: runner.readies() }
         runner.problems: Array<Problem>()
         let ended: goes(test: test)
         let lacks: !ended & runner.lacks
@@ -171,16 +258,98 @@ construct Testing {
             print("    \(place(of: near(thing: runner.failed))): \(whyNot())")
             return "n"
         }
+        for one in unmade { one.test = test -> {
+            print("Range's runner does what \(called(test: test)) says")
+            print("    \(place(of: { one.at < 0 -> test;  one.at })): not compiled yet: \(one.what)")
+        } }
         !ended & !lacks -> misses.append(Miss(thing: near(thing: runner.failed), said: [runner.reason]))
         misses.count = 0 -> return "h"
+        for one in runner.problems { says.append(one.message) }
+        tells(test: test, lacks: lacks)
+        return "f"
+    }
+
+    function tells {
+        let test: Int
+        let lacks: false
         print("fails \(called(test: test))")
         for one in misses {
             print("    \(place(of: one.thing)): \(one.said.read(at: 0))\({ one.times > 1 -> ", \(one.times) times";  "" })")
             for at in 1..<one.said.count { print("        \(one.said.read(at: at))") }
         }
         lacks -> print("    \(place(of: near(thing: runner.failed))): the rest is not run: \(whyNot())")
-        for one in runner.problems { print("    it says: \(cut(text: one.message, to: 200))") }
-        return "f"
+        for one in says { print("    it says: \(cut(text: one, to: 200))") }
+    }
+
+    // What did not hold in the test that ran as machine code, and what it said
+    // (Machine/Tested.range). Where its process is gone, so are its values.
+    function kept {
+        let test: Int
+        let alive: Bool
+        for one in maker.unmet() {
+            left: ""
+            right: ""
+            alive & isIn(thing: one.of, line: one.line) -> {
+                left: side(block: one.left, of: one.of, fact: .left)
+                right: side(block: one.right, of: one.of, fact: .right)
+            }
+            missed(line: one.line, times: one.times)
+        }
+        let text: heard()
+        // Why it stopped comes after a 0, at the end.
+        state from: 0
+        state end: text.count
+        for at in 0..<text.count {
+            text.byte(at: at) = 0 -> { end: at;  from: at + 1 }
+        }
+        let how: maker.kept(at: 8)
+        how != 0 -> {
+            state at: test
+            for one in maker.opened() { isOwn(thing: one) -> { at: one;  break } }
+            // A diagnostic is said at its name.
+            how = 1 & maker.settler.plan.word(of: maker.called(at: at)).isName() -> at: maker.called(at: at)
+            misses.append(Miss(thing: at, said: [{ how = 1 -> byteRegion(text: text, from: from, to: { text.count > from -> text.count - 1;  from });  why(how: how) }]))
+        }
+        says: Array<String>()
+        state start: 0
+        // Of much of it the last lines.
+        text.count >= 2048 -> { says.append("…");  start < end & { start < end -> text.byte(at: start) != "\n";  false } { start: start + 1 };  start: start + 1 }
+        for at in start..<{ start < end -> end;  start } { text.byte(at: at) = "\n" -> { says.append(byteRegion(text: text, from: start, to: at));  start: at + 1 } }
+        start < end -> says.append(byteRegion(text: text, from: start, to: end))
+    }
+
+    function side { let block: Int;  let of: Int;  let fact: Fact;  block = 0 -> return text(of: maker.settler.plan.held(holder: of, fact: fact));  return maker.settler.plan.asWritten(held: maker.valueIn(block: block), room: 4000) }
+
+    // Whether the comparison `thing` is one of `line`, and not of an earlier one.
+    function isIn {
+        let thing: Int
+        let line: Int
+        state at: thing
+        at >= 0 & at != line { at: maker.settler.plan.graph.holders.read(at: at) }
+        return at = line
+    }
+
+    // The last of what the test printed, which is then forgotten.
+    function heard {
+        let count: testGoes(file: said, to: 0, from: 1)
+        count <= 0 -> return ""
+        state bytes: Array<Byte>()
+        for _ in 0..<{ count < 2048 -> count;  2048 } { bytes.append(Byte(0)) }
+        testGoes(file: said, to: count - bytes.count, from: 0)
+        let came: testHears(file: said, into: bytes, count: bytes.count)
+        testCuts(file: said, to: 0)
+        testGoes(file: said, to: 0, from: 0)
+        return byteStorage(bytes: bytes, length: came)
+    }
+
+    // Why a test was stopped, by how it ended.
+    function why {
+        let how: Int
+        how = 2 -> return "calls go too deep: \(maker.kept(at: 16) - 2) are open"
+        how = 14 -> return "it does not end: stopped after 10 seconds"
+        how = 30 -> return "it takes more than 1 GB of memory"
+        how = 31 -> return "it prints more than 100 MB"
+        return "it touches memory it may not, with signal \(how)"
     }
 
     // What the runner stopped at: it has no way yet to what C or the system
@@ -189,14 +358,14 @@ construct Testing {
         let why: runner.reason
         let end: ", which C does"
         let cut: why.count - end.count
-        cut > 0 -> { byteRegion(text: why, from: cut, to: why.count) = end -> return "this asks the system, by \(byteRegion(text: why, from: 0, to: cut)), which tests cannot do yet" }
-        return "tests cannot do this yet: \(why)"
+        cut > 0 -> { byteRegion(text: why, from: cut, to: why.count) = end -> return "this asks the system, by \(byteRegion(text: why, from: 0, to: cut)), which Range's runner cannot do yet" }
+        return "Range's runner cannot do this yet: \(why)"
     }
 
     function place {
         let of: Int
         of < 0 -> return "the program"
-        let graph: runner.plan.graph
+        let graph: maker.settler.plan.graph
         let line: { graph.isAside(line: of) -> graph.things.read(at: of).from;  graph.things.read(at: of).token }
         let one: graph.occurrences.read(at: line)
         return "\(asked.shown(path: graph.paths.read(at: one.source))):\(one.line):\(one.column)"
@@ -219,7 +388,7 @@ construct Testing {
     function isOwn {
         let thing: Int
         thing < 0 -> return false
-        return runner.plan.graph.unitAt(source: runner.plan.graph.occurrence(of: thing).source) = 1
+        return maker.settler.plan.graph.unitAt(source: maker.settler.plan.graph.occurrence(of: thing).source) = 1
     }
 
     // Runs `test` to its end, and says whether it came there.
@@ -229,7 +398,7 @@ construct Testing {
         left: ""
         let of: runner.plan.layTest(test: test)
         runner.enter(to: of, from: 1, next: -1, into: 0, owner: -1)
-        before = 0 -> before: memoryUsed()
+        before = 0 -> before: memoryUsed(process: testProcess())
         state at: runner.plan.laid.read(at: of).first
         // The call of the test is no step of it.
         state turns: -1
@@ -242,7 +411,7 @@ construct Testing {
                 continue
             }
             step.does = .expects -> {
-                !runner.holds(held: runner.read(place: step.a), at: step.thing) & !runner.stopped -> missed(line: step.thing)
+                !runner.holds(held: runner.read(place: step.a), at: step.thing) & !runner.stopped -> missed(line: step.thing, times: 1)
                 left: ""
                 at: at + 1
                 continue
@@ -252,7 +421,7 @@ construct Testing {
             turns % 512 = 0 | runner.heavy -> {
                 runner.heavy: false
                 turns >= 20000000 -> runner.trap(at: runner.plan.steps.read(at: { at >= 0 -> at;  0 }).thing, what: "it does not end: stopped after 20,000,000 steps")
-                memoryUsed() - before > 1000000000 -> runner.trap(at: step.thing, what: "it takes more than 1 GB of memory")
+                memoryUsed(process: testProcess()) - before > 1000000000 -> runner.trap(at: step.thing, what: "it takes more than 1 GB of memory")
             }
         }
         return !runner.stopped
@@ -261,10 +430,11 @@ construct Testing {
     // A @expect that did not hold.
     function missed {
         let line: Int
+        let times: Int
         for at in 0..<misses.count {
             misses.read(at: at).thing = line -> {
                 state one: misses.read(at: at)
-                one.times: one.times + 1
+                one.times: one.times + times
                 misses.write(at: at, value: one)
                 return
             }
@@ -276,13 +446,13 @@ construct Testing {
             said.append("left:  \(cut(text: left, from: from, to: 160))")
             said.append("right: \(cut(text: right, from: from, to: 160))")
         }
-        misses.append(Miss(thing: line, said: said))
+        misses.append(Miss(thing: line, said: said, times: times))
     }
 
     // What is written at `of` in its source, or "" in what a macro gave.
     function text {
         let of: Int
-        let graph: runner.plan.graph
+        let graph: maker.settler.plan.graph
         state from: graph.things.read(at: of).from
         state until: graph.things.read(at: of).until
         // A line is as long as it is written, and a value holds what it is
@@ -298,7 +468,7 @@ construct Testing {
         let of: Int
         binding from: Int
         binding until: Int
-        let graph: runner.plan.graph
+        let graph: maker.settler.plan.graph
         let one: graph.things.read(at: of)
         one.token < from -> from: one.token
         one.from < from -> from: one.from
@@ -358,6 +528,9 @@ function cut {
     return { start > 0 -> "…";  "" } + byteRegion(text: text, from: start, to: end) + { end < text.count -> "…";  "" }
 }
 
+// What makes tests into machine code, of the program in `plan`.
+function maker { let plan: Plan;  return Maker(settler: Settler(plan: plan, checks: false, tests: true), loads: true, stays: false) }
+
 extension Runner {
     // As it is before anything ran.
     function begins {
@@ -401,7 +574,9 @@ extension Plan {
             runs(function_: test, does: Does.asks, owner: on, given: Array<Int>(), first: top, makes: take(count: 1), thing: test)
         }
         leave(from: nothing, thing: test)
-        laid.append(Laid(function_: test, given: Array<Int>(), of: -1, on: -1, fields: 0, first: start, places: most, writes: false, gives: -1, kinds: Array<Int>()))
+        state held: Array<Int>()
+        apart -> { for row in 0..<most { held.append({ row < kindAt.count -> kindAt.read(at: row);  -1 }) } }
+        laid.append(Laid(function_: test, given: Array<Int>(), of: -1, on: -1, fields: 0, first: start, places: most, writes: false, gives: -1, kinds: held))
         return laid.count - 1
     }
 
@@ -490,12 +665,13 @@ extension Plan {
     }
 }
 
-// How much memory this process has, in bytes, as the system counts it: the
+// How much memory `process` has, in bytes, as the system counts it: the
 // tenth word of what it says.
 function memoryUsed {
+    let process: Int<bits: 32>
     state facts: Array<Int>()
     for _ in 0..<40 { facts.append(0) }
-    testMemory(child: testProcess(), kind: 0, into: facts) != 0 -> return 0
+    testMemory(child: process, kind: 0, into: facts) != 0 -> return 0
     return facts.read(at: 9)
 }
 
@@ -538,10 +714,14 @@ function testProgram {
     refused(problems: errors.ask(), graph: graph, asked: asked) + wrong > 0 -> return 65
     // The macros that ask for what is not run yet.
     macros.problems.contains { one in one.severity = .notRun } -> return 65
-    state testing: Testing(runner: Runner(plan: Plan(graph: graph, records: false, listed: false), quiet: true, testing: true), sources: sources, asked: asked)
+    let metal: { asked.now -> Metal(plan: Plan(graph: Graph(), records: false, listed: false));  writeMetal(graph: $graph) }
+    refused(problems: metal.problems, graph: graph, asked: asked) > 0 -> return 65
+    state testing: Testing(maker: maker(plan: Plan(graph: graph, records: false, listed: false, apart: true, metal: metal.text)), sources: sources, asked: asked)
     graph: Graph()
-    !testing.runner.readies() -> { reportError(message: "the language's own sources are not all there");  return 65 }
-    testing.runAll(tests: testing.tests(), ends: $ends) -> return 0
+    !testing.maker.settler.plan.begin() -> { reportError(message: "the language's own sources are not all there");  return 65 }
+    let tests: testing.tests()
+    testing.make(tests: tests)
+    testing.runAll(tests: tests, ends: $ends) -> return 0
     return 70
 }
 

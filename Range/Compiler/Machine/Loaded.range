@@ -52,6 +52,7 @@ extension Maker {
         protectMemory(at: block, size: slots, may: 5) != 0 -> { unmapMemory(at: block, size: size);  return nowhere }
         size > slots -> protectMemory(at: block.on(by: slots), size: size - slots, may: 1)
         freshCode(at: block, size: slots)
+        loadedAt: block
         return block.on(by: way)
     }
 

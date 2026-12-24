@@ -5,6 +5,7 @@
 //     range test Cart.range         those in a file, or in a folder
 //     range test CartTests          those in a construct
 //     range test countsItsItems     one of them
+//     range test --now [any of them]     without compiling them
 //
 // Its status is 0 when all hold, 1 when one does not, and 65 when a program
 // itself is wrong.
@@ -14,9 +15,11 @@
 // its files say @main: then each folder that holds tests is.
 function test {
     let arguments: Array<String>
-    arguments.count > 3 -> { usage();  return 64 }
+    let now: { arguments.count > 2 -> arguments.read(at: 2) = "--now";  false }
+    let first: { now -> 3;  2 }
+    arguments.count > first + 1 -> { usage();  return 64 }
     let began: testClock(clock: 8)
-    let given: { arguments.count = 3 -> arguments.read(at: 2);  "." }
+    let given: { arguments.count > first -> arguments.read(at: first);  "." }
     given.count > 0 & given.byte(at: 0) = "-" -> { usage();  return 64 }
     let there: isThere(path: given)
     let looks: FileSystem.resolved(at: { there -> given;  "." })
@@ -50,7 +53,7 @@ function test {
         // What is in a module below is a program of its own.
         state modules: Modules()
         let paths: modules.taken(paths: sources.ordered(), root: one.folder)
-        let ended: testProgram(paths: paths, beside: one.beside, modules: modules, asked: Asked(paths: [place], name: name, from: { FileSystem.resolved(at: ".") = .done(let here) -> here;  "" }), ends: $ends)
+        let ended: testProgram(paths: paths, beside: one.beside, modules: modules, asked: Asked(paths: [place], name: name, now: now, from: { FileSystem.resolved(at: ".") = .done(let here) -> here;  "" }), ends: $ends)
         ended > status -> status: ended
     }
     ends.count() = 0 -> {

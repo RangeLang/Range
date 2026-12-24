@@ -1,0 +1,333 @@
+// Tests as machine code: made as a program is and put into memory, then
+// entered one after another by a process beside the command's (Tests.range).
+// Nothing in the code knows how a value is written. It keeps what did not hold
+// in memory, and that is read here once the test has ended:
+//
+//     notes     the two that a comparison was of, each in a block, whose kind
+//               it says itself (Blocks.range)
+//     expects   how often a @expect did not hold, as the how manyeth of all,
+//               and what was noted before it did not the first time
+//
+// A test that stops, whose calls go too deep, or that is told to stop by a
+// signal, goes back to where it was entered, wherever it is. Where it was is
+// kept too: each return that was still open.
+//
+//     0   the stack's end where the test was entered, or 0 while none runs
+//     8   how it ended: 0 by itself, 1 where it said why, 2 with calls too
+//         deep, or the signal
+//     16  how many returns were open, and from 128 on where the first go to
+//     24  what was noted last: of which comparison, and the two blocks
+//     48  how many @expect did not hold so far
+//     then for each @expect how often it did not, as the how manyeth, and
+//     what was noted
+
+// A line with @expect that did not hold, and where what it compared is.
+construct Unmet {
+    let line: Int
+    let times: Int
+    let order: Int
+    let of: Int
+    let left: Int
+    let right: Int
+}
+
+extension Maker {
+    derived mostOpen: 256
+    derived sharedSize: 128 + 8 * mostOpen + 40 * expected.count
+
+    // Makes the tests `all`, places in settler.all, ready to be entered: false
+    // where this process may not run what it makes.
+    function loadsTests {
+        shares: mapMemory(at: Address(value: 0), size: sharedSize, may: 3, how: 0x1001, file: -1, from: 0)
+        shares.value % 4096 != 0 -> return false
+        // Bound to nothing: where the functions end.
+        rowsAt.append(Bound(from: code.words.count, to: -1))
+        placeEntry()
+        let machine: whole()
+        settler.failed -> return false
+        return loaded(machine: machine).value != 0
+    }
+
+    // What C calls with the address of a test in x0: runs it, and gives 0.
+    function placeEntry {
+        code.subtractWritten(into: 31, a: 31, number: 160)
+        code.storePair(one: 29, two: 30, at: 31, offset: 0)
+        for pair in 0..<5 { code.storePair(one: 19 + 2 * pair, two: 20 + 2 * pair, at: 31, offset: 16 + 16 * pair) }
+        for pair in 0..<4 { code.storeFloats(one: 8 + 2 * pair, two: 9 + 2 * pair, at: 31, offset: 96 + 16 * pair) }
+        code.addWritten(into: 29, a: 31, number: 0)
+        code.move(into: 19, from: 0)
+        // The stack its signals are heard on, anew: each is heard once.
+        run(routine: Routine.hears)
+        code.write(into: 9, number: Int(shares.value))
+        code.store(from: 29, at: 9, offset: 0)
+        code.callAt(register: 19)
+        backAt: code.words.count
+        code.write(into: 9, number: Int(shares.value))
+        code.store(from: 31, at: 9, offset: 0)
+        for pair in 0..<4 { code.loadFloats(one: 8 + 2 * pair, two: 9 + 2 * pair, at: 31, offset: 96 + 16 * pair) }
+        for pair in 0..<5 { code.loadPair(one: 19 + 2 * pair, two: 20 + 2 * pair, at: 31, offset: 16 + 16 * pair) }
+        code.loadPair(one: 29, two: 30, at: 31, offset: 0)
+        code.addWritten(into: 31, a: 31, number: 160)
+        code.write(into: 0, number: 0)
+        code.return_()
+    }
+
+    // From here on the code is of `thing`.
+    function stands { let thing: Int;  thing >= 0 -> rowsAt.append(Bound(from: code.words.count, to: thing)) }
+
+    // ---- what the code keeps
+
+    function tells {
+        let row: Row
+        row.does = .notes -> {
+            code.move(into: 16, from: fetch(word: row.a, spare: 16))
+            code.move(into: 17, from: fetch(word: row.b, spare: 17))
+            code.write(into: 14, number: row.thing)
+            run(routine: Routine.notes)
+            return
+        }
+        let holds: fetch(word: row.a, spare: 14)
+        let past: code.words.count
+        code.goNotZero(register: holds, target: 0)
+        // One line may be made for several types.
+        state which: 0
+        which < expected.count & { which < expected.count -> expected.read(at: which) != row.thing;  false } { which: which + 1 }
+        which = expected.count -> expected.append(row.thing)
+        code.write(into: 14, number: 40 * which)
+        run(routine: Routine.misses)
+        code.land(from: past, target: code.words.count)
+    }
+
+    // The comparison x14 of the blocks x16 and x17, which it takes, in place
+    // of what was noted before.
+    function routineNotes {
+        save()
+        for at in 0..<3 { code.move(into: 19 + at, from: { at = 0 -> 14;  15 + at }) }
+        code.write(into: 22, number: Int(shares.value))
+        for offset in [32, 40] {
+            code.load(into: 16, at: 22, offset: offset)
+            run(routine: Routine.letsGo)
+        }
+        for at in 0..<3 { code.store(from: 19 + at, at: 22, offset: 24 + 8 * at) }
+        restore()
+    }
+
+    // The @expect whose words are x14 further than the first did not hold.
+    function routineMisses {
+        save()
+        code.write(into: 22, number: Int(shares.value))
+        code.addWritten(into: 19, a: 22, number: 128 + 8 * mostOpen)
+        code.add(into: 19, a: 19, b: 14)
+        code.load(into: 9, at: 19, offset: 0)
+        code.addWritten(into: 10, a: 9, number: 1)
+        code.store(from: 10, at: 19, offset: 0)
+        let before: code.words.count
+        code.goNotZero(register: 9, target: 0)
+        code.load(into: 9, at: 22, offset: 48)
+        code.addWritten(into: 9, a: 9, number: 1)
+        code.store(from: 9, at: 22, offset: 48)
+        code.store(from: 9, at: 19, offset: 8)
+        for at in 0..<3 {
+            code.load(into: 9, at: 22, offset: 24 + 8 * at)
+            code.store(from: 9, at: 19, offset: 16 + 8 * at)
+            code.store(from: 31, at: 22, offset: 24 + 8 * at)
+        }
+        code.land(from: before, target: code.words.count)
+        restore()
+    }
+
+    // ---- when it ends early
+
+    // Goes back from a stop, whose call x19 has the place of.
+    function backs {
+        code.write(into: 9, number: Int(shares.value))
+        code.write(into: 10, number: 1)
+        code.store(from: 10, at: 9, offset: 8)
+        code.move(into: 24, from: 31)
+        code.move(into: 21, from: 29)
+        keepsOpen()
+        code.load(into: 10, at: 9, offset: 0)
+        code.addWritten(into: 31, a: 10, number: 0)
+        code.go(target: backAt)
+    }
+
+    // The same from what macOS told, x23 (Deep.range): x20 says where the
+    // registers of the test are, and it goes on from there once this returns.
+    // While no test runs it goes on as it was.
+    function comesBack {
+        code.write(into: 9, number: Int(shares.value))
+        code.load(into: 10, at: 9, offset: 0)
+        let none: code.words.count
+        code.goZero(register: 10, target: 0)
+        code.store(from: 23, at: 9, offset: 8)
+        code.load(into: 19, at: 20, offset: 272)
+        code.load(into: 24, at: 20, offset: 256)
+        code.load(into: 21, at: 20, offset: 248)
+        keepsOpen()
+        code.load(into: 10, at: 9, offset: 0)
+        code.store(from: 10, at: 20, offset: 264)
+        code.address(into: 10, target: backAt)
+        code.store(from: 10, at: 20, offset: 272)
+        code.land(from: none, target: code.words.count)
+    }
+
+    // Keeps where it is, x19, what x30 said, x24, and the returns that are
+    // open from the frame x21 on, up to where the test was entered.
+    function keepsOpen {
+        code.addWritten(into: 14, a: 9, number: 128)
+        code.storePair(one: 19, two: 24, at: 14, offset: 0)
+        code.load(into: 13, at: 9, offset: 0)
+        code.write(into: 10, number: 2)
+        let again: code.words.count
+        code.compare(a: 21, b: 13)
+        let last: code.words.count
+        code.goWhen(test: Test.notBelow, target: 0)
+        let none: code.words.count
+        code.goZero(register: 21, target: 0)
+        code.loadPair(one: 11, two: 12, at: 21, offset: 0)
+        code.compareWritten(a: 10, number: mostOpen)
+        code.goWhen(test: Test.notBelow, target: code.words.count + 3)
+        code.addShifted(into: 15, a: 14, b: 10, by: 3)
+        code.store(from: 12, at: 15, offset: 0)
+        code.addWritten(into: 10, a: 10, number: 1)
+        code.compare(a: 11, b: 21)
+        code.move(into: 21, from: 11)
+        code.goWhen(test: Test.above, target: again)
+        for from in [last, none] { code.land(from: from, target: code.words.count) }
+        code.store(from: 10, at: 9, offset: 16)
+    }
+
+    // ---- running one, and what it left
+
+    // Runs the test at `which` in settler.all.
+    function enters {
+        let test which: Int
+        clearMemory(at: shares, size: sharedSize)
+        let entry: rowsAt.read(at: rowsAt.count - 1).from
+        start(program: loadedAt.on(by: 4 * entry), test: loadedAt.on(by: 4 * beginsAt.read(at: which)), beside: shares)
+    }
+
+    function kept { let at: Int;  return wordAt(place: Int(shares.value) + at) }
+    function wordAt {
+        let place: Int
+        state one: [0]
+        readWords(into: one, from: Address(value: Int<bits: 64, signed: false>(place)), size: 8)
+        return one.read(at: 0)
+    }
+
+    // Those that did not hold, in the order they first did not.
+    function unmet {
+        state all: Array<Unmet>()
+        for order in 1..<kept(at: 48) + 1 {
+            for at in 0..<expected.count {
+                let from: 128 + 8 * mostOpen + 40 * at
+                kept(at: from + 8) != order | kept(at: from) = 0 -> continue
+                all.append(Unmet(line: expected.read(at: at), times: kept(at: from), order: order, of: kept(at: from + 16), left: kept(at: from + 24), right: kept(at: from + 32)))
+            }
+        }
+        return all
+    }
+
+    // Of what the code was that is open: where it was, then who called. With
+    // calls too deep, the last call begins a function and is nowhere in it.
+    function opened {
+        state all: Array<Int>()
+        let first: { kept(at: 8) = 2 -> 1;  0 }
+        let count: kept(at: 16)
+        for at in first..<{ count < mostOpen -> count;  mostOpen } {
+            // A call goes back to the row after it.
+            let from: kept(at: 128 + 8 * at) - Int(loadedAt.value) - 4
+            state found: -1
+            from >= 0 -> { for one in rowsAt { 4 * one.from > from -> break;  found: one.to } }
+            found >= 0 -> all.append(found)
+        }
+        return all
+    }
+
+    // The value in `block`, about `room` values of it at most.
+    function valueIn {
+        let block: Int
+        state room: 4000
+        return value(kind: described.read(at: wordAt(place: block).shiftedRight(by: 48).and(65535)), at: block + 16, room: $room)
+    }
+
+    function value {
+        let kind: Int
+        // Where it is, in memory.
+        let at: Int
+        binding room: Int
+        room: room - 1
+        kind < 0 | room < 0 -> return Held.nothing
+        let whole: settler.kinds.read(at: kind)
+        whole.known < 0 -> return settler.plan.constants.read(at: -1 - whole.known)
+        settler.isAddress(kind: kind) -> return Held.at(place: 0, path: Array<Int>())
+        settler.isHanded(kind: kind) | settler.isClosure(kind: kind) -> return Held.closure(first: 0, takes: 0, count: 0, base: 0, own: 0, layout: 0)
+        let first: spotsOf(kind: kind)
+        whole.size >= 0 -> return number(size: whole.size, at: at, spot: spots.read(at: first))
+        whole.of = settler.plan.texts -> {
+            let count: wordAt(place: at + spots.read(at: first).offset)
+            let block: wordAt(place: at + spots.read(at: first + 1).offset)
+            state bytes: Array<Byte>()
+            for _ in 0..<{ count < 4001 -> count;  4001 } { bytes.append(Byte(0)) }
+            readBytes(into: bytes, from: Address(value: Int<bits: 64, signed: false>(block + 16)), size: bytes.count)
+            return Held.text(byteStorage(bytes: bytes, length: bytes.count))
+        }
+        let face: settler.isFace(of: whole.of)
+        state all: Array<Held>()
+        face | settler.plan.graph.ledBy(thing: whole.of, word: .enum) -> {
+            let number: wordAt(place: at).and(65535)
+            face -> return field(number, of: whole, first: first, at: at, room: $room)
+            state case_: settler.plan.graph.things.read(at: whole.of).first
+            case_ >= 0 & { settler.plan.graph.ledBy(thing: case_, word: .case) -> settler.number(case_: case_) != number;  true } { case_: settler.plan.next(of: case_) }
+            for place in 0..<settler.heldBy(case_: case_) { all.append(field(settler.firstHeld(case_: case_) + place, of: whole, first: first, at: at, room: $room)) }
+            return Held.choice(case_: case_, payload: all)
+        }
+        for place in 0..<whole.fields.count { all.append(field(place, of: whole, first: first, at: at, room: $room)) }
+        return Held.made(of: whole.of, fields: all)
+    }
+
+    // The field `which` of the value of the kind `whole` at `at`.
+    function field {
+        let _ which: Int
+        let of whole: Kind_
+        let first: Int
+        let at: Int
+        binding room: Int
+        let kind: whole.fields.read(at: which)
+        let apart: whole.apart.read(at: which)
+        parts(kind: kind).count = 0 & !apart -> return value(kind: kind, at: at, room: $room)
+        let place: at + spots.read(at: first + whole.starts.read(at: which)).offset
+        !apart & which != whole.many -> return value(kind: kind, at: place, room: $room)
+        let block: wordAt(place: place)
+        apart -> { block = 0 -> return Held.nothing;  return value(kind: kind, at: block + 16, room: $room) }
+        // The slots of a list, as many as it says are filled.
+        let count: { whole.filled >= 0 -> wordAt(place: at + spots.read(at: first + whole.starts.read(at: whole.filled)).offset);  block = 0 -> 0;  wordAt(place: block + 8) }
+        let element: parts(kind: kind).read(at: 0).element
+        spotsOf(kind: element)
+        state all: Array<Held>()
+        for slot in 0..<count {
+            room < 0 -> break
+            all.append(value(kind: element, at: block + 16 + slot * strides.read(at: element), room: $room))
+        }
+        return Held.slots(count: count, held: all)
+    }
+
+    function number {
+        let size: Int
+        let at: Int
+        let spot: Cell
+        let from: Address(value: Int<bits: 64, signed: false>(at + spot.offset))
+        spot.float = 64 -> { state one: [0.0];  readFloats(into: one, from: from, size: 8);  return Held.real(one.read(at: 0)) }
+        spot.float = 32 -> { state one: [Float<bits: 32>(0.0)];  readShorts(into: one, from: from, size: 4);  return Held.short(value: one.read(at: 0), size: size) }
+        state one: [0]
+        readWords(into: one, from: from, size: spot.bytes)
+        let free: 64 - 8 * spot.bytes
+        let n: { spot.signed -> one.read(at: 0).shiftedLeft(by: free).shiftedRight(by: free);  one.read(at: 0) }
+        settler.plan.isPlain(size: size) -> return Held.number(n)
+        return Held.sized(value: n, size: size)
+    }
+}
+
+// Calls `program` with the address `test`, as `become` does (Loaded.range),
+// and comes back. `beside` is any memory there is.
+function start { let program: Address;  let test: Address;  let beside: Address;  enter(count: Int(test.value), list: beside, elements: 1, width: 8, program: program) }

@@ -40,7 +40,8 @@ extension Maker {
         code.address(into: 0, target: code.words.count)
         code.write(into: 1, number: 0x4500000000)
         code.storePair(one: 0, two: 1, at: 31, offset: 0)
-        for signal in [10, 11] {
+        let signals: { settler.tests -> [10, 11, 14, 30, 31];  [10, 11] }
+        for signal in signals {
             code.write(into: 0, number: signal)
             code.addWritten(into: 1, a: 31, number: 0)
             code.write(into: 2, number: 0)
@@ -64,6 +65,10 @@ extension Maker {
         save()
         code.load(into: 19, at: 1, offset: 24)
         code.load(into: 20, at: 2, offset: 48)
+        settler.tests -> code.move(into: 23, from: 0)
+        settler.tests -> code.compareWritten(a: 0, number: 12)
+        let asked: code.words.count
+        settler.tests -> code.goWhen(test: Test.above, target: 0)
         runSystem(name: "_pthread_self")
         code.move(into: 21, from: 0)
         runSystem(name: "_pthread_get_stackaddr_np")
@@ -78,6 +83,13 @@ extension Maker {
         code.right(into: 9, from: 9, by: 14)
         let other: code.words.count
         code.goNotZero(register: 9, target: 0)
+        settler.tests -> {
+            code.write(into: 23, number: 2)
+            for from in [asked, other] { code.land(from: from, target: code.words.count) }
+            comesBack()
+            restore()
+            return
+        }
         code.load(into: 27, at: 20, offset: 248)
         code.load(into: 25, at: 20, offset: 272)
         // The function it is in is the last that begins before it.

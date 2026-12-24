@@ -50,7 +50,21 @@ function writeBytes { let descriptor: Int<bits: 32>;  let text: String;  let cou
 @extern(symbol: "llrint") function nearest { let x: Float;  return Int }
 
 // libSystem, for the tests (Tests.range): a process of their own, which says
-// how each ended through a pipe, how much memory it has, and the time.
+// how each ended through a pipe, how much memory it has, and the time; the
+// file that has what one says; and what stands in memory.
+@extern(symbol: "poll") function testPolls { let files: Array<Int<bits: 32>>;  let count: Int;  let time: Int<bits: 32>;  return Int<bits: 32> }
+@extern(symbol: "kill") function testSignals { let child: Int<bits: 32>;  let signal: Int<bits: 32>;  return Int<bits: 32> }
+@extern(symbol: "tmpfile") function testFile { return Address }
+@extern(symbol: "fileno") function testNumber { let file: Address;  return Int<bits: 32> }
+@extern(symbol: "dup") function testCopies { let file: Int<bits: 32>;  return Int<bits: 32> }
+@extern(symbol: "dup2") function testPuts { let file: Int<bits: 32>;  let over: Int<bits: 32>;  return Int<bits: 32> }
+@extern(symbol: "lseek") function testGoes { let file: Int<bits: 32>;  let to: Int;  let from: Int<bits: 32>;  return Int }
+@extern(symbol: "ftruncate") function testCuts { let file: Int<bits: 32>;  let to: Int;  return Int<bits: 32> }
+@extern(symbol: "bzero") function clearMemory { let at: Address;  let size: Int }
+@extern(symbol: "memcpy") function readWords { let into: Array<Int>;  let from: Address;  let size: Int }
+@extern(symbol: "memcpy") function readBytes { let into: Array<Byte>;  let from: Address;  let size: Int }
+@extern(symbol: "memcpy") function readFloats { let into: Array<Float>;  let from: Address;  let size: Int }
+@extern(symbol: "memcpy") function readShorts { let into: Array<Float<bits: 32>>;  let from: Address;  let size: Int }
 @extern(symbol: "fork") function testFork { return Int<bits: 32> }
 @extern(symbol: "_exit") function testEnds { let status: Int<bits: 32> }
 @extern(symbol: "pipe") function testPipe { let into: Array<Int<bits: 32>>;  return Int<bits: 32> }

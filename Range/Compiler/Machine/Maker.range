@@ -52,6 +52,8 @@ enum Routine {
     case hears
     // Of the checking mode.
     case checks, lost, starts, ends
+    // Of a test (Tested.range).
+    case notes, misses
 }
 
 construct Maker {
@@ -166,11 +168,14 @@ construct Maker {
     let stays: true
     state files: Array<String>()
     state enteredAt: Address(value: 0)
+    state loadedAt: Address(value: 0)
     state tableAt: Array<Int>()
     // Whether it says itself that its calls go too deep, and where each
     // function begins and what says that needs them (Deep.range).
     state hears: false
     state begun: Array<Bound>()
+    // By the place in settler.all: where that function begins, or -1.
+    state beginsAt: Array<Int>()
     state placesAt: -1
     state turns: Array<Turn>()
     // By the kind: where in `spots` its words are, and how many bytes one is.
@@ -183,6 +188,13 @@ construct Maker {
     state reached: Bound(from: -1, to: -1)
     state reachedAt: -1
     state entry: 0
+    // For tests (Tested.range): the memory they and this process share, the
+    // lines with @expect, where each row begins and of what it is, and where a
+    // test comes back to.
+    state shares: Address(value: 0)
+    state expected: Array<Int>()
+    state rowsAt: Array<Bound>()
+    state backAt: 0
 
     function text {
         let of: String
@@ -224,7 +236,7 @@ construct Maker {
         live()
         join()
         settleRegisters()
-        isLeaf: saved = 0 & savedFloats = 0 & frame = 0 & settler.live < 0
+        isLeaf: !settler.tests & saved = 0 & savedFloats = 0 & frame = 0 & settler.live < 0
         outside: 0
         for row in rows { row.does = .calls -> { for count in [row.b, row.makes] { 8 * (count - most) > outside -> outside: 8 * (count - most) } } }
         outside: (outside + 15) / 16 * 16
@@ -239,6 +251,7 @@ construct Maker {
         for at in 0..<rows.count {
             starts.append(code.words.count)
             skip > 0 -> { skip: skip - 1;  continue }
+            settler.tests -> stands(thing: rows.read(at: at).thing)
             skip: put(row: rows.read(at: at), at: at)
         }
         starts.append(code.words.count)
@@ -265,6 +278,7 @@ construct Maker {
         does = .loads -> return spots.read(at: row.to).element >= 0
         return does = .calls | does = .prints | does = .warns | does = .traces | does = .holds | does = .letsGo | does = .owns | does = .resizes
             | does = .gathers | does = .cuts | does = .matches | does = .outside | does = .lends | does = .frees | does = .takesText | does = .counts | does = .tellsWord
+            | does = .notes | does = .expects
     }
 
     // Reads each word where it is copied from, now that `same` says so.
@@ -458,6 +472,7 @@ construct Maker {
             return 0
         }
         onBlocks(row: row, at: at) -> return 0
+        does = .notes | does = .expects -> { tells(row: row);  return 0 }
         does = .prints -> { prints(row: row, to: 1);  return 0 }
         does = .traces -> { prints(row: row, to: 2);  return 0 }
         does = .stops | does = .warns -> {
@@ -467,7 +482,7 @@ construct Maker {
             !whole -> {
                 let at: settler.plan.graph.occurrence(of: called(at: row.thing))
                 let warns: { does = .warns -> "warning: ";  "" }
-                prints(row: row, to: 2, before: "\(fileNamed(source: at.source)):\(at.line):\(at.column): \(warns)")
+                prints(row: row, to: 2, before: { settler.tests -> { does = .stops -> ended();  "" };  "\(fileNamed(source: at.source)):\(at.line):\(at.column): \(warns)" })
                 does = .stops -> run(routine: Routine.aborts)
                 return 0
             }
@@ -491,7 +506,7 @@ construct Maker {
 
     // A fault of the compiler and not of the program: it is said, and no
     // program is written, for it would do something else.
-    function misfits { let of: String;  reportError(message: "the compiler failed: its machine code of '\(of)' is wrong, since \(code.misfit)");  return 70 }
+    function misfits { let of: String;  reportError(message: "the compiler failed: its machine code of '\(of)' is wrong, since \(code.misfit)");  settler.failed: true }
 
     // Makes the program and writes it to `path`, or loads it: 0 when it was.
     function program {
@@ -526,35 +541,14 @@ construct Maker {
         settler.failed -> return 70
         state exports: Array<String>()
         state offsets: Array<Int>()
-        // Those whose steps stand in place of every call of them are not made.
         hears: !object
-        state begins: Array<Int>()
-        for one in settler.all { begins.append(-1) }
-        state wanted: { runs -> [0];  Array<Int>() }
-        for one in entered { wanted.append(one) }
-        tick >= 0 -> wanted.append(tick)
-        state next: 0
-        next < wanted.count {
-            let which: wanted.read(at: next)
-            next: next + 1
-            begins.read(at: which) >= 0 -> continue
-            begins.write(at: which, value: code.words.count)
-            hears -> begun.append(Bound(from: code.words.count, to: which))
-            // For whoever samples the program: each function by its name.
-            object & (which != 0 | !runs) -> {
-                exports.append("\(nameOf(which: which)).\(which)")
-                offsets.append(4 * code.words.count)
-            }
-            let from: calls_.count
-            let coded: codes.count
-            let start: code.words.count
-            make(which: which)
-            settler.failed -> return 70
-            code.misfit != "" & code.words.count - start > 4000000 -> { refuse(at: -1, what: "a function of more than 16 MB of machine code");  return 70 }
-            code.misfit != "" -> return misfits(of: nameOf(which: which))
-            for at in from..<calls_.count { wanted.append(calls_.read(at: at).to) }
-            for at in coded..<codes.count { wanted.append(codes.read(at: at).to) }
-        }
+        state first: { runs -> [0];  Array<Int>() }
+        for one in entered { first.append(one) }
+        tick >= 0 -> first.append(tick)
+        makes(all: first)
+        settler.failed -> return 70
+        // For whoever samples the program: each function by its name.
+        object -> { for one in begun { one.to != 0 | !runs -> { exports.append("\(nameOf(which: one.to)).\(one.to)");  offsets.append(4 * one.from) } } }
         object & runs -> { exports.append("_main");  offsets.append(0) }
         for one in entered {
             exports.append("_" + nameOf(which: one))
@@ -563,27 +557,59 @@ construct Maker {
             finish()
             settler.failed -> return 70
         }
-        for one in codes {
-            let away: 4 * (begins.read(at: one.to) - one.from)
-            for at in 0..<4 { code.words.write(at: one.from + 1 + at, value: code.words.read(at: one.from + 1 + at) + away.shiftedRight(by: 16 * at).and(0xFFFF) * 32) }
-        }
-        for one in calls_ { code.land(from: one.from, target: begins.read(at: one.to)) }
         tick >= 0 -> {
             exports.append("_" + nameOf(which: tick))
-            offsets.append(4 * begins.read(at: tick))
+            offsets.append(4 * beginsAt.read(at: tick))
             exports.append("_rangeLiveLayout")
             offsets.append(4 * code.words.count)
             placesBytes(of: layout)
             code.put(0)
         }
-        placeShared()
-        code.misfit != "" -> return misfits(of: "the whole")
-        state image: Image()
-        for word in code.words { image.put32(value: word) }
-        let machine: Machine(code: image.bytes, useAt: useAt, useSymbol: useSymbol, symbols: symbols, libraries: libraries)
+        let machine: whole()
+        settler.failed -> return 70
         loads & !object & !opensWindow() -> { enteredAt: loaded(machine: machine);  enteredAt.value != 0 -> return 0 }
         let failure: { object -> writeObjectFile(machine: machine, path: path, exports: exports, offsets: offsets);  writeExecutable(entry: 0, machine: machine, path: path) }
         failure != 0 -> return 70
         return 0
+    }
+
+    // Makes the functions `all`, places in settler.all, and those they run.
+    // One whose steps stand in place of every call of it is not made.
+    function makes {
+        let all: Array<Int>
+        state wanted: all
+        beginsAt.count < settler.all.count { beginsAt.append(-1) }
+        state next: 0
+        next < wanted.count {
+            let which: wanted.read(at: next)
+            next: next + 1
+            beginsAt.read(at: which) >= 0 -> continue
+            beginsAt.write(at: which, value: code.words.count)
+            settler.tests & settler.all.read(at: which).laid >= 0 -> stands(thing: settler.plan.laid.read(at: settler.all.read(at: which).laid).function_)
+            begun.append(Bound(from: code.words.count, to: which))
+            let from: calls_.count
+            let coded: codes.count
+            let start: code.words.count
+            make(which: which)
+            settler.failed -> return
+            code.misfit != "" & code.words.count - start > 4000000 -> { refuse(at: -1, what: "a function of more than 16 MB of machine code");  return }
+            code.misfit != "" -> { misfits(of: nameOf(which: which));  return }
+            for at in from..<calls_.count { wanted.append(calls_.read(at: at).to) }
+            for at in coded..<codes.count { wanted.append(codes.read(at: at).to) }
+        }
+    }
+
+    // All that was made as one, each call going to the function it runs.
+    function whole {
+        for one in codes {
+            let away: 4 * (beginsAt.read(at: one.to) - one.from)
+            for at in 0..<4 { code.words.write(at: one.from + 1 + at, value: code.words.read(at: one.from + 1 + at) + away.shiftedRight(by: 16 * at).and(0xFFFF) * 32) }
+        }
+        for one in calls_ { code.land(from: one.from, target: beginsAt.read(at: one.to)) }
+        placeShared()
+        code.misfit != "" -> misfits(of: "the whole")
+        state image: Image()
+        for word in code.words { image.put32(value: word) }
+        return Machine(code: image.bytes, useAt: useAt, useSymbol: useSymbol, symbols: symbols, libraries: libraries)
     }
 }

@@ -513,7 +513,9 @@ extension Maker {
         of = .tellsFloat -> routineWritesFloat(wide: true, to: 2)
         of = .tellsShort -> routineWritesFloat(wide: false, to: 2)
         of = .outlives | of = .asksAge -> routineOutlives(text: of = .outlives)
-        of = .aborts -> { code.write(into: 0, number: 134);  runSystem(name: "_exit") }
+        of = .aborts -> { settler.tests -> code.move(into: 19, from: 30);  aborts() }
+        of = .notes -> routineNotes()
+        of = .misses -> routineMisses()
         of = .lends -> routineLends()
         of = .takesText -> routineTakesText()
         // How many words started the program, and where its word x16 is.
@@ -980,7 +982,6 @@ extension Maker {
         run(routine: Routine.tellsNumber)
         run(routine: Routine.tells)
         distance(to: text(of: "\n"))
-        code.write(into: 0, number: 134)
-        runSystem(name: "_exit")
+        aborts()
     }
 }

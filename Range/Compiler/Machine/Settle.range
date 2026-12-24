@@ -133,6 +133,12 @@ construct Settler {
     // is given one binding, by the word, as each program that has it agrees.
     state live: -1
     state failed: false
+    // Whether tests are made (Tested.range): a function stands where it is and
+    // not in place of its calls, so that what ran is known where one stops.
+    // What is not made yet is then not said, but kept with its place.
+    let tests: false
+    state why: ""
+    state whyAt: -1
     // A value of more words than this stands in memory (Large.range).
     let wide: 16
     // The paths that `lends` says: `one` is `plan.graph` for as long as a
@@ -177,6 +183,7 @@ construct Settler {
         let at: Int
         let what: String
         failed: true
+        tests -> { why = "" -> { why: what;  whyAt: at };  return -1 }
         // It is settled once more, and may be settled then.
         !plan.met -> reportError(message: "\(plan.graph.place(of: at)): not compiled yet: \(what)")
         return -1
@@ -1033,11 +1040,28 @@ construct Settler {
             return
         }
         does = .tells -> return
+        does = .notes -> {
+            // What is absent is of the kind of what it stands beside.
+            let left: beside(place: a, other: b, thing: thing)
+            add(does: does, a: left, b: { b = plan.nothing -> b;  beside(place: b, other: a, thing: thing) }, thing: thing)
+            return
+        }
+        does = .expects -> { add(does: does, a: a, b: plan.nothing, thing: thing);  return }
         // `use(t: a) + use(t: b)`, whose T alone says what they give.
         sums(does: does) & of(place: makes) < 0 -> { refuse(at: thing, what: "a value whose type is not found");  return }
         does = .fits | does = .converts -> { add(does: does, a: a, b: step.b, makes: makes, thing: thing);  return }
         let says: does = .prints | does = .warns | does = .stops | does = .traces
         add(does: does, a: a, b: { says | does = .shows -> plan.nothing;  b }, makes: { says -> -1;  makes }, thing: thing, to: step.to)
+    }
+
+    function beside {
+        let place: Int
+        let other: Int
+        let thing: Int
+        of(place: place) >= 0 | of(place: other) < 0 -> return place
+        let made: new(kind: of(place: other))
+        copies(from: place, makes: made, thing: thing)
+        return made
     }
 
     function isTagged { let kind: Int;  kind < 0 -> return false;  let is_: kinds.read(at: kind);  return is_.of != plan.texts & is_.fields.count > 0 & { is_.fields.count > 0 -> is_.fields.read(at: 0) = textKind();  false } & plan.graph.ledBy(thing: is_.of, word: .construct) & { plan.graph.ledBy(thing: is_.of, word: .construct) -> plan.shape(of: is_.of).stored = 1;  false } }
@@ -1523,7 +1547,7 @@ construct Settler {
     // Whether the steps of a function stand in place of its call.
     function isShort {
         let one: Settled
-        !one.whole | one.steps.count > 20 -> return false
+        tests | !one.whole | one.steps.count > 20 -> return false
         for step in one.steps { step.does = .calls | step.does = .asks | step.does = .leaves & step.a = plan.nothing & one.gives >= 0 -> return false }
         return true
     }
@@ -2340,7 +2364,7 @@ construct Settler {
             | does = .isLess | does = .isMore | does = .isAtMost | does = .isAtLeast | does = .isSame
             | does = .ands | does = .ors | does = .xors | does = .shiftsLeft | does = .shiftsRight | does = .rotatesLeft | does = .rotatesRight
             | does = .changes | does = .stores | does = .restores | does.isOfSlots()
-            | does = .byteAt | does = .joins | does = .cuts | does = .tellsWord | does = .runs | does = .outside
+            | does = .byteAt | does = .joins | does = .cuts | does = .tellsWord | does = .runs | does = .outside | does = .notes
     }
 
     function cellOf { let place: Int;  place < 0 | place >= cellAt.count -> return -1;  return cellAt.read(at: place) }
