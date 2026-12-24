@@ -917,7 +917,9 @@ construct Plan {
             }
             // A last line that gave its value is not followed by another.
             let last: { steps.count > start -> steps[steps.count - 1].does;  Does.copies }
-            last != .leaves | landed = steps.count -> leave(from: nothing, thing: function_)
+            // @main that returns a number somewhere gives 0 at its end.
+            let ends: gives_ != -1 & word(of: function_) = .openBrace
+            last != .leaves | landed = steps.count -> leave(from: { ends -> constant(held: Held.number(0));  nothing }, thing: function_)
         }
         // What @main gives is said by what it returns alone.
         let own: { compares -> kindOfTruths();  each | applied | word(of: function_) = .openBrace -> -1;  kindReached(reach: graph.follow(thing: function_)) }

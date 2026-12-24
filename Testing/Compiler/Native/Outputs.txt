@@ -511,6 +511,13 @@ macro-stands|40 400
 macro-stands|2 1
 macro-stands|2 9
 macro-stands|3 1
+main-ends=0
+main-ends|a
+main-ends-loops=0
+main-ends-loops|1
+main-ends-loops|2
+main-returns=3
+main-returns|1
 minimum-quotient=134
 minimum-quotient!minimum-quotient.range:2:54: result of '/' does not fit Int
 names-alone=0

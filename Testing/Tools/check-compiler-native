@@ -81,6 +81,13 @@ trace() {
 }
 
 run arithmetic 42 "" Testing/Compiler/Native/Arithmetic.range
+# A `@main` that returns a number somewhere gives 0 where it comes to its end.
+run main-ends 0 "" "$(case_file main-ends '@main { let n: 2;  n > 3 -> { return 1 };  print("a") }')"
+run main-ends-loops 0 "" "$(case_file main-ends-loops '@main {
+    for one in [1, 2] { one = 9 -> return 3 }
+    [1, 2].each { one in one = 9 -> return 4;  print("\(one)") }
+}')"
+run main-returns 3 "" "$(case_file main-returns '@main { [1, 2].each { one in one = 2 -> return 3;  print("\(one)") } }')"
 run aggregates 42 "" Testing/Compiler/Native/Aggregates.range
 run registers 42 "" Range/Embedded Testing/Compiler/Native/Registers.range
 # The read is observable even if nobody uses its result.
