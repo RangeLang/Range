@@ -77,18 +77,19 @@ before that date is in git history.
   - A list of friends.
 - A name for the value a function is called on. In a function of Array nothing
   names the list itself, so `read(at: 0)` has no `[ ]` there, and a function of a
-  construct cannot hand itself on, "'Counter' names a type, not a value". `self`
-  bothers George (2026-12-24). Proposed by Claude: the type's own name, as one of
-  an enum says it today, `return Way = .left`: `Array[0]`, `friends.append(Person)`,
-  and in a macro `append(#Construct.name)`. Where a `@fruit` is compared with it,
-  `one = Apple`, it asks which type that is, as now.
+  construct cannot hand itself on, "'Counter' names a type, not a value"; a
+  modifier of View copies a dozen members for want of it. `self` bothers George
+  (2026-12-24), and the type's own name, as one of an enum says it today, clashes
+  with what it means elsewhere, he says: `let copy: Way` in a function of Way is
+  an input. Proposed by Claude: one names it oneself, as a block names what it is
+  given, `construct Person { person in … $party.append(person) … }`,
+  `extension Array { list in … list[1] … }`, enums too.
 - A name in a pattern is always a new one, so `shape = .circle(limit)` is refused
   where `limit` is a value already, and written `shape = .circle(size) & size =
   limit`, or `.circle((limit))`. Proposed by Claude, asked of George.
-- A whole number where a Float is asked, `2 * pitch`, `half(of: 3)`: "operator '*'
-  requires matching types; found Int and Float". George wrote it at once when he
-  changed a piece of music. Proposed by Claude: a number written without a point
-  is a Float where one is asked, and an Int that has a name stays an Int.
+- A whole number that is written out is a Float where one is asked, `2 * pitch`,
+  `half(of: 3)` (George, 2026-12-24): decided, being built. An Int that has a name
+  stays an Int and is written `Float(count)`.
 - What an enum says of a case: `way.name` and `way.value`, for
   `enum Way { case west: "w";  … }`, in place of the `value()` that the compiler makes.
   Proposed by Claude. The list of the cases is decided, below.
@@ -133,15 +134,15 @@ before that date is in git history.
   in 100 less. Not worth it: macros as machine code, for a small program would
   take longer and tests need the runner; the routines of the machine code
   written in Range, five times slower.
-- Whether `for` goes (George, 2026-12-24): going through a collection is
-  something a collection can do. It was taken out in July, for `each`, `map` and
-  `filter`, and came back in October. George thinks it over; nothing changes
-  until then. Proposed by Claude: `fruits.each { fruit in … }`, where `break`,
-  `continue` and `return` do in the block what they do in a loop, `return` always
-  leaves the function it is written in, and any block gives its last line.
-  `each` can be written in Range today, but its `return` ends only the block and
-  its `break` is refused. The price: `(1..<4).each { n in … }`, and of our 2,165
-  loops 940 go over numbers.
+- `fruits.each { fruit in … }` takes the place of `for` (George, 2026-12-24):
+  decided, being built. `break`, `continue` and `return` do in the block what they
+  do in a loop, `return` always leaves the function it is written in, and any
+  block gives its last line. In a list a span stands for its numbers, as George
+  wrote it: `[1..<4].each { n in … }`, `[1...100]`, `[0, 5..<8]`, with no list made
+  where it is only gone through; `...` is new. `for` goes when `each` is as fast.
+  Asked of George: a second name for the place, `fruits.each { fruit, at in … }`.
+  Of our 850 loops over numbers some 500 go through a list, and many of them count
+  only for that.
 - Sound (George, 2026-12-24): a modifier of the view it belongs to, louder as
   that scrolls into the window, with something that sets it off and maths of
   one's own; then a place in the app where a changed line changes what is
@@ -159,18 +160,28 @@ before that date is in git history.
   be seen or touched goes inside, what cannot comes after it with a dot: the
   layout, which says where things go and is how a page is flat; a sound;
   reverb, which is the room. Proposed by Claude: a space that holds more than it
-  has room for scrolls, with nothing to write, and `Space { point in … }` gives
-  each point a colour, of which very many make Gaussian splats. What scrolls is
-  the place one looks from, `Walk().seen(from: $eye)`, as a camera is; a maze is
-  many things with places, and of four dimensions a cut is shown. Still talked
-  over.
+  has room for scrolls, with nothing to write. What scrolls is the place one
+  looks from, `Walk().seen(from: $eye)`, as a camera is; a maze is many things
+  with places, and of four dimensions a cut is shown. Decided (George,
+  2026-12-24): a space holds things, and `Space { point in … }` gives each point a
+  colour. Asked of him: very many points are a thing of their own that stands in
+  a space, `Points(60000) { n, time in Dot(…) }`. For that, code for the graphics
+  chip has to take a closure, a default and a derived member, and View has to let
+  one name a vertex stage and hand it what it needs.
 - How UI is written: a discussion of its own, says George (2026-12-22). Until
   then View and the app change only where the language does. What he has said
   of it (2026-12-23): View is too big and says the same thing in many ways, and
   corners and color are modifiers of any view, not inputs of `Stack`:
   `Stack { … }.corners(12.0).color(blue)`. Both ways stand side by side today,
   `boundary:` and `color:` on `Stack`, `.shape(as:)` and `.fill(color:)` on any
-  view. How modifiers work is to be talked about first.
+  view. How modifiers work is to be talked about first: is a member marked, does
+  a macro say how a modifier is handled (George, 2026-12-24)? Proposed by Claude:
+  a member marked `@modifier` may be given after the dot, and whoever declares it
+  handles it, Text its size, a Space the place of what is in it. Asked of George:
+  what `Text("Hi").padding(10).color(red).padding(10).color(blue)` draws.
+- What Range shows first is its introduction, all of it in Range (George,
+  2026-12-24). The app draws it, with one chord; the website's has its song.
+  Nothing goes out before he says so.
 Decided by George on 2026-12-23, being built:
 - A program's `@vertex` or `@fragment` named as one of View's is not told apart
   from it: two of the name `quadFragment` stand in the text for the GPU, and
