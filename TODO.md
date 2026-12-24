@@ -217,7 +217,6 @@ Macros:
   `#Construct.name?.absent`.
 - `equatable` is written twice, for Construct and Enum: a macro cannot name
   two targets.
-- `#Function.output` is absent, for a function with a body and for an `@extern`.
 
 Lifetimes of values holding bindings:
 - `state stepper: Stepper(quantity: $count)` beside `state count` is

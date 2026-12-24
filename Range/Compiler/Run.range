@@ -1770,11 +1770,33 @@ construct Runner {
             looks(at: plan.typeNamed(type: named))
             return perhaps(held: Held.thing(named), there: true)
         }
-        let reach: plan.graph.follow(thing: line)
+        return typeReached(by: line, at: at, unknown: "the type of '\(plan.graph.nameOf(thing: line))' is not known here: write it, as in '\(plan.graph.nameOf(thing: line)): Int'")
+    }
+
+    // What the function `of` gives: what is written of one that has no body,
+    // and what the returns of any other give.
+    function outputOf {
+        let of: Int
+        let at: Int
+        let written: plan.held(holder: of, fact: .gives)
+        written >= 0 -> return typeHeld(written: written)
+        state values: Array<Int>()
+        plan.graph.gather(block: of, values: $values)
+        // `print("a")` and `diagnostic("no")` give none.
+        values.count = 0 | plan.graph.isEmpty(function_: of, deep: 0) -> return perhaps(held: Held.nothing, there: false)
+        return typeReached(by: of, at: at, unknown: "what '\(plan.graph.nameOf(thing: of))' gives is not known here")
+    }
+
+    // The type that what stands at `by` is of, a construct or an enum.
+    function typeReached {
+        let by: Int
+        let at: Int
+        let unknown: String
+        let reach: plan.graph.follow(thing: by)
         let type: { reach >= 0 -> plan.graph.reaches.read(at: reach).thing;  -1 }
         // Of `["a", 2]` not all is known.
         type < 0 | (type >= 0 & (plan.graph.ledBy(thing: type, word: .construct) | plan.graph.ledBy(thing: type, word: .enum)) & plan.graph.typeShown(reach: reach) = "") -> {
-            trap(at: at, what: "the type of '\(plan.graph.nameOf(thing: line))' is not known here: write it, as in '\(plan.graph.nameOf(thing: line)): Int'")
+            trap(at: at, what: unknown)
             return Held.nothing
         }
         !plan.graph.ledBy(thing: type, word: .construct) & !plan.graph.ledBy(thing: type, word: .enum) -> return perhaps(held: Held.nothing, there: false)
@@ -1861,7 +1883,7 @@ construct Runner {
                 looks(at: receiver)
                 return perhaps(held: Held.thing(receiver), there: receiver >= 0)
             }
-            question = .output -> return typeHeld(written: plan.held(holder: thing, fact: .gives))
+            question = .output -> return outputOf(of: thing, at: step.thing)
             question = .body -> return perhaps(held: Held.body(thing), there: plan.graph.hasBody(of: thing))
             return Held.text(name)
         }

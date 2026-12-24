@@ -1365,6 +1365,28 @@ reject fixed-values-one-type-worked-out "the values of an enum's cases are of on
 enum Light { case on: 1 + 1, off: "a" }'
 reject fixed-values-unknown "no declaration for 'missing' in the loaded sources" 'enum Light { case on: missing(value: 1), off: 2 }
 @main { return 0 }'
+# What a function gives, as its macro is told: by its returns, or as it is
+# written of one that C provides.
+run function-output 42 "" "$(case_file function-output 'macro tell: Function {
+    #Function.output = .present(let type) -> print("\(#Function.name) \(type)")
+    #Function.output = .absent -> print("\(#Function.name) nothing")
+}
+construct Box<T> { let n: T }
+@tell function made { return Box(n: 1.5) }
+@tell function whole { let n: Int;  return n }
+@tell function maybe { let n: Int;  n > 0 -> return Int?.present(n);  return .absent }
+@tell function listed { return [1, 2] }
+@tell function again { let n: Int;  n > 0 -> return again(n: n - 1);  return "a" }
+@tell function says { print("x") }
+@tell function stops { diagnostic("no") }
+@tell @extern function getpid { return Int<bits: 32> }
+@tell @extern function sync { }
+@main { return 42 }')"
+"$compiler" --quiet -o "$work_root/function-output" "${core[@]}" "$work_root/function-output.range" 2>&1 | sort | tr '\n' ',' > "$work_root/told"
+[[ "$(cat "$work_root/told")" == "again String,getpid Int<bits: 32>,listed Array<Int>,made Box<Float>,maybe Int?,says nothing,stops nothing,sync nothing,whole Int," ]] || fail "what functions give is told as: $(cat "$work_root/told")"
+reject function-output-unknown "what 'f' gives is not known here" 'macro tell: Function { #Function.output = .absent -> print("none") }
+@tell function f { return missing() }
+@main { return 0 }'
 reject fixed-values-one-type "fixed-values-one-type.range:1:34: error[type]: the values of an enum's cases are of one type; this one is String, an earlier one Int" \
     $'enum Light { case red: 1, green: "G" }\n@main { return 0 }'
 reject fixed-values-all "fixed-values-all.range:1:19: every name of Light has a fixed value, or none does" \
