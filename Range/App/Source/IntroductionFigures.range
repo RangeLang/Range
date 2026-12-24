@@ -109,8 +109,8 @@ extension Page {
             let inverse: 1.0 / (Float<bits: 32>(span) * 0.24 * bloom)
             let ramp: Ramp(end: Colors.white().with(alpha: 0.0), x: inverse,
                 u: -Float<bits: 32>(head) * inverse, radial: 1.0, blend: 2.0)
-            $result.append(Placed(id: 0, frame: frame, color: Colors.white(), ramp: ramp,
-                corners: rounded(radius: frame.size.height * 0.5), z: 0.0, clip: clip, lens: Looking?.absent, owner: articleLens()))
+            $result.append(Placed(frame: frame, color: Colors.white(), ramp: ramp,
+                corners: rounded(radius: frame.size.height * 0.5), z: 0.0, clip: clip, lens: Looking?.absent, inLens: true))
         }
     }
 }
@@ -239,7 +239,7 @@ extension Page {
             }
             sweep.draw(points: points, size: frame.size, accent: accent, still: reducedMotion, parts: $parts)
             let drawing: Stack(axis: .z, parts)
-            $result: placing(view: drawing, in: frame, path: stage.path, clip: Clip(frame: clip), owner: articleLens(), after: result).placed
+            $result: placing(view: drawing, in: frame, path: stage.path, clip: Clip(frame: clip), inLens: true, after: result).placed
         }
     }
 }
@@ -503,7 +503,7 @@ construct MapDrawing {
             let overlap: bounds.overlap(with: visible)
             overlap.size.width <= 0.0 | overlap.size.height <= 0.0 -> continue
             let light: (0.3 + strength * 0.6) * reveal
-            $result.append(Placed(id: 0, shader: "fiberPixel", frame: bounds,
+            $result.append(Placed(shader: "fiberPixel", frame: bounds,
                 color: Colors.hex(value: 0x83BFFF).with(alpha: light),
                 ramp: Ramp(end: Color(red: exit.x, green: exit.y, blue: 0.0, alpha: 0.0),
                     u: axis.x, v: axis.y, radial: handle.x, blend: handle.y,
@@ -539,7 +539,7 @@ construct MapDrawing {
             }
             labels.append(Frame(position: start - Position(x: 8.0, y: 2.0),
                 size: Size(width: bounds.width + 16.0, height: bounds.height + 4.0)))
-            $result.append(Placed(id: 0, frame: Frame(position: start - Position(x: 4.0, y: 1.0),
+            $result.append(Placed(frame: Frame(position: start - Position(x: 4.0, y: 1.0),
                 size: Size(width: bounds.width + 8.0, height: bounds.height + 2.0)),
                 color: Colors.hex(value: 0x080B16).with(alpha: 0.9 * opacity), corners: rounded(radius: 4.0), z: 0.0,
                 clip: visible, lens: Looking?.absent))

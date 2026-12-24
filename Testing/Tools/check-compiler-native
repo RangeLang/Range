@@ -5004,15 +5004,18 @@ reject gpu-only "'pixelChange' has a value only in GPU code" \
 # frame and are hit inside it; and two nested lenses scrolling apart.
 run sound 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Sound.range
 run layout 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Layout.range
-printf '%s\n' "0 0.0 0.0 200.0 100.0" "1 10.0 10.0 180.0 20.0" "0 10.0 40.0 180.0 32.0" "2 10.0 40.0 40.0 32.0" \
-    "3 60.0 40.0 80.0 32.0" "4 150.0 40.0 40.0 32.0" "0 10.0 82.0 36.0 8.0" "0 10.0 84.0 6.0 6.0" \
-    "0 18.0 86.0 6.0 4.0" "0 26.0 82.0 20.0 8.0" "0 26.0 82.0 20.0 8.0" "5 31.0 84.0 10.0 4.0" \
-    "8" "3 0 1 0 5" "0 0.0 0.0 40.0 40.0 z 0.0" "7 4.0 -2.0 10.0 10.0 z 1.0" \
-    "8 0.0 0.0 40.0 40.0 z 0.0" "10.0 7 8" "0 0.0 0.0 40.0 40.0 r 0.0" "0 0.0 0.0 40.0 40.0 r 0.0" \
-    "6 10.0 10.0 20.0 20.0 r 4.0" "10.0 40.0 6 0 1.5" "2" "lens 10 false true" \
-    "0.0 20.0" "0 0.0 0.0 40.0 100.0 clip -1000000.0 2000000.0" "10 0.0 0.0 40.0 50.0 clip -1000000.0 2000000.0" "0 0.0 -20.0 40.0 60.0 clip 0.0 50.0" \
-    "11 0.0 -20.0 40.0 30.0 clip 0.0 50.0" "12 0.0 10.0 40.0 30.0 clip 0.0 50.0" "11 12 10 0" "2 0.0 50.0" \
-    "30 0.0 0.0 40.0 60.0 clip -1000000.0 2000000.0" "31 0.0 10.0 40.0 30.0 clip 0.0 60.0" "41 0.0 5.0 40.0 30.0 clip 10.0 30.0" \
+printf '%s\n' "r 0.0 0.0 200.0 100.0" "r/0 10.0 10.0 180.0 20.0" "r/1 10.0 40.0 180.0 32.0" \
+    "r/1/0 10.0 40.0 40.0 32.0" "r/1/1 60.0 40.0 80.0 32.0" "r/1/2 150.0 40.0 40.0 32.0" "r/2 10.0 82.0 36.0 8.0" \
+    "r/2/0 10.0 84.0 6.0 6.0" "r/2/1 18.0 86.0 6.0 4.0" "r/2/2 26.0 82.0 20.0 8.0" "r/2/2/0 26.0 82.0 20.0 8.0" \
+    "r/2/2/1 31.0 84.0 10.0 4.0" "8" "r/1/1 r/1 r/0 r r/2/2/1" "r 0.0 0.0 40.0 40.0 z 0.0" \
+    "r/0 4.0 -2.0 10.0 10.0 z 1.0" "r/1 0.0 0.0 40.0 40.0 z 0.0" "10.0 r/0 r/1" "r 0.0 0.0 40.0 40.0 r 0.0" \
+    "r/0 0.0 0.0 40.0 40.0 r 0.0" "r/0/0 10.0 10.0 20.0 20.0 r 4.0" "10.0 40.0 r/0/0/0 r/0/0 1.5" "2" \
+    "lens false true 0.0 20.0" "r 0.0 0.0 40.0 100.0 clip -1000000.0 2000000.0" \
+    "r/0 0.0 0.0 40.0 100.0 clip -1000000.0 2000000.0" "r/0/0 0.0 0.0 40.0 50.0 clip -1000000.0 2000000.0" \
+    "r/0/0/0 0.0 -20.0 40.0 60.0 clip 0.0 50.0" "r/0/0/0/0 0.0 -20.0 40.0 30.0 clip 0.0 50.0" \
+    "r/0/0/0/1 0.0 10.0 40.0 30.0 clip 0.0 50.0" "r/0/0/0/0 r/0/0/0/1 r/0/0 none" "2 0.0 50.0" \
+    "r/0 0.0 0.0 40.0 60.0 clip -1000000.0 2000000.0" "r/0/0/1 0.0 10.0 40.0 30.0 clip 0.0 60.0" \
+    "r/0/0/1/0/0 0.0 5.0 40.0 30.0 clip 10.0 30.0" \
     | cmp -s - "$work_root/stdout" || fail "layout printed: $(cat "$work_root/stdout")"
 run scroll-ends 42 "" Range/{Core,Gpu} Testing/Compiler/Native/ScrollEnds.range
 run shape-modifiers 0 "" Range/{Core,Gpu} Range/App/Testing/Shapes.range
@@ -5075,8 +5078,8 @@ printf '%s\n' "state first: Counter" "state second: Counter" \
 # that reads and provides the same type, sizes measured from what is read, a
 # view providing from its state, and a lens providing how it looks.
 run layout-environment 42 "" Range/{Core,Gpu} Testing/Compiler/Native/LayoutEnvironment.range
-printf '%s\n' "1:1.0 " "1:5.0 2:9.0 3:3.0 4:9.0 5:5.0 6:10.0 " "0.0 40.0 40.0" "2.0 9.0 6.0" "4.0 3.0 2.0" "10.0 10.0 2.0" "10.0 10.0 2.0" \
-    "1:7.0 2:9.0 3:3.0 4:9.0 5:7.0 6:14.0 " "30:40.0 8:4.0 " "30:40.0 8:11.0 " \
+printf '%s\n' "1.0 " "5.0 9.0 3.0 9.0 5.0 10.0 " "0.0 40.0 40.0" "2.0 9.0 6.0" "4.0 3.0 2.0" "10.0 10.0 2.0" "10.0 10.0 2.0" \
+    "7.0 9.0 3.0 9.0 7.0 14.0 " "4.0 " "11.0 " \
     | cmp -s - "$work_root/stdout" || fail "layout environment printed: $(cat "$work_root/stdout")"
 run region-drawing 42 "" Range/{Core,Gpu} Testing/Compiler/Native/RegionDrawing.range
 run edges 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Edges.range
@@ -5087,6 +5090,8 @@ run taps 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Taps.range
 run nested 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Nested.range
 "$compiler" --now "${core[@]}" Range/{Core,Gpu} Testing/Compiler/Native/Nested.range > "$work_root/now" 2>&1 || true
 cmp -s "$work_root/now" "$work_root/stdout" || fail "--now of views inside of others printed: $(cat "$work_root/now")"
+# So does a scroll keep where it looks.
+run scrolls 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Scrolls.range
 reject nested-keeps "nested-keeps.range:3:65: error[type]: this value holds a binding to 'n' and cannot outlive it, as 'act' does, a state of Odd: write 'let act' where it need not be kept" 'import View
 @view construct Odd { state act: () -> Void;  derived body: Text("own");  function click { act() } }
 @view construct Parent { state n: 0;  derived body: Stack { Odd { n: n + 1 };  Text("n\(n)") } }

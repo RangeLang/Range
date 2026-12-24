@@ -10,7 +10,7 @@ construct Page {
     state scale: Length(2.0)
     let samples: introductionSamples()
 
-    state scroll: ScrollCamera(id: articleLens())
+    state scroll: ScrollCamera()
     // What the last layout measured. A frame that only moves it, a scroll or
     // the ball on its way, lays nothing out again.
     state viewport: Viewport()
@@ -61,9 +61,6 @@ construct Page {
         rhythm.stop()
     }
 }
-
-// The article's lens, which every view of the article has as its owner.
-function articleLens { return -23 }
 
 // A frame that moves changes only the translation. Other changes can resize
 // the lens or change the rows, so first measure the new layout once.

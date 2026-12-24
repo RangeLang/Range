@@ -24,41 +24,27 @@ construct Transition {
 // from 0, away, to 1, arrived. Time is counted in whole milliseconds: a
 // number of seconds that is not exact cannot be narrowed without the system.
 construct Motion {
-    let key: MotionKey
+    // The view, by where it stands.
+    let path: ViewPath
     let began: Int<bits: 64>
     let progress: Float<bits: 32>
 }
 
-// A fixed child lives at its path. An explicit key can follow data that
-// reorders, and keeps the previous behaviour for numbered transitions.
-construct MotionKey {
-    let id: Int
-    let path: ViewPath
-
-    function matches {
-        let other: MotionKey
-        id != 0 | other.id != 0 -> return id = other.id
-        return path.kind = other.path.kind & path.slots = other.path.slots
-    }
-}
-
 // The motions a stage keeps for its views, which layout hands down
-// the tree as it does the looks of its lenses.
+// the tree as it does what is kept.
 @environment
 construct Motions {
     // A plain layout tracks nothing: every view is where it is written.
     let tracked: false
     let arriving: Array<Motion>()
-    let arrived: Array<MotionKey>()
+    let arrived: Array<ViewPath>()
 
     // How far the view is. One not seen before is still away.
     function progress {
-        let id: Int
         let path: ViewPath
         !tracked -> return Float<bits: 32>(1.0)
-        let key: MotionKey(id: id, path: path)
-        for motion in arriving { motion.key.matches(other: key) -> return motion.progress }
-        arrived.contains { known in known.matches(other: key) } -> return Float<bits: 32>(1.0)
+        for motion in arriving { motion.path = path -> return motion.progress }
+        arrived.contains { known in known = path } -> return Float<bits: 32>(1.0)
         return Float<bits: 32>(0.0)
     }
 
@@ -70,20 +56,18 @@ construct Motions {
         let placed: Array<Placed>
         let to: Int<bits: 64>
         state coming: Array<Motion>()
-        state there: Array<MotionKey>()
+        state there: Array<ViewPath>()
         state moved: false
         for item in placed {
             item.arrives <= 0.0 -> continue
-            let key: MotionKey(id: item.id, path: item.path)
-            there.contains { known in known.matches(other: key) } | coming.contains { motion in motion.key.matches(other: key) } -> continue
-            arrived.contains { known in known.matches(other: key) } -> { there.append(key); continue }
+            arrived.contains { known in known = item.path } -> { there.append(item.path); continue }
             state began: to
-            for motion in arriving { motion.key.matches(other: key) -> began: motion.began }
+            for motion in arriving { motion.path = item.path -> began: motion.began }
             // A minute is longer than any transition, and small enough to be exact.
             let progress: Float<bits: 32>(clamp(to - began, low: 0, high: 60000)) / 1000.0 / item.arrives
             moved: true
-            progress >= 1.0 -> { there.append(key); continue }
-            coming.append(Motion(key: key, began: began, progress: progress))
+            progress >= 1.0 -> { there.append(item.path); continue }
+            coming.append(Motion(path: item.path, began: began, progress: progress))
         }
         return Advance(motions: Motions(tracked: true, arriving: coming, arrived: there), moved: moved | there.count != arrived.count)
     }
@@ -119,7 +103,7 @@ extension Stack {
         let inside: Length
         let ink: Color
         let moving: Transition
-        return Stack(axis: axis, placement: placement, id: id, linkURL: linkURL, padding: padding, gap: gap, alignment: alignment,
+        return Stack(axis: axis, placement: placement, linkURL: linkURL, padding: padding, gap: gap, alignment: alignment,
             width: width, height: height, x: across, y: down, z: z, flatten: flatten, boundary: boundary, stroke: stroke, inset: inside, clips: clips,
             color: ink, coating: coating, children, translation: translation, magnification: magnification, transition: moving, frameSize: frameSize)
     }
@@ -147,7 +131,7 @@ extension Stack {
     function now {
         let above: Above
         transition.duration <= 0.0 -> return Transition(x: x, y: y, inset: inset, color: color)
-        let t: easedProgress(of: nearest(within: above.within, like: Motions()).progress(id: id, path: above.path))
+        let t: easedProgress(of: nearest(within: above.within, like: Motions()).progress(path: above.path))
         let part: Length(t)
         return Transition(x: transition.x + (x - transition.x) * part, y: transition.y + (y - transition.y) * part,
             inset: transition.inset + (inset - transition.inset) * part, color: between(from: transition.color, to: color, at: t))

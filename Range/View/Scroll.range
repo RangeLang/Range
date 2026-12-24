@@ -3,7 +3,6 @@ import Math
 // A scroll retains its position in points. Only its projection onto a
 // display is rounded. A lens keeps the camera look between view updates.
 construct ScrollCamera {
-    let id: 0
     let axis: Axis.y
     let axes: Axes?
     let zoom: Zoom(lower: 0.25, upper: 8.0)
@@ -67,7 +66,7 @@ construct ScrollCamera {
         let focus: Position(x: 0.0, y: 0.0)
         let stops: false
         let children: Array<@view>()
-        return Lens(id: id, axes: directions, zoom: { directions.z -> zoom; Zoom() }, focus: focus, stops: stops,
+        return Lens(axes: directions, zoom: { directions.z -> zoom; Zoom() }, focus: focus, stops: stops,
             width: width, height: height, children)
     }
 
@@ -126,39 +125,6 @@ function rowBelow {
     return nearest
 }
 
-// One axis of a Scroll. The same geometry drives painting, pointer capture
-// and the inverse mapping from a drag back into content coordinates.
-construct ScrollBar {
-    let owner: Int
-    let horizontal: Bool
-    let track: Frame
-    let thumb: Frame
-    let travel: Length
-    let limit: Length
-
-    function grab {
-        let at: Position
-        !track.holds(point: at) -> return Length(-1.0)
-        let distance: { horizontal -> at.x - thumb.position.x; at.y - thumb.position.y }
-        distance > { horizontal -> thumb.size.width; thumb.size.height } -> return Length(-1.0)
-        return distance
-    }
-
-    function offset {
-        let at: Position
-        let grab: Length
-        let along: { horizontal -> at.x - track.position.x; at.y - track.position.y }
-        return limit * clamp((along - grab) / travel, low: Length(0.0), high: Length(1.0))
-    }
-
-    function placed {
-        let color: Color
-        let z: Length(1.0)
-        let radius: smaller(thumb.size.width, thumb.size.height) * 0.5
-        return Placed(id: 0, frame: thumb, color: color, corners: rounded(radius: radius), z: z, clip: thumb, lens: Looking?.absent)
-    }
-}
-
 extension ScrollCamera {
     // For full-bleed content, reserve space only on overflowing axes.
     // One bar can make the other necessary.
@@ -172,46 +138,5 @@ extension ScrollCamera {
         directions.x & content.width > width -> height: larger(0.0, bounds.size.height - gutter)
         directions.y & content.height > height -> width: larger(0.0, bounds.size.width - gutter)
         fit(bounds: Frame(position: bounds.position, size: Size(width: width, height: height)), content: content)
-    }
-
-    // Center each thumb in the available margin beyond the visible frame.
-    function bars {
-        let gutter: Length
-        let thickness: Length(6.0)
-        state result: Array<ScrollBar>()
-        let end: limit()
-        let width: smaller(thickness, gutter)
-        width <= 0.0 | frame.size.width <= 0.0 | frame.size.height <= 0.0 -> return result
-        let gap: (gutter - width) * 0.5
-        for index in 0..<2 {
-            let horizontal: index = 1
-            let maximum: { horizontal -> end.x; end.y }
-            maximum <= 0.0 -> continue
-            let span: { horizontal -> frame.size.width; frame.size.height }
-            let track: span - 8.0
-            track <= 0.0 -> continue
-            let minimum: smaller(Length(24.0), track * 0.5)
-            let length: larger(minimum, track * span / (span + maximum))
-            let travel: track - length
-            travel <= 0.0 -> continue
-            let along: travel * ({ horizontal -> offset.x; offset.y } / maximum)
-            let origin: frame.position + { horizontal -> Position(x: 4.0, y: frame.size.height); Position(x: frame.size.width, y: 4.0) }
-            let size: { horizontal -> Size(width: track, height: gutter); Size(width: gutter, height: track) }
-            let start: origin + { horizontal -> Position(x: along, y: gap); Position(x: gap, y: along) }
-            let thumb: { horizontal -> Size(width: length, height: width); Size(width: width, height: length) }
-            result.append(ScrollBar(owner: id, horizontal: horizontal, track: Frame(position: origin, size: size),
-                thumb: Frame(position: start, size: thumb), travel: travel, limit: maximum))
-        }
-        return result
-    }
-
-    function drag {
-        let bar: ScrollBar
-        let at: Position
-        let grab: Length
-        bar.owner != id | grab < 0.0 -> return false
-        let value: bar.offset(at: at, grab: grab)
-        bar.horizontal -> return move(by: Position(x: offset.x - value, y: 0.0))
-        return move(by: Position(x: 0.0, y: offset.y - value))
     }
 }

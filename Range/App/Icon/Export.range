@@ -10,7 +10,7 @@ import View
     arguments.count != 2 -> { print("usage: project [folder]");  return 64 }
     state renderer: renderer2D()
     let size: Size(width: 1024.0, height: 1024.0)
-    let placed: layout(root: project.icon, size: size, looks: Array<Look>(), within: nothingProvided())
+    let placed: layout(root: project.icon, size: size, within: nothingProvided())
     for side in [16, 32, 128, 256, 512] {
         for density in [1, 2] {
             let suffix: { density = 2 -> "@2x"; "" }

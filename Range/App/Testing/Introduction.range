@@ -72,8 +72,8 @@ function checkCode {
         let style: Style(fonts: fonts, shades: ink)
         let size: Size(width: 360.0, height: 360.0)
         let block: Code(text: source.text, syntax: source.syntax, style: style, width: size.width)
-        let card: layout(root: block, size: size, looks: Array<Look>(), within: nothingProvided())
-        let clear: layout(root: block.background(.transparent), size: size, looks: Array<Look>(), within: nothingProvided())
+        let card: layout(root: block, size: size, within: nothingProvided())
+        let clear: layout(root: block.background(.transparent), size: size, within: nothingProvided())
         card[0].color != ink.page | clear[0].color.alpha != 0.0 -> return 70
         !clear.contains { item in item.words = "function" & item.color = ink.own().role(name: "keyword").color &
             item.id = faceId(face: .strongGeistMono) } -> return 71
@@ -85,7 +85,7 @@ function checkCode {
         // A single token split across rows must keep all its bytes and ink.
         let literal: "\"abcdefghij\""
         let narrow: Code(text: literal, syntax: StringSyntax(), style: style, width: 84.0)
-        let wrapped: layout(root: narrow, size: size, looks: Array<Look>(), within: nothingProvided())
+        let wrapped: layout(root: narrow, size: size, within: nothingProvided())
         state recovered: ""
         state rows: 0
         for item in wrapped {
@@ -107,7 +107,7 @@ function checkBallMotion {
     let fall: ballFall(size: size, hole: 7574.0, anchor: name)
     let view: Viewport(fall: fall, hole: 7574.0, understanding: 8400.0, collapse: 3900.0, colorCenter: 5500.0)
     let frame: Frame(position: Position(x: 0.0, y: 0.0), size: size)
-    state area: ScrollCamera(id: articleLens(), frame: frame, extent: Size(width: size.width, height: 10000.0))
+    state area: ScrollCamera(frame: frame, extent: Size(width: size.width, height: 10000.0))
     state motion: BallMotion(live: true)
     area.navigate(to: Position(x: 0.0, y: 6200.0))
     let first: motion.ball(view: view, trace: area.trace(), elapsed: 0, still: false)
@@ -202,12 +202,12 @@ function checkHeadingMask {
     let clip: Frame
     let samples: IntroductionSamples
     for item in shown {
-        item.owner != articleLens() | item.letters <= 36.0 -> continue
+        !item.inLens | item.letters <= 36.0 -> continue
         let ball: SpaceBall(center: item.frame.position, radius: 24.0, viewport: clip,
             time: 0.0, drift: Vector(x: 0.0, y: 0.0))
         for palette in [samples.paper, samples.sky] {
             let glyph: Placed(id: item.id, frame: item.frame, color: palette.ink, corners: item.corners,
-                z: item.z, clip: clip, lens: Looking?.absent, owner: articleLens(), words: item.words, letters: item.letters)
+                z: item.z, clip: clip, lens: Looking?.absent, inLens: true, words: item.words, letters: item.letters)
             state layers: [glyph]
             ball.paint(clip: clip, paper: palette, sky: samples.sky, result: $layers)
             layers.count != 3 | layers[0].color != palette.ink -> return false
@@ -290,7 +290,7 @@ function checkIntroduction {
         let shown: stage.view.viewport.shown
         state heading: ""
         for item in shown {
-            item.owner = articleLens() & item.letters > 36.0 -> heading: heading + item.words
+            item.inLens & item.letters > 36.0 -> heading: heading + item.words
         }
         heading != "Intro to Range" -> return 57
         !checkHeadingMask(shown: shown, clip: stage.view.scroll.frame, samples: page.samples) -> return 109

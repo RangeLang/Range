@@ -29,7 +29,7 @@ function counted { let count: Int;  return Text("\(count)", size: 20.0) }
 // A view without `key` takes no keys, and one without `click` no clicks.
 @view
 construct Still {
-    derived body: Rectangle(id: 1, color: Colors.red())
+    derived body: Rectangle(color: Colors.red())
 }
 
 // Each line of text, where it is, and how large; and each button.
@@ -73,6 +73,6 @@ function at { let x: Length;  let y: Length;  return Input.click(at: Position(x:
     print("\(typeface.line(value: "AAb", size: 10.0).width) \(Typeface().line(value: "AAb", size: 10.0).width)")
     // Views made from values, one under another.
     let cards: [1, 2, 3].map { n in aView(of: Text("\(n)", size: 10.0)) }
-    print(shown(placed: layout(root: Stack(cards), size: Size(width: 50.0, height: 50.0), looks: Array<Look>(), within: nothingProvided())))
+    print(shown(placed: layout(root: Stack(cards), size: Size(width: 50.0, height: 50.0), within: nothingProvided())))
     return 42
 }

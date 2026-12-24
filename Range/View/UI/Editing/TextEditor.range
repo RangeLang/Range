@@ -21,7 +21,7 @@ import Math
 construct TextEditor {
     state caret: 0
     state anchor: 0
-    state scroll: ScrollCamera(id: 0)
+    state scroll: ScrollCamera()
     state typeface: Typeface()
     state size: Length(16.0)
     state high: Length(22.0)
@@ -201,7 +201,6 @@ construct TextEditor {
         let across: Length
         let style: TextStyle
         let most: Int
-        let id: Int
         let axis: Axis
         let density: Length
         // Scrolling and moving a selection reuse the measured line breaks.
@@ -223,7 +222,7 @@ construct TextEditor {
         let frame: Frame(position: scroll.frame.position, size: Size(width: width, height: height))
         let extent: Size(width: widest, height: Length(lines.count) * high)
         frame.size != scroll.frame.size | scroll.axis != axis -> reveal: true
-        scroll: ScrollCamera(id: id, axis: axis, offset: scroll.offset)
+        scroll: ScrollCamera(axis: axis, offset: scroll.offset)
         scroll.fit(bounds: frame, content: extent)
         reveal -> {
             let row: row()

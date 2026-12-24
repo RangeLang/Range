@@ -46,7 +46,7 @@ construct MandelbrotGrid {
         }
         let size: frame.size
         let zero: rounded(radius: 0.0)
-        let paper: Placed(id: 0, frame: frame, clip: frame, corners: zero, color: Colors.hex(value: 0x060919), z: 0.0)
+        let paper: Placed(frame: frame, clip: frame, corners: zero, color: Colors.hex(value: 0x060919), z: 0.0)
         resized -> lines: [paper]
         // Bound the sample count on large displays. Measure the actual
         // monospaced font: cells are taller than they are wide.

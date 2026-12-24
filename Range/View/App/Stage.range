@@ -1,21 +1,21 @@
 // A view being shown: the view itself, with its state, and what showing it
-// needs beside that, the size it is shown at, where each lens looks, and
-// the font it is measured in. It knows nothing of windows or the GPU:
+// needs beside that, the size it is shown at, what is kept of the views inside
+// of it, and the font it is measured in. It knows nothing of windows or the GPU:
 // present (Present.range) hands it what happens in a window and draws what
 // it places, and a test does the same without one. A window holds a
 // Stage<@view>, for whatever view it shows; a Stage<Counter> knows its view,
 // so `stage.view.count` can be read and written.
 //
 // Where everything is, `placed`, is derived from those and kept. A write to
-// the view, a look or the size marks it out of date, where the write is
+// the view, what is kept or the size marks it out of date, where the write is
 // compiled, and the next read works it out again, all of it; reading it when
 // nothing was written does nothing.
 
 construct Stage<S: @view> {
     state view: S
     state size: Size
-    state looks: Array<Look>()
-    // The states of the views inside of it that took a click (Kept.range).
+    // The states of the views inside of it that took a click, and where each
+    // lens looks that was scrolled or pinched (Kept.range).
     state kept: Array<Kept>()
     // How far each view with a transition is (Transition.range).
     state motions: Motions(tracked: true)
@@ -26,7 +26,7 @@ construct Stage<S: @view> {
 
     derived laid: placing(view: windowRoot(view: view), in: Frame(position: Position(x: 0.0, y: 0.0), size: size), within: around())
     derived placed: laid.placed
-    function around { return layered(values: [Looks(kept: looks, states: kept), motions], over: within()) }
+    function around { return layered(values: [Looks(states: kept), motions], over: within()) }
 
     // Hands the view what happened, and gives whether anything may have
     // been written. A click opens the link it is on, or else goes to the
@@ -43,8 +43,8 @@ construct Stage<S: @view> {
             return target.takes & tap(at: target.path)
         }
         input = .key(pressed) -> return view.press(key: pressed)
-        input = .scroll(at, by) & lensAt(placed: placed, point: at) = .present(lens) -> return look(to: lens.scrolled(by: by), from: lens)
-        input = .pinch(at, by) & lensAt(placed: placed, point: at) = .present(lens) -> return look(to: lens.pinched(by: by), from: lens)
+        input = .scroll(at, by) -> return look(at: at) { lens in lens.scrolled(by: by) }
+        input = .pinch(at, by) -> return look(at: at) { lens in lens.pinched(by: by) }
         return false
     }
 
@@ -59,7 +59,7 @@ construct Stage<S: @view> {
         return view.viewTaps(target: path.slots, above: below.under(path: own, box: laid.box(of: own)), laid: laid, states: $kept)
     }
 
-    // Forgets the states of the views that are not placed any more.
+    // Forgets what is kept of the views that are not placed any more.
     function forget { !kept.isEmpty() & laid.kept.count != kept.count -> kept: laid.kept }
 
     // Whether a view is still on its way: the window asks for another
@@ -77,13 +77,17 @@ construct Stage<S: @view> {
         return next.moved
     }
 
-    // Keeps where a lens looks now, if that is somewhere else: a scroll
-    // across a lens that scrolls only down leaves it where it is.
+    // Keeps where the lens under a point looks now, if that is somewhere else: a
+    // scroll across a lens that scrolls only down leaves it where it is.
     function look {
-        let to: Look
-        let from: Looking
-        to.focus = from.focus & to.magnification = from.magnification -> return false
-        looks: keeping(look: to, looks: looks)
-        return true
+        let at: Position
+        let _ to: (Looking) -> Look
+        lensAt(placed: placed, point: at) = .present(on) & on.lens = .present(from) -> {
+            let look: to(from)
+            look.focus = from.focus & look.magnification = from.magnification -> return false
+            Kept(slots: on.path.slots, bodies: from.bodies, kind: KindOf<Lens>(), states: [Held(value: look)]).keep(among: $kept)
+            return true
+        }
+        return false
     }
 }

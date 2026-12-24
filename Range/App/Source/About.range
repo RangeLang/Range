@@ -48,7 +48,7 @@ construct AboutPanel {
         let night: looksDark(look: look)
         scale = density & night = dark -> return false
         let style: Style(fonts: drawn.fonts(), shades: paletteShades(dark: night, accent: accents.value(dark: night)))
-        placed: layout(root: aboutCard(style: style, version: version), size: pane.size(), looks: Array<Look>(),
+        placed: layout(root: aboutCard(style: style, version: version), size: pane.size(),
             within: layered(values: [drawn.plain.typeface], over: nothingProvided()))
         !show(pane: $pane, renderers: $drawn, placed: placed) -> return true
         density: scale

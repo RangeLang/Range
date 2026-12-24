@@ -5,7 +5,7 @@ import View
     for width in [Length(480.0), Length(220.0), Length(120.0)] {
         let side: { width = 480.0 -> Length(280.0); width = 220.0 -> Length(180.0); Length(96.0) }
         let shapes: layout(root: Quads(), size: Size(width: width, height: 320.0),
-            looks: Array<Look>(), within: nothingProvided())
+            within: nothingProvided())
         !shapes.contains { item in
             item.visible & item.frame.size.width = side & item.frame.size.height = side &
                 item.frame.position.x = (width - side) * 0.5 & item.frame.position.y = (320.0 - side) * 0.5

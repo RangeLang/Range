@@ -10,7 +10,7 @@ import Math
 //     let shown: name.view(width: 300.0, placeholder: "Folder name")
 //
 // The state is the view's own; a view drawn again keeps it while the window
-// keeps it, which for now stands in for a stable id of the view.
+// keeps it.
 construct Editable {
     state text: ""
     let axis: Axis.y
@@ -36,7 +36,6 @@ construct Editable {
         let placeholder: ""
         let style: TextStyle()
         let most: 8
-        let id: 0
         let scale: Length(1.0)
         let focused: true
         let size: style.size
@@ -44,7 +43,7 @@ construct Editable {
         let faint: style.faint
         let accent: style.accent
         let highlight: style.highlight
-        editor.fit(text: text, across: width, style: style, most: most, id: id, axis: axis, density: scale)
+        editor.fit(text: text, across: width, style: style, most: most, axis: axis, density: scale)
         let trace: editor.scroll.trace(scale: scale)
         let row: editor.row()
         state children: Array<@view>()

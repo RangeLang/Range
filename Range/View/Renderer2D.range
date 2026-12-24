@@ -318,14 +318,14 @@ function targetAt {
     return winner
 }
 
-// The innermost lens under `point` in the window, as it looked, which a
+// The innermost lens under `point` in the window, as it was placed, which a
 // scroll or a pinch there moves, or none.
 function lensAt {
     let placed: Array<Placed>
     let point: Position
-    state found: Looking?.absent
+    state found: Placed?.absent
     for each in byDepth(placed: placed) {
-        each.lens = .present(lens) & each.admits(point: point) -> found: Looking?.present(lens)
+        each.lens = .present & each.admits(point: point) -> found: Placed?.present(each)
     }
     return found
 }

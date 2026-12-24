@@ -5,8 +5,6 @@
 construct Stack {
     let axis: Axis.y
     let linkURL: ""
-    // What it is found by among the placed ones.
-    let id: 0
     let padding: Length(0.0)
     let gap: Length(0.0)
     let alignment: Alignment.start
@@ -43,7 +41,7 @@ extension Stack {
         let vertical: Sizing
         let requested: Size?
         let items: Array<@view>
-        return Stack(axis: axis, placement: placement, id: id, linkURL: linkURL, padding: padding, gap: gap, alignment: alignment,
+        return Stack(axis: axis, placement: placement, linkURL: linkURL, padding: padding, gap: gap, alignment: alignment,
             width: horizontal, height: vertical, x: x, y: y, z: z, flatten: flatten, boundary: boundary, stroke: stroke, inset: inset, clips: clips,
             color: color, coating: coating, items, translation: translation, magnification: magnification, transition: transition, frameSize: requested)
     }
@@ -86,7 +84,7 @@ extension Stack {
         let now: now(above: own)
         let edge: own.edge(at: here, inset: now.inset)
         let inside: { own.clips -> here.clip.intersect(edge: edge); here.clip }
-        let quad: own.quad(at: here, edge: edge, id: id, color: now.color, linkURL: linkURL, arrives: transition.duration)
+        let quad: own.quad(at: here, edge: edge, color: now.color, linkURL: linkURL, arrives: transition.duration)
         stroke = .absent -> $into.placed.append(quad)
         stroke = .present(line) -> strokePath(line: line, at: here, clip: inside, quad: quad, placed: $into.placed)
         let inner: Frame(position: here.frame.position + Position(x: padding, y: padding), size: roomInside(room: here.frame.size, padding: padding))
@@ -100,7 +98,7 @@ extension Stack {
         for index in 0..<frames.count {
             let one: chosen.children[index]
             place(into: $into, view: children[one.path.slots[one.path.slots.count - 1]], fitted: one, above: below,
-                at: Place(frame: frames[index], outer: here.outer, depth: here.depth, clip: inside, owner: here.owner, flatten: flatten))
+                at: Place(frame: frames[index], outer: here.outer, depth: here.depth, clip: inside, inLens: here.inLens, flatten: flatten))
         }
     }
 
@@ -119,7 +117,6 @@ extension Stack {
 // so rows, columns and layers can live together in Array<@view>. For an
 // axis chosen while running, use the ordinary Stack(axis: direction, …).
 function Stack<axis: Axis> {
-    let id: 0
     let padding: Length(0.0)
     let gap: Length(0.0)
     let alignment: Alignment.start
@@ -137,6 +134,6 @@ function Stack<axis: Axis> {
     let translation: Position<points: 3>(x: 0.0, y: 0.0, z: 0.0)
     let magnification: Magnification()
     let _ children: Array<@view>()
-    return Stack(axis: axis, id: id, padding: padding, gap: gap, alignment: alignment,
+    return Stack(axis: axis, padding: padding, gap: gap, alignment: alignment,
         width: width, height: height, x: x, y: y, z: z, flatten: flatten, boundary: boundary, inset: inset, clips: clips, color: color, coating: coating, children, translation: translation, magnification: magnification)
 }

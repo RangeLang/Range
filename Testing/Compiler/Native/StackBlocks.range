@@ -81,7 +81,7 @@ construct OffsetRows {
         Stack { Text("two"); Text("three") }
     }
     row.children.count != 2 | row.axis != .x -> return 2
-    let placed: layout(root: Layers(), size: Size(width: 80.0, height: 40.0), looks: Array<Look>(), within: nothingProvided())
+    let placed: layout(root: Layers(), size: Size(width: 80.0, height: 40.0), within: nothingProvided())
     placed.count != 3 | placed[0].z != 0.0 -> return 3
     placed[1].frame.position != Position(x: 2.0, y: 3.0) | placed[1].z != 3.0 -> return 4
     targetAt(placed: placed, point: Position(x: 42.0, y: 23.0)).path.slots != [0] -> return 5
@@ -94,43 +94,43 @@ construct OffsetRows {
     // The stack can place existing objects on its plane without changing
     // their own coordinates or the depth of the layers inside them.
     let child: Stack(width: .fixed(points: 20.0), height: .fixed(points: 20.0), x: 32.0, y: 8.0, z: 4.0) {
-        Stack(id: 9, z: 1.0)
+        Stack(z: 1.0)
     }
     let layer: Stack<axis: .x>(gap: 3.0, z: 2.0, flatten: true) { child; child }
-    let flat: layout(root: layer, size: Size(width: 100.0, height: 30.0), looks: Array<Look>(), within: nothingProvided())
+    let flat: layout(root: layer, size: Size(width: 100.0, height: 30.0), within: nothingProvided())
     flat[1].frame.position != Position(x: 0.0, y: 0.0) | flat[1].z != 2.0 -> return 11
     flat[2].z != 3.0 | flat[3].frame.position.x != 23.0 -> return 12
     child.origin != Position<points: 3>(x: 32.0, y: 8.0, z: 4.0) -> return 13
     let tile: Rectangle(color: Colors.white())
     let grid: Stack(padding: 2.0, gap: 4.0) { tile; tile; tile }.layout(by: Grid(columns: 2))
-    let cells: layout(root: grid, size: Size(width: 108.0, height: 68.0), looks: Array<Look>(), within: nothingProvided())
+    let cells: layout(root: grid, size: Size(width: 108.0, height: 68.0), within: nothingProvided())
     cells[1].frame.size.width != 50.0 | cells[1].frame.size.height != 30.0 -> return 14
     cells[2].frame.position != Position(x: 56.0, y: 2.0) -> return 15
     cells[3].frame.position != Position(x: 2.0, y: 36.0) -> return 16
     let across: Stack { tile; tile }.layout(by: AlongAxis(axis: .x))
-    layout(root: across, size: Size(width: 80.0, height: 30.0), looks: Array<Look>(), within: nothingProvided())[2].frame.position.x != 40.0 -> return 17
+    layout(root: across, size: Size(width: 80.0, height: 30.0), within: nothingProvided())[2].frame.position.x != 40.0 -> return 17
     let changed: across.layout(by: Grid(columns: 1))
-    layout(root: changed, size: Size(width: 80.0, height: 30.0), looks: Array<Look>(), within: nothingProvided())[2].frame.position.y != 15.0 -> return 18
+    layout(root: changed, size: Size(width: 80.0, height: 30.0), within: nothingProvided())[2].frame.position.y != 15.0 -> return 18
 
-    let files: Stack { Rectangle(id: 7, color: Colors.red()) }
+    let files: Stack { Rectangle(color: Colors.red()) }
     let moved: files.layout(by: OffsetRows(shift: 4.0))
-    let shifted: layout(root: moved, size: Size(width: 88.0, height: 30.0), looks: Array<Look>(), within: nothingProvided())
+    let shifted: layout(root: moved, size: Size(width: 88.0, height: 30.0), within: nothingProvided())
     shifted[1].frame.position.x != 4.0 -> return 19
     // The nearest stack supplies its direction, including a runtime layout.
     let line: Separator(color: Colors.red())
     let vertical: Stack { line; Stack { line } }.layout(by: AlongAxis(axis: .x))
-    let dividers: quads(placed: layout(root: vertical, size: Size(width: 90.0, height: 40.0), looks: Array<Look>(), within: nothingProvided()))
+    let dividers: quads(placed: layout(root: vertical, size: Size(width: 90.0, height: 40.0), within: nothingProvided()))
     dividers[0].size.width != 1.0 | dividers[0].size.height != 40.0 -> return 22
     dividers[1].size.height != 1.0 -> return 23
     // A minus is the bar of a plus, and begins on a whole point though its
     // row puts it between two.
     let icons: Stack(axis: .z, x: 0.3, y: 0.3) { Icon(.plus, size: 16.0); Icon(.minus, size: 16.0); Icon(.up, size: 16.0) }
-    let drawn: quads(placed: layout(root: icons, size: Size(width: 20.0, height: 20.0), looks: Array<Look>(), within: nothingProvided()))
+    let drawn: quads(placed: layout(root: icons, size: Size(width: 20.0, height: 20.0), within: nothingProvided()))
     drawn.count != 5 | drawn[0].position != drawn[2].position | drawn[0].size != drawn[2].size -> return 25
     drawn[0].position.y != 8.0 | drawn[0].size.height != 1.5 | drawn[1].position.x != 8.0 | drawn[1].size.width != 1.5 -> return 26
     drawn[3].contour != 4.0 | drawn[4].contour != 3.0 -> return 27
     let bars: Stack(axis: .z) { Icon(.minus, size: 40.0, weight: .ultralight); Icon(.minus, size: 40.0, weight: .bold); Icon(.minus, size: 40.0, weight: .points(0.7)) }
-    let lines: quads(placed: layout(root: bars, size: Size(width: 40.0, height: 40.0), looks: Array<Look>(), within: nothingProvided()))
+    let lines: quads(placed: layout(root: bars, size: Size(width: 40.0, height: 40.0), within: nothingProvided()))
     lines[0].size.height != 1.0 | lines[1].size.height != 6.0 | Math.absolute(lines[2].size.height - 0.7) > 0.001 -> return 28
     return 42
 }

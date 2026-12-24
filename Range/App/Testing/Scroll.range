@@ -2,8 +2,8 @@ import View
 
 @view
 construct DepthCamera {
-    derived body: Scroll<axis: .z>(id: 17, zoom: Zoom(lower: 0.5, upper: 2.0)) {
-        Rectangle(id: 18, width: .fixed(points: 20.0), height: .fixed(points: 10.0))
+    derived body: Scroll<axis: .z>(zoom: Zoom(lower: 0.5, upper: 2.0)) {
+        Rectangle(width: .fixed(points: 20.0), height: .fixed(points: 10.0))
     }
 }
 
@@ -13,12 +13,12 @@ construct DepthCamera {
     state camera: Stage<DepthCamera>(view: DepthCamera(), size: bounds.size)
     let closer: Input.scroll(at: bounds.position, by: Position(x: 10.0, y: 50.0))
     !camera.answer(input: closer) -> return 234
-    !camera.placed.contains { item in item.id = 18 & item.frame.size.width = 30.0 } -> return 235
+    !camera.placed.contains { item in item.frame.size.width = 30.0 } -> return 235
     !camera.answer(input: closer) | camera.answer(input: closer) -> return 236
-    camera.looks[0].magnification != 2.0 | camera.looks[0].focus != Position(x: 0.0, y: 0.0) -> return 237
+    !camera.placed.contains { item in item.frame = Frame(position: Position(x: 0.0, y: 0.0), size: Size(width: 40.0, height: 20.0)) } -> return 237
     let horizontal: Scroll<axis: .x>() { Rectangle() }
     horizontal.body.axes.y | !horizontal.body.axes.x -> return 238
-    state axis: ScrollCamera(id: 1, axis: .x)
+    state axis: ScrollCamera(axis: .x)
     axis.fit(bounds: bounds, content: Size(width: 300.0, height: 240.0))
     !axis.move(by: Position(x: -10.5, y: -40.0)) | axis.offset.y != 0.0 -> return 81
     let snapshot: axis.trace(scale: 2.0)
@@ -28,7 +28,7 @@ construct DepthCamera {
     snapshot.content(at: screen) != .present(origin) | snapshot.content(at: Position(x: 0.0, y: 0.0)) != .absent -> return 83
     snapshot.row(at: screen, height: 20.0, count: 5) != .present(1) | snapshot.rows(count: 5, height: 20.0, overscan: 0).upper != 3 -> return 84
     axis.trace(scale: 1.0).lens.focus.x != 11.0 | axis.offset.x != 10.5 -> return 85
-    state plane: ScrollCamera(id: 2, axes: Axes())
+    state plane: ScrollCamera(axes: Axes())
     plane.fit(bounds: bounds, content: Size(width: 300.0, height: 240.0))
     let path: scrollPath(points: [Position(x: 0.0, y: 0.0), Position(x: 30.0, y: 0.0),
         Position(x: 30.0, y: 0.0), Position(x: 30.0, y: 90.0)])

@@ -8,7 +8,7 @@ construct Badge {
 
 function sampleFill {
     let view: @view
-    return layout(root: view, size: Size(width: 128.0, height: 64.0), looks: Array<Look>(), within: nothingProvided())
+    return layout(root: view, size: Size(width: 128.0, height: 64.0), within: nothingProvided())
 }
 
 @main {
@@ -56,10 +56,10 @@ function sampleFill {
     let outside: fillPixel(start: light.color.vector, end: light.ramp.end.vector, coordinates: Vector(x: 1.0, y: 1.0), mode: mode, coverage: 1.0)
     center.w != 0.5 | inner.x != 1.0 | inner.w != 0.2109375 | outside.w != 0.0 -> return 13
     // Modifiers preserve the original value and compose without wrapper views.
-    let base: Stack(axis: .z, id: 17, z: 3.0) { Rectangle().fill(with: glow) }.fill(with: sky)
+    let base: Stack(axis: .z, z: 3.0) { Rectangle().fill(with: glow) }.fill(with: sky)
     let modified: base.frame(side: 32.0).shape(as: ContinuousRectangle(radius: 6.0)).fill(with: disk)
     base.width != .fit | base.boundary != .absent | sampleFill(view: base)[0].ramp != bar.ramp -> return 14
-    modified.id != 17 | modified.z != 3.0 | modified.axis != .z | modified.children.count != 1 -> return 15
+    modified.z != 3.0 | modified.axis != .z | modified.children.count != 1 -> return 15
     modified.width != .fixed(points: 32.0) | modified.height != modified.width -> return 16
     sampleFill(view: modified)[0].corners.topLeft != 6.0 -> return 17
     let placed: sampleFill(view: modified.layout(by: Grid(columns: 1)))

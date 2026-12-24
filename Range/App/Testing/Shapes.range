@@ -20,24 +20,24 @@ construct PairOfTiles {
     }.frame(side: 100.0).shape(as: SoftBox())
     let root: Stack { inner }.frame(side: 100.0).shape(as: Circle()).position(x: 10.0, y: 5.0)
     let size: Size(width: 100.0, height: 100.0)
-    let placed: layout(root: root, size: size, looks: Array<Look>(), within: nothingProvided())
+    let placed: layout(root: root, size: size, within: nothingProvided())
     placed.count != 3 -> return 1
     placed[2].cuts.count != 2 -> return 2
     !placed[2].admits(point: Position(x: 60.0, y: 55.0)) -> return 3
     placed[2].admits(point: Position(x: 16.0, y: 11.0)) -> return 4
     let open: Stack { inner }.frame(side: 100.0).shape(as: Circle(), clip: false)
-    let free: layout(root: open, size: size, looks: Array<Look>(), within: nothingProvided())
+    let free: layout(root: open, size: size, within: nothingProvided())
     !free[2].admits(point: Position(x: 6.0, y: 6.0)) -> return 5
     free[2].admits(point: Position(x: 0.0, y: 0.0)) -> return 6
     let pair: PairOfTiles().layout(by: AlongAxis(axis: .x)).shape(as: Circle())
         .position(x: 10.0, y: 5.0).fill(with: Solid(color: Colors.white()))
-    let tiles: layout(root: pair, size: size, looks: Array<Look>(), within: nothingProvided())
+    let tiles: layout(root: pair, size: size, within: nothingProvided())
     !tiles[0].visible -> return 7
     !tiles[1].admits(point: Position(x: 35.0, y: 55.0)) -> return 8
     !tiles[2].admits(point: Position(x: 85.0, y: 55.0)) -> return 9
     tiles[1].admits(point: Position(x: 15.0, y: 10.0)) -> return 10
     let dot: Rectangle().shape(as: Circle())
-    let circle: layout(root: dot, size: size, looks: Array<Look>(), within: nothingProvided())
+    let circle: layout(root: dot, size: size, within: nothingProvided())
     circle[0].admits(point: Position(x: 5.0, y: 5.0)) -> return 11
     !circle[0].admits(point: Position(x: 50.0, y: 50.0)) -> return 12
     let custom: SoftBox().frame(width: 21.0, height: 10.0)

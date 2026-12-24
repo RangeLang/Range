@@ -15,9 +15,8 @@ construct Measure { let points: Length(1.0) }
 @view
 construct Probe {
     @environment measure: Measure
-    let id: Int
     derived width: measure.points
-    derived body: Rectangle(id: id, width: Sizing.fixed(points: width), height: Sizing.fixed(points: 2.0), color: Colors.red())
+    derived body: Rectangle(width: Sizing.fixed(points: width), height: Sizing.fixed(points: 2.0), color: Colors.red())
 }
 
 @view
@@ -39,8 +38,7 @@ construct Doubling {
 @view
 construct Depth {
     @environment lens: Looking
-    let id: Int
-    derived body: Stack(id: id, width: Sizing.fixed(points: lens.focus.y), height: Sizing.fixed(points: 2.0), color: Colors.red())
+    derived body: Stack(width: Sizing.fixed(points: lens.focus.y), height: Sizing.fixed(points: 2.0), color: Colors.red())
 }
 
 @view
@@ -51,65 +49,60 @@ construct Board {
 
     function parts {
         state deep: Array<@view>()
-        deep.append(Probe(id: 3))
+        deep.append(Probe())
         state middle: Array<@view>()
-        middle.append(Probe(id: 2))
+        middle.append(Probe())
         middle.append(Within(given: Measure(points: 3.0), inside: deep))
-        middle.append(Probe(id: 4))
+        middle.append(Probe())
         state doubled: Array<@view>()
-        doubled.append(Probe(id: 6))
+        doubled.append(Probe())
         state all: Array<@view>()
-        all.append(Probe(id: 1))
+        all.append(Probe())
         all.append(Within(given: Measure(points: 9.0), inside: middle))
-        all.append(Probe(id: 5))
+        all.append(Probe())
         all.append(Doubling(inner: doubled))
         return all
     }
 }
 
-// The width of each placed view that has an id, and what the first stack
-// under the root measures.
+// The width of each placed view that is seen.
 function widths {
     let placed: Array<Placed>
     state text: ""
-    for each in placed { each.id != 0 -> text: text + "\(each.id):\(each.frame.size.width) " }
+    for each in placed { each.visible -> text: text + "\(each.frame.size.width) " }
     return text
 }
 
 function shown<S: @view> {
     let view: S
-    let looks: Array<Look>
-    return layout(root: view, size: Size(width: 40.0, height: 40.0), looks: looks, within: nothingProvided())
+    return layout(root: view, size: Size(width: 40.0, height: 40.0), within: nothingProvided())
 }
 
 @view
 construct LightProbe {
     @environment light: LocalLight
-    let id: Int
     derived ink: AdaptiveColor(light: Colors.black(), dark: Colors.white()).resolve(on: light)
-    derived body: Rectangle(id: id, color: light.background)
+    derived body: Rectangle(color: light.background)
 }
 
 function localColors {
     let root: Stack(color: Colors.white()) {
         Stack {
-            LightProbe(id: 1)
+            LightProbe()
             Stack(color: Colors.white().with(alpha: 0.5)) {
-                Lens(id: 2) { LightProbe(id: 3) }
+                Lens { LightProbe() }
             }
         }.fill(color: Colors.black())
-        LightProbe(id: 4)
+        LightProbe()
     }
-    let placed: layout(root: root, size: Size(width: 60.0, height: 60.0), looks: Array<Look>(), within: nothingProvided())
+    let placed: layout(root: root, size: Size(width: 60.0, height: 60.0), within: nothingProvided())
     state seen: 0
     for item in placed {
-        item.id = 0 -> continue
+        item.path.kind != "LightProbe" -> continue
+        item.color.red != { seen = 0 -> 0.0;  seen = 1 -> 0.5;  1.0 } -> return seen + 1
         seen: seen + 1
-        item.id = 1 & item.color.red != 0.0 -> return 1
-        item.id = 3 & item.color.red != 0.5 -> return 3
-        item.id = 4 & item.color.red != 1.0 -> return 4
     }
-    seen != 4 -> return 5
+    seen != 3 -> return 5
     let ink: AdaptiveColor(light: Colors.black(), dark: Colors.white())
     let edge: AdaptiveColor(light: Colors.gray(), dark: Colors.gray(), contrast: 1.25)
     for paper in [Colors.black(), Colors.hex(value: 0x757575), Colors.gray(), Colors.hex(value: 0x5687BA), Colors.white()] {
@@ -128,27 +121,26 @@ function localColors {
 @main {
     let colors: localColors()
     colors != 0 -> return colors
-    let none: Array<Look>()
     // Nothing above: the default.
     state alone: Array<@view>()
-    alone.append(Probe(id: 1))
-    print(widths(placed: layout(root: Stack(alone), size: Size(width: 40.0, height: 40.0), looks: none, within: nothingProvided())))
+    alone.append(Probe())
+    print(widths(placed: layout(root: Stack(alone), size: Size(width: 40.0, height: 40.0), within: nothingProvided())))
 
     state board: Board()
-    let first: shown(view: board, looks: none)
+    let first: shown(view: board)
     print(widths(placed: first))
     // The stack in the outer Within fits its widest probe, the 9.
-    for each in first { each.id = 0 -> print("\(each.frame.position.y) \(each.frame.size.width) \(each.frame.size.height)") }
+    for each in first { !each.visible -> print("\(each.frame.position.y) \(each.frame.size.width) \(each.frame.size.height)") }
     board.click()
-    print(widths(placed: shown(view: board, looks: none)))
+    print(widths(placed: shown(view: board)))
 
     // A lens's own look, and then the one kept for it.
     state inside: Array<@view>()
-    inside.append(Depth(id: 8))
-    let lens: Lens(id: 30, focus: Position(x: 0.0, y: 4.0), inside)
-    print(widths(placed: layout(root: lens, size: Size(width: 40.0, height: 40.0), looks: none, within: nothingProvided())))
-    state looks: Array<Look>()
-    looks.append(Look(id: 30, focus: Position(x: 0.0, y: 11.0), magnification: 1.0))
-    print(widths(placed: layout(root: lens, size: Size(width: 40.0, height: 40.0), looks: looks, within: nothingProvided())))
+    inside.append(Depth())
+    let lens: Lens(focus: Position(x: 0.0, y: 4.0), inside)
+    state stage: Stage<Lens>(view: lens, size: Size(width: 40.0, height: 40.0))
+    print(widths(placed: stage.placed))
+    stage.answer(input: .scroll(at: Position(x: 5.0, y: 5.0), by: Position(x: 0.0, y: -7.0)))
+    print(widths(placed: stage.placed))
     return 42
 }

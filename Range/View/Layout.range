@@ -160,7 +160,9 @@ construct Placed {
     let linkURL: ""
     let shader: ""
     let samples: Array<Vector>()
-    let id: Int
+    // The face of a text, until a Text has a font of its own: the app says it
+    // so (Faces.range), and nothing else does.
+    let id: 0
     let frame: Frame
     let color: Color
     let ramp: Ramp()
@@ -180,13 +182,13 @@ construct Placed {
         for edge in cuts { !edge.holds(point: point) -> return false }
         return Cut(frame: frame, corners: corners, eased: eased, contour: contour).holds(point: point)
     }
-    // How the lens looked, if this is one: what a scroll or a pinch over it
-    // changes.
     // How long its arriving takes, in seconds, if it has a transition.
     let arrives: Float<bits: 32>(0.0)
+    // How the lens looked, if this is one: what a scroll or a pinch over it
+    // changes.
     let lens: Looking?
-    // The scroll that clips this item, and the full content of a lens.
-    let owner: 0
+    // Whether a lens shows it, and the full content of a lens.
+    let inLens: false
     let extent: Size(width: 0.0, height: 0.0)
     // The line it shows in `color`, if this is text, and how large its
     // letters are.
@@ -200,11 +202,10 @@ construct Placed {
     function quad { let span: CutSpan; return Quad(position: frame.position, size: frame.size, corners: corners, eased: eased, contour: contour, color: color, ramp: ramp, clip: clip, span: span) }
 }
 
-// The looks present keeps for a window's lenses, and the states of the views
-// inside of its own, which layout hands down the tree as it does what a view
-// provides.
+// What is kept of the views inside of a window's own (Kept.range), which
+// layout hands down the tree as it does what a view provides.
 @environment
-construct Looks { let kept: Array<Look>();  let states: Array<Kept>() }
+construct Looks { let states: Array<Kept>() }
 
 // What comes down to a view: what is provided above it, where it stands in the
 // tree, and what the views whose body it is ask of it. The outermost of those
@@ -328,14 +329,13 @@ construct Above {
     function quad {
         let at: Place
         let edge: Cut
-        let id: Int
         let color: Color
         let linkURL: ""
         let arrives: Float<bits: 32>(0.0)
-        return Placed(path: path, takes: takes, id: id, linkURL: linkURL, frame: edge.frame, color: ink(color: color), ramp: ramp(size: edge.frame.size),
+        return Placed(path: path, takes: takes, linkURL: linkURL, frame: edge.frame, color: ink(color: color), ramp: ramp(size: edge.frame.size),
             shader: { paint = .present(fill) -> fill.shader; "" }, samples: { paint = .present(fill) -> fill.samples; Array<Vector>() },
             corners: edge.corners, eased: edge.eased, contour: edge.contour, z: at.depth, clip: at.clip.frame, cuts: at.clip.cuts,
-            arrives: arrives, lens: Looking?.absent, owner: at.owner)
+            arrives: arrives, lens: Looking?.absent, inLens: at.inLens)
     }
 }
 
@@ -419,7 +419,7 @@ construct Place {
     let outer: Transform
     let depth: Length(0.0)
     let clip: Clip
-    let owner: 0
+    let inLens: false
     let flatten: false
     // How what is in it fits, once it is where the view itself is.
     let children: Array<Fitted>()
@@ -434,7 +434,7 @@ construct Place {
         // Grown about the frame's center: p goes to center + (p - center) * scale.
         let center: own.position.vector + own.size.scaled(by: 0.5).vector
         let local: Vector(x: center.x - center.x * growth.x, y: center.y - center.y * growth.y)
-        return Place(frame: own, depth: depth + moved.z, clip: clip, owner: owner, children: by.children,
+        return Place(frame: own, depth: depth + moved.z, clip: clip, inLens: inLens, children: by.children,
             outer: Transform(scale: Vector(x: outer.scale.x * growth.x, y: outer.scale.y * growth.y),
                 parentOrigin: own.position, viewport: outer.viewport,
                 shift: Vector(x: outer.scale.x * local.x + outer.shift.x, y: outer.scale.y * local.y + outer.shift.y)))
@@ -523,7 +523,7 @@ function placing {
     let within: nothingProvided()
     let clip: Clip(frame: unclipped())
     let depth: Length(0.0)
-    let owner: 0
+    let inLens: false
     let after: Array<Placed>()
     let above: Above(within: within, path: path, room: frame.size)
     state shown: view
@@ -533,22 +533,20 @@ function placing {
     // explicitly requested its own.
     place(into: $result, view: shown, fitted: fitted, above: above, at: Place(
         frame: Frame(position: frame.position, size: { fitted.asked = .present(fixed) -> fixed; frame.size }),
-        outer: Transform(viewport: frame), depth: depth, clip: clip, owner: owner))
+        outer: Transform(viewport: frame), depth: depth, clip: clip, inLens: inLens))
     return result
 }
 
 // The views of `root`, placed with its top left at the window's in `size`,
-// the window's, where `within` is provided to it; its lenses look as `looks`
-// keeps them.
+// the window's, where `within` is provided to it.
 function layout {
     let root: @view
     let size: Size
-    let looks: Array<Look>
     let within: Array<@environment>
     // How far each arriving view is; a plain layout has them all arrived.
     let motions: Motions()
     return placing(view: root, in: Frame(position: Position(x: 0.0, y: 0.0), size: size),
-        within: layered(values: [Looks(kept: looks), motions], over: within)).placed
+        within: layered(values: [motions], over: within)).placed
 }
 
 // The placed views ordered by z, lowest first, keeping placing order among

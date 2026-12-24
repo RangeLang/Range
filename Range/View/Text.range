@@ -18,7 +18,7 @@ construct Text {
     let color: Colors.white()
     // Optional alternate ink when a dark surface crosses this line.
     let onDark: Color?.absent
-    // What it is found by among the placed ones.
+    // Its face, until a Text has a font of its own (Placed.id).
     let id: 0
     derived body: Stack()
 
@@ -38,7 +38,7 @@ construct Text {
         let frame: here.shown()
         let inside: { own.clips -> here.clip.intersect(edge: own.edge(at: here)); here.clip }
         $into.placed.append(Placed(path: own.path, takes: own.takes, id: id, frame: frame, color: own.ink(color: color), ramp: own.ramp(size: frame.size),
-            corners: rounded(radius: 0.0), z: here.depth, clip: inside.frame, cuts: inside.cuts, lens: Looking?.absent, owner: here.owner, words: value, onDark: onDark,
+            corners: rounded(radius: 0.0), z: here.depth, clip: inside.frame, cuts: inside.cuts, lens: Looking?.absent, inLens: here.inLens, words: value, onDark: onDark,
             letters: size * Length(smaller(here.outer.scale.x, here.outer.scale.y))))
     }
 
@@ -63,7 +63,7 @@ construct Text {
         let faint: fitting.faint
         let accent: fitting.accent
         let highlight: fitting.highlight
-        $editor.fit(text: text, across: width, style: fitting, most: most, id: id, axis: axis, density: scale)
+        $editor.fit(text: text, across: width, style: fitting, most: most, axis: axis, density: scale)
         let trace: editor.scroll.trace(scale: scale)
         let row: editor.row()
         state children: Array<@view>()

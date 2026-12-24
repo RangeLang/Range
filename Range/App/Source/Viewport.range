@@ -49,7 +49,7 @@ function translated {
     }
     return Placed(path: item.path, takes: item.takes, id: item.id, linkURL: item.linkURL, frame: Frame(position: item.frame.position + by, size: item.frame.size),
         color: item.color.with(alpha: item.color.alpha * opacity), ramp: item.ramp, shader: item.shader, samples: item.samples, corners: item.corners, eased: item.eased, contour: item.contour, z: item.z, clip: visible, cuts: edges,
-        lens: item.lens, owner: item.owner, words: item.words, letters: item.letters, onDark: item.onDark, glyphs: item.glyphs)
+        lens: item.lens, inLens: item.inLens, words: item.words, letters: item.letters, onDark: item.onDark, glyphs: item.glyphs)
 }
 
 extension Page {
@@ -61,10 +61,10 @@ extension Page {
         for item in placed {
             item.lens = .present -> {
                 item.visible -> view.fixed.append(item)
-                item.id = articleLens() -> scroll.fit(bounds: item.frame.overlap(with: item.clip), content: item.extent)
+                !item.inLens -> scroll.fit(bounds: item.frame.overlap(with: item.clip), content: item.extent)
                 continue
             }
-            item.owner = articleLens() -> {
+            item.inLens -> {
                 // Placed frames already include the window origin of the
                 // lens. Keep the anchor in the same space as ScrollTrace.
                 let local: item.frame.position - scroll.frame.position
@@ -115,7 +115,7 @@ extension Page {
                 kind = "MacroStage" -> { view.macroStage: Frame?.present(item.frame); view.macroPath: item.path }
             }
             !item.visible & !item.takes & item.linkURL = "" -> continue
-            item.owner != articleLens() -> { view.fixed.append(item); continue }
+            !item.inLens -> { view.fixed.append(item); continue }
             view.sliding.append(item)
         }
         view.fall: ballFall(size: scroll.frame.size, hole: view.hole, anchor: view.functionName)

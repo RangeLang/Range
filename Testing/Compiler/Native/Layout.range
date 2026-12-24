@@ -7,22 +7,24 @@
 // a view grown by its magnification about its center, its child with it; a
 // lens at magnification 2, which doubles what it shows; a view, whose
 // clicks are counted; a lens that scrolls down
-// only: a sideways scroll leaves its focus, kept by its id, its children
+// only: a sideways scroll leaves its focus, its children
 // move by it, are cut to its frame, and are hit only inside it; and two
 // nested lenses, each with a focus of its own.
 
 import View
 
+// A place in the tree: "r" is the root, "r/1/0" the first child of its second.
+function named { let _ path: ViewPath;  state name: "r";  for slot in path.slots { name: name + "/\(slot)" };  return name }
+
 function describe {
     let each: Placed
-    return "\(each.id) \(each.frame.position.x) \(each.frame.position.y) \(each.frame.size.width) \(each.frame.size.height)"
+    return "\(named(each.path)) \(each.frame.position.x) \(each.frame.position.y) \(each.frame.size.width) \(each.frame.size.height)"
 }
 
 @view
 construct Card {
-    let id: Int
     let weight: Float<bits: 32>
-    derived body: Stack(id: id, width: .fill(weight: weight), height: .fill(weight: 1.0), color: Colors.white()).shape(as: RoundedRectangle(radius: 10.0))
+    derived body: Stack(width: .fill(weight: weight), height: .fill(weight: 1.0), color: Colors.white()).shape(as: RoundedRectangle(radius: 10.0))
 }
 
 @view
@@ -40,35 +42,34 @@ construct Pressed {
     derived body: inside
 }
 
-// The id of what a click at a point is on; 0 for one that has none.
+// What a click at a point is on: the place of the view, or "none".
 function hit {
     let placed: Array<Placed>
     let point: Position
-    let path: targetAt(placed: placed, point: point).path
-    for each in placed { each.takes & each.path.slots = path.slots -> return each.id }
-    return 0
+    let target: targetAt(placed: placed, point: point)
+    target.takes -> return named(target.path)
+    return "none"
 }
 
 @main {
-    let none: Array<Look>()
     state cards: Array<@view>()
-    cards.append(Card(id: 2, weight: 1.0))
-    cards.append(Card(id: 3, weight: 2.0))
-    cards.append(Card(id: 4, weight: 1.0))
+    cards.append(Card(weight: 1.0))
+    cards.append(Card(weight: 2.0))
+    cards.append(Card(weight: 1.0))
     state squares: Array<@view>()
     squares.append(Rectangle(width: Sizing.fixed(points: 6.0), height: Sizing.fixed(points: 6.0), color: Colors.red()))
     squares.append(Rectangle(width: Sizing.fixed(points: 6.0), height: Sizing.fixed(points: 4.0), color: Colors.red()))
     // A z stack: a filling rectangle, and a small one in its middle.
     state layered: Array<@view>()
     layered.append(Rectangle(color: Colors.gray()))
-    layered.append(Rectangle(id: 5, width: Sizing.fixed(points: 10.0), height: Sizing.fixed(points: 4.0), color: Colors.green()))
+    layered.append(Rectangle(width: Sizing.fixed(points: 10.0), height: Sizing.fixed(points: 4.0), color: Colors.green()))
     squares.append(Stack<axis: Axis.z>(alignment: Alignment.center, width: Sizing.fixed(points: 20.0), height: Sizing.fixed(points: 8.0), layered))
     state parts: Array<@view>()
-    parts.append(Rectangle(id: 1, height: Sizing.fixed(points: 20.0), color: Colors.blue()))
+    parts.append(Rectangle(height: Sizing.fixed(points: 20.0), color: Colors.blue()))
     parts.append(Stack<axis: Axis.x>(gap: 10.0, width: Sizing.fill(weight: 1.0), height: Sizing.fill(weight: 1.0), cards))
     parts.append(Stack(axis: Axis.x, gap: 2.0, alignment: Alignment.end, squares))
     let root: Stack<axis: Axis.y>(padding: 10.0, gap: 10.0, parts)
-    let placed: layout(root: Pressed(root), size: Size(width: 200.0, height: 100.0), looks: none, within: nothingProvided())
+    let placed: layout(root: Pressed(root), size: Size(width: 200.0, height: 100.0), within: nothingProvided())
     for each in placed { print(describe(each: each)) }
     print("\(quads(placed: placed).count)")
     print("\(hit(placed: placed, point: Position(x: 100.0, y: 60.0))) \(hit(placed: placed, point: Position(x: 61.0, y: 43.0))) \(hit(placed: placed, point: Position(x: 70.0, y: 15.0))) \(hit(placed: placed, point: Position(x: 5.0, y: 5.0))) \(hit(placed: placed, point: Position(x: 41.0, y: 86.0)))")
@@ -76,10 +77,10 @@ function hit {
     // A z stack: the badge first, moved 4 right and 2 up and lifted to z 1,
     // and the card over the same place after it.
     state lifted: Array<@view>()
-    lifted.append(Rectangle(id: 7, width: Sizing.fixed(points: 10.0), height: Sizing.fixed(points: 10.0), color: Colors.red(),
+    lifted.append(Rectangle(width: Sizing.fixed(points: 10.0), height: Sizing.fixed(points: 10.0), color: Colors.red(),
         translation: Position<points: 3>(x: 4.0, y: -2.0, z: 1.0)))
-    lifted.append(Card(id: 8, weight: 1.0))
-    let raised: layout(root: Pressed(Stack(axis: Axis.z, lifted)), size: Size(width: 40.0, height: 40.0), looks: none, within: nothingProvided())
+    lifted.append(Card(weight: 1.0))
+    let raised: layout(root: Pressed(Stack(axis: Axis.z, lifted)), size: Size(width: 40.0, height: 40.0), within: nothingProvided())
     for each in raised { print("\(describe(each: each)) z \(each.z)") }
     let drawn: quads(placed: raised)
     print("\(drawn[drawn.count - 1].size.width) \(hit(placed: raised, point: Position(x: 8.0, y: 2.0))) \(hit(placed: raised, point: Position(x: 20.0, y: 20.0)))")
@@ -87,10 +88,10 @@ function hit {
     // A stack scaled by 2 about the center of its 20 by 20 frame, at 10, 10
     // in a 40 by 40 space: it and its 10 by 10 child double about 20, 20.
     state inside: Array<@view>()
-    inside.append(Rectangle(id: 6, width: Sizing.fixed(points: 10.0), height: Sizing.fixed(points: 10.0), corners: rounded(radius: 2.0), color: Colors.red()))
+    inside.append(Rectangle(width: Sizing.fixed(points: 10.0), height: Sizing.fixed(points: 10.0), corners: rounded(radius: 2.0), color: Colors.red()))
     state framed: Array<@view>()
     framed.append(Stack(axis: Axis.z, alignment: Alignment.center, width: Sizing.fixed(points: 20.0), height: Sizing.fixed(points: 20.0), inside, magnification: uniform(by: 2.0)))
-    let grownPlaced: layout(root: Stack(axis: Axis.z, alignment: Alignment.center, framed), size: Size(width: 40.0, height: 40.0), looks: none, within: nothingProvided())
+    let grownPlaced: layout(root: Stack(axis: Axis.z, alignment: Alignment.center, framed), size: Size(width: 40.0, height: 40.0), within: nothingProvided())
     for each in grownPlaced { print("\(describe(each: each)) r \(each.corners.topLeft)") }
 
     // A lens looking from 5, 5 at magnification 2 onto that stack: the
@@ -99,7 +100,7 @@ function hit {
     // 2, 2 on the stack around it.
     state zoomedIn: Array<@view>()
     zoomedIn.append(Stack(axis: Axis.z, alignment: Alignment.center, width: Sizing.fixed(points: 40.0), height: Sizing.fixed(points: 40.0), framed))
-    let zoomed: layout(root: Pressed(Lens(id: 20, focus: Position(x: 5.0, y: 5.0), zoomedIn, magnification: uniform(by: 2.0))), size: Size(width: 40.0, height: 40.0), looks: none, within: nothingProvided())
+    let zoomed: layout(root: Pressed(Lens(focus: Position(x: 5.0, y: 5.0), zoomedIn, magnification: uniform(by: 2.0))), size: Size(width: 40.0, height: 40.0), within: nothingProvided())
     let big: quads(placed: zoomed)
     let shownChild: big[big.count - 1]
     print("\(shownChild.position.x) \(shownChild.size.width) \(hit(placed: zoomed, point: Position(x: 21.0, y: 21.0))) \(hit(placed: zoomed, point: Position(x: 2.0, y: 2.0))) \(Size(width: 30.0, height: 20.0).aspect)")
@@ -111,23 +112,19 @@ function hit {
 
     // A lens 40 by 50 that scrolls down only, over a column of two 30 point
     // notes. A scroll of 30 across and -20 down moves its focus 20 down and
-    // not across, kept by its id: the first note is at -20, cut to the lens
+    // not across: the first note is at -20, cut to the lens
     // from 0, the second at 10.
     state notes: Array<@view>()
-    notes.append(Rectangle(id: 11, height: Sizing.fixed(points: 30.0), color: Colors.red()))
-    notes.append(Rectangle(id: 12, height: Sizing.fixed(points: 30.0), color: Colors.green()))
+    notes.append(Rectangle(height: Sizing.fixed(points: 30.0), color: Colors.red()))
+    notes.append(Rectangle(height: Sizing.fixed(points: 30.0), color: Colors.green()))
     state column: Array<@view>()
     column.append(Stack(width: Sizing.fill(weight: 1.0), notes))
     state lensed: Array<@view>()
-    lensed.append(Lens(id: 10, axes: Axes(x: false, y: true), width: Sizing.fixed(points: 40.0), height: Sizing.fixed(points: 50.0), column))
-    let before: layout(root: Stack(lensed), size: Size(width: 40.0, height: 100.0), looks: none, within: nothingProvided())
-    state looks: Array<Look>()
-    lensAt(placed: before, point: Position(x: 5.0, y: 20.0)) = .present(lens) -> {
-        print("lens \(lens.id) \(lens.axes.x) \(lens.axes.y)")
-        looks: keeping(look: lens.scrolled(by: Position(x: 30.0, y: -20.0)), looks: looks)
-    }
-    print("\(looks[0].focus.x) \(looks[0].focus.y)")
-    let throughLens: layout(root: Pressed(Stack(lensed)), size: Size(width: 40.0, height: 100.0), looks: looks, within: nothingProvided())
+    lensed.append(Lens(axes: Axes(x: false, y: true), width: Sizing.fixed(points: 40.0), height: Sizing.fixed(points: 50.0), column))
+    state scrolling: Stage<Pressed>(view: Pressed(Stack(height: .fill(weight: 1.0), lensed)), size: Size(width: 40.0, height: 100.0))
+    scrolling.answer(input: .scroll(at: Position(x: 5.0, y: 20.0), by: Position(x: 30.0, y: -20.0)))
+    let throughLens: scrolling.placed
+    lensAt(placed: throughLens, point: Position(x: 5.0, y: 20.0)) = .present(on) & on.lens = .present(lens) -> print("lens \(lens.axes.x) \(lens.axes.y) \(lens.focus.x) \(lens.focus.y)")
     for each in throughLens { print("\(describe(each: each)) clip \(each.clip.position.y) \(each.clip.size.height)") }
     print("\(hit(placed: throughLens, point: Position(x: 5.0, y: 5.0))) \(hit(placed: throughLens, point: Position(x: 5.0, y: 20.0))) \(hit(placed: throughLens, point: Position(x: 5.0, y: 45.0))) \(hit(placed: throughLens, point: Position(x: 5.0, y: -5.0)))")
     let shownNotes: quads(placed: throughLens)
@@ -138,20 +135,18 @@ function hit {
     // scrolls 5; the outer one scrolls 10. A note in the inner lens is moved
     // by both.
     state innerNotes: Array<@view>()
-    innerNotes.append(Rectangle(id: 41, height: Sizing.fixed(points: 30.0), color: Colors.red()))
+    innerNotes.append(Rectangle(height: Sizing.fixed(points: 30.0), color: Colors.red()))
     state innerColumn: Array<@view>()
     innerColumn.append(Stack(width: Sizing.fill(weight: 1.0), innerNotes))
     state outerColumn: Array<@view>()
     outerColumn.append(Rectangle(height: Sizing.fixed(points: 20.0), color: Colors.gray()))
-    outerColumn.append(Lens(id: 31, axes: Axes(x: false, y: true), height: Sizing.fixed(points: 30.0), innerColumn))
+    outerColumn.append(Lens(axes: Axes(x: false, y: true), height: Sizing.fixed(points: 30.0), innerColumn))
     state outer: Array<@view>()
     outer.append(Stack(width: Sizing.fill(weight: 1.0), outerColumn))
-    let nested: Lens(id: 30, axes: Axes(x: false, y: true), outer)
-    state nestedLooks: Array<Look>()
-    let start: layout(root: nested, size: Size(width: 40.0, height: 60.0), looks: nestedLooks, within: nothingProvided())
-    lensAt(placed: start, point: Position(x: 5.0, y: 25.0)) = .present(inner) -> nestedLooks: keeping(look: inner.scrolled(by: Position(x: 0.0, y: -5.0)), looks: nestedLooks)
-    lensAt(placed: start, point: Position(x: 5.0, y: 5.0)) = .present(outerLens) -> nestedLooks: keeping(look: outerLens.scrolled(by: Position(x: 0.0, y: -10.0)), looks: nestedLooks)
-    let scrolled: layout(root: nested, size: Size(width: 40.0, height: 60.0), looks: nestedLooks, within: nothingProvided())
-    for each in scrolled { each.id != 0 -> print("\(describe(each: each)) clip \(each.clip.position.y) \(each.clip.size.height)") }
+    let nested: Lens(axes: Axes(x: false, y: true), outer)
+    state stage: Stage<Lens>(view: nested, size: Size(width: 40.0, height: 60.0))
+    stage.answer(input: .scroll(at: Position(x: 5.0, y: 25.0), by: Position(x: 0.0, y: -5.0)))
+    stage.answer(input: .scroll(at: Position(x: 5.0, y: 5.0), by: Position(x: 0.0, y: -10.0)))
+    for each in stage.placed { each.lens = .present | each.color = Colors.red() -> print("\(describe(each: each)) clip \(each.clip.position.y) \(each.clip.size.height)") }
     return 42
 }

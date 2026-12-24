@@ -3,7 +3,7 @@
 // them, by where the view stands and of what type it is, and hands them down
 // the tree. As long as nothing was clicked in it, it has the states that it was
 // written with. One that is not placed any more is forgotten, and begins anew
-// when it comes back.
+// when it comes back. Where a lens looks is kept the same way (Lens.now).
 
 // A value of any type, kept beside others.
 macro held: Construct {}

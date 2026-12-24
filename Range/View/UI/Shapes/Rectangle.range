@@ -3,7 +3,6 @@
 // otherwise.
 @view
 construct Rectangle {
-    let id: 0
     let width: Sizing.fill(weight: 1.0)
     let height: Sizing.fill(weight: 1.0)
     let corners: Corners(topLeft: 0.0, topRight: 0.0, bottomRight: 0.0, bottomLeft: 0.0)
@@ -25,7 +24,7 @@ construct Rectangle {
         let above: Above
         let at: Place
         let own: viewWears(above: above)
-        $into.placed.append(own.quad(at: at, edge: own.edge(at: at, inset: inset, corners: corners, eased: eased), id: id, color: color))
+        $into.placed.append(own.quad(at: at, edge: own.edge(at: at, inset: inset, corners: corners, eased: eased), color: color))
     }
 
     function ownTaps { let target: Array<Int>;  let above: Above;  let laid: Placing;  binding states: Array<Kept>;  return false }

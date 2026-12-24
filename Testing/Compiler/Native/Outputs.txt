@@ -634,6 +634,19 @@ read-values=134
 read-values!read-values.range:5:30: no element at 1: count is 1
 remove-outside=134
 remove-outside!Language/Macros/Collection.range: no element at 1: count is 1
+scrolls=42
+scrolls|true true a0 70.0  b0 30.0   2
+scrolls|true a0 100.0  b0 70.0  c0 200.0  
+scrolls|c0 100.0  a0 70.0  
+scrolls|a0 100.0  b0 150.0  c0 200.0  
+scrolls|true in0 40.0  out0 100.0  
+scrolls|true in0 0.0  out0 60.0   2
+scrolls|true true true in2 0.0  out1 60.0   4
+scrolls|true true a1 40.0  
+scrolls|gone 0.0   0
+scrolls|a0 100.0  
+scrolls|true false w0 -10.0   true w0 -120.0  
+scrolls|true l -30.0   true l -35.0  
 slice-backwards=134
 slice-backwards!Language/Macros/Collection.range: slice(at:) begins at 1, past its end 0
 slice-outside=134

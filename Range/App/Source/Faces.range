@@ -4,8 +4,8 @@
 // the app keeps one for each face and puts what they draw together in one
 // Drawing, which View's renderer then draws as it draws its own.
 //
-// A Text has no word for its face, so it is said by its id: one nothing
-// else has, below zero.
+// A Text has no word for its face, so it is said by its id, below zero,
+// which is there for this alone.
 
 enum Face { case plain, strong, code, reading, geist, geistMono, strongGeistMono, boldGeistMono }
 

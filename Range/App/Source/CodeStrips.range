@@ -230,7 +230,7 @@ extension IntroductionSamples {
             clip.position.y + horizon - trace.lens.focus.y - center.y)
         let radius: Math.clamp(inside, low: Length(0.0), high: size * 5.4)
         let circle: Frame(position: center - Position(x: radius, y: radius), size: Size(width: radius * 2.0, height: radius * 2.0))
-        radius > 0.0 -> $result.append(Placed(id: 0, frame: circle, color: Colors.white(), corners: rounded(radius: radius),
+        radius > 0.0 -> $result.append(Placed(frame: circle, color: Colors.white(), corners: rounded(radius: radius),
             contour: 1.0, z: 0.0, clip: clip, lens: Looking?.absent))
         let names: ["Math →", "ML →", "View →"]
         let edge: { w <= 640.0 -> Length(28.0); Length(64.0) }

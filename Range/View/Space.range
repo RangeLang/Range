@@ -16,28 +16,9 @@ construct Zoom {
     let upper: Float<bits: 32>(1.0)
 }
 
-// Where the lens with `id` looks, kept while the window's view is built
-// again each frame: what scrolling and pinching it last left.
+// Where a lens looks: what scrolling and pinching it last left, kept as a state
+// of a view is while the window's view is built again each frame (Kept.range).
 construct Look {
-    let id: Int
     let focus: Position
     let magnification: Float<bits: 32>
-}
-
-// The look kept for the lens with `id` in `looks`, or none.
-function lookFor {
-    let id: Int
-    let looks: Array<Look>
-    for each in looks { each.id = id -> return Look?.present(each) }
-    return Look?.absent
-}
-
-// `looks` with the lens's look replaced by `look`, or added.
-function keeping {
-    let look: Look
-    let looks: Array<Look>
-    state result: Array<Look>()
-    for each in looks { each.id != look.id -> result.append(each) }
-    result.append(look)
-    return result
 }

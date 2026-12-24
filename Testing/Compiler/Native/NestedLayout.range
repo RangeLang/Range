@@ -6,19 +6,19 @@ import Math, View
 construct BoxProbe {
     derived middle: layout.bounds.center()
     derived body: Stack(width: .fill(weight: 1.0), height: .fill(weight: 1.0)) {
-        Rectangle(id: 81).frame(width: layout.width, height: layout.height)
-        Rectangle(id: 82).frame(width: layout.frame.position.x, height: layout.frame.position.y)
-        Rectangle(id: 83).frame(width: layout.window.position.x, height: layout.visible.size.height)
-        Rectangle(id: 84).frame(width: layout.proposal.width, height: layout.bounds.position.y)
-        Rectangle(id: 85).frame(width: middle.x, height: middle.y)
-        Rectangle(id: 86).frame(width: layout.center.x, height: layout.visibility * 100.0)
+        Rectangle().frame(width: layout.width, height: layout.height)
+        Rectangle().frame(width: layout.frame.position.x, height: layout.frame.position.y)
+        Rectangle().frame(width: layout.window.position.x, height: layout.visible.size.height)
+        Rectangle().frame(width: layout.proposal.width, height: layout.bounds.position.y)
+        Rectangle().frame(width: middle.x, height: middle.y)
+        Rectangle().frame(width: layout.center.x, height: layout.visibility * 100.0)
     }
 }
 
 function placedIn {
     let root: @view
     let size: Size
-    return layout(root: root, size: size, looks: Array<Look>(), within: nothingProvided())
+    return layout(root: root, size: size, within: nothingProvided())
 }
 
 @main {
@@ -38,26 +38,27 @@ function placedIn {
     lines[2].frame.position != Position(x: 50.0, y: 0.0) -> return 4
     lines[3].frame.position != Position(x: 0.0, y: 30.0) -> return 5
     // Measured in its room, the wrap is as tall as its two lines.
-    let column: Stack(gap: 0.0) { flow; Rectangle(id: 9, height: .fixed(points: 5.0), color: Colors.white()) }
+    let column: Stack(gap: 0.0) { flow; Rectangle(height: .fixed(points: 5.0), color: Colors.white()) }
     let below: placedIn(root: column, size: Size(width: 100.0, height: 200.0))
-    for item in below { item.id = 9 & item.frame.position.y != 50.0 -> return 6 }
+    below[below.count - 1].frame.position.y != 50.0 -> return 6
     let box: Stack(axis: .x, padding: 5.0) {
         tile
         BoxProbe()
     }.frame(width: 120.0, height: 60.0)
     let nested: Stack(axis: .z, alignment: .center) { box }
+    // The six of the probe are placed last.
     let boxes: placedIn(root: nested, size: Size(width: 200.0, height: 100.0))
-    !boxes.contains { item in item.id = 81 & item.frame.size = Size(width: 70.0, height: 50.0) } -> return 7
-    !boxes.contains { item in item.id = 82 & item.frame.size = Size(width: 45.0, height: 5.0) } -> return 8
-    !boxes.contains { item in item.id = 83 & item.frame.size = Size(width: 85.0, height: 50.0) } -> return 9
-    !boxes.contains { item in item.id = 84 & item.frame.size = Size(width: 110.0, height: 0.0) } -> return 10
-    !boxes.contains { item in item.id = 85 & item.frame.size = Size(width: 35.0, height: 25.0) } -> return 13
-    !boxes.contains { item in item.id = 86 & item.frame.size = Size(width: 80.0, height: 100.0) } -> return 14
+    boxes[boxes.count - 6].frame.size != Size(width: 70.0, height: 50.0) -> return 7
+    boxes[boxes.count - 5].frame.size != Size(width: 45.0, height: 5.0) -> return 8
+    boxes[boxes.count - 4].frame.size != Size(width: 85.0, height: 50.0) -> return 9
+    boxes[boxes.count - 3].frame.size != Size(width: 110.0, height: 0.0) -> return 10
+    boxes[boxes.count - 2].frame.size != Size(width: 35.0, height: 25.0) -> return 13
+    boxes[boxes.count - 1].frame.size != Size(width: 80.0, height: 100.0) -> return 14
     let scroll: Lens(focus: Position(x: 0.0, y: 15.0)) { box }
     let moved: placedIn(root: scroll, size: Size(width: 120.0, height: 60.0))
-    !moved.contains { item in item.id = 82 & item.frame.size = Size(width: 45.0, height: 5.0) } -> return 11
-    !moved.contains { item in item.id = 83 & item.frame.size = Size(width: 45.0, height: 40.0) } -> return 12
-    !moved.contains { item in item.id = 86 & item.frame.size = Size(width: 80.0, height: 80.0) } -> return 15
+    moved[moved.count - 5].frame.size != Size(width: 45.0, height: 5.0) -> return 11
+    moved[moved.count - 4].frame.size != Size(width: 45.0, height: 40.0) -> return 12
+    moved[moved.count - 1].frame.size != Size(width: 80.0, height: 80.0) -> return 15
     let cell: Frame(position: Position(x: 5.0, y: 7.0), size: Size(width: 80.0, height: 60.0))
     let child: cell.aligning(child: Size(width: 20.0, height: 10.0), horizontal: .end, vertical: .center)
     child.position != Position(x: 65.0, y: 32.0) -> return 16

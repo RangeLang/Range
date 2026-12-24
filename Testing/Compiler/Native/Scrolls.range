@@ -1,0 +1,95 @@
+// Where a scroll looks is kept by where it stands, as the states of a view are:
+// each scrolls on its own, wherever it is, and none has a number.
+import View
+
+@view construct Press {
+    let _ title: String
+    let action: () -> Void
+    derived body: Stack(height: .fixed(points: 20)) { Text(title) }
+    function click { action() }
+}
+@view construct Counter {
+    let name: String
+    state count: 0
+    derived body: Stack { Press("\(name)\(count)") { count: count + 1 } }
+}
+// Nothing for 100 points, a counter, and nothing again.
+@view construct Page {
+    let name: String
+    derived body: Scroll { Stack { Stack(height: .fixed(points: 100));  Counter(name: name);  Stack(height: .fixed(points: 300)) } }
+}
+@view construct Two { derived body: Stack(axis: .x, width: .fill(weight: 1), height: .fill(weight: 1)) { Page(name: "a").frame(side: 100);  Page(name: "b").frame(side: 100) } }
+@view construct Rows {
+    let names: Array<String>
+    derived body: Stack(width: .fill(weight: 1), height: .fill(weight: 1), names.map { name in aView(of: Page(name: name).frame(side: 50)) })
+}
+@view construct Inside {
+    derived body: Scroll { Stack { Page(name: "in").frame(side: 100);  Counter(name: "out");  Stack(height: .fixed(points: 300)) } }
+}
+@view construct Leaving {
+    state there: true
+    derived body: Stack(width: .fill(weight: 1), height: .fill(weight: 1), { there -> [aView(of: Page(name: "a"))];  [aView(of: Text("gone"))] })
+}
+
+function stage<S: @view> { let of: S;  return Stage<S>(view: of, size: Size(width: 200, height: 200)) }
+function scroll<S: @view> {
+    binding stage: Stage<S>
+    let x: Length(5)
+    let y: Length(5)
+    let by: Length
+    return $stage.answer(input: .scroll(at: Position(x: x, y: y), by: Position(x: 0, y: -by)))
+}
+// Clicks where `word` is shown.
+function click<S: @view> {
+    binding stage: Stage<S>
+    let word: String
+    for one in stage.placed { one.words = word -> return $stage.answer(input: .click(at: one.frame.position + Position(x: 1, y: 1))) }
+    return false
+}
+// Each word, and how far down it stands.
+function words<S: @view> {
+    let on: Stage<S>
+    state all: ""
+    for one in on.placed { one.words != "" -> all: all + "\(one.words) \(one.frame.position.y)  " }
+    return all
+}
+
+@main {
+    // Beside each other.
+    state two: stage(of: Two())
+    print("\(scroll(stage: $two, by: 30)) \(scroll(stage: $two, x: 105, by: 70)) \(words(on: two)) \(two.kept.count)")
+
+    // In rows. A row that another comes to stand in keeps where it looked.
+    state rows: stage(of: Rows(names: ["a", "b", "c"]))
+    print("\(scroll(stage: $rows, y: 55, by: 80)) \(words(on: rows))")
+    rows.view: Rows(names: ["c", "a"])
+    print(words(on: rows))
+    rows.view: Rows(names: ["c"])
+    rows.advance(to: 0)
+    rows.view: Rows(names: ["a", "b", "c"])
+    print(words(on: rows))
+
+    // One inside of another.
+    state inside: stage(of: Inside())
+    print("\(scroll(stage: $inside, by: 60)) \(words(on: inside))")
+    print("\(scroll(stage: $inside, y: 150, by: 40)) \(words(on: inside)) \(inside.kept.count)")
+
+    // What is in it keeps its state, and it keeps where it looks.
+    print("\(click(stage: $inside, word: "in0")) \(click(stage: $inside, word: "out0")) \(click(stage: $inside, word: "in1")) \(words(on: inside)) \(inside.kept.count)")
+
+    // Gone and back, it begins at its beginning.
+    state leaving: stage(of: Leaving())
+    print("\(scroll(stage: $leaving, by: 60)) \(click(stage: $leaving, word: "a0")) \(words(on: leaving))")
+    leaving.view.there: false
+    leaving.advance(to: 0)
+    print("\(words(on: leaving)) \(leaving.kept.count)")
+    leaving.view.there: true
+    print(words(on: leaving))
+
+    // All that a window shows, also as a view of any type.
+    state whole: stage(of: Scroll { Stack { Counter(name: "w");  Stack(height: .fixed(points: 300)) } })
+    print("\(scroll(stage: $whole, by: 10)) \(click(stage: $whole, word: "w0")) \(words(on: whole)) \(scroll(stage: $whole, by: 9000)) \(words(on: whole))")
+    state lens: Stage<@view>(view: Lens { Text("l") }, size: Size(width: 200, height: 200))
+    print("\(scroll(stage: $lens, by: 30)) \(words(on: lens)) \(scroll(stage: $lens, by: 5)) \(words(on: lens))")
+    return 42
+}

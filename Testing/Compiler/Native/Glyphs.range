@@ -13,7 +13,7 @@ import View
     light.geometry(inside: space).holds(point: beside) -> return 3
     !bold.geometry(inside: space).holds(point: beside) -> return 4
     let root: Stack { Rectangle() }.frame(side: 100.0).shape(as: light)
-    let placed: layout(root: root, size: size, looks: Array<Look>(), within: nothingProvided())
+    let placed: layout(root: root, size: size, within: nothingProvided())
     !placed[1].admits(point: center) | placed[1].admits(point: beside) -> return 5
     for code in 33..<127 {
         let edges: rangeSegments(code: code)
@@ -87,7 +87,7 @@ import View
     !serifR.holds(point: foot) | sansR.holds(point: foot) -> return 28
     serifR.holds(point: Position(x: 45.0, y: 25.0)) -> return 29
     let clipped: Stack { Rectangle() }.frame(side: 100.0).shape(as: serif.glyph(value: "R"))
-    let drawing: layout(root: clipped, size: size, looks: Array<Look>(), within: nothingProvided())
+    let drawing: layout(root: clipped, size: size, within: nothingProvided())
     !drawing[1].admits(point: foot) | drawing[1].admits(point: Position(x: 45.0, y: 25.0)) -> return 30
     // A local fold meets its incoming edge at (1, 0).
     state rail: [Vector(x: 0.0, y: 0.0), Vector(x: 2.0, y: 0.0)]

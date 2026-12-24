@@ -40,9 +40,9 @@ function strokePath {
         let start: Position(x: smaller(a.x, b.x) - radius, y: smaller(a.y, b.y) - radius)
         let frame: Frame(position: start, size: Size(width: Length(delta.x) + stroke, height: Length(delta.y) + stroke))
         let falling: (b.x - a.x) * (b.y - a.y) >= 0.0
-        $placed.append(Placed(path: quad.path, takes: quad.takes, id: quad.id, frame: frame, color: quad.color,
+        $placed.append(Placed(path: quad.path, takes: quad.takes, frame: frame, color: quad.color,
             ramp: quad.ramp.starting(at: start, relativeTo: at.shown().position), corners: rounded(radius: radius),
-            contour: { falling -> 3.0; 4.0 }, z: quad.z, clip: clip.frame, cuts: clip.cuts, lens: Looking?.absent, owner: quad.owner))
+            contour: { falling -> 3.0; 4.0 }, z: quad.z, clip: clip.frame, cuts: clip.cuts, lens: Looking?.absent, inLens: quad.inLens))
     }
 }
 

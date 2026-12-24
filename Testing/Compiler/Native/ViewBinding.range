@@ -8,7 +8,7 @@ import Math, View
 @view construct Bar {
     binding level: Length
     @environment room: Room
-    derived body: Rectangle(id: 7, width: .fixed(points: level + room.wide), height: .fixed(points: 10.0), color: Colors.white())
+    derived body: Rectangle(width: .fixed(points: level + room.wide), height: .fixed(points: 10.0), color: Colors.white())
     function grows { $level: level + 5.0 }
 }
 
@@ -31,12 +31,12 @@ construct Press { binding count: Int;  function run { $count: count + 1 } }
     function click { press.run() }
 }
 
-function placed { let root: @view;  return layout(root: Stack { root }, size: Size(width: 200.0, height: 200.0), looks: Array<Look>(), within: nothingProvided()) }
+function placed { let root: @view;  return layout(root: Stack { root }, size: Size(width: 200.0, height: 200.0), within: nothingProvided()) }
 
 function widthOf {
     let bar: @view
-    for item in placed(root: bar) { item.id = 7 -> return item.frame.size.width }
-    return -1.0
+    let shown: placed(root: bar)
+    return shown[shown.count - 1].frame.size.width
 }
 
 @main {
