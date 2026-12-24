@@ -138,5 +138,8 @@ construct OffsetRows {
     drawn.count != 5 | drawn[0].position != drawn[2].position | drawn[0].size != drawn[2].size -> return 25
     drawn[0].position.y != 8.0 | drawn[0].size.height != 1.5 | drawn[1].position.x != 8.0 | drawn[1].size.width != 1.5 -> return 26
     drawn[3].contour != 4.0 | drawn[4].contour != 3.0 -> return 27
+    let bars: Stack(axis: .z) { Icon(.minus, size: 40.0, weight: .ultralight); Icon(.minus, size: 40.0, weight: .bold); Icon(.minus, size: 40.0, weight: .points(0.7)) }
+    let lines: quads(placed: layout(root: bars, size: Size(width: 40.0, height: 40.0), looks: Array<Look>(), within: nothingProvided()))
+    lines[0].size.height != 1.0 | lines[1].size.height != 6.0 | Math.absolute(lines[2].size.height - 0.7) > 0.001 -> return 28
     return 42
 }

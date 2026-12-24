@@ -1,0 +1,27 @@
+// How heavy strokes are, by the names a font has for it, or a line of
+// one's own choice.
+//
+//     Icon(.plus, weight: .bold)
+//     Icon(.plus, weight: .points(3))
+enum Weight {
+    case ultralight, thin, light, regular, medium, semibold, bold, heavy, black
+    case points: Length
+
+    // How thick a line is beside letters of `size`: a share of it, that of
+    // the stem of a capital I in San Francisco.
+    function line {
+        let size: Length
+        Weight = .points(given) -> return given
+        return size * {
+            Weight = .ultralight -> 0.025
+            Weight = .thin -> 0.038
+            Weight = .light -> 0.066
+            Weight = .medium -> 0.11
+            Weight = .semibold -> 0.126
+            Weight = .bold -> 0.148
+            Weight = .heavy -> 0.179
+            Weight = .black -> 0.207
+            0.0875
+        }
+    }
+}
