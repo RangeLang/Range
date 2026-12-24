@@ -116,7 +116,7 @@ function quadVertex {
 // A cut's frame for the GPU: left, top, right and bottom.
 @gpu
 function cutFrame {
-    let cut: Cut
+    let cut: Mask
     let f: cut.frame
     return Vector<dimensions: 4>(x: Float<bits: 32>(f.position.x), y: Float<bits: 32>(f.position.y),
         z: Float<bits: 32>(f.position.x + f.size.width), w: Float<bits: 32>(f.position.y + f.size.height))
@@ -125,7 +125,7 @@ function cutFrame {
 // A cut's corner radii for the GPU, clockwise from the top left.
 @gpu
 function cutRadii {
-    let cut: Cut
+    let cut: Mask
     let c: cut.corners
     return Vector<dimensions: 4>(x: Float<bits: 32>(c.topLeft), y: Float<bits: 32>(c.topRight), z: Float<bits: 32>(c.bottomRight), w: Float<bits: 32>(c.bottomLeft))
 }
@@ -188,7 +188,7 @@ function shapeOutside {
 @fragment
 function quadFragment {
     let corner: Corner
-    @buffer(index: 0) let masks: Array<Cut>
+    @buffer(index: 0) let masks: Array<Mask>
     @buffer(index: 2) let face: Array<Vector<dimensions: 4>>
     @buffer(index: 3) let shapes: Array<Vector<dimensions: 4>>
     let coverage: quadCoverage(corner: corner, masks: masks, face: face, shapes: shapes)
@@ -201,7 +201,7 @@ function quadFragment {
 @gpu
 function quadCoverage {
     let corner: Corner
-    let masks: Array<Cut>
+    let masks: Array<Mask>
     let face: Array<Vector<dimensions: 4>>
     let shapes: Array<Vector<dimensions: 4>>
     let local: corner.local
@@ -364,7 +364,7 @@ function windowRoot {
 
 // Geometry and glyphs share the same ordered list of quads.
 construct Drawing {
-    state cuts: Array<Cut>()
+    state cuts: Array<Mask>()
     state quads: Array<Quad>()
     state runs: Array<DrawingRun>()
 
@@ -419,6 +419,8 @@ construct Renderer2D {
     let quadPipeline: Address
     state typefaces: Typefaces()
     state sheets: Array<Address>()
+    // Whether the first of them holds the letters of a design too.
+    state shaped: false
     state fragments: Array<FragmentPipeline>()
 
     // Gives back what Metal has made for it.
@@ -445,9 +447,18 @@ construct Renderer2D {
         let pool: objc_autoreleasePoolPush()
         let typeface: face.typeface()
         typefaces: Typefaces(read: typefaces.read + [ReadFace(face: face, typeface: typeface)])
-        sheets.append(typeface.upload(device: device))
+        sheets.append(typeface.upload(device: device, shapes: { typeface.design = .present(own) -> LetterShapes?.present(own.shapes);  LetterShapes?.absent }))
         objc_autoreleasePoolPop(pool: pool)
         return sheets.count - 1
+    }
+
+    // What is cut to a letter finds it in the first sheet.
+    function draws {
+        let shapes: LetterShapes?
+        shaped | shapes = .absent -> return
+        tell(to: sheets[0], message: "release")
+        sheets[0]: typefaces.read[0].typeface.upload(device: device, shapes: shapes)
+        shaped: true
     }
 
     // Reads each face of what is placed, and gives whether there are more now
@@ -469,7 +480,8 @@ construct Renderer2D {
         byDepth(placed: placed).each { each in
             !each.visible -> continue
             let start: result.cuts.count
-            each.cuts.each { edge in result.cuts.append(edge) }
+            each.cuts.each { edge in draws(shapes: edge.shapes);  result.cuts.append(edge.mask()) }
+            draws(shapes: each.shapes)
             let span: CutSpan(first: Int<bits: 32>(start), end: Int<bits: 32>(result.cuts.count))
             each.face = .absent -> {
                 let first: result.quads.count
@@ -546,7 +558,7 @@ construct Renderer2D {
             sendQuads(to: device, message: selector(name: "newBufferWithBytes:length:options:"), quads: drawing.quads, length: Int<bits: 64>(drawing.quads.count * quadSize()), options: 0)
         }
         // Metal requires a bound buffer even for a draw with zero masks.
-        let masks: { drawing.cuts.isEmpty() -> [Cut()]; drawing.cuts }
+        let masks: { drawing.cuts.isEmpty() -> [Cut().mask()]; drawing.cuts }
         let cuts: sendCuts(to: device, message: selector(name: "newBufferWithBytes:length:options:"), cuts: masks, length: Int<bits: 64>(masks.count * 40), options: 0)
         sendWithIntegers(to: encoder, message: selector(name: "setFragmentBuffer:offset:atIndex:"), object: cuts, first: 0, second: 0)
         let bind: selector(name: "setFragmentBuffer:offset:atIndex:")

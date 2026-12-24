@@ -212,27 +212,10 @@ function glyphIndex { let value: Float<bits: 32>; return Int<bits: 32>(nearestWh
 extension Typeface {
     function upload {
         let device: Address
+        let shapes: LetterShapes?
         state data: Array<Vector<dimensions: 4>>()
-        let slots: 2 * RangeSheet.count()
-        [0..<Letters.count() + slots].each { i in data.append(Vector<dimensions: 4>(x: 0.0, y: 0.0, z: 0.0, w: 0.0)) }
-        [0..<slots].each { slot in
-            let start: data.count
-            hasRangeOutline(code: RangeSheet.code(slot: slot)) -> {
-                RangeSheet.contours(slot: slot).each { loop in
-                    loop.edges().each { edge in
-                        data.append(Vector<dimensions: 4>(x: edge.from.x, y: edge.from.y, z: edge.to.x, w: edge.to.y))
-                        data.append(Vector<dimensions: 4>(x: edge.startWidth.x, y: edge.startWidth.y, z: edge.endWidth.x, w: edge.endWidth.y))
-                    }
-                }
-                data[Letters.count() + slot]: Vector<dimensions: 4>(x: Float<bits: 32>(start), y: Float<bits: 32>(data.count), z: 2.0, w: 0.0)
-                continue
-            }
-            RangeSheet.segments(slot: slot).each { edge in
-                data.append(Vector<dimensions: 4>(x: edge.from.x, y: edge.from.y, z: edge.to.x, w: edge.to.y))
-                data.append(edge.heights)
-            }
-            data[Letters.count() + slot]: Vector<dimensions: 4>(x: Float<bits: 32>(start), y: Float<bits: 32>(data.count), z: 1.0, w: 0.0)
-        }
+        [0..<Letters.count()].each { _ in data.append(Vector<dimensions: 4>(x: 0.0, y: 0.0, z: 0.0, w: 0.0)) }
+        shapes = .present(own) -> own.sheet(data.count).each { one in data.append(one) }
         glyphs.each { glyph, i in
             let start: data.count
             glyph.edges.each { edge in data.append(glyph.normalized(edge: edge)) }

@@ -83,6 +83,10 @@ construct Cut {
     let corners: Corners(topLeft: 0.0, topRight: 0.0, bottomRight: 0.0, bottomLeft: 0.0)
     let eased: Float<bits: 32>(0.0)
     let contour: Float<bits: 32>(0.0)
+    // What draws it, if it is a letter of a design.
+    let shapes: LetterShapes?
+
+    function mask { return Mask(frame: frame, corners: corners, eased: eased, contour: contour) }
 
     // Whether `point` lies inside the shape.
     function holds {
@@ -90,26 +94,8 @@ construct Cut {
         contour >= 5.0 -> {
             !frame.holds(point: point) | frame.size.width <= 0.0 | frame.size.height <= 0.0 -> return false
             let offset: point.vector - frame.position.vector
+            shapes = .present(own) -> return own.holds(Cut(frame: frame, corners: corners, eased: eased, contour: contour), offset)
             let letter: Int(nearestWhole(contour)) - 5
-            letter >= Letters.count() -> {
-                let style: cutRadii(cut: Cut(corners: corners))
-                let slot: letter - Letters.count()
-                hasRangeOutline(code: RangeSheet.code(slot: slot)) -> {
-                    state winding: Float<bits: 32>(0.0)
-                    RangeSheet.contours(slot: slot).each { loop in
-                        loop.edges().each { edge in
-                            let a: outlinePoint(grid: edge.from, width: edge.startWidth, size: frame.size.vector, style: style, roundness: eased)
-                            let b: outlinePoint(grid: edge.to, width: edge.endWidth, size: frame.size.vector, style: style, roundness: eased)
-                            winding: winding + crossing(point: offset, edge: Vector<dimensions: 4>(x: a.x, y: a.y, z: b.x, w: b.y))
-                        }
-                    }
-                    return winding != 0.0
-                }
-                RangeSheet.segments(slot: slot).each { edge in
-                    rangeDistance(point: offset, from: edge.from, to: edge.to, heights: edge.heights, size: frame.size.vector, style: style, roundness: eased) <= 0.0 -> return true
-                }
-                return false
-            }
             loadSystem()
             let pool: objc_autoreleasePoolPush()
             let font: SystemFont.made()
@@ -124,6 +110,14 @@ construct Cut {
             z: Float<bits: 32>(corners.bottomRight), w: Float<bits: 32>(corners.bottomLeft)))
         return shapeOutside(local: local, halfSize: half, radius: radius, eased: eased, contour: contour) <= 0.0
     }
+}
+
+// A cut as the graphics chip reads it.
+construct Mask {
+    let frame: Frame
+    let corners: Corners
+    let eased: Float<bits: 32>
+    let contour: Float<bits: 32>
 }
 
 // How placed points map into the window: each point p goes to p times
@@ -215,6 +209,7 @@ construct Placed {
     let corners: Corners
     let eased: Float<bits: 32>(0.0)
     let contour: Float<bits: 32>(0.0)
+    let shapes: LetterShapes?
     // Its depth: its own position's z and its stacks'. Higher draws on top.
     let z: Length
     // What it is cut to: the frames of the lenses and clipping stacks it is
@@ -225,7 +220,7 @@ construct Placed {
         let point: Position
         !frame.holds(point: point) | !clip.holds(point: point) -> return false
         cuts.each { edge in !edge.holds(point: point) -> return false }
-        return Cut(frame: frame, corners: corners, eased: eased, contour: contour).holds(point: point)
+        return Cut(frame: frame, corners: corners, eased: eased, contour: contour, shapes: shapes).holds(point: point)
     }
     // How long its arriving takes, in seconds, if it has a transition.
     let arrives: Float<bits: 32>(0.0)
@@ -414,7 +409,7 @@ construct Above {
         let lens: Looking?.absent
         return Placed(path: path, takes: takes, linkURL: linkURL, frame: edge.frame, color: ink(color: color), ramp: ramp(size: edge.frame.size),
             shader: { paint = .present(fill) -> fill.shader; "" }, samples: { paint = .present(fill) -> fill.samples; Array<Vector>() },
-            corners: edge.corners, eased: edge.eased, contour: edge.contour, z: at.depth, clip: at.clip.frame, cuts: at.clip.cuts,
+            corners: edge.corners, eased: edge.eased, contour: edge.contour, shapes: edge.shapes, z: at.depth, clip: at.clip.frame, cuts: at.clip.cuts,
             arrives: arrives, lens: lens, inLens: at.inLens)
     }
 }

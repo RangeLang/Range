@@ -12,16 +12,64 @@ construct RangeSheet {
         return index
     }
     function code { let slot: Int; return slot % count() + 32 }
-    function segments {
+    // Whether a letter is drawn as an outline, and not with a pen.
+    function isOutlined { let slot: Int; return code(slot: slot) = 82 }
+    function edges {
         let slot: Int
-        let value: code(slot: slot)
-        slot >= count() -> return serifSegments(code: value)
-        return rangeSegments(code: value)
+        let code: code(slot: slot)
+        let serifs: slot >= count()
+        !isOutlined(slot: slot) & serifs -> return serifSegments(code: code)
+        !isOutlined(slot: slot) -> return rangeSegments(code: code)
+        let strokes: rangeCurves(code: code)
+        state loops: rangeContours(strokes: strokes)
+        serifs -> loops: loops + [serifFoot(at: strokes[0].knots[1].point), serifFoot(at: strokes[2].knots[1].point)]
+        state all: Array<ProfileEdge>()
+        loops.each { loop in all: all + loop.edges() }
+        return all
     }
-    function contours {
-        let slot: Int
-        return fontContours(code: code(slot: slot), serifs: slot >= count())
+    // A header for each letter and then their edges, as they follow `after`
+    // others (Typeface.upload).
+    function sheet {
+        let after: Int
+        let slots: 2 * count()
+        state data: [0..<slots].map { _ in Vector<dimensions: 4>(x: 0.0, y: 0.0, z: 0.0, w: 0.0) }
+        [0..<slots].each { slot in
+            let start: after + data.count
+            edges(slot: slot).each { edge in
+                data.append(Vector<dimensions: 4>(x: edge.from.x, y: edge.from.y, z: edge.to.x, w: edge.to.y))
+                data.append(edge.heights)
+            }
+            data[slot]: Vector<dimensions: 4>(x: Float<bits: 32>(start), y: Float<bits: 32>(after + data.count), z: { isOutlined(slot: slot) -> 2.0;  1.0 }, w: 0.0)
+        }
+        return data
     }
+    // Whether `offset` from the corner of `cut` lies in the letter it is.
+    function holds {
+        let cut: Cut
+        let offset: Vector
+        let slot: Int(nearestWhole(cut.contour)) - 5 - Letters.count()
+        let style: cutRadii(cut: cut.mask())
+        let size: cut.frame.size.vector
+        let outlined: isOutlined(slot: slot)
+        state winding: Float<bits: 32>(0.0)
+        edges(slot: slot).each { edge in
+            outlined -> {
+                let a: outlinePoint(grid: edge.from, width: edge.heights.xy, size: size, style: style, roundness: cut.eased)
+                let b: outlinePoint(grid: edge.to, width: edge.heights.zw, size: size, style: style, roundness: cut.eased)
+                winding: winding + crossing(point: offset, edge: Vector<dimensions: 4>(x: a.x, y: a.y, z: b.x, w: b.y))
+            }
+            !outlined & rangeDistance(point: offset, from: edge.from, to: edge.to, heights: edge.heights, size: size, style: style, roundness: cut.eased) <= 0.0 -> return true
+        }
+        return winding != 0.0
+    }
+}
+
+// What draws the letters of a design, held by it: only a program that makes
+// a design has the code. It is the same for all of them.
+construct LetterShapes {
+    let sheet: (Int) -> Array<Vector<dimensions: 4>>
+    let holds: (Cut, Vector) -> Bool
+    function = { let other: LetterShapes;  return true }
 }
 
 // Fallbacks for letters not yet drawn as curves. Pairs are (x,y) on a six by eight grid;
@@ -183,20 +231,6 @@ function rangeCurves {
             StrokeKnot(x: 2.82, y: 9.0, dx: -1.25, inside: 0.8, outside: 0.8),
             StrokeKnot(x: 0.64, y: 8.34, dx: -0.49, dy: -0.36)])]
     return Array<ProfileStroke>()
-}
-
-function hasRangeOutline { let code: Int; return code = 82 }
-
-function fontContours {
-    let code: Int
-    let serifs: Bool
-    let strokes: rangeCurves(code: code)
-    state loops: rangeContours(strokes: strokes)
-    serifs -> {
-        loops.append(serifFoot(at: strokes[0].knots[1].point))
-        loops.append(serifFoot(at: strokes[2].knots[1].point))
-    }
-    return loops
 }
 
 // The R's three construction strokes control two actual boundaries. The

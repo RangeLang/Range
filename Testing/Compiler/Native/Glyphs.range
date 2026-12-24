@@ -71,7 +71,7 @@ function farthest {
         [0..<edges.count].each { i in
             let here: edges[i]
             let next: edges[(i + 1) % edges.count]
-            here.to != next.from | here.endWidth != next.startWidth -> return 17
+            here.to != next.from | here.heights.zw != next.heights.xy -> return 17
         }
     }
     let letterR: RangeFont().glyph(value: "R").geometry(inside: space)

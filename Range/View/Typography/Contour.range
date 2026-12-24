@@ -13,13 +13,6 @@ construct ContourAnchor {
     let join: Continuity.corner
 }
 
-construct ContourEdge {
-    let from: Vector
-    let to: Vector
-    let startWidth: Vector
-    let endWidth: Vector
-}
-
 construct Contour {
     let anchors: Array<ContourAnchor>
 
@@ -28,7 +21,7 @@ construct Contour {
     // Differentiate the width too, so the outside of a bend can travel
     // farther than the counter without bunching up at the extrema.
     function edges {
-        state result: Array<ContourEdge>()
+        state result: Array<ProfileEdge>()
         anchors.count < 2 -> return result
         anchors.each { a, i in
             let b: anchors[(i + 1) % anchors.count]
@@ -60,7 +53,7 @@ construct Contour {
                     + first.scaled(by: 0.5 * t * t * back) + last.scaled(by: 0.5 * u * u * cube)
                 let next: a.width.scaled(by: 1.0 - blend) + b.width.scaled(by: blend)
                     + a.widthVelocity.scaled(by: leaving) - b.widthVelocity.scaled(by: arriving)
-                result.append(ContourEdge(from: previous, to: point, startWidth: width, endWidth: next))
+                result.append(ProfileEdge(from: previous, to: point, heights: Vector<dimensions: 4>(x: width.x, y: width.y, z: next.x, w: next.y)))
                 previous: point
                 width: next
             }

@@ -13,6 +13,7 @@ construct FontDesign {
     let roundness: Float<bits: 32>(1.0)
     let proportional: false
     let serifs: false
+    let shapes: LetterShapes(sheet: { after in RangeSheet.sheet(after: after) }, holds: { cut, offset in RangeSheet.holds(cut: cut, offset: offset) })
 
     function advance {
         let letter: Int
@@ -32,13 +33,13 @@ construct FontDesign {
         let slot: RangeSheet.slot(letter: letter, serifs: serifs)
         return Cut(frame: inside, contour: Float<bits: 32>(5 + Letters.count() + slot),
             corners: Corners(topLeft: weight, topRight: slant, bottomRight: crossbar, bottomLeft: contrast),
-            eased: roundness)
+            eased: roundness, shapes: shapes)
     }
 
     function instance {
         let weight stroke: weight
         return FontDesign(width: width, tracking: tracking, weight: stroke, slant: slant, crossbar: crossbar,
-            contrast: contrast, roundness: roundness, proportional: proportional, serifs: serifs)
+            contrast: contrast, roundness: roundness, proportional: proportional, serifs: serifs, shapes: shapes)
     }
 
     function glyph {

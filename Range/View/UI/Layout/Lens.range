@@ -88,7 +88,7 @@ construct Lens {
         let kept: own.looks()
         !kept.isEmpty() -> $into.kept.append(kept)
         $into.placed.append(Placed(path: own.path, takes: own.takes, frame: window,
-            color: own.ink(color: Colors.clear()), ramp: own.ramp(size: window.size), corners: edge.corners, eased: edge.eased, contour: edge.contour,
+            color: own.ink(color: Colors.clear()), ramp: own.ramp(size: window.size), corners: edge.corners, eased: edge.eased, contour: edge.contour, shapes: edge.shapes,
             z: here.depth, clip: here.clip.frame, cuts: here.clip.cuts, lens: Looking?.present(look), inLens: here.inLens, extent: largest(of: here.children)))
         // Its space, as it looks: a point p of the space goes to the
         // frame's corner plus p from the focus, as large as it is shown,

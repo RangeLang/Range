@@ -45,10 +45,10 @@ function translated {
         // buffer. Keep their nested viewport when the page scrolls.
         visible: visible.overlap(with: moved)
         edges.append(Cut(frame: moved,
-            corners: edge.corners, eased: edge.eased, contour: edge.contour))
+            corners: edge.corners, eased: edge.eased, contour: edge.contour, shapes: edge.shapes))
     }
     return Placed(path: item.path, takes: item.takes, face: item.face, linkURL: item.linkURL, frame: Frame(position: item.frame.position + by, size: item.frame.size),
-        color: item.color.with(alpha: item.color.alpha * opacity), ramp: item.ramp, shader: item.shader, samples: item.samples, corners: item.corners, eased: item.eased, contour: item.contour, z: item.z, clip: visible, cuts: edges,
+        color: item.color.with(alpha: item.color.alpha * opacity), ramp: item.ramp, shader: item.shader, samples: item.samples, corners: item.corners, eased: item.eased, contour: item.contour, shapes: item.shapes, z: item.z, clip: visible, cuts: edges,
         lens: item.lens, inLens: item.inLens, words: item.words, letters: item.letters, tracking: item.tracking, spread: item.spread, onDark: item.onDark, glyphs: item.glyphs)
 }
 

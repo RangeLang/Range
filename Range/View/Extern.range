@@ -78,7 +78,7 @@ function sendScissor { let to: Address; let message: Address; let rect: Array<Sc
 
 // Each cut is a frame, four radii, easing and contour: ten 32-bit floats.
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function sendCuts { let to: Address; let message: Address; let cuts: Array<Cut>; let length: Int<bits: 64>; let options: Int<bits: 64>; return Address }
+function sendCuts { let to: Address; let message: Address; let cuts: Array<Mask>; let length: Int<bits: 64>; let options: Int<bits: 64>; return Address }
 
 // newBufferWithBytes:length:options: with the quads, and
 // setVertexBytes:length:atIndex: with the viewport. Metal
