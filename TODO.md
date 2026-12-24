@@ -387,9 +387,13 @@ Integer bit functions:
   1,280 million instructions, 400 of them 3,950. What `v` is given says which
   `Box` each is, and to find it each asks the list what it wants, which asks all
   the others. The kinds in check-compiler-growth go with their length.
-- A list of numbers or texts that are written out is made one by one: 16,000 of
-  them take 0.9 seconds and 364 MB to build. Laid beside the program as they are
-  in memory, they would take next to nothing.
+- A list whose elements are known stands in the program as it is in memory, but
+  for one with texts or lists in it (16,000 texts take 0.2 seconds and 90 MB to
+  build), and one of a kind that any `@extern` of the program takes by a plain
+  `let`: C writes in such lists. A program that lends C an `Array<Int>` makes all
+  its lists of `Int` as it runs.
+- `function one { return [ … ] }` with 8,000 numbers takes more than 2.5 GB to
+  build, `let all: [ … ];  return all` next to nothing.
 
 ## The compiler in Range
 
@@ -398,11 +402,18 @@ Integer bit functions:
   first time. To try with George there: the same way for those. What may
   differ is their name in the menu bar and the Dock, `range`.
 - What Range's machine code does not make yet, and says so at its place: a
-  function of more than 16 MB of machine code, since each word of a large
-  value is copied by itself (up to 47 KB of a counter with a window); a construct of
+  function of more than 16 MB of machine code; a construct of
   more than 16 bytes that C gives back; a ninth input, or a list of texts, given
   to C. As a macro runs,
   `m.value = .present(1)` is not asked yet.
+- What still makes programs large: the address of a block is brought from the
+  frame again for each word that is stored in it; what a call gives back in 14
+  registers is stored and then copied to where it lives; a field of a large value
+  that is reached through a binding is loaded before it is written over.
+- `build-range-app <folder> --compiler <range>` stopped once with "division by
+  zero in '%'" (GraphIndex.range, `bucketOf`, with no spelling yet), with a `range`
+  that lay in a folder of its own. `build`, `run`, `test` and `highlight` of such a
+  one say rightly that the library is not there.
 - A linked program has no names of its functions and no unwind tables, so `sample` and a crash report show numbers. An object
   made by Range names each function.
 - Names that still wait to be given a meaning (`Compiler/Meaning/Means.range`):
