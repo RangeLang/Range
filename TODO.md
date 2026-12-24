@@ -138,15 +138,16 @@ before that date is in git history.
   Zed's grammar does not know `...`. A loop that writes the list it goes through counts,
   `[0..<all.count].each { at in … }`. To build Range takes 4 in 100 more work than with
   `for`, since each block is a closure that is written in.
-- A program that is changed while it runs, by a "runtime graph diff", "like how
-  Svelte HMR works" (George, 2026-12-24), as the music is; and a type of view that
-  comes in while it runs, with nothing erased. Decided: each state keeps its value,
-  and what the new program writes to it is a write as any other; the web waits.
-  Proposed by Claude: the graph of before and that of now are compared by the names
-  of things; a function that changed is exchanged, what uses it is worked out again,
-  as a derived is when a state changes, and the rest runs on. A new view gets the
-  next number, and only what handles every view is built again; for that the program
-  carries Range with it.
+- A program that is changed while it runs, "like how Svelte HMR works" (George,
+  2026-12-24). `range run` does it for one with a window: the next program takes the
+  place of the one that runs and finds its windows open and each state with its value,
+  by the names of the views and the states (Range/Next); the web waits. The same is
+  still to come for the music, which has a way of its own (Examples/Live), for a
+  server, and for the Range app, whose loop is its own too: with it go App/Live,
+  Machine/Live.range and one of the two files of C. An edited `state count: 5` does not
+  show in the window's own view, which keeps what it has, and of two windows one that
+  was closed opens again. Of the 0.37 s from saving to the new program nearly all is
+  the compile, which makes everything anew; the program grows by 0.7 MB with each save.
 - Sound (George, 2026-12-24): a modifier of the view it belongs to, louder as
   that scrolls into the window, with something that sets it off and maths of
   one's own; then a place in the app where a changed line changes what is
@@ -174,8 +175,8 @@ before that date is in git history.
   with things or with a colour for each point, and each thing in it is a Space
   again. Very many points are things in an `each`, `[0..<60000].each { n in
   Dot(star(n)).position(orbit(n)) }`, a splat is a small Space whose colour fades from
-  its middle, a node is a line of code. For that, code for the graphics chip has to
-  take a closure, a default and a derived member, and `break`.
+  its middle, a node is a line of code. `Space { point, size in Color(…) }` is there, and
+  its closure runs on the graphics chip; a Space that holds things is not yet.
 - How UI is written: a discussion of its own, says George (2026-12-22). Until
   then View and the app change only where the language does. What he has said
   of it (2026-12-23): View is too big and says the same thing in many ways, and
@@ -476,12 +477,14 @@ Still in shell, in this order:
   Metal is, `half`, would still break it when the program starts. Read in the source, not
   tried. Metal's own error is not reported.
 - A buffer does not say how many it holds, so `points.each { … }` is refused there.
-- Stages and Fragment shaders are named by text. For a closure as a stage,
-  `Points { n, time in Dot(…) }` or a color for each point of a space, is missing: a stage
-  made for each closure where it is written; what it reads around it, given as a buffer
-  that is filled at each draw; and the pipeline chosen by the closure and not by a name.
+- Stages and Fragment shaders are named by text. A closure is code for the chip where its
+  type says so (`@gpu (Position, Size) -> Color`), and all closures of one such type are
+  one stage, which asks at each point whose turn it is. `Points { n, time in Dot(…) }`,
+  one for each corner, is not there.
 - A number as it is written is of 64 bits, which a GPU does not have:
-  `state edge: 1.0` has to be `state edge: Float<bits: 32>(1.0)`.
+  `state edge: 1.0` has to be `state edge: Float<bits: 32>(1.0)`. Where a `@gpu` closure
+  reads such a state the mistake is told at the end of the program and in View's Space,
+  not at the name.
 - Mandelbrot navigation samples on the CPU for lack of a GPU output buffer.
 
 ## View and app
