@@ -172,7 +172,17 @@ before that date is in git history.
   again. Very many points are things in an `each`, `[0..<60000].each { n in
   Dot(star(n)).position(orbit(n)) }`, a splat is a small Space whose colour fades from
   its middle, a node is a line of code. `Space { point, size in Color(…) }` is there, and
-  its closure runs on the graphics chip; a Space that holds things is not yet.
+  its closure runs on the graphics chip. So is a Space that holds things,
+  `Space { … }.layout(Column(gap: 28)).padding(40)`, which scrolls where it has less room
+  than it takes. Not yet: `.padding`, `.frame(width:)`, `.grows()` and `.clipped()` on a view
+  that is no Space; `.seen(from: $eye)`; what only Stack, Scroll and Lens can say, which is a
+  stroke, an inset, a transition, an opacity, a link, a depth, zooming and looking in all
+  directions; and those three gone, with the introduction written anew, which has most of
+  their uses. One that is a little too small for what it holds takes the scroll from the list
+  around it, and where all fits again, the place it was scrolled to is forgotten. A view of
+  a program's own called `Row`, `Column`, `Grid` or `Wrap` hides the layout of that name. One
+  thing in the middle of another is `.layout(AlongAxis(axis: .z, alignment: .center))`, which
+  has no short name. A thing moved by its own position makes its Space larger.
 - How UI is written: a discussion of its own, says George (2026-12-22). Until
   then View and the app change only where the language does. What he has said
   of it (2026-12-23): View is too big and says the same thing in many ways, and
@@ -520,7 +530,7 @@ Still in shell, in this order:
   where one concrete type must be read as `@view`: Range has no way to write
   a value's type beside it.
 - The app passes its colors by hand (`ink:`, `style:`). Spacing is `gapOf`, a clear
-  rectangle; there is no padding modifier.
+  rectangle; only a Space has `.padding`.
 - About 30 `send…`/`ask…` helpers name one Objective-C message call per
   argument shape; overloads by argument type can make them one name.
 - No rotation, no min or max sizes.
