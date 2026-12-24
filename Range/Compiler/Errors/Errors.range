@@ -20,6 +20,10 @@ construct Errors {
     // Whether what is wrong in a test is said: a program that is built has
     // none (Meaning/Aside.range).
     let tests: true
+    // Whether the program is made next. An editor goes on with it as it is
+    // written, and not with what closures that are held become.
+    let runs: false
+    state written: Graph()
     // What is wrong in what macros gave, by their applications, for an editor
     // (Given.range).
     state given: Array<GivenWrong>()
@@ -296,11 +300,85 @@ construct Errors {
     // are indexed and what macros give has landed. What a call is given of
     // what it is changing is asked where nothing else is wrong.
     function ask {
+        $graph.closes()
         macros()
         things()
+        !hasErrors(problems: problems) -> keeps()
         !hasErrors(problems: problems) -> places()
         !hasErrors(problems: problems) -> flows()
+        !runs & graph.runs >= 0 -> { $graph: written;  written: Graph() }
         return problems
+    }
+
+    // Whether `value` is names alone, `row.rule.holds`, or elements of those.
+    function isPath {
+        let value: Int
+        state at: value
+        word(of: at) = .dot | graph.isElement(call: at) { at: held(holder: at, fact: .of) }
+        return word(of: at) = .name
+    }
+
+    // What a T is only a call says, and a closure that is held is written once.
+    function opens {
+        let in_: Int
+        let what: String
+        let line: { word(of: in_) = .name -> $graph.means(thing: in_);  -1 }
+        let open: {
+            graph.isParameter(thing: line) -> line
+            line >= 0 & graph.isRead(name: in_) -> open(reach: $graph.follow(thing: line));  -1
+        }
+        open >= 0 -> say(at: in_, message: "a closure that is held cannot \(what) '\(text(of: in_))' yet: what '\(name(of: open))' is, only a use of '\(name(of: holder(of: open)))' says")
+        state inner: graph.firsts[in_]
+        inner >= 0 {
+            opens(in_: inner, what: what)
+            inner: next(of: inner)
+        }
+    }
+
+    // The T in what was reached, `Array<T>`, or -1.
+    function open {
+        let reach: Int
+        reach < 0 -> return -1
+        let thing: graph.reaches[reach].thing
+        graph.isParameter(thing: thing) -> return thing
+        state name: held(holder: thing, fact: .takes)
+        name >= 0 {
+            let filled: { graph.isParameter(thing: name) -> $graph.filled(name: name, by: reach);  -1 }
+            let inner: open(reach: filled)
+            inner >= 0 & inner != name -> return inner
+            name: next(of: name)
+        }
+        return -1
+    }
+
+    // Has the closures that are held be written as what holds them, and asks
+    // of what they change as of any other value.
+    function keeps {
+        state lander: Lander(graph: $graph)
+        lander.findClosures()
+        lander.closures.count = 0 & lander.calls.count = 0 & lander.lent.count = 0 -> return
+        for at in lander.lent { !isPath(value: at) -> say(at: at, message: "a closure that is held is lent to a call by its name, as in let act: rule.holds;  xs.filter(act)") }
+        for at in lander.types { opens(in_: at, what: "take or give") }
+        for one in lander.closures {
+            opens(in_: one.closure, what: "use")
+            for run in one.runs { opens(in_: run, what: "use") }
+            // What a function is given to run ends with its call.
+            for at in 0..<one.lines.count {
+                let type: held(holder: one.lines[at], fact: .value)
+                word(of: type) = .arrow & { type >= 0 -> graph.isSlot(arrow: type);  false } -> runsOnly(name: one.names[at])
+            }
+        }
+        hasErrors(problems: problems) -> return
+        !runs -> written: graph
+        lander.keeps()
+        meanings: Array<Int>()
+        for at in 0..<graph.things.count {
+            let word: word(of: at)
+            word != .dot & word != .openParen -> continue
+            !graph.isLive(thing: at) -> continue
+            word = .dot -> lends(dot: at)
+            word = .openParen & held(holder: at, fact: .of) >= 0 -> changed(call: at)
+        }
     }
 
     // Asks every thing of the sources, and of those before the open one only
@@ -353,6 +431,7 @@ construct Errors {
     function check {
         let thing: Int
         let word: word(of: thing)
+        word = .arrow & fact(of: thing) = .takes -> return
         word = .macro & graph.isWritten(thing: thing) -> { for line in heldLines(of: thing) { unnamed(line: line) } }
         fact(of: thing) = .applies & graph.isWritten(thing: thing) -> applies(call: thing)
         word = .macro & fact(of: thing) = .line -> twiceApplied(to: thing)
@@ -950,7 +1029,7 @@ construct Errors {
         let closure: Int
         let call: { word(of: holder(of: closure)) = .colon -> holder(of: holder(of: closure));  holder(of: closure) }
         let run: $graph.called(call: call)
-        run < 0 -> return
+        run < 0 | $graph.isHeld(closure: closure) -> return
         let who: "'\(name(of: run))'"
         let ends: word(of: leaving) = .break
         $graph.isAsked(closure: closure) -> {

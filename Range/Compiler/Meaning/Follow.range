@@ -322,6 +322,9 @@ extension Graph {
     // implements, and what its returns do for any other.
     function result {
         let function_: Int
+        // What a closure that is held is asked to give (Macros/Closures.range).
+        let said: held(holder: function_, fact: .gives)
+        said >= 0 -> return follow(thing: said)
         state values: Array<Int>()
         gather(block: function_, values: $values)
         return agreed(values: values)
@@ -340,6 +343,8 @@ extension Graph {
             return listThere(thing: thing)
         }
         word = .at -> {
+            let reached_: reachedBy(type: thing)
+            reached_ >= 0 -> return reached_
             let macro_: named(thing: held(holder: thing, fact: .name))
             macro_ < 0 -> return -1
             return reach(thing: macro_, written: thing)

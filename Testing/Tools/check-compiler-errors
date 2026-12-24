@@ -455,7 +455,7 @@ for program, at, says in [
     ("@main { let m: -.on;  return 0 }", "1:17", "nothing here says which enum '.on' belongs to; write the enum's name before the dot"),
     ("construct V { let x: Int;  function - { let other: V;  return V(x: x - other.x) } }\n@main { let v: V(x: 1);  return (-v).x }", "2:34", "'-' is not declared on V"),
     ("construct V { let x: Int;  function - { return V(x: -x) } }\n@main { let v: V(x: 1);  return (v - v).x }", "2:36", "'-' is not declared on V"),
-    ("@main { state xs: [1];  xs.append { x in 7 };  return 0 }", "1:35", "a closure is an argument for a function-typed parameter, as in xs.filter { x in … }; it runs only while that call runs, so it is not stored, returned, or held in a value"),
+    ("@main { state xs: [1];  xs.append { x in 7 };  return 0 }", "1:35", "a closure stands where one is asked for: by a parameter, as in xs.filter { x in … }, or by what a value holds, as in Button { … } for let action: () -> Void"),
     ("construct G<w: Int> { let n: 1 }\n@main { let g: G<w: Array>();  return g.n }", "2:21", "'Array' names a type, not a value"),
     ("construct Grid<width: Array> { let n: 1 }\n@main { let g: Grid<width: 3>();  return g.n }", "1:23", "'Array' requires generic Element; in Grid<width>"),
     ("macro counted: Construct { #graph { extension #Construct.name { let more: 1 } } }\n@counted extension Crate { function half { return left / 2 } }\nconstruct Crate { let size: Int }\n@main { return Crate(size: 1).half() }", "2:51", "no declaration for 'left' in the loaded sources"),

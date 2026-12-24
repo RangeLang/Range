@@ -1226,6 +1226,7 @@ extension Graph {
     function foundThere {
         let thing: Int
         let holder: holders[thing]
+        thing < told.count -> { told[thing] >= 0 -> return told[thing] }
         facts[thing] != .name -> {
             let word: plainCase(word: thing)
             word >= 0 & isOfLanguage(word: word) -> return word

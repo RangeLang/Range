@@ -299,6 +299,15 @@ construct Lander {
     // The rounds end when one lands nothing: a macro may land what applies
     // another.
     derived most: 16
+    // The closures that are held (Closures.range), the types of those, each once
+    // and every one, the calls of one, those that a function is given for as
+    // long as it runs, and the lines that stand elsewhere now.
+    state closures: Array<Closed>()
+    state faces: Array<Face>()
+    state types: Array<Int>()
+    state calls: Array<Int>()
+    state lent: Array<Int>()
+    state moved: Array<Int>()
     // The first thing that `landings` does not say yet who gave.
     state noted: 0
 

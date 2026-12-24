@@ -69,6 +69,12 @@ extension Errors {
         fact(of: return_) != .line & fact(of: return_) != .outcome -> return
         held(holder: return_, fact: .value) >= 0 -> return
         inMacro -> return
+        // One that is held cannot leave what it is written in (Changes.range).
+        state closure: graph.closureAround(thing: return_)
+        closure >= 0 {
+            $graph.isHeld(closure: closure) -> return
+            closure: graph.closureAround(thing: closure)
+        }
         state wanted: $graph.wantedOf(return_: return_)
         wanted < 0 -> wanted: exits(from: return_)
         wanted < 0 -> return

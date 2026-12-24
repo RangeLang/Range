@@ -96,6 +96,8 @@ extension Graph {
                 }
             }
             word = .function | word = .macro | word = .construct | word = .enum -> return all
+            // A closure that is held has the `name` it was made with.
+            word = .openBrace & word(of: path) = .dot & held(holder: holder, fact: .takes) >= 0 -> { isHeld(closure: holder) -> return all }
             inner: holder
             holder: holders[holder]
         }

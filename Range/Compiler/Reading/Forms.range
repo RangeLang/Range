@@ -220,7 +220,7 @@ construct Forms {
     function stored {
         let position: Int
         refuse(position: position,
-            message: "a function type is only a parameter's type: a closure runs only while the call it is passed to runs, so it is not stored, returned, or held in a value")
+            message: "a function type is the type of a parameter, or of what a value holds, as in construct Button { let action: () -> Void }")
     }
     // The name a type is written by, `many` of what it holds.
     function typeName {
@@ -232,12 +232,8 @@ construct Forms {
 
     function typeAt {
         let at: Int
-        // Whether it is a slot's, which a closure can fill.
-        let slot: false
         at < 0 -> { missing();  return }
-        let functions: slot | thing(at: at).fact = .takes
         word(at: at) = .arrow -> {
-            !slot -> { stored(position: thing(at: at).from);  return }
             state input: held(by: at, fact: .takes)
             input >= 0 & thing(at: input).fact = .takes {
                 let first: thing(at: input).from
@@ -258,7 +254,7 @@ construct Forms {
             return
         }
         emits & graph.isSpliced(of: at) -> { valueAt(at: at, type: true);  return }
-        typeName(at: at) = "" & !graph.isMany(type: at) -> { typeless(at: at, functions: functions);  return }
+        typeName(at: at) = "" & !graph.isMany(type: at) -> { typeless(at: at, functions: true);  return }
         fills(at: { graph.isMany(type: at) -> held(by: at, fact: .value);  at })
     }
     function fills {
@@ -597,6 +593,8 @@ construct Forms {
         let word: word(at: line)
         let loop: word = .openBrace & held(by: line, fact: .condition) >= 0 & !made(at: line)
         let what: { word = .colon -> "an assignment";  word = .for | loop -> "a loop";  word.holdsValue() | word = .function -> "a '\(word.value())'";  "" }
+        // `Button { count: 0 }` makes one, where a Button holds a closure.
+        loop & { loop -> makes(head: held(by: line, fact: .condition));  false } -> return
         what != "" -> refuse(position: thing(at: line).token, message: "a value is needed here; \(what) gives none")
     }
     function endless {
@@ -610,9 +608,7 @@ construct Forms {
         let head: held(by: at, fact: .condition)
         head < 0 -> return false
         valueAt(at: head)
-        let base: held(by: head, fact: .of)
-        let word: word(at: head)
-        stopped | !word.isName() & (base < 0 | word(at: base) = .at | word != .dot & word != .openParen & word != .openBrace) -> return false
+        stopped | !makes(head: head) -> return false
         state line: held(by: at, fact: .line)
         line >= 0 {
             let leads: word(at: line)
@@ -624,6 +620,13 @@ construct Forms {
             line: thing(at: line).next
         }
         return true
+    }
+    // Whether `head` is `Stack`, `View.Stack` or `Stack(gap: 4)`.
+    function makes {
+        let head: Int
+        let base: held(by: head, fact: .of)
+        let word: word(at: head)
+        return word.isName() | base >= 0 & word(at: base) != .at & (word = .dot | word = .openParen | word = .openBrace)
     }
     function statement {
         let at: Int
@@ -837,7 +840,7 @@ construct Forms {
         // `@many` alone names no type a call could fill.
         graph.isMany(type: value) & held(by: value, fact: .value) < 0 & !bound -> return false
         word != .arrow & graph.word(at: pastType(at: from)) = .arrow -> { typeless(at: value, functions: true);  return true }
-        typeAt(at: value, slot: true)
+        typeAt(at: value)
         return true
     }
     function typed {
@@ -862,7 +865,12 @@ construct Forms {
             return
         }
         let one: thing(at: value)
-        graph.word(at: one.from) = .openParen & storesClosure(at: one.from) -> { stored(position: one.from);  return }
+        graph.word(at: one.from) = .openParen & (storesClosure(at: one.from) | word(at: value) = .arrow) -> {
+            // A line of a type holds one: `let action: () -> Void`.
+            local | word(at: at) != .let & word(at: at) != .state | word(at: value) != .arrow -> { stored(position: one.from);  return }
+            typeAt(at: value)
+            return
+        }
         graph.word(at: one.from) = .at -> {
             let past: pastType(at: one.from)
             !local & graph.spelling(at: one.from + 1) = LanguageMacro.environment.value() & (graph.word(at: past) = .dot
@@ -908,6 +916,7 @@ construct Forms {
                 gives -> { refuse(position: one.token, message: "a block C or a library implements names one type it gives");  return }
                 type < 0 -> { nameless(position: one.token + 1);  return }
                 gives: true
+                word(at: type) = .arrow -> { stored(position: thing(at: type).from);  return }
                 typeAt(at: type)
                 continue
             }
@@ -1156,7 +1165,7 @@ construct Forms {
         let value: Int
         value < 0 -> return false
         let word: word(at: value)
-        word.isName() | word = .at | word = .openBrace & held(by: value, fact: .of) < 0 -> return false
+        word.isName() | word = .at | word = .arrow | word = .openBrace & held(by: value, fact: .of) < 0 -> return false
         word != .dot | graph.typePath(of: value) = "" -> return !(emits & graph.isSpliced(of: value))
         // `Book.Draft` is a type that stands in another.
         let start: text(at: held(by: value, fact: .name)).byte(at: 0)
@@ -1178,8 +1187,7 @@ construct Forms {
             graph.word(at: after) = .openParen -> refuse(position: after, message: "a name carries its slot after ':', as in \(text(at: name)): Int")
             return
         }
-        graph.word(at: after + 1) = .openParen & storesClosure(at: after + 1) -> { stored(position: after + 1);  return }
-        graph.word(at: after + 1) = .openParen -> {
+        graph.word(at: after + 1) = .openParen & word(at: value) != .arrow -> {
             refuse(position: after + 1,
                 message: "a name's slots are declared in a block, as in \(text(at: name)): { let reason: String }; parentheses fill them, as in \(owner).\(text(at: name))(reason: \"x\")")
             return
@@ -1214,6 +1222,7 @@ construct Forms {
     // What a case holds is a value of `type`.
     function carried {
         let type: Int
+        word(at: type) = .arrow -> { typeAt(at: type);  return }
         graph.word(at: thing(at: type).from) = .openParen -> { stored(position: thing(at: type).from);  return }
         typed(at: type)
     }

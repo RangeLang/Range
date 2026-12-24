@@ -149,7 +149,8 @@ extension Graph {
         state at: held(holder: of, fact: fact)
         at >= 0 {
             facts[at] != fact -> break
-            found: found + 1
+            // `{ total: 1 }`, a closure, names none.
+            word(of: at) != .arrow -> found: found + 1
             at: nexts[at]
         }
         return found
@@ -244,6 +245,7 @@ extension Graph {
             (closure | word(of: own) = .arrow) & count(of: own, fact: .takes) = count(of: thing, fact: .takes) -> return 4
             return 0
         }
+        closure & unwrapped(reach: wanted) >= 0 -> return fitsIn(wanted: unwrapped(reach: wanted), value: value)
         closure -> return 0
         let case_: casesName(value: value)
         case_ >= 0 -> {

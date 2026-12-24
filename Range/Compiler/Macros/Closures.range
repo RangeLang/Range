@@ -1,0 +1,576 @@
+// Closures that a value holds:
+//
+//     construct Button { let action: () -> Void }
+//     function adds { let n: Int;  return Button { count: count + n } }
+//
+// Such a closure is a construct that Range writes: its lines are what it uses
+// from around it, and its one function is the closure's lines. `() -> Void`
+// is a macro that all of them apply which are written for that type, so what
+// holds one holds which of them it is, and what that holds:
+//
+//     macro type: Construct { #graph { function run { } } }
+//     @type construct Adds { binding count: Int;  let n: Int;  function run { $count: count + n } }
+//     construct Button { let action: @type }
+//     function adds { let n: Int;  return Button(action: Adds(count: $count, n: n)) }
+//
+// A state is bound and a `let` is copied. What the closure calls of the type
+// it is written in stands in it once more, and reads its lines.
+//
+// `twice(rule.act)`, where a function asks for a closure for as long as it
+// runs, is `twice { rule.act() }`.
+//
+// It is written once nothing is wrong with the program as it stands (Errors),
+// and before what is bound is asked how long it lasts.
+
+// A closure that is held, and what its type is.
+construct Closed {
+    let closure: Int
+    let type: Int
+    // The lines around it that it reads, and by which name.
+    let lines: Array<Int>
+    let names: Array<Int>
+    // The functions and derived lines that it asks for.
+    let runs: Array<Int>
+    // What it is given each time, what it gives, -1 for nothing, and where.
+    let takes: Array<Int>
+    let gives: Int
+    let ends: Array<Int>
+    // The construct, and its lines for `lines`.
+    state made: -1
+    state fields: Array<Int>()
+}
+
+// The type of a closure, by how it is written, and its macro.
+construct Face {
+    let shown: String
+    let arrow: Int
+    state macro_: -1
+}
+
+extension Graph {
+    // Has each `{ … }` that names nothing be a closure where one is asked for,
+    // and no list and no value.
+    function closes {
+        !asksForNone() -> return
+        for at in 0..<things.count { wordsAt[at] = .openBrace & isCall(loop: at) -> calls(loop: at) }
+        state all: Array<Int>()
+        for at in 0..<wordsAt.count {
+            wordsAt[at] != .openBrace -> continue
+            facts[at] != .with & facts[at] != .value | held(holder: at, fact: .of) >= 0 | held(holder: at, fact: .takes) >= 0 | held(holder: at, fact: .condition) >= 0 -> continue
+            closureAsked(at: at) >= 0 -> all.append(at)
+        }
+        all.count = 0 -> return
+        for closure in all {
+            state line: firsts[closure]
+            line >= 0 {
+                state one: things[line]
+                one.fact = .with -> { one.fact: .line;  puts(at: line, thing: one) }
+                line: nexts[line]
+            }
+            takesNone(closure: closure)
+        }
+        rests()
+    }
+
+    // Has what stands for the names of `closure`, which come first, be there.
+    function takesNone {
+        let closure: Int
+        let there: occurrence(of: closure)
+        occurrences.append(Occurrence(source: there.source, word: .arrow, offset: there.offset, length: there.length, line: there.line, column: there.column,
+            spells: index.spelling(of: .arrow), inside: -1, value: -1))
+        state whole: things[closure]
+        adds(thing: Thing(token: occurrences.count - 1, fact: .takes, holder: closure, next: whole.first, from: whole.token, until: whole.token + 1))
+        gives.append(-1)
+        alike.append(-1)
+        closers.count < occurrences.count { closers.append(-1) }
+        whole.first: things.count - 1
+        whole.last < 0 -> whole.last: whole.first
+        puts(at: closure, thing: whole)
+    }
+
+    // Whether `loop`, written as one, is a call that a closure ends, `twice {
+    // count: count + 1 }`: its test runs what asks for one.
+    function isCall {
+        let loop: Int
+        let head: held(holder: loop, fact: .condition)
+        head < 0 -> return false
+        let calls_: held(holder: head, fact: .of) >= 0 & word(of: head) != .dot
+        let run_: {
+            calls_ -> called(call: head)
+            word(of: head) = .dot -> functionReached(dot: head, spelled: spells(of: held(holder: head, fact: .name)))
+            word(of: head) = .name -> means(thing: head);  -1
+        }
+        !ledBy(thing: run_, word: .function) & !ledBy(thing: run_, word: .construct) -> return false
+        let line: trailed(declaration: run_, closure: false, call: { calls_ -> head;  -1 })
+        word(of: held(holder: line, fact: .value)) != .arrow -> return false
+        state item: held(holder: head, fact: .with)
+        calls_ & item >= 0 {
+            lineFilled(declaration: run_, item: item) = line -> return false
+            item: nexts[item]
+        }
+        return true
+    }
+
+    // Has the loop's lines be a closure, and the call of it stand there.
+    function calls {
+        let loop: Int
+        state closure: things[loop]
+        let holder: closure.holder
+        state call: closure.first
+        let calls_: held(holder: call, fact: .of) >= 0 & word(of: call) != .dot
+        state head: things[call]
+        closure.first: head.next
+        closure.first < 0 -> closure.last: -1
+        !calls_ -> {
+            head.fact: .of
+            head.holder: things.count
+            puts(at: call, thing: head)
+            adds(thing: Thing(token: closure.token, first: call, last: call, from: head.from, until: closure.until, pastBody: closure.pastBody))
+            gives.append(-1)
+            alike.append(-1)
+            call: things.count - 1
+            head: things[call]
+        }
+        head.fact: closure.fact
+        head.holder: holder
+        head.next: closure.next
+        head.until: closure.until
+        state last: things[head.last]
+        last.next: loop
+        puts(at: head.last, thing: last)
+        head.last: loop
+        puts(at: call, thing: head)
+        closure.fact: .with
+        closure.holder: call
+        closure.next: -1
+        closure.trailing: true
+        puts(at: loop, thing: closure)
+        takesNone(closure: loop)
+        // It stands where the loop stood.
+        state around: things[holder]
+        around.first = loop -> around.first: call
+        around.last = loop -> around.last: call
+        puts(at: holder, thing: around)
+        state before: around.first
+        before >= 0 {
+            nexts[before] = loop -> { state one: things[before];  one.next: call;  puts(at: before, thing: one) }
+            before: nexts[before]
+        }
+        rests()
+    }
+
+    // Whether a `() -> Void` is written anywhere.
+    function asksForNone {
+        for at in 0..<wordsAt.count { wordsAt[at] = .arrow -> { held(holder: at, fact: .gives) >= 0 & held(holder: at, fact: .takes) < 0 -> return true } }
+        return false
+    }
+
+    // Whether `type` is one that all closures of a type apply.
+    function isKeeper {
+        let type: Int
+        type < 0 | runs < 0 | word(of: type) != .at -> return false
+        let macro_: macroNamed(name: held(holder: type, fact: .name))
+        return macro_ >= 0 & held(holder: macro_, fact: .target) < 0
+    }
+
+    // What was reached that `type` stands for, which no source writes; or -1.
+    function reachedBy {
+        let type: Int
+        word(of: type) != .at | held(holder: type, fact: .name) >= 0 -> return -1
+        value(of: type) = .number(reach) -> return reach
+        return -1
+    }
+
+    // Whether `thing` is a name that is read as a value or called.
+    function isRead {
+        let name: Int
+        let around: holders[name]
+        return reads(thing: name) & !labels(thing: name)
+            & (facts[name] != .name | word(of: around) != .dot & word(of: around) != .at & word(of: around) != .hash)
+    }
+
+    // Whether `thing` stands in the lines of a source, and in no macro.
+    function isLive {
+        let thing: Int
+        state at: thing
+        holders[at] >= 0 {
+            word(of: at) = .macro | facts[at] = .block & word(of: holders[at]) = .hash -> return false
+            at: holders[at]
+        }
+        return wholes.contains { one in one = at }
+    }
+}
+
+extension Lander {
+    // Writes each closure that is held.
+    function keeps {
+        let from: graph.things.count
+        $graph.runs: $graph.index.apart(text: "run")
+        $graph.spellings()
+        writeFaces()
+        // The inner ones stand after the one they are written in.
+        for at in 0..<closures.count { site(of: closures.count - 1 - at) }
+        for at in 0..<closures.count { body(of: at) }
+        $graph.landings.append(Landed(first: from, past: graph.things.count, application: -1, block: -1))
+        for at in from..<graph.things.count { $graph.pair(thing: at) }
+        for at in moved { $graph.pair(thing: at) }
+        graph.closers.count < graph.occurrences.count { $graph.closers.append(-1) }
+        $graph.rests()
+    }
+
+    // ---- what there is
+
+    // The closures that are held, the calls of one, and the types of both.
+
+    function findClosures {
+        state arrows: Array<Int>()
+        for at in 0..<graph.things.count {
+            graph.word(of: at) != .arrow -> continue
+            graph.held(holder: at, fact: .gives) < 0 | graph.isSlot(arrow: at) -> continue
+            graph.isLive(thing: at) -> arrows.append(at)
+        }
+        arrows.count = 0 -> return
+        graph.told.count < graph.things.count { $graph.told.append(-1) }
+        for at in 0..<graph.things.count {
+            let word: graph.word(of: at)
+            word = .openBrace & graph.held(holder: at, fact: .takes) >= 0 -> { graph.isLive(thing: at) & $graph.isHeld(closure: at) -> closures.append(read(closure: at)) }
+            (word = .openParen | word = .openBrace) & graph.held(holder: at, fact: .of) >= 0 -> {
+                let run: $graph.called(call: at)
+                graph.word(of: run) = .function & graph.isLive(thing: at) -> { for item in heldBy(thing: at) { graph.facts[item] = .with & isLent(item: item, to: run) -> lent.append(valueOf(item: item)) } }
+                graph.word(of: run) = .function | graph.word(of: run) = .construct | graph.word(of: run) = .case -> continue
+                let is_: $graph.follow(thing: graph.held(holder: at, fact: .of))
+                is_ < 0 -> continue
+                let type: graph.reaches[is_].thing
+                graph.word(of: type) = .arrow & !graph.isSlot(arrow: type) & graph.isLive(thing: at) -> calls.append(at)
+            }
+        }
+        for at in arrows {
+            let shown: $graph.typeShown(reach: $graph.reach(thing: at, written: at), marked: true)
+            !faces.contains { one in one.shown = shown } -> faces.append(Face(shown: shown, arrow: at))
+            types.append(at)
+        }
+    }
+
+    function valueOf { let item: Int;  graph.word(of: item) = .colon -> return graph.held(holder: item, fact: .value);  return item }
+
+    // Whether `item` is a closure that is held, given to a function that asks
+    // for one: `xs.filter(rule.holds)`.
+    function isLent {
+        let item: Int
+        let to: Int
+        let line: $graph.lineFilled(declaration: to, item: item)
+        line < 0 | graph.held(holder: valueOf(item: item), fact: .takes) >= 0 -> return false
+        let asked: graph.held(holder: line, fact: .value)
+        graph.word(of: asked) != .arrow | !graph.isSlot(arrow: asked) -> return false
+        let is_: $graph.follow(thing: valueOf(item: item))
+        is_ < 0 -> return false
+        let type: graph.reaches[is_].thing
+        return graph.word(of: type) = .arrow & !graph.isSlot(arrow: type)
+    }
+
+    function read {
+        let closure: Int
+        state lines_: Array<Int>()
+        state names: Array<Int>()
+        state runs: Array<Int>()
+        state seen: [closure]
+        state next: 0
+        next < seen.count {
+            reads(in_: seen[next], of: seen[next], all: $seen, lines_: $lines_, names: $names)
+            next > 0 -> runs.append(seen[next])
+            next: next + 1
+        }
+        let asked: $graph.isAsked(closure: closure)
+        let gives_: { asked -> $graph.wantedOf(closure: closure);  -1 }
+        state ends: Array<Int>()
+        asked -> ends: graph.valuesOf(block: closure)
+        state takes: Array<Int>()
+        for one in heldBy(thing: closure) { graph.facts[one] = .takes & graph.word(of: one) != .arrow -> takes.append($graph.follow(thing: one)) }
+        return Closed(closure: closure, type: $graph.closureAsked(at: closure), lines: lines_, names: names, runs: runs, takes: takes, gives: gives_, ends: ends)
+    }
+
+    // Adds the lines that the names in `in_` read of what stands around `of`,
+    // and the functions they call there.
+    function reads {
+        let in_: Int
+        let of: Int
+        binding all: Array<Int>
+        binding lines_: Array<Int>
+        binding names: Array<Int>
+        for at in heldBy(thing: in_) {
+            let line: { graph.isRead(name: at) -> $graph.means(thing: at);  -1 }
+            line >= 0 -> {
+                let word: graph.word(of: line)
+                let whole: graph.holders[line] < 0 | graph.holders[{ graph.holders[line] >= 0 -> graph.holders[line];  0 }] < 0
+                let known: whole | word = .case | word = .construct | word = .enum | word = .macro
+                    | line != of & graph.isInside(thing: line, holder: of)
+                !known -> {
+                    $graph.told[at]: line
+                    (word = .function | word = .derived) & all.contains { one in one = line } -> continue
+                    word = .function | word = .derived -> $all.append(line)
+                    word != .function & word != .derived & !lines_.contains { one in one = line } -> {
+                        $lines_.append(line)
+                        $names.append(at)
+                    }
+                }
+            }
+            reads(in_: at, of: of, all: $all, lines_: $lines_, names: $names)
+        }
+    }
+
+    // ---- what is written
+
+    // A type, that was reached, as what `line` holds.
+    function typed {
+        let line: Int
+        let as: Fact.value
+        let reach: Int
+        let within: $graph.unwrapped(reach: reach)
+        inner(of: line, fact: as, text: "@", word: .at, value: LiteralValue.number({ within >= 0 -> within;  reach }))
+        let type: graph.things.count - 1
+        within >= 0 -> inner(of: type, fact: .optional, text: "?", word: .question, value: LiteralValue.none)
+    }
+
+    function declared {
+        let of: Int
+        let word: Word
+        let spelled: Int
+        let line: made(of: of, fact: .line, text: word.value(), word: word)
+        let name: made(of: line, fact: .name, text: graph.index.spellings[spelled], word: .name)
+        turns(thing: name, spells: spelled, word: .name)
+        $graph.gives[line]: spelled
+        return line
+    }
+
+    // `let _ x: Int`, of the type that was reached.
+    function takes {
+        let of: Int
+        let type: Int
+        let spelled: Int
+        let line: declared(of: of, word: .let, spelled: spelled)
+        let hides: made(of: line, fact: .label, text: "_", word: .name)
+        typed(line: line, reach: type)
+        return line
+    }
+
+    function writeFaces {
+        state faced: Array<Int>()
+        for at in 0..<faces.count {
+            let arrow: faces[at].arrow
+            state taken: Array<Int>()
+            for one in heldBy(thing: arrow) { graph.facts[one] = .takes -> taken.append($graph.follow(thing: one)) }
+            let gives_: $graph.follow(thing: graph.held(holder: arrow, fact: .gives))
+            let whole: graph.wholes[graph.occurrence(of: arrow).source]
+            let macro_: declared(of: whole, word: .macro, spelled: $graph.index.apart(text: faces[at].shown))
+            $graph.spellings()
+            $graph.macros[graph.gives[macro_]]: macro_
+            let code: made(of: macro_, fact: .line, text: "#", word: .hash)
+            let name: made(of: code, fact: .name, text: "graph", word: .name)
+            let block: made(of: code, fact: .block, text: "{", word: .openBrace)
+            let run: declared(of: block, word: .function, spelled: graph.runs)
+            gives_ >= 0 -> { !graph.isNothing(reach: gives_) -> typed(line: run, as: .gives, reach: gives_) }
+            for one in taken { takes(of: run, type: one, spelled: $graph.index.apart(text: "value")) }
+            $graph.spellings()
+            faces[at].macro_: macro_
+        }
+        for arrow in types {
+            let shown: $graph.typeShown(reach: $graph.reach(thing: arrow, written: arrow), marked: true)
+            for one in faces { one.shown = shown -> faced.append(one.macro_) }
+        }
+        // `action()` of what is held is `action.run()`.
+        for call in calls {
+            let of: graph.held(holder: call, fact: .of)
+            runsIn(dot: instead(of: of, text: ".", word: .dot), held: of)
+        }
+        // `xs.filter(rule.holds)` is `xs.filter { x in rule.holds(x) }`.
+        for value in lent {
+            let takes_: graph.reaches[$graph.follow(thing: value)].thing
+            let closure: instead(of: value, text: "{", word: .openBrace)
+            state names: Array<Int>()
+            for one in heldBy(thing: takes_) { graph.facts[one] = .takes -> {
+                let name: made(of: closure, fact: .takes, text: "value", word: .name)
+                let spelled: $graph.index.apart(text: "value")
+                $graph.spellings()
+                turns(thing: name, spells: spelled, word: .name)
+                $graph.gives[name]: spelled
+                names.append(name)
+            } }
+            names.count = 0 -> made(of: closure, fact: .takes, text: "->", word: .arrow)
+            let call: made(of: closure, fact: .line, text: "(", word: .openParen)
+            runsIn(dot: made(of: call, fact: .of, text: ".", word: .dot), held: value)
+            for name in names { tells(name: made(of: call, fact: .with, text: "value", word: .name), line: name) }
+        }
+        for at in 0..<types.count {
+            // The names in the type still stand where they did.
+            let arrow: types[at]
+            let applied: instead(of: arrow, text: "@", word: .at)
+            let name: made(of: applied, fact: .name, text: "@", word: .name)
+            turns(thing: name, spells: graph.gives[faced[at]], word: .name)
+            let question: graph.held(holder: arrow, fact: .optional)
+            question >= 0 -> append(holder: applied, thing: question)
+        }
+        for at in 0..<graph.reaches.count {
+            for which in 0..<types.count { graph.reaches[at].thing = types[which] -> $graph.reaches[at]: Reach(thing: faced[which], written: types[which]) }
+        }
+    }
+
+    // Has `dot` be the function of what is `held`.
+    function runsIn {
+        let dot: Int
+        let held: Int
+        append(holder: dot, thing: held, by: .of)
+        let name: made(of: dot, fact: .name, text: "run", word: .name)
+        turns(thing: name, spells: graph.runs, word: .name)
+    }
+
+    // Has the call that makes what the closure is stand where it stood.
+    function site {
+        let of: Int
+        let one: closures[of]
+        let at: one.closure
+        let source: graph.occurrence(of: at).source
+        let made_: declared(of: graph.wholes[source], word: .construct, spelled: $graph.index.apart(text: "{ … }"))
+        $graph.spellings()
+        let applied: made(of: made_, fact: .applies, text: "@", word: .at)
+        let name: made(of: applied, fact: .name, text: "@", word: .name)
+        turns(thing: name, spells: graph.gives[graph.reaches[one.type].thing], word: .name)
+        let run: declared(of: made_, word: .function, spelled: graph.runs)
+        moves(closed: one, to: run)
+        let trailing: graph.things[at].trailing
+        turns(thing: at, spells: $graph.index.spelling(of: .openParen), word: .openParen)
+        state call: graph.things[at]
+        call.trailing: trailing
+        $graph.puts(at: at, thing: call)
+        let called_: made(of: at, fact: .of, text: "{ … }", word: .name)
+        turns(thing: called_, spells: graph.gives[made_], word: .name)
+        closures[of].made: made_
+        for which in 0..<one.lines.count {
+            let line: one.lines[which]
+            let binds: graph.word(of: line) = .state | graph.word(of: line) = .binding
+            let field: declared(of: made_, word: { binds -> .binding;  .let }, spelled: $graph.index.apart(text: graph.nameOf(thing: line)))
+            $graph.spellings()
+            let item: made(of: at, fact: .with, text: ":", word: .colon)
+            let label: made(of: item, fact: .place, text: "_", word: .name)
+            turns(thing: label, spells: graph.gives[field], word: .name)
+            let dollar: { binds -> made(of: item, fact: .value, text: "$", word: .dollar);  -1 }
+            let given: made(of: { binds -> dollar;  item }, fact: { binds -> .of;  .value }, text: graph.nameOf(thing: line), word: .name)
+            tells(name: given, line: line)
+            typed(line: field, reach: $graph.follow(thing: { binds -> line;  given }))
+            closures[of].fields.append(field)
+        }
+    }
+
+    function tells {
+        let name: Int
+        let line: Int
+        graph.told.count < graph.things.count { $graph.told.append(-1) }
+        $graph.told[name]: line
+    }
+
+    // Has the lines of a closure be those of the function `to`.
+    function moves {
+        let closed: Closed
+        let to: Int
+        closed.gives >= 0 -> typed(line: to, as: .gives, reach: closed.gives)
+        for end in closed.ends { returned(value: end) }
+        state place: 0
+        state names: Array<Int>()
+        state lines_: Array<Int>()
+        for one in heldBy(thing: closed.closure) {
+            let given: graph.gives[one]
+            given >= 0 -> $graph.unpair(thing: one, spelled: given)
+            graph.facts[one] = .line -> { append(holder: to, thing: one);  given >= 0 -> moved.append(one);  continue }
+            graph.word(of: one) = .arrow -> continue
+            names.append(one)
+            lines_.append(takes(of: to, type: closed.takes[place], spelled: given))
+            place: place + 1
+        }
+        leads(in_: to, from: names, to: lines_)
+        holds(holder: closed.closure, all: Array<Int>())
+    }
+
+    // Has `holder` hold `all`, and nothing else.
+    function holds {
+        let holder: Int
+        let all: Array<Int>
+        state whole: graph.things[holder]
+        whole.first: -1
+        whole.last: -1
+        $graph.puts(at: holder, thing: whole)
+        for one in all { append(holder: holder, thing: one) }
+    }
+
+    // `return value` where `value` stood.
+    function returned {
+        let value: Int
+        append(holder: instead(of: value, text: "return", word: .return), thing: value, by: .value)
+    }
+
+    // What stands where `of` stood, which nothing holds then.
+    function instead {
+        let of: Int
+        let text: String
+        let word: Word
+        let own: heldBy(thing: of)
+        let holder: graph.holders[of]
+        let made_: made(of: of, fact: graph.facts[of], text: text, word: word)
+        holds(holder: of, all: own)
+        holds(holder: holder, all: heldBy(thing: holder).map { one in { one = of -> made_;  one } })
+        return made_
+    }
+
+    // Has what the closure calls stand in its construct, and each name there
+    // mean what stands there too.
+    function body {
+        let of: Int
+        let one: closures[of]
+        state from: one.lines
+        state to: one.fields
+        for run in one.runs {
+            let made_: again(thing: run)
+            append(holder: one.made, thing: made_)
+            let spelled: $graph.index.apart(text: graph.nameOf(thing: run))
+            $graph.spellings()
+            turns(thing: graph.held(holder: made_, fact: .name), spells: spelled, word: .name)
+            $graph.gives[made_]: spelled
+            tellsAgain(from: run, to: made_, run: run, again: made_)
+            from.append(run)
+            to.append(made_)
+        }
+        leads(in_: one.made, from: from, to: to)
+    }
+
+    // Has the names in `to`, a copy of `from`, mean what they do there: what
+    // stands in the function `run` does in `again`, its copy.
+    function tellsAgain {
+        let from: Int
+        let to: Int
+        let run: Int
+        let again: Int
+        let line: { from < graph.told.count -> graph.told[from];  -1 }
+        line >= 0 -> tells(name: to, line: { graph.isInside(thing: line, holder: run) -> twin(of: line, in_: run, as: again);  line })
+        let all: heldBy(thing: from)
+        let copies: heldBy(thing: to)
+        for at in 0..<all.count { tellsAgain(from: all[at], to: copies[at], run: run, again: again) }
+    }
+
+    // What stands in `as` where `of` does in `in_`, whose copy it is.
+    function twin {
+        let of: Int
+        let in_: Int
+        let as: Int
+        of = in_ -> return as
+        let all: heldBy(thing: in_)
+        for at in 0..<all.count { graph.isInside(thing: of, holder: all[at]) -> return twin(of: of, in_: all[at], as: heldBy(thing: as)[at]) }
+        return -1
+    }
+
+    function leads {
+        let in_: Int
+        let from: Array<Int>
+        let to: Array<Int>
+        let line: { in_ < graph.told.count -> graph.told[in_];  -1 }
+        line >= 0 -> { for at in 0..<from.count { from[at] = line -> $graph.told[in_]: to[at] } }
+        for inner in heldBy(thing: in_) { leads(in_: inner, from: from, to: to) }
+    }
+}

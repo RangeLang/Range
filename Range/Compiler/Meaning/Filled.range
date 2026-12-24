@@ -297,16 +297,54 @@ extension Graph {
         }
         let trailing: things[item].trailing
         let closure: held(holder: item, fact: .takes) >= 0
+        trailing -> return trailed(declaration: declaration, closure: closure, call: holders[item])
         let hidden: unlabelled(declaration: declaration)
-        state place: { trailing -> hidden.count - 1;  unlabelledBefore(item: item) }
-        trailing & place >= 0 {
-            let line: hidden[place]
-            let takes: { closure -> word(of: held(holder: line, fact: .value)) = .arrow;  isList(line: line) }
-            takes -> break
-            place: place - 1
-        }
-        place < 0 | place >= hidden.count -> return -1
+        let place: unlabelledBefore(item: item)
+        place >= hidden.count -> return -1
         return hidden[place]
+    }
+
+    // The line of `declaration` that the `{ … }` after a call fills: the last
+    // that hides its name, or in `Button(title: "+") { … }` the closure that a
+    // Button holds.
+    function trailed {
+        let declaration: Int
+        let closure: Bool
+        let call: Int
+        let hidden: unlabelled(declaration: declaration)
+        for at in 0..<hidden.count {
+            let line: hidden[hidden.count - 1 - at]
+            takesBlock(line: line, closure: closure) -> return line
+        }
+        state last: -1
+        ledBy(thing: declaration, word: .construct) -> { for line in linesOf(declaration: declaration) {
+            isInput(line: line, declaration: declaration) & !isList(line: line) & takesBlock(line: line, closure: closure) & !isLabelled(line: line, call: call) -> last: line
+        } }
+        return last
+    }
+
+    // Whether `call` gives `line` by its name: `Button { … } label: { … }`.
+    function isLabelled {
+        let line: Int
+        let call: Int
+        state item: held(holder: call, fact: .with)
+        item >= 0 {
+            let label: { word(of: item) = .colon -> held(holder: item, fact: .place);  -1 }
+            label >= 0 -> { spells(of: label) = labelOf(line: line) -> return true }
+            item: nexts[item]
+        }
+        return false
+    }
+
+    // Whether the `{ … }` after a call can fill `line`: a closure one that asks
+    // for it, and what names nothing also a list.
+    function takesBlock {
+        let line: Int
+        let closure: Bool
+        let type: held(holder: line, fact: .value)
+        word(of: type) = .arrow -> return closure | held(holder: type, fact: .takes) < 0
+        isKeeper(type: type) -> return true
+        return !closure & isList(line: line)
     }
 
     // Whether `call`, `.failed(reason)`, is what a test asks for, `e = …`,
@@ -360,7 +398,17 @@ extension Graph {
     // it is given to takes there, `let transform: (Element) -> Result`.
     function closureName {
         let name: Int
+        word(of: name) = .arrow -> return -1
         let closure: holders[name]
+        let place: placeOf(thing: name, fact: .takes)
+        let run_: called(call: holders[{ facts[closure] = .value -> holders[closure];  closure }])
+        word(of: run_) != .function -> {
+            // One that is held.
+            let type: closureAsked(at: closure)
+            type < 0 -> return -1
+            let own: follow(thing: takenBy(closure: reaches[type].thing, place: place))
+            return seen(one: own, outer: type)
+        }
         let item: { facts[closure] = .value & word(of: holders[closure]) = .colon -> holders[closure];  closure }
         facts[item] != .with -> return -1
         let call: holders[item]

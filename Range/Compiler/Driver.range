@@ -168,7 +168,7 @@ function compilePaths {
     // What is wrong with a program is said before any of it runs or is
     // compiled.
     runs | mode = .means -> {
-        state errors: Errors(graph: $graph, tests: mode = .means)
+        state errors: Errors(graph: $graph, tests: mode = .means, runs: runs)
         let problems: errors.ask()
         say(problems: problems, graph: graph)
         let fails: hasErrors(problems: problems) | hasErrors(problems: macros.problems)

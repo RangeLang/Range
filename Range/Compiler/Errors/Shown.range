@@ -39,7 +39,7 @@ extension Graph {
             return name
         }
         let word: word(of: thing)
-        word = .macro -> return "@" + typeName(of: thing, whose: false, marked: marked)
+        word = .macro -> return { held(holder: thing, fact: .target) < 0 -> "";  "@" } + typeName(of: thing, whose: false, marked: marked)
         word = .arrow -> return closureShown(arrow: thing, outer: reach, whose: whose, marked: marked, deep: deep)
         word != .construct & word != .enum -> return ""
         let inner: unwrapped(reach: reach)

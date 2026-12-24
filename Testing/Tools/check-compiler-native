@@ -598,6 +598,8 @@ run closures 42 "" Testing/Compiler/Native/Closures.range
 [[ "$(cat "$work_root/stdout")" == "calls: 4, pairs: 3" ]] || fail "closures printed: $(cat "$work_root/stdout")"
 # What a block may do: its last line, `return`, `continue`, `break`, and `each`.
 run blocks 42 "" Testing/Compiler/Native/Blocks.range
+# What holds a closure: a construct, a case, a list and an optional.
+run held 42 "" Testing/Compiler/Native/Held.range
 run collections 42 "" Testing/Compiler/Native/Collections.range
 [[ "$(cat "$work_root/stdout")" == "new read 3" ]] || fail "collections printed: $(cat "$work_root/stdout")"
 # Macros run closures at compile time: a Range function's closure parameter
@@ -1550,7 +1552,7 @@ reject removed-guard-case "removed-guard-case.range:1:34: error[names]: this 'ca
 reject removed-switch "removed-switch.range:1:47: statements on one line are separated by ';'" \
     'function f { let b: Bool;  switch { b: return 1, default: return 0 } }
 @main { return f(b: true) }'
-reject removed-switch-value "removed-switch-value.range:1:45: values on one line are separated by ';'" \
+reject removed-switch-value "removed-switch-value.range:1:48: statements on one line are separated by ';'" \
     'function f { let b: Bool;  return switch { b: 1, default: 0 } }
 @main { return f(b: true) }'
 reject removed-for-case "expected 'in', found '.'" \
@@ -3261,14 +3263,15 @@ function outer<T> { let a: T;  return inner(a: a) }
 reject constraint-undeclared "no declaration for macro 'intger' in the loaded sources" \
     'function larger<T: @intger> { let a: T;  return a }
 @main { return larger(a: 1) }'
-# A closure runs only while the call it is passed to runs: it is an argument
-# for a function-typed parameter, and nothing else holds it.
+# A closure that a function is given runs only while that call runs: nothing
+# holds it. One that a value holds is written where the value is made, and
+# outlives what it is written in, but not what it binds.
 take='function count { let xs: Array<Int>;  let _ where: (Int) -> Bool;  return 0 }'
 escape="it runs only while the call it was passed to runs, so it is not stored, returned, or held in a value"
-reject closure-let "a closure is an argument for a function-typed parameter, as in xs.filter { x in … }; it runs only while that call runs, so it is not stored, returned, or held in a value" \
+reject closure-let "a closure stands where one is asked for: by a parameter, as in xs.filter { x in … }, or by what a value holds, as in Button { … } for let action: () -> Void" \
     "$take
 @main { let f: { x in x > 1 }; return 0 }"
-reject closure-return "a closure is an argument for a function-typed parameter, as in xs.filter { x in … }; it runs only while that call runs, so it is not stored, returned, or held in a value" \
+reject closure-return "a closure stands where one is asked for: by a parameter, as in xs.filter { x in … }, or by what a value holds, as in Button { … } for let action: () -> Void" \
     'function make { return { x in x } }
 @main { return 0 }'
 reject parameter-let "'where' holds a closure: call it, as in where(…), or pass it on to a function-typed parameter; $escape" \
@@ -3285,13 +3288,11 @@ reject parameter-captured "'where' holds a closure: call it, as in where(…), o
     "$take
 function keep { let where: (Int) -> Bool;  state xs: Array<Int>(); return count(xs: xs) { x in where } }
 @main { return 0 }"
-stored="a function type is only a parameter's type: a closure runs only while the call it is passed to runs, so it is not stored, returned, or held in a value"
-reject function-member "$stored" 'construct Box { let f: (Int) -> Bool }
+stored="a function type is the type of a parameter, or of what a value holds, as in construct Button { let action: () -> Void }"
+reject function-binding "$stored" 'construct Box { binding f: (Int) -> Bool }
 @main { return 0 }'
 reject function-local "$stored" '@main { state f: (Int) -> Bool; return 0 }'
 reject function-result "$stored" '@builtin function make { return (Int) -> Bool }
-@main { return 0 }'
-reject function-payload "$stored" 'enum Held { case idle, f: (Int) -> Bool }
 @main { return 0 }'
 reject payload-in-parentheses "a name carries its slot after ':', as in loaded: Int" \
     'enum Phase { case idle, loaded(Int) }
@@ -3345,6 +3346,51 @@ reject closure-argument-type "argument 1 of 'where' requires Int; found Bool" \
 reject closure-argument-count "'where' is (Int) -> Bool: it takes 1 argument; 2 supplied" \
     'function f { let where: (Int) -> Bool;  return where(1, 2) }
 @main { return 0 }'
+held='construct Button { let title: "";  let action: () -> Void }
+construct Rule { let holds: (Int) -> Bool }'
+leaves="in a closure that is held has nothing to leave: what it is written in has ended when it runs. What the closure gives is its last line"
+reject held-return "'return' $leaves" "$held
+@main { state n: 0;  let b: Button { n = 0 -> return;  n: 1 };  b.action();  return n }"
+reject held-return-deeper "'return' $leaves" "$held
+@main { state n: 0;  let b: Button { [1, 2].each { x in x = 2 -> return;  n: n + x } };  b.action();  return n }"
+reject held-break "'break' $leaves" "$held
+@main { state n: 0;  for i in 0..<3 { let b: Button { n = i -> break;  n: 1 };  b.action() };  return n }"
+reject held-continue "'continue' $leaves" "$held
+@main { state n: 0;  for i in 0..<3 { let b: Button { n = i -> continue;  n: 1 };  b.action() };  return n }"
+reject held-compared "'=' cannot compare Button: field 'action' is () -> Void, and a closure is nothing that the structural '=' compares" "$held
+@main { let b: Button { };  let c: Button { };  b = c -> return 1;  return 0 }"
+reject held-in-text "an interpolated value is an integer, a float, a case without payloads, or a string; this one is () -> Void" "$held
+@main { let b: Button { };  print(\"\\(b.action)\");  return 0 }"
+reject held-outlives "this value holds a binding to 'inner' and cannot outlive it" "$held
+@main { state b: Button { };  true -> { state inner: 0;  b: Button { inner: inner + 1 } };  b.action();  return 0 }"
+reject held-returned "this value holds a binding to 'n' and cannot outlive it" "$held
+function make { state n: 0;  return Button { n: n + 1 } }
+@main { make().action();  return 0 }"
+reject held-of-let "'add' binds its receiver's state, so the receiver must be declared with state" "$held
+construct Counter { state n: 0;  derived add: Button { n: n + 1 } }
+@main { let c: Counter();  c.add.action();  return 0 }"
+reject held-writes-let "cannot assign to let 'n'" "$held
+@main { let n: 0;  let b: Button { n: 1 };  b.action();  return 0 }"
+reject held-parameter "'f' holds a closure: call it, as in f(…), or pass it on to a function-typed parameter; $escape" "$held
+function hold { let _ f: () -> Int;  return Rule { n in n = f() } }
+@main { return 0 }"
+reject held-number "argument 'action' of 'Button' requires () -> Void; found Int" "$held
+@main { let b: Button(action: 3);  b.action();  return 0 }"
+reject held-other "argument 'holds' of 'Rule' requires (Int) -> Bool; found () -> Void" "$held
+@main { let b: Button { };  let r: Rule(holds: b.action);  return 0 }"
+reject held-count "'holds' is (Int) -> Bool: it takes 1 argument; 2 supplied" "$held
+@main { let r: Rule { x in x > 1 };  r.holds(2, 3) -> return 1;  return 0 }"
+reject held-result "the result of this closure requires Bool; found Int" "$held
+@main { let r: Rule { x in x + 1 };  r.holds(2) -> return 1;  return 0 }"
+reject held-generic "a closure that is held cannot take or give 'T' yet: what 'T' is, only a use of 'Row' says; in Row<T>" \
+    'construct Row<T> { let row: (T) -> Int }
+@main { let r: Row<Int> { x in x + 1 };  return r.row(2) }'
+reject held-generic-use "a closure that is held cannot use 'x' yet: what 'T' is, only a use of 'Wrap' says; in Wrap<T>" "$held
+construct Wrap<T> { let _ x: T;  derived b: Button { let y: x;  print(\"hi\") } }
+@main { Wrap(3).b.action();  return 0 }"
+reject held-lent "a closure that is held is lent to a call by its name, as in let act: rule.holds;  xs.filter(act)" "$held
+function odd { return Rule { x in x % 2 = 1 } }
+@main { return [1, 2].filter(odd().holds).count }"
 reject closure-parameter-twice "'x' names two parameters of this closure" \
     'function f { let _ with: (Int, Int) -> Int;  return with(1, 2) }
 @main { return f { x, x in x } }'
@@ -3352,7 +3398,7 @@ reject closure-break "'break' gives nothing, and 'map' takes a value from each r
     '@main { let xs: [1, 2].map { x in x > 1 -> break;  x };  return xs.count }'
 reject closure-continue "'continue' gives nothing, and 'map' takes a value from each run of this closure: give one, as its last line does" \
     '@main { let xs: [1, 2].map { x in x > 1 -> continue;  x };  return xs.count }'
-reject closure-to-value "a closure is an argument for a function-typed parameter, as in xs.filter { x in … }; it runs only while that call runs, so it is not stored, returned, or held in a value" \
+reject closure-to-value "a closure stands where one is asked for: by a parameter, as in xs.filter { x in … }, or by what a value holds, as in Button { … } for let action: () -> Void" \
     'function f { let value: Int;  return value }
 @main { return f(value: { x in x }) }'
 alone closure-recursion 42 'function again { let n: Int;  let _ body: (Int) -> Int;  n = 0 -> return 0;  return body(n) + again(n: n - 1, body) }

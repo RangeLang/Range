@@ -582,7 +582,7 @@ construct Outliner {
                 let head: graph.things[whole].token
                 !graph.closure(at: at) & !isName(at: head) & word(at: head) != .dot & !calls(whole: whole)
                     & word(at: head) != .at -> return left()
-                let argument: { graph.closure(at: at) -> block(); trailingList() }
+                let argument: { graph.closure(at: at) -> block();  runs(at: at) -> block(runs: true);  trailingList() }
                 argument < 0 -> return argument
                 state last: graph.things[argument]
                 last.trailing: true
@@ -603,7 +603,7 @@ construct Outliner {
                 let label: take()
                 let one: take()
                 let from: at
-                let argument: block()
+                let argument: block(runs: runs(at: at, value: true))
                 extent(whole: argument, from: from)
                 hold(holder: one, fact: .place, held: label)
                 hold(holder: one, fact: .value, held: argument)
@@ -647,6 +647,8 @@ construct Outliner {
             (p = at + 1 | typed & (word(at: p - 1) = .less | word(at: p - 1) = .comma)) & isName(at: p) & word(at: p + 1) = .colon -> labeled: true
             word(at: p) = .less -> depth: depth + 1
             word(at: p) = .more -> depth: depth - 1
+            // `Array<(Int) -> Bool>`
+            word(at: p) = .openParen & word(at: graph.past(at: p)) = .arrow -> { p: graph.past(at: p) + 1;  continue }
             !generic(at: p) & (!labeled | word(at: p) = .openBrace | word(at: p) = .closeBrace) -> return false
             p: p + 1
             depth = 0 -> break
@@ -899,6 +901,35 @@ construct Outliner {
 
     // ---- lines
 
+    // Whether the `{` at a token opens lines that give no list, `{ total:
+    // total + 1 }`, or with `value` no value: a closure that takes nothing.
+    function runs {
+        let at: Int
+        let value: false
+        let close: graph.closing(at: at)
+        state p: at + 1
+        state last: value
+        p < close {
+            word(at: p) = .semicolon -> { p: p + 1;  continue }
+            last: false
+            state end: pastLine(from: p, listed: false)
+            end > close -> end: close
+            let turning: turn(from: p, to: end)
+            // `n < 5 { … }` is a loop, and `Text(n) { … }` can be a value.
+            state here: p
+            here < turning {
+                word(at: here) = .less & listed(at: here) -> { here: graph.pastAngles(at: here);  continue }
+                !value & word(at: turning) = .openBrace & word(at: here).binds() >= 0 -> return true
+                here: { word(at: here).opens() -> graph.past(at: here);  here + 1 }
+            }
+            let leads: word(at: p)
+            value & (leads.holdsValue() | leads = .for | word(at: turning) = .colon & turning < end) -> last: true
+            !value & (leads.beginsLine() | word(at: turning) != .openBrace & turning < end) -> return true
+            p: { end > p -> end;  p + 1 }
+        }
+        return last
+    }
+
     function trailingList {
         let close: graph.closing(at: at)
         let outer: to
@@ -923,13 +954,20 @@ construct Outliner {
     // its lines. Without another word, `of` says it is given as a value.
     function block {
         let of: Within.branches
+        // Whether it is a closure that takes nothing.
+        let runs: false
         let whole: thing(token: at)
         let close: graph.closing(at: at)
         word(at: at) != .openBrace -> return stop(message: "expected '{'\(instead(found: graph.spelling(at: at)))")
         close >= to -> return unclosed(opener: at)
-        let closes: graph.closure(at: at)
+        let names: graph.closure(at: at)
+        // `Button(action: { })`, `[{ total: 1 }]` and `one.act: { total: 1 }`
+        // give no value either.
+        let given: within = .arguments | within = .list | within = .statements & word(at: at - 1) = .colon & at != declared
+        let closes: names | runs | of = .branches & given & runs(at: at, value: true)
+        closes & !names -> hold(holder: whole, fact: .takes, held: made(word: .arrow))
         at: at + 1
-        closes -> {
+        names -> {
             at < close & word(at: at) != .in {
                 word(at: at) = .comma -> at: at + 1
                 hold(holder: whole, fact: .takes, held: take())

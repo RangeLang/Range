@@ -287,8 +287,42 @@ extension Errors {
     // only where a call asks for one.
     function kept {
         let closure: Int
+        $graph.isHeld(closure: closure) -> { stays(in_: closure);  return }
         isAskedFor(closure: closure) -> return
-        say(at: closure, message: "a closure is an argument for a function-typed parameter, as in xs.filter { x in … }; it runs only while that call runs, so it is not stored, returned, or held in a value")
+        let what: noValue(block: closure)
+        what != "" -> { let last: graph.things[closure].last;  say(at: { word(of: last) = .arrow -> closure;  last }, message: what);  return }
+        say(at: closure, message: "a closure stands where one is asked for: by a parameter, as in xs.filter { x in … }, or by what a value holds, as in Button { … } for let action: () -> Void")
+    }
+
+    // What is said of `{ total: 1 }`, a closure only where one is asked for.
+    function noValue {
+        let block: Int
+        word(of: graph.firsts[block]) != .arrow -> return ""
+        let line: graph.things[block].last
+        line = graph.firsts[block] -> return "'{}' yields no value"
+        let word: word(of: line)
+        let loop: word = .for | word = .openBrace & held(holder: line, fact: .condition) >= 0
+        let what: { word = .colon -> "an assignment";  loop -> "a loop";  word.holdsValue() -> "a '\(word.value())'";  "" }
+        what = "" -> return ""
+        return "a value is needed here; \(what) gives none"
+    }
+
+    // What a closure that is held cannot do: leave what it is written in.
+    function stays {
+        let in_: Int
+        // Whether a loop, or a call it is given to, is nearer.
+        let inner: false
+        state at: graph.firsts[in_]
+        at >= 0 {
+            let word: word(of: at)
+            let line: fact(of: at) = .line | fact(of: at) = .outcome
+            line & (word = .return | !inner & (word = .break | word = .continue)) -> {
+                say(at: at, message: "'\(text(of: at))' in a closure that is held has nothing to leave: what it is written in has ended when it runs. What the closure gives is its last line")
+            }
+            let loops: word = .for | word = .openBrace & (held(holder: at, fact: .condition) >= 0 | held(holder: at, fact: .takes) >= 0)
+            word != .function -> stays(in_: at, inner: inner | loops)
+            at: next(of: at)
+        }
     }
 
     // The name of a closure a function takes: it is called, or given on.
@@ -302,6 +336,11 @@ extension Errors {
         line < 0 | line = name -> return
         word(of: held(holder: line, fact: .value)) != .arrow -> return
         !isSlot(thing: line) | isAskedFor(closure: name) -> return
+        runsOnly(name: name)
+    }
+
+    function runsOnly {
+        let name: Int
         let said: text(of: name)
         say(at: name, message: "'\(said)' holds a closure: call it, as in \(said)(…), or pass it on to a function-typed parameter; it runs only while the call it was passed to runs, so it is not stored, returned, or held in a value")
     }
@@ -335,7 +374,8 @@ extension Errors {
             for one in inputs(of: run) { word(of: held(holder: one, fact: .value)) = .arrow -> return true }
             return word(of: run) != .function | isTrailingList(item: item)
         }
-        return word(of: held(holder: line, fact: .value)) = .arrow
+        // What a call is given it cannot keep.
+        return word(of: held(holder: line, fact: .value)) = .arrow & (word(of: run) = .function | held(holder: closure, fact: .takes) >= 0)
     }
 
     // ---- a derived line gives a value and does nothing else

@@ -829,7 +829,7 @@ written.range:20:38 n means written.range:2:18
 WRITTEN
 
 # Where one source is refused, no other is asked what its names mean.
-printf 'construct P {\nfunction a { return b { x: 5;  return 1 } }\n}\n' > "$work_root/refused.range"
+printf 'construct P {\nfunction a { return b { x, y } }\n}\n' > "$work_root/refused.range"
 echo '@main { return 0 }' > "$work_root/sound.range"
 status=0
 ran="$("$compiler" --now "$work_root/refused.range" "$work_root/sound.range" 2>&1)" || status=$?

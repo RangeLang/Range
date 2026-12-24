@@ -1,0 +1,81 @@
+// A construct holds a closure: `{ … }` where a line is a `() -> Void`. A state
+// that it uses from around it is bound, a `let` is copied, and what holds it is
+// a value like any other.
+construct Button { let title: "";  let action: () -> Void }
+construct Counter {
+    state count: 0
+    derived add: Button(title: "+") { count: count + 1 }
+    function adds { let n: Int;  return Button { add(n: n) } }
+    function add { let n: Int;  count: count + n }
+    function down { let deep: Int;  return Button { deep > 0 -> { count: count + 10;  down(deep: deep - 1).action() } } }
+    function each { let names: Array<String>;  return names.map { name in Button(title: name) { count: count + name.count } } }
+}
+construct Curve { let at: (Float) -> Float }
+construct Rule { let _ holds: (Int) -> Bool }
+construct Step { let to: (Int, String) -> Int? }
+enum Way { case left, right }
+construct Turn { let way: () -> Way }
+construct Panel { let ok: Button;  let more: Array<Button>;  state pressed: 0
+    function press { ok.action();  more.each { one in one.action() };  pressed: pressed + 1 }
+}
+construct Field { state changed: (() -> Void)?;  state done: () -> Void }
+enum Event { case tap: () -> Void, key: { let code: Int;  let run: (Int) -> Int }, none }
+construct Editor { binding name: String;  derived shout: Button { $name: name + "!" } }
+function both { let a: Button;  let b: Button;  return Button(title: a.title + b.title) { a.action();  b.action() } }
+function twice { let _ run: () -> Void;  run();  run() }
+
+@main {
+    state counter: Counter()
+    counter.add.action()
+    counter.adds(n: 5).action()
+    print("\(counter.count)")
+    counter.down(deep: 3).action()
+    counter.each(names: ["a", "bc"]).each { one in one.action() }
+    print("\(counter.count)")
+
+    state total: 0
+    let buttons: [Button { total: total + 1 }, Button { total: total * 10 }]
+    buttons.each { one in one.action() }
+    print("\(total)")
+
+    let curves: [Curve { x in x * x }, Curve { x in 1 - x }]
+    let ys: curves.map { one in one.at(0.25) }
+    print("\(ys[0]) \(ys[1])")
+    let least: 3
+    let rule: Rule { n in  n < 0 -> true;  n > least }
+    print("\(rule.holds(-1)) \(rule.holds(2)) \([1, 5, 7].filter(rule.holds).count)")
+    let step: Step { n, text in n > text.count -> n - text.count;  .absent }
+    step.to(5, "abc") = .present(left) -> print("\(left) \(step.to(1, "abc") = .absent)")
+    print("\(Turn { Way.right }.way()) \(Turn { .left }.way())")
+
+    let panel: Panel(ok: both(a: buttons[0], b: buttons[0]), more: buttons)
+    state other: panel
+    other.press()
+    print("\(total) \(other.pressed) \(panel.pressed)")
+
+    state field: Field(done: { })
+    field.changed = .present(run) -> run()
+    field.changed: .present({ total: 0 })
+    field.changed = .present(run) -> run()
+    field.done: { total: total + 7 }
+    field.done()
+    let done: field.done
+    twice(done)
+    twice { total: total + 100 }
+    print("\(total)")
+
+    for event in [Event.tap({ total: 1 }), .key(code: 7, run: { n in n * total }), .none] {
+        event = .tap(run) -> run()
+        event = .key(code, run) -> print("\(run(code))")
+    }
+    state all: Array<() -> Void>()
+    for n in 1...3 { all.append({ total: total * 10 + n }) }
+    for run in all { run() }
+    print("\(total)")
+
+    state name: "Ada"
+    state editor: Editor(name: $name)
+    editor.shout.action()
+    print(name)
+    return 42
+}

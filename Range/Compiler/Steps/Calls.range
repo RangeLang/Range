@@ -75,7 +75,7 @@ extension Plan {
         state count: 0
         state name: held(holder: closure, fact: .takes)
         name >= 0 {
-            graph.facts[name] = .takes -> count: count + 1
+            graph.facts[name] = .takes & word(of: name) != .arrow -> count: count + 1
             name: next(of: name)
         }
         return count
@@ -161,7 +161,7 @@ extension Plan {
         state only: -1
         state lines_: 0
         name >= 0 {
-            graph.facts[name] = .takes -> count: count + 1
+            graph.facts[name] = .takes & word(of: name) != .arrow -> count: count + 1
             graph.facts[name] = .line -> { lines_: lines_ + 1;  only: name }
             name: next(of: name)
         }
@@ -180,7 +180,7 @@ extension Plan {
         state place: takes
         name: graph.firsts[of]
         name >= 0 {
-            graph.facts[name] = .takes -> {
+            graph.facts[name] = .takes & word(of: name) != .arrow -> {
                 put(thing: name, place: place)
                 holds(place: place, kind: kindAsWritten(thing: name))
                 place: place + 1

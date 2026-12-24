@@ -388,12 +388,41 @@ extension Graph {
     // What `closure` is asked to give each time it is run.
     function wantedOf {
         let closure: Int
-        let type: wanted(at: closure)
+        let type: closureAsked(at: closure)
         type < 0 -> return -1
         let thing: reaches[type].thing
-        word(of: thing) != .arrow -> return -1
         let gives_: follow(thing: held(holder: thing, fact: .gives))
         return seen(one: gives_, outer: type)
+    }
+
+    // The `(Int) -> Bool` or `((Int) -> Bool)?` that is asked for at `at`, as
+    // what was reached; or -1.
+    function closureAsked {
+        let at: Int
+        state type: wanted(at: at)
+        type >= 0 {
+            word(of: reaches[type].thing) = .arrow -> return type
+            type: unwrapped(reach: type)
+        }
+        return -1
+    }
+
+    // Whether `closure` is one that a value holds: what is asked for there is
+    // no line of a function, whose call it would end with.
+    function isHeld {
+        let closure: Int
+        let type: closureAsked(at: closure)
+        type < 0 -> return false
+        return !isSlot(arrow: reaches[type].thing)
+    }
+
+    // Whether `arrow` is all that a line of a function is, `let each: (Int) ->
+    // Void`: a closure for as long as a call runs.
+    function isSlot {
+        let arrow: Int
+        let line: holders[arrow]
+        facts[arrow] != .value | held(holder: arrow, fact: .optional) >= 0 | line < 0 -> return false
+        return word(of: line) = .let & word(of: holders[line]) = .function | word(of: holders[line]) = .macro
     }
 
     // Whether a branch is one of the steps a function runs, not of a block

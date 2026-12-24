@@ -339,8 +339,8 @@ extension Errors {
         let is_: typeOf(value: value)
         lacksOne(reach: wanted) | lacksOne(reach: is_) -> return
         // What is to be said of a closure is said where it is given.
-        word(of: graph.reaches[wanted].thing) = .arrow -> return
-        is_ >= 0 -> { word(of: graph.reaches[is_].thing) = .arrow -> return }
+        (word(of: value) = .openBrace | is_ < 0) & word(of: graph.reaches[wanted].thing) = .arrow -> return
+        is_ >= 0 -> { let of: graph.reaches[is_].thing;  word(of: of) = .arrow & graph.isSlot(arrow: of) -> return }
         word(of: value) = .openBracket & linesLack(reach: wanted) -> return
         let asked: $graph.typeShown(reach: wanted)
         asked = "" -> return
@@ -459,6 +459,7 @@ extension Errors {
     function isIn {
         let wanted: Int
         let value: Int
+        word(of: graph.reaches[wanted].thing) = .arrow -> return runsAs(wanted: wanted, is_: $graph.follow(thing: value))
         $graph.fitsIn(wanted: wanted, value: value) = 0 -> return false
         // Nor is such a T an Int.
         isType(thing: graph.reaches[wanted].thing) -> {
@@ -468,6 +469,33 @@ extension Errors {
         // What is written of literals is of the type that is asked for.
         $graph.isWritten(value: value) | $graph.isGiven(value: value) -> return true
         return !isApart(a: wanted, b: $graph.follow(thing: value), at: value)
+    }
+
+    // Whether what `is_` says is a closure that takes and gives what `wanted`
+    // asks for, as far as that is known.
+    function runsAs {
+        let wanted: Int
+        let is_: Int
+        is_ < 0 -> return true
+        let asked: parts(of: wanted)
+        let own: parts(of: is_)
+        own.count != asked.count -> return false
+        for at in 0..<own.count { open(reach: asked[at]) < 0 & open(reach: own[at]) < 0 & !$graph.same(a: asked[at], b: own[at]) -> return false }
+        return true
+    }
+
+    // What `(Int, Text) -> Bool` takes and gives; nothing for what is none.
+    function parts {
+        let of: Int
+        let type: graph.reaches[of].thing
+        state all: Array<Int>()
+        word(of: type) != .arrow -> return all
+        state at: graph.firsts[type]
+        at >= 0 {
+            fact(of: at) = .takes | fact(of: at) = .gives -> all.append($graph.seen(one: $graph.follow(thing: at), outer: of))
+            at: next(of: at)
+        }
+        return all
     }
 
     // Whether two are known to be of different types, in what stands between
@@ -594,7 +622,7 @@ extension Errors {
         let thing: graph.reaches[is_].thing
         isAsked(of: thing, at: value) -> return
         let free: graph.isParameter(thing: thing) & held(holder: thing, fact: .value) < 0
-        !free -> {
+        !free & word(of: thing) != .arrow -> {
             !isType(thing: thing) | lacks(type: thing) | isLiteralType(declaration: thing) -> return
             word(of: thing) = .enum & !holdsAny(enum_: thing) -> return
         }
@@ -650,10 +678,10 @@ extension Errors {
         // `first(xs, 7)`, where a closure is asked for.
         word(of: graph.reaches[wanted].thing) = .arrow -> {
             let is_: typeOf(value: value)
-            is_ < 0 | word(of: value) = .openBrace & !givesHere(block: value) -> return
+            is_ < 0 | word(of: value) = .openBrace & !givesHere(block: value) | fits(wanted: wanted, value: value) -> return
             let asks: $graph.typeShown(reach: wanted)
-            let found: { isType(thing: graph.reaches[is_].thing) -> $graph.typeShown(reach: is_);  "" }
-            let line: { word = .function -> $graph.lineFilled(declaration: run, item: item);  -1 }
+            let found: { isType(thing: graph.reaches[is_].thing) | word(of: graph.reaches[is_].thing) = .arrow -> $graph.typeShown(reach: is_);  "" }
+            let line: { word = .function | word = .construct -> $graph.lineFilled(declaration: run, item: item);  -1 }
             // What map's closure gives, nothing says beside a 1.5.
             found != "" & line >= 0 -> say(at: value, message: "argument '\(calledName(line: line))' of '\(name(of: run))' requires \({ asks != "" -> asks;  "a closure" }); found \(found)")
             return

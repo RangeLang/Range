@@ -128,6 +128,11 @@ construct Graph {
     // The states a macro stands before (Macros/Stands.range).
     state stood: Array<Stood>()
 
+    // By the name, the line that it means in a closure that is held, -1 for any
+    // other; and what the function of each is called (Macros/Closures.range).
+    state told: Array<Int>()
+    state runs: -1
+
     // What gives a name, found when names are asked for (Meaning/Means.range).
     // The spelling each thing gives a name for, -1 when it gives none.
     state gives: Array<Int>()

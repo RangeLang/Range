@@ -199,7 +199,7 @@ extension Graph {
     // whose lines are only run.
     function isAsked {
         let closure: Int
-        let type: wanted(at: closure)
+        let type: closureAsked(at: closure)
         let gives_: { type >= 0 -> held(holder: reaches[type].thing, fact: .gives);  -1 }
         let one: named(thing: gives_)
         return word(of: one) != .construct | held(holder: one, fact: .line) >= 0 | held(holder: one, fact: .applies) >= 0
@@ -312,6 +312,9 @@ extension Graph {
             line: nexts[line]
         }
         word(of: block) != .function -> return
+        // What a closure that is held is asked to give.
+        let said: held(holder: block, fact: .gives)
+        said >= 0 -> $values.append(said)
         // And what one in a closure does.
         returnedSeen < returned.count {
             let one: returned[returnedSeen]

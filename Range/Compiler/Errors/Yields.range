@@ -127,7 +127,7 @@ extension Errors {
         let takes: held(holder: closure, fact: .takes)
         wanted < 0 | takes < 0 -> return
         let type: graph.reaches[wanted].thing
-        word(of: type) != .arrow -> return
+        word(of: type) != .arrow -> { ofClosure(closure: closure, wanted: $graph.unwrapped(reach: wanted));  return }
         let count: count(of: closure, fact: .takes)
         let asked: count(of: type, fact: .takes)
         let said: { count != asked -> $graph.typeShown(reach: wanted);  "" }

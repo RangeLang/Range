@@ -699,7 +699,7 @@ function testProgram {
     let macros: landMacros(graph: $graph, kept: $none)
     let wrong: refused(problems: macros.problems, graph: graph)
     !macros.settled -> return 65
-    state errors: Errors(graph: $graph)
+    state errors: Errors(graph: $graph, runs: true)
     refused(problems: errors.ask(), graph: graph) + wrong > 0 -> return 65
     // The macros that ask for what is not run yet.
     macros.problems.contains { one in one.severity = .notRun } -> return 65

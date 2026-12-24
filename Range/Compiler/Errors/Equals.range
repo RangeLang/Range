@@ -57,6 +57,7 @@ extension Errors {
         let deep: Int
         type < 0 | deep > 8 -> return ""
         let thing: graph.reaches[type].thing
+        word(of: thing) = .arrow -> return "a closure is nothing that the structural '=' compares"
         !isType(thing: thing) -> return ""
         isLiteralType(declaration: thing) | lacks(type: thing) -> return ""
         let generic: held(holder: thing, fact: .takes) >= 0

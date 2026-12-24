@@ -32,7 +32,7 @@ extension Errors {
         word = .function -> { slotsOf(call: call, run: run);  return }
         word = .construct -> { inputsOf(call: call, type: run);  return }
         word = .case -> { fieldsOf(call: call, case_: run);  return }
-        word = .let -> closureOf(call: call, line: run)
+        word = .let | word = .state -> closureOf(call: call, line: run)
     }
 
     // `pixelChange(of: 1.0)` in @main: what Metal does itself is there only
@@ -859,11 +859,13 @@ extension Errors {
     function closureOf {
         let call: Int
         let line: Int
-        let type: held(holder: line, fact: .value)
-        word(of: type) != .arrow | !isSlot(thing: line) -> return
+        let reach: $graph.follow(thing: held(holder: line, fact: .value))
+        reach < 0 -> return
+        let type: graph.reaches[reach].thing
+        word(of: type) != .arrow -> return
         let takes: count(of: type, fact: .takes)
         let given: count(of: call, fact: .with)
-        let said: $graph.typeShown(reach: $graph.follow(thing: held(holder: line, fact: .value)))
+        let said: $graph.typeShown(reach: reach)
         given != takes & said != "" ->
             say(at: call, message: "'\(name(of: line))' is \(said): it takes \(takes) argument\({ takes = 1 -> "";  "s" }); \(given) supplied")
         state item: held(holder: call, fact: .with)

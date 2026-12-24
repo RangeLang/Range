@@ -367,6 +367,8 @@ extension Errors {
         binding seen: Array<Callee>
         binding flows: Flows
         let run: callee.function_
+        // What a closure that is held does is asked where it is written.
+        graph.runs >= 0 & graph.gives[run] = graph.runs -> return true
         own -> { for one in $graph.touched(by: run, type: callee.type) { one.writes | one.maybe | one.beyond | one.lent -> return true } }
         flows.isProvided(function_: run) -> {
             graph.applies(declaration: run, macro_: .extern) | flows.isOutside(function_: run, call: call) -> return true

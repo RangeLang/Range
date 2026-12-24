@@ -384,6 +384,19 @@ grad-late-parameter=134
 grad-late-parameter!Grad/Grad.range: a parameter is made before anything is recorded; clear the graph first
 grad-unrecorded=134
 grad-unrecorded!Grad/Grad.range: this value is not recorded; record(value:) gives the one to ask about
+held=42
+held|6
+held|39
+held|10
+held|0.0625 0.75
+held|true false 2
+held|2 true
+held|right left
+held|130 1 0
+held|221
+held|7
+held|1123
+held|Ada!
 inclusive-index=134
 inclusive-index!inclusive-index.range:1:72: byte index is outside the bytes
 interval-past-last=134
