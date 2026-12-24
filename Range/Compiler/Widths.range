@@ -192,6 +192,8 @@ extension Plan {
         let into: Int
         let reach: graph.asks(at: of)
         reach < 0 -> return from
+        // Each branch of a block is asked the same, and is held already.
+        word(of: of) = .openBrace & held(holder: of, fact: .of) < 0 -> return from
         let literal: isLiteral(of: of) | word(of: of) = .string
         let is_: kindOf(place: from)
         let to: depthAsked(reach: reach, given: { literal -> 0;  is_ })

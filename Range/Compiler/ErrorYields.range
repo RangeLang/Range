@@ -10,11 +10,14 @@ extension Errors {
     // The branches of `block`, which stands where a value does.
     function branches {
         let block: Int
+        // What a closure's one line gives may be asked of none.
+        let perhaps: false
         state first: -1
         state literal: -1
         let wanted: within(reach: graph.wanted(at: block))
-        for value in graph.valuesOf(block: block) {
+        for value in valuesWithin(block: block) {
             let none: { graph.follow(thing: value) < 0 -> givesNothing(value: value);  "" }
+            none != "" & perhaps -> return
             none != "" -> { say(at: value, message: "a branch of a block given as a value yields a value or diverges; '\(none)' returns no value");  continue }
             graph.casesName(value: value) >= 0 -> continue
             // A literal is what is asked for, if it can be, or of the others.
@@ -38,6 +41,18 @@ extension Errors {
                 return
             }
         }
+    }
+
+    // What the branches of `block` give, and those of a block that is one.
+    function valuesWithin {
+        let block: Int
+        state values: Array<Int>()
+        for line in heldLines(of: block) {
+            let outcome: { word(of: line) = .arrow -> held(holder: line, fact: .outcome);  line }
+            graph.isValue(outcome: outcome) -> { values.append(outcome);  continue }
+            isValueBlock(thing: outcome) -> { for value in valuesWithin(block: outcome) { values.append(value) } }
+        }
+        return values
     }
 
     // The Int that does for an `Int?`, and else what it is.

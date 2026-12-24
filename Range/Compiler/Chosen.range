@@ -229,6 +229,8 @@ extension Graph {
         let type: Int
         let value: Int
         isLiteral(value: value) -> return readsLiteral(type: type, value: value)
+        // A list is made by one type, and a T may be any.
+        word(of: value) = .openBracket -> return !isParameter(thing: type) & readsList(type: type)
         for one in partsOf(value: value) { !reads(type: type, value: one) -> return false }
         return true
     }

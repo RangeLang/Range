@@ -323,8 +323,13 @@ printf '%s\n' "tally 21" "signs -1 0 1 2 0" "apples 2" \
 # A block where a value is expected is the value of its first branch whose
 # condition holds, and ends in a value with no condition.
 run value-blocks 42 "" Testing/Compiler/Native/ValueBlocks.range
-printf '%s\n' "zero negative positive" "7 3 0" "2 1 -1 0" "5 0" "none one many" \
+printf '%s\n' "zero negative positive" "7 3 0" "2 1 -1 0" "5 0" "none one many" "5 21" \
     | cmp -s - "$work_root/stdout" || fail "value blocks printed: $(cat "$work_root/stdout")"
+# An Int? in one function and a state beside a binding in a construct.
+run binding-beside 0 "" "$(case_file binding-beside 'function clear { binding value: Int?;  value: Int?.absent }
+construct Counter { state own: 0;  binding shared: Int }
+@main { state amount: 3;  state counter: Counter(shared: $amount);  counter.shared: 4;  print("\(amount)");  return 0 }')"
+[[ "$(cat "$work_root/stdout")" == 4 ]] || fail "a binding beside a state printed: $(cat "$work_root/stdout")"
 # A function's open slots are top lines of its body: a type and no value.
 # A bare name that is a member's, a literal word, or a member read is a copy.
 run function-slots 42 "" Testing/Compiler/Native/FunctionSlots.range

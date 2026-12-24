@@ -316,6 +316,9 @@ of date; which is George's to say.
 - A binding to the value a function is called on, `up(what: $Counter)` in a
   function of Counter, is "not compiled yet: a binding to this", and `--now`
   refuses it too.
+- What a macro works out by a `derived`, `derived doubled: by * 2`, is "not run
+  yet: '#doubled' here" where it writes `#doubled`; a `let` is written. So is
+  `return macro`.
 - The runner (`--now`) refuses a function given by its name, and a closure held
   in a construct or a case. What touches the place a call changes (`graph.overlap`) is not seen
   where a value holds the binding: `Stepper(quantity: $a.count)` given to

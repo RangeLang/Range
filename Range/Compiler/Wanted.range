@@ -95,6 +95,7 @@ extension Graph {
         fact = .left | fact = .right -> return asksOperand(at: at, operator: holder)
         // `[1, 2].count`, `for n in [1, 2]` and "\(5)".
         fact = .part | fact = .of | fact = .sequence -> return -2
+        fact = .condition -> return follow(thing: truth(of: true))
         fact = .with -> {
             word = .openBracket | word = .openBrace & held(holder: holder, fact: .of) < 0 -> return asksItem(at: at, list: holder)
             isMadeOf(item: at) -> return asksNumber(at: at, call: holder)
@@ -151,7 +152,8 @@ extension Graph {
         state other: held(holder: list, fact: .with)
         other >= 0 & (other = at | isLight(value: other)) { other: nexts.read(at: other) }
         other >= 0 -> return element(list: list)
-        asks(at: list) = -2 -> return -2
+        // `[1]` alone on a line is a list of what a 1 is by itself.
+        asks(at: list) = -2 | facts.read(at: list) = .line -> return -2
         return -1
     }
 

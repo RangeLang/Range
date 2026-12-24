@@ -422,6 +422,7 @@ construct Errors {
             !inMacro -> runsPieces(call: thing)
             givenTo(call: thing)
         }
+        operates(at: thing) -> needed(call: thing)
         word = .extension -> {
             let of: held(holder: thing, fact: .of)
             // `extension true`: a word names no type.
@@ -841,6 +842,11 @@ construct Errors {
             let wanted: { prefix & binary -> "one parameter, the right operand, or none as a prefix";  prefix -> "no parameters";  "one parameter, the right operand" }
             say(at: name, message: "operator '\(written)' takes \(wanted); \(name(of: owner)).\(written) takes \(takes.count)")
         }
+        // What stands on the right is a value, as in `a + 1`.
+        !unknown & takes.count = 1 -> {
+            let one: takes.read(at: 0)
+            word(of: one) = .binding -> say(at: one, message: "operator '\(written)' takes its right operand as a let; '\(name(of: one))' is a binding")
+        }
         // The type `true` is a case of has them, and joins the tests of a
         // condition with them.
         word(of: name) = .and | word(of: name) = .or -> {
@@ -937,6 +943,15 @@ construct Errors {
 
     // ---- lines nothing reaches
 
+    // Whether `block` is all that a closure does, `m in { m > 0 -> 7;  8 }`.
+    function givesOne {
+        let block: Int
+        let around: holder(of: block)
+        word(of: block) != .openBrace | fact(of: block) != .line | held(holder: around, fact: .takes) < 0 -> return false
+        held(holder: block, fact: .of) >= 0 | held(holder: block, fact: .condition) >= 0 | held(holder: block, fact: .takes) >= 0 -> return false
+        return held(holder: around, fact: .line) = block & next(of: block) < 0
+    }
+
     // Branches in a row that leave are asked together, with the `return`
     // after them; in a block that is a value every line is.
     function reached {
@@ -949,6 +964,7 @@ construct Errors {
             branches(block: in_)
             return
         }
+        givesOne(block: in_) -> branches(block: in_, perhaps: true)
         let breaking: isLooping(thing: in_)
         state run: Array<Int>()
         state line: held(holder: in_, fact: .line)

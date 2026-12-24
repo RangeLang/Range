@@ -11,13 +11,36 @@
 extension Errors {
     // ---- calls that give nothing
 
-    // The name of the function that the call at `value` runs, where that
-    // gives nothing and comes back; "" for any other value.
-    function givesNothing {
+    // The function that `value` runs, where it is a call or `a + b` of a type
+    // that declares its own `+`, or -1.
+    function runBy {
         let value: Int
         let word: word(of: value)
-        word != .openParen & word != .openBrace | held(holder: value, fact: .of) < 0 -> return ""
-        let run: graph.called(call: value)
+        word = .openParen | word = .openBrace -> {
+            held(holder: value, fact: .of) < 0 -> return -1
+            return graph.called(call: value)
+        }
+        !operates(at: value) -> return -1
+        let of: graph.follow(thing: graph.operand(of: value))
+        of < 0 -> return -1
+        let type: graph.reaches.read(at: of).thing
+        !isType(thing: type) -> return -1
+        return Math.larger(-1, graph.functionFor(declaration: type, spelled: graph.spells(of: value), call: value))
+    }
+
+    // Whether `at` is an operator a type may declare. What `=` gives is
+    // known without one.
+    function operates {
+        let at: Int
+        let word: word(of: at)
+        return word.namesFunction() & word != .equal & word != .unequal & held(holder: at, fact: .right) >= 0
+    }
+
+    // The name of the function that `value` runs, where that gives nothing
+    // and comes back; "" for any other value.
+    function givesNothing {
+        let value: Int
+        let run: runBy(value: value)
         word(of: run) != .function -> return ""
         isEmpty(run: run) -> return name(of: run)
         // Of a @fruit, what each macro of that name gives is run.
@@ -57,12 +80,14 @@ extension Errors {
         let as: fact(of: call)
         let word: word(of: around)
         let operand: (as = .left | as = .right) & word.binds() >= 0 | word = .not
-        let line: as = .value & (word.holdsValue() | word = .colon) & owner(line: around) < 0
+        let line: as = .value & (word.holdsValue() | word = .colon)
         let returned: as = .value & word = .return
         let element: as = .with & word = .openBracket
-        !operand & !line & !returned & !element -> return
+        // In a text, before a dot, or what a loop or a branch asks.
+        let other: as = .part | as = .of & word != .extension | as = .sequence | as = .condition
+        !operand & !line & !returned & !element & !other -> return
         // What a call gives is known where the function it runs gives any.
-        graph.follow(thing: call) >= 0 -> { alsoRun(run: graph.called(call: call)).count = 0 -> return }
+        graph.follow(thing: call) >= 0 -> { alsoRun(run: runBy(value: call)).count = 0 -> return }
         let none: givesNothing(value: call)
         none = "" -> return
         let of: held(holder: call, fact: .of)
@@ -73,7 +98,8 @@ extension Errors {
         }
         // A derived line that changes what it reads is wrong before that.
         word = .derived & word(of: of) = .dot -> return
-        let at: graph.things.read(at: of).token
+        let at: graph.things.read(at: Math.larger(of, call)).token
+        other -> sayValue(token: at, message: "a value is needed here; '\(none)' gives none")
         operand -> sayValue(token: at, message: "an operand of '\(text(of: around))' needs a value; '\(none)' gives none")
         element -> {
             state place: 1
@@ -83,7 +109,7 @@ extension Errors {
         }
         line & word.holdsValue() -> {
             // What a call fills is the call's to ask for.
-            runs(thing: holder(of: around)) -> sayValue(token: made(call: call), message: "'\(name(of: around))' needs a value; '\(none)' gives none")
+            runs(thing: holder(of: around)) | owner(line: around) >= 0 -> sayValue(token: made(call: call), message: "'\(name(of: around))' needs a value; '\(none)' gives none")
         }
         !returned & !(line & word = .colon & fact(of: around) = .line) -> return
         let type: graph.typeShown(reach: graph.wanted(at: call))

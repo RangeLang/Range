@@ -145,7 +145,7 @@ extension Errors {
             let its: graph.reaches.read(at: holds).thing
             // A Box<Int> and a Box<Bool> are two types.
             let one_: its = type
-            one_ & (!isApart(a: held_, b: holds) | !isFilled(value: value) | !isFilled(value: first)) | !isType(thing: its) -> continue
+            one_ & (!isApart(a: held_, b: holds, within: true) | !isFilled(value: value) | !isFilled(value: first)) | !isType(thing: its) -> continue
             !open & !one_ -> { shares(a: held_, b: holds) -> continue }
             open -> { fits(wanted: held_, value: value) -> continue }
             !open & !one_ -> { graph.fitsIn(wanted: one, value: value) != 0 | graph.fitsIn(wanted: other, value: first) != 0 -> continue }
@@ -369,7 +369,9 @@ extension Errors {
         // be: a 0 is one where each of those reads it.
         isOwnOpen(reach: wanted, at: value) -> {
             graph.isWritten(value: value) -> return graph.reads(type: graph.reaches.read(at: wanted).thing, value: value)
-            word(of: value) = .openBracket & held(holder: graph.reaches.read(at: wanted).thing, fact: .value) < 0 -> return false
+            // No macro that limits a T says that a list makes it.
+            let limit: held(holder: graph.reaches.read(at: wanted).thing, fact: .value)
+            word(of: value) = .openBracket & (limit < 0 | word(of: limit) = .at) -> return false
             graph.casesName(value: value) >= 0 & held(holder: graph.reaches.read(at: wanted).thing, fact: .value) < 0 -> return false
             is_ >= 0 & !graph.isGiven(value: value) -> { isType(thing: graph.reaches.read(at: is_).thing) -> return false }
         }
@@ -416,15 +418,18 @@ extension Errors {
         let b: Int
         // `Box<Box<…>>` of a function that calls itself has no end.
         let deep: 0
+        // Whether both are written in one function: its A is not its B, nor
+        // a String.
+        let within: false
         a < 0 | b < 0 | deep > 8 -> return false
         let one: graph.reaches.read(at: a).thing
-        one != graph.reaches.read(at: b).thing -> return deep > 0 & isOneKind(thing: one) & isOneKind(thing: graph.reaches.read(at: b).thing)
+        one != graph.reaches.read(at: b).thing -> return deep > 0 & isOneKind(thing: one, within: within) & isOneKind(thing: graph.reaches.read(at: b).thing, within: within)
         isOwn(reach: a) | isOwn(reach: b) -> return false
         state taken: held(holder: one, fact: .takes)
         taken >= 0 {
             fact(of: taken) != .takes -> return false
             let type: graph.isParameter(thing: taken)
-            type -> { isApart(a: graph.filled(name: taken, by: a), b: graph.filled(name: taken, by: b), deep: deep + 1) -> return true }
+            type -> { isApart(a: graph.filled(name: taken, by: a), b: graph.filled(name: taken, by: b), deep: deep + 1, within: within) -> return true }
             !type -> {
                 let first: genericText(at: valueOf(name: taken, by: a))
                 first != "" -> {
@@ -438,7 +443,11 @@ extension Errors {
     }
 
     // A type, or what @fruit is: an Array<Apple> is no Array<@fruit>.
-    function isOneKind { let thing: Int;  return isType(thing: thing) | word(of: thing) = .macro }
+    function isOneKind {
+        let thing: Int
+        let within: false
+        return isType(thing: thing) | word(of: thing) = .macro | within & graph.isParameter(thing: thing)
+    }
 
     // Whether it is a type by its name alone in a line of its own, and not
     // known of which: the Float that Float's `+` gives is as wide as the one
@@ -480,11 +489,10 @@ extension Errors {
         let value: Int
         let wanted: Int
         let what: String
-        let call: (word(of: value) = .openParen | word(of: value) = .openBrace) & held(holder: value, fact: .of) >= 0
-        let none: { call -> { graph.follow(thing: value) < 0 -> givesNothing(value: value);  "" };  "" }
+        let none: { graph.follow(thing: value) < 0 -> givesNothing(value: value);  "" }
         none = "" -> { !fits(wanted: wanted, value: value) -> fitted(value: value, wanted: wanted, what: what);  return }
         let asked: graph.typeShown(reach: wanted)
-        asked != "" -> sayValue(token: graph.things.read(at: held(holder: value, fact: .of)).token, message: "\(what) requires \(asked); '\(none)' gives no value")
+        asked != "" -> sayValue(token: graph.things.read(at: Math.larger(held(holder: value, fact: .of), value)).token, message: "\(what) requires \(asked); '\(none)' gives no value")
     }
 
     // `Float(n)`: a number is made of another, and a text or a truth of none.

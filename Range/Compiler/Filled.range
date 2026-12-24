@@ -167,10 +167,12 @@ extension Graph {
         return type
     }
 
-    // Whether `name` is written in the type at `at`.
+    // Whether `name` is written in the type at `at`: in none where the line
+    // that needs one has none.
     function mentions {
         let name: Int
         let at: Int
+        at < 0 -> return false
         word(of: at).isName() & spells(of: at) = gives.read(at: name) -> return true
         state one: firsts.read(at: at)
         one >= 0 {
@@ -215,8 +217,13 @@ extension Graph {
             within >= 0 -> one: within
         }
         spells(of: type) = gives.read(at: name) -> return one
+        // An Int is no Array<T>, and says nothing of its T; a list may make
+        // a Set<T>.
+        let own: reaches.read(at: one).thing
+        let whole: named(thing: type)
+        whole >= 0 & whole != own -> { own != listed() | !readsList(type: whole) -> return -1 }
         state at: held(holder: type, fact: .fills)
-        state place: held(holder: reaches.read(at: one).thing, fact: .takes)
+        state place: held(holder: own, fact: .takes)
         at >= 0 & place >= 0 {
             facts.read(at: at) != .fills | facts.read(at: place) != .takes -> break
             word(of: at) = .colon -> return -1

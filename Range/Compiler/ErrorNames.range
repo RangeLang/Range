@@ -214,8 +214,12 @@ extension Errors {
             say(at: name, category: "resolution", message: "extension of undeclared '\(text(of: name))'")
             return
         }
-        // A word of the language, or a name a macro around it makes.
-        graph.index.isReservedName(spells: graph.spells(of: name)) | graph.waits(thing: name) -> return
+        // A name a macro around it makes.
+        graph.waits(thing: name) -> return
+        // `return import` of a `let import n: Int`; other words of the
+        // language stand where they mean something.
+        let reserved: graph.index.isReservedName(spells: graph.spells(of: name))
+        reserved & (inMacro | !(as = .value | as = .left | as = .right | as = .with)) -> return
         // `x > 0 & size = .present(let x)`: that x is there after its test.
         state inner: name
         state up: around
@@ -353,6 +357,16 @@ extension Errors {
         return fact(of: at) = .takes & word(of: holder(of: at)) != .arrow
     }
 
+    // Whether `thing` stands in lines that run: what @preview takes,
+    // `{ Stack { … } }`, is read by the macro.
+    function isRunning {
+        let thing: Int
+        inFunction(thing: thing) -> return true
+        state around: thing
+        around >= 0 { graph.applies(declaration: around, macro_: .main) -> return true;  around: holder(of: around) }
+        return false
+    }
+
     // The type `name` names stands where a value does, or it does not.
     function typeRead {
         let name: Int
@@ -393,7 +407,7 @@ extension Errors {
         let given: as = .with & !isMacro(call: around) | as = .value & word = .colon & fact(of: around) = .with & !isMacro(call: holder(of: around))
         let held_: as = .value & word.holdsValue() & grouped & word(of: name) != .openParen
         graph.asksType(value: name) -> return
-        returned | given | held_ | as = .left | as = .right -> say(at: name, message: "'\(text(of: name))' names a type, not a value")
+        returned | given | held_ | as = .left | as = .right | as = .condition & isRunning(thing: name) -> say(at: name, message: "'\(text(of: name))' names a type, not a value")
     }
 
     // Whether what is given at `call` is given to a macro.
@@ -450,6 +464,12 @@ extension Errors {
                 return
             }
         }
+        // What a literal is read into, the `let _ value: 0` of an Int, is no
+        // member of it.
+        meant.holdsValue() & !statesType(value: of) & isLiteralType(declaration: holder(of: found_)) & graph.labelOf(line: found_) < 0 -> {
+            say(at: dot, message: "\(name(of: holder(of: found_))) has no \({ called -> "function";  "member" }) '\(text(of: name))'")
+            return
+        }
         // `box.act(3)` calls a closure that act holds, and no other value.
         let taken_: { found_ >= 0 -> fact(of: found_) = .takes;  false }
         let runs: called & meant.holdsValue() & !statesType(value: of) & !holdsClosure(line: found_)
@@ -476,7 +496,9 @@ extension Errors {
         statesType(value: of) & !(graph.isParameter(thing: thing) & (called | found_ < 0)) -> { ofType(dot: dot, name: name, type: thing, reach: left, called: called, whole: whole);  return }
         let spelled: graph.spells(of: name)
         graph.isParameter(thing: thing) -> {
-            !isAsked(of: thing, at: dot) & offers(limit: held(holder: thing, fact: .value), spelled: spelled) = Going.leaves ->
+            // What a value of T has, whoever calls gives (Needs.range); a T
+            // itself has nothing.
+            (!isAsked(of: thing, at: dot) | statesType(value: of)) & offers(limit: held(holder: thing, fact: .value), spelled: spelled) = Going.leaves ->
                 say(at: dot, message: "\(name(of: thing)) has no \({ called -> "function";  "member" }) '\(text(of: name))'\(limits(parameter: thing))")
             return
         }

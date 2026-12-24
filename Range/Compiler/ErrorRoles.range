@@ -95,6 +95,14 @@ extension Errors {
         let type: Int
         let truth: graph.truth(of: true)
         let gives: graph.follow(thing: function_)
+        // Two of one type are compared, and never an Own and a String.
+        let other: graph.opened(declaration: function_)
+        let takes: { other >= 0 -> graph.follow(thing: other);  -1 }
+        takes >= 0 -> {
+            let its: graph.reaches.read(at: takes).thing
+            let found: { isType(thing: its) & its != type -> graph.typeShown(reach: takes);  "" }
+            found != "" -> say(at: other, message: "\(name(of: type))'s '=' must take \(name(of: type)); '\(name(of: other))' is \(found)")
+        }
         truth < 0 -> return
         gives < 0 -> {
             // One with lines and no return gives nothing.
