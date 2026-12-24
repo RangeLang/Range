@@ -1,6 +1,7 @@
 # To-dos
 
 Open work only. Each line was checked against the compiler and tests on
+2026-12-24, those on the website, the introduction, tooling and the release on
 2026-12-21. What is built is in the source and tests, not here. The file
 before that date is in git history.
 
@@ -78,7 +79,7 @@ before that date is in git history.
     let go: `who: .absent` is refused where `who` was given a Person.
   - A list of friends.
 - What an enum says of a case: `way.name` and `way.value`, for
-  `enum Way { case west = "w", … }`, in place of the `value()` that the compiler makes.
+  `enum Way { case west: "w";  … }`, in place of the `value()` that the compiler makes.
   Proposed by Claude. The list of the cases is decided, below.
 - Modules and projects. Decided by George (2026-12-23), being built: what a
   module is, `@project` and its imports are there. Plain `Int` is the size the
@@ -113,7 +114,7 @@ before that date is in git history.
   the names of all its types.
 - When the app's own file code, `Directory.range` and `Files.range`, moves to
   `Range/Files`. George reviews the library in depth then.
-- Folders by subject in `Range/Compiler`, where 75 files stand side by side.
+- Folders by subject in `Range/Compiler`, where 90 files stand side by side.
   Proposed by Claude: Graph, Reading, Meaning, Macros, Errors, Steps, Run and
   Machine. Counted by who calls whom, each asks only those before it, but for
   74 places where macros are run.
@@ -135,14 +136,14 @@ before that date is in git history.
   view. How modifiers work is to be talked about first.
 Decided by George on 2026-12-23, being built:
 - A program's `@vertex` or `@fragment` named as one of View's is not told apart
-  from it: such an entry keeps its plain name in the text for the GPU. And one
-  with an `easeTurn` of its own gives two functions of that name there; Metal's
-  compiler, which would say whether that is right, was not at hand.
+  from it: two of the name `quadFragment` stand in the text for the GPU, and
+  nothing is said. Metal's compiler was not at hand.
 - `@…` in a call's error tells a program's own macro from a namesake by counting
   spellings (`ErrorCalls.range`), not by the one that is meant.
 - Macros resolve as Datalog does. Built for what a macro asks of the
   declaration it is applied to; what it asks of another, `of.members`, is
-  answered with what is there when its turn comes.
+  answered with what is there when its turn comes: `@counts(of: B)`
+  on A does not see what a `@counts(of: C)` on B, after it, gives to B.
 - `return` stays for now. Bits of an integer keep their functions,
   `flags.and(4)`, for `flags & 4 = 4` would read as `flags & (4 = 4)`; a shift
   by a negative number stops the program.
@@ -155,6 +156,16 @@ Decided by George on 2026-12-23, being built:
 ## Language and compiler
 
 Wrong results or silence:
+- `return use(t: S()) + use(t: R())` gives 0, where `use<T: @document>` calls
+  what @document gives under a condition. `use(t: S()) + 1` is "not compiled yet:
+  a number whose width is not known here", though every type has it. File
+  reaches `opened` and `saved` through `fromFile` and `toFile` for this alone.
+- A generic type as a value of a macro's type, `@fruit construct Box<T> { … }`:
+  `Hold(v: Box(n: 1))` compiles, and `return h.v.mass()` gives 0 for 3; a list
+  of two such `@view`, `[h.v, h.v]`, ends with signal 11. Given to a function or put in a list it is
+  "not compiled yet: @fruit given Box<Int>".
+- `Array<Int>(count: 3)` compiles and says that it holds 3, with nothing in it;
+  so does `list.count: 9`. The first read stops: "no element at 0: count is 0".
 - In a program linked with C (`--object`), a function
   outside a type that is named as one of the C library's, such as `close`, is
   run in its place by all that C, and nothing is said.
@@ -166,48 +177,38 @@ Refused, and should work:
 - `{ Way.right }` given where `() -> Way` is asked for: it is read as a block
   with a value, not as a closure. It belongs to how a closure with no
   parameters is written.
-- `state depth: deep`, "Not `let`", in Uses.range can be a
-  `let` once the kept copy of range is newer than KeptMembers.range.
 - A function for one type a generic is given, `extension File<Folder> { … }`:
   "extension requires a declaration name". So `write(value: Folder())` on a
   File<Folder> compiles, and answers `.isFolder` when it runs.
 - `"\(problem)"` for a case without a payload, where another case has one.
-- A generic argument is not found from the expected result (`nothing()`
-  where `Int?` is wanted).
-- A case's fixed value that is worked out, `case heavy: 10 + 1`, or is a
-  list: "not compiled yet: the fixed value of 'heavy'".
+- A generic argument is not found from the expected result by `return nothing()`
+  or in a list, `[1, nothing()]`; as an argument or an input it is.
+- A case's fixed value that is worked out, `case heavy: 10 + 1`, compiles while
+  nothing reads it; `value()` is then "not compiled yet: the fixed value of
+  'heavy'", and for a list "Weight has no function 'value'".
 - Between < >, a text, a list or a sum: `Grid<name: "a">()` of a
   `Grid<name: "b">`, and `Grid<width: 1 + 2>`. Numbers, true and false
   are compiled.
 - The expected result does not choose among functions.
 - A value that holds a binding, `let s: Stepper(quantity: $a.count)`, reads
   and writes `a` wherever it is used, so a call on `a` that is given `s`
-  while it changes `a` is not refused.
+  while it changes `a` is not refused; nor is `a.grow(by: Stepper(quantity: $a.count))`.
+- A function given by its name, `[1, 2].map(twice)`: "'twice' is a function; call it".
 - GPU code calls a function through its type's name, `Folder.home()`, only
   when the type holds nothing, as Math does.
 - A Float that is not a number still comes in through a list C writes into, `memcpy(to: floats, …)`, and out of GPU code.
-- `Int<signed: Bool.true>` is not `Int<signed: true>`; `Tagged<on: Bool.false>` is `Tagged<on: false>`.
-- A method written in Range on Float cannot read its receiver.
-- An enum method cannot give its receiver as a value.
+- `Int<signed: Bool.true>` is "not compiled yet: making Int"; `Int<signed: true>` works.
 - A constraint of declared types does not share their generic functions
   (`xs.map` on `T: Array<Int> | Array<Float>`).
 - `first(named:)` on `#Construct.members`.
-- A parenthesized condition at a line's start continues the line before.
 - `1e-9`; a `"\r"` escape; `list[0]`; arrays joined with `+`; changing one
   member of an element in place (`xs.read(at: 0).x: 5` is refused).
-- Values of a macro's types (`@fruit`): nested and generic types are not
-  macro types, and a function that changes its receiver cannot be called
-  through one. This is also why a `@scene` or a generic `@view` cannot be
-  held, and why a held action has no state of its own.
-- Calls with more than 8 arguments in some call forms (a plain call of 9
-  Ints works; which form fails is not found).
-- Not run at macro time: passing a state to a binding, and `.value` of a line
-  that holds a calculation, `let payload: 3 + 4`, which is refused with "not
-  run yet: what 'payload' holds".
+- Not run at macro time: `.value` of a line that holds a calculation,
+  `let payload: 3 + 4`, "not run yet: what 'payload' holds".
 
 Messages:
 - A trap known before run (`15 / zero`) is reported only at run.
-- `let v: Int | Bool` says "names a type, not a value".
+- `let v: Int | Bool` says "'|' is not declared on Int" and "names a type, not a value".
 - The unused-call warning misses calls that take a closure.
 
 Macros:
@@ -215,20 +216,15 @@ Macros:
   target; applied to a parameter it is refused.
 - A macro applying another to its target needs the wrapper
   `extension #Construct.name { … }`.
-- What a macro gives under a condition is not found through `T: @document`,
-  also when every type has it, given or written. File reaches `opened` and
-  `saved` through `fromFile` and `toFile` for this alone.
 - In what a macro gives, `#Construct.name` is not taken as a generic argument
   or an optional in an expression: `Array<#Construct.name>()`,
   `Result<#Construct.name, FileProblem>.failed(problem)`,
   `#Construct.name?.absent`.
 - `equatable` is written twice, for Construct and Enum: a macro cannot name
-  two targets. A macro's slot has no default.
-- `#Function.output` is absent for a function with a body.
+  two targets.
+- `#Function.output` is absent, for a function with a body and for an `@extern`.
 
 Lifetimes of values holding bindings:
-- `--now` does not run a function that puts a `$` of its receiver's own state
-  into a place it is given.
 - `state stepper: Stepper(quantity: $count)` beside `state count` is
   refused; `derived stepper: …` works.
 - A kept derived result is not kept when it reads through a held binding.
@@ -243,12 +239,7 @@ Lifetimes of values holding bindings:
 Integer bit functions:
 - No wrapping add, subtract or multiply; Sha256.range adds in an `Int` and
   masks, and holds a 32-bit word in an `Int`.
-- Not in GPU code, and the runner in Range does not know them.
-
-Test failing in check-compiler-native, which stops at the first:
-`macro-grammar-field` expects `#Macro.target` on a Macro to be refused, and
-Grammar/Macro.range declares `@builtin let target`. One of the two is out
-of date; which is George's to say.
+- Not in GPU code: "GPU code is not generic yet; 'and' is".
 
 ## What the compiler still holds
 
@@ -282,8 +273,7 @@ of date; which is George's to say.
   differ is their name in the menu bar and the Dock, `range`.
 - What Range's machine code does not make yet, and says so at its place: a
   function of more than 16 MB of machine code, since each word of a large
-  value is copied by itself; a
-  value of a macro type (`@fruit`) that a generic type applies; a construct of
+  value is copied by itself; a construct of
   more than 16 bytes that C gives back; a ninth input, or a list of texts, given
   to C. As a macro runs,
   `m.value = .present(1)` is not asked yet.
@@ -304,44 +294,36 @@ of date; which is George's to say.
   programs); no such value can be built. The
   text a macro builds is read into a graph of its own, which ends with it.
 - The pair and separator checks skip `<` `>`, what follows a closer, and
-  tokens inside `\( )`; reading refuses those. Neither sees text a macro
-  builds: a `;` there can still separate nothing.
+  tokens inside `\( )`; reading refuses those.
 - As a value, a call's block that names no input cannot `return`:
   `p.go { return 1 }` is read, `let r: p.go { return 1 }` is refused with
   "values on one line are separated by ';'".
 - The three token checks still read tokens.
-- `fitsIn` says "does not fit" where `Float(n)`, `Byte("\n")` and
-  `String("hi")` convert.
 - A binding to the value a function is called on, `up(what: $Counter)` in a
   function of Counter, is "not compiled yet: a binding to this", and `--now`
   refuses it too.
 - What a macro works out by a `derived`, `derived doubled: by * 2`, is "not run
-  yet: '#doubled' here" where it writes `#doubled`; a `let` is written. So is
-  `return macro`.
-- The runner (`--now`) refuses a function given by its name, and a closure held
-  in a construct or a case. What touches the place a call changes (`graph.overlap`) is not seen
-  where a value holds the binding: `Stepper(quantity: $a.count)` given to
-  `a.grow`; a compiled program goes on, and the runner stops where it is read.
+  yet: '#doubled' here" where it writes `#doubled`; a `let` is written.
+  `return macro` in a macro's function: "this function returns no value".
 - `value()` of an enum whose cases have fixed values, `case north: "N"`, is
   declared nowhere; the steps write it. The graph says
   what it gives (`fixedEnum`, `fixed`), and `--means` that `value` waits, for
   there is no line it could mean.
-- `Crate(of: v)` for an `Int<bits: n>` or a `Vec<n: n>` of the function around
-  it is not found: "'wide' requires generic n".
+- `wide(v: Vec<n: 3>(a: 4))` does not find the n of `function wide<n: Int> {
+  let v: Vec<n: n> … }`: "'wide' requires generic n"; `wide<n: 3>(…)` works. In
+  it, `Crate(of: v)` of an `Int<bits: n>` is "not compiled yet: a value whose type is not found".
 - `Crate(of: 5)` in the lines of Crate<T> itself is refused: that Crate is the
   one it stands in, and 5 is no T.
 - Nothing is said of a slot and a line of one name, `function f { let a: Int;  let a: 3 }`.
 - What Range's errors do not see yet: `#Parameter.type = .absent` asked twice;
-  an application inside a `#graph` that fits two macros; `weight { mass() }`
-  where one of two macros of a name gives `mass`.
-- A `)` in a comment inside `\( )` closes the interpolation.
+  an application inside a `#graph` that fits two macros: the first is taken.
 
 ## Tests
 
 `range test` runs the functions with `@test` (Testing/Core has the first).
 Still in shell, in this order:
 
-- The 605 refused programs of check-compiler-errors, -names and -validation,
+- The refused programs of check-compiler-errors, -names and -validation,
   and Macros.txt: files beside what is said of them, all asked in one
   process. A trial took 1.9 seconds.
 - Testing/Compiler/Native: a file with `@test` in place of a program whose
@@ -372,15 +354,12 @@ Still in shell, in this order:
   with alpha and from text; Display P3; `sendColor` takes four floats.
 - OKLCH hue, `sine` and `cosine` take floats, not an Angle. Length × Length
   is a Length, not an Area.
-- Sine, cosine, power and root are 32-bit only. No checked float-to-integer
-  conversion with stated rounding; `Int(f)` is refused.
-- `@list` spells names a byte at a time; a value generic cannot hold names
+- Sine, cosine, power and root are 32-bit only. From a float to an
+  integer only `Math.truncated` leads, 32-bit too; `Int(f)` is refused.
+- A value generic cannot hold names
   (`Space<axes: x, y>`), so spaces spell dimensions as text.
 - `@extern` cannot return `String?` or take a construct over 16 bytes. A
   provided function missing from libSystem fails when the program starts.
-- A program cannot declare an `@extern` that Core or View declares too, such
-  as `arc4random` or `dlopen`: a call then fits two functions, though both
-  are the same one in C.
 - `range run` needs TMPDIR.
 
 ## GPU
@@ -395,15 +374,16 @@ Still in shell, in this order:
 
 ## View and app
 
-- No view holds a binding or an action: views are known by hand-written ids.
+- No view holds a binding, "'n' is a binding; pass a state with $ … in the code
+  @view emits", nor an action that holds one: views are known by hand-written ids.
 - Differing view types meet as `@view` in a block's branches, a function's
   returns and a list's values. Not yet: a list begun with one type and
   appended with another (`state columns: [preview]`) must be made as
   `Array<@view>()`, and `Array<Stack>` is not taken where `Array<@view>` is
-  wanted. `aView(of:)` remains at about ten places in View and its macros,
+  wanted. `aView(of:)` remains at seven places in View and its macros,
   where one concrete type must be read as `@view`: Range has no way to write
   a value's type beside it.
-- The app passes `style` by hand (150 `style: style`): text does not read
+- The app passes `style` by hand (164 `style: style`): text does not read
   its font from the environment. Spacing is `gapOf`, a clear rectangle;
   there is no padding modifier.
 - About 30 `send…`/`ask…` helpers name one Objective-C message call per
