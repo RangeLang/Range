@@ -146,7 +146,8 @@ Range/Compiler/Tools/build-range
     color: var(--ink);
   }
 
-  .terminal p {
+  /* By its id, as the essay has a size of its own for every paragraph. */
+  #download p {
     margin: 0;
     color: var(--muted);
     font-size: min(11px, calc((100vw - 60px) / 35));
