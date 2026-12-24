@@ -50,7 +50,7 @@ construct Code {
     let padding: Length(20.0)
     let lineGap: Length(4.0)
     derived body: Stack(width: .fixed(points: width), padding: padding, gap: lineGap, color: style.shades.page,
-        boundary: ContinuousRectangle(radius: 16.0), codeRows())
+        boundary: ContinuousRectangle(radius: 16.0), codeRows()).font(Font.geistMono, size: size)
 
     function background {
         let _ choice: CodeBackground
@@ -62,6 +62,7 @@ construct Code {
         let lines: linesOf(text: text)
         let tokens: syntax.analyze(lines: lines)
         let font: style.fonts.geistMono
+        let strong: style.fonts.strongGeistMono
         let high: { lineHeight > 0.0 -> lineHeight; (font.ascent + font.descent) * size }
         state rows: Array<@view>()
         lines.each { line, index in
@@ -87,12 +88,10 @@ construct Code {
                     // Resolve both inks while the original role and depth
                     // are known. Never guess a role from an RGB value.
                     let alternate: { onDark = .present(palette) -> Color?.present(span.ink(shades: palette.own()).color); Color?.absent }
-                    let face: { ink.heavy -> Face.strongGeistMono; Face.geistMono }
-                    // The face is known here. Measure once instead of
-                    // providing a separate font environment for each token.
-                    let bounds: style.fonts.of(face: face).line(value: value, size: size)
-                    let word: Text(value, color: ink.color, onDark: alternate, size: size,
-                        id: faceId(face: face), frameSize: bounds)
+                    // The typeface is known here, so it is measured once.
+                    let bounds: { ink.heavy -> strong.line(value: value, size: size); font.line(value: value, size: size) }
+                    let plain: Text(value, onDark: alternate, frameSize: bounds).color(ink.color)
+                    let word: { ink.heavy -> plain.fontWeight(.semibold); plain }
                     span.depth = 0 & span.role = "function" -> {
                         parts.append(FunctionName(content: Stack([word])))
                         continue

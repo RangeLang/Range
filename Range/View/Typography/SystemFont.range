@@ -3,9 +3,12 @@
 construct SystemFont {
     function points { return 16 }
 
+    // The caller owns the font this gives.
     function made {
-        return tell(to: sendFloat(to: classNamed(name: "NSFont"), message: selector(name: "systemFontOfSize:"),
-            value: Float(points())), message: "retain")
+        let oneWidth: false
+        let weight: Weight.regular
+        return tell(to: sendTwoFloats(to: classNamed(name: "NSFont"), message: selector(name: { oneWidth -> "monospacedSystemFontOfSize:weight:";  "systemFontOfSize:weight:" }),
+            first: Float(points()), second: weight.system()), message: "retain")
     }
 
     // The glyph of each of Letters, one by one and never as a shaped line: a

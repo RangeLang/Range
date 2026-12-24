@@ -1,32 +1,42 @@
-// Text: one line of it, as a view. Layout asks how wide a line is while it
-// works out where everything goes, so a Typeface, the widths of a font's
-// characters, is data handed down the tree as any @environment value is.
-// present reads one from the system's font when it starts (SystemFont.range).
-// Where nothing provides one, its defaults stand, so a test lays text out
-// without a font.
+// Text: one line of it, as a view. How it looks is said with a dot, on it or
+// on what it is in, and goes down the tree as any @environment value does. It
+// takes, for each thing that can be said, what is nearest: its own first.
 //
-//     Text("Count \(count)", size: 24.0)
+//     Stack {
+//         Text("Range").font(Font.monospaced, size: 96).bold()
+//         Text("A language of relationships")
+//     }.color(Colors.black())
+
+@environment construct TextFont { let font: Font() }
+@environment construct TextWeight { let weight: Weight.regular }
+@environment construct TextSize { let size: Length(15.0) }
+@environment construct TextColor { let color: Colors.white() }
+
+// The font and the weight of a text below `within`.
+function faceWorn {
+    let within: Array<@environment>
+    return Face(font: nearest(within: within, like: TextFont()).font, weight: nearest(within: within, like: TextWeight()).weight)
+}
 
 import Math
 
-// A line of `value`, its letters `size` points large. It is as large as its
-// letters take unless sized otherwise, and a line does not break.
+// A line of `value`. It is as large as its letters take unless sized
+// otherwise, and a line does not break.
 @view
 construct Text {
     let _ value: String
-    let size: Length(15.0)
-    let color: Colors.white()
     // Optional alternate ink when a dark surface crosses this line.
     let onDark: Color?.absent
-    // Its face, until a Text has a font of its own (Placed.id).
-    let id: 0
     derived body: Stack()
 
-    // It fits its line, as wide as the nearest Typeface says.
+    // It fits its line, as wide as the Typeface of its face says.
     function ownFits {
         let above: Above
         let own: viewWears(above: above)
-        let line: { own.frameSize = .present(fixed) -> fixed; nearest(within: own.within, like: Typeface()).line(value: value, size: size) }
+        let line: {
+            own.frameSize = .present(fixed) -> fixed
+            nearest(within: own.within, like: Typefaces()).of(faceWorn(within: own.within)).line(value: value, size: nearest(within: own.within, like: TextSize()).size)
+        }
         return own.fitted(size: line)
     }
 
@@ -37,17 +47,18 @@ construct Text {
         let own: viewWears(above: above)
         let frame: here.shown()
         let inside: { own.clips -> here.clip.intersect(edge: own.edge(at: here)); here.clip }
-        $into.placed.append(Placed(path: own.path, takes: own.takes, id: id, frame: frame, color: own.ink(color: color), ramp: own.ramp(size: frame.size),
+        $into.placed.append(Placed(path: own.path, takes: own.takes, face: faceWorn(within: own.within), frame: frame, color: own.ink(color: nearest(within: own.within, like: TextColor()).color), ramp: own.ramp(size: frame.size),
             corners: rounded(radius: 0.0), z: here.depth, clip: inside.frame, cuts: inside.cuts, lens: Looking?.absent, inLens: here.inLens, words: value, onDark: onDark,
-            letters: size * Length(smaller(here.outer.scale.x, here.outer.scale.y))))
+            letters: nearest(within: own.within, like: TextSize()).size * Length(smaller(here.outer.scale.x, here.outer.scale.y))))
     }
 
     function ownTaps { let target: Array<Int>;  let above: Above;  let laid: Placing;  binding states: Array<Kept>;  return false }
 
     // The text as something to edit: its lines in a lens as wide as `width`
     // and up to `most` lines high, with the selection and, when `focused`,
-    // the caret, both kept in `editor`. Its letters are the text's own size
-    // and color; the rest is `style`'s.
+    // the caret, both kept in `editor`. Its letters are of the text's own font,
+    // size and color; the rest is `style`'s. It is wrapped here, before layout
+    // can say what is around it.
     function editable {
         binding editor: TextEditor
         let width: Length
@@ -58,8 +69,9 @@ construct Text {
         let scale: Length(1.0)
         let focused: true
         let text: String(value)
-        let ink: Color(red: color.red, green: color.green, blue: color.blue, alpha: color.alpha)
-        let fitting: TextStyle(typeface: style.typeface, size: size, high: style.high, ink: ink, faint: style.faint, accent: style.accent, highlight: style.highlight)
+        let size: nearest(within: worn, like: TextSize()).size
+        let ink: nearest(within: worn, like: TextColor()).color
+        let fitting: TextStyle(typefaces: style.typefaces, face: faceWorn(within: worn), size: size, high: style.high, ink: ink, faint: style.faint, accent: style.accent, highlight: style.highlight)
         let faint: fitting.faint
         let accent: fitting.accent
         let highlight: fitting.highlight
@@ -79,8 +91,7 @@ construct Text {
                     color: highlight, translation: Position<points: 3>(x: left, y: y, z: 0.0)))
             }
             let value: { text = "" -> placeholder; displayedLine(text: text, line: line) }
-            children.append(Text(value, size: size, color: { text = "" -> faint; ink },
-                translation: Position<points: 3>(x: 0.0, y: y, z: 0.0)))
+            children.append(Text(value, worn: worn, translation: Position<points: 3>(x: 0.0, y: y, z: 0.0)).fill(color: { text = "" -> faint; ink }))
             focused & index = row & editor.anchor = editor.caret -> {
                 let x: editor.distance(text: text, row: row, to: editor.caret)
                 children.append(Rectangle(width: Sizing.fixed(points: 2.0), height: Sizing.fixed(points: editor.high - 2.0),
@@ -96,12 +107,20 @@ construct Text {
 // reaches above and below the line they stand on, and how wide each is, in
 // the order of Letters. A character past the end of `widths` is half as
 // wide as the font is large, as all are while there are none.
-@environment
 construct Typeface {
     let ascent: Length(1.0)
     let descent: Length(0.25)
     let widths: Array<Length>()
     let glyphs: Array<GlyphOutline>()
+    let design: FontDesign?
+
+    // What draws the character at `letter`, whose ink is `inside`.
+    function cut {
+        let letter: Int
+        let inside: Frame
+        design = .present(own) -> return own.cut(letter: letter, inside: inside)
+        return Cut(frame: inside, contour: Float<bits: 32>(5 + letter))
+    }
 
     // How wide the character at `letter` is, at `size`.
     function width {

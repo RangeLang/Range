@@ -8,10 +8,10 @@ construct Window {
     let _ views: Array<@view>
 
     function stage {
-        let typeface: Typeface()
+        let typefaces: Typefaces()
         views.count != 1 -> diagnostic("a Window shows one view")
         width <= 0.0 | height <= 0.0 -> diagnostic("a Window needs positive width and height")
-        return Stage<@view>(view: views[0], size: size(), typeface: typeface)
+        return Stage<@view>(view: views[0], size: size(), typefaces: typefaces)
     }
 
     // A single window and a list of windows share the same iteration rule.

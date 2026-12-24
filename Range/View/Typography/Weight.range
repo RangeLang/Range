@@ -1,6 +1,7 @@
 // How heavy strokes are, by the names a font has for it, or a line of
 // one's own choice.
 //
+//     Text("Range").fontWeight(.semibold)
 //     Icon(.plus, weight: .bold)
 //     Icon(.plus, weight: .points(3))
 enum Weight {
@@ -23,5 +24,31 @@ enum Weight {
             Weight = .black -> 0.207
             0.0875
         }
+    }
+
+    // It as the axis `wght` of a font from a file has it.
+    function axis {
+        Weight = .ultralight -> return 100.0
+        Weight = .thin -> return 200.0
+        Weight = .light -> return 300.0
+        Weight = .medium -> return 500.0
+        Weight = .semibold -> return 600.0
+        Weight = .bold -> return 700.0
+        Weight = .heavy -> return 800.0
+        Weight = .black -> return 900.0
+        return 400.0
+    }
+
+    // It as the system's font has it, NSFontWeight.
+    function system {
+        Weight = .ultralight -> return -0.8
+        Weight = .thin -> return -0.6
+        Weight = .light -> return -0.4
+        Weight = .medium -> return 0.23
+        Weight = .semibold -> return 0.3
+        Weight = .bold -> return 0.4
+        Weight = .heavy -> return 0.56
+        Weight = .black -> return 0.62
+        return 0.0
     }
 }

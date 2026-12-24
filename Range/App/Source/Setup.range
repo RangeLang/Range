@@ -37,10 +37,9 @@ construct RangeTools {
 construct SetupCard {
     let window: NativeWindow
     let tools: RangeTools
-    state style: Style
+    state ink: Shades
     state ready: false
     state notice: ""
-    derived ink: style.shades
     derived title: { ready -> "Range is installed"; "Set up Range for Terminal" }
     derived detail: { ready -> "Paste the command in Terminal to run Mandelbrot."; "Build and run Range programs from your shell." }
     derived note: { ready -> "The command adds ~/.local/bin to PATH for this session."; "Links ~/.local/bin/range to this app. No administrator required." }
@@ -48,18 +47,18 @@ construct SetupCard {
         gapOf(height: 46.0)
         RangeIcon(side: 88.0)
         gapOf(height: 18.0)
-        words(value: title, style: style, color: ink.ink, size: 25.0, face: .strong)
+        Text(title).font(size: 25.0).fontWeight(.semibold).color(ink.ink)
         gapOf(height: 10.0)
-        words(value: detail, style: style, color: ink.ink, size: 15.0)
+        Text(detail).color(ink.ink)
         gapOf(height: 16.0)
         Stack(alignment: .center) {
             gapOf(height: 12.0)
-            words(value: { ready -> "range run .../Mandelbrot"; "~/.local/bin/range" }, style: style, color: ink.blue, size: 14.0, face: .code)
+            Text({ ready -> "range run .../Mandelbrot"; "~/.local/bin/range" }).font(Font.monospaced, size: 14.0).color(ink.blue)
         }.frame(width: 362.0, height: 42.0).shape(as: RoundedRectangle(radius: 10.0)).fill(color: ink.tint)
         gapOf(height: 12.0)
-        words(value: note, style: style, color: ink.soft, size: 13.0)
+        Text(note).font(size: 13.0).color(ink.soft)
         gapOf(height: 8.0)
-        words(value: notice, style: style, color: { ready -> ink.blue; ink.bad }, size: 13.0)
+        Text(notice).font(size: 13.0).color({ ready -> ink.blue; ink.bad })
         gapOf(height: 20.0)
         Stack(axis: .x, gap: 12.0) {
             SetupButton(title: { ready -> "Done"; "Not Now" }, color: ink.tint, ink: ink.blue, width: 108.0) { close() }
@@ -84,7 +83,7 @@ construct SetupButton {
     let ink: Color
     let width: Length
     let action: () -> Void
-    derived body: Stack(axis: .z, alignment: .center) { Text(title, color: ink) }
+    derived body: Stack(axis: .z, alignment: .center) { Text(title).color(ink) }
         .shape(as: RoundedRectangle(radius: 8.0)).fill(color: color).frame(width: width, height: 40.0)
     function click { action() }
 }
@@ -103,17 +102,18 @@ construct SetupPanel {
     }
 
     function draw {
-        binding drawn: Renderers
+        binding drawn: Renderer2D
         let look: String
         let accents: AccentPair
         !window.isOpen() -> { density: 0.0; stage.view.notice: ""; return false }
         let scale: pane.scale()
         let night: looksDark(look: look)
-        scale = density & night = stage.view.style.shades.dark -> return false
+        scale = density & night = stage.view.ink.dark -> return false
         stage.size: pane.size()
-        stage.view.style: Style(fonts: drawn.fonts(), shades: paletteShades(dark: night, accent: accents.value(dark: night)))
+        stage.view.ink: paletteShades(dark: night, accent: accents.value(dark: night))
         stage.view.ready: stage.view.tools.installed()
-        !show(pane: $pane, renderers: $drawn, placed: stage.placed) -> return true
+        stage.read(renderer: $drawn)
+        !pane.show(renderer: $drawn, placed: stage.placed) -> return true
         let defaults: tell(to: classNamed(name: "NSUserDefaults"), message: "standardUserDefaults")
         let key: text(value: "RangeSetupShown")
         askOf(to: defaults, message: selector(name: "boolForKey:"), value: key) = 0 ->
@@ -131,12 +131,12 @@ construct SetupPanel {
 
 function setupPanel {
     let app: Address
-    let drawn: Renderers
+    let drawn: Renderer2D
     let night: Bool
     let window: utilityWindow(app: app, title: "Set Up Range", width: 500.0, height: 406.0)
-    let pane: paneOf(window: window.window, device: drawn.plain.device)
+    let pane: paneOf(window: window.window, device: drawn.device)
     let tools: RangeTools(home: homeFolder(), folder: resourceFolder() + "/Toolchain")
-    let style: Style(fonts: drawn.fonts(), shades: paletteShades(dark: night, accent: AccentPair().value(dark: night)))
-    let card: SetupCard(window: window, tools: tools, style: style, ready: tools.installed())
-    return SetupPanel(window: window, pane: pane, stage: Stage<SetupCard>(view: card, size: pane.size(), typeface: drawn.plain.typeface))
+    let ink: paletteShades(dark: night, accent: AccentPair().value(dark: night))
+    let card: SetupCard(window: window, tools: tools, ink: ink, ready: tools.installed())
+    return SetupPanel(window: window, pane: pane, stage: Stage<SetupCard>(view: card, size: pane.size()))
 }

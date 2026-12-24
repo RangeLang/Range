@@ -50,11 +50,11 @@ function installRangeMenu {
 function pageStage {
     let spec: Window
     let look: String
-    let drawn: Renderers
+    let drawn: Renderer2D
     let workspace: tell(to: classNamed(name: "NSWorkspace"), message: "sharedWorkspace")
-    let page: Page(fonts: drawn.fonts(), light: windowShades(dark: looksDark(look: look)), width: spec.width, height: spec.height,
+    let page: Page(light: windowShades(dark: looksDark(look: look)), width: spec.width, height: spec.height,
         reducedMotion: ask(to: workspace, message: selector(name: "accessibilityDisplayShouldReduceMotion")) != 0)
-    return Stage<Page>(view: page, size: Size(width: spec.width, height: spec.height), typeface: drawn.plain.typeface)
+    return Stage<Page>(view: page, size: Size(width: spec.width, height: spec.height))
 }
 
 function run {
@@ -62,12 +62,13 @@ function run {
     let look: String
     let showSetup: Bool
     let app: tell(to: classNamed(name: "NSApplication"), message: "sharedApplication")
-    state drawn: renderers()
-    state about: aboutPanel(app: app, device: drawn.plain.device)
+    state drawn: renderer2D()
+    state about: aboutPanel(app: app, device: drawn.device)
     state setup: setupPanel(app: app, drawn: drawn, night: looksDark(look: look))
     environmentText(name: "RANGE_PICTURE") = .present(path) -> {
-        !showSetup -> return takePicture(stage: pageStage(spec: spec, look: look, drawn: drawn), renderers: drawn, path: path)
-        saveDrawing(renderers: $drawn, placed: setup.stage.placed, size: setup.stage.size, path: path) -> return 0
+        !showSetup -> return takePicture(stage: pageStage(spec: spec, look: look, drawn: drawn), renderer: drawn, path: path)
+        setup.stage.read(renderer: $drawn)
+        savePicture(renderer: $drawn, placed: setup.stage.placed, size: setup.stage.size, path: path) -> return 0
         return 1
     }
     installRangeMenu(app: app, panel: about.window.window, setup: setup.window.window)
@@ -75,7 +76,7 @@ function run {
     stage.view.orbit.live: true
     let window: openPage(spec: spec)
     showSetup | (!inBackground() & setup.firstLaunch()) -> setup.window.reveal(first: false)
-    state session: Session(window: window, look: look, pane: paneOf(window: window.window, device: drawn.plain.device),
+    state session: Session(window: window, look: look, pane: paneOf(window: window.window, device: drawn.device),
         stage: stage, drawn: drawn, about: about, setup: setup, reload: startReload(app: app))
     session.window.remains() & !session.reload.ready { rangeTick(session: $session) }
     return session.finish()
@@ -93,7 +94,7 @@ construct Session {
     let look: String
     state pane: Pane
     state stage: Stage<Page>
-    state drawn: Renderers
+    state drawn: Renderer2D
     state about: AboutPanel
     state setup: SetupPanel
     state reload: Reload
@@ -144,8 +145,8 @@ construct Session {
         behind | (stage.view.animating() & now >= nextFrame) -> {
             nextFrame: now + { stage.view.viewport.terminalVisible -> terminalFrameTime(); 16 }
             !behind -> stage.view.moving: true
-            settle(stage: $stage)
-            behind: !show(pane: $pane, renderers: $drawn, placed: stage.view.viewport.shown)
+            settle(stage: $stage, renderer: $drawn)
+            behind: !pane.show(renderer: $drawn, placed: stage.view.viewport.shown)
             !behind -> stage.view.updatePlayback()
         }
         return behind | stage.view.animating()
@@ -221,14 +222,3 @@ construct Session {
 
 // The event live reload posts to the app is of the type AppKit leaves to apps.
 function ownEvent { return 15 }
-
-// Draws what is placed and shows it; false when the system has nothing to
-// draw into now.
-function show {
-    binding pane: Pane
-    binding renderers: Renderers
-    let placed: Array<Placed>
-    let drawing: $renderers.drawing(placed: placed, scale: nearestSingle(of: pane.scale()))
-    state whole: renderers.whole()
-    return $pane.show(renderer: $whole, drawing: drawing)
-}

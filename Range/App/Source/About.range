@@ -1,9 +1,8 @@
 function repositoryLink {
-    let style: Style
-    let ink: style.shades
+    let ink: Shades
     let button: Stack(axis: .z, alignment: .center, width: .fixed(points: 128.0), height: .fixed(points: 36.0), color: ink.tint) {
         Stack(axis: .x, alignment: .center, gap: 9.0) {
-            words(value: "GitHub", style: style, color: ink.blue, size: 14.0)
+            Text("GitHub").font(size: 14.0).color(ink.blue)
             Path(size: Size(width: 10.0, height: 10.0), points: [
                 Position(x: 1.0, y: 9.0), Position(x: 9.0, y: 1.0), Position(x: 2.0, y: 1.0),
                 Position(x: 9.0, y: 1.0), Position(x: 9.0, y: 8.0)
@@ -14,18 +13,17 @@ function repositoryLink {
 }
 
 function aboutCard {
-    let style: Style
+    let ink: Shades
     let version: String
-    let ink: style.shades
     return Stack(alignment: .center, width: .fill(weight: 1.0), height: .fill(weight: 1.0), color: ink.card) {
         gapOf(height: 48.0)
         RangeIcon(side: 180.0)
         gapOf(height: 20.0)
-        words(value: "Range", style: style, color: ink.ink, size: 28.0, face: .strong)
+        Text("Range").font(size: 28.0).fontWeight(.semibold).color(ink.ink)
         gapOf(height: 4.0)
-        words(value: "Version \(version)", style: style, color: ink.soft, size: 14.0)
+        Text("Version \(version)").font(size: 14.0).color(ink.soft)
         gapOf(height: 24.0)
-        repositoryLink(style: style)
+        repositoryLink(ink: ink)
     }
 }
 
@@ -40,17 +38,18 @@ construct AboutPanel {
     state dark: false
 
     function draw {
-        binding drawn: Renderers
+        binding drawn: Renderer2D
         let look: String
         let accents: AccentPair
         !window.isOpen() -> { density: 0.0; return false }
         let scale: pane.scale()
         let night: looksDark(look: look)
         scale = density & night = dark -> return false
-        let style: Style(fonts: drawn.fonts(), shades: paletteShades(dark: night, accent: accents.value(dark: night)))
-        placed: layout(root: aboutCard(style: style, version: version), size: pane.size(),
-            within: layered(values: [drawn.plain.typeface], over: nothingProvided()))
-        !show(pane: $pane, renderers: $drawn, placed: placed) -> return true
+        let ink: paletteShades(dark: night, accent: accents.value(dark: night))
+        state stage: Stage<@view>(view: aboutCard(ink: ink, version: version), size: pane.size())
+        stage.read(renderer: $drawn)
+        placed: stage.placed
+        !pane.show(renderer: $drawn, placed: placed) -> return true
         density: scale
         dark: night
         return false

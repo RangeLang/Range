@@ -4,7 +4,7 @@ import Math
 construct CopyCommand {
     let style: Style
     derived body: Stack(padding: 4.0, boundary: ContinuousRectangle(radius: 4.0), color: style.shades.page) {
-        words(value: "Copy", style: style, color: style.shades.soft, size: 12.0, face: .geist)
+        Text("Copy").font(Font.geist, size: 12.0).color(style.shades.soft)
     }
 }
 
@@ -14,7 +14,7 @@ construct RunInTerminal {
     derived body: Stack(axis: .x, alignment: .center, height: .fixed(points: 40.0),
         boundary: ContinuousRectangle(radius: 20.0), color: style.shades.ink) {
         Stack(width: .fixed(points: 20.0))
-        words(value: "Run in Terminal", style: style, color: style.shades.page, size: 14.0, face: .geist)
+        Text("Run in Terminal").font(Font.geist, size: 14.0).color(style.shades.page)
         Stack(width: .fixed(points: 20.0))
     }
 }
@@ -164,6 +164,7 @@ extension Introduction {
         let program: Bool
         let size: Length(13.0)
         let leading: size * 1.65
+        let font: style.fonts.geistMono
         state rows: Array<@view>()
         let lines: linesOf(text: text)
         lines.each { line, index in
@@ -175,15 +176,14 @@ extension Introduction {
                 code.codeRows(lineHeight: leading).each { row in rows.append(row) }
             }
             program & index > 0 & index < lines.count - 1 -> continue
-            wrapped(text: line, typeface: style.fonts.geistMono, size: size, width: span - 32.0).each { piece in
+            wrapped(text: line, typeface: font, size: size, width: span - 32.0).each { piece in
                 rows.append(Stack(height: .fixed(points: leading)) {
-                    words(value: line.slice(at: piece.from..<piece.to), style: style,
-                        color: ink.ink, size: size, face: .geistMono)
+                    Text(line.slice(at: piece.from..<piece.to)).color(ink.ink)
                 })
             }
         }
         return Stack(width: .fixed(points: span), padding: 16.0, boundary: ContinuousRectangle(radius: 6.0),
-            color: ink.page, rows)
+            color: ink.page, rows).font(Font.geistMono, size: size)
     }
 
     function tryRange {
@@ -194,7 +194,7 @@ extension Introduction {
         commands.each { command, index in
             steps.append(Stack(gap: 6.0) {
                 Stack(axis: .x, alignment: .center, width: .fixed(points: span)) {
-                    words(value: titles[index], style: style, color: ink.ink, size: 13.0, face: .geist)
+                    Text(titles[index]).font(Font.geist, size: 13.0).color(ink.ink)
                     room()
                     CopyCommand(style: style)
                 }
@@ -213,9 +213,9 @@ extension Introduction {
         })
         return Stack(width: .fixed(points: span), alignment: .center, gap: 44.0) {
             Stack(width: .fixed(points: span), gap: 3.0) {
-                words(value: "On a Mac with Apple silicon, for now,", style: style, color: ink.soft, size: 13.0, face: .geist)
-                words(value: "with Apple's command line tools", style: style, color: ink.soft, size: 13.0, face: .geist)
-                words(value: "(xcode-select --install).", style: style, color: ink.soft, size: 12.0, face: .geistMono)
+                Text("On a Mac with Apple silicon, for now,").font(Font.geist, size: 13.0).color(ink.soft)
+                Text("with Apple's command line tools").font(Font.geist, size: 13.0).color(ink.soft)
+                Text("(xcode-select --install).").font(Font.geistMono, size: 12.0).color(ink.soft)
             }.layout(by: Wrap(lineGap: 5.0, alignment: .center))
             Stack(gap: 26.0, steps)
         }
@@ -239,7 +239,7 @@ extension Page {
             let bounds: fonts.geistMono.line(value: terminalZoom.rows[0], size: size)
             [0..<28].each { row in
                 let start: frame.position + Position(x: 0.0, y: Length(row) * size * 1.25 + (size * 1.25 - bounds.height) * 0.5)
-                $result.append(Placed(id: faceId(face: .geistMono), frame: Frame(position: start, size: bounds),
+                $result.append(Placed(face: Face.geistMono, frame: Frame(position: start, size: bounds),
                     color: light.ink, corners: rounded(radius: 0.0), z: 0.0, clip: clip, lens: Looking?.absent,
                     words: terminalZoom.rows[row], letters: size))
             }

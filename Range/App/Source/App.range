@@ -3,7 +3,7 @@ import Math
 // The window's one page: the introduction, from edge to edge.
 @view
 construct Page {
-    state fonts: Fonts()
+    state fonts: Typefaces()
     state light: windowShades(dark: false)
     state width: Length(0.0)
     state height: Length(0.0)
@@ -72,6 +72,19 @@ function settle {
     }
     $stage.view.moving: false
     $stage.view.project()
+}
+
+// The page also measures text before layout does, in the faces read by then.
+function settle {
+    binding stage: Stage<Page>
+    binding renderer: Renderer2D
+    !stage.view.moving -> {
+        $renderer.reads(placed: stage.placed, over: stage.view.fonts) {
+            $stage.typefaces: renderer.typefaces
+            $stage.view.fonts: renderer.typefaces
+        }
+    }
+    settle(stage: $stage)
 }
 
 function looksDark {

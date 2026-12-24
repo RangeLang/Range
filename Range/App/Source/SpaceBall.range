@@ -132,7 +132,7 @@ construct SpaceBall {
                 item.color = paper.blue -> sky.blue
                 item.color
             }
-            $result.append(Placed(path: item.path, id: item.id, frame: item.frame, color: tint,
+            $result.append(Placed(path: item.path, face: item.face, frame: item.frame, color: tint,
                 ramp: item.ramp, corners: item.corners, eased: item.eased, contour: item.contour, z: item.z,
                 clip: item.clip.overlap(with: clip), cuts: masks, lens: Looking?.absent, words: item.words, letters: item.letters))
         }

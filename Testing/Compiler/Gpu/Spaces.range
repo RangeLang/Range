@@ -43,7 +43,7 @@ construct Paints {
     // They stand beside each other.
     let size: Size(width: Length(side * all.count), height: Length(side))
     let row: Stack(axis: .x, all.map { one in aView(of: Space(color: one.run).frame(side: Length(side))) })
-    let stage: Stage<@view>(view: row, size: size, typeface: renderer.typeface)
+    let stage: Stage<@view>(view: row, size: size, typefaces: renderer.typefaces)
     let texture: pictureTexture(device: renderer.device, width: Int<bits: 64>(side * all.count), height: Int<bits: 64>(side), shared: true)
     let commands: renderer.draw(drawing: renderer.drawing(placed: stage.placed, scale: 1.0), surface: Surface(texture: texture, size: size, scale: 1.0))
     tell(to: commands, message: "commit")

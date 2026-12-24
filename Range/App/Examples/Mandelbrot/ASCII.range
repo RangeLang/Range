@@ -31,7 +31,7 @@ construct MandelbrotGrid {
         let camera: Mandelbrot
         let frame: Frame
         let font: Typeface
-        let face: Int
+        let face: Face
         let now: Int
         let budget: 0
         // Keep the previous picture while sampling a single camera instant.
@@ -82,7 +82,7 @@ construct MandelbrotGrid {
                 bytes.append(glyph(count: counts[row * columns + column], minimum: minimum, limit: snapshot.limit))
             }
             let position: Position(x: origin.x, y: origin.y + Length(row) * cell.height)
-            lines.append(Placed(id: face, frame: Frame(position: position, size: Size(width: width, height: cell.height)),
+            lines.append(Placed(face: face, frame: Frame(position: position, size: Size(width: width, height: cell.height)),
                 clip: frame, corners: zero, z: 0.0, color: Colors.hex(value: 0xA8DFFB),
                 words: byteStorage(bytes: bytes, length: columns), letters: points))
         }

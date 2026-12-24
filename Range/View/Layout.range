@@ -160,9 +160,8 @@ construct Placed {
     let linkURL: ""
     let shader: ""
     let samples: Array<Vector>()
-    // The face of a text, until a Text has a font of its own: the app says it
-    // so (Faces.range), and nothing else does.
-    let id: 0
+    // What its letters are drawn in, if it is text.
+    let face: Face?
     let frame: Frame
     let color: Color
     let ramp: Ramp()

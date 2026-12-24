@@ -43,7 +43,7 @@ extension Stack {
         let items: Array<@view>
         return Stack(axis: axis, placement: placement, linkURL: linkURL, padding: padding, gap: gap, alignment: alignment,
             width: horizontal, height: vertical, x: x, y: y, z: z, flatten: flatten, boundary: boundary, stroke: stroke, inset: inset, clips: clips,
-            color: color, coating: coating, items, translation: translation, magnification: magnification, transition: transition, frameSize: requested)
+            color: color, coating: coating, items, translation: translation, magnification: magnification, transition: transition, frameSize: requested, worn: worn)
     }
 
     // Transform only the immediate children, in their original order.

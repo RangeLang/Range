@@ -3,7 +3,7 @@ import Math
 function RangeSerif {
     let weight: Length(0.10)
     let slant: Length(0.0)
-    return Font(proportional: true, serifs: true, weight: weight, slant: slant, contrast: 0.38, roundness: 0.45)
+    return FontDesign(proportional: true, serifs: true, weight: weight, slant: slant, contrast: 0.38, roundness: 0.45)
 }
 
 // A serif has its own cross-section; it isn't a change in the roundness

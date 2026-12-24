@@ -205,7 +205,7 @@ extension IntroductionSamples {
                 glyphs.append(PositionedGlyph(letter: letter.place, center: at, axis: axis,
                     size: size, color: tint.with(alpha: alpha)))
             }
-            !glyphs.isEmpty() -> $result.append(Placed(path: view.whirlpoolPath, id: faceId(face: .geistMono),
+            !glyphs.isEmpty() -> $result.append(Placed(path: view.whirlpoolPath, face: Face.geistMono,
                 frame: clip, color: Colors.white(), corners: rounded(radius: 0.0), z: 0.0,
                 clip: clip, lens: Looking?.absent, glyphs: glyphs))
         }
@@ -256,7 +256,7 @@ extension IntroductionSamples {
             let dy: Length(i - 1) * gap
             let closing: { i != 1 -> outer; larger(size * 2.0, smaller(w * 0.4, half - arc)) }
             let origin: Position(x: clip.position.x + labelsEnd - 54.0, y: center.y + Length(i - 1) * 16.0 - 7.0)
-            $result.append(Placed(id: faceId(face: .geistMono), frame: Frame(position: origin,
+            $result.append(Placed(face: Face.geistMono, frame: Frame(position: origin,
                 size: Size(width: edge, height: size)), color: Colors.hex(value: 0xA1A1A1), corners: rounded(radius: 0.0),
                 z: 0.0, clip: clip, lens: Looking?.absent, words: names[i], letters: smaller(Length(12.0), edge / 4.0)))
             [-1, 1].each { side in
@@ -296,7 +296,7 @@ extension IntroductionSamples {
                 }
             }
         }
-        !glyphs.isEmpty() -> $result.append(Placed(id: faceId(face: .geistMono), frame: clip,
+        !glyphs.isEmpty() -> $result.append(Placed(face: Face.geistMono, frame: clip,
             color: Colors.white(), corners: rounded(radius: 0.0), z: 0.0, clip: clip, lens: Looking?.absent, glyphs: glyphs))
     }
 }

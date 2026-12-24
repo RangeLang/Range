@@ -34,7 +34,7 @@ construct GraphChip {
     derived body: Stack(axis: .z, alignment: .center, boundary: Capsule(), color: style.shades.page.with(alpha: edge)) {
         Stack(axis: .x, alignment: .center, gap: 8.0) {
             Path(size: Size(width: 10.0, height: 10.0), stroke: 2.0, color: tint, points: symbol())
-            words(value: "#graph", style: style, color: tint, size: size, face: .strongGeistMono)
+            Text("#graph").font(Font.geistMono, size: size).fontWeight(.semibold).color(tint)
         }
     }
 
@@ -60,7 +60,7 @@ extension Page {
             edge: saturate(Float<bits: 32>(p * 2.0 - 1.0)))
         let bounds: Size(width: size * 3.6 + 48.0, height: 36.0)
         let start: Position(x: (clip.size.width - bounds.width) * 0.5, y: larger(Length(14.0), y - 18.0))
-        $result: placing(view: chip, in: Frame(position: clip.position + start, size: bounds), path: viewport.chipPath, clip: Clip(frame: clip), depth: 1.0, after: result).placed
+        $result: placing(view: chip, in: Frame(position: clip.position + start, size: bounds), path: viewport.chipPath, within: [fonts], clip: Clip(frame: clip), depth: 1.0, after: result).placed
     }
 }
 
@@ -220,7 +220,6 @@ extension Page {
             let scale: frame.size.width / 320.0
             let sweep: FigureSweep(elapsed: elapsed, count: labels.count)
             let accent: Colors.hex(value: 0x0090FF)
-            let style: Style(fonts: fonts, shades: light)
             state parts: Array<@view>()
             state points: Array<Position>()
             labels.each { name, i in
@@ -233,12 +232,12 @@ extension Page {
                 let lit: { reducedMotion -> Float<bits: 32>(0.0); sweep.light(corner: i) }
                 let tint: between(from: light.ink.with(alpha: 0.52), to: accent, at: lit)
                 parts.append(Stack(x: at.x - inset, y: at.y - size) {
-                    words(value: name, style: style, color: tint, size: size, face: .geistMono)
+                    Text(name).font(Font.geistMono, size: size).color(tint)
                 })
             }
             sweep.draw(points: points, size: frame.size, accent: accent, still: reducedMotion, parts: $parts)
             let drawing: Stack(axis: .z, parts)
-            $result: placing(view: drawing, in: frame, path: stage.path, clip: Clip(frame: clip), inLens: true, after: result).placed
+            $result: placing(view: drawing, in: frame, path: stage.path, within: [fonts], clip: Clip(frame: clip), inLens: true, after: result).placed
         }
     }
 }
@@ -272,7 +271,6 @@ extension Page {
                 points.append(center + Position(x: scale * Length(127.017 * sine(angle)),
                     y: -scale * Length(cosine(angle) * cosine(pitch) * 127.017)))
             }
-            let style: Style(fonts: fonts, shades: light)
             // MacroFigure is drawn after the sky here. Use the site's --range
             // and 65% ink mix after invert, hue-rotate(180deg), brightness(1.3).
             let accent: Colors.hex(value: 0x11CBFF)
@@ -324,11 +322,11 @@ extension Page {
                 let span: fonts.geistMono.line(value: name, size: size).width
                 let tint: { i = 3 -> accent.with(alpha: macroOpacity); caption }
                 parts.append(Stack(x: at.x - span * 0.5, y: at.y - size) {
-                    words(value: name, style: style, color: tint, size: size, face: .geistMono)
+                    Text(name).font(Font.geistMono, size: size).color(tint)
                 })
             }
             let drawing: Stack(axis: .z, parts)
-            $result: placing(view: drawing, in: Frame(position: Position(x: 0.0, y: 0.0), size: clip.size), path: viewport.macroPath, clip: Clip(frame: clip), after: result).placed
+            $result: placing(view: drawing, in: Frame(position: Position(x: 0.0, y: 0.0), size: clip.size), path: viewport.macroPath, within: [fonts], clip: Clip(frame: clip), after: result).placed
         }
     }
 }
@@ -540,14 +538,14 @@ construct MapDrawing {
                 size: Size(width: bounds.width + 8.0, height: bounds.height + 2.0)),
                 color: Colors.hex(value: 0x080B16).with(alpha: 0.9 * opacity), corners: rounded(radius: 4.0), z: 0.0,
                 clip: visible, lens: Looking?.absent))
-            $result.append(Placed(id: faceId(face: .strongGeistMono), frame: Frame(position: start, size: bounds),
+            $result.append(Placed(face: Face.strongGeistMono, frame: Frame(position: start, size: bounds),
                 color: Colors.white().with(alpha: opacity), corners: rounded(radius: 0.0), z: 0.0, clip: visible,
                 words: node.name, letters: size, lens: Looking?.absent))
         }
         let size: smaller(Length(12.0), stage.size.width / 32.0)
         let bounds: style.fonts.geistMono.line(value: caption, size: size)
         let start: stage.position + Position(x: (stage.size.width - bounds.width) * 0.5, y: h * 0.92)
-        $result.append(Placed(id: faceId(face: .geistMono), frame: Frame(position: start, size: bounds),
+        $result.append(Placed(face: Face.geistMono, frame: Frame(position: start, size: bounds),
             color: Colors.white().with(alpha: easedProgress(of: (reveal - 0.92) / 0.08)), corners: rounded(radius: 0.0), z: 0.0,
             clip: visible, words: caption, letters: size, lens: Looking?.absent))
     }
@@ -651,7 +649,7 @@ extension Introduction {
             let letterSize: 14.0 * scale
             let length: style.fonts.geistMono.line(value: label, size: letterSize).width
             layers.append(Stack(x: x - length * 0.5, y: (Length(labels[i]) - 8.0) * scale) {
-                words(value: label, style: style, color: ink.ink, size: letterSize, face: .geistMono)
+                Text(label).font(Font.geistMono, size: letterSize).color(ink.ink)
             })
         }
         return Stack(axis: .z, width: .fixed(points: size.width), height: .fixed(points: size.height), layers)

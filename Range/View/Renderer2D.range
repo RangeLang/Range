@@ -291,7 +291,7 @@ function quads {
     let placed: Array<Placed>
     state result: Array<Quad>()
     byDepth(placed: placed).each { each in
-        each.visible & each.words = "" -> result.append(each.quad(span: CutSpan()))
+        each.visible & each.face = .absent -> result.append(each.quad(span: CutSpan()))
     }
     return result
 }
@@ -368,7 +368,8 @@ construct Drawing {
     }
 }
 
-// `count` quads from `first`. Text selects a face; -1 uses the default.
+// `count` quads from `first`. Text selects the sheet of its face; -1 uses the
+// default.
 construct DrawingRun {
     let sheet: Int
     let first: Int
@@ -388,8 +389,8 @@ construct Surface {
 }
 
 // What stays the same from picture to picture: the GPU and the queue that
-// takes its work, the compiled pipelines, the system's font with what layout
-// reads of it, and the glyph outlines of each face.
+// takes its work, the compiled pipelines, and the faces read so far, the
+// system's own first: what layout reads of each, and its glyph outlines.
 construct FragmentPipeline {
     let shader: String
     let handle: Address
@@ -400,8 +401,8 @@ construct Renderer2D {
     let queue: Address
     let library: Address
     let quadPipeline: Address
-    let typeface: Typeface
-    state sheets: Array<Address>
+    state typefaces: Typefaces()
+    state sheets: Array<Address>()
     state fragments: Array<FragmentPipeline>()
 
     // Gives back what Metal has made for it.
@@ -420,19 +421,48 @@ construct Renderer2D {
         return handle
     }
 
+    // The sheet of `face`, and its place among the typefaces, read the first
+    // time it is asked for.
+    function sheet {
+        let of face: Face
+        typefaces.read.each { one, at in one.face = face -> return at }
+        let pool: objc_autoreleasePoolPush()
+        let typeface: face.typeface()
+        typefaces: Typefaces(read: typefaces.read + [ReadFace(face: face, typeface: typeface)])
+        sheets.append(typeface.upload(device: device))
+        objc_autoreleasePoolPop(pool: pool)
+        return sheets.count - 1
+    }
+
+    // Reads each face of what is placed, and gives whether there are more now
+    // than what it was laid out with: then it is laid out again.
+    function reads {
+        let placed: Array<Placed>
+        let over known: Typefaces
+        placed.each { one in one.face = .present(face) -> sheet(of: face) }
+        return typefaces.read.count > known.read.count
+    }
+
     // The placed views as a drawing for a surface of `scale` pixels a point,
     // lowest z first and in placing order among equal ones; clear ones are
     // left out.
     function drawing {
         let placed: Array<Placed>
         let scale: Float<bits: 32>
-        let cutBase: 0
         state result: Drawing()
         byDepth(placed: placed).each { each in
             !each.visible -> continue
             let start: result.cuts.count
             each.cuts.each { edge in result.cuts.append(edge) }
-            let span: CutSpan(first: Int<bits: 32>(cutBase + start), end: Int<bits: 32>(cutBase + result.cuts.count))
+            let span: CutSpan(first: Int<bits: 32>(start), end: Int<bits: 32>(result.cuts.count))
+            each.face = .absent -> {
+                let first: result.quads.count
+                result.quads.append(each.quad(span: span))
+                result.add(run: DrawingRun(sheet: -1, first: first, count: 1, pipeline: pipelineFor(shader: each.shader), samples: each.samples))
+                continue
+            }
+            let sheet: { each.face = .present(face) -> sheet(of: face);  0 }
+            let typeface: typefaces.read[sheet].typeface
             !each.glyphs.isEmpty() -> {
                 // One run for the entire path, even when every glyph has a
                 // different size and orientation. A glyph's center is the
@@ -440,7 +470,7 @@ construct Renderer2D {
                 let first: result.quads.count
                 each.glyphs.each { glyph in
                     let outline: typeface.glyphs[glyph.letter]
-                    outline.edges.isEmpty() -> continue
+                    outline.high.x <= outline.low.x -> continue
                     let size: Float<bits: 32>(glyph.size)
                     let ink: (outline.high - outline.low).scaled(by: size)
                     let middle: (outline.high + outline.low).scaled(by: size * 0.5)
@@ -448,17 +478,12 @@ construct Renderer2D {
                     let down: middle.y + Float<bits: 32>((typeface.ascent - typeface.descent) * glyph.size) * 0.5
                     let center: each.frame.position + glyph.center +
                         Position(x: Length(along * glyph.axis.x - down * glyph.axis.y), y: Length(along * glyph.axis.y + down * glyph.axis.x))
-                    result.quads.append(Quad(position: center - Position(x: Length(ink.x * 0.5), y: Length(ink.y * 0.5)),
-                        size: Size(width: Length(ink.x), height: Length(ink.y)), contour: Float<bits: 32>(5 + glyph.letter),
+                    let cut: typeface.cut(letter: glyph.letter, inside: Frame(position: center - Position(x: Length(ink.x * 0.5), y: Length(ink.y * 0.5)),
+                        size: Size(width: Length(ink.x), height: Length(ink.y))))
+                    result.quads.append(Quad(position: cut.frame.position, size: cut.frame.size, corners: cut.corners, eased: cut.eased, contour: cut.contour,
                         angle: Angle(radians: arcTangent(y: glyph.axis.y, x: glyph.axis.x)), color: glyph.color, clip: each.clip, span: span))
                 }
-                result.add(run: DrawingRun(sheet: 0, first: first, count: result.quads.count - first))
-                continue
-            }
-            each.words = "" -> {
-                let first: result.quads.count
-                result.quads.append(each.quad(span: span))
-                result.add(run: DrawingRun(sheet: -1, first: first, count: 1, pipeline: pipelineFor(shader: each.shader), samples: each.samples))
+                result.add(run: DrawingRun(sheet: sheet, first: first, count: result.quads.count - first))
                 continue
             }
             let size: Float<bits: 32>(each.letters)
@@ -467,16 +492,16 @@ construct Renderer2D {
             state at: each.frame.position.x
             Letters.places(of: each.words).each { letter in
                 let glyph: typeface.glyphs[letter]
-                !glyph.edges.isEmpty() -> {
+                glyph.high.x > glyph.low.x -> {
                     let origin: Position(x: at + Length(glyph.low.x * size), y: Length(stand + glyph.low.y * size))
                     let ink: (glyph.high - glyph.low).scaled(by: size)
-                    result.quads.append(Quad(position: origin, size: Size(width: Length(ink.x), height: Length(ink.y)),
-                        contour: Float<bits: 32>(5 + letter), color: each.color,
+                    let cut: typeface.cut(letter: letter, inside: Frame(position: origin, size: Size(width: Length(ink.x), height: Length(ink.y))))
+                    result.quads.append(Quad(position: origin, size: cut.frame.size, corners: cut.corners, eased: cut.eased, contour: cut.contour, color: each.color,
                         ramp: each.ramp.starting(at: origin, relativeTo: each.frame.position), clip: each.clip, span: span))
                 }
                 at: at + typeface.width(letter: letter, size: each.letters)
             }
-            result.add(run: DrawingRun(sheet: 0, first: first, count: result.quads.count - first))
+            result.add(run: DrawingRun(sheet: sheet, first: first, count: result.quads.count - first))
         }
         return result
     }
@@ -616,12 +641,9 @@ function renderer2D {
     let nothing: Address(value: 0)
     let library: sendThree(to: device, message: selector(name: "newLibraryWithSource:options:error:"), first: text(value: metalSource()), second: nothing, third: nothing)
     library.value = 0 -> diagnostic("the shaders did not compile")
-    let font: SystemFont.made()
-    let face: SystemFont.typeface(font: font)
-    tell(to: font, message: "release")
-    let made: Renderer2D(device: device, queue: tell(to: device, message: "newCommandQueue"), library: library,
-        quadPipeline: drawingPipeline(device: device, library: library, vertex: "quadVertex", fragment: "quadFragment"),
-        typeface: face, sheets: [face.upload(device: device)])
+    state made: Renderer2D(device: device, queue: tell(to: device, message: "newCommandQueue"), library: library,
+        quadPipeline: drawingPipeline(device: device, library: library, vertex: "quadVertex", fragment: "quadFragment"))
+    made.sheet(of: Face())
     objc_autoreleasePoolPop(pool: pool)
     return made
 }

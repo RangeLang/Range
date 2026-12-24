@@ -308,14 +308,8 @@ construct RangeFont {
     let roundness: Float<bits: 32>(1.0)
 
     function specification {
-        return Font(width: width, tracking: tracking, weight: weight, slant: slant, crossbar: crossbar,
+        return FontDesign(width: width, tracking: tracking, weight: weight, slant: slant, crossbar: crossbar,
             contrast: contrast, roundness: roundness)
     }
     function glyph { let value: String; return specification().glyph(value: value) }
-    function text {
-        let value: String
-        let size: Length
-        let color: Colors.white()
-        return specification().text(value: value, size: size, color: color)
-    }
 }

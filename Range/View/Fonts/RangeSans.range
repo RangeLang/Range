@@ -1,5 +1,5 @@
 function RangeSans {
     let weight: Length(0.085)
     let slant: Length(0.0)
-    return Font(proportional: true, weight: weight, slant: slant)
+    return FontDesign(proportional: true, weight: weight, slant: slant)
 }

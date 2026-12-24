@@ -4,33 +4,19 @@
 
 function takePicture {
     let stage: Stage<Page>
-    let renderers: Renderers
+    let renderer: Renderer2D
     let path: String
-    state drawn: renderers
+    state drawn: renderer
     state shown: stage
-    settle(stage: $shown)
-    startingClick() = .present(point) -> { shown.view.tap(at: point); settle(stage: $shown) }
-    startingScroll() = .present(down) -> { shown.view.wheel(by: Position(x: 0.0, y: -down)); settle(stage: $shown) }
-    environmentText(name: "RANGE_FRAMES") = .present -> return timeFrames(stage: $shown, renderers: $drawn)
-    let saved: saveDrawing(renderers: $drawn, placed: shown.view.viewport.shown, size: shown.size, path: path)
+    settle(stage: $shown, renderer: $drawn)
+    startingClick() = .present(point) -> { shown.view.tap(at: point); settle(stage: $shown, renderer: $drawn) }
+    startingScroll() = .present(down) -> { shown.view.wheel(by: Position(x: 0.0, y: -down)); settle(stage: $shown, renderer: $drawn) }
+    environmentText(name: "RANGE_FRAMES") = .present -> return timeFrames(stage: $shown, renderer: $drawn)
+    let saved: savePicture(renderer: $drawn, placed: shown.view.viewport.shown, size: shown.size, path: path)
     shown.view.end()
     saved -> return 0
     print("The picture could not be written at \(path)")
     return 1
-}
-
-// Draws what is placed, two pixels a point, and writes it at `path`.
-function saveDrawing {
-    binding renderers: Renderers
-    let placed: Array<Placed>
-    let size: Size
-    let path: String
-    let pool: objc_autoreleasePoolPush()
-    let drawing: $renderers.drawing(placed: placed, scale: 2.0)
-    state whole: renderers.whole()
-    let written: savePNG(renderer: $whole, drawing: drawing, size: size, scale: 2.0, path: path)
-    objc_autoreleasePoolPop(pool: pool)
-    return written
 }
 
 // With RANGE_FRAMES set, the page is projected and drawn 120 times with no
@@ -39,12 +25,12 @@ function saveDrawing {
 // last two are also given for the graph's fibers alone.
 function timeFrames {
     binding stage: Stage<Page>
-    binding renderers: Renderers
+    binding renderer: Renderer2D
     let scale: Float<bits: 32>(2.0)
     let size: stage.size
     let width: Math.nearestWhole(Float<bits: 32>(size.width) * scale)
     let height: Math.nearestWhole(Float<bits: 32>(size.height) * scale)
-    let device: renderers.whole().device
+    let device: renderer.device
     let described: sendFourIntegers(to: classNamed(name: "MTLTextureDescriptor"), message: selector(name: "texture2DDescriptorWithPixelFormat:width:height:mipmapped:"),
         first: 80, second: width, third: height, fourth: 0)
     sendInteger(to: described, message: selector(name: "setUsage:"), value: 4)
@@ -64,23 +50,20 @@ function timeFrames {
         let pool: objc_autoreleasePoolPush()
         let a: clock_gettime_nsec_np(clock: 8)
         $stage.view.moving: true
-        settle(stage: $stage)
+        settle(stage: $stage, renderer: $renderer)
         let b: clock_gettime_nsec_np(clock: 8)
-        let drawing: $renderers.drawing(placed: stage.view.viewport.shown, scale: scale)
-        // The sheets a drawing names exist once it has been made.
-        state whole: renderers.whole()
+        let drawing: $renderer.drawing(placed: stage.view.viewport.shown, scale: scale)
         let c: clock_gettime_nsec_np(clock: 8)
-        let commands: whole.draw(drawing: drawing, surface: surface)
+        let commands: renderer.draw(drawing: drawing, surface: surface)
         tell(to: commands, message: "commit")
         tell(to: commands, message: "waitUntilCompleted")
         let d: clock_gettime_nsec_np(clock: 8)
         state only: Array<Placed>()
         stage.view.viewport.shown.each { item in item.shader = "fiberPixel" -> only.append(item) }
         let e: clock_gettime_nsec_np(clock: 8)
-        let alone: $renderers.drawing(placed: only, scale: scale)
-        whole: renderers.whole()
+        let alone: $renderer.drawing(placed: only, scale: scale)
         let f: clock_gettime_nsec_np(clock: 8)
-        let again: whole.draw(drawing: alone, surface: surface)
+        let again: renderer.draw(drawing: alone, surface: surface)
         tell(to: again, message: "commit")
         tell(to: again, message: "waitUntilCompleted")
         let g: clock_gettime_nsec_np(clock: 8)

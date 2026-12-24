@@ -35,14 +35,16 @@ function shows {
     state renderer: renderer2D()
     state open: Array<OpenWindow>()
     windows.each { spec in
-        state stage: spec.stage(typeface: renderer.typeface)
+        state stage: spec.stage(typefaces: renderer.typefaces)
         let before: windowBefore(index: open.count)
         stage.take(before.kept)
         stage.motions: Motions(tracked: true, arrived: before.arrived)
+        stage.read(renderer: $renderer)
         open.isEmpty() -> {
             startingClick() = .present(point) -> stage.answer(input: Input.click(at: point))
             startingScroll() = .present(down) -> stage.answer(input: Input.scroll(
                 at: Position(x: spec.width * 0.5, y: spec.height * 0.5), by: Position(x: 0.0, y: down)))
+            stage.read(renderer: $renderer)
             environmentText(name: "RANGE_PICTURE") = .present(path) -> {
                 let pool: objc_autoreleasePoolPush()
                 let saved: savePicture(renderer: $renderer, placed: stage.placed, size: stage.size, path: path)
@@ -111,6 +113,14 @@ function windowBefore {
     return left(name: "window\(index)", own: none)
 }
 
+extension Stage {
+    // Lays the view out in the faces it wears, once they are read.
+    function read {
+        binding renderer: Renderer2D
+        $renderer.reads(placed: placed, over: typefaces) { typefaces: renderer.typefaces }
+    }
+}
+
 construct OpenWindow {
     let native: NativeWindow
     // As the program says it, however large it was made since.
@@ -131,7 +141,10 @@ construct OpenWindow {
         size != stage.size -> { stage.size: size; behind: true }
         stage.advance(to: milliseconds()) -> behind: true
         pane.scale() != density -> { density: pane.scale(); behind: true }
-        behind -> behind: !pane.show(renderer: $renderer, placed: stage.placed)
+        behind -> {
+            stage.read(renderer: $renderer)
+            behind: !pane.show(renderer: $renderer, placed: stage.placed)
+        }
         return behind | stage.moving
     }
 }

@@ -6,7 +6,7 @@ import View
     state count: 0
 
     derived body: Stack(alignment: .center, gap: 24) {
-        Text("\(count)", size: 96)
+        Text("\(count)").font(size: 96)
         Stack(axis: .x, gap: 16) {
             Button { count: count - 1 } label: { Icon(.minus) }
             Button { count: count + 1 } label: { Icon(.plus) }

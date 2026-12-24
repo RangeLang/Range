@@ -1,5 +1,9 @@
 construct TextStyle {
-    let typeface: Typeface()
+    // The typefaces there are, which a view reads from its environment, and
+    // which of them this is.
+    let typefaces: Typefaces()
+    let face: Face()
+    derived typeface: typefaces.of(face)
     let size: Length(16.0)
     let high: Length(22.0)
     let ink: Colors.black()

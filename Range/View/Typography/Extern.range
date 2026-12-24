@@ -16,6 +16,10 @@ function CTFontCreateWithFontDescriptor { let descriptor: Address; let size: Flo
 @extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
 function CTFontGetGlyphsForCharacters { let font: Address; let characters: Array<Int<bits: 16, signed: false>>; let glyphs: Array<Int<bits: 16, signed: false>>; let count: Int<bits: 64> }
 
+// systemFontOfSize:weight: and monospacedSystemFontOfSize:weight:.
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function sendTwoFloats { let to: Address;  let message: Address;  let first: Float;  let second: Float;  return Address }
+
 // The shapes of objc_msgSend that ask AppKit for a glyph's advance and
 // outline.
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")

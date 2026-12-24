@@ -1,18 +1,28 @@
 import Math
 
-// What the views are drawn with.
-construct Style {
-    let fonts: Fonts
-    let shades: Shades
+// The app's own fonts, among its Resources.
+extension Font {
+    derived reading: Font(file: "Fonts/SourceSerif4-latin-opsz-normal.woff2", axes: [FontAxes.opticalSize(value: 17.0)])
+    derived geist: Font(file: "Fonts/geist/Geist-Variable.woff2", axes: [FontAxes.weight(value: 520.0)])
+    derived geistMono: Font(file: "Fonts/geist/GeistMono-Variable.woff2")
 }
 
-function words {
-    let value: String
-    let style: Style
-    let color: Color
-    let size: Length(15.0)
-    let face: Face.plain
-    return Words(value: value, size: size, color: color, face: face, measures: style.fonts.of(face: face))
+// What is measured before layout, or placed without it.
+extension Face {
+    derived geistMono: Face(font: Font.geistMono)
+    derived strongGeistMono: Face(font: Font.geistMono, weight: .semibold)
+}
+
+extension Typefaces {
+    derived reading: of(Face(font: Font.reading))
+    derived geistMono: of(Face.geistMono)
+    derived strongGeistMono: of(Face.strongGeistMono)
+}
+
+// What the views are drawn with.
+construct Style {
+    let fonts: Typefaces
+    let shades: Shades
 }
 
 // For short display lines, express tracking in em as the gap between
@@ -22,14 +32,13 @@ extension Introduction {
         let value: String
         let size: Length
         let spacing: Length
-        let face: Face
+        let font: Font
         let color: Color
         state glyphs: Array<@view>()
         [0..<Letters.places(of: value).count].each { i in
-            glyphs.append(words(value: lettersCut(text: value, from: i, to: i + 1),
-                style: style, color: color, size: size, face: face))
+            glyphs.append(Text(lettersCut(text: value, from: i, to: i + 1)))
         }
-        return Stack(axis: .x, gap: size * spacing, glyphs)
+        return Stack(axis: .x, gap: size * spacing, glyphs).font(font, size: size).color(color)
     }
 }
 

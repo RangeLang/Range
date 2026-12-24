@@ -2,9 +2,10 @@
 @main {
     loadSystem()
     arguments().count = 2 -> return streamMandelbrot()
-    let drawn: renderers()
+    state drawn: renderer2D()
+    [Face(font: Font.reading), Face(font: Font.geist), Face.geistMono, Face.strongGeistMono, Face(font: Font.geistMono, weight: .bold)].each { face in drawn.sheet(of: face) }
     !checkFontAxes() -> return 110
-    let code: checkCode(fonts: drawn.fonts())
+    let code: checkCode(fonts: drawn.typefaces)
     code != 0 -> return code
     !checkSetup(drawn: drawn) -> return 112
     return checkIntroduction(drawn: drawn)
@@ -12,11 +13,11 @@
 
 // The buttons of the setup card, where there is nothing to install.
 function checkSetup {
-    let drawn: Renderers
+    let drawn: Renderer2D
     let none: Address(value: 0)
     let card: SetupCard(window: NativeWindow(window: none, app: none), tools: RangeTools(home: "", folder: ""),
-        style: Style(fonts: drawn.fonts(), shades: paletteShades(dark: true, accent: AccentPair().value(dark: true))))
-    state stage: Stage<SetupCard>(view: card, size: Size(width: 500.0, height: 406.0), typeface: drawn.plain.typeface)
+        ink: paletteShades(dark: true, accent: AccentPair().value(dark: true)))
+    state stage: Stage<SetupCard>(view: card, size: Size(width: 500.0, height: 406.0), typefaces: drawn.typefaces)
     stage.answer(input: .click(at: Position(x: 5.0, y: 5.0))) -> return false
     ["Not Now", "Install Range"].each { word in
         stage.view.notice != "" -> return false
@@ -39,7 +40,7 @@ function CTFontCopyVariation { let font: Address; return Address }
 // Read the actual instance back: setting opsz must not discard wght.
 function checkFontAxes {
     let axes: [FontAxes.weight(value: 650.0), FontAxes.opticalSize(value: 17.0)]
-    let font: articleFont(file: "SourceSerif4-latin-opsz-normal.woff2", axes: axes)
+    let font: fontFromFile(path: "Fonts/SourceSerif4-latin-opsz-normal.woff2", axes: axes)
     let values: CTFontCopyVariation(font: font)
     CFRelease(object: font)
     values.value = 0 -> return false
@@ -63,7 +64,7 @@ construct StringSyntax {
 }
 
 function checkCode {
-    let fonts: Fonts
+    let fonts: Typefaces
     let source: introductionSource(name: "Clamp")
     let lines: linesOf(text: source.text)
     source.syntax.analyze(lines: lines).count != lines.count -> return 69
@@ -76,7 +77,7 @@ function checkCode {
         let clear: layout(root: block.background(.transparent), size: size, within: nothingProvided())
         card[0].color != ink.page | clear[0].color.alpha != 0.0 -> return 70
         !clear.contains { item in item.words = "function" & item.color = ink.own().role(name: "keyword").color &
-            item.id = faceId(face: .strongGeistMono) } -> return 71
+            item.face = Face.strongGeistMono } -> return 71
         !clear.contains { item in item.words = "clamp" & item.color = ink.own().declaration(depth: 0).color } -> return 72
         !clear.contains { item in item.words = "Int" & item.color = ink.own().role(name: "type").color } -> return 73
         !clear.contains { item in item.words = "<" & item.color = ink.own().role(name: "operator").color } -> return 74
@@ -174,7 +175,7 @@ function checkCollapse {
 
 function checkWhirlpool {
     binding stage: Stage<Page>
-    let drawn: Renderers
+    let drawn: Renderer2D
     let hole: stage.view.viewport.hole
     $stage.view.scroll.navigate(to: Position(x: 0.0, y: hole - stage.view.scroll.frame.size.height * 0.5))
     $stage.view.moving: true
@@ -206,7 +207,7 @@ function checkHeadingMask {
         let ball: SpaceBall(center: item.frame.position, radius: 24.0, viewport: clip,
             time: 0.0)
         [samples.paper, samples.sky].each { palette in
-            let glyph: Placed(id: item.id, frame: item.frame, color: palette.ink, corners: item.corners,
+            let glyph: Placed(face: item.face, frame: item.frame, color: palette.ink, corners: item.corners,
                 z: item.z, clip: clip, lens: Looking?.absent, inLens: true, words: item.words, letters: item.letters)
             state layers: [glyph]
             ball.paint(clip: clip, paper: palette, sky: samples.sky, result: $layers)
@@ -248,7 +249,7 @@ function checkArticleInk {
 }
 
 function checkIntroduction {
-    let drawn: Renderers
+    let drawn: Renderer2D
     !checkBallMotion() -> return 100
     let triangle: [Position(x: 0.0, y: 0.0), Position(x: 220.0, y: 0.0), Position(x: 110.0, y: 65.0)]
     [0..<3].each { i in
@@ -271,7 +272,7 @@ function checkIntroduction {
     identityPosition(elapsed: 0) != 0.0 | identityPosition(elapsed: 450) != 0.5 |
         identityPosition(elapsed: 900) != 1.0 | identityPosition(elapsed: 1350) != 0.5 |
         identityPosition(elapsed: 1800) != 0.0 -> return 101
-    let fonts: drawn.fonts()
+    let fonts: drawn.typefaces
     let arrows: Letters.places(of: "←↑→↓")
     [0..<4].each { index in
         Letters.character(at: arrows[index]) != 8592 + index -> return 92
@@ -280,12 +281,12 @@ function checkIntroduction {
     let slim: fonts.geistMono.line(value: "iii", size: 17.0)
     let broad: fonts.geistMono.line(value: "WWW", size: 17.0)
     slim.width != broad.width -> return 64
-    fonts.reading.line(value: "Range", size: 17.0).width = fonts.plain.line(value: "Range", size: 17.0).width -> return 65
-    fonts.geist.line(value: "Range", size: 17.0).width = fonts.plain.line(value: "Range", size: 17.0).width -> return 66
+    fonts.reading.line(value: "Range", size: 17.0).width = fonts.of(Face()).line(value: "Range", size: 17.0).width -> return 65
+    fonts.of(Face(font: Font.geist)).line(value: "Range", size: 17.0).width = fonts.of(Face()).line(value: "Range", size: 17.0).width -> return 66
     [Length(480.0), Length(1180.0)].each { width in
         let size: Size(width: width, height: 680.0)
         let page: Page(fonts: fonts, width: size.width, height: size.height)
-        state stage: Stage<Page>(view: page, size: size, typeface: drawn.plain.typeface)
+        state stage: Stage<Page>(view: page, size: size, typefaces: drawn.typefaces)
         settle(stage: $stage)
         let shown: stage.view.viewport.shown
         state heading: ""
@@ -296,15 +297,15 @@ function checkIntroduction {
         !checkHeadingMask(shown: shown, clip: stage.view.scroll.frame, samples: page.samples) -> return 109
         !shown.contains { item in item.shader = "spacePixel" } -> return 79
         shown.contains { item in item.words = "Sound: off" | item.words = "Sound: on" } -> return 95
-        !stage.view.viewport.sliding.contains { item in item.words = "clamp" & item.id = faceId(face: .strongGeistMono) } -> return 78
+        !stage.view.viewport.sliding.contains { item in item.words = "clamp" & item.face = Face.strongGeistMono } -> return 78
         let article: stage.view.viewport.sliding
         state cases: 0
         state enumX: Length(0.0)
         article.each { item in
-            item.id = faceId(face: .boldGeistMono) & item.words = "e" & enumX = 0.0 -> enumX: item.frame.position.x
+            item.face = Face(font: Font.geistMono, weight: .bold) & item.words = "e" & enumX = 0.0 -> enumX: item.frame.position.x
             item.words != "c" | item.color != Colors.hex(value: 0xB4B8BE) -> continue
             let indent: fonts.geistMono.width(letter: 0, size: item.letters) * 1.7
-            Math.absolute(item.frame.position.x - enumX - indent) > 0.1 | item.id != faceId(face: .geistMono) -> return 111
+            Math.absolute(item.frame.position.x - enumX - indent) > 0.1 | item.face != Face.geistMono -> return 111
             cases: cases + 1
         }
         cases != 4 -> return 112
@@ -416,7 +417,7 @@ function checkIntroduction {
             stage.view.moving: true
             settle(stage: $stage)
             let overview: stage.view.viewport.shown
-            !overview.contains { item in item.words = "Range" & item.id = faceId(face: .strongGeistMono) &
+            !overview.contains { item in item.words = "Range" & item.face = Face.strongGeistMono &
                 Math.absolute(item.frame.position.x + item.frame.size.width * 0.5 - center) < 0.1 } -> return 121
             !overview.contains { item in item.words = "Compiler" } | !overview.contains { item in item.words = "View" } -> return 93
             let graph: page.samples.graph
@@ -443,7 +444,7 @@ function checkIntroduction {
                 }
                 node.name = "" -> continue
                 overview.each { item in
-                    item.words != node.name | item.id != faceId(face: .strongGeistMono) -> continue
+                    item.words != node.name | item.face != Face.strongGeistMono -> continue
                     labels.each { label in
                         let overlap: label.overlap(with: item.frame)
                         overlap.size.width > 0.0 & overlap.size.height > 0.0 -> return 115

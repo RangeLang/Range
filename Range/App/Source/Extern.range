@@ -40,10 +40,6 @@ function homeString { return Address }
 
 // The shapes of objc_msgSend the app sends, beyond View's.
 //
-// systemFontOfSize:weight: and monospacedSystemFontOfSize:weight:.
-@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function sendTwoFloats { let to: Address;  let message: Address;  let first: Float;  let second: Float;  return Address }
-
 // createDirectoryAtPath:withIntermediateDirectories:attributes:error:
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
 function sendFolder { let to: Address;  let message: Address;  let path: Address;  let between: Int;  let attributes: Address;  let error: Address;  return Address }

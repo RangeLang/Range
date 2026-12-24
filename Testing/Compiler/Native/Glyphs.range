@@ -1,4 +1,4 @@
-import View
+import Math, View
 
 @main {
     let size: Size(width: 100.0, height: 100.0)
@@ -23,8 +23,8 @@ import View
             edge.from.y < 0.0 | edge.from.y > 9.0 | edge.to.y < 0.0 | edge.to.y > 9.0 -> return 8
         }
     }
-    let title: RangeFont(width: 0.5, tracking: 0.1).text(value: "ABC", size: 20.0)
-    title.viewFits(above: Above()).size.width != 34.0 -> return 9
+    let title: RangeFont(width: 0.5, tracking: 0.1).specification().typeface(weight: .regular)
+    absolute(title.line(value: "ABC", size: 20.0).width - 36.0) > 0.001 -> return 9
     let a: Vector(x: 0.5, y: -1.0)
     let b: Vector(x: 0.5, y: 2.0)
     edgeArea(from: a, to: b) != 0.5 | edgeArea(from: b, to: a) != -0.5 -> return 10

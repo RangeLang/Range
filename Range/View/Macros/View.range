@@ -58,7 +58,7 @@ macro view: Construct {
     let same: stored.map { member in givenAs(member: member, value: passedOn(member: member)) }
     let filled: stored.map { member in
         member.environment = .absent -> givenAs(member: member, value: passedOn(member: member))
-        givenAs(member: member, value: #graph { nearest(within: viewAbove.within, like: #member) })
+        givenAs(member: member, value: #graph { nearest(within: viewWithin(above: viewAbove), like: #member) })
     }
     // A view with a state takes the states that are kept at its place
     // (Kept.range) into itself first, in each of the three, and after a click in
@@ -149,6 +149,7 @@ macro view: Construct {
                 let frameSize: Size?
                 return #Construct.name(#same)
             }
+            function dressed { let worn: Array<@environment>;  return #Construct.name(#same) }
         }
     }
     !ownFrame -> #graph {
@@ -172,6 +173,18 @@ macro view: Construct {
             let boundary: @shape?
             let clips: false
             let coating: @fill?
+            // What is said of the view with a dot, for all that is in it, the
+            // first said first (Text.range).
+            let worn: Array<@environment>()
+            function saying { let _ one: @environment;  state all: worn;  all.append(one);  return dressed(worn: all) }
+            function font { let _ font: Font;  return saying(TextFont(font: font)) }
+            function font { let size: Length;  return saying(TextSize(size: size)) }
+            function font { let _ font: Font;  let size: Length;  return saying(TextFont(font: font)).saying(TextSize(size: size)) }
+            function fontWeight { let _ weight: Weight;  return saying(TextWeight(weight: weight)) }
+            function bold { return fontWeight(.bold) }
+            function color { let _ color: Color;  return saying(TextColor(color: color)) }
+            // What is provided to it, with that.
+            function viewWithin { let above: Above;  worn.isEmpty() -> return above.within;  return layered(values: worn, over: above.within) }
             function link {
                 let navigation: String
                 let label: restyled(coating: coating, placement: placement, boundary: boundary, clips: clips,
@@ -206,7 +219,7 @@ macro view: Construct {
             // What comes down to its body.
             function viewWears {
                 let above viewAbove: Above
-                return viewAbove.wearing(within: providing(into: viewAbove.within), coating: coating, translation: translation, magnification: magnification,
+                return viewAbove.wearing(within: providing(into: viewWithin(above: viewAbove)), coating: coating, translation: translation, magnification: magnification,
                     placement: placement, boundary: boundary, clips: clips, frameSize: frameSize, takes: viewTakes(), reads: viewReads())
             }
             // What its parent calls: one name for every view, which the branches

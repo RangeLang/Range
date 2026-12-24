@@ -5008,6 +5008,19 @@ reject app-and-main "@main is applied to 2 blocks; a program has one" \
 run stack-blocks 42 "" Range/{Core,Gpu} Testing/Compiler/Native/StackBlocks.range
 run nested-layout 42 "" Range/{Core,Gpu} Testing/Compiler/Native/NestedLayout.range
 run editable-text 42 "" Range/{Core,Gpu} Testing/Compiler/Native/EditableText.range
+# What is said of a text with a dot, and what is nearest to it.
+run fonts 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Fonts.range
+printf '%s\n' \
+    "a 15.0 15.0 15.0  " \
+    "a 40.0 10.0 10.0  " \
+    "a 30.0 10.0 10.0  b 80.0 20.0 20.0  c 20.0 20.0 20.0  " \
+    "a 10.0 10.0 10.0  " \
+    "a 60.0 15.0 15.0  " \
+    "a 60.0 20.0 20.0  b 30.0 10.0 10.0  " \
+    "true" \
+    "a true" \
+    "b false" \
+    | cmp -s - "$work_root/stdout" || fail "fonts wrote $(cat "$work_root/stdout")"
 run inset 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Inset.range
 run unlabeled-first 42 "" Testing/Compiler/Native/UnlabeledFirst.range
 run transition 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Transition.range

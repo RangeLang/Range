@@ -1,6 +1,6 @@
 // A view being shown: the view itself, with its state, and what showing it
 // needs beside that, the size it is shown at, what is kept of the views inside
-// of it, and the font it is measured in. It knows nothing of windows or the GPU:
+// of it, and the typefaces it is measured in. It knows nothing of windows or the GPU:
 // present (Present.range) hands it what happens in a window and draws what
 // it places, and a test does the same without one. A window holds a
 // Stage<@view>, for whatever view it shows; a Stage<Counter> knows its view,
@@ -19,10 +19,10 @@ construct Stage<S: @view> {
     state kept: Array<Kept>()
     // How far each view with a transition is (Transition.range).
     state motions: Motions(tracked: true)
-    let typeface: Typeface()
+    state typefaces: Typefaces()
 
-    // What is provided to the view: the font.
-    function within { return layered(values: [typeface], over: nothingProvided()) }
+    // What is provided to the view: the typefaces.
+    function within { return layered(values: [typefaces], over: nothingProvided()) }
 
     derived laid: placing(view: windowRoot(view: view), in: Frame(position: Position(x: 0.0, y: 0.0), size: size), within: around())
     derived placed: laid.placed

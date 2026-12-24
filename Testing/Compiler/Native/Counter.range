@@ -24,7 +24,7 @@ construct Counter {
     }
 }
 
-function counted { let count: Int;  return Text("\(count)", size: 20.0) }
+function counted { let count: Int;  return Text("\(count)").font(size: 20) }
 
 // A view without `key` takes no keys, and one without `click` no clicks.
 @view
@@ -50,7 +50,8 @@ function at { let x: Length;  let y: Length;  return Input.click(at: Position(x:
     state widths: Array<Length>()
     for place in 0..<Letters.count() { widths.append({ place = 33 -> 1.0;  0.5 }) }
     let typeface: Typeface(ascent: 0.75, descent: 0.25, widths: widths)
-    state stage: Stage<Counter>(view: Counter(), size: Size(width: 200.0, height: 100.0), typeface: typeface)
+    state stage: Stage<Counter>(view: Counter(), size: Size(width: 200.0, height: 100.0),
+        typefaces: Typefaces(read: [ReadFace(face: Face(), typeface: typeface)]))
     print(shown(placed: stage.placed))
     print("add \(stage.answer(input: at(x: 60.0, y: 50.0))) \(stage.view.count)")
     print(shown(placed: stage.placed))
@@ -72,7 +73,7 @@ function at { let x: Length;  let y: Length;  return Input.click(at: Position(x:
     print(places)
     print("\(typeface.line(value: "AAb", size: 10.0).width) \(Typeface().line(value: "AAb", size: 10.0).width)")
     // Views made from values, one under another.
-    let cards: [1, 2, 3].map { n in aView(of: Text("\(n)", size: 10.0)) }
+    let cards: [1, 2, 3].map { n in aView(of: Text("\(n)").font(size: 10)) }
     print(shown(placed: layout(root: Stack(cards), size: Size(width: 50.0, height: 50.0), within: nothingProvided())))
     return 42
 }

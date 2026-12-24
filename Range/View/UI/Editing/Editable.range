@@ -59,8 +59,8 @@ construct Editable {
                     color: highlight, translation: Position<points: 3>(x: left, y: y, z: 0.0)))
             }
             let value: { text = "" -> placeholder; displayedLine(text: text, line: line) }
-            children.append(Text(value, size: size, color: { text = "" -> faint; ink },
-                translation: Position<points: 3>(x: 0.0, y: y, z: 0.0)))
+            children.append(Text(value, translation: Position<points: 3>(x: 0.0, y: y, z: 0.0))
+                .font(style.face.font, size: size).fontWeight(style.face.weight).color({ text = "" -> faint; ink }))
             focused & index = row & editor.anchor = editor.caret -> {
                 let x: editor.distance(text: text, row: row, to: editor.caret)
                 children.append(Rectangle(width: Sizing.fixed(points: 2.0), height: Sizing.fixed(points: editor.high - 2.0),

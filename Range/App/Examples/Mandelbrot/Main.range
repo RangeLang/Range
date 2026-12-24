@@ -3,17 +3,14 @@ import View
 // range run Range/App/Examples/Mandelbrot
 // The Mandelbrot in letters, filling a window.
 @main {
-    let base: renderer2D()
-    let font: sendFloat(to: classNamed(name: "NSFont"), message: selector(name: "userFixedPitchFontOfSize:"),
-        value: Float(SystemFont.points()))
-    let face: SystemFont.typeface(font: font)
-    state renderer: Renderer2D(device: base.device, queue: base.queue, library: base.library,
-        quadPipeline: base.quadPipeline, typeface: face, sheets: [face.upload(device: base.device)])
+    state renderer: renderer2D()
+    let face: Face(font: Font.monospaced)
+    renderer.sheet(of: face)
     let size: Size(width: 680.0, height: 540.0)
     environmentText(name: "RANGE_PICTURE") = .present(path) -> {
         state grid: MandelbrotGrid()
         grid.render(camera: Mandelbrot(), frame: Frame(position: Position(x: 0.0, y: 0.0), size: size),
-            font: renderer.typeface, face: 0, now: milliseconds())
+            font: renderer.typefaces.of(face), face: face, now: milliseconds())
         savePicture(renderer: $renderer, placed: grid.lines, size: size, path: path) -> return 0
         return 1
     }
@@ -24,12 +21,13 @@ import View
         let high: Math.sine(phase * 223.75) + Math.sine(phase * 282.5)
         0.018 * low + (0.009 + 0.005 * Math.cosine(phase * 0.25)) * high
     }
-    drone.loop() { duration in explore(renderer: renderer) }
+    drone.loop() { duration in explore(renderer: renderer, face: face) }
     return 0
 }
 
 function explore {
     let renderer: Renderer2D
+    let face: Face
     state drawn: renderer
     let window: openWindow(title: "Range — Mandelbrot", width: 680.0, height: 540.0)
     state pane: paneOf(window: window.window, device: drawn.device)
@@ -44,7 +42,7 @@ function explore {
             !camera.touring -> camera: camera.nextDive()
             camera.advance(size: size, now: now)
             grid.render(camera: camera, frame: Frame(position: Position(x: 0.0, y: 0.0), size: size),
-                font: drawn.typeface, face: 0, now: now)
+                font: drawn.typefaces.of(face), face: face, now: now)
             pane.show(renderer: $drawn, placed: grid.lines)
         }
         let remaining: Math.clamp(66 - (milliseconds() - grid.last), low: 1, high: 66)

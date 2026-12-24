@@ -1,0 +1,46 @@
+// How a text looks is said with a dot, on it or on what it is in, and what is
+// nearest wins, for its font, its weight and its size each on its own. No font
+// of the system is read here: each face is given letters of a width of its own.
+
+import View
+
+extension Font { derived wide: Font(file: "wide.woff2") }
+
+function read {
+    let font: Font
+    let weight: Weight
+    let width: Length
+    return ReadFace(face: Face(font: font, weight: weight), typeface: Typeface(ascent: 0.75, descent: 0.25, widths: [0..<Letters.count()].map { _ in width }))
+}
+
+@view construct Card { derived body: Stack { Text("a") } }
+
+// How wide and high each line of `view` is, by its words.
+function lines {
+    let _ view: @view
+    let faces: Typefaces(read: [read(font: Font.system, weight: .regular, width: 1), read(font: Font.system, weight: .bold, width: 2),
+        read(font: Font.wide, weight: .regular, width: 3), read(font: Font.wide, weight: .bold, width: 4)])
+    let stage: Stage<@view>(view: view, size: Size(width: 900, height: 900), typefaces: faces)
+    state said: ""
+    stage.placed.each { one in one.words != "" -> said: said + "\(one.words) \(one.frame.size.width) \(one.frame.size.height) \(one.letters)  " }
+    return said
+}
+
+@main {
+    print(lines(Text("a")))
+    print(lines(Text("a").font(Font.wide, size: 10).bold()))
+    // A stack says it for all that say nothing else.
+    print(lines(Stack { Text("a").font(size: 10);  Text("b").bold();  Text("c").font(Font.system) }.font(Font.wide, size: 20)))
+    // What is said first is nearer.
+    print(lines(Text("a").font(size: 10).font(size: 20)))
+    // Of a view with a body of its own, and with what else can be said of it.
+    print(lines(Card().font(Font.wide).position(x: 5, y: 5).fontWeight(.bold)))
+    print(lines(Stack { Button("a") { };  Text("b").font(size: 10) }.font(Font.wide, size: 20)))
+    // One that is not read measures as one without widths does, and says itself.
+    let stage: Stage<@view>(view: Text("a").font(Font.wide, size: 10), size: Size(width: 90, height: 90))
+    print("\(stage.placed.contains { one in one.face = Face(font: Font.wide) & one.frame.size.width = 5 })")
+    let red: Colors.red()
+    let colored: Stage<@view>(view: Stack { Text("a");  Text("b").color(Colors.black()) }.color(red), size: Size(width: 90, height: 90))
+    colored.placed.each { one in one.words != "" -> print("\(one.words) \(one.color = red)") }
+    return 42
+}

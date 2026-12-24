@@ -1,5 +1,5 @@
 function RangeMono {
     let weight: Length(0.085)
     let slant: Length(0.0)
-    return Font(width: 0.60, tracking: 0.10, weight: weight, slant: slant)
+    return FontDesign(width: 0.60, tracking: 0.10, weight: weight, slant: slant)
 }

@@ -144,8 +144,7 @@ construct Introduction {
                 word = "macro" | word = "metaprogramming." | word = "@codable." | word = "#fields.map" |
                 word = "Let" | word = "State" | word = "#Construct.name" | word = "66." |
                 word = "first," | word = "second" | word = "third."
-            parts.append(words(value: word, style: style, color: { accent -> ink.blue; ink.ink },
-                size: size, face: .reading))
+            parts.append(Text(word).font(Font.reading, size: size).color({ accent -> ink.blue; ink.ink }))
         }
         return Stack(gap: font.width(letter: 0, size: size), width: .fixed(points: span), parts).layout(by: flow)
     }
@@ -156,9 +155,9 @@ construct Introduction {
         return Stack(alignment: .center) {
             gapOf(height: gap * 1.5)
             Stack(axis: .x, gap: size * 0.34) {
-                words(value: "Identity", style: style, color: accent, size: size, face: .geistMono)
-                words(value: ":", style: style, color: accent, size: size, face: .geistMono)
-                words(value: "Value", style: style, color: accent, size: size, face: .geistMono)
+                Text("Identity").font(Font.geistMono, size: size).color(accent)
+                Text(":").font(Font.geistMono, size: size).color(accent)
+                Text("Value").font(Font.geistMono, size: size).color(accent)
             }
             gapOf(height: gap * 1.25)
             IdentityTrack(span: (measure - 50.0) * 0.85, accent: accent)
@@ -172,16 +171,16 @@ construct Introduction {
         return Stack(alignment: .center, gap: gap) {
             Stack(axis: .z, alignment: .center, width: .fixed(points: width), height: .fixed(points: hero)) {
                 Stack(linkURL: "https://rangelang.org/", x: 53.0 - width * 0.5, y: 63.0 - hero * 0.5) {
-                    words(value: "Range", style: style, color: ink.ink, size: 20.0, face: .geist)
+                    Text("Range").font(Font.geist, size: 20.0).color(ink.ink)
                 }
                 Stack(alignment: .center, gap: 13.0) {
-                    tracked(value: "INTRODUCTION · JULY 30, 2026", size: 10.0, spacing: 0.08, face: .geistMono, color: ink.soft)
+                    tracked(value: "INTRODUCTION · JULY 30, 2026", size: 10.0, spacing: 0.08, font: Font.geistMono, color: ink.soft)
                     tracked(value: "Intro to Range",
                         size: smaller(Length(measure) * 0.16, clamp(width * 0.08, low: Length(44.0), high: Length(82.0))),
-                        spacing: -0.065, face: .geist, color: ink.ink)
+                        spacing: -0.065, font: Font.geist, color: ink.ink)
                     tracked(value: "From the graph down to one point",
                         size: smaller(Length(measure) * 0.065, clamp(width * 0.026, low: Length(19.0), high: Length(25.0))),
-                        spacing: -0.025, face: .geist, color: ink.soft)
+                        spacing: -0.025, font: Font.geist, color: ink.soft)
                 }
             }
             Stack(alignment: .center) {
@@ -194,7 +193,7 @@ construct Introduction {
             paragraph(text: "The two ends can be laid out apart, here and there, copied or shared. That is where control comes from. But the meaning never splits.")
             paragraph(text: "Nodes come in three forms. Construct gathers values, enum chooses between them, function moves between them.")
             Stack(alignment: .center, gap: 40.0) {
-                words(value: "3 CONCRETE SUBSTRATE FORMS", style: style, color: ink.soft, size: 10.0, face: .geistMono)
+                Text("3 CONCRETE SUBSTRATE FORMS").font(Font.geistMono, size: 10.0).color(ink.soft)
                 TriangleStage(span: side)
             }
             paragraph(text: "Inside a node, every member is one of four things. let is fixed. state can change. binding is someone else's. derived is worked out when asked.")
@@ -229,19 +228,19 @@ construct Introduction {
                     from >= token.to -> continue
                     let value: line.slice(at: from..<token.to)
                     let role: token.ink(shades: ink.own())
-                    let face: { !member & role.heavy -> Face.boldGeistMono; Face.geistMono }
+                    let weight: { !member & role.heavy -> Weight.bold; Weight.regular }
                     let tint: { member -> Colors.hex(value: 0xB4B8BE); role.color }
                     let sky: { member -> samples.sky.soft; token.ink(shades: samples.sky.own()).color }
                     [0..<Letters.places(of: value).count].each { j in
                         let letter: lettersCut(text: value, from: j, to: j + 1)
-                        parts.append(Text(letter, size: size, color: tint, onDark: Color?.present(sky),
-                            id: faceId(face: face), frameSize: Size(width: advance * size, height: size * 1.15)))
+                        parts.append(Text(letter, onDark: Color?.present(sky), frameSize: Size(width: advance * size, height: size * 1.15))
+                            .fontWeight(weight).color(tint))
                     }
                 }
             }
             rows.append(Stack(axis: .x, width: .fixed(points: span), height: .fixed(points: size * 1.15), parts))
         }
-        return Stack(width: .fixed(points: span), rows)
+        return Stack(width: .fixed(points: span), rows).font(Font.geistMono, size: size)
     }
 
     function declarations {
@@ -264,8 +263,7 @@ construct Introduction {
             gapOf(height: gap + height * 0.1)
             ColorExample(content: Stack { example(samples.color, size: declarationSize, limit: limit) })
             gapOf(height: gap + height * 0.1 + clearance)
-            words(value: "clamp<T: Int>(12, low: 0, high: 10) → 10", style: style, color: ink.soft,
-                size: smaller(Length(14.0), limit / 30.0), face: .geistMono)
+            Text("clamp<T: Int>(12, low: 0, high: 10) → 10").font(Font.geistMono, size: smaller(Length(14.0), limit / 30.0)).color(ink.soft)
             example(samples.clamp, size: declarationSize, limit: limit)
             gapOf(height: gap + height * 0.12)
             Whirlpool(size: Size(width: width, height: height))
@@ -314,9 +312,9 @@ construct Introduction {
             gapOf(height: 48.0)
             Separator(color: ink.line)
             Stack {
-                words(value: "GitHub", style: style, color: ink.ink, size: 14.0, face: .geist)
+                Text("GitHub").font(Font.geist, size: 14.0).color(ink.ink)
             }.link(navigation: "https://github.com/RangeLang/Range")
-            words(value: "Range   ·   An applied programming language", style: style, color: ink.soft, size: 12.0, face: .geist)
+            Text("Range   ·   An applied programming language").font(Font.geist, size: 12.0).color(ink.soft)
             gapOf(height: 40.0)
         }
         return Scroll([column])
