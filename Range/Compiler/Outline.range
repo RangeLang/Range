@@ -26,6 +26,7 @@
 //     return width              return      value
 //     a + b, -a, !a             the operator   left, right
 //     f(1, by: 2)               (           of, with
+//     all[1], all[1]: 2         (           as all.[](1) and all.[](1, value: 2)
 //     a.b, .b                   .           of, name
 //     Array<Int>, Int?          Array       fills; optional
 //     [1, 2, 3]                 [           with
@@ -56,13 +57,13 @@ enum Within {
     case declarations: "declarations", statements: "statements", branches: "branches", payloadSlots: "payload slots", values: "values"
     case list: "values", arguments: "arguments", parameterTypes: "parameter types"
     case genericMembers: "generic members", genericArguments: "generic arguments"
-    case parentheses: "parentheses", interpolation: "interpolation"
+    case parentheses: "parentheses", interpolation: "interpolation", place: "values"
 
     // What ends a list; a block's lines have none, `.end`.
     function closer {
         Within = .genericMembers | Within = .genericArguments -> return Word.more
         Within = .arguments | Within = .parameterTypes | Within = .parentheses -> return Word.closeParen
-        Within = .list -> return Word.closeBracket
+        Within = .list | Within = .place -> return Word.closeBracket
         return Word.end
     }
 }
@@ -397,7 +398,11 @@ construct Outliner {
     }
 
     // What was read ended, and neither a separator nor a closer follows.
-    function left { return stop(message: apart(within: within, word: word(at: at), found: graph.spelling(at: at))) }
+    function left {
+        word(at: at) = .openBracket & !fresh(at: at) & (isName(at: at - 1) | word(at: at - 1).closes()) ->
+            return stop(message: "a '[' after a blank begins a list; one that reads or changes an element touches what holds it, as in fruits[0]")
+        return stop(message: apart(within: within, word: word(at: at), found: graph.spelling(at: at)))
+    }
     // The opener at `opener` has no closer, or another's.
     function unclosed {
         let opener: Int
@@ -503,6 +508,19 @@ construct Outliner {
                 whole: called
                 continue
             }
+            // `names[0]` calls the function `[]` of names. With a blank before
+            // it a `[` begins a list.
+            word(at: at) = .openBracket & touches(at: at) -> {
+                let reached: made(word: .dot)
+                hold(holder: reached, fact: .of, held: whole)
+                hold(holder: reached, fact: .name, held: made(word: .name, name: "[]"))
+                let called: made(word: .openParen)
+                hold(holder: called, fact: .of, held: reached)
+                word(at: at + 1) = .closeBracket -> { at: at + 1;  valueless();  return called }
+                items(holder: called, fact: .with, close: graph.closing(at: at))
+                whole: called
+                continue
+            }
             // `xs.filter { m in m.unread }` gives the call its last value;
             // with no `( )`, the closure is what calls.
             // The line reader stops before a loop's block. In a value a
@@ -529,6 +547,21 @@ construct Outliner {
             }
             break
         }
+        return whole
+    }
+
+    // A thing at a token that no source writes, which stands where the one
+    // being read does.
+    function made {
+        let word: Word
+        let name: word.value()
+        let there: graph.occurrences.read(at: at)
+        graph.add(token: Token(offset: there.offset, length: there.length, line: there.line, column: there.column, word: word, spells: graph.index.spelling(text: name)), text: text)
+        let whole: thing(token: graph.occurrences.count - 1)
+        state one: graph.things.read(at: whole)
+        one.from: at
+        one.until: at + 1
+        graph.puts(at: whole, thing: one)
         return whole
     }
 
@@ -579,6 +612,7 @@ construct Outliner {
         within: {
             angled & fact = .takes -> Within.genericMembers
             angled -> Within.genericArguments
+            bracket & graph.word(of: holder) = .openParen -> Within.place
             bracket -> Within.list
             fact = .takes -> Within.parameterTypes
             Within.arguments
@@ -1079,7 +1113,17 @@ construct Outliner {
             return whole
         }
         at: turning
+        let element: word(at: turning) = .colon & graph.isElement(call: left)
+        let named: { element -> made(word: .name, name: "value");  -1 }
         let whole: take()
+        // `names[0]: "Ada"` is what `names.[](0, value: "Ada")` would be.
+        element -> {
+            hold(holder: whole, fact: .place, held: named)
+            hold(holder: whole, fact: .value, held: value(level: 0))
+            hold(holder: left, fact: .with, held: whole)
+            extent(whole: left, from: graph.things.read(at: left).from)
+            return left
+        }
         word(at: turning) = .colon -> {
             hold(holder: whole, fact: .place, held: left)
             hold(holder: whole, fact: .value, held: value(level: 0))
@@ -1116,7 +1160,9 @@ construct Outliner {
                 to: at + 2
                 to + 1 < end & word(at: to) = .dot { to: to + 2 }
             }
-            let name: { word(at: at) = .hash -> followed(value: first()); take() }
+            let indexes: word = .function & word(at: at) = .openBracket
+            let name: { word(at: at) = .hash -> followed(value: first());  indexes -> made(word: .name, name: "[]");  take() }
+            indexes -> { at: at + 2;  extent(whole: name, from: at - 2) }
             to: end
             hold(holder: whole, fact: .name, held: name)
             at < to & word(at: at) = .less -> items(holder: whole, fact: .takes, close: graph.pastAngles(at: at) - 1)

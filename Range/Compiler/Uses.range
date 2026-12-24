@@ -214,6 +214,9 @@ construct Spot {
     let within: Int
     // Whether it goes through a binding, and so to another place.
     let through: Bool
+    // Whether it is something in an element, `rows[0].name`: which one is not
+    // said, so all that holds them is touched.
+    let element: false
 }
 
 // What one function, or one derived line, touches, for one type it is asked
@@ -320,6 +323,16 @@ extension Graph {
         let at: worked(of: function_, type: type)
         for one in usings.read(at: at).touches {
             one.way.writes & !one.way.lent -> { places.roots.read(at: one.place) = line -> return true }
+        }
+        return false
+    }
+
+    // Whether what `call` runs gives a `$` of the value it is called on to what
+    // it makes.
+    function lends {
+        let call: Int
+        for one in callees(call: call, type: typeAround(thing: call)) {
+            for touch_ in touched(by: one.function_, type: one.type) { touch_.root = -1 & touch_.lent -> return true }
         }
         return false
     }
@@ -829,6 +842,7 @@ extension Graph {
             left.root = -2 | left.derived_ >= 0 | left.through | !left.known -> return left
             let name: held(holder: at, fact: .name)
             let line: line(of: name, type: -1)
+            left.element -> return Spot(root: left.root, path: left.path, known: line >= 0, derived_: -1, within: -1, through: ledBy(thing: line, word: .binding), element: true)
             line < 0 -> return Spot(root: left.root, path: left.path, known: false, derived_: -1, within: -1, through: false)
             let led: word(of: line)
             led != .let & led != .state & led != .derived & led != .binding & led != .colon -> return nowhere()
@@ -837,6 +851,10 @@ extension Graph {
             let reach: { led = .derived -> follow(thing: of);  -1 }
             return Spot(root: left.root, path: path, known: true, derived_: { led = .derived -> line;  -1 },
                         within: { reach >= 0 -> reaches.read(at: reach).thing;  -1 }, through: led = .binding)
+        }
+        isElement(call: at) -> {
+            let all: spot(at: indexed(element: at), type: type)
+            return Spot(root: all.root, path: all.path, known: all.known, derived_: all.derived_, within: all.within, through: all.through, element: true)
         }
         word != .name -> return nowhere()
         let line: line(of: at, type: type)
@@ -983,6 +1001,11 @@ extension Graph {
             return
         }
         // What holds such a binding is changed then, as where one is let go.
+        // The calls that read the elements on the way, `rows[0].name`.
+        place.element -> {
+            touch(in_: { isElement(call: at) -> indexed(element: at);  held(holder: at, fact: .of) }, type: type, into: $into)
+            !writes -> return
+        }
         let itself: place.through & (turns | writes & { writes -> isLoose(line: boundLine(place: at));  false })
         add(touch: Touch(root: place.root, path: place.path, writes: writes & (itself | !place.through & place.derived_ < 0),
                          whole: place.known, maybe: false, at: at, beyond: writes & place.through), to: $into)
@@ -1011,7 +1034,7 @@ extension Graph {
         same -> { keep(touched: touch, at: at, to: $to);  return }
         // Through a binding another place is touched, and past a derived line
         // or a name that is not known nothing more is said.
-        let stops: spot.through | spot.derived_ >= 0 | !spot.known
+        let stops: spot.through | spot.derived_ >= 0 | !spot.known | spot.element
         state cut: spot.path.count > 3
         state in_: place
         !stops -> {
@@ -1021,7 +1044,7 @@ extension Graph {
             }
         }
         let its: touch.way
-        let way: Way(writes: its.writes & !spot.through & spot.derived_ < 0, whole: its.whole & !cut & spot.known,
+        let way: Way(writes: its.writes & !spot.through & spot.derived_ < 0, whole: (its.whole | spot.element) & !cut & spot.known,
                      maybe: its.maybe & !spot.through, beyond: its.beyond | spot.through & (its.writes | its.maybe), lent: its.lent)
         keep(touched: Touched(place: in_, way: way), at: at, to: $to)
     }
@@ -1090,8 +1113,8 @@ extension Graph {
         let all: callees(call: call, type: type)
         let on: receiver(call: call, type: type)
         let of: held(holder: call, fact: .of)
-        word(of: of) = .dot & on.root = -2 & !isTypeName(at: held(holder: of, fact: .of)) -> touch(in_: held(holder: of, fact: .of), type: type, into: $into)
-        on.root != -2 & on.derived_ >= 0 -> touchPlace(at: held(holder: of, fact: .of), type: type, writes: false, into: $into)
+        word(of: of) = .dot & (on.root = -2 | on.element) & !isTypeName(at: held(holder: of, fact: .of)) -> touch(in_: held(holder: of, fact: .of), type: type, into: $into)
+        on.root != -2 & on.derived_ >= 0 & !on.element -> touchPlace(at: held(holder: of, fact: .of), type: type, writes: false, into: $into)
         // What is called may be a closure a line holds.
         word(of: of) = .name & all.count = 0 -> touchPlace(at: of, type: type, writes: false, into: $into)
         // What is made with a `$` writes that place wherever it is used.
@@ -1111,7 +1134,7 @@ extension Graph {
             item: nexts.read(at: item)
         }
         // A function called again on the same place says the same.
-        let same: on.root != -2 & on.known & !on.through & on.derived_ < 0
+        let same: on.root != -2 & on.known & !on.through & on.derived_ < 0 & !on.element
         let place: { on.root != -2 -> placeOf(root: on.root, path: on.path);  -1 }
         for one in all {
             let at: worked(of: one.function_, type: one.type)

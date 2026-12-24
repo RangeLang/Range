@@ -221,7 +221,8 @@ construct Offers {
         let call: Int
         let run: errors.graph.called(call: call)
         let word: word(of: run)
-        run < 0 | word.holdsValue() -> return true
+        // Between [ and ] nobody writes the label of what a change is given.
+        run < 0 | word.holdsValue() | errors.graph.isElement(call: call) -> return true
         state choice: Choice(lists: true, any: true)
         word = .function -> errors.graph.weigh(first: run, call: call, to: $choice)
         state several: choice.all

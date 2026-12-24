@@ -30,6 +30,8 @@ enum PrimitiveOn {
 
 function primitiveCalled {
     let name: String
+    // How many values it is given: `[]` reads with one and writes with two.
+    let given: 1
     name = "print" -> return Primitive(on: .nothing, takes: 1, does: .prints)
     name = "warning" -> return Primitive(on: .nothing, takes: 1, does: .warns)
     name = "diagnostic" -> return Primitive(on: .nothing, takes: 1, does: .stops)
@@ -42,6 +44,8 @@ function primitiveCalled {
     name = "resize" -> return Primitive(on: .slots, takes: 1, does: .resizes)
     name = "read" -> return Primitive(on: .slots, takes: 1, does: .slotReads)
     name = "write" -> return Primitive(on: .slots, takes: 2, does: .slotWrites)
+    name = "[]" & given = 2 -> return Primitive(on: .slots, takes: 2, does: .slotWrites)
+    name = "[]" -> return Primitive(on: .slots, takes: 1, does: .slotReads)
     name = "count" -> return Primitive(on: .text, takes: 0, does: .length)
     name = "byte" -> return Primitive(on: .text, takes: 1, does: .byteAt)
     name = "and" -> return Primitive(on: .number, takes: 1, does: .ands)

@@ -34,9 +34,15 @@ extension Errors {
         let of: held(holder: call, fact: .of)
         word(of: of) != .dot -> return
         let start: starts(at: held(holder: of, fact: .of))
-        start = .state | start = .unsaid -> return
+        start = .unsaid | start = .state & !graph.isWithinElement(place: held(holder: of, fact: .of)) -> return
         !mayChange(call: call) -> return
         !graph.changesSurely(call: call) -> return
+        start = .state -> {
+            isUnwritten(place: held(holder: of, fact: .of), at: call) -> return
+            !graph.lends(call: call) -> return
+            say(at: call, message: bindsElement(run: text(of: held(holder: of, fact: .name))))
+            return
+        }
         let run: text(of: held(holder: of, fact: .name))
         start = .derived(let line) -> {
             let stands: graph.whoStands(line: line)
@@ -48,6 +54,36 @@ extension Errors {
             return
         }
         say(at: call, message: "'\(run)' changes its receiver, which must be declared with state")
+    }
+
+    // Whether `place` goes through a [ ] that is only read, and says so at
+    // `at`: `rows[0].name: "a"` puts the element back where it stood.
+    function isUnwritten {
+        let place: Int
+        let at: Int
+        state here: place
+        here >= 0 {
+            let element: graph.isElement(call: here)
+            let reader: { element -> graph.called(call: here);  -1 }
+            reader >= 0 & graph.elementWriter(call: here) < 0 -> {
+                say(at: at, message: onlyRead(reader: reader))
+                return true
+            }
+            !element & word(of: here) != .dot | graph.isThroughBinding(dot: here) -> return false
+            here: { element -> graph.indexed(element: here);  held(holder: here, fact: .of) }
+        }
+        return false
+    }
+
+    function onlyRead {
+        let reader: Int
+        let type: name(of: graph.typeAround(thing: reader))
+        return "'[]' of \(type) only reads: to change what it gives, \(type) needs one that takes the same and 'value' too"
+    }
+
+    function bindsElement {
+        let run: String
+        return "'\(run)' binds its receiver's state, and an element is none of its own: put it in a state first"
     }
 
     // Whether what `call` runs is of a type that has anything to change: a
@@ -71,8 +107,10 @@ extension Errors {
         line < 0 -> return
         word(of: line) != .derived | !graph.isMember(line: line) -> return
         let start: starts(at: held(holder: dot, fact: .of))
-        start = .state | start = .unsaid -> return
+        let element: start = .state & graph.isWithinElement(place: held(holder: dot, fact: .of))
+        start = .state & !element | start = .unsaid -> return
         graph.use(function_: line, type: graph.typeAround(thing: line)) != .changes -> return
+        element -> { say(at: dot, message: bindsElement(run: name(of: line)));  return }
         say(at: dot, message: "'\(name(of: line))' binds its receiver's state, so the receiver must be declared with state")
     }
 
@@ -83,6 +121,8 @@ extension Errors {
         state derived_: -1
         here >= 0 {
             let dot: word(of: here) = .dot
+            // What stands in a list is changed where that is.
+            graph.isElement(call: here) -> { here: graph.indexed(element: here);  continue }
             // What a call gives, or a literal, is no place.
             !dot & (!word(of: here).isName() | held(holder: here, fact: .fills) >= 0) -> break
             let line: named(thing: { dot -> held(holder: here, fact: .name);  here })

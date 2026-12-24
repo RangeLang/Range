@@ -967,7 +967,7 @@ construct Settler {
             changes(of: a, field: step.to, value: b, thing: thing, took: does = .puts)
             return
         }
-        does = .slotReads | does = .slotWrites | does = .resizes -> { slots(does: does, a: a, b: b, makes: makes, thing: thing);  return }
+        does.isOfSlots() -> { slots(does: does, a: a, b: b, makes: makes, thing: thing);  return }
         does = .asks | does = .inserts | does = .elements -> {
             step.to < 0 -> { refuse(at: thing, what: "a call on a value whose type is not found");  return }
             calls(wanted: step.to, on: a, own: false, from: b, makes: makes, thing: thing)
@@ -1126,7 +1126,7 @@ construct Settler {
         let b: Int
         let makes: Int
         let thing: Int
-        let reads: does = .slotReads
+        let gives: does = .slotReads | does = .slotLifts
         let on: of(place: a)
         // An Apple written where a @fruit is held: the position, and that one.
         does = .slotWrites & on >= 0 -> {
@@ -1141,7 +1141,7 @@ construct Settler {
             }
         }
         isSlots(kind: on) -> {
-            add(does: does, a: a, b: b, makes: { reads -> makes;  -1 }, thing: thing, to: { asked = b -> filled;  -1 })
+            add(does: does, a: a, b: b, makes: { gives -> makes;  -1 }, thing: thing, to: { asked = b -> filled;  -1 })
             asked: -1
             return
         }
@@ -1152,8 +1152,8 @@ construct Settler {
         add(does: Does.member, a: a, makes: all, thing: thing, to: many)
         let count: { whole.filled >= 0 -> new(kind: whole.fields.read(at: whole.filled));  -1 }
         count >= 0 -> add(does: Does.member, a: a, makes: count, thing: thing, to: whole.filled)
-        add(does: does, a: all, b: b, makes: { reads -> makes;  -1 }, thing: thing, to: count)
-        !reads -> add(does: Does.changes, a: a, b: all, thing: thing, to: many)
+        add(does: does, a: all, b: b, makes: { gives -> makes;  -1 }, thing: thing, to: count)
+        does.changesSlots() -> add(does: Does.changes, a: a, b: all, thing: thing, to: many)
     }
 
     // ---- when two are equal
@@ -1577,13 +1577,13 @@ construct Settler {
         for step in one.steps {
             let does: step.does
             does = .goes -> continue
-            let writes_: does = .changes | does = .slotWrites | does = .resizes | (does = .copies | does = .member) & step.b = taken | does = .asks & { does = .asks -> all.read(at: step.to).writes;  false } | does = .refers | does = .lends
+            let writes_: does = .changes | does.changesSlots() | (does = .copies | does = .member) & step.b = taken | does = .asks & { does = .asks -> all.read(at: step.to).writes;  false } | does = .refers | does = .lends
             let many: does = .makes | does = .builds
             let own_: { does = .calls -> all.read(at: step.to).fields;  1 }
             for at in 0..<{ many -> step.b;  own_ } { marks(place: step.a + at, one: one, writes: writes_ | does = .calls & own_ > 0, all_: $all_) }
             marks(place: step.makes, one: one, writes: true, all_: $all_)
             // How many a list holds, to ask whether the position is one.
-            does = .slotReads | does = .slotWrites | does = .resizes -> marks(place: step.to, one: one, writes: false, all_: $all_)
+            does.isOfSlots() -> marks(place: step.to, one: one, writes: false, all_: $all_)
             many | does = .unless | does = .whenever | does = .fits | does = .converts | does = .isThat -> continue
             let count: { does = .calls | does = .asks -> all.read(at: step.to).lines;  does = .outside -> plan.openLines(function_: step.to).count;  does = .runs -> 8;  does = .cuts -> 3;  does = .slotWrites | does = .joins -> 2;  1 }
             let binds_: { does = .calls | does = .asks -> true;  false }
@@ -1642,7 +1642,7 @@ construct Settler {
                 continue
             }
             let plain: does = .makes | does = .builds | does = .fits | does = .converts | does = .isThat
-            let slots_: does = .slotReads | does = .slotWrites | does = .resizes
+            let slots_: does.isOfSlots()
             add(does: does, a: a, b: { plain -> step.b;  moved(place: step.b, moves: moves) }, makes: moved(place: step.makes, moves: moves), thing: step.thing,
                 to: { slots_ -> moved(place: step.to, moves: moves);  step.to })
         }
@@ -1977,7 +1977,7 @@ construct Settler {
                 continue
             }
             let plain: does = .makes | does = .builds | does = .fits | does = .converts | does = .isThat
-            let slots_: does = .slotReads | does = .slotWrites | does = .resizes
+            let slots_: does.isOfSlots()
             add(does: does, a: a, b: { plain -> step.b;  moved(place: step.b, moves: moves) }, makes: moved(place: step.makes, moves: moves), thing: step.thing,
                 to: { slots_ -> moved(place: step.to, moves: moves);  step.to })
         }
@@ -2015,7 +2015,7 @@ construct Settler {
             let own_: { does = .calls -> all.read(at: step.to).fields;  1 }
             for at in 0..<{ many -> step.b;  own_ } { step.a >= 0 & step.a + at < count -> all_.append(step.a + at) }
             step.makes >= 0 & step.makes < count -> all_.append(step.makes)
-            (does = .slotReads | does = .slotWrites | does = .resizes) & step.to >= 0 & step.to < count -> all_.append(step.to)
+            does.isOfSlots() & step.to >= 0 & step.to < count -> all_.append(step.to)
             many | does = .unless | does = .whenever | does = .fits | does = .converts | does = .isThat | step.b < 0 -> continue
             let read: { does = .calls | does = .asks -> all.read(at: step.to).lines;  does = .outside -> plan.openLines(function_: step.to).count;  does = .cuts -> 3;  does = .slotWrites | does = .joins -> 2;  readsTwo(step: step) -> 1;  0 }
             for at in 0..<read { step.b + at < count -> all_.append(step.b + at) }
@@ -2038,7 +2038,7 @@ construct Settler {
                 does = .runs -> return true
                 step.makes >= first & step.makes < first + count -> return true
                 let a: step.a >= first & step.a < first + count
-                a & (does = .changes | does = .slotWrites | does = .resizes) -> return true
+                a & (does = .changes | does.changesSlots()) -> return true
                 does = .calls -> { all.read(at: step.to).there -> return true }
                 a & (does = .calls | does = .asks) -> { all.read(at: step.to).writes -> return true }
             }
@@ -2297,9 +2297,9 @@ construct Settler {
             }
             // A call may read or write more: the fields it is on.
             let calls_: does = .calls | does = .asks
-            let writes_: { calls_ -> all.read(at: step.to).writes;  does = .changes | does = .slotWrites | does = .resizes }
+            let writes_: { calls_ -> all.read(at: step.to).writes;  does = .changes | does.changesSlots() }
             // How many of a list hold something, where its slots are asked.
-            let slots_: does = .slotReads | does = .slotWrites | does = .resizes
+            let slots_: does.isOfSlots()
             slots_ & cellOf(place: step.to) >= 0 -> add(does: Does.follows, a: cellOf(place: step.to), makes: held(place: step.to, value: value), thing: thing)
             let count: { does = .calls -> all.read(at: step.to).fields;  1 }
             step.a >= 0 & !there_ -> { for at in step.a..<step.a + count {
@@ -2339,7 +2339,7 @@ construct Settler {
         return sums(does: does)
             | does = .isLess | does = .isMore | does = .isAtMost | does = .isAtLeast | does = .isSame
             | does = .ands | does = .ors | does = .xors | does = .shiftsLeft | does = .shiftsRight | does = .rotatesLeft | does = .rotatesRight
-            | does = .changes | does = .stores | does = .restores | does = .slotReads | does = .slotWrites | does = .resizes
+            | does = .changes | does = .stores | does = .restores | does.isOfSlots()
             | does = .byteAt | does = .joins | does = .cuts | does = .tellsWord | does = .runs | does = .outside
     }
 

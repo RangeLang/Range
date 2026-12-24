@@ -838,6 +838,7 @@ construct Errors {
                 say(at: name, message: "'=' must be declared on the type it compares, in the type or an extension of it")
                 return
             }
+            written = "[]" -> say(at: name, message: "'[]' must be declared on the type whose [ ] it is, in the type or an extension of it")
             operator -> say(at: name, message: "'\(written)' must be declared on the type of its left operand, in the type or an extension of it")
             return
         }
@@ -1329,6 +1330,11 @@ construct Errors {
         let itself: word(of: member) = .binding & (graph.isTurn(at: at) | graph.isLoose(line: member) & mayBeAbsent(value: held(holder: at, fact: .value)))
         state root: { itself -> held(holder: target, fact: .of);  target }
         true {
+            graph.isElement(call: root) -> {
+                isUnwritten(place: root, at: at) -> return
+                root: graph.indexed(element: root)
+                continue
+            }
             let dotted: word(of: root) = .dot
             let name: { dotted -> held(holder: root, fact: .name);  root }
             !word(of: name).isName() -> break

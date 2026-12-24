@@ -396,7 +396,7 @@ extension Plan {
         let derived_: meaning(of: name)
         let keeps_: { graph.ledBy(thing: derived_, word: .derived) -> keptAt(line: derived_) >= 0;  false }
         let goesBack: keeps_ & isStored(thing: left) & dots(place: left) > 0
-        let lifts: { goesBack -> take(count: dots(place: left));  -1 }
+        let lifts: { goesBack -> lifts(place: left);  -1 }
         state owner: nothing
         goesBack -> owner: lifted(place: left, into: lifts)
         !goesBack -> owner: value(of: left)

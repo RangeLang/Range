@@ -282,7 +282,7 @@ extension Plan {
         word(of: place) != .dot -> { step(does: Does.copies, a: from, makes: placed.read(at: meaning(of: place)), thing: place);  return }
         let left: held(holder: place, fact: .of)
         !isStated(place: left) -> { refuse(at: place, what: "turning a binding of a value that is not in this function");  return }
-        let owner: lifted(place: left, into: take(count: dots(place: left)))
+        let owner: lifted(place: left, into: lifts(place: left))
         field(does: Does.changes, of: owner, b: from, makes: -1, name: held(holder: place, fact: .name))
         putBack(place: left, from: owner)
     }

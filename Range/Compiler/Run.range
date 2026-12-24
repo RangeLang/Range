@@ -1347,7 +1347,14 @@ construct Runner {
         does = .slotReads -> {
             read(place: from) = .number(let which) -> return slot(of: read(place: on), at: which, thing: thing)
         }
-        does = .resizes | does = .slotWrites -> {
+        // Nothing is where it goes yet, and so in its slot.
+        does = .slotLifts -> {
+            let one: primitive(does: Does.slotReads, on: on, from: from, thing: thing)
+            now.write(at: at(of: from + 1), value: Held.nothing)
+            one != .nothing -> { let _: primitive(does: Does.slotWrites, on: on, from: from, thing: thing) }
+            return one
+        }
+        does.changesSlots() -> {
             on < 0 -> { refuse(at: thing, what: "changing a value that has no place");  return Held.nothing }
             let at: at(of: on)
             now.read(at: at) = .slots -> {
@@ -1691,7 +1698,7 @@ construct Runner {
         }
         does = .changes | does = .lifts | does = .puts -> { changes(at: at, step: step);  return at + 1 }
         does = .isSame -> return compares(at: at, step: step)
-        does = .slotReads | does = .slotWrites | does = .resizes | does = .byteAt | does = .joins | does = .cuts | does = .counts
+        does.isOfSlots() | does = .byteAt | does = .joins | does = .cuts | does = .counts
             | does = .tellsWord | does = .prints | does = .warns | does = .stops | plan.onBits(does: does) -> {
             now.write(at: at(of: step.makes), value: primitive(does: does, on: step.a, from: step.b, thing: step.thing))
             return at + 1

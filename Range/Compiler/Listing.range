@@ -89,7 +89,7 @@ extension Plan {
         let written: text(of: step.thing)
         let bits: onBits(does: does)
         let gives: does = .calls | does = .callsOn | does = .asks | does = .runs | bits
-        let one_: does = .inserts | does = .elements | does = .slotReads | does = .byteAt | does = .resizes | does = .tellsWord
+        let one_: does = .inserts | does = .elements | does = .slotReads | does = .slotLifts | does = .byteAt | does = .resizes | does = .tellsWord
         let done: one_ | does = .slotWrites | does = .joins | does = .cuts | does = .warns | does = .stops | does = .prints
         let two: does = .adds | does = .subtracts | does = .multiplies | does = .divides | does = .remains | does = .isLess
             | does = .isMore | does = .isAtMost | does = .isAtLeast | does = .isSame | does = .changes | does = .puts | does = .stores | does = .restores | does = .likes | does = .fills | does = .notes
@@ -107,7 +107,7 @@ extension Plan {
         // What ends the stretch happens when the rest of it has.
         let ends: does = .goes | does = .unless | does = .whenever | does = .leaves | does = .refuses | does = .notes | does = .expects | does = .yields | does = .stores | does = .restores | does = .borrows | does = .follows | gives | done & does != .slotReads & does != .byteAt
         ends & latest + 1 > moment -> moment: latest + 1
-        let writes: { does = .changes | does = .puts | does = .slotWrites | does = .resizes | does = .inserts -> step.a;  step.makes }
+        let writes: { does = .changes | does = .puts | does.changesSlots() | does = .inserts -> step.a;  step.makes }
         writes >= 0 -> {
             moment: after(place: writes, moment: moment)
             let last: readAt.read(at: row(of: writes)) + 1
@@ -140,6 +140,7 @@ extension Plan {
             does = .inserts -> "add \(all) to \(one)"
             does = .elements -> "element \(all) of \(one)"
             does = .slotReads | does = .byteAt -> "\(one) at \(all)"
+            does = .slotLifts -> "\(all) out of \(one)"
             does = .slotWrites -> "\(one) at \(all)"
             does = .resizes -> "\(all) places for \(one)"
             does = .fills -> "\(placeNamed(place: step.b)) is below \(one)"

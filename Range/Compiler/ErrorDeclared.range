@@ -42,10 +42,11 @@ extension Errors {
             undone(at: at, what: "function '\(name)' of \(name(of: type))")
             return
         }
-        primitiveCalled(name: name) = .present(let one) -> {
+        state unknown: false
+        let given: slots(function_: line, unknown: $unknown).count
+        primitiveCalled(name: name, given: given) = .present(let one) -> {
             !one.isMember() & one.on.isOfType() = (type >= 0) & isOn(type: type, primitive: one) -> {
-                state unknown: false
-                slots(function_: line, unknown: $unknown).count != one.takes ->
+                given != one.takes ->
                     say(at: at, category: "builtin", message: "builtin function '\(name)' takes \(one.takes) \({ one.takes = 1 -> "value";  "values" })")
                 return
             }

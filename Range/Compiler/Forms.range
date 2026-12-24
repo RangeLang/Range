@@ -47,7 +47,7 @@ extension Graph {
         let name: held(holder: declaration, fact: .name)
         name < 0 -> return things.read(at: declaration).token + 1
         let last: held(holder: name, fact: .name)
-        return things.read(at: { last < 0 -> name;  last }).token + 1
+        return things.read(at: { last < 0 -> name;  last }).until
     }
 }
 

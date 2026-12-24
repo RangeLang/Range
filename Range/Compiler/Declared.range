@@ -111,20 +111,13 @@ extension Plan {
     // Whether `line` waits for a call to fill it: `let by: Int`.
     function isOpen {
         let line: Int
-        !graph.ledBy(thing: line, word: .let) & !graph.ledBy(thing: line, word: .binding) -> return false
-        return graph.isType(value: held(holder: line, fact: .value))
+        return graph.isOpen(line: line)
     }
 
     // The lines of `function_` a call fills, in their order.
     function openLines {
         let function_: Int
-        state open: Array<Int>()
-        state line: graph.firsts.read(at: function_)
-        line >= 0 {
-            isOpen(line: line) -> open.append(line)
-            line: next(of: line)
-        }
-        return open
+        return graph.openLines(function_: function_)
     }
 
     // The place of the field that `name` names on a value of `declaration`: the

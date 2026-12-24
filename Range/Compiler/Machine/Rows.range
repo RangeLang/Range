@@ -299,7 +299,7 @@ extension Maker {
             return
         }
         does = .slotReads -> { reads(step: step);  return }
-        does = .slotWrites | does = .resizes -> { writes(step: step);  return }
+        does.changesSlots() -> { writes(step: step);  return }
         does = .counts -> { row(does: does, makes: word(place: step.makes), thing: thing);  return }
         does = .coded -> { row(does: does, makes: word(place: step.makes), thing: thing, to: step.to);  return }
         does = .tellsWord -> {
@@ -640,15 +640,21 @@ extension Maker {
         row(does: Does.within, a: from, b: all.count, thing: thing, to: how)
     }
 
-    // The words of the element `at` of `block`, to those of `place`.
+    // The words of the element `at` of `block`, to those of `place`; with
+    // `lifts`, nothing of it is held there any more.
     function loads {
         let block: Int
         let at: Int
         let kind: Int
         let place: Int
         let thing: Int
+        let lifts: false
         let first: spotsOf(kind: kind)
-        for which in 0..<parts(kind: kind).count { row(does: Does.loads, a: block, b: at, makes: word(place: place, at: which), thing: thing, to: first + which) }
+        for which in 0..<parts(kind: kind).count {
+            let taken: lifts & spots.read(at: first + which).element >= 0
+            row(does: { taken -> Does.lifts;  Does.loads }, a: block, b: at, makes: word(place: place, at: which), thing: thing, to: first + which)
+            taken -> saves(block: block, at: at, value: known(of: 0), spot: first + which, thing: thing)
+        }
     }
 
     function saves {
@@ -669,12 +675,13 @@ extension Maker {
 
     function saves {
         let block: Int
+        let at: known(of: 0)
         let value: Int
         let spot: Int
         let thing: Int
         let from: lists.count
         lists.append(block)
-        lists.append(known(of: 0))
+        lists.append(at)
         lists.append(value)
         row(does: Does.saves, a: from, b: 3, thing: thing, to: spot)
     }
@@ -712,6 +719,10 @@ extension Maker {
         }
         asksSlot(step: step, block: block, at: at)
         row(does: Does.owns, a: block, makes: block, thing: step.thing, to: kind)
+        step.does = .slotLifts -> {
+            loads(block: block, at: at, kind: kind, place: step.makes, thing: step.thing, lifts: true)
+            return
+        }
         // What was there is taken out, and nothing reads it.
         let first: spotsOf(kind: kind)
         for which in 0..<parts(kind: kind).count {

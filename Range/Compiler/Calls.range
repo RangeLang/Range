@@ -332,7 +332,7 @@ extension Plan {
             read & filled >= 0 -> bring(from: field + filled, into: was + 1, thing: call)
             let first: arguments_(call: call, closures: closures(call: call))
             state on: { givenCount(call: call) > 0 -> first;  nothing }
-            does = .resizes | does = .slotReads | does = .slotWrites -> {
+            does.isOfSlots() -> {
                 let many: { owner >= 0 & owner = owns -> shape(of: owner).many;  -1 }
                 many < 0 -> return refuse(at: call, what: "'\(nameOf(declaration: meant))' without a field with @many")
                 on: { read -> was;  field + many }
@@ -438,7 +438,7 @@ extension Plan {
         // The run begins at the places the call gives, so what it is called
         // on stands before them.
         let all: closures(call: call)
-        let lifts: take(count: { changes -> dots(place: left);  0 })
+        let lifts: { changes -> lifts(place: left);  top }
         state owner: -1
         !changes & moves -> {
             owner: value(of: left, into: take(count: 1))
@@ -450,6 +450,8 @@ extension Plan {
         let from: steps.count
         calls(owner: owner, name: name, call: call, first: first, makes: makes)
         roots(left: left, from: from)
+        // What it gives may lead to where the element is only now.
+        written & graph.isWithinElement(place: left) -> { let is_: kindOf(place: makes);  is_ >= 0 -> { holdsBinding(kind: is_) -> return refuse(at: name, what: "a binding to what stands in an element") } }
         changes -> putBack(place: left, from: owner, clears: written)
         return makes
     }
@@ -519,8 +521,8 @@ extension Plan {
         graph.isBuiltinLine(line: function_) -> {
             let done: primitive(line: function_)
             done = .refuses -> { refuse(at: thing, what: "'\(nameOf(declaration: function_))', which Range does not do yet");  return }
-            let slots: done = .slotReads | done = .slotWrites | done = .resizes
-            step(does: done, a: owner, b: first, makes: makes, thing: thing, kind: kindOfLine(line: function_, of: is_),
+            let slots: done.isOfSlots()
+            step(does: { does = .slotLifts -> does;  done }, a: owner, b: first, makes: makes, thing: thing, kind: kindOfLine(line: function_, of: is_),
                  to: { slots -> shape(of: kinds.read(at: is_).of).filled;  -1 })
             return
         }

@@ -479,7 +479,7 @@ extension Plan {
         clearsAlong(place: place) -> {
             let left: held(holder: place, fact: .of)
             let mark: top
-            let from: lifted(place: left, into: take(count: dots(place: left)))
+            let from: lifted(place: left, into: lifts(place: left))
             clearsIn(place: from, name: held(holder: place, fact: .name))
             putBack(place: left, from: from, clears: false)
             frees(from: mark)

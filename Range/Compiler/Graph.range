@@ -348,13 +348,13 @@ construct Graph {
 
     // Whether a declaration's word stands at `at`: `construct`, `enum` or
     // `function`, seen with the name after it or, for a function, with the
-    // operator that names it.
+    // operator or the `[]` that names it.
     function declares {
         let at: Int
         let word: word(at: at)
         let named: isName(at: at + 1) | word(at: at + 1) = .hash & isName(at: at + 2)
         word = .construct | word = .enum | word = .macro -> return named
-        return word = .function & (named | word(at: at + 1).namesFunction())
+        return word = .function & (named | word(at: at + 1).namesFunction() | word(at: at + 1) = .openBracket & word(at: at + 2) = .closeBracket)
     }
 
     function place {
@@ -494,6 +494,28 @@ construct Graph {
         wordsAt.write(at: at, value: one.word)
         spellsAt.write(at: at, value: one.spells)
     }
+
+    // Whether `call` is `names[0]`, a call of the function `[]` (Outline.range).
+    function isElement {
+        let call: Int
+        word(of: call) != .openParen -> return false
+        let of: held(holder: call, fact: .of)
+        return word(of: of) = .dot & text(of: held(holder: of, fact: .name)) = "[]"
+    }
+
+    // What stands before the [ ] of one.
+    function indexed { let element: Int;  return held(holder: held(holder: element, fact: .of), fact: .of) }
+
+    // Whether `place` is something in an element, and not where a binding in
+    // it leads.
+    function isWithinElement {
+        let place: Int
+        state here: place
+        word(of: here) = .dot & !isThroughBinding(dot: here) { here: held(holder: here, fact: .of) }
+        return isElement(call: here)
+    }
+
+    function isThroughBinding { let dot: Int;  return word(of: dot) = .dot & ledBy(thing: named(thing: held(holder: dot, fact: .name)), word: .binding) }
 
     function occurrence { let of: Int;  return occurrences.read(at: things.read(at: of).token) }
 

@@ -95,10 +95,12 @@ extension Graph {
             return ofValues(functions: all, call: call)
         }
         state choice: Choice()
-        weighIn(holder: declaration, spelled: spelled, call: call, labelled: false, to: $choice)
+        // `xs[0]` reads and `xs[0]: 1` writes: `value` says which.
+        let labelled: isElement(call: call)
+        weighIn(holder: declaration, spelled: spelled, call: call, labelled: labelled, to: $choice)
         state at: extending(declaration: declaration)
         at >= 0 {
-            weighIn(holder: extensions.read(at: at), spelled: spelled, call: call, labelled: false, to: $choice)
+            weighIn(holder: extensions.read(at: at), spelled: spelled, call: call, labelled: labelled, to: $choice)
             at: extendedNext.read(at: at)
         }
         choice.fits = 0 -> return -2
@@ -143,6 +145,58 @@ extension Graph {
             item: nexts.read(at: item)
         }
         return all
+    }
+
+    // Whether `line` waits for a call to fill it: `let by: Int`.
+    function isOpen {
+        let line: Int
+        !ledBy(thing: line, word: .let) & !ledBy(thing: line, word: .binding) -> return false
+        return isType(value: held(holder: line, fact: .value))
+    }
+
+    // The lines of `function_` a call fills, in their order.
+    function openLines {
+        let function_: Int
+        state open: Array<Int>()
+        state line: firsts.read(at: function_)
+        line >= 0 {
+            isOpen(line: line) -> open.append(line)
+            line: nexts.read(at: line)
+        }
+        return open
+    }
+
+    // The `[]` of `type` that writes what its `[]` `reader` reads: it takes
+    // the same, and one of what that gives as its `value`. -1 without one.
+    function writerOf {
+        let reader: Int
+        let type: Int
+        for one in functionsOf(declaration: type, spelled: gives.read(at: reader)) { writes(function_: one, reads: reader) -> return one }
+        return -1
+    }
+
+    function writes {
+        let function_: Int
+        let reads reader: Int
+        let value: lineNamed(declaration: function_, spelled: index.spelling(text: "value"))
+        value < 0 -> return false
+        let taken: openLines(function_: reader)
+        openLines(function_: function_).count != taken.count + 1 -> return false
+        for line in taken {
+            let own: lineAs(declaration: function_, line: line)
+            own < 0 -> return false
+            !same(a: follow(thing: own), b: follow(thing: line)) -> return false
+        }
+        return same(a: follow(thing: value), b: result(function_: reader))
+    }
+
+    // What `call` runs, `names[0]`, and what writes that element, which is -1
+    // where there is none or the program does not say.
+    function elementWriter {
+        let call: Int
+        let reader: called(call: call)
+        !ledBy(thing: reader, word: .function) -> return -1
+        return writerOf(reader: reader, type: typeAround(thing: reader))
     }
 
     // The first line of `declaration` that a call has to fill.

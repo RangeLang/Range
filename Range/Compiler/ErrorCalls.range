@@ -500,7 +500,9 @@ extension Errors {
             }
             item: next(of: item)
         }
-        filled.count != open.count -> say(at: { macro -> applying(call: call);  call }, message: "'\(said)' takes \(open.count) arguments; \(filled.count) supplied")
+        // `row[0]: 5`, which gives one more than the `[]` that reads takes.
+        let writes: graph.isElement(call: call) & { filled.count > open.count -> word(of: filled.read(at: open.count)) = .colon;  false }
+        filled.count != open.count -> say(at: { macro -> applying(call: call);  call }, message: { writes -> onlyRead(reader: run);  "'\(said)' takes \(open.count) arguments; \(filled.count) supplied" })
         let generic: held(holder: run, fact: .takes) >= 0
         for at in 0..<filled.count {
             at >= open.count -> break

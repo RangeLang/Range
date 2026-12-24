@@ -1,0 +1,67 @@
+// grid[1, 0] calls the function `[]` of Grid, and grid[1, 0]: … the one that
+// takes a `value` too. Something in an element is changed in a copy of it,
+// which is put back where it was read.
+construct Cell {
+    state n: 0
+    state marks: Array<Int>()
+    function add { let by: Int;  n: n + by;  marks.append(by) }
+}
+construct Grid {
+    let width: Int
+    state cells: Array<Cell>()
+    state written: 0
+    function [] { let _ row: Int;  let _ column: Int;  return cells.read(at: row * width + column) }
+    function [] {
+        let _ row: Int
+        let _ column: Int
+        let value: Cell
+        written: written + 1
+        cells.write(at: row * width + column, value: value)
+    }
+    function [] { let _ name: String;  name = "width" -> return Int?.present(width);  return Int?.absent }
+}
+construct Ages {
+    state names: Array<String>()
+    state years: Array<Int>()
+    function [] {
+        let _ name: String
+        for at in 0..<names.count { names.read(at: at) = name -> return years.read(at: at) }
+        return 0
+    }
+    function [] {
+        let _ name: String
+        let value: Int
+        for at in 0..<names.count { names.read(at: at) = name -> { years.write(at: at, value: value);  return } }
+        names.append(name)
+        years.append(value)
+    }
+}
+construct Class { state ages: Ages() }
+construct Log { state said: "";  function next { let _ word: String;  let _ n: Int;  said: said + word;  return n } }
+function grid { return Grid(width: 1, cells: [Cell(n: 8)]) }
+
+@main {
+    state grid: Grid(width: 2, cells: [Cell(), Cell(), Cell(), Cell(n: 9)])
+    grid[1, 1].n != 9 -> return 1
+    grid[1, 1].n: 4
+    grid[1, 1].add(by: 3)
+    grid[0, 0]: Cell(n: 50)
+    grid[1, 1].n != 7 | grid[1, 1].marks.count != 1 | grid[0, 0].n != 50 -> return 2
+    grid.written != 3 -> return 3
+    // Which of them runs is said by what stands between the [ ].
+    grid["width"] = .absent | grid["height"] != .absent -> return 4
+    state class: Class()
+    class.ages["Ada"]: 36
+    class.ages["Ben"]: 40
+    class.ages["Ada"]: 37
+    class.ages["Ada"] != 37 | class.ages["Ben"] != 40 | class.ages["Cid"] != 0 -> return 5
+    // From left to right, each once.
+    state log: Log()
+    grid[log.next("a", 1), log.next("b", 0)].n: log.next("c", 60)
+    log.said != "abc" | grid[1, 0].n != 60 -> return 6
+    let before: grid
+    grid[0, 0].n: 1
+    before[0, 0].n != 50 | "\(grid[0, 0].n)" != "1" -> return 7
+    grid()[0, 0].n != 8 -> return 8
+    return 42
+}
