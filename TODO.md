@@ -371,8 +371,9 @@ Still in shell, in this order:
 
 ## View and app
 
-- No view holds a binding, "'n' is a binding; pass a state with $ … in the code
-  @view emits", nor an action that holds one: views are known by hand-written ids.
+- Views are known by hand-written ids: a click is given to the scene with a
+  number, and no view hears of its own, so a view that holds a binding or an
+  action (ViewBinding.range) is told by the scene.
 - Differing view types meet as `@view` in a block's branches, a function's
   returns and a list's values. Not yet: a list begun with one type and
   appended with another (`state columns: [preview]`) must be made as
