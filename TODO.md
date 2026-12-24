@@ -286,9 +286,9 @@ Integer bit functions:
 - A binding to the value a function is called on, `up(what: $Counter)` in a
   function of Counter, is "not compiled yet: a binding to this", and `--now`
   refuses it too.
-- What a macro works out by a `derived`, `derived doubled: by * 2`, is "not run
-  yet: '#doubled' here" where it writes `#doubled`; a `let` is written.
-  `return macro` in a macro's function: "this function returns no value".
+- A function written in another cannot read a binding around it that may be
+  bound to nothing, `binding other: Person?`: "'other', which stands around this
+  function and may be bound to nothing". A plain binding is read and changed.
 - `value()` of an enum whose cases have fixed values, called by its name alone
   in a function of the enum, `function more { return value() + 1 }`, is "not
   compiled yet: calling 'value'"; `w.value()` works.
