@@ -630,7 +630,7 @@ extension Plan {
             placed.write(at: shape.lines.read(at: place), value: places.read(at: place))
             placedIn.write(at: shape.lines.read(at: place), value: layouts_.read(at: place))
         }
-        step(does: Does.makes, a: first, b: count, makes: makes, thing: declaration, kind: is_)
+        step(does: Does.makes, a: first, b: count, makes: makes, thing: declaration, kind: is_, to: at)
         return makes
     }
 

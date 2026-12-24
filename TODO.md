@@ -157,10 +157,6 @@ Decided by George on 2026-12-23, being built:
 ## Language and compiler
 
 Wrong results or silence:
-- A generic type as a value of a macro's type, `@fruit construct Box<T> { … }`:
-  `Hold(v: Box(n: 1))` compiles, and `return h.v.mass()` gives 0 for 3; a list
-  of two such `@view`, `[h.v, h.v]`, ends with signal 11. Given to a function or put in a list it is
-  "not compiled yet: @fruit given Box<Int>".
 - `Array<Int>(count: 3)` compiles and says that it holds 3, with nothing in it;
   so does `list.count: 9`. The first read stops: "no element at 0: count is 0".
 - In a program linked with C (`--object`), a function
@@ -195,6 +191,8 @@ Refused, and should work:
   when the type holds nothing, as Math does.
 - A Float that is not a number still comes in through a list C writes into, `memcpy(to: floats, …)`, and out of GPU code.
 - `Int<signed: Bool.true>` is "not compiled yet: making Int"; `Int<signed: true>` works.
+- A generic type as a value of a macro's type, `@fruit construct Box<T> { … }`,
+  held, given or in a list: "not compiled yet: @fruit given Box<Int>".
 - What a macro gives under a condition is not known through `T: @document`, though
   every type has it: `use(t: S()) + 1` is "not compiled yet: a number whose width
   is not known here", `use(t: S()) + use(t: R())` "a value whose type is not found". File

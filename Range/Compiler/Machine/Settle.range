@@ -362,11 +362,14 @@ construct Settler {
         let first: 0
         let count: Int
         let thing: Int
+        // Where they are given, where that is not `thing`.
+        let call: thing
         state any: false
         for at in 0..<count {
             let is_: of(place: from + at)
             let asked_: asks.read(at: first + at)
-            goesInto(kind: asked_, from: is_) -> any: true
+            goesInto(kind: asked_, from: is_) -> { any: true;  continue }
+            is_ >= 0 & is_ != asked_ & isOfFace(kind: asked_) -> refuse(at: call, what: "\(named(kind: asked_)) given \(named(kind: is_))")
         }
         !any -> return from
         let into: places.count
@@ -392,6 +395,8 @@ construct Settler {
         typeIn(kind: kind, type: self_(kind: from)) >= 0 -> return true
         return isOptional(kind: kind) & isOptional(kind: from) & goesInto(kind: fieldOf(kind: kind, field: 0), from: fieldOf(kind: from, field: 0))
     }
+    // Whether `kind` is a @fruit or a @fruit?.
+    function isOfFace { let kind: Int;  kind < 0 -> return false;  isFace(of: self_(kind: kind)) -> return true;  return isOptional(kind: kind) & isOfFace(kind: fieldOf(kind: kind, field: 0)) }
     function isOptional { let kind: Int;  return plan.optional >= 0 & self_(kind: kind) = plan.optional & kinds.read(at: kind).fields.count = 1 }
 
     // The Apple? at `from` as a @fruit?.
@@ -925,7 +930,7 @@ construct Settler {
             let type: { does = .builds -> plan.graph.things.read(at: thing).holder;  thing }
             typeIn(kind: of(place: makes), type: type) >= 0 -> {
                 let made: new(kind: kind(of: plan.kindPlain(of: type)))
-                one(step: Step(does: does, a: step.a, b: step.b, makes: made, thing: thing))
+                one(step: Step(does: does, a: step.a, b: step.b, makes: made, thing: thing, to: step.to))
                 copies(from: made, makes: makes, thing: thing)
                 return
             }
@@ -942,7 +947,7 @@ construct Settler {
             for at in 0..<step.b {
                 isAddress(kind: is_.fields.read(at: at)) & boundOf(place: a + at) >= 0 -> finds(bound: bounds.read(at: boundOf(place: a + at)), into: a + at, thing: thing)
             }
-            add(does: does, a: asAsked(from: a, asks: is_.fields, count: step.b, thing: thing), b: step.b, makes: makes, thing: thing)
+            add(does: does, a: asAsked(from: a, asks: is_.fields, count: step.b, thing: thing, call: { step.to >= 0 -> step.to;  thing }), b: step.b, makes: makes, thing: thing)
             return
         }
         does = .builds -> {
@@ -951,7 +956,7 @@ construct Settler {
             is_.count >= first + step.b -> { for at in 0..<step.b {
                 isAddress(kind: is_.read(at: first + at)) & boundOf(place: a + at) >= 0 -> finds(bound: bounds.read(at: boundOf(place: a + at)), into: a + at, thing: thing)
             } }
-            add(does: does, a: { is_.count >= first + step.b -> asAsked(from: a, asks: is_, first: first, count: step.b, thing: thing);  a }, b: step.b, makes: makes, thing: thing, to: thing)
+            add(does: does, a: { is_.count >= first + step.b -> asAsked(from: a, asks: is_, first: first, count: step.b, thing: thing, call: { step.to >= 0 -> step.to;  thing });  a }, b: step.b, makes: makes, thing: thing, to: thing)
             return
         }
         does = .member | does = .lifts -> {

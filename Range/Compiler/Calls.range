@@ -263,7 +263,7 @@ extension Plan {
             let makes: space(into: into)
             givesClosure(call: call) -> return refuse(at: call, what: "a closure a case holds")
             let first: arguments_(call: call, closures: closures(call: call))
-            step(does: Does.builds, a: first, b: givenCount(call: call), makes: makes, thing: case_, kind: kindAsWritten(thing: call))
+            step(does: Does.builds, a: first, b: givenCount(call: call), makes: makes, thing: case_, kind: kindAsWritten(thing: call), to: call)
             return makes
         }
         let name: { word(of: of) = .dot -> held(holder: of, fact: .name);  of }

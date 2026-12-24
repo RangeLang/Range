@@ -755,6 +755,22 @@ later given-under-condition 'macro document: Construct { #Construct.members.coun
 @document construct R { let n: 1 }
 function use<T: @document> { let t: T;  return t.made() }
 @main { return use(t: S()) + use(t: R()) }' "given-under-condition.range:5:28: not compiled yet: a value whose type is not found"
+# A type with names between < > is no @fruit yet, and is refused where it is
+# given as one: held, in a list, absent or there, and of a case.
+box='macro fruit: Construct { #graph { extension #Construct.name { function mass { return 3 } } } }
+@fruit construct Pear { let k: 1 }
+@fruit construct Box<T> { let n: T }
+'
+later generic-held "$box"'construct Hold { let v: @fruit }
+@main { let h: Hold(v: Box(n: 1));  return h.v.mass() }' "generic-held.range:5:20: not compiled yet: @fruit given Box<Int>"
+later generic-held-again "$box"'construct Hold { state v: @fruit }
+@main { state h: Hold(v: Pear());  h.v: Box(n: 1);  return h.v.mass() }' "not compiled yet: @fruit given Box<Int>"
+later generic-held-maybe "$box"'construct Hold { let v: @fruit? }
+@main { let h: Hold(v: Box(n: 1));  h.v = .present(let one) -> return one.mass();  return 0 }' "generic-held-maybe.range:5:20: not compiled yet: @fruit? given Box<Int>?"
+later generic-in-case "$box"'enum Hold { case has: @fruit, none }
+@main { let h: Hold.has(Box(n: 1));  h = .has(let one) -> return one.mass();  return 0 }' "not compiled yet: @fruit given Box<Int>"
+later generic-listed "$box"'function first { let all: Array<@fruit>;  return all.read(at: 0).mass() }
+@main { return first(all: [Box(n: 1)]) }' "not compiled yet: @fruit given Box<Int>"
 # A block given as a value reads what a function gives that waits for this one.
 run waiting-block 42 "" "$(case_file waiting-block 'function down {
     let n: Int
