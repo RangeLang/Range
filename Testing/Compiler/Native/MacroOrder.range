@@ -53,6 +53,15 @@ macro reaches: Construct {
 @asks construct Reached { }
 @reaches construct Reaching { }
 
+// What a macro adds whatever is there is counted, also where `#Construct`, the
+// one at hand, stands beside it.
+macro counts: Construct {
+    let count: #Construct.members.count
+    #graph { extension #Construct.name { function count { return #count } } }
+    #graph { extension #Construct.name { let added: 5;  function again { return [#Construct, #Construct] } } }
+}
+@counts construct Counted { let own: 1 }
+
 // The lines of a function come from elsewhere in the file.
 macro keeps: Construct {
     let inputs: #Construct.members.map { member in #graph { let #member: #member.type } }
@@ -67,5 +76,6 @@ macro keeps: Construct {
     state sum: 0
     let made: Pair(b: 1, a: 2).made(b: 3, a: 4, into: $sum)
     print("\(made) \(sum)")
+    print("\(Counted().count()) \(Counted(own: 3).again()[1].own)")
     return 42
 }

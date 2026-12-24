@@ -727,7 +727,8 @@ construct Lander {
         let known: false
         let splices: $graph.splicesOf(block: block, known: known)
         state lands: true
-        for splice in splices { !graph.asksName(splice: splice) -> lands: false }
+        // `#Construct` alone, the one at hand, asks nothing either.
+        for splice in splices { !graph.asksName(splice: splice) & !(graph.targeted(hash: splice) >= 0 & isValuePlace(splice: splice)) -> lands: false }
         return Quote(macro_: macro_, block: block, first: lowest(of: block), past: highest(of: block) + 1, splices: splices, lands: lands)
     }
 
@@ -1072,7 +1073,8 @@ construct Lander {
                 $lives.append(live + by)
                 continue
             }
-            let held: values[which]
+            // In a block that lands at first only `#Construct` is left.
+            let held: { quote.lands -> Held.thing(target);  values[which] }
             held = .number(n) -> number(at: at, n: n)
             held = .sized(n, _) -> number(at: at, n: n)
             floating(held: held) = .present(real) -> literal(at: at, text: "\(real)", word: .float, value: LiteralValue.none)
