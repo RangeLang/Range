@@ -4980,7 +4980,7 @@ function shade {
     return Vector<dimensions: 4>(x: hold(values[0]), y: hold(values[1], low: 0.5), z: 0.0, w: 1.0)
 }
 @main { print(metalSource()) }')"
-[[ "$(grep -Ec '= clamp\(w[0-9]+\)' "$work_root/stdout")" == 1 ]] && grep -Fq ' < 0.5;' "$work_root/stdout" \
+[[ "$(grep -Ec '= clamp\([^,]+\);' "$work_root/stdout")" == 1 ]] && grep -Fq ' < 0.5) {' "$work_root/stdout" \
     || fail "a value given to Metal's own function is lost: $(cat "$work_root/stdout")"
 # The same types and math run on the CPU, by their bodies in Range.
 run gpu-on-cpu 42 "" Range/{Gpu,Core} "$(case_file gpu-on-cpu 'import Math

@@ -4,10 +4,10 @@
 // The graphics chip is a second machine. Its code is written from the same
 // rows as the first one's instructions (Rows.range), one operation on words
 // each, so it has whatever Range has: by then a closure, an `each`, a default
-// and a case are words, copies and jumps. A word is a local, a row a line:
+// and a case are words, copies and jumps. A word is a local, a row a line; one
+// that is made and read once stands where it is read:
 //
-//     let a: b * c + 1.0      w7 = w3 * w5;
-//                             w8 = w7 + 1.0;
+//     let a: b * c + 1.0      w8 = (w3 * w5) + 1.0;
 //
 // Metal has no jumps. Those of the rows come from lines that stand in each
 // other, and are written so again: `if`, `while`, and a `do` that runs once
@@ -38,10 +38,14 @@ construct Metal {
     state structured: Array<Int>()
 
     // Of the function being written: its lines; by the word, the number it
-    // always is, as a row names it, or 0; and what stands around the row
-    // that is written.
+    // always is, as a row names it, or 0, whether it can stand where it is
+    // read, and what stands there then; whether something reads `go`; and what
+    // stands around the row that is written.
     state body: ""
     state knowns: Array<Int>()
+    state moves: Array<Bool>()
+    state texts: Array<String>()
+    state asks: false
     state around: Array<Around>()
     // By the row: the last that jumps back to it, the first and the last that
     // jump to it at all, and how many do; and whether it is a jump that leaves
@@ -218,18 +222,38 @@ construct Metal {
     function type { let word: Int;  let at: Int;  maker.elements[word] >= 0 -> return "constant char *";  return type(size: maker.sizes[word], at: at) }
 
     // A word, or a number that is known as one of `size`; `alone` where
-    // nothing beside it says of what type it is.
+    // nothing beside it says of what type it is, `beside` where an operator
+    // stands next to it.
     function value {
         let of: Int
         let size: Int
         let at: Int
         let alone: false
-        of >= 0 -> { knowns[of] = 0 -> return "w\(of)";  return value(of: knowns[of], size: maker.sizes[of], at: at, alone: alone) }
+        let beside: false
+        of >= 0 -> {
+            texts[of] != "" -> { beside -> return texts[of];  return bare(texts[of]) }
+            knowns[of] = 0 -> return "w\(of)"
+            return value(of: knowns[of], size: maker.sizes[of], at: at, alone: alone)
+        }
         maker.literals[-1 - of] >= 0 -> return refuse(at: at, what: "GPU code holds no text")
         let number: maker.numbers[-1 - of]
         maker.floatOf(size: size) = 32 -> return "\(Float<bits: 32>(0.0).withPattern(number))"
-        alone -> return "\(type(size: size, at: at))(\(number))"
+        // Metal takes a number that no int holds for a long.
+        alone | size >= 0 & (number > 2147483647 | number < -2147483647) -> return "\(type(size: size, at: at))(\(number))"
         return "\(number)"
+    }
+
+    // What has an operator is made in brackets, which it needs only beside
+    // another one.
+    function bare { let _ text: String;  text.byte(at: 0) = "(" -> return byteRegion(text: text, from: 1, to: text.count - 1);  return text }
+
+    // Says what a word is, or keeps it for where it is read. Metal takes no
+    // more than 256 brackets in each other.
+    function makes {
+        let word: Int
+        let text: String
+        moves[word] & text.count < 200 -> texts[word]: text
+        texts[word] = "" -> says("w\(word) = \(bare(text));")
     }
 
     function says { let _ line: String;  body: body + line + "\n" }
@@ -258,14 +282,15 @@ construct Metal {
         failed() -> return
         fewer(one: one)
         problems.count > before -> return
-        knows()
         jumps()
+        knows()
         leaves: Array<Bool>()
         maker.rows.each { row in leaves.append(false) }
         // Which jumps leave more than one is known once all are written.
         [0..<8].each { turn in
             again: false
             body: ""
+            asks: false
             around: Array<Around>()
             block(from: 0, to: maker.rows.count, next: maker.rows.count)
             !again -> break
@@ -325,28 +350,71 @@ construct Metal {
         maker.shorten()
     }
 
-    // Finds the words that are made once, of a number that is known.
+    // Finds the words that are made once, of a number that is known; and those
+    // that are read once too and can be made there: with no jump in between, no
+    // call, and nothing that makes a word another time.
     function knows {
         knowns: Array<Int>()
+        moves: Array<Bool>()
+        texts: Array<String>()
         state makes: Array<Int>()
-        [0..<maker.words].each { word in knowns.append(0);  makes.append({ word < maker.given -> 2;  0 }) }
-        maker.rows.each { row in [0..<maker.madeCount(row: row)].each { which in let word: maker.madeAt(row: row, at: which);  makes[word]: makes[word] + 1 } }
+        state reads: Array<Int>()
+        state made: Array<Int>()
+        [0..<maker.words].each { word in
+            knowns.append(0)
+            moves.append(false)
+            texts.append("")
+            makes.append({ word < maker.given -> 1;  0 })
+            reads.append(0)
+            made.append(-1)
+        }
+        maker.rows.each { row in
+            [0..<maker.madeCount(row: row)].each { which in let word: maker.madeAt(row: row, at: which);  makes[word]: makes[word] + 1 }
+            [0..<maker.readCount(row: row)].each { which in let word: maker.readAt(row: row, at: which);  word >= 0 -> reads[word]: reads[word] + 1 }
+        }
         maker.rows.each { row in row.does = .copies & row.a < 0 -> { makes[row.makes] = 1 -> knowns[row.makes]: row.a } }
+        state from: 0
+        maker.rows.each { row, at in
+            enters[at] > 0 -> from: at
+            // By how many something is shifted is said twice.
+            let shifts: row.does = .shiftsLeft | row.does = .shiftsRight
+            [0..<maker.readCount(row: row)].each { which in
+                let word: maker.readAt(row: row, at: which)
+                word >= 0 & !(shifts & which = 1) -> { made[word] >= from -> moves[word]: true }
+            }
+            row.does = .calls | maker.goesTo(row: row) >= 0 | !maker.goesOn(row: row) -> from: at + 1
+            [0..<maker.madeCount(row: row)].each { which in makes[maker.madeAt(row: row, at: which)] > 1 -> from: at + 1 }
+            from > at | maker.madeCount(row: row) != 1 -> continue
+            let word: maker.madeAt(row: row, at: 0)
+            reads[word] = 1 & isExact(size: maker.sizes[word]) -> made[word]: at
+        }
     }
 
-    // The words of the rows, each said before the first of them. One may be
-    // read that none makes: what an enum's other cases hold.
+    // Whether Metal works in this size itself: what is smaller is an int until
+    // a word holds it.
+    function isExact { let size: Int;  size < 0 -> return true;  let one: maker.settler.plan.sizes[size];  return one.bits = 32 | one.bits = 64 & !one.float }
+
+    // The words of the rows, those of a type in one line. One may be read that
+    // none makes: what an enum's other cases hold.
     function locals {
         state said: Array<Bool>()
-        [0..<maker.words].each { word in said.append(word < maker.given | knowns[word] != 0) }
-        state so: "int go = 0;\n"
+        [0..<maker.words].each { word in said.append(word < maker.given | knowns[word] != 0 | texts[word] != "") }
+        state types: Array<String>()
+        state lines: Array<String>()
         maker.rows.each { row in [0..<maker.readCount(row: row) + maker.madeCount(row: row)].each { which in
             let reads: maker.readCount(row: row)
             let word: { which < reads -> maker.readAt(row: row, at: which);  maker.madeAt(row: row, at: which - reads) }
             word < 0 -> continue
-            !said[word] -> so: "\(so)\(type(word: word, at: row.thing)) w\(word);\n"
+            said[word] -> continue
             said[word]: true
+            let type: type(word: word, at: row.thing)
+            state at: 0
+            at < types.count { types[at] = type -> break;  at: at + 1 }
+            at = types.count -> { types.append(type);  lines.append("\(type) w\(word)");  continue }
+            lines[at]: "\(lines[at]), \({ maker.elements[word] >= 0 -> "*";  "" })w\(word)"
         } }
+        state so: { asks -> "int go = 0;\n";  "" }
+        lines.each { one in so: so + one + ";\n" }
         return so
     }
 
@@ -364,6 +432,8 @@ construct Metal {
             maker.goesTo(row: row) < 0 -> continue
             let to: maker.end(of: maker.goesTo(row: row), in: maker.rows)
             let goes: row.does = .goes
+            // One that comes to where the lines go on is none.
+            goes & to = maker.end(of: at + 1, in: maker.rows) -> { maker.rows[at]: maker.nothing;  continue }
             maker.rows[at]: Row(does: row.does, a: { goes -> to;  row.a }, b: { goes -> 0;  to }, makes: -1, thing: row.thing, to: -1)
             to <= at -> backs[to]: at
             firsts[to] < 0 -> firsts[to]: at
@@ -434,7 +504,8 @@ construct Metal {
         }
         test -> {
             // The rows after it run where it does not jump.
-            says("if (\({ (row.does = .unless) = if_ -> "";  "!" })\(value(of: row.a, size: -1, at: row.thing))) {")
+            let turned: (row.does = .unless) != if_
+            says("if (\({ turned -> "!";  "" })\(value(of: row.a, size: -1, at: row.thing, beside: turned))) {")
             !if_ -> jump(to: on, from: at)
             if_ -> block(from: at + 1, to: { else_ -> past - 1;  past }, next: { else_ -> last.a;  on })
             else_ -> { says("} else {");  block(from: past, to: end, next: last.a) }
@@ -473,6 +544,7 @@ construct Metal {
             state before: false
             [0..<at].each { one in past[one] = row -> before: true }
             before -> continue
+            asks: true
             says("if (go == \(row)) {")
             jump(to: row)
             says("}")
@@ -508,38 +580,39 @@ construct Metal {
             { refuse(at: at, what: "GPU code has no memory for a list of its own, or for a state that a value is bound to");  return }
         let made: worked(row: row)
         made = "" -> { refuse(at: at, what: "GPU code has no '\(name)'");  return }
-        says("w\(row.makes) = \(made);")
+        makes(word: row.makes, text: made)
     }
 
-    // What a row makes of one or two words, or "".
+    // What a row makes of one or two words, in brackets if by an operator, or "".
     function worked {
         let row: Row
         let does: row.does
         let at: row.thing
-        does = .copies -> return value(of: row.a, size: maker.sizes[row.makes], at: at)
+        does = .copies -> return value(of: row.a, size: maker.sizes[row.makes], at: at, beside: true)
         does = .loads -> {
             let cell: maker.spots[row.to]
             cell.element >= 0 & has(declaration: maker.settler.kinds[cell.kind].of, macro_: .gpu) -> { keepsBlocks(kind: cell.kind);  return "0" }
             cell.element >= 0 -> return refuse(at: at, what: "a buffer holds numbers, and constructs of them")
             let type: { cell.float = 0 -> whole(bits: 8 * cell.bytes, signed: cell.signed);  "float" }
-            return "*(constant \(type) *)(\(value(of: row.a, size: -1, at: at)) + \(value(of: row.b, size: -1, at: at)) * \(maker.strides[cell.kind]) + \(cell.offset))"
+            return "*(constant \(type) *)(\(value(of: row.a, size: -1, at: at)) + \(value(of: row.b, size: -1, at: at, beside: true)) * \(maker.strides[cell.kind]) + \(cell.offset))"
         }
-        let a: value(of: row.a, size: row.to, at: at, alone: true)
+        let two: maker.readCount(row: row) = 2
+        let a: value(of: row.a, size: row.to, at: at, alone: true, beside: two | does = .turns | does = .inverts)
         does = .turns -> return "!\(a)"
         does = .negates -> return "-(\(a))"
         does = .inverts -> return "~\(a)"
         does = .roots -> return "sqrt(\(a))"
         does = .patterns -> return "as_type<uint>(\(a))"
         does = .converts -> return "\(type(size: row.b, at: at))(\(a))"
-        maker.readCount(row: row) != 2 -> return ""
-        let b: value(of: row.b, size: row.to, at: at)
+        !two -> return ""
+        let b: value(of: row.b, size: row.to, at: at, beside: true)
         let one: { row.to >= 0 -> maker.settler.plan.sizes[row.to];  Width(of: -1, bits: 0, signed: false, float: false) }
         does = .takesPattern -> return "as_type<float>(uint(\(value(of: row.b, size: -1, at: at))))"
         // Those that are shifted out are gone, all of them by as many as
         // there are; a sign stays.
-        does = .shiftsRight & one.signed -> return "\(a) >> min(long(\(b)), long(\(one.bits - 1)))"
-        does = .shiftsLeft -> return "\(b) < \(one.bits) ? \(a) << \(b) : 0"
-        does = .shiftsRight -> return "\(b) < \(one.bits) ? \(a) >> \(b) : 0"
+        does = .shiftsRight & one.signed -> return "(\(a) >> min(long(\(b)), long(\(one.bits - 1))))"
+        does = .shiftsLeft -> return "(\(b) < \(one.bits) ? \(a) << \(b) : 0)"
+        does = .shiftsRight -> return "(\(b) < \(one.bits) ? \(a) >> \(b) : 0)"
         does = .rotatesLeft -> return "rotate(\(a), \(type(size: row.to, at: at))(\(b)))"
         does = .rotatesRight -> return "rotate(\(a), \(type(size: row.to, at: at))(-(\(b))))"
         does = .remains & one.float -> return ""
@@ -550,7 +623,7 @@ construct Metal {
             ""
         }
         symbol = "" -> return ""
-        return "\(a) \(symbol) \(b)"
+        return "(\(a) \(symbol) \(b))"
     }
 
     // Refuses each text and each list that a closure keeps, one of the @gpu
@@ -573,7 +646,9 @@ construct Metal {
     }
 
     // A call of Metal's own, which takes and gives values as Metal has them:
-    // `float2 v = normalize(float2(w3, w4)); w5 = v.x; w6 = v.y;`.
+    // `w4 = saturate(w1);`, or of more than one word
+    // `{ float2 v = abs(float2(w3, w4)); w5 = v.x; w6 = v.y; }`. One
+    // number that is two words here, a Long, is then each of them.
     function named {
         let row: Row
         let one: maker.outsides[row.to]
@@ -588,9 +663,16 @@ construct Metal {
             let type: metalName(kind: kind)
             all.append({ type = "" -> list(words);  type = "float" -> words[0];  "\(type)(\(list(words)))" })
         }
-        let same: metalName(kind: one.gives[0]) = "float"
-        says("{ \({ row.makes = 1 | same -> "auto";  "float\(row.makes)" }) v = \(name)(\(list(all)));")
-        [0..<row.makes].each { at in says("w\(maker.lists[from + at]) = v\({ row.makes = 1 | same -> "";  letter(at) });") }
+        row.makes = 1 -> {
+            // An `int(…)` is one also where a word would make it a long.
+            let word: maker.lists[from]
+            let type: type(word: word, at: row.thing)
+            type != "float" & type != name -> moves[word]: false
+            makes(word: word, text: "\(name)(\(list(all)))")
+            return
+        }
+        says("{ float\(row.makes) v = \(name)(\(list(all)));")
+        [0..<row.makes].each { at in says("w\(maker.lists[from + at]) = v\(letter(at));") }
         says("}")
     }
 
