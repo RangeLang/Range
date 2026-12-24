@@ -37,7 +37,7 @@ function points {
     c.resize(to: 3)
     c.capacity: 3
     c.count: 3
-    c.write(at: 0, value: 1); c.write(at: 1, value: 2); c.write(at: 2, value: 3)
+    c[0]: 1; c[1]: 2; c[2]: 3
     a.capacity = c.capacity | a != c -> return 5
     state d: Array<Int>()
     d.append(1); d.append(2); d.append(9)
@@ -45,7 +45,7 @@ function points {
 
     points(n: 3) != points(n: 3) | points(n: 3) = points(n: 2) -> return 7
     state moved: points(n: 2)
-    moved.write(at: 1, value: Point(x: 1, y: 3))
+    moved[1]: Point(x: 1, y: 3)
     moved = points(n: 2) -> return 8
 
     // Nested: each inner array compares with Array<Int>'s own `=`.
@@ -56,7 +56,7 @@ function points {
     same.append(ints(values: a, extra: 0))
     same.append(b)
     grid != same -> return 9
-    same.write(at: 1, value: a)
+    same[1]: a
     grid = same -> return 10
 
     // A construct with an Array field compares it with Array's `=`.

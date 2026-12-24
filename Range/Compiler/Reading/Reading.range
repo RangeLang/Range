@@ -33,12 +33,12 @@ function readLines {
     // is wrong is the one said.
     state forms: Forms(graph: $graph,
         end: { unread.at < 0 -> source.text.count
-               unread.place < unread.at -> graph.occurrences.read(at: unread.place).offset
-               graph.occurrences.read(at: unread.at).offset }, past: unread.past)
-    let stands: forms.ask(whole: graph.wholes.read(at: graph.wholes.count - 1))
+               unread.place < unread.at -> graph.occurrences[unread.place].offset
+               graph.occurrences[unread.at].offset }, past: unread.past)
+    let stands: forms.ask(whole: graph.wholes[graph.wholes.count - 1])
     unread.at < 0 & stands -> return Array<Problem>()
     let stopped: unread.at >= 0 & forms.wrong < 0
-    let at: graph.occurrences.read(at: { stopped -> unread.place;  forms.wrong < 0 -> forms.current;  forms.wrong })
+    let at: graph.occurrences[{ stopped -> unread.place;  forms.wrong < 0 -> forms.current;  forms.wrong }]
     return [Problem(source: place, line: at.line, column: at.column, length: at.length, category: "",
         message: { stopped -> unread.message;  forms.wrong < 0 -> "cannot be read here";  forms.said })]
 }
@@ -63,10 +63,10 @@ function checkTokens {
 // pairs do not close has them closed. What is nested too deep is left out.
 function whole {
     let lexed: Lexed
-    state whole: lexed.spans.read(at: 0)
+    state whole: lexed.spans[0]
     whole.tokens: shallow(tokens: mended(tokens: whole.ended()).tokens)
     state result: lexed
-    result.spans.write(at: 0, value: whole)
+    result.spans[0]: whole
     return result
 }
 
@@ -105,7 +105,7 @@ construct Program {
     function keep {
         let from: Bodies
         let rest: GraphIndex
-        bodies: from.carried(now: graph.names(whole: graph.wholes.read(at: last)), rest: rest)
+        bodies: from.carried(now: graph.names(whole: graph.wholes[last]), rest: rest)
     }
 
     // Lands what macros give, once, and says whether they settled. For what
@@ -115,7 +115,7 @@ construct Program {
         landed -> return settled
         landed: true
         said: says
-        let macros: landMacros(graph: $graph, kept: $bodies, from: graph.wholes.read(at: last), says: says)
+        let macros: landMacros(graph: $graph, kept: $bodies, from: graph.wholes[last], says: says)
         for one in macros.problems {
             // One of a number that does not fit its type leaves the rest of
             // the program to be asked.

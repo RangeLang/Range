@@ -36,8 +36,8 @@ construct Pages {
 @main {
     let words: Array<String>
     state pages: Pages()
-    let port: { words.count > 1 -> number(text: words.read(at: 1));  8080 }
-    words.count = 4 -> return serveSecurely(port: port, certificate: words.read(at: 2), key: words.read(at: 3)) { request in
+    let port: { words.count > 1 -> number(text: words[1]);  8080 }
+    words.count = 4 -> return serveSecurely(port: port, certificate: words[2], key: words[3]) { request in
         pages.answer(request: request)
     }
     return serve(port: port) { request in pages.answer(request: request) }

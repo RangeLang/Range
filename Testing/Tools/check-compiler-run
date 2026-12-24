@@ -79,13 +79,13 @@ status=0
 
 # What a T is may be known only by the numbers in a list.
 cat > "$work_root/listed.range" <<'PROGRAM'
-function first<T> { let of: Array<T>;  return of.read(at: 0) }
+function first<T> { let of: Array<T>;  return of[0] }
 @main {
     let p: [4, 5]
     let all: [p, [-3]]
     let byte: "A".byte(at: 0)
     let bytes: [200, byte]
-    return first(of: [7, 8]) + all.read(at: 1).read(at: 0) + Int(bytes.read(at: 1))
+    return first(of: [7, 8]) + all[1][0] + Int(bytes[1])
 }
 PROGRAM
 status=0
@@ -235,11 +235,11 @@ stops 134 "40: result of '+' does not fit Int" '@main { let n: 92233720368547758
 stops 134 "40: result of '*' does not fit Int" '@main { let n: 9223372036854775807;  n * -2 > 0 -> return 1;  return 2 }'
 stops 134 "31: division by zero in '/'" '@main { state n: 0;  return 1 / n }'
 stops 134 '28: byte index is outside the bytes' '@main { let t: "a";  t.byte(at: 1) = 0 -> return 1;  return 2 }'
-stops 134 '35: no element at 1: count is 1' '@main { let t: [1];  return t.read(at: 1) }'
+stops 134 '30: no element at 1: count is 1' '@main { let t: [1];  return t[1] }'
 stops 134 "32: resize to a negative slot count" '@main { state t: [1];  t.resize(to: -1);  return 2 }'
 stops 134 '9: no 3' '@main { diagnostic("no \(3)");  return 2 }'
-stops 134 '43: no element at 3: count is 3' '@main { state t: [1, 2, 3];  return t.read(at: 3) }'
-stops 70 "56: not run yet: reading a slot that nothing filled" '@main { state t: [1, 2, 3];  t.count: 4;  return t.read(at: 3) }'
+stops 134 '38: no element at 3: count is 3' '@main { state t: [1, 2, 3];  return t[3] }'
+stops 70 "51: not run yet: reading a slot that nothing filled" '@main { state t: [1, 2, 3];  t.count: 4;  return t[3] }'
 stops 65 "16: a number is written with at most 63 bits: 9223372036854775807 is the largest" '@main { return 9223372036854775808 }'
 # Without the language's sources nothing says what a condition is: said once, and
 # nothing runs.
@@ -258,7 +258,7 @@ cat > "$work_root/kinds.range" <<'KINDS'
 construct Point { let x: Int;  let y: Byte;  derived sum: x + Int(y);  function moved { let by: Int;  return Point(x: x + by, y: y) } }
 construct Box<Item> { state item: Item;  state all: Array<Item>();  function put { let value: Item;  all.append(value);  item: value;  return all.count } }
 enum Way { case up;  case down: Int;  case far: { let at: Point;  let name: String } }
-function first<T> { let of: Array<T>;  for one in of { return Box<T>(item: one) };  return Box<T>(item: of.read(at: 0)) }
+function first<T> { let of: Array<T>;  for one in of { return Box<T>(item: one) };  return Box<T>(item: of[0]) }
 function half { let n: Int;  n % 2 = 0 -> return n / 2;  return Int?.absent }
 @main {
     let corner: Point(x: 3, y: 4)
@@ -274,7 +274,7 @@ function half { let n: Int;  n % 2 = 0 -> return n / 2;  return Int?.absent }
     half(n: total) = .present(let h) -> total: h
     let twice: ways.map { way in way = Way.up }
     let known: { total > 3 -> half(n: 4);  Int?.absent }
-    print("\(total) \(twice.count) \(known = 2) \(box.all.read(at: 0).y)")
+    print("\(total) \(twice.count) \(known = 2) \(box.all[0].y)")
     return 0
 }
 KINDS
@@ -288,14 +288,14 @@ macro fruit: Construct { #graph { extension #Construct.name { function heavier {
 @fruit construct Apple { let grams: Int }
 @fruit construct Melon { let slices: 8;  let grams: Int }
 construct Stack<Item> { state all: Array<Item>();  function push { let item: Item;  all.append(item);  return all.count } }
-function first<T> { let of: Array<T>;  return of.read(at: 0) }
+function first<T> { let of: Array<T>;  return of[0] }
 function heavy { let of: @fruit;  return of.heavier(than: 5) }
 @main {
     state words: Stack<String>();  words.push(item: "a")
     state counts: Stack<Int>();  counts.push(item: first(of: [7, 8]))
     let apple: first(of: [Apple(grams: 9), Apple(grams: 3)])
     let some: [1, 2];  let lists: [some, [-3]]
-    print("\(words.all.read(at: 0)) \(counts.all.read(at: 0)) \(heavy(of: apple)) \(heavy(of: Melon(grams: 2))) \(lists.read(at: 1).read(at: 0))")
+    print("\(words.all[0]) \(counts.all[0]) \(heavy(of: apple)) \(heavy(of: Melon(grams: 2))) \(lists[1][0])")
     return 0
 }
 SETTLED
@@ -337,7 +337,7 @@ kinds="$("$compiler" --kinds "${language_sources[@]}" "$work_root/shared.range")
 cat > "$work_root/beside.range" <<'BESIDE'
 @string construct Tagged { let value: "" }
 @extern(library: "System") function abs { let value: Int<bits: 32>;  return Int<bits: 32> }
-function first<T> { let of: Array<T>;  return of.read(at: 0) }
+function first<T> { let of: Array<T>;  return of[0] }
 function tagged { let label: Tagged;  return "[" + label + "]" }
 function size { let of: Int<bits: 32>;  return abs(value: of) }
 @main {
@@ -616,7 +616,7 @@ macro a: Construct { let n: #Construct.members.count;  let m: 6 / n;  #graph { e
 @a construct T { function y { return 1 } }
 @main { return 0 }
 ---
-function last { let of: Array<Int>;  return of.read(at: 5) }
+function last { let of: Array<Int>;  return of[5] }
 macro a: Construct { let m: last(of: [1, 2]);  #graph { extension #Construct.name { function x { return #m } } } }
 @a construct T { function y { return 1 } }
 @a construct U { function y { return 1 } }
@@ -964,7 +964,7 @@ function pick { let n: Int
     let text: { n < 0 -> "minus";  n = 0 -> "zero";  n / 2 > 2 -> "big \(n / 2)";  "small" }
     return text }
 function find { let all: Array<Int>;  let want: Int
-    for at in 0..<all.count { all.read(at: at) = want -> return at }
+    for at in 0..<all.count { all[at] = want -> return at }
     return -1 }
 @main {
     state cup: Cup()
@@ -985,8 +985,8 @@ function find { let all: Array<Int>;  let want: Int
     for one in all { all.append(one);  one = 6 -> break;  seen: seen + one }
     state n: 0
     n < 10 { n: n + 1;  for m in 0..<n { m = 2 -> break;  m = 0 -> continue;  seen: seen + m };  n = 7 -> break }
-    all.write(at: 0, value: all.count)
-    print("\(seen) \(n) \(all.count) \(find(all: all, want: 6)) \(find(all: all, want: 9)) \(all.read(at: 0))")
+    all[0]: all.count
+    print("\(seen) \(n) \(all.count) \(find(all: all, want: 6)) \(find(all: all, want: 9)) \(all[0])")
     state yes: n = 7 & !(seen < 0)
     yes: yes & all.count = 6 | yes
     print("\(yes) \(yes = false)")
@@ -1002,15 +1002,15 @@ both="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root/order.ran
 cat > "$work_root/lists.range" <<'LISTS'
 construct Row { state cells: Array<Int>();  let name: "row"
     function add { let n: Int;  cells.append(n);  return cells.count }
-    function last { return cells.read(at: cells.count - 1) }
-    function swap { let a: Int;  let b: Int;  let x: cells.read(at: a);  cells.write(at: a, value: cells.read(at: b));  cells.write(at: b, value: x) } }
+    function last { return cells[cells.count - 1] }
+    function swap { let a: Int;  let b: Int;  let x: cells[a];  cells[a]: cells[b];  cells[b]: x } }
 construct Grid { state rows: Array<Row>();  state spare: Row();  derived size: rows.count * 10 + spare.cells.count
     function grow { rows.append(Row(cells: [rows.count]));  spare.add(n: rows.count);  return size } }
 construct Pile { state held: Array<Int>();  state top: 0
     @insertion function push { let one: Int;  held.append(one);  top: one }
-    @iteration function pick { let from: Int;  from < held.count -> return held.read(at: held.count - 1 - from);  return Int?.absent } }
+    @iteration function pick { let from: Int;  from < held.count -> return held[held.count - 1 - from];  return Int?.absent } }
 construct Twice { let of: Array<Int>
-    @iteration function element { let at: Int;  at >= of.count * 2 -> return Int?.absent;  return of.read(at: at / 2) } }
+    @iteration function element { let at: Int;  at >= of.count * 2 -> return Int?.absent;  return of[at / 2] } }
 function add { let xs: Array<Int>;  let n: Int;  state ys: xs;  ys.append(n);  return ys }
 function countAll { let of: Array<Array<Int>>;  state n: 0;  for a in of { for b in a { n: n + b } };  return n }
 @main {
@@ -1021,11 +1021,11 @@ function countAll { let of: Array<Array<Int>>;  state n: 0;  for a in of { for b
     state grid: Grid()
     grid.grow()
     let was: grid
-    print("\(grid.grow()) \(grid.rows.read(at: 1).last()) \(was.rows.count) \(was.spare.cells.count) \(grid = was) \(was = was)")
+    print("\(grid.grow()) \(grid.rows[1].last()) \(was.rows.count) \(was.spare.cells.count) \(grid = was) \(was = was)")
     grid.spare.cells.append(grid.spare.cells.count + grid.spare.add(n: 7))
     print("\(grid.spare.cells.count) \(grid.spare.last()) \(was.spare.cells.count)")
     grid.spare.swap(a: 0, b: 2)
-    print("\(grid.spare.cells.read(at: 0)) \(grid.spare.cells.read(at: 2))")
+    print("\(grid.spare.cells[0]) \(grid.spare.cells[2])")
     state pile: Pile()
     pile.push(one: 4);  pile.push(one: 5)
     for one in pile { print("pile \(one)") }
@@ -1037,9 +1037,9 @@ function countAll { let of: Array<Array<Int>>;  state n: 0;  for a in of { for b
     print("\(seen) \(countAll(of: [[1, 2], [3], Array<Int>()])) \([[1], [2]] = [[1], [2]]) \([[1], [2]] = [[1], [3]])")
     let words: "ab  cd\ne".words
     for word in words { print("[\(word)]") }
-    print("\("a\nb\n\nc".lines.count) \("aé".scalars.read(at: 1)) \("hello".bytes.slice(at: 1..<3).count)")
+    print("\("a\nb\n\nc".lines.count) \("aé".scalars[1]) \("hello".bytes.slice(at: 1..<3).count)")
     print("hello".slice(at: 1..<4))
-    print("\("éa".slice(at: 0..<"éa".characterAfter(at: 0))) \("éa".characterStart(at: 1)) \(xs.slice(at: 1..<3).read(at: 1)) \(xs.first() = .present(1))")
+    print("\("éa".slice(at: 0..<"éa".characterAfter(at: 0))) \("éa".characterStart(at: 1)) \(xs.slice(at: 1..<3)[1]) \(xs.first() = .present(1))")
     xs.remove(at: 0) + xs.remove(at: 0) != 3 -> return 1
     let r: 2..<5
     r.element(at: 1) = .present(let third) -> print("\(third) \(r.lower) \(r = 2..<5) \(r = 2..<6)")
@@ -1095,7 +1095,7 @@ function make { let n: Int;  state xs: Array<Int>();  for i in 0..<n { xs.append
     print("\(deeper(n: 3) { x in x * x }) \(down(n: 3))")
     state all: make(n: 6)
     let some: all.filter { x in x % 2 = 0 & x < all.count }
-    print("\(some.count) \(all.map { x in x * 3 }.read(at: 5)) \(all.reduce(initial: 0) { a, x in a * 2 + x }) \(all.contains { x in x = 4 })")
+    print("\(some.count) \(all.map { x in x * 3 }[5]) \(all.reduce(initial: 0) { a, x in a * 2 + x }) \(all.contains { x in x = 4 })")
     let holder: Holder(at: $outer.bag.total)
     holder.up()
     holder.at: holder.at + 10
@@ -1154,7 +1154,7 @@ function swap { binding a: C;  binding b: C;  let held: a;  a: b;  b: held;  a.u
     state list: [C(), C()]
     state sum: 0
     for one in list { state it: one;  it.up();  sum: sum + it.n + one.n }
-    print("\(sum) \(list.read(at: 0).n) \(list.read(at: 1).twice)")
+    print("\(sum) \(list[0].n) \(list[1].twice)")
     return 0
 }
 GIVEN
@@ -1174,7 +1174,7 @@ function f { let x: Int<bits: 8>;  return x + 100 }
 function f { let s: String;  return -s.byte(at: 0) }
 @main { print("\(f(s: "a"))");  return 0 }
 ---
-@main { state xs: Array<Byte>();  xs.append(200);  xs.append(100);  let s: xs.read(at: 0) + xs.read(at: 1);  print("\(s)");  return 0 }
+@main { state xs: Array<Byte>();  xs.append(200);  xs.append(100);  let s: xs[0] + xs[1];  print("\(s)");  return 0 }
 ---
 @main { state b: "abc".byte(at: 1);  b: 200;  let c: b + 100;  print("\(c)");  return 0 }
 ---
@@ -1210,7 +1210,7 @@ function f { let z: Int;  return Int<bits: 8>(z) }
 function f { let z: Float;  return 1.0 / z }
 @main { let a: 1 + 2 * 3;  state b: "x".byte(at: 0);  b: { a = 7 -> 12;  13 };  print("\(b) \(f(z: 0.5)) \(Float(1)) \(Byte()) \(Float()) \(Float<bits: 32>(16777216))");  print("\(f(z: 0.0))");  return 0 }
 ---
-function n { let all: Array<Byte>;  return all.read(at: 0) + all.read(at: 1) }
+function n { let all: Array<Byte>;  return all[0] + all[1] }
 construct H { let all: Array<Byte> }
 @main { let h: H(all: [100, 20]);  print("\(n(all: h.all)) \(Byte("\n")) \(h.all.count)");  print("\(n(all: [200, 100]))");  return 0 }
 ---
@@ -1224,7 +1224,7 @@ function chosen<flag: Bool, small: Int<bits: 8>> {
   chosen<flag: true, small: 7>() != 7 | chosen<flag: false, small: 7>() != -7 -> return 18
   return 0 }
 ---
-function sum { let xs: Array<Byte>;  return xs.read(at: 0) + xs.read(at: 0) }
+function sum { let xs: Array<Byte>;  return xs[0] + xs[0] }
 @main { let x: "a".byte(at: 0);  let xs: [200, x];  print("\(sum(xs: xs))");  return 0 }
 ---
 construct B { state n: Byte(1);  function set { n: 200;  return n + n } }
@@ -1239,7 +1239,7 @@ function up { binding n: Byte;  n: 200 }
 construct W { let x: Byte;  derived twice: x + x;  function half { let by: Byte;  return x / by } }
 @main { let w: W(x: 200);  print("\(w.half(by: 3))");  print("\(w.twice)");  return 0 }
 ---
-construct P { let xs: Array<Byte>;  function s { return xs.read(at: 0) + xs.read(at: 0) } }
+construct P { let xs: Array<Byte>;  function s { return xs[0] + xs[0] } }
 @main { state p: P(xs: Array<Byte>());  p.xs.append(100);  print("\(p.s())");  let q: P(xs: p.xs.map { x in x + 100 });  print("\(q.s())");  return 0 }
 ---
 @main { let n: 200 + 100;  let c: Byte(n);  print("\(c)");  return 0 }
@@ -1257,7 +1257,7 @@ function sum<T: @integer> { let a: T;  let b: T;  return b + b }
 function f { let z: Bool;  z -> return Byte(3);  return 200 }
 @main { print("\(f(z: false) + f(z: false))");  return 0 }
 ---
-@main { state xs: Array<Array<Byte>>();  xs.append([200]);  let y: xs.read(at: 0);  print("\(y.read(at: 0) + y.read(at: 0))");  return 0 }
+@main { state xs: Array<Array<Byte>>();  xs.append([200]);  let y: xs[0];  print("\(y[0] + y[0])");  return 0 }
 ---
 construct B { state n: Byte(1);  state m: 5;  function s { return n + n } }
 @main { let b: B(n: 200, m: 400);  print("\(b.m)");  print("\(b.s())");  return 0 }
@@ -1265,7 +1265,7 @@ construct B { state n: Byte(1);  state m: 5;  function s { return n + n } }
 enum Light { case on;  case off: Int }
 construct Person { let age: Int;  state manager: Int?;  state light: Light? }
 function maybe { let n: Int;  n > 2 -> return n;  return Int?.absent }
-function first<T> { let xs: Array<T>;  xs.count > 0 -> return xs.read(at: 0);  return T?.absent }
+function first<T> { let xs: Array<T>;  xs.count > 0 -> return xs[0];  return T?.absent }
 @main {
     state p: Person(age: 3, manager: 4)
     p.manager != 4 | p.light != .absent -> return 1
@@ -1277,9 +1277,9 @@ function first<T> { let xs: Array<T>;  xs.count > 0 -> return xs.read(at: 0);  r
     let two: { maybe(n: 1) = .present(let n) -> n;  -> 7 }
     state list: Array<Int?>();  list.append(1);  list.append(Int?.absent);  list.append(two)
     let some: { two > 5 -> 5;  Int?.absent }
-    print("\(p.manager = 9) \(two) \(list.count) \(list.read(at: 2) = 7) \(some = 5)")
+    print("\(p.manager = 9) \(two) \(list.count) \(list[2] = 7) \(some = 5)")
     state xs: Array<Byte>();  xs.append(1);  xs.append(200)
-    print("\(xs.read(at: 1) - 200) \(first(xs: xs) = 1)")
+    print("\(xs[1] - 200) \(first(xs: xs) = 1)")
     state z: String?
     z: "a"
     z != "a" -> return 3
@@ -1296,9 +1296,9 @@ pieces open <<'OPEN'
 function apply { let _ f: (Byte) -> Byte;  return f(200) }
 @main { print("\(apply { x in x + x })");  return 0 }
 ---
-@main { state xs: Array<Byte>();  xs.append(3);  state ys: xs.filter { x in x > 7 };  ys.append(200);  print("\(ys.read(at: 0) + ys.read(at: 0))");  return 0 }
+@main { state xs: Array<Byte>();  xs.append(3);  state ys: xs.filter { x in x > 7 };  ys.append(200);  print("\(ys[0] + ys[0])");  return 0 }
 ---
-@main { state xs: Array<Byte>();  xs.append(3);  let ys: xs.filter { x in x > 2 };  state zs: ys;  zs.append(200);  print("\(zs.read(at: 1) + zs.read(at: 1))");  return 0 }
+@main { state xs: Array<Byte>();  xs.append(3);  let ys: xs.filter { x in x > 2 };  state zs: ys;  zs.append(200);  print("\(zs[1] + zs[1])");  return 0 }
 OPEN
 widths="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root"/open*.range)" || fail "a width was guessed: $widths"
 [[ "$widths" == *"4 the same"* ]] || fail "a width was guessed: $widths"
@@ -1429,7 +1429,7 @@ function start {
     print("\(Side.left.tell()) \(Box.Mark(size: 7).shown())")
     let pile: Pile<Int>().with(item: 4).with(item: 5)
     print("\(pile.items.count) \(Crate(size: 9).tell()) \(Crate(size: 9).half()) \(Crate(size: 1).again().half())")
-    return pile.items.read(at: 1)
+    return pile.items[1]
 }
 LANDS
 cat > "$work_root/filled.range" <<'FILLED'
@@ -1453,7 +1453,7 @@ function sides { let of: Grid<dimensions: 5>;  return of.sides() }
     let both: Holder(grid: Grid<dimensions: 4>(at: 0), other: plain)
     print("\(both.grid.sides()) \(both.other.sides())")
     let grids: [wide, wide.next()]
-    return grids.read(at: 1).sides()
+    return grids[1].sides()
 }
 FILLED
 both="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$work_root"/{lands,filled}.range)" || fail "what macros give runs in another way: $both"
@@ -1489,7 +1489,7 @@ construct Path { let spots: Array<Spot> }
 construct Pile { state top: 0;  state count: 0
     @insertion
     function push { let value: Int;  top: value;  count: count + 1 } }
-function ends { let of: Path;  return of.spots.read(at: 0).x * 10 + of.spots.read(at: of.spots.count - 1).y }
+function ends { let of: Path;  return of.spots[0].x * 10 + of.spots[of.spots.count - 1].y }
 function height { let of: Pile;  return of.top * 10 + of.count }
 @main {
     state n: 5
@@ -1722,7 +1722,7 @@ function ran { let _ body: (Int) -> Int;  derived a: body(3);  derived b: a + a;
         derived y: x + x
         n: n + 1
         total: total + y
-        total: total + [1, 2].map { e in e + y }.read(at: 1)
+        total: total + [1, 2].map { e in e + y }[1]
     }
     print("\(ran_) \(total)")
 }
@@ -1760,7 +1760,7 @@ function word { let of: Direction;  of = .north -> return "up";  of = .south -> 
     let words: ["one", "two", "three"]
     print("\(words.count) \(Direction.cases.count)")
     for name in Direction.cases { print("\(name)") }
-    for i in 0..<3 { print("\(i) \(words.read(at: i)) \(i % 2 = 0)") }
+    for i in 0..<3 { print("\(i) \(words[i]) \(i % 2 = 0)") }
     find(words: words, of: "two") = .present(let found) -> print("found \(found)")
     find(words: words, of: "ten") = .absent -> print("no ten")
     let point: Point(x: 3, y: 1.5, name: "here")
@@ -1836,7 +1836,7 @@ function bump { binding n: Int;  n: n + 1 }
     shop.cart.add()
     print("\(again.total) \(shop.cart.shown) copied")
     let list: [shop, shop]
-    print("\(list.read(at: 0).total) \(list.read(at: 0).total) in a list")
+    print("\(list[0].total) \(list[0].total) in a list")
     print("\(shop.cart.turns()) here")
 }
 PROGRAM

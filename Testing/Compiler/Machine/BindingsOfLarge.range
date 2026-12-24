@@ -42,10 +42,10 @@ function late { binding big: Big;  let d: big.dials();  for one in d { one.reset
     for turn in 0..<3 { for d in out.big.dials() { d.reset() };  out.big.toggle().flip() }
     print("\(out.more()) \(out.big.said())")
     let ds: late(big: $out.big)
-    ds.read(at: 0).reset()
-    print("\(ds.read(at: 0).read_()) \(out.big.said())")
+    ds[0].reset()
+    print("\(ds[0].read_()) \(out.big.said())")
     state copy: out
-    copy.big.dials().read(at: 1).reset()
+    copy.big.dials()[1].reset()
     print("\(out.big.said()) / \(copy.big.said())")
     return 0
 }

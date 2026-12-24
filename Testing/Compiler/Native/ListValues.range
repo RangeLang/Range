@@ -41,7 +41,7 @@ construct Coordinate { let y: Int; let x: Int }
 construct Route { let points: Array<Coordinate> }
 function distance {
     let route: Route
-    return route.points.read(at: 0).x * 10 + route.points.read(at: 1).y
+    return route.points[0].x * 10 + route.points[1].y
 }
 
 function total { let of: Array<Int>
@@ -55,7 +55,7 @@ function mass { let of: Array<@fruit>
     return sum
 }
 function peek { let of: NumberStack;  return of.top * 10 + of.held.count }
-function halves { let of: Array<Float>;  return of.read(at: 0) / 2.0 }
+function halves { let of: Array<Float>;  return of[0] / 2.0 }
 function present { let of: Array<Int?>
     state n: 0
     for each in of { each = .present -> n: n + 1 }
@@ -83,23 +83,23 @@ function early { let n: Int
     distance(route: [[4, 8], [7, 2]]) != 42 -> return 1
     let list: [1, 2, 3]
     print("\(total(of: list)) \(total(of: [list.count, 5])) \(total(of: [-1]))")
-    print("\([1, 2].count) \([1.5, 2.5].read(at: 1)) \(halves(of: [5.0]))")
+    print("\([1, 2].count) \([1.5, 2.5][1]) \(halves(of: [5.0]))")
     let words: ["a", "b\(list.count)"]
     for word in words { print(word) }
     // The values are computed in order, once each.
     let order: [tellElement(n: 1), tellElement(n: 2)]
     // A literal takes the type of a value that has one.
     let small: Int<bits: 8>(3)
-    print("\([1, small].read(at: 1) = small) \(order.count)")
+    print("\([1, small][1] = small) \(order.count)")
     let nested: [[1], [2, 3], Array<Int>()]
-    print("\(nested.count) \(nested.read(at: 1).count) \([[[[[[1]]]]]].count)")
+    print("\(nested.count) \(nested[1].count) \([[[[[[1]]]]]].count)")
     print("\(mass(of: [Apple(grams: 3), Banana(grams: 4, length: 2)])) \(Ruler(length: 1).widest())")
     print("\(peek(of: [4, 5, 6])) \(present(of: [list.count, Int?.absent, 3])) \(maybe(of: [1, list.count]))")
-    print("\(twice(value: words.read(at: 1)).read(at: 1)) \(sized()) \(sized(sizes: [4, 5, 6]))")
+    print("\(twice(value: words[1])[1]) \(sized()) \(sized(sizes: [4, 5, 6]))")
     print("\([Direction.north, Direction.south] = Direction.cases) \(list = [1, 2, 3]) \([1, 2] = list)")
     state shelf: Shelf()
     shelf.grow(by: list.count)
-    print("\(shelf.items.read(at: 1)) \(shelf.doubled.read(at: 1)) \(Shelf(items: [9]).items.count)")
+    print("\(shelf.items[1]) \(shelf.doubled[1]) \(Shelf(items: [9]).items.count)")
     let none: Array<Tree>()
     print("\(size(of: Tree(under: [Tree(under: none), Tree(under: [Tree(under: none)])])))")
     print("\(early(n: 9)) \(early(n: 1)) \([1, 2, 3].filter { n in n > 1 }.count)")

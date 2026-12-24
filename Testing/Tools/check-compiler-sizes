@@ -250,14 +250,14 @@ function backsAll {{ state whole: Whole();  let runner: Runner(whole: $whole);  
     out += ["let two: start()", "let three: given(whole: two, n: 6)"]
     three = two.copy()
     three.back.held["number"], three.front.held["text"] = 6, "given"
-    out += ["state list: [two, two]", "list.append(three)", "state taken: list.read(at: 1)"]
+    out += ["state list: [two, two]", "list.append(three)", "state taken: list[1]"]
     taken = two.copy()
     out += writes("taken.", taken)
-    out.append("list.write(at: 0, value: taken)")
-    shows("list.read(at: 0)", taken, "put in a list")
-    shows("list.read(at: 1)", two, "in a list")
-    shows("list.read(at: 2)", three, "at the end of a list")
-    tells("\\(list.read(at: 1).back.number) \\(list.read(at: 2).front.text)", f"{two.back.held['number']} given")
+    out.append("list[0]: taken")
+    shows("list[0]", taken, "put in a list")
+    shows("list[1]", two, "in a list")
+    shows("list[2]", three, "at the end of a list")
+    tells("\\(list[1].back.number) \\(list[2].front.text)", f"{two.back.held['number']} given")
     part("list")
     # What a closure writes.
     six = two.copy()

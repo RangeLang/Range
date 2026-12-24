@@ -32,8 +32,8 @@ function strokePath {
         let stroke: line.weight * Length(smaller(transform.scale.x, transform.scale.y))
         stroke <= 0.0 | points.count < 2 -> return result
         for index in 1..<points.count {
-            let a: transform.applied(to: Frame(position: origin + points.read(at: index - 1), size: Size(width: 0.0, height: 0.0))).position
-            let b: transform.applied(to: Frame(position: origin + points.read(at: index), size: Size(width: 0.0, height: 0.0))).position
+            let a: transform.applied(to: Frame(position: origin + points[index - 1], size: Size(width: 0.0, height: 0.0))).position
+            let b: transform.applied(to: Frame(position: origin + points[index], size: Size(width: 0.0, height: 0.0))).position
             a = b -> continue
             let delta: (b.vector - a.vector).absolute()
             let radius: stroke * 0.5
@@ -55,7 +55,7 @@ function scrollPath {
     state distances: Array<Float<bits: 32>>()
     state total: Float<bits: 32>(0.0)
     for i in 0..<points.count {
-        i > 0 -> total: total + (points.read(at: i) - points.read(at: i - 1)).vector.length()
+        i > 0 -> total: total + (points[i] - points[i - 1]).vector.length()
         distances.append(total)
     }
     return ScrollPath(points: points, distances: distances)
@@ -69,19 +69,19 @@ construct ScrollPath {
         let at: Float<bits: 32>
         points.isEmpty() -> return Position(x: 0.0, y: 0.0)
         let last: points.count - 1
-        at >= 1.0 -> return points.read(at: last)
-        let target: distances.read(at: last) * saturate(at)
-        target <= 0.0 -> return points.read(at: 0)
+        at >= 1.0 -> return points[last]
+        let target: distances[last] * saturate(at)
+        target <= 0.0 -> return points[0]
         state low: 0
         state high: last
         low + 1 < high {
             let mid: (low + high) / 2
-            distances.read(at: mid) < target -> { low: mid; continue }
+            distances[mid] < target -> { low: mid; continue }
             high: mid
         }
-        let start: distances.read(at: low)
-        let fraction: (target - start) / (distances.read(at: high) - start)
-        let a: points.read(at: low)
-        return a + (points.read(at: high) - a).scaled(by: Length(fraction))
+        let start: distances[low]
+        let fraction: (target - start) / (distances[high] - start)
+        let a: points[low]
+        return a + (points[high] - a).scaled(by: Length(fraction))
     }
 }

@@ -56,8 +56,8 @@ extension Graph {
         addFunctions(holder: declaration, spelled: spelled, to: $all)
         state at: extending(declaration: declaration)
         at >= 0 {
-            addFunctions(holder: extensions.read(at: at), spelled: spelled, to: $all)
-            at: extendedNext.read(at: at)
+            addFunctions(holder: extensions[at], spelled: spelled, to: $all)
+            at: extendedNext[at]
         }
         return all
     }
@@ -68,7 +68,7 @@ extension Graph {
         binding to: Array<Int>
         state line: firstGiving(holder: holder, spelled: spelled)
         line >= 0 {
-            word(of: line) = .function & facts.read(at: line) = .line -> to.append(line)
+            word(of: line) = .function & facts[line] = .line -> to.append(line)
             line: nextGiving(thing: line)
         }
     }
@@ -100,8 +100,8 @@ extension Graph {
         weighIn(holder: declaration, spelled: spelled, call: call, labelled: labelled, to: $choice)
         state at: extending(declaration: declaration)
         at >= 0 {
-            weighIn(holder: extensions.read(at: at), spelled: spelled, call: call, labelled: labelled, to: $choice)
-            at: extendedNext.read(at: at)
+            weighIn(holder: extensions[at], spelled: spelled, call: call, labelled: labelled, to: $choice)
+            at: extendedNext[at]
         }
         choice.fits = 0 -> return -2
         return choice.one()
@@ -138,11 +138,11 @@ extension Graph {
         state all: 2
         state item: held(holder: call, fact: .with)
         item >= 0 {
-            facts.read(at: item) != .with -> break
+            facts[item] != .with -> break
             let line: lineFilled(declaration: function_, item: item)
             let one: takes(line: line, value: { word(of: item) = .colon -> held(holder: item, fact: .value);  item })
             one < all -> all: one
-            item: nexts.read(at: item)
+            item: nexts[item]
         }
         return all
     }
@@ -158,10 +158,10 @@ extension Graph {
     function openLines {
         let function_: Int
         state open: Array<Int>()
-        state line: firsts.read(at: function_)
+        state line: firsts[function_]
         line >= 0 {
             isOpen(line: line) -> open.append(line)
-            line: nexts.read(at: line)
+            line: nexts[line]
         }
         return open
     }
@@ -171,7 +171,7 @@ extension Graph {
     function writerOf {
         let reader: Int
         let type: Int
-        for one in functionsOf(declaration: type, spelled: gives.read(at: reader)) { writes(function_: one, reads: reader) -> return one }
+        for one in functionsOf(declaration: type, spelled: gives[reader]) { writes(function_: one, reads: reader) -> return one }
         return -1
     }
 
@@ -205,7 +205,7 @@ extension Graph {
         state line: held(holder: declaration, fact: .line)
         line >= 0 {
             (word(of: line) = .let | word(of: line) = .binding) & isType(value: held(holder: line, fact: .value)) -> return line
-            line: nexts.read(at: line)
+            line: nexts[line]
         }
         return -1
     }
@@ -223,7 +223,7 @@ extension Graph {
     function fitsIn {
         let wanted: Int
         let value: Int
-        let thing: reaches.read(at: wanted).thing
+        let thing: reaches[wanted].thing
         isOpen(thing: thing) -> return 1
         let closure: held(holder: value, fact: .takes) >= 0
         closure | word(of: thing) = .arrow -> {
@@ -252,7 +252,7 @@ extension Graph {
         written | isGiven(value: value) -> given: plain(value: value)
         !written & !isGiven(value: value) -> given: follow(thing: value)
         given < 0 -> return 1
-        let is_: reaches.read(at: given).thing
+        let is_: reaches[given].thing
         // A literal can be any type that reads it: 4 an Int or a Byte.
         written & is_ != thing -> { reads(type: thing, value: value) -> return 1 }
         // And [1, 2] any that takes a list.
@@ -272,8 +272,8 @@ extension Graph {
         let macro_: Int
         state at: held(holder: declaration, fact: .applies)
         at >= 0 {
-            facts.read(at: at) = .applies & macroAt(applied: at) = macro_ -> return true
-            at: nexts.read(at: at)
+            facts[at] = .applies & macroAt(applied: at) = macro_ -> return true
+            at: nexts[at]
         }
         return false
     }
@@ -305,8 +305,8 @@ extension Graph {
         isParameter(thing: type) -> return faceReads(face: held(holder: type, fact: .value), literal: literal)
         state at: held(holder: type, fact: .applies)
         at >= 0 {
-            facts.read(at: at) = .applies -> { macroReads(macro_: macroAt(applied: at), literal: literal) -> return true }
-            at: nexts.read(at: at)
+            facts[at] = .applies -> { macroReads(macro_: macroAt(applied: at), literal: literal) -> return true }
+            at: nexts[at]
         }
         return false
     }
@@ -327,8 +327,8 @@ extension Graph {
         let type: follow(thing: face)
         type < 0 -> return false
         // `T: Int | T<bits: 8>` limits T by itself: no literal is one of it.
-        isParameter(thing: reaches.read(at: type).thing) -> return false
-        return readsLiteral(type: reaches.read(at: type).thing, value: literal)
+        isParameter(thing: reaches[type].thing) -> return false
+        return readsLiteral(type: reaches[type].thing, value: literal)
     }
 
     function macroReads {
@@ -336,7 +336,7 @@ extension Graph {
         let literal: Int
         let written: pattern(macro_: macro_)
         written < 0 -> return false
-        state asked: Pattern(written: said(of: written), literal: index.spellings.read(at: spells(of: literal)))
+        state asked: Pattern(written: said(of: written), literal: index.spellings[spells(of: literal)])
         return asked.reads() = .done(true)
     }
 }

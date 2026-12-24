@@ -336,9 +336,9 @@ construct Graph {
         for at in from..<occurrences.count {
             let word: word(at: at)
             word.opens() -> open.append(at)
-            word.closes() & open.count > 0 -> closers.write(at: open.remove(at: open.count - 1), value: at)
+            word.closes() & open.count > 0 -> closers[open.remove(at: open.count - 1)]: at
         }
-        for at in open { closers.write(at: at, value: occurrences.count - 1) }
+        for at in open { closers[at]: occurrences.count - 1 }
     }
 
     // Adds a token of the source being read. Its spelling is kept, so the
@@ -350,8 +350,8 @@ construct Graph {
         let piece: false
         let spells: { token.spells >= 0 | token.word = .end -> token.spells;  index.spelling(of: text, start: token.offset, length: token.length) }
         let first: values.count
-        token.word = .integer -> values.append(numberValue(digits: index.spellings.read(at: spells)))
-        piece -> values.append(textValue(written: index.spellings.read(at: spells)))
+        token.word = .integer -> values.append(numberValue(digits: index.spellings[spells]))
+        piece -> values.append(textValue(written: index.spellings[spells]))
         occurrences.append(Occurrence(source: paths.count - 1, word: token.word, offset: token.offset, length: token.length,
             line: token.line, column: token.column, spells: spells, inside: token.inside,
             value: { values.count > first -> first;  -1 }))
@@ -363,16 +363,16 @@ construct Graph {
     function word {
         let at: Int
         at < 0 | at >= occurrences.count -> return Word.end
-        return occurrences.read(at: at).word
+        return occurrences[at].word
     }
 
     function isName { let at: Int;  return word(at: at).isName() }
 
     function spelling {
         let at: Int
-        let spells: occurrences.read(at: at).spells
+        let spells: occurrences[at].spells
         spells < 0 -> return ""
-        return index.spellings.read(at: spells)
+        return index.spellings[spells]
     }
 
     // Whether a declaration's word stands at `at`: `construct`, `enum` or
@@ -392,8 +392,8 @@ construct Graph {
 
     function place {
         let at: Int
-        let one: occurrences.read(at: at)
-        return "\(fileShown(path: paths.read(at: one.source))):\(one.line):\(one.column)"
+        let one: occurrences[at]
+        return "\(fileShown(path: paths[one.source])):\(one.line):\(one.column)"
     }
 
     // Another place that a message names, which is said in `source`: `1:49` in
@@ -401,7 +401,7 @@ construct Graph {
     function otherPlace {
         let at: Int
         let from source: Int
-        let one: occurrences.read(at: at)
+        let one: occurrences[at]
         one.source = source -> return "\(one.line):\(one.column)"
         return place(at: at)
     }
@@ -411,7 +411,7 @@ construct Graph {
     // The closer of the opener at `at`, or the source's end without one.
     function closing {
         let at: Int
-        word(at: at).opens() -> return closers.read(at: at)
+        word(at: at).opens() -> return closers[at]
         return at
     }
 
@@ -474,7 +474,7 @@ construct Graph {
         let of: Int
         let at: { of < 0 -> -1;  occurrence(of: of).value }
         at < 0 -> return LiteralValue.none
-        return values.read(at: at)
+        return values[at]
     }
 
     // Adds an `extension Box { … }` to those that extend Box.
@@ -485,18 +485,18 @@ construct Graph {
         let of: seen(name: held(holder: line, fact: .of))
         of < 0 -> return
         extended.count <= of { extended.append(-1) }
-        state at: extended.read(at: of)
-        at < 0 -> { extended.write(at: of, value: extensions.count - 1);  return }
-        extendedNext.read(at: at) >= 0 { at: extendedNext.read(at: at) }
-        extendedNext.write(at: at, value: extensions.count - 1)
+        state at: extended[of]
+        at < 0 -> { extended[of]: extensions.count - 1;  return }
+        extendedNext[at] >= 0 { at: extendedNext[at] }
+        extendedNext[at]: extensions.count - 1
     }
 
     // Where the first extension of `declaration` stands in `extensions`.
     function extending {
         let declaration: Int
-        let spelled: gives.read(at: declaration)
+        let spelled: gives[declaration]
         spelled < 0 | spelled >= extended.count -> return -1
-        return extended.read(at: spelled)
+        return extended[spelled]
     }
 
     // ---- things
@@ -509,7 +509,7 @@ construct Graph {
         holders.append(thing.holder)
         firsts.append(thing.first)
         nexts.append(thing.next)
-        let at: occurrences.read(at: thing.token)
+        let at: occurrences[thing.token]
         wordsAt.append(at.word)
         spellsAt.append(at.spells)
         thing.dollar >= 0 | at.word = .dollar -> dollars.append(things.count - 1)
@@ -519,14 +519,14 @@ construct Graph {
     function puts {
         let at: Int
         let thing: Thing
-        things.write(at: at, value: thing)
-        facts.write(at: at, value: thing.fact)
-        holders.write(at: at, value: thing.holder)
-        firsts.write(at: at, value: thing.first)
-        nexts.write(at: at, value: thing.next)
-        let one: occurrences.read(at: thing.token)
-        wordsAt.write(at: at, value: one.word)
-        spellsAt.write(at: at, value: one.spells)
+        things[at]: thing
+        facts[at]: thing.fact
+        holders[at]: thing.holder
+        firsts[at]: thing.first
+        nexts[at]: thing.next
+        let one: occurrences[thing.token]
+        wordsAt[at]: one.word
+        spellsAt[at]: one.spells
     }
 
     // Whether `call` is `names[0]`, a call of the function `[]`
@@ -561,26 +561,26 @@ construct Graph {
 
     function isThroughBinding { let dot: Int;  return word(of: dot) = .dot & ledBy(thing: named(thing: held(holder: dot, fact: .name)), word: .binding) }
 
-    function occurrence { let of: Int;  return occurrences.read(at: things.read(at: of).token) }
+    function occurrence { let of: Int;  return occurrences[things[of].token] }
 
     // The word a thing is at, `.end` for no thing.
-    function word { let of: Int;  of < 0 -> Word.end;  return wordsAt.read(at: of) }
+    function word { let of: Int;  of < 0 -> Word.end;  return wordsAt[of] }
 
-    function spells { let of: Int;  of < 0 -> -1;  return spellsAt.read(at: of) }
+    function spells { let of: Int;  of < 0 -> -1;  return spellsAt[of] }
 
     // The word or symbol a thing is at, nothing for no thing. A string is
     // its quote alone, so that no word written in one is taken for a word.
     function text {
         let of: Int
         of < 0 -> return ""
-        wordsAt.read(at: of) = .string -> return "\""
-        let spells: spellsAt.read(at: of)
+        wordsAt[of] = .string -> return "\""
+        let spells: spellsAt[of]
         spells < 0 -> return ""
         ownAt.count > 0 -> return calledBy(spelled: spells)
-        return index.spellings.read(at: spells)
+        return index.spellings[spells]
     }
 
-    function place { let of: Int;  of < 0 -> "the program";  return place(at: things.read(at: of).token) }
+    function place { let of: Int;  of < 0 -> "the program";  return place(at: things[of].token) }
 
     // The first thing `holder` holds by `fact`, or -1. Its lines are the last
     // it holds, with the macros on them: nothing else is looked for in them.
@@ -588,12 +588,12 @@ construct Graph {
         let holder: Int
         let fact: Fact
         holder < 0 -> return -1
-        state at: firsts.read(at: holder)
+        state at: firsts[holder]
         at >= 0 {
-            let one: facts.read(at: at)
+            let one: facts[at]
             one = fact -> return at
             one = .line & fact != .applies -> return -1
-            at: nexts.read(at: at)
+            at: nexts[at]
         }
         return -1
     }

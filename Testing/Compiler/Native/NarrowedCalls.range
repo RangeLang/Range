@@ -14,7 +14,7 @@ function chosen<Kept> {
     @narrows(to: Kept) let _ where: (@fruit) -> Bool
     state result: Array<Kept>()
     for index in 0..<all.count {
-        let element: all.read(at: index)
+        let element: all[index]
         where(element) -> result.append(element)
     }
     return result
@@ -26,7 +26,7 @@ function chosenNames<Kept> {
     @narrows(to: Kept) let _ where: (String?) -> Bool
     state result: Array<Kept>()
     for index in 0..<all.count {
-        let element: all.read(at: index)
+        let element: all[index]
         index >= 0 & where(element) & index < 100 -> result.append(element)
     }
     state again: Array<Kept>()
@@ -61,6 +61,6 @@ function firstKept<Kept> {
     numbers.append(2)
     numbers.append(7)
     let big: firstKept(all: numbers) { n in n > 5 }
-    print("\(apples.count) \(apples.read(at: 0).color) \(apples.read(at: 1).grams) \(bananas.read(at: 0).length) \(heavy.count) \(present.count) \(present.read(at: 1).count)")
+    print("\(apples.count) \(apples[0].color) \(apples[1].grams) \(bananas[0].length) \(heavy.count) \(present.count) \(present[1].count)")
     big = .present(let b) -> return b + 35;  return 1
 }

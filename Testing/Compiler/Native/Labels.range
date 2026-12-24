@@ -43,7 +43,7 @@ function area { let round side: Int;  return side * side * 3 }
 
 function raise { let _ level: Int;  binding on total: Int;  total: total + level }
 
-function first<T> { let _ of: Array<T>;  let or other: T;  of.count = 0 -> return other;  return of.read(at: 0) }
+function first<T> { let _ of: Array<T>;  let or other: T;  of.count = 0 -> return other;  return of[0] }
 
 @main {
     let trip: Trip(to: "home").faster(by: 1)

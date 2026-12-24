@@ -17,20 +17,20 @@ extension Graph {
         let name: held(holder: of, fact: .name)
         word(of: of) = .dot & name >= 0 -> {
             let base: held(holder: of, fact: .of)
-            base < 0 | things.read(at: base).angles >= 0 -> return ""
+            base < 0 | things[base].angles >= 0 -> return ""
             let prefix: typePath(of: base)
             prefix = "" -> return ""
-            return "\(prefix).\(spelling(at: things.read(at: name).token))"
+            return "\(prefix).\(spelling(at: things[name].token))"
         }
         !word(of: of).isName() -> return ""
-        return spelling(at: things.read(at: of).token)
+        return spelling(at: things[of].token)
     }
 
     // `@many Int`: storage for values of the type it holds.
     function isMany {
         let type: Int
         let name: held(holder: type, fact: .name)
-        return word(of: type) = .at & name >= 0 & spelling(at: things.read(at: name).token) = LanguageMacro.many.value()
+        return word(of: type) = .at & name >= 0 & spelling(at: things[name].token) = LanguageMacro.many.value()
     }
 
     // Whether a macro says what stands at `of`: `#name`, `#Construct.name`.
@@ -45,9 +45,9 @@ extension Graph {
     function pastName {
         let declaration: Int
         let name: held(holder: declaration, fact: .name)
-        name < 0 -> return things.read(at: declaration).token + 1
+        name < 0 -> return things[declaration].token + 1
         let last: held(holder: name, fact: .name)
-        return things.read(at: { last < 0 -> name;  last }).until
+        return things[{ last < 0 -> name;  last }].until
     }
 }
 
@@ -82,7 +82,7 @@ construct Forms {
         return !stopped
     }
 
-    function thing { let at: Int;  return graph.things.read(at: at) }
+    function thing { let at: Int;  return graph.things[at] }
     function word { let at: Int;  return graph.word(of: at) }
     function held { let by: Int;  let fact: Fact;  return graph.held(holder: by, fact: fact) }
     // The word as it is written: a name a program chose, a number's digits.
@@ -111,7 +111,7 @@ construct Forms {
     function reaches {
         let position: Int
         stopped -> return false
-        return position >= graph.occurrences.count | graph.occurrences.read(at: position).offset <= end
+        return position >= graph.occurrences.count | graph.occurrences[position].offset <= end
     }
 
     // `position` cannot stand, which shows once `noticed` is read. With
@@ -329,7 +329,7 @@ construct Forms {
             return
         }
         !graph.word(at: token - 3).holdsValue() -> { follows(position: position, at: at);  return }
-        graph.occurrences.read(at: position + 1).line = graph.occurrences.read(at: position).line -> { follows(position: position + 1, at: at);  return }
+        graph.occurrences[position + 1].line = graph.occurrences[position].line -> { follows(position: position + 1, at: at);  return }
         refuse(position: position + 1, message: unexpected(found: graph.spelling(at: position + 1)))
     }
     function valueAt {
@@ -881,7 +881,7 @@ construct Forms {
         graph.word(at: one.from) = .at -> {
             let past: pastType(at: one.from)
             !local & graph.spelling(at: one.from + 1) = LanguageMacro.environment.value() & (graph.word(at: past) = .dot
-                | graph.isName(at: past) & graph.occurrences.read(at: past).line = graph.occurrences.read(at: one.from).line) -> {
+                | graph.isName(at: past) & graph.occurrences[past].line = graph.occurrences[one.from].line) -> {
                 refuse(position: one.from,
                     message: "a member reading the environment is written @environment \(called(at: at)): Type, where Type is marked @environment")
                 return
@@ -964,7 +964,7 @@ construct Forms {
                 let head: { called < 0 -> macro;  called }
                 applied(at: at)
                 // `@expect a = b`: one that a line gives, beside the macro.
-                isExpression(at: at) & graph.occurrences.read(at: one.from).line = graph.occurrences.read(at: one.from - 1).line -> {
+                isExpression(at: at) & graph.occurrences[one.from].line = graph.occurrences[one.from - 1].line -> {
                     statement(at: at, outcome: true)
                     continue
                 }
@@ -1276,7 +1276,7 @@ construct Forms {
             let macro: held(by: at, fact: .applies)
             current: from
             word = .import & (kind = .end | kind = .construct) & macro < 0 & graph.isName(at: from + 1)
-                & graph.occurrences.read(at: from + 1).line = graph.occurrences.read(at: from).line -> {
+                & graph.occurrences[from + 1].line = graph.occurrences[from].line -> {
                 state name: held(by: at, fact: .name)
                 name >= 0 {
                     !word(at: name).isName() -> { nameless(position: thing(at: name).token);  return }

@@ -10,7 +10,7 @@ function find {
     let wanted: Int
     state i: 0
     i < xs.count {
-        xs.read(at: i) = wanted -> return Int?.present(i)
+        xs[i] = wanted -> return Int?.present(i)
         i: i + 1
     }
     return Int?.absent
@@ -41,7 +41,7 @@ function describe {
     state names: Array<String?>()
     names.append(String?.present("Ada"))
     names.append(String?.absent)
-    let second: names.read(at: 1)
+    let second: names[1]
     second = .present -> return 8
     return 42
 }

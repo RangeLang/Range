@@ -17,7 +17,7 @@ extension Graph {
         findDollared()
         dollared.count = 0 -> return -1
         word(of: place) = .openParen -> {
-            facts.read(at: place) = .with | facts.read(at: place) = .value -> return place
+            facts[place] = .with | facts[place] = .value -> return place
             return -1
         }
         !word(of: place).isName() -> return -1
@@ -33,13 +33,13 @@ extension Graph {
     function holding {
         let part: Int
         let form: formOf(part: part)
-        facts.read(at: form) = .right -> return held(holder: holders.read(at: form), fact: .left)
+        facts[form] = .right -> return held(holder: holders[form], fact: .left)
         return form
     }
 
     // The case a test asks for that holds `part`, `.box(width, height: high)`.
-    function formOf { let part: Int;  return holders.read(at: itemOf(part: part)) }
-    function itemOf { let part: Int;  facts.read(at: part) = .value -> return holders.read(at: part);  return part }
+    function formOf { let part: Int;  return holders[itemOf(part: part)] }
+    function itemOf { let part: Int;  facts[part] = .value -> return holders[part];  return part }
 
     // Which case that is, the how many of its values `part` is, and the line
     // that says so: the case itself where it holds one with no name.
@@ -48,7 +48,7 @@ extension Graph {
         let part: Int
         state place: 0
         state at: held(holder: formOf(part: part), fact: .with)
-        at != itemOf(part: part) { place: place + 1;  at: nexts.read(at: at) }
+        at != itemOf(part: part) { place: place + 1;  at: nexts[at] }
         return place
     }
     function lineOf {
@@ -56,23 +56,23 @@ extension Graph {
         let holds: held(holder: caseOf(part: part), fact: .value)
         word(of: holds) != .openBrace -> return caseOf(part: part)
         state at: held(holder: holds, fact: .line)
-        for _ in 0..<placeIn(part: part) { at >= 0 -> at: nexts.read(at: at) }
+        for _ in 0..<placeIn(part: part) { at >= 0 -> at: nexts[at] }
         return at
     }
 
     // Whether the name `let_` gives in a test stands somewhere with a `$`, or
     // for what another such was found in: `friend.pet = .present(pet) ->
     // $pet.age: 3`. Only then is anything asked of places here.
-    function isDollared { let let_: Int;  return let_ < dollared.count & dollared.read(at: let_) }
+    function isDollared { let let_: Int;  return let_ < dollared.count & dollared[let_] }
 
     // Whether `form`, the case a test asks for, gives such a name.
     function isDollared {
         let form: Int
         isDollared(let_: form) -> return true
-        state at: firsts.read(at: form)
+        state at: firsts[form]
         at >= 0 {
             isDollared(form: at) -> return true
-            at: nexts.read(at: at)
+            at: nexts[at]
         }
         return false
     }
@@ -80,20 +80,20 @@ extension Graph {
     // Looks at each `$` there is, once.
     function findDollared {
         dollarsSeen < dollars.count {
-            let whole: dollars.read(at: dollarsSeen)
+            let whole: dollars[dollarsSeen]
             dollarsSeen: dollarsSeen + 1
             state at: { word(of: whole) = .colon -> held(holder: whole, fact: .place);  whole }
             at >= 0 {
                 held(holder: at, fact: .of) >= 0 { at: held(holder: at, fact: .of) }
                 let line: { word(of: at).isName() -> named(thing: at);  -1 }
                 !ledBy(thing: line, word: .let) -> break
-                facts.read(at: line) = .line | isDollared(let_: line) -> break
+                facts[line] = .line | isDollared(let_: line) -> break
                 at: line
-                at >= 0 & facts.read(at: at) != .right { at: holders.read(at: at) }
+                at >= 0 & facts[at] != .right { at: holders[at] }
                 at < 0 -> break
                 dollared.count <= line { dollared.append(false) }
-                dollared.write(at: line, value: true)
-                at: held(holder: holders.read(at: at), fact: .left)
+                dollared[line]: true
+                at: held(holder: holders[at], fact: .left)
             }
         }
     }
@@ -104,13 +104,13 @@ extension Graph {
         let name: Int
         state at: name
         state calls: false
-        things.read(at: at).dollar < 0 & facts.read(at: at) = .of {
-            at: holders.read(at: at)
+        things[at].dollar < 0 & facts[at] = .of {
+            at: holders[at]
             word(of: at) != .dot & !isElement(call: at) -> calls: true
         }
-        !calls & facts.read(at: at) = .left & word(of: holders.read(at: at)) = .equal -> return true
-        facts.read(at: at) = .place -> at: holders.read(at: at)
-        return word(of: at) = .dollar | things.read(at: at).dollar >= 0
+        !calls & facts[at] = .left & word(of: holders[at]) = .equal -> return true
+        facts[at] = .place -> at: holders[at]
+        return word(of: at) = .dollar | things[at].dollar >= 0
     }
 
     // Whether the value of `let_` is read in `in`, the branch of its test: by
@@ -118,15 +118,15 @@ extension Graph {
     function reads {
         let let_: Int
         let in_: Int
-        word(of: in_).isName() & spells(of: in_) = gives.read(at: let_) & facts.read(at: in_) != .name & named(thing: in_) = let_ -> {
+        word(of: in_).isName() & spells(of: in_) = gives[let_] & facts[in_] != .name & named(thing: in_) = let_ -> {
             found(place: in_) < 0 -> return true
             state at: in_
-            facts.read(at: at) = .of { at: holders.read(at: at);  isThroughBinding(dot: at) -> return true }
+            facts[at] = .of { at: holders[at];  isThroughBinding(dot: at) -> return true }
         }
-        state inner: firsts.read(at: in_)
+        state inner: firsts[in_]
         inner >= 0 {
             reads(let_: let_, in_: inner) -> return true
-            inner: nexts.read(at: inner)
+            inner: nexts[inner]
         }
         return false
     }
@@ -135,7 +135,7 @@ extension Graph {
     function condition {
         let of let_: Int
         state at: let_
-        holders.read(at: at) >= 0 & facts.read(at: at) != .condition { at: holders.read(at: at) }
+        holders[at] >= 0 & facts[at] != .condition { at: holders[at] }
         return at
     }
 }

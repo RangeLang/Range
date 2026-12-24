@@ -25,9 +25,9 @@ extension Maker {
         let function_: functionNamed(name: name)
         function_ < 0 -> { settler.failed: true;  reportError(message: "missing live entry '\(name)'");  return -1 }
         let lines: settler.plan.openLines(function_: function_)
-        let binds: lines.count = 1 & { lines.count = 1 -> settler.plan.graph.ledBy(thing: lines.read(at: 0), word: .binding);  false }
+        let binds: lines.count = 1 & { lines.count = 1 -> settler.plan.graph.ledBy(thing: lines[0], word: .binding);  false }
         let laid: { binds -> settler.plan.lay(function_: function_, given: lines, declaration: -1);  -1 }
-        laid >= 0 -> { settler.plan.laid.read(at: laid).gives < 0 -> return laid }
+        laid >= 0 -> { settler.plan.laid[laid].gives < 0 -> return laid }
         settler.failed: true
         reportError(message: "\(settler.plan.graph.place(of: function_)): live entry must be one void function with a single binding")
         return -1
@@ -35,7 +35,7 @@ extension Maker {
 
     function layoutOf {
         let which: Int
-        let kind: settler.there(kind: settler.all.read(at: which).kinds.read(at: 0))
+        let kind: settler.there(kind: settler.all[which].kinds[0])
         description(kind: kind)
         state seen: Array<Int>()
         state so: "machine:1:\(nameOf(which: which)):"
@@ -50,20 +50,20 @@ extension Maker {
         binding seen: Array<Int>
         binding so: String
         kind < 0 -> { so: so + "?;";  return }
-        for at in 0..<seen.count { seen.read(at: at) = kind -> { so: so + "@\(at);";  return } }
+        for at in 0..<seen.count { seen[at] = kind -> { so: so + "@\(at);";  return } }
         seen.append(kind)
-        let whole: settler.kinds.read(at: kind)
+        let whole: settler.kinds[kind]
         let first: spotsOf(kind: kind)
-        so: so + "\(settler.named(kind: kind)):\(strides.read(at: kind))("
+        so: so + "\(settler.named(kind: kind)):\(strides[kind])("
         for at in 0..<whole.parts.count {
-            let spot: spots.read(at: first + at)
+            let spot: spots[first + at]
             so: so + "\(spot.offset),\(spot.bytes),\(spot.signed),\(spot.float);"
         }
         whole.of >= 0 & whole.size < 0 & whole.of != settler.plan.texts -> {
             let face: settler.isFace(of: whole.of)
             face -> { for one in settler.plan.typesOf(face: whole.of) { so: so + settler.plan.kindNamed(kind: one) + "," } }
             let enum_: settler.plan.graph.ledBy(thing: whole.of, word: .enum)
-            state case_: { enum_ -> settler.plan.graph.things.read(at: whole.of).first;  -1 }
+            state case_: { enum_ -> settler.plan.graph.things[whole.of].first;  -1 }
             case_ >= 0 {
                 settler.plan.held(holder: case_, fact: .name) >= 0 -> so: so + "\(settler.plan.nameOf(declaration: case_)):\(settler.number(case_: case_)):\(settler.plan.heldBy(case_: case_)),"
                 case_: settler.plan.next(of: case_)

@@ -92,7 +92,7 @@ construct Tool {
     state box: Box<Int>.empty()
     box.put(value: 4) != 1 -> return 7
     let typed: Box<String>.of(first: "x")
-    typed.held.read(at: 0) != "x" -> return 8
+    typed.held[0] != "x" -> return 8
     Grid<width: 4>.columns() != 8 | Grid<width: 5>.other() != 23 -> return 9
     Way.start().isStart() != true -> return 10
     Way.turned(by: 3) != Way.turn(3) -> return 11

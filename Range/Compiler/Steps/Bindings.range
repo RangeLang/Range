@@ -49,7 +49,7 @@ extension Plan {
             field(does: Does.narrows, of: whole, b: 0, makes: into, name: held(holder: place, fact: .name))
             return
         }
-        let from: placed.read(at: meaning(of: place))
+        let from: placed[meaning(of: place)]
         // A binding given on is where its own state is.
         step(does: { isBound(name: place) -> Does.copies;  Does.refers }, a: from, makes: into, thing: place)
     }
@@ -69,19 +69,19 @@ extension Plan {
             of < 0 -> return
             let is_: kindHere(reach: graph.follow(thing: of))
             !isSettled(kind: is_) -> return
-            let declaration: kinds.read(at: is_).of
+            let declaration: kinds[is_].of
             let which: fieldOf(declaration: declaration, name: held(holder: at, fact: .name))
             which < 0 -> return
             // A field that is a binding is where its state is.
-            graph.ledBy(thing: shape(of: declaration).lines.read(at: which), word: .binding) -> return
+            graph.ledBy(thing: shape(of: declaration).lines[which], word: .binding) -> return
             path.append(which)
             at: of
         }
         // `rows[0]` is back in rows when the call has ended (lifted).
         graph.isWithinElement(place: at) | !isRooted(place: at) -> return
         state down: Array<Int>()
-        for place in 0..<path.count { down.append(path.read(at: path.count - 1 - place)) }
-        roots.append(Root(first: from, past: steps.count, place: placed.read(at: meaning(of: at)), bound: isBound(name: at), path: down))
+        for place in 0..<path.count { down.append(path[path.count - 1 - place]) }
+        roots.append(Root(first: from, past: steps.count, place: placed[meaning(of: at)], bound: isBound(name: at), path: down))
     }
 
     // Which of `roots` the step `at` runs on, or -1.
@@ -91,10 +91,10 @@ extension Plan {
         state to: roots.count
         to - from > 1 {
             let middle: (from + to) / 2
-            roots.read(at: middle).first <= at -> from: middle
-            roots.read(at: middle).first > at -> to: middle
+            roots[middle].first <= at -> from: middle
+            roots[middle].first > at -> to: middle
         }
-        from < roots.count -> { roots.read(at: from).first <= at & at < roots.read(at: from).past -> return from }
+        from < roots.count -> { roots[from].first <= at & at < roots[from].past -> return from }
         return -1
     }
 
@@ -142,7 +142,7 @@ extension Plan {
         indexes(place: graph.indexed(element: place), into: into)
         state at: into + dots(place: graph.indexed(element: place))
         // Where a test found something in it, that is said already.
-        !catching & isPlaced(thing: place) -> { copies(from: placed.read(at: place), makes: at, count: givenCount(call: place));  return }
+        !catching & isPlaced(thing: place) -> { copies(from: placed[place], makes: at, count: givenCount(call: place));  return }
         state with: held(holder: place, fact: .with)
         with >= 0 {
             value(of: written(with: with), into: at)
@@ -161,7 +161,7 @@ extension Plan {
         let back: Bool
         let is_: kindOf(place: of)
         let reader: functionOn(place: of, name: held(holder: held(holder: place, fact: .of), fact: .name), call: place)
-        let writer: { reader >= 0 -> graph.writerOf(reader: reader, type: kinds.read(at: is_).of);  -1 }
+        let writer: { reader >= 0 -> graph.writerOf(reader: reader, type: kinds[is_].of);  -1 }
         writer < 0 -> { refuse(at: place, what: "changing an element of this");  return }
         let count: givenCount(call: place)
         state lines_: linesFor(function_: reader, call: place)
@@ -206,7 +206,7 @@ extension Plan {
             return makes
         }
         isBound(name: place) -> {
-            step(does: Does.borrows, a: placed.read(at: meaning(of: place)), makes: into, thing: place)
+            step(does: Does.borrows, a: placed[meaning(of: place)], makes: into, thing: place)
             return into
         }
         graph.isElement(call: place) -> {
@@ -215,7 +215,7 @@ extension Plan {
             element(place: place, of: from, first: first, back: false)
             return first + givenCount(call: place)
         }
-        word(of: place) != .dot -> return placed.read(at: meaning(of: place))
+        word(of: place) != .dot -> return placed[meaning(of: place)]
         let left: held(holder: place, fact: .of)
         let from: lifted(place: left, into: into)
         let makes: into + dots(place: left)
@@ -239,7 +239,7 @@ extension Plan {
             renews(part: part, from: from)
             isOfLoose(part: part) -> { step(does: Does.restores, a: from - 1, b: from, thing: place);  return }
             let outer: graph.holding(part: part)
-            let within: { dots(place: outer) > 0 -> from - 1;  placed.read(at: meaning(of: outer)) }
+            let within: { dots(place: outer) > 0 -> from - 1;  placed[meaning(of: outer)] }
             inCase(does: Does.puts, part: part, from: within, b: from)
             putBack(place: outer, from: within, clears: clears)
             return
@@ -247,19 +247,19 @@ extension Plan {
         graph.isElement(call: place) -> {
             let left: graph.indexed(element: place)
             let first: from - givenCount(call: place)
-            let within: { dots(place: left) > 0 -> first - 1;  placed.read(at: meaning(of: left)) }
+            let within: { dots(place: left) > 0 -> first - 1;  placed[meaning(of: left)] }
             element(place: place, of: within, first: first, back: true)
             putBack(place: left, from: within, clears: clears)
             return
         }
         word(of: place) != .dot -> {
             clears -> tell(place: from, thing: place)
-            isBound(name: place) -> step(does: Does.restores, a: placed.read(at: meaning(of: place)), b: from, thing: place)
+            isBound(name: place) -> step(does: Does.restores, a: placed[meaning(of: place)], b: from, thing: place)
             clears & !isBound(name: place) -> clearsName(line: meaning(of: place))
             return
         }
         let left: held(holder: place, fact: .of)
-        let within: { dots(place: left) > 0 -> from - 1;  placed.read(at: meaning(of: left)) }
+        let within: { dots(place: left) > 0 -> from - 1;  placed[meaning(of: left)] }
         field(does: Does.puts, of: within, b: from, makes: -1, name: held(holder: place, fact: .name))
         clears -> clearsIn(place: within, name: held(holder: place, fact: .name))
         putBack(place: left, from: within, clears: clears)

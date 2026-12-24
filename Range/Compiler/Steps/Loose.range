@@ -31,7 +31,7 @@ extension Graph {
             looseKnown: true
             loose: findLoose()
         }
-        return line < loose.count & loose.read(at: line)
+        return line < loose.count & loose[line]
     }
 
     // Whether it is written `T?`, and not only a T that may be one.
@@ -41,7 +41,7 @@ extension Graph {
     function isTurn {
         let at: Int
         at < 0 -> return false
-        word(of: at) != .colon | gives.read(at: at) >= 0 | facts.read(at: at) != .line & facts.read(at: at) != .outcome -> return false
+        word(of: at) != .colon | gives[at] >= 0 | facts[at] != .line & facts[at] != .outcome -> return false
         return word(of: held(holder: at, fact: .value)) = .dollar
     }
 
@@ -79,18 +79,18 @@ extension Graph {
                 loans.append(Loan(from: boundLine(place: place), to: given))
                 let reach: follow(thing: place)
                 let bare: { reach >= 0 -> unwrapped(reach: reach) < 0;  false }
-                bare -> { for line in given { saysOptional(line: line) -> found.write(at: line, value: true) } }
+                bare -> { for line in given { saysOptional(line: line) -> found[line]: true } }
             }
             isTurn(at: thing) -> {
                 let line: boundLine(place: held(holder: thing, fact: .place))
-                line >= 0 -> found.write(at: line, value: true)
+                line >= 0 -> found[line]: true
             }
             maybe & (word = .openParen | word = .openBrace) & held(holder: thing, fact: .of) >= 0 -> {
                 let type: called(call: thing)
                 !ledBy(thing: type, word: .construct) -> continue
                 for line in linesOf(declaration: type) {
                     ledBy(thing: line, word: .binding) & saysOptional(line: line) & filling(line: line, function_: type, call: thing) < 0 ->
-                        found.write(at: line, value: true)
+                        found[line]: true
                 }
             }
         }
@@ -100,10 +100,10 @@ extension Graph {
         more {
             more: false
             for loan in loans {
-                state is_: { loan.from >= 0 -> found.read(at: loan.from) & saysOptional(line: loan.from);  false }
-                for line in loan.to { found.read(at: line) -> is_: true }
+                state is_: { loan.from >= 0 -> found[loan.from] & saysOptional(line: loan.from);  false }
+                for line in loan.to { found[line] -> is_: true }
                 !is_ -> continue
-                for line in loan.to { !found.read(at: line) -> { found.write(at: line, value: true);  more: true } }
+                for line in loan.to { !found[line] -> { found[line]: true;  more: true } }
             }
         }
         found.contains { one in one } -> return found
@@ -115,15 +115,15 @@ extension Graph {
     function linesGiven {
         let dollar: Int
         state all: Array<Int>()
-        let around: holders.read(at: dollar)
+        let around: holders[dollar]
         isTurn(at: around) -> {
             let line: boundLine(place: held(holder: around, fact: .place))
             line >= 0 -> all.append(line)
             return all
         }
         let item: { word(of: around) = .colon -> around;  dollar }
-        let call: holders.read(at: item)
-        facts.read(at: item) != .with | held(holder: call, fact: .of) < 0 -> return all
+        let call: holders[item]
+        facts[item] != .with | held(holder: call, fact: .of) < 0 -> return all
         let run: called(call: call)
         ledBy(thing: run, word: .construct) -> {
             let line: lineFilled(declaration: run, item: item)
@@ -148,8 +148,8 @@ extension Plan {
         let kind: Int
         kind < 0 | !graph.isLoose(line: line) -> return kind
         bound < 0 -> return -1
-        let it: kinds.read(at: kind)
-        let to: { graph.saysOptional(line: line) & it.of = optional & it.given.count = 1 -> it.given.read(at: 0);  kind }
+        let it: kinds[kind]
+        let to: { graph.saysOptional(line: line) & it.of = optional & it.given.count = 1 -> it.given[0];  kind }
         return kindMade(of: bound, size: -1, given: [to])
     }
 
@@ -158,9 +158,9 @@ extension Plan {
         let place: Int
         let is_: kindOf(place: place)
         is_ < 0 -> return -1
-        let it: kinds.read(at: is_)
+        let it: kinds[is_]
         it.given.count != 1 -> return -1
-        return it.given.read(at: 0)
+        return it.given[0]
     }
 
     // ---- where it is
@@ -173,10 +173,10 @@ extension Plan {
     function binder {
         let place: Int
         // What it was bound to when a test found something there.
-        !catching & isPlaced(thing: place) -> return placed.read(at: place)
+        !catching & isPlaced(thing: place) -> return placed[place]
         word(of: place) != .dot -> {
             !isPlaced(name: place) -> return refuse(at: place, what: "'\(text(of: place))', which is not in this function")
-            return placed.read(at: meaning(of: place))
+            return placed[meaning(of: place)]
         }
         let owner: value(of: held(holder: place, fact: .of))
         let makes: take(count: 1)
@@ -260,8 +260,8 @@ extension Plan {
         let there: take(count: 1)
         refers(place: place, into: there)
         let is_: kindOf(place: there)
-        let maybe: { is_ >= 0 & graph.saysOptional(line: line) -> kinds.read(at: is_).of = optional;  false }
-        let to: { maybe -> kinds.read(at: is_).given.read(at: 0);  is_ }
+        let maybe: { is_ >= 0 & graph.saysOptional(line: line) -> kinds[is_].of = optional;  false }
+        let to: { maybe -> kinds[is_].given[0];  is_ }
         step(does: Does.builds, a: there, b: 1, makes: into, thing: { maybe -> boundOptional;  boundValue }, kind: kindMade(of: bound, size: -1, given: [to]))
         frees(from: mark)
     }
@@ -282,7 +282,7 @@ extension Plan {
     function rebinds {
         let place: Int
         let from: Int
-        word(of: place) != .dot -> { step(does: Does.copies, a: from, makes: placed.read(at: meaning(of: place)), thing: place);  return }
+        word(of: place) != .dot -> { step(does: Does.copies, a: from, makes: placed[meaning(of: place)], thing: place);  return }
         let left: held(holder: place, fact: .of)
         !isStated(place: left) -> { refuse(at: place, what: "turning a binding of a value that is not in this function");  return }
         let owner: lifted(place: left, into: lifts(place: left))

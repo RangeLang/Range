@@ -70,7 +70,7 @@ extension Graph {
         own < 0 -> return spelled
         // Of two libraries' types the name alone means neither.
         !ofMacro -> { areRivals(first: own, spelled: spelled, from: from) -> return spelled }
-        return owns.read(at: own).spells
+        return owns[own].spells
     }
 
     // The type or function at the top of a source that `name` means, or -1.
@@ -78,7 +78,7 @@ extension Graph {
         let name: Int
         let spelled: seen(name: name)
         spelled < 0 -> return -1
-        return tops.read(at: spelled)
+        return tops[spelled]
     }
 
     // The language's own, by its name, whatever else is called so.
@@ -86,13 +86,13 @@ extension Graph {
         let name: String
         let at: index.position(of: Source(text: name), start: 0, length: name.count)
         at < 0 -> return -1
-        state own: { at < ownAt.count -> ownAt.read(at: at);  -1 }
+        state own: { at < ownAt.count -> ownAt[at];  -1 }
         own >= 0 {
-            let one: owns.read(at: own)
-            one.unit = 0 & !one.ofMacro -> return tops.read(at: one.spells)
+            let one: owns[own]
+            one.unit = 0 & !one.ofMacro -> return tops[one.spells]
             own: one.next
         }
-        return tops.read(at: at)
+        return tops[at]
     }
 
     // The macro that `name` means after an `@`: of several units' the nearest
@@ -101,22 +101,22 @@ extension Graph {
         let name: Int
         let spelled: spells(of: name)
         spelled < 0 -> return -1
-        spelled >= ownAt.count -> return macros.read(at: spelled)
+        spelled >= ownAt.count -> return macros[spelled]
         let source: occurrence(of: name).source
         let first: nearest(spelled: spelled, source: source, ofMacro: true)
-        first < 0 -> return macros.read(at: spelled)
-        let at: holders.read(at: name)
-        let whole: { facts.read(at: at) = .of -> holders.read(at: at);  at }
-        facts.read(at: whole) != .applies -> return macros.read(at: owns.read(at: first).spells)
-        let target: word(of: holders.read(at: whole))
+        first < 0 -> return macros[spelled]
+        let at: holders[name]
+        let whole: { facts[at] = .of -> holders[at];  at }
+        facts[whole] != .applies -> return macros[owns[first].spells]
+        let target: word(of: holders[whole])
         state own: first
         own >= 0 {
-            for line in linesGiving(spelled: owns.read(at: own).spells) {
+            for line in linesGiving(spelled: owns[own].spells) {
                 word(of: line) = .macro & targets(macro_: line, word: target) -> return line
             }
             own: nearest(spelled: spelled, source: source, ofMacro: true, after: own)
         }
-        return macros.read(at: owns.read(at: first).spells)
+        return macros[owns[first].spells]
     }
 
     // What stands at the top of the sources and gives `spelled`.
@@ -138,15 +138,15 @@ extension Graph {
     function further {
         let first: Int
         let call: Int
-        let given: gives.read(at: first)
-        !isOwn(spelled: given) | holders.read(at: holders.read(at: first)) >= 0 -> return -1
-        state own: -2 - ownAt.read(at: given)
+        let given: gives[first]
+        !isOwn(spelled: given) | holders[holders[first]] >= 0 -> return -1
+        state own: -2 - ownAt[given]
         let source: occurrence(of: call).source
-        let plain: owns.read(at: own).plain
+        let plain: owns[own].plain
         own >= 0 {
             own: nearest(spelled: plain, source: source, ofMacro: false, after: own)
             own < 0 -> break
-            let other: tops.read(at: owns.read(at: own).spells)
+            let other: tops[owns[own].spells]
             !ledBy(thing: other, word: .function) -> continue
             state choice: Choice()
             weigh(first: other, call: call, to: $choice)
@@ -168,7 +168,7 @@ extension Graph {
         let own: lent(from: from, spelled: spelled)
         let unit: unitAt(source: occurrence(of: from).source)
         own >= 0 | unit >= units.count -> return own
-        for name in units.read(at: unit).imports {
+        for name in units[unit].imports {
             let space: top(name: name)
             let lent: { space >= 0 -> within(declaration: space, spelled: spelled);  -1 }
             lent >= 0 -> return lent
@@ -195,12 +195,12 @@ extension Graph {
         let source: Int
         let ofMacro: Bool
         let after: -1
-        let below: { after < 0 -> 1000000;  distance(unit: owns.read(at: after).unit, source: source) }
+        let below: { after < 0 -> 1000000;  distance(unit: owns[after].unit, source: source) }
         state found: -1
         state best: 0
-        state own: ownAt.read(at: spelled)
+        state own: ownAt[spelled]
         own >= 0 {
-            let one: owns.read(at: own)
+            let one: owns[own]
             let near: distance(unit: one.unit, source: source)
             one.ofMacro = ofMacro & near > best & near < below -> { found: own;  best: near }
             own: one.next
@@ -224,7 +224,7 @@ extension Graph {
         unit = unitAt(source: source) -> return 7
         sees(source: source, unit: unit) -> return 6
         unit = 0 -> return 2
-        unit > 1 -> { units.read(at: unit).provided -> return 3 }
+        unit > 1 -> { units[unit].provided -> return 3 }
         return 0
     }
 
@@ -232,8 +232,8 @@ extension Graph {
     function sees {
         let source: Int
         let unit: Int
-        for one in units.read(at: unitAt(source: source)).sees { one = unit -> return true }
-        source < sights.count -> { for one in sights.read(at: source).sees { one = unit -> return true } }
+        for one in units[unitAt(source: source)].sees { one = unit -> return true }
+        source < sights.count -> { for one in sights[source].sees { one = unit -> return true } }
         return false
     }
 
@@ -241,7 +241,7 @@ extension Graph {
     function unitAt {
         let source: Int
         source >= unitsOf.count -> return 1
-        return unitsOf.read(at: source)
+        return unitsOf[source]
     }
 
     // Whether what stands at the top of a source, or is added to another
@@ -251,9 +251,9 @@ extension Graph {
         let name: Int
         // Without a library there is the program, which knows the language's.
         units.count < 3 -> return true
-        let whole: holders.read(at: declaration)
+        let whole: holders[declaration]
         whole < 0 -> return true
-        holders.read(at: whole) >= 0 -> {
+        holders[whole] >= 0 -> {
             guests.count = 0 | !guests.contains { one in one = whole } -> return true
             return nearness(unit: unitOver(line: whole), source: occurrence(of: name).source) > 0
         }
@@ -269,10 +269,10 @@ extension Graph {
         let source: occurrence(of: from).source
         let second: nearest(spelled: spelled, source: source, ofMacro: false, after: first)
         second < 0 -> return false
-        let one: owns.read(at: first)
-        let other: owns.read(at: second)
+        let one: owns[first]
+        let other: owns[second]
         nearness(unit: one.unit, source: source) != nearness(unit: other.unit, source: source) -> return false
-        return word(of: tops.read(at: one.spells)) != .function | word(of: tops.read(at: other.spells)) != .function
+        return word(of: tops[one.spells]) != .function | word(of: tops[other.spells]) != .function
     }
 
     // The name that a library gives as well as the one whose is found for
@@ -286,10 +286,10 @@ extension Graph {
         let source: occurrence(of: name).source
         let first: nearest(spelled: spelled, source: source, ofMacro: ofMacro)
         first < 0 -> return all
-        let unit: owns.read(at: first).unit
+        let unit: owns[first].unit
         let second: nearest(spelled: spelled, source: source, ofMacro: ofMacro, after: first)
         second < 0 -> return all
-        let other: owns.read(at: second).unit
+        let other: owns[second].unit
         nearness(unit: unit, source: source) != nearness(unit: other, source: source) -> return all
         return [unit, other]
     }
@@ -298,13 +298,13 @@ extension Graph {
     function declared {
         let unit: Int
         let spelled: Int
-        state own: { spelled < ownAt.count -> ownAt.read(at: spelled);  -1 }
+        state own: { spelled < ownAt.count -> ownAt[spelled];  -1 }
         own >= 0 {
-            let one: owns.read(at: own)
-            one.unit = unit & !one.ofMacro -> return tops.read(at: one.spells)
+            let one: owns[own]
+            one.unit = unit & !one.ofMacro -> return tops[one.spells]
             own: one.next
         }
-        spelled < homes.count -> { homes.read(at: spelled) = unit -> return tops.read(at: spelled) }
+        spelled < homes.count -> { homes[spelled] = unit -> return tops[spelled] }
         return -1
     }
 
@@ -330,9 +330,9 @@ extension Graph {
         let plain: within(declaration: type, spelled: spelled)
         state best: { plain < 0 -> 0;  nearness(unit: unitOver(line: plain), source: source) }
         state found: spelled
-        state own: addedAt.read(at: spelled)
+        state own: addedAt[spelled]
         own >= 0 {
-            let one: owns.read(at: own)
+            let one: owns[own]
             own: one.next
             let near: nearness(unit: one.unit, source: source)
             near <= best -> continue
@@ -345,13 +345,13 @@ extension Graph {
         return found
     }
 
-    function isAdded { let spelled: Int;  return spelled >= 0 & spelled < addedAt.count & { spelled < addedAt.count -> addedAt.read(at: spelled);  -1 } >= 0 }
+    function isAdded { let spelled: Int;  return spelled >= 0 & spelled < addedAt.count & { spelled < addedAt.count -> addedAt[spelled];  -1 } >= 0 }
 
     // The unit of the source whose line holds `line`, wherever it is written.
     function unitOver {
         let line: Int
         state whole: line
-        holders.read(at: whole) >= 0 { whole: holders.read(at: whole) }
+        holders[whole] >= 0 { whole: holders[whole] }
         return unitAt(source: occurrence(of: whole).source)
     }
 
@@ -375,7 +375,7 @@ extension Graph {
         line >= 0 {
             guest -> shareGuest(line: line, type: type)
             !guest -> share(line: line, type: type)
-            line: nexts.read(at: line)
+            line: nexts[line]
         }
     }
 
@@ -383,9 +383,9 @@ extension Graph {
     function share {
         let line: Int
         let type: Int
-        let spelled: gives.read(at: line)
+        let spelled: gives[line]
         spelled < 0 | spelled >= byGuests.count -> return
-        !byGuests.read(at: spelled) -> return
+        !byGuests[spelled] -> return
         for guest in guests {
             top(name: held(holder: guest, fact: .of)) != type -> continue
             state own: firstGiving(holder: guest, spelled: spelled)
@@ -402,22 +402,22 @@ extension Graph {
     function shareGuest {
         let line: Int
         let type: Int
-        let spelled: gives.read(at: line)
+        let spelled: gives[line]
         spelled < 0 | isOwn(spelled: spelled) | word(of: line) != .function & word(of: line) != .derived -> return
         !word(of: givenBy(thing: line)).isName() -> return
         byGuests.count <= spelled { byGuests.append(false) }
-        byGuests.write(at: spelled, value: true)
+        byGuests[spelled]: true
         let unit: unitOver(line: line)
         let home: unitOver(line: type)
         state others: firstGiving(holder: type, spelled: spelled) >= 0
         state at: extending(declaration: type)
         !others & at >= 0 {
-            let extension_: extensions.read(at: at)
+            let extension_: extensions[at]
             let its: unitOver(line: extension_)
             its != unit & (its = home | unit = 1 | its != 1 & its < unit) -> others: firstGiving(holder: extension_, spelled: spelled) >= 0
-            at: extendedNext.read(at: at)
+            at: extendedNext[at]
         }
-        others -> { gives.write(at: line, value: added(spelled: spelled, unit: unit));  moved: true }
+        others -> { gives[line]: added(spelled: spelled, unit: unit);  moved: true }
     }
 
     // The spelling of its own that `unit` gives a member it adds.
@@ -425,45 +425,45 @@ extension Graph {
         let spelled: Int
         let unit: Int
         addedAt.count < index.spellings.count { addedAt.append(-1) }
-        state at: addedAt.read(at: spelled)
+        state at: addedAt[spelled]
         at >= 0 {
-            let one: owns.read(at: at)
+            let one: owns[at]
             one.unit = unit -> return one.spells
             at: one.next
         }
-        let spells: index.spelling(text: "\(index.spellings.read(at: spelled))'\(units.read(at: unit).name)")
+        let spells: index.spelling(text: "\(index.spellings[spelled])'\(units[unit].name)")
         spellings()
         homesGrow()
         ownAt.count < index.spellings.count { ownAt.append(-1) }
-        owns.append(Own(spells: spells, plain: spelled, unit: unit, ofMacro: false, next: addedAt.read(at: spelled)))
-        addedAt.write(at: spelled, value: owns.count - 1)
+        owns.append(Own(spells: spells, plain: spelled, unit: unit, ofMacro: false, next: addedAt[spelled]))
+        addedAt[spelled]: owns.count - 1
         // What stands at the top of a source may have it already.
-        ownAt.read(at: spells) = -1 -> ownAt.write(at: spells, value: -1 - owns.count)
+        ownAt[spells] = -1 -> ownAt[spells]: -1 - owns.count
         return spells
     }
 
     // ---- what is written of it
 
     // Whether a spelling is one that only a declaration gives.
-    function isOwn { let spelled: Int;  return spelled >= 0 & spelled < ownAt.count & { spelled < ownAt.count -> ownAt.read(at: spelled);  0 } < -1 }
+    function isOwn { let spelled: Int;  return spelled >= 0 & spelled < ownAt.count & { spelled < ownAt.count -> ownAt[spelled];  0 } < -1 }
 
     // "View's " before the Point of View, "your " before the program's, and ""
     // where one unit has it.
     function ownerOf {
         let declaration: Int
-        let given: gives.read(at: declaration)
+        let given: gives[declaration]
         !isOwn(spelled: given) -> return ""
-        let unit: owns.read(at: -2 - ownAt.read(at: given)).unit
+        let unit: owns[-2 - ownAt[given]].unit
         unit = 0 -> return "the language's "
         unit = 1 -> return "your "
-        return units.read(at: unit).name + "'s "
+        return units[unit].name + "'s "
     }
 
     // The spelling as a source writes it: larger for larger'View.
     function plain {
         let spelled: Int
         !isOwn(spelled: spelled) -> return spelled
-        return owns.read(at: -2 - ownAt.read(at: spelled)).plain
+        return owns[-2 - ownAt[spelled]].plain
     }
 
     // What a declaration that gives `spelled` is called where it is read by
@@ -471,18 +471,18 @@ extension Graph {
     function calledBy {
         let spelled: Int
         let marked: false
-        marked -> return index.spellings.read(at: spelled)
-        return index.spellings.read(at: plain(spelled: spelled))
+        marked -> return index.spellings[spelled]
+        return index.spellings[plain(spelled: spelled)]
     }
 
     // Whether `declaration` applies the macro that gives `giving`.
     function applies {
         let declaration: Int
         let giving: Int
-        state at: firsts.read(at: declaration)
+        state at: firsts[declaration]
         at >= 0 {
-            facts.read(at: at) = .applies -> { seen(name: applied(at: at), ofMacro: true) = giving -> return true }
-            at: nexts.read(at: at)
+            facts[at] = .applies -> { seen(name: applied(at: at), ofMacro: true) = giving -> return true }
+            at: nexts[at]
         }
         return false
     }
@@ -535,15 +535,15 @@ extension Graph {
             let source: occurrence(of: one.name).source
             let unit: { one.folder = "" -> -1;  unitIn(folder: one.folder) }
             one.ofProject -> {
-                state all: units.read(at: unitAt(source: source))
+                state all: units[unitAt(source: source)]
                 all.imports.append(one.name)
                 unit >= 0 -> all.sees.append(unit)
-                units.write(at: unitAt(source: source), value: all)
+                units[unitAt(source: source)]: all
             }
             !one.ofProject & unit >= 0 -> {
-                state sight: sights.read(at: source)
+                state sight: sights[source]
                 sight.sees.append(unit)
-                sights.write(at: source, value: sight)
+                sights[source]: sight
             }
         }
         spellings()
@@ -551,30 +551,30 @@ extension Graph {
         state several: false
         for whole in wholes {
             let unit: unitAt(source: occurrence(of: whole).source)
-            state line: firsts.read(at: whole)
+            state line: firsts[whole]
             line >= 0 {
-                let given: gives.read(at: line)
+                let given: gives[line]
                 given >= 0 -> {
                     let ofMacro: word(of: line) = .macro
                     let home: home(spelled: given, ofMacro: ofMacro)
                     home = -1 -> settle(spelled: given, ofMacro: ofMacro, unit: unit)
                     home >= 0 & home != unit -> { settle(spelled: given, ofMacro: ofMacro, unit: -2);  several: true }
                 }
-                line: nexts.read(at: line)
+                line: nexts[line]
             }
         }
         for one in imported { takesOf(space: top(name: one.name)) -> several: true }
         !several -> { shares();  return }
         for whole in wholes {
             let unit: unitAt(source: occurrence(of: whole).source)
-            state line: firsts.read(at: whole)
+            state line: firsts[whole]
             line >= 0 {
-                let given: gives.read(at: line)
+                let given: gives[line]
                 given >= 0 -> {
                     let ofMacro: word(of: line) = .macro
-                    home(spelled: given, ofMacro: ofMacro) = -2 -> gives.write(at: line, value: own(spelled: given, ofMacro: ofMacro, unit: unit))
+                    home(spelled: given, ofMacro: ofMacro) = -2 -> gives[line]: own(spelled: given, ofMacro: ofMacro, unit: unit)
                 }
-                line: nexts.read(at: line)
+                line: nexts[line]
             }
         }
         indexAgain()
@@ -589,13 +589,13 @@ extension Graph {
         !ledBy(thing: space, word: .construct) -> return false
         let unit: unitAt(source: occurrence(of: space).source)
         state takes: false
-        state line: firsts.read(at: space)
+        state line: firsts[space]
         line >= 0 {
-            word(of: line) = .function & gives.read(at: line) >= 0 -> {
-                let home: home(spelled: gives.read(at: line), ofMacro: false)
-                home >= 0 & home != unit -> { settle(spelled: gives.read(at: line), ofMacro: false, unit: -2);  takes: true }
+            word(of: line) = .function & gives[line] >= 0 -> {
+                let home: home(spelled: gives[line], ofMacro: false)
+                home >= 0 & home != unit -> { settle(spelled: gives[line], ofMacro: false, unit: -2);  takes: true }
             }
-            line: nexts.read(at: line)
+            line: nexts[line]
         }
         return takes
     }
@@ -634,10 +634,10 @@ extension Graph {
         }
         let short: all
         for at in 0..<all.count {
-            !loose.read(at: at) -> continue
+            !loose[at] -> continue
             state others: 0
-            for one in short { one = short.read(at: at) -> others: others + 1 }
-            others > 1 -> all.write(at: at, value: pathBelow(folder: folderOf(path: folderOf(path: paths.read(at: at))), path: paths.read(at: at)))
+            for one in short { one = short[at] -> others: others + 1 }
+            others > 1 -> all[at]: pathBelow(folder: folderOf(path: folderOf(path: paths[at])), path: paths[at])
         }
         return all
     }
@@ -645,7 +645,7 @@ extension Graph {
     // The module or the library in `folder`, or -1.
     function unitIn {
         let folder: String
-        for at in 2..<units.count { units.read(at: at).folder = folder -> return at }
+        for at in 2..<units.count { units[at].folder = folder -> return at }
         return -1
     }
 
@@ -653,16 +653,16 @@ extension Graph {
     function home {
         let spelled: Int
         let ofMacro: Bool
-        ofMacro -> return macroHomes.read(at: spelled)
-        return homes.read(at: spelled)
+        ofMacro -> return macroHomes[spelled]
+        return homes[spelled]
     }
 
     function settle {
         let spelled: Int
         let ofMacro: Bool
         let unit: Int
-        ofMacro -> macroHomes.write(at: spelled, value: unit)
-        !ofMacro -> homes.write(at: spelled, value: unit)
+        ofMacro -> macroHomes[spelled]: unit
+        !ofMacro -> homes[spelled]: unit
     }
 
     function homesGrow {
@@ -674,19 +674,19 @@ extension Graph {
         let spelled: Int
         let ofMacro: Bool
         let unit: Int
-        state at: { spelled < ownAt.count -> ownAt.read(at: spelled);  -1 }
+        state at: { spelled < ownAt.count -> ownAt[spelled];  -1 }
         let first: at
         at >= 0 {
-            let one: owns.read(at: at)
+            let one: owns[at]
             one.unit = unit & one.ofMacro = ofMacro -> return one.spells
             at: one.next
         }
-        let spells: index.spelling(text: "\(index.spellings.read(at: spelled))'\(units.read(at: unit).name)")
+        let spells: index.spelling(text: "\(index.spellings[spelled])'\(units[unit].name)")
         spellings()
         ownAt.count < index.spellings.count { ownAt.append(-1) }
         owns.append(Own(spells: spells, plain: spelled, unit: unit, ofMacro: ofMacro, next: first))
-        ownAt.write(at: spelled, value: owns.count - 1)
-        ownAt.write(at: spells, value: -1 - owns.count)
+        ownAt[spelled]: owns.count - 1
+        ownAt[spells]: -1 - owns.count
         return spells
     }
 
@@ -695,7 +695,7 @@ extension Graph {
     function settle {
         let line: Int
         let whole: Int
-        let given: gives.read(at: line)
+        let given: gives[line]
         units.count = 0 | given < 0 | isOwn(spelled: given) -> return
         homesGrow()
         let ofMacro: word(of: line) = .macro
@@ -707,28 +707,28 @@ extension Graph {
             // The one that had the name alone gives a spelling of its own, too.
             let spells: own(spelled: given, ofMacro: ofMacro, unit: home)
             for one in wholes {
-                state at: firsts.read(at: one)
+                state at: firsts[one]
                 at >= 0 {
-                    at != line & gives.read(at: at) = given & (word(of: at) = .macro) = ofMacro -> gives.write(at: at, value: spells)
-                    at: nexts.read(at: at)
+                    at != line & gives[at] = given & (word(of: at) = .macro) = ofMacro -> gives[at]: spells
+                    at: nexts[at]
                 }
             }
-            ofMacro -> { macros.write(at: spells, value: macros.read(at: given));  macros.write(at: given, value: -1) }
+            ofMacro -> { macros[spells]: macros[given];  macros[given]: -1 }
             !ofMacro -> {
-                tops.write(at: spells, value: tops.read(at: given))
-                tops.write(at: given, value: -1)
+                tops[spells]: tops[given]
+                tops[given]: -1
                 given < extended.count -> {
                     extended.count <= spells { extended.append(-1) }
-                    extended.write(at: spells, value: extended.read(at: given))
-                    extended.write(at: given, value: -1)
+                    extended[spells]: extended[given]
+                    extended[given]: -1
                 }
             }
             // More than there are does no harm: they are weighed.
-            namesakes.write(at: spells, value: 2)
-            givers.write(at: spells, value: 2)
+            namesakes[spells]: 2
+            givers[spells]: 2
             settle(spelled: given, ofMacro: ofMacro, unit: -2)
             moved: true
         }
-        gives.write(at: line, value: own(spelled: given, ofMacro: ofMacro, unit: unit))
+        gives[line]: own(spelled: given, ofMacro: ofMacro, unit: unit)
     }
 }

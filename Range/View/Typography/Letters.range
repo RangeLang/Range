@@ -116,20 +116,20 @@ extension Typeface {
                         data.append(Vector<dimensions: 4>(x: edge.startWidth.x, y: edge.startWidth.y, z: edge.endWidth.x, w: edge.endWidth.y))
                     }
                 }
-                data.write(at: Letters.count() + slot, value: Vector<dimensions: 4>(x: Float<bits: 32>(start), y: Float<bits: 32>(data.count), z: 2.0, w: 0.0))
+                data[Letters.count() + slot]: Vector<dimensions: 4>(x: Float<bits: 32>(start), y: Float<bits: 32>(data.count), z: 2.0, w: 0.0)
                 continue
             }
             for edge in RangeSheet.segments(slot: slot) {
                 data.append(Vector<dimensions: 4>(x: edge.from.x, y: edge.from.y, z: edge.to.x, w: edge.to.y))
                 data.append(edge.heights)
             }
-            data.write(at: Letters.count() + slot, value: Vector<dimensions: 4>(x: Float<bits: 32>(start), y: Float<bits: 32>(data.count), z: 1.0, w: 0.0))
+            data[Letters.count() + slot]: Vector<dimensions: 4>(x: Float<bits: 32>(start), y: Float<bits: 32>(data.count), z: 1.0, w: 0.0)
         }
         for i in 0..<glyphs.count {
-            let glyph: glyphs.read(at: i)
+            let glyph: glyphs[i]
             let start: data.count
             for edge in glyph.edges { data.append(glyph.normalized(edge: edge)) }
-            data.write(at: i, value: Vector<dimensions: 4>(x: Float<bits: 32>(start), y: Float<bits: 32>(data.count), z: 0.0, w: 0.0))
+            data[i]: Vector<dimensions: 4>(x: Float<bits: 32>(start), y: Float<bits: 32>(data.count), z: 0.0, w: 0.0)
         }
         return uploadEdges(to: device, message: selector(name: "newBufferWithBytes:length:options:"), edges: data, length: Int<bits: 64>(data.count * 16), options: 0)
     }

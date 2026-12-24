@@ -25,7 +25,7 @@ function wordOf {
     let tokens: Array<Token>
     let at: Int
     at < 0 | at >= tokens.count -> return Word.end
-    return tokens.read(at: at).word
+    return tokens[at].word
 }
 
 construct LexFailure {
@@ -57,7 +57,7 @@ construct Span {
             state place: Token(offset: stop.offset, length: 0, line: stop.line, column: stop.column, word: Word.end)
             // The failure may be of a string before the last token.
             all.count > 0 -> {
-                let last: all.read(at: all.count - 1)
+                let last: all[all.count - 1]
                 last.offset >= stop.offset -> place: Token(offset: last.offset + last.length, length: 0, line: last.line, column: last.column + last.length, word: Word.end)
             }
             all.append(place)
@@ -71,19 +71,19 @@ construct Lexed {
     state spans: Array<Span>()
 
     // The source's own tokens, each string one of them.
-    function tokens { return spans.read(at: 0).tokens }
+    function tokens { return spans[0].tokens }
 
     // What is wrong with the span that starts first among those that something
     // is wrong with.
     function failure {
         state first: -1
         for at in 0..<spans.count {
-            spans.read(at: at).failure = .absent -> continue
+            spans[at].failure = .absent -> continue
             first < 0 -> { first: at;  continue }
-            spans.read(at: at).start < spans.read(at: first).start -> first: at
+            spans[at].start < spans[first].start -> first: at
         }
         first < 0 -> return LexFailure?.absent
-        return spans.read(at: first).failure
+        return spans[first].failure
     }
 }
 
@@ -96,12 +96,12 @@ function lexSource {
     state lexed: Lexed(spans: [Span(start: 0, end: end, line: 1, column: 1)])
     state at: 0
     at < lexed.spans.count {
-        state span: lexed.spans.read(at: at)
+        state span: lexed.spans[at]
         state scanner: Scanner(source: source, end: span.end, cursor: span.start, line: span.line, column: span.column, known: lexed.spans.count)
         scanner.tokens(index: $index)
         span.tokens: scanner.row
         span.failure: scanner.failure
-        lexed.spans.write(at: at, value: span)
+        lexed.spans[at]: span
         for inner in scanner.spans { lexed.spans.append(inner) }
         at: at + 1
     }
@@ -242,7 +242,7 @@ construct Scanner {
         hand(offset: offset, line: startLine, column: startColumn, word: Word.string,
              spells: index.spelling(of: source, start: offset, length: cursor - offset), inside: { nested.count > 0 -> first;  -1 })
         for at in 0..<nested.count {
-            let span: nested.read(at: at)
+            let span: nested[at]
             spans.append(Span(start: span.start, end: span.end, line: span.line, column: span.column,
                 next: { at + 1 < nested.count -> first + at + 1;  -1 }))
         }
@@ -325,7 +325,7 @@ construct Scanner {
                     offset: offset, length: past - offset, line: startLine, column: startColumn))
                 return
             }
-            let width: index.spellings.read(at: symbol).count
+            let width: index.spellings[symbol].count
             cursor: cursor + width
             column: column + width
             hand(offset: offset, line: startLine, column: startColumn, word: word, spells: symbol)

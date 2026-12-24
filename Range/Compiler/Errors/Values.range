@@ -24,7 +24,7 @@ extension Errors {
         !operates(at: value) -> return -1
         let of: graph.follow(thing: graph.operand(of: value))
         of < 0 -> return -1
-        let type: graph.reaches.read(at: of).thing
+        let type: graph.reaches[of].thing
         !isType(thing: type) -> return -1
         return Math.larger(-1, graph.functionFor(declaration: type, spelled: graph.spells(of: value), call: value))
     }
@@ -46,7 +46,7 @@ extension Errors {
         let limited: ofLimit(value: value)
         limited.count > 0 -> {
             for one in limited { !graph.isEmpty(function_: one, deep: deep) -> return "" }
-            return name(of: limited.read(at: 0))
+            return name(of: limited[0])
         }
         word(of: run) != .function -> return ""
         graph.isEmpty(function_: run, deep: deep) -> return name(of: run)
@@ -64,7 +64,7 @@ extension Errors {
         word(of: value) != .openParen | word(of: of) != .dot -> return all
         let reach: graph.follow(thing: held(holder: of, fact: .of))
         reach < 0 -> return all
-        let thing: graph.reaches.read(at: reach).thing
+        let thing: graph.reaches[reach].thing
         !graph.isParameter(thing: thing) -> return all
         let spelled: graph.spells(of: held(holder: of, fact: .name))
         state types: Array<Int>()
@@ -80,7 +80,7 @@ extension Errors {
         let value: Int
         let reach: graph.follow(thing: value)
         reach < 0 -> return false
-        return !graph.isLeft(thing: graph.reaches.read(at: reach).thing)
+        return !graph.isLeft(thing: graph.reaches[reach].thing)
     }
 
     // The functions of the name of `run` in the other macros called as the
@@ -94,7 +94,7 @@ extension Errors {
         macro_ >= 0 & word(of: macro_) != .macro { macro_: holder(of: macro_) }
         macro_ < 0 -> return all
         for other in besides(macro_: macro_) {
-            for line in graph.linesOf(macro_: other, spelled: graph.gives.read(at: run)) { word(of: line) = .function -> all.append(line) }
+            for line in graph.linesOf(macro_: other, spelled: graph.gives[run]) { word(of: line) = .function -> all.append(line) }
         }
         return all
     }
@@ -125,7 +125,7 @@ extension Errors {
         let none: givesNothing(value: call)
         none = "" -> return false
         let of: held(holder: call, fact: .of)
-        sayValue(token: graph.things.read(at: { of >= 0 -> of;  call }).token, of: call, message: "a value is needed here; '\(none)' gives none")
+        sayValue(token: graph.things[{ of >= 0 -> of;  call }].token, of: call, message: "a value is needed here; '\(none)' gives none")
         return true
     }
 
@@ -207,7 +207,7 @@ extension Errors {
         // (Reading/Forms.range).
         let bare: { values.count > 0 & !graph.isWritten(thing: enum_) -> graph.linesOf(declaration: enum_).filter { line in word(of: line) = .case };  Array<Int>() }
         bare.count > values.count -> {
-            say(at: values.read(at: values.count - 1), message: "every name of \(name(of: enum_)) has a fixed value, or none does")
+            say(at: values[values.count - 1], message: "every name of \(name(of: enum_)) has a fixed value, or none does")
             return
         }
         state first: -1
@@ -236,7 +236,7 @@ extension Errors {
         subject < 0 | !isType(thing: enum_) -> return
         fact(of: whole) = .right -> { graph.isAskedAgain(path: held(holder: holder(of: whole), fact: .left), form: whole) -> return }
         type >= 0 {
-            let thing: graph.reaches.read(at: type).thing
+            let thing: graph.reaches[type].thing
             thing = enum_ | !isType(thing: thing) -> return
             type: graph.unwrapped(reach: type)
         }
@@ -265,7 +265,7 @@ extension Errors {
         let form: holder(of: let_)
         let test: holder(of: form)
         let left: held(holder: test, fact: .left)
-        fact(of: form) != .right | word(of: test) != .equal | graph.gives.read(at: let_) != graph.spells(of: left) | word(of: left) != .name -> return false
+        fact(of: form) != .right | word(of: test) != .equal | graph.gives[let_] != graph.spells(of: left) | word(of: left) != .name -> return false
         let line: named(thing: left)
         graph.mayChange(line: line) -> return false
         let own: graph.follow(thing: line)
@@ -316,7 +316,7 @@ extension Errors {
         !statesType(value: of) -> return
         let reach: graph.follow(thing: of)
         reach < 0 -> return
-        let type: graph.reaches.read(at: reach).thing
+        let type: graph.reaches[reach].thing
         let at: made(call: call)
         graph.isNothing(reach: reach) -> {
             graph.isNever(reach: reach) -> sayValue(token: at, of: call, message: "an enum is not constructed, and \(name(of: type)) has no cases, so it has no values")
@@ -366,7 +366,7 @@ extension Errors {
     // the value of a line, `let far: unknown(n: 1)`, and else at itself.
     function made {
         let call: Int
-        let one: graph.things.read(at: call)
+        let one: graph.things[call]
         fact(of: call) = .value & word(of: holder(of: call)).holdsValue() -> return one.from
         return one.token
     }
@@ -404,7 +404,7 @@ extension Errors {
         word(of: line) != .let & word(of: line) != .state | graph.applies(declaration: line, macro_: .many) | graph.applies(declaration: line, macro_: .builtin) -> return false
         let reach: graph.seen(one: graph.follow(thing: line), outer: by)
         reach < 0 -> return false
-        let own: graph.reaches.read(at: reach).thing
+        let own: graph.reaches[reach].thing
         own = type -> return true
         word(of: own) != .construct | seen.contains { one in one = own } -> return false
         seen.append(own)
@@ -421,7 +421,7 @@ extension Errors {
         let reach: graph.follow(thing: value)
         reach < 0 -> return
         !graph.isNothing(reach: reach) -> return
-        let type: graph.reaches.read(at: reach).thing
+        let type: graph.reaches[reach].thing
         graph.isNever(reach: reach) -> say(at: member, message: "'\(name(of: member))' has type \(name(of: type)), which has no values, so \(name(of: holder(of: member))) could never be constructed")
     }
 }

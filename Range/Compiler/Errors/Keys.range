@@ -24,9 +24,9 @@ extension Errors {
         let reach: Int
         let deep: 0
         deep > 8 -> return -1
-        let it: graph.reaches.read(at: reach)
+        let it: graph.reaches[reach]
         it.inner < 0 -> return keyOf(thing: it.thing, written: it.written)
-        let own: graph.reaches.read(at: it.inner)
+        let own: graph.reaches[it.inner]
         own.inner >= 0 -> return keyOf(reach: it.inner, deep: deep + 1)
         // The Int that a line of Int names is the one it is reached through.
         let whose: { own.written < 0 -> askedOf(type: own.thing, by: it.outer);  -1 }
@@ -44,14 +44,14 @@ extension Errors {
         word != .name & word != .question & !made -> return -1
         written >= graph.things.count -> return -1
         keys.count < graph.things.count { keys.append(-2) }
-        let known: keys.read(at: written)
+        let known: keys[written]
         known != -2 -> return known
         let key: {
             word = .question -> keyOf(optional: holder(of: written))
             made -> keyOf(made: written, of: thing)
             keyOf(form: written, of: thing)
         }
-        keys.write(at: written, value: key)
+        keys[written]: key
         return key
     }
 
@@ -114,7 +114,7 @@ extension Errors {
             }
             let word: word(of: one)
             word = .dot | word = .hash | word = .arrow -> return false
-            let inner: graph.firsts.read(at: one)
+            let inner: graph.firsts[one]
             inner >= 0 -> { !isClosed(at: inner) -> return false }
             one: next(of: one)
         }
@@ -130,7 +130,7 @@ extension Errors {
         a >= 0 & b >= 0 {
             graph.spells(of: a) != graph.spells(of: b) | fact(of: a) != fact(of: b) -> return false
             word(of: a).isName() & fact(of: a) != .place -> { named(thing: a) != named(thing: b) -> return false }
-            !means(one: graph.firsts.read(at: a), other: graph.firsts.read(at: b)) -> return false
+            !means(one: graph.firsts[a], other: graph.firsts[b]) -> return false
             a: next(of: a)
             b: next(of: b)
         }
@@ -144,7 +144,7 @@ extension Errors {
         let one: Int
         let other: Int
         pairings.count = 0 -> return Going.unsure
-        let at: pairings.read(at: placeOf(does: does, one: one, other: other))
+        let at: pairings[placeOf(does: does, one: one, other: other)]
         at.does != does | at.one != one | at.other != other -> return Going.unsure
         at.fits -> return Going.on
         return Going.leaves
@@ -156,7 +156,7 @@ extension Errors {
         let other: Int
         let fits: Bool
         pairings.count = 0 -> { for each in 0..<1024 { pairings.append(Pairing(does: -2, one: -2, other: -2, fits: false)) } }
-        pairings.write(at: placeOf(does: does, one: one, other: other), value: Pairing(does: does, one: one, other: other, fits: fits))
+        pairings[placeOf(does: does, one: one, other: other)]: Pairing(does: does, one: one, other: other, fits: fits)
     }
 
     function placeOf {

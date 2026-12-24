@@ -169,21 +169,21 @@ extension MapDrawing {
         state pull: Array<Vector>()
         for i in 0..<nodes.count { pull.append(Vector(x: 0.0, y: 0.0)) }
         for i in 1..<nodes.count {
-            let parent: nodes.read(at: i).parent
-            let chord: (points.read(at: i) - points.read(at: parent)).vector
-            pull.write(at: parent, value: pull.read(at: parent) + chord.scaled(by: 1.0 / larger(chord.length(), 0.001)))
+            let parent: nodes[i].parent
+            let chord: (points[i] - points[parent]).vector
+            pull[parent]: pull[parent] + chord.scaled(by: 1.0 / larger(chord.length(), 0.001))
         }
         state flow: Array<Vector>()
         flow.append(Vector(x: 0.0, y: 0.0))
         for i in 1..<nodes.count {
-            let node: nodes.read(at: i)
-            let chord: (points.read(at: i) - points.read(at: node.parent)).vector
+            let node: nodes[i]
+            let chord: (points[i] - points[node.parent]).vector
             let along: chord.scaled(by: 1.0 / larger(chord.length(), 0.001))
-            let ahead: pull.read(at: i)
+            let ahead: pull[i]
             let reach: ahead.length()
             let next: { reach > 0.001 -> along + ahead.scaled(by: 1.0 / reach)
                 node.parent = 0 -> along
-                along.scaled(by: 2.0) - flow.read(at: node.parent) }
+                along.scaled(by: 2.0) - flow[node.parent] }
             let size: next.length()
             flow.append({ size < 0.2 -> along; next.scaled(by: 1.0 / size) })
         }
@@ -191,22 +191,22 @@ extension MapDrawing {
         // projected axis so all visible fibers share one draw run.
         for layer in 0..<12 {
             for i in 1..<nodes.count {
-                let depth: depths.read(at: i)
+                let depth: depths[i]
                 let plane: saturate(0.5 + depth * 0.8) * 11.99
                 plane < Float<bits: 32>(layer) | plane >= Float<bits: 32>(layer + 1) -> continue
-                let node: nodes.read(at: i)
+                let node: nodes[i]
                 // A module hangs in space. Nothing ties it to the title.
                 node.parent = 0 -> continue
-                let b: points.read(at: i)
-                let a: points.read(at: node.parent)
-                let parent: nodes.read(at: node.parent)
-                let parentDepth: depths.read(at: node.parent)
+                let b: points[i]
+                let a: points[node.parent]
+                let parent: nodes[node.parent]
+                let parentDepth: depths[node.parent]
                 let r: fiberRadius(level: node.level, depth: depth, scale: scale)
                 let startRadius: fiberRadius(level: parent.level, depth: parentDepth, scale: scale)
                 let axis: (b - a).vector
                 let strength: axis.length() * 0.38
-                let handle: flow.read(at: node.parent).scaled(by: strength)
-                let exit: flow.read(at: i).scaled(by: strength)
+                let handle: flow[node.parent].scaled(by: strength)
+                let exit: flow[i].scaled(by: strength)
                 let pad: larger(r, startRadius) * 2.8 + Length(strength * 0.75)
                 let start: Position(x: smaller(a.x, b.x) - pad, y: smaller(a.y, b.y) - pad)
                 let size: Size(width: absolute(b.x - a.x) + pad * 2.0, height: absolute(b.y - a.y) + pad * 2.0)
@@ -218,8 +218,8 @@ extension MapDrawing {
                     ramp: Ramp(end: Color(red: exit.x, green: exit.y, blue: 0.0, alpha: 0.0),
                         u: axis.x, v: axis.y, radial: handle.x, blend: handle.y,
                         plateau: Float<bits: 32>(stage.position.y), adds: Float<bits: 32>(stage.size.height)),
-                    corners: Corners(topLeft: startRadius, topRight: Length(childCounts.read(at: node.parent)),
-                        bottomRight: { childCounts.read(at: i) = 0 -> Length(1.0); Length(0.0) },
+                    corners: Corners(topLeft: startRadius, topRight: Length(childCounts[node.parent]),
+                        bottomRight: { childCounts[i] = 0 -> Length(1.0); Length(0.0) },
                         bottomLeft: Length(fiberLight(node: parent, depth: parentDepth))),
                     eased: Float<bits: 32>(r),
                     z: 0.0, clip: clip, lens: Looking?.absent))

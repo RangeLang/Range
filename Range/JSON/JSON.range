@@ -30,7 +30,7 @@ enum JSON {
         state slots: Array<JSONSlot>()
         JSON = .object(let held) -> slots: held
         for at in 0..<slots.count {
-            slots.read(at: at).name = name -> { slots.write(at: at, value: JSONSlot(name: name, value: value));  return JSON.object(slots) }
+            slots[at].name = name -> { slots[at]: JSONSlot(name: name, value: value);  return JSON.object(slots) }
         }
         slots.append(JSONSlot(name: name, value: value))
         return JSON.object(slots)
@@ -297,7 +297,7 @@ construct JSONWriter {
             for at in 0..<held.count {
                 at > 0 -> bytes.append(",")
                 line()
-                write(value: held.read(at: at))
+                write(value: held[at])
             }
             depth: depth - 1
             held.count > 0 -> line()
@@ -309,10 +309,10 @@ construct JSONWriter {
             for at in 0..<slots.count {
                 at > 0 -> bytes.append(",")
                 line()
-                string(text: slots.read(at: at).name)
+                string(text: slots[at].name)
                 bytes.append(":")
                 wide -> bytes.append(" ")
-                write(value: slots.read(at: at).value)
+                write(value: slots[at].value)
             }
             depth: depth - 1
             slots.count > 0 -> line()

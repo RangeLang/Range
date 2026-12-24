@@ -1,6 +1,6 @@
 macro checkText: Construct {
     let words: "one two".words
-    words.count != 2 | words.read(at: 1) != "two" -> diagnostic("bad words")
+    words.count != 2 | words[1] != "two" -> diagnostic("bad words")
     UTF8.decode(bytes: [195, 169]) != .present("é") -> diagnostic("bad decode")
 }
 
@@ -12,7 +12,7 @@ function snapshot {
     raw.append(0)
     raw.append(66)
     let decoded: UTF8.decode(bytes: raw)
-    raw.write(at: 0, value: 67)
+    raw[0]: 67
     return decoded
 }
 
@@ -29,8 +29,8 @@ function snapshot {
     let part: bytes.slice(at: 1..<3)
     part.count != 2 | part.read(at: 0) != 195 | part.read(at: 1) != 169 -> return 4
     let codes: text.scalars
-    codes.count != 6 | codes.read(at: 1) != 233 | codes.read(at: 2) != 127468 -> return 5
-    codes.read(at: 4) != 0 | codes.read(at: 5) != 33 -> return 6
+    codes.count != 6 | codes[1] != 233 | codes[2] != 127468 -> return 5
+    codes[4] != 0 | codes[5] != 33 -> return 6
     text.slice(at: 1..<3) != "é" | text.slice(at: 0..<13) != text -> return 7
     text.characterStart(at: 2) != 1 | text.characterStart(at: 99) != 13 | text.characterStart(at: -1) != 0 -> return 8
     text.characterAfter(at: 1) != 3 | text.characterAfter(at: 3) != 7 | text.characterAfter(at: 13) != 13 -> return 9
@@ -49,10 +49,10 @@ function snapshot {
     UTF8.decode(bytes: [226, 130]) != .absent -> return 15
     UTF8.decode(bytes: [195, 169]) != .present("é") -> return 16
     let words: "  one é!\t three ".words
-    words.count != 3 | words.read(at: 1) != "é!" -> return 17
+    words.count != 3 | words[1] != "é!" -> return 17
     let mixed: UTF8.decode(bytes: [97, 13, 10, 13, 206, 178, 10])
     mixed = .absent -> return 19
     let lines: mixed.lines
-    lines.count != 3 | lines.read(at: 1) != "" | lines.read(at: 2) != "β" -> return 18
+    lines.count != 3 | lines[1] != "" | lines[2] != "β" -> return 18
     return 42
 }

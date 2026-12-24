@@ -15,11 +15,11 @@
 // its files say @main: then each folder that holds tests is.
 function test {
     let arguments: Array<String>
-    let now: { arguments.count > 2 -> arguments.read(at: 2) = "--now";  false }
+    let now: { arguments.count > 2 -> arguments[2] = "--now";  false }
     let first: { now -> 3;  2 }
     arguments.count > first + 1 -> { usage();  return 64 }
     let began: testClock(clock: 8)
-    let given: { arguments.count > first -> arguments.read(at: first);  "." }
+    let given: { arguments.count > first -> arguments[first];  "." }
     given.count > 0 & given.byte(at: 0) = "-" -> { usage();  return 64 }
     let there: isThere(path: given)
     let looks: FileSystem.resolved(at: { there -> given;  "." })

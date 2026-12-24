@@ -7,10 +7,10 @@ extension Plan {
     function isStart {
         let line: Int
         !graph.ledBy(thing: line, word: .let) -> return false
-        let block: graph.holders.read(at: line)
+        let block: graph.holders[line]
         word(of: block) != .openBrace | !applies(declaration: block, macro_: .main) -> return false
         let open: openLines(function_: block)
-        return open.read(at: 0) = line
+        return open[0] = line
     }
 
     // Fills it with what the function `arguments` gives.
@@ -93,11 +93,11 @@ extension Plan {
             return
         }
         isBound(name: place) -> {
-            step(does: Does.stores, a: placed.read(at: meaning(of: place)), b: from, thing: place)
+            step(does: Does.stores, a: placed[meaning(of: place)], b: from, thing: place)
             tell(place: from, thing: place)
             return
         }
-        let into: placed.read(at: meaning(of: place))
+        let into: placed[meaning(of: place)]
         bring(from: from, into: into, thing: place)
         tell(place: into, thing: place)
         clearsName(line: meaning(of: place))
@@ -135,11 +135,11 @@ extension Plan {
         of < 0 -> return
         let mark: top
         let here_: here.count
-        state line: graph.firsts.read(at: of)
+        state line: graph.firsts[of]
         line >= 0 {
             let gives: last & next(of: line) < 0 & word(of: line) != .arrow & graph.givesAny(value: line)
             gives -> give(of: line)
-            graph.facts.read(at: line) = .line & !gives -> statement(line: line, last: last & next(of: line) < 0)
+            graph.facts[line] = .line & !gives -> statement(line: line, last: last & next(of: line) < 0)
             line: next(of: line)
         }
         forgets(count: here_)
@@ -182,7 +182,7 @@ extension Plan {
             graph.isTurn(at: line) -> { turns(place: place, to: held(holder: written, fact: .of));  return }
             word(of: place).isName() & graph.found(place: place) < 0 & isPlace(thing: place) -> {
                 isPlaced(name: place) & !isBound(name: place) -> {
-                    let into: placed.read(at: meaning(of: place))
+                    let into: placed[meaning(of: place)]
                     value(of: written, into: into)
                     tell(place: into, thing: place)
                     clearsName(line: meaning(of: place))
@@ -241,7 +241,7 @@ extension Plan {
             left < 0 | held(holder: left, fact: .optional) >= 0 -> return true
         }
         return held(holder: line, fact: .condition) < 0 & next(of: line) < 0
-            & word(of: graph.holders.read(at: line)) = .function
+            & word(of: graph.holders[line]) = .function
     }
 
     function outcome {

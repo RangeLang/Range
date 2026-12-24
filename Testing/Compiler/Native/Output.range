@@ -13,7 +13,7 @@ function greet {
         xs.append(i * i)
         i: i + 1
     }
-    print("count: \(xs.count), last: \(xs.read(at: 4)), empty: \(xs.isEmpty()), capacity: \(xs.capacity)")
+    print("count: \(xs.count), last: \(xs[4]), empty: \(xs.isEmpty()), capacity: \(xs.capacity)")
     let small: Int<bits: 8>(-128)
     let big: Int<bits: 32, signed: false>(4294967295)
     let min: (-9223372036854775807 - 1)

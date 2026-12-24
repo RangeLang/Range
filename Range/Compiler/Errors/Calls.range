@@ -44,7 +44,7 @@ extension Errors {
         !graph.applies(declaration: run, macro_: .builtin) -> return
         state around: holder(of: call)
         around >= 0 & !isWhole(thing: holder(of: around)) {
-            word(of: around) = .function | held(holder: around, fact: .takes) >= 0 | graph.things.read(at: around).trailing -> return
+            word(of: around) = .function | held(holder: around, fact: .takes) >= 0 | graph.things[around].trailing -> return
             around: holder(of: around)
         }
         around < 0 -> return
@@ -84,13 +84,13 @@ extension Errors {
             item >= 0 {
                 fact(of: item) != .with -> break
                 let value: valueGiven(item: item)
-                let named_: word(of: value).isName() & !graph.things.read(at: item).trailing
+                let named_: word(of: value).isName() & !graph.things[item].trailing
                 // What the function is given is not there where it is declared.
                 let meant: { named_ -> named(thing: value);  -1 }
                 let own: meant >= 0 & !isType(thing: meant) & word(of: meant) != .case & !graph.isParameter(thing: meant)
                 own -> undeclared(name: value, called: "'\(text(of: value))'")
                 let type: meant >= 0 & (isType(thing: meant) | graph.isParameter(thing: meant))
-                !own & !type & !graph.things.read(at: item).trailing -> check(thing: item)
+                !own & !type & !graph.things[item].trailing -> check(thing: item)
                 item: next(of: item)
             }
             return
@@ -99,7 +99,7 @@ extension Errors {
         state item: held(holder: call, fact: .with)
         item >= 0 {
             fact(of: item) != .with -> break
-            graph.things.read(at: item).trailing -> return
+            graph.things[item].trailing -> return
             item: next(of: item)
         }
         slotsOf(call: call, run: macro_)
@@ -122,9 +122,9 @@ extension Errors {
         let kind: graph.describing(thing: holder(of: call))
         spelled < 0 | kind < 0 -> return -1
         for whole in graph.wholes {
-            state line: graph.firsts.read(at: whole)
+            state line: graph.firsts[whole]
             line >= 0 {
-                graph.gives.read(at: line) = spelled & graph.ledBy(thing: line, word: .macro) -> { isFor(macro_: line, kind: kind) -> return line }
+                graph.gives[line] = spelled & graph.ledBy(thing: line, word: .macro) -> { isFor(macro_: line, kind: kind) -> return line }
                 line: next(of: line)
             }
         }
@@ -136,13 +136,13 @@ extension Errors {
     function severalFor {
         let macro_: Int
         let call: Int
-        graph.givers.read(at: graph.gives.read(at: macro_)) = 1 -> return false
+        graph.givers[graph.gives[macro_]] = 1 -> return false
         // Most are one for each kind of declaration: found once.
         namesakes.count = 0 -> {
             for whole in graph.wholes {
-                state line: graph.firsts.read(at: whole)
+                state line: graph.firsts[whole]
                 line >= 0 {
-                    graph.ledBy(thing: line, word: .macro) -> { graph.givers.read(at: graph.gives.read(at: line)) > 1 -> namesakes.append(line) }
+                    graph.ledBy(thing: line, word: .macro) -> { graph.givers[graph.gives[line]] > 1 -> namesakes.append(line) }
                     line: next(of: line)
                 }
             }
@@ -151,7 +151,7 @@ extension Errors {
         kind < 0 -> return false
         state found: 0
         for line in namesakes {
-            graph.gives.read(at: line) = graph.gives.read(at: macro_) & graph.fits(function_: line, call: call) -> {
+            graph.gives[line] = graph.gives[macro_] & graph.fits(function_: line, call: call) -> {
                 // `macro describe: @member` is for a State, too.
                 let target: held(holder: line, fact: .target)
                 graph.top(name: target) = kind | word(of: target) = .at & isOfKind(target: target, kind: kind) -> found: found + 1
@@ -178,7 +178,7 @@ extension Errors {
             say(at: value, message: "what a macro is attached to is read only in the macro's body")
             return true
         }
-        state inner: graph.firsts.read(at: value)
+        state inner: graph.firsts[value]
         inner >= 0 {
             readsTarget(value: inner) -> return true
             inner: next(of: inner)
@@ -205,9 +205,9 @@ extension Errors {
         }
         taken < 0 -> return
         for at in macro_..<graph.things.count {
-            graph.things.read(at: at).from > graph.things.read(at: macro_).pastBody -> return
+            graph.things[at].from > graph.things[macro_].pastBody -> return
             word(of: at) != .hash | fact(of: at) != .value | !word(of: holder(of: at)).holdsValue() -> continue
-            graph.spells(of: held(holder: at, fact: .name)) = graph.gives.read(at: line) ->
+            graph.spells(of: held(holder: at, fact: .name)) = graph.gives[line] ->
                 say(at: at, message: "'\(name(of: type))' requires generic \(name(of: taken))")
         }
     }
@@ -240,8 +240,8 @@ extension Errors {
         }
         all.count = 0 -> noneTakes(functions: fitting, call: call)
         all.count < 2 -> return
-        let one: all.read(at: 0)
-        let other: all.read(at: 1)
+        let one: all[0]
+        let other: all[1]
         say(at: call, message: "this call fits the '\(name(of: one))' at \(standing(thing: seenAt(declaration: one), from: call)) and the one at \(standing(thing: seenAt(declaration: other), from: call)), and nothing written says which: make an argument by its type, as in 'Length(8.0)'")
     }
 
@@ -266,7 +266,7 @@ extension Errors {
             }
             let found: graph.typeShown(reach: typeOf(value: value))
             asked != "" & found != "" -> {
-                sayItem(item: item, message: "argument '\(calledName(line: line))' of '\(name(of: functions.read(at: 0)))' requires \(asked); found \(found)")
+                sayItem(item: item, message: "argument '\(calledName(line: line))' of '\(name(of: functions[0]))' requires \(asked); found \(found)")
                 return
             }
             item: next(of: item)
@@ -292,7 +292,7 @@ extension Errors {
         let item: Int
         let message: String
         let label: written(item: item)
-        let one: graph.things.read(at: { label >= 0 -> label;  item })
+        let one: graph.things[{ label >= 0 -> label;  item }]
         sayAt(token: { label >= 0 -> one.token;  one.from }, thing: item, category: "type", message: message + generic(at: item), types: true)
     }
 
@@ -302,7 +302,7 @@ extension Errors {
         let line: Int
         let label: graph.labelOf(line: line)
         label < 0 -> return name(of: line)
-        return graph.index.spellings.read(at: label)
+        return graph.index.spellings[label]
     }
 
     // `let for: Int`, which a call fills by that word: inside, a word of
@@ -327,14 +327,14 @@ extension Errors {
             sayItem(item: item, message: "argument \(place) of '\(callee)' takes no label: '\(name(of: line))' is declared with '_' before it")
             return
         }
-        sayItem(item: item, message: "argument \(place) of '\(callee)' requires label '\(graph.index.spellings.read(at: label))'")
+        sayItem(item: item, message: "argument \(place) of '\(callee)' requires label '\(graph.index.spellings[label])'")
     }
 
     // Whether `item` is the `{ 1; 2 }` after a call: a closure there names
     // what it takes.
     function isTrailingList {
         let item: Int
-        return graph.things.read(at: item).trailing & held(holder: item, fact: .takes) < 0
+        return graph.things[item].trailing & held(holder: item, fact: .takes) < 0
     }
 
     // What fills `run` by the names between `< >` of its call.
@@ -434,7 +434,7 @@ extension Errors {
         let inside: Bool
         state line: held(holder: run, fact: .line)
         line >= 0 {
-            word(of: line).holdsValue() & { inside -> graph.gives.read(at: line);  graph.labelOf(line: line) } = spelled -> return line
+            word(of: line).holdsValue() & { inside -> graph.gives[line];  graph.labelOf(line: line) } = spelled -> return line
             line: next(of: line)
         }
         return -1
@@ -485,7 +485,7 @@ extension Errors {
                 !replaces -> {
                     filled.append(item)
                     fits: filled.count <= open.count
-                    fits -> fits: open.read(at: filled.count - 1) = top
+                    fits -> fits: open[filled.count - 1] = top
                 }
                 fits -> {
                     last >= 0 & ordered & !macro -> {
@@ -501,13 +501,13 @@ extension Errors {
             item: next(of: item)
         }
         // `row[0]: 5`, which gives one more than the `[]` that reads takes.
-        let writes: graph.isElement(call: call) & { filled.count > open.count -> word(of: filled.read(at: open.count)) = .colon;  false }
+        let writes: graph.isElement(call: call) & { filled.count > open.count -> word(of: filled[open.count]) = .colon;  false }
         filled.count != open.count -> say(at: { macro -> applying(call: call);  call }, message: { writes -> onlyRead(reader: run);  "'\(said)' takes \(open.count) arguments; \(filled.count) supplied" })
         let generic: held(holder: run, fact: .takes) >= 0
         for at in 0..<filled.count {
             at >= open.count -> break
-            let one: filled.read(at: at)
-            let line: open.read(at: at)
+            let one: filled[at]
+            let line: open[at]
             // A value without a label, where this line hides its own, is told
             // of at the one before it that lacks a label.
             let told: written(item: one) < 0 & graph.labelOf(line: line) < 0
@@ -663,7 +663,7 @@ extension Errors {
         line >= 0 {
             let word: word(of: line)
             // `@environment spacing: Spacing` has no word before it.
-            word = .let | word = .state | word = .binding | word = .colon & graph.gives.read(at: line) >= 0 -> {
+            word = .let | word = .state | word = .binding | word = .colon & graph.gives[line] >= 0 -> {
                 !isHeld(line: line) & !graph.applies(declaration: line, macro_: .many) -> to.append(line)
             }
             line: next(of: line)
@@ -677,7 +677,7 @@ extension Errors {
         graph.applies(declaration: line, macro_: .builtin) -> return true
         let landing: graph.landing(of: line)
         landing < 0 -> return false
-        let block: graph.landings.read(at: landing).block
+        let block: graph.landings[landing].block
         return block >= 0 & graph.applies(declaration: holder(of: block), macro_: .builtin)
     }
 
@@ -721,7 +721,7 @@ extension Errors {
                 state inside: -1
                 for one in inputs {
                     graph.labelOf(line: one) = graph.spells(of: label) -> line: one
-                    graph.gives.read(at: one) = graph.spells(of: label) -> inside: one
+                    graph.gives[one] = graph.spells(of: label) -> inside: one
                 }
                 line < 0 & inside >= 0 -> {
                     sayLabel(item: item, place: place + 1, callee: said, line: inside)
@@ -817,7 +817,7 @@ extension Errors {
             let label: written(item: item)
             // `let _: Int` is given without a label.
             let named: labelled & name(of: field) != "_"
-            let differs: { label >= 0 & named -> graph.spells(of: label) != graph.gives.read(at: field);  label < 0 & named }
+            let differs: { label >= 0 & named -> graph.spells(of: label) != graph.gives[field];  label < 0 & named }
             asked & label >= 0 & (differs | !named) -> {
                 sayItem(item: item, message: "payload field \(place) of '\(name(of: case_))' is \({ named -> name(of: field);  "unlabeled" })")
             }

@@ -50,7 +50,7 @@ construct Roles {
     // not say.
     function named {
         let thing: Int
-        let one: graph.things.read(at: thing)
+        let one: graph.things[thing]
         let holder: one.holder
         let around: { holder < 0 -> Word.end;  graph.word(of: holder) }
         let fact: one.fact
@@ -59,7 +59,7 @@ construct Roles {
         fact = .takes & around = .openBrace -> return Named(role: "parameter", declares: true)
         fact = .takes & graph.givenBy(thing: thing) = thing -> return Named(role: "typeParameter", declares: true)
         fact = .place & graph.givenBy(thing: holder) = thing -> {
-            graph.facts.read(at: holder) = .takes -> return Named(role: "typeParameter", declares: true)
+            graph.facts[holder] = .takes -> return Named(role: "typeParameter", declares: true)
             return Named(role: roleOf(line: holder), declares: true)
         }
         fact = .name -> {
@@ -76,7 +76,7 @@ construct Roles {
     // What a declaration gives its name to.
     function declared {
         let by: Int
-        let one: graph.things.read(at: by)
+        let one: graph.things[by]
         let word: graph.word(of: by)
         word = .construct | word = .enum -> return "type"
         word = .macro -> return "macro"
@@ -99,7 +99,7 @@ construct Roles {
     // gives, or a name of the lines around it.
     function roleOf {
         let line: Int
-        let around: graph.word(of: graph.holders.read(at: line))
+        let around: graph.word(of: graph.holders[line])
         around.holdsMembers() -> return "property"
         (around = .function | around = .macro) & graph.isGiven(line: line) -> return "parameter"
         return "variable"
@@ -125,7 +125,7 @@ construct Roles {
             !owner.isName() & !owner.closes() & owner != .more & owner != .question & owner != .string -> return Named(role: "enumMember")
             return Named(role: { calls -> "method";  "property" })
         }
-        let first: text.byte(at: tokens.read(at: at).offset)
+        let first: text.byte(at: tokens[at].offset)
         first >= "A" & first <= "Z" -> return Named(role: "type")
         return Named(role: { calls -> "function";  "variable" })
     }
@@ -133,7 +133,7 @@ construct Roles {
     // Whether the graph has a word that is a value spelled as `token` is.
     function isWord {
         let token: Token
-        return token.spells < graph.words.count & { token.spells < graph.words.count -> graph.words.read(at: token.spells) != -1;  false }
+        return token.spells < graph.words.count & { token.spells < graph.words.count -> graph.words[token.spells] != -1;  false }
     }
 
     // ---- writing
@@ -142,7 +142,7 @@ construct Roles {
         let at: Int
         let role: String
         let declaration: false
-        coloured.append(Coloured(token: tokens.read(at: at), role: role, declaration: declaration, depth: depth))
+        coloured.append(Coloured(token: tokens[at], role: role, declaration: declaration, depth: depth))
     }
 
     // What a symbol is: `->` leads a branch, as a keyword does; brackets and
@@ -162,17 +162,17 @@ construct Roles {
         let at: Int
         let thing: Int
         let word: word(at: at)
-        let fact: { thing < 0 -> Fact.none;  graph.facts.read(at: thing) }
+        let fact: { thing < 0 -> Fact.none;  graph.facts[thing] }
         let given: word = .name | fact = .name | fact = .label | fact = .place
         // `true`, or a word that a type of the program reads. In a line half
         // written its spelling says it.
-        let says: { thing < 0 -> word = .name & isWord(token: tokens.read(at: at));  graph.isWord(thing: thing) }
+        let says: { thing < 0 -> word = .name & isWord(token: tokens[at]);  graph.isWord(thing: thing) }
         says -> { write(at: at, role: "boolean");  return }
-        !given | text.slice(start: tokens.read(at: at).offset, length: tokens.read(at: at).length) = "_" -> { write(at: at, role: "keyword");  return }
+        !given | text.slice(start: tokens[at].offset, length: tokens[at].length) = "_" -> { write(at: at, role: "keyword");  return }
         let known: { thing < 0 -> Named(role: "");  named(thing: thing) }
         thing >= 0 & known.role = "" -> asks: true
         // `<...>` may stand between a function and its `(`.
-        let past: { thing < 0 -> -1;  graph.things.read(at: thing).pastAngles }
+        let past: { thing < 0 -> -1;  graph.things[thing].pastAngles }
         let next: { past < 0 -> word(at: at + 1);  graph.word(at: past) }
         let said: { known.role = "" -> spelled(at: at, calls: next = .openParen);  known }
         let before: word(at: at - 1)
@@ -185,10 +185,10 @@ construct Roles {
     // text's own in the graph, whose things hold what stands at a token.
     function writeAll {
         let source: Int
-        let whole: graph.wholes.read(at: source)
-        let last: graph.things.read(at: whole).token
+        let whole: graph.wholes[source]
+        let last: graph.things[whole].token
         state first: last
-        first > 0 & graph.occurrences.read(at: first - 1).source = source { first: first - 1 }
+        first > 0 & graph.occurrences[first - 1].source = source { first: first - 1 }
         // The thing at each token, and whether it is a list's `<` or `>`. A
         // token read twice is what it was the second time
         // (Compiler/Reading/Outline.range).
@@ -197,30 +197,30 @@ construct Roles {
         for _ in first..<last + 1 { thingAt.append(-1);  lists.append(false) }
         for thing in whole..<graph.things.count {
             !graph.isWritten(thing: thing) -> break
-            let one: graph.things.read(at: thing)
-            one.token >= first & one.token <= last -> thingAt.write(at: one.token - first, value: thing)
+            let one: graph.things[thing]
+            one.token >= first & one.token <= last -> thingAt[one.token - first]: thing
             one.angles >= first & one.pastAngles <= last + 1 -> {
-                lists.write(at: one.angles - first, value: true)
-                lists.write(at: one.pastAngles - 1 - first, value: true)
+                lists[one.angles - first]: true
+                lists[one.pastAngles - 1 - first]: true
             }
         }
         state read: 0
         for at in 0..<tokens.count {
-            let token: tokens.read(at: at)
+            let token: tokens[at]
             let word: token.word
-            read < thingAt.count & graph.occurrences.read(at: first + read).offset < token.offset { read: read + 1 }
+            read < thingAt.count & graph.occurrences[first + read].offset < token.offset { read: read + 1 }
             // A closer put where one is missing stands nowhere
             // (Compiler/Reading/Mending.range).
-            read < thingAt.count & graph.occurrences.read(at: first + read).length = 0 & graph.occurrences.read(at: first + read).word != .end { read: read + 1 }
-            let known: read < thingAt.count & graph.occurrences.read(at: first + read).offset = token.offset
-            let thing: { known -> thingAt.read(at: read);  -1 }
+            read < thingAt.count & graph.occurrences[first + read].length = 0 & graph.occurrences[first + read].word != .end { read: read + 1 }
+            let known: read < thingAt.count & graph.occurrences[first + read].offset = token.offset
+            let thing: { known -> thingAt[read];  -1 }
             word = .openBrace -> depth: depth + 1
             word = .closeBrace & depth > 0 -> depth: depth - 1
             word.isName() -> { name(at: at, thing: thing);  continue }
             word = .integer | word = .float -> { write(at: at, role: "number");  continue }
             word = .string -> { write(at: at, role: "string");  continue }
             word = .end | (word = .at | word = .hash) & word(at: at + 1).isName() -> continue
-            write(at: at, role: symbol(word: word, lists: { known -> lists.read(at: read);  false }))
+            write(at: at, role: symbol(word: word, lists: { known -> lists[read];  false }))
         }
     }
 }

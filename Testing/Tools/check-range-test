@@ -52,7 +52,7 @@ construct CartTests {
         for n in 0..<4 { @expect n < 2 }
         print("cart")
     }
-    @test function goesWrong { @expect cart.items.read(at: 3) = "fig";  @expect 1 = 2 }
+    @test function goesWrong { @expect cart.items[3] = "fig";  @expect 1 = 2 }
 }
 @main { print("\(Cart(items: ["apple"]).items.count) in the cart") }
 END
@@ -74,7 +74,7 @@ fails CartTests.saysWhatItHolds
         right: 2
     it says: cart
 fails CartTests.goesWrong
-    Cart.range:18:55: no element at 3: count is 1
+    Cart.range:18:50: no element at 3: count is 1
 4 tests, 3 failed
 END
 expect 1 cart Cart.range < cart

@@ -672,7 +672,7 @@ construct Point {
 }
 construct Box<T> { let item: T;  function kept { return item } }
 function made { let by: Int;  return Point(x: by, y: by) }
-function first<T> { let of: Array<T>;  return of.read(at: 0) }
+function first<T> { let of: Array<T>;  return of[0] }
 function down { let n: Int;  n > 0 -> return down(n: n - 1);  return Point(x: n, y: n) }
 function never { return never() }
 function either { let n: Int;  n > 0 -> return Point(x: 1, y: 1);  return Box(item: n) }
@@ -687,7 +687,7 @@ function either { let n: Int;  n > 0 -> return Point(x: 1, y: 1);  return Box(it
     text.count
     let numbers: [corner]
     first(of: numbers).x
-    numbers.read(at: 0).y
+    numbers[0].y
     Box(item: corner).kept().x
     down(n: 3).y
     let block: { copy.x > 1 -> corner;  copy }
@@ -699,7 +699,6 @@ PROGRAM
 dotted "$work_root/calls.range" > "$work_root/out"
 cmp -s - "$work_root/out" <<'MEANT' || fail "after a dot, --means says: $(cat "$work_root/out")"
 calls.range:4:63 x means calls.range:2:5
-calls.range:9:50 read means Collection.range:29:22
 calls.range:14:17 x means calls.range:2:5
 calls.range:15:17 moved means calls.range:5:5
 calls.range:15:30 y means calls.range:3:5
@@ -708,8 +707,7 @@ calls.range:18:23 x means calls.range:2:5
 calls.range:19:21 y means calls.range:3:5
 calls.range:21:10 count means String.range:19:5
 calls.range:23:24 x means calls.range:2:5
-calls.range:24:13 read means Collection.range:29:22
-calls.range:24:25 y means calls.range:3:5
+calls.range:24:16 y means calls.range:3:5
 calls.range:25:23 kept means calls.range:7:34
 calls.range:25:30 x means calls.range:2:5
 calls.range:26:16 y means calls.range:3:5
@@ -779,7 +777,7 @@ for order in "a b c" "b a c" "c b a"; do
         echo 'construct B<T> { let item: T }'
         echo 'function a { let n: Int;  n = 0 -> return B(item: unknown(n: n));  n = 1 -> return B(item: c(n: n)).item;  return b(n: n); }'
         echo 'function b { let n: Int;  n = 0 -> return a(n: n);  return P(x: 1); }'
-        echo 'function c { let n: Int;  return [a(n: n)].read(at: 0); }'
+        echo 'function c { let n: Int;  return [a(n: n)][0]; }'
         for name in $order; do echo "function ask_$name { return $name(n: 1).item }"; done
     } > "$work_root/taken.range"
     listed="$(dotted "$work_root/taken.range" | tail -3 | cut -d' ' -f3 | tr '\n' ' ')"
@@ -971,11 +969,11 @@ function apply { let _ run: (Byte) -> Byte;  return run(200).low() }
 function tells { let fruit: @fruit;  return fruit.said().count }
 @main {
     let fruits: Array<@fruit>()
-    fruits.filter { one in one = Apple }.read(at: 0).color
-    fruits.filter { one in one = Apple | one = Pear }.read(at: 0).color
+    fruits.filter { one in one = Apple }[0].color
+    fruits.filter { one in one = Apple | one = Pear }[0].color
     let maybe: Array<Int?>()
-    maybe.filter { one in one != .absent }.read(at: 0).half()
-    [1, 2].filter { one in one > 1 }.read(at: 0).half()
+    maybe.filter { one in one != .absent }[0].half()
+    [1, 2].filter { one in one > 1 }[0].half()
     Pick(either: Either.left(9)).either
     Either.right(9) = Pick(either: .left(9)).either
     Box(item: 3).copy().item.half()
@@ -999,18 +997,14 @@ has.range:16:62 low means has.range:10:18
 has.range:17:51 said means has.range:1:98
 has.range:17:58 count means String.range:19:5
 has.range:20:12 filter means Collection.range:122:13
-has.range:20:42 read means Collection.range:29:22
-has.range:20:54 color means has.range:2:43
+has.range:20:45 color means has.range:2:43
 has.range:21:12 filter means Collection.range:122:13
-has.range:21:55 read means Collection.range:29:22
-has.range:21:67 color waits
+has.range:21:58 color waits
 has.range:23:11 filter means Collection.range:122:13
 has.range:23:35 absent means Optional.range:9:10
-has.range:23:44 read means Collection.range:29:22
-has.range:23:56 half means has.range:9:17
+has.range:23:47 half means has.range:9:17
 has.range:24:12 filter means Collection.range:122:13
-has.range:24:38 read means Collection.range:29:22
-has.range:24:50 half means has.range:9:17
+has.range:24:41 half means has.range:9:17
 has.range:25:25 left means has.range:6:33
 has.range:25:34 either means has.range:7:18
 has.range:26:12 right means has.range:6:51
@@ -1161,10 +1155,10 @@ MEANT
 # A `let` hides a type of its name neither in a call nor between < >.
 cat > "$work_root/typed.range" <<'TYPED'
 construct User { let n: 1 }
-@main { let a: User();  let User: Int(42);  let b: Array<User>();  return a.n + b.read(at: 0).n + User }
+@main { let a: User();  let User: Int(42);  let b: Array<User>();  return a.n + b[0].n + User }
 TYPED
 [[ "$("$compiler" --means "${language_sources[@]}" "$work_root/typed.range" | sed -nE 's/^.*typed.range:2:([0-9]*) (User|n) means .*typed.range:/\1 /p' | tr '\n' ' ')" \
-    = '16 1:1 58 1:1 77 1:18 95 1:18 99 2:25 ' ]] || fail "User means: $("$compiler" --means "${language_sources[@]}" "$work_root/typed.range" | grep typed.range:2)"
+    = '16 1:1 58 1:1 77 1:18 86 1:18 90 2:25 ' ]] || fail "User means: $("$compiler" --means "${language_sources[@]}" "$work_root/typed.range" | grep typed.range:2)"
 
 # A function called through its type's name, and what it gives of the T that
 # is filled there. The documents do not agree on what fromFile gives, so what
@@ -1190,7 +1184,7 @@ construct File<Holds: @doc> {
 construct Disk { function file<Holds: @doc> { let at: Int;  return File<Holds>(path: at) } }
 function each<T: @doc> { let of: T;  let file: File<T>(path: 1);  return file.read() }
 @main {
-    Box<Int>.empty().held.read(at: 0).half()
+    Box<Int>.empty().held[0].half()
     Way.start().turns().half()
     Way.Mark(at: 2).at.half()
     Outer.Inner.five().n.half()
@@ -1214,8 +1208,7 @@ named.range:15:34 fromFile means named.range:10:61
 named.range:19:79 read means named.range:15:5
 named.range:21:14 empty means named.range:4:5
 named.range:21:22 held means named.range:3:5
-named.range:21:27 read means Collection.range:29:22
-named.range:21:39 half means named.range:1:17
+named.range:21:30 half means named.range:1:17
 named.range:22:9 start means named.range:7:58
 named.range:22:17 turns means named.range:7:96
 named.range:22:25 half means named.range:1:17
@@ -1381,7 +1374,7 @@ cat > "$work_root/patterns.range" <<'PATTERNS'
     let arguments: Array<String>
     state at: arguments.count % 2
     at < arguments.count {
-        state pattern: Pattern(written: arguments.read(at: at), literal: arguments.read(at: at + 1))
+        state pattern: Pattern(written: arguments[at], literal: arguments[at + 1])
         let reads: pattern.reads()
         print({ reads = .failed(let why) -> why;  reads = .done(true) -> "yes";  "no" })
         at: at + 2

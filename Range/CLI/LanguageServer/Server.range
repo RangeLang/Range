@@ -74,7 +74,7 @@ construct LanguageServer {
     // the other questions of the same text: one who types waits for it.
     function first {
         for at in 0..<waiting.count {
-            waiting.read(at: at) = .present(let message) -> {
+            waiting[at] = .present(let message) -> {
                 message.at(name: "id") = .nothing -> return 0
                 message.at(name: "method").words() = "textDocument/completion" -> return at
             }
@@ -113,7 +113,7 @@ construct LanguageServer {
     function rest {
         let at: opened(address: ahead)
         at < 0 -> { ahead: "";  return }
-        program.read(file: open.read(at: at), open: open)
+        program.read(file: open[at], open: open)
         program.finish()
         !messages.rests(milliseconds: 0) -> return
         ahead: ""
@@ -130,7 +130,7 @@ construct LanguageServer {
         method = "textDocument/didChange" -> {
             // Each change is the whole text.
             let changes: given.at(name: "contentChanges").values()
-            changes.count > 0 -> keep(address: address, text: changes.read(at: changes.count - 1).at(name: "text"), counted: given.at(name: "textDocument").at(name: "version"))
+            changes.count > 0 -> keep(address: address, text: changes[changes.count - 1].at(name: "text"), counted: given.at(name: "textDocument").at(name: "version"))
             return
         }
         method = "textDocument/didClose" -> { close(address: address);  return }
@@ -176,7 +176,7 @@ construct LanguageServer {
     // Where the file at an address stands among the open ones, or -1.
     function opened {
         let address: String
-        for at in 0..<open.count { open.read(at: at).address = address -> return at }
+        for at in 0..<open.count { open[at].address = address -> return at }
         return -1
     }
 
@@ -187,10 +187,10 @@ construct LanguageServer {
         address = "" | !text.isText() -> return
         let at: opened(address: address)
         // A file is known by one path, whatever links lead to it.
-        let path: { at >= 0 -> open.read(at: at).source.path;  Sources.known(path: pathOf(address: address)) }
+        let path: { at >= 0 -> open[at].source.path;  Sources.known(path: pathOf(address: address)) }
         versions: versions + 1
-        let kept: OpenText(address: address, source: Source(text: text.words(), path: path), version: versions, counted: counted, marked: { at >= 0 -> open.read(at: at).marked;  false })
-        at >= 0 -> open.write(at: at, value: kept)
+        let kept: OpenText(address: address, source: Source(text: text.words(), path: path), version: versions, counted: counted, marked: { at >= 0 -> open[at].marked;  false })
+        at >= 0 -> open[at]: kept
         at < 0 -> open.append(kept)
         ahead: address
     }
@@ -209,7 +209,7 @@ construct LanguageServer {
     function text {
         let address: String
         let at: opened(address: address)
-        at >= 0 -> return open.read(at: at).source
+        at >= 0 -> return open[at].source
         Sources().read(path: pathOf(address: address)) = .done(let text) -> return text
         return Source(text: "")
     }
@@ -221,13 +221,13 @@ construct LanguageServer {
     function tell {
         let at: Int
         let problems: Array<Problem>
-        let file: open.read(at: at)
+        let file: open[at]
         problems.count = 0 & !file.marked -> return
         state list: Array<JSON>()
         for one in problems { list.append(marked(problem: one, text: file.source)) }
         let what: JSON.object([JSONSlot(name: "uri", value: JSON.text(file.address)), JSONSlot(name: "version", value: file.counted), JSONSlot(name: "diagnostics", value: JSON.list(list))])
         messages.send(message: JSON.object([JSONSlot(name: "jsonrpc", value: JSON.text("2.0")), JSONSlot(name: "method", value: JSON.text("textDocument/publishDiagnostics")), JSONSlot(name: "params", value: what)]))
-        open.write(at: at, value: OpenText(address: file.address, source: file.source, version: file.version, counted: file.counted, marked: problems.count > 0))
+        open[at]: OpenText(address: file.address, source: file.source, version: file.version, counted: file.counted, marked: problems.count > 0)
     }
 
     // One problem, at what it is said of: to the line's end where that is not
@@ -258,7 +258,7 @@ construct LanguageServer {
         let at: opened(address: address)
         let text: text(address: address)
         at < 0 -> program.look(text: text)
-        let source: { at >= 0 -> program.place(file: open.read(at: at), open: open);  program.whole.last }
+        let source: { at >= 0 -> program.place(file: open[at], open: open);  program.whole.last }
         let types: tokenTypes()
         state data: Array<JSON>()
         // Where the last one was, and a byte of its line with its unit.
@@ -268,7 +268,7 @@ construct LanguageServer {
         state unit: 0
         for one in rolesOf(text: text, program: $program.whole, source: source) {
             state type: -1
-            for at in 0..<types.count { types.read(at: at) = one.role -> { type: at;  break } }
+            for at in 0..<types.count { types[at] = one.role -> { type: at;  break } }
             type < 0 -> continue
             let marks: { one.declaration -> 1 + { one.depth = 0 -> 2;  one.depth = 1 -> 4;  8 };  0 }
             let lines: one.token.line - line
@@ -301,7 +301,7 @@ construct LanguageServer {
         found = .present(let one) -> {
             // The file being written in is the last of the program.
             let own: one.source = program.texts.count
-            let text: { own -> file;  program.texts.read(at: one.source).source }
+            let text: { own -> file;  program.texts[one.source].source }
             let unit: unitsIn(text: text, from: one.offset - one.column + 1, to: one.offset)
             let past: unit + unitsIn(text: text, from: one.offset, to: one.offset + one.length)
             state named: { own -> address;  addressOf(path: text.path) }
@@ -319,7 +319,7 @@ construct LanguageServer {
         let place: JSON
         let at: opened(address: address)
         at < 0 -> return -1
-        let file: open.read(at: at)
+        let file: open[at]
         program.read(file: file, open: open)
         let start: lineStart(text: file.source, line: place.at(name: "line").whole())
         return byteAt(text: file.source, start: start, units: place.at(name: "character").whole())

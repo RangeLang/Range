@@ -49,7 +49,7 @@ construct Imports {
         let read: sources.count
         folders.count = 0 -> { for one in given() { one.path != language() -> bring(folder: one.path) } }
         asked < graph.wholes.count {
-            collect(graph: $graph, whole: graph.wholes.read(at: asked))
+            collect(graph: $graph, whole: graph.wholes[asked])
             asked: asked + 1
         }
         state left: Array<Int>()
@@ -86,10 +86,10 @@ construct Imports {
     function collect {
         binding graph: Graph
         let whole: Int
-        state line: graph.firsts.read(at: whole)
+        state line: graph.firsts[whole]
         line >= 0 {
             graph.word(of: line) = .import -> collect(graph: $graph, importing: line)
-            line: graph.nexts.read(at: line)
+            line: graph.nexts[line]
         }
         let project: graph.project(whole: whole)
         project >= 0 -> {
@@ -103,7 +103,7 @@ construct Imports {
         binding graph: Graph
         let name: Int
         let called: graph.text(of: name)
-        let from: modules.folder(of: graph.paths.read(at: graph.occurrence(of: name).source))
+        let from: modules.folder(of: graph.paths[graph.occurrence(of: name).source])
         for one in answers { one.name = called & one.from = from -> return one }
         state library: ""
         FileSystem.resolved(at: "\(beside)/\(called)") = .done(let path) -> { isFolder(path: path) -> library: path }
@@ -131,9 +131,9 @@ construct Imports {
         for whole in graph.wholes {
             let line: graph.project(whole: whole)
             line < 0 -> continue
-            let folder: folderOf(path: graph.paths.read(at: graph.occurrence(of: whole).source))
+            let folder: folderOf(path: graph.paths[graph.occurrence(of: whole).source])
             state first: -1
-            for one in seen { first < 0 & folderOf(path: graph.paths.read(at: graph.occurrence(of: one).source)) = folder -> first: one }
+            for one in seen { first < 0 & folderOf(path: graph.paths[graph.occurrence(of: one).source]) = folder -> first: one }
             first >= 0 -> all.append(TwoProjects(first: first, second: line))
             first < 0 -> seen.append(line)
         }
@@ -143,10 +143,10 @@ construct Imports {
     function collect {
         binding graph: Graph
         let importing: Int
-        state name: graph.firsts.read(at: importing)
+        state name: graph.firsts[importing]
         name >= 0 {
-            graph.facts.read(at: name) = .name -> { waiting.append(name);  imported.append(name) }
-            name: graph.nexts.read(at: name)
+            graph.facts[name] = .name -> { waiting.append(name);  imported.append(name) }
+            name: graph.nexts[name]
         }
     }
 
@@ -156,11 +156,11 @@ construct Imports {
         binding graph: Graph
         let spelled: Int
         for whole in graph.wholes {
-            state line: graph.firsts.read(at: whole)
+            state line: graph.firsts[whole]
             line >= 0 {
                 let word: graph.word(of: line)
                 (word = .construct | word = .enum) & graph.spells(of: graph.held(holder: line, fact: .name)) = spelled & !graph.applies(declaration: line, macro_: .project) -> return true
-                line: graph.nexts.read(at: line)
+                line: graph.nexts[line]
             }
         }
         return false
@@ -182,8 +182,8 @@ construct Imports {
         // The deepest first.
         inner.count > 0 {
             state longest: 0
-            for at in 1..<inner.count { inner.read(at: at).path.count > inner.read(at: longest).path.count -> longest: at }
-            all.append(inner.read(at: longest))
+            for at in 1..<inner.count { inner[at].path.count > inner[longest].path.count -> longest: at }
+            all.append(inner[longest])
             inner.remove(at: longest)
         }
         return all
@@ -217,7 +217,7 @@ construct Imports {
         said.hear(graph: $graph, language: language(), modules: modules)
         state brings: false
         for at in 0..<libraries.count {
-            state library: libraries.read(at: at)
+            state library: libraries[at]
             // One that the command names itself is read already, and what it
             // declares is there for an extension.
             state now: library.more(index: $graph.index, said: said)
@@ -229,7 +229,7 @@ construct Imports {
                 }
                 now: library.more(index: $graph.index, said: said)
             }
-            libraries.write(at: at, value: library)
+            libraries[at]: library
         }
         return brings
     }
@@ -318,9 +318,9 @@ construct Libraries {
             !have.contains { one in one = library } & has(folder: "\(beside)/\(library)", name: name, modules: Modules()) -> have.append(library)
         }
         have.count = 0 -> return ""
-        state said: have.read(at: 0)
-        for at in 1..<have.count { said: said + { at = have.count - 1 -> " and ";  ", " } + have.read(at: at) }
-        return "; \(said) \({ have.count = 1 -> "has";  "have" }) one: import \(have.read(at: 0))"
+        state said: have[0]
+        for at in 1..<have.count { said: said + { at = have.count - 1 -> " and ";  ", " } + have[at] }
+        return "; \(said) \({ have.count = 1 -> "has";  "have" }) one: import \(have[0])"
     }
 
     function has {
@@ -329,7 +329,7 @@ construct Libraries {
         let modules: Modules
         for one in read { one.folder = folder -> return one.all.contains { its in its = name } }
         read.append(Names(folder: folder, all: topNames(folder: folder, modules: modules)))
-        return read.read(at: read.count - 1).all.contains { its in its = name }
+        return read[read.count - 1].all.contains { its in its = name }
     }
 }
 
@@ -356,12 +356,12 @@ function topNames {
             let tokens: lexSource(index: $index, source: source, end: source.text.count).tokens()
             state deep: 0
             for at in 0..<tokens.count {
-                let word: tokens.read(at: at).word
+                let word: tokens[at].word
                 word = .openBrace | word = .openParen | word = .openBracket -> deep: deep + 1
                 word = .closeBrace | word = .closeParen | word = .closeBracket -> deep: deep - 1
                 deep = 0 & (word = .construct | word = .enum | word = .function | word = .macro) & at + 1 < tokens.count -> {
-                    let name: tokens.read(at: at + 1).spells
-                    name >= 0 -> names.append(index.spellings.read(at: name))
+                    let name: tokens[at + 1].spells
+                    name >= 0 -> names.append(index.spellings[name])
                 }
             }
         }

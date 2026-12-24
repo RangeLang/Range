@@ -43,10 +43,10 @@ extension Progress {
     function exampleFiles {
         let style: Style
         binding items: Array<@view>
-        let files: examples().read(at: gallery.index).files
+        let files: examples()[gallery.index].files
         for index in 0..<files.count {
             let selected: gallery.file = index
-            let name: nameOf(path: files.read(at: index))
+            let name: nameOf(path: files[index])
             let ground: { selected -> light.tint; sidebarGround() }
             let label: words(value: { compactSidebar() -> name.slice(at: 0..<name.characterAfter(at: 0)); name },
                 style: style, color: { selected -> light.blue; sidebarInk() }, size: 13.0,
@@ -72,7 +72,7 @@ extension Progress {
         !directory.pinsLoaded -> directory.loadPins()
         !directory.pins.isEmpty() & !compactSidebar() -> pinned.append(sidebarHeading(title: "Pinned", style: style))
         for index in 0..<directory.pins.count {
-            let pin: directory.pins.read(at: index)
+            let pin: directory.pins[index]
             let shown: page = .files & opened = .absent & (directory.path = pin.name | directory.inspected() = pin.name)
             shown -> onPin: true
             pinned.append(pinRow(pin: pin, id: pinButton() + index, style: style, selected: shown,
@@ -94,7 +94,7 @@ extension Progress {
             RangeFont(weight: 0.13).glyph(value: "R").frame(width: 14.0, height: 18.0).fill(color: ink)
         })
         page = .examples -> {
-            !compactSidebar() -> items.append(sidebarHeading(title: examples().read(at: gallery.index).title, style: style))
+            !compactSidebar() -> items.append(sidebarHeading(title: examples()[gallery.index].title, style: style))
             exampleFiles(style: style, items: $items)
         }
         for row in pinned { items.append(row) }

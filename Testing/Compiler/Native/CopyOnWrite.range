@@ -35,9 +35,9 @@ function mutateCopy {
     b.append(10)
     a.count != 3 -> return 1
     b.count != 4 -> return 2
-    a.write(at: 0, value: 50)
-    b.read(at: 0) != 0 -> return 3
-    a.read(at: 0) != 50 -> return 4
+    a[0]: 50
+    b[0] != 0 -> return 3
+    a[0] != 50 -> return 4
     mutateCopy(xs: a) != 4 -> return 5
     a.count != 3 -> return 6
 
@@ -46,17 +46,17 @@ function mutateCopy {
     state snap: bag.snapshot()
     bag.add(value: 2)
     snap.count != 1 -> return 7
-    snap.write(at: 0, value: 7)
-    bag.items.read(at: 0) != 1 -> return 8
+    snap[0]: 7
+    bag.items[0] != 1 -> return 8
 
     state grid: Array<Array<Int>>()
     grid.append(filled(n: 2))
     state other: grid
-    state row: other.read(at: 0)
-    row.write(at: 1, value: 42)
-    grid.read(at: 0).read(at: 1) != 1 -> return 9
-    other.write(at: 0, value: row)
-    grid.read(at: 0).read(at: 1) != 1 -> return 10
-    other.read(at: 0).read(at: 1) != 42 -> return 11
+    state row: other[0]
+    row[1]: 42
+    grid[0][1] != 1 -> return 9
+    other[0]: row
+    grid[0][1] != 1 -> return 10
+    other[0][1] != 42 -> return 11
     return 42
 }

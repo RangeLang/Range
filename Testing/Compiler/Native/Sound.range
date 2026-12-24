@@ -8,10 +8,10 @@ import View
     }
     let bytes: clip.bytes
     bytes.count != 140 -> return 1
-    bytes.read(at: 0) != "R" | bytes.read(at: 4) != 132 -> return 2
-    bytes.read(at: 24) != 128 | bytes.read(at: 25) != 187 -> return 3
-    bytes.read(at: 40) != 96 -> return 4
-    bytes.read(at: 44) != 255 | bytes.read(at: 45) != 127 -> return 5
-    bytes.read(at: 46) != 1 | bytes.read(at: 47) != 128 -> return 6
+    bytes[0] != "R" | bytes[4] != 132 -> return 2
+    bytes[24] != 128 | bytes[25] != 187 -> return 3
+    bytes[40] != 96 -> return 4
+    bytes[44] != 255 | bytes[45] != 127 -> return 5
+    bytes[46] != 1 | bytes[47] != 128 -> return 6
     return 42
 }

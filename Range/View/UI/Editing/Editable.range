@@ -49,7 +49,7 @@ construct Editable {
         let row: editor.row()
         state children: Array<@view>()
         for index in trace.rows(count: editor.lines.count, height: editor.high, overscan: 0) {
-            let line: editor.lines.read(at: index)
+            let line: editor.lines[index]
             let y: Length(index) * editor.high
             let start: clamp(editor.lower(), low: line.from, high: line.to)
             let end: clamp(editor.upper(), low: line.from, high: line.to)

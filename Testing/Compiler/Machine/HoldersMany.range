@@ -85,7 +85,7 @@ function f0 {
     feed(total: $v13, times: 0) { c19 in ((c19 + v17.count) % 1000) }
     v18.map { c20 in ((1 + c20) % 1000) } = v18 -> {
         let v21: Point(x: orElse(value: v18.first { c22 in v13 = c22 }, other: v13), y: sum(of: v18), name: "é")
-        v18.count > 2 -> v18.write(at: 1, value: pick(a: 5, b: v13) { c23, c24 in c23 })
+        v18.count > 2 -> v18[1]: pick(a: 5, b: v13) { c23, c24 in c23 }
     }
     v18.count < 30 -> push(all: $v18, n: f0(p0: 1, p1: Point(x: v13, y: v13, name: join(of: v17))))
     state v27: "<\(v13)"
@@ -100,7 +100,7 @@ function f0 {
             points(n: 4).map { c40 in
         v18.count < 30 -> push(all: $v18, n: 2)
         return c40
-    }.without { c41 in 5 > v34 }.each { c42 in v18.count > 2 -> v18.write(at: 1, value: orElse(value: numbers(n: 5).first { c43 in v13 > v39 }, other: v34)) }
+    }.without { c41 in 5 > v34 }.each { c42 in v18.count > 2 -> v18[1]: orElse(value: numbers(n: 5).first { c43 in v13 > v39 }, other: v34) }
             repeat(times: 0) { c44 in v35: join(of: v17) }
         }
     }

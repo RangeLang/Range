@@ -67,7 +67,7 @@ construct Errors {
         let category: "type"
         let message: String
         let type: category = "type"
-        sayAt(token: graph.things.read(at: at).token, thing: at, category: category, message: { type -> message + generic(at: at);  message }, types: type)
+        sayAt(token: graph.things[at].token, thing: at, category: category, message: { type -> message + generic(at: at);  message }, types: type)
     }
 
     // Whose code `at` is in, where a macro gave it:
@@ -79,7 +79,7 @@ construct Errors {
         application < 0 -> return ""
         let target: holder(of: application)
         let named_: { isType(thing: target) | word(of: target) = .function -> name(of: target);  "block" }
-        return "; in the code @\(text(of: graph.applied(at: application))) emits for \(named_) at \(graph.otherPlace(at: graph.things.read(at: target).token, from: source))"
+        return "; in the code @\(text(of: graph.applied(at: application))) emits for \(named_) at \(graph.otherPlace(at: graph.things[target].token, from: source))"
     }
 
     // Says `message` at `token`, of `thing`. After what is said of types
@@ -91,14 +91,14 @@ construct Errors {
         let message: String
         let types: false
         let severity: Severity.error
-        let one: graph.occurrences.read(at: token)
+        let one: graph.occurrences[token]
         opened >= 0 & severity = .error -> keepGiven(thing: thing, one: one, category: category, message: message)
         let whole: { types -> message + emitted(at: thing, from: one.source);  message }
         !tests & standsInTest(thing: thing) -> return
         // What a macro gives is written once, wherever it lands.
         for before in problems {
             before.line = one.line & before.column = one.column & before.message = whole -> {
-                graph.paths.read(at: before.source) = graph.paths.read(at: one.source) -> return
+                graph.paths[before.source] = graph.paths[one.source] -> return
             }
         }
         problems.append(Problem(severity: severity, source: one.source, line: one.line, column: one.column, length: one.length,
@@ -149,28 +149,28 @@ construct Errors {
     function word { let of: Int;  return graph.word(of: of) }
     function text { let of: Int;  return graph.text(of: of) }
     function held { let holder: Int;  let fact: Fact;  return graph.held(holder: holder, fact: fact) }
-    function fact { let of: Int;  return graph.facts.read(at: of) }
-    function holder { let of: Int;  return graph.holders.read(at: of) }
+    function fact { let of: Int;  return graph.facts[of] }
+    function holder { let of: Int;  return graph.holders[of] }
     // What the name at `thing` means alone, or -1.
     function named {
         let thing: Int
         thing < 0 | thing >= meanings.count -> return graph.named(thing: thing)
-        let known: meanings.read(at: thing)
+        let known: meanings[thing]
         known != -2 -> return known
         // Alone it means what it does where nothing is called, which the graph
         // knows of most.
         let alone: !graph.labels(thing: thing) & fact(of: thing) != .label & graph.callOf(thing: thing) < 0
         let meant: { alone -> graph.means(thing: thing);  graph.named(thing: thing) }
-        meanings.write(at: thing, value: meant)
+        meanings[thing]: meant
         return meant
     }
 
-    function next { let of: Int;  return graph.nexts.read(at: of) }
+    function next { let of: Int;  return graph.nexts[of] }
 
     // The name a declaration gives, as it is written.
     function name {
         let of: Int
-        let given: graph.gives.read(at: of)
+        let given: graph.gives[of]
         given < 0 -> return text(of: held(holder: of, fact: .name))
         return graph.calledBy(spelled: given)
     }
@@ -215,8 +215,8 @@ construct Errors {
         state all: Array<Int>()
         state at: graph.extending(declaration: type)
         at >= 0 {
-            all.append(graph.extensions.read(at: at))
-            at: graph.extendedNext.read(at: at)
+            all.append(graph.extensions[at])
+            at: graph.extendedNext[at]
         }
         return all
     }
@@ -289,7 +289,7 @@ construct Errors {
     // The first thing that is asked.
     function first {
         opened < 0 -> return 0
-        return graph.wholes.read(at: opened)
+        return graph.wholes[opened]
     }
 
     // What is wrong with a program whose sources all stand, once their names
@@ -310,8 +310,8 @@ construct Errors {
         for at in 0..<graph.things.count {
             meanings.append(-2)
             fitting.append(false)
-            let given: graph.gives.read(at: at)
-            given >= 0 -> { word(of: at).holdsValue() -> local.write(at: given, value: true) }
+            let given: graph.gives[at]
+            given >= 0 -> { word(of: at).holdsValue() -> local[given]: true }
             word(of: at) = .extension & fact(of: holder(of: at)) = .block -> { word(of: holder(of: holder(of: at))) = .hash -> quotedExtensions.append(at) }
         }
         let from: first()
@@ -335,7 +335,7 @@ construct Errors {
 
     function lines {
         let of: Int
-        state at: graph.firsts.read(at: of)
+        state at: graph.firsts[of]
         at >= 0 {
             check(thing: at)
             at: next(of: at)
@@ -347,7 +347,7 @@ construct Errors {
     function isFilledAgain {
         let thing: Int
         let at: graph.landing(of: thing)
-        return at >= 0 & graph.landings.read(at: { at >= 0 -> at;  0 }).application < 0
+        return at >= 0 & graph.landings[{ at >= 0 -> at;  0 }].application < 0
     }
 
     function check {
@@ -384,7 +384,7 @@ construct Errors {
         // What runs: a line, or what a branch does.
         line | fact(of: thing) = .outcome -> {
             word = .break | word = .continue -> leaving(thing: thing)
-            word = .colon & graph.gives.read(at: thing) < 0 & owner(line: thing) < 0 -> assigned(at: thing)
+            word = .colon & graph.gives[thing] < 0 & owner(line: thing) < 0 -> assigned(at: thing)
         }
         // A word is a line's first, or a name after a dot: `.break`.
         line -> {
@@ -429,7 +429,7 @@ construct Errors {
             graph.isWord(thing: of) -> say(at: of, category: "resolution", message: "extension of undeclared '\(text(of: of))'")
         }
         typed(thing: thing)
-        graph.gives.read(at: thing) >= 0 & word != .case -> takesWord(thing: thing)
+        graph.gives[thing] >= 0 & word != .case -> takesWord(thing: thing)
         // A word of the language can be a name: `.break`.
         word.isName() -> {
             read(name: thing)
@@ -553,7 +553,7 @@ construct Errors {
     // A block gives a name once, what a call fills among them.
     function twice {
         let line: Int
-        let given: graph.gives.read(at: line)
+        let given: graph.gives[line]
         state before: graph.firstGiving(holder: holder(of: line), spelled: given)
         before >= 0 & before != line {
             fact(of: before) = .line & word(of: before).holdsValue() -> {
@@ -611,7 +611,7 @@ construct Errors {
             leadsTo(goal: goal, from: held(holder: meant, fact: .value), path: $path) -> return true
             path.remove(at: path.count - 1)
         }
-        state at: graph.firsts.read(at: from)
+        state at: graph.firsts[from]
         at >= 0 {
             fact(of: at) != .fills -> { leadsTo(goal: goal, from: at, path: $path) -> return true }
             at: next(of: at)
@@ -634,8 +634,8 @@ construct Errors {
         let declaration: Int
         let around: holder(of: declaration)
         isWhole(thing: around) -> {
-            graph.gives.read(at: declaration) < 0 -> return
-            let first: graph.tops.read(at: graph.gives.read(at: declaration))
+            graph.gives[declaration] < 0 -> return
+            let first: graph.tops[graph.gives[declaration]]
             first != declaration & isType(thing: first) -> {
                 twice(second: declaration, first: first, scope: "the program")
                 return
@@ -643,7 +643,7 @@ construct Errors {
         }
         let members: members(of: declaration)
         for at in 0..<members.count {
-            let member: members.read(at: at)
+            let member: members[at]
             word(of: declaration) = .enum & holder(of: member) != declaration & word(of: member).holdsValue() ->
                 say(at: member, category: "resolution", message: "an extension of enum '\(name(of: declaration))' cannot add stored member '\(name(of: member))'")
             givesOnce(member: member) -> repeated(member: member, among: members, before: at, of: declaration)
@@ -674,11 +674,11 @@ construct Errors {
         let among: Array<Int>
         let before: Int
         let of: Int
-        let given: graph.gives.read(at: member)
+        let given: graph.gives[member]
         given < 0 -> return
         for at in 0..<before {
-            let other: among.read(at: at)
-            graph.gives.read(at: other) = given & givesOnce(member: other) -> {
+            let other: among[at]
+            graph.gives[other] = given & givesOnce(member: other) -> {
                 twice(second: member, first: other, scope: name(of: of))
                 return
             }
@@ -706,13 +706,13 @@ construct Errors {
         value < 0 | deep > 64 -> return -1
         let meant: bareName(thing: value)
         word(of: meant).holdsValue() -> {
-            for at in from..<among.count { among.read(at: at) = meant -> return meant }
+            for at in from..<among.count { among[at] = meant -> return meant }
             word(of: meant) = .derived & fact(of: meant) = .line -> {
                 let later: laterIn(value: held(holder: meant, fact: .value), among: among, from: from, deep: deep + 1)
                 later >= 0 -> return later
             }
         }
-        state at: graph.firsts.read(at: value)
+        state at: graph.firsts[value]
         at >= 0 {
             // What stands in `< >` is no value read here.
             fact(of: at) != .fills -> {
@@ -728,14 +728,14 @@ construct Errors {
     function sameSignatures {
         let functions: Array<Int>
         for at in 0..<functions.count {
-            let second: functions.read(at: at)
-            word(of: second) != .function | graph.gives.read(at: second) < 0 -> continue
-            graph.namesakes.read(at: graph.gives.read(at: second)) < 2 -> continue
+            let second: functions[at]
+            word(of: second) != .function | graph.gives[second] < 0 -> continue
+            graph.namesakes[graph.gives[second]] < 2 -> continue
             for before in 0..<at {
-                let first: functions.read(at: before)
-                word(of: first) = .function & graph.gives.read(at: first) = graph.gives.read(at: second) -> {
+                let first: functions[before]
+                word(of: first) = .function & graph.gives[first] = graph.gives[second] -> {
                     takeTheSame(first: first, second: second) -> {
-                        sayAt(token: graph.things.read(at: broughtAt(declaration: second)).token, thing: broughtAt(declaration: second), category: "type", message: "ambiguous: \(name(of: second)) is declared twice with the same signature; \(origin(declaration: first, from: broughtAt(declaration: second)))")
+                        sayAt(token: graph.things[broughtAt(declaration: second)].token, thing: broughtAt(declaration: second), category: "type", message: "ambiguous: \(name(of: second)) is declared twice with the same signature; \(origin(declaration: first, from: broughtAt(declaration: second)))")
                         break
                     }
                 }
@@ -754,14 +754,14 @@ construct Errors {
         let generic: takesTypes(function_: first)
         generic -> { !takeTypesAlike(one: first, other: second) -> return false }
         for at in 0..<ones.count {
-            let one: ones.read(at: at)
-            let other: others.read(at: at)
+            let one: ones[at]
+            let other: others[at]
             graph.labelOf(line: one) != graph.labelOf(line: other) -> return false
             let is_: graph.follow(thing: one)
             let of: graph.follow(thing: other)
             is_ < 0 | of < 0 -> return false
             // Two `(Int) -> Int` are alike where they are written alike.
-            let closures: word(of: graph.reaches.read(at: is_).thing) = .arrow & word(of: graph.reaches.read(at: of).thing) = .arrow
+            let closures: word(of: graph.reaches[is_].thing) = .arrow & word(of: graph.reaches[of].thing) = .arrow
             !generic & !closures & !graph.same(a: is_, b: of) -> return false
             // Int<bits: 8> and Int<bits: 16> are both Int, and not the same.
             !areAlike(one: held(holder: one, fact: .value), other: held(holder: other, fact: .value)) -> return false
@@ -793,8 +793,8 @@ construct Errors {
         let other: Int
         one < 0 | other < 0 -> return one = other
         graph.spells(of: one) != graph.spells(of: other) | fact(of: one) != fact(of: other) -> return false
-        state a: graph.firsts.read(at: one)
-        state b: graph.firsts.read(at: other)
+        state a: graph.firsts[one]
+        state b: graph.firsts[other]
         a >= 0 & b >= 0 {
             !areAlike(one: a, other: b) -> return false
             a: next(of: a)
@@ -847,7 +847,7 @@ construct Errors {
         }
         // What stands on the right is a value, as in `a + 1`.
         !unknown & takes.count = 1 -> {
-            let one: takes.read(at: 0)
+            let one: takes[0]
             word(of: one) = .binding -> say(at: one, message: "operator '\(written)' takes its right operand as a let; '\(name(of: one))' is a binding")
         }
         // The type `true` is a case of has them, and joins the tests of a
@@ -890,11 +890,11 @@ construct Errors {
         let meant: bareName(thing: limit)
         meant >= 0 -> {
             graph.isParameter(thing: meant) -> {
-                sayAt(token: graph.things.read(at: limit).token, thing: limit, category: "type", message: "a constraint names macro types and declared types; \(text(of: limit)) is a type parameter")
+                sayAt(token: graph.things[limit].token, thing: limit, category: "type", message: "a constraint names macro types and declared types; \(text(of: limit)) is a type parameter")
                 return
             }
         }
-        state at: graph.firsts.read(at: limit)
+        state at: graph.firsts[limit]
         at >= 0 {
             fact(of: at) != .place -> openIn(limit: at)
             at: next(of: at)
@@ -905,7 +905,7 @@ construct Errors {
 
     function starts {
         let in_: Int
-        state at: graph.firsts.read(at: in_)
+        state at: graph.firsts[in_]
         at >= 0 {
             word(of: at) = .openBrace -> started(block: at)
             at: next(of: at)
@@ -1068,9 +1068,9 @@ construct Errors {
         let type: Int
         let by: Int
         by < 0 -> return -1
-        let one: graph.reaches.read(at: by)
+        let one: graph.reaches[by]
         one.thing = type -> return by
-        word(of: one.thing) = .function & one.asked >= 0 -> { graph.reaches.read(at: one.asked).thing = type -> return one.asked }
+        word(of: one.thing) = .function & one.asked >= 0 -> { graph.reaches[one.asked].thing = type -> return one.asked }
         return -1
     }
 
@@ -1079,10 +1079,10 @@ construct Errors {
     function valueOf {
         let name: Int
         let by: Int
-        let it: graph.reaches.read(at: by)
+        let it: graph.reaches[by]
         it.inner >= 0 -> {
             // The Int that Int's own `+` gives is the one it is asked of.
-            let own: graph.reaches.read(at: it.inner)
+            let own: graph.reaches[it.inner]
             let whose: { own.written < 0 & own.inner < 0 -> askedOf(type: own.thing, by: it.outer);  -1 }
             whose >= 0 -> return valueOf(name: name, by: whose)
             let inner: valueOf(name: name, by: it.inner)
@@ -1126,7 +1126,7 @@ construct Errors {
         let already let_: Int
         // Another test of the same condition binds it as well, or twice.
         let condition: condition(around: let_)
-        let meant: graph.lookup(from: { condition >= 0 -> holder(of: condition);  let_ }, spelled: graph.gives.read(at: let_))
+        let meant: graph.lookup(from: { condition >= 0 -> holder(of: condition);  let_ }, spelled: graph.gives[let_])
         let word: word(of: meant)
         meant < 0 | word = .function | word = .construct | word = .enum | word = .case | graph.isParameter(thing: meant) -> return -1
         // What a macro writes does not know what else is there where it lands.
@@ -1157,8 +1157,8 @@ construct Errors {
             say(at: name, message: "'\(said)' is a value already, and a name in a pattern is a new one: choose another, or compare, as in \({ condition(around: let_) >= 0 -> compares;  "{ … = \(compares) -> true;  false }" })")
             return
         }
-        let token: graph.things.read(at: let_).token
-        for one in graph.doubted { isOnePlace(a: graph.things.read(at: one.let_).token, b: token) -> { say(at: name, category: "", message: one.message);  return } }
+        let token: graph.things[let_].token
+        for one in graph.doubted { isOnePlace(a: graph.things[one.let_].token, b: token) -> { say(at: name, category: "", message: one.message);  return } }
     }
 
     // `.failed(reason: let r, code: 0)` would bind one and compare the
@@ -1209,9 +1209,9 @@ construct Errors {
                 before != at {
                     fact(of: before) = .applies & graph.spells(of: graph.applied(at: before)) = graph.spells(of: name)
                         & !isProvider(name: name) -> {
-                        let of: { graph.isAside(line: to) -> "this expression";  graph.gives.read(at: to) < 0 -> "'main'";  "'\(name(of: to))'" }
+                        let of: { graph.isAside(line: to) -> "this expression";  graph.gives[to] < 0 -> "'main'";  "'\(name(of: to))'" }
                         sayAt(token: mark(of: at), thing: at, category: "resolution",
-                            message: "@\(text(of: name)) is already applied to \(of) at \(graph.otherPlace(at: mark(of: before), from: graph.occurrences.read(at: mark(of: at)).source)); a macro applies once per declaration")
+                            message: "@\(text(of: name)) is already applied to \(of) at \(graph.otherPlace(at: mark(of: before), from: graph.occurrences[mark(of: at)].source)); a macro applies once per declaration")
                         return
                     }
                     before: next(of: before)
@@ -1224,8 +1224,8 @@ construct Errors {
     // The `@` of a macro applied, with what it is given or without.
     function mark {
         let of: Int
-        word(of: of) = .at -> return graph.things.read(at: of).token
-        return graph.things.read(at: held(holder: of, fact: .of)).token
+        word(of: of) = .at -> return graph.things[of].token
+        return graph.things[held(holder: of, fact: .of)].token
     }
 
     // ---- imports
@@ -1281,13 +1281,13 @@ construct Errors {
             around: holder(of: inner)
         }
         around != block -> return false
-        return graph.things.read(at: inner).from <= graph.things.read(at: meant).from
+        return graph.things[inner].from <= graph.things[meant].from
     }
 
     function read {
         let name: Int
         // Only what lines give can be read before it is.
-        !local.read(at: graph.spells(of: name)) -> return
+        !local[graph.spells(of: name)] -> return
         let as: fact(of: name)
         as = .name | as = .place | as = .fills | as = .value & fact(of: holder(of: name)) = .fills -> return
         let meant: bareName(thing: name)

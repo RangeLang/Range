@@ -45,7 +45,7 @@ macro vertexIndex: Parameter
 @builtin
 macro instanceIndex: Parameter
 
-// A collection the program hands Metal at `index`, read with read(at:):
+// A collection the program hands Metal at `index`, read with [ ]:
 // the elements as they lie in memory, scalars or constructs of 32-bit
 // scalars, which Metal lays out the same way.
 @builtin

@@ -89,8 +89,8 @@ function code {
     }
     sum != 6 -> return 7
     print(said)
-    all.write(at: 0, value: Result<Int, String>.done(36))
-    all.read(at: 0) != .done(36) -> return 8
+    all[0]: Result<Int, String>.done(36)
+    all[0] != .done(36) -> return 8
 
     state attempt: Attempt(name: "first")
     attempt.worked() | attempt.outcome != .failed("not tried") -> return 9

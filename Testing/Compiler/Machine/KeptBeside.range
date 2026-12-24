@@ -3,7 +3,7 @@ construct Big { let a: Int;  let b: Int;  let c: Int;  let d: Int;  let e: Int; 
 construct Scene {
     state n: 1
     derived content: slow(n)
-    function shown { return content.names.read(at: 0) }
+    function shown { return content.names[0] }
 }
 construct Stage {
     state scene: Scene()

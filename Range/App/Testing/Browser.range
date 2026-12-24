@@ -1,17 +1,17 @@
 @main {
     let arguments: Array<String>
     loadSystem()
-    arguments.count = 2 & arguments.read(at: 1) = "--mandelbrot-frames" -> return streamMandelbrot()
-    let root: arguments.read(at: 1)
+    arguments.count = 2 & arguments[1] = "--mandelbrot-frames" -> return streamMandelbrot()
+    let root: arguments[1]
     let files: resumedLocations(arguments: ["Range", "--resume-file", root + "/with spaces/repo/sub/sample"], fallback: "/")
-    files.count != 1 | files.read(at: 0).page != .files | files.read(at: 0).folder != parentOf(path: root + "/with spaces/repo/sub/sample") |
-        files.read(at: 0).file != "sample" -> return 127
+    files.count != 1 | files[0].page != .files | files[0].folder != parentOf(path: root + "/with spaces/repo/sub/sample") |
+        files[0].file != "sample" -> return 127
     let restored: resumedLocations(arguments: ["Range", "--resume-page", "icon", "--resume-folder", root,
         "--resume-page", "files", "--resume-folder", root + "/with spaces",
         "--resume-page", "introduction", "--resume-folder", root], fallback: "/")
-    restored.count != 3 | restored.read(at: 0).page != .icon | restored.read(at: 1).page != .files -> return 11
-    restored.read(at: 2).page != .introduction | restored.read(at: 2).example != "" -> return 63
-    restored.read(at: 0).folder != root | restored.read(at: 1).folder != root + "/with spaces" -> return 12
+    restored.count != 3 | restored[0].page != .icon | restored[1].page != .files -> return 11
+    restored[2].page != .introduction | restored[2].example != "" -> return 63
+    restored[0].folder != root | restored[1].folder != root + "/with spaces" -> return 12
     let drawn: renderers()
     // Both palettes are available in one window. The lens, not the window
     // appearance, determines which one reaches its virtual rows.
@@ -58,13 +58,13 @@ function checkFontPreview {
     settle(stage: $stage)
     let center: targetCenter(shown: stage.scene.viewport.shown, id: fontSlider())
     center.x < 0.0 | !click(stage: $stage, at: center, waiting: $waiting) -> return 101
-    stage.scene.specimen.values.read(at: 0) != 125 -> return 102
+    stage.scene.specimen.values[0] != 125 -> return 102
     stage.scene.specimen.drag(x: 1500.0)
-    stage.scene.specimen.values.read(at: 0) != 240 -> return 103
+    stage.scene.specimen.values[0] != 240 -> return 103
     stage.scene.specimen.drag(x: -20.0)
-    stage.scene.specimen.values.read(at: 0) != 10 -> return 104
+    stage.scene.specimen.values[0] != 10 -> return 104
     stage.scene.click(id: resetFont())
-    stage.scene.specimen.values.read(at: 0) != 85 -> return 105
+    stage.scene.specimen.values[0] != 85 -> return 105
     stage.scene.click(id: glyphTile() + 79)
     settle(stage: $stage)
     let handle: targetCenter(shown: stage.scene.viewport.shown, id: fontNode() + 1)
@@ -72,14 +72,14 @@ function checkFontPreview {
     stage.scene.specimen.node != 1 -> return 108
     let bounds: stage.scene.specimen.boardFrame
     stage.scene.specimen.moveNode(at: handle + Position(x: 0.0, y: 8.0), bounds: bounds)
-    let changed: stage.scene.specimen.strokesFor(code: 79).read(at: 0).knots.read(at: 0)
+    let changed: stage.scene.specimen.strokesFor(code: 79)[0].knots[0]
     changed.inside <= 1.0 | changed.outside != 0.84 -> return 109
     stage.scene.click(id: fontTangents())
     settle(stage: $stage)
     let tangent: targetCenter(shown: stage.scene.viewport.shown, id: fontNode() + 1)
     !click(stage: $stage, at: tangent, waiting: $waiting) -> return 110
     stage.scene.specimen.moveNode(at: tangent - Position(x: 15.0, y: 0.0), bounds: bounds)
-    let bent: stage.scene.specimen.strokesFor(code: 79).read(at: 0).knots.read(at: 0)
+    let bent: stage.scene.specimen.strokesFor(code: 79)[0].knots[0]
     bent.dx >= changed.dx | bent.inside != changed.inside -> return 111
     stage.scene.click(id: resetFont())
     !stage.scene.specimen.edits.isEmpty() -> return 112
@@ -94,8 +94,8 @@ function checkFontPreview {
     let board: stage.scene.specimen.boardFrame
     stage.scene.specimen.moveNode(at: inner - Position(x: 8.0, y: 0.0), bounds: board)
     let after: stage.scene.specimen.boundaries()
-    after.read(at: 1).anchors.read(at: 3).point.x >= before.read(at: 1).anchors.read(at: 3).point.x -> return 115
-    after.read(at: 0).anchors.read(at: 2).point != before.read(at: 0).anchors.read(at: 2).point -> return 116
+    after[1].anchors[3].point.x >= before[1].anchors[3].point.x -> return 115
+    after[0].anchors[2].point != before[0].anchors[2].point -> return 116
     stage.scene.click(id: surfaceMode())
     settle(stage: $stage)
     targetCenter(shown: stage.scene.viewport.shown, id: fontNode() + 109).x >= 0.0 -> return 117
@@ -105,20 +105,20 @@ function checkFontPreview {
     stage.scene.click(id: glyphTile() + 97)
     stage.scene.click(id: fontGuides())
     stage.scene.click(id: faceFont() + 2)
-    let serif: stage.scene.specimen.strokesFor(code: 97).read(at: 0)
+    let serif: stage.scene.specimen.strokesFor(code: 97)[0]
     serif.startFace != .serif | serif.endFace != .round -> return 120
     stage.scene.click(id: splitFont())
     settle(stage: $stage)
-    let split: stage.scene.specimen.strokesFor(code: 97).read(at: 0)
+    let split: stage.scene.specimen.strokesFor(code: 97)[0]
     split.knots.count != serif.knots.count + 1 | split.startFace != .serif -> return 121
     let inserted: targetCenter(shown: stage.scene.viewport.shown, id: fontNode() + 3)
     !click(stage: $stage, at: inserted, waiting: $waiting) -> return 122
     stage.scene.specimen.moveNode(at: inserted - Position(x: 0.0, y: 4.0), bounds: board)
     stage.scene.specimen.moveNode(at: inserted - Position(x: 0.0, y: 8.0), bounds: board)
     stage.scene.click(id: undoFont())
-    stage.scene.specimen.strokesFor(code: 97).read(at: 0).knots.read(at: 1).point != split.knots.read(at: 1).point -> return 123
+    stage.scene.specimen.strokesFor(code: 97)[0].knots[1].point != split.knots[1].point -> return 123
     stage.scene.click(id: undoFont())
-    stage.scene.specimen.strokesFor(code: 97).read(at: 0).knots.count != serif.knots.count -> return 124
+    stage.scene.specimen.strokesFor(code: 97)[0].knots.count != serif.knots.count -> return 124
     stage.scene.click(id: undoFont())
     !stage.scene.specimen.edits.isEmpty() -> return 125
     settle(stage: $stage)
@@ -153,7 +153,7 @@ function checkFontPreview {
     !click(stage: $stage, at: right, waiting: $waiting) | stage.scene.specimen.node != 3 -> return 133
     let zoomed: stage.scene.specimen.boardFrame
     stage.scene.specimen.moveNode(at: right, bounds: zoomed)
-    let knot: stage.scene.specimen.strokesFor(code: 79).read(at: 0).knots.read(at: 1)
+    let knot: stage.scene.specimen.strokesFor(code: 79)[0].knots[1]
     knot.x < 5.799 | knot.x > 5.801 -> return 134
     stage.scene.click(id: fitFont())
     stage.scene.click(id: orbitFont())
@@ -193,7 +193,7 @@ function checkFontAxes {
 construct StringSyntax {
     function readSyntax {
         let lines: Array<String>
-        return [[Stretch(from: 0, to: lines.read(at: 0).count, role: "string", depth: -1)]]
+        return [[Stretch(from: 0, to: lines[0].count, role: "string", depth: -1)]]
     }
 }
 
@@ -209,7 +209,7 @@ function checkCode {
         let block: Code(text: source.text, syntax: source.syntax, style: style, width: size.width)
         let card: layout(root: block, size: size, looks: Array<Look>(), within: nothingProvided())
         let clear: layout(root: block.background(.transparent), size: size, looks: Array<Look>(), within: nothingProvided())
-        card.read(at: 0).color != ink.page | clear.read(at: 0).color.alpha != 0.0 -> return 70
+        card[0].color != ink.page | clear[0].color.alpha != 0.0 -> return 70
         !clear.contains { item in item.words = "function" & item.color = ink.own().role(name: "keyword").color &
             item.id = faceId(face: .strongGeistMono) } -> return 71
         !clear.contains { item in item.words = "clamp" & item.color = ink.own().declaration(depth: 0).color } -> return 72
@@ -343,8 +343,8 @@ function checkHeadingMask {
                 z: item.z, clip: clip, lens: Looking?.absent, owner: sideLens(), words: item.words, letters: item.letters)
             state layers: [glyph]
             ball.paint(clip: clip, paper: palette, sky: samples.sky, result: $layers)
-            layers.count != 3 | layers.read(at: 0).color != palette.ink -> return false
-            let masked: layers.read(at: 2)
+            layers.count != 3 | layers[0].color != palette.ink -> return false
+            let masked: layers[2]
             masked.color != samples.sky.ink | masked.words != glyph.words | masked.cuts.count != 1 -> return false
         }
         return true
@@ -408,7 +408,7 @@ function checkIntroduction {
     let fonts: drawn.fonts()
     let arrows: Letters.places(of: "←↑→↓")
     for index in 0..<4 {
-        Letters.character(at: arrows.read(at: index)) != 8592 + index -> return 92
+        Letters.character(at: arrows[index]) != 8592 + index -> return 92
     }
     // The bundled mono must not silently fall back to the system face.
     let slim: fonts.geistMono.line(value: "iii", size: 17.0)
@@ -575,10 +575,10 @@ function checkIntroduction {
                 batch.runs.count != 1 | batch.quads.count != fibers.count -> return 118
                 state labels: Array<Frame>()
                 for i in 0..<graph.nodes.count {
-                    let node: graph.nodes.read(at: i)
-                    i > 0 & (node.parent >= i | graph.nodes.read(at: node.parent).level + 1 != node.level) -> return 114
+                    let node: graph.nodes[i]
+                    i > 0 & (node.parent >= i | graph.nodes[node.parent].level + 1 != node.level) -> return 114
                     node.level > 1 -> {
-                        let parent: graph.nodes.read(at: node.parent)
+                        let parent: graph.nodes[node.parent]
                         let outward: (node.x - parent.x) * parent.x + (node.y - parent.y) * parent.y
                         outward <= 0.0 -> return 119
                     }
@@ -605,7 +605,7 @@ function checkIntroduction {
                 settle(stage: $stage)
                 let button: stage.scene.scrolls.files.trace().screen(at: item.frame.position - stage.scene.scrolls.files.frame.position)
                 let copied: stage.scene.commandAt(point: button + Position(x: 6.0, y: 6.0))
-                copied != .present | copied != commands.read(at: index) -> return 90
+                copied != .present | copied != commands[index] -> return 90
                 index: index + 1
             }
             index != 3 -> return 94
@@ -650,7 +650,7 @@ function checkExamples {
     stage.scene.click(id: examplesFolderButton())
     settle(stage: $stage)
     for i in 0..<stage.scene.directory.entries.count {
-        let entry: stage.scene.directory.entries.read(at: i)
+        let entry: stage.scene.directory.entries[i]
         entry.name != "Counter.range" -> continue
         appTarget(folder: parentOf(path: exampleFolder()), entry: entry) >= 0 -> return 46
         let open: targetCenter(shown: stage.scene.viewport.shown, id: entryButton() + i)
@@ -665,7 +665,7 @@ function checkExamples {
     // Walk the actual folder, then open its view in one click. Orbit
     // is a companion source, not another program with the same preview.
     for i in 0..<stage.scene.directory.entries.count {
-        let entry: stage.scene.directory.entries.read(at: i)
+        let entry: stage.scene.directory.entries[i]
         entry.name != "Mandelbrot" -> continue
         stage.scene.directoryClick(id: entryButton() + i)
         stage.scene.directoryClick(id: entryButton() + i)
@@ -674,7 +674,7 @@ function checkExamples {
     let project: resolved(path: exampleFolder() + "/Mandelbrot")
     stage.scene.directory.path != project -> return 51
     for i in 0..<stage.scene.directory.entries.count {
-        let entry: stage.scene.directory.entries.read(at: i)
+        let entry: stage.scene.directory.entries[i]
         entry.name = "Orbit.range" & appTarget(folder: project, entry: entry) >= 0 -> return 52
         entry.name = "Mandelbrot.range" -> stage.scene.directoryClick(id: entryButton() + i)
     }
@@ -683,12 +683,12 @@ function checkExamples {
     stage.scene.directory.path != project -> return 54
     let samples: examples()
     for index in 0..<samples.count {
-        let sample: samples.read(at: index)
+        let sample: samples[index]
         stage.scene.chooseExample(at: index)
         settle(stage: $stage)
         stage.scene.page != .examples | stage.scene.gallery.index != index -> return 14
         for file in 0..<sample.files.count {
-            let path: sample.files.read(at: file)
+            let path: sample.files[file]
             let point: targetCenter(shown: stage.scene.viewport.shown, id: exampleFile() + file)
             point.x >= stage.scene.sidebarWidth() | !click(stage: $stage, at: point, waiting: $waiting) -> return 33
             settle(stage: $stage)
@@ -715,14 +715,14 @@ function checkExamples {
             !gallery.animating | !stage.scene.viewport.shown.contains { item in item.shader = "driftPixel" } -> return 40
             let start: drift(size: gallery.bounds.size, elapsed: 0).samples
             let later: drift(size: gallery.bounds.size, elapsed: 5000).samples
-            start.count != 3 | start.read(at: 0) = later.read(at: 0) | start.read(at: 1) = later.read(at: 1) -> return 41
-            start.read(at: 2) = later.read(at: 2) -> return 42
+            start.count != 3 | start[0] = later[0] | start[1] = later[1] -> return 41
+            start[2] = later[2] -> return 42
             for turn in 0..<4 {
                 let points: drift(size: gallery.bounds.size, elapsed: 6000 + turn * 12000).samples
-                let strength: points.read(at: 2)
+                let strength: points[2]
                 turn % 2 = 0 & (strength.x < 0.99 | strength.y != 0.0) -> return 43
                 turn % 2 = 1 & (strength.y < 0.99 | strength.x != 0.0) -> return 44
-                let opposite: points.read(at: 0) * points.read(at: 1)
+                let opposite: points[0] * points[1]
                 opposite.x >= 0.0 | opposite.y >= 0.0 -> return 45
             }
             continue
@@ -732,10 +732,10 @@ function checkExamples {
             let ascii: gallery.ascii
             ascii.bounds.position.y + ascii.bounds.size.height != gallery.bounds.size.height -> return 62
             ascii.lines.count < 2 | ascii.lines.count > 33 -> return 63
-            let columns: ascii.lines.read(at: 1).words.count
+            let columns: ascii.lines[1].words.count
             columns < 1 | columns > 96 -> return 64
             for row in 1..<ascii.lines.count {
-                let line: ascii.lines.read(at: row)
+                let line: ascii.lines[row]
                 line.words.count != columns | line.clip != ascii.bounds | line.id != faceId(face: .code) -> return 65
             }
             let center: targetCenter(shown: stage.scene.viewport.shown, id: previewID())
@@ -761,17 +761,17 @@ function checkExamples {
             // Its central interior sample and zero are both ineligible.
             state grid: Array<Int>()
             for _ in 0..<1813 { grid.append(192) }
-            grid.write(at: 18 * 49 + 24, value: 10)
+            grid[18 * 49 + 24]: 10
             for row in 16..<21 {
                 for col in 30..<35 {
-                    (row + col) % 2 = 1 -> grid.write(at: row * 49 + col, value: 12)
+                    (row + col) % 2 = 1 -> grid[row * 49 + col]: 12
                 }
             }
-            grid.write(at: 18 * 49 + 32, value: 0)
+            grid[18 * 49 + 32]: 0
             nav.seek(grid: grid, fewest: 0, half: Vector(x: 24.0, y: 18.0), origin: nav.center)
             let chosen: nav.destination - nav.center
             let sampleIndex: (18 + Math.nearestWhole(chosen.y)) * 49 + 24 + Math.nearestWhole(chosen.x)
-            !nav.found | grid.read(at: sampleIndex) != 12 -> return 30
+            !nav.found | grid[sampleIndex] != 12 -> return 30
             // Keep going beyond the old 4096× cap and the first precision
             // boundary. A screen-width displacement must still be visible.
             state flight: Mandelbrot()
@@ -782,7 +782,7 @@ function checkExamples {
                 // iteration, even when the reference changes precision.
                 let samples: flight.preview(size: gallery.bounds.size).samples
                 samples.isEmpty() -> continue
-                let cutoff: samples.read(at: 0).y
+                let cutoff: samples[0].y
                 cutoff > previous + 1.0 -> return 38
                 previous: cutoff
             }
@@ -807,18 +807,18 @@ function checkExamples {
             !stage.scene.gallery.fractal.touring | stage.scene.gallery.fractal.zoom != 1.0 -> return 35
             continue
         }
-        let frame: gallery.stages.read(at: 0)
+        let frame: gallery.stages[0]
         frame.placed.isEmpty() -> return 20
         sample.title = "Counter" -> {
             let add: targetCenter(shown: frame.placed, id: 2) + gallery.bounds.position
             !click(stage: $stage, at: add, waiting: $waiting) -> return 21
             settle(stage: $stage)
-            titleOrigin(shown: stage.scene.gallery.stages.read(at: 0).placed, name: "1").x < 0.0 -> return 22
+            titleOrigin(shown: stage.scene.gallery.stages[0].placed, name: "1").x < 0.0 -> return 22
             stage.scene.gallery.input(event: Input.key(pressed: Key.up))
-            titleOrigin(shown: stage.scene.gallery.stages.read(at: 0).placed, name: "2").x < 0.0 -> return 50
+            titleOrigin(shown: stage.scene.gallery.stages[0].placed, name: "2").x < 0.0 -> return 50
             stage.scene.reloadContent()
             settle(stage: $stage)
-            titleOrigin(shown: stage.scene.gallery.stages.read(at: 0).placed, name: "2").x < 0.0 -> return 59
+            titleOrigin(shown: stage.scene.gallery.stages[0].placed, name: "2").x < 0.0 -> return 59
         }
     }
     stage.scene.end()

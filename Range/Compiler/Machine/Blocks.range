@@ -20,12 +20,12 @@ extension Maker {
     function spotsOf {
         let kind: Int
         spotsFrom.count <= kind { spotsFrom.append(-1);  strides.append(0);  widests.append(1) }
-        spotsFrom.read(at: kind) >= 0 -> return spotsFrom.read(at: kind)
+        spotsFrom[kind] >= 0 -> return spotsFrom[kind]
         // The fields of a construct each stand as they do by themselves, so
         // that what says where one is needs no more.
-        let whole: settler.kinds.read(at: kind)
+        let whole: settler.kinds[kind]
         let within: whole.size < 0 & whole.of >= 0 & whole.of != settler.plan.texts & whole.fields.count > 0
-        within -> { for field in 0..<whole.fields.count { !whole.apart.read(at: field) -> spotsOf(kind: whole.fields.read(at: field)) } }
+        within -> { for field in 0..<whole.fields.count { !whole.apart[field] -> spotsOf(kind: whole.fields[field]) } }
         let first: spots.count
         state offset: 0
         state widest: 1
@@ -34,27 +34,27 @@ extension Maker {
         // numbers alone may be given to C, and stands as C has it.
         state large: false
         whole.parts.count > settler.wide -> { for part in whole.parts { part.element >= 0 -> large: true } }
-        let bare: { within -> whole.starts.read(at: 0);  whole.parts.count }
-        for at in 0..<bare { stands(part: whole.parts.read(at: at), kind: kind, offset: $offset, widest: $widest) }
+        let bare: { within -> whole.starts[0];  whole.parts.count }
+        for at in 0..<bare { stands(part: whole.parts[at], kind: kind, offset: $offset, widest: $widest) }
         within -> { for field in 0..<whole.fields.count {
-            let start: whole.starts.read(at: field)
+            let start: whole.starts[field]
             large -> offset: (offset + 7) / 8 * 8
-            whole.apart.read(at: field) -> { stands(part: whole.parts.read(at: start), kind: kind, offset: $offset, widest: $widest);  continue }
-            let inner: whole.fields.read(at: field)
-            let from: spotsFrom.read(at: inner)
-            let wide: widests.read(at: inner)
+            whole.apart[field] -> { stands(part: whole.parts[start], kind: kind, offset: $offset, widest: $widest);  continue }
+            let inner: whole.fields[field]
+            let from: spotsFrom[inner]
+            let wide: widests[inner]
             wide > widest -> widest: wide
             offset: (offset + wide - 1) / wide * wide
             for at in 0..<parts(kind: inner).count {
-                let one: spots.read(at: from + at)
+                let one: spots[from + at]
                 spots.append(Cell(kind: kind, offset: offset + one.offset, bytes: one.bytes, signed: one.signed, element: one.element, float: one.float))
             }
-            offset: offset + { parts(kind: inner).count = 0 -> 0;  strides.read(at: inner) }
+            offset: offset + { parts(kind: inner).count = 0 -> 0;  strides[inner] }
         } }
-        spotsFrom.write(at: kind, value: first)
+        spotsFrom[kind]: first
         large -> widest: 8
-        widests.write(at: kind, value: widest)
-        strides.write(at: kind, value: { offset = 0 -> 1;  (offset + widest - 1) / widest * widest })
+        widests[kind]: widest
+        strides[kind]: { offset = 0 -> 1;  (offset + widest - 1) / widest * widest }
         return first
     }
 
@@ -64,11 +64,11 @@ extension Maker {
         let kind: Int
         binding offset: Int
         binding widest: Int
-        let size: { part.size >= 0 -> settler.plan.sizes.read(at: part.size).bits;  part.element >= 0 -> 64;  16 }
+        let size: { part.size >= 0 -> settler.plan.sizes[part.size].bits;  part.element >= 0 -> 64;  16 }
         let bytes: { size > 32 -> 8;  size > 16 -> 4;  size > 8 -> 2;  1 }
         bytes > widest -> widest: bytes
         offset: (offset + bytes - 1) / bytes * bytes
-        let signed: { part.size >= 0 & floatOf(part: part) = 0 -> settler.plan.sizes.read(at: part.size).signed;  false }
+        let signed: { part.size >= 0 & floatOf(part: part) = 0 -> settler.plan.sizes[part.size].signed;  false }
         spots.append(Cell(kind: kind, offset: offset, bytes: bytes, signed: signed, element: part.element, float: floatOf(part: part)))
         offset: offset + bytes
     }
@@ -76,7 +76,7 @@ extension Maker {
     // Where `kind` is in the table of what blocks are of.
     function description {
         let kind: Int
-        for at in 0..<described.count { described.read(at: at) = kind -> return at }
+        for at in 0..<described.count { described[at] = kind -> return at }
         described.append(kind)
         // A block has 16 bits for it.
         return code.field(described.count - 1, bits: 16, of: "what a block says it is of")
@@ -88,12 +88,12 @@ extension Maker {
         for at in tableAt { code.landAddress(from: at, target: start) }
         for kind in described { code.put(0) }
         for at in 0..<described.count {
-            let kind: described.read(at: at)
+            let kind: described[at]
             let first: spotsOf(kind: kind)
-            code.words.write(at: start + at, value: 4 * (code.words.count - start))
-            code.put(strides.read(at: kind))
+            code.words[start + at]: 4 * (code.words.count - start)
+            code.put(strides[kind])
             state inner: Array<Int>()
-            for which in 0..<parts(kind: kind).count { spots.read(at: first + which).element >= 0 -> inner.append(spots.read(at: first + which).offset) }
+            for which in 0..<parts(kind: kind).count { spots[first + which].element >= 0 -> inner.append(spots[first + which].offset) }
             code.put(inner.count)
             for offset in inner { code.put(offset) }
         }
@@ -104,7 +104,7 @@ extension Maker {
     // In the checking mode: stops when the block was let go.
     function checks {
         let block: Int
-        !settler.checks | elements.read(at: { block < 0 -> 0;  block }) < 0 -> return
+        !settler.checks | elements[{ block < 0 -> 0;  block }] < 0 -> return
         code.move(into: 16, from: fetch(word: block, spare: 16))
         run(routine: Routine.checks)
     }
@@ -119,13 +119,13 @@ extension Maker {
         does = .saves -> { saves(row: row, at: at);  return true }
         does = .keeps -> return true
         does = .narrows -> {
-            let by: numbers.read(at: -1 - row.b)
+            let by: numbers[-1 - row.b]
             further(into: 16, from: fetch(word: row.a, spare: 16), by: by)
             settles(from: 16, word: row.makes)
             return true
         }
         does = .holds -> {
-            settler.checks | elements.read(at: row.a) = kindOfBytes() -> {
+            settler.checks | elements[row.a] = kindOfBytes() -> {
                 code.move(into: 16, from: fetch(word: row.a, spare: 16))
                 run(routine: Routine.holds)
                 return true
@@ -152,34 +152,34 @@ extension Maker {
             return true
         }
         does = .resizes -> {
-            checks(block: lists.read(at: row.a))
-            code.move(into: 17, from: fetch(word: lists.read(at: row.a + 1), spare: 17))
-            code.move(into: 16, from: fetch(word: lists.read(at: row.a), spare: 16))
+            checks(block: lists[row.a])
+            code.move(into: 17, from: fetch(word: lists[row.a + 1], spare: 17))
+            code.move(into: 16, from: fetch(word: lists[row.a], spare: 16))
             code.write(into: 14, number: description(kind: row.to))
             run(routine: Routine.resizes)
             settles(from: 16, word: row.makes)
             return true
         }
         does = .matches -> {
-            checks(block: lists.read(at: row.a + 1))
-            checks(block: lists.read(at: row.a + 3))
-            for which in 0..<4 { code.move(into: 14 + which, from: fetch(word: lists.read(at: row.a + which), spare: 14 + which)) }
+            checks(block: lists[row.a + 1])
+            checks(block: lists[row.a + 3])
+            for which in 0..<4 { code.move(into: 14 + which, from: fetch(word: lists[row.a + which], spare: 14 + which)) }
             run(routine: Routine.matches)
             settles(from: 16, word: row.makes)
             return true
         }
         does = .joins -> {
-            code.move(into: 14, from: fetch(word: lists.read(at: row.a), spare: 14))
-            code.move(into: 15, from: fetch(word: lists.read(at: row.a + 1), spare: 15))
+            code.move(into: 14, from: fetch(word: lists[row.a], spare: 14))
+            code.move(into: 15, from: fetch(word: lists[row.a + 1], spare: 15))
             text(row: row)
             return true
         }
         does = .cuts -> {
-            checks(block: lists.read(at: row.a + 1))
+            checks(block: lists[row.a + 1])
             // What is added to nothing begins 16 past x17, as in a block.
-            let from: fetch(word: lists.read(at: row.a + 2), spare: 14)
-            code.add(into: 17, a: fetch(word: lists.read(at: row.a + 1), spare: 15), b: from)
-            code.subtract(into: 16, a: fetch(word: lists.read(at: row.a + 3), spare: 16), b: from)
+            let from: fetch(word: lists[row.a + 2], spare: 14)
+            code.add(into: 17, a: fetch(word: lists[row.a + 1], spare: 15), b: from)
+            code.subtract(into: 16, a: fetch(word: lists[row.a + 3], spare: 16), b: from)
             code.write(into: 14, number: 0)
             code.write(into: 15, number: 0)
             run(routine: Routine.addsText)
@@ -187,7 +187,7 @@ extension Maker {
             return true
         }
         does = .gathers -> { gathers(row: row);  return true }
-        does = .outside -> { calls(outside: outsides.read(at: row.to), row: row, at: at);  return true }
+        does = .outside -> { calls(outside: outsides[row.to], row: row, at: at);  return true }
         does = .lends -> {
             checks(block: row.b)
             code.move(into: 16, from: fetch(word: row.a, spare: 16))
@@ -209,7 +209,7 @@ extension Maker {
             return true
         }
         does = .takesText -> {
-            let from: fetch(word: lists.read(at: row.a), spare: 16)
+            let from: fetch(word: lists[row.a], spare: 16)
             // Given by C to a function here (Exports.range).
             row.to = -2 -> {
                 code.load(into: 17, at: from, offset: 0)
@@ -238,15 +238,15 @@ extension Maker {
         let word: Int
         let home: homeOf(word: word)
         home >= 0 & home < 32 -> code.move(into: home, from: from)
-        home >= firstFloat -> code.bitsToFloat(into: home - firstFloat, from: from, wide: floats.read(at: word) = 64)
+        home >= firstFloat -> code.bitsToFloat(into: home - firstFloat, from: from, wide: floats[word] = 64)
         home < 0 -> storeWord(from: from, word: word)
     }
 
     // The text at x14 and x15 goes where the row makes it.
     function text {
         let row: Row
-        settles(from: 14, word: lists.read(at: row.a + row.b))
-        settles(from: 15, word: lists.read(at: row.a + row.b + 1))
+        settles(from: 14, word: lists[row.a + row.b])
+        settles(from: 15, word: lists[row.a + row.b + 1])
     }
 
     // One holder more of a block of the program's own, or of none.
@@ -279,7 +279,7 @@ extension Maker {
             at < 0 -> {
                 at: code.words.count
                 placed.append(Bound(from: at, to: one.to))
-                let whole: texts.read(at: one.to)
+                let whole: texts[one.to]
                 code.put(0)
                 code.put(0x8000)
                 code.put(whole.count)
@@ -308,14 +308,14 @@ extension Maker {
     function within {
         let row: Row
         let how: row.to
-        let a: fetch(word: lists.read(at: row.a), spare: 14)
+        let a: fetch(word: lists[row.a], spare: 14)
         how = 5 -> {
             code.compare(a: a, b: 31)
             code.goWhen(test: Test.less, target: 0)
             stop(thing: row.thing, what: "resize to a negative slot count")
             return
         }
-        let b: fetch(word: lists.read(at: row.a + 1), spare: 15)
+        let b: fetch(word: lists[row.a + 1], spare: 15)
         how = 2 -> {
             code.compare(a: a, b: b)
             code.goWhen(test: Test.notBelow, target: 0)
@@ -323,7 +323,7 @@ extension Maker {
             return
         }
         how = 4 -> {
-            let count: fetch(word: lists.read(at: row.a + 2), spare: 17)
+            let count: fetch(word: lists[row.a + 2], spare: 17)
             code.compare(a: b, b: count)
             code.goWhen(test: Test.above, target: 0)
             stop(thing: row.thing, what: "byte region is outside the storage")
@@ -333,7 +333,7 @@ extension Maker {
             return
         }
         how = 0 -> {
-            let block: fetch(word: lists.read(at: row.a + 2), spare: 17)
+            let block: fetch(word: lists[row.a + 2], spare: 17)
             code.compare(a: a, b: b)
             code.goWhen(test: Test.notBelow, target: 0)
             noElement(thing: row.thing, at: a, count: b, block: block)
@@ -370,16 +370,16 @@ extension Maker {
         let row: Int
         binding offset: Int
         offset: 16 + spot.offset
-        let stride: strides.read(at: spot.kind)
+        let stride: strides[spot.kind]
         at < 0 -> {
-            let number: numbers.read(at: -1 - at)
+            let number: numbers[-1 - at]
             // As far on as `further` can go.
             number >= 0 & number * stride + offset < 16000000 -> {
                 offset: offset + number * stride
                 return fetch(word: block, spare: 17)
             }
         }
-        reached.from = block & reached.to = at & reachedAt = code.words.count & !landings.read(at: row) -> return 16
+        reached.from = block & reached.to = at & reachedAt = code.words.count & !landings[row] -> return 16
         let from: fetch(word: block, spare: 17)
         let which: fetch(word: at, spare: 14)
         state by: 0
@@ -405,7 +405,7 @@ extension Maker {
     function loads {
         let row: Row
         let at: Int
-        let spot: spots.read(at: row.to)
+        let spot: spots[row.to]
         settler.checks -> checks(block: row.a)
         state offset: 0
         let element: reach(block: row.a, at: row.b, spot: spot, row: at, offset: $offset)
@@ -439,14 +439,14 @@ extension Maker {
     function saves {
         let row: Row
         let at: Int
-        let spot: spots.read(at: row.to)
-        let block: lists.read(at: row.a)
-        let which: lists.read(at: row.a + 1)
+        let spot: spots[row.to]
+        let block: lists[row.a]
+        let which: lists[row.a + 1]
         settler.checks -> checks(block: block)
         state offset: 0
         let element: reach(block: block, at: which, spot: spot, row: at, offset: $offset)
         let to: nears(from: element, bytes: spot.bytes, offset: $offset)
-        let word: lists.read(at: row.a + 2)
+        let word: lists[row.a + 2]
         let home: { word >= 0 -> homeOf(word: word);  -1 }
         home >= firstFloat -> code.storeFloat(from: home - firstFloat, at: to, offset: offset, wide: spot.bytes = 8)
         home < firstFloat -> code.storeSized(from: fetch(word: word, spare: 15), at: to, offset: offset, bytes: spot.bytes)
@@ -458,36 +458,36 @@ extension Maker {
     // first is made longer where it is when nothing else holds it.
     function gathers {
         let row: Row
-        let band: bands.read(at: row.to)
-        for which in 0..<row.b { let word: lists.read(at: row.a + which);  word >= 0 -> { elements.read(at: word) >= 0 -> checks(block: word) } }
+        let band: bands[row.to]
+        for which in 0..<row.b { let word: lists[row.a + which];  word >= 0 -> { elements[word] >= 0 -> checks(block: word) } }
         band.takes -> {
-            code.move(into: 14, from: fetch(word: lists.read(at: row.a), spare: 14))
-            code.move(into: 15, from: fetch(word: lists.read(at: row.a + 1), spare: 15))
+            code.move(into: 14, from: fetch(word: lists[row.a], spare: 14))
+            code.move(into: 15, from: fetch(word: lists[row.a + 1], spare: 15))
         }
         !band.takes -> { code.write(into: 14, number: 0);  code.write(into: 15, number: 0) }
         for which in 0..<band.count {
             which = 0 & band.takes -> continue
-            let piece: pieces.read(at: band.first + which)
+            let piece: pieces[band.first + which]
             piece.text >= 0 -> { addsLiteral(text: piece.text);  continue }
-            let kind: settler.kinds.read(at: piece.kind)
-            let word: lists.read(at: piece.word)
+            let kind: settler.kinds[piece.kind]
+            let word: lists[piece.word]
             kind.of = settler.plan.texts -> {
                 code.move(into: 16, from: fetch(word: word, spare: 16))
-                code.move(into: 17, from: fetch(word: lists.read(at: piece.word + 1), spare: 17))
+                code.move(into: 17, from: fetch(word: lists[piece.word + 1], spare: 17))
                 run(routine: Routine.addsText)
                 continue
             }
             kind.size < 0 -> { named(word: word, kind: piece.kind, to: -1);  continue }
             code.move(into: 16, from: fetch(word: word, spare: 16))
             floatOf(size: kind.size) > 0 -> { run(routine: { floatOf(size: kind.size) = 64 -> Routine.addsFloat;  Routine.addsShort });  continue }
-            run(routine: { settler.plan.sizes.read(at: kind.size).signed -> Routine.addsNumber;  Routine.addsUnsigned })
+            run(routine: { settler.plan.sizes[kind.size].signed -> Routine.addsNumber;  Routine.addsUnsigned })
         }
         text(row: row)
     }
 
     function addsLiteral {
         let text: Int
-        code.write(into: 16, number: texts.read(at: text).count)
+        code.write(into: 16, number: texts[text].count)
         literalsAt.append(Bound(from: code.words.count, to: text))
         code.addressOfText(into: 17)
         run(routine: Routine.addsText)

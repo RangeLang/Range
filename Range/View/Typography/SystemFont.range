@@ -20,7 +20,7 @@ construct SystemFont {
             found.append(0)
         }
         CTFontGetGlyphsForCharacters(font: font, characters: characters, glyphs: found, count: Int<bits: 64>(found.count))
-        for letter in 0..<found.count { found.read(at: letter) = 0 -> found.write(at: letter, value: found.read(at: 31)) }
+        for letter in 0..<found.count { found[letter] = 0 -> found[letter]: found[31] }
         return found
     }
 
@@ -46,18 +46,18 @@ construct SystemFont {
         for i in 0..<count {
             state controls: [zero, zero, zero]
             let kind: pathElement(to: path, message: read, at: Int<bits: 64>(i), points: controls)
-            let a: em(point: controls.read(at: 0))
+            let a: em(point: controls[0])
             kind = 0 -> { start: a; here: a }
             kind = 1 -> { shape.line(from: here, to: a); here: a }
             kind = 2 -> {
-                let b: em(point: controls.read(at: 1))
-                let c: em(point: controls.read(at: 2))
+                let b: em(point: controls[1])
+                let c: em(point: controls[2])
                 shape.curve(from: here, first: a, second: b, to: c, depth: 0)
                 here: c
             }
             kind = 3 -> { shape.line(from: here, to: start); here: start }
             kind = 4 -> {
-                let b: em(point: controls.read(at: 1))
+                let b: em(point: controls[1])
                 shape.curve(from: here, first: here + (a - here).scaled(by: 0.66666667),
                     second: b + (a - b).scaled(by: 0.66666667), to: b, depth: 0)
                 here: b
@@ -74,7 +74,7 @@ construct SystemFont {
         let found: glyphs(font: font)
         for letter in 0..<Letters.count() {
             let code: Letters.character(at: letter)
-            let glyph: found.read(at: letter)
+            let glyph: found[letter]
             let advance: glyphAdvance(to: font, message: selector(name: "advancementForCGGlyph:"), glyph: glyph)
             let invisible: (code >= 127 & code <= 159) | (code >= 8203 & code <= 8207)
             widths.append({ invisible -> Length(0.0); Length(nearestSingle(of: advance.width / size)) })

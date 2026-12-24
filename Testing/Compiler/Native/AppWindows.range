@@ -32,9 +32,9 @@ construct TestApp {
         state sample: previews.open(file: "AppWindows").initialStage(typeface: Typeface())
         updateWindowStage(frame: $sample, input: Input.none, time: 0)
         !sample.placed.contains { item in item.words = "Preview" } -> return 7
-        state first: windows.read(at: 0).initialStage(typeface: Typeface())
-        state second: windows.read(at: 1).initialStage(typeface: Typeface())
-        state about: windows.read(at: 2).initialStage(typeface: Typeface())
+        state first: windows[0].initialStage(typeface: Typeface())
+        state second: windows[1].initialStage(typeface: Typeface())
+        state about: windows[2].initialStage(typeface: Typeface())
         first.size.width != 320.0 | second.size.width != 520.0 -> return 2
         updateWindowStage(frame: $first, input: Input.key(pressed: Key.up), time: 0)
         updateWindowStage(frame: $first, input: Input.click(at: Position(x: 10.0, y: 10.0)), time: 1)

@@ -32,13 +32,13 @@ construct Bodies {
     function place {
         let of: Int
         of >= places.count -> return -1
-        return places.read(at: of)
+        return places[of]
     }
 
     function keep {
         let one: Came
         places.count <= one.application { places.append(-1) }
-        places.write(at: one.application, value: all.count)
+        places[one.application]: all.count
         all.append(one)
     }
 
@@ -80,15 +80,15 @@ extension Graph {
     function names {
         let whole: Int
         state all: Array<String>()
-        state line: firsts.read(at: whole)
+        state line: firsts[whole]
         line >= 0 {
             ledBy(thing: line, word: .extension) -> {
                 all.append("extension \(text(of: held(holder: line, fact: .of)))")
-                state inner: firsts.read(at: line)
-                inner >= 0 { addName(of: inner, to: $all);  inner: nexts.read(at: inner) }
+                state inner: firsts[line]
+                inner >= 0 { addName(of: inner, to: $all);  inner: nexts[inner] }
             }
             addName(of: line, to: $all)
-            line: nexts.read(at: line)
+            line: nexts[line]
         }
         return all
     }
@@ -96,7 +96,7 @@ extension Graph {
     function addName {
         let of: Int
         binding to: Array<String>
-        gives.read(at: of) < 0 -> return
-        to.append("\(text(of: of)) \(index.spellings.read(at: gives.read(at: of)))")
+        gives[of] < 0 -> return
+        to.append("\(text(of: of)) \(index.spellings[gives[of]])")
     }
 }

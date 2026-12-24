@@ -5,7 +5,7 @@ function wide { let _ n: Int;  return Wide(a: n, b: n + 1, c: n, d: n, e: n, f: 
 construct Holder {
     state n: 1
     derived both: Wider(one: wide(n), two: wide(n + 1))
-    derived sum: both.one.h + both.two.j.read(at: 1)
+    derived sum: both.one.h + both.two.j[1]
     derived one: wide(n)
     function bump { n: n + 1 }
     function read { return "\(both.two.i) \(sum) \(one.b)" }
@@ -20,7 +20,7 @@ function look { let it: Outer;  return it.holder.read() + it.holder.both.one.i }
     print("\(outer.holder.read()) \(copy.holder.read()) \(look(it: outer)) \(look(it: copy))")
     for i in 0..<5 { outer.list.append(outer.holder);  outer.holder.n: i * 10;  print("\(outer.all) \(outer.holder.both.one.i)") }
     for each in outer.list { print("\(each.both.two.i) \(each.sum)") }
-    outer.holder: outer.list.read(at: 2)
+    outer.holder: outer.list[2]
     let text: outer.holder.both.two.i
     outer: Outer()
     print("\(text) \(outer.holder.both.one.i) \(copy.all)")

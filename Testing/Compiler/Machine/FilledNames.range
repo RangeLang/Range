@@ -4,7 +4,7 @@ construct Grid<width: 4> {
     derived more: a + width
     function wide { return width }
 }
-construct Holder { let grid: Grid;  let other: Grid<width: 9>;  let all: Array<Grid<width: 2>>;  function sum { return grid.wide() + other.wide() + all.read(at: 1).wide() } }
+construct Holder { let grid: Grid;  let other: Grid<width: 9>;  let all: Array<Grid<width: 2>>;  function sum { return grid.wide() + other.wide() + all[1].wide() } }
 @extern(symbol: "write") function raw { let to: Int<bits: 32>;  let all: Array<Grid>;  let count: Int;  return Int }
 @main {
     let g: Grid(a: 16705)

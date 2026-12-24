@@ -19,7 +19,7 @@ extension Plan {
         state with: held(holder: call, fact: .with)
         with >= 0 {
             let written: written(with: with)
-            let closure: closures.read(at: place - first)
+            let closure: closures[place - first]
             closure >= 0 -> bring(from: closure, into: place, thing: written)
             closure < 0 -> given(written: written, into: place, line: lineGiven(written: written))
             place: place + 1
@@ -32,8 +32,8 @@ extension Plan {
         for line in around {
             // A state is given as `$seen` gives it.
             let refers: word(of: line) = .state & !isGivenPlace(line: line)
-            refers -> step(does: Does.refers, a: placed.read(at: line), makes: place, thing: call)
-            !refers -> bring(from: placed.read(at: line), into: place, thing: call)
+            refers -> step(does: Does.refers, a: placed[line], makes: place, thing: call)
+            !refers -> bring(from: placed[line], into: place, thing: call)
             place: place + 1
         }
         frees(from: place)
@@ -66,7 +66,7 @@ extension Plan {
         let written: Int
         word(of: written) != .dollar -> return -1
         let all: graph.linesGiven(dollar: written)
-        all.count > 0 -> return all.read(at: 0)
+        all.count > 0 -> return all[0]
         return -1
     }
 
@@ -75,7 +75,7 @@ extension Plan {
         state count: 0
         state name: held(holder: closure, fact: .takes)
         name >= 0 {
-            graph.facts.read(at: name) = .takes -> count: count + 1
+            graph.facts[name] = .takes -> count: count + 1
             name: next(of: name)
         }
         return count
@@ -105,7 +105,7 @@ extension Plan {
         let function_: Int
         let call: Int
         state open: Array<Int>()
-        state line: graph.firsts.read(at: function_)
+        state line: graph.firsts[function_]
         line >= 0 {
             isOpen(line: line) -> open.append(line)
             line: next(of: line)
@@ -146,7 +146,7 @@ extension Plan {
             all.append(-1)
             isClosure(thing: written) -> {
                 let at: closure(of: written)
-                all.write(at: all.count - 1, value: at)
+                all[all.count - 1]: at
             }
             with: next(of: with)
         }
@@ -157,12 +157,12 @@ extension Plan {
         let of: Int
         let makes: take(count: 1)
         state count: 0
-        state name: graph.firsts.read(at: of)
+        state name: graph.firsts[of]
         state only: -1
         state lines_: 0
         name >= 0 {
-            graph.facts.read(at: name) = .takes -> count: count + 1
-            graph.facts.read(at: name) = .line -> { lines_: lines_ + 1;  only: name }
+            graph.facts[name] = .takes -> count: count + 1
+            graph.facts[name] = .line -> { lines_: lines_ + 1;  only: name }
             name: next(of: name)
         }
         let takes: take(count: count)
@@ -178,9 +178,9 @@ extension Plan {
         loops: 0
         most: top
         state place: takes
-        name: graph.firsts.read(at: of)
+        name: graph.firsts[of]
         name >= 0 {
-            graph.facts.read(at: name) = .takes -> {
+            graph.facts[name] = .takes -> {
                 put(thing: name, place: place)
                 holds(place: place, kind: kindAsWritten(thing: name))
                 place: place + 1
@@ -224,7 +224,7 @@ extension Plan {
         let given: Array<Int>
         let type: Int
         state found: -1
-        for one in graph.functionsOf(declaration: type, spelled: graph.gives.read(at: line)) {
+        for one in graph.functionsOf(declaration: type, spelled: graph.gives[line]) {
             state open: 0
             let all: linesAs(function_: one, given: given)
             for own in all { isOpen(line: own) -> open: open + 1 }
@@ -258,8 +258,8 @@ extension Plan {
             // What it may have written of what it was given with `$`.
             let given: lending
             lending: Array<Int>()
-            for at in 0..<from { lending.append(given.read(at: at)) }
-            for at in from..<given.count { clearsLent(place: given.read(at: at)) }
+            for at in 0..<from { lending.append(given[at]) }
+            for at in from..<given.count { clearsLent(place: given[at]) }
         }
         return makes
     }
@@ -285,12 +285,12 @@ extension Plan {
         // A known method still needs the value it was called on. Only
         // a type-qualified call can omit the receiver.
         let filled: { left >= 0 -> kindNamedBy(thing: left);  kindNamedBy(thing: name) }
-        left < 0 & filled >= 0 -> return made(declaration: kinds.read(at: filled).of, call: call, at: call, into: into, kind: filled)
+        left < 0 & filled >= 0 -> return made(declaration: kinds[filled].of, call: call, at: call, into: into, kind: filled)
         left >= 0 & filled < 0 & typeNamed(type: left) < 0 -> return asked(call: call, left: left, name: name, into: into)
         // `Holds.fromFile(at: path)`, where the call says what Holds is.
         let meant: {
             said -> graph.chosen(first: graph.saidBy(hash: of), call: call)
-            filled >= 0 -> graph.chosen(first: calledOf(declaration: kinds.read(at: filled).of, spelled: graph.member(type: kinds.read(at: filled).of, name: name)), call: call)
+            filled >= 0 -> graph.chosen(first: calledOf(declaration: kinds[filled].of, spelled: graph.member(type: kinds[filled].of, name: name)), call: call)
             -> meaning(of: name)
         }
         graph.ledBy(thing: meant, word: .construct) | graph.ledBy(thing: meant, word: .enum) ->
@@ -299,7 +299,7 @@ extension Plan {
             let makes: space(into: into)
             let all: closures(call: call)
             let first: arguments_(call: call, closures: all)
-            step(does: Does.runs, a: placed.read(at: meant), b: first, makes: makes, thing: call)
+            step(does: Does.runs, a: placed[meant], b: first, makes: makes, thing: call)
             return makes
         }
         !graph.ledBy(thing: meant, word: .function) -> return refuse(at: name, what: "calling '\(text(of: name))'")
@@ -368,8 +368,8 @@ extension Plan {
         state names_: ownKinds(function_: meant, call: call, given: lines_, are: kindsAt(first: first, count: lines_.count))
         // One in another reads what the names between its < > stand for too.
         let outer: { isWithin(function_: meant) -> laying;  -1 }
-        outer >= 0 -> { for one in wanted.read(at: outer).own { names_.append(one) } }
-        let in_: { outer >= 0 & held(holder: meant, fact: .takes) < 0 -> wanted.read(at: outer).in_;  -1 }
+        outer >= 0 -> { for one in wanted[outer].own { names_.append(one) } }
+        let in_: { outer >= 0 & held(holder: meant, fact: .takes) < 0 -> wanted[outer].in_;  -1 }
         let to: want(function_: meant, given: lines_, of: owner, on: on, own: names_, in_: in_)
         step(does: { before | says -> Does.callsOn;  Does.calls }, a: to, b: first, makes: makes, thing: call, kind: kindGiven(to: to, call: call), to: { own & !before & !says -> 0;  -1 })
         use = .changes | use = .unsaid -> clearsAfter()
@@ -399,9 +399,9 @@ extension Plan {
         let given: Array<Int>
         let first: Int
         let from: graph.asking(function_: function_, call: call)
-        let is_: kindHere(reach: graph.reaches.read(at: from).asked)
+        let is_: kindHere(reach: graph.reaches[from].asked)
         is_ < 0 -> return kindAsWritten(thing: left)
-        let it: kinds.read(at: is_)
+        let it: kinds[is_]
         !it.open -> return is_
         return kindMade(of: it.of, size: it.size, given: inferred(holder: it.of, given: it.given, lines_: given, are: kindsAt(first: first, count: given.count)))
     }
@@ -423,8 +423,8 @@ extension Plan {
         let place: isPlace(thing: left)
         let asks: graph.use(call: call)
         // What a T is in this layout says whether `current.respond()` changes it.
-        let one: { asks = .unsaid & place & word(of: left).isName() & isPlaced(name: left) -> functionOn(place: placed.read(at: meaning(of: left)), name: name, call: call);  -1 }
-        let use: { one >= 0 -> graph.use(function_: one, type: graph.holders.read(at: one));  asks }
+        let one: { asks = .unsaid & place & word(of: left).isName() & isPlaced(name: left) -> functionOn(place: placed[meaning(of: left)], name: name, call: call);  -1 }
+        let use: { one >= 0 -> graph.use(function_: one, type: graph.holders[one]);  asks }
         let sure: one >= 0 & use = .changes
         let moves: place & graph.isChanged(before: call)
         let written: place & (use = .changes | use = .unsaid)
@@ -466,7 +466,7 @@ extension Plan {
         !keeping | !isStored(thing: left) -> return false
         let is_: kindAsWritten(thing: left)
         !isSettled(kind: is_) -> return false
-        let type: kinds.read(at: is_).of
+        let type: kinds[is_].of
         return keepsIn(function_: graph.functionFor(declaration: type, spelled: graph.member(type: type, name: name), call: call), type: type)
     }
 
@@ -477,7 +477,7 @@ extension Plan {
         let call: Int
         let is_: kindOf(place: place)
         !isSettled(kind: is_) -> return -1
-        return graph.functionFor(declaration: kinds.read(at: is_).of, spelled: graph.member(type: kinds.read(at: is_).of, name: name), call: call)
+        return graph.functionFor(declaration: kinds[is_].of, spelled: graph.member(type: kinds[is_].of, name: name), call: call)
     }
 
     // ---- what a type does
@@ -492,13 +492,13 @@ extension Plan {
         let makes: Int
         let is_: kindOf(place: owner)
         !isSettled(kind: is_) -> {
-            let shared: { isFace(kind: is_) -> faceFunction(face: kinds.read(at: is_).of, spelled: spells(of: name), call: call);  -1 }
+            let shared: { isFace(kind: is_) -> faceFunction(face: kinds[is_].of, spelled: spells(of: name), call: call);  -1 }
             let lines_: { shared >= 0 -> linesFor(function_: shared, call: call);  Array<Int>() }
             shared < 0 | lines_.count != givenCount(call: call) -> { refuse(at: name, what: "calling '\(text(of: name))' of this value");  return }
             runs(function_: shared, does: Does.asks, owner: owner, given: lines_, first: first, makes: makes, thing: call)
             return
         }
-        let line: calledOf(declaration: kinds.read(at: is_).of, spelled: graph.member(type: kinds.read(at: is_).of, name: name))
+        let line: calledOf(declaration: kinds[is_].of, spelled: graph.member(type: kinds[is_].of, name: name))
         !graph.ledBy(thing: line, word: .function) -> { refuse(at: name, what: "calling '\(text(of: name))' of this value");  return }
         let function_: graph.chosen(first: line, call: call)
         function_ < 0 -> { refuse(at: name, what: "'\(text(of: name))', of which several take this");  return }
@@ -524,7 +524,7 @@ extension Plan {
             done = .refuses -> { refuse(at: thing, what: "'\(nameOf(declaration: function_))', which Range does not do yet");  return }
             let slots: done.isOfSlots()
             step(does: { does = .slotLifts -> does;  done }, a: owner, b: first, makes: makes, thing: thing, kind: kindOfLine(line: function_, of: is_),
-                 to: { slots -> shape(of: kinds.read(at: is_).of).filled;  -1 })
+                 to: { slots -> shape(of: kinds[is_].of).filled;  -1 })
             return
         }
         let to: wantedOn(function_: function_, given: given, on: is_, call: thing, first: first)
@@ -554,7 +554,7 @@ extension Plan {
         let is_: kindOf(place: on)
         let adds: does = .inserts
         !isSettled(kind: is_) -> { refuse(at: thing, what: { adds -> "a list of this";  "a loop over this" });  return }
-        let function_: graph.roleWithin(declaration: kinds.read(at: is_).of, macro_: { adds -> LanguageMacro.insertion;  LanguageMacro.iteration })
+        let function_: graph.roleWithin(declaration: kinds[is_].of, macro_: { adds -> LanguageMacro.insertion;  LanguageMacro.iteration })
         let lines_: { function_ >= 0 -> openLines(function_: function_);  Array<Int>() }
         lines_.count != 1 -> { refuse(at: thing, what: { adds -> "a list of this";  "a loop over this" });  return }
         runs(function_: function_, does: does, owner: on, given: lines_, first: given, makes: makes, thing: thing)
@@ -568,17 +568,17 @@ extension Plan {
         let makes: Int
         let is_: kindOf(place: of)
         // `name` of a @member: what Grammar's constructs with that macro have.
-        let shared: { isFace(kind: is_) -> graph.describedLine(macro_: kinds.read(at: is_).of, spelled: spells(of: name));  -1 }
+        let shared: { isFace(kind: is_) -> graph.describedLine(macro_: kinds[is_].of, spelled: spells(of: name));  -1 }
         shared >= 0 -> { reflects(of: of, line: shared, name: name, makes: makes);  return }
         isOfWritten(kind: is_) -> { step(does: Does.member, a: of, b: top, makes: makes, thing: name, kind: is_, to: -2);  return }
         !isSettled(kind: is_) -> {
-            let lines_: { isFace(kind: is_) -> graph.faceLines(face: kinds.read(at: is_).of, spelled: spells(of: name));  Array<Int>() }
+            let lines_: { isFace(kind: is_) -> graph.faceLines(face: kinds[is_].of, spelled: spells(of: name));  Array<Int>() }
             lines_.count = 0 -> { refuse(at: name, what: "'\(text(of: name))' of this value");  return }
-            let to: want(function_: lines_.read(at: 0), given: Array<Int>(), of: kinds.read(at: is_).of, on: is_)
+            let to: want(function_: lines_[0], given: Array<Int>(), of: kinds[is_].of, on: is_)
             step(does: Does.asks, a: of, b: top, makes: makes, thing: name, kind: kindAsWritten(thing: name), to: to)
             return
         }
-        let declaration: kinds.read(at: is_).of
+        let declaration: kinds[is_].of
         graph.describes(type: declaration) -> {
             reflects(of: of, line: lineOf(declaration: declaration, spelled: graph.member(type: declaration, name: name)), name: name, makes: makes)
             return
@@ -610,12 +610,12 @@ extension Plan {
             -> kindOfLine(line: line, of: kindOf(place: of))
         }
         // Another Array than the language's holds nothing it names.
-        let lists: { kind >= 0 & question.isList() -> kinds.read(at: kind).given.count > 0;  true }
+        let lists: { kind >= 0 & question.isList() -> kinds[kind].given.count > 0;  true }
         kind < 0 | question = .none | !lists -> { refuse(at: name, what: "'\(text(of: name))' of this value");  return }
         !question.isList() -> { step(does: Does.reflects, a: of, makes: makes, thing: name, kind: kind, to: line);  return }
         let mark: top
         let all: take(count: 1)
-        made(declaration: kinds.read(at: kind).of, call: -1, at: name, into: all, kind: kind)
+        made(declaration: kinds[kind].of, call: -1, at: name, into: all, kind: kind)
         let count: take(count: 1)
         step(does: Does.counts_, a: of, makes: count, thing: name, kind: kindOf(place: zero), to: line)
         let at: take(count: 1)
@@ -626,7 +626,7 @@ extension Plan {
         step(does: Does.isLess, a: at, b: count, makes: more, thing: name)
         let past: step(does: Does.unless, a: more, thing: name)
         let each: take(count: 1)
-        step(does: Does.reflects, a: of, b: at, makes: each, thing: name, kind: kinds.read(at: kind).given.read(at: 0), to: line)
+        step(does: Does.reflects, a: of, b: at, makes: each, thing: name, kind: kinds[kind].given[0], to: line)
         applied(does: Does.inserts, on: all, given: each, makes: -1, thing: name)
         step(does: Does.adds, a: at, b: one, makes: at, thing: name)
         step(does: Does.goes, a: start, thing: name)
@@ -644,7 +644,7 @@ extension Plan {
         let makes: Int
         let name: Int
         let is_: kindOf(place: of)
-        let declaration: { isSettled(kind: is_) -> kinds.read(at: is_).of;  -1 }
+        let declaration: { isSettled(kind: is_) -> kinds[is_].of;  -1 }
         let place: { declaration >= 0 -> fieldOf(declaration: declaration, name: name);  -1 }
         let whole: { declaration >= 0 -> shape(of: declaration).whole;  false }
         place < 0 | whole -> {

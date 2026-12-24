@@ -13,9 +13,9 @@ function driftInfluence {
 function driftPixel {
     let corner: Corner
     @buffer(index: 1) let points: Array<Vector>
-    let strength: points.read(at: 2)
-    let white: driftInfluence(offset: corner.coordinates - points.read(at: 0), strength: strength.x)
-    let black: driftInfluence(offset: corner.coordinates - points.read(at: 1), strength: strength.y)
+    let strength: points[2]
+    let white: driftInfluence(offset: corner.coordinates - points[0], strength: strength.x)
+    let black: driftInfluence(offset: corner.coordinates - points[1], strength: strength.y)
     let light: white / (white + black)
     return Vector<dimensions: 4>(x: light, y: light, z: light, w: 1.0)
 }

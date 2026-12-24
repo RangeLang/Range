@@ -93,10 +93,10 @@ construct Testing {
         let of: Int
         binding tests: Array<Int>
         let plan: maker.settler.plan
-        state line: plan.graph.firsts.read(at: of)
+        state line: plan.graph.firsts[of]
         line >= 0 {
             let word: plan.word(of: line)
-            word = .function & plan.graph.facts.read(at: line) = .line & plan.applies(declaration: line, macro_: .test) -> {
+            word = .function & plan.graph.facts[line] = .line & plan.applies(declaration: line, macro_: .test) -> {
                 asked.name = "" | asked.name = called(test: line) | asked.name = plan.nameOf(declaration: line) | asked.name = home(test: line) -> tests.append(line)
             }
             word = .construct | word = .extension -> collect(of: line, tests: $tests)
@@ -104,7 +104,7 @@ construct Testing {
         }
     }
 
-    function path { let of: Int;  return maker.settler.plan.graph.paths.read(at: maker.settler.plan.graph.occurrence(of: of).source) }
+    function path { let of: Int;  return maker.settler.plan.graph.paths[maker.settler.plan.graph.occurrence(of: of).source] }
 
     // The construct a test stands in, or "".
     function home {
@@ -131,12 +131,12 @@ construct Testing {
         again {
             again: false
             for at in 0..<tests.count {
-                let test: tests.read(at: at)
-                codes.write(at: at, value: -1)
+                let test: tests[at]
+                codes[at]: -1
                 unmade.contains { one in one.test = test } -> continue
                 let code: maker.settler.settle(laid: maker.settler.plan.layTest(test: test))
                 !maker.settler.failed & !maker.settler.plan.met -> maker.makes(all: [code])
-                codes.write(at: at, value: code)
+                codes[at]: code
                 // A @fruit was given a Box<Int>, which none was before.
                 again: maker.settler.failed | maker.settler.plan.met
                 again & !maker.settler.plan.met -> unmade.append(Unmade(test: test, what: maker.settler.why, at: maker.settler.whyAt))
@@ -147,7 +147,7 @@ construct Testing {
         asked.now | unmade.count = tests.count -> return
         maker.loadsTests() -> return
         print("this 'range' may not run machine code that it makes, so its runner does what the tests say")
-        for at in 0..<codes.count { codes.write(at: at, value: -1) }
+        for at in 0..<codes.count { codes[at]: -1 }
     }
 
     // Runs `tests` one after another, and adds to `ends` how each ended.
@@ -166,13 +166,13 @@ construct Testing {
             child = 0 -> {
                 let outs: [testCopies(file: 1), testCopies(file: 2)]
                 for at in next..<tests.count {
-                    let how: run(test: tests.read(at: at), code: codes.read(at: at), outs: outs)
+                    let how: run(test: tests[at], code: codes[at], outs: outs)
                     testFlush(file: Address(value: 0))
-                    testTells(file: pipe.read(at: 1), text: how, count: 1)
+                    testTells(file: pipe[1], text: how, count: 1)
                 }
                 testEnds(status: 0)
             }
-            testClose(file: pipe.read(at: 1))
+            testClose(file: pipe[1])
             state heard: Array<Byte>()
             for _ in 0..<1024 { heard.append(Byte(0)) }
             // When the one that runs began, and which signal it was told to
@@ -180,11 +180,11 @@ construct Testing {
             state since: testClock(clock: 8)
             state told: 0
             true {
-                testPolls(files: [pipe.read(at: 0), 1], count: 1, time: 10) > 0 -> {
-                    let came: testHears(file: pipe.read(at: 0), into: heard, count: heard.count)
+                testPolls(files: [pipe[0], 1], count: 1, time: 10) > 0 -> {
+                    let came: testHears(file: pipe[0], into: heard, count: heard.count)
                     came <= 0 -> break
                     for at in 0..<came {
-                        let how: heard.read(at: at)
+                        let how: heard[at]
                         how = "h" -> ends.held: ends.held + 1
                         how = "f" -> ends.failed: ends.failed + 1
                         how = "n" -> ends.notRun: ends.notRun + 1
@@ -196,23 +196,23 @@ construct Testing {
                 }
                 // The runner looks after what it runs itself.
                 next = tests.count -> continue
-                codes.read(at: next) < 0 -> continue
+                codes[next] < 0 -> continue
                 let time: testClock(clock: 8) - since
                 told != 0 -> { time > 1000000000 -> testSignals(child: child, signal: 9);  continue }
                 told: { time > 10000000000 -> 14;  memoryUsed(process: child) - before > 1000000000 -> 30;  testGoes(file: said, to: 0, from: 1) > 100000000 -> 31;  0 }
                 told != 0 -> { testSignals(child: child, signal: Int<bits: 32>(told));  since: testClock(clock: 8) }
             }
-            testClose(file: pipe.read(at: 0))
+            testClose(file: pipe[0])
             state status: [Int<bits: 32>(0)]
             testWaits(child: child, status: status, options: 0)
             // The one that ran then ended the process.
             next < tests.count -> {
                 misses: Array<Miss>()
-                let test: tests.read(at: next)
-                codes.read(at: next) >= 0 -> kept(test: test, alive: false)
-                let signal: status.read(at: 0).and(127)
-                let end: { told != 0 -> why(how: told);  signal != 0 -> "it ended the process it runs in, with signal \(signal)";  "it ended the process it runs in, with status \(status.read(at: 0).shiftedRight(by: 8).and(255))" }
-                codes.read(at: next) < 0 | maker.kept(at: 8) = 0 -> misses.append(Miss(thing: test, said: [end]))
+                let test: tests[next]
+                codes[next] >= 0 -> kept(test: test, alive: false)
+                let signal: status[0].and(127)
+                let end: { told != 0 -> why(how: told);  signal != 0 -> "it ended the process it runs in, with signal \(signal)";  "it ended the process it runs in, with status \(status[0].shiftedRight(by: 8).and(255))" }
+                codes[next] < 0 | maker.kept(at: 8) = 0 -> misses.append(Miss(thing: test, said: [end]))
                 tells(test: test)
                 ends.failed: ends.failed + 1
                 next: next + 1
@@ -233,7 +233,7 @@ construct Testing {
             for at in 0..<2 { testPuts(file: said, over: Int<bits: 32>(at + 1)) }
             maker.enters(test: code)
             testFlush(file: Address(value: 0))
-            for at in 0..<2 { testPuts(file: outs.read(at: at), over: Int<bits: 32>(at + 1)) }
+            for at in 0..<2 { testPuts(file: outs[at], over: Int<bits: 32>(at + 1)) }
             kept(test: test, alive: true)
             misses.count = 0 -> return "h"
             tells(test: test)
@@ -264,8 +264,8 @@ construct Testing {
         let lacks: false
         print("fails \(called(test: test))")
         for one in misses {
-            print("    \(place(of: one.thing)): \(one.said.read(at: 0))\({ one.times > 1 -> ", \(one.times) times";  "" })")
-            for at in 1..<one.said.count { print("        \(one.said.read(at: at))") }
+            print("    \(place(of: one.thing)): \(one.said[0])\({ one.times > 1 -> ", \(one.times) times";  "" })")
+            for at in 1..<one.said.count { print("        \(one.said[at])") }
         }
         lacks -> print("    \(place(of: near(thing: runner.failed))): the rest is not run: \(whyNot())")
         for one in says { print("    it says: \(cut(text: one, to: 200))") }
@@ -315,7 +315,7 @@ construct Testing {
         let thing: Int
         let line: Int
         state at: thing
-        at >= 0 & at != line { at: maker.settler.plan.graph.holders.read(at: at) }
+        at >= 0 & at != line { at: maker.settler.plan.graph.holders[at] }
         return at = line
     }
 
@@ -356,7 +356,7 @@ construct Testing {
         let of: Int
         of < 0 -> return "the program"
         let graph: maker.settler.plan.graph
-        return graph.place(at: { graph.isAside(line: of) -> graph.things.read(at: of).from;  graph.things.read(at: of).token })
+        return graph.place(at: { graph.isAside(line: of) -> graph.things[of].from;  graph.things[of].token })
     }
 
     // Where in the program's own sources that is, for what went wrong in a
@@ -366,7 +366,7 @@ construct Testing {
         isOwn(thing: thing) -> return thing
         state at: runner.depth - 1
         at > 0 {
-            let call: runner.plan.steps.read(at: { runner.calls.read(at: at).at > 0 -> runner.calls.read(at: at).at - 1;  0 }).thing
+            let call: runner.plan.steps[{ runner.calls[at].at > 0 -> runner.calls[at].at - 1;  0 }].thing
             isOwn(thing: call) -> return call
             at: at - 1
         }
@@ -387,11 +387,11 @@ construct Testing {
         let of: runner.plan.layTest(test: test)
         runner.enter(to: of, from: 1, next: -1, into: 0, owner: -1)
         before = 0 -> before: memoryUsed(process: testProcess())
-        state at: runner.plan.laid.read(at: of).first
+        state at: runner.plan.laid[of].first
         // The call of the test is no step of it.
         state turns: -1
         at >= 0 & !runner.stopped {
-            let step: runner.plan.steps.read(at: at)
+            let step: runner.plan.steps[at]
             step.does = .notes -> {
                 left: written(place: step.a)
                 right: { step.b = runner.plan.nothing -> text(of: runner.plan.held(holder: step.thing, fact: .right));  written(place: step.b) }
@@ -408,7 +408,7 @@ construct Testing {
             turns: turns + 1
             turns % 512 = 0 | runner.heavy -> {
                 runner.heavy: false
-                turns >= 20000000 -> runner.trap(at: runner.plan.steps.read(at: { at >= 0 -> at;  0 }).thing, what: "it does not end: stopped after 20,000,000 steps")
+                turns >= 20000000 -> runner.trap(at: runner.plan.steps[{ at >= 0 -> at;  0 }].thing, what: "it does not end: stopped after 20,000,000 steps")
                 memoryUsed(process: testProcess()) - before > 1000000000 -> runner.trap(at: step.thing, what: "it takes more than 1 GB of memory")
             }
         }
@@ -420,10 +420,10 @@ construct Testing {
         let line: Int
         let times: Int
         for at in 0..<misses.count {
-            misses.read(at: at).thing = line -> {
-                state one: misses.read(at: at)
+            misses[at].thing = line -> {
+                state one: misses[at]
                 one.times: one.times + times
-                misses.write(at: at, value: one)
+                misses[at]: one
                 return
             }
         }
@@ -441,15 +441,15 @@ construct Testing {
     function text {
         let of: Int
         let graph: maker.settler.plan.graph
-        state from: graph.things.read(at: of).from
-        state until: graph.things.read(at: of).until
+        state from: graph.things[of].from
+        state until: graph.things[of].until
         // A line is as long as it is written, and a value holds what it is
         // made of.
         !graph.isAside(line: of) -> reaches(of: of, from: $from, until: $until)
-        let first: graph.occurrences.read(at: from)
-        let last: graph.occurrences.read(at: until - 1)
+        let first: graph.occurrences[from]
+        let last: graph.occurrences[until - 1]
         first.source >= sources.count | last.offset + last.length <= first.offset -> return ""
-        return byteRegion(text: sources.read(at: first.source).text, from: first.offset, to: last.offset + last.length)
+        return byteRegion(text: sources[first.source].text, from: first.offset, to: last.offset + last.length)
     }
 
     function reaches {
@@ -457,18 +457,18 @@ construct Testing {
         binding from: Int
         binding until: Int
         let graph: maker.settler.plan.graph
-        let one: graph.things.read(at: of)
+        let one: graph.things[of]
         one.token < from -> from: one.token
         one.from < from -> from: one.from
         one.until > until -> until: one.until
-        let closer: graph.closers.read(at: one.token)
+        let closer: graph.closers[one.token]
         closer >= until -> until: closer + 1
         // A string is one token, and its texts stand after the source's.
         graph.word(of: of) = .string -> return
         state inner: one.first
         inner >= 0 {
             reaches(of: inner, from: $from, until: $until)
-            inner: graph.nexts.read(at: inner)
+            inner: graph.nexts[inner]
         }
     }
 
@@ -563,7 +563,7 @@ extension Plan {
         }
         leave(from: nothing, thing: test)
         state held: Array<Int>()
-        apart -> { for row in 0..<most { held.append({ row < kindAt.count -> kindAt.read(at: row);  -1 }) } }
+        apart -> { for row in 0..<most { held.append({ row < kindAt.count -> kindAt[row];  -1 }) } }
         laid.append(Laid(function_: test, given: Array<Int>(), of: -1, on: -1, fields: 0, first: start, places: most, writes: false, gives: -1, kinds: held))
         return laid.count - 1
     }
@@ -581,7 +581,7 @@ extension Plan {
         held = .choice(let case_, let holds) -> {
             let all: withoutKind(all: holds)
             // `true` is a word of its own.
-            graph.words.read(at: graph.gives.read(at: case_)) = case_ -> return nameOf(declaration: case_)
+            graph.words[graph.gives[case_]] = case_ -> return nameOf(declaration: case_)
             all.count = 0 -> return ".\(nameOf(declaration: case_))"
             let slots: held(holder: case_, fact: .value)
             return ".\(nameOf(declaration: case_))(\(allWritten(all: all, of: -1, names: namesIn(slots: slots), room: room)))"
@@ -589,17 +589,17 @@ extension Plan {
         held = .made(let declaration, let all) -> {
             let shape: shape(of: declaration)
             shape.many >= 0 & all.count > 0 -> {
-                all.read(at: { shape.many >= 0 -> shape.many;  0 }) = .slots(_, let some) -> {
+                all[{ shape.many >= 0 -> shape.many;  0 }] = .slots(_, let some) -> {
                     // What is past its count was let go.
-                    let filled: { shape.filled >= 0 -> { all.read(at: shape.filled) = .number(let n) -> n;  some.count };  some.count }
+                    let filled: { shape.filled >= 0 -> { all[shape.filled] = .number(let n) -> n;  some.count };  some.count }
                     state inside: Array<Held>()
-                    for at in 0..<some.count { at < filled -> inside.append(some.read(at: at)) }
+                    for at in 0..<some.count { at < filled -> inside.append(some[at]) }
                     return "[\(allWritten(all: inside, of: -1, names: Array<Int>(), room: room))]"
                 }
             }
-            declaration = interval & all.count = 2 -> return "\(asWritten(held: all.read(at: 0), room: room))..<\(asWritten(held: all.read(at: 1), room: room))"
+            declaration = interval & all.count = 2 -> return "\(asWritten(held: all[0], room: room))..<\(asWritten(held: all[1], room: room))"
             state names: Array<Int>()
-            for at in 0..<shape.stored { names.append(shape.lines.read(at: at)) }
+            for at in 0..<shape.stored { names.append(shape.lines[at]) }
             return "\(graph.nameOf(thing: declaration))(\(allWritten(all: all, of: declaration, names: names, room: room)))"
         }
         return written(held: held)
@@ -611,7 +611,7 @@ extension Plan {
         state all: Array<Int>()
         slots < 0 -> return all
         word(of: slots) != .openBrace -> return all
-        state line: graph.firsts.read(at: slots)
+        state line: graph.firsts[slots]
         line >= 0 {
             held(holder: line, fact: .name) >= 0 -> all.append(line)
             line: next(of: line)
@@ -629,8 +629,8 @@ extension Plan {
         for at in 0..<count {
             at > 0 -> so: so + ", "
             so.count > room -> return so + "…"
-            names.count = count -> so: so + nameOf(declaration: names.read(at: at)) + ": "
-            at < all.count -> so: so + asWritten(held: all.read(at: at), room: room - so.count)
+            names.count = count -> so: so + nameOf(declaration: names[at]) + ": "
+            at < all.count -> so: so + asWritten(held: all[at], room: room - so.count)
         }
         return so
     }
@@ -660,7 +660,7 @@ function memoryUsed {
     state facts: Array<Int>()
     for _ in 0..<40 { facts.append(0) }
     testMemory(child: process, kind: 0, into: facts) != 0 -> return 0
-    return facts.read(at: 9)
+    return facts[9]
 }
 
 // Reads the program that the sources at `paths` make with what they import,
@@ -682,7 +682,7 @@ function testProgram {
     state imports: Imports(beside: beside, sources: paths, modules: modules)
     state next: 0
     next < imports.sources.count | problems.count = 0 & imports.more(graph: $graph) {
-        let path: imports.sources.read(at: next)
+        let path: imports.sources[next]
         next: next + 1
         let read: Sources().read(path: path)
         read = .failed(let problem) -> { reportError(message: "cannot read \(graph.fileShown(path: path)): \(problem.message())");  return 66 }

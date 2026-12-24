@@ -35,8 +35,8 @@ construct ProfileStroke {
         at < 0 | at >= spans | knots.count < 2 -> return ProfileStroke(knots: knots, closed: closed,
             startFace: startFace, endFace: endFace)
         let next: (at + 1) % knots.count
-        let a: knots.read(at: at)
-        let b: knots.read(at: next)
+        let a: knots[at]
+        let b: knots[next]
         let mid: (a.point + b.point).scaled(by: 0.5) + (a.departure - b.approach).scaled(by: 0.375)
         let tangent: (b.point - a.point).scaled(by: 0.25) - (a.departure + b.approach).scaled(by: 0.125)
         let left: a.slope.scaled(by: a.outgoing)
@@ -45,7 +45,7 @@ construct ProfileStroke {
         let slope: (b.profile - a.profile).scaled(by: 0.25) - (left + right).scaled(by: 0.125)
         state result: Array<StrokeKnot>()
         for i in 0..<knots.count {
-            let k: knots.read(at: i)
+            let k: knots[i]
             result.append(StrokeKnot(x: k.x, y: k.y, dx: k.dx, dy: k.dy, inside: k.inside, outside: k.outside,
                 incoming: { i = next -> k.incoming * 0.5; k.incoming },
                 outgoing: { i = at -> k.outgoing * 0.5; k.outgoing }, slope: k.slope))
@@ -61,8 +61,8 @@ construct ProfileStroke {
         knots.count < 2 | steps < 1 -> return result
         let spans: { closed -> knots.count; knots.count - 1 }
         for i in 0..<spans {
-            let a: knots.read(at: i)
-            let b: knots.read(at: (i + 1) % knots.count)
+            let a: knots[i]
+            let b: knots[(i + 1) % knots.count]
             let count: { a.handle.length() + b.handle.length() = 0.0 & a.profile = b.profile -> 1; steps }
             let left: a.slope.scaled(by: a.outgoing)
             let right: b.slope.scaled(by: b.incoming)

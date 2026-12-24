@@ -43,7 +43,7 @@ function first {
     state found: 0
     state i: 0
     i < xs.count {
-        let x: xs.read(at: i)
+        let x: xs[i]
         i: i + 1
         x > limit -> { found: x; break }
     }

@@ -56,7 +56,7 @@ extension Errors {
         let site: Int
         let deep: Int
         type < 0 | deep > 8 -> return ""
-        let thing: graph.reaches.read(at: type).thing
+        let thing: graph.reaches[type].thing
         !isType(thing: thing) -> return ""
         isLiteralType(declaration: thing) | lacks(type: thing) -> return ""
         let generic: held(holder: thing, fact: .takes) >= 0
@@ -81,7 +81,7 @@ extension Errors {
                 for field in fields {
                     let is_: graph.seen(one: graph.follow(thing: field), outer: type)
                     let why: apart(type: is_, site: site, deep: deep + 1)
-                    let named: { graph.gives.read(at: field) >= 0 -> name(of: field);  "\(place)" }
+                    let named: { graph.gives[field] >= 0 -> name(of: field);  "\(place)" }
                     why != "" -> return "payload field '\(named)' of case '\(name(of: line))' is \(graph.typeShown(reach: is_)), and \(why)"
                     place: place + 1
                 }
@@ -117,7 +117,7 @@ extension Errors {
             underway: Array<Int>()
             state around: ""
             held(holder: run, fact: .takes) >= 0 -> around: filledText(run: run, by: from)
-            around = "" -> around: graph.typeShown(reach: graph.reaches.read(at: from).asked)
+            around = "" -> around: graph.typeShown(reach: graph.reaches[from].asked)
             within(function_: run, outers: [from], around: around, site: call, deep: 0)
         }
     }
@@ -176,14 +176,14 @@ extension Errors {
     function comparing {
         let run: Int
         compares.count < graph.things.count { compares.append(-1) }
-        let known: compares.read(at: run)
-        known >= 0 -> return comparings.read(at: known).things
-        compares.write(at: run, value: comparings.count)
+        let known: compares[run]
+        known >= 0 -> return comparings[known].things
+        compares[run]: comparings.count
         comparings.append(Comparing(function_: run))
         let at: comparings.count - 1
         state all: Array<Int>()
         !isProvided(function_: run) -> openTests(in_: run, to: $all)
-        comparings.write(at: at, value: Comparing(function_: run, things: all))
+        comparings[at]: Comparing(function_: run, things: all)
         return all
     }
 
@@ -210,7 +210,7 @@ extension Errors {
         state type: graph.follow(thing: held(holder: dot, fact: .of))
         for outer in outers { type: graph.seen(one: type, outer: outer) }
         type < 0 -> return
-        let thing: graph.reaches.read(at: type).thing
+        let thing: graph.reaches[type].thing
         !isType(thing: thing) -> return
         let run: graph.within(declaration: thing, spelled: graph.spells(of: held(holder: dot, fact: .name)))
         word(of: run) != .function -> return
@@ -232,7 +232,7 @@ extension Errors {
             let right: held(holder: in_, fact: .right)
             left >= 0 & right >= 0 & graph.casesName(value: right) < 0 & graph.casesName(value: left) < 0 -> {
                 let type: typeOf(value: left)
-                let thing: { type >= 0 -> graph.reaches.read(at: type).thing;  -1 }
+                let thing: { type >= 0 -> graph.reaches[type].thing;  -1 }
                 let open: thing >= 0 & (graph.isParameter(thing: thing) | isType(thing: thing) & held(holder: thing, fact: .takes) >= 0 & !isLiteralType(declaration: thing))
                 open -> { !namesCase(value: left) & !namesCase(value: right) -> to.append(in_) }
             }
@@ -242,7 +242,7 @@ extension Errors {
             let run: graph.called(call: in_)
             run >= 0 -> { isOpenRun(run: run) & comparing(run: run).count > 0 -> to.append(in_) }
         }
-        state at: graph.firsts.read(at: in_)
+        state at: graph.firsts[in_]
         at >= 0 {
             fact(of: at) != .applies & fact(of: at) != .takes -> openTests(in_: at, to: $to)
             at: next(of: at)

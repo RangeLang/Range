@@ -14,7 +14,7 @@ import View
     for side in [16, 32, 128, 256, 512] {
         for density in [1, 2] {
             let suffix: { density = 2 -> "@2x"; "" }
-            let path: "\(arguments.read(at: 1))/icon_\(side)x\(side)\(suffix).png"
+            let path: "\(arguments[1])/icon_\(side)x\(side)\(suffix).png"
             let scale: Float<bits: 32>(side * density) / 1024.0
             !savePicture(renderer: $renderer, placed: placed, size: size, path: path, scale: scale, transparent: true) -> {
                 print("The icon could not be written at \(path)")

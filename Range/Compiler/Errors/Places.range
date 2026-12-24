@@ -18,7 +18,7 @@ extension Errors {
             word != .openParen & word != .openBrace | !graph.givesPlaces(call: at) -> continue
             let touches: graph.overlap(call: at)
             touches < 0 -> continue
-            let token: graph.things.read(at: touches).token
+            let token: graph.things[touches].token
             state before: false
             for one in asked { one = token -> before: true }
             before -> continue
@@ -149,7 +149,7 @@ extension Errors {
         let one: Array<Int>
         let other: Array<Int>
         one.count != other.count -> return false
-        for at in 0..<one.count { one.read(at: at) != other.read(at: at) -> return false }
+        for at in 0..<one.count { one[at] != other[at] -> return false }
         return true
     }
 }

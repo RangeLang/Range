@@ -88,7 +88,7 @@ function total {
     for one in all { sum: sum + one.mass() }
     return sum
 }
-function first { let all: Array<@fruit>;  return all.read(at: 0) }
+function first { let all: Array<@fruit>;  return all[0] }
 function weigh { let one: @fruit;  return one.mass() }
 function words {
     let all: Array<@fruit>
@@ -165,9 +165,9 @@ construct Many {
     function step {
         state sum: 0
         for at in 0..<all.count {
-            state one: all.read(at: at)
+            state one: all[at]
             sum: sum + one.step()
-            all.write(at: at, value: one)
+            all[at]: one
         }
         return sum
     }

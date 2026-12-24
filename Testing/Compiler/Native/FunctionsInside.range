@@ -113,7 +113,7 @@ function ordered {
     state list: [0]
     function grow { list.append(list.count);  return list.count }
     list.append(grow() + list.count)
-    return [a, b, count, list.count, list.read(at: 2)]
+    return [a, b, count, list.count, list[2]]
 }
 
 // A derived value that reads a state is worked out again, one of the function
@@ -153,7 +153,7 @@ function called {
     function last { let n: Int;  return all + n }
     let first: [twice, last(n: 1)]
     seen: 100
-    return [first.read(at: 0), first.read(at: 1), twice, all, last(n: 1)]
+    return [first[0], first[1], twice, all, last(n: 1)]
 }
 
 // It may call what changes states of its own, however deep.
@@ -236,14 +236,14 @@ construct Tally {
         function a { function b { count: count * k };  b();  b() }
         a()
     }
-    derived sum: { function all { let from: Int;  from >= marks.count -> return 0;  return marks.read(at: from) + all(from: from + 1) };  all(from: 0) }
+    derived sum: { function all { let from: Int;  from >= marks.count -> return 0;  return marks[from] + all(from: from + 1) };  all(from: 0) }
 }
 
 construct Crate<Element> {
     let all: Array<Element>
     function first<Other> {
         let or: Other
-        function pick { let at: Int;  return Three<Element, Other, Int>(a: all.read(at: at), b: or, c: at) }
+        function pick { let at: Int;  return Three<Element, Other, Int>(a: all[at], b: or, c: at) }
         return pick(at: 1)
     }
 }
@@ -264,7 +264,7 @@ function same {
     let these: Array<Int>
     let those: Array<Int>
     these.count != those.count -> return false
-    for at in 0..<these.count { these.read(at: at) != those.read(at: at) -> return false }
+    for at in 0..<these.count { these[at] != those[at] -> return false }
     return true
 }
 

@@ -25,7 +25,7 @@ construct Kept<T> { let of: T;  let count: 3;  let more: count + 1 }
     p.far() != 266 | other.far() != 1100 -> return 1
     // What a default reads is the value being built, also where another is made.
     let q: Pair(a: 3 + one)
-    q.b != 27 | q.c.far() != 507 | q.d.read(at: 1) != 31 -> return 2
+    q.b != 27 | q.c.far() != 507 | q.d[1] != 31 -> return 2
     let r: Point(x: one, y: Point(x: 8, y: other.move(by: 1)).far(), z: other.far())
     r.x != 1 | r.y != 870 | r.z != 1200 -> return 3
     let s: Point(x: pick(a: one) { n in n }, y: [1, 2].map { n in other.move(by: n) }.count)

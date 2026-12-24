@@ -15,10 +15,10 @@ construct Library {
         !isListed -> list(index: $index)
         state now: Array<String>()
         for at in 0..<files.count {
-            state file: files.read(at: at)
+            state file: files[at]
             file.isRead | !isUsed(file: file, said: said) -> continue
             file.isRead: true
-            files.write(at: at, value: file)
+            files[at]: file
             now.append(file.path)
         }
         return now
@@ -71,8 +71,8 @@ construct Library {
         state applies: Array<Int>()
         state added: Addition(type: -1)
         for at in 0..<tokens.count {
-            let word: tokens.read(at: at).word
-            let next: { at + 1 < tokens.count -> tokens.read(at: at + 1).spells;  -1 }
+            let word: tokens[at].word
+            let next: { at + 1 < tokens.count -> tokens[at + 1].spells;  -1 }
             word = .closeBrace | word = .closeParen | word = .closeBracket -> {
                 deep: deep - 1
                 deep = 0 & word = .closeBrace -> {
@@ -85,7 +85,7 @@ construct Library {
                 word = .construct | word = .enum | word = .function | word = .macro -> { next >= 0 -> file.tops.append(next) }
                 word = .at -> {
                     applies.append(next)
-                    next >= 0 -> { index.spellings.read(at: next) = "project" -> file.isAlways: true }
+                    next >= 0 -> { index.spellings[next] = "project" -> file.isAlways: true }
                 }
                 word = .extension -> added: Addition(type: next, applies: applies)
             }
@@ -124,8 +124,8 @@ construct Said {
     state names: Array<Bool>()
     state members: Array<Bool>()
 
-    function alone { let name: Int;  name >= names.count -> return false;  return names.read(at: name) }
-    function ofSomething { let name: Int;  name >= names.count -> return false;  return names.read(at: name) | members.read(at: name) }
+    function alone { let name: Int;  name >= names.count -> return false;  return names[name] }
+    function ofSomething { let name: Int;  name >= names.count -> return false;  return names[name] | members[name] }
 
     function hear {
         binding graph: Graph
@@ -137,23 +137,23 @@ construct Said {
         let homes: graph.paths.map { path in modules.folder(of: path) }
         for thing in heard..<graph.things.count {
             !graph.word(of: thing).isName() -> continue
-            let over: { graph.facts.read(at: thing) = .name -> graph.word(of: graph.holders.read(at: thing));  Word.end }
+            let over: { graph.facts[thing] = .name -> graph.word(of: graph.holders[thing]);  Word.end }
             // Of the language's own sources only the macros they apply are
             // heard: @list gives a @gpu function.
-            over != .at & !own.read(at: graph.occurrence(of: thing).source) -> continue
+            over != .at & !own[graph.occurrence(of: thing).source] -> continue
             !graph.reads(thing: thing) | graph.labels(thing: thing) -> continue
             let spelled: graph.spells(of: thing)
-            over = .dot -> { members.write(at: spelled, value: true);  continue }
-            names.read(at: spelled) -> continue
+            over = .dot -> { members[spelled]: true;  continue }
+            names[spelled] -> continue
             // A name that something around it has is not a library's, nor is a
             // type of the module's own; of functions a call says which.
             let its: { over = .at -> -1;  graph.lookup(from: thing, spelled: spelled) }
             its >= 0 -> {
-                graph.holders.read(at: graph.holders.read(at: its)) >= 0 -> continue
-                let isOwn: homes.read(at: graph.occurrence(of: its).source) = homes.read(at: graph.occurrence(of: thing).source)
+                graph.holders[graph.holders[its]] >= 0 -> continue
+                let isOwn: homes[graph.occurrence(of: its).source] = homes[graph.occurrence(of: thing).source]
                 isOwn & graph.word(of: its) != .function -> continue
             }
-            names.write(at: spelled, value: true)
+            names[spelled]: true
         }
         heard: graph.things.count
     }

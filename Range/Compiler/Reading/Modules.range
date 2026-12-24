@@ -126,7 +126,7 @@ function projectIn {
     !writes(macro_: "@project", in_: source.text) -> return String?.absent
     state graph: Graph()
     let _: readSource(graph: $graph, source: source)
-    let line: graph.project(whole: graph.wholes.read(at: 0))
+    let line: graph.project(whole: graph.wholes[0])
     line < 0 -> return String?.absent
     let name: graph.text(of: graph.held(holder: line, fact: .name))
     name = "" -> return String?.absent
@@ -137,10 +137,10 @@ extension Graph {
     // The construct with @project at the top of a source, or -1.
     function project {
         let whole: Int
-        state line: firsts.read(at: whole)
+        state line: firsts[whole]
         line >= 0 {
             word(of: line) = .construct & applies(declaration: line, macro_: .project) -> return line
-            line: nexts.read(at: line)
+            line: nexts[line]
         }
         return -1
     }
@@ -150,7 +150,7 @@ extension Graph {
         let project: Int
         state all: Array<Int>()
         state one: held(holder: project, fact: .applies)
-        one >= 0 & facts.read(at: one) = .applies {
+        one >= 0 & facts[one] = .applies {
             text(of: applied(at: one)) = "project" -> {
                 state given: held(holder: one, fact: .with)
                 given >= 0 {
@@ -158,13 +158,13 @@ extension Graph {
                         state name: held(holder: held(holder: given, fact: .value), fact: .with)
                         name >= 0 {
                             word(of: name).isName() -> all.append(name)
-                            name: nexts.read(at: name)
+                            name: nexts[name]
                         }
                     }
-                    given: nexts.read(at: given)
+                    given: nexts[given]
                 }
             }
-            one: nexts.read(at: one)
+            one: nexts[one]
         }
         return all
     }

@@ -49,13 +49,13 @@ function spots {
 
     // A copy keeps what it held; each changes apart.
     let before: fruits
-    fruits.write(at: 0, value: Apple(grams: 9))
+    fruits[0]: Apple(grams: 9)
     weights(fruits: fruits) != 923456789 | weights(fruits: before) != 123456789 -> return 3
 
     // Another type at a position: it leaves one block and joins another.
-    fruits.write(at: 2, value: Cherry(grams: 1, pit: false))
+    fruits[2]: Cherry(grams: 1, pit: false)
     kinds(fruits: fruits) != 123213111 | weights(fruits: fruits) != 921456789 -> return 4
-    fruits.write(at: 5, value: Banana(grams: 2, spots: spots(n: 2)))
+    fruits[5]: Banana(grams: 2, spots: spots(n: 2))
     kinds(fruits: fruits) != 123212111 | weights(fruits: fruits) != 921452789 -> return 5
     kinds(fruits: before) != 121213111 -> return 6
 
@@ -65,14 +65,14 @@ function spots {
     kinds(fruits: fruits) != 3212111 | weights(fruits: fruits) != 1452789 -> return 7
     fruits.append(Banana(grams: 3, spots: spots(n: 4)))
     kinds(fruits: fruits) != 32121112 | weights(fruits: fruits) != 14527893 -> return 8
-    let third: fruits.read(at: 3)
+    let third: fruits[3]
     !(third = Banana & third.spots.count = 2) -> return 9
 
     // Equality is element by element, whatever the blocks hold.
     state again: Array<@fruit>()
     for fruit in fruits { again.append(fruit) }
     again != fruits -> return 10
-    again.write(at: 0, value: Apple(grams: 1))
+    again[0]: Apple(grams: 1)
     again = fruits -> return 11
     kinds(fruits: fruits.slice(at: 1..<4)) != 212 -> return 12
 
@@ -93,6 +93,6 @@ function spots {
     for fruit in many { total: total + fruit.weight() }
     total != 600 | many.count != 300 -> return 15
     many.remove(at: 150)
-    many.read(at: 150).weight() != 2 | many.count != 299 -> return 16
+    many[150].weight() != 2 | many.count != 299 -> return 16
     return 42
 }

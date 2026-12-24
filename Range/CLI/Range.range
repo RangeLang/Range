@@ -30,7 +30,7 @@ function usage {
 @main {
     let arguments: Array<String>
     arguments.count < 2 -> { usage();  return 64 }
-    let command: arguments.read(at: 1)
+    let command: arguments[1]
     command = "build" -> return build(arguments: arguments)
     command = "run" -> return run(arguments: arguments)
     command = "test" -> return test(arguments: arguments)

@@ -13,13 +13,13 @@
 function run {
     let arguments: Array<String>
     arguments.count < 3 -> { usage();  return 64 }
-    arguments.read(at: 2) = "--now" -> {
+    arguments[2] = "--now" -> {
         arguments.count < 4 -> { usage();  return 64 }
         state words: Array<String>()
-        for at in 4..<arguments.count { words.append(arguments.read(at: at)) }
-        return compile(source: arguments.read(at: 3), request: Compilation(mode: CompilerMode.now, words: words))
+        for at in 4..<arguments.count { words.append(arguments[at]) }
+        return compile(source: arguments[3], request: Compilation(mode: CompilerMode.now, words: words))
     }
-    let source: arguments.read(at: 2)
+    let source: arguments[2]
     let temporary: { environmentText(name: "TMPDIR") = .present(let folder) -> folder;  "" }
     temporary.count = 0 -> { reportError(message: "range run needs TMPDIR"); return 66 }
     let separator: { temporary.byte(at: temporary.count - 1) = "/" -> ""; "/" }
@@ -36,7 +36,7 @@ function programWords {
     let program: String
     let arguments: Array<String>
     state words: [program]
-    for at in 3..<arguments.count { words.append(arguments.read(at: at)) }
+    for at in 3..<arguments.count { words.append(arguments[at]) }
     return words
 }
 

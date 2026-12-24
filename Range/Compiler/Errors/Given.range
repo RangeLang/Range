@@ -25,13 +25,13 @@ extension Errors {
         state application: graph.giver(of: thing)
         application >= 0 & !graph.isWritten(thing: application) { application: graph.giver(of: application) }
         application < 0 -> return
-        let said: "\(message), at \({ one.source = graph.occurrence(of: graph.applied(at: application)).source -> "";  pathShown(path: graph.paths.read(at: one.source), folders: folders) + ":" })\(one.line):\(one.column)"
+        let said: "\(message), at \({ one.source = graph.occurrence(of: graph.applied(at: application)).source -> "";  pathShown(path: graph.paths[one.source], folders: folders) + ":" })\(one.line):\(one.column)"
         for at in 0..<given.count {
-            state before: given.read(at: at)
+            state before: given[at]
             before.application != application -> continue
             before.messages.contains { other in other = said } -> return
             before.messages.append(said)
-            given.write(at: at, value: before)
+            given[at]: before
             return
         }
         given.append(GivenWrong(application: application, category: category, messages: [said]))
@@ -48,7 +48,7 @@ extension Errors {
             let more: { each.messages.count > 1 -> ", and \(each.messages.count - 1) more";  "" }
             let one: graph.occurrence(of: mark)
             all.append(Problem(source: one.source, line: one.line, column: one.column, length: one.length, category: each.category,
-                message: "the code @\(text(of: mark)) gives \(whose) is wrong: \(each.messages.read(at: 0))\(more)"))
+                message: "the code @\(text(of: mark)) gives \(whose) is wrong: \(each.messages[0])\(more)"))
         }
         return all
     }

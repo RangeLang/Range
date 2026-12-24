@@ -22,14 +22,14 @@ extension Errors {
         }
         parts.count = 0 -> return
         let last: parts.count - 1
-        let opens: isMark(part: parts.read(at: 0), mark: Word.openBracket.value())
-        parts.count < 3 | !opens | !isMark(part: parts.read(at: last), mark: Word.closeBracket.value()) -> {
-            unlisted(part: parts.read(at: 0), type: type, message: "expected a bracket pattern with at least one capture")
+        let opens: isMark(part: parts[0], mark: Word.openBracket.value())
+        parts.count < 3 | !opens | !isMark(part: parts[last], mark: Word.closeBracket.value()) -> {
+            unlisted(part: parts[0], type: type, message: "expected a bracket pattern with at least one capture")
             return
         }
         state found: Array<Int>()
         for place in 1..<last {
-            let part: parts.read(at: place)
+            let part: parts[place]
             place % 2 = 0 -> {
                 !isMark(part: part, mark: Word.comma.value()) | place = last - 1 -> {
                     unlisted(part: part, type: type, message: "expected a quoted comma between captures")
@@ -100,9 +100,9 @@ extension Errors {
         let list: Int
         let wanted: graph.asks(at: list)
         wanted >= 0 -> {
-            let type: graph.reaches.read(at: wanted).thing
+            let type: graph.reaches[wanted].thing
             let captures: graph.captures(type: type)
-            captures.count = 0 | captures.count = 1 & { captures.count = 1 -> graph.isMany(capture: captures.read(at: 0));  false } -> return
+            captures.count = 0 | captures.count = 1 & { captures.count = 1 -> graph.isMany(capture: captures[0]);  false } -> return
             state count: 0
             state item: held(holder: list, fact: .with)
             item >= 0 {
@@ -120,7 +120,7 @@ extension Errors {
             say(at: list, category: "undeclared", message: "a list without an expected collection needs exactly one @default bracket literal; found \(defaults.count)")
             return
         }
-        let type: defaults.read(at: 0)
+        let type: defaults[0]
         !holdsAll(type: type) -> say(at: list, message: "@default bracket literal '\(name(of: type))' needs a repeated capture, one type parameter and one @insertion method taking that element type")
     }
 
@@ -151,9 +151,9 @@ extension Errors {
         let takes: taking(run: adds)
         takes.quiet -> return true
         takes.lines.count != 1 -> return false
-        let given: graph.follow(thing: takes.lines.read(at: 0))
+        let given: graph.follow(thing: takes.lines[0])
         given < 0 -> return true
-        return graph.reaches.read(at: given).thing = element
+        return graph.reaches[given].thing = element
     }
 
     // ---- a range

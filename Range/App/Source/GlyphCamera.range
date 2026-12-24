@@ -77,14 +77,14 @@ function solidGlyphPixel {
     p.x < corner.clip.x | p.y < corner.clip.y | p.x > corner.clip.z | p.y > corner.clip.w ->
         return Vector<dimensions: 4>(x: 0.0, y: 0.0, z: 0.0, w: 0.0)
     let origin: corner.local + corner.halfSize - Vector(x: pixel * 0.5, y: pixel * 0.5)
-    let depth: data.read(at: 1).scaled(by: 1.0 / pixel)
-    let end: glyphIndex(value: data.read(at: 0).x)
+    let depth: data[1].scaled(by: 1.0 / pixel)
+    let end: glyphIndex(value: data[0].x)
     state area: Float<bits: 32>(0.0)
     state wall: Float<bits: 32>(0.0)
     state i: Int<bits: 32>(4)
     i < end {
-        let a: (data.read(at: Int(i)) - origin).scaled(by: 1.0 / pixel)
-        let b: (data.read(at: Int(i + 1)) - origin).scaled(by: 1.0 / pixel)
+        let a: (data[Int(i)] - origin).scaled(by: 1.0 / pixel)
+        let b: (data[Int(i + 1)] - origin).scaled(by: 1.0 / pixel)
         i: i + 2
         let near: edgeArea(from: a, to: b)
         area: area + near
@@ -97,9 +97,9 @@ function solidGlyphPixel {
     }
     let face: saturate(absolute(area))
     let side: saturate(wall) * (1.0 - face)
-    let ink: data.read(at: 2)
+    let ink: data[2]
     return Vector<dimensions: 4>(x: ink.x * face + 0.13 * side, y: ink.y * face + 0.32 * side,
-        z: data.read(at: 3).x * face + 0.63 * side, w: face + side)
+        z: data[3].x * face + 0.63 * side, w: face + side)
 }
 
 extension FontPreview {
@@ -114,8 +114,8 @@ extension FontPreview {
             for loop in boundaries() {
                 let points: projected(loop: loop, size: size)
                 for i in 1..<points.count {
-                    data.append(view.front(point: points.read(at: i - 1).vector))
-                    data.append(view.front(point: points.read(at: i).vector))
+                    data.append(view.front(point: points[i - 1].vector))
+                    data.append(view.front(point: points[i].vector))
                 }
             }
         }
@@ -124,13 +124,13 @@ extension FontPreview {
                 let path: stroke.ribbon(size: size.vector, style: parameters(), roundness: font().roundness)
                 for i in 1..<path.count {
                     // The return bridges cancel in a fill but are not walls.
-                    stroke.closed & (i = path.count - 1 | (i > 1 & path.read(at: i - 1) = path.read(at: 0))) -> continue
-                    data.append(view.front(point: path.read(at: i - 1)))
-                    data.append(view.front(point: path.read(at: i)))
+                    stroke.closed & (i = path.count - 1 | (i > 1 & path[i - 1] = path[0])) -> continue
+                    data.append(view.front(point: path[i - 1]))
+                    data.append(view.front(point: path[i]))
                 }
             }
         }
-        data.write(at: 0, value: Vector(x: Float<bits: 32>(data.count), y: 0.0))
+        data[0]: Vector(x: Float<bits: 32>(data.count), y: 0.0)
         return Stack(axis: .z, alignment: .center, id: glyphCanvas(), width: .fixed(points: viewport.width),
             height: .fixed(points: viewport.height), clips: true, color: style.shades.page, boundary: ContinuousRectangle(radius: 12.0),
             [Fragment(shader: "solidGlyphPixel", samples: data).frame(width: viewport.width, height: viewport.height)])

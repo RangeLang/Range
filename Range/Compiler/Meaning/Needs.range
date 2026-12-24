@@ -56,9 +56,9 @@ extension Graph {
         let function_: Int
         !isGeneric(function_: function_) -> return Array<Need>?.present(Array<Need>())
         neededAt.count < things.count { neededAt.append(-1) }
-        let known: neededAt.read(at: function_)
+        let known: neededAt[function_]
         known >= 0 -> {
-            let one: needed.read(at: known)
+            let one: needed[known]
             one.open -> needsOpen: { known < needsOpen -> known;  needsOpen }
             return Array<Need>?.present(one.all)
         }
@@ -67,7 +67,7 @@ extension Graph {
         needsUnread: false
         let at: needed.count
         needed.append(FunctionNeeds(of: function_))
-        neededAt.write(at: function_, value: at)
+        neededAt[function_]: at
         let before: needsOpen
         needsOpen: 1000000
         state all: Array<Need>()
@@ -75,11 +75,11 @@ extension Graph {
         // What leans on one that is still read is read again when it is asked
         // next; only the first of a circle knows all of it.
         let leans: needsOpen < at
-        state one: needed.read(at: at)
+        state one: needed[at]
         one.all: all
         one.open: false
-        needed.write(at: at, value: one)
-        leans | !kept -> neededAt.write(at: function_, value: -1)
+        needed[at]: one
+        leans | !kept -> neededAt[function_]: -1
         needsOpen: { leans & needsOpen < before -> needsOpen;  before }
         let unread: needsUnread
         needsUnread: unreadBefore | unread
@@ -102,18 +102,18 @@ extension Graph {
         binding to: Array<Need>
         let word: word(of: at)
         word.binds() >= 0 & word != .and & word != .or & word != .equal & word != .unequal & word != .upTo | word = .not -> asksOperator(at: at, to: $to)
-        facts.read(at: at) = .part -> asksOf(reach: follow(thing: at), asks: .written, spelled: -1, value: -1, at: at, to: $to)
-        facts.read(at: at) = .line & word = .let & holders.read(at: at) = function_ & isSlotOf(line: at) ->
+        facts[at] = .part -> asksOf(reach: follow(thing: at), asks: .written, spelled: -1, value: -1, at: at, to: $to)
+        facts[at] = .line & word = .let & holders[at] = function_ & isSlotOf(line: at) ->
             asksOf(reach: follow(thing: at), asks: .given, spelled: -1, value: -1, at: at, to: $to)
         word = .openParen | word = .openBrace & held(holder: at, fact: .of) >= 0 -> asksCall(call: at, function_: function_, to: $to)
         word = .dot & !isCalled(dot: at) -> {
             let left: held(holder: at, fact: .of)
             left >= 0 -> { !isType(value: left) -> asksOf(reach: follow(thing: left), asks: .member, spelled: spells(of: held(holder: at, fact: .name)), value: -1, at: at, to: $to) }
         }
-        state inner: firsts.read(at: at)
+        state inner: firsts[at]
         inner >= 0 {
-            facts.read(at: inner) != .takes & facts.read(at: inner) != .applies -> gatherNeeds(at: inner, function_: function_, to: $to)
-            inner: nexts.read(at: inner)
+            facts[inner] != .takes & facts[inner] != .applies -> gatherNeeds(at: inner, function_: function_, to: $to)
+            inner: nexts[inner]
         }
     }
 
@@ -122,8 +122,8 @@ extension Graph {
 
     function isCalled {
         let dot: Int
-        let around: holders.read(at: dot)
-        return facts.read(at: dot) = .of & (word(of: around) = .openParen | word(of: around) = .openBrace)
+        let around: holders[dot]
+        return facts[dot] = .of & (word(of: around) = .openParen | word(of: around) = .openBrace)
     }
 
     function asksOperator {
@@ -150,7 +150,7 @@ extension Graph {
             let left: held(holder: of, fact: .of)
             left >= 0 & !isType(value: left) -> {
                 let on: follow(thing: left)
-                on >= 0 & { on >= 0 -> isParameter(thing: reaches.read(at: on).thing);  false } -> {
+                on >= 0 & { on >= 0 -> isParameter(thing: reaches[on].thing);  false } -> {
                     asksOf(reach: on, asks: .function, spelled: spells(of: held(holder: of, fact: .name)), value: -1, at: call, to: $to)
                     return
                 }
@@ -167,7 +167,7 @@ extension Graph {
             // To be given one is asked where the T is this function's own.
             one.asks = .given -> continue
             // `slot(of: key)`, a function of the same type: the same T.
-            let same: word(of: of) != .dot & holders.read(at: one.of) != run
+            let same: word(of: of) != .dot & holders[one.of] != run
             same -> add(need: one, to: $to)
             !same -> asksOf(reach: filled(name: one.of, by: by), asks: one.asks, spelled: one.spelled, value: one.value, at: call, to: $to)
         }
@@ -183,7 +183,7 @@ extension Graph {
         let at: Int
         binding to: Array<Need>
         reach < 0 -> return
-        let type: reaches.read(at: reach).thing
+        let type: reaches[reach].thing
         isParameter(thing: type) -> {
             isFree(parameter: type) -> add(need: Need(of: type, asks: asks, spelled: spelled, value: value, at: at), to: $to)
             return

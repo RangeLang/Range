@@ -1,4 +1,4 @@
-// `list.read(at: n)` and `n + 1` as lines are worked out: this stops.
+// `list[n]` and `n + 1` as lines are worked out: this stops.
 @main {
     let n: 9223372036854775807
     print("before")

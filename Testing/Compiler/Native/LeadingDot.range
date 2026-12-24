@@ -25,7 +25,7 @@ function before { let big: Bool;  big -> return .right;  return Way.left }
 function perhaps { let big: Bool;  big -> return .right;  return Way?.absent }
 function none { let big: Bool;  big -> return Way?.present(Way.left);  return .absent }
 
-function last { let all: Array<Way>;  return told(way: all.read(at: all.count - 1)) }
+function last { let all: Array<Way>;  return told(way: all[all.count - 1]) }
 function given { let f: (Bool) -> Way;  return told(way: f(true)) }
 function set { binding way: Way;  way: .up(by: 5) }
 function id<T> { let v: T;  return v }
@@ -51,7 +51,7 @@ function which { let one: Side;  return "side" }
     state ways: [Way.left, .right]
     let first: [.right, Way.left]
     ways.append(.up(by: 4))
-    print("\(told(way: ways.read(at: 1))) \(last(all: ways)) \(told(way: first.read(at: 0))) \(last(all: [.left, .right]))")
+    print("\(told(way: ways[1])) \(last(all: ways)) \(told(way: first[0])) \(last(all: [.left, .right]))")
     let early: { big -> .right;  Way.left }
     let late: { !big -> Way.left;  .right }
     print("\(told(way: early)) \(told(way: late)) \(held(way: { big -> Way?.absent;  .right }))")

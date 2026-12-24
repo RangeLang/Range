@@ -84,7 +84,7 @@ function judge {
     state right: 0
     for sample in samples {
         let inputs: [constant(number: sample.x), constant(number: sample.y)]
-        let score: model.outputs(of: inputs, graph: $graph).read(at: 0)
+        let score: model.outputs(of: inputs, graph: $graph)[0]
         cost: graph.record(value: cost + (constant(number: 1.0) - score * constant(number: sample.side)).relu())
         graph.number(of: score) * sample.side > 0.0 -> right: right + 1
     }

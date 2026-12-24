@@ -51,17 +51,17 @@ function presentWindows {
         let pool: objc_autoreleasePoolPush()
         state arriving: false
         for index in 0..<active.count {
-            state item: active.read(at: index)
+            state item: active[index]
             item.draw(renderer: $renderer) -> arriving: true
-            active.write(at: index, value: item)
+            active[index]: item
         }
-        let app: active.read(at: 0).native.app
+        let app: active[0].native.app
         let event: windowEvent(app: app, wait: { arriving -> 0.016; -1.0 })
         event.value != 0 -> {
             let target: eventWindow(event: event, app: app)
             state handled: false
             for index in 0..<active.count {
-                state item: active.read(at: index)
+                state item: active[index]
                 item.native.window.value != target.value -> continue
                 handled: true
                 let command: windowCommand(event: event)
@@ -69,14 +69,14 @@ function presentWindows {
                 command = "w" -> { tell(to: target, message: "close"); break }
                 item.pending: item.native.inputFor(event: event)
                 item.dirty: item.dirty | item.pending != .none
-                active.write(at: index, value: item)
+                active[index]: item
                 break
             }
             !handled -> sendAddress(to: app, message: selector(name: "sendEvent:"), value: event)
             state remaining: active.count
             remaining > 0 {
                 remaining: remaining - 1
-                !active.read(at: remaining).native.remains() -> {
+                !active[remaining].native.remains() -> {
                     let closed: active.remove(at: remaining)
                     tell(to: closed.native.window, message: "release")
                 }

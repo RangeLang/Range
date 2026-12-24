@@ -14,7 +14,7 @@ function sum {
     state total: 0
     state i: 0
     i < xs.count {
-        total: total + xs.read(at: i)
+        total: total + xs[i]
         i: i + 1
     }
     return total
@@ -41,9 +41,9 @@ function grid {
         a: b
         state g: grid(rows: 6)
         state h: g
-        state row: h.read(at: 5)
-        row.write(at: 0, value: 9)
-        h.write(at: 5, value: row)
+        state row: h[5]
+        row[0]: 9
+        h[5]: row
         g.resize(to: 2)          // storage shrinks; Array's own count does not
         checksum: checksum + sum(xs: a) + sum(xs: filled(n: 3)) + g.count + grid(rows: 3).count
         round: round + 1

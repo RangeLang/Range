@@ -27,11 +27,11 @@ construct Machine {
     // position among the others.
     function ordinal {
         let symbol: Int
-        let library: libraries.read(at: symbol)
+        let library: libraries[symbol]
         library = "" -> return 1
         let found: others()
         state index: 0
-        index < found.count & found.read(at: index) != library { index: index + 1 }
+        index < found.count & found[index] != library { index: index + 1 }
         return 2 + index
     }
 }
@@ -122,10 +122,10 @@ construct Image {
     function patch32 {
         let at: Int
         let value: Int
-        bytes.write(at: at, value: Byte(value % 256))
-        bytes.write(at: at + 1, value: Byte(value / 256 % 256))
-        bytes.write(at: at + 2, value: Byte(value / 65536 % 256))
-        bytes.write(at: at + 3, value: Byte(value / 16777216 % 256))
+        bytes[at]: Byte(value % 256)
+        bytes[at + 1]: Byte(value / 256 % 256)
+        bytes[at + 2]: Byte(value / 65536 % 256)
+        bytes[at + 3]: Byte(value / 16777216 % 256)
     }
 
     // Binds each adrp/ldr pair of the code, which is at `code`, to the slot of
@@ -137,8 +137,8 @@ construct Image {
         let code: Int
         let slots: Int
         for index in 0..<machine.useAt.count {
-            let at: code + machine.useAt.read(at: index)
-            let slot: slots + 8 * machine.useSymbol.read(at: index)
+            let at: code + machine.useAt[index]
+            let slot: slots + 8 * machine.useSymbol[index]
             let pages: slot / 4096 - at / 4096
             patch32(at: at, value: 2415919120 + pages % 4 * 536870912 + pages / 4 % 524288 * 32)
             patch32(at: at + 4, value: 4181721616 + slot % 4096 / 8 * 1024)
@@ -365,7 +365,7 @@ construct Layout {
             out.put16(value: 0)
         }
         // Each import: its library ordinal, then its name's offset from bit 9.
-        for index in 0..<count { out.put32(value: machine.ordinal(symbol: index) + nameOffsets.read(at: index) * 512) }
+        for index in 0..<count { out.put32(value: machine.ordinal(symbol: index) + nameOffsets[index] * 512) }
         out.putBytes(more: names.bytes)
         out.pad(alignment: 8)
         return out
@@ -606,8 +606,8 @@ function writeObjectFile {
     state index: machine.useAt.count
     index > 0 {
         index: index - 1
-        let at: machine.useAt.read(at: index)
-        let symbol: exports.count + machine.useSymbol.read(at: index)
+        let at: machine.useAt[index]
+        let symbol: exports.count + machine.useSymbol[index]
         image.put32(value: at + 4)
         image.put32(value: symbol + 2 * 33554432 + 134217728 + 6 * 268435456)
         image.put32(value: at)
@@ -617,7 +617,7 @@ function writeObjectFile {
     // undefined and external (0x01).
     for symbol in 0..<symbolCount {
         let defined: exports.count > symbol
-        image.put32(value: names.read(at: symbol))
+        image.put32(value: names[symbol])
         let kind: {
             defined -> 15
             1
@@ -627,7 +627,7 @@ function writeObjectFile {
             0
         }
         let value: {
-            defined -> offsets.read(at: symbol)
+            defined -> offsets[symbol]
             0
         }
         image.put8(value: kind)

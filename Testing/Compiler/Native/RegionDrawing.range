@@ -11,9 +11,9 @@ import View
     picture.runs.count != 0 -> return 1
     picture.drawRegion(region: fine, frame: frame)
     picture.quads.count != 2 | picture.runs.count != 1 -> return 2
-    picture.runs.read(at: 0).count != 2 -> return 3
-    let a: picture.quads.read(at: 0)
-    let b: picture.quads.read(at: 1)
+    picture.runs[0].count != 2 -> return 3
+    let a: picture.quads[0]
+    let b: picture.quads[1]
     a.position.x != 10.0 | a.position.y != 20.0 | a.size.width != 50.5 -> return 4
     b.position.x != 85.75 | b.position.y != 32.75 -> return 5
     b.size.width != 25.25 | b.size.height != 12.75 -> return 6

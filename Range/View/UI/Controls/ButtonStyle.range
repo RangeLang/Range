@@ -13,5 +13,5 @@ construct ButtonStyle {
 construct StyledButtons {
     let style: ButtonStyle
     let contentViews: Array<@view>
-    derived body: contentViews.read(at: 0)
+    derived body: contentViews[0]
 }

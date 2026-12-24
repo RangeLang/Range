@@ -34,7 +34,7 @@ function loop { let n: Int
     for i in 0..<5 { l.put(one: "l\(i)") }
     state l2: Lists(all: $o.all)
     let t: Two(l: $l2)
-    print("\(t.go()) \(l.first) \(o.all.count) \(o.all.read(at: o.all.count - 1))")
+    print("\(t.go()) \(l.first) \(o.all.count) \(o.all[o.all.count - 1])")
     state x: 3
     state s: ""
     let m: make(x: $x, s: $s)

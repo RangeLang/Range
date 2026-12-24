@@ -25,8 +25,8 @@ construct Mended {
 
     // Closes the last opener after the last token.
     function closeLast {
-        let last: tokens.read(at: tokens.count - 1)
-        let word: open.read(at: open.count - 1).token.word.closer()
+        let last: tokens[tokens.count - 1]
+        let word: open[open.count - 1].token.word.closer()
         tokens.append(Token(offset: last.offset + last.length, length: 0, line: last.line, column: last.column + last.length, word: word))
         open.remove(at: open.count - 1)
     }
@@ -40,13 +40,13 @@ construct Mended {
         let from: open.count
         state left: open.count
         left > 0 {
-            let last: open.read(at: left - 1)
+            let last: open[left - 1]
             last.indent < indent | last.indent = indent & last.token.word.closer() = word -> break
             left: left - 1
         }
         left < from & after < 0 & word != .end -> {
             after: at
-            for one in left..<from { wrong.append(open.read(at: one).token) }
+            for one in left..<from { wrong.append(open[one].token) }
         }
         for one in left..<from { closeLast() }
     }
@@ -56,28 +56,28 @@ construct Mended {
         state line: 0
         state indent: 0
         for at in 0..<all.count {
-            let token: all.read(at: at)
+            let token: all[at]
             let word: token.word
             let first: token.line != line | word = .end
             first -> {
                 line: token.line
                 let column: { word = .end -> 0;  token.column }
                 closeLines(indent: column, word: word, at: at)
-                let goesOn: at > 0 & (word.goesOn() | all.read(at: at - 1).word.binds() >= 0) & column > indent
+                let goesOn: at > 0 & (word.goesOn() | all[at - 1].word.binds() >= 0) & column > indent
                 !goesOn -> indent: column
             }
             word.closes() -> {
                 state opener: open.count - 1
-                opener >= 0 { open.read(at: opener).token.word.closer() = word -> break;  opener: opener - 1 }
+                opener >= 0 { open[opener].token.word.closer() = word -> break;  opener: opener - 1 }
                 // At a line's start, one further in than what it would close
                 // is of an opener that is not written.
-                let stray: { opener < 0 -> true;  first & open.read(at: opener).indent < token.column }
+                let stray: { opener < 0 -> true;  first & open[opener].indent < token.column }
                 stray -> {
                     after < 0 -> { after: at;  wrong.append(token) }
                     continue
                 }
                 open.count - 1 > opener { closeLast() }
-                indent: open.read(at: opener).indent
+                indent: open[opener].indent
                 open.remove(at: opener)
             }
             word.opens() -> open.append(Opened(token: token, indent: indent))

@@ -73,8 +73,8 @@ extension Directory {
     // What the inspector's Pin acts on: the chosen entry, else this folder.
     function inspected {
         chosen < 0 | chosen >= entries.count -> return path
-        path = "/" -> return "/" + entries.read(at: chosen).name
-        return path + "/" + entries.read(at: chosen).name
+        path = "/" -> return "/" + entries[chosen].name
+        return path + "/" + entries[chosen].name
     }
 }
 

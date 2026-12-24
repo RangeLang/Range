@@ -32,7 +32,7 @@ function grow {
     state xs: Array<Int>()
     xs.append(1)
     !xs.contains { x in x > 40 } {
-        xs.append(xs.read(at: xs.count - 1) * 2)
+        xs.append(xs[xs.count - 1] * 2)
     }
     return xs.count
 }

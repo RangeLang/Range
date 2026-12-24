@@ -50,14 +50,14 @@ extension Maker {
         count = 0 -> return 0
         state same: count <= 4
         for at in 0..<count {
-            let cell: spots.read(at: first + at)
-            let part: parts(kind: kind).read(at: at)
+            let cell: spots[first + at]
+            let part: parts(kind: kind)[at]
             cell.element >= 0 | part.size < 0 -> return 0
-            cell.float = 0 | cell.float != spots.read(at: first).float -> same: false
+            cell.float = 0 | cell.float != spots[first].float -> same: false
         }
         same -> return count
-        strides.read(at: kind) > 16 -> return 0
-        return -(strides.read(at: kind) + 7) / 8
+        strides[kind] > 16 -> return 0
+        return -(strides[kind] + 7) / 8
     }
 
     // Whether a construct of more than 16 bytes is of numbers alone, and small
@@ -65,8 +65,8 @@ extension Maker {
     function isLarge {
         let outside: Int
         let first: spotsOf(kind: outside)
-        for at in 0..<parts(kind: outside).count { spots.read(at: first + at).element >= 0 | parts(kind: outside).read(at: at).size < 0 -> return false }
-        return strides.read(at: outside) > 16 & strides.read(at: outside) <= 4096
+        for at in 0..<parts(kind: outside).count { spots[first + at].element >= 0 | parts(kind: outside)[at].size < 0 -> return false }
+        return strides[outside] > 16 & strides[outside] <= 4096
     }
 
     function outside {
@@ -85,7 +85,7 @@ extension Maker {
             let place: step.b + line
             let kind: kindAt(place: place, of: of, thing: thing)
             kind < 0 -> { refuse(at: thing, what: "this value given to '\(name)'");  return }
-            let it: settler.kinds.read(at: kind)
+            let it: settler.kinds[kind]
             it.of = settler.plan.texts -> {
                 let copy: new()
                 row(does: Does.lends, a: word(place: place), b: word(place: place, at: 1), makes: copy, thing: thing)
@@ -98,10 +98,10 @@ extension Maker {
             }
             it.many >= 0 -> {
                 let whole: spotsOf(kind: kind)
-                let of_: spots.read(at: whole + it.starts.read(at: it.many)).element
+                let of_: spots[whole + it.starts[it.many]].element
                 let inner: spotsOf(kind: of_)
-                for at in 0..<parts(kind: of_).count { spots.read(at: inner + at).element >= 0 -> { refuse(at: thing, what: "\(settler.named(kind: kind)) given to '\(name)'");  return } }
-                words_.append(word(place: place, at: it.starts.read(at: it.many)))
+                for at in 0..<parts(kind: of_).count { spots[inner + at].element >= 0 -> { refuse(at: thing, what: "\(settler.named(kind: kind)) given to '\(name)'");  return } }
+                words_.append(word(place: place, at: it.starts[it.many]))
                 blocks.append(true)
                 takes.append(x)
                 x: x + 1
@@ -110,9 +110,9 @@ extension Maker {
             let shape: shapeOutside(kind: kind)
             shape = 0 & isLarge(outside: kind) -> {
                 state all: new()
-                row(does: Does.lends, a: known(of: strides.read(at: kind)), b: known(of: 0), makes: all, thing: thing)
+                row(does: Does.lends, a: known(of: strides[kind]), b: known(of: 0), makes: all, thing: thing)
                 for at in 0..<parts(kind: kind).count {
-                    let cell: spots.read(at: spotsOf(kind: kind) + at)
+                    let cell: spots[spotsOf(kind: kind) + at]
                     let one: given(word: word(place: place, at: at), float: cell.float, thing: thing)
                     let more: new()
                     row(does: Does.packs, a: all, b: one, makes: more, thing: thing, to: 16384 * (cell.offset + 1) + cell.bytes)
@@ -129,7 +129,7 @@ extension Maker {
             let first: spotsOf(kind: kind)
             shape > 0 -> {
                 for at in 0..<shape {
-                    let one: given(word: word(place: place, at: at), float: spots.read(at: first + at).float, thing: thing)
+                    let one: given(word: word(place: place, at: at), float: spots[first + at].float, thing: thing)
                     words_.append(one)
                     blocks.append(false)
                     takes.append(firstFloat + d)
@@ -140,7 +140,7 @@ extension Maker {
             for register in 0..<-shape {
                 state all: known(of: 0)
                 for at in 0..<parts(kind: kind).count {
-                    let cell: spots.read(at: first + at)
+                    let cell: spots[first + at]
                     cell.offset / 8 != register -> continue
                     let one: given(word: word(place: place, at: at), float: cell.float, thing: thing)
                     cell.bytes = 8 & cell.float = 0 | parts(kind: kind).count = 1 -> { all: one;  continue }
@@ -157,8 +157,8 @@ extension Maker {
         x > 8 | d > 8 -> { refuse(at: thing, what: "a call of '\(name)' with more than 8 numbers or 8 floats");  return }
 
         // What it gives, as it stands there.
-        let kind: { step.makes >= 0 -> of.kinds.read(at: step.makes);  -1 }
-        let text: { kind >= 0 -> settler.kinds.read(at: kind).of = settler.plan.texts;  false }
+        let kind: { step.makes >= 0 -> of.kinds[step.makes];  -1 }
+        let text: { kind >= 0 -> settler.kinds[kind].of = settler.plan.texts;  false }
         let shape: { text -> -1;  kind >= 0 -> shapeOutside(kind: kind);  0 }
         kind >= 0 & shape = 0 -> { refuse(at: thing, what: "\(settler.named(kind: kind)) from '\(name)'");  return }
         state made: Array<Int>()
@@ -168,9 +168,9 @@ extension Maker {
         }
         state floats_: Array<Given>()
         shape != 0 & !text -> { for at in 0..<parts(kind: kind).count {
-            let cell: spots.read(at: spotsOf(kind: kind) + at)
+            let cell: spots[spotsOf(kind: kind) + at]
             cell.float = 0 -> continue
-            let size: parts(kind: kind).read(at: at).size
+            let size: parts(kind: kind)[at].size
             floats_.append({ shape > 0 -> Given(register: firstFloat + at, from: 0, size: size);  Given(register: cell.offset / 8, from: cell.offset % 8 * 8, size: size) })
         } }
         let from: lists.count
@@ -178,23 +178,23 @@ extension Maker {
         for one in made { lists.append(one) }
         // What a device has at an address is read and written at once.
         let moved: {
-            name = "volatileLoad" -> spots.read(at: spotsOf(kind: kind))
-            name = "volatileStore" -> spots.read(at: spotsOf(kind: kindAt(place: step.b + 1, of: of, thing: thing)))
+            name = "volatileLoad" -> spots[spotsOf(kind: kind)]
+            name = "volatileStore" -> spots[spotsOf(kind: kindAt(place: step.b + 1, of: of, thing: thing))]
             Cell(kind: -1, offset: 0, bytes: 0, signed: false, element: -1)
         }
         outsides.append(Outside(function_: step.to, takes: takes, gives: gives_, blocks: blocks, floats: floats_, moves: moved.bytes, signed: moved.signed))
         row(does: Does.outside, a: from, b: words_.count, makes: made.count, thing: thing, to: outsides.count - 1)
         text -> {
             let at: lists.count
-            lists.append(made.read(at: 0))
+            lists.append(made[0])
             for which in 0..<2 { lists.append(word(place: step.makes, at: which)) }
             row(does: Does.takesText, a: at, b: 1, makes: 2, thing: thing, to: step.to)
         }
         shape < 0 & !text -> {
             let first: spotsOf(kind: kind)
             for at in 0..<parts(kind: kind).count {
-                let cell: spots.read(at: first + at)
-                row(does: Does.unpacks, a: made.read(at: cell.offset / 8), makes: word(place: step.makes, at: at), thing: thing, to: packing(cell: cell))
+                let cell: spots[first + at]
+                row(does: Does.unpacks, a: made[cell.offset / 8], makes: word(place: step.makes, at: at), thing: thing, to: packing(cell: cell))
             }
         }
         // It may have given one of the copies back.
@@ -206,12 +206,12 @@ extension Maker {
         let outside: Outside
         let row: Row
         let at: Int
-        for which in 0..<row.b { outside.blocks.read(at: which) -> checks(block: lists.read(at: row.a + which)) }
+        for which in 0..<row.b { outside.blocks[which] -> checks(block: lists[row.a + which]) }
         bring(first: row.a, stands: outside.takes, past: 0)
         for which in 0..<row.b {
-            !outside.blocks.read(at: which) -> continue
-            code.goZero(register: outside.takes.read(at: which), target: code.words.count + 2)
-            code.addWritten(into: outside.takes.read(at: which), a: outside.takes.read(at: which), number: 16)
+            !outside.blocks[which] -> continue
+            code.goZero(register: outside.takes[which], target: code.words.count + 2)
+            code.addWritten(into: outside.takes[which], a: outside.takes[which], number: 16)
         }
         let symbol: said(of: outside.function_, name: "symbol")
         outside.moves > 0 -> {
@@ -228,7 +228,7 @@ extension Maker {
         runSystem(name: "_" + { symbol = "" -> settler.plan.nameOf(declaration: outside.function_);  symbol }, library: said(of: outside.function_, name: "library"))
         // A Float is always a number: what C gives in place of one stops here.
         for one in outside.floats {
-            let wide: settler.plan.sizes.read(at: one.size).bits = 64
+            let wide: settler.plan.sizes[one.size].bits = 64
             state in: one.register - firstFloat
             in < 0 -> {
                 one.from > 0 -> code.right(into: 16, from: one.register, by: one.from)
@@ -246,9 +246,9 @@ extension Maker {
     function said {
         let of: Int
         let name: String
-        state applied: settler.plan.graph.things.read(at: of).first
+        state applied: settler.plan.graph.things[of].first
         applied >= 0 {
-            settler.plan.graph.things.read(at: applied).fact = .applies -> {
+            settler.plan.graph.things[applied].fact = .applies -> {
                 state with: settler.plan.held(holder: applied, fact: .with)
                 with >= 0 {
                     settler.plan.text(of: settler.plan.held(holder: with, fact: .place)) = name -> return settler.plan.graph.said(of: settler.plan.held(holder: settler.plan.held(holder: with, fact: .value), fact: .text))

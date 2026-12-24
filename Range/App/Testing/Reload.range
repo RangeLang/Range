@@ -18,9 +18,9 @@ function waitForBuild {
     let arguments: Array<String>
     loadSystem()
     let pid: getpid()
-    let root: arguments.read(at: 1)
+    let root: arguments[1]
     let folders: viewFolders(view: root + "/View")
-    folders.count != 3 | folders.read(at: 2) != resolved(path: root + "/View/App/Finder") -> return 17
+    folders.count != 3 | folders[2] != resolved(path: root + "/View/App/Finder") -> return 17
     // Never install into the Mac user's home during a test.
     let tools: RangeTools(home: root + "/Test Home", folder: root + "/Tools")
     tools.installed() | tools.install() = .failed | !tools.installed() | tools.install() = .failed -> return 18
@@ -31,7 +31,7 @@ function waitForBuild {
     let path: root + "/Source/Appearance.range"
     let original: { readFile(path: path) = .present(let value) -> value; "" }
     state watching: waiting()
-    state reload: Reload(root: root, compiler: arguments.read(at: 2))
+    state reload: Reload(root: root, compiler: arguments[2])
     reload.begin(waiting: $watching)
     !waitForBuild(reload: $reload, watching: $watching, source: original) -> return 1
     reload.failed | reload.details != "Live 1 · PID \(pid)" -> return 16

@@ -2,7 +2,7 @@
 construct Bag {
     state items: [1, 2, 3]
     state seen: 0
-    function each { let _ body: (Int) -> Void;  for i in 0..<items.count { body(items.read(at: i)) } }
+    function each { let _ body: (Int) -> Void;  for i in 0..<items.count { body(items[i]) } }
     function after { let _ body: (Int) -> Void;  body(seen);  return seen + items.count }
     function grow { each { n in items.append(n * 10) };  return items.count }
     function twice { let one: after { n in seen: seen + 5 };  return one * 100 + seen }
@@ -15,7 +15,7 @@ function walk { let all: Array<String>;  let _ body: (String) -> Void;  for one 
     state list: ["a", "b"]
     list.map { s in s + "!" }
     walk(all: list) { s in list.append(s + s) }
-    print("\(list.count) \(list.read(at: 3))")
+    print("\(list.count) \(list[3])")
     let kept: list.filter { s in
         list: Array<String>()
         return s.count > 1

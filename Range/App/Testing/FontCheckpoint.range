@@ -6,7 +6,7 @@
     preview.reset()
     state before: ""
     arguments.count > 1 -> {
-        readFile(path: arguments.read(at: 1)) = .present(let text) -> before: text
+        readFile(path: arguments[1]) = .present(let text) -> before: text
         before = "" -> return 2
     }
     arguments.count <= 1 -> {
@@ -19,7 +19,7 @@
     }
     !preview.take(text: before) -> return 3
     let after: preview.checkpointText()
-    arguments.count > 2 -> saveFile(path: arguments.read(at: 2), content: after)
+    arguments.count > 2 -> saveFile(path: arguments[2], content: after)
     after != before -> return 4
     // A text cut short changes nothing.
     state other: FontPreview()

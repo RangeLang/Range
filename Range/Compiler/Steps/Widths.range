@@ -24,7 +24,7 @@ extension Plan {
         let signed: { float -> 1;  between(declaration: declaration, type: type, name: "signed") }
         bits < 1 | bits > 64 | signed < 0 | float & bits != 32 & bits != 64 -> return -2
         for at in 0..<sizes.count {
-            let one: sizes.read(at: at)
+            let one: sizes[at]
             one.of = declaration & one.bits = bits & one.signed = (signed = 1) -> return at
         }
         sizes.append(Width(of: declaration, bits: bits, signed: signed = 1, float: float))
@@ -40,7 +40,7 @@ extension Plan {
         let spelled: graph.index.spelling(text: name)
         state at: held(holder: declaration, fact: .takes)
         at >= 0 {
-            graph.facts.read(at: at) = .takes -> { graph.gives.read(at: at) = spelled -> {
+            graph.facts[at] = .takes -> { graph.gives[at] = spelled -> {
                 let given: { type >= 0 -> graph.argument(name: at, of: type);  -1 }
                 let said: held(holder: at, fact: .value)
                 let from: { given >= 0 -> given;  word(of: said) = .equal -> held(holder: said, fact: .right);  said }
@@ -58,7 +58,7 @@ extension Plan {
     function isPlain {
         let size: Int
         size < 0 -> return size = -1
-        let one: sizes.read(at: size)
+        let one: sizes[size]
         return size = plain | one.of = floats & one.bits = 64
     }
 
@@ -66,7 +66,7 @@ extension Plan {
     // not said.
     function sizeOf {
         let reach: Int
-        let it: graph.reaches.read(at: reach)
+        let it: graph.reaches[reach]
         it.inner >= 0 -> {
             let own: sizeOf(reach: it.inner)
             own = -2 -> return sizeOf(reach: it.outer)
@@ -86,7 +86,7 @@ extension Plan {
     // without is left out.
     function sizeNamed {
         let size: Int
-        let one: sizes.read(at: size)
+        let one: sizes[size]
         let bits: { one.bits = between(declaration: one.of, type: -1, name: "bits") -> "";  "bits: \(one.bits)" }
         let asDeclared: one.float | one.signed = (between(declaration: one.of, type: -1, name: "signed") = 1)
         let signed: { asDeclared -> "";  "signed: \(one.signed)" }
@@ -125,7 +125,7 @@ extension Plan {
         let base: graph.innermost(reach: reach)
         let said: kindHere(reach: reach)
         let is_: kindInnermost(of: said)
-        let thing: { is_ >= 0 -> kinds.read(at: is_).of;  graph.reaches.read(at: base).thing }
+        let thing: { is_ >= 0 -> kinds[is_].of;  graph.reaches[base].thing }
         graph.isParameter(thing: thing) -> {
             let like: sampleOf(name: thing)
             like < 0 & text -> return bring(from: from, into: into, thing: of)
@@ -134,7 +134,7 @@ extension Plan {
             step(does: Does.likes, a: from, b: like, makes: makes, thing: of)
             return makes
         }
-        let size: { is_ >= 0 -> kinds.read(at: is_).size;  sizeOf(reach: base) }
+        let size: { is_ >= 0 -> kinds[is_].size;  sizeOf(reach: base) }
         size = -2 -> return refuse(at: of, what: "a number whose width is not known here")
         // The "x" given as a Tagged, a @string construct of the program's own.
         let own: { text & size != bytes & is_ >= 0 -> thing != texts & applies(declaration: thing, macro_: .string);  false }
@@ -155,7 +155,7 @@ extension Plan {
         let size: Int
         let into: Int
         let at: Int
-        isPlain(size: size) & sizes.read(at: size).float = (held = .real(_)) -> return bring(from: from, into: into, thing: at)
+        isPlain(size: size) & sizes[size].float = (held = .real(_)) -> return bring(from: from, into: into, thing: at)
         let makes: space(into: into)
         step(does: Does.fits, a: from, b: size, makes: makes, thing: at)
         return makes
@@ -174,11 +174,11 @@ extension Plan {
     // out, or -1.
     function sampleOf {
         let name: Int
-        state line: graph.firsts.read(at: graph.holders.read(at: name))
+        state line: graph.firsts[graph.holders[name]]
         line >= 0 {
             isPlaced(thing: line) -> {
                 let type: held(holder: line, fact: .value)
-                word(of: type).isName() & held(holder: type, fact: .optional) < 0 -> { graph.named(thing: type) = name -> return placed.read(at: line) }
+                word(of: type).isName() & held(holder: type, fact: .optional) < 0 -> { graph.named(thing: type) = name -> return placed[line] }
             }
             line: next(of: line)
         }
@@ -219,9 +219,9 @@ extension Plan {
         let at: Int
         let into: Int
         let kind: Int
-        let size: { kind >= 0 -> kinds.read(at: kind).size;  sizeOf(declaration: declaration, type: { call >= 0 -> held(holder: call, fact: .of);  -1 }) }
+        let size: { kind >= 0 -> kinds[kind].size;  sizeOf(declaration: declaration, type: { call >= 0 -> held(holder: call, fact: .of);  -1 }) }
         size < 0 -> return refuse(at: at, what: "making \(nameOf(declaration: declaration)), whose width is none that Range has, or is not written here")
-        let float: sizes.read(at: size).float
+        let float: sizes[size].float
         let with: held(holder: call, fact: .with)
         // The 0.1 of `Float<bits: 32>(0.1)` is asked to be one.
         let given: { with >= 0 & word(of: with) = .colon -> held(holder: with, fact: .value);  with }
@@ -241,9 +241,9 @@ extension Plan {
         let bare: { word(of: given) = .minus & held(holder: given, fact: .left) < 0 -> held(holder: given, fact: .right);  given }
         let same: word(of: bare) = { float -> Word.float;  Word.integer } | word(of: given) = .string
         // `let c: Byte(n)` stops at its line, as the compiled program says it.
-        let whole: graph.facts.read(at: at) = .value & word(of: graph.holders.read(at: at)).holdsValue()
-            & graph.word(at: graph.things.read(at: held(holder: at, fact: .of)).token - 1) = .colon
-        let thing: { !same & whole -> graph.holders.read(at: at);  at }
+        let whole: graph.facts[at] = .value & word(of: graph.holders[at]).holdsValue()
+            & graph.word(at: graph.things[held(holder: at, fact: .of)].token - 1) = .colon
+        let thing: { !same & whole -> graph.holders[at];  at }
         step(does: { same -> Does.fits;  Does.converts }, a: from, b: size, makes: makes, thing: thing)
         return makes
     }

@@ -26,7 +26,7 @@ cat > "$work/tells.range" <<'PROGRAM'
 @extern function isatty { let file: Int<bits: 32>;  return Int<bits: 32> }
 @main {
     let arguments: Array<String>
-    for at in 1..<arguments.count { print("[\(arguments.read(at: at))]") }
+    for at in 1..<arguments.count { print("[\(arguments[at])]") }
     environmentText(name: "RANGE_SAYS") = .present(let says) -> print(says)
     environmentText(name: "RANGE_SAYS") = .absent -> print("nothing said")
     print("\(access(path: "here.txt", mode: 0)) \(access(path: "there.txt", mode: 0)) \(isatty(file: 1))")
@@ -38,7 +38,7 @@ cat > "$work/tells.range" <<'PROGRAM'
     return 42
 }
 PROGRAM
-echo '@main { let some: [1];  print("before");  return some.read(at: 4) }' > "$work/stops.range"
+echo '@main { let some: [1];  print("before");  return some[4] }' > "$work/stops.range"
 echo 'function down { let n: Int;  n < 0 -> return 0;  return down(n: n + 1) + 1 }
 @main { return down(n: 0) }' > "$work/endless.range"
 echo '@extern function pause { return Int<bits: 32> }

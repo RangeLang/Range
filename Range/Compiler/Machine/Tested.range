@@ -91,7 +91,7 @@ extension Maker {
         code.goNotZero(register: holds, target: 0)
         // One line may be made for several types.
         state which: 0
-        which < expected.count & { which < expected.count -> expected.read(at: which) != row.thing;  false } { which: which + 1 }
+        which < expected.count & { which < expected.count -> expected[which] != row.thing;  false } { which: which + 1 }
         which = expected.count -> expected.append(row.thing)
         code.write(into: 14, number: 40 * which)
         run(routine: Routine.misses)
@@ -203,8 +203,8 @@ extension Maker {
     function enters {
         let test which: Int
         clearMemory(at: shares, size: sharedSize)
-        let entry: rowsAt.read(at: rowsAt.count - 1).from
-        start(program: loadedAt.on(by: 4 * entry), test: loadedAt.on(by: 4 * beginsAt.read(at: which)), beside: shares)
+        let entry: rowsAt[rowsAt.count - 1].from
+        start(program: loadedAt.on(by: 4 * entry), test: loadedAt.on(by: 4 * beginsAt[which]), beside: shares)
     }
 
     function kept { let at: Int;  return wordAt(place: Int(shares.value) + at) }
@@ -212,7 +212,7 @@ extension Maker {
         let place: Int
         state one: [0]
         readWords(into: one, from: Address(value: Int<bits: 64, signed: false>(place)), size: 8)
-        return one.read(at: 0)
+        return one[0]
     }
 
     // Those that did not hold, in the order they first did not.
@@ -222,7 +222,7 @@ extension Maker {
             for at in 0..<expected.count {
                 let from: 128 + 8 * mostOpen + 40 * at
                 kept(at: from + 8) != order | kept(at: from) = 0 -> continue
-                all.append(Unmet(line: expected.read(at: at), times: kept(at: from), order: order, of: kept(at: from + 16), left: kept(at: from + 24), right: kept(at: from + 32)))
+                all.append(Unmet(line: expected[at], times: kept(at: from), order: order, of: kept(at: from + 16), left: kept(at: from + 24), right: kept(at: from + 32)))
             }
         }
         return all
@@ -248,7 +248,7 @@ extension Maker {
     function valueIn {
         let block: Int
         state room: 4000
-        return value(kind: described.read(at: wordAt(place: block).shiftedRight(by: 48).and(65535)), at: block + 16, room: $room)
+        return value(kind: described[wordAt(place: block).shiftedRight(by: 48).and(65535)], at: block + 16, room: $room)
     }
 
     function value {
@@ -258,15 +258,15 @@ extension Maker {
         binding room: Int
         room: room - 1
         kind < 0 | room < 0 -> return Held.nothing
-        let whole: settler.kinds.read(at: kind)
-        whole.known < 0 -> return settler.plan.constants.read(at: -1 - whole.known)
+        let whole: settler.kinds[kind]
+        whole.known < 0 -> return settler.plan.constants[-1 - whole.known]
         settler.isAddress(kind: kind) -> return Held.at(place: 0, path: Array<Int>())
         settler.isHanded(kind: kind) | settler.isClosure(kind: kind) -> return Held.closure(first: 0, takes: 0, count: 0, base: 0, own: 0, layout: 0)
         let first: spotsOf(kind: kind)
-        whole.size >= 0 -> return number(size: whole.size, at: at, spot: spots.read(at: first))
+        whole.size >= 0 -> return number(size: whole.size, at: at, spot: spots[first])
         whole.of = settler.plan.texts -> {
-            let count: wordAt(place: at + spots.read(at: first).offset)
-            let block: wordAt(place: at + spots.read(at: first + 1).offset)
+            let count: wordAt(place: at + spots[first].offset)
+            let block: wordAt(place: at + spots[first + 1].offset)
             state bytes: Array<Byte>()
             for _ in 0..<{ count < 4001 -> count;  4001 } { bytes.append(Byte(0)) }
             readBytes(into: bytes, from: Address(value: Int<bits: 64, signed: false>(block + 16)), size: bytes.count)
@@ -277,7 +277,7 @@ extension Maker {
         face | settler.plan.graph.ledBy(thing: whole.of, word: .enum) -> {
             let number: wordAt(place: at).and(65535)
             face -> return field(number, of: whole, first: first, at: at, room: $room)
-            state case_: settler.plan.graph.things.read(at: whole.of).first
+            state case_: settler.plan.graph.things[whole.of].first
             case_ >= 0 & { settler.plan.graph.ledBy(thing: case_, word: .case) -> settler.number(case_: case_) != number;  true } { case_: settler.plan.next(of: case_) }
             for place in 0..<settler.plan.heldBy(case_: case_) { all.append(field(settler.plan.firstHeld(case_: case_) + place, of: whole, first: first, at: at, room: $room)) }
             return Held.choice(case_: case_, payload: all)
@@ -293,21 +293,21 @@ extension Maker {
         let first: Int
         let at: Int
         binding room: Int
-        let kind: whole.fields.read(at: which)
-        let apart: whole.apart.read(at: which)
+        let kind: whole.fields[which]
+        let apart: whole.apart[which]
         parts(kind: kind).count = 0 & !apart -> return value(kind: kind, at: at, room: $room)
-        let place: at + spots.read(at: first + whole.starts.read(at: which)).offset
+        let place: at + spots[first + whole.starts[which]].offset
         !apart & which != whole.many -> return value(kind: kind, at: place, room: $room)
         let block: wordAt(place: place)
         apart -> { block = 0 -> return Held.nothing;  return value(kind: kind, at: block + 16, room: $room) }
         // The slots of a list, as many as it says are filled.
-        let count: { whole.filled >= 0 -> wordAt(place: at + spots.read(at: first + whole.starts.read(at: whole.filled)).offset);  block = 0 -> 0;  wordAt(place: block + 8) }
-        let element: parts(kind: kind).read(at: 0).element
+        let count: { whole.filled >= 0 -> wordAt(place: at + spots[first + whole.starts[whole.filled]].offset);  block = 0 -> 0;  wordAt(place: block + 8) }
+        let element: parts(kind: kind)[0].element
         spotsOf(kind: element)
         state all: Array<Held>()
         for slot in 0..<count {
             room < 0 -> break
-            all.append(value(kind: element, at: block + 16 + slot * strides.read(at: element), room: $room))
+            all.append(value(kind: element, at: block + 16 + slot * strides[element], room: $room))
         }
         return Held.slots(count: count, held: all)
     }
@@ -317,12 +317,12 @@ extension Maker {
         let at: Int
         let spot: Cell
         let from: Address(value: Int<bits: 64, signed: false>(at + spot.offset))
-        spot.float = 64 -> { state one: [0.0];  readFloats(into: one, from: from, size: 8);  return Held.real(one.read(at: 0)) }
-        spot.float = 32 -> { state one: [Float<bits: 32>(0.0)];  readShorts(into: one, from: from, size: 4);  return Held.short(value: one.read(at: 0), size: size) }
+        spot.float = 64 -> { state one: [0.0];  readFloats(into: one, from: from, size: 8);  return Held.real(one[0]) }
+        spot.float = 32 -> { state one: [Float<bits: 32>(0.0)];  readShorts(into: one, from: from, size: 4);  return Held.short(value: one[0], size: size) }
         state one: [0]
         readWords(into: one, from: from, size: spot.bytes)
         let free: 64 - 8 * spot.bytes
-        let n: { spot.signed -> one.read(at: 0).shiftedLeft(by: free).shiftedRight(by: free);  one.read(at: 0) }
+        let n: { spot.signed -> one[0].shiftedLeft(by: free).shiftedRight(by: free);  one[0] }
         settler.plan.isPlain(size: size) -> return Held.number(n)
         return Held.sized(value: n, size: size)
     }

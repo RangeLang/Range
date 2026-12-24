@@ -153,7 +153,7 @@ construct FigureSweep {
         let edge: (elapsed / beat) % count
         let next: (edge + 1) % count
         corner != edge & corner != next -> return Float<bits: 32>(0.0)
-        let length: (points.read(at: next) - points.read(at: edge)).vector.length()
+        let length: (points[next] - points[edge]).vector.length()
         let phase: sweepPhase()
         let fraction: { corner = edge -> phase; 1.0 - phase }
         let away: length * fraction
@@ -176,8 +176,8 @@ construct FigureSweep {
         let head: Float<bits: 32>((elapsed / beat) % count) + sweepPhase()
         let bloom: 0.52 + 1.18 * easedProgress(of: proximity())
         for i in 0..<count {
-            let a: points.read(at: i)
-            let b: points.read(at: (i + 1) % count)
+            let a: points[i]
+            let b: points[(i + 1) % count]
             let path: Path(size: size, points: [a, b], stroke: rhythmStroke(), color: accent)
             still -> { parts.append(path); continue }
             // Unroll the perimeter onto this edge, continuing the light
@@ -226,10 +226,10 @@ extension Progress {
             state parts: Array<@view>()
             state points: Array<Position>()
             for i in 0..<labels.count {
-                points.append(corners.read(at: i).scaled(by: scale))
-                let anchor: anchors.read(at: i)
+                points.append(corners[i].scaled(by: scale))
+                let anchor: anchors[i]
                 let at: anchor.scaled(by: scale)
-                let name: labels.read(at: i)
+                let name: labels[i]
                 let size: scale * 10.0
                 let span: fonts.geistMono.line(value: name, size: size).width
                 let inset: { anchor.x > 160.0 -> span; anchor.x = 160.0 -> span * 0.5; Length(0.0) }
@@ -291,7 +291,7 @@ extension Progress {
             let gaps: [23, 20, 17, 14, 11, 9, 7]
             let sweep: FigureSweep(elapsed: elapsed, count: 3)
             for corner in 0..<points.count {
-                let point: points.read(at: corner)
+                let point: points[corner]
                 let delta: point - tip
                 let distance: Length(delta.vector.length())
                 distance <= 0.0 | edges <= 0.0 -> continue
@@ -307,7 +307,7 @@ extension Progress {
                     let ink: between(from: accent, to: Colors.white(), at: shine)
                     parts.append(Path(size: clip.size, points: [tip + delta.scaled(by: from),
                         tip + delta.scaled(by: to)], stroke: stroke, color: ink.with(alpha: alpha)))
-                    let gap: { i < gaps.count -> gaps.read(at: i); 6 }
+                    let gap: { i < gaps.count -> gaps[i]; 6 }
                     start: start + Length(5 + gap)
                 }
             }
@@ -324,8 +324,8 @@ extension Progress {
                 Position(x: Length(21.0 * slide + 11.0 * sine(3.141593 * slide)), y: Length(23.0 - 45.0 * slide)),
                 Position(x: 0.0, y: 23.0), Position(x: 0.0, y: -17.0)]
             for i in 0..<points.count {
-                let at: points.read(at: i) + offsets.read(at: i).scaled(by: scale)
-                let name: labels.read(at: i)
+                let at: points[i] + offsets[i].scaled(by: scale)
+                let name: labels[i]
                 let size: scale * 10.0
                 let span: fonts.geistMono.line(value: name, size: size).width
                 let tint: { i = 3 -> accent.with(alpha: macroOpacity); caption }
@@ -363,7 +363,7 @@ extension Viewport {
             let visible: window.overlap(with: clip)
             visible.size.height <= 0.0 -> return
             // Keep both ends readable while the window enters and exits.
-            let last: processorLines.read(at: processorLines.count - 1).frame
+            let last: processorLines[processorLines.count - 1].frame
             let excess: larger(Length(0.0), last.position.y + last.size.height - file.position.y - file.size.height)
             let progress: clamp((clip.position.y - window.position.y) / (file.size.height - clip.size.height),
                 low: Length(0.0), high: Length(1.0))
@@ -446,7 +446,7 @@ construct MapDrawing {
         let reveal: { still -> Float<bits: 32>(1.0); easedProgress(of: Float<bits: 32>(distance / h)) }
         // Translate the target to the camera axis before rotating. The
         // screen's y points down, so a negative roll is counterclockwise.
-        let view: nodes.read(at: viewIndex)
+        let view: nodes[viewIndex]
         let close: 1.0 - reveal
         let roll: Float<bits: 32>(-0.43633231)
         let cr: cosine(roll)
@@ -481,11 +481,11 @@ construct MapDrawing {
         }
         // References run between the modules themselves. Range is the
         // title in the middle, not a junction.
-        let root: points.read(at: 0)
+        let root: points[0]
         let thickness: Length(magnification) * clamp(side / 740.0, low: Length(0.6), high: Length(1.25))
         for link in links {
-            let a: points.read(at: link.a)
-            let b: points.read(at: link.b)
+            let a: points[link.a]
+            let b: points[link.b]
             let strength: smaller(Float<bits: 32>(1.0), squareRoot(Float<bits: 32>(link.count)) / 16.0)
             let axis: (b - a).vector
             let away: (a - root).vector.scaled(by: 0.5) + (b - root).vector.scaled(by: 0.5)
@@ -520,11 +520,11 @@ construct MapDrawing {
         paintFibers(points: points, depths: depths, scale: thickness, stage: stage, clip: visible, result: $result)
         state labels: Array<Frame>()
         for i in 0..<nodes.count {
-            let node: nodes.read(at: i)
+            let node: nodes[i]
             node.name = "" -> continue
             let visibility: { i = viewIndex -> Float<bits: 32>(1.0); i = 0 -> easedProgress(of: reveal / 0.45)
                 easedProgress(of: (reveal - 0.35) / 0.35) }
-            let at: points.read(at: i)
+            let at: points[i]
             let opacity: visibility * stage.mapOpacity(y: at.y)
             opacity <= 0.0 -> continue
             let size: clamp(side * 0.019, low: Length(9.0), high: Length(15.0))
@@ -573,29 +573,29 @@ function mapDrawing {
         state module: 0
         state viewIndex: 0
         for i in 1..<lines.count {
-            let fields: split(text: lines.read(at: i), by: " ")
+            let fields: split(text: lines[i], by: " ")
             fields.count < 3 -> continue
-            let parent: numberOf(text: fields.read(at: 0))
-            let level: numberOf(text: fields.read(at: 1))
+            let parent: numberOf(text: fields[0])
+            let level: numberOf(text: fields[1])
             fields.count = 3 -> {
                 parent >= 0 & parent < nodes.count & level >= 0 & level < nodes.count ->
-                    links.append(MapLink(a: parent, b: level, count: numberOf(text: fields.read(at: 2))))
+                    links.append(MapLink(a: parent, b: level, count: numberOf(text: fields[2])))
                 continue
             }
             fields.count < 5 | parent < 0 | (level != 0 & parent >= nodes.count) -> return MapDrawing()
-            let color: { level = 0 -> Colors.white(); level = 1 -> Colors.hex(value: colors.read(at: module % colors.count))
-                nodes.read(at: parent).color }
+            let color: { level = 0 -> Colors.white(); level = 1 -> Colors.hex(value: colors[module % colors.count])
+                nodes[parent].color }
             level = 1 -> module: module + 1
-            fields.count = 6 & fields.read(at: 5) = "View" -> viewIndex: nodes.count
+            fields.count = 6 & fields[5] = "View" -> viewIndex: nodes.count
             childCounts.append(0)
-            level > 0 -> childCounts.write(at: parent, value: childCounts.read(at: parent) + 1)
+            level > 0 -> childCounts[parent]: childCounts[parent] + 1
             nodes.append(MapNode(parent: parent, level: level, color: color,
-                x: Float<bits: 32>(numberOf(text: fields.read(at: 2)) - 500),
-                y: Float<bits: 32>(numberOf(text: fields.read(at: 3)) - 500),
-                z: Float<bits: 32>(numberOf(text: fields.read(at: 4)) - 500),
-                name: { fields.count = 6 -> fields.read(at: 5); "" }))
+                x: Float<bits: 32>(numberOf(text: fields[2]) - 500),
+                y: Float<bits: 32>(numberOf(text: fields[3]) - 500),
+                z: Float<bits: 32>(numberOf(text: fields[4]) - 500),
+                name: { fields.count = 6 -> fields[5]; "" }))
         }
-        return MapDrawing(caption: lines.read(at: 0), nodes: nodes, childCounts: childCounts, links: links, viewIndex: viewIndex)
+        return MapDrawing(caption: lines[0], nodes: nodes, childCounts: childCounts, links: links, viewIndex: viewIndex)
     }
     warning("Missing introduction graph")
     return MapDrawing()
@@ -646,21 +646,21 @@ extension Introduction {
         let parents: [0, 0, 0, 3, 1, 1, 1, 6, 6]
         let radii: [4, 64, 10, 4, 3, 3, 22, 3, 3]
         for i in 0..<names.count {
-            let x: Length(xs.read(at: i)) * scale
-            let y: Length(ys.read(at: i)) * scale
-            let parent: parents.read(at: i)
+            let x: Length(xs[i]) * scale
+            let y: Length(ys[i]) * scale
+            let parent: parents[i]
             parent != i -> layers.append(Path(size: size, points: [Position(x: x, y: y),
-                Position(x: Length(xs.read(at: parent)) * scale, y: Length(ys.read(at: parent)) * scale)],
+                Position(x: Length(xs[parent]) * scale, y: Length(ys[parent]) * scale)],
                 stroke: scale, color: ink.blue.with(alpha: 0.45)))
-            let radius: Length(radii.read(at: i)) * scale
+            let radius: Length(radii[i]) * scale
             let point: Stack(axis: .z, x: x - radius, y: y - radius, width: .fixed(points: radius * 2.0),
                 height: .fixed(points: radius * 2.0), boundary: Capsule(), color: ink.blue)
             i = 1 | i = 6 -> layers.append(point.fill(with: RadialLight(color: Colors.hex(value: 0xFFAC62))))
             i != 1 & i != 6 -> layers.append(point)
-            let label: names.read(at: i)
+            let label: names[i]
             let letterSize: 14.0 * scale
             let length: style.fonts.geistMono.line(value: label, size: letterSize).width
-            layers.append(Stack(x: x - length * 0.5, y: (Length(labels.read(at: i)) - 8.0) * scale) {
+            layers.append(Stack(x: x - length * 0.5, y: (Length(labels[i]) - 8.0) * scale) {
                 words(value: label, style: style, color: ink.ink, size: letterSize, face: .geistMono)
             })
         }

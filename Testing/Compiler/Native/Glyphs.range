@@ -29,10 +29,10 @@ import View
     let b: Vector(x: 0.5, y: 2.0)
     edgeArea(from: a, to: b) != 0.5 | edgeArea(from: b, to: a) != -0.5 -> return 10
     let oval: rangeSegments(code: 79)
-    oval.count < 32 | oval.read(at: 0).from != oval.read(at: oval.count - 1).to -> return 11
+    oval.count < 32 | oval[0].from != oval[oval.count - 1].to -> return 11
     for i in 1..<oval.count {
-        let before: oval.read(at: i - 1)
-        let after: oval.read(at: i)
+        let before: oval[i - 1]
+        let after: oval[i]
         before.to != after.from | before.heights.zw != after.heights.xy -> return 12
     }
     let asymmetric: Vector<dimensions: 4>(x: 2.0, y: 0.5, z: 2.0, w: 0.5)
@@ -46,8 +46,8 @@ import View
         let edges: loop.edges()
         edges.isEmpty() -> return 16
         for i in 0..<edges.count {
-            let here: edges.read(at: i)
-            let next: edges.read(at: (i + 1) % edges.count)
+            let here: edges[i]
+            let next: edges[(i + 1) % edges.count]
             here.to != next.from | here.endWidth != next.startWidth -> return 17
         }
     }
@@ -57,28 +57,28 @@ import View
     letterR.holds(point: Position(x: 45.0, y: 25.0)) -> return 20
     !letterR.holds(point: Position(x: 45.0, y: 46.0)) -> return 21
     letterR.holds(point: Position(x: 32.0, y: 65.0)) -> return 22
-    let stroke: rangeCurves(code: 97).read(at: 0)
+    let stroke: rangeCurves(code: 97)[0]
     let original: stroke.segments()
     let divided: stroke.split(at: 0).segments()
     for i in 0..<original.count {
-        let old: original.read(at: i)
+        let old: original[i]
         let at: { i < 32 -> 2 * i; i + 32 }
-        let fresh: divided.read(at: at)
+        let fresh: divided[at]
         let drift: old.from - fresh.from
         let thickness: old.heights.xy - fresh.heights.xy
         drift.length() > 0.00001 -> return 23
         thickness.length() > 0.00001 -> return 24
     }
     let style: Vector<dimensions: 4>(x: 0.085, y: 0.0, z: 0.5, w: 0.0)
-    for path in [stroke, rangeCurves(code: 79).read(at: 0), ProfileStroke(knots: stroke.knots, startFace: .serif, endFace: .flat)] {
+    for path in [stroke, rangeCurves(code: 79)[0], ProfileStroke(knots: stroke.knots, startFace: .serif, endFace: .flat)] {
         let rail: path.ribbon(size: size.vector, style: style, roundness: 1.0)
-        rail.isEmpty() | rail.read(at: 0) != rail.read(at: rail.count - 1) -> return 25
+        rail.isEmpty() | rail[0] != rail[rail.count - 1] -> return 25
     }
     let sans: RangeSans()
     let serif: RangeSerif()
     let mono: RangeMono()
-    let narrow: Letters.places(of: "i").read(at: 0)
-    let wide: Letters.places(of: "W").read(at: 0)
+    let narrow: Letters.places(of: "i")[0]
+    let wide: Letters.places(of: "W")[0]
     sans.advance(letter: narrow) >= sans.advance(letter: wide) -> return 26
     mono.advance(letter: narrow) != mono.advance(letter: wide) -> return 27
     let serifR: serif.glyph(value: "R").geometry(inside: space)
@@ -94,15 +94,15 @@ import View
     state reversal: -1
     trimFold(rail: $rail, point: Vector(x: 1.0, y: 1.0), spine: Vector(x: 1.0, y: 0.0), reversal: $reversal)
     trimFold(rail: $rail, point: Vector(x: 1.0, y: -1.0), spine: Vector(x: 0.0, y: -1.0), reversal: $reversal)
-    rail.count != 3 | rail.read(at: 1) != Vector(x: 1.0, y: 0.0) -> return 31
+    rail.count != 3 | rail[1] != Vector(x: 1.0, y: 0.0) -> return 31
     // The system's font has no double low line: a question mark, not the
     // letter that has its number in another font.
     loadSystem()
     let font: SystemFont.made()
     let glyphs: SystemFont.glyphs(font: font)
-    let question: glyphs.read(at: Letters.places(of: "?").read(at: 0))
-    glyphs.read(at: Letters.places(of: "‗").read(at: 0)) != question -> return 32
-    glyphs.read(at: Letters.places(of: "é").read(at: 0)) = question -> return 33
+    let question: glyphs[Letters.places(of: "?")[0]]
+    glyphs[Letters.places(of: "‗")[0]] != question -> return 32
+    glyphs[Letters.places(of: "é")[0]] = question -> return 33
     tell(to: font, message: "release")
     return 42
 }

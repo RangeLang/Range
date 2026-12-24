@@ -10,7 +10,7 @@ construct Settings {
         let from: String
         let words: from.words
         words.count != 2 -> return Settings?.absent
-        return Settings(theme: words.read(at: 0), size: words.read(at: 1).count)
+        return Settings(theme: words[0], size: words[1].count)
     }
     function written {
         state marks: ""

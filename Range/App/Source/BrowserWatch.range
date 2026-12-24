@@ -63,7 +63,7 @@ extension Progress {
         }
         directory.load(folder: folder)
         for index in 0..<directory.entries.count {
-            let entry: directory.entries.read(at: index)
+            let entry: directory.entries[index]
             entry.name = nameOf(path: selected) & selected != folder -> { directory.choose(index: index); break }
         }
         name != "" -> {

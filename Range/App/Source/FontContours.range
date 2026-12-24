@@ -24,15 +24,15 @@ function contourPixel {
     let origin: corner.local + corner.halfSize - Vector(x: pixel * 0.5, y: pixel * 0.5)
     state area: Float<bits: 32>(0.0)
     state i: Int<bits: 32>(3)
-    let end: glyphIndex(value: data.read(at: 0).x)
+    let end: glyphIndex(value: data[0].x)
     i < end {
-        area: area + edgeArea(from: (data.read(at: Int(i)) - origin).scaled(by: 1.0 / pixel),
-            to: (data.read(at: Int(i + 1)) - origin).scaled(by: 1.0 / pixel))
+        area: area + edgeArea(from: (data[Int(i)] - origin).scaled(by: 1.0 / pixel),
+            to: (data[Int(i + 1)] - origin).scaled(by: 1.0 / pixel))
         i: i + 2
     }
-    let alpha: saturate(absolute(area)) * data.read(at: 2).y
-    return Vector<dimensions: 4>(x: data.read(at: 1).x * alpha, y: data.read(at: 1).y * alpha,
-        z: data.read(at: 2).x * alpha, w: alpha)
+    let alpha: saturate(absolute(area)) * data[2].y
+    return Vector<dimensions: 4>(x: data[1].x * alpha, y: data[1].y * alpha,
+        z: data[2].x * alpha, w: alpha)
 }
 
 extension FontPreview {
@@ -56,12 +56,12 @@ extension FontPreview {
     function boundaries {
         state loops: rangeContours(strokes: strokesFor(code: 82))
         for edit in corrections {
-            let loop: loops.read(at: edit.loop)
+            let loop: loops[edit.loop]
             state anchors: loop.anchors
-            let a: anchors.read(at: edit.index)
-            anchors.write(at: edit.index, value: ContourAnchor(point: a.point + edit.shift, width: a.width,
-                velocity: a.velocity, widthVelocity: a.widthVelocity, acceleration: a.acceleration, join: a.join))
-            loops.write(at: edit.loop, value: Contour(anchors: anchors))
+            let a: anchors[edit.index]
+            anchors[edit.index]: ContourAnchor(point: a.point + edit.shift, width: a.width,
+                velocity: a.velocity, widthVelocity: a.widthVelocity, acceleration: a.acceleration, join: a.join)
+            loops[edit.loop]: Contour(anchors: anchors)
         }
         return loops
     }
@@ -76,7 +76,7 @@ extension FontPreview {
             points.append(outlinePosition(grid: edge.from, width: edge.startWidth, size: size,
                 style: style, roundness: rounding))
         }
-        points.append(points.read(at: 0))
+        points.append(points[0])
         return points
     }
 
@@ -87,11 +87,11 @@ extension FontPreview {
         for loop in boundaries() {
             let points: projected(loop: loop, size: size)
             for i in 1..<points.count {
-                data.append(points.read(at: i - 1).vector)
-                data.append(points.read(at: i).vector)
+                data.append(points[i - 1].vector)
+                data.append(points[i].vector)
             }
         }
-        data.write(at: 0, value: Vector(x: Float<bits: 32>(data.count), y: 0.0))
+        data[0]: Vector(x: Float<bits: 32>(data.count), y: 0.0)
         return Fragment(shader: "contourPixel", samples: data).frame(width: size.width, height: size.height)
     }
 
@@ -101,16 +101,16 @@ extension FontPreview {
         let loops: boundaries()
         state layers: Array<@view>()
         for i in 0..<loops.count {
-            let loop: loops.read(at: i)
+            let loop: loops[i]
             let points: projected(loop: loop, size: size)
             let color: style.shades.blue
             comb -> {
                 // Signed curvature of three successive samples, in inverse
                 // points. Keep the teeth bounded near intentional corners.
                 for j in 1..<points.count - 1 {
-                    let here: points.read(at: j)
-                    let a: (here - points.read(at: j - 1)).vector
-                    let b: (points.read(at: j + 1) - here).vector
+                    let here: points[j]
+                    let a: (here - points[j - 1]).vector
+                    let b: (points[j + 1] - here).vector
                     let chord: a + b
                     let span: chord.length()
                     let divisor: a.length() * b.length() * span
@@ -123,7 +123,7 @@ extension FontPreview {
             }
             layers.append(Path(size: size, points: points, stroke: 1.35, color: color))
             for j in 0..<loop.anchors.count {
-                let a: loop.anchors.read(at: j)
+                let a: loop.anchors[j]
                 let at: outlinePosition(grid: a.point, width: a.width, size: size, style: parameters(), roundness: font().roundness)
                 layers.append(knob(id: fontNode() + i * 100 + j * 3, at: at, color: color, hollow: i > 0))
             }
@@ -138,14 +138,14 @@ extension FontPreview {
         let index: Int
         let base: rangeContours(strokes: strokesFor(code: selected))
         loop >= base.count -> return false
-        let path: base.read(at: loop)
+        let path: base[loop]
         index >= path.anchors.count -> return false
-        let a: path.anchors.read(at: index)
+        let a: path.anchors[index]
         let grid: designPoint(point: point, size: size, width: a.width)
         let edit: ContourEdit(loop: loop, index: index, shift: grid - a.point)
         for i in 0..<corrections.count {
-            let old: corrections.read(at: i)
-            old.loop = loop & old.index = index -> { corrections.write(at: i, value: edit); return true }
+            let old: corrections[i]
+            old.loop = loop & old.index = index -> { corrections[i]: edit; return true }
         }
         corrections.append(edit)
         return true

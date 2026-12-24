@@ -193,8 +193,8 @@ function fontContours {
     let strokes: rangeCurves(code: code)
     state loops: rangeContours(strokes: strokes)
     serifs -> {
-        loops.append(serifFoot(at: strokes.read(at: 0).knots.read(at: 1).point))
-        loops.append(serifFoot(at: strokes.read(at: 2).knots.read(at: 1).point))
+        loops.append(serifFoot(at: strokes[0].knots[1].point))
+        loops.append(serifFoot(at: strokes[2].knots[1].point))
     }
     return loops
 }
@@ -203,21 +203,21 @@ function fontContours {
 // leg leaves the bowl at a notch, not a cap laid over another stroke.
 function rangeContours {
     let strokes: Array<ProfileStroke>
-    let stem: strokes.read(at: 0).knots
-    let bowl: strokes.read(at: 1).knots
-    let leg: strokes.read(at: 2).knots
-    let top: bowl.read(at: 0)
-    let side: bowl.read(at: 1)
-    let bar: bowl.read(at: 2)
-    let foot: stem.read(at: 1)
-    let hip: leg.read(at: 0)
-    let toe: leg.read(at: 1)
+    let stem: strokes[0].knots
+    let bowl: strokes[1].knots
+    let leg: strokes[2].knots
+    let top: bowl[0]
+    let side: bowl[1]
+    let bar: bowl[2]
+    let foot: stem[1]
+    let hip: leg[0]
+    let toe: leg[1]
     let shoulder: Vector(x: hip.x - 0.34, y: top.y)
     let lower: Vector(x: hip.x - 0.34, y: bar.y)
     let bend: side.handle.scaled(by: 1.85)
     let curve: Vector(x: -7.2, y: 0.0)
     let outer: Contour(anchors: [
-        ContourAnchor(point: top.point, width: Vector(x: -stem.read(at: 0).inside, y: -top.outside)),
+        ContourAnchor(point: top.point, width: Vector(x: -stem[0].inside, y: -top.outside)),
         ContourAnchor(point: shoulder, width: Vector(x: 0.0, y: -top.outside),
             velocity: top.handle.scaled(by: 1.70), widthVelocity: Vector(x: 1.65, y: 0.0), join: .curvature),
         ContourAnchor(point: side.point, width: Vector(x: side.outside, y: 0.0),
@@ -231,7 +231,7 @@ function rangeContours {
         ContourAnchor(point: foot.point, width: Vector(x: foot.outside, y: 0.84)),
         ContourAnchor(point: foot.point, width: Vector(x: -foot.inside, y: 0.84))])
     let counter: Contour(anchors: [
-        ContourAnchor(point: top.point, width: Vector(x: stem.read(at: 0).outside, y: top.inside)),
+        ContourAnchor(point: top.point, width: Vector(x: stem[0].outside, y: top.inside)),
         ContourAnchor(point: bar.point, width: Vector(x: foot.outside, y: -bar.inside)),
         ContourAnchor(point: lower, width: Vector(x: 0.0, y: -bar.inside),
             velocity: bar.handle.scaled(by: -1.65), widthVelocity: Vector(x: -1.85, y: 0.0), join: .curvature),

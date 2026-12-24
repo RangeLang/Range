@@ -19,9 +19,9 @@ function checkPairs {
     counted.count = 0 -> return counted
     let lines: mended(tokens: tokens)
     lines.after < 0 -> return counted
-    let first: counted.read(at: 0)
-    let shown: tokens.read(at: lines.after)
-    let opens: lines.wrong.read(at: 0).word.opens()
+    let first: counted[0]
+    let shown: tokens[lines.after]
+    let opens: lines.wrong[0].word.opens()
     // An opener that is never closed is noticed at the source's end.
     let closes: tokens.contains { one in one.line = first.line & one.column = first.column & one.word.closes() }
     closes & (shown.line > first.line | shown.line = first.line & (shown.column > first.column | shown.column = first.column & !opens)) -> return counted
@@ -68,7 +68,7 @@ function countPairs {
                 message: "this '\(word.value())' closes nothing"))
             continue
         }
-        let opener: open.read(at: open.count - 1)
+        let opener: open[open.count - 1]
         opener.word.closer() = word -> {
             open.remove(at: open.count - 1)
             continue

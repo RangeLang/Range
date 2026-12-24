@@ -7,14 +7,14 @@ extension Graph {
     // share: the T of `T: @greets | String`, or `let fruit: @fruit`.
     function isFaced {
         let reach: Int
-        let thing: reaches.read(at: reach).thing
+        let thing: reaches[reach].thing
         return isParameter(thing: thing) | word(of: thing) = .macro
     }
 
     // That macro, or what is written after `T:`; -1 where nothing is.
     function faceOf {
         let reach: Int
-        let thing: reaches.read(at: reach).thing
+        let thing: reaches[reach].thing
         isParameter(thing: thing) -> return held(holder: thing, fact: .value)
         return thing
     }
@@ -70,7 +70,7 @@ extension Graph {
         applications.count = 0 -> gatherApplications()
         for at in applications {
             macroAt(applied: at) != macro_ -> continue
-            let type: holders.read(at: at)
+            let type: holders[at]
             let before: waiting
             waiting: false
             let one: given(spelled: spelled, call: call, by: reach(thing: type, written: -1), lines: linesOf(declaration: type, spelled: spelled))
@@ -93,12 +93,12 @@ extension Graph {
         let type: Int
         let within: 0
         reach < 0 | within = 8 -> return false
-        let thing: reaches.read(at: reach).thing
-        isParameter(thing: thing) -> return holders.read(at: thing) = type
+        let thing: reaches[reach].thing
+        isParameter(thing: thing) -> return holders[thing] = type
         state name: held(holder: thing, fact: .takes)
-        name >= 0 & facts.read(at: name) = .takes {
+        name >= 0 & facts[name] = .takes {
             isParameter(thing: name) -> { leansOn(reach: filled(name: name, by: reach), type: type, within: within + 1) -> return true }
-            name: nexts.read(at: name)
+            name: nexts[name]
         }
         return false
     }
@@ -112,7 +112,7 @@ extension Graph {
         let lines: Array<Int>
         lines.count = 0 -> return -1
         call < 0 -> {
-            let own: follow(thing: lines.read(at: 0))
+            let own: follow(thing: lines[0])
             return seen(one: own, outer: by)
         }
         state functions: Array<Int>()
@@ -134,7 +134,7 @@ extension Graph {
         let by: Int
         let face: faceOf(reach: by)
         let one: faced(face: face, spelled: spelled, call: call, by: by)
-        one >= 0 | !isParameter(thing: reaches.read(at: by).thing) -> return one
+        one >= 0 | !isParameter(thing: reaches[by].thing) -> return one
         let lines: faceLines(face: face, spelled: spelled)
         lines.count = 0 -> return -1
         return reach(thing: at, written: -1)
@@ -154,7 +154,7 @@ extension Graph {
         let own: follow(thing: from)
         let type: seen(one: own, outer: by)
         type < 0 -> return -1
-        let thing: reaches.read(at: type).thing
+        let thing: reaches[type].thing
         isParameter(thing: thing) -> {
             reaches.append(Reach(thing: at, written: -1, inner: type, outer: by))
             return reaches.count - 1
@@ -171,23 +171,23 @@ extension Graph {
         let within: Int
         reach < 0 -> return false
         within = 8 -> return true
-        let thing: reaches.read(at: reach).thing
+        let thing: reaches[reach].thing
         isParameter(thing: thing) -> return true
         isOpen(thing: thing) -> return false
         state name: held(holder: thing, fact: .takes)
-        name >= 0 & facts.read(at: name) = .takes {
+        name >= 0 & facts[name] = .takes {
             isParameter(thing: name) -> {
                 let one: filled(name: name, by: reach)
                 !isSaid(reach: one, within: within + 1) -> return false
             }
-            name: nexts.read(at: name)
+            name: nexts[name]
         }
         return true
     }
 
     function gatherApplications {
         for at in 0..<gives.count {
-            facts.read(at: at) = .applies & (word(of: holders.read(at: at)) = .construct | word(of: holders.read(at: at)) = .enum) -> applications.append(at)
+            facts[at] = .applies & (word(of: holders[at]) = .construct | word(of: holders[at]) = .enum) -> applications.append(at)
         }
     }
 
@@ -208,8 +208,8 @@ extension Graph {
         word = .macro -> return linesOf(macro_: face, spelled: spelled)
         let type: follow(thing: face)
         // `T: T | Bird` limits T by itself, which gives it nothing.
-        type < 0 | isParameter(thing: reaches.read(at: type).thing) -> return Array<Int>()
-        return linesOf(declaration: reaches.read(at: type).thing, spelled: spelled)
+        type < 0 | isParameter(thing: reaches[type].thing) -> return Array<Int>()
+        return linesOf(declaration: reaches[type].thing, spelled: spelled)
     }
 
     function linesOf {
@@ -235,9 +235,9 @@ extension Graph {
             state line: held(holder: lines, fact: .line)
             line >= 0 {
                 word(of: line) = .extension -> { isTarget(thing: held(holder: line, fact: .of)) -> addLines(holder: line, spelled: spelled, to: $all) }
-                line: nexts.read(at: line)
+                line: nexts[line]
             }
-            block: nexts.read(at: block)
+            block: nexts[block]
         }
         return all
     }
@@ -248,7 +248,7 @@ extension Graph {
         binding to: Array<Int>
         state line: firstGiving(holder: holder, spelled: spelled)
         line >= 0 {
-            word(of: line) != .macro & facts.read(at: line) = .line -> to.append(line)
+            word(of: line) != .macro & facts[line] = .line -> to.append(line)
             line: nextGiving(thing: line)
         }
     }
@@ -263,12 +263,12 @@ extension Graph {
         of < 0 -> left: asked(case_: dot)
         of >= 0 -> left: follow(thing: of)
         left < 0 -> return -1
-        let thing: reaches.read(at: left).thing
+        let thing: reaches[left].thing
         let word: word(of: thing)
         isFaced(reach: left) -> {
             let lines: faceLines(face: faceOf(reach: left), spelled: spelled)
             lines.count = 0 -> return -1
-            return lines.read(at: 0)
+            return lines[0]
         }
         word != .construct & word != .enum -> return -1
         // `Power.on` is the case, `power.on()` a function of its name.
@@ -286,10 +286,10 @@ extension Graph {
         let spelled: Int
         let left: follow(thing: held(holder: dot, fact: .of))
         left < 0 -> return -1
-        let type: reaches.read(at: left).thing
+        let type: reaches[left].thing
         let all: functionsOf(declaration: type, spelled: member(type: type, spelled: spelled, from: held(holder: dot, fact: .name)))
         all.count = 0 -> return -1
-        return all.read(at: 0)
+        return all[0]
     }
 }
 
@@ -300,9 +300,9 @@ extension Plan {
     // @fruit, `Box<Int>` and `Box<String>`: these are last, as they are met.
     function typesOf {
         let face: Int
-        for at in 0..<faces.count { faces.read(at: at) = face -> return facesOf.read(at: at) }
+        for at in 0..<faces.count { faces[at] = face -> return facesOf[at] }
         // Each macro of that name, one for constructs and one for enums.
-        let giving: graph.gives.read(at: face)
+        let giving: graph.gives[face]
         state all: Array<Int>()
         for type in types {
             !graph.applies(declaration: type, giving: giving) | held(holder: type, fact: .takes) >= 0 -> continue
@@ -323,9 +323,9 @@ extension Plan {
         let declaration: Int
         let type: graph.ledBy(thing: declaration, word: .construct) | graph.ledBy(thing: declaration, word: .enum)
         !type | !apart & graph.unitAt(source: graph.occurrence(of: declaration).source) = 0 -> return false
-        state at: graph.firsts.read(at: declaration)
+        state at: graph.firsts[declaration]
         at >= 0 {
-            graph.facts.read(at: at) = .applies -> return true
+            graph.facts[at] = .applies -> return true
             at: next(of: at)
         }
         return false
@@ -333,11 +333,11 @@ extension Plan {
 
     // `kind` for the step that makes a value which says it, or asks for one;
     // -1 of any other.
-    function toldKind { let kind: Int;  kind < 0 -> return -1;  kinds.read(at: kind).told -> return kind;  return -1 }
+    function toldKind { let kind: Int;  kind < 0 -> return -1;  kinds[kind].told -> return kind;  return -1 }
 
     // The kind that what is held says, after all it holds, or -1; and what it
     // holds.
-    function kindSaid { let all: Array<Held>;  all.count = 0 -> return -1;  all.read(at: all.count - 1) = .kind(let kind) -> return kind;  return -1 }
+    function kindSaid { let all: Array<Held>;  all.count = 0 -> return -1;  all[all.count - 1] = .kind(let kind) -> return kind;  return -1 }
     function withoutKind { let all: Array<Held>;  kindSaid(all: all) < 0 -> return all;  return all.slice(at: 0..<all.count - 1) }
 
     // Which of them `kind` is, or -1.
@@ -345,7 +345,7 @@ extension Plan {
         let face: Int
         let kind: Int
         let all: typesOf(face: face)
-        for at in 0..<all.count { all.read(at: at) = kind -> return at }
+        for at in 0..<all.count { all[at] = kind -> return at }
         return -1
     }
 
@@ -358,17 +358,17 @@ extension Plan {
         let kind: Int
         let there: typeIn(face: face, kind: kind)
         there >= 0 | !isSettled(kind: kind) -> return there
-        let it: kinds.read(at: kind)
-        it.given.count = 0 | it.open | isEndless(kind: kind) | !graph.applies(declaration: it.of, giving: graph.gives.read(at: face)) -> return -1
+        let it: kinds[kind]
+        it.given.count = 0 | it.open | isEndless(kind: kind) | !graph.applies(declaration: it.of, giving: graph.gives[face]) -> return -1
         state all: typesOf(face: face)
         all.append(kind)
-        for at in 0..<faces.count { faces.read(at: at) = face -> facesOf.write(at: at, value: all) }
+        for at in 0..<faces.count { faces[at] = face -> facesOf[at]: all }
         met: true
         let one: kindPlain(of: face)
-        !apart -> { for at in 0..<wanted.count { wanted.read(at: at).on = one -> {
-            state laid_: wanted.read(at: at)
+        !apart -> { for at in 0..<wanted.count { wanted[at].on = one -> {
+            state laid_: wanted[at]
             laid_.laid: -1
-            wanted.write(at: at, value: laid_)
+            wanted[at]: laid_
         } } }
         return all.count - 1
     }

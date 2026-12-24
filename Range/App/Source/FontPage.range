@@ -66,7 +66,7 @@ construct FontPreview {
         dragging: -1
     }
 
-    function amount { let index: Int; return Length(values.read(at: index)) / 1000.0 }
+    function amount { let index: Int; return Length(values[index]) / 1000.0 }
 
     function font {
         return Font(weight: amount(index: 0), width: amount(index: 1), slant: amount(index: 2),
@@ -76,12 +76,12 @@ construct FontPreview {
     function drag {
         let x: Length
         dragging < 0 -> return false
-        let control: fontControls().read(at: dragging)
+        let control: fontControls()[dragging]
         let progress: sliderProgress(width: span, x: x - left)
         let delta: Float<bits: 32>(progress) * Float<bits: 32>(control.high - control.low)
         let value: control.low + nearestWhole(delta)
-        values.read(at: dragging) = value -> return false
-        values.write(at: dragging, value: value)
+        values[dragging] = value -> return false
+        values[dragging]: value
         return true
     }
 
@@ -96,8 +96,8 @@ construct FontPreview {
         let cell: (width + gap) / Length(across) - gap
         state rows: Array<@view>()
         for index in 0..<controls.count {
-            let control: controls.read(at: index)
-            let value: values.read(at: index)
+            let control: controls[index]
+            let value: values[index]
             rows.append(Stack(width: .fixed(points: cell), gap: 4.0) {
                 row {
                     words(value: control.title, style: style, color: light.ink, size: 14.0)

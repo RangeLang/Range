@@ -9,7 +9,7 @@ enum Token {
 function first {
     let xs: Array<Int>
     xs.count <= 0 -> return Int?.absent
-    return Int?.present(xs.read(at: 0))
+    return Int?.present(xs[0])
 }
 
 function double {

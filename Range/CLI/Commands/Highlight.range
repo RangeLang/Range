@@ -4,7 +4,7 @@
 function highlight {
     let arguments: Array<String>
     arguments.count != 3 -> { usage();  return 64 }
-    let path: arguments.read(at: 2)
+    let path: arguments[2]
     let read: Sources().read(path: path)
     read = .done(let text) -> {
         state program: OpenProgram()

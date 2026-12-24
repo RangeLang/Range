@@ -131,7 +131,7 @@ construct Maker {
     state firstSlot: 0
     state slots: 0
     // Until which row each place is taken, as the leaves of a tree in which
-    // each says the soonest of the two below it: `takenUntil.read(at: 1)` of all.
+    // each says the soonest of the two below it: `takenUntil[1]` of all.
     state takenUntil: Array<Int>()
     // A home from here on is d0, d1, …
     let firstFloat: 64
@@ -201,10 +201,10 @@ construct Maker {
         heads.count = 0 -> { for at in 0..<16384 { heads.append(-1) } }
         state sum: of.count
         for at in 0..<of.count { sum: (sum * 31 + Int(of.byte(at: at))) % 16777216 }
-        state at: heads.read(at: sum % 16384)
-        at >= 0 { texts.read(at: at) = of -> return at;  at: nexts.read(at: at) }
-        nexts.append(heads.read(at: sum % 16384))
-        heads.write(at: sum % 16384, value: texts.count)
+        state at: heads[sum % 16384]
+        at >= 0 { texts[at] = of -> return at;  at: nexts[at] }
+        nexts.append(heads[sum % 16384])
+        heads[sum % 16384]: texts.count
         texts.append(of)
         return texts.count - 1
     }
@@ -214,7 +214,7 @@ construct Maker {
     function make {
         let which: Int
         running: which
-        write(one: settler.all.read(at: which))
+        write(one: settler.all[which])
         finish()
     }
 
@@ -251,11 +251,11 @@ construct Maker {
         for at in 0..<rows.count {
             starts.append(code.words.count)
             skip > 0 -> { skip: skip - 1;  continue }
-            settler.tests -> stands(thing: rows.read(at: at).thing)
-            skip: put(row: rows.read(at: at), at: at)
+            settler.tests -> stands(thing: rows[at].thing)
+            skip: put(row: rows[at], at: at)
         }
         starts.append(code.words.count)
-        for jump in jumps { code.land(from: jump.from, target: starts.read(at: jump.to)) }
+        for jump in jumps { code.land(from: jump.from, target: starts[jump.to]) }
         placeStops()
         placeTurns()
         placeLiterals()
@@ -265,9 +265,9 @@ construct Maker {
     // The name of a function; a closure that was handed over has none.
     function nameOf {
         let which: Int
-        let laid: settler.all.read(at: which).laid
+        let laid: settler.all[which].laid
         laid < 0 -> return "closure"
-        return settler.plan.nameOf(declaration: settler.plan.laid.read(at: laid).function_)
+        return settler.plan.nameOf(declaration: settler.plan.laid[laid].function_)
     }
 
     // Whether the row runs something of its own, which x30 comes back from.
@@ -275,7 +275,7 @@ construct Maker {
         let row: Row
         let does: row.does
         settler.checks -> return true
-        does = .loads -> return spots.read(at: row.to).element >= 0
+        does = .loads -> return spots[row.to].element >= 0
         return does = .calls | does = .prints | does = .warns | does = .traces | does = .holds | does = .letsGo | does = .owns | does = .resizes
             | does = .gathers | does = .cuts | does = .matches | does = .outside | does = .lends | does = .frees | does = .takesText | does = .counts | does = .tellsWord
             | does = .notes | does = .expects
@@ -283,13 +283,13 @@ construct Maker {
 
     // Reads each word where it is copied from, now that `same` says so.
     function rename {
-        for at in 0..<lists.count { lists.read(at: at) >= 0 -> lists.write(at: at, value: same.read(at: lists.read(at: at))) }
+        for at in 0..<lists.count { lists[at] >= 0 -> lists[at]: same[lists[at]] }
         for at in 0..<rows.count {
-            let row: rows.read(at: at)
+            let row: rows[at]
             isListed(does: row.does) | row.does = .goes | row.does = .stays | row.does = .closes -> continue
-            let a: { row.a >= 0 -> same.read(at: row.a);  row.a }
-            let b: { row.b >= 0 & readCount(row: row) = 2 -> same.read(at: row.b);  row.b }
-            rows.write(at: at, value: Row(does: row.does, a: a, b: b, makes: row.makes, thing: row.thing, to: row.to, fits: row.fits, touches: row.touches))
+            let a: { row.a >= 0 -> same[row.a];  row.a }
+            let b: { row.b >= 0 & readCount(row: row) = 2 -> same[row.b];  row.b }
+            rows[at]: Row(does: row.does, a: a, b: b, makes: row.makes, thing: row.thing, to: row.to, fits: row.fits, touches: row.touches)
         }
     }
 
@@ -301,44 +301,44 @@ construct Maker {
         state makes: Array<Int>()
         for at in 0..<words { makes.append({ at < given -> 2;  0 }) }
         for row in rows {
-            !isMany(row: row) & row.makes >= 0 -> makes.write(at: row.makes, value: makes.read(at: row.makes) + 1)
-            isMany(row: row) -> { for at in 0..<row.makes { makes.write(at: lists.read(at: row.a + row.b + at), value: 2) } }
+            !isMany(row: row) & row.makes >= 0 -> makes[row.makes]: makes[row.makes] + 1
+            isMany(row: row) -> { for at in 0..<row.makes { makes[lists[row.a + row.b + at]]: 2 } }
         }
         for at in 0..<rows.count {
-            let row: rows.read(at: at)
+            let row: rows[at]
             row.does != .copies | row.a < 0 -> continue
             // One that stands in memory stays there.
-            regionOf.read(at: row.makes) >= 0 -> continue
-            makes.read(at: row.makes) != 1 -> continue
-            let from: same.read(at: row.a)
-            let until: untils.read(at: row.makes)
+            regionOf[row.makes] >= 0 -> continue
+            makes[row.makes] != 1 -> continue
+            let from: same[row.a]
+            let until: untils[row.makes]
             until - at > 64 -> continue
             state holds: true
             for later in at + 1..<until {
-                let other: rows.read(at: later)
-                !isMany(row: other) & other.makes >= 0 -> { same.read(at: other.makes) = from -> holds: false }
-                isMany(row: other) -> { for which in 0..<other.makes { lists.read(at: other.a + other.b + which) = from -> holds: false } }
+                let other: rows[later]
+                !isMany(row: other) & other.makes >= 0 -> { same[other.makes] = from -> holds: false }
+                isMany(row: other) -> { for which in 0..<other.makes { lists[other.a + other.b + which] = from -> holds: false } }
                 other.touches >= 0 -> { touchMakes(row: other, word: from) -> holds: false }
                 !holds -> break
             }
             // One it is written with at the very end reads it first; a loop
             // that ends there may still need it.
-            until > at & (landings.read(at: until) | isTest(does: rows.read(at: until).does) | rows.read(at: until).does = .goes) -> {
-                let last: rows.read(at: until)
-                last.makes >= 0 & !isMany(row: last) -> { same.read(at: last.makes) = from -> holds: false }
-                isMany(row: last) -> { for which in 0..<last.makes { lists.read(at: last.a + last.b + which) = from -> holds: false } }
+            until > at & (landings[until] | isTest(does: rows[until].does) | rows[until].does = .goes) -> {
+                let last: rows[until]
+                last.makes >= 0 & !isMany(row: last) -> { same[last.makes] = from -> holds: false }
+                isMany(row: last) -> { for which in 0..<last.makes { lists[last.a + last.b + which] = from -> holds: false } }
                 last.touches >= 0 -> { touchMakes(row: last, word: from) -> holds: false }
             }
             !holds -> continue
-            same.write(at: row.makes, value: from)
-            until > untils.read(at: from) -> untils.write(at: from, value: until)
+            same[row.makes]: from
+            until > untils[from] -> untils[from]: until
             let base: baseOf(word: from)
             base >= 0 -> {
-                until > untils.read(at: base) -> untils.write(at: base, value: until)
-                weights.write(at: base, value: weights.read(at: base) + weights.read(at: row.makes))
+                until > untils[base] -> untils[base]: until
+                weights[base]: weights[base] + weights[row.makes]
             }
-            weights.write(at: from, value: weights.read(at: from) + weights.read(at: row.makes))
-            rows.write(at: at, value: nothing)
+            weights[from]: weights[from] + weights[row.makes]
+            rows[at]: nothing
         }
     }
 
@@ -413,7 +413,7 @@ construct Maker {
         does = .copies -> {
             let home: homeOf(word: row.makes)
             home >= firstFloat -> {
-                let wide: floats.read(at: row.makes) = 64
+                let wide: floats[row.makes] = 64
                 code.moveFloat(into: home - firstFloat, from: fetchFloat(word: row.a, spare: home - firstFloat, wide: wide))
                 return 0
             }
@@ -455,7 +455,7 @@ construct Maker {
         does = .calls -> {
             bring(first: row.a, stands: stands(all: listed(from: row.a, count: row.b)), past: 0)
             // A closure that was handed over says itself where its code is.
-            let to: settler.all.read(at: row.to)
+            let to: settler.all[row.to]
             to.there -> { let large: { to.gives >= 0 -> parts(kind: to.gives).count > settler.wide;  false };  code.callAt(register: { large -> 1;  0 }) }
             // The one that is replaced runs as the program has it by then.
             to.laid >= 0 & to.laid = settler.live -> runSystem(name: "_rangeLiveDispatch")
@@ -477,7 +477,7 @@ construct Maker {
         does = .traces -> { prints(row: row, to: 2);  return 0 }
         does = .stops | does = .warns -> {
             state whole: does = .stops
-            let band: bands.read(at: row.to)
+            let band: bands[row.to]
             row.b > 0 -> whole: false
             !whole -> {
                 let at: settler.plan.graph.occurrence(of: called(at: row.thing))
@@ -487,7 +487,7 @@ construct Maker {
                 return 0
             }
             state said_: ""
-            for which in 0..<band.count { said_: said_ + texts.read(at: pieces.read(at: band.first + which).text) }
+            for which in 0..<band.count { said_: said_ + texts[pieces[band.first + which].text] }
             says(thing: called(at: row.thing), what: text(of: said_))
             return 0
         }
@@ -559,7 +559,7 @@ construct Maker {
         }
         tick >= 0 -> {
             exports.append("_" + nameOf(which: tick))
-            offsets.append(4 * beginsAt.read(at: tick))
+            offsets.append(4 * beginsAt[tick])
             exports.append("_rangeLiveLayout")
             offsets.append(4 * code.words.count)
             placesBytes(of: layout)
@@ -581,11 +581,11 @@ construct Maker {
         beginsAt.count < settler.all.count { beginsAt.append(-1) }
         state next: 0
         next < wanted.count {
-            let which: wanted.read(at: next)
+            let which: wanted[next]
             next: next + 1
-            beginsAt.read(at: which) >= 0 -> continue
-            beginsAt.write(at: which, value: code.words.count)
-            settler.tests & settler.all.read(at: which).laid >= 0 -> stands(thing: settler.plan.laid.read(at: settler.all.read(at: which).laid).function_)
+            beginsAt[which] >= 0 -> continue
+            beginsAt[which]: code.words.count
+            settler.tests & settler.all[which].laid >= 0 -> stands(thing: settler.plan.laid[settler.all[which].laid].function_)
             begun.append(Bound(from: code.words.count, to: which))
             let from: calls_.count
             let coded: codes.count
@@ -594,18 +594,18 @@ construct Maker {
             settler.failed -> return
             code.misfit != "" & code.words.count - start > 4000000 -> { refuse(at: -1, what: "a function of more than 16 MB of machine code");  return }
             code.misfit != "" -> { misfits(of: nameOf(which: which));  return }
-            for at in from..<calls_.count { wanted.append(calls_.read(at: at).to) }
-            for at in coded..<codes.count { wanted.append(codes.read(at: at).to) }
+            for at in from..<calls_.count { wanted.append(calls_[at].to) }
+            for at in coded..<codes.count { wanted.append(codes[at].to) }
         }
     }
 
     // All that was made as one, each call going to the function it runs.
     function whole {
         for one in codes {
-            let away: 4 * (beginsAt.read(at: one.to) - one.from)
-            for at in 0..<4 { code.words.write(at: one.from + 1 + at, value: code.words.read(at: one.from + 1 + at) + away.shiftedRight(by: 16 * at).and(0xFFFF) * 32) }
+            let away: 4 * (beginsAt[one.to] - one.from)
+            for at in 0..<4 { code.words[one.from + 1 + at]: code.words[one.from + 1 + at] + away.shiftedRight(by: 16 * at).and(0xFFFF) * 32 }
         }
-        for one in calls_ { code.land(from: one.from, target: beginsAt.read(at: one.to)) }
+        for one in calls_ { code.land(from: one.from, target: beginsAt[one.to]) }
         placeShared()
         code.misfit != "" -> misfits(of: "the whole")
         state image: Image()

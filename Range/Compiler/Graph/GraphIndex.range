@@ -31,19 +31,19 @@ construct GraphIndex {
             words.append(word)
             !word.isSymbol() -> continue
             let first: Int(written.byte(at: 0))
-            longest.read(at: first) < written.count -> longest.write(at: first, value: written.count)
-            written.count = 1 -> alone.write(at: first, value: at)
+            longest[first] < written.count -> longest[first]: written.count
+            written.count = 1 -> alone[first]: at
         }
     }
 
     // Whether a spelling is a name the language keeps for itself.
-    function isReservedName { let spells: Int;  return spells >= 0 & spells < held & words.read(at: spells).isReservedName() }
+    function isReservedName { let spells: Int;  return spells >= 0 & spells < held & words[spells].isReservedName() }
 
     // The word a spelling is, `.name` when it is none of the language's.
     function word {
         let at: Int
         at < 0 | at >= held -> return Word.name
-        return words.read(at: at)
+        return words[at]
     }
 
     // The spelling of the longest symbol a source has from `start`, up to
@@ -53,14 +53,14 @@ construct GraphIndex {
         let start: Int
         let end: Int
         let first: Int(of.byte(at: start))
-        state length: longest.read(at: first)
+        state length: longest[first]
         length > end - start -> length: end - start
         length > 1 {
             let at: position(of: of, start: start, length: length)
             at >= 0 & at < held -> return at
             length: length - 1
         }
-        return alone.read(at: first)
+        return alone[first]
     }
 
     // The position of a spelling, adding it when it is new.
@@ -79,7 +79,7 @@ construct GraphIndex {
     function isApart {
         let spells: Int
         spells < 0 -> return false
-        return before.read(at: spells) = -2
+        return before[spells] = -2
     }
 
     // The same of the `length` bytes of a source from `start`.
@@ -92,8 +92,8 @@ construct GraphIndex {
         at >= 0 -> return at
         let bucket: bucketOf(text: of, start: start, length: length)
         spellings.append(of.slice(start: start, length: length))
-        before.append(starts.read(at: bucket))
-        starts.write(at: bucket, value: spellings.count - 1)
+        before.append(starts[bucket])
+        starts[bucket]: spellings.count - 1
         return spellings.count - 1
     }
 
@@ -102,8 +102,8 @@ construct GraphIndex {
         let of: Source
         let start: Int
         let length: Int
-        state at: starts.read(at: bucketOf(text: of, start: start, length: length))
-        at >= 0 & !spells(at: at, text: of, start: start, length: length) { at: before.read(at: at) }
+        state at: starts[bucketOf(text: of, start: start, length: length)]
+        at >= 0 & !spells(at: at, text: of, start: start, length: length) { at: before[at] }
         return at
     }
 
@@ -113,7 +113,7 @@ construct GraphIndex {
         let text: Source
         let start: Int
         let length: Int
-        let spelled: spellings.read(at: at)
+        let spelled: spellings[at]
         spelled.count != length -> return false
         for step in 0..<length { spelled.byte(at: step) != text.byte(at: start + step) -> return false }
         return true
@@ -135,10 +135,10 @@ construct GraphIndex {
         for bucket in 0..<buckets { starts.append(-1) }
         for at in 0..<spellings.count {
             isApart(spells: at) -> continue
-            let text: spellings.read(at: at)
+            let text: spellings[at]
             let bucket: bucketOf(text: Source(text: text), start: 0, length: text.count)
-            before.write(at: at, value: starts.read(at: bucket))
-            starts.write(at: bucket, value: at)
+            before[at]: starts[bucket]
+            starts[bucket]: at
         }
     }
 }

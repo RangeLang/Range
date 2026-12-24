@@ -55,19 +55,19 @@ extension Graph {
     // last of a block given as one, `{ first -> #graph { a };  #graph { b } }`.
     function isAsked {
         let line: Int
-        let fact: facts.read(at: line)
+        let fact: facts[line]
         fact != .line & fact != .outcome -> return true
-        let block: { fact = .line -> holders.read(at: line);  holders.read(at: holders.read(at: line)) }
+        let block: { fact = .line -> holders[line];  holders[holders[line]] }
         fact = .line & word(of: block) = .function -> return false
         word(of: block) = .function -> return true
         word(of: block) != .openBrace -> return false
         held(holder: block, fact: .takes) >= 0 -> {
             let first: held(holder: block, fact: .line)
-            return fact = .outcome | first = line & nexts.read(at: line) < 0
+            return fact = .outcome | first = line & nexts[line] < 0
         }
-        held(holder: block, fact: .condition) >= 0 | facts.read(at: block) = .block -> return false
-        things.read(at: block).trailing | held(holder: block, fact: .of) >= 0 -> return true
-        fact = .line & nexts.read(at: line) >= 0 -> return false
+        held(holder: block, fact: .condition) >= 0 | facts[block] = .block -> return false
+        things[block].trailing | held(holder: block, fact: .of) >= 0 -> return true
+        fact = .line & nexts[line] >= 0 -> return false
         return isAsked(line: block)
     }
 
@@ -88,7 +88,7 @@ extension Graph {
         // `#times(n: 3)`, a function of the macro's own.
         word(of: called) = .hash -> {
             let meant: { held(holder: called, fact: .block) < 0 -> saidBy(hash: called);  -1 }
-            return ledBy(thing: meant, word: .function) & holders.read(at: holders.read(at: meant)) >= 0
+            return ledBy(thing: meant, word: .function) & holders[holders[meant]] >= 0
         }
         word(of: called) != .dot -> return false
         let name: text(of: held(holder: called, fact: .name))
@@ -133,9 +133,9 @@ extension Graph {
     // takes and gives.
     function isTypePlace {
         let thing: Int
-        let fact: facts.read(at: thing)
+        let fact: facts[thing]
         fact = .fills | held(holder: thing, fact: .optional) >= 0 -> return true
-        let around: holders.read(at: thing)
+        let around: holders[thing]
         fact = .value -> return ledBy(thing: around, word: .binding) | isMany(type: around)
         return (fact = .takes | fact = .gives) & word(of: around) = .arrow
     }
@@ -159,12 +159,12 @@ extension Graph {
     function answers {
         let dot: Int
         let of: held(holder: dot, fact: .of)
-        word(at: things.read(at: dot).token - 1) = .closeParen & word(of: of) != .openParen -> return false
+        word(at: things[dot].token - 1) = .closeParen & word(of: of) != .openParen -> return false
         word(of: of) = .hash -> { targeted(hash: of) >= 0 -> return true }
         live(splice: dot) >= 0 -> return true
         let reach: followSpliced(splice: of)
         reach < 0 -> return true
-        let type: reaches.read(at: reach).thing
+        let type: reaches[reach].thing
         let spelled: spells(of: held(holder: dot, fact: .name))
         !ledBy(thing: type, word: .construct) & !ledBy(thing: type, word: .enum) -> return questionCalled(field: text(of: held(holder: dot, fact: .name))) != .none | functionsOf(declaration: type, spelled: spelled).count > 0
         let functions: functionsOf(declaration: type, spelled: spelled)
@@ -196,10 +196,10 @@ extension Graph {
         let reach: followSpliced(splice: splice)
         let list: listed()
         reach < 0 | list < 0 -> return false
-        reaches.read(at: reach).thing != list -> return false
+        reaches[reach].thing != list -> return false
         let one: filled(name: held(holder: list, fact: .takes), by: reach)
         one < 0 -> return true
-        let type: reaches.read(at: one).thing
+        let type: reaches[one].thing
         return type = code() | describes(type: type) | !ledBy(thing: type, word: .construct) & !ledBy(thing: type, word: .enum)
     }
 
@@ -208,9 +208,9 @@ extension Graph {
     function isSplicedList {
         let at: Int
         isWritten(thing: at) -> return false
-        let token: things.read(at: at).token
-        occurrences.read(at: token).spells >= 0 -> return true
-        return occurrences.read(at: token + 1).word != .closeBracket
+        let token: things[at].token
+        occurrences[token].spells >= 0 -> return true
+        return occurrences[token + 1].word != .closeBracket
     }
 
     // The macro's line that `hash`, `#sums`, names: one before the `#graph`,
@@ -238,10 +238,10 @@ extension Graph {
     // The nearest `#graph { … }` that `thing` stands in, or -1.
     function graphAround {
         let thing: Int
-        state around: holders.read(at: thing)
+        state around: holders[thing]
         around >= 0 {
             held(holder: around, fact: .block) >= 0 & word(of: around) = .hash -> return around
-            around: holders.read(at: around)
+            around: holders[around]
         }
         return -1
     }
@@ -259,7 +259,7 @@ extension Graph {
         target >= 0 -> type: means(thing: target)
         target < 0 -> {
             let around: followSpliced(splice: of)
-            around >= 0 -> type: reaches.read(at: around).thing
+            around >= 0 -> type: reaches[around].thing
         }
         type < 0 -> return -1
         return follow(thing: within(declaration: type, spelled: spells(of: name)))
@@ -275,7 +275,7 @@ extension Graph {
         state all: Array<Int>()
         state called: Array<Bool>()
         let type: code()
-        let spelled: { type >= 0 -> gives.read(at: type);  -1 }
+        let spelled: { type >= 0 -> gives[type];  -1 }
         for thing in 0..<things.count {
             let word: word(of: thing)
             let names: word = .name & spells(of: thing) = spelled
@@ -289,11 +289,11 @@ extension Graph {
             called.count < index.spellings.count { called.append(false) }
             let past: all.count
             // `@view` names a macro, and calls none.
-            for at in from..<past { ledBy(thing: all.read(at: at), word: .function) -> called.write(at: gives.read(at: all.read(at: at)), value: true) }
+            for at in from..<past { ledBy(thing: all[at], word: .function) -> called[gives[all[at]]]: true }
             from: past
             for thing in 0..<things.count {
                 word(of: thing) != .name -> continue
-                !called.read(at: spells(of: thing)) -> continue
+                !called[spells(of: thing)] -> continue
                 let meant: named(thing: thing)
                 ledBy(thing: meant, word: .function) & all.contains { one in one = meant } -> addAround(thing: thing, to: $all)
             }
@@ -305,12 +305,12 @@ extension Graph {
     function addAround {
         let thing: Int
         binding to: Array<Int>
-        state around: holders.read(at: thing)
+        state around: holders[thing]
         around >= 0 {
             // One that a macro gives is the program's.
             let runs: ledBy(thing: around, word: .macro) | ledBy(thing: around, word: .function) & !quoted(thing: around)
             runs & !to.contains { one in one = around } -> to.append(around)
-            around: holders.read(at: around)
+            around: holders[around]
         }
     }
 
@@ -345,14 +345,14 @@ extension Runner {
         state values: Array<Held>()
         state splices: Array<Int>()
         for at in 0..<all.count {
-            let one: there(held: all.read(at: at))
+            let one: there(held: all[at])
             one = .made(let of, let fields) -> {
                 let many: { plan.word(of: of) = .construct -> plan.shape(of: of).many;  -1 }
                 many >= 0 -> {
                     splices.count = 0 -> splices: plan.graph.splicesOf(block: plan.held(holder: hash, fact: .block))
                     let held: pieces(fields: fields, many: many, filled: plan.shape(of: of).filled)
                     held.count > 0 -> { values.append(Held.slots(count: held.count, held: held));  continue }
-                    plan.graph.isPieces(splice: splices.read(at: at)) -> { values.append(Held.slots(count: 0, held: held));  continue }
+                    plan.graph.isPieces(splice: splices[at]) -> { values.append(Held.slots(count: 0, held: held));  continue }
                 }
             }
             values.append(one)
@@ -363,7 +363,7 @@ extension Runner {
     // What a value that may be absent holds, which is what stands there.
     function there {
         let held: Held
-        held = .choice(let case_, let payload) -> { payload.count = 1 & plan.graph.holders.read(at: case_) = plan.graph.optional() -> return there(held: payload.read(at: 0)) }
+        held = .choice(let case_, let payload) -> { payload.count = 1 & plan.graph.holders[case_] = plan.graph.optional() -> return there(held: payload[0]) }
         return held
     }
 
@@ -374,10 +374,10 @@ extension Runner {
         let many: Int
         let filled: Int
         state all: Array<Held>()
-        let count: { fields.read(at: filled) = .number(let n) -> n;  0 }
-        fields.read(at: many) = .slots(_, let held) -> {
+        let count: { fields[filled] = .number(let n) -> n;  0 }
+        fields[many] = .slots(_, let held) -> {
             for at in 0..<count {
-                let one: { at < held.count -> held.read(at: at);  Held.nothing }
+                let one: { at < held.count -> held[at];  Held.nothing }
                 one = .made(let of, _) -> { plan.word(of: of) = .hash -> { all.append(one);  continue } }
                 one = .thing(_) -> { all.append(one);  continue }
                 return Array<Held>()
@@ -405,7 +405,7 @@ extension Lander {
         let held: Held
         let pieces: Array<Held>
         let application: Int
-        let fact: graph.facts.read(at: place)
+        let fact: graph.facts[place]
         let name: spelled(splice: splice)
         let list: { held = .slots -> true;  false }
         let several: fact = .line | fact = .with
@@ -413,7 +413,7 @@ extension Lander {
         let typed: isTypePlace(splice: splice)
         typed & list -> return misplaced(at: splice, application: application, what: "a type is written here, and '\(name)' is a list")
         isNamePlace(splice: splice) -> {
-            pieces.count = 1 & declared(by: { pieces.count = 1 -> pieces.read(at: 0);  held }) != "" -> return Problem?.absent
+            pieces.count = 1 & declared(by: { pieces.count = 1 -> pieces[0];  held }) != "" -> return Problem?.absent
             return misplaced(at: splice, application: application, what: "a name is written here, and \(name) stands for code with \(declarations(in: pieces)): one gives the name")
         }
         for piece in pieces {
@@ -427,9 +427,9 @@ extension Lander {
                 }
                 let splices: quoteOf(block: block, macro_: -1).splices
                 for which in 0..<splices.count {
-                    let inner: splices.read(at: which)
-                    let alone: graph.facts.read(at: inner) = .line & graph.holders.read(at: inner) = block
-                    let wrong: wrongAt(splice: inner, place: { alone -> place;  inner }, held: values.read(at: which), application: application)
+                    let inner: splices[which]
+                    let alone: graph.facts[inner] = .line & graph.holders[inner] = block
+                    let wrong: wrongAt(splice: inner, place: { alone -> place;  inner }, held: values[which], application: application)
                     wrong = .present -> return wrong
                 }
             }
@@ -445,19 +445,19 @@ extension Lander {
         let list: Bool
         let application: Int
         state lines_: Array<Int>()
-        for line in heldBy(thing: block) { graph.facts.read(at: line) = .line -> lines_.append(line) }
+        for line in heldBy(thing: block) { graph.facts[line] = .line -> lines_.append(line) }
         lines_.count != 1 -> return misplaced(at: block, application: application, what: "one value is written where this goes, and it holds \(lines_.count) lines")
-        let line: lines_.read(at: 0)
+        let line: lines_[0]
         let word: graph.word(of: line)
         isTypePlace(splice: place) & !word.isName() & word != .dot & word != .at & word != .hash ->
             return misplaced(at: line, application: application, what: "a type is written where this goes, and '\(graph.text(of: line))' is none")
-        let given: graph.facts.read(at: place) = .with & graph.word(of: graph.holders.read(at: place)) != .openBracket
+        let given: graph.facts[place] = .with & graph.word(of: graph.holders[place]) != .openBracket
         word = .colon & given -> return Problem?.absent
         // `first -> #does`: what a branch does need not be a value.
-        graph.facts.read(at: place) = .outcome & !list & !word.holdsValue() & graph.gives.read(at: line) < 0 -> return Problem?.absent
+        graph.facts[place] = .outcome & !list & !word.holdsValue() & graph.gives[line] < 0 -> return Problem?.absent
         word = .colon -> return misplaced(at: line, application: application, what: "a label is written in a call, and this goes where a value alone is written")
         let runs: word = .openBrace & graph.held(holder: line, fact: .condition) >= 0 & !isCall(line: line)
-        let value: graph.gives.read(at: line) < 0 & word != .extension & word != .return & word != .for & word != .break
+        let value: graph.gives[line] < 0 & word != .extension & word != .return & word != .for & word != .break
             & word != .continue & word != .arrow & word != .import & !word.holdsValue() & !runs & graph.held(holder: line, fact: .applies) < 0
         value -> return Problem?.absent
         return misplaced(at: line, application: application, what: "a value is written where this goes, and '\(graph.text(of: line))' begins a line")
@@ -467,7 +467,7 @@ extension Lander {
         let at: Int
         let application: Int
         let what: String
-        return Problem?.present(graph.problem(at: graph.things.read(at: at).token, application: application, message: what))
+        return Problem?.present(graph.problem(at: graph.things[at].token, application: application, message: what))
     }
 
     // `#Construct.members.first()`, as a message says it.
@@ -490,7 +490,7 @@ extension Lander {
         let application: Int
         let target: Int
         binding lives: Array<Int>
-        spell(thing: at, text: "[", at: graph.things.read(at: at).token, word: Word.openBracket, value: LiteralValue.none)
+        spell(thing: at, text: "[", at: graph.things[at].token, word: Word.openBracket, value: LiteralValue.none)
         pieces.count = 0 -> return
         let all: graph.things.count
         inner(of: at, fact: Fact.with, text: "#", word: Word.hash, value: LiteralValue.none)
@@ -506,7 +506,7 @@ extension Lander {
             let block: graph.held(holder: hash, fact: .block)
             state found: -1
             for line in heldBy(thing: block) {
-                graph.facts.read(at: line) != .line -> continue
+                graph.facts[line] != .line -> continue
                 found >= 0 | !isDeclaration(line: line) -> return ""
                 found: line
             }
@@ -514,7 +514,7 @@ extension Lander {
             let name: graph.held(holder: found, fact: .name)
             graph.word(of: name) != .hash & graph.word(of: name) != .dot -> return graph.text(of: name)
             let splices: quoteOf(block: block, macro_: -1).splices
-            for which in 0..<splices.count { splices.read(at: which) = name -> return nameOf(held: values.read(at: which)) }
+            for which in 0..<splices.count { splices[which] = name -> return nameOf(held: values[which]) }
         }
         return ""
     }
@@ -523,14 +523,14 @@ extension Lander {
         let line: Int
         let word: graph.word(of: line)
         let declares: word.holdsValue() | word = .colon | word = .function | word = .construct | word = .enum
-        return declares & graph.gives.read(at: line) >= 0 | declares & graph.held(holder: line, fact: .name) >= 0 & word != .colon
+        return declares & graph.gives[line] >= 0 | declares & graph.held(holder: line, fact: .name) >= 0 & word != .colon
     }
 
     // What `held` is called where a name is written.
     function nameOf {
         let held: Held
         held = .text(let text) -> { isWord(text: text) -> return text }
-        held = .thing(let thing) -> { graph.gives.read(at: thing) >= 0 -> return graph.nameOf(thing: thing) }
+        held = .thing(let thing) -> { graph.gives[thing] >= 0 -> return graph.nameOf(thing: thing) }
         return declared(by: held)
     }
 
@@ -538,7 +538,7 @@ extension Lander {
     function isTexts {
         let held: Held
         held = .made(_, let fields) -> {
-            for field in fields { field = .slots(let count, let all) & count > 0 -> { all.read(at: 0) = .text(_) -> return true } }
+            for field in fields { field = .slots(let count, let all) & count > 0 -> { all[0] = .text(_) -> return true } }
         }
         return false
     }
@@ -550,7 +550,7 @@ extension Lander {
         for piece in pieces {
             piece = .made(let hash, _) -> {
                 for line in heldBy(thing: graph.held(holder: hash, fact: .block)) {
-                    graph.facts.read(at: line) = .line & isDeclaration(line: line) -> count: count + 1
+                    graph.facts[line] = .line & isDeclaration(line: line) -> count: count + 1
                 }
             }
         }
@@ -563,7 +563,7 @@ extension Lander {
     function called {
         let name: String
         let at: Int
-        let there: graph.things.read(at: at)
+        let there: graph.things[at]
         let made: graph.things.count
         graph.adds(thing: Thing(token: there.token, from: there.from, until: there.until))
         graph.gives.append(-1)
@@ -577,14 +577,14 @@ extension Lander {
     function one {
         let of thing: Int
         let at: Int
-        let there: graph.things.read(at: at)
+        let there: graph.things[at]
         let made: graph.things.count
         graph.adds(thing: Thing(token: there.token, from: there.from, until: there.until))
         graph.gives.append(-1)
         graph.alike.append(-1)
         !graph.ledBy(thing: thing, word: .case) -> { written(at: made, thing: thing);  return made }
         spell(thing: made, text: ".", at: there.token, word: Word.dot, value: LiteralValue.none)
-        inner(of: made, fact: Fact.of, text: graph.nameOf(thing: graph.holders.read(at: thing), marked: true), word: Word.name, value: LiteralValue.none)
+        inner(of: made, fact: Fact.of, text: graph.nameOf(thing: graph.holders[thing], marked: true), word: Word.name, value: LiteralValue.none)
         inner(of: made, fact: Fact.name, text: graph.nameOf(thing: thing), word: Word.name, value: LiteralValue.none)
         return made
     }
@@ -613,15 +613,15 @@ extension Lander {
                 fills(quote: quote, by: by, application: application, target: target, values: values, as: as, lives: $lives)
                 ends(block: quote.block, application: application)
                 for line in heldBy(thing: quote.block + by) {
-                    graph.facts.read(at: line) != .line -> continue
+                    graph.facts[line] != .line -> continue
                     as != .line -> { isCall(line: line) & graph.held(holder: line, fact: .condition) >= 0 -> calls(line: line) }
                     all.append(line)
                 }
             }
         }
         // `#list?`: what goes on after the type is written stays.
-        graph.isTyped(splice: at) & all.count = 1 -> { written(at: at, thing: all.read(at: 0));  return }
-        replace(thing: at, by: all, as: graph.facts.read(at: at))
+        graph.isTyped(splice: at) & all.count = 1 -> { written(at: at, thing: all[0]);  return }
+        replace(thing: at, by: all, as: graph.facts[at])
     }
 
     // Notes that what landed since the last such note is of `block`.

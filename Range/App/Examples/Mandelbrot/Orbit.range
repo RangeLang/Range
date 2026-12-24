@@ -42,20 +42,20 @@ construct OrbitPoint {
             }
         }
         let at: block + 2
-        real.write(at: at, value: real.read(at: at) + nearestWhole(by.x * 4294967296.0))
-        imaginary.write(at: at, value: imaginary.read(at: at) + nearestWhole(by.y * 4294967296.0))
+        real[at]: real[at] + nearestWhole(by.x * 4294967296.0)
+        imaginary[at]: imaginary[at] + nearestWhole(by.y * 4294967296.0)
         normalize()
     }
 
     function normalize {
         state i: real.count - 1
         i > 0 {
-            let x: real.read(at: i)
-            let y: imaginary.read(at: i)
-            real.write(at: i, value: x % 65536)
-            imaginary.write(at: i, value: y % 65536)
-            real.write(at: i - 1, value: real.read(at: i - 1) + x / 65536)
-            imaginary.write(at: i - 1, value: imaginary.read(at: i - 1) + y / 65536)
+            let x: real[i]
+            let y: imaginary[i]
+            real[i]: x % 65536
+            imaginary[i]: y % 65536
+            real[i - 1]: real[i - 1] + x / 65536
+            imaginary[i - 1]: imaginary[i - 1] + y / 65536
             i: i - 1
         }
     }
@@ -64,13 +64,13 @@ construct OrbitPoint {
         let c: OrbitPoint
         state next: OrbitPoint()
         for i in 0..<real.count {
-            state x: c.real.read(at: i)
-            state y: c.imaginary.read(at: i)
+            state x: c.real[i]
+            state y: c.imaginary[i]
             for j in 0..<i + 1 {
-                let a: real.read(at: j)
-                let b: imaginary.read(at: j)
-                x: x + a * real.read(at: i - j) - b * imaginary.read(at: i - j)
-                y: y + 2 * a * imaginary.read(at: i - j)
+                let a: real[j]
+                let b: imaginary[j]
+                x: x + a * real[i - j] - b * imaginary[i - j]
+                y: y + 2 * a * imaginary[i - j]
             }
             next.real.append(x)
             next.imaginary.append(y)
@@ -83,8 +83,8 @@ construct OrbitPoint {
         state x: Float<bits: 32>(0.0)
         state y: Float<bits: 32>(0.0)
         for j in 0..<4 {
-            x: x / 65536.0 + Float<bits: 32>(real.read(at: 3 - j))
-            y: y / 65536.0 + Float<bits: 32>(imaginary.read(at: 3 - j))
+            x: x / 65536.0 + Float<bits: 32>(real[3 - j])
+            y: y / 65536.0 + Float<bits: 32>(imaginary[3 - j])
         }
         return Vector(x: x, y: y)
     }
@@ -110,9 +110,9 @@ construct OrbitPoint {
             }
             z: z.squaredPlus(c: OrbitPoint(real: real, imaginary: imaginary))
         }
-        path.write(at: 0, value: Vector(x: Float<bits: 32>(path.count - 1), y: Float<bits: 32>(limit)))
-        path.write(at: 1, value: Vector(x: slope.x, y: slope.y))
-        path.write(at: 2, value: Vector(x: slope.z, y: Float<bits: 32>(skip)))
+        path[0]: Vector(x: Float<bits: 32>(path.count - 1), y: Float<bits: 32>(limit))
+        path[1]: Vector(x: slope.x, y: slope.y)
+        path[2]: Vector(x: slope.z, y: Float<bits: 32>(skip))
         return path
     }
 }
@@ -156,14 +156,14 @@ function firstDelta {
 function deepPixel {
     let corner: Corner
     @buffer(index: 1) let orbit: Array<Vector>
-    let header: orbit.read(at: 0)
-    let prefix: orbit.read(at: 2)
+    let header: orbit[0]
+    let prefix: orbit[2]
     let offset: corner.coordinates
-    state delta: firstDelta(slope: orbit.read(at: 1), blocks: prefix.x, offset: offset, original: orbit.read(at: 3).x)
+    state delta: firstDelta(slope: orbit[1], blocks: prefix.x, offset: offset, original: orbit[3].x)
     state i: Math.truncated(prefix.y) + 4
     state count: prefix.y
     count < header.y {
-        let z: orbit.read(at: Int(i))
+        let z: orbit[Int(i)]
         let scale: orbitScale(blocks: delta.z)
         let dx: delta.x * scale
         let dy: delta.y * scale
@@ -175,7 +175,7 @@ function deepPixel {
             i: 4
             delta: Vector<dimensions: 4>(x: x, y: y, z: 0.0, w: delta.w * scale)
         }
-        delta: perturb(z: orbit.read(at: Int(i)), d: delta, offset: offset)
+        delta: perturb(z: orbit[Int(i)], d: delta, offset: offset)
         i: i + 1
         count: count + 1.0
     }
@@ -187,12 +187,12 @@ function orbitCount {
     let offset: Vector
     let limit: Int
     let block: Int
-    let prefix: orbit.read(at: 2)
-    state delta: firstDelta(slope: orbit.read(at: 1), blocks: prefix.x, offset: offset, original: Float<bits: 32>(block))
+    let prefix: orbit[2]
+    state delta: firstDelta(slope: orbit[1], blocks: prefix.x, offset: offset, original: Float<bits: 32>(block))
     let skipped: nearestWhole(prefix.y)
     state i: 4 + skipped
     for count in skipped..<limit {
-        let z: orbit.read(at: i)
+        let z: orbit[i]
         let scale: orbitScale(blocks: delta.z)
         let dx: delta.x * scale
         let dy: delta.y * scale
@@ -204,7 +204,7 @@ function orbitCount {
             i: 4
             delta: Vector<dimensions: 4>(x: x, y: y, z: 0.0, w: delta.w * scale)
         }
-        delta: perturb(z: orbit.read(at: i), d: delta, offset: offset)
+        delta: perturb(z: orbit[i], d: delta, offset: offset)
         i: i + 1
     }
     return limit

@@ -251,7 +251,7 @@ construct Code {
     function address { let into: Int;  let target: Int;  put(0x10000000 + field(away(target: target), bits: 19, of: "adr", signed: true) * 32 + registerBits(into)) }
 
     // Sends the address made at `from` to `target`.
-    function landAddress { let from: Int;  let target: Int;  words.write(at: from, value: words.read(at: from).and(0x9F00001F) + field(target - from, bits: 19, of: "adr", signed: true) * 32) }
+    function landAddress { let from: Int;  let target: Int;  words[from]: words[from].and(0x9F00001F) + field(target - from, bits: 19, of: "adr", signed: true) * 32 }
 
     // The address of a text of the function, given to `landText` once it is
     // placed: in a large one, 16 MB on at most.
@@ -265,19 +265,19 @@ construct Code {
         let target: Int
         !isLarge -> { landAddress(from: from, target: target);  return }
         let away: 4 * (target - from)
-        words.write(at: from + 1, value: words.read(at: from + 1) + field(away / 4096, bits: 12, of: "add of pages") * 1024)
-        words.write(at: from + 2, value: words.read(at: from + 2) + away % 4096 * 1024)
+        words[from + 1]: words[from + 1] + field(away / 4096, bits: 12, of: "add of pages") * 1024
+        words[from + 2]: words[from + 2] + away % 4096 * 1024
     }
 
     // Sends the branch at `from` to `target`.
     function land {
         let from: Int
         let target: Int
-        let was: words.read(at: from)
+        let was: words[from]
         // The `b` behind a test.
         isLarge & was / 0x4000000 != 5 & was / 0x4000000 != 37 -> { land(from: from + 1, target: target);  return }
         let away: target - from
-        was / 0x4000000 = 5 | was / 0x4000000 = 37 -> { words.write(at: from, value: was / 0x4000000 * 0x4000000 + field(away, bits: 26, of: "b, bl", signed: true));  return }
-        words.write(at: from, value: was.and(0xFF00001F) + field(away, bits: 19, of: "b.cond, cbz, cbnz", signed: true) * 32)
+        was / 0x4000000 = 5 | was / 0x4000000 = 37 -> { words[from]: was / 0x4000000 * 0x4000000 + field(away, bits: 26, of: "b, bl", signed: true);  return }
+        words[from]: was.and(0xFF00001F) + field(away, bits: 19, of: "b.cond, cbz, cbnz", signed: true) * 32
     }
 }

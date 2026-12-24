@@ -96,7 +96,7 @@ extension Graph {
     function endsEarly {
         let before: Int
         before <= 0 | before >= occurrences.count | word(at: before - 1) = .end | word(at: before - 1).opens() | word(at: before - 1).closes() -> return false
-        return occurrences.read(at: before).line != occurrences.read(at: before - 1).line
+        return occurrences[before].line != occurrences[before - 1].line
     }
 }
 
@@ -167,7 +167,7 @@ construct Outliner {
         let at: Int
         at <= 0 -> return true
         at >= graph.occurrences.count -> return true
-        return graph.occurrences.read(at: at).line != graph.occurrences.read(at: at - 1).line
+        return graph.occurrences[at].line != graph.occurrences[at - 1].line
     }
 
     // Whether the word at `at`, after a `let`, is the label a call writes and
@@ -211,8 +211,8 @@ construct Outliner {
     // Whether nothing stands between the token at `at` and the one before.
     function touches {
         let at: Int
-        let before: graph.occurrences.read(at: at - 1)
-        return before.offset + before.length = graph.occurrences.read(at: at).offset
+        let before: graph.occurrences[at - 1]
+        return before.offset + before.length = graph.occurrences[at].offset
     }
 
     // The token past `let name: Type( … )` at `from`, which takes no other
@@ -310,7 +310,7 @@ construct Outliner {
         let whole: Int
         let from: Int
         whole < 0 -> return
-        state one: graph.things.read(at: whole)
+        state one: graph.things[whole]
         one.from: from
         // Where the reading stopped inside it, it ends past that token, so
         // that it is not taken for one read whole.
@@ -327,14 +327,14 @@ construct Outliner {
         let fact: Fact
         let held: Int
         held < 0 -> return
-        state one: graph.things.read(at: held)
+        state one: graph.things[held]
         one.fact: fact
         one.holder: holder
         graph.puts(at: held, thing: one)
-        state whole: graph.things.read(at: holder)
+        state whole: graph.things[holder]
         whole.last < 0 -> whole.first: held
         whole.last >= 0 -> {
-            state before: graph.things.read(at: whole.last)
+            state before: graph.things[whole.last]
             before.next: held
             graph.puts(at: whole.last, thing: before)
         }
@@ -348,10 +348,10 @@ construct Outliner {
         let line: Int
         let after: Int
         after < 0 -> return
-        state whole: graph.things.read(at: line)
-        state last: graph.things.read(at: after)
+        state whole: graph.things[line]
+        state last: graph.things[after]
         last.next < 0 -> return
-        state macros: graph.things.read(at: whole.last)
+        state macros: graph.things[whole.last]
         let first: last.next
         macros.next: whole.first
         last.next: -1
@@ -488,7 +488,7 @@ construct Outliner {
         let changes: Int
         let dollar: Int
         changes < 0 -> return
-        state one: graph.things.read(at: changes)
+        state one: graph.things[changes]
         one.dollar: dollar
         graph.puts(at: changes, thing: one)
         graph.dollars.append(changes)
@@ -528,7 +528,7 @@ construct Outliner {
                 continue
             }
             word(at: at) = .question -> {
-                word(at: at - 1) = .question -> return stop(message: apart(within: within, word: .question, found: "?"), place: { graph.things.read(at: whole).token = declared -> at;  at - 1 })
+                word(at: at - 1) = .question -> return stop(message: apart(within: within, word: .question, found: "?"), place: { graph.things[whole].token = declared -> at;  at - 1 })
                 hold(holder: whole, fact: .optional, held: take())
                 continue
             }
@@ -569,22 +569,22 @@ construct Outliner {
             // The line reader stops before a loop's block. In a value a
             // bare trailing block instead gives a list of expressions.
             word(at: at) = .openBrace -> {
-                let head: graph.things.read(at: whole).token
+                let head: graph.things[whole].token
                 !graph.closure(at: at) & !isName(at: head) & word(at: head) != .dot & !calls(whole: whole)
                     & word(at: head) != .at -> return left()
                 let argument: { graph.closure(at: at) -> block(); trailingList() }
                 argument < 0 -> return argument
-                state last: graph.things.read(at: argument)
+                state last: graph.things[argument]
                 last.trailing: true
                 graph.puts(at: argument, thing: last)
                 calls(whole: whole) -> {
                     hold(holder: whole, fact: .with, held: argument)
                     continue
                 }
-                let called: thing(token: graph.things.read(at: argument).token)
+                let called: thing(token: graph.things[argument].token)
                 hold(holder: called, fact: .of, held: whole)
                 hold(holder: called, fact: .with, held: argument)
-                extent(whole: called, from: graph.things.read(at: whole).from)
+                extent(whole: called, from: graph.things[whole].from)
                 whole: called
                 continue
             }
@@ -598,10 +598,10 @@ construct Outliner {
     function made {
         let word: Word
         let name: word.value()
-        let there: graph.occurrences.read(at: at)
+        let there: graph.occurrences[at]
         graph.add(token: Token(offset: there.offset, length: there.length, line: there.line, column: there.column, word: word, spells: graph.index.spelling(text: name)), text: text)
         let whole: thing(token: graph.occurrences.count - 1)
-        state one: graph.things.read(at: whole)
+        state one: graph.things[whole]
         one.from: at
         one.until: at + 1
         graph.puts(at: whole, thing: one)
@@ -670,7 +670,7 @@ construct Outliner {
             return
         }
         angled -> {
-            state one: graph.things.read(at: holder)
+            state one: graph.things[holder]
             one.angles >= 0 -> { stop(message: "duplicate generic argument list"); within: around; return }
             close = at + 1 -> { stop(message: "\(within.value()) cannot be empty", place: close); within: around; return }
             one.angles: at
@@ -833,7 +833,7 @@ construct Outliner {
     // A string and its parts in order: the text written in it, and the value
     // in each \( ), which the lexer read as a span of its own.
     function quoted {
-        let token: graph.occurrences.read(at: at)
+        let token: graph.occurrences[at]
         let whole: take()
         // One that its line leaves open has no closing quote.
         let end: token.offset + token.length
@@ -841,7 +841,7 @@ construct Outliner {
         state cursor: token.offset + 1
         state inside: token.inside
         inside >= 0 {
-            let span: spans.read(at: inside)
+            let span: spans[inside]
             span.start - 2 > cursor -> hold(holder: whole, fact: .text, held: piece(of: token, from: cursor, to: span.start - 2))
             let outerAt: at
             let outerTo: to
@@ -859,7 +859,7 @@ construct Outliner {
             cursor: { span.end < close -> span.end + 1;  close }
             inside: span.next
         }
-        cursor < close | graph.firsts.read(at: whole) < 0 -> hold(holder: whole, fact: .text, held: piece(of: token, from: cursor, to: close))
+        cursor < close | graph.firsts[whole] < 0 -> hold(holder: whole, fact: .text, held: piece(of: token, from: cursor, to: close))
         return whole
     }
 
@@ -925,9 +925,9 @@ construct Outliner {
         let outer: to
         let around: within
         within: of
-        let whole: graph.things.read(at: holder).token = close
+        let whole: graph.things[holder].token = close
         !whole -> {
-            state one: graph.things.read(at: holder)
+            state one: graph.things[holder]
             one.body: at - 1
             one.pastBody: close + 1
             graph.puts(at: holder, thing: one)
@@ -972,7 +972,7 @@ construct Outliner {
             applied < start & whole >= 0 -> {
                 at: applied
                 to: start
-                let last: graph.things.read(at: whole).last
+                let last: graph.things[whole].last
                 at < to { hold(holder: whole, fact: .applies, held: followed(value: first())) }
                 graph.isAside(line: whole) -> leads(line: whole, after: last)
             }
@@ -1119,9 +1119,9 @@ construct Outliner {
                 result < 0 -> return whole
                 // Inspect the whole expression, not its first token: a block
                 // may still be an operand. A trailing closure is a call.
-                let root: graph.things.read(at: result).token
+                let root: graph.things[result].token
                 word(at: root) = .openBrace & !graph.closure(at: root) & !calls(whole: result) & unread.at < 0 ->
-                    unread: Unread(at: root, place: graph.things.read(at: whole).token,
+                    unread: Unread(at: root, place: graph.things[whole].token,
                         message: "return does not take a value block; write branches directly and return the fallback value")
                 hold(holder: whole, fact: .value, held: result)
             }
@@ -1177,7 +1177,7 @@ construct Outliner {
             hold(holder: whole, fact: .place, held: named)
             hold(holder: whole, fact: .value, held: value(level: 0))
             hold(holder: left, fact: .with, held: whole)
-            extent(whole: left, from: graph.things.read(at: left).from)
+            extent(whole: left, from: graph.things[left].from)
             marks(changes: left, dollar: dollar)
             return left
         }
@@ -1194,11 +1194,11 @@ construct Outliner {
 
     function calls {
         let whole: Int
-        let one: graph.things.read(at: whole)
+        let one: graph.things[whole]
         word(at: one.token) != .openParen & word(at: one.token) != .openBrace -> return false
         let first: one.first
         first < 0 -> return false
-        return graph.facts.read(at: first) = .of
+        return graph.facts[first] = .of
     }
 
     // Reads a declaration: its word, its name, what its `< >` takes, for a
@@ -1268,7 +1268,7 @@ construct Outliner {
 // Whether a source lexed whole: its tokens end at its end.
 function isLexed {
     let tokens: Array<Token>
-    return tokens.count > 0 & tokens.read(at: tokens.count - 1).word = .end
+    return tokens.count > 0 & tokens[tokens.count - 1].word = .end
 }
 
 // Reads a source that lexed whole into the graph. Gives where it could not
@@ -1297,18 +1297,18 @@ extension Graph {
     // line says `unread` with the token there.
     function listOutline {
         let stopped: Int
-        listHeld(holder: wholes.read(at: wholes.count - 1), indent: "")
+        listHeld(holder: wholes[wholes.count - 1], indent: "")
         stopped >= 0 -> print("\(place(at: stopped)) unread \(spelling(at: stopped))")
     }
 
     function listHeld {
         let holder: Int
         let indent: String
-        state at: firsts.read(at: holder)
+        state at: firsts[holder]
         at >= 0 {
-            print("\(place(of: at)) \(indent)\(facts.read(at: at)) \(text(of: at))")
+            print("\(place(of: at)) \(indent)\(facts[at]) \(text(of: at))")
             listHeld(holder: at, indent: "\(indent)  ")
-            at: nexts.read(at: at)
+            at: nexts[at]
         }
     }
 }

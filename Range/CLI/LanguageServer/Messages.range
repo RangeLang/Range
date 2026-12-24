@@ -39,7 +39,7 @@ construct Messages {
         room.count = 0 -> { for at in 0..<65536 { room.append(Byte(0)) } }
         true {
             readBytes(file: 0, into: room, count: 1) <= 0 -> { ended: true;  break }
-            let byte: room.read(at: 0)
+            let byte: room[0]
             byte = "\n" -> break
             byte != 13 & bytes.count < 1000 -> bytes.append(byte)
         }
@@ -73,7 +73,7 @@ construct Messages {
             let left: count - bytes.count
             let read: readBytes(file: 0, into: room, count: { left > 65536 -> 65536;  left })
             read <= 0 -> { ended: true;  return "" }
-            for at in 0..<read { bytes.append(room.read(at: at)) }
+            for at in 0..<read { bytes.append(room[at]) }
         }
         return byteStorage(bytes: bytes, length: count)
     }

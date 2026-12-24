@@ -17,12 +17,12 @@ extension Maker {
     // finds what to say after the call: the path, the place, and what.
     function placeStops {
         for which in 0..<stops.count {
-            let one: stops.read(at: which)
+            let one: stops[which]
             code.land(from: one.from, target: code.words.count)
             settler.tests -> stands(thing: one.thing)
             // Several branches to one stop.
             which + 1 < stops.count -> {
-                let next: stops.read(at: which + 1)
+                let next: stops[which + 1]
                 next.thing = one.thing & next.what = one.what & next.at = one.at & next.count = one.count & next.block = one.block -> continue
             }
             one.at < 0 -> { says(thing: one.thing, what: one.what);  continue }
@@ -56,7 +56,7 @@ extension Maker {
     function fileNamed {
         let source: Int
         files.count = 0 -> files: { stays -> settler.plan.graph.filesNamed();  settler.plan.graph.paths.map { path in settler.plan.graph.fileShown(path: path) } }
-        return files.read(at: source)
+        return files[source]
     }
 
     // A word that says how far it is from here to a text.
@@ -83,7 +83,7 @@ extension Maker {
         let name: String
         let library: ""
         state which: -1
-        for at in 0..<symbols.count { symbols.read(at: at) = name & libraries.read(at: at) = library -> which: at }
+        for at in 0..<symbols.count { symbols[at] = name & libraries[at] = library -> which: at }
         which < 0 -> { symbols.append(name);  libraries.append(library);  which: symbols.count - 1 }
         useAt.append(4 * code.words.count)
         useSymbol.append(which)
@@ -101,25 +101,25 @@ extension Maker {
         let row: Row
         let to: Int
         let before: ""
-        let band: bands.read(at: row.to)
+        let band: bands[row.to]
         let out: to = 1
         state known_: before
         for which in 0..<band.count {
-            let piece: pieces.read(at: band.first + which)
-            piece.text >= 0 -> { known_: known_ + texts.read(at: piece.text);  continue }
+            let piece: pieces[band.first + which]
+            piece.text >= 0 -> { known_: known_ + texts[piece.text];  continue }
             writes(text: known_, to: to)
             known_: ""
-            let kind: settler.kinds.read(at: piece.kind)
-            let word: lists.read(at: piece.word)
+            let kind: settler.kinds[piece.kind]
+            let word: lists[piece.word]
             kind.of = settler.plan.texts -> {
-                checks(block: lists.read(at: piece.word + 1))
+                checks(block: lists[piece.word + 1])
                 code.move(into: 16, from: fetch(word: word, spare: 16))
-                code.move(into: 17, from: fetch(word: lists.read(at: piece.word + 1), spare: 17))
+                code.move(into: 17, from: fetch(word: lists[piece.word + 1], spare: 17))
                 run(routine: { out -> Routine.writesText;  Routine.tellsText })
                 continue
             }
             kind.size >= 0 -> {
-                let size: settler.plan.sizes.read(at: kind.size)
+                let size: settler.plan.sizes[kind.size]
                 code.move(into: 16, from: fetch(word: word, spare: 16))
                 size.float & size.bits = 64 -> { run(routine: { out -> Routine.writesFloat;  Routine.tellsFloat });  continue }
                 size.float -> { run(routine: { out -> Routine.writesShort;  Routine.tellsShort });  continue }
@@ -138,7 +138,7 @@ extension Maker {
         let word: Int
         let kind: Int
         let to: Int
-        state case_: settler.plan.graph.things.read(at: settler.kinds.read(at: kind).of).first
+        state case_: settler.plan.graph.things[settler.kinds[kind].of].first
         state number: 0
         state ends: Array<Int>()
         // The routines that write leave it there; the one that adds comes last.
@@ -370,14 +370,14 @@ extension Maker {
             for which in 0..<every.count {
                 state used: false
                 for one in shared { one.to = which -> { used: true;  break } }
-                !used | entries.read(at: which) >= 0 -> continue
+                !used | entries[which] >= 0 -> continue
                 entry: code.words.count
-                routine(of: every.read(at: which))
-                entries.write(at: which, value: entry)
+                routine(of: every[which])
+                entries[which]: entry
                 more: true
             }
         }
-        for one in shared { code.land(from: one.from, target: entries.read(at: one.to)) }
+        for one in shared { code.land(from: one.from, target: entries[one.to]) }
         placeTable()
         placePlaces()
         // The texts, each how many bytes it has and those.
@@ -391,7 +391,7 @@ extension Maker {
                 byte % 4 = 3 | byte = text.count - 1 -> { code.put(word);  word: 0 }
             }
         }
-        for one in formatsAt { code.landAddress(from: one.from, target: at.read(at: one.to) + 1) }
-        for one in textsAt { code.words.write(at: one.from, value: 4 * (at.read(at: one.to) - one.from)) }
+        for one in formatsAt { code.landAddress(from: one.from, target: at[one.to] + 1) }
+        for one in textsAt { code.words[one.from]: 4 * (at[one.to] - one.from) }
     }
 }

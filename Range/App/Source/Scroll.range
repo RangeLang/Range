@@ -261,9 +261,9 @@ extension Progress {
                 page = .icon & id = sideLens() -> {
                     let style: Style(fonts: fonts, shades: light)
                     for index in 0..<viewport.cards.count {
-                        state card: viewport.cards.read(at: index)
+                        state card: viewport.cards[index]
                         card.project(sources: icons, style: style, within: within, shift: shift, clip: clip, result: $result)
-                        viewport.cards.write(at: index, value: card)
+                        viewport.cards[index]: card
                     }
                 }
                 continue
@@ -287,7 +287,7 @@ extension Progress {
                 for index in sight {
                     let old: index - viewport.first
                     state line: Array<Placed>()
-                    viewport.column = skipped & old >= 0 & old < viewport.lines.count -> line: viewport.lines.read(at: old)
+                    viewport.column = skipped & old >= 0 & old < viewport.lines.count -> line: viewport.lines[old]
                     line.isEmpty() -> {
                         let root: codeLine(file: file, style: style, shades: viewport.syntax, index: index, skipped: skipped, shown: shown)
                         line: layout(root: root, size: Size(width: clip.size.width, height: high), looks: Array<Look>(), within: within)

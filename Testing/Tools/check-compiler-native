@@ -121,25 +121,25 @@ run slice-backwards 134 "slice(at:) begins at 1, past its end 0" \
 # read and write stop past the last element, not past the last slot, at the
 # line that asks; a count written by hand reaches no further than the slots.
 run list-ends 42 "" Testing/Compiler/Native/ListEnds.range
-run read-removed 134 ".range:1:70: no element at 2: count is 2" \
-    "$(case_file read-removed '@main { state list: [7, 8, 9];  list.remove(at: 2);  return list.read(at: 2) }')"
-run write-removed 134 ".range:1:64: no element at 2: count is 2" \
-    "$(case_file write-removed '@main { state list: [7, 8, 9];  list.remove(at: 2);  list.write(at: 2, value: 5);  return 0 }')"
+run read-removed 134 ".range:1:65: no element at 2: count is 2" \
+    "$(case_file read-removed '@main { state list: [7, 8, 9];  list.remove(at: 2);  return list[2] }')"
+run write-removed 134 ".range:1:58: no element at 2: count is 2" \
+    "$(case_file write-removed '@main { state list: [7, 8, 9];  list.remove(at: 2);  list[2]: 5;  return 0 }')"
 run read-before 134 "no element at -1: count is 3" \
-    "$(case_file read-before '@main { let list: [7, 8, 9];  let at: 2 - 3;  return list.read(at: at) }')"
+    "$(case_file read-before '@main { let list: [7, 8, 9];  let at: 2 - 3;  return list[at] }')"
 run read-counted 134 "no element at 60: count is " \
-    "$(case_file read-counted '@main { state list: [7, 8, 9];  list.count: 100;  return list.read(at: 60) }')"
+    "$(case_file read-counted '@main { state list: [7, 8, 9];  list.count: 100;  return list[60] }')"
 run read-text 134 "no element at 1: count is 1" \
-    "$(case_file read-text '@main { state list: ["a", "b"];  list.remove(at: 0);  return list.read(at: 1).count }')"
+    "$(case_file read-text '@main { state list: ["a", "b"];  list.remove(at: 0);  return list[1].count }')"
 run read-values 134 "no element at 1: count is 1" "$(case_file read-values 'macro fruit: Construct {}
 @fruit construct Apple { let mass: 1 }
 @fruit construct Banana { let mass: 2 }
 @main { state list: Array<@fruit>();  list.append(Apple());  list.append(Banana())
-    list.remove(at: 0);  list.read(at: 1) = Apple -> return 1
+    list.remove(at: 0);  list[1] = Apple -> return 1
     return 0 }')"
 run self-calls 42 "" Testing/Compiler/Native/SelfCalls.range
 run built-place 42 "" Testing/Compiler/Native/BuiltPlace.range
-run written-whole 134 "WrittenWhole.range:22:29: no element at 9: count is 1" Testing/Compiler/Native/WrittenWhole.range
+run written-whole 134 "WrittenWhole.range:22:24: no element at 9: count is 1" Testing/Compiler/Native/WrittenWhole.range
 [[ "$(cat "$work_root/stdout")" == $'said 1\nsaid 2\n1 2\ntext 3\nsaid 4\nside\na <3> 4 right 3.0\nab1 4 ab1! 5\nn1 3 n1!\ntext 5\n<5>\nsaid 6\nsaid 7\nsaid 8\nin 6 15\nsaid 9' ]] \
     || fail "a message whose parts print gave: $(cat "$work_root/stdout")"
 run let-call-place 134 ".range:3:28: no element at 9: count is 1" "$(case_file let-call-place 'extension Array {
@@ -547,7 +547,7 @@ run partitioned 42 "" Testing/Compiler/Native/Partitioned.range
     for i in {1..69}; do echo "    let part$i: Part$i()"; done
     echo '    let last: Part70()'
     echo '}'
-    echo '@main { state pages: Array<@page>(); pages.append(Article()); return pages.read(at: 0).answer() }'
+    echo '@main { state pages: Array<@page>(); pages.append(Article()); return pages[0].answer() }'
 } > "$work_root/wide-page.range"
 run wide-page 42 "" "$work_root/wide-page.range"
 # One function over 2 MB of code. A trap's branch and a text's address reach
@@ -559,12 +559,12 @@ long_function() {
     echo '    let a: Array<Int>'
     echo '    let first: Int'
     echo '    let last: Int'
-    echo '    state total: a.read(at: first)'
+    echo '    state total: a[first]'
     [[ "${3:-}" != guarded ]] || echo '    first = 0 -> {'
-    for i in $(seq 3000); do echo "    total: (total * 3 + a.read(at: $((i % 3))) + $((i % 7))) % 1000003"; done
+    for i in $(seq 3000); do echo "    total: (total * 3 + a[$((i % 3))] + $((i % 7))) % 1000003"; done
     [[ "${3:-}" != guarded ]] || echo '    }'
     echo '    print("late text \(total)")'
-    echo '    total: total + a.read(at: last)'
+    echo '    total: total + a[last]'
     echo '    return total % 200'
     echo '}'
     echo "@main { let arguments: Array<String>; let a: [5, 7, 11]; return long(a: a, first: arguments.count - 1 + $1, last: arguments.count + $2) }"
@@ -575,9 +575,9 @@ run long-function 144 "" "$work_root/long-function.range"
 long_function 0 0 guarded > "$work_root/long-guarded.range"
 run long-guarded 144 "" "$work_root/long-guarded.range"
 long_function 9 0 > "$work_root/long-first-trap.range"
-run long-first-trap 134 "long-first-trap.range:5:24: no element at 9: count is 3" "$work_root/long-first-trap.range"
+run long-first-trap 134 "long-first-trap.range:5:19: no element at 9: count is 3" "$work_root/long-first-trap.range"
 long_function 0 9 > "$work_root/long-last-trap.range"
-run long-last-trap 134 "long-last-trap.range:3007:26: no element at 10: count is 3" "$work_root/long-last-trap.range"
+run long-last-trap 134 "long-last-trap.range:3007:21: no element at 10: count is 3" "$work_root/long-last-trap.range"
 [[ "$(cat "$work_root/stdout")" == "late text 568937" ]] || fail "long function printed before its last trap: $(cat "$work_root/stdout")"
 run partitioned-model 42 "" Range/{Core,Gpu} Testing/Compiler/Native/PartitionedModel.range
 [[ "$(cat "$work_root/stdout")" == "count 306" ]] || fail "partitioned model printed: $(cat "$work_root/stdout")"
@@ -603,7 +603,7 @@ run compile-time-closures 0 "" "$(case_file compile-time-closures 'function coun
     state found: 0
     state index: 0
     index < cases.count {
-        where(cases.read(at: index)) -> found: found + 1
+        where(cases[index]) -> found: found + 1
         index: index + 1
     }
     return found
@@ -655,9 +655,9 @@ function words { state ws: Array<String>();  ws.append("one");  ws.append("two")
 @main {
     let ws: words()
     state copy: ws
-    copy.write(at: 0, value: "three")
+    copy[0]: "three"
     let tree: Tree.node(Tree.leaf(ws.count), Tree.node(Tree.leaf(3), Tree.leaf(4)))
-    print("\(ws.read(at: 0)) \(copy.read(at: 0)) \(words().count) \(sum(t: tree))")
+    print("\(ws[0]) \(copy[0]) \(words().count) \(sum(t: tree))")
     return 0
 }')"
 [[ "$(cat "$work_root/stdout")" == "one three 2 9" ]] || fail "known blocks printed: $(cat "$work_root/stdout")"
@@ -666,7 +666,7 @@ function words { state ws: Array<String>();  ws.append("one");  ws.append("two")
 # Direction is declared after its use and Compass in another file.
 run type-names 0 "" "$(case_file type-names '@main {
     let all: Direction.cases
-    let second: all.read(at: 1)
+    let second: all[1]
     second = .south -> print("second is south")
     for d in Direction.cases { print("\(d)") }
     state more: Compass.cases
@@ -702,7 +702,7 @@ if command -v leaks > /dev/null; then
     done
 fi
 run slot-bounds 134 "no element at 1: count is 1" "$(case_file slot-bounds \
-    '@main { state xs: Array<Int>(); xs.append(1); return xs.read(at: 1) }')"
+    '@main { state xs: Array<Int>(); xs.append(1); return xs[1] }')"
 run strings 7 "" "$(case_file strings '@main { let greeting: "hello"; return 7 }')"
 run byte-bounds 134 "byte index is outside the bytes" "$(case_file byte-bounds \
     '@main { let s: String("hi"); let b: s.byte(at: 2); return 0 }')"
@@ -787,8 +787,8 @@ function use<T: @document> { let t: T;  return t.made() }
 fruit='macro fruit: Construct { #graph { extension #Construct.name { function mass { return own() };  derived kept: own() } } }
 @fruit construct Pear { let k: 1;  function own { return 10 } }
 '
-reject mass-of-each "mass-of-each.range:4:65: error[type]: 'mass' gives T of Box, another type for each: what is called on a @fruit gives one type" "$fruit"'@fruit construct Box<T> { let n: T;  function own { return n } }
-function first { let all: Array<@fruit>;  return all.read(at: 0).mass() }
+reject mass-of-each "mass-of-each.range:4:56: error[type]: 'mass' gives T of Box, another type for each: what is called on a @fruit gives one type" "$fruit"'@fruit construct Box<T> { let n: T;  function own { return n } }
+function first { let all: Array<@fruit>;  return all[0].mass() }
 @main { return first(all: [Box(n: 1)]) }'
 reject masses-of-each "'mass' gives Array<T> of Box, another type for each: what is called on a @fruit gives one type" "$fruit"'@fruit construct Box<T> { let n: T;  function own { return [n] } }
 @main { let one: { 1 > 0 -> Box(n: 1);  Pear() };  return one.mass() }'
@@ -828,29 +828,29 @@ reject brackets-none "Int has no function '[]'" \
     '@main { let n: 5;  return n[0] }'
 reject brackets-only-read "'[]' of Row only reads: to change what it gives, Row needs one that takes the same and 'value' too" \
     'construct Name { state text: "" }
-construct Row { state all: [Name()];  function [] { let _ at: Int;  return all.read(at: at) } }
+construct Row { state all: [Name()];  function [] { let _ at: Int;  return all[at] } }
 @main { state row: Row();  row[0]: Name();  return 0 }'
 reject brackets-only-read-in "'[]' of Row only reads: to change what it gives, Row needs one that takes the same and 'value' too" \
     'construct Name { state text: "" }
-construct Row { state all: [Name()];  function [] { let _ at: Int;  return all.read(at: at) } }
+construct Row { state all: [Name()];  function [] { let _ at: Int;  return all[at] } }
 @main { state row: Row();  row[0].text: "b";  return 0 }'
 reject brackets-fixed "'[]' changes its receiver, which must be declared with state" \
-    'construct Cells { state all: [1, 2];  function [] { let _ at: Int;  return all.read(at: at) };  function [] { let _ at: Int;  let value: Int;  all.write(at: at, value: value) } }
+    'construct Cells { state all: [1, 2];  function [] { let _ at: Int;  return all[at] };  function [] { let _ at: Int;  let value: Int;  all[at]: value } }
 @main { let cells: Cells();  cells[0]: 3;  return 0 }'
 reject brackets-at "argument 'at' of '[]' requires Int; found String" \
-    'construct Cells { state all: [1, 2];  function [] { let _ at: Int;  return all.read(at: at) };  function [] { let _ at: Int;  let value: Int;  all.write(at: at, value: value) } }
+    'construct Cells { state all: [1, 2];  function [] { let _ at: Int;  return all[at] };  function [] { let _ at: Int;  let value: Int;  all[at]: value } }
 @main { let cells: Cells();  return cells["a"] }'
 reject brackets-value "argument 'value' of '[]' requires Int; found String" \
-    'construct Cells { state all: [1, 2];  function [] { let _ at: Int;  return all.read(at: at) };  function [] { let _ at: Int;  let value: Int;  all.write(at: at, value: value) } }
+    'construct Cells { state all: [1, 2];  function [] { let _ at: Int;  return all[at] };  function [] { let _ at: Int;  let value: Int;  all[at]: value } }
 @main { state cells: Cells();  cells[0]: "a";  return 0 }'
 reject brackets-empty "unexpected ']' in expression" \
-    'construct Cells { state all: [1, 2];  function [] { let _ at: Int;  return all.read(at: at) };  function [] { let _ at: Int;  let value: Int;  all.write(at: at, value: value) } }
+    'construct Cells { state all: [1, 2];  function [] { let _ at: Int;  return all[at] };  function [] { let _ at: Int;  let value: Int;  all[at]: value } }
 @main { let cells: Cells();  return cells[] }'
 reject brackets-open "this '}' does not close the '[' at 2:42" \
-    'construct Cells { state all: [1, 2];  function [] { let _ at: Int;  return all.read(at: at) };  function [] { let _ at: Int;  let value: Int;  all.write(at: at, value: value) } }
+    'construct Cells { state all: [1, 2];  function [] { let _ at: Int;  return all[at] };  function [] { let _ at: Int;  let value: Int;  all[at]: value } }
 @main { let cells: Cells();  return cells[0 }'
 reject brackets-apart "a '[' after a blank begins a list; one that reads or changes an element touches what holds it, as in fruits[0]" \
-    'construct Cells { state all: [1, 2];  function [] { let _ at: Int;  return all.read(at: at) };  function [] { let _ at: Int;  let value: Int;  all.write(at: at, value: value) } }
+    'construct Cells { state all: [1, 2];  function [] { let _ at: Int;  return all[at] };  function [] { let _ at: Int;  let value: Int;  all[at]: value } }
 @main { let cells: Cells();  return cells [0] }'
 reject brackets-of-nothing "'[]' must be declared on the type whose [ ] it is, in the type or an extension of it" \
     'function [] { let _ at: Int;  return at }
@@ -2384,7 +2384,7 @@ function all { let fruits: Array<@fruit>;  return fruits.count }'
 reject filter-narrowed "argument 'fruits' of 'all' requires Array<@fruit>; found Array<Apple>" "$filtered
 @main { state fruits: Array<@fruit>(); return all(fruits: fruits.filter { fruit in fruit = Apple }) }"
 reject filter-either "@fruit has no member 'length': a @fruit value has what @fruit gives every type applying it; related: 'value = Apple' narrows a value to the type it holds" "$filtered
-@main { state fruits: Array<@fruit>(); let some: fruits.filter { fruit in fruit = Apple | fruit = Banana }; return some.read(at: 0).length }"
+@main { state fruits: Array<@fruit>(); let some: fruits.filter { fruit in fruit = Apple | fruit = Banana }; return some[0].length }"
 for condition in 'where(n) | n > 3' '!where(n)'; do
     reject narrowed-call-outside "argument 'value' of 'append' requires Kept; found Int; in chosen<Kept>" \
         "function chosen<Kept> {
@@ -2832,7 +2832,7 @@ construct Color { @cyclic(period: 360) state hue: Int }
 # Where a type is written, a macro says a type.
 typed='macro odd: Construct {
     let count: #Construct.members.count
-    let first: #Construct.members.read(at: 0)
+    let first: #Construct.members[0]
     let word: "My Book"
     let list: #Construct.members.map { member in #graph { #member } }
     let three: #graph { 3 }'
@@ -2960,7 +2960,7 @@ macro asks: Construct { for one in #Construct.members { one.value.wide > 1 -> wa
 macro more: Construct { for one in #Construct.members { one.value > 1 -> warning("more") } }
 macro many: Construct { for one in #Construct.members { for at in 0..<one.value { warning("\(at)") } } }
 macro between: Construct { for one in #Construct.generics { warning("\(one.value)") } }
-macro third: Construct { warning("\(#Construct.members.read(at: 2).value)") }
+macro third: Construct { warning("\(#Construct.members[2].value)") }
 @main { return 0 }'
 reject value-open "'pages' holds nothing before a Book is made: 'hasInitializer' says which do" "$valued
 @told construct Book { let pages: Int }"
@@ -4078,7 +4078,7 @@ reject operand-nothing-negated "a value is needed here; 'quiet' gives none" "$qu
 # through a binding it holds, the state the binding names is written.
 reject assign-call-value "'x' is assigned in a value a call gave, which nothing keeps: assign to a state, or to members from one" \
     'construct P { state x: Int }
-@main { state xs: [P(x: 1)]; xs.read(at: 0).x: 5; return xs.read(at: 0).x }'
+@main { state xs: [P(x: 1)]; xs.read(at: 0).x: 5; return xs[0].x }'
 reject assign-method-value "'x' is assigned in a value a call gave, which nothing keeps: assign to a state, or to members from one" \
     'construct P { state x: Int }
 construct Holder { state p: P; function inner { return p } }
@@ -4093,9 +4093,9 @@ function made { binding n: Int; return Stepper(quantity: $n) }
 # another method, where the receiver is the running one.
 run receiver-before-arguments 42 "" "$(case_file receiver-before-arguments 'construct Log { state items: [10, 20]
     function renew { items: [30, 40]; return 1 }
-    function item { let at: Int; return items.read(at: at) }
+    function item { let at: Int; return items[at] }
     function inside { return item(at: renew()) }
-    function after { return items.read(at: 1) } }
+    function after { return items[1] } }
 construct C { state n: 1
     function bump { n: n + 10; return 1 }
     function plus { let k: Int; return n + k }
@@ -4677,7 +4677,7 @@ construct Quad { let x: Float<bits: 32>;  let y: Float<bits: 32>;  let size: Flo
     halves.append(300)
     halves.append(4)
     samePairs(pairs: pairs, halves: halves, count: 8) != 0 -> return 3
-    halves.write(at: 3, value: 5)
+    halves[3]: 5
     samePairs(pairs: pairs, halves: halves, count: 8) = 0 -> return 4
     state quads: Array<Quad>()
     quads.append(Quad(x: 0.5, y: 1.5, size: 2.5))
@@ -4703,7 +4703,7 @@ function dim { let color: Vector<dimensions: 4>;  let by: Float<bits: 32>;  retu
 function corners {
     @vertexIndex let corner: Int<bits: 32, signed: false>
     @buffer(index: 0) let points: Array<Vector>
-    let point: points.read(at: Int(corner))
+    let point: points[Int(corner)]
     state depth: Float<bits: 32>(corner % 2)
     corner > 2 -> depth: depth * 0.5
     return Corner(place: Vector<dimensions: 4>(x: point.x, y: point.y, z: depth, w: 1.0), tint: Vector<dimensions: 4>(x: 1.0, y: 0.5, z: 0.0, w: 1.0))
@@ -4762,7 +4762,7 @@ run gpu-nested 0 "" Range/{Gpu,Core} "$(case_file gpu-nested 'construct Spot {
 function shade {
     @vertexIndex let corner: Int<bits: 32, signed: false>
     @buffer(index: 0) let spots: Array<Spot>
-    let spot: spots.read(at: Int(corner))
+    let spot: spots[Int(corner)]
     return Vector<dimensions: 4>(x: spot.color.red, y: spot.color.green, z: spot.color.blue, w: spot.color.alpha * spot.x)
 }
 @main {
@@ -4853,7 +4853,7 @@ function shade {
     @buffer(index: 0) let weights: Array<Float<bits: 32>>
     state i: Int<bits: 32>(0)
     state total: Float<bits: 32>(0.0)
-    i < 3 { total: total + weights.read(at: Int(i)); i: i + 1 }
+    i < 3 { total: total + weights[Int(i)]; i: i + 1 }
     return Vector<dimensions: 4>(x: total, y: samplePoint.point.y, z: 0.0, w: 1.0)
 }
 @main { print(metalSource()); return 0 }')"
@@ -4871,7 +4871,7 @@ function twice { let value: Float<bits: 32>; return add(value, value) }
 @fragment
 function shade {
     @buffer(index: 0) let values: Array<Float<bits: 32>>
-    let x: values.read(at: 0)
+    let x: values[0]
     return Vector<dimensions: 4>(x: log<base: 2>(x), y: Math.log<base: 3>(x),
         z: log<base: 2>(twice(value: x)), w: 1.0)
 }

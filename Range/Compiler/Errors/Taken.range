@@ -22,8 +22,8 @@ extension Errors {
     function taking {
         let run: Int
         takenAt.count < graph.things.count { takenAt.append(-1) }
-        let known: takenAt.read(at: run)
-        known >= 0 -> return taken.read(at: known)
+        let known: takenAt[run]
+        known >= 0 -> return taken[known]
         let made: word(of: run) = .construct
         state quiet: made & (graph.isUnfinished(declaration: run) | lacks(type: run))
         state lines: Array<Int>()
@@ -40,7 +40,7 @@ extension Errors {
             word(of: line) = .binding -> binds: true
         }
         let all: Taken(quiet: quiet, lines: lines, labels: labels, needed: needed, asks: asks, binds: binds)
-        takenAt.write(at: run, value: taken.count)
+        takenAt[run]: taken.count
         taken.append(all)
         return all
     }
@@ -49,7 +49,7 @@ extension Errors {
         let line: Int
         let reach: graph.follow(thing: line)
         reach < 0 -> return -1
-        let one: graph.reaches.read(at: reach)
+        let one: graph.reaches[reach]
         // The Int a line of Int takes is the one that is asked.
         one.inner >= 0 | one.written < 0 -> return -1
         return keyOf(reach: reach)
@@ -90,22 +90,22 @@ extension Errors {
         state place: 0
         state item: held(holder: call, fact: .with)
         item >= 0 {
-            let one: graph.things.read(at: item)
+            let one: graph.things[item]
             one.fact != .with -> break
             let label: written(item: item)
             let value: valueGiven(item: item)
             one.trailing | word(of: value) = .dollar -> return false
             let spelled: { label >= 0 -> graph.spells(of: label);  -1 }
-            place < all.labels.count & all.labels.read(at: place) != spelled {
-                all.needed.read(at: place) -> return false
+            place < all.labels.count & all.labels[place] != spelled {
+                all.needed[place] -> return false
                 place: place + 1
             }
             place >= all.labels.count -> return false
-            isOne(value: value, of: all.asks.read(at: place)) -> fitting.write(at: item, value: true)
+            isOne(value: value, of: all.asks[place]) -> fitting[item]: true
             place: place + 1
             item: one.next
         }
-        for at in place..<all.needed.count { all.needed.read(at: at) -> return false }
+        for at in place..<all.needed.count { all.needed[at] -> return false }
         return true
     }
 }

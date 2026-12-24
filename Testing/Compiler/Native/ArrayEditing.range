@@ -45,7 +45,7 @@ function names {
     lists.append(xs)
     let kept: lists.remove(at: 0)
     digits(xs: kept) != 12345 | lists.count != 1 -> return 8
-    digits(xs: lists.read(at: 0)) != 349 -> return 9
+    digits(xs: lists[0]) != 349 -> return 9
 
     // apple, banana, apple, banana; then one more apple at the end.
     state fruits: Array<@fruit>()
@@ -62,6 +62,6 @@ function names {
     state weights: 0
     for fruit in fruits { weights: weights * 10 + fruit.weight() }
     weights != 1345 -> return 14
-    fruits.read(at: 1).weight() != 3 -> return 15
+    fruits[1].weight() != 3 -> return 15
     return 42
 }

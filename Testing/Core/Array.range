@@ -12,7 +12,7 @@ construct ArrayTests {
     @test function appendsAtTheEnd {
         fruits.append("plum")
         @expect fruits.count = 4
-        @expect fruits.read(at: 3) = "plum"
+        @expect fruits[3] = "plum"
     }
 
     @test function removesAndMovesTheRestDown {
@@ -21,7 +21,7 @@ construct ArrayTests {
     }
 
     @test function writesInPlace {
-        fruits.write(at: 1, value: "plum")
+        fruits[1]: "plum"
         @expect fruits = ["apple", "plum", "fig"]
     }
 

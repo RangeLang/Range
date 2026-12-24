@@ -16,85 +16,85 @@ construct Walk {
     // A let read from a list by the input, holding a number and a list.
     function trace {
         let of: Int
-        let it: steps.read(at: of)
+        let it: steps[of]
         it.number = 1 -> return 0
-        let next: it.next.read(at: 0)
+        let next: it.next[0]
         return trace(of: next) + 10
     }
     function traced {
         let of: Int
         state at: of
         state sum: 0
-        steps.read(at: at).number != 1 { at: steps.read(at: at).next.read(at: 0);  sum: sum + 10 }
+        steps[at].number != 1 { at: steps[at].next[0];  sum: sum + 10 }
         return sum
     }
     // Without anything after the call, and with the round's own value in it.
     function last {
         let of: Int
-        let it: steps.read(at: of)
+        let it: steps[of]
         it.next.count = 0 -> return it.number
-        return last(of: it.next.read(at: 0))
+        return last(of: it.next[0])
     }
     function sum {
         let of: Int
-        let it: steps.read(at: of)
+        let it: steps[of]
         it.next.count = 0 -> return it.number
-        return sum(of: it.next.read(at: 0)) * 10 + it.number + it.next.count
+        return sum(of: it.next[0]) * 10 + it.number + it.next.count
     }
     function summed {
         let of: Int
         state at: of
         state sum: 0
         state scale: 1
-        steps.read(at: at).next.count > 0 {
-            sum: sum + scale * (steps.read(at: at).number + steps.read(at: at).next.count)
+        steps[at].next.count > 0 {
+            sum: sum + scale * (steps[at].number + steps[at].next.count)
             scale: scale * 10
-            at: steps.read(at: at).next.read(at: 0)
+            at: steps[at].next[0]
         }
-        return sum + scale * steps.read(at: at).number
+        return sum + scale * steps[at].number
     }
     // A text, a text and a list, and a list alone.
     function spell {
         let of: Int
-        let it: names.read(at: of)
+        let it: names[of]
         it.next < 0 -> return it.name
         return it.name + spell(of: it.next) + it.name
     }
     function whole {
         let of: Int
-        let it: wholes.read(at: of)
+        let it: wholes[of]
         let name: it.name + "\(it.number)"
         it.next.count = 0 -> return name
-        return name + whole(of: it.next.read(at: 0))
+        return name + whole(of: it.next[0])
     }
     function only {
         let of: Int
-        let it: onlys.read(at: of)
+        let it: onlys[of]
         it.next.count = 0 -> return 0
-        return only(of: it.next.read(at: 0)) + 1
+        return only(of: it.next[0]) + 1
     }
     // Several values handed on, one of them a list that grows.
     function gather {
         let of: Int
         let seen: Array<Int>
         let before: Int
-        let it: steps.read(at: of)
+        let it: steps[of]
         state all: seen
         all.append(it.number + before)
         it.next.count = 0 -> return all
-        return gather(of: it.next.read(at: 0), seen: all, before: of)
+        return gather(of: it.next[0], seen: all, before: of)
     }
     function gathered {
         let of: Int
         state at: of
         state before: 0
         state all: Array<Int>()
-        steps.read(at: at).next.count > 0 {
-            all.append(steps.read(at: at).number + before)
+        steps[at].next.count > 0 {
+            all.append(steps[at].number + before)
             before: at
-            at: steps.read(at: at).next.read(at: 0)
+            at: steps[at].next[0]
         }
-        all.append(steps.read(at: at).number + before)
+        all.append(steps[at].number + before)
         return all
     }
 }

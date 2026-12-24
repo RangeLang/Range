@@ -10,13 +10,13 @@ construct Grid {
     let width: Int
     state cells: Array<Cell>()
     state written: 0
-    function [] { let _ row: Int;  let _ column: Int;  return cells.read(at: row * width + column) }
+    function [] { let _ row: Int;  let _ column: Int;  return cells[row * width + column] }
     function [] {
         let _ row: Int
         let _ column: Int
         let value: Cell
         written: written + 1
-        cells.write(at: row * width + column, value: value)
+        cells[row * width + column]: value
     }
     function [] { let _ name: String;  name = "width" -> return Int?.present(width);  return Int?.absent }
 }
@@ -25,13 +25,13 @@ construct Ages {
     state years: Array<Int>()
     function [] {
         let _ name: String
-        for at in 0..<names.count { names.read(at: at) = name -> return years.read(at: at) }
+        for at in 0..<names.count { names[at] = name -> return years[at] }
         return 0
     }
     function [] {
         let _ name: String
         let value: Int
-        for at in 0..<names.count { names.read(at: at) = name -> { years.write(at: at, value: value);  return } }
+        for at in 0..<names.count { names[at] = name -> { years[at]: value;  return } }
         names.append(name)
         years.append(value)
     }

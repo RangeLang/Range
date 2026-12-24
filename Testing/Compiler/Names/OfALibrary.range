@@ -7,6 +7,6 @@ construct Region { let n: Int }
     all.append(Region(n: 40))
     let pairs: all.map { one in Pair(a: one.n + 2) }
     let result: Result<Region, Pair>.done(Region(n: 1))
-    result = .done(let region) -> return pairs.read(at: 0).a * region.n
+    result = .done(let region) -> return pairs[0].a * region.n
     return 1
 }

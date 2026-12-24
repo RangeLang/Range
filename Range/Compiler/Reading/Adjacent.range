@@ -21,8 +21,8 @@ function checkAdjacent {
     !isLexed(tokens: tokens) -> return Array<Problem>()
     state found: Array<Problem>()
     for at in 1..<tokens.count {
-        let before: tokens.read(at: at - 1)
-        let token: tokens.read(at: at)
+        let before: tokens[at - 1]
+        let token: tokens[at]
         before.line != token.line | !before.word.isThing() | !token.word.isThing() -> continue
         let led: wordOf(tokens: tokens, at: at - 2)
         before.word.leads() | token.word = .in | led = .at | led.holdsValue() & before.word = .name & token.word = .name -> continue

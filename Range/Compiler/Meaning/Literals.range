@@ -26,8 +26,8 @@ extension Graph {
     function isWord {
         let thing: Int
         thing < 0 -> return false
-        wordsAt.read(at: thing) != .name -> return false
-        words.read(at: spells(of: thing)) = -1 | facts.read(at: thing) = .name | facts.read(at: thing) = .label | gives.read(at: thing) >= 0 -> return false
+        wordsAt[thing] != .name -> return false
+        words[spells(of: thing)] = -1 | facts[thing] = .name | facts[thing] = .label | gives[thing] >= 0 -> return false
         labels(thing: thing) -> return false
         let case_: plainCase(word: thing)
         return case_ != -1 & { case_ = -2 -> named(thing: thing) < 0;  named(thing: thing) = case_ }
@@ -38,7 +38,7 @@ extension Graph {
     function casesKnown {
         let word: Int
         let spelled: spells(of: word)
-        return wordCases.filter { one in gives.read(at: one) = spelled & isSeen(declaration: holders.read(at: one), name: word) }
+        return wordCases.filter { one in gives[one] = spelled & isSeen(declaration: holders[one], name: word) }
     }
 
     // Whether several enums read it, so that what is asked for there counts.
@@ -48,7 +48,7 @@ extension Graph {
     // it is none, -2 where it could be two.
     function plainCase {
         let word: Int
-        words.read(at: spells(of: word)) = -1 -> return -1
+        words[spells(of: word)] = -1 -> return -1
         state all: casesKnown(word: word)
         let own: unitAt(source: occurrence(of: word).source)
         for unit in [0, own] {
@@ -56,8 +56,8 @@ extension Graph {
             its.count > 0 -> { all: its;  break }
         }
         all.count = 0 -> return -1
-        all.count = 1 -> return all.read(at: 0)
-        for one in all { isDefault(enum_: holders.read(at: one)) -> return one }
+        all.count = 1 -> return all[0]
+        for one in all { isDefault(enum_: holders[one]) -> return one }
         return -2
     }
 
@@ -77,7 +77,7 @@ extension Graph {
     function isAtTop {
         let declaration: Int
         let from: Int
-        return holders.read(at: holders.read(at: declaration)) < 0 | lent(from: from, spelled: spells(of: from)) = declaration
+        return holders[holders[declaration]] < 0 | lent(from: from, spelled: spells(of: from)) = declaration
     }
 
     function nearness {
@@ -91,7 +91,7 @@ extension Graph {
         let thing: Int
         !isShared(word: thing) -> return plainCase(word: thing)
         let is_: follow(thing: thing)
-        let type: { is_ >= 0 -> reaches.read(at: is_).thing;  -1 }
+        let type: { is_ >= 0 -> reaches[is_].thing;  -1 }
         word(of: type) != .enum -> return -1
         return caseNamed(enum_: type, spelled: spells(of: thing))
     }
@@ -108,11 +108,11 @@ extension Graph {
         let of: Bool
         let enum_: boolean()
         enum_ < 0 -> return -1
-        state at: firsts.read(at: enum_)
+        state at: firsts[enum_]
         state skips: of
         at >= 0 {
             ledBy(thing: at, word: .case) -> { !skips -> return at;  skips: false }
-            at: nexts.read(at: at)
+            at: nexts[at]
         }
         return -1
     }

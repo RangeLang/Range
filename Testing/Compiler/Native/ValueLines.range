@@ -32,7 +32,7 @@ function joined {
 function left {
     let words: Array<String>
     let made: joined(words: words.map { word in word + "!" }, end: {
-        let last: words.read(at: words.count - 1) + "?"
+        let last: words[words.count - 1] + "?"
         words.count > 2 -> { for word in words { word.count > 3 -> word + last } }
         words.count = 1 -> return "one " + last
         last
@@ -43,7 +43,7 @@ function left {
 function least {
     let of numbers: Array<Int>
     return joined(words: [{
-        state least: numbers.read(at: 0)
+        state least: numbers[0]
         for n in numbers { n < least -> least: n }
         "\(least)"
     }, "of"], end: "\({ state count: 0;  for n in numbers { n > 1 -> count: count + 1 };  count })")
@@ -122,7 +122,7 @@ function covered {
     }
     let kept: { state rest: Array<Int>();  for n in numbers { n > 3 -> rest.append(n) };  rest }
     let doubled: numbers.map { n in { let twice: n * 2;  twice > 10 -> twice;  0 } }
-    print("\(best) \(kept.count) \(doubled.read(at: 1)) \(doubled.read(at: 2))")
+    print("\(best) \(kept.count) \(doubled[1]) \(doubled[2])")
     // It may also say what is absent, and be asked for an optional.
     let found: Int?.present({ for n in numbers { n > 5 -> n };  1 })
     state count_: 0

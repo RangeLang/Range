@@ -27,14 +27,14 @@ extension Maker {
         does = .resizes -> return which = 0
         does = .saves -> return which = 2
         // The text a longer one is made of, count and block.
-        does = .gathers -> return which < 2 & bands.read(at: row.to).takes
+        does = .gathers -> return which < 2 & bands[row.to].takes
         // A list of bytes becomes the text of them.
         does = .joins -> return which = 1
         return false
     }
 
     function madeCount { let row: Row;  isMany(row: row) -> return row.makes;  row.makes < 0 -> return 0;  return 1 }
-    function madeAt { let row: Row;  let at: Int;  isMany(row: row) -> return lists.read(at: row.a + row.b + at);  return row.makes }
+    function madeAt { let row: Row;  let at: Int;  isMany(row: row) -> return lists[row.a + row.b + at];  return row.makes }
 
     // Where the row goes when it does not go on to the next, or -1.
     function goesTo { let row: Row;  row.does = .goes -> return row.a;  isTest(does: row.does) -> return row.b;  return -1 }
@@ -50,8 +50,8 @@ extension Maker {
         state lentOnes: false
         for word in 0..<words {
             // Those of a value that is only lent are not this function's.
-            let mine: { elements.read(at: word) >= 0 -> !isLent(word: word);  false }
-            elements.read(at: word) >= 0 & !mine -> lentOnes: true
+            let mine: { elements[word] >= 0 -> !isLent(word: word);  false }
+            elements[word] >= 0 & !mine -> lentOnes: true
             before_.append(blocks.count)
             bits.append({ mine -> blocks.count;  -1 })
             mine -> blocks.append(word)
@@ -85,21 +85,21 @@ extension Maker {
             needs.comes(to: at)
             // What the row before goes on with and neither this one nor any
             // that leads here needs; then what none of them needs here.
-            at > 0 & here.read(at: at) -> { ons.read(at: at - 1) -> { for group in needs.open { letGo(all: needs.passed(group: group, from: at - 1, to: at), group: group, blocks: blocks) } } }
+            at > 0 & here[at] -> { ons[at - 1] -> { for group in needs.open { letGo(all: needs.passed(group: group, from: at - 1, to: at), group: group, blocks: blocks) } } }
             places.append(rows.count)
-            here.read(at: at) -> { for group in needs.open { letGo(all: needs.ended(group: group, at: at), group: group, blocks: blocks) } }
-            let row: old.read(at: at)
-            let to: tos.read(at: at)
+            here[at] -> { for group in needs.open { letGo(all: needs.ended(group: group, at: at), group: group, blocks: blocks) } }
+            let row: old[at]
+            let to: tos[at]
             to >= 0 -> {
                 // What only the way of the jump is done with is let go on it:
                 // the test is turned round and goes past that.
-                away.read(at: at) -> {
+                away[at] -> {
                     let test: rows.count
                     rows.append(row)
                     for group in needs.open { letGo(all: needs.passed(group: group, from: at, to: to), group: group, blocks: blocks) }
                     rows.append(Row(does: Does.goes, a: to, b: 0, makes: -1, thing: row.thing, to: -1))
                     // -2 and below: a row of the new ones, not of the old.
-                    rows.write(at: test, value: Row(does: { row.does = .unless -> Does.whenever;  Does.unless }, a: row.a, b: -2 - rows.count, makes: -1, thing: row.thing, to: -1))
+                    rows[test]: Row(does: { row.does = .unless -> Does.whenever;  Does.unless }, a: row.a, b: -2 - rows.count, makes: -1, thing: row.thing, to: -1)
                     continue
                 }
                 rows.append(row)
@@ -111,13 +111,13 @@ extension Maker {
         landings: Array<Bool>()
         for at in 0..<rows.count + 1 { landings.append(false) }
         for at in 0..<rows.count {
-            let row: rows.read(at: at)
+            let row: rows[at]
             let to: goesTo(row: row)
             to = -1 -> continue
-            let on: { to < -1 -> -2 - to;  places.read(at: to) }
-            landings.write(at: on, value: true)
+            let on: { to < -1 -> -2 - to;  places[to] }
+            landings[on]: true
             let test: isTest(does: row.does)
-            rows.write(at: at, value: Row(does: row.does, a: { test -> row.a;  on }, b: { test -> on;  0 }, makes: -1, thing: row.thing, to: -1))
+            rows[at]: Row(does: row.does, a: { test -> row.a;  on }, b: { test -> on;  0 }, makes: -1, thing: row.thing, to: -1)
         }
     }
 
@@ -125,12 +125,12 @@ extension Maker {
     function touchesAll {
         let bits: Array<Int>
         for at in 0..<rows.count {
-            let row: rows.read(at: at)
+            let row: rows[at]
             for which in 0..<readCount(row: row) { needs.marks(which: bitOf(word: readAt(row: row, at: which), bits: bits), at: at, made: false) }
             for which in 0..<madeCount(row: row) { needs.marks(which: bitOf(word: madeAt(row: row, at: which), bits: bits), at: at, made: true) }
             // The first row makes what the function is given.
-            row.does = .closes -> { for word in 0..<given { needs.marks(which: bits.read(at: word), at: at, made: true, apart: true) } }
-            row.touches >= 0 -> { for one in touches.read(at: row.touches) {
+            row.does = .closes -> { for word in 0..<given { needs.marks(which: bits[word], at: at, made: true, apart: true) } }
+            row.touches >= 0 -> { for one in touches[row.touches] {
                 one.reads -> marks(first: one.first, count: one.count, at: at, made: false)
                 one.makes -> marks(first: one.first, count: one.count, at: at, made: true)
             } }
@@ -142,14 +142,14 @@ extension Maker {
         }
     }
 
-    function bitOf { let word: Int;  let bits: Array<Int>;  word < 0 -> return -1;  return bits.read(at: word) }
+    function bitOf { let word: Int;  let bits: Array<Int>;  word < 0 -> return -1;  return bits[word] }
 
     function marks {
         let first: Int
         let count: Int
         let at: Int
         let made: Bool
-        for which in blocksBefore.read(at: first)..<blocksBefore.read(at: first + count) { needs.marks(which: which, at: at, made: made, apart: true) }
+        for which in blocksBefore[first]..<blocksBefore[first + count] { needs.marks(which: which, at: at, made: made, apart: true) }
     }
 
     // The words from `first` on that hold a block, among those of `group`.
@@ -157,8 +157,8 @@ extension Maker {
         let first: Int
         let count: Int
         let group: Int
-        let from: { blocksBefore.read(at: first) > group * 62 -> blocksBefore.read(at: first);  group * 62 }
-        let to: { blocksBefore.read(at: first + count) < group * 62 + 62 -> blocksBefore.read(at: first + count);  group * 62 + 62 }
+        let from: { blocksBefore[first] > group * 62 -> blocksBefore[first];  group * 62 }
+        let to: { blocksBefore[first + count] < group * 62 + 62 -> blocksBefore[first + count];  group * 62 + 62 }
         to <= from -> return 0
         return (1.shiftedLeft(by: to - from) - 1).shiftedLeft(by: from - group * 62)
     }
@@ -170,7 +170,7 @@ extension Maker {
         state rest: all
         state which: group * 62
         rest != 0 {
-            rest.and(1) = 1 -> row(does: Does.letsGo, a: blocks.read(at: which))
+            rest.and(1) = 1 -> row(does: Does.letsGo, a: blocks[which])
             rest: rest.shiftedRight(by: 1)
             which: which + 1
         }
@@ -190,27 +190,27 @@ extension Maker {
         for which in 0..<readCount(row: row) {
             let word: readAt(row: row, at: which)
             word < 0 -> continue
-            elements.read(at: word) < 0 -> continue
-            let so: tallies.read(at: word)
-            tallies.write(at: word, value: { takes(row: row, which: which) -> so + 2;  so % 2 = 0 -> so + 1;  so })
+            elements[word] < 0 -> continue
+            let so: tallies[word]
+            tallies[word]: { takes(row: row, which: which) -> so + 2;  so % 2 = 0 -> so + 1;  so }
         }
         for which in 0..<readCount(row: row) {
             let word: readAt(row: row, at: which)
             word < 0 -> continue
-            let tally: tallies.read(at: word)
+            let tally: tallies[word]
             tally = 0 -> continue
-            tallies.write(at: word, value: 0)
+            tallies[word]: 0
             let taken: tally / 2
             let looks: tally % 2 = 1
             state made: false
             for other in 0..<madeCount(row: row) { madeAt(row: row, at: other) = word -> made: true }
             // What the call finds in memory has to be there while it runs.
-            let left: !made & { bits.read(at: word) < 0 | touchReads(row: row, word: word) | row.does = .leaves & baseOf(word: word) >= 0 -> true;  needs.isAfter(which: bits.read(at: word), at: at) }
+            let left: !made & { bits[word] < 0 | touchReads(row: row, word: word) | row.does = .leaves & baseOf(word: word) >= 0 -> true;  needs.isAfter(which: bits[word], at: at) }
             // `at: at.next` looks at the block it puts another in place of:
             // the new one waits beside it until the old one is let go.
             made & taken = 0 -> {
                 isMany(row: row) | row.makes != word -> refuse(at: row.thing, what: "a word that is read and made at once")
-                beside: new(element: elements.read(at: word))
+                beside: new(element: elements[word])
             }
             // `text + "," + text` makes the first longer and still reads it.
             let more: { left | looks -> taken;  taken - 1 }
@@ -222,21 +222,21 @@ extension Maker {
         beside >= 0 -> row(does: Does.copies, a: beside, makes: row.makes, thing: row.thing)
         row.touches >= 0 | row.does = .closes -> { for group in needs.open {
             state all: 0
-            row.touches >= 0 -> { for one in touches.read(at: row.touches) { !one.back -> all: all.or(bitsOf(first: one.first, count: one.count, group: group)) } }
+            row.touches >= 0 -> { for one in touches[row.touches] { !one.back -> all: all.or(bitsOf(first: one.first, count: one.count, group: group)) } }
             row.does = .closes -> { for one in regions { one.base >= 0 & one.base < given & !one.lent & one.first != givesAt -> all: all.or(bitsOf(first: one.first, count: one.count, group: group)) } }
             letGo(all: all.and(needs.after(group: group, at: at).inverted()), group: group, blocks: blocks)
         } }
         let makes: { row.does = .closes -> given;  madeCount(row: row) }
         for which in 0..<makes {
             let word: { row.does = .closes -> which;  madeAt(row: row, at: which) }
-            elements.read(at: word) < 0 -> continue
+            elements[word] < 0 -> continue
             // A lent one is only looked at.
-            bits.read(at: word) < 0 -> { refuse(at: row.thing, what: "a write to what is only lent");  return }
-            !needs.isAfter(which: bits.read(at: word), at: at) -> row(does: Does.letsGo, a: word)
+            bits[word] < 0 -> { refuse(at: row.thing, what: "a write to what is only lent");  return }
+            !needs.isAfter(which: bits[word], at: at) -> row(does: Does.letsGo, a: word)
         }
         // One that is not made on every way to where it is read holds nothing.
         row.does = .closes -> {
-            for word in blocks { word >= given & baseOf(word: word) < 0 & needs.isAfter(which: bits.read(at: word), at: at) -> row(does: Does.copies, a: known(of: 0), makes: word) }
+            for word in blocks { word >= given & baseOf(word: word) < 0 & needs.isAfter(which: bits[word], at: at) -> row(does: Does.copies, a: known(of: 0), makes: word) }
         }
     }
 }
@@ -282,10 +282,10 @@ construct Needs {
         for group in 0..<(words + 61) / 62 { lows.append(size);  highs.append(-1) }
         for at in 0..<size { firsts.append(size);  lasts.append(-1) }
         for at in 0..<tos.count {
-            let to: tos.read(at: at)
+            let to: tos[at]
             to < 0 -> continue
-            firsts.read(at: to) = size -> firsts.write(at: to, value: at)
-            lasts.write(at: to, value: at)
+            firsts[to] = size -> firsts[to]: at
+            lasts[to]: at
         }
     }
 
@@ -299,17 +299,17 @@ construct Needs {
         which < 0 -> return
         // The rows come in their order: the first makes it, the others read it.
         starts.count = 0 -> {
-            apart | made != (wordHighs.read(at: which) < 0) -> straight.write(at: which, value: false)
-            wordHighs.read(at: which) < 0 -> wordLows.write(at: which, value: at)
-            wordHighs.write(at: which, value: at)
+            apart | made != (wordHighs[which] < 0) -> straight[which]: false
+            wordHighs[which] < 0 -> wordLows[which]: at
+            wordHighs[which]: at
             return
         }
-        straight.read(at: which) -> return
+        straight[which] -> return
         let group: which / 62
-        let place: starts.read(at: group) + at - lows.read(at: group)
+        let place: starts[group] + at - lows[group]
         let bit: 1.shiftedLeft(by: which % 62)
-        made -> makes.write(at: place, value: makes.read(at: place).or(bit))
-        !made -> reads.write(at: place, value: reads.read(at: place).or(bit))
+        made -> makes[place]: makes[place].or(bit)
+        !made -> reads[place]: reads[place].or(bit)
     }
 
     // The row after the last is one of a group's too: a loop may end there.
@@ -320,26 +320,26 @@ construct Needs {
         state ways: Array<Int>()
         state way: 0
         for at in 0..<size {
-            firsts.read(at: at) < size -> way: way + 1
-            at > 0 -> { tos.read(at: at - 1) >= 0 | !ons.read(at: at - 1) -> way: way + 1 }
+            firsts[at] < size -> way: way + 1
+            at > 0 -> { tos[at - 1] >= 0 | !ons[at - 1] -> way: way + 1 }
             ways.append(way)
         }
         for which in 0..<straight.count {
-            let low: wordLows.read(at: which)
-            let high: wordHighs.read(at: which)
+            let low: wordLows[which]
+            let high: wordHighs[which]
             high < 0 -> continue
             // What a test reads last is let go where it goes.
-            straight.read(at: which) & ways.read(at: low) = ways.read(at: high) & tos.read(at: high) < 0 -> continue
-            straight.write(at: which, value: false)
+            straight[which] & ways[low] = ways[high] & tos[high] < 0 -> continue
+            straight[which]: false
             let group: which / 62
-            low < lows.read(at: group) -> lows.write(at: group, value: low)
-            high > highs.read(at: group) -> highs.write(at: group, value: high)
+            low < lows[group] -> lows[group]: low
+            high > highs[group] -> highs[group]: high
         }
         for group in 0..<lows.count {
-            lows.read(at: group) > highs.read(at: group) -> lows.write(at: group, value: 0)
-            highs.write(at: group, value: highs.read(at: group) + 1)
+            lows[group] > highs[group] -> lows[group]: 0
+            highs[group]: highs[group] + 1
             starts.append(reads.count)
-            room(for_: highs.read(at: group) - lows.read(at: group) + 1)
+            room(for_: highs[group] - lows[group] + 1)
         }
     }
 
@@ -350,23 +350,23 @@ construct Needs {
         let group: Int
         let low: Int
         let high: Int
-        let from: starts.read(at: group)
-        let first: lows.read(at: group)
+        let from: starts[group]
+        let first: lows[group]
         let start: reads.count
         room(for_: high - low + 1)
-        for at in 0..<highs.read(at: group) - first + 1 {
-            reads.write(at: start + first - low + at, value: reads.read(at: from + at))
-            makes.write(at: start + first - low + at, value: makes.read(at: from + at))
+        for at in 0..<highs[group] - first + 1 {
+            reads[start + first - low + at]: reads[from + at]
+            makes[start + first - low + at]: makes[from + at]
         }
-        starts.write(at: group, value: start)
-        lows.write(at: group, value: low)
-        highs.write(at: group, value: high)
+        starts[group]: start
+        lows[group]: low
+        highs[group]: high
     }
 
-    function has { let group: Int;  let at: Int;  return at >= lows.read(at: group) & at <= highs.read(at: group) }
-    function before { let group: Int;  let at: Int;  !has(group: group, at: at) -> return 0;  return befores.read(at: starts.read(at: group) + at - lows.read(at: group)) }
-    function after { let group: Int;  let at: Int;  !has(group: group, at: at) -> return 0;  return afters.read(at: starts.read(at: group) + at - lows.read(at: group)) }
-    function ended { let group: Int;  let at: Int;  !has(group: group, at: at) -> return 0;  return ends.read(at: starts.read(at: group) + at - lows.read(at: group)) }
+    function has { let group: Int;  let at: Int;  return at >= lows[group] & at <= highs[group] }
+    function before { let group: Int;  let at: Int;  !has(group: group, at: at) -> return 0;  return befores[starts[group] + at - lows[group]] }
+    function after { let group: Int;  let at: Int;  !has(group: group, at: at) -> return 0;  return afters[starts[group] + at - lows[group]] }
+    function ended { let group: Int;  let at: Int;  !has(group: group, at: at) -> return 0;  return ends[starts[group] + at - lows[group]] }
     // What the row `from` still needed, and nothing does from `to` on.
     function passed {
         let group: Int
@@ -374,7 +374,7 @@ construct Needs {
         let to: Int
         return after(group: group, at: from).and(before(group: group, at: to).or(ended(group: group, at: to)).inverted())
     }
-    function isAfter { let which: Int;  let at: Int;  straight.read(at: which) -> return at >= wordLows.read(at: which) & at < wordHighs.read(at: which);  return after(group: which / 62, at: at).shiftedRight(by: which % 62).and(1) = 1 }
+    function isAfter { let which: Int;  let at: Int;  straight[which] -> return at >= wordLows[which] & at < wordHighs[which];  return after(group: which / 62, at: at).shiftedRight(by: which % 62).and(1) = 1 }
 
     // Finds what is needed when, of one group, from the last row to the first;
     // again while a jump back finds more.
@@ -389,27 +389,27 @@ construct Needs {
             asks(group: group, tos: tos, ons: ons)
             settled: !reachesOut(group: group, tos: tos, ons: ons)
         }
-        let low: lows.read(at: group)
-        let high: highs.read(at: group)
-        let start: starts.read(at: group) - low
+        let low: lows[group]
+        let high: highs[group]
+        let start: starts[group] - low
         for at in low..<high + 1 {
             // Nothing is needed after a row that is none of these.
-            let apart: at = 0 | at = low & { at = low & at > 0 -> ons.read(at: at - 1);  false } | firsts.read(at: at) < low | lasts.read(at: at) > high
-            apart -> ends.write(at: start + at, value: 0)
+            let apart: at = 0 | at = low & { at = low & at > 0 -> ons[at - 1];  false } | firsts[at] < low | lasts[at] > high
+            apart -> ends[start + at]: 0
         }
         for at in low..<high + 1 {
             at = size - 1 -> continue
-            let to: tos.read(at: at)
-            let out: afters.read(at: start + at)
-            ons.read(at: at) & at < high -> ends.write(at: start + at + 1, value: ends.read(at: start + at + 1).and(out))
-            to >= low & to <= high -> ends.write(at: start + to, value: ends.read(at: start + to).and(out))
+            let to: tos[at]
+            let out: afters[start + at]
+            ons[at] & at < high -> ends[start + at + 1]: ends[start + at + 1].and(out)
+            to >= low & to <= high -> ends[start + to]: ends[start + to].and(out)
         }
-        for at in low..<high + 1 { ends.write(at: start + at, value: ends.read(at: start + at).and(befores.read(at: start + at).inverted())) }
+        for at in low..<high + 1 { ends[start + at]: ends[start + at].and(befores[start + at].inverted()) }
         for at in low..<high + 1 {
             at = size - 1 -> continue
-            ends.read(at: start + at) != 0 -> here.write(at: at, value: true)
-            at > low -> { ons.read(at: at - 1) & passed(group: group, from: at - 1, to: at) != 0 -> here.write(at: at, value: true) }
-            tos.read(at: at) >= 0 -> { passed(group: group, from: at, to: tos.read(at: at)) != 0 -> away.write(at: at, value: true) }
+            ends[start + at] != 0 -> here[at]: true
+            at > low -> { ons[at - 1] & passed(group: group, from: at - 1, to: at) != 0 -> here[at]: true }
+            tos[at] >= 0 -> { passed(group: group, from: at, to: tos[at]) != 0 -> away[at]: true }
         }
     }
 
@@ -417,22 +417,22 @@ construct Needs {
         let group: Int
         let tos: Array<Int>
         let ons: Array<Bool>
-        let low: lows.read(at: group)
-        let high: highs.read(at: group)
-        let start: starts.read(at: group) - low
+        let low: lows[group]
+        let high: highs[group]
+        let start: starts[group] - low
         state changed: true
         changed {
             changed: false
             state at: { high < size - 1 -> high + 1;  size - 1 }
             at > low {
                 at: at - 1
-                let to: tos.read(at: at)
+                let to: tos[at]
                 state out: 0
-                ons.read(at: at) & at < high -> out: befores.read(at: start + at + 1)
-                to >= low & to <= high -> out: out.or(befores.read(at: start + to))
-                let needs: out.and(makes.read(at: start + at).inverted()).or(reads.read(at: start + at))
-                afters.write(at: start + at, value: out)
-                needs != befores.read(at: start + at) -> { befores.write(at: start + at, value: needs);  lasts.read(at: at) >= at -> changed: true }
+                ons[at] & at < high -> out: befores[start + at + 1]
+                to >= low & to <= high -> out: out.or(befores[start + to])
+                let needs: out.and(makes[start + at].inverted()).or(reads[start + at])
+                afters[start + at]: out
+                needs != befores[start + at] -> { befores[start + at]: needs;  lasts[at] >= at -> changed: true }
             }
         }
     }
@@ -444,22 +444,22 @@ construct Needs {
         let group: Int
         let tos: Array<Int>
         let ons: Array<Bool>
-        let low: lows.read(at: group)
-        let high: highs.read(at: group)
-        let start: starts.read(at: group) - low
+        let low: lows[group]
+        let high: highs[group]
+        let start: starts[group] - low
         state least: low
         state most: high
-        befores.read(at: start + low) != 0 & low > 0 -> { ons.read(at: low - 1) -> least: low - (high - low + 1) }
-        high < size - 1 -> { afters.read(at: start + high) != 0 -> most: high + (high - low + 1) }
+        befores[start + low] != 0 & low > 0 -> { ons[low - 1] -> least: low - (high - low + 1) }
+        high < size - 1 -> { afters[start + high] != 0 -> most: high + (high - low + 1) }
         for at in low..<high + 1 {
-            befores.read(at: start + at) != 0 -> {
-                firsts.read(at: at) < least -> least: firsts.read(at: at)
-                lasts.read(at: at) > most -> most: lasts.read(at: at) + 1
+            befores[start + at] != 0 -> {
+                firsts[at] < least -> least: firsts[at]
+                lasts[at] > most -> most: lasts[at] + 1
             }
             at = size - 1 -> continue
-            afters.read(at: start + at) = 0 | tos.read(at: at) < 0 -> continue
-            tos.read(at: at) < least -> least: tos.read(at: at)
-            tos.read(at: at) > most -> most: tos.read(at: at)
+            afters[start + at] = 0 | tos[at] < 0 -> continue
+            tos[at] < least -> least: tos[at]
+            tos[at] > most -> most: tos[at]
         }
         least = low & most = high -> return false
         widen(group: group, low: { least < 0 -> 0;  least }, high: { most > size - 1 -> size - 1;  most })
@@ -471,8 +471,8 @@ construct Needs {
         for at in 0..<size { begins.append(-1) }
         for group in lows { nexts.append(-1) }
         for group in 0..<lows.count {
-            nexts.write(at: group, value: begins.read(at: lows.read(at: group)))
-            begins.write(at: lows.read(at: group), value: group)
+            nexts[group]: begins[lows[group]]
+            begins[lows[group]]: group
         }
     }
 
@@ -480,18 +480,18 @@ construct Needs {
     function comes {
         let to row: Int
         state over: false
-        for group in open { highs.read(at: group) < row -> over: true }
-        begins.read(at: row) < 0 & !over -> return
+        for group in open { highs[group] < row -> over: true }
+        begins[row] < 0 & !over -> return
         state all: Array<Int>()
-        for group in open { highs.read(at: group) >= row -> all.append(group) }
-        state next: begins.read(at: row)
+        for group in open { highs[group] >= row -> all.append(group) }
+        state next: begins[row]
         next >= 0 {
             // In their order.
             all.append(next)
             state at: all.count - 1
-            at > 0 & { at > 0 -> all.read(at: at - 1) > next;  false } { all.write(at: at, value: all.read(at: at - 1));  at: at - 1 }
-            all.write(at: at, value: next)
-            next: nexts.read(at: next)
+            at > 0 & { at > 0 -> all[at - 1] > next;  false } { all[at]: all[at - 1];  at: at - 1 }
+            all[at]: next
+            next: nexts[next]
         }
         open: all
     }

@@ -42,7 +42,7 @@ function look { let inner: Inner;  let also: Inner;  return inner.text() + "|" +
     }
     for one in kept { print(one.text()) }
     state none: Inner?.absent
-    kept.count > 3 -> none: kept.read(at: 2)
+    kept.count > 3 -> none: kept[2]
     none = .present(let some) -> print(some.text())
     return outer.seen.count
 }

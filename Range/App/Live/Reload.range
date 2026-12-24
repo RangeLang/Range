@@ -56,8 +56,8 @@ construct Reload {
         let output: String
         let fields: output.words
         fields.count != 2 -> return false
-        number(text: fields.read(at: 0)) = .present(let day) &
-            number(text: fields.read(at: 1)) = .present(let night) &
+        number(text: fields[0]) = .present(let day) &
+            number(text: fields[1]) = .present(let night) &
             day <= 0xFFFFFF & night <= 0xFFFFFF -> {
             accents: AccentPair(day: day, night: night)
             return true
@@ -211,8 +211,8 @@ construct Reload {
         state skip: false
         for index in 1..<given.count {
             skip -> { skip: false; continue }
-            starts(text: given.read(at: index), with: "--resume-") -> { skip: true; continue }
-            words.append(given.read(at: index))
+            starts(text: given[index], with: "--resume-") -> { skip: true; continue }
+            words.append(given[index])
         }
         for location in locations {
             let page: {
@@ -253,7 +253,7 @@ function viewFolders {
     state folders: [resolved(path: view)]
     state index: 0
     index < folders.count {
-        let folder: folders.read(at: index)
+        let folder: folders[index]
         for name in folderNames(path: folder) {
             starts(text: name, with: ".") -> continue
             let path: folder + "/" + name

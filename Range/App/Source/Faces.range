@@ -74,7 +74,7 @@ construct Renderers {
 
     function measures {
         let face: Face
-        return others.read(at: -faceId(face: face) - 11).typeface
+        return others[-faceId(face: face) - 11].typeface
     }
 
     function fonts {
@@ -100,10 +100,10 @@ construct Renderers {
         state from: 0
         let ordered: byDepth(placed: placed)
         from < ordered.count {
-            let kind: kindOf(id: ordered.read(at: from).id)
+            let kind: kindOf(id: ordered[from].id)
             state stretch: Array<Placed>()
             from < ordered.count {
-                let each: ordered.read(at: from)
+                let each: ordered[from]
                 kindOf(id: each.id) != kind -> break
                 stretch.append(each)
                 from: from + 1
@@ -125,9 +125,9 @@ construct Renderers {
         let scale: Float<bits: 32>
         let cutBase: Int
         kind = 0 -> return plain.drawing(placed: placed, scale: scale, cutBase: cutBase)
-        state renderer: others.read(at: kind - 1)
+        state renderer: others[kind - 1]
         let result: renderer.drawing(placed: placed, scale: scale, cutBase: cutBase)
-        others.write(at: kind - 1, value: renderer)
+        others[kind - 1]: renderer
         return result
     }
 
@@ -136,7 +136,7 @@ construct Renderers {
         let kind: Int
         kind = 0 -> return 0
         state count: plain.sheets.count
-        for index in 0..<kind - 1 { count: count + others.read(at: index).sheets.count }
+        for index in 0..<kind - 1 { count: count + others[index].sheets.count }
         return count
     }
 

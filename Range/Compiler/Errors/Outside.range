@@ -24,28 +24,28 @@ extension Flows {
             callers.append(-1)
         }
         for at in runs {
-            let name: graph.gives.read(at: at)
+            let name: graph.gives[at]
             word(of: at) = .function & name >= 0 -> {
                 !isProvided(function_: at) | graph.isMember(line: at) | graph.applies(declaration: at, macro_: .pure) -> continue
-                !leading.read(at: name) -> { leading.write(at: name, value: true);  found.append(name) }
+                !leading[name] -> { leading[name]: true;  found.append(name) }
             }
         }
         for at in calls {
             let name: spelled(call: at)
             name < 0 -> continue
-            state around: graph.holders.read(at: at)
-            around >= 0 & !(word(of: around) = .function & graph.gives.read(at: around) >= 0) { around: graph.holders.read(at: around) }
+            state around: graph.holders[at]
+            around >= 0 & !(word(of: around) = .function & graph.gives[around] >= 0) { around: graph.holders[around] }
             around < 0 -> continue
-            links.append(Asking(flow: graph.gives.read(at: around), before: callers.read(at: name)))
-            callers.write(at: name, value: links.count - 1)
+            links.append(Asking(flow: graph.gives[around], before: callers[name]))
+            callers[name]: links.count - 1
         }
         state next_: 0
         next_ < found.count {
-            state at: callers.read(at: found.read(at: next_))
+            state at: callers[found[next_]]
             at >= 0 {
-                let caller: links.read(at: at).flow
-                at: links.read(at: at).before
-                !leading.read(at: caller) -> { leading.write(at: caller, value: true);  found.append(caller) }
+                let caller: links[at].flow
+                at: links[at].before
+                !leading[caller] -> { leading[caller]: true;  found.append(caller) }
             }
             next_: next_ + 1
         }
@@ -68,9 +68,9 @@ extension Flows {
         let found: outsideBy(callee: callee, call: call)
         found < 0 -> return found
         for at in searched {
-            state it: flows.read(at: at)
+            state it: flows[at]
             it.outside = -1 -> it.outside: -2
-            flows.write(at: at, value: it)
+            flows[at]: it
         }
         return found
     }
@@ -84,13 +84,13 @@ extension Flows {
         let word: word(of: thing)
         word = .construct | word = .enum | word = .extension | word = .macro | word = .hash | word = .at -> return -1
         let name: { isCall(thing: thing) -> spelled(call: thing);  -1 }
-        name >= 0 & leading.read(at: { name >= 0 -> name;  0 }) -> {
+        name >= 0 & leading[{ name >= 0 -> name;  0 }] -> {
             for callee in graph.callees(call: thing, type: type) {
                 let found: outsideBy(callee: callee, call: thing)
                 found >= 0 -> return found
             }
         }
-        state at: graph.firsts.read(at: thing)
+        state at: graph.firsts[thing]
         at >= 0 {
             word(of: at) != .function -> {
                 let found: outside(in: at, type: type)
@@ -112,10 +112,10 @@ extension Flows {
             return -1
         }
         let at: asked(of: run, type: callee.type)
-        state it: flows.read(at: at)
+        state it: flows[at]
         it.outside != -2 -> return it.outside
         it.outside: -1
-        flows.write(at: at, value: it)
+        flows[at]: it
         searched.append(at)
         state found: -1
         state line: held(holder: run, fact: .line)
@@ -124,9 +124,9 @@ extension Flows {
             line: next(of: line)
         }
         found >= 0 -> {
-            it: flows.read(at: at)
+            it: flows[at]
             it.outside: found
-            flows.write(at: at, value: it)
+            flows[at]: it
         }
         return found
     }

@@ -12,7 +12,7 @@ function all<T: @caseIterable> {
     let list: T.cases
     return n * 10 + list.count
 }
-function firstOf<T: @caseIterable> { let _ one: T;  return T.cases.read(at: 0) }
+function firstOf<T: @caseIterable> { let _ one: T;  return T.cases[0] }
 construct Pick<T: @caseIterable> { let one: T;  function count { return T.cases.count } }
 
 macro sized: Construct {

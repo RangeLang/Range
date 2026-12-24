@@ -7,9 +7,9 @@ construct Store {
     function replace {
         let index: Int
         let value: Int
-        values.write(at: index, value: value)
+        values[index]: value
         revision: revision + 1
-        return values.read(at: index)
+        return values[index]
     }
 }
 
@@ -80,7 +80,7 @@ construct Bag {
     let result: choose(store: store)
     let nested: { result = .success(let nested) -> nested;  -> return 1 }
     store.revision != 0 | nested.store.revision != 1 -> return 2
-    nested.store.values.read(at: 0) != 4294967297 | nested.store.values.read(at: 1) != 42 -> return 3
+    nested.store.values[0] != 4294967297 | nested.store.values[1] != 42 -> return 3
     store.values.count != 0 -> return 4
     state total: 0
     state index: 0
@@ -90,8 +90,8 @@ construct Bag {
     }
     total != 6 -> return 7
     // The right side would read outside the storage; it never runs.
-    false & store.values.read(at: 999) = 0 -> return 8
-    !((true | store.values.read(at: 999) = 0)) -> return 9
+    false & store.values[999] = 0 -> return 8
+    !((true | store.values[999] = 0)) -> return 9
     identity(value: 42) != 42 -> return 11
-    return nested.store.values.read(at: 1)
+    return nested.store.values[1]
 }

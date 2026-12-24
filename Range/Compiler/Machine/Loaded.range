@@ -39,7 +39,7 @@ extension Maker {
         image.binds(machine: machine, code: 0, slots: slots)
         image.fill(to: slots)
         for which in 0..<machine.symbols.count {
-            let place: placeOf(symbol: machine.symbols.read(at: which), library: machine.libraries.read(at: which))
+            let place: placeOf(symbol: machine.symbols[which], library: machine.libraries[which])
             place = 0 -> return nowhere
             image.put64(value: place)
         }
@@ -61,7 +61,7 @@ extension Maker {
     function mayRunMemory {
         state flags: [Int<bits: 32, signed: false>(0)]
         signedAs(process: testProcess(), asks: 0, into: flags, size: 4) != 0 -> return false
-        return flags.read(at: 0).and(0x10000) = 0
+        return flags[0].and(0x10000) = 0
     }
 
     // Where what the program calls is, or 0.

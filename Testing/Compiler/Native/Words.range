@@ -40,7 +40,7 @@ function covers { let w: Way;  w = north -> return 1;  w = south -> return 2 }
     first(of: Breaker.off) != Breaker.on | first(of: Power.off) != Power.on -> return 7
     south_(on: 4) != 12 -> return 8
     let ways: list()
-    ways.count != 3 | ways.read(at: 1) != south -> return 9
+    ways.count != 3 | ways[1] != south -> return 9
     covers(w: south) != 2 | covers(w: north) != 1 -> return 10
     Sized().isUp() & !Sized<way: south>().isUp() -> { print("\(Way.north) \(lamp.power)");  return 42 }
     return 11

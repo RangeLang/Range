@@ -40,7 +40,7 @@ function checkScroll {
     !camera.answer(input: closer) -> return 234
     !camera.placed.contains { item in item.id = 18 & item.frame.size.width = 30.0 } -> return 235
     !camera.answer(input: closer) | camera.answer(input: closer) -> return 236
-    camera.looks.read(at: 0).magnification != 2.0 | camera.looks.read(at: 0).focus != Position(x: 0.0, y: 0.0) -> return 237
+    camera.looks[0].magnification != 2.0 | camera.looks[0].focus != Position(x: 0.0, y: 0.0) -> return 237
     let horizontal: Scroll<axis: .x>() { Rectangle() }
     horizontal.body.axes.y | !horizontal.body.axes.x -> return 238
     state axis: ScrollCamera(id: 1, axis: .x)
@@ -118,9 +118,9 @@ function checkScroll {
     stage.scene.icons.parts: [IconPart(title: "First", file: 0, marker: ""), IconPart(title: "Second", file: 0, marker: "")]
     stage.scene.icons.spans: [Span(from: 0, to: 150, indent: 0), Span(from: 150, to: 300, indent: 0)]
     settle(stage: $stage)
-    stage.scene.viewport.cards.count != 2 | !stage.scene.viewport.cards.read(at: 1).lines.isEmpty() -> return 261
+    stage.scene.viewport.cards.count != 2 | !stage.scene.viewport.cards[1].lines.isEmpty() -> return 261
     !pullBar(stage: $stage, waiting: $waiting, owner: sideLens(), end: true) -> return 262
-    !stage.scene.viewport.cards.read(at: 0).lines.isEmpty() -> return 263
+    !stage.scene.viewport.cards[0].lines.isEmpty() -> return 263
     !stage.scene.viewport.shown.contains { item in starts(text: item.words, with: "line 299 ") } -> return 264
     !pullBar(stage: $stage, waiting: $waiting, owner: sideLens(), end: false) -> return 265
     !stage.scene.viewport.shown.contains { item in starts(text: item.words, with: "line 0 ") } -> return 266

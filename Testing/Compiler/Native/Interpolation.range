@@ -79,6 +79,6 @@ function narrow {
         all: all + line + ";"
     }
     print(all)
-    print({ "line \(n - 9)" = lines.read(at: 1) -> "same";  "different" })
+    print({ "line \(n - 9)" = lines[1] -> "same";  "different" })
     return all.count * 2
 }

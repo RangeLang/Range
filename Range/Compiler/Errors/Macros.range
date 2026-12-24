@@ -100,7 +100,7 @@ extension Errors {
 
     function quotedReads {
         let at: Int
-        state inner: graph.firsts.read(at: at)
+        state inner: graph.firsts[at]
         inner >= 0 {
             // `#times(n: 3)` is the macro's own, and asked as its lines are.
             graph.isReckoned(call: inner) -> {
@@ -132,7 +132,7 @@ extension Errors {
         let line: graph.within(declaration: kind, spelled: graph.spells(of: held(holder: field, fact: .name)))
         let reach: { line >= 0 -> graph.follow(thing: line);  -1 }
         reach < 0 -> return
-        let type: graph.reaches.read(at: reach).thing
+        let type: graph.reaches[reach].thing
         let spelled: graph.spells(of: name)
         !isType(thing: type) | word(of: type) = .macro -> return
         graph.within(declaration: type, spelled: spelled) >= 0 | mayHave(declaration: type, spelled: spelled) -> return
@@ -233,7 +233,7 @@ extension Errors {
         let thing: Int
         state around: holder(of: thing)
         around >= 0 & word(of: around) != .macro {
-            word(of: around) = .openBrace -> { held(holder: around, fact: .takes) >= 0 | fact(of: around) = .with | graph.things.read(at: around).trailing -> return true }
+            word(of: around) = .openBrace -> { held(holder: around, fact: .takes) >= 0 | fact(of: around) = .with | graph.things[around].trailing -> return true }
             around: holder(of: around)
         }
         return false

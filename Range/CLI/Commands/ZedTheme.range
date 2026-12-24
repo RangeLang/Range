@@ -106,7 +106,7 @@ function zedColours {
         }
         let levels: palette.at(name: "declared").values()
         for depth in 0..<levels.count {
-            let level: levels.read(at: depth)
+            let level: levels[depth]
             text: text.with(name: "range.declared.depth\(depth)", value: zedStyle(hex: level.at(name: "colour").at(name: "hex"), weight: level.at(name: "weight")))
         }
         let words: { dark -> "#FFFFFFD9";  "#000000D9" }

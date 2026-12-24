@@ -25,7 +25,7 @@ construct Pattern {
         let ends: alternatives(from: [0])
         at < written.count -> refuse(why: "has a ')' that closes nothing")
         refusal != "" -> return Result<Bool, String>.failed(refusal)
-        return Result<Bool, String>.done(ends.count > 0 & ends.read(at: ends.count - 1) = literal.count)
+        return Result<Bool, String>.done(ends.count > 0 & ends[ends.count - 1] = literal.count)
     }
 
     function refuse { let why: String;  refusal = "" -> refusal: "a literal's pattern \(why)" }
@@ -69,13 +69,13 @@ construct Pattern {
         !any & !sees(mark: "+") | refusal != "" -> return last
         state seen: Array<Bool>()
         for place in 0..<literal.count + 1 { seen.append(false) }
-        any -> { for place in from { seen.write(at: place, value: true) } }
+        any -> { for place in from { seen[place]: true } }
         // Once more from each place not seen before, until there is none.
         last.count > 0 {
             state fresh: Array<Int>()
             for place in last {
-                seen.read(at: place) -> continue
-                seen.write(at: place, value: true)
+                seen[place] -> continue
+                seen[place]: true
                 fresh.append(place)
             }
             at: start
@@ -84,7 +84,7 @@ construct Pattern {
         }
         at: past + 1
         state ends: Array<Int>()
-        for place in 0..<seen.count { seen.read(at: place) -> ends.append(place) }
+        for place in 0..<seen.count { seen[place] -> ends.append(place) }
         return ends
     }
 
@@ -180,8 +180,8 @@ construct Pattern {
         state left: 0
         state right: 0
         left < a.count | right < b.count {
-            let one: { left < a.count -> a.read(at: left);  literal.count + 1 }
-            let other: { right < b.count -> b.read(at: right);  literal.count + 1 }
+            let one: { left < a.count -> a[left];  literal.count + 1 }
+            let other: { right < b.count -> b[right];  literal.count + 1 }
             all.append({ one < other -> one;  other })
             one <= other -> left: left + 1
             other <= one -> right: right + 1

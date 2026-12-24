@@ -82,7 +82,7 @@ function first {
     let xs: Array<Int>
     let value: {
         xs.count = 0 -> { return -1 }
-        xs.read(at: 0)
+        xs[0]
     }
     return value + 1
 }

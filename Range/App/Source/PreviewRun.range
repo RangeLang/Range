@@ -29,7 +29,7 @@ construct PreviewRun {
         job = .present(let child) & !child.running() -> {
             child.result() = .failed(let said) -> {
                 let message: trimmed(text: replaced(text: said, part: source + ":", with: ""))
-                error: { message = "" -> "Could not run preview"; linesOf(text: message).read(at: 0) }
+                error: { message = "" -> "Could not run preview"; linesOf(text: message)[0] }
                 print(message)
             }
             job: Program?.absent

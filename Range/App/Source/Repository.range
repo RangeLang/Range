@@ -74,8 +74,8 @@ extension Progress {
             repository.action = .discover -> {
                 let paths: { ended = .done(let output) -> linesOf(text: output);  Array<String>() }
                 paths.count != 2 -> return false
-                repository.root: paths.read(at: 0)
-                repository.head: paths.read(at: 1) + "/HEAD"
+                repository.root: paths[0]
+                repository.head: paths[1] + "/HEAD"
                 repository.readHead()
                 watchBrowser(waiting: $waiting)
                 return true

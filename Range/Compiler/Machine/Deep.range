@@ -174,8 +174,8 @@ extension Maker {
         for one in begun {
             code.put((4 * (one.from - code.words.count)).and(0xFFFFFFFF))
             one.to < 0 -> { for word in 0..<5 { code.put(0) };  continue }
-            let made: settler.all.read(at: one.to)
-            let thing: { made.laid >= 0 -> settler.plan.laid.read(at: made.laid).function_;  startOf(steps: made.steps) }
+            let made: settler.all[one.to]
+            let thing: { made.laid >= 0 -> settler.plan.laid[made.laid].function_;  startOf(steps: made.steps) }
             let at: settler.plan.graph.occurrence(of: { thing < 0 -> 0;  thing })
             distance(to: text(of: fileNamed(source: at.source)))
             code.put(at.line)

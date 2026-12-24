@@ -45,7 +45,7 @@ function say {
         one.severity = .printed -> { print(one.message);  continue }
         one.severity = .notRun -> { reportError(message: one.message);  continue }
         let kind: { one.category = "" -> "";  "\(one.severity.word())[\(one.category)]: " }
-        reportError(message: "\(graph.fileShown(path: graph.paths.read(at: one.source))):\(one.line):\(one.column): \(kind)\(one.message)")
+        reportError(message: "\(graph.fileShown(path: graph.paths[one.source])):\(one.line):\(one.column): \(kind)\(one.message)")
     }
 }
 

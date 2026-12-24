@@ -21,7 +21,7 @@ extension Graph {
     // it fills, seen from the call.
     function slot {
         let item: Int
-        let call: holders.read(at: item)
+        let call: holders[item]
         let of: held(holder: call, fact: .of)
         of < 0 -> return -1
         let run: called(call: call)
@@ -36,7 +36,7 @@ extension Graph {
             // `f(200)` with `let f: (Byte) -> Byte`.
             let closure: follow(thing: run)
             closure < 0 -> return -1
-            let own: follow(thing: takenBy(closure: reaches.read(at: closure).thing, place: placeOf(thing: item, fact: .with)))
+            let own: follow(thing: takenBy(closure: reaches[closure].thing, place: placeOf(thing: item, fact: .with)))
             return seen(one: own, outer: closure)
         }
         let line: lineFilled(declaration: run, item: item)
@@ -68,12 +68,12 @@ extension Graph {
         at < 0 -> return -1
         !still -> return asksThere(at: at)
         wished.count < things.count { wished.append(-3) }
-        let known: wished.read(at: at)
+        let known: wished[at]
         known != -3 -> return known
         let before: leaned
         leaned: notLeaned
         state found: asksThere(at: at)
-        leaned = notLeaned -> wished.write(at: at, value: found)
+        leaned = notLeaned -> wished[at]: found
         before < leaned -> leaned: before
         return found
     }
@@ -88,8 +88,8 @@ extension Graph {
 
     function asksThere {
         let at: Int
-        let holder: holders.read(at: at)
-        let fact: facts.read(at: at)
+        let holder: holders[at]
+        let fact: facts[at]
         holder < 0 -> return -1
         let word: word(of: holder)
         fact = .left | fact = .right -> return asksOperand(at: at, operator: holder)
@@ -106,14 +106,14 @@ extension Graph {
             word.holdsValue() | word = .case -> return -2
             word = .return -> return wantedOf(return_: holder)
             word != .colon -> return -1
-            facts.read(at: holder) = .with & isMadeOf(item: holder) -> return asksNumber(at: at, call: holders.read(at: holder))
-            facts.read(at: holder) = .with -> return slot(item: holder)
-            facts.read(at: holder) = .fills -> return follow(thing: labelled(thing: held(holder: holder, fact: .place)))
+            facts[holder] = .with & isMadeOf(item: holder) -> return asksNumber(at: at, call: holders[holder])
+            facts[holder] = .with -> return slot(item: holder)
+            facts[holder] = .fills -> return follow(thing: labelled(thing: held(holder: holder, fact: .place)))
             return follow(thing: held(holder: holder, fact: .place))
         }
         fact = .outcome -> {
             // `n > 0 -> rest.append(n)` is run, whatever it gives.
-            let runs: isRun(value: at) & (nexts.read(at: holder) >= 0 | held(holder: holder, fact: .condition) >= 0)
+            let runs: isRun(value: at) & (nexts[holder] >= 0 | held(holder: holder, fact: .condition) >= 0)
             runs & isStep(thing: holder) -> return -1
             return asks(at: holder)
         }
@@ -152,12 +152,12 @@ extension Graph {
         said >= 0 | word(of: list) != .openBracket -> return said
         // The first that say what they are, two at most: `at` may be one.
         state one: heavy(from: held(holder: list, fact: .with))
-        let other: { one >= 0 -> heavy(from: nexts.read(at: one));  -1 }
+        let other: { one >= 0 -> heavy(from: nexts[one]);  -1 }
         let lone: one = at & other < 0
         // `[1]` alone on a line is a list of what a 1 is by itself.
         let found: {
             one >= 0 & !lone -> element(list: list)
-            asks(at: list) = -2 | facts.read(at: list) = .line -> -2
+            asks(at: list) = -2 | facts[list] = .line -> -2
             -> -1
         }
         // The same is asked of all but one that is alone to say it, and is
@@ -165,8 +165,8 @@ extension Graph {
         !still | lone | leaned < notLeaned | wanted(at: list) >= 0 -> return found
         state each: held(holder: list, fact: .with)
         each >= 0 {
-            each != one | other >= 0 -> wished.write(at: each, value: found)
-            each: nexts.read(at: each)
+            each != one | other >= 0 -> wished[each]: found
+            each: nexts[each]
         }
         return found
     }
@@ -175,7 +175,7 @@ extension Graph {
     function heavy {
         let from: Int
         state item: from
-        item >= 0 & isLight(value: item) { item: nexts.read(at: item) }
+        item >= 0 & isLight(value: item) { item: nexts[item] }
         return item
     }
 
@@ -190,15 +190,15 @@ extension Graph {
         !isNumber(value: at) & !applies(declaration: called(call: call), macro_: .float) -> return -2
         let made: follow(thing: call)
         made < 0 -> return -1
-        reads(type: reaches.read(at: made).thing, value: at) -> return made
+        reads(type: reaches[made].thing, value: at) -> return made
         return -2
     }
 
     // Whether a number is made of `item`: the n of `Byte(n)` and `T(n)`.
     function isMadeOf {
         let item: Int
-        facts.read(at: item) != .with | word(of: holders.read(at: item)) != .openParen -> return false
-        let made: called(call: holders.read(at: item))
+        facts[item] != .with | word(of: holders[item]) != .openParen -> return false
+        let made: called(call: holders[item])
         made < 0 -> return false
         isParameter(thing: made) -> return true
         !ledBy(thing: made, word: .construct) -> return false
@@ -218,14 +218,14 @@ extension Graph {
         word(of: block) = .function -> { branch -> return follow(thing: block);  return -1 }
         word(of: block) != .openBrace -> return -1
         let takes: held(holder: block, fact: .takes) >= 0
-        things.read(at: block).trailing & !takes -> return wantedOf(list: block, item: at)
-        !branch & nexts.read(at: at) >= 0 -> return -1
+        things[block].trailing & !takes -> return wantedOf(list: block, item: at)
+        !branch & nexts[at] >= 0 -> return -1
         takes -> return wantedOf(return_: at)
         isStep(thing: at) -> {
             branch -> return wantedOf(return_: at)
             // The last line of `n > 0 -> { bag.fill() }` is run, and that of a
             // block a closure ends with is given.
-            facts.read(at: block) = .line -> return asks(at: block)
+            facts[block] = .line -> return asks(at: block)
             return -1
         }
         let of: blockAround(line: at)
@@ -252,7 +252,7 @@ extension Graph {
         let of: follow(thing: left)
         let word: word(of: operator)
         of < 0 | word = .equal | word = .unequal -> return of
-        let type: reaches.read(at: of).thing
+        let type: reaches[of].thing
         state does: functionFor(declaration: type, spelled: spells(of: operator), call: operator)
         does = -2 -> return of
         does < 0 -> {
@@ -260,7 +260,7 @@ extension Graph {
             // mean the other.
             let taking: functionsOf(declaration: type, spelled: spells(of: operator)).filter { one in opened(declaration: one) >= 0 }
             taking.count != 1 -> return -1
-            does: taking.read(at: 0)
+            does: taking[0]
         }
         let line: opened(declaration: does)
         line < 0 -> return -1
@@ -278,18 +278,18 @@ extension Graph {
         type < 0 -> return -1
         let inner: unwrapped(reach: type)
         let one: { inner >= 0 -> inner;  type }
-        let holds: reaches.read(at: one).thing
+        let holds: reaches[one].thing
         let captures: { word(of: list) = .openBracket -> captures(type: holds);  Array<Int>() }
         captures.count = 0 -> return elementOf(reach: one)
-        let many: isMany(capture: captures.read(at: 0))
+        let many: isMany(capture: captures[0])
         state place: 0
         state before: held(holder: list, fact: .with)
         !many & before != item & before >= 0 {
             place: place + 1
-            before: nexts.read(at: before)
+            before: nexts[before]
         }
         place >= captures.count -> return -1
-        let line: memberNamed(declaration: holds, spelled: spells(of: nameOf(capture: captures.read(at: place))))
+        let line: memberNamed(declaration: holds, spelled: spells(of: nameOf(capture: captures[place])))
         line < 0 -> return -1
         let own: follow(thing: line)
         let field: seen(one: own, outer: one)
@@ -301,20 +301,20 @@ extension Graph {
     // be a type: `@project(imports: [Shapes])`.
     function asksType {
         let value: Int
-        let list: holders.read(at: value)
+        let list: holders[value]
         list < 0 | word(of: list) != .openBracket | !isGivenToMacro(value: list) -> return false
         let asked: wanted(at: value)
         asked < 0 -> return false
-        return word(of: reaches.read(at: asked).thing) = .macro
+        return word(of: reaches[asked].thing) = .macro
     }
 
     // Whether a macro is given `value`, with or without its label.
     function isGivenToMacro {
         let value: Int
-        let holder: holders.read(at: value)
+        let holder: holders[value]
         holder < 0 -> return false
-        word(of: holder) = .colon & facts.read(at: value) = .value & facts.read(at: holder) = .with -> return isGivenToMacro(value: holder)
-        facts.read(at: value) != .with -> return false
+        word(of: holder) = .colon & facts[value] = .value & facts[holder] = .with -> return isGivenToMacro(value: holder)
+        facts[value] != .with -> return false
         return word(of: holder) = .at | word(of: held(holder: holder, fact: .of)) = .at
     }
 
@@ -324,7 +324,7 @@ extension Graph {
         // `f(spots: [1, 2])`, where what spots is written as says nothing yet.
         reach < 0 -> return -1
         let one: reach
-        let holds: reaches.read(at: one).thing
+        let holds: reaches[one].thing
         let name: held(holder: holds, fact: .takes)
         holds != listed() -> {
             // One of its own is given each by its @insertion function.
@@ -340,7 +340,7 @@ extension Graph {
     // closure it stands in is asked to.
     function wantedOf {
         let return_: Int
-        state around: holders.read(at: return_)
+        state around: holders[return_]
         around >= 0 {
             word(of: around) = .function -> return follow(thing: around)
             // What @main gives is the program's status, an Int as it is written.
@@ -348,12 +348,12 @@ extension Graph {
             word(of: around) = .openBrace & held(holder: around, fact: .takes) >= 0 -> {
                 let type: wanted(at: around)
                 type < 0 -> return -1
-                let thing: reaches.read(at: type).thing
+                let thing: reaches[type].thing
                 word(of: thing) != .arrow -> return -1
                 let gives_: follow(thing: held(holder: thing, fact: .gives))
                 return seen(one: gives_, outer: type)
             }
-            around: holders.read(at: around)
+            around: holders[around]
         }
         return -1
     }
@@ -363,12 +363,12 @@ extension Graph {
     function isStep {
         let thing: Int
         blockAround(line: thing) >= 0 -> return false
-        holders.read(at: thing) < 0 | facts.read(at: thing) = .block -> return true
-        facts.read(at: thing) != .line & facts.read(at: thing) != .outcome -> return false
-        let block: facts.read(at: thing) = .line & word(of: holders.read(at: thing)) = .openBrace
-        block -> { held(holder: holders.read(at: thing), fact: .takes) >= 0 -> return true }
-        word(of: holders.read(at: thing)) = .function -> return true
-        return isStep(thing: holders.read(at: thing))
+        holders[thing] < 0 | facts[thing] = .block -> return true
+        facts[thing] != .line & facts[thing] != .outcome -> return false
+        let block: facts[thing] = .line & word(of: holders[thing]) = .openBrace
+        block -> { held(holder: holders[thing], fact: .takes) >= 0 -> return true }
+        word(of: holders[thing]) = .function -> return true
+        return isStep(thing: holders[thing])
     }
 
     // `reach` where it has the case, or what it holds where that does:
@@ -376,7 +376,7 @@ extension Graph {
     function enumOf {
         let reach: Int
         let case_: Int
-        let thing: reaches.read(at: reach).thing
+        let thing: reaches[reach].thing
         word(of: thing) != .enum -> return -1
         let own: caseNamed(enum_: thing, spelled: case_)
         own >= 0 -> return reach

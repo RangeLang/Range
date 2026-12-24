@@ -66,8 +66,8 @@ extension Drawing {
         quads.count != previous.quads.count -> return full
         state changed: Damage()
         for index in 0..<quads.count {
-            let a: previous.quads.read(at: index)
-            let b: quads.read(at: index)
+            let a: previous.quads[index]
+            let b: quads[index]
             a = b -> continue
             a.angle.radians != 0.0 | b.angle.radians != 0.0 -> return full
             changed.include(position: a.position, size: a.size)

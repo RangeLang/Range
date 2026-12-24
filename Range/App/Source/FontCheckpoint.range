@@ -128,7 +128,7 @@ extension FontPreview {
         for line in text.lines {
             let parts: line.words
             parts.isEmpty() -> continue
-            let kind: parts.read(at: 0)
+            let kind: parts[0]
             kind != "knot" & stroking -> {
                 strokes.append(ProfileStroke(knots: knots, closed: closed, startFace: start, endFace: finish))
                 knots: Array<StrokeKnot>()
@@ -139,27 +139,27 @@ extension FontPreview {
                 strokes: Array<ProfileStroke>()
                 code: -1
             }
-            kind = "selected" & parts.count = 2 -> { chosen: reader.integer(text: parts.read(at: 1)); continue }
-            kind = "values" -> { for i in 1..<parts.count { numbers.append(reader.integer(text: parts.read(at: i))) }; continue }
-            kind = "letter" & parts.count = 2 -> { code: reader.integer(text: parts.read(at: 1)); continue }
+            kind = "selected" & parts.count = 2 -> { chosen: reader.integer(text: parts[1]); continue }
+            kind = "values" -> { for i in 1..<parts.count { numbers.append(reader.integer(text: parts[i])) }; continue }
+            kind = "letter" & parts.count = 2 -> { code: reader.integer(text: parts[1]); continue }
             kind = "stroke" & parts.count = 4 & code >= 0 -> {
                 stroking: true
-                closed: parts.read(at: 1) = "true"
-                start: faceNamed(name: parts.read(at: 2))
-                finish: faceNamed(name: parts.read(at: 3))
+                closed: parts[1] = "true"
+                start: faceNamed(name: parts[2])
+                finish: faceNamed(name: parts[3])
                 continue
             }
             kind = "knot" & parts.count = 11 & stroking -> {
-                knots.append(StrokeKnot(x: reader.number(text: parts.read(at: 1)), y: reader.number(text: parts.read(at: 2)),
-                    dx: reader.number(text: parts.read(at: 3)), dy: reader.number(text: parts.read(at: 4)),
-                    inside: reader.number(text: parts.read(at: 5)), outside: reader.number(text: parts.read(at: 6)),
-                    incoming: reader.number(text: parts.read(at: 7)), outgoing: reader.number(text: parts.read(at: 8)),
-                    slope: Vector(x: reader.number(text: parts.read(at: 9)), y: reader.number(text: parts.read(at: 10)))))
+                knots.append(StrokeKnot(x: reader.number(text: parts[1]), y: reader.number(text: parts[2]),
+                    dx: reader.number(text: parts[3]), dy: reader.number(text: parts[4]),
+                    inside: reader.number(text: parts[5]), outside: reader.number(text: parts[6]),
+                    incoming: reader.number(text: parts[7]), outgoing: reader.number(text: parts[8]),
+                    slope: Vector(x: reader.number(text: parts[9]), y: reader.number(text: parts[10]))))
                 continue
             }
             kind = "correction" & parts.count = 5 -> {
-                shifts.append(ContourEdit(loop: reader.integer(text: parts.read(at: 1)), index: reader.integer(text: parts.read(at: 2)),
-                    shift: Vector(x: reader.number(text: parts.read(at: 3)), y: reader.number(text: parts.read(at: 4)))))
+                shifts.append(ContourEdit(loop: reader.integer(text: parts[1]), index: reader.integer(text: parts[2]),
+                    shift: Vector(x: reader.number(text: parts[3]), y: reader.number(text: parts[4]))))
                 continue
             }
             kind = "end" -> { whole: true; break }

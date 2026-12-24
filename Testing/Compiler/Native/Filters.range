@@ -68,7 +68,7 @@ function kept { let fruits: Array<@fruit>;  let _ test: (@fruit) -> Bool;  retur
     for n in 0..<10 { numbers.append(n) }
     let even: numbers.filter { n in n % 2 = 0 }
 
-    print("\(colors(apples: apples)) \(red.read(at: 0).grams) \(long.read(at: 0).length) \(either.count) \(heavy.count) \(passed.count) \(colors(apples: ripe))")
-    print("\(lengths(names: present)) \(present.read(at: 1)) \(even.count) \(even.read(at: 4))")
+    print("\(colors(apples: apples)) \(red[0].grams) \(long[0].length) \(either.count) \(heavy.count) \(passed.count) \(colors(apples: ripe))")
+    print("\(lengths(names: present)) \(present[1]) \(even.count) \(even[4])")
     return apples.count + present.count + even.count + 32
 }

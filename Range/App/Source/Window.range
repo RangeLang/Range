@@ -93,8 +93,8 @@ function resumedLocations {
     state page: "files"
     state index: 1
     index + 1 < arguments.count {
-        let option: arguments.read(at: index)
-        let value: arguments.read(at: index + 1)
+        let option: arguments[index]
+        let value: arguments[index + 1]
         option = "--resume-page" -> { page: value; index: index + 2; continue }
         option = "--resume-file" -> {
             let folder: parentOf(path: value)
@@ -174,7 +174,7 @@ function browserScene {
     let fonts: Fonts
     let folder: String
     let page: Page.files
-    let original: spec.scenes.read(at: 0)
+    let original: spec.scenes[0]
     original = Progress -> {
         state scene: sceneOf(original: original, settings: settings, fonts: fonts, width: spec.width, height: spec.height)
         scene.browse(folder: folder)
@@ -238,12 +238,12 @@ function restoreScene {
     state scene: browserScene(spec: spec, settings: settings, fonts: fonts, folder: location.folder, page: location.page)
     location.file != "" -> {
         for i in 0..<scene.directory.entries.count {
-            scene.directory.entries.read(at: i).name = location.file -> { scene.inspectEntry(index: i); break }
+            scene.directory.entries[i].name = location.file -> { scene.inspectEntry(index: i); break }
         }
     }
     location.example != "" -> {
         let samples: examples()
-        for at in 0..<samples.count { samples.read(at: at).title = location.example -> scene.chooseExample(at: at) }
+        for at in 0..<samples.count { samples[at].title = location.example -> scene.chooseExample(at: at) }
     }
     return scene
 }
@@ -269,8 +269,8 @@ function run {
     state active: Array<BrowserWindow>()
     let count: { resumed.isEmpty() -> windows.count; resumed.count }
     for index in 0..<count {
-        let spec: windows.read(at: { index < windows.count -> index; 0 })
-        let location: { resumed.isEmpty() -> initial; resumed.read(at: index) }
+        let spec: windows[{ index < windows.count -> index; 0 }]
+        let location: { resumed.isEmpty() -> initial; resumed[index] }
         state scene: restoreScene(spec: spec, settings: settings, fonts: drawn.fonts(), location: location)
         // A live reload can remove the open example. Keep its folder open.
         location.example != "" & scene.page != .examples & resumed.isEmpty() -> { print("Unknown example: \(location.example)"); return 64 }
@@ -316,7 +316,7 @@ construct BrowserSession {
         // frame: nextDrawable may already have waited for the display.
         state deadline: milliseconds() + 16
         for index in 0..<active.count {
-            state item: active.read(at: index)
+            state item: active[index]
             refreshing -> {
                 let dark: item.stage.scene.light.dark
                 item.stage.scene.recolor(to: windowShades(dark: dark, accents: reload.accents))
@@ -327,7 +327,7 @@ construct BrowserSession {
                 arriving: true
                 item.animatingIntroduction() -> deadline: smaller(deadline, item.nextOrbit)
             }
-            active.write(at: index, value: item)
+            active[index]: item
         }
         refreshing: false
         state wait: Float(-1.0)
@@ -342,10 +342,10 @@ construct BrowserSession {
                 loaded -> { about.density: 0.0; setup.density: 0.0 }
                 refreshing: reload.sourcesChanged(waiting: $watching, files: files)
                 for index in 0..<active.count {
-                    state item: active.read(at: index)
+                    state item: active[index]
                     files & item.stage.scene.page = .files -> item.stage.scene.refreshBrowser(waiting: $watching)
                     item.stage.scene.follow(waiting: $watching) | loaded | files -> item.behind: true
-                    active.write(at: index, value: item)
+                    active[index]: item
                 }
             }
             kind != ownEvent() -> {
@@ -361,7 +361,7 @@ construct BrowserSession {
                     handled: true
                 }
                 for index in 0..<active.count {
-                    state item: active.read(at: index)
+                    state item: active[index]
                     item.window.window.value != target.value -> continue
                     handled: true
                     command = "q" -> {
@@ -371,20 +371,20 @@ construct BrowserSession {
                     }
                     command = "n" -> {
                         nextEvent(app: app, take: true)
-                        let spec: windows.read(at: 0)
+                        let spec: windows[0]
                         state scene: browserScene(spec: spec, settings: settings, fonts: drawn.fonts(), folder: item.stage.scene.directory.path)
                         active.append(openBrowser(spec: spec, scene: scene, drawn: drawn, index: serial, waiting: $watching))
                         serial: serial + 1
                     }
                     command != "n" & next(event: event, window: item.window, stage: $item.stage, waiting: $watching) -> item.behind: true
-                    active.write(at: index, value: item)
+                    active[index]: item
                     break
                 }
                 !handled -> sendAddress(to: app, message: selector(name: "sendEvent:"), value: nextEvent(app: app, take: true))
                 state remaining: active.count
                 remaining > 0 {
                     remaining: remaining - 1
-                    !active.read(at: remaining).window.remains() -> {
+                    !active[remaining].window.remains() -> {
                         state closed: active.remove(at: remaining)
                         closed.stage.scene.end()
                         tell(to: closed.window.window, message: "release")
@@ -397,7 +397,7 @@ construct BrowserSession {
     function finish {
         reload.ready & !active.isEmpty() -> {
             let locations: active.map { item in BrowserLocation(folder: item.stage.scene.directory.path, page: item.stage.scene.page,
-                example: { item.stage.scene.page = .examples -> examples().read(at: item.stage.scene.gallery.index).title; "" }) }
+                example: { item.stage.scene.page = .examples -> examples()[item.stage.scene.gallery.index].title; "" }) }
             reload.relaunch(locations: locations, front: ask(to: watching.app, message: selector(name: "isActive")) != 0)
         }
         for each in active { state closing: each.stage.scene; closing.end() }

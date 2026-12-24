@@ -5,13 +5,13 @@
 // (Window.range or Window/ makes Window), or where -o says.
 function build {
     let arguments: Array<String>
-    arguments.count != 3 & !(arguments.count = 5 & arguments.read(at: 3) = "-o") -> {
+    arguments.count != 3 & !(arguments.count = 5 & arguments[3] = "-o") -> {
         usage()
         return 64
     }
-    let source: arguments.read(at: 2)
+    let source: arguments[2]
     arguments.count = 3 -> return compile(source: source, request: Compilation(quiet: 1, output: programName(path: source)))
-    return compile(source: source, request: Compilation(quiet: 1, output: arguments.read(at: 4)))
+    return compile(source: source, request: Compilation(quiet: 1, output: arguments[4]))
 }
 
 // For `build` and `run`: does what `request` asks with `source`, a file or a

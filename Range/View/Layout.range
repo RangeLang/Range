@@ -102,7 +102,7 @@ construct Cut {
             loadSystem()
             let pool: objc_autoreleasePoolPush()
             let font: SystemFont.made()
-            let glyph: SystemFont.outline(glyph: SystemFont.glyphs(font: font).read(at: letter), font: font)
+            let glyph: SystemFont.outline(glyph: SystemFont.glyphs(font: font)[letter], font: font)
             tell(to: font, message: "release")
             objc_autoreleasePoolPop(pool: pool)
             return glyph.holds(point: offset / frame.size.vector)
@@ -508,7 +508,7 @@ function place {
             shift: Vector(x: transform.scale.x * Float<bits: 32>(corner.x + { leaf.axes.x -> origin.x;  Length(0.0) }) + transform.shift.x,
                 y: transform.scale.y * Float<bits: 32>(corner.y + { leaf.axes.y -> origin.y;  Length(0.0) }) + transform.shift.y))
         for index in 0..<fitted.children.count {
-            result: place(fitted: fitted.children.read(at: index), given: Frame(position: Position(x: 0.0, y: 0.0), size: sizes.read(at: index)), outer: looking,
+            result: place(fitted: fitted.children[index], given: Frame(position: Position(x: 0.0, y: 0.0), size: sizes[index]), outer: looking,
                 depth: z, clip: Clip(frame: inside.frame.overlap(with: shown), cuts: inside.cuts), placed: result, owner: leaf.id)
         }
         return result
@@ -530,7 +530,7 @@ function place {
     let computation: LayoutComputation(rule: leaf.distribution(), gap: leaf.gap, alignment: leaf.alignment, children: fitted.children)
     let distributed: computation.distribute(inside: inner)
     for index in 0..<distributed.children.count {
-        result: place(fitted: distributed.children.read(at: index), given: distributed.frames.read(at: index), outer: transform,
+        result: place(fitted: distributed.children[index], given: distributed.frames[index], outer: transform,
             depth: z, clip: inside, placed: result, owner: owner, flatten: leaf.flatten)
     }
     return result
@@ -577,13 +577,13 @@ function byDepth {
     // they are instead of copying every view.
     state ordered: true
     for index in 1..<placed.count {
-        placed.read(at: index - 1).z > placed.read(at: index).z -> { ordered: false; break }
+        placed[index - 1].z > placed[index].z -> { ordered: false; break }
     }
     ordered -> return placed
     state sorted: Array<Placed>()
     for each in placed {
         state at: sorted.count
-        at > 0 & sorted.read(at: at - 1).z > each.z { at: at - 1 }
+        at > 0 & sorted[at - 1].z > each.z { at: at - 1 }
         at = sorted.count -> {
             sorted.append(each)
             continue
@@ -591,7 +591,7 @@ function byDepth {
         state next: Array<Placed>()
         for index in 0..<sorted.count {
             index = at -> next.append(each)
-            next.append(sorted.read(at: index))
+            next.append(sorted[index])
         }
         sorted: next
     }

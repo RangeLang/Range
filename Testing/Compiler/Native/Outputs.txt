@@ -373,12 +373,12 @@ log-invalid-base!Core/Math.range: log: the base must be at least 2
 log-invalid-input=134
 log-invalid-input!Core/Math.range: log: the argument must be positive
 long-first-trap=134
-long-first-trap!long-first-trap.range:5:24: no element at 9: count is 3
+long-first-trap!long-first-trap.range:5:19: no element at 9: count is 3
 long-guarded=144
 long-guarded|late text 568937
 long-last-trap=134
 long-last-trap|late text 568937
-long-last-trap!long-last-trap.range:3007:26: no element at 10: count is 3
+long-last-trap!long-last-trap.range:3007:21: no element at 10: count is 3
 macro-cases=42
 macro-cases|2 3 3
 macro-cases|22
@@ -448,15 +448,15 @@ random-too-wide!Core/Random.range: random choice needs 1 to 2147483646 possibili
 random-zero-seed=134
 random-zero-seed!Core/Random.range: a Random's seed is from 1 to 2147483646
 read-before=134
-read-before!read-before.range:1:63: no element at -1: count is 3
+read-before!read-before.range:1:58: no element at -1: count is 3
 read-counted=134
-read-counted!read-counted.range:1:67: no element at 60: count is 4
+read-counted!read-counted.range:1:62: no element at 60: count is 4
 read-removed=134
-read-removed!read-removed.range:1:70: no element at 2: count is 2
+read-removed!read-removed.range:1:65: no element at 2: count is 2
 read-text=134
-read-text!read-text.range:1:71: no element at 1: count is 1
+read-text!read-text.range:1:66: no element at 1: count is 1
 read-values=134
-read-values!read-values.range:5:35: no element at 1: count is 1
+read-values!read-values.range:5:30: no element at 1: count is 1
 remove-outside=134
 remove-outside!Language/Macros/Collection.range: no element at 1: count is 1
 slice-backwards=134
@@ -464,7 +464,7 @@ slice-backwards!Language/Macros/Collection.range: slice(at:) begins at 1, past i
 slice-outside=134
 slice-outside!Language/Macros/Collection.range: no element at 1: count is 1
 slot-bounds=134
-slot-bounds!slot-bounds.range:1:61: no element at 1: count is 1
+slot-bounds!slot-bounds.range:1:56: no element at 1: count is 1
 step-overflow=134
 step-overflow!step-overflow.range:1:70: result of '+' does not fit Int
 step-underflow=134
@@ -497,7 +497,7 @@ warning-run!warning-run.range:3:15: warning: 3 is low
 wide-overflow=134
 wide-overflow!wide-overflow.range:1:38: result of '*' does not fit Int
 write-removed=134
-write-removed!write-removed.range:1:64: no element at 2: count is 2
+write-removed!write-removed.range:1:58: no element at 2: count is 2
 written-whole=134
 written-whole|said 1
 written-whole|said 2
@@ -515,4 +515,4 @@ written-whole|said 7
 written-whole|said 8
 written-whole|in 6 15
 written-whole|said 9
-written-whole!WrittenWhole.range:22:29: no element at 9: count is 1
+written-whole!WrittenWhole.range:22:24: no element at 9: count is 1

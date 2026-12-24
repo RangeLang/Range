@@ -48,7 +48,7 @@ construct Progress {
     state moving: false
     state scrolls: BrowserScrolls()
     state screen: Array<@view>()
-    derived body: screen.read(at: 0)
+    derived body: screen[0]
 
     function compose {
         let style: Style(fonts: fonts, shades: light)

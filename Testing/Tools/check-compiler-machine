@@ -178,7 +178,7 @@ for place in here there/below; do
     echo '@project(imports: [Shapes]) construct Notes {}' > "$at/Notes/About.range"
     echo '@main { let words: Array<String>;  print("\(side(of: words.count))");  return 1 / (words.count - 1) }' > "$at/Notes/Main.range"
     echo '@project construct Shapes {}
-function side { let of: Int;  of > 1 -> return [1].read(at: of);  return of }' > "$at/Notes/Drawing/Shapes.range"
+function side { let of: Int;  of > 1 -> return [1][of];  return of }' > "$at/Notes/Drawing/Shapes.range"
     grep -v "@project" "$at/Notes/Drawing/Shapes.range" > "$at/alone.range"
     echo '@main { let words: Array<String>;  return side(of: words.count) }' >> "$at/alone.range"
     (
@@ -205,8 +205,8 @@ stops() {
     [[ "$ran" == "$what" ]] || fail "$name says: $ran"
 }
 stops Notes "Notes/Main.range:1:81: division by zero in '/'"
-stops Notes "Drawing/Shapes.range:2:56: no element at 2: count is 1" word
-stops alone "alone.range:1:56: no element at 2: count is 1" word
+stops Notes "Drawing/Shapes.range:2:51: no element at 2: count is 1" word
+stops alone "alone.range:1:51: no element at 2: count is 1" word
 # What is run where it stands is named as a terminal opens it.
 ran="$("$work_root/here/Range/range" run "$work_root/here/Notes" 2>&1 > /dev/null)" && fail "Notes does not stop"
 [[ "$ran" == /*"/here/Notes/Main.range:1:81: division by zero in '/'" ]] || fail "Notes, run where it stands, says: $ran"

@@ -25,7 +25,7 @@ function byte { let n: Int<bits: 8>;  n = 1 -> return .absent;  n = 2 -> return 
     state hold: Hold(one: .absent)
     print("\(hold.set(n: 2)) \(hold.set(n: 1)) \(hold.set(n: 0))")
     let list: [.absent, Pear(), Fig()]
-    print("\(list.map { one in heavy(one: one) }.read(at: 2)) \(list.count)")
+    print("\(list.map { one in heavy(one: one) }[2]) \(list.count)")
     byte(n: 2) = .present(let it) -> print("\(it) \(it.and(4))")
     byte(n: 3) = .present(let it) -> print("\(it)")
     byte(n: 1) = .absent -> return 42

@@ -255,9 +255,9 @@ open0|true
 open1=134
 open1!open1.range:2:33: result of '+' does not fit Byte
 open2=134
-open2!open2.range:1:128: result of '+' does not fit Byte
+open2!open2.range:1:119: result of '+' does not fit Byte
 open3=134
-open3!open3.range:1:141: result of '+' does not fit Byte
+open3!open3.range:1:132: result of '+' does not fit Byte
 operators=0
 operators|3 5 -3 true false true 8
 operators|14 10 15
@@ -332,11 +332,11 @@ width12|12 2.0 1.0 0 0.0 16777216.0
 width12!width12.range:1:40: division by zero in '/'
 width13=134
 width13|120 10 2
-width13!width13.range:1:60: result of '+' does not fit Byte
+width13!width13.range:1:51: result of '+' does not fit Byte
 width14=0
 width14|false false
 width15=134
-width15!width15.range:1:60: result of '+' does not fit Byte
+width15!width15.range:1:51: result of '+' does not fit Byte
 width16=134
 width16!width16.range:1:67: result of '+' does not fit Byte
 width17=134
@@ -352,7 +352,7 @@ width2=134
 width2!width2.range:1:37: result of '-' does not fit Byte
 width20=134
 width20|200
-width20!width20.range:1:72: result of '+' does not fit Byte
+width20!width20.range:1:63: result of '+' does not fit Byte
 width21=134
 width21!width21.range:1:28: the value does not fit Byte
 width22=134
@@ -366,7 +366,7 @@ width25!width25.range:1:60: result of '+' does not fit Byte
 width26=134
 width26!width26.range:2:30: result of '+' does not fit Byte
 width27=134
-width27!width27.range:1:108: result of '+' does not fit Byte
+width27!width27.range:1:90: result of '+' does not fit Byte
 width28=134
 width28|400
 width28!width28.range:1:69: result of '+' does not fit Byte
@@ -375,7 +375,7 @@ width29|off
 width29|true 7 3 true true
 width29|0 true
 width3=134
-width3!width3.range:1:91: result of '+' does not fit Byte
+width3!width3.range:1:82: result of '+' does not fit Byte
 width4=134
 width4!width4.range:1:56: result of '+' does not fit Byte
 width5=0

@@ -6,7 +6,7 @@ extension Plan {
     function depth {
         let reach: Int
         let inner: graph.unwrapped(reach: reach)
-        inner < 0 -> { graph.reaches.read(at: reach).thing = optional -> return 1;  return 0 }
+        inner < 0 -> { graph.reaches[reach].thing = optional -> return 1;  return 0 }
         return depth(reach: inner) + 1
     }
 
@@ -37,8 +37,8 @@ extension Plan {
         let is_: kindOf(place: from)
         let said: kindFoundAt(path: of, is: is_)
         is_ >= 0 & said >= 0 & is_ != said -> {
-            let it: kinds.read(at: is_)
-            let there: { it.of = optional & it.given.count = 1 -> it.given.read(at: 0) = said;  false }
+            let it: kinds[is_]
+            let there: { it.of = optional & it.given.count = 1 -> it.given[0] = said;  false }
             // A @fruit that is a Banana from here on.
             let known: !isSettled(kind: is_) & isSettled(kind: said)
             known | there -> {
@@ -60,7 +60,7 @@ extension Plan {
         let path: Int
         let is: Int
         isSettled(kind: is) -> {
-            kinds.read(at: is).of = optional -> {
+            kinds[is].of = optional -> {
                 let type: graph.typeFound(path: path)
                 type >= 0 -> return kindAsWritten(thing: type)
             }
@@ -84,7 +84,7 @@ extension Plan {
         let word: word(of: thing)
         word.isName() -> return !means(name: thing, word: .derived)
         word = .openParen | word = .openBrace -> return false
-        state at: graph.firsts.read(at: thing)
+        state at: graph.firsts[thing]
         at >= 0 {
             !isQuiet(thing: at) -> return false
             at: next(of: at)

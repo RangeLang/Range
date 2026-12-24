@@ -96,11 +96,11 @@ extension Errors {
         let type: Int
         let many: slotted(type: type, macro_: .many)
         let filled: slotted(type: type, macro_: .filled)
-        many.count > 1 -> say(at: seenAt(declaration: many.read(at: 1)), category: "builtin",
-            message: "\(name(of: type)) has two @many members, '\(name(of: many.read(at: 0)))' and '\(name(of: many.read(at: 1)))'; a list has one")
-        filled.count > 1 -> say(at: seenAt(declaration: filled.read(at: 1)), category: "builtin",
+        many.count > 1 -> say(at: seenAt(declaration: many[1]), category: "builtin",
+            message: "\(name(of: type)) has two @many members, '\(name(of: many[0]))' and '\(name(of: many[1]))'; a list has one")
+        filled.count > 1 -> say(at: seenAt(declaration: filled[1]), category: "builtin",
             message: "\(name(of: type)) says twice how many slots are filled: one state applies @filled")
-        filled.count > 0 & many.count = 0 -> say(at: seenAt(declaration: filled.read(at: 0)), category: "builtin",
+        filled.count > 0 & many.count = 0 -> say(at: seenAt(declaration: filled[0]), category: "builtin",
             message: "@filled says how many slots of a @many member are filled, and \(name(of: type)) has none")
     }
 
@@ -139,10 +139,10 @@ extension Errors {
         state own: Array<String>()
         for rule in graph.rules { rule.type = type -> own.append(rule.pattern) }
         for at in 0..<graph.literals.count {
-            graph.literals.read(at: at) != -2 -> continue
+            graph.literals[at] != -2 -> continue
             state reading: Array<Int>()
             for rule in graph.rules {
-                state pattern: Pattern(written: rule.pattern, literal: graph.index.spellings.read(at: at))
+                state pattern: Pattern(written: rule.pattern, literal: graph.index.spellings[at])
                 pattern.reads() = .done(true) -> {
                     // Two that apply one macro are told already (Roles.range).
                     rule.type = type | !own.contains { one in one = rule.pattern } -> reading.append(rule.type)
@@ -152,7 +152,7 @@ extension Errors {
             for other in reading {
                 other != type & isTold(one: type, other: other) -> {
                     say(at: seenAt(declaration: type), category: "resolution",
-                        message: "\(graph.index.spellings.read(at: at)) is read by \(name(of: other)) and by \(name(of: type)), and both apply @default: one of them says what it is on its own")
+                        message: "\(graph.index.spellings[at]) is read by \(name(of: other)) and by \(name(of: type)), and both apply @default: one of them says what it is on its own")
                     return
                 }
             }

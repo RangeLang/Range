@@ -15,7 +15,7 @@ function find {
     let or_: (Int) -> Int?
     let from: Int
     from = list.count -> return or_(from)
-    where_(list.read(at: from)) -> return list.read(at: from)
+    where_(list[from]) -> return list[from]
     return find(list: list, where_: where_, or_: or_, from: from + 1)
 }
 function even { let n: Int;  let _ each: (Int) -> Int;  n = 0 -> return each(0);  return odd(n: n - 1, each) + each(n) }
@@ -29,7 +29,7 @@ function outer { let list: Array<Int>;  let _ each: (Int) -> Int;  return throug
     let more: argumentCount()
     let name: "n\(more)"
     let numbers: [3, 1, 4, 1, 5]
-    let one: widest({ n in Wide(a: name, b: numbers.read(at: n), c: Float(n), d: numbers, e: name + "e", f: n, g: "g", h: n * more, i: "i\(n)", j: 3, k: name) }, left: 4)
+    let one: widest({ n in Wide(a: name, b: numbers[n], c: Float(n), d: numbers, e: name + "e", f: n, g: "g", h: n * more, i: "i\(n)", j: 3, k: name) }, left: 4)
     print("\(one.a) \(one.b) \(one.c) \(one.d.count) \(one.e) \(one.f = Int(7)) \(one.g) \(one.h) \(one.i) \(one.j) \(one.k)")
     let found: find(list: numbers, where_: { n in n > 3 }, or_: { n in n }, from: 0)
     let not: find(list: numbers, where_: { n in n > 9 }, or_: { n in { n > 100 -> n;  Int?.absent } }, from: 0)

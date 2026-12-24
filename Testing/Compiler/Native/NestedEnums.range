@@ -91,7 +91,7 @@ function run {
         state total: 0
         state i: 0
         i < statements.count {
-            total: total + run(s: statements.read(at: i))
+            total: total + run(s: statements[i])
             i: i + 1
         }
         return total

@@ -80,7 +80,7 @@ extension Errors {
         type < 0 -> return
         let inner: graph.unwrapped(reach: type)
         let by: { inner >= 0 -> inner;  type }
-        let run: graph.roleWithin(declaration: graph.reaches.read(at: by).thing, macro_: .insertion)
+        let run: graph.roleWithin(declaration: graph.reaches[by].thing, macro_: .insertion)
         run >= 0 -> unmet(of: run, by: by, named: "this list", at: list)
     }
 
@@ -117,7 +117,7 @@ extension Errors {
         let of: Int
         let within: Int
         of < 0 | within > 8 -> return ""
-        let thing: graph.reaches.read(at: of).thing
+        let thing: graph.reaches[of].thing
         !isType(thing: thing) | lacks(type: thing) -> return ""
         let answers: graph.answers(type: thing, asks: asks, spelled: spelled)
         answers >= 0 -> {
@@ -161,7 +161,7 @@ extension Errors {
         let of: Int
         let at: Int
         type < 0 -> return
-        let thing: graph.reaches.read(at: type).thing
+        let thing: graph.reaches[type].thing
         thing = name -> return
         let passed: graph.isParameter(thing: thing)
         !passed & !isType(thing: thing) -> return
@@ -177,7 +177,7 @@ extension Errors {
             word(of: limit) = .at -> "\(given) does not apply \(limitText(limit: limit))"
             "\(given) does not satisfy it"
         }
-        sayAt(token: { word(of: at).isName() -> graph.things.read(at: at).token;  made(call: at) }, thing: at, category: "type", message: "\(wanted); \(why)\(generic(at: at))", types: true)
+        sayAt(token: { word(of: at).isName() -> graph.things[at].token;  made(call: at) }, thing: at, category: "type", message: "\(wanted); \(why)\(generic(at: at))", types: true)
     }
 
     // Whether `type` is one that `limit` lets through: `on` where it is,
@@ -189,16 +189,16 @@ extension Errors {
         word = .equal -> return admits(limit: held(holder: limit, fact: .left), type: type)
         word = .and | word = .or -> return joined(word: word,
             one: admits(limit: held(holder: limit, fact: .left), type: type), other: admits(limit: held(holder: limit, fact: .right), type: type))
-        let thing: graph.reaches.read(at: type).thing
+        let thing: graph.reaches[type].thing
         word = .at -> {
             let macro_: graph.macroAt(applied: limit)
             macro_ < 0 | lacks(type: thing) -> return Going.unsure
-            appliesBy(declaration: thing, spelled: graph.gives.read(at: macro_)) -> return Going.on
+            appliesBy(declaration: thing, spelled: graph.gives[macro_]) -> return Going.on
             return Going.leaves
         }
         let wanted: graph.follow(thing: limit)
         wanted < 0 -> return Going.unsure
-        let asked: graph.reaches.read(at: wanted).thing
+        let asked: graph.reaches[wanted].thing
         !isType(thing: asked) -> return Going.unsure
         asked != thing | isApart(a: wanted, b: type) -> return Going.leaves
         return Going.on
@@ -270,7 +270,7 @@ extension Errors {
         let call: Int
         let run: Int
         let name: Int
-        state line: graph.firsts.read(at: run)
+        state line: graph.firsts[run]
         line >= 0 {
             fact(of: line) = .line & graph.mentions(name: name, at: line) & isSlot(thing: line) -> return false
             line: next(of: line)
@@ -298,7 +298,7 @@ extension Errors {
         let name: Int
         let by: graph.asking(function_: run, call: call)
         let gives_: graph.follow(thing: run)
-        return graph.soughtFor(name: name, gives_: gives_, asked: graph.reaches.read(at: by).sought, within: 0) >= 0
+        return graph.soughtFor(name: name, gives_: gives_, asked: graph.reaches[by].sought, within: 0) >= 0
     }
 
     // The same, of one of those that `type` names.
@@ -323,7 +323,7 @@ extension Errors {
         let run: Int
         word(of: run) != .construct -> return false
         let made: graph.follow(thing: call)
-        return made >= 0 & { made >= 0 -> graph.reaches.read(at: made).written != call;  false }
+        return made >= 0 & { made >= 0 -> graph.reaches[made].written != call;  false }
     }
 
     // `function f { return Crate(of: f()) }`: a Crate of a Crate of a Crate.
@@ -332,7 +332,7 @@ extension Errors {
         let within: Int
         reach < 0 -> return false
         within = 16 -> return true
-        state taken: held(holder: graph.reaches.read(at: reach).thing, fact: .takes)
+        state taken: held(holder: graph.reaches[reach].thing, fact: .takes)
         taken >= 0 {
             fact(of: taken) != .takes -> return false
             graph.isParameter(thing: taken) -> { isEndless(reach: graph.filled(name: taken, by: reach), within: within + 1) -> return true }
@@ -349,7 +349,7 @@ extension Errors {
         let by: graph.follow(thing: call)
         by < 0 -> return true
         let type: graph.filled(name: name, by: by)
-        type >= 0 -> return graph.reaches.read(at: type).thing != name & !isEndless(reach: type, within: 0)
+        type >= 0 -> return graph.reaches[type].thing != name & !isEndless(reach: type, within: 0)
         let run: graph.called(call: call)
         state item: held(holder: call, fact: .with)
         item >= 0 {
@@ -414,7 +414,7 @@ extension Errors {
             sayUntold(call: around, said: name(of: type), name: taken)
             return
         }
-        sayAt(token: { called -> made(call: around);  graph.things.read(at: name).token }, thing: name, category: "type",
+        sayAt(token: { called -> made(call: around);  graph.things[name].token }, thing: name, category: "type",
             message: "'\(name(of: type))' requires generic \(name(of: taken))\(generic(at: name))", types: true)
     }
 
@@ -433,7 +433,7 @@ extension Errors {
         state wanted: graph.wanted(at: value)
         wanted < 0 -> wanted: { fact(of: value) = .value & word(of: holder(of: value)) = .return -> exits(from: holder(of: value));  -1 }
         wanted < 0 -> return false
-        let thing: graph.reaches.read(at: wanted).thing
+        let thing: graph.reaches[wanted].thing
         return thing != type & isType(thing: thing) & graph.unwrapped(reach: wanted) < 0
     }
 
@@ -450,7 +450,7 @@ extension Errors {
         held(holder: type, fact: .optional) >= 0 -> return type
         let reach: graph.follow(thing: type)
         reach < 0 -> return -1
-        let enum_: graph.reaches.read(at: reach).thing
+        let enum_: graph.reaches[reach].thing
         word(of: enum_) != .enum -> return -1
         let holds: held(holder: graph.caseNamed(enum_: enum_, spelled: graph.spells(of: name)), fact: .value)
         let meant: { word(of: holds) = .name -> named(thing: holds);  -1 }
@@ -482,7 +482,7 @@ extension Errors {
                     & graph.casesName(value: value) < 0 & literals = isLoose(value: value)
                 says & graph.mentions(name: name, at: type) -> {
                     let one: graph.matched(name: name, type: type, value: value)
-                    let whole: graph.spells(of: type) = graph.gives.read(at: name)
+                    let whole: graph.spells(of: type) = graph.gives[name]
                     let apart: { first < 0 | one < 0 -> false;  literals -> whole & !takes(type: first, literal: value);  differs(a: first, b: one, at: value) }
                     apart -> {
                         let said: graph.typeShown(reach: first)
@@ -494,7 +494,7 @@ extension Errors {
                     // `first(xs: "a")` of a `let xs: Array<T>`: no T makes it one.
                     let wanted: { one < 0 & !whole -> graph.follow(thing: line);  -1 }
                     wanted >= 0 -> {
-                        let asked: { graph.fitsIn(wanted: wanted, value: value) = 0 & isType(thing: graph.reaches.read(at: wanted).thing) -> graph.typeShown(reach: wanted);  "" }
+                        let asked: { graph.fitsIn(wanted: wanted, value: value) = 0 & isType(thing: graph.reaches[wanted].thing) -> graph.typeShown(reach: wanted);  "" }
                         let found: { asked = "" -> "";  graph.typeShown(reach: typeOf(value: value)) }
                         found != "" -> {
                             sayItem(item: item, message: "argument '\(calledName(line: line))' of '\(name(of: run))' requires \(asked); found \(found)")
@@ -528,7 +528,7 @@ extension Errors {
         let literal: Int
         graph.unwrapped(reach: type) >= 0 -> return false
         // `larger(a: a, b: 1.5)`, where a is of a T that is a whole number.
-        let own: graph.reaches.read(at: type).thing
+        let own: graph.reaches[type].thing
         graph.isParameter(thing: own) & held(holder: own, fact: .value) >= 0 -> return graph.reads(type: own, value: literal)
         isOwnOpen(reach: type, at: literal) -> return false
         return !isType(thing: own) | graph.fitsIn(wanted: type, value: literal) != 0
@@ -542,8 +542,8 @@ extension Errors {
         let b: Int
         let at: -1
         eitherOpen(a: within(reach: a), b: within(reach: b), at: at) -> return isApart(a: within(reach: a), b: within(reach: b), at: at)
-        let one: graph.reaches.read(at: a).thing
-        let other: graph.reaches.read(at: b).thing
+        let one: graph.reaches[a].thing
+        let other: graph.reaches[b].thing
         !isType(thing: one) | !isType(thing: other) -> return false
         // An Int does for an Int?, and an Int? beside a Float? does not.
         let inner: graph.unwrapped(reach: a)

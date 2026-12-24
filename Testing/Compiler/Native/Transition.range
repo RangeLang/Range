@@ -18,7 +18,7 @@ function card {
         .transition(duration: 0.5) { view in view.position(x: 0.0, y: 20.0).opacity(to: 0.0).inset(by: 10.0) })
 }
 
-function found { let placed: Array<Placed>; let id: Int; for item in placed { item.id = id -> return item }; return placed.read(at: 0) }
+function found { let placed: Array<Placed>; let id: Int; for item in placed { item.id = id -> return item }; return placed[0] }
 
 @main {
     state stage: Stage<Panel>(scene: Panel(), size: Size(width: 200.0, height: 200.0))
@@ -55,11 +55,11 @@ function found { let placed: Array<Placed>; let id: Int; for item in placed { it
     let pair: Stack { fast; slow }
     let tracking: Motions(tracked: true)
     let first: layout(root: pair, size: stage.size, looks: Array<Look>(), within: nothingProvided(), motions: tracking)
-    first.read(at: 1).color.alpha != 0.0 | first.read(at: 2).color.alpha != 0.0 -> return 14
+    first[1].color.alpha != 0.0 | first[2].color.alpha != 0.0 -> return 14
     let started: tracking.advanced(placed: first, to: 0).motions
     started.arriving.count != 2 -> return 15
     let later: started.advanced(placed: first, to: 250).motions
     let second: layout(root: pair, size: stage.size, looks: Array<Look>(), within: nothingProvided(), motions: later)
-    second.read(at: 1).color.alpha != 1.0 | second.read(at: 2).color.alpha != 0.5 -> return 16
+    second[1].color.alpha != 1.0 | second[2].color.alpha != 0.5 -> return 16
     return 42
 }

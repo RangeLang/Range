@@ -26,7 +26,7 @@ construct Land {
         for at in 0..<4 {
             let from: lot.things.count
             let was: lot.n
-            let last: { from > 0 -> lot.things.read(at: from - 1);  -1 }
+            let last: { from > 0 -> lot.things[from - 1];  -1 }
             more(by: at + 1)
             print("\(from) \(was) \(last) \(lot.things.count) \(lot.n) \(lot.a)")
         }
@@ -37,10 +37,10 @@ construct Land {
         let past: Int
         let by: lot.things.count - first
         for at in first..<past {
-            state one: lot.things.read(at: at)
+            state one: lot.things[at]
             one: { one > 2 -> one + by;  one }
             lot.things.append(one)
-            lot.marks.append(lot.marks.read(at: 0))
+            lot.marks.append(lot.marks[0])
         }
     }
     function copies {
@@ -49,7 +49,7 @@ construct Land {
             let from: lot.things.count
             copy(first: at, past: at + 2)
             lot.marks.append(from)
-            print("\(from) \(lot.things.count) \(lot.marks.count) \(lot.things.read(at: from + 1))")
+            print("\(from) \(lot.things.count) \(lot.marks.count) \(lot.things[from + 1])")
         }
     }
     function both {
@@ -60,7 +60,7 @@ construct Land {
             more(by: 1)
             lot.marks.append(lot.things.count)
             at: at + 1
-            print("\(lot.b) \(lot.marks.count) \(lot.marks.read(at: at - 1)) \(turns)")
+            print("\(lot.b) \(lot.marks.count) \(lot.marks[at - 1]) \(turns)")
         }
     }
 }

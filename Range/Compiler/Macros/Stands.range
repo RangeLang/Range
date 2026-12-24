@@ -24,12 +24,12 @@ extension Lander {
         let target: Int
         graph.word(of: line) != .binding -> return false
         graph.held(holder: line, fact: .value) < 0 -> return false
-        !graph.ledBy(thing: graph.holders.read(at: target), word: .construct) -> return false
+        !graph.ledBy(thing: graph.holders[target], word: .construct) -> return false
         graph.word(of: target) != .state -> return false
         // Of two, the first of them gives the name.
         state shown: target
         for one in graph.stood { one.state_ = target -> shown: one.derived_ }
-        return graph.gives.read(at: line) = graph.gives.read(at: shown)
+        return graph.gives[line] = graph.gives[shown]
     }
 
     // Has `line` stand before the state `target`, for all but the names at
@@ -39,36 +39,36 @@ extension Lander {
         let target: Int
         let application: Int
         let lives: Array<Int>
-        let holder: graph.holders.read(at: target)
+        let holder: graph.holders[target]
         state outer: -1
         state inner_: -1
         for at in 0..<layers.count {
-            let one: layers.read(at: at)
+            let one: layers[at]
             one.state_ != target -> continue
-            one.application > application -> { inner_ < 0 -> inner_: at;  layers.read(at: inner_).application > one.application -> inner_: at }
-            one.application < application -> { outer < 0 -> outer: at;  layers.read(at: outer).application < one.application -> outer: at }
+            one.application > application -> { inner_ < 0 -> inner_: at;  layers[inner_].application > one.application -> inner_: at }
+            one.application < application -> { outer < 0 -> outer: at;  layers[outer].application < one.application -> outer: at }
         }
         turns(thing: line, spells: graph.index.spelling(of: .derived), word: .derived)
         append(holder: holder, thing: line)
         outer >= 0 -> {
             // The one before it reads this one now, and this one what that read.
-            let one: layers.read(at: outer)
+            let one: layers[outer]
             let named: graph.held(holder: line, fact: .name)
             let own: graph.index.apart(text: graph.text(of: named))
             graph.spellings()
             turns(thing: named, spells: own, word: .name)
-            graph.gives.write(at: line, value: own)
-            let within: { inner_ >= 0 -> layers.read(at: inner_).line;  target }
-            for live in lives { turns(thing: live, spells: graph.gives.read(at: within), word: .name) }
+            graph.gives[line]: own
+            let within: { inner_ >= 0 -> layers[inner_].line;  target }
+            for live in lives { turns(thing: live, spells: graph.gives[within], word: .name) }
             for live in one.lives { turns(thing: live, spells: own, word: .name) }
             layers.append(Layer(state_: target, line: line, application: application, lives: lives))
             return
         }
         layers.append(Layer(state_: target, line: line, application: application, lives: lives))
         state place: -1
-        for at in 0..<graph.stood.count { graph.stood.read(at: at).state_ = target -> place: at }
-        let before: { place >= 0 -> graph.stood.read(at: place).derived_;  target }
-        let spelled: graph.gives.read(at: before)
+        for at in 0..<graph.stood.count { graph.stood[at].state_ = target -> place: at }
+        let before: { place >= 0 -> graph.stood[place].derived_;  target }
+        let spelled: graph.gives[before]
         let name: graph.held(holder: before, fact: .name)
         let called: graph.text(of: name)
         let hidden: graph.index.apart(text: called)
@@ -76,11 +76,11 @@ extension Lander {
         place < 0 & graph.held(holder: target, fact: .label) < 0 ->
             inner(of: target, fact: .label, text: called, word: .name, value: LiteralValue.none)
         turns(thing: name, spells: hidden, word: .name)
-        graph.gives.write(at: before, value: hidden)
+        graph.gives[before]: hidden
         for live in lives { turns(thing: live, spells: hidden, word: .name) }
         let one: Stood(state_: target, derived_: line)
         place < 0 -> graph.stood.append(one)
-        place >= 0 -> graph.stood.write(at: place, value: one)
+        place >= 0 -> graph.stood[place]: one
         renamed.append(before)
         renamed.append(spelled)
     }
@@ -93,7 +93,7 @@ extension Lander {
         let there: graph.occurrence(of: thing)
         graph.occurrences.append(Occurrence(source: there.source, word: word, offset: there.offset, length: there.length,
             line: there.line, column: there.column, spells: spells, inside: -1, value: -1))
-        let one: graph.things.read(at: thing)
+        let one: graph.things[thing]
         graph.puts(at: thing, thing: Thing(token: graph.occurrences.count - 1, fact: one.fact, holder: one.holder,
             first: one.first, last: one.last, next: one.next, from: one.from, until: one.until, angles: one.angles, pastAngles: one.pastAngles))
     }
@@ -122,15 +122,15 @@ extension Lander {
         let type: Int
         let spelled: graph.index.spelling(text: "other")
         let run: made(of: type, fact: .line, text: "function", word: .function)
-        state whole: graph.things.read(at: run)
+        state whole: graph.things[run]
         whole.body: whole.from
         whole.pastBody: whole.until
         graph.puts(at: run, thing: whole)
         let name: made(of: run, fact: .name, text: "=", word: .equal)
-        graph.gives.write(at: run, value: graph.spells(of: name))
+        graph.gives[run]: graph.spells(of: name)
         let input: made(of: run, fact: .line, text: "let", word: .let)
         let called: made(of: input, fact: .name, text: "other", word: .name)
-        graph.gives.write(at: input, value: spelled)
+        graph.gives[input]: spelled
         let typed: made(of: input, fact: .value, text: graph.nameOf(thing: type, marked: true), word: .name)
         let gives_: made(of: run, fact: .line, text: "return", word: .return)
         state fields: Array<Int>()
@@ -139,7 +139,7 @@ extension Lander {
         state holder: gives_
         state fact: Fact.value
         for back in 0..<fields.count {
-            let field: fields.read(at: fields.count - 1 - back)
+            let field: fields[fields.count - 1 - back]
             let last: back = fields.count - 1
             state both: holder
             !last -> both: made(of: holder, fact: fact, text: "&", word: .and)
@@ -181,8 +181,8 @@ extension Lander {
         anew -> { renamed: Array<Int>();  return }
         state at: 0
         at < renamed.count {
-            graph.unpair(thing: renamed.read(at: at), spelled: renamed.read(at: at + 1))
-            graph.pair(thing: renamed.read(at: at))
+            graph.unpair(thing: renamed[at], spelled: renamed[at + 1])
+            graph.pair(thing: renamed[at])
             at: at + 2
         }
         renamed: Array<Int>()
@@ -266,7 +266,7 @@ extension Graph {
                 state field: held(holder: holds, fact: .line)
                 field >= 0 {
                     !isComparedAt(line: field, deep: deep) -> return false
-                    field: nexts.read(at: field)
+                    field: nexts[field]
                 }
             }
         }
@@ -278,7 +278,7 @@ extension Graph {
         let deep: Int
         let reach: follow(thing: line)
         reach < 0 -> return false
-        return isCompared(type: reaches.read(at: reach).thing, deep: deep + 1)
+        return isCompared(type: reaches[reach].thing, deep: deep + 1)
     }
 
     // `line`, that `name` means, or the state it stands before where that is
@@ -293,10 +293,10 @@ extension Graph {
     // Whether `name` is the place a line writes, or on the way to it.
     function isWrittenTo {
         let name: Int
-        state at: { facts.read(at: name) = .name -> holders.read(at: name);  name }
-        facts.read(at: at) = .of & word(of: holders.read(at: at)) = .dot { at: holders.read(at: at) }
-        facts.read(at: at) != .place -> return false
-        let line: holders.read(at: at)
-        return word(of: line) = .colon & gives.read(at: line) < 0 & (facts.read(at: line) = .line | facts.read(at: line) = .outcome)
+        state at: { facts[name] = .name -> holders[name];  name }
+        facts[at] = .of & word(of: holders[at]) = .dot { at: holders[at] }
+        facts[at] != .place -> return false
+        let line: holders[at]
+        return word(of: line) = .colon & gives[line] < 0 & (facts[line] = .line | facts[line] = .outcome)
     }
 }

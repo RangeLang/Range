@@ -25,9 +25,9 @@ function codeStrips {
             end > lines.count | end > syntax.count -> return strips
             state arm: Array<StripLetter>()
             for index in first..<end {
-                let line: lines.read(at: index)
+                let line: lines[index]
                 state space: true
-                for span in syntax.read(at: index) {
+                for span in syntax[index] {
                     let value: line.slice(at: span.from..<span.to)
                     state firstLetter: true
                     for place in Letters.places(of: value) {
@@ -61,7 +61,7 @@ function processorStrip {
         raw.append(letter)
         words.append(letter)
     }
-    !words.isEmpty() -> words.append(StripLetter(place: 0, syntax: words.read(at: 0).syntax))
+    !words.isEmpty() -> words.append(StripLetter(place: 0, syntax: words[0].syntax))
     return ProcessorStrip(raw: raw, words: words)
 }
 
@@ -184,14 +184,14 @@ extension IntroductionSamples {
             let fraction: Length(elapsed % 200) / 200.0
             state glyphs: Array<PositionedGlyph>()
             for i in 0..<(view.slots.count - 3) {
-                let slot: view.slots.read(at: i)
+                let slot: view.slots[i]
                 let start: center + slot.at
                 start.x < -48.0 | start.x > clip.size.width + 48.0 | start.y < -48.0 | start.y > h + 48.0 -> continue
-                let arm: strips.read(at: slot.arm)
+                let arm: strips[slot.arm]
                 let index: (2048 + step - slot.index) % arm.count
-                let letter: arm.read(at: index)
+                let letter: arm[index]
                 letter.place = 0 -> continue
-                let next: view.slots.read(at: i + 3)
+                let next: view.slots[i + 3]
                 let at: start + (next.at - slot.at).scaled(by: fraction)
                 let axis: slot.axis + (next.axis - slot.axis).scaled(by: Float<bits: 32>(fraction))
                 let size: slot.size + (next.size - slot.size) * fraction
@@ -200,8 +200,8 @@ extension IntroductionSamples {
                 // palette over one letter height as the ball passes behind.
                 let inside: Float<bits: 32>(ball.radius) - (at - skyCenter).vector.length()
                 let amount: easedProgress(of: 0.5 + inside / Float<bits: 32>(size))
-                let tint: between(from: view.stripInk.read(at: slot.arm).read(at: index),
-                    to: view.stripSky.read(at: slot.arm).read(at: index), at: amount)
+                let tint: between(from: view.stripInk[slot.arm][index],
+                    to: view.stripSky[slot.arm][index], at: amount)
                 glyphs.append(PositionedGlyph(letter: letter.place, center: at, axis: axis,
                     size: size, color: tint.with(alpha: alpha)))
             }
@@ -251,14 +251,14 @@ extension IntroductionSamples {
         let labelsEnd: edge + labelT * outer
         state glyphs: Array<PositionedGlyph>()
         for i in 0..<3 {
-            let line: processorStrips.read(at: i)
+            let line: processorStrips[i]
             line.raw.isEmpty() -> continue
             let dy: Length(i - 1) * gap
             let closing: { i != 1 -> outer; larger(size * 2.0, smaller(w * 0.4, half - arc)) }
             let origin: Position(x: clip.position.x + labelsEnd - 54.0, y: center.y + Length(i - 1) * 16.0 - 7.0)
             result.append(Placed(id: faceId(face: .geistMono), frame: Frame(position: origin,
                 size: Size(width: edge, height: size)), color: Colors.hex(value: 0xA1A1A1), corners: rounded(radius: 0.0),
-                z: 0.0, clip: clip, lens: Looking?.absent, words: names.read(at: i), letters: smaller(Length(12.0), edge / 4.0)))
+                z: 0.0, clip: clip, lens: Looking?.absent, words: names[i], letters: smaller(Length(12.0), edge / 4.0)))
             for side in [-1, 1] {
                 let raw: side = -1
                 let run: { raw & i = 1 -> (closing - labelT * outer) / (1.0 - labelT); closing }
@@ -269,14 +269,14 @@ extension IntroductionSamples {
                 for n in 0..<count {
                     let column: { raw -> start - n - 1; start + n }
                     let index: (column % letters.count + letters.count) % letters.count
-                    let letter: letters.read(at: index)
+                    let letter: letters[index]
                     letter.place = 0 -> continue
                     let distance: (Length(column) + 0.5 - cursor) * advance * Length(side)
                     let back: (distance - half + closing) / run
                     back >= 3.74 -> break
                     let lookup: larger(Length(0.0), back * 128.0)
                     let k: rowBelow(value: lookup)
-                    let t: curve.read(at: k) + (curve.read(at: k + 1) - curve.read(at: k)) * (lookup - Length(k))
+                    let t: curve[k] + (curve[k + 1] - curve[k]) * (lookup - Length(k))
                     let grown: Length(easedProgress(of: Float<bits: 32>(t)))
                     let x: Length(side) * { back <= 0.0 -> distance; half - closing + run * (1.0 - t) }
                     let slope: Float<bits: 32>(-Length(side) * dy * 6.0 * t * (1.0 - t) / run)

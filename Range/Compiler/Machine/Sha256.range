@@ -90,33 +90,33 @@ function sha256 {
             for j in 0..<4 {
                 let at: block + 4 * i + j
                 let byte: {
-                    at < size -> Int(bytes.read(at: start + at))
+                    at < size -> Int(bytes[start + at])
                     at = size -> 128
                     at >= total - 8 -> size * 8 / ShaWord.power(of: 8 * (total - 1 - at)) % 256
                     0
                 }
                 word: word * 256 + byte
             }
-            w.write(at: i, value: word)
+            w[i]: word
         }
         for i in 16..<64 {
-            let before: w.read(at: i - 15)
+            let before: w[i - 15]
             let s0: ShaWord.differ(a: ShaWord.rotate(word: before, by: 7), b: ShaWord.rotate(word: before, by: 18), c: before / 8)
-            let late: w.read(at: i - 2)
+            let late: w[i - 2]
             let s1: ShaWord.differ(a: ShaWord.rotate(word: late, by: 17), b: ShaWord.rotate(word: late, by: 19), c: late / 1024)
-            w.write(at: i, value: (w.read(at: i - 16) + s0 + w.read(at: i - 7) + s1) % ShaWord.limit())
+            w[i]: (w[i - 16] + s0 + w[i - 7] + s1) % ShaWord.limit()
         }
-        state a: h.read(at: 0)
-        state b: h.read(at: 1)
-        state c: h.read(at: 2)
-        state d: h.read(at: 3)
-        state e: h.read(at: 4)
-        state f: h.read(at: 5)
-        state g: h.read(at: 6)
-        state hh: h.read(at: 7)
+        state a: h[0]
+        state b: h[1]
+        state c: h[2]
+        state d: h[3]
+        state e: h[4]
+        state f: h[5]
+        state g: h[6]
+        state hh: h[7]
         for i in 0..<64 {
             let sum1: ShaWord.differ(a: ShaWord.rotate(word: e, by: 6), b: ShaWord.rotate(word: e, by: 11), c: ShaWord.rotate(word: e, by: 25))
-            let t1: (hh + sum1 + ShaWord.choose(by: e, on: f, off: g) + k.read(at: i) + w.read(at: i)) % ShaWord.limit()
+            let t1: (hh + sum1 + ShaWord.choose(by: e, on: f, off: g) + k[i] + w[i]) % ShaWord.limit()
             let sum0: ShaWord.differ(a: ShaWord.rotate(word: a, by: 2), b: ShaWord.rotate(word: a, by: 13), c: ShaWord.rotate(word: a, by: 22))
             let t2: (sum0 + ShaWord.majority(a: a, b: b, c: c)) % ShaWord.limit()
             hh: g
@@ -128,14 +128,14 @@ function sha256 {
             b: a
             a: ShaWord.add(a: t1, b: t2)
         }
-        h.write(at: 0, value: ShaWord.add(a: h.read(at: 0), b: a))
-        h.write(at: 1, value: ShaWord.add(a: h.read(at: 1), b: b))
-        h.write(at: 2, value: ShaWord.add(a: h.read(at: 2), b: c))
-        h.write(at: 3, value: ShaWord.add(a: h.read(at: 3), b: d))
-        h.write(at: 4, value: ShaWord.add(a: h.read(at: 4), b: e))
-        h.write(at: 5, value: ShaWord.add(a: h.read(at: 5), b: f))
-        h.write(at: 6, value: ShaWord.add(a: h.read(at: 6), b: g))
-        h.write(at: 7, value: ShaWord.add(a: h.read(at: 7), b: hh))
+        h[0]: ShaWord.add(a: h[0], b: a)
+        h[1]: ShaWord.add(a: h[1], b: b)
+        h[2]: ShaWord.add(a: h[2], b: c)
+        h[3]: ShaWord.add(a: h[3], b: d)
+        h[4]: ShaWord.add(a: h[4], b: e)
+        h[5]: ShaWord.add(a: h[5], b: f)
+        h[6]: ShaWord.add(a: h[6], b: g)
+        h[7]: ShaWord.add(a: h[7], b: hh)
         block: block + 64
     }
     state digest: Array<Byte>()

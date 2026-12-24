@@ -38,7 +38,7 @@ macro kit: Construct {
     let writes: names.map { member in #graph { #member: 7 } }
     state shows: Array<Code>()
     for index in 0..<names.count {
-        let member: names.read(at: index)
+        let member: names[index]
         shows.append(#graph { at = #index -> return #member })
     }
     let cases: names.map { member in #graph { case #member } }
@@ -107,7 +107,7 @@ macro moved: Construct {
     let twice: sum.scaled(by: 2)
     print("\(twice.x) \(twice.y)")
     state pair: Pair()
-    print("\(pair.list().count) \(pair.list().read(at: 1)) \(pair.empty())")
+    print("\(pair.list().count) \(pair.list()[1]) \(pair.empty())")
     pair.reset()
     print("\(pair.a) \(pair.b) \(pair.read(at: 1)) \(pair.read(at: 2))")
     print("\(pair.made(a: 3, b: 4).b) \(pair.some()) \(pair.wraps()) \(pair.moreb)")

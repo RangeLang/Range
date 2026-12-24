@@ -16,7 +16,7 @@ function checkSeparators {
     !isLexed(tokens: tokens) -> return Array<Problem>()
     state found: Array<Problem>()
     for at in 0..<tokens.count {
-        let token: tokens.read(at: at)
+        let token: tokens[at]
         let word: token.word
         word != .comma & word != .semicolon -> continue
         let joins: { word = .comma -> "two items";  "two things on one line" }
@@ -29,7 +29,7 @@ function checkSeparators {
         }
         // After it: the source's end or a closer. A `;` joins what is on its
         // own line: the next line's first token does not follow it.
-        let next: tokens.read(at: at + 1)
+        let next: tokens[at + 1]
         next.word = .end | next.word.closes() | next.word = .more | word = .semicolon & next.line != token.line -> {
             found.append(Problem(source: source, line: token.line, column: token.column, length: token.length, category: "separators",
                 message: "this '\(word.value())' separates \(joins); none follows it"))

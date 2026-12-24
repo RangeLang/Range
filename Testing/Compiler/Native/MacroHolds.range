@@ -50,7 +50,7 @@ construct Book {
 macro summed: Construct {
     function sum { state all: 0;  for member in #Construct.members { all: all + 1 + member.value * 2 - 1 };  return all }
     let lines: #Construct.members.map { member in #graph { #member.value } }
-    let first: #Construct.members.read(at: 0).value
+    let first: #Construct.members[0].value
     #graph {
         extension #Construct {
             function sum { return #sum() }
@@ -90,6 +90,6 @@ construct Clicks { let by: 2;  @begins state count: by * 3 }
 @main {
     let count: Count()
     count.sum() != (2 + 4 + 8 + 10) * 2 -> return 1
-    count.lines().count != 4 | count.lines().read(at: 3) != 10 | count.first() != 3 -> return 2
+    count.lines().count != 4 | count.lines()[3] != 10 | count.first() != 3 -> return 2
     return 42
 }

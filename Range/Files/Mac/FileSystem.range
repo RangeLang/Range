@@ -15,7 +15,7 @@ construct FileSystem {
         file < 0 -> return Result<String, FileProblem>.failed(lastProblem())
         state facts: noFacts()
         state room: 4096
-        systemOpenFacts(file: file, into: facts) = 0 & facts.read(at: 12) >= Int<bits: 64>(room) -> room: Int(facts.read(at: 12)) + 1
+        systemOpenFacts(file: file, into: facts) = 0 & facts[12] >= Int<bits: 64>(room) -> room: Int(facts[12]) + 1
         state bytes: Array<Byte>()
         bytes.resize(to: room)
         state count: 0
@@ -58,7 +58,7 @@ construct FileSystem {
             // The file a link leads to is written, and the link stays.
             resolved(at: at) = .done(let real) -> place: real
             state facts: noFacts()
-            systemFacts(path: at, into: facts) = 0 -> mode: Int(facts.read(at: 0).shiftedRight(by: 32).and(4095))
+            systemFacts(path: at, into: facts) = 0 -> mode: Int(facts[0].shiftedRight(by: 32).and(4095))
         }
         state number: 0
         true {
@@ -116,8 +116,8 @@ construct FileSystem {
         let kind: kind(facts: facts)
         return Result<FileFacts, FileProblem>.done(FileFacts(
             kind: { kind = 32768 -> FileKind.file;  kind = 16384 -> FileKind.folder;  FileKind.other },
-            size: facts.read(at: 12),
-            changed: Float(facts.read(at: 6)) + Float(facts.read(at: 7)) / 1000000000.0,
+            size: facts[12],
+            changed: Float(facts[6]) + Float(facts[7]) / 1000000000.0,
             link: link))
     }
 
@@ -126,9 +126,9 @@ construct FileSystem {
     // number of the file on that disk. The time of the last change, seconds
     // and billionths, are the 7th and 8th, the size is the 13th.
     function noFacts { return [Int<bits: 64>(0), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
-    function kind { let facts: Array<Int<bits: 64>>;  return facts.read(at: 0).shiftedRight(by: 32).and(61440) }
-    function disk { let facts: Array<Int<bits: 64>>;  return facts.read(at: 0).and(Int<bits: 64>(4294967295)) }
-    function number { let facts: Array<Int<bits: 64>>;  return facts.read(at: 1) }
+    function kind { let facts: Array<Int<bits: 64>>;  return facts[0].shiftedRight(by: 32).and(61440) }
+    function disk { let facts: Array<Int<bits: 64>>;  return facts[0].and(Int<bits: 64>(4294967295)) }
+    function number { let facts: Array<Int<bits: 64>>;  return facts[1] }
 
     // What a folder holds, by name. The system lists each entry with its
     // kind at byte 20 and its name from byte 21 on.
@@ -336,7 +336,7 @@ construct FileSystem {
         for _ in 0..<size { bytes.append(0) }
         systemCopyOut(into: bytes, from: Address(value: at.value + Int<bits: 64, signed: false>(from)), count: Int<bits: 64>(size))
         state number: Int<bits: 64>(0)
-        for back in 0..<size { number: number * 256 + Int<bits: 64>(bytes.read(at: size - 1 - back)) }
+        for back in 0..<size { number: number * 256 + Int<bits: 64>(bytes[size - 1 - back]) }
         return number
     }
 

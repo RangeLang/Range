@@ -60,7 +60,7 @@ function placeAt {
     byte >= " " & byte < 128 -> return Int(byte) - 32
     let places: Letters.places(of: text.slice(at: at..<text.characterAfter(at: at)))
     places.isEmpty() -> return 31
-    return places.read(at: 0)
+    return places[0]
 }
 
 // A tab occupies four spaces in both measurement and drawing.

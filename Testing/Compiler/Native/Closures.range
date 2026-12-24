@@ -8,7 +8,7 @@ function count {
     state found: 0
     state index: 0
     index < xs.count {
-        where(xs.read(at: index)) -> found: found + 1
+        where(xs[index]) -> found: found + 1
         index: index + 1
     }
     return found
@@ -49,7 +49,7 @@ construct Counter {
         let _ body: (Int) -> Void
         state index: 0
         index < items.count {
-            body(items.read(at: index))
+            body(items[index])
             index: index + 1
         }
     }
@@ -66,7 +66,7 @@ construct Box<T> {
         state found: 0
         state index: 0
         index < items.count {
-            where(items.read(at: index)) -> found: found + 1
+            where(items[index]) -> found: found + 1
             index: index + 1
         }
         return found

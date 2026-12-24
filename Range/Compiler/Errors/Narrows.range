@@ -14,7 +14,7 @@ extension Errors {
     function plainly {
         let at: Int
         let message: String
-        sayAt(token: graph.things.read(at: at).token, thing: at, category: "type", message: message)
+        sayAt(token: graph.things[at].token, thing: at, category: "type", message: message)
     }
 
     // `@narrows(to: Kept) let where: (Element) -> Bool`
@@ -50,13 +50,13 @@ extension Errors {
         let truth: graph.truth(of: true)
         let gives: { word(of: type) = .arrow -> graph.follow(thing: held(holder: type, fact: .gives));  -1 }
         truth < 0 | one & gives < 0 -> return
-        let tells: { gives >= 0 -> graph.reaches.read(at: gives).thing = holder(of: truth);  false }
+        let tells: { gives >= 0 -> graph.reaches[gives].thing = holder(of: truth);  false }
         one & tells -> return
         sayAt(token: markOf(application: application), thing: application, category: "", message: "@narrows applies to a parameter that takes a closure of one argument returning \(name(of: holder(of: truth))), as in (Element) -> \(name(of: holder(of: truth))); '\(name(of: line))' of '\(name(of: run))' does not")
     }
 
     // The `@` of an application.
-    function markOf { let application: Int;  return graph.things.read(at: graph.applied(at: application)).from - 1 }
+    function markOf { let application: Int;  return graph.things[graph.applied(at: application)].from - 1 }
 
     // `kept<Banana>({ x in x = Apple })`: what the closure finds is another.
     function narrowsElse {
@@ -121,7 +121,7 @@ extension Errors {
             return at
         }
         word(of: at) = .hash & held(holder: at, fact: .block) < 0 -> return at
-        state inner: graph.firsts.read(at: at)
+        state inner: graph.firsts[at]
         inner >= 0 {
             let found: filledIn(at: inner)
             found >= 0 -> return found
@@ -157,7 +157,7 @@ extension Errors {
         signature(of: function_, own: false) < 0 -> return
         let left: followed(value: held(holder: dot, fact: .of))
         left < 0 -> return
-        word(of: graph.reaches.read(at: left).thing) != .macro -> return
+        word(of: graph.reaches[left].thing) != .macro -> return
         let type: graph.typeShown(reach: left)
         say(at: dot, message: "a \(type) value has no '\(text(of: name))': its signature names the type applying \(type), which differs from value to value")
     }
@@ -191,7 +191,7 @@ extension Errors {
         own & word(of: type).isName() & !graph.labels(thing: type) -> {
             named(thing: type) < 0 & graph.spells(of: type) >= 0 -> { graph.top(name: type) < 0 -> return type }
         }
-        state inner: graph.firsts.read(at: type)
+        state inner: graph.firsts[type]
         inner >= 0 {
             fact(of: inner) != .name -> {
                 let found: nameIn(type: inner, own: own)

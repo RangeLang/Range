@@ -109,13 +109,13 @@ extension Errors {
                 let to: reachedBy(thing: thing)
                 to < 0 -> continue
                 for at in asked..<next {
-                    through.read(at: at) != to -> continue
+                    through[at] != to -> continue
                     let around: runs(around: thing)
                     around < 0 -> continue
-                    comes(from: around, to: by.read(at: at), by: to)
+                    comes(from: around, to: by[at], by: to)
                     isTest(function_: around) | through.contains { one in one = around } -> continue
                     through.append(around)
-                    by.append(by.read(at: at))
+                    by.append(by[at])
                 }
             }
             asked: next
@@ -180,7 +180,7 @@ extension Errors {
         let truth: graph.truth(of: true)
         let is_: typeOf(value: line)
         truth < 0 | is_ < 0 -> return
-        let type: graph.reaches.read(at: is_).thing
+        let type: graph.reaches[is_].thing
         type = holder(of: truth) | !isType(thing: type) -> return
         let found: graph.typeShown(reach: is_)
         found != "" -> say(at: line, message: "'@expect' is about a \(name(of: holder(of: truth))), as a = b is; found \(found)")

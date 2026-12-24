@@ -465,13 +465,13 @@ construct Plan {
                 shaped.append(-1)
             }
             graph.ledBy(thing: thing, word: .construct) | graph.ledBy(thing: thing, word: .enum) -> types.append(thing)
-            graph.ledBy(thing: thing, word: .binding) -> { graph.ledBy(thing: graph.holders.read(at: thing), word: .construct) -> bindings: true }
+            graph.ledBy(thing: thing, word: .binding) -> { graph.ledBy(thing: graph.holders[thing], word: .construct) -> bindings: true }
         }
     }
 
     function findRoles {
         let of: Int
-        state line: graph.firsts.read(at: of)
+        state line: graph.firsts[of]
         line >= 0 {
             let word: word(of: line)
             word = .construct -> {
@@ -482,7 +482,7 @@ construct Plan {
                         numbers: line
                         plain: sizeOf(declaration: line, type: -1)
                         words: plain
-                        plain >= 0 & sizes.read(at: plain).bits != 64 -> {
+                        plain >= 0 & sizes[plain].bits != 64 -> {
                             words: sizes.count
                             sizes.append(Width(of: line, bits: 64, signed: true, float: false))
                         }
@@ -494,7 +494,7 @@ construct Plan {
             word = .enum -> {
                 applies(declaration: line, macro_: .optional) -> {
                     optional: line
-                    state at: graph.firsts.read(at: line)
+                    state at: graph.firsts[line]
                     at >= 0 {
                         graph.ledBy(thing: at, word: .case) -> {
                             held(holder: at, fact: .value) >= 0 -> present: at
@@ -505,7 +505,7 @@ construct Plan {
                 }
                 applies(declaration: line, macro_: .bound) -> {
                     bound: line
-                    state at: graph.firsts.read(at: line)
+                    state at: graph.firsts[line]
                     at >= 0 {
                         graph.ledBy(thing: at, word: .case) -> {
                             let holds: held(holder: at, fact: .value)
@@ -536,7 +536,7 @@ construct Plan {
 
     function text { let of: Int;  return graph.text(of: of) }
     function held { let holder: Int;  let fact: Fact;  return graph.held(holder: holder, fact: fact) }
-    function next { let of: Int;  of < 0 -> -1;  return graph.nexts.read(at: of) }
+    function next { let of: Int;  of < 0 -> -1;  return graph.nexts[of] }
     function word { let of: Int;  return graph.word(of: of) }
     function spells { let of: Int;  return graph.spells(of: of) }
 
@@ -544,8 +544,8 @@ construct Plan {
     function meaning {
         let of: Int
         of < 0 -> return -1
-        known.read(at: of) = -2 -> known.write(at: of, value: graph.means(thing: of))
-        return known.read(at: of)
+        known[of] = -2 -> known[of]: graph.means(thing: of)
+        return known[of]
     }
 
     // Whether what `name` means is a line that `word` leads. Its meaning is
@@ -566,7 +566,7 @@ construct Plan {
         top: top + count
         top > most -> most: top
         // What stood there before is over.
-        for at in from..<top { row(of: at) < kindAt.count -> kindAt.write(at: row(of: at), value: -1) }
+        for at in from..<top { row(of: at) < kindAt.count -> kindAt[row(of: at)]: -1 }
         listed -> {
             for at in from..<top { title(place: at, name: "·\(at)") }
         }
@@ -586,9 +586,9 @@ construct Plan {
                 madeAt.append(0)
                 readAt.append(0)
             }
-            called.write(at: row, value: name)
-            madeAt.write(at: row, value: 0)
-            readAt.write(at: row, value: 0)
+            called[row]: name
+            madeAt[row]: 0
+            readAt[row]: 0
         }
     }
 
@@ -599,12 +599,12 @@ construct Plan {
     function put {
         let thing: Int
         let place: Int
-        placed.write(at: thing, value: place)
-        placedIn.write(at: thing, value: laid.count)
-        listed & graph.gives.read(at: thing) >= 0 -> called.write(at: row(of: place), value: graph.calledBy(spelled: graph.gives.read(at: thing)))
+        placed[thing]: place
+        placedIn[thing]: laid.count
+        listed & graph.gives[thing] >= 0 -> called[row(of: place)]: graph.calledBy(spelled: graph.gives[thing])
     }
 
-    function isPlaced { let thing: Int;  return thing >= 0 & placedIn.read(at: thing) = laid.count }
+    function isPlaced { let thing: Int;  return thing >= 0 & placedIn[thing] = laid.count }
 
     function isPlaced {
         let name: Int
@@ -637,7 +637,7 @@ construct Plan {
             checks -> check(kind: made, step: one)
         }
         steps.append(one)
-        listed -> say(step: steps.read(at: steps.count - 1))
+        listed -> say(step: steps[steps.count - 1])
         return steps.count - 1
     }
 
@@ -645,7 +645,7 @@ construct Plan {
     function isOneOf {
         let kind: Int
         let face: Int
-        return isFace(kind: face) & isSettled(kind: kind) & graph.applies(declaration: kinds.read(at: kind).of, giving: graph.gives.read(at: kinds.read(at: face).of))
+        return isFace(kind: face) & isSettled(kind: kind) & graph.applies(declaration: kinds[kind].of, giving: graph.gives[kinds[face].of])
     }
 
     // From here on a value of `kind` is at `place`.
@@ -654,15 +654,15 @@ construct Plan {
         let kind: Int
         let row: row(of: place)
         kindAt.count <= row { kindAt.append(-1) }
-        let was: { apart & kind >= 0 -> kindAt.read(at: row);  -1 }
+        let was: { apart & kind >= 0 -> kindAt[row];  -1 }
         was >= 0 & was != kind -> {
             // A place for a @fruit that holds an Apple is one for a @fruit.
             isOneOf(kind: kind, face: was) -> return
-            isOneOf(kind: was, face: kind) -> { kindAt.write(at: row, value: kind);  return }
+            isOneOf(kind: was, face: kind) -> { kindAt[row]: kind;  return }
             mixed: mixed + 1
-            checks -> print("\(graph.place(of: wanted.read(at: laying).function_)): a place for \(kindNamed(kind: kindAt.read(at: row))) and \(kindNamed(kind: kind))")
+            checks -> print("\(graph.place(of: wanted[laying].function_)): a place for \(kindNamed(kind: kindAt[row])) and \(kindNamed(kind: kind))")
         }
-        kindAt.write(at: row, value: kind)
+        kindAt[row]: kind
     }
 
     function refuse {
@@ -688,9 +688,9 @@ construct Plan {
     // Sends the step `from` on to the next step laid out.
     function land {
         let from: Int
-        let was: steps.read(at: from)
-        was.does = .goes -> steps.write(at: from, value: Step(does: was.does, a: steps.count, b: 0, makes: -1, thing: was.thing))
-        was.does != .goes -> steps.write(at: from, value: Step(does: was.does, a: was.a, b: steps.count, makes: -1, thing: was.thing))
+        let was: steps[from]
+        was.does = .goes -> steps[from]: Step(does: was.does, a: steps.count, b: 0, makes: -1, thing: was.thing)
+        was.does != .goes -> steps[from]: Step(does: was.does, a: was.a, b: steps.count, makes: -1, thing: was.thing)
         landed: steps.count
         settle()
     }
@@ -698,7 +698,7 @@ construct Plan {
     function landAll {
         let all: Array<Int>
         let from: Int
-        for at in from..<all.count { land(from: all.read(at: at)) }
+        for at in from..<all.count { land(from: all[at]) }
         return kept(all: all, count: from)
     }
 
@@ -706,7 +706,7 @@ construct Plan {
         let all: Array<Int>
         let count: Int
         state some: Array<Int>()
-        for at in 0..<count { some.append(all.read(at: at)) }
+        for at in 0..<count { some.append(all[at]) }
         return some
     }
 
@@ -741,7 +741,7 @@ construct Plan {
         let first: take(count: lines_.count)
         state with: held(holder: application, fact: .with)
         for place in 0..<lines_.count {
-            let line: lines_.read(at: place)
+            let line: lines_[place]
             let given: { word(of: with) = .colon -> held(holder: with, fact: .value);  with }
             with: next(of: with)
             // `of: Float<bits: 32>` for `let of: @nominal` is that type.
@@ -780,14 +780,14 @@ construct Plan {
         let in_: -1
         // One of a type with no names to fill is always on the same.
         let is_: { on < 0 & of >= 0 -> { held(holder: of, fact: .takes) < 0 -> kindPlain(of: of);  -1 };  on }
-        state at: lastWanted.read(at: function_)
+        state at: lastWanted[function_]
         at >= 0 {
-            let one: wanted.read(at: at)
+            let one: wanted[at]
             one.on = is_ & one.of = of & one.own = own & one.given = given -> return at
             at: one.next
         }
-        wanted.append(Wanted(function_: function_, given: given, of: of, on: is_, own: own, in_: { in_ >= 0 -> in_;  function_ }, next: lastWanted.read(at: function_)))
-        lastWanted.write(at: function_, value: wanted.count - 1)
+        wanted.append(Wanted(function_: function_, given: given, of: of, on: is_, own: own, in_: { in_ >= 0 -> in_;  function_ }, next: lastWanted[function_]))
+        lastWanted[function_]: wanted.count - 1
         return wanted.count - 1
     }
 
@@ -800,7 +800,7 @@ construct Plan {
         let call: Int
         let first: Int
         let own: ownKinds(function_: function_, call: call, given: given, are: kindsAt(first: first, count: given.count))
-        return want(function_: function_, given: given, of: kinds.read(at: on).of, on: on, own: own)
+        return want(function_: function_, given: given, of: kinds[on].of, on: on, own: own)
     }
 
     // The layout of `function_` for the lines `given`, its fields those of
@@ -818,7 +818,7 @@ construct Plan {
     // is asked.
     function layWanted {
         let at: Int
-        state one: wanted.read(at: at)
+        state one: wanted[at]
         one.laid >= 0 -> return one.laid
         let function_: one.function_
         let given: one.given
@@ -842,11 +842,11 @@ construct Plan {
         here: Array<KeptHere>()
         statesAround: Array<Int>()
         let start: steps.count
-        for row in 0..<fields { row < kindAt.count -> kindAt.write(at: row, value: -1) }
+        for row in 0..<fields { row < kindAt.count -> kindAt[row]: -1 }
         // Room for the fields of what it is called on, where they are its own.
         take(count: given.count + fields)
         for place in 0..<given.count {
-            let line: given.read(at: place)
+            let line: given[place]
             line >= 0 -> {
                 put(thing: line, place: place)
                 graph.isStateAround(line: line, function_: function_) -> statesAround.append(line)
@@ -867,14 +867,14 @@ construct Plan {
                 let own: {
                     mine.whole & standsOn >= 0 -> standsOn
                     mine.whole -> kindReached(reach: graph.reach(thing: declaration, written: -1))
-                    standsOn >= 0 & { standsOn >= 0 -> kinds.read(at: standsOn).of = declaration;  false } -> kindsOfFields(kind: standsOn).read(at: place)
-                    -> kindBound(line: mine.lines.read(at: place), kind: kindOfLine(line: mine.lines.read(at: place), of: standsOn))
+                    standsOn >= 0 & { standsOn >= 0 -> kinds[standsOn].of = declaration;  false } -> kindsOfFields(kind: standsOn)[place]
+                    -> kindBound(line: mine.lines[place], kind: kindOfLine(line: mine.lines[place], of: standsOn))
                 }
                 holds(place: field + place, kind: own)
             }
         }
         each -> changes: eachType(line: function_, given: given)
-        let applied: graph.facts.read(at: function_) = .applies
+        let applied: graph.facts[function_] = .applies
         applied -> layInputs(application: function_)
         // What a line of a type holds, for a macro that asks for it.
         let holding: !each & declaration < 0 & isHolding(line: function_)
@@ -890,15 +890,15 @@ construct Plan {
         let compares: graph.ledBy(thing: function_, word: .construct) | graph.ledBy(thing: function_, word: .case)
         compares -> comparison(of: function_, count: given.count)
         !each & !compares & !applied & !holding & word(of: function_) != .derived -> {
-            state line: graph.firsts.read(at: function_)
+            state line: graph.firsts[function_]
             line >= 0 {
                 state filled: false
                 for one in given { one = line -> filled: true }
-                graph.facts.read(at: line) = .line & !filled -> statement(line: line)
+                graph.facts[line] = .line & !filled -> statement(line: line)
                 line: next(of: line)
             }
             // A last line that gave its value is not followed by another.
-            let last: { steps.count > start -> steps.read(at: steps.count - 1).does;  Does.copies }
+            let last: { steps.count > start -> steps[steps.count - 1].does;  Does.copies }
             last != .leaves | landed = steps.count -> leave(from: nothing, thing: function_)
         }
         // What @main gives is said by what it returns alone.
@@ -906,18 +906,18 @@ construct Plan {
         let said: kindFilled(kind: own, on: standsOn, by: at)
         checks & said < 0 & gives_ = -2 -> print("\(graph.place(of: function_)): what '\(nameOf(declaration: function_))' gives is not known")
         state held: Array<Int>()
-        apart -> { for row in 0..<fields + most { held.append({ row < kindAt.count -> kindAt.read(at: row);  -1 }) } }
+        apart -> { for row in 0..<fields + most { held.append({ row < kindAt.count -> kindAt[row];  -1 }) } }
         laid.append(Laid(function_: function_, given: given, of: declaration, on: standsOn, fields: fields, first: start, places: most,
             writes: changes, gives: { said >= 0 -> said;  gives_ >= 0 -> gives_;  -1 }, kinds: held))
         one.laid: laid.count - 1
-        wanted.write(at: at, value: one)
+        wanted[at]: one
         return laid.count - 1
     }
 
     // The block of the program that applies @main, or -1.
     function main_ {
         for whole in graph.wholes {
-            state line: graph.firsts.read(at: whole)
+            state line: graph.firsts[whole]
             line >= 0 {
                 word(of: line) = .openBrace -> { applies(declaration: line, macro_: .main) -> return line }
                 line: next(of: line)

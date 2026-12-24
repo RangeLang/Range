@@ -36,9 +36,9 @@ extension Plan {
     function isHidden {
         let declaration: Int
         let spelled: Int
-        state at: graph.firsts.read(at: declaration)
+        state at: graph.firsts[declaration]
         at >= 0 {
-            graph.facts.read(at: at) = .applies & !graph.hasRun(application: at) -> {
+            graph.facts[at] = .applies & !graph.hasRun(application: at) -> {
                 let macro_: graph.called(call: at)
                 macro_ < 0 -> return true
                 hides(in_: macro_, application: at, spelled: spelled) -> return true
@@ -57,7 +57,7 @@ extension Plan {
             for one in graph.landings { one.application = application & one.block = block -> return false }
             return mayGive(block: block, spelled: spelled)
         }
-        state inner: graph.firsts.read(at: in_)
+        state inner: graph.firsts[in_]
         inner >= 0 {
             hides(in_: inner, application: application, spelled: spelled) -> return true
             inner: next(of: inner)
@@ -70,11 +70,11 @@ extension Plan {
     function mayGive {
         let block: Int
         let spelled: Int
-        state line: graph.firsts.read(at: block)
+        state line: graph.firsts[block]
         line >= 0 {
             let word: word(of: line)
-            let given: graph.gives.read(at: line)
-            word = .hash | graph.facts.read(at: line) = .applies -> { word = .hash | hides(in_: graph.called(call: line), application: line, spelled: spelled) -> return true }
+            let given: graph.gives[line]
+            word = .hash | graph.facts[line] = .applies -> { word = .hash | hides(in_: graph.called(call: line), application: line, spelled: spelled) -> return true }
             word = .extension -> { mayGive(block: line, spelled: spelled) -> return true }
             spelled < 0 & isField(line: line) | spelled >= 0 & word = .function & (given < 0 | given = spelled) -> return true
             line: next(of: line)
@@ -88,7 +88,7 @@ extension Plan {
         state names: Array<Int>()
         state name: held(holder: of, fact: .takes)
         name >= 0 {
-            graph.facts.read(at: name) = .takes & graph.gives.read(at: name) >= 0 & !graph.isParameter(thing: name) -> names.append(name)
+            graph.facts[name] = .takes & graph.gives[name] >= 0 & !graph.isParameter(thing: name) -> names.append(name)
             name: next(of: name)
         }
         return names
@@ -98,8 +98,8 @@ extension Plan {
     // in another function that one's.
     function ownerOf {
         let function_: Int
-        state owner: graph.holders.read(at: function_)
-        isWithin(function_: function_) -> { owner >= 0 & !isType(holder: owner) & word(of: owner) != .macro { owner: graph.holders.read(at: owner) } }
+        state owner: graph.holders[function_]
+        isWithin(function_: function_) -> { owner >= 0 & !isType(holder: owner) & word(of: owner) != .macro { owner: graph.holders[owner] } }
         word(of: owner) = .extension -> {
             let of: held(holder: owner, fact: .of)
             owner: graph.top(name: of)
@@ -129,7 +129,7 @@ extension Plan {
         graph.stood.count > 0 -> {
             let line: lineOf(declaration: declaration, spelled: spelled)
             let stands: graph.standing(line: line, name: name)
-            stands != line -> return fieldOf(declaration: declaration, spelled: graph.gives.read(at: stands))
+            stands != line -> return fieldOf(declaration: declaration, spelled: graph.gives[stands])
         }
         return fieldOf(declaration: declaration, spelled: spelled)
     }
@@ -148,7 +148,7 @@ extension Plan {
     // The place in `shapes` of what a value of `declaration` is made of.
     function shapeOf {
         let declaration: Int
-        shaped.read(at: declaration) >= 0 -> return shaped.read(at: declaration)
+        shaped[declaration] >= 0 -> return shaped[declaration]
         state lines_: Array<Int>()
         // A @fruit is itself, whatever it is made of.
         let face: word(of: declaration) = .macro
@@ -166,11 +166,11 @@ extension Plan {
         state many: -1
         state filled: -1
         for place in 0..<lines_.count {
-            applies(declaration: lines_.read(at: place), macro_: .many) -> many: place
-            applies(declaration: lines_.read(at: place), macro_: .filled) -> filled: place
+            applies(declaration: lines_[place], macro_: .many) -> many: place
+            applies(declaration: lines_[place], macro_: .filled) -> filled: place
         }
         shapes.append(Shape(of: declaration, whole: whole, lines: lines_, stored: stored, many: many, filled: filled))
-        shaped.write(at: declaration, value: shapes.count - 1)
+        shaped[declaration]: shapes.count - 1
         return shapes.count - 1
     }
 
@@ -180,7 +180,7 @@ extension Plan {
         return applies(declaration: declaration, macro_: .integer) | applies(declaration: declaration, macro_: .float) | applies(declaration: declaration, macro_: .string)
     }
 
-    function shape { let of: Int;  let at: shapeOf(declaration: of);  return shapes.read(at: at) }
+    function shape { let of: Int;  let at: shapeOf(declaration: of);  return shapes[at] }
 
     function fieldsOf { let declaration: Int;  declaration < 0 -> return 0;  return shape(of: declaration).lines.count }
 
@@ -189,7 +189,7 @@ extension Plan {
         let declaration: Int
         let spelled: Int
         let shape: shape(of: declaration)
-        for place in 0..<shape.stored { graph.gives.read(at: shape.lines.read(at: place)) = spelled -> return place }
+        for place in 0..<shape.stored { graph.gives[shape.lines[place]] = spelled -> return place }
         return -1
     }
 
@@ -197,7 +197,7 @@ extension Plan {
     function placeOf {
         let line: Int
         let shape: Shape
-        for place in 0..<shape.lines.count { shape.lines.read(at: place) = line -> return place }
+        for place in 0..<shape.lines.count { shape.lines[place] = line -> return place }
         return -1
     }
 
@@ -256,7 +256,7 @@ extension Plan {
         let at: Int
         let word: word(of: at)
         word = .construct | word = .enum -> return graph.described(type: at)
-        graph.gives.read(at: at) >= 0 | typeNamed(type: at) < 0 -> return ""
+        graph.gives[at] >= 0 | typeNamed(type: at) < 0 -> return ""
         let type: graph.described(type: at)
         type = "" -> return "?"
         return type
@@ -267,13 +267,13 @@ extension Plan {
     function eachType {
         let line: Int
         let given: Array<Int>
-        let face: kinds.read(at: standsOn).of
+        let face: kinds[standsOn].of
         let calls_: graph.ledBy(thing: line, word: .function)
         let makes: take(count: 1)
         let mark: top
         state changes: false
         for one in typesOf(face: face) {
-            let type: kinds.read(at: one).of
+            let type: kinds[one].of
             frees(from: mark)
             let is_: take(count: 1)
             step(does: Does.isOf, a: field, b: type, makes: is_, thing: type, to: toldKind(kind: one))
@@ -317,9 +317,9 @@ extension Plan {
         text(of: name) != "value" -> return -1
         let reach: graph.follow(thing: left)
         reach < 0 -> return -1
-        let enum_: graph.reaches.read(at: reach).thing
+        let enum_: graph.reaches[reach].thing
         !graph.ledBy(thing: enum_, word: .enum) | lineOf(declaration: enum_, spelled: spells(of: name)) >= 0 -> return -1
-        state line: graph.firsts.read(at: enum_)
+        state line: graph.firsts[enum_]
         line >= 0 {
             word(of: line) = .case -> { isFixed(case_: line) -> return enum_ }
             line: next(of: line)
@@ -343,7 +343,7 @@ extension Plan {
         let of: value(of: left)
         let is_: take(count: 1)
         state ends: Array<Int>()
-        state line: graph.firsts.read(at: enum_)
+        state line: graph.firsts[enum_]
         line >= 0 {
             word(of: line) = .case -> {
                 step(does: Does.isThat, a: of, b: line, makes: is_, thing: line)
@@ -375,7 +375,7 @@ extension Plan {
         let line: Int
         line < 0 -> return false
         let written: graph.headValue(name: line)
-        graph.facts.read(at: line) = .takes -> return written >= 0 & !graph.isType(value: written)
+        graph.facts[line] = .takes -> return written >= 0 & !graph.isType(value: written)
         return graph.isMember(line: line) & word(of: line).holdsValue()
     }
 
@@ -390,8 +390,8 @@ extension Plan {
             let meant: meaning(of: name)
             isHolding(line: meant) & !isPlaced(thing: meant) -> { let of: heldBy(line: meant);  word(of: meant) != .derived -> put(thing: meant, place: of) }
         }
-        graph.facts.read(at: line) = .takes -> named(name: line, written: -1, into: place)
-        graph.facts.read(at: line) != .takes -> leftOut(line: line, place: place)
+        graph.facts[line] = .takes -> named(name: line, written: -1, into: place)
+        graph.facts[line] != .takes -> leftOut(line: line, place: place)
         inside: kept(all: inside, count: inside.count - 1)
         return place
     }
@@ -411,7 +411,7 @@ extension Plan {
             let real: strtod(text: text(of: one), end: Address(value: 0))
             return Held.real({ less -> -real;  real })
         }
-        let piece: graph.firsts.read(at: one)
+        let piece: graph.firsts[one]
         word = .string & piece >= 0 -> {
             next(of: piece) < 0 & graph.value(of: piece) = .text(let whole) -> return Held.text(whole)
         }

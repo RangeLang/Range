@@ -42,14 +42,14 @@ function pathParts {
     state first: 0
     first < labels.count - 1 {
         state wide: Length(0.0)
-        for index in first..<labels.count { wide: wide + widths.read(at: index) + 23.0 }
+        for index in first..<labels.count { wide: wide + widths[index] + 23.0 }
         wide <= width -> break
         first: first + 1
     }
     state parts: Array<@view>()
     for index in first..<labels.count {
         index > first -> parts.append(Chevron(direction: .forward, color: chevron))
-        parts.append(Stack(axis: .x, id: firstId + index, alignment: .center, height: .fixed(points: high), [labels.read(at: index)]))
+        parts.append(Stack(axis: .x, id: firstId + index, alignment: .center, height: .fixed(points: high), [labels[index]]))
     }
     return parts
 }

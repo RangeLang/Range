@@ -19,5 +19,5 @@ construct Named { state name: "n\(arguments().count)" }
     print("\("in \(said(n: 6))") \(said(n: 7) + said(n: 8))")
     // Nothing of a line that stops is written.
     let list: [1]
-    print("never \(list.read(at: said(n: 9)))")
+    print("never \(list[said(n: 9)])")
 }

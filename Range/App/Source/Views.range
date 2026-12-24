@@ -62,7 +62,7 @@ function codeLine {
     let index: Int
     let skipped: Int
     let shown: Int
-    let line: file.lines.read(at: index)
+    let line: file.lines[index]
     state pieces: Array<@view>()
     pieces.append(Stack<axis: Axis.x>(width: Sizing.fixed(points: 28.0), [room(), words(value: "\(index + 1)", style: style, color: shades.faint, size: 11.0, face: Face.code)]))
     pieces.append(Rectangle(width: .fixed(points: codeGutter() - 28.0), color: Colors.clear()))
@@ -85,8 +85,8 @@ function codeLine {
 function stretchesOf {
     let file: OpenedFile
     let index: Int
-    index < file.stretches.count -> return file.stretches.read(at: index)
-    let line: file.lines.read(at: index)
+    index < file.stretches.count -> return file.stretches[index]
+    let line: file.lines[index]
     let start: trimmed(text: startOf(text: line, most: 200))
     let note: starts(text: start, with: "//") | starts(text: start, with: "#") | starts(text: start, with: "/*") | starts(text: start, with: "* ")
     return [Stretch(from: 0, to: line.count, role: { note -> "comment";  "" }, depth: -1)]

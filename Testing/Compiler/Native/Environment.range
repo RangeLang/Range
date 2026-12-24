@@ -25,7 +25,7 @@ macro inspectDefaults: Construct {
     state items: Array<Derived>()
     items: #Construct.members.filter { member in member = Derived }
     let names: items.map { item in item.name }
-    names.count != 1 | names.read(at: 0) != "current" -> diagnostic("wrong derived members")
+    names.count != 1 | names[0] != "current" -> diagnostic("wrong derived members")
     let stored: #Construct.members.first { member in member = State & member.name = "doubled" }
     stored = .absent -> diagnostic("missing state")
     for member in #Construct.members {

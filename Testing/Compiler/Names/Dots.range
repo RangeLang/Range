@@ -10,5 +10,5 @@ function turned { let more: Bool;  more -> return .right;  return Alignment.left
     state all: [Alignment.left, .up(30)]
     all.append(.right)
     let late: { row.to = .right -> .up(4);  Alignment.left }
-    return of(one: row.to) + of(one: all.read(at: 1)) + of(one: all.read(at: 2)) + of(one: .right) + of(one: turned(more: true)) + of(one: late)
+    return of(one: row.to) + of(one: all[1]) + of(one: all[2]) + of(one: .right) + of(one: turned(more: true)) + of(one: late)
 }

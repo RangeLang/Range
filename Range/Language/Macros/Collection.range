@@ -65,7 +65,7 @@ macro collection: Construct {
                 let other: #Construct.name
                 count != other.count -> return false
                 for index in 0..<count {
-                    read(at: index) != other.read(at: index) -> return false
+                    read(at: index) != other[index] -> return false
                 }
                 return true
             }

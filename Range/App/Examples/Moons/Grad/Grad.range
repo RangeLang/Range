@@ -111,20 +111,20 @@ construct Graph {
         value.form = .sum(let left, let right) -> {
             let a: computed(value: left)
             let b: computed(value: right)
-            return added(operation: Step.Operation.sum(left: a, right: b), number: steps.read(at: a).number + steps.read(at: b).number)
+            return added(operation: Step.Operation.sum(left: a, right: b), number: steps[a].number + steps[b].number)
         }
         value.form = .product(let left, let right) -> {
             let a: computed(value: left)
             let b: computed(value: right)
-            return added(operation: Step.Operation.product(left: a, right: b), number: steps.read(at: a).number * steps.read(at: b).number)
+            return added(operation: Step.Operation.product(left: a, right: b), number: steps[a].number * steps[b].number)
         }
         value.form = .power(let base, let exponent) -> {
             let a: computed(value: base)
-            return added(operation: Step.Operation.power(base: a, exponent: exponent), number: Math.power(steps.read(at: a).number, exponent: exponent))
+            return added(operation: Step.Operation.power(base: a, exponent: exponent), number: Math.power(steps[a].number, exponent: exponent))
         }
         value.form = .relu(let input) -> {
             let a: computed(value: input)
-            return added(operation: Step.Operation.relu(a), number: Math.larger(steps.read(at: a).number, 0.0))
+            return added(operation: Step.Operation.relu(a), number: Math.larger(steps[a].number, 0.0))
         }
     }
 
@@ -148,8 +148,8 @@ construct Graph {
         return place.at
     }
 
-    function number { let of: Value;  return steps.read(at: position(of: of)).number }
-    function gradient { let of: Value;  return gradients.read(at: position(of: of)) }
+    function number { let of: Value;  return steps[position(of: of)].number }
+    function gradient { let of: Value;  return gradients[position(of: of)] }
 
     // Gives every step its gradient, by the chain rule. `from` changes one
     // for one with itself; then each step, from the last to the first, hands
@@ -161,22 +161,22 @@ construct Graph {
     function backward {
         let from: Value
         let last: position(of: from)
-        for at in parameterCount..<gradients.count { gradients.write(at: at, value: 0.0) }
+        for at in parameterCount..<gradients.count { gradients[at]: 0.0 }
         pass(to: last, gradient: 1.0)
         state at: last
         at >= parameterCount {
-            let step: steps.read(at: at)
-            let gradient: gradients.read(at: at)
+            let step: steps[at]
+            let gradient: gradients[at]
             step.operation = .sum(let left, let right) -> {
                 pass(to: left, gradient: gradient)
                 pass(to: right, gradient: gradient)
             }
             step.operation = .product(let left, let right) -> {
-                pass(to: left, gradient: gradient * steps.read(at: right).number)
-                pass(to: right, gradient: gradient * steps.read(at: left).number)
+                pass(to: left, gradient: gradient * steps[right].number)
+                pass(to: right, gradient: gradient * steps[left].number)
             }
             step.operation = .power(let base, let exponent) & exponent != 0.0 ->
-                pass(to: base, gradient: gradient * exponent * Math.power(steps.read(at: base).number, exponent: exponent - 1.0))
+                pass(to: base, gradient: gradient * exponent * Math.power(steps[base].number, exponent: exponent - 1.0))
             step.operation = .relu(let input) & step.number > 0.0 -> pass(to: input, gradient: gradient)
             at: at - 1
         }
@@ -185,11 +185,11 @@ construct Graph {
     function pass {
         let to: Int
         let gradient: Float
-        gradients.write(at: to, value: gradients.read(at: to) + gradient)
+        gradients[to]: gradients[to] + gradient
     }
 
     function zeroGradients {
-        for at in 0..<gradients.count { gradients.write(at: at, value: 0.0) }
+        for at in 0..<gradients.count { gradients[at]: 0.0 }
     }
 
     // Moves every parameter against its gradient, so that the value backward
@@ -197,8 +197,8 @@ construct Graph {
     function descend {
         let rate: Float
         for at in 0..<parameterCount {
-            let moved: steps.read(at: at).number - rate * gradients.read(at: at)
-            steps.write(at: at, value: Step(operation: Step.Operation.given, number: moved))
+            let moved: steps[at].number - rate * gradients[at]
+            steps[at]: Step(operation: Step.Operation.given, number: moved)
         }
     }
 

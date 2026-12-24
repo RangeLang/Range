@@ -37,53 +37,53 @@ extension Graph {
         }
     }
 
-    function pathOf { let thing: Int;  return paths.read(at: occurrence(of: thing).source) }
+    function pathOf { let thing: Int;  return paths[occurrence(of: thing).source] }
 
     // Takes the line out of `project`, and its width where that one counts.
     function takeInt {
         let project: Int
         let counts: Bool
         state before: -1
-        state line: firsts.read(at: project)
+        state line: firsts[project]
         line >= 0 {
-            facts.read(at: line) = .line & word(of: line).holdsValue() & text(of: held(holder: line, fact: .name)) = "int" -> break
+            facts[line] = .line & word(of: line).holdsValue() & text(of: held(holder: line, fact: .name)) = "int" -> break
             before: line
-            line: nexts.read(at: line)
+            line: nexts[line]
         }
         line < 0 -> return
-        let spelled: gives.read(at: line)
+        let spelled: gives[line]
         let type: held(holder: line, fact: .value)
         let numbers: plainInt()
         let bits: { numbers >= 0 -> held(holder: numbers, fact: .takes);  -1 }
         bits < 0 | spelled < 0 -> return
         let written: argument(name: bits, of: type)
         let count: { value(of: written) = .number(let n) -> n;  0 }
-        let isWidth: word(of: line) = .let & top(name: type) = numbers & (count = 32 | count = 64) & nexts.read(at: { written >= 0 -> holders.read(at: written);  type }) < 0
+        let isWidth: word(of: line) = .let & top(name: type) = numbers & (count = 32 | count = 64) & nexts[{ written >= 0 -> holders[written];  type }] < 0
         projectInts.append(ProjectInt(line: line, project: project, spelled: spelled, isWidth: isWidth))
         unpair(thing: line, spelled: spelled)
-        gives.write(at: line, value: -1)
-        state thing: things.read(at: { before >= 0 -> before;  project })
-        before >= 0 -> thing.next: nexts.read(at: line)
-        before < 0 -> thing.first: nexts.read(at: line)
+        gives[line]: -1
+        state thing: things[{ before >= 0 -> before;  project }]
+        before >= 0 -> thing.next: nexts[line]
+        before < 0 -> thing.first: nexts[line]
         puts(at: { before >= 0 -> before;  project }, thing: thing)
         !counts | !isWidth -> return
         let said: held(holder: bits, fact: .value)
         let own: { word(of: said) = .equal -> held(holder: said, fact: .right);  said }
-        let token: things.read(at: own).token
-        let one: occurrences.read(at: token)
-        occurrences.write(at: token, value: Occurrence(source: one.source, word: one.word, offset: one.offset, length: one.length, line: one.line, column: one.column, spells: spells(of: written), inside: one.inside, value: one.value))
-        values.write(at: one.value, value: LiteralValue.number(count))
-        puts(at: own, thing: things.read(at: own))
+        let token: things[own].token
+        let one: occurrences[token]
+        occurrences[token]: Occurrence(source: one.source, word: one.word, offset: one.offset, length: one.length, line: one.line, column: one.column, spells: spells(of: written), inside: one.inside, value: one.value)
+        values[one.value]: LiteralValue.number(count)
+        puts(at: own, thing: things[own])
         changes()
     }
 
     // The construct that a whole number is when nothing says which.
     function plainInt {
         for whole in wholes {
-            state line: firsts.read(at: whole)
+            state line: firsts[whole]
             line >= 0 {
                 word(of: line) = .construct & applies(declaration: line, macro_: .default) & applies(declaration: line, macro_: .integer) -> return line
-                line: nexts.read(at: line)
+                line: nexts[line]
             }
         }
         return -1

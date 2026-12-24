@@ -38,8 +38,8 @@ macro metered: Construct {
     let card: Card(person: $ada, ages: $ages, title: "one")
     let same: card.itself()
     same.grows()
-    card.twice().read(at: 1).grows()
-    print("\(ada.name) \(ages.count) \(card.ages.read(at: 3)) \(same.title)")
+    card.twice()[1].grows()
+    print("\(ada.name) \(ages.count) \(card.ages[3]) \(same.title)")
     ada.name: "Ben"
     print("\(same.person.name)")
     state depth: Depth(level: 2)

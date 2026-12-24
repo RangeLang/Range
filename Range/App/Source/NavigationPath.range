@@ -17,7 +17,7 @@ construct NavigationPathView {
         state labels: Array<@view>()
         state widths: Array<Length>()
         for index in 0..<crumbs.count {
-            let name: crumbs.read(at: index).name
+            let name: crumbs[index].name
             labels.append(words(value: name, style: style, color: { index = crumbs.count - 1 -> style.shades.soft; style.shades.faint }, size: 13.0))
             widths.append(style.fonts.plain.line(value: name, size: 13.0).width)
         }

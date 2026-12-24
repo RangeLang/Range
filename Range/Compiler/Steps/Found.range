@@ -45,7 +45,7 @@ extension Plan {
         held < 0 -> return 0
         word(of: held) != .openBrace -> { graph.isType(value: held) -> return 1;  return 0 }
         state count: 0
-        state line: graph.firsts.read(at: held)
+        state line: graph.firsts[held]
         line >= 0 {
             isField(line: line) -> count: count + 1
             line: next(of: line)
@@ -57,7 +57,7 @@ extension Plan {
     function firstHeld {
         let case_: Int
         state count: 0
-        state at: graph.firsts.read(at: graph.holders.read(at: case_))
+        state at: graph.firsts[graph.holders[case_]]
         at != case_ {
             count: count + heldBy(case_: at)
             at: next(of: at)
@@ -123,8 +123,8 @@ extension Plan {
     }
 
     // The name is what is at `from` from here on, where anything reads it.
-    function renews { let part: Int;  let from: Int;  isRead(part: part) -> bring(from: from, into: placed.read(at: part), thing: part) }
-    function isRead { let part: Int;  return word(of: part) = .let & graph.reads(let_: part, in_: graph.holders.read(at: graph.condition(of: part))) }
+    function renews { let part: Int;  let from: Int;  isRead(part: part) -> bring(from: from, into: placed[part], thing: part) }
+    function isRead { let part: Int;  return word(of: part) = .let & graph.reads(let_: part, in_: graph.holders[graph.condition(of: part)]) }
 
     // ---- which place it was
 
@@ -146,6 +146,6 @@ extension Plan {
 
     // What `thing`, on the way to what is tested, is given or bound to stands
     // from `from` on.
-    function caught { let thing: Int;  let from: Int;  let count: Int;  catching & isPlaced(thing: thing) -> copies(from: from, makes: placed.read(at: thing), count: count) }
+    function caught { let thing: Int;  let from: Int;  let count: Int;  catching & isPlaced(thing: thing) -> copies(from: from, makes: placed[thing], count: count) }
     function copies { let from: Int;  let makes: Int;  let count: Int;  for at in 0..<count { step(does: Does.copies, a: from + at, makes: makes + at) } }
 }

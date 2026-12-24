@@ -38,7 +38,7 @@ extension Directory {
             items.append(Stack(axis: .x, id: sortChoice() + index, gap: 9.0, alignment: .center,
                 width: .fill(weight: 1.0), height: .fixed(points: 32.0), boundary: ContinuousRectangle(radius: 7.0),
                 color: { focus = index -> style.shades.tint; Colors.clear() }, [
-                    gapOf(height: 1.0), words(value: names.read(at: index), style: style, color: ink, size: 14.0),
+                    gapOf(height: 1.0), words(value: names[index], style: style, color: ink, size: 14.0),
                     room(), dotOf(color: { chosen -> ink; Colors.clear() }), gapOf(height: 1.0)]))
         }
         return Bordered(radius: 12.0, surface: style.shades.card) {
@@ -56,7 +56,7 @@ extension Directory {
         state tiles: Array<@view>()
         for index in first * count..<end * count {
             index >= entries.count -> break
-            let entry: entries.read(at: index)
+            let entry: entries[index]
             let label: fitted(text: entry.name, typeface: style.fonts.plain, size: 14.0, width: wide - 12.0)
             let chose: index = chosen
             tiles.append(FileTile(id: entryButton() + index) {
@@ -75,7 +75,7 @@ extension Progress {
     // Give source approximately half the window, keeping room for the grid.
     function inspectorSpan {
         directory.chosen < 0 -> return inspectorWidth(room: contentWidth())
-        directory.entries.read(at: directory.chosen).folder -> return inspectorWidth(room: contentWidth())
+        directory.entries[directory.chosen].folder -> return inspectorWidth(room: contentWidth())
         contentWidth() < 800.0 -> return contentWidth() * 0.5
         return contentWidth() * 0.55
     }
@@ -90,7 +90,7 @@ extension Progress {
         let style: Style
         state items: Array<@view>()
         items.append(Stack(axis: .x, id: sortButton(), gap: 8.0, alignment: .center, height: .fixed(points: 28.0)) {
-            words(value: sortNames().read(at: directory.order), style: style, color: light.ink, size: 13.0)
+            words(value: sortNames()[directory.order], style: style, color: light.ink, size: 13.0)
             Chevron(direction: .down, color: light.soft)
         })
         browserSpan() >= 410.0 -> items.append(finder.box(style: style, scale: scrolls.scale))
@@ -222,7 +222,7 @@ construct DirectoryInspector {
             parts.append(room())
             return parts
         }
-        let entry: directory.entries.read(at: directory.chosen)
+        let entry: directory.entries[directory.chosen]
         source = .present -> {
             previewError != "" -> parts.append(words(value: fitted(text: previewError, typeface: fonts.plain,
                 size: 13.0, width: inner), style: style, color: light.bad, size: 13.0))

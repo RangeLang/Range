@@ -69,13 +69,13 @@ extension Graph {
         optional < 0 -> return false
         state holds: false
         state empty: false
-        state at: firsts.read(at: optional)
+        state at: firsts[optional]
         at >= 0 {
             ledBy(thing: at, word: .case) -> {
                 held(holder: at, fact: .value) >= 0 -> holds: true
                 held(holder: at, fact: .value) < 0 -> empty: true
             }
-            at: nexts.read(at: at)
+            at: nexts[at]
         }
         return holds & empty
     }
@@ -88,10 +88,10 @@ extension Graph {
         state to: landings.count
         to - from > 1 {
             let middle: (from + to) / 2
-            landings.read(at: middle).first <= of -> from: middle
-            landings.read(at: middle).first > of -> to: middle
+            landings[middle].first <= of -> from: middle
+            landings[middle].first > of -> to: middle
         }
-        landings.count > from -> { of >= landings.read(at: from).first & of < landings.read(at: from).past -> return from }
+        landings.count > from -> { of >= landings[from].first & of < landings[from].past -> return from }
         return -1
     }
 
@@ -109,8 +109,8 @@ extension Graph {
         let macro_: Int
         state at: held(holder: declaration, fact: .applies)
         at >= 0 {
-            facts.read(at: at) = .applies & macroAt(applied: at) = macro_ -> { !hasRun(application: at) -> return true }
-            at: nexts.read(at: at)
+            facts[at] = .applies & macroAt(applied: at) = macro_ -> { !hasRun(application: at) -> return true }
+            at: nexts[at]
         }
         return false
     }
@@ -135,11 +135,11 @@ extension Graph {
         word(of: at) = .macro -> return
         let from: { known -> reckonedFrom(thing: at);  word(of: at) = .dot | word(of: at) = .hash -> spliceUnder(thing: at);  -1 }
         from >= 0 -> to.append(at)
-        state inner: firsts.read(at: at)
+        state inner: firsts[at]
         inner >= 0 {
             // Of a splice only what stands between its < > is code.
-            from < 0 | facts.read(at: inner) = .fills -> addSplices(at: inner, known: known, to: $to)
-            inner: nexts.read(at: inner)
+            from < 0 | facts[inner] = .fills -> addSplices(at: inner, known: known, to: $to)
+            inner: nexts[inner]
         }
     }
 
@@ -154,28 +154,28 @@ extension Graph {
     }
 
     // The application whose macro gave `of`, or -1.
-    function giver { let of: Int;  let at: landing(of: of);  at < 0 -> return -1;  return landings.read(at: at).application }
+    function giver { let of: Int;  let at: landing(of: of);  at < 0 -> return -1;  return landings[at].application }
 
     // Whether a macro gave `thing`.
-    function isGivenBy { let thing: Int;  let at: landing(of: thing);  at < 0 -> return false;  return landings.read(at: at).application >= 0 }
+    function isGivenBy { let thing: Int;  let at: landing(of: thing);  at < 0 -> return false;  return landings[at].application >= 0 }
 
     // What a name means, one in a macro's `#graph { }` too: that means what it
     // does where the block landed, when it is the same thing everywhere.
     function meansLanded {
         let thing: Int
         !quoted(thing: thing) -> return means(thing: thing)
-        let token: things.read(at: thing).token
+        let token: things[thing].token
         state found: -1
         for one in landings {
             one.block < 0 -> continue
-            let block: things.read(at: one.block)
+            let block: things[one.block]
             token < block.body | token >= block.pastBody -> continue
             for copy in one.first..<one.past {
                 // What a splice was written with is gone once it has landed.
-                things.read(at: copy).token != token | holders.read(at: copy) < 0 -> continue
+                things[copy].token != token | holders[copy] < 0 -> continue
                 let meant: means(thing: copy)
                 meant < 0 -> continue
-                found >= 0 & things.read(at: meant).token != things.read(at: found).token -> return -1
+                found >= 0 & things[meant].token != things[found].token -> return -1
                 found: meant
             }
         }
@@ -223,7 +223,7 @@ extension Graph {
         state values: Array<Int>()
         state name: held(holder: declaration, fact: .takes)
         name >= 0 {
-            facts.read(at: name) = .takes & gives.read(at: name) >= 0 & !isParameter(thing: name) -> {
+            facts[name] = .takes & gives[name] >= 0 & !isParameter(thing: name) -> {
                 // `Grid<width: >`, half written, has no place for one.
                 headValue(name: name) < 0 -> return Array<Int>()
                 let given: { by >= 0 -> argument(name: name, of: by);  -1 }
@@ -231,7 +231,7 @@ extension Graph {
                 number = .absent -> return Array<Int>()
                 values.append(number)
             }
-            name: nexts.read(at: name)
+            name: nexts[name]
         }
         return values
     }
@@ -259,7 +259,7 @@ function sameValues {
     let a: Array<Int>
     let b: Array<Int>
     a.count != b.count | a.count = 0 -> return false
-    for at in 0..<a.count { a.read(at: at) != b.read(at: at) -> return false }
+    for at in 0..<a.count { a[at] != b[at] -> return false }
     return true
 }
 
@@ -306,10 +306,10 @@ construct Lander {
     // last macro applied that gave some.
     function land {
         for whole in graph.wholes {
-            state line: graph.firsts.read(at: whole)
+            state line: graph.firsts[whole]
             line >= 0 {
                 graph.ledBy(thing: line, word: .macro) -> macros.append(line)
-                line: graph.nexts.read(at: line)
+                line: graph.nexts[line]
             }
         }
         graph.pastWritten: graph.things.count
@@ -324,12 +324,12 @@ construct Lander {
                 from: graph.pastWritten
             }
             for thing in from..<to {
-                graph.facts.read(at: thing) = .applies -> apply(application: thing)
+                graph.facts[thing] = .applies -> apply(application: thing)
             }
             from: to
             graph.landings.count = before -> return Array<Problem>()
         }
-        let last: graph.landings.read(at: graph.landings.count - 1).application
+        let last: graph.landings[graph.landings.count - 1].application
         let at: graph.occurrence(of: graph.applied(at: last))
         state problems: Array<Problem>()
         problems.append(Problem(source: at.source, line: at.line, column: at.column, length: at.length, category: "macro-validation",
@@ -341,7 +341,7 @@ construct Lander {
     function join {
         for at in 0..<graph.extensions.count {
             let from: graph.things.count
-            join(extension_: graph.extensions.read(at: at), by: -1)
+            join(extension_: graph.extensions[at], by: -1)
             graph.things.count > from -> graph.landings.append(Landed(first: from, past: graph.things.count, application: -1, block: -1))
         }
     }
@@ -355,7 +355,7 @@ construct Lander {
         let type: graph.top(name: graph.held(holder: extension_, fact: .of))
         !graph.ledBy(thing: type, word: .construct) & !graph.ledBy(thing: type, word: .enum) -> return
         for one in heldBy(thing: extension_) {
-            graph.facts.read(at: one) = .applies -> join(application: again(thing: one), declaration: type, by: by)
+            graph.facts[one] = .applies -> join(application: again(thing: one), declaration: type, by: by)
         }
     }
 
@@ -373,7 +373,7 @@ construct Lander {
         let at: graph.sign(application: { by >= 0 -> by;  application })
         let one: graph.problem(at: at, application: application, category: { by >= 0 -> "macro-validation";  "resolution" },
             message: "@\(graph.text(of: name)) is already applied to '\(graph.nameOf(thing: declaration))' at "
-                + "\(graph.otherPlace(at: graph.sign(application: first), from: graph.occurrences.read(at: at).source)); a macro applies once per declaration\(again)")
+                + "\(graph.otherPlace(at: graph.sign(application: first), from: graph.occurrences[at].source)); a macro applies once per declaration\(again)")
         // What is filled more than once is written in one place.
         refused.contains { other in other.line = one.line & other.source = one.source & other.message = one.message } -> return
         refused.append(one)
@@ -383,10 +383,10 @@ construct Lander {
     function applying {
         let declaration: Int
         let name: Int
-        state at: graph.firsts.read(at: declaration)
+        state at: graph.firsts[declaration]
         at >= 0 {
-            graph.facts.read(at: at) = .applies -> { graph.seen(name: graph.applied(at: at), ofMacro: true) = name -> return at }
-            at: graph.nexts.read(at: at)
+            graph.facts[at] = .applies -> { graph.seen(name: graph.applied(at: at), ofMacro: true) = name -> return at }
+            at: graph.nexts[at]
         }
         return -1
     }
@@ -398,12 +398,12 @@ construct Lander {
     // writes, before anything lands in it.
     function fill {
         for whole in graph.wholes {
-            state line: graph.firsts.read(at: whole)
+            state line: graph.firsts[whole]
             line >= 0 {
-                let next: graph.nexts.read(at: line)
+                let next: graph.nexts[line]
                 graph.isWritten(thing: line) & isSpecialized(line: line) -> {
                     fill(declaration: line, by: -1)
-                    let given: graph.gives.read(at: line)
+                    let given: graph.gives[line]
                     let plain: graph.plain(spelled: given)
                     for name in graph.filled {
                         graph.spells(of: name) = plain & { plain = given -> true;  graph.seen(name: name) = given } -> fill(declaration: line, by: name)
@@ -419,11 +419,11 @@ construct Lander {
         !graph.ledBy(thing: line, word: .construct) | graph.held(holder: line, fact: .takes) < 0 -> return false
         state at: graph.held(holder: line, fact: .applies)
         at >= 0 {
-            graph.facts.read(at: at) = .applies -> {
+            graph.facts[at] = .applies -> {
                 let macro_: graph.macroAt(applied: at)
                 macro_ >= 0 -> { graph.applies(declaration: macro_, macro_: .specializes) -> return true }
             }
-            at: graph.nexts.read(at: at)
+            at: graph.nexts[at]
         }
         return false
     }
@@ -438,17 +438,17 @@ construct Lander {
         let first: lowest(of: declaration)
         copy(first: first, past: highest(of: declaration) + 1)
         let made: declaration + from - first
-        append(holder: graph.holders.read(at: declaration), thing: made)
+        append(holder: graph.holders[declaration], thing: made)
         state name: graph.held(holder: made, fact: .takes)
         state place: 0
         name >= 0 {
-            graph.facts.read(at: name) = .takes & graph.gives.read(at: name) >= 0 & !graph.isParameter(thing: name) -> {
-                let n: values.read(at: place)
-                spell(thing: graph.headValue(name: name), text: "\(n)", at: graph.things.read(at: graph.headValue(name: name)).token,
+            graph.facts[name] = .takes & graph.gives[name] >= 0 & !graph.isParameter(thing: name) -> {
+                let n: values[place]
+                spell(thing: graph.headValue(name: name), text: "\(n)", at: graph.things[graph.headValue(name: name)].token,
                     word: Word.integer, value: LiteralValue.number(n))
                 place: place + 1
             }
-            name: graph.nexts.read(at: name)
+            name: graph.nexts[name]
         }
         graph.fillings.append(Filled(of: declaration, thing: made, values: values, by: by))
         graph.landings.append(Landed(first: from, past: graph.things.count, application: -1, block: -1))
@@ -458,7 +458,7 @@ construct Lander {
 
     function apply {
         let application: Int
-        let target: graph.holders.read(at: application)
+        let target: graph.holders[application]
         let first: graph.macroAt(applied: application)
         first < 0 | target < 0 -> return
         let macro_: macroFor(first: first, application: application, target: target)
@@ -466,7 +466,7 @@ construct Lander {
         !hasQuotes(macro_: macro_) -> return
         !graph.isGivenBy(thing: application) & graph.quoted(thing: application) -> return
         for at in 0..<quotes.count {
-            let quote: quotes.read(at: at)
+            let quote: quotes[at]
             quote.macro_ = macro_ & quote.lands & isParameter(target: target) -> {
                 refuseQuote(block: quote.block, application: application, target: target)
                 return
@@ -517,20 +517,20 @@ construct Lander {
         state lines_: Array<Int>()
         type -> lines_: graph.linesOf(declaration: target)
         graph.ledBy(thing: target, word: .function) -> {
-            state line: graph.firsts.read(at: target)
+            state line: graph.firsts[target]
             line >= 0 {
                 graph.held(holder: line, fact: .applies) >= 0 & isParameter(target: line) -> lines_.append(line)
-                line: graph.nexts.read(at: line)
+                line: graph.nexts[line]
             }
         }
         // Those that waited for one of them have their turn after it.
         state more: true
         more {
             let before: tried.count
-            state at: graph.firsts.read(at: target)
+            state at: graph.firsts[target]
             at >= 0 {
-                graph.facts.read(at: at) = .applies -> body(application: at, target: target, settled: settled, runner: $runner)
-                at: graph.nexts.read(at: at)
+                graph.facts[at] = .applies -> body(application: at, target: target, settled: settled, runner: $runner)
+                at: graph.nexts[at]
             }
             more: tried.count > before & held.count > 0
         }
@@ -564,7 +564,7 @@ construct Lander {
             state emitted: Array<Emitted>()
             state ended: true
             runner.strangers: bodies.strays
-            known >= 0 -> { emitted: bodies.all.read(at: known).emitted;  runner.strayed: false }
+            known >= 0 -> { emitted: bodies.all[known].emitted;  runner.strayed: false }
             known < 0 -> {
                 ended: runner.runs(macro_: macro_, target: target, application: application)
                 emitted: runner.emitted
@@ -585,27 +585,27 @@ construct Lander {
                 all.append(quote)
                 values.append(one.values)
                 for which in 0..<quote.splices.count {
-                    wrong = .absent -> wrong: wrongAt(splice: quote.splices.read(at: which), held: one.values.read(at: which), application: application)
+                    wrong = .absent -> wrong: wrongAt(splice: quote.splices[which], held: one.values[which], application: application)
                 }
                 wrong = .present & known < 0 -> {
                     // What the body did after that it does not come to.
                     state before: Array<Problem>()
-                    for said in 0..<one.said { before.append(runner.problems.read(at: said)) }
+                    for said in 0..<one.said { before.append(runner.problems[said]) }
                     runner.problems: before
                 }
             }
             wrong = .absent & !ended & runner.failed >= 0 -> wrong: {
                 runner.lacks -> notRun(at: runner.failed, what: runner.reason)
-                graph.problem(at: { runner.failed = application -> graph.sign(application: application);  graph.things.read(at: runner.failed).token }, message: runner.reason)
+                graph.problem(at: { runner.failed = application -> graph.sign(application: application);  graph.things[runner.failed].token }, message: runner.reason)
             }
             let filled: runner.lacks & runner.failed >= 0 & isFilled(declaration: target)
             wrong = .present(let problem) & !filled -> { !isSaid(problem: problem, in_: runner.problems) -> runner.problems.append(problem) }
             let nowhere: all.count > 0 & isParameter(target: target)
-            nowhere -> refuseQuote(block: all.read(at: 0).block, application: application, target: target)
+            nowhere -> refuseQuote(block: all[0].block, application: application, target: target)
             let lands: wrong = .absent & ended & !nowhere
             lands -> {
                 for at in 0..<all.count {
-                    land(quote: all.read(at: at), application: application, target: target, values: values.read(at: at))
+                    land(quote: all[at], application: application, target: target, values: values[at])
                 }
                 graph.ran.append(application)
             }
@@ -619,7 +619,7 @@ construct Lander {
         runner.grows(target: target)
         // What another declaration is given.
         for at in from..<graph.things.count {
-            graph.word(of: at) = .extension & graph.facts.read(at: at) = .line -> {
+            graph.word(of: at) = .extension & graph.facts[at] = .line -> {
                 let type: graph.named(thing: graph.held(holder: at, fact: .of))
                 type >= 0 -> runner.grows(target: type)
                 type >= 0 & runner.strayed & waits & application < bodies.things -> stray(thing: type)
@@ -676,7 +676,7 @@ construct Lander {
     // Whether `macro_`, whose blocks are known, has one that waits.
     function hasWaiting {
         let macro_: Int
-        for at in 0..<known.count { known.read(at: at) = macro_ -> return waiting.read(at: at) }
+        for at in 0..<known.count { known[at] = macro_ -> return waiting[at] }
         return false
     }
 
@@ -693,7 +693,7 @@ construct Lander {
     function hasMore {
         let macro_: Int
         for line in heldBy(thing: macro_) {
-            graph.facts.read(at: line) != .line | graph.isGiven(line: line) -> continue
+            graph.facts[line] != .line | graph.isGiven(line: line) -> continue
             let block: { graph.word(of: line) = .hash -> graph.held(holder: line, fact: .block);  -1 }
             block < 0 -> return true
             !hasLanded(block: block) -> return true
@@ -727,7 +727,7 @@ construct Lander {
         let target: Int
         state found: -1
         for macro_ in macros {
-            graph.gives.read(at: macro_) = graph.gives.read(at: first) & isFor(macro_: macro_, target: target) -> {
+            graph.gives[macro_] = graph.gives[first] & isFor(macro_: macro_, target: target) -> {
                 found >= 0 -> { graph.fits(function_: found, call: application) -> return found }
                 found: macro_
             }
@@ -738,7 +738,7 @@ construct Lander {
     // Whether `target` is a line that a call of a function fills.
     function isParameter {
         let target: Int
-        return graph.word(of: graph.holders.read(at: target)) = .function & graph.isGiven(line: target)
+        return graph.word(of: graph.holders[target]) = .function & graph.isGiven(line: target)
     }
 
     function isFor {
@@ -758,14 +758,14 @@ construct Lander {
         state any: false
         for one in known { one = macro_ -> { for quote in quotes { quote.macro_ = macro_ -> any: true };  return any | hasWaiting(macro_: macro_) } }
         known.append(macro_)
-        state line: graph.firsts.read(at: macro_)
+        state line: graph.firsts[macro_]
         line >= 0 {
             let block: { graph.word(of: line) = .hash -> graph.held(holder: line, fact: .block);  -1 }
             block >= 0 -> {
                 any: true
                 quotes.append(read(block: block, macro_: macro_))
             }
-            line: graph.nexts.read(at: line)
+            line: graph.nexts[line]
         }
         let more: hasMore(macro_: macro_)
         waiting.append(more)
@@ -778,14 +778,14 @@ construct Lander {
     function notRun {
         let at: Int
         let what: String
-        return graph.problem(at: graph.things.read(at: at).token, severity: .notRun, message: "\(graph.place(of: at)): not run yet: \(what)")
+        return graph.problem(at: graph.things[at].token, severity: .notRun, message: "\(graph.place(of: at)): not run yet: \(what)")
     }
 
     // Whether a name stands at `splice`: `let #name: 1`, `extension #name { }`
     // and `#name(by: 2)`.
     function isNamePlace {
         let splice: Int
-        let one: graph.things.read(at: splice)
+        let one: graph.things[splice]
         one.fact = .name | one.fact = .place & graph.word(of: one.holder) = .colon -> return true
         return one.fact = .of & (graph.word(of: one.holder) = .extension | graph.word(of: one.holder) = .openParen)
     }
@@ -804,9 +804,9 @@ construct Lander {
         graph.asksName(splice: splice) | graph.live(splice: splice) >= 0 -> return Problem?.absent
         let where: { place < 0 -> splice;  place }
         pieces(held: held) = .present(let all) -> return wrongPieces(splice: splice, place: where, held: held, pieces: all, application: application)
-        let one: graph.things.read(at: splice)
+        let one: graph.things[splice]
         let name: graph.text(of: graph.held(holder: splice, fact: .name))
-        let holder: graph.word(of: graph.holders.read(at: { one.holder >= 0 -> one.holder;  0 }))
+        let holder: graph.word(of: graph.holders[{ one.holder >= 0 -> one.holder;  0 }])
         isTypePlace(splice: where) -> {
             held = .thing(_) | held = .type(_) -> return Problem?.absent
             held = .text(let text) & place < 0 -> { isWord(text: text) -> return Problem?.absent }
@@ -818,10 +818,10 @@ construct Lander {
                 isWord(text: text) -> return Problem?.absent
                 text.count > 0 -> return Problem?.present(graph.problem(at: graph.sign(application: application), message: "'\(text)' is not a member name"))
             }
-            held = .thing(let thing) -> { graph.gives.read(at: thing) >= 0 -> return Problem?.absent }
+            held = .thing(let thing) -> { graph.gives[thing] >= 0 -> return Problem?.absent }
             return says(at: splice, what: "#\(name) names a member only when it holds text")
         }
-        graph.facts.read(at: where) = .line -> {
+        graph.facts[where] = .line -> {
             let what: { held = .text(_) -> "a text, not code";  isTexts(held: held) -> "a list of texts, not code";  "no code" }
             return misplaced(at: splice, application: application, what: "'\(spelled(splice: splice))' is \(what): write the code in #graph { … }")
         }
@@ -844,9 +844,9 @@ construct Lander {
         }
         // `true` is written as the literal it is.
         held = .choice(let case_, let payload) -> {
-            let literal: payload.count = 0 & graph.readsLiteral(type: graph.holders.read(at: case_), value: graph.held(holder: case_, fact: .name))
+            let literal: payload.count = 0 & graph.readsLiteral(type: graph.holders[case_], value: graph.held(holder: case_, fact: .name))
             literal -> return Problem?.absent
-            payload.count = 0 & graph.holders.read(at: case_) = graph.optional() -> return says(at: splice, what: "\(spelled(splice: splice)) is absent, so there is nothing to write")
+            payload.count = 0 & graph.holders[case_] = graph.optional() -> return says(at: splice, what: "\(spelled(splice: splice)) is absent, so there is nothing to write")
             return says(at: splice, what: "cannot splice a compile-time enum value")
         }
         held = .closure(_, _, _, _, _, _) -> return says(at: splice, what: "cannot splice a compile-time closure value")
@@ -865,7 +865,7 @@ construct Lander {
     function cannotList {
         let application: Int
         let case_: Int
-        let of: graph.nameOf(thing: graph.holders.read(at: application))
+        let of: graph.nameOf(thing: graph.holders[application])
         return Problem?.present(graph.problem(at: graph.sign(application: application),
             message: "@\(graph.text(of: graph.applied(at: application))) cannot list the cases of '\(of)': '\(graph.nameOf(thing: case_))' holds a value"))
     }
@@ -873,19 +873,19 @@ construct Lander {
     function says {
         let at: Int
         let what: String
-        return Problem?.present(graph.problem(at: graph.things.read(at: at).token, message: what))
+        return Problem?.present(graph.problem(at: graph.things[at].token, message: what))
     }
 
     // What is written for `thing`: of the block a macro is applied to, the one
     // expression it is, `Counter()` for `@preview { Counter() }`, or -1.
     function stands {
         let thing: Int
-        graph.gives.read(at: thing) >= 0 | graph.word(of: thing) != .openBrace | graph.held(holder: thing, fact: .of) >= 0 -> return thing
+        graph.gives[thing] >= 0 | graph.word(of: thing) != .openBrace | graph.held(holder: thing, fact: .of) >= 0 -> return thing
         state found: -1
         for one in heldBy(thing: thing) {
-            graph.facts.read(at: one) != .line -> continue
+            graph.facts[one] != .line -> continue
             let word: graph.word(of: one)
-            let isValue: graph.gives.read(at: one) < 0 & (word.isThing() & word != .return & word != .for & word != .break & word != .continue
+            let isValue: graph.gives[one] < 0 & (word.isThing() & word != .return & word != .for & word != .break & word != .continue
                 | word != .colon & word != .arrow & word != .hash & graph.held(holder: one, fact: .condition) < 0 & word.isSymbol()
                 | isCall(line: one))
             found >= 0 | !isValue -> return -1
@@ -904,7 +904,7 @@ construct Lander {
         let called: (word = .openParen | word = .openBrace) & graph.held(holder: head, fact: .of) >= 0
         !called & !word.isName() & word != .dot -> return false
         for one in heldBy(thing: line) {
-            graph.facts.read(at: one) != .line -> continue
+            graph.facts[one] != .line -> continue
             let leads: graph.word(of: one)
             leads = .return | leads = .break | leads = .continue | leads = .for | leads = .colon | leads = .arrow | leads.holdsValue() -> return false
             leads = .openBrace & graph.held(holder: one, fact: .of) < 0 -> { !isCall(line: one) -> return false }
@@ -919,7 +919,7 @@ construct Lander {
         let all: heldBy(thing: line)
         let head: graph.held(holder: line, fact: .condition)
         let list: graph.things.count
-        state given: graph.things.read(at: line)
+        state given: graph.things[line]
         given.first: -1
         given.last: -1
         given.trailing: true
@@ -935,14 +935,14 @@ construct Lander {
         let word: graph.word(of: head)
         // `Stack(gap: 2) { … }` is one call.
         let whole: word = .openParen | word = .openBrace
-        let there: graph.things.read(at: line)
-        state call: graph.things.read(at: { whole -> head;  line })
+        let there: graph.things[line]
+        state call: graph.things[{ whole -> head;  line }]
         call.fact: there.fact
         call.holder: there.holder
         call.next: there.next
         call.first: -1
         call.last: -1
-        call.from: graph.things.read(at: head).from
+        call.from: graph.things[head].from
         graph.puts(at: line, thing: call)
         whole -> { for one in inside { append(holder: line, thing: one) } }
         !whole -> append(holder: line, thing: head, by: .of)
@@ -953,7 +953,7 @@ construct Lander {
         let holder: Int
         let thing: Int
         let by: Fact
-        state one: graph.things.read(at: thing)
+        state one: graph.things[thing]
         one.fact: by
         graph.puts(at: thing, thing: one)
         append(holder: holder, thing: thing)
@@ -985,16 +985,16 @@ construct Lander {
         noted: from
         state lives: Array<Int>()
         fills(quote: quote, by: by, application: application, target: target, values: values, lives: $lives)
-        let whole: graph.wholes.read(at: graph.occurrence(of: target).source)
+        let whole: graph.wholes[graph.occurrence(of: target).source]
         let type: graph.ledBy(thing: target, word: .construct) | graph.ledBy(thing: target, word: .enum)
         let enum_: graph.ledBy(thing: target, word: .enum)
         // What is given something.
         state to: [target]
         // `@noted #graph { … }` applies it to all that the block gives.
-        for one in heldBy(thing: graph.holders.read(at: quote.block)) {
-            graph.facts.read(at: one) != .applies | graph.isCalled(applied: one, macro_: .builtin) -> continue
+        for one in heldBy(thing: graph.holders[quote.block]) {
+            graph.facts[one] != .applies | graph.isCalled(applied: one, macro_: .builtin) -> continue
             for line in heldBy(thing: quote.block + by) {
-                graph.facts.read(at: line) = .line -> append(holder: line, thing: again(thing: one))
+                graph.facts[line] = .line -> append(holder: line, thing: again(thing: one))
             }
         }
         for line in heldBy(thing: quote.block + by) {
@@ -1011,9 +1011,9 @@ construct Lander {
                 let all: heldBy(thing: line)
                 for inner in all {
                     enum_ -> refuseStored(line: inner, application: application)
-                    graph.facts.read(at: inner) = .line -> { append(holder: target, thing: inner);  graph.share(line: inner, type: target) }
+                    graph.facts[inner] = .line -> { append(holder: target, thing: inner);  graph.share(line: inner, type: target) }
                 }
-                for inner in all { graph.facts.read(at: inner) = .applies -> join(application: inner, declaration: target, by: application) }
+                for inner in all { graph.facts[inner] = .applies -> join(application: inner, declaration: target, by: application) }
             }
             word = .extension & !(own & type) -> {
                 append(holder: whole, thing: line)
@@ -1025,8 +1025,8 @@ construct Lander {
             word != .extension & !(type & word != .openBrace) -> {
                 append(holder: whole, thing: line)
                 graph.settle(line: line, whole: whole)
-                let gives: graph.gives.read(at: line)
-                gives >= 0 -> { graph.tops.read(at: gives) < 0 -> graph.tops.write(at: gives, value: line) }
+                let gives: graph.gives[line]
+                gives >= 0 -> { graph.tops[gives] < 0 -> graph.tops[gives]: line }
             }
         }
         ends(block: quote.block, application: application)
@@ -1046,18 +1046,18 @@ construct Lander {
         let as: Fact.line
         binding lives: Array<Int>
         for which in 0..<quote.splices.count {
-            let splice: quote.splices.read(at: which)
+            let splice: quote.splices[which]
             let at: splice + by
-            let fact: graph.facts.read(at: at)
-            let lands: { fact = .line & graph.holders.read(at: at) = quote.block + by -> as;  fact }
+            let fact: graph.facts[at]
+            let lands: { fact = .line & graph.holders[at] = quote.block + by -> as;  fact }
             graph.asksName(splice: splice) -> { name(splice: splice, by: by, target: target);  continue }
             let live: graph.live(splice: splice)
             live >= 0 -> {
-                spell(thing: live + by, text: graph.nameOf(thing: target), at: graph.things.read(at: at).token, word: Word.name, value: LiteralValue.none)
+                spell(thing: live + by, text: graph.nameOf(thing: target), at: graph.things[at].token, word: Word.name, value: LiteralValue.none)
                 lives.append(live + by)
                 continue
             }
-            let held: values.read(at: which)
+            let held: values[which]
             held = .number(let n) -> number(at: at, n: n)
             held = .sized(let n, _) -> number(at: at, n: n)
             floating(held: held) = .present(let real) -> literal(at: at, text: "\(real)", word: .float, value: LiteralValue.none)
@@ -1069,7 +1069,7 @@ construct Lander {
             held = .type(let reach) -> typed(at: at, reach: reach)
             held = .choice(let case_, _) -> {
                 let name: graph.held(holder: case_, fact: .name)
-                spell(thing: at, text: graph.text(of: name), at: graph.things.read(at: at).token, word: graph.word(of: name), value: LiteralValue.none)
+                spell(thing: at, text: graph.text(of: name), at: graph.things[at].token, word: graph.word(of: name), value: LiteralValue.none)
             }
             held = .text(let text) -> {
                 let names: isNamePlace(splice: splice) | isTypePlace(splice: splice)
@@ -1093,8 +1093,8 @@ construct Lander {
         let application: Int
         let target: Int
         for one in refused { one.application = application -> return }
-        let holder: graph.nameOf(thing: graph.holders.read(at: target))
-        refused.append(graph.problem(at: graph.things.read(at: block).token, application: application,
+        let holder: graph.nameOf(thing: graph.holders[target])
+        refused.append(graph.problem(at: graph.things[block].token, application: application,
             message: "#graph in a macro applied to a parameter is not implemented: where code emitted for parameter "
                 + "'\(graph.nameOf(thing: target))' of '\(holder)' would land is not decided"))
     }
@@ -1104,11 +1104,11 @@ construct Lander {
     function refuseStored {
         let line: Int
         let application: Int
-        graph.facts.read(at: line) != .line | !graph.word(of: line).holdsValue() | graph.word(of: line) = .derived -> return
+        graph.facts[line] != .line | !graph.word(of: line).holdsValue() | graph.word(of: line) = .derived -> return
         for one in refused { one.application = application -> return }
         let macro_: graph.text(of: graph.applied(at: application))
-        let to: graph.nameOf(thing: graph.holders.read(at: application))
-        refused.append(graph.problem(at: graph.things.read(at: line).token, application: application,
+        let to: graph.nameOf(thing: graph.holders[application])
+        refused.append(graph.problem(at: graph.things[line].token, application: application,
             message: "@\(macro_) gives enum '\(to)' the stored member '\(graph.nameOf(thing: line))'; an enum's values are its cases"))
     }
 
@@ -1127,7 +1127,7 @@ construct Lander {
         let past: Int
         let by: graph.things.count - first
         for at in first..<past {
-            state one: graph.things.read(at: at)
+            state one: graph.things[at]
             let inside: one.holder >= first & one.holder < past
             one.holder: { inside -> one.holder + by;  -1 }
             one.next: { inside & one.next >= 0 -> one.next + by;  -1 }
@@ -1136,7 +1136,7 @@ construct Lander {
                 one.last: one.last + by
             }
             graph.adds(thing: one)
-            graph.gives.append(graph.gives.read(at: at))
+            graph.gives.append(graph.gives[at])
             graph.alike.append(-1)
         }
     }
@@ -1146,13 +1146,13 @@ construct Lander {
     function again {
         let thing: Int
         let made: graph.things.count
-        state one: graph.things.read(at: thing)
+        state one: graph.things[thing]
         one.holder: -1
         one.next: -1
         one.first: -1
         one.last: -1
         graph.adds(thing: one)
-        graph.gives.append(graph.gives.read(at: thing))
+        graph.gives.append(graph.gives[thing])
         graph.alike.append(-1)
         for inner in heldBy(thing: thing) { append(holder: made, thing: again(thing: inner)) }
         return made
@@ -1162,10 +1162,10 @@ construct Lander {
     function heldBy {
         let thing: Int
         state all: Array<Int>()
-        state at: graph.firsts.read(at: thing)
+        state at: graph.firsts[thing]
         at >= 0 {
             all.append(at)
-            at: graph.nexts.read(at: at)
+            at: graph.nexts[at]
         }
         return all
     }
@@ -1173,11 +1173,11 @@ construct Lander {
     function lowest {
         let of: Int
         state low: of
-        state at: graph.firsts.read(at: of)
+        state at: graph.firsts[of]
         at >= 0 {
             let one: lowest(of: at)
             one < low -> low: one
-            at: graph.nexts.read(at: at)
+            at: graph.nexts[at]
         }
         return low
     }
@@ -1185,11 +1185,11 @@ construct Lander {
     function highest {
         let of: Int
         state high: of
-        state at: graph.firsts.read(at: of)
+        state at: graph.firsts[of]
         at >= 0 {
             let one: highest(of: at)
             one > high -> high: one
-            at: graph.nexts.read(at: at)
+            at: graph.nexts[at]
         }
         return high
     }
@@ -1199,14 +1199,14 @@ construct Lander {
     function append {
         let holder: Int
         let thing: Int
-        state one: graph.things.read(at: thing)
+        state one: graph.things[thing]
         one.holder: holder
         one.next: -1
         graph.puts(at: thing, thing: one)
-        state whole: graph.things.read(at: holder)
+        state whole: graph.things[holder]
         whole.last < 0 -> whole.first: thing
         whole.last >= 0 -> {
-            state before: graph.things.read(at: whole.last)
+            state before: graph.things[whole.last]
             before.next: thing
             graph.puts(at: whole.last, thing: before)
         }
@@ -1222,10 +1222,10 @@ construct Lander {
         let target: Int
         let at: splice + by
         let field: graph.text(of: graph.held(holder: splice, fact: .name))
-        let called: graph.gives.read(at: target)
+        let called: graph.gives[target]
         // A target whose name is not written yet has none.
-        let text: { field != "name" -> graph.fileStem(of: target);  called < 0 -> "";  graph.index.spellings.read(at: called) }
-        let place: graph.things.read(at: graph.held(holder: splice, fact: .of)).token
+        let text: { field != "name" -> graph.fileStem(of: target);  called < 0 -> "";  graph.index.spellings[called] }
+        let place: graph.things[graph.held(holder: splice, fact: .of)].token
         spell(thing: at, text: text, at: place, word: Word.name, value: LiteralValue.none)
         gives(at: at)
     }
@@ -1233,15 +1233,15 @@ construct Lander {
     // What holds the name at `at` gives that name.
     function gives {
         let at: Int
-        let holder: graph.holders.read(at: at)
-        holder >= 0 -> { graph.gives.read(at: holder) >= 0 -> graph.gives.write(at: holder, value: graph.spells(of: graph.givenBy(thing: holder))) }
+        let holder: graph.holders[at]
+        holder >= 0 -> { graph.gives[holder] >= 0 -> graph.gives[holder]: graph.spells(of: graph.givenBy(thing: holder)) }
     }
 
     // `let #name: Int`: the line is called as the text says.
     function named {
         let at: Int
         let text: String
-        spell(thing: at, text: text, at: graph.things.read(at: at).token, word: Word.name, value: LiteralValue.none)
+        spell(thing: at, text: text, at: graph.things[at].token, word: Word.name, value: LiteralValue.none)
         gives(at: at)
     }
 
@@ -1249,7 +1249,7 @@ construct Lander {
     function number {
         let at: Int
         let n: Int
-        let place: graph.things.read(at: at).token
+        let place: graph.things[at].token
         n >= 0 | n < -9223372036854775807 -> {
             spell(thing: at, text: "\(n)", at: place, word: Word.integer, value: LiteralValue.number(n))
             return
@@ -1263,7 +1263,7 @@ construct Lander {
         let text: String
         let word: Word
         let value: LiteralValue
-        let place: graph.things.read(at: at).token
+        let place: graph.things[at].token
         text.byte(at: 0) != "-" -> {
             spell(thing: at, text: text, at: place, word: word, value: value)
             return
@@ -1297,7 +1297,7 @@ construct Lander {
         let at: Int
         let text: String
         // Spelled as a whole one, which says what it is; its text it holds.
-        spell(thing: at, text: "\"\"", at: graph.things.read(at: at).token, word: Word.string, value: LiteralValue.none)
+        spell(thing: at, text: "\"\"", at: graph.things[at].token, word: Word.string, value: LiteralValue.none)
         inner(of: at, fact: Fact.text, text: text, word: Word.string, value: LiteralValue.text(text))
     }
 
@@ -1309,7 +1309,7 @@ construct Lander {
         let word: Word
         let value: LiteralValue
         let made: graph.things.count
-        let one: graph.things.read(at: of)
+        let one: graph.things[of]
         graph.adds(thing: Thing(token: one.token, fact: fact, from: one.from, until: one.until))
         graph.gives.append(-1)
         graph.alike.append(-1)
@@ -1322,8 +1322,8 @@ construct Lander {
     function names {
         let at: Int
         let thing: Int
-        spell(thing: at, text: graph.nameOf(thing: thing, marked: true), at: graph.things.read(at: at).token, word: Word.name, value: LiteralValue.none)
-        state one: graph.things.read(at: at)
+        spell(thing: at, text: graph.nameOf(thing: thing, marked: true), at: graph.things[at].token, word: Word.name, value: LiteralValue.none)
+        state one: graph.things[at]
         one.from: one.token
         graph.puts(at: at, thing: one)
     }
@@ -1333,10 +1333,10 @@ construct Lander {
     function typed {
         let at: Int
         let reach: Int
-        let thing: graph.reaches.read(at: reach).thing
+        let thing: graph.reaches[reach].thing
         names(at: at, thing: thing)
         state name: graph.held(holder: thing, fact: .takes)
-        name >= 0 & graph.facts.read(at: name) = .takes {
+        name >= 0 & graph.facts[name] = .takes {
             let made: graph.things.count
             let type: graph.isParameter(thing: name)
             let value: { type -> -1;  graph.valueFilled(name: name, by: reach) }
@@ -1346,11 +1346,11 @@ construct Lander {
             }
             value >= 0 -> {
                 inner(of: at, fact: Fact.fills, text: ":", word: Word.colon, value: LiteralValue.none)
-                inner(of: made, fact: Fact.place, text: graph.index.spellings.read(at: graph.gives.read(at: name)), word: Word.name, value: LiteralValue.none)
+                inner(of: made, fact: Fact.place, text: graph.index.spellings[graph.gives[name]], word: Word.name, value: LiteralValue.none)
                 inner(of: made, fact: Fact.value, text: "#", word: Word.hash, value: LiteralValue.none)
                 written(at: made + 2, thing: value)
             }
-            name: graph.nexts.read(at: name)
+            name: graph.nexts[name]
         }
         angles(at: at)
     }
@@ -1358,7 +1358,7 @@ construct Lander {
     // Says that `at` is written with < >, where it holds what stands there.
     function angles {
         let at: Int
-        state one: graph.things.read(at: at)
+        state one: graph.things[at]
         one.angles >= 0 | graph.held(holder: at, fact: .fills) < 0 -> return
         one.angles: one.token
         one.pastAngles: one.token + 1
@@ -1372,7 +1372,7 @@ construct Lander {
         let thing: Int
         // Without the `?` after it.
         let bare: false
-        graph.gives.read(at: thing) >= 0 -> {
+        graph.gives[thing] >= 0 -> {
             names(at: at, thing: thing)
             return
         }
@@ -1387,18 +1387,18 @@ construct Lander {
             return
         }
         let after: letGo(of: at)
-        let there: graph.things.read(at: at)
-        state one: graph.things.read(at: thing)
+        let there: graph.things[at]
+        state one: graph.things[thing]
         one.fact: there.fact
         one.holder: there.holder
         one.next: there.next
         one.first: -1
         one.last: -1
         graph.puts(at: at, thing: one)
-        for held in heldBy(thing: thing) { !bare | graph.facts.read(at: held) != .optional -> append(holder: at, thing: again(thing: held)) }
+        for held in heldBy(thing: thing) { !bare | graph.facts[held] != .optional -> append(holder: at, thing: again(thing: held)) }
         for held in after { append(holder: at, thing: held) }
         angles(at: at)
-        graph.gives.write(at: at, value: graph.gives.read(at: thing))
+        graph.gives[at]: graph.gives[thing]
     }
 
     // Has what holds `thing` hold the things `by` there in its place.
@@ -1406,9 +1406,9 @@ construct Lander {
         let thing: Int
         let by: Array<Int>
         let as: Fact.line
-        let holder: graph.holders.read(at: thing)
+        let holder: graph.holders[thing]
         let all: heldBy(thing: holder)
-        state whole: graph.things.read(at: holder)
+        state whole: graph.things[holder]
         whole.first: -1
         whole.last: -1
         graph.puts(at: holder, thing: whole)
@@ -1416,7 +1416,7 @@ construct Lander {
             one != thing -> append(holder: holder, thing: one)
             one = thing -> { for line in by { append(holder: holder, thing: line, by: as) } }
         }
-        state gone: graph.things.read(at: thing)
+        state gone: graph.things[thing]
         gone.holder: -1
         gone.next: -1
         graph.puts(at: thing, thing: gone)
@@ -1430,14 +1430,14 @@ construct Lander {
         let at: Int
         let word: Word
         let value: LiteralValue
-        let there: graph.occurrences.read(at: at)
+        let there: graph.occurrences[at]
         let spells: graph.index.spelling(text: text)
         graph.spellings()
         let says: value != .none
         says -> graph.values.append(value)
         graph.occurrences.append(Occurrence(source: there.source, word: word, offset: there.offset, length: there.length,
             line: there.line, column: there.column, spells: spells, inside: -1, value: { says -> graph.values.count - 1;  -1 }))
-        let one: graph.things.read(at: thing)
+        let one: graph.things[thing]
         let after: letGo(of: thing)
         graph.puts(at: thing, thing: Thing(token: graph.occurrences.count - 1, fact: one.fact,
             holder: one.holder, first: -1, last: -1, next: one.next, from: one.from, until: one.until))
@@ -1452,10 +1452,10 @@ construct Lander {
         let of: Int
         state after: Array<Int>()
         for held in heldBy(thing: of) {
-            let fact: graph.facts.read(at: held)
+            let fact: graph.facts[held]
             fact = .optional | fact = .fills -> after.append(held)
             fact != .optional & fact != .fills -> { let _: letGo(of: held) }
-            state gone: graph.things.read(at: held)
+            state gone: graph.things[held]
             gone.holder: -1
             gone.next: -1
             graph.puts(at: held, thing: gone)

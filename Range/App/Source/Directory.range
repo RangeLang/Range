@@ -123,7 +123,7 @@ construct Directory {
         chosen: index
         message: ""
         preview: Array<String>()
-        let entry: entries.read(at: index)
+        let entry: entries[index]
         app: appTarget(folder: path, entry: entry)
         let at: path + "/" + entry.name
         kind: { app >= 0 -> "Range app"; kindOf(entry: entry) }
@@ -164,7 +164,7 @@ extension Progress {
         let index: Int
         clearInspector()
         directory.choose(index: index)
-        let entry: directory.entries.read(at: index)
+        let entry: directory.entries[index]
         !entry.folder & directory.kind != "Image" & !binaryName(name: entry.name) -> previewFile(name: entry.name)
     }
 
@@ -236,13 +236,13 @@ extension Progress {
         id >= pinButton() & id < pinButton() + 100 -> {
             let index: id - pinButton()
             index >= directory.pins.count -> return
-            let pin: directory.pins.read(at: index)
+            let pin: directory.pins[index]
             pin.folder -> { browse(folder: pin.name); return }
             // A file opens its folder, chosen in it.
             browse(folder: parentOf(path: pin.name))
             let name: nameOf(path: pin.name)
             for i in 0..<directory.entries.count {
-                directory.entries.read(at: i).name = name -> { inspectEntry(index: i); return }
+                directory.entries[i].name = name -> { inspectEntry(index: i); return }
             }
             return
         }
@@ -251,7 +251,7 @@ extension Progress {
             let crumbs: crumbsOf(path: directory.path)
             let index: id - crumbButton()
             index < crumbs.count -> {
-                browse(folder: crumbs.read(at: index).path)
+                browse(folder: crumbs[index].path)
             }
             return
         }
@@ -260,7 +260,7 @@ extension Progress {
         id = sortButton() -> { directory.choosing: true; directory.focus: directory.order; return }
         let index: id - entryButton()
         index < 0 | index >= directory.entries.count -> return
-        let entry: directory.entries.read(at: index)
+        let entry: directory.entries[index]
         entry.folder & (inspectorWidth(room: contentWidth()) = 0.0 | directory.chosen = index) -> {
             browse(folder: directory.path + "/" + entry.name)
             return

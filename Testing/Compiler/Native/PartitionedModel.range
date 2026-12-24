@@ -22,16 +22,16 @@ function made {
     state made: Array<@fruit>()
     kind = 1 -> {
         made.append(Apple(grams: grams))
-        return made.read(at: 0)
+        return made[0]
     }
     kind = 2 -> {
         state peel: Array<Int>()
         peel.append(grams)
         made.append(Banana(grams: grams, peel: peel))
-        return made.read(at: 0)
+        return made[0]
     }
     made.append(Cherry(grams: grams))
-    return made.read(at: 0)
+    return made[0]
 }
 
 function same {
@@ -39,7 +39,7 @@ function same {
     let model: Array<Int>
     fruits.count != model.count -> return false
     for i in 0..<model.count {
-        code(fruit: fruits.read(at: i)) != model.read(at: i) -> return false
+        code(fruit: fruits[i]) != model[i] -> return false
     }
     return true
 }
@@ -63,8 +63,8 @@ function same {
         }
         action = 2 -> {
             let at: random.integer(below: model.count)
-            fruits.write(at: at, value: made(kind: kind, grams: grams))
-            model.write(at: at, value: kind * 1000 + grams)
+            fruits[at]: made(kind: kind, grams: grams)
+            model[at]: kind * 1000 + grams
         }
         action = 3 -> {
             let at: random.integer(below: model.count)

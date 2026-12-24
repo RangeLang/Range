@@ -24,7 +24,7 @@ construct PairOfTiles {
     let size: Size(width: 100.0, height: 100.0)
     let placed: layout(root: root, size: size, looks: Array<Look>(), within: nothingProvided())
     placed.count != 3 -> return 1
-    placed.read(at: 2).cuts.count != 2 -> return 2
+    placed[2].cuts.count != 2 -> return 2
     hit(placed: placed, point: Position(x: 60.0, y: 55.0)) != 7 -> return 3
     hit(placed: placed, point: Position(x: 16.0, y: 11.0)) != 0 -> return 4
     let open: Stack { inner }.frame(side: 100.0).shape(as: Circle(), clip: false)
@@ -34,7 +34,7 @@ construct PairOfTiles {
     let pair: PairOfTiles(first: 21).layout(by: AlongAxis(axis: .x)).shape(as: Circle())
         .position(x: 10.0, y: 5.0).fill(with: Solid(color: Colors.white()))
     let tiles: layout(root: pair, size: size, looks: Array<Look>(), within: nothingProvided())
-    !tiles.read(at: 0).visible -> return 7
+    !tiles[0].visible -> return 7
     hit(placed: tiles, point: Position(x: 35.0, y: 55.0)) != 21 -> return 8
     hit(placed: tiles, point: Position(x: 85.0, y: 55.0)) != 22 -> return 9
     hit(placed: tiles, point: Position(x: 15.0, y: 10.0)) != 0 -> return 10
@@ -46,15 +46,15 @@ construct PairOfTiles {
     let ring: RingSymbol(ink: Colors.black(), ground: Colors.white())
     let rings: layout(root: Stack { ring }, size: size, looks: Array<Look>(), within: nothingProvided())
     rings.count != 4 -> return 13
-    let outer: rings.read(at: 2)
-    let center: rings.read(at: 3)
+    let outer: rings[2]
+    let center: rings[3]
     outer.contour != 1.0 | outer.frame.size.width != 17.0 | outer.color != Colors.black() -> return 14
     center.contour != 1.0 | center.frame.size.height != 9.0 | center.color != Colors.white() -> return 15
     center.frame.position.x != 4.0 | center.frame.position.y != 4.0 -> return 16
     let chat: ChatSymbol(ink: Colors.black(), ground: Colors.white()).frame(width: 32.0, height: 20.0).position(x: 3.0, y: 1.0)
     let bubbles: layout(root: Stack { chat }, size: size, looks: Array<Look>(), within: nothingProvided())
-    bubbles.read(at: 1).frame.size.width != 32.0 | bubbles.read(at: 1).frame.size.height != 20.0 -> return 17
-    let tip: bubbles.read(at: 3)
+    bubbles[1].frame.size.width != 32.0 | bubbles[1].frame.size.height != 20.0 -> return 17
+    let tip: bubbles[3]
     tip.frame.position.x != 5.0 | tip.frame.position.y != 10.0 | tip.contour != 2.0 -> return 18
     let custom: SoftBox().frame(width: 21.0, height: 10.0)
     let fixed: fit(view: custom, within: nothingProvided())

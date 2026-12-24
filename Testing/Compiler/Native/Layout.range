@@ -75,7 +75,7 @@ function answer<S: @scene> {
     let raised: layout(root: Stack(axis: Axis.z, lifted), size: Size(width: 40.0, height: 40.0), looks: none, within: nothingProvided())
     for each in raised { print("\(describe(each: each)) z \(each.z)") }
     let drawn: quads(placed: raised)
-    print("\(drawn.read(at: drawn.count - 1).size.width) \(hit(placed: raised, point: Position(x: 8.0, y: 2.0))) \(hit(placed: raised, point: Position(x: 20.0, y: 20.0)))")
+    print("\(drawn[drawn.count - 1].size.width) \(hit(placed: raised, point: Position(x: 8.0, y: 2.0))) \(hit(placed: raised, point: Position(x: 20.0, y: 20.0)))")
 
     // A stack scaled by 2 about the center of its 20 by 20 frame, at 10, 10
     // in a 40 by 40 space: it and its 10 by 10 child double about 20, 20.
@@ -94,7 +94,7 @@ function answer<S: @scene> {
     zoomedIn.append(Stack(axis: Axis.z, alignment: Alignment.center, width: Sizing.fixed(points: 40.0), height: Sizing.fixed(points: 40.0), framed))
     let zoomed: layout(root: Lens(id: 20, focus: Position(x: 5.0, y: 5.0), zoomedIn, magnification: uniform(by: 2.0)), size: Size(width: 40.0, height: 40.0), looks: none, within: nothingProvided())
     let big: quads(placed: zoomed)
-    let shownChild: big.read(at: big.count - 1)
+    let shownChild: big[big.count - 1]
     print("\(shownChild.position.x) \(shownChild.size.width) \(hit(placed: zoomed, point: Position(x: 21.0, y: 21.0))) \(hit(placed: zoomed, point: Position(x: 2.0, y: 2.0))) \(Size(width: 30.0, height: 20.0).aspect)")
 
     // A scene answers a click through respond.
@@ -118,12 +118,12 @@ function answer<S: @scene> {
         print("lens \(lens.id) \(lens.axes.x) \(lens.axes.y)")
         looks: keeping(look: lens.scrolled(by: Position(x: 30.0, y: -20.0)), looks: looks)
     }
-    print("\(looks.read(at: 0).focus.x) \(looks.read(at: 0).focus.y)")
+    print("\(looks[0].focus.x) \(looks[0].focus.y)")
     let throughLens: layout(root: Stack(lensed), size: Size(width: 40.0, height: 100.0), looks: looks, within: nothingProvided())
     for each in throughLens { print("\(describe(each: each)) clip \(each.clip.position.y) \(each.clip.size.height)") }
     print("\(hit(placed: throughLens, point: Position(x: 5.0, y: 5.0))) \(hit(placed: throughLens, point: Position(x: 5.0, y: 20.0))) \(hit(placed: throughLens, point: Position(x: 5.0, y: 45.0))) \(hit(placed: throughLens, point: Position(x: 5.0, y: -5.0)))")
     let shownNotes: quads(placed: throughLens)
-    print("\(shownNotes.count) \(shownNotes.read(at: 0).clip.position.y) \(shownNotes.read(at: 0).clip.size.height)")
+    print("\(shownNotes.count) \(shownNotes[0].clip.position.y) \(shownNotes[0].clip.size.height)")
 
     // Two lenses, one inside the other, each scrolling down: each keeps
     // its own focus. The inner one, 20 points down the outer one's column,

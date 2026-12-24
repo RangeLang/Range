@@ -10,14 +10,14 @@ function trimFold {
     binding reversal: Int
     let n: rail.count
     n = 0 -> { rail.append(point); return }
-    let start: rail.read(at: n - 1)
+    let start: rail[n - 1]
     let d: point - start
     d.x * spine.x + d.y * spine.y < 0.0 & reversal < 0 -> reversal: n
     reversal >= 0 & n - reversal <= 16 -> {
         state j: smaller(reversal - 1, n - 2)
         j > 0 & j + 16 >= reversal {
-            let a: rail.read(at: j - 1)
-            let e: rail.read(at: j) - a
+            let a: rail[j - 1]
+            let e: rail[j] - a
             let det: d.x * e.y - d.y * e.x
             absolute(det) > 0.000001 -> {
                 let r: a - start
@@ -52,41 +52,41 @@ extension ProfileStroke {
             points.append(rangePoint(grid: edge.from, size: size, style: style))
         }
         let last: edges.count - 1
-        !closed -> points.append(rangePoint(grid: edges.read(at: last).to, size: size, style: style))
+        !closed -> points.append(rangePoint(grid: edges[last].to, size: size, style: style))
         state other: Array<Vector>()
         state leftFold: -1
         state rightFold: -1
         for i in 0..<points.count {
-            let p: points.read(at: i)
-            let prior: points.read(at: (i + points.count - 1) % points.count)
-            let next: points.read(at: (i + 1) % points.count)
+            let p: points[i]
+            let prior: points[(i + points.count - 1) % points.count]
+            let next: points[(i + 1) % points.count]
             let a: p - prior
             let b: next - p
             let before: a.scaled(by: 1.0 / larger(a.length(), 0.000001))
             let after: b.scaled(by: 1.0 / larger(b.length(), 0.000001))
             let tangent: { !closed & i = 0 -> after; i > last -> before; before + after }
             let normal: Vector(x: -tangent.y, y: tangent.x).scaled(by: 1.0 / larger(tangent.length(), 0.000001))
-            let h: { i > last -> edges.read(at: last).heights.zw; edges.read(at: i).heights.xy }
+            let h: { i > last -> edges[last].heights.zw; edges[i].heights.xy }
             let radius: size.y * style.x * 0.5 * (1.0 - style.w * absolute(normal.y))
             trimFold(rail: $path, point: p + normal.scaled(by: radius * h.x), spine: a, reversal: $leftFold)
             trimFold(rail: $other, point: p - normal.scaled(by: radius * h.y), spine: a, reversal: $rightFold)
         }
         let end: other.count - 1
-        closed -> path.append(path.read(at: 0))
+        closed -> path.append(path[0])
         !closed -> {
-            for p in terminalFace(from: path.read(at: path.count - 1), to: other.read(at: end), face: endFace, roundness: roundness) {
+            for p in terminalFace(from: path[path.count - 1], to: other[end], face: endFace, roundness: roundness) {
                 path.append(p)
             }
         }
-        for i in 0..<other.count { path.append(other.read(at: end - i)) }
+        for i in 0..<other.count { path.append(other[end - i]) }
         // On a ring the return bridge exactly cancels the outward bridge.
-        closed -> path.append(other.read(at: end))
+        closed -> path.append(other[end])
         !closed -> {
-            for p in terminalFace(from: other.read(at: 0), to: path.read(at: 0), face: startFace, roundness: roundness) {
+            for p in terminalFace(from: other[0], to: path[0], face: startFace, roundness: roundness) {
                 path.append(p)
             }
         }
-        path.append(path.read(at: 0))
+        path.append(path[0])
         return path
     }
 }

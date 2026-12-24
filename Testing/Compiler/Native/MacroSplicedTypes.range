@@ -42,8 +42,8 @@ macro listed: Construct {
 }
 
 macro worked: Construct {
-    let first: #Construct.members.read(at: 0)
-    let last: #Construct.members.read(at: 2)
+    let first: #Construct.members[0]
+    let last: #Construct.members[2]
     let list: #graph { Array<#first.type> }
     let draft: #Construct.name + "Draft"
     let fields: #Construct.members.filter { member in member = Let }.map { member in #graph { state #member: #member.type? } }

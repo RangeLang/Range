@@ -93,7 +93,7 @@ construct Sources {
     function ordered {
         state unique: Array<String>()
         for path in Files.sorted(names: paths) {
-            unique.count = 0 | unique.read(at: unique.count - 1) != path -> unique.append(path)
+            unique.count = 0 | unique[unique.count - 1] != path -> unique.append(path)
         }
         return unique
     }

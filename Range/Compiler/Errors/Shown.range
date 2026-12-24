@@ -20,10 +20,10 @@ extension Graph {
         let deep: 0
         // `Box<Box<…>>` of a function that calls itself has no end.
         reach < 0 | deep > 8 -> return ""
-        let thing: reaches.read(at: reach).thing
+        let thing: reaches[reach].thing
         isParameter(thing: thing) -> {
             let name: typeName(of: thing, whose: false, marked: marked)
-            whose & isDoubled(parameter: thing) -> return typeName(of: holders.read(at: thing), whose: false, marked: false) + "." + name
+            whose & isDoubled(parameter: thing) -> return typeName(of: holders[thing], whose: false, marked: false) + "." + name
             return name
         }
         let word: word(of: thing)
@@ -34,16 +34,16 @@ extension Graph {
         inner >= 0 -> {
             let one: typeShown(reach: inner, whose: whose, marked: marked, deep: deep + 1)
             one = "" -> return ""
-            word(of: reaches.read(at: inner).thing) = .arrow -> return "(\(one))?"
+            word(of: reaches[inner].thing) = .arrow -> return "(\(one))?"
             return one + "?"
         }
         state filling: -1
-        !isWritten(thing: thing) -> { for at in 0..<fillings.count { fillings.read(at: at).thing = thing -> filling: at } }
+        !isWritten(thing: thing) -> { for at in 0..<fillings.count { fillings[at].thing = thing -> filling: at } }
         state place: 0
         state inside: ""
         state taken: held(holder: thing, fact: .takes)
         taken >= 0 {
-            facts.read(at: taken) != .takes -> break
+            facts[taken] != .takes -> break
             let type: isParameter(thing: taken)
             state said: ""
             type -> {
@@ -55,19 +55,19 @@ extension Graph {
                 let without: literal(at: headValue(name: taken))
                 let given: { filling < 0 -> valueFilled(name: taken, by: reach, heads: true);  -1 }
                 let own: {
-                    filling >= 0 -> "\(fillings.read(at: filling).values.read(at: place))"
+                    filling >= 0 -> "\(fillings[filling].values[place])"
                     given = -2 -> ""
                     given >= 0 -> literal(at: given)
                     without
                 }
                 own = "" & whose -> return ""
-                own != "" & own != without -> said: "\(index.spellings.read(at: gives.read(at: taken))): \(own)"
+                own != "" & own != without -> said: "\(index.spellings[gives[taken]]): \(own)"
                 place: place + 1
             }
             said != "" -> inside: inside + { inside = "" -> "";  ", " } + said
-            taken: nexts.read(at: taken)
+            taken: nexts[taken]
         }
-        let name: typeName(of: { filling >= 0 -> fillings.read(at: filling).of;  thing }, whose: whose, marked: marked)
+        let name: typeName(of: { filling >= 0 -> fillings[filling].of;  thing }, whose: whose, marked: marked)
         inside = "" -> return name
         return "\(name)<\(inside)>"
     }
@@ -76,10 +76,10 @@ extension Graph {
     // a Box<T>, or that of Box.
     function isDoubled {
         let parameter: Int
-        let spelled: gives.read(at: parameter)
-        let holder: holders.read(at: parameter)
+        let spelled: gives[parameter]
+        let holder: holders[parameter]
         word(of: holder) = .function -> {
-            let around: holders.read(at: holder)
+            let around: holders[holder]
             around < 0 -> return false
             let type: { word(of: around) = .extension -> named(thing: held(holder: around, fact: .of));  around }
             return type >= 0 & parameterNamed(declaration: type, spelled: spelled) >= 0
@@ -87,8 +87,8 @@ extension Graph {
         hasOwn(holder: holder, spelled: spelled) -> return true
         state at: extending(declaration: holder)
         at >= 0 {
-            hasOwn(holder: extensions.read(at: at), spelled: spelled) -> return true
-            at: extendedNext.read(at: at)
+            hasOwn(holder: extensions[at], spelled: spelled) -> return true
+            at: extendedNext[at]
         }
         return false
     }
@@ -100,7 +100,7 @@ extension Graph {
         state line: held(holder: holder, fact: .line)
         line >= 0 {
             word(of: line) = .function & parameterNamed(declaration: line, spelled: spelled) >= 0 -> return true
-            line: nexts.read(at: line)
+            line: nexts[line]
         }
         return false
     }
@@ -115,11 +115,11 @@ extension Graph {
         state inside: ""
         state taken: held(holder: arrow, fact: .takes)
         taken >= 0 {
-            facts.read(at: taken) != .takes -> break
+            facts[taken] != .takes -> break
             let one: typeShown(reach: seen(one: follow(thing: taken), outer: outer), whose: whose, marked: marked, deep: deep + 1)
             one = "" -> return ""
             inside: inside + { inside = "" -> "";  ", " } + one
-            taken: nexts.read(at: taken)
+            taken: nexts[taken]
         }
         let given: typeShown(reach: seen(one: follow(thing: held(holder: arrow, fact: .gives)), outer: outer), whose: whose, marked: marked, deep: deep + 1)
         given = "" -> return ""
@@ -130,15 +130,15 @@ extension Graph {
         let of thing: Int
         let whose: Bool
         let marked: Bool
-        let spelled: gives.read(at: thing)
+        let spelled: gives[thing]
         spelled < 0 -> return text(of: held(holder: thing, fact: .name))
         let name: calledBy(spelled: spelled, marked: marked)
         !whose -> return name
         // One that stands in another is told by that one, where several have
         // the name.
-        let around: holders.read(at: thing)
-        let inner: around >= 0 & holders.read(at: { around >= 0 -> around;  0 }) >= 0
-        inner & givers.read(at: spelled) > 1 -> return typeName(of: around, whose: true, marked: false) + "." + name
+        let around: holders[thing]
+        let inner: around >= 0 & holders[{ around >= 0 -> around;  0 }] >= 0
+        inner & givers[spelled] > 1 -> return typeName(of: around, whose: true, marked: false) + "." + name
         return ownerOf(declaration: thing) + name
     }
 }
@@ -150,9 +150,9 @@ extension Errors {
         let to: Int
         state all: ""
         for at in from..<to {
-            let one: graph.occurrences.read(at: at)
+            let one: graph.occurrences[at]
             at > from -> {
-                let before: graph.occurrences.read(at: at - 1)
+                let before: graph.occurrences[at - 1]
                 one.offset > before.offset + before.length -> all: all + " "
             }
             all: all + graph.spelling(at: at)
@@ -170,7 +170,7 @@ extension Errors {
         let head: { word.holdsValue() -> "\(word.value()) ";  "" } + { label >= 0 -> "\(text(of: label)) ";  "" } + name(of: line)
         let value: held(holder: line, fact: .value)
         value >= 0 & graph.isWritten(thing: line) -> {
-            let own: graph.things.read(at: value)
+            let own: graph.things[value]
             graph.isType(value: value) -> return "\(head): \(asWritten(from: own.from, to: own.until))"
             let given: givenShown(line: line)
             within & given != "" -> return "\(head): \(given)"
@@ -188,7 +188,7 @@ extension Errors {
         let value: { fact(of: line) = .takes -> graph.headValue(name: line);  held(holder: line, fact: .value) }
         value < 0 | !graph.isWritten(thing: line) -> return ""
         graph.isType(value: value) -> return ""
-        let own: graph.things.read(at: value)
+        let own: graph.things[value]
         own.until - own.from > 11 -> return ""
         return asWritten(from: own.from, to: own.until)
     }
@@ -200,7 +200,7 @@ extension Errors {
         let line: Int
         let fills: false
         let word: word(of: line)
-        let one: graph.things.read(at: line)
+        let one: graph.things[line]
         one.fact = .element | one.fact = .takes & word(of: one.holder) = .openBrace -> {
             let kind: graph.typeShown(reach: graph.follow(thing: line), whose: false)
             kind = "" -> return name(of: line)
@@ -240,7 +240,7 @@ extension Errors {
         let case_: Int
         let value: held(holder: case_, fact: .value)
         value < 0 -> return name(of: case_)
-        let one: graph.things.read(at: value)
+        let one: graph.things[value]
         let to: { word(of: value) = .openBrace -> graph.past(at: one.token);  one.until }
         return "\(name(of: case_)): \(asWritten(from: { word(of: value) = .openBrace -> one.token;  one.from }, to: to))"
     }
@@ -302,7 +302,7 @@ extension Errors {
         }
         word = .openBrace & held(holder: value, fact: .takes) >= 0 -> return true
         word = .openParen & word(of: held(holder: value, fact: .of)) = .dot -> { word(of: graph.called(call: value)) = .function -> return false }
-        state inner: graph.firsts.read(at: value)
+        state inner: graph.firsts[value]
         inner >= 0 {
             !isPlain(value: inner) -> return false
             inner: next(of: inner)

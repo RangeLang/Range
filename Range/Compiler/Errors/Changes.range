@@ -17,7 +17,7 @@ extension Errors {
     function changes {
         let thing: Int
         let word: word(of: thing)
-        graph.things.read(at: thing).dollar >= 0 -> needless(at: thing)
+        graph.things[thing].dollar >= 0 -> needless(at: thing)
         word = .dot -> { lends(dot: thing);  return }
         word = .openParen | word = .openBrace -> {
             held(holder: thing, fact: .of) >= 0 -> { changed(call: thing);  return }
@@ -83,7 +83,7 @@ extension Errors {
     // the member is.
     function needless {
         let at: Int
-        let dollar: graph.things.read(at: at).dollar
+        let dollar: graph.things[at].dollar
         graph.word(at: dollar + 1) = .hash -> return
         let place: held(holder: at, fact: .place)
         place >= 0 -> { !writesElsewhere(line: at) -> sayOwn(place: place, dollar: dollar);  return }
@@ -251,7 +251,7 @@ extension Errors {
         // `change(change)`, of a `let _ change: (Int) -> Int`.
         let type: { word(of: run) = .let -> held(holder: run, fact: .value);  -1 }
         word(of: type) = .arrow -> {
-            state inner: graph.firsts.read(at: type)
+            state inner: graph.firsts[type]
             inner >= 0 {
                 fact(of: inner) = .takes & word(of: inner) = .arrow -> return true
                 inner: next(of: inner)
@@ -281,16 +281,16 @@ extension Errors {
         for at in flows.runs {
             at < from -> continue
             let word: word(of: at)
-            let derives: word = .derived & graph.gives.read(at: at) >= 0
+            let derives: word = .derived & graph.gives[at] >= 0
             derives -> derived_.append(at)
-            let runs: word = .function & graph.gives.read(at: at) >= 0 | derives & graph.isMember(line: at)
+            let runs: word = .function & graph.gives[at] >= 0 | derives & graph.isMember(line: at)
                 | word = .openBrace & holder(of: at) >= 0 & isWhole(thing: { holder(of: at) >= 0 -> holder(of: at);  0 })
             !runs -> continue
             graph.quoted(thing: at) -> continue
             let type: graph.typeAround(thing: at)
             // What only reads or writes the bindings its type holds is asked
             // where a call reaches it.
-            let asks: { derives -> flows.isConcerned(thing: at, type: type);  flows.concerned.read(at: at) }
+            let asks: { derives -> flows.isConcerned(thing: at, type: type);  flows.concerned[at] }
             asks -> flows.asked(of: at, type: type)
         }
         flows.run()
@@ -325,7 +325,7 @@ extension Errors {
                 return true
             }
         }
-        writes & word = .colon & graph.gives.read(at: thing) < 0 & (fact(of: thing) = .line | fact(of: thing) = .outcome) -> {
+        writes & word = .colon & graph.gives[thing] < 0 & (fact(of: thing) = .line | fact(of: thing) = .outcome) -> {
             let root: rootOf(place: held(holder: thing, fact: .place))
             let through: isThrough(line: line, at: thing, flows: $flows)
             stands(place: root, outside: line) | through -> {
@@ -334,7 +334,7 @@ extension Errors {
                 return true
             }
         }
-        state at: graph.firsts.read(at: thing)
+        state at: graph.firsts[thing]
         at >= 0 {
             derives(line: line, in: at, writes: writes, flows: $flows) -> return true
             at: next(of: at)
@@ -359,22 +359,22 @@ extension Errors {
         held(holder: run, fact: .takes) < 0 | !graph.isWritten(thing: run) -> return
         state by: -1
         for at in run..<graph.things.count {
-            graph.things.read(at: at).from > graph.things.read(at: run).pastBody -> return
+            graph.things[at].from > graph.things[run].pastBody -> return
             let of: { word(of: at) = .openParen -> held(holder: at, fact: .of);  -1 }
             let left: { word(of: of) = .dot -> held(holder: of, fact: .of);  -1 }
             let line: { word(of: left) = .name -> named(thing: left);  -1 }
             word(of: line) != .let -> continue
             let reach: graph.follow(thing: line)
-            let name: { reach >= 0 -> graph.reaches.read(at: reach).thing;  -1 }
+            let name: { reach >= 0 -> graph.reaches[reach].thing;  -1 }
             !graph.isParameter(thing: name) -> continue
             holder(of: name) != run -> continue
             by < 0 -> by: graph.asking(function_: run, call: call)
             let type: graph.filled(name: name, by: by)
             type < 0 -> continue
-            !isType(thing: graph.reaches.read(at: type).thing) -> continue
-            let does: graph.functionFor(declaration: graph.reaches.read(at: type).thing, spelled: graph.spells(of: held(holder: of, fact: .name)), call: at)
+            !isType(thing: graph.reaches[type].thing) -> continue
+            let does: graph.functionFor(declaration: graph.reaches[type].thing, spelled: graph.spells(of: held(holder: of, fact: .name)), call: at)
             does < 0 -> continue
-            graph.writesItself(function_: does, type: graph.reaches.read(at: type).thing, line: -1) ->
+            graph.writesItself(function_: does, type: graph.reaches[type].thing, line: -1) ->
                 say(at: at, message: "'\(name(of: does))' changes its receiver, which must be declared with state; '\(name(of: run))' is given a \(graph.typeShown(reach: type)) at \(standing(thing: call, from: at))")
         }
     }
@@ -464,7 +464,7 @@ extension Errors {
         flows.leading.count = 0 -> flows.findOutside()
         let spelled: flows.spelled(call: call)
         spelled < 0 -> return ""
-        !flows.leading.read(at: spelled) -> return ""
+        !flows.leading[spelled] -> return ""
         for callee in graph.callees(call: call, type: graph.typeAround(thing: call)) {
             let found: flows.reached(callee: callee, call: call)
             found < 0 -> continue
@@ -526,7 +526,7 @@ extension Errors {
             return isBound(value: held(holder: line, fact: .value), deep: deep + 1)
         }
         word = .function | word = .openBrace & held(holder: value, fact: .takes) >= 0 -> return false
-        state at: graph.firsts.read(at: value)
+        state at: graph.firsts[value]
         at >= 0 {
             let its: fact(of: at)
             its != .name & its != .place & its != .fills -> { isBound(value: at, deep: deep + 1) -> return true }

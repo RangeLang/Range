@@ -65,11 +65,11 @@ extension Graph {
         }
         word = .arrow -> {
             held(holder: thing, fact: .condition) >= 0 -> return Going.on
-            let last: nexts.read(at: thing) < 0
+            let last: nexts[thing] < 0
             last -> return Going.leaves
             return Going.unsure
         }
-        facts.read(at: thing) = .outcome -> { isValue(outcome: thing) & !isRun(value: thing) -> return Going.leaves }
+        facts[thing] = .outcome -> { isValue(outcome: thing) & !isRun(value: thing) -> return Going.leaves }
         // What a block given as a value gives ends it.
         isYielded(thing: thing) -> return Going.leaves
         word = .openParen | word = .openBrace -> return going(call: thing, deep: deep)
@@ -98,7 +98,7 @@ extension Graph {
                 covers = .unsure -> unsure: true
             }
             inRun: branch = .leaves
-            line: nexts.read(at: line)
+            line: nexts[line]
         }
         unsure -> return Going.unsure
         return Going.on
@@ -119,9 +119,9 @@ extension Graph {
             return Going.unsure
         }
         backs.count < things.count { backs.append(Going.unsure) }
-        backs.read(at: run) != .unsure -> return backs.read(at: run)
+        backs[run] != .unsure -> return backs[run]
         let back: coming(from: run, deep: deep)
-        backs.write(at: run, value: back)
+        backs[run]: back
         return back
     }
 
@@ -147,20 +147,20 @@ extension Graph {
         let reach: Int
         !isNothing(reach: reach) -> return false
         !neversFound -> findNevers()
-        return nevers.contains { one in one = reaches.read(at: reach).thing }
+        return nevers.contains { one in one = reaches[reach].thing }
     }
 
     function findNevers {
         nevers: Array<Int>()
         neversFound: still
         for whole in wholes {
-            state line: firsts.read(at: whole)
+            state line: firsts[whole]
             line >= 0 {
                 word(of: line) = .function & applies(declaration: line, macro_: .builtin) -> {
                     let given: follow(thing: line)
-                    given >= 0 -> { isNothing(reach: given) -> nevers.append(reaches.read(at: given).thing) }
+                    given >= 0 -> { isNothing(reach: given) -> nevers.append(reaches[given].thing) }
                 }
-                line: nexts.read(at: line)
+                line: nexts[line]
             }
         }
     }
@@ -169,25 +169,25 @@ extension Graph {
     // leaves that one.
     function breaksOut {
         let of: Int
-        state at: firsts.read(at: of)
+        state at: firsts[of]
         at >= 0 {
             let word: word(of: at)
-            let fact: facts.read(at: at)
+            let fact: facts[at]
             word = .break & fact != .name -> return true
             let loop: word = .for | word = .openBrace & (held(holder: at, fact: .condition) >= 0 | held(holder: at, fact: .takes) >= 0)
             !loop & word != .function -> { breaksOut(of: at) -> return true }
-            at: nexts.read(at: at)
+            at: nexts[at]
         }
         return false
     }
 
     function returnsIn {
         let of: Int
-        state at: firsts.read(at: of)
+        state at: firsts[of]
         at >= 0 {
-            word(of: at) = .return & facts.read(at: at) != .name -> return true
+            word(of: at) = .return & facts[at] != .name -> return true
             word(of: at) != .function & held(holder: at, fact: .takes) < 0 -> { returnsIn(of: at) -> return true }
-            at: nexts.read(at: at)
+            at: nexts[at]
         }
         return false
     }
@@ -300,7 +300,7 @@ extension Graph {
             word != .equal -> {
                 let type: follow(thing: side)
                 type < 0 -> return false
-                !applies(declaration: reaches.read(at: type).thing, macro_: .integer) -> return false
+                !applies(declaration: reaches[type].thing, macro_: .integer) -> return false
             }
         }
         return true
@@ -310,9 +310,9 @@ extension Graph {
     function isPlain {
         let value: Int
         word(of: value) != .string -> return isNumber(value: value) & literal(at: value) != ""
-        let piece: firsts.read(at: value)
+        let piece: firsts[value]
         piece < 0 -> return true
-        return facts.read(at: piece) = .text & nexts.read(at: piece) < 0
+        return facts[piece] = .text & nexts[piece] < 0
     }
 
     // Whether two conditions ask the same, or are the same name or literal.
@@ -342,10 +342,10 @@ extension Graph {
         let condition: Int
         let word: word(of: condition)
         (word = .openParen | word = .openBrace) & held(holder: condition, fact: .of) >= 0 & !isForm(value: condition) -> return true
-        state at: firsts.read(at: condition)
+        state at: firsts[condition]
         at >= 0 {
             isCalling(condition: at) -> return true
-            at: nexts.read(at: at)
+            at: nexts[at]
         }
         return false
     }
@@ -365,7 +365,7 @@ extension Graph {
         around < 0 -> return false
         around >= 0 {
             around = condition -> return false
-            around: holders.read(at: around)
+            around: holders[around]
         }
         return true
     }
@@ -387,7 +387,7 @@ extension Graph {
         item >= 0 {
             let given: payload(item: item)
             word(of: given) != .let & text(of: given) != "_" & !isForm(value: given) -> return false
-            item: nexts.read(at: item)
+            item: nexts[item]
         }
         return true
     }
@@ -401,10 +401,10 @@ extension Graph {
     function caseOf {
         let cell: Int
         let type: Int
-        word(of: cell) = .case & gives.read(at: cell) >= 0 -> return cell
+        word(of: cell) = .case & gives[cell] >= 0 -> return cell
         let form: { word(of: cell) = .openParen -> held(holder: cell, fact: .of);  cell }
         let name: { word(of: form) = .dot -> held(holder: form, fact: .name);  form }
-        let enum_: { type < 0 -> -1;  reaches.read(at: type).thing }
+        let enum_: { type < 0 -> -1;  reaches[type].thing }
         let asked: { word(of: enum_) = .enum -> within(declaration: enum_, spelled: spells(of: name));  -1 }
         let of: { word(of: form) = .dot -> held(holder: form, fact: .of);  -1 }
         // `Light.red`, of a value that is no Light, is said elsewhere.
@@ -427,7 +427,7 @@ extension Graph {
         state line: held(holder: value, fact: .line)
         line >= 0 {
             all.append(line)
-            line: nexts.read(at: line)
+            line: nexts[line]
         }
         return all
     }
@@ -439,7 +439,7 @@ extension Graph {
         let case_: Int
         let count: Int
         state one: Wants()
-        let given: { row.cells.read(at: 0) = .only(let form) -> { word(of: form) = .openParen -> held(holder: form, fact: .with) };  -1 }
+        let given: { row.cells[0] = .only(let form) -> { word(of: form) = .openParen -> held(holder: form, fact: .with) };  -1 }
         state item: given
         for at in 0..<count {
             // A case asked with less than it holds, or more, is said elsewhere.
@@ -447,10 +447,10 @@ extension Graph {
             let asks: { item >= 0 -> payload(item: item);  -1 }
             let any: asks < 0 | word(of: asks) = .let | text(of: asks) = "_"
             one.cells.append({ any -> Taking.any;  Taking.only(asks) })
-            item >= 0 -> item: nexts.read(at: item)
+            item >= 0 -> item: nexts[item]
         }
         item >= 0 -> untold: true
-        for at in 1..<row.cells.count { one.cells.append(row.cells.read(at: at)) }
+        for at in 1..<row.cells.count { one.cells.append(row.cells[at]) }
         return one
     }
 
@@ -461,11 +461,11 @@ extension Graph {
         let case_: Int
         let lines: holds(case_: case_)
         state inner: Array<Int>()
-        for line in lines { inner.append(seen(one: follow(thing: line), outer: types.read(at: 0))) }
-        for at in 1..<types.count { inner.append(types.read(at: at)) }
+        for line in lines { inner.append(seen(one: follow(thing: line), outer: types[0])) }
+        for at in 1..<types.count { inner.append(types[at]) }
         state left: Array<Wants>()
         for one in after {
-            takes(cell: one.cells.read(at: 0), case_: case_, type: types.read(at: 0)) -> left.append(within(row: one, case_: case_, count: lines.count))
+            takes(cell: one.cells[0], case_: case_, type: types[0]) -> left.append(within(row: one, case_: case_, count: lines.count))
         }
         return finds(row: within(row: row, case_: case_, count: lines.count), after: left, types: inner)
     }
@@ -477,26 +477,26 @@ extension Graph {
         let after: Array<Wants>
         let types: Array<Int>
         types.count = 0 -> return after.count = 0
-        let type: types.read(at: 0)
-        let first: row.cells.read(at: 0)
+        let type: types[0]
+        let first: row.cells[0]
         first = .only(let form) -> {
             let case_: caseOf(cell: form, type: type)
             case_ < 0 -> return true
             return finds(row: row, after: after, types: types, case_: case_)
         }
         state cases: Array<Int>()
-        let enum_: { type < 0 -> -1;  reaches.read(at: type).thing }
+        let enum_: { type < 0 -> -1;  reaches[type].thing }
         word(of: enum_) = .enum -> {
             state line: held(holder: enum_, fact: .line)
             line >= 0 {
                 word(of: line) = .case -> cases.append(line)
-                line: nexts.read(at: line)
+                line: nexts[line]
             }
         }
         // A case that no row speaks of stands for all of those.
         state spoken: Array<Int>()
         for at in 0..<after.count + 1 {
-            let cell: { at = 0 -> first;  after.read(at: at - 1).cells.read(at: 0) }
+            let cell: { at = 0 -> first;  after[at - 1].cells[0] }
             let forms: { cell = .only(let form) -> [form];  cell = .but(let some) -> some;  Array<Int>() }
             for form in forms {
                 let case_: caseOf(cell: form, type: type)
@@ -506,16 +506,16 @@ extension Graph {
         for case_ in cases { takes(cell: first, case_: case_, type: type) & spoken.contains { one in one = case_ } -> { finds(row: row, after: after, types: types, case_: case_) -> return true } }
         cases.count > 0 & cases.filter { case_ in !spoken.contains { one in one = case_ } }.count = 0 -> return false
         state rest: Array<Wants>()
-        for one in after { one.cells.read(at: 0) != .only -> rest.append(pastFirst(row: one)) }
+        for one in after { one.cells[0] != .only -> rest.append(pastFirst(row: one)) }
         state others: Array<Int>()
-        for at in 1..<types.count { others.append(types.read(at: at)) }
+        for at in 1..<types.count { others.append(types[at]) }
         return finds(row: pastFirst(row: row), after: rest, types: others)
     }
 
     function pastFirst {
         let row: Wants
         state one: Wants()
-        for at in 1..<row.cells.count { one.cells.append(row.cells.read(at: at)) }
+        for at in 1..<row.cells.count { one.cells.append(row.cells[at]) }
         return one
     }
 
@@ -536,18 +536,18 @@ extension Graph {
         // A state asked of before the column `since` may be another by now.
         state since: 0
         for at in 0..<branches.count {
-            let branch: branches.read(at: at)
+            let branch: branches[at]
             let condition: { word(of: branch) = .arrow -> held(holder: branch, fact: .condition);  -1 }
             let calls: { condition >= 0 -> isCalling(condition: condition);  false }
             calls -> since: table.subjects.count
-            for row in asked.read(at: at) {
+            for row in asked[at] {
                 state cells: Array<Taking>()
                 state guarded: row.guarded
                 for test in row.tests {
                     // `n > 0` says something only beside `n <= 0`.
                     !isNamed(subject: test.subject) & !isOpposed(test: test, by: asked) -> { guarded: true;  continue }
                     state column: { isSteady(subject: test.subject) -> 0;  since }
-                    column < table.subjects.count & !isAlike(a: table.subjects.read(at: column), b: test.subject) { column: column + 1 }
+                    column < table.subjects.count & !isAlike(a: table.subjects[column], b: test.subject) { column: column + 1 }
                     column = table.subjects.count -> {
                         table.subjects.append(test.subject)
                         let type: follow(thing: test.subject)
@@ -555,8 +555,8 @@ extension Graph {
                         table.types.append(type)
                     }
                     cells.count <= column { cells.append(Taking.any) }
-                    let both: both(a: cells.read(at: column), b: test.asked, type: table.types.read(at: column))
-                    both = .present(let cell) -> cells.write(at: column, value: cell)
+                    let both: both(a: cells[column], b: test.asked, type: table.types[column])
+                    both = .present(let cell) -> cells[column]: cell
                     both = .absent -> guarded: true
                 }
                 table.rows.append(Wants(cells: cells))
@@ -605,15 +605,15 @@ extension Graph {
         state earlier: Array<Wants>()
         state unguarded: Array<Wants>()
         for at in 0..<table.rows.count {
-            at > 0 & table.branches.read(at: at) != table.branches.read(at: { at > 0 -> at - 1;  0 }) -> { earlier: unguarded;  before: unguarded }
-            let row: table.rows.read(at: at)
+            at > 0 & table.branches[at] != table.branches[{ at > 0 -> at - 1;  0 }] -> { earlier: unguarded;  before: unguarded }
+            let row: table.rows[at]
             let turned: row.cells.contains { cell in cell = .but }
             let left: finds(row: row, after: { turned -> earlier;  before }, types: table.types)
             untold -> return Array<Int>()
             // One of the ways a condition can hold is enough to say it.
-            let branch: table.branches.read(at: at)
-            !left & (all.count = 0 | all.read(at: all.count - 1) != branch) -> all.append(branch)
-            table.guarded.read(at: at) -> continue
+            let branch: table.branches[at]
+            !left & (all.count = 0 | all[all.count - 1] != branch) -> all.append(branch)
+            table.guarded[at] -> continue
             unguarded.append(row)
             !turned -> before.append(row)
         }
@@ -639,7 +639,7 @@ extension Graph {
     // Whether two columns are one name, which a call may have written between.
     function isTwice {
         let in_: Table
-        for at in 0..<in_.subjects.count { for before in 0..<at { isAlike(a: in_.subjects.read(at: at), b: in_.subjects.read(at: before)) -> return true } }
+        for at in 0..<in_.subjects.count { for before in 0..<at { isAlike(a: in_.subjects[at], b: in_.subjects[before]) -> return true } }
         return false
     }
 
@@ -663,7 +663,7 @@ extension Graph {
         line >= 0 {
             leaving(line: line, breaking: breaking) != .leaves -> break
             branches.append(line)
-            line: nexts.read(at: line)
+            line: nexts[line]
         }
         untold: false
         return table(branches: branches)
@@ -673,7 +673,7 @@ extension Graph {
     function taken {
         let by: Table
         state rows: Array<Wants>()
-        for at in 0..<by.rows.count { !by.guarded.read(at: at) -> rows.append(by.rows.read(at: at)) }
+        for at in 0..<by.rows.count { !by.guarded[at] -> rows.append(by.rows[at]) }
         return rows
     }
 
@@ -691,10 +691,10 @@ extension Graph {
             state row: Wants()
             state text: ""
             for column in 0..<width {
-                let named_: isNamed(subject: table.subjects.read(at: column))
-                let case_: { named_ -> caseAt(type: table.types.read(at: column), at: at.read(at: column));  -1 }
+                let named_: isNamed(subject: table.subjects[column])
+                let case_: { named_ -> caseAt(type: table.types[column], at: at[column]);  -1 }
                 row.cells.append({ case_ >= 0 -> Taking.only(case_);  Taking.any })
-                let subject: { names > 1 & named_ -> path(at: table.subjects.read(at: column)) + " = ";  "" }
+                let subject: { names > 1 & named_ -> path(at: table.subjects[column]) + " = ";  "" }
                 case_ >= 0 -> text: text + { text = "" -> "";  " & " } + "\(subject).\(text(of: held(holder: case_, fact: .name)))"
             }
             let left: finds(row: row, after: taken, types: table.types)
@@ -702,12 +702,12 @@ extension Graph {
             // The next of them: the last name's case changes first.
             state column: width - 1
             column >= 0 {
-                let count: { isNamed(subject: table.subjects.read(at: column)) -> caseCount(type: table.types.read(at: column));  1 }
-                at.read(at: column) + 1 < count -> {
-                    at.write(at: column, value: at.read(at: column) + 1)
+                let count: { isNamed(subject: table.subjects[column]) -> caseCount(type: table.types[column]);  1 }
+                at[column] + 1 < count -> {
+                    at[column]: at[column] + 1
                     break
                 }
-                at.write(at: column, value: 0)
+                at[column]: 0
                 column: column - 1
             }
             column < 0 -> return said
@@ -725,13 +725,13 @@ extension Graph {
         let type: Int
         let at: Int
         state left: at
-        state line: held(holder: reaches.read(at: type).thing, fact: .line)
+        state line: held(holder: reaches[type].thing, fact: .line)
         line >= 0 {
             word(of: line) = .case -> {
                 left = 0 -> return line
                 left: left - 1
             }
-            line: nexts.read(at: line)
+            line: nexts[line]
         }
         return -1
     }
@@ -739,10 +739,10 @@ extension Graph {
     function caseCount {
         let type: Int
         state count: 0
-        state line: held(holder: reaches.read(at: type).thing, fact: .line)
+        state line: held(holder: reaches[type].thing, fact: .line)
         line >= 0 {
             word(of: line) = .case -> count: count + 1
-            line: nexts.read(at: line)
+            line: nexts[line]
         }
         return count
     }

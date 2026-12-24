@@ -69,18 +69,18 @@ extension Plan {
     function target {
         let of: Int
         let into: Int
-        let macro_: wanted.read(at: laying).in_
+        let macro_: wanted[laying].in_
         let name: held(holder: of, fact: .name)
         word(of: macro_) = .macro | graph.quoted(thing: of) -> {
-            word(of: macro_) = .macro & graph.targeted(hash: of) >= 0 -> return bring(from: placed.read(at: macro_), into: into, thing: of)
-            state holder: graph.holders.read(at: of)
+            word(of: macro_) = .macro & graph.targeted(hash: of) >= 0 -> return bring(from: placed[macro_], into: into, thing: of)
+            state holder: graph.holders[of]
             holder >= 0 {
                 state line: graph.firstGiving(holder: holder, spelled: spells(of: name))
                 line >= 0 {
-                    isPlaced(thing: line) -> return bring(from: placed.read(at: line), into: into, thing: of)
+                    isPlaced(thing: line) -> return bring(from: placed[line], into: into, thing: of)
                     line: graph.nextGiving(thing: line)
                 }
-                holder: graph.holders.read(at: holder)
+                holder: graph.holders[holder]
             }
             // A derived line of the macro's, whatever the code calls so.
             let said: graph.saidBy(hash: of)
@@ -88,7 +88,7 @@ extension Plan {
             graph.ledBy(thing: said, word: .function) -> return refuse(at: of, what: "a function given as a value")
             // The `c` of `found = .present(let c)`.
             let meant: meaning(of: name)
-            meant >= 0 -> { isPlaced(thing: meant) -> return bring(from: placed.read(at: meant), into: into, thing: of) }
+            meant >= 0 -> { isPlaced(thing: meant) -> return bring(from: placed[meant], into: into, thing: of) }
         }
         return refuse(at: of, what: "'#\(text(of: name))' here")
     }
@@ -96,10 +96,10 @@ extension Plan {
     // Whether the last line of `block` is a value: `{ x > best -> x;  best }`.
     function givesLast {
         let block: Int
-        state line: graph.firsts.read(at: block)
+        state line: graph.firsts[block]
         line >= 0 & next(of: line) >= 0 { line: next(of: line) }
         line < 0 -> return false
-        return word(of: line) != .arrow & graph.facts.read(at: line) = .line & givesValue(thing: line)
+        return word(of: line) != .arrow & graph.facts[line] = .line & givesValue(thing: line)
     }
 
     // A block given as a value: its lines run in their order, until a branch
@@ -157,7 +157,7 @@ extension Plan {
         held(holder: of, fact: .optional) >= 0 -> return refuse(at: of, what: "optionals")
         // The `on` of a T is a case of what T is there.
         let is_: { graph.isWord(thing: of) & graph.isShared(word: of) -> kindAsWritten(thing: of);  -1 }
-        let there: { is_ >= 0 -> kinds.read(at: is_).of;  -1 }
+        let there: { is_ >= 0 -> kinds[is_].of;  -1 }
         let meant: { graph.ledBy(thing: there, word: .enum) -> graph.caseNamed(enum_: there, spelled: spells(of: of));  meaning(of: of) }
         meant < 0 -> return refuse(at: of, what: "'\(text(of: of))', whose meaning is not found")
         meant = true_ -> return bring(from: yes, into: into, thing: of)
@@ -166,13 +166,13 @@ extension Plan {
         graph.ledBy(thing: meant, word: .derived) -> return derivedRead(line: meant, at: of, into: into)
         graph.ledBy(thing: meant, word: .function) -> return refuse(at: of, what: "a function given as a value")
         !isPlaced(thing: meant) -> return refuse(at: of, what: "'\(text(of: of))', which is not in this function")
-        graph.isLoose(line: meant) -> return unbound(from: placed.read(at: meant), line: meant, into: into, thing: of)
+        graph.isLoose(line: meant) -> return unbound(from: placed[meant], line: meant, into: into, thing: of)
         isGivenPlace(line: meant) -> {
             let makes: space(into: into)
-            step(does: Does.follows, a: placed.read(at: meant), makes: makes, thing: of)
+            step(does: Does.follows, a: placed[meant], makes: makes, thing: of)
             return makes
         }
-        return found(of: of, from: placed.read(at: meant), into: into)
+        return found(of: of, from: placed[meant], into: into)
     }
 
     // A case that holds nothing is a constant, but for one that says of what
@@ -181,7 +181,7 @@ extension Plan {
         let case_: Int
         let at: Int
         let into: Int
-        let enum_: graph.holders.read(at: case_)
+        let enum_: graph.holders[case_]
         let is_: { enum_ = optional | held(holder: enum_, fact: .takes) < 0 -> -1;  kindAsWritten(thing: at) }
         toldKind(kind: is_) < 0 -> return bring(from: constant(held: Held.choice(case_: case_, payload: Array<Held>())), into: into, thing: at)
         let makes: space(into: into)
@@ -208,7 +208,7 @@ extension Plan {
             let kept_: hereAt(line: line)
             kept_ >= 0 -> return keptValue(line: line, at: kept_, into: into, thing: at)
             // One of the function that runs this one, which gave a binding to it.
-            isPlaced(thing: line) -> return keptValue(line: line, at: take(count: 1), into: into, thing: at, through: placed.read(at: line))
+            isPlaced(thing: line) -> return keptValue(line: line, at: take(count: 1), into: into, thing: at, through: placed[line])
         }
         isFace(kind: standsOn) | member & ownerOf(function_: line) != owns -> return derived(line: line, into: into)
         !readsDerived(line: line) & !(member & isKept(which: keptAt(line: line), on: standsOn)) -> return derived(line: line, into: into)
@@ -228,15 +228,15 @@ extension Plan {
         let makes: space(into: into)
         let first: take(count: given.count)
         for place in 0..<given.count {
-            let from: hereAt(line: given.read(at: place))
+            let from: hereAt(line: given[place])
             from >= 0 -> step(does: Does.refers, a: from, makes: first + place, thing: at, kind: kindOf(place: from))
             // What it reads of a state around this function is its value.
-            let there: placed.read(at: given.read(at: place))
-            let follows: from < 0 & graph.ledBy(thing: given.read(at: place), word: .state) & isGivenPlace(line: given.read(at: place))
+            let there: placed[given[place]]
+            let follows: from < 0 & graph.ledBy(thing: given[place], word: .state) & isGivenPlace(line: given[place])
             follows -> step(does: Does.follows, a: there, makes: first + place, thing: at)
             from < 0 & !follows -> bring(from: there, into: first + place, thing: at)
         }
-        let around: wanted.read(at: laying)
+        let around: wanted[laying]
         let to: {
             member -> want(function_: line, given: given, of: owns, on: standsOn)
             -> want(function_: line, given: given, of: owns, on: standsOn, own: around.own, in_: around.in_)
@@ -292,7 +292,7 @@ extension Plan {
             !isPlaced(thing: meant) | given.contains { one in one = meant } | graph.isInside(thing: meant, holder: line) -> continue
             // A field is the run's own.
             graph.isMember(line: meant) -> continue
-            let is_: kindOf(place: placed.read(at: meant))
+            let is_: kindOf(place: placed[meant])
             let says: kindAsWritten(thing: meant)
             is_ >= 0 & is_ != says -> return false
             given.append(meant)
@@ -305,7 +305,7 @@ extension Plan {
         let thing: Int
         thing < 0 -> return false
         word(of: thing) = .dollar | word(of: thing) = .hash -> return true
-        state at: graph.firsts.read(at: thing)
+        state at: graph.firsts[thing]
         at >= 0 {
             refersIn(thing: at) -> return true
             at: next(of: at)
@@ -320,7 +320,7 @@ extension Plan {
         state open: readsOf(line: line)
         state at: 0
         at < open.count {
-            let meant: meaning(of: open.read(at: at))
+            let meant: meaning(of: open[at])
             at: at + 1
             meant = line -> return true
             !graph.ledBy(thing: meant, word: .derived) | seen.contains { one in one = meant } -> continue
@@ -348,18 +348,18 @@ extension Plan {
     function string {
         let of: Int
         let into: Int
-        state piece: graph.firsts.read(at: of)
+        state piece: graph.firsts[of]
         // "(" is a Byte where one is asked for.
-        graph.value(of: piece) = .text(let whole) & next(of: piece) < 0 & graph.facts.read(at: piece) = .text ->
+        graph.value(of: piece) = .text(let whole) & next(of: piece) < 0 & graph.facts[piece] = .text ->
             return literal(of: of, held: Held.text(whole), into: into)
         state so: blank
         piece >= 0 {
-            let last: graph.nexts.read(at: piece) < 0
+            let last: graph.nexts[piece] < 0
             graph.value(of: piece) = .unknownEscape(let mark) -> return refuse(at: of, what: "the escape \\\(mark)")
             let said: { graph.value(of: piece) = .text(let text) -> text;  "" }
             let from: {
-                graph.facts.read(at: piece) = .text -> constant(held: Held.text(said))
-                graph.facts.read(at: piece) = .part -> shown(of: piece)
+                graph.facts[piece] = .text -> constant(held: Held.text(said))
+                graph.facts[piece] = .part -> shown(of: piece)
                 -> blank
             }
             so = blank -> so: from
@@ -368,7 +368,7 @@ extension Plan {
                 step(does: Does.adds, a: so, b: from, makes: makes, thing: of)
                 so: makes
             }
-            piece: graph.nexts.read(at: piece)
+            piece: graph.nexts[piece]
         }
         return bring(from: so, into: into, thing: of)
     }
@@ -403,7 +403,7 @@ extension Plan {
         let on: kindOf(place: owner)
         let is_: { isSettled(kind: on) -> kindOfField(of: on, name: name);  -1 }
         let said: { is_ >= 0 -> kindFoundAt(path: of, is: is_);  -1 }
-        let turns: { said >= 0 & said != is_ -> kinds.read(at: is_).of = optional | !isSettled(kind: is_) & isSettled(kind: said);  false }
+        let turns: { said >= 0 & said != is_ -> kinds[is_].of = optional | !isSettled(kind: is_) & isSettled(kind: said);  false }
         let there: turns | graph.isThere(path: of)
         let makes: { there -> take(count: 1);  space(into: into) }
         let from: steps.count
@@ -422,7 +422,7 @@ extension Plan {
         let left: Int
         let filled: Int
         let into: Int
-        let meant: { filled >= 0 -> lineOf(declaration: kinds.read(at: filled).of, spelled: spells(of: name));  meaning(of: name) }
+        let meant: { filled >= 0 -> lineOf(declaration: kinds[filled].of, spelled: spells(of: name));  meaning(of: name) }
         let owner: { meant >= 0 -> ownerOf(function_: meant);  -1 }
         let alone: graph.isComputed(line: meant) & owner >= 0 & { owner >= 0 -> graph.use(function_: meant, type: owner) = .nothing;  false }
         !alone -> return refuse(at: name, what: "'\(text(of: name))' of a type")
@@ -440,7 +440,7 @@ extension Plan {
     function isList {
         let thing: Int
         word(of: thing) = .openBracket -> return true
-        return word(of: thing) = .openBrace & graph.things.read(at: thing).trailing & held(holder: thing, fact: .takes) < 0
+        return word(of: thing) = .openBrace & graph.things[thing].trailing & held(holder: thing, fact: .takes) < 0
     }
 
     // `[1, 2]`: the construct that is written so, or the one asked for there
@@ -456,7 +456,7 @@ extension Plan {
             let inner: graph.innermost(reach: reach)
             let said: kindHere(reach: reach)
             let is_: kindInnermost(of: said)
-            let one: { is_ >= 0 -> kinds.read(at: is_).of;  graph.reaches.read(at: inner).thing }
+            let one: { is_ >= 0 -> kinds[is_].of;  graph.reaches[inner].thing }
             one != declaration & !graph.isParameter(thing: one) -> {
                 !graph.readsList(type: one) -> return refuse(at: of, what: "a list where another type is asked for")
                 let captures: graph.captures(type: one)
@@ -478,7 +478,7 @@ extension Plan {
         // What holds the list is written once the list is whole.
         let all: take(count: 1)
         made(declaration: declaration, call: -1, at: of, into: all, kind: kind)
-        state each: graph.firsts.read(at: of)
+        state each: graph.firsts[of]
         each >= 0 {
             let mark: top
             let one: take(count: 1)
@@ -503,7 +503,7 @@ extension Plan {
         left < 0 | right < 0 | interval < 0 -> return refuse(at: of, what: "'..<'")
         let lines_: shape(of: interval).lines
         lines_.count != 2 -> return refuse(at: of, what: "'..<', whose construct holds more than lower and upper")
-        let turned: nameOf(declaration: lines_.read(at: 0)) = "upper"
+        let turned: nameOf(declaration: lines_[0]) = "upper"
         let makes: space(into: into)
         let first: take(count: 2)
         value(of: left, into: { turned -> first + 1;  first })
@@ -541,7 +541,7 @@ extension Plan {
         let declaration: Int
         let first: Int
         let shape: shape(of: declaration)
-        for place in 0..<shape.lines.count { put(thing: shape.lines.read(at: place), place: first + place) }
+        for place in 0..<shape.lines.count { put(thing: shape.lines[place], place: first + place) }
     }
 
     // Puts the value whose fields are read here, as it is now, at `into`.
@@ -562,8 +562,8 @@ extension Plan {
         let lines_: shape(of: declaration).lines
         let first: take(count: lines_.count)
         for place in 0..<lines_.count {
-            let line: lines_.read(at: place)
-            let between: graph.facts.read(at: line) = .takes
+            let line: lines_[place]
+            let between: graph.facts[line] = .takes
             between -> named(name: line, written: written, into: first + place)
             !between & place < shape(of: declaration).stored -> bring(from: constant(held: Held.nothing), into: first + place, thing: at)
             place >= shape(of: declaration).stored -> empties(place: first + place, on: kindAsWritten(thing: written), field: place)
@@ -600,7 +600,7 @@ extension Plan {
             isClosure(thing: written) -> return refuse(at: written, what: "a closure a construct holds")
             let place: placeOf(line: graph.lineFilled(declaration: declaration, item: with), shape: shape)
             place < 0 -> return refuse(at: with, what: "this value, whose line is not found")
-            given(written: written, into: first + place, line: shape.lines.read(at: place))
+            given(written: written, into: first + place, line: shape.lines[place])
             filled.append(place)
             with: next(of: with)
         }
@@ -614,7 +614,7 @@ extension Plan {
             graph.isMany(capture: capture) -> {
                 let holds: kindOfField(of: wanted, name: name)
                 holds < 0 -> return refuse(at: at, what: "a list of this")
-                gathered(of: at, declaration: kinds.read(at: holds).of, into: first + place, kind: holds)
+                gathered(of: at, declaration: kinds[holds].of, into: first + place, kind: holds)
             }
             !graph.isMany(capture: capture) -> value(of: item, into: first + place)
             item: { graph.isMany(capture: capture) -> -1;  next(of: item) }
@@ -627,8 +627,8 @@ extension Plan {
         state places: Array<Int>()
         state layouts_: Array<Int>()
         for line in shape.lines {
-            places.append(placed.read(at: line))
-            layouts_.append(placedIn.read(at: line))
+            places.append(placed[line])
+            layouts_.append(placedIn[line])
         }
         putFields(declaration: declaration, first: first)
         inside.append(declaration)
@@ -637,8 +637,8 @@ extension Plan {
         for place in 0..<count {
             state given: false
             for one in filled { one = place -> given: true }
-            let line: shape.lines.read(at: place)
-            let between: graph.facts.read(at: line) = .takes
+            let line: shape.lines[place]
+            let between: graph.facts[line] = .takes
             between -> named(name: line, written: call, into: first + place)
             !given & !between -> {
                 place = shape.many -> bring(from: constant(held: Held.slots(count: 0, held: Array<Held>())), into: first + place, thing: at)
@@ -655,8 +655,8 @@ extension Plan {
         }
         inside: kept(all: inside, count: inside.count - 1)
         for place in 0..<count {
-            placed.write(at: shape.lines.read(at: place), value: places.read(at: place))
-            placedIn.write(at: shape.lines.read(at: place), value: layouts_.read(at: place))
+            placed[shape.lines[place]]: places[place]
+            placedIn[shape.lines[place]]: layouts_[place]
         }
         step(does: Does.makes, a: first, b: count, makes: makes, thing: declaration, kind: is_, to: toldKind(kind: is_))
         return makes
@@ -670,12 +670,12 @@ extension Plan {
         let filled: Array<Int>
         let first: Int
         held(holder: declaration, fact: .takes) < 0 -> return kindPlain(of: declaration)
-        kind >= 0 -> { kinds.read(at: kind).of != declaration | !kinds.read(at: kind).open -> return kind }
+        kind >= 0 -> { kinds[kind].of != declaration | !kinds[kind].open -> return kind }
         state lines_: Array<Int>()
         let all: shape(of: declaration).lines
         for line in all { lines_.append(-1) }
-        for place in filled { lines_.write(at: place, value: all.read(at: place)) }
-        let given: inferred(holder: declaration, given: { kind >= 0 -> kinds.read(at: kind).given;  Array<Int>() }, lines_: lines_, are: kindsAt(first: first, count: lines_.count))
+        for place in filled { lines_[place]: all[place] }
+        let given: inferred(holder: declaration, given: { kind >= 0 -> kinds[kind].given;  Array<Int>() }, lines_: lines_, are: kindsAt(first: first, count: lines_.count))
         for one in given { one < 0 -> return kind }
         return kindMade(of: declaration, size: -1, given: given)
     }
@@ -721,7 +721,7 @@ extension Plan {
         let splices: graph.splicesOf(block: held(holder: line, fact: .block))
         let first: take(count: splices.count)
         for at in 0..<splices.count {
-            let splice: splices.read(at: at)
+            let splice: splices[at]
             let stays: graph.asksName(splice: splice) | graph.live(splice: splice) >= 0
             stays -> bring(from: blank, into: first + at, thing: splice)
             !stays -> plain(of: splice, into: first + at)

@@ -12,7 +12,7 @@ construct Presentation {
         for item in placed { depth: larger(depth, item.z) }
         let window: Frame(position: Position(x: 0.0, y: 0.0), size: size)
         for index in 0..<overlays.count {
-            let content: overlays.read(at: index)
+            let content: overlays[index]
             let fitted: fit(view: content, within: within, path: ViewPath(slots: [-index - 1], kind: content.viewKind()))
             result: place(fitted: fitted, given: window, outer: Transform(), depth: depth + 1.0, clip: Clip(frame: window), placed: result)
             depth: depth + 1.0

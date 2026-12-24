@@ -13,12 +13,12 @@ extension Plan {
         // A list is written as its source writes one.
         held = .made(let declaration, let all) & all.count > 0 -> {
             let many: shape(of: declaration).many
-            many >= 0 -> return written(held: all.read(at: many))
+            many >= 0 -> return written(held: all[many])
         }
         held = .made(let declaration, let all) -> return "\(nameOf(declaration: declaration))(\(writtenAll(all: all, of: declaration)))"
         held = .choice(let case_, let holds) -> {
             let all: withoutKind(all: holds)
-            graph.words.read(at: graph.gives.read(at: case_)) = case_ -> return nameOf(declaration: case_)
+            graph.words[graph.gives[case_]] = case_ -> return nameOf(declaration: case_)
             // What a loose binding is bound to (Loose.range).
             case_ = boundNothing -> return "nothing"
             case_ = boundValue | case_ = boundOptional -> return writtenAll(all: all, of: -1)
@@ -32,7 +32,7 @@ extension Plan {
         let held: Held
         held = .number(let n) -> return "\(n)"
         held = .sized(let n, let size) -> {
-            n < 0 & !sizes.read(at: size).signed -> return "\(unsigned(of: n))"
+            n < 0 & !sizes[size].signed -> return "\(unsigned(of: n))"
             return "\(n)"
         }
         held = .real(let x) -> return "\(x)"
@@ -47,16 +47,16 @@ extension Plan {
         let lines_: { of >= 0 -> shape(of: of).lines;  Array<Int>() }
         for at in 0..<{ of >= 0 -> shape(of: of).stored;  all.count } {
             at > 0 -> so: so + ", "
-            of >= 0 -> so: so + nameOf(declaration: lines_.read(at: at)) + ": "
-            so: so + written(held: all.read(at: at))
+            of >= 0 -> so: so + nameOf(declaration: lines_[at]) + ": "
+            so: so + written(held: all[at])
         }
         return so
     }
 
     function placeNamed {
         let place: Int
-        place < 0 -> return written(held: constants.read(at: -1 - place))
-        return called.read(at: row(of: place))
+        place < 0 -> return written(held: constants[-1 - place])
+        return called[row(of: place)]
     }
 
     // The steps past here come after all before: another step lands here, or
@@ -66,14 +66,14 @@ extension Plan {
     function read {
         let place: Int
         let moment: Int
-        place >= 0 -> { readAt.read(at: row(of: place)) < moment -> readAt.write(at: row(of: place), value: moment) }
+        place >= 0 -> { readAt[row(of: place)] < moment -> readAt[row(of: place)]: moment }
     }
 
     function after {
         let place: Int
         let moment: Int
         place < 0 -> return moment
-        let made: madeAt.read(at: row(of: place)) + 1
+        let made: madeAt[row(of: place)] + 1
         made > moment -> return made
         return moment
     }
@@ -98,7 +98,7 @@ extension Plan {
         state all: ""
         state moment: earliest
         for at in first..<first + count {
-            all: all + { at > first -> ", ";  "" } + called.read(at: row(of: at))
+            all: all + { at > first -> ", ";  "" } + called[row(of: at)]
             moment: after(place: at, moment: moment)
         }
         let alone: does = .goes | does = .calls | does = .callsOn | does = .closes | does = .refuses | lists
@@ -110,18 +110,18 @@ extension Plan {
         let writes: { does = .changes | does = .puts | does.changesSlots() | does = .inserts -> step.a;  step.makes }
         writes >= 0 -> {
             moment: after(place: writes, moment: moment)
-            let last: readAt.read(at: row(of: writes)) + 1
+            let last: readAt[row(of: writes)] + 1
             last > moment & writes != step.a & writes != step.b -> moment: last
         }
         for at in first..<first + count { read(place: at, moment: moment) }
         !alone -> read(place: step.a, moment: moment)
         two -> read(place: step.b, moment: moment)
-        writes >= 0 -> madeAt.write(at: row(of: writes), value: moment)
+        writes >= 0 -> madeAt[row(of: writes)]: moment
         moment > latest -> latest: moment
         ends -> settle()
         moments.append(moment)
         let silent: does = .prints | does = .warns | does = .stops | does = .slotWrites | does = .resizes
-        let makes: { step.makes >= 0 & !silent -> "\(called.read(at: row(of: step.makes))) = ";  "" }
+        let makes: { step.makes >= 0 & !silent -> "\(called[row(of: step.makes)]) = ";  "" }
         said.append(makes + {
             does = .adds & word = .string -> "\(one) + \(placeNamed(place: step.b))"
             does = .adds & word = .upTo -> "\(one) + 1"
@@ -170,7 +170,7 @@ extension Plan {
             does = .leaves | does = .yields -> "gives \(one)"
             does = .notes -> "keep \(one) and \(placeNamed(place: step.b))"
             does = .expects -> "\(one) is expected"
-            does = .refuses -> "not run yet: \(refusals.read(at: step.a))"
+            does = .refuses -> "not run yet: \(refusals[step.a])"
             does = .negates -> "-\(one)"
             does = .turns -> "!\(one)"
             does = .goes -> "on"
@@ -184,7 +184,7 @@ extension Plan {
     // How many values a step gives what it runs.
     function givenTo {
         let step: Step
-        step.to >= 0 & step.does = .asks -> return wanted.read(at: step.to).given.count
+        step.to >= 0 & step.does = .asks -> return wanted[step.to].given.count
         return givenCount(call: step.thing)
     }
 
@@ -206,18 +206,18 @@ extension Plan {
     // it does. `·4` is a place no name is given to.
     function list {
         let of: Int
-        let layout: wanted.read(at: of).laid
-        let one: laid.read(at: layout)
+        let layout: wanted[of].laid
+        let one: laid[layout]
         print("\(graph.place(of: one.function_)) \(titleOf(call: of))")
-        let end: { layout + 1 < laid.count -> laid.read(at: layout + 1).first;  steps.count }
+        let end: { layout + 1 < laid.count -> laid[layout + 1].first;  steps.count }
         for at in one.first..<end {
-            let step: steps.read(at: at)
+            let step: steps[at]
             let to: {
                 step.does = .goes -> " to \(step.a - one.first + 1)"
                 step.does = .unless | step.does = .whenever -> " to \(step.b - one.first + 1)"
                 -> ""
             }
-            print("  \(at - one.first + 1)  at \(moments.read(at: at))  \(said.read(at: at))\(to)")
+            print("  \(at - one.first + 1)  at \(moments[at])  \(said[at])\(to)")
         }
     }
 
@@ -225,12 +225,12 @@ extension Plan {
     // for each type it is asked for on.
     function titleOf {
         let call: Int
-        let one: wanted.read(at: call)
+        let one: wanted[call]
         word(of: one.function_) = .openBrace -> return "@main"
         state so: nameOf(declaration: one.function_)
-        for at in 0..<one.own.count { so: so + { at = 0 -> "<";  ", " } + kindNamed(kind: one.own.read(at: at)) }
+        for at in 0..<one.own.count { so: so + { at = 0 -> "<";  ", " } + kindNamed(kind: one.own[at]) }
         one.own.count > 0 -> so: so + ">"
-        one.on >= 0 -> { kinds.read(at: one.on).given.count > 0 | isFace(kind: one.on) -> so: so + " of " + kindNamed(kind: one.on) }
+        one.on >= 0 -> { kinds[one.on].given.count > 0 | isFace(kind: one.on) -> so: so + " of " + kindNamed(kind: one.on) }
         return so
     }
 
@@ -239,7 +239,7 @@ extension Plan {
     function layAll {
         for thing in 0..<graph.things.count {
             let main: word(of: thing) = .openBrace & applies(declaration: thing, macro_: .main)
-            !main & word(of: thing) != .function & word(of: thing) != .derived | !main & graph.gives.read(at: thing) < 0 -> continue
+            !main & word(of: thing) != .function & word(of: thing) != .derived | !main & graph.gives[thing] < 0 -> continue
             graph.isBuiltinLine(line: thing) | applies(declaration: thing, macro_: .extern) | graph.quoted(thing: thing) -> continue
             let owner: { main -> -1;  ownerOf(function_: thing) }
             // What stands among a function's lines is laid out where it is read.
@@ -261,19 +261,19 @@ extension Plan {
         let language: String
         layAll()
         for thing in 0..<graph.things.count {
-            let path: graph.paths.read(at: graph.occurrence(of: thing).source)
+            let path: graph.paths[graph.occurrence(of: thing).source]
             startsWith(text: path, start: language) -> continue
             let main: word(of: thing) = .openBrace & applies(declaration: thing, macro_: .main)
             !main & !graph.ledBy(thing: thing, word: .function) -> continue
             applies(declaration: thing, macro_: .extern) | applies(declaration: thing, macro_: .builtin) | graph.isGivenBy(thing: thing)
-                | graph.quoted(thing: thing) & lastWanted.read(at: thing) < 0 -> continue
+                | graph.quoted(thing: thing) & lastWanted[thing] < 0 -> continue
             state all: Array<Int>()
-            state at: lastWanted.read(at: thing)
+            state at: lastWanted[thing]
             at >= 0 {
                 all.append(at)
-                at: wanted.read(at: at).next
+                at: wanted[at].next
             }
-            for place in 0..<all.count { list(of: all.read(at: all.count - 1 - place)) }
+            for place in 0..<all.count { list(of: all[all.count - 1 - place]) }
             all.count = 0 -> print("\(graph.place(of: thing)) \(nameOf(declaration: thing)), for which no type is asked")
         }
     }

@@ -28,7 +28,7 @@ extension Graph {
             isNothing(reach: one) -> { nothing: one;  continue }
             // `return a` beside `return doubled(a + a)`: what the `+` of a T
             // gives is known by the T alone, and the a says it before.
-            isLeft(thing: reaches.read(at: one).thing) -> { asked: one;  continue }
+            isLeft(thing: reaches[one].thing) -> { asked: one;  continue }
             found < 0 -> found: one
             let both: joined(a: found, b: one)
             both < 0 -> return unsaid()
@@ -77,7 +77,7 @@ extension Graph {
             state item: held(holder: value, fact: .with)
             item >= 0 {
                 !isLight(value: item) & casesName(value: item) < 0 -> return false
-                item: nexts.read(at: item)
+                item: nexts[item]
             }
             return true
         }
@@ -122,7 +122,7 @@ extension Graph {
         waiting: before
         open & !late -> { waiting: true;  return -1 }
         asked >= 0 {
-            reads(type: reaches.read(at: asked).thing, value: value) -> return asked
+            reads(type: reaches[asked].thing, value: value) -> return asked
             asked: unwrapped(reach: asked)
         }
         return plain(value: value)
@@ -147,12 +147,12 @@ extension Graph {
         line >= 0 {
             let word: word(of: line)
             let outcome: { word = .arrow -> held(holder: line, fact: .outcome);  line }
-            let ends: last & nexts.read(at: line) < 0
+            let ends: last & nexts[line] < 0
             word = .for -> addGiven(block: held(holder: line, fact: .block), last: false, to: $to)
             isLines(block: outcome) -> addGiven(block: outcome, last: { word = .arrow -> true;  ends }, to: $to)
             isLoop(line: outcome) -> addGiven(block: outcome, last: false, to: $to)
             (word = .arrow | ends) & isValue(outcome: outcome) -> to.append(outcome)
-            line: nexts.read(at: line)
+            line: nexts[line]
         }
     }
 
@@ -160,7 +160,7 @@ extension Graph {
     function isLines {
         let block: Int
         return word(of: block) = .openBrace & held(holder: block, fact: .of) < 0 & held(holder: block, fact: .takes) < 0
-            & held(holder: block, fact: .condition) < 0 & !things.read(at: { block >= 0 -> block;  0 }).trailing
+            & held(holder: block, fact: .condition) < 0 & !things[{ block >= 0 -> block;  0 }].trailing
     }
 
     // `n < 9 { … }`
@@ -172,15 +172,15 @@ extension Graph {
         let line: Int
         state at: line
         at >= 0 {
-            let holder: holders.read(at: at)
-            let fact: facts.read(at: at)
+            let holder: holders[at]
+            let fact: facts[at]
             holder < 0 | word(of: holder) = .hash -> return -1
             at: holder
             fact = .outcome | fact = .block -> continue
             fact != .line | !isLines(block: holder) & !isLoop(line: holder) -> return -1
-            let as: facts.read(at: holder)
+            let as: facts[holder]
             as != .line & as != .outcome & as != .block -> {
-                word(of: holders.read(at: holder)) = .case -> return -1
+                word(of: holders[holder]) = .case -> return -1
                 return holder
             }
         }
@@ -192,12 +192,12 @@ extension Graph {
     function isLast {
         let line: Int
         state at: line
-        facts.read(at: at) = .line & nexts.read(at: at) < 0 {
-            at: holders.read(at: at)
+        facts[at] = .line & nexts[at] < 0 {
+            at: holders[at]
             at < 0 -> return false
             !isLines(block: at) -> return false
-            facts.read(at: at) = .outcome -> return blockAround(line: holders.read(at: at)) >= 0
-            facts.read(at: at) != .line -> return blockAround(line: held(holder: at, fact: .line)) = at
+            facts[at] = .outcome -> return blockAround(line: holders[at]) >= 0
+            facts[at] != .line -> return blockAround(line: held(holder: at, fact: .line)) = at
         }
         return false
     }
@@ -206,8 +206,8 @@ extension Graph {
     // a value gives.
     function isYielded {
         let thing: Int
-        facts.read(at: thing) = .outcome & blockAround(line: holders.read(at: thing)) < 0 -> return false
-        facts.read(at: thing) != .outcome & !isLast(line: thing) -> return false
+        facts[thing] = .outcome & blockAround(line: holders[thing]) < 0 -> return false
+        facts[thing] != .outcome & !isLast(line: thing) -> return false
         return givesAny(value: thing)
     }
 
@@ -253,12 +253,12 @@ extension Graph {
             let given: held(holder: outcome, fact: .value)
             word(of: outcome) = .return & given >= 0 -> values.append(given)
             word = .arrow -> {
-                let runs: isRun(value: outcome) & (nexts.read(at: line) >= 0 | held(holder: line, fact: .condition) >= 0)
+                let runs: isRun(value: outcome) & (nexts[line] >= 0 | held(holder: line, fact: .condition) >= 0)
                 isValue(outcome: outcome) & !runs -> values.append(outcome)
             }
             word = .for -> gather(block: held(holder: line, fact: .block), values: $values)
             word(of: outcome) = .openBrace & held(holder: outcome, fact: .of) < 0 -> gather(block: outcome, values: $values)
-            line: nexts.read(at: line)
+            line: nexts[line]
         }
     }
 
@@ -299,7 +299,7 @@ extension Graph {
     // never returns gives.
     function isNothing {
         let reach: Int
-        let thing: reaches.read(at: reach).thing
+        let thing: reaches[reach].thing
         return word(of: thing) = .construct & held(holder: thing, fact: .line) < 0 & held(holder: thing, fact: .applies) < 0
     }
 
@@ -321,8 +321,8 @@ extension Graph {
         let a: Int
         let b: Int
         a < 0 | b < 0 -> return -1
-        let one: reaches.read(at: a).thing
-        let other: reaches.read(at: b).thing
+        let one: reaches[a].thing
+        let other: reaches[b].thing
         word(of: one) = .macro -> { appliesThe(declaration: other, macro_: one) -> return a;  return -1 }
         word(of: other) = .macro -> { appliesThe(declaration: one, macro_: other) -> return b;  return -1 }
         let types: (word(of: one) = .construct | word(of: one) = .enum) & (word(of: other) = .construct | word(of: other) = .enum)
@@ -330,7 +330,7 @@ extension Graph {
         state found: -1
         state at: held(holder: one, fact: .applies)
         at >= 0 {
-            let macro_: { facts.read(at: at) = .applies -> macroAt(applied: at);  -1 }
+            let macro_: { facts[at] = .applies -> macroAt(applied: at);  -1 }
             // One like @default, which the language does, is no type.
             macro_ >= 0 & macro_ != found & !applies(declaration: macro_, macro_: .builtin) -> {
                 appliesThe(declaration: other, macro_: macro_) & holdsValues(macro_: macro_) -> {
@@ -338,7 +338,7 @@ extension Graph {
                     found: macro_
                 }
             }
-            at: nexts.read(at: at)
+            at: nexts[at]
         }
         found < 0 -> return -1
         return reach(thing: found, written: -1)
@@ -356,7 +356,7 @@ extension Graph {
     function unwrapped {
         let reach: Int
         let optional: optional()
-        reaches.read(at: reach).thing != optional -> return -1
+        reaches[reach].thing != optional -> return -1
         return filled(name: held(holder: optional, fact: .takes), by: reach)
     }
 }

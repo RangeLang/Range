@@ -30,21 +30,21 @@ function twice { let _ does: (Int) -> Int;  return does(1) + does(2) }
 @main {
     // In an array.
     state books: [Book(), Book()]
-    state other: books.read(at: 1)
+    state other: books[1]
     other.small: Byte(9)
     other.half: 1.5
     other.open: false
     other.name: other.name + "!"
-    other.list.write(at: 2, value: 30)
+    other.list[2]: 30
     other.last: 90
     other.wide: 7.5
     other.shut: true
     other.title: other.title + "?"
-    other.more.write(at: 0, value: 70)
-    books.write(at: 1, value: other)
-    for book in books { print("\(book.small) \(book.half) \(book.open) \(book.name) \(book.list.read(at: 2)) \(book.last) \(book.wide) \(book.shut) \(book.title) \(book.more.read(at: 0)) \(book.nine.h.h.h)") }
+    other.more[0]: 70
+    books[1]: other
+    for book in books { print("\(book.small) \(book.half) \(book.open) \(book.name) \(book.list[2]) \(book.last) \(book.wide) \(book.shut) \(book.title) \(book.more[0]) \(book.nine.h.h.h)") }
     // In the block of a closure that changes it.
-    state book: books.read(at: 1)
+    state book: books[1]
     let given: twice { by in
         book.small: book.small + 1
         book.half: book.half + 1.0

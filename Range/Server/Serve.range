@@ -110,10 +110,10 @@ function answerClients {
         // bytes are held once and grow in place.
         state kept: Array<Client>()
         for index in 0..<clients.count {
-            state client: clients.read(at: index)
-            clients.write(at: index, value: nobody)
+            state client: clients[index]
+            clients[index]: nobody
             state open: true
-            let ready: watched.read(at: index + 1).found != 0
+            let ready: watched[index + 1].found != 0
             ready & client.phase = .ending -> open: arrived(descriptor: client.descriptor).count > 0
             ready & client.phase = .answering -> open: client.push()
             ready & client.phase = .asking -> {
@@ -142,7 +142,7 @@ function answerClients {
         }
         clients: kept
 
-        accepting & watched.read(at: 0).found != 0 -> {
+        accepting & watched[0].found != 0 -> {
             let descriptor: listener.accept()
             resting: descriptor < 0
             descriptor >= 0 -> clients.append(Client(descriptor: descriptor, reader: Reader(limits: limits), until: time + Int<bits: 64>(limits.asking)))

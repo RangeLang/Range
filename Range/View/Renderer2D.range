@@ -77,7 +77,7 @@ function quadVertex {
     @instanceIndex let instance: Int<bits: 32, signed: false>
     @buffer(index: 0) let quads: Array<Quad>
     @buffer(index: 1) let viewport: Array<Vector>
-    let quad: quads.read(at: Int(instance))
+    let quad: quads[Int(instance)]
     let size: Vector(x: Float<bits: 32>(quad.size.width), y: Float<bits: 32>(quad.size.height))
     let unit: Vector(x: Float<bits: 32>(corner % 2), y: Float<bits: 32>(corner / 2))
     let local: (unit - Vector(x: 0.5, y: 0.5)) * size
@@ -85,7 +85,7 @@ function quadVertex {
     let s: sine(quad.angle.radians)
     let turned: Vector(x: local.x * c - local.y * s, y: local.x * s + local.y * c)
     let point: Vector(x: Float<bits: 32>(quad.position.x), y: Float<bits: 32>(quad.position.y)) + size.scaled(by: 0.5) + turned
-    let clip: point / viewport.read(at: 0) * Vector(x: 2.0, y: -2.0) + Vector(x: -1.0, y: 1.0)
+    let clip: point / viewport[0] * Vector(x: 2.0, y: -2.0) + Vector(x: -1.0, y: 1.0)
     let corners: quad.corners
     let radii: Vector<dimensions: 4>(x: Float<bits: 32>(corners.topLeft), y: Float<bits: 32>(corners.topRight),
         z: Float<bits: 32>(corners.bottomRight), w: Float<bits: 32>(corners.bottomLeft))
@@ -207,7 +207,7 @@ function quadFragment {
         state size: corner.halfSize.scaled(by: 2.0)
         state offset: local + corner.halfSize
         !own -> {
-            let edge: masks.read(at: Int(index))
+            let edge: masks[Int(index)]
             let frame: cutFrame(cut: edge)
             contour: edge.contour
             style: cutRadii(cut: edge)
@@ -218,17 +218,17 @@ function quadFragment {
         }
         contour >= 5.0 -> {
             let slot: glyphIndex(value: contour - 5.0)
-            let header: { own -> face.read(at: Int(slot)); shapes.read(at: Int(slot)) }
+            let header: { own -> face[Int(slot)]; shapes[Int(slot)] }
             state at: glyphIndex(value: header.x)
             let end: glyphIndex(value: header.y)
             state area: Float<bits: 32>(0.0)
             state distance: pixel
             let origin: offset - Vector(x: pixel * 0.5, y: pixel * 0.5)
             at < end {
-                let edge: { own -> face.read(at: Int(at)); shapes.read(at: Int(at)) }
+                let edge: { own -> face[Int(at)]; shapes[Int(at)] }
                 header.z > 0.0 -> {
                     at: at + 1
-                    let heights: { own -> face.read(at: Int(at)); shapes.read(at: Int(at)) }
+                    let heights: { own -> face[Int(at)]; shapes[Int(at)] }
                     header.z = 2.0 -> {
                         let a: outlinePoint(grid: edge.xy, width: heights.xy, size: size, style: style, roundness: roundness)
                         let b: outlinePoint(grid: edge.zw, width: heights.zw, size: size, style: style, roundness: roundness)
@@ -262,7 +262,7 @@ function pictureFragment {
     let corner: Corner
     @buffer(index: 0) let pixels: Array<Int<bits: 32, signed: false>>
     let row: glyphIndex(value: corner.halfSize.x * 2.0)
-    let pixel: pixels.read(at: Int(glyphIndex(value: corner.position.y) * row + glyphIndex(value: corner.position.x)))
+    let pixel: pixels[Int(glyphIndex(value: corner.position.y) * row + glyphIndex(value: corner.position.x))]
     return Vector<dimensions: 4>(x: Float<bits: 32>(pixel / 65536 % 256), y: Float<bits: 32>(pixel / 256 % 256),
         z: Float<bits: 32>(pixel % 256), w: Float<bits: 32>(pixel / 16777216)).scaled(by: 1.0 / 255.0)
 }
@@ -352,9 +352,9 @@ construct Drawing {
         let run: DrawingRun
         let last: runs.count - 1
         last >= 0 -> {
-            let before: runs.read(at: last)
+            let before: runs[last]
             before.sheet = run.sheet & before.pipeline.value = run.pipeline.value & before.samples.isEmpty() & run.samples.isEmpty() -> {
-                runs.write(at: last, value: DrawingRun(sheet: run.sheet, first: before.first, count: before.count + run.count, pipeline: run.pipeline))
+                runs[last]: DrawingRun(sheet: run.sheet, first: before.first, count: before.count + run.count, pipeline: run.pipeline)
                 return
             }
         }
@@ -426,7 +426,7 @@ construct Renderer2D {
                 // middle of its advance and of its line.
                 let first: result.quads.count
                 for glyph in each.glyphs {
-                    let outline: typeface.glyphs.read(at: glyph.letter)
+                    let outline: typeface.glyphs[glyph.letter]
                     outline.edges.isEmpty() -> continue
                     let size: Float<bits: 32>(glyph.size)
                     let ink: (outline.high - outline.low).scaled(by: size)
@@ -453,7 +453,7 @@ construct Renderer2D {
             let first: result.quads.count
             state at: each.frame.position.x
             for letter in Letters.places(of: each.words) {
-                let glyph: typeface.glyphs.read(at: letter)
+                let glyph: typeface.glyphs[letter]
                 !glyph.edges.isEmpty() -> {
                     let origin: Position(x: at + Length(glyph.low.x * size), y: Length(stand + glyph.low.y * size))
                     let ink: (glyph.high - glyph.low).scaled(by: size)
@@ -497,8 +497,8 @@ construct Renderer2D {
         let cuts: sendCuts(to: device, message: selector(name: "newBufferWithBytes:length:options:"), cuts: masks, length: Int<bits: 64>(masks.count * 40), options: 0)
         sendWithIntegers(to: encoder, message: selector(name: "setFragmentBuffer:offset:atIndex:"), object: cuts, first: 0, second: 0)
         let bind: selector(name: "setFragmentBuffer:offset:atIndex:")
-        sendWithIntegers(to: encoder, message: bind, object: sheets.read(at: 0), first: 0, second: 2)
-        sendWithIntegers(to: encoder, message: bind, object: sheets.read(at: 0), first: 0, second: 3)
+        sendWithIntegers(to: encoder, message: bind, object: sheets[0], first: 0, second: 2)
+        sendWithIntegers(to: encoder, message: bind, object: sheets[0], first: 0, second: 3)
         // Restore the window background inside the scissor before replaying
         // all layers in order, including translucent and overlapping ones.
         mask.width > 0 -> {
@@ -511,7 +511,7 @@ construct Renderer2D {
         }
         for run in drawing.runs {
             run.count = 0 -> continue
-            sendWithIntegers(to: encoder, message: bind, object: sheets.read(at: larger(0, run.sheet)), first: 0, second: 2)
+            sendWithIntegers(to: encoder, message: bind, object: sheets[larger(0, run.sheet)], first: 0, second: 2)
             let pipeline: { run.pipeline.value != 0 -> run.pipeline; quadPipeline }
             sendAddress(to: encoder, message: selector(name: "setRenderPipelineState:"), value: pipeline)
             !run.samples.isEmpty() -> {

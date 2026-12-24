@@ -5,7 +5,7 @@ macro worked: Construct {
     let word: "x"
     derived doubled: by * 2
     derived names: #Construct.members.map { member in member.name }
-    derived first: #Construct.members.read(at: 0)
+    derived first: #Construct.members[0]
     derived sums: #Construct.members.map { member in #graph { #member: #member * #doubled } }
     function times { let n: Int;  return n * by }
     function more { let n: Int;  return times(n: n) + times(n: 1) }
@@ -24,7 +24,7 @@ macro worked: Construct {
             derived shown: [#Construct.members.map { member in #graph { #shown(member: member) } }]
             derived text: "\(#times(n: 3)) of \(pages)"
             // What is called stands in a sum, a test and a `!`.
-            derived joined: #names.read(at: 0) + "x" + #names.read(at: 1)
+            derived joined: #names[0] + "x" + #names[1]
             derived has: #times(n: 1) > 2 & #names.contains { name in name = "pages" }
             derived lacks: !#names.contains { name in name = "pages" }
             derived less: 0 - #names.filter { name in name != "x" }.count
@@ -37,7 +37,7 @@ macro counted: Construct {
     let by: Int
     state total: 0
     state names: ""
-    derived first: #Construct.members.read(at: 0)
+    derived first: #Construct.members[0]
     function note { let member: @member;  total: total + by;  names: names + member.name + " " }
     function fits { let member: @member;  return member.name != "skip" }
     function hidden { return 100 }
@@ -65,7 +65,7 @@ construct Page { let lines: Int;  let skip: Int;  let words: Int }
     book.width != 8 | book.many != 2 | book.none.count != 0 | book.tripled != 12 -> return 1
     book.summed.pages != 24 | book.summed.lines != 40 | book.grown.pages != 12 | book.grown.lines != 20 -> return 2
     book.mixed != 56 | book.text != "12 of 3" -> return 3
-    book.shown.count != 2 | book.shown.read(at: 0) != "pagesx" | book.shown.read(at: 1) != "linesx" -> return 4
+    book.shown.count != 2 | book.shown[0] != "pagesx" | book.shown[1] != "linesx" -> return 4
     book.joined != "pagesxlines" | !book.has | book.lacks | book.less != -2 -> return 7
     let page: Page(lines: 1, skip: 2, words: 3)
     page.total != 10 | page.names != "lines words " | page.first() != 11 -> return 5

@@ -42,7 +42,7 @@ function kind {
         words.append(joined + "!")
         round: round + 1
     }
-    joined != "ababab" | words.read(at: 1) != "abab!" -> return 6
+    joined != "ababab" | words[1] != "abab!" -> return 6
     state total: 0
     for w in words { total: total + w.count }
     total != 3 + 5 + 7 -> return 7
@@ -52,6 +52,6 @@ function kind {
     kind(s: "yes") != 1 | kind(s: "n" + "o") != 0 | kind(s: "maybe") != -1 -> return 10
     let maybe: String?.present("z")
     maybe != "z" -> return 11
-    print("\(joined) \(words.read(at: 0)) \(n.name)")
+    print("\(joined) \(words[0]) \(n.name)")
     return 42
 }

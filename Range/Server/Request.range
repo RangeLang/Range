@@ -101,13 +101,13 @@ construct Reader {
     // is looked at once, however slowly they come.
     function headEnd {
         scanned < bytes.count {
-            let byte: bytes.read(at: scanned)
-            let before: { scanned > 0 -> bytes.read(at: scanned - 1);  Byte(0) }
+            let byte: bytes[scanned]
+            let before: { scanned > 0 -> bytes[scanned - 1];  Byte(0) }
             byte = 10 & before != 13 | byte != 10 & before = 13 -> return -2
             byte < 32 & byte != 9 & byte != 10 & byte != 13 | byte = 127 -> return -2
             scanned: scanned + 1
             byte = 10 & scanned >= 4 -> {
-                bytes.read(at: scanned - 3) = 10 -> return scanned - 4
+                bytes[scanned - 3] = 10 -> return scanned - 4
             }
         }
         return -1
@@ -127,8 +127,8 @@ function readHead {
     method = 0 | target = first -> return Result<Head, Int>.failed(400)
     !isName(bytes: bytes, at: 0..<method) -> return Result<Head, Int>.failed(400)
     // The target is a path: whole addresses and `*` are for proxies.
-    bytes.read(at: method + 1) != "/" -> return Result<Head, Int>.failed(400)
-    for at in method + 1..<target { bytes.read(at: at) > 126 -> return Result<Head, Int>.failed(400) }
+    bytes[method + 1] != "/" -> return Result<Head, Int>.failed(400)
+    for at in method + 1..<target { bytes[at] > 126 -> return Result<Head, Int>.failed(400) }
     let version: textIn(bytes: bytes, at: target + 1..<first)
     version != "HTTP/1.1" & version != "HTTP/1.0" -> {
         first - target = 9 & startsWith(text: version, with: "HTTP/") -> return Result<Head, Int>.failed(505)
@@ -184,7 +184,7 @@ function find {
     let bytes: Array<Byte>
     let byte: Byte
     let at: Interval
-    for place in at { bytes.read(at: place) = byte -> return place }
+    for place in at { bytes[place] = byte -> return place }
     return at.upper
 }
 
@@ -194,8 +194,8 @@ function trimmed {
     let at: Interval
     state lower: at.lower
     state upper: at.upper
-    lower < upper & isBlank(byte: bytes.read(at: lower)) { lower: lower + 1 }
-    upper > lower & isBlank(byte: bytes.read(at: upper - 1)) { upper: upper - 1 }
+    lower < upper & isBlank(byte: bytes[lower]) { lower: lower + 1 }
+    upper > lower & isBlank(byte: bytes[upper - 1]) { upper: upper - 1 }
     return lower..<upper
 }
 
@@ -207,7 +207,7 @@ function isName {
     let bytes: Array<Byte>
     let at: Interval
     for place in at {
-        let byte: bytes.read(at: place)
+        let byte: bytes[place]
         byte >= "0" & byte <= "9" | byte >= "A" & byte <= "Z" | byte >= "a" & byte <= "z" -> continue
         byte = "!" | byte >= "#" & byte <= "'" | byte = "*" | byte = "+" | byte = "-" | byte = "." -> continue
         byte = "^" | byte = "_" | byte = "`" | byte = "|" | byte = "~" -> continue

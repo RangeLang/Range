@@ -9,7 +9,7 @@ construct FirstFit {
     function selectChildren {
         let space: LayoutSpace
         for index in 0..<space.children.count {
-            let child: space.children.read(at: index)
+            let child: space.children[index]
             index + 1 = space.children.count | (child.size.width <= space.room.width & child.size.height <= space.room.height) ->
                 return LayoutSpace(gap: space.gap, alignment: space.alignment, children: [child], room: space.room)
         }
@@ -193,7 +193,7 @@ construct Grid {
         for index in 0..<space.children.count {
             let at: Position(x: Length(index % wide) * (width + space.gap), y: Length(index / wide) * (height + space.gap))
             let cell: Frame(position: inside.position + at, size: Size(width: width, height: height))
-            result.append(space.alignedChild(child: space.children.read(at: index), cell: cell))
+            result.append(space.alignedChild(child: space.children[index], cell: cell))
         }
         return result
     }
@@ -231,12 +231,12 @@ construct Wrap {
             for index in start..<count {
                 let gaps: index - start
                 gaps > 0 -> used: used + space.gap
-                used: used + space.children.read(at: index).size.width
+                used: used + space.children[index].size.width
                 gaps > 0 & used > width -> break
                 let extra: larger(width - used, Length(0.0))
                 // A lone child cannot spread: charge all the slack to it.
                 let opened: { gaps = 0 -> extra / unit; extra / (Length(gaps) * unit) }
-                let cost: costs.read(at: count - index - 1) + opened * opened * (opened + 0.25)
+                let cost: costs[count - index - 1] + opened * opened * (opened + 0.25)
                 gaps = 0 | cost < best -> { best: cost; chosen: index + 1 }
             }
             costs.append(best)
@@ -258,12 +258,12 @@ construct Wrap {
         state y: Length(0.0)
         state start: 0
         start < count {
-            let limit: { justify -> ends.read(at: count - start - 1); count }
+            let limit: { justify -> ends[count - start - 1]; count }
             state end: start
             state used: Length(0.0)
             state high: Length(0.0)
             end < limit {
-                let size: space.children.read(at: end).size
+                let size: space.children[end].size
                 let next: used + { end > start -> space.gap; Length(0.0) } + size.width
                 !justify & end > start & next > width -> break
                 used: next
@@ -280,7 +280,7 @@ construct Wrap {
                 justify & gaps > 0 -> gap: gap + free / Length(gaps)
             }
             for index in start..<end {
-                let size: space.children.read(at: index).size
+                let size: space.children[index].size
                 let top: y + aligned(alignment: space.alignment, length: high, size: size.height)
                 result.append(Frame(position: Position(x: x, y: top), size: size))
                 x: x + size.width + gap

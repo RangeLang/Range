@@ -10,7 +10,7 @@ function firstEven {
     xs.count = 0 -> return -1
     true {
         i >= xs.count -> return -1
-        xs.read(at: i) % 2 = 0 -> return xs.read(at: i)
+        xs[i] % 2 = 0 -> return xs[i]
         i: i + 1
     }
 }
@@ -24,7 +24,7 @@ function rowOver {
     true {
         at = rows.count -> return -1
         state sum: 0
-        for x in rows.read(at: at) {
+        for x in rows[at] {
             sum > limit -> break
             sum: sum + x
         }

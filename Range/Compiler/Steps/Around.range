@@ -17,8 +17,8 @@ extension Plan {
     // Whether `function_` is written among lines that run.
     function isWithin {
         let function_: Int
-        let holder: graph.holders.read(at: function_)
-        return holder >= 0 & !graph.isMember(line: function_) & { holder >= 0 -> graph.holders.read(at: holder) >= 0;  false }
+        let holder: graph.holders[function_]
+        return holder >= 0 & !graph.isMember(line: function_) & { holder >= 0 -> graph.holders[holder] >= 0;  false }
     }
 
     function isType {
@@ -37,7 +37,7 @@ extension Plan {
         state seen: [function_]
         state next: 0
         next < seen.count {
-            for name in namesRead(in_: seen.read(at: next)) {
+            for name in namesRead(in_: seen[next]) {
                 let meant: lineRead(name: name)
                 meant < 0 | given.contains { one in one = meant } | seen.contains { one in graph.isInside(thing: meant, holder: one) } | !isOfRun(line: meant) -> continue
                 graph.ledBy(thing: meant, word: .function) | graph.ledBy(thing: meant, word: .derived) -> { seen.append(meant);  continue }
@@ -67,7 +67,7 @@ extension Plan {
         let in_: Int
         binding to: Array<Int>
         word(of: in_) = .hash & held(holder: in_, fact: .block) < 0 -> to.append(held(holder: in_, fact: .name))
-        state at: graph.firsts.read(at: in_)
+        state at: graph.firsts[in_]
         at >= 0 {
             addSaid(in_: at, to: $to)
             at: next(of: at)
@@ -77,8 +77,8 @@ extension Plan {
     // The line that `name` reads; the macro itself, for its `#Construct`.
     function lineRead {
         let name: Int
-        let hash: graph.holders.read(at: name)
-        word(of: hash) != .hash | graph.facts.read(at: name) != .name -> return meaning(of: name)
+        let hash: graph.holders[name]
+        word(of: hash) != .hash | graph.facts[name] != .name -> return meaning(of: name)
         graph.targeted(hash: hash) < 0 -> return graph.saidBy(hash: hash)
         return macroAround(thing: hash)
     }
@@ -86,7 +86,7 @@ extension Plan {
     function macroAround {
         let thing: Int
         state around: thing
-        around >= 0 & word(of: around) != .macro { around: graph.holders.read(at: around) }
+        around >= 0 & word(of: around) != .macro { around: graph.holders[around] }
         return around
     }
 
@@ -95,7 +95,7 @@ extension Plan {
         let line: Int
         word(of: line) = .macro -> return true
         graph.isMember(line: line) | graph.isParameter(thing: line) -> return false
-        let holder: word(of: graph.holders.read(at: line))
+        let holder: word(of: graph.holders[line])
         return isPlaced(thing: line) | holder = .function | holder = .macro | holder = .openBrace
     }
 
@@ -105,7 +105,7 @@ extension Plan {
         let line: Int
         !isPlaced(thing: line) | graph.isLoose(line: line) -> return false
         word(of: line) = .macro -> return true
-        let is_: kindOf(place: placed.read(at: line))
+        let is_: kindOf(place: placed[line])
         return is_ < 0 | is_ = kindAsWritten(thing: line)
     }
 

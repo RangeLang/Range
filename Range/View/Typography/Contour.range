@@ -31,8 +31,8 @@ construct Contour {
         state result: Array<ContourEdge>()
         anchors.count < 2 -> return result
         for i in 0..<anchors.count {
-            let a: anchors.read(at: i)
-            let b: anchors.read(at: (i + 1) % anchors.count)
+            let a: anchors[i]
+            let b: anchors[(i + 1) % anchors.count]
             let chord: b.point - a.point
             // A corner may supply an incoming tangent and still leave
             // along a straight edge (the notch where a leg starts).

@@ -15,7 +15,7 @@ extension Errors {
         let at: Int
         let category: "unused"
         let message: String
-        sayAt(token: graph.things.read(at: at).token, thing: at, category: category, message: message, severity: .warning)
+        sayAt(token: graph.things[at].token, thing: at, category: category, message: message, severity: .warning)
     }
 
     // ---- a name that a pattern binds
@@ -51,7 +51,7 @@ extension Errors {
             name >= 0 -> to.append(name)
             return
         }
-        state at: graph.firsts.read(at: in_)
+        state at: graph.firsts[in_]
         at >= 0 {
             lets(in_: at, to: $to)
             at: next(of: at)
@@ -67,7 +67,7 @@ extension Errors {
         // `#c`, in a piece of code, reads the macro's c.
         let reads: fact != .name | word(of: holder(of: in_)) = .hash
         word(of: in_).isName() & reads & fact != .label & graph.spells(of: in_) = spelled -> return true
-        state at: graph.firsts.read(at: in_)
+        state at: graph.firsts[in_]
         at >= 0 {
             uses(in_: at, spelled: spelled) -> return true
             at: next(of: at)
@@ -121,14 +121,14 @@ extension Errors {
         let place: Touch
         let other: Touch
         place.root != other.root -> return false
-        for at in 0..<place.path.count { at < other.path.count & { at < other.path.count -> place.path.read(at: at) != other.path.read(at: at);  false } -> return false }
+        for at in 0..<place.path.count { at < other.path.count & { at < other.path.count -> place.path[at] != other.path[at];  false } -> return false }
         return true
     }
 
     function calls {
         let in_: Int
         (word(of: in_) = .openParen | word(of: in_) = .openBrace) & held(holder: in_, fact: .of) >= 0 -> return true
-        state at: graph.firsts.read(at: in_)
+        state at: graph.firsts[in_]
         at >= 0 {
             calls(in_: at) -> return true
             at: next(of: at)
@@ -167,7 +167,7 @@ extension Errors {
                 }
             }
         }
-        state at: graph.firsts.read(at: in_)
+        state at: graph.firsts[in_]
         at >= 0 {
             mayEnd(in_: at, type: type, seen: $seen) -> return true
             at: next(of: at)
@@ -189,7 +189,7 @@ extension Errors {
             word(of: line) = .derived | word(of: line) = .binding | word(of: line) = .function | isType(thing: line) -> return false
             word(of: line).holdsValue() -> names: names + 1
         }
-        state at: graph.firsts.read(at: in_)
+        state at: graph.firsts[in_]
         at >= 0 {
             !fixedBut(in_: at, names: $names) -> return false
             at: next(of: at)
@@ -200,7 +200,7 @@ extension Errors {
     // `total: n` where it runs, and not a label or a member.
     function isAssignment {
         let thing: Int
-        return word(of: thing) = .colon & (fact(of: thing) = .line | fact(of: thing) = .outcome) & graph.gives.read(at: thing) < 0 & owner(line: thing) < 0
+        return word(of: thing) = .colon & (fact(of: thing) = .line | fact(of: thing) = .outcome) & graph.gives[thing] < 0 & owner(line: thing) < 0
     }
 
     // ---- a value on a line of its own
@@ -272,7 +272,7 @@ extension Errors {
         word = .name -> return held(holder: value, fact: .fills) < 0 & held(holder: value, fact: .applies) < 0
         let made: word = .string | word = .openBracket & held(holder: value, fact: .of) < 0
         !made & word != .not & word.binds() < 0 -> return false
-        state at: graph.firsts.read(at: value)
+        state at: graph.firsts[value]
         at >= 0 {
             fact(of: at) = .text -> { at: next(of: at);  continue }
             !onlyReads(value: at) -> return false
@@ -305,16 +305,16 @@ extension Errors {
         let run: holder(of: line)
         fact(of: line) != .line | word(of: run) != .function | next(of: line) >= 0 -> return ""
         givesNothing(value: line) != "" -> return ""
-        let one: graph.things.read(at: line)
+        let one: graph.things[line]
         state written: ""
         state end: -1
         for at in one.from..<one.until {
-            let token: graph.occurrences.read(at: at)
+            let token: graph.occurrences[at]
             // What stands in a text is in its spelling.
             end > token.offset -> continue
-            written: written + { end >= 0 & end < token.offset -> " ";  "" } + graph.index.spellings.read(at: token.spells)
+            written: written + { end >= 0 & end < token.offset -> " ";  "" } + graph.index.spellings[token.spells]
             end: token.offset + token.length
-            written.count > 40 | token.line != graph.occurrences.read(at: one.from).line -> return "; to give it, write return before it"
+            written.count > 40 | token.line != graph.occurrences[one.from].line -> return "; to give it, write return before it"
         }
         return "; to give it, write return \(written)"
     }
@@ -345,7 +345,7 @@ extension Errors {
                 for callee in all { acts(callee: callee, call: in_, own: own, seen: $seen, flows: $flows) -> return true }
             }
         }
-        state at: graph.firsts.read(at: in_)
+        state at: graph.firsts[in_]
         at >= 0 {
             acts(in_: at, type: type, own: own, seen: $seen, flows: $flows) -> return true
             at: next(of: at)

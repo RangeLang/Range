@@ -9,18 +9,18 @@ function proofPixel {
     let p: corner.point
     p.x < corner.clip.x | p.y < corner.clip.y | p.x > corner.clip.z | p.y > corner.clip.w ->
         return Vector<dimensions: 4>(x: 0.0, y: 0.0, z: 0.0, w: 0.0)
-    let header: data.read(at: 0)
+    let header: data[0]
     let point: corner.local + corner.halfSize
     let pixel: larger(pixelChange(of: p.x), 0.0001)
     let middle: Vector(x: 0.5, y: 0.5)
-    let opacity: data.read(at: 2).y
+    let opacity: data[2].y
     state area: Float<bits: 32>(0.0)
     state wide: Float<bits: 32>(0.0)
     state i: Int<bits: 32>(3)
     let end: glyphIndex(value: header.x)
     i < end {
-        let a: data.read(at: Int(i)) - point
-        let b: data.read(at: Int(i + 1)) - point
+        let a: data[Int(i)] - point
+        let b: data[Int(i + 1)] - point
         i: i + 2
         smaller(a.y, b.y) <= 1.0 & larger(a.y, b.y) >= -1.0 -> {
             area: area + edgeArea(from: a.scaled(by: 1.0 / pixel) + middle, to: b.scaled(by: 1.0 / pixel) + middle)
@@ -29,8 +29,8 @@ function proofPixel {
     }
     let coverage: saturate(absolute(wide))
     let alpha: larger(saturate(absolute(area)) * opacity, 4.0 * coverage * (1.0 - coverage))
-    return Vector<dimensions: 4>(x: data.read(at: 1).x * alpha, y: data.read(at: 1).y * alpha,
-        z: data.read(at: 2).x * alpha, w: alpha)
+    return Vector<dimensions: 4>(x: data[1].x * alpha, y: data[1].y * alpha,
+        z: data[2].x * alpha, w: alpha)
 }
 
 function fontGuides { return 945 }
@@ -67,11 +67,11 @@ extension FontPreview {
         for stroke in strokes {
             let path: stroke.ribbon(size: size.vector, style: parameters(), roundness: font().roundness)
             for i in 1..<path.count {
-                data.append(path.read(at: i - 1))
-                data.append(path.read(at: i))
+                data.append(path[i - 1])
+                data.append(path[i])
             }
         }
-        data.write(at: 0, value: Vector(x: Float<bits: 32>(data.count), y: font().roundness))
+        data[0]: Vector(x: Float<bits: 32>(data.count), y: font().roundness)
         return Fragment(shader: "proofPixel", samples: data).frame(width: size.width, height: size.height)
     }
 
@@ -167,17 +167,17 @@ extension FontPreview {
             }
             for i in 0..<strokes.count {
                 outlined & outline -> break
-                let stroke: strokes.read(at: i)
+                let stroke: strokes[i]
                 state points: Array<Position>()
                 let edges: stroke.segments()
                 for n in 0..<edges.count {
-                    let edge: edges.read(at: n)
+                    let edge: edges[n]
                     points.isEmpty() -> points.append(boardPoint(grid: edge.from, size: size))
                     points.append(boardPoint(grid: edge.to, size: size))
                 }
                 layers.append(Path(size: size, points: points, stroke: 1.3, color: blue))
                 for j in 0..<stroke.knots.count {
-                    let knot: stroke.knots.read(at: j)
+                    let knot: stroke.knots[j]
                     let center: boardPoint(grid: knot.point, size: size)
                     let id: fontNode() + i * 100 + j * 3
                     !outlined & focusKnot / 100 = i & focusKnot % 100 / 3 = j ->
@@ -227,10 +227,10 @@ extension FontPreview {
         let stroke: ProfileStroke
         let index: Int
         let size: Size
-        let knot: stroke.knots.read(at: index)
+        let knot: stroke.knots[index]
         let nearby: { index = 0 -> 1; index - 1 }
         let direction: { index = 0 -> Float<bits: 32>(1.0); Float<bits: 32>(-1.0) }
-        let chord: (stroke.knots.read(at: nearby).point - knot.point).scaled(by: direction)
+        let chord: (stroke.knots[nearby].point - knot.point).scaled(by: direction)
         let tangent: { knot.handle.length() > 0.0 -> knot.handle; chord }
         let a: boardPoint(grid: knot.point, size: size)
         let b: boardPoint(grid: knot.point + tangent.scaled(by: 0.01), size: size)
@@ -271,10 +271,10 @@ extension FontPreview {
         outline & hasRangeOutline(code: selected) -> return adjustContour(point: point, size: size, loop: i, index: j)
         state strokes: strokesFor(code: selected)
         i >= strokes.count -> return false
-        let stroke: strokes.read(at: i)
+        let stroke: strokes[i]
         state knots: stroke.knots
         j >= knots.count -> return false
-        let old: knots.read(at: j)
+        let old: knots[j]
         state grid: old.point
         state handle: old.handle
         state inside: old.inside
@@ -293,22 +293,22 @@ extension FontPreview {
             side = 1 -> inside: clamp((distance - 10.0) / span, low: 0.1, high: 3.0)
             side = 2 -> outside: clamp((-distance - 10.0) / span, low: 0.1, high: 3.0)
         }
-        knots.write(at: j, value: StrokeKnot(x: grid.x, y: grid.y, dx: handle.x, dy: handle.y, inside: inside, outside: outside,
-            incoming: old.incoming, outgoing: old.outgoing, slope: old.slope))
-        strokes.write(at: i, value: ProfileStroke(knots: knots, closed: stroke.closed, startFace: stroke.startFace, endFace: stroke.endFace))
+        knots[j]: StrokeKnot(x: grid.x, y: grid.y, dx: handle.x, dy: handle.y, inside: inside, outside: outside,
+            incoming: old.incoming, outgoing: old.outgoing, slope: old.slope)
+        strokes[i]: ProfileStroke(knots: knots, closed: stroke.closed, startFace: stroke.startFace, endFace: stroke.endFace)
         // Coincident endpoints form one joint, not two loose ends.
         side = 0 -> {
             for k in 0..<strokes.count {
                 k = i -> continue
-                let other: strokes.read(at: k)
+                let other: strokes[k]
                 state joined: other.knots
                 for n in 0..<joined.count {
-                    let end: joined.read(at: n)
+                    let end: joined[n]
                     end.point != old.point -> continue
-                    joined.write(at: n, value: StrokeKnot(x: grid.x, y: grid.y, dx: end.dx, dy: end.dy,
-                        inside: end.inside, outside: end.outside, incoming: end.incoming, outgoing: end.outgoing, slope: end.slope))
+                    joined[n]: StrokeKnot(x: grid.x, y: grid.y, dx: end.dx, dy: end.dy,
+                        inside: end.inside, outside: end.outside, incoming: end.incoming, outgoing: end.outgoing, slope: end.slope)
                 }
-                strokes.write(at: k, value: ProfileStroke(knots: joined, closed: other.closed, startFace: other.startFace, endFace: other.endFace))
+                strokes[k]: ProfileStroke(knots: joined, closed: other.closed, startFace: other.startFace, endFace: other.endFace)
             }
         }
         return storeLetter(strokes: strokes)
@@ -318,7 +318,7 @@ extension FontPreview {
         let strokes: Array<ProfileStroke>
         let edit: LetterEdit(code: selected, strokes: strokes)
         for k in 0..<edits.count {
-            edits.read(at: k).code = selected -> { edits.write(at: k, value: edit); return true }
+            edits[k].code = selected -> { edits[k]: edit; return true }
         }
         edits.append(edit)
         return true

@@ -25,10 +25,10 @@ extension Errors {
         let there: graph.occurrence(of: at)
         let list: {
             for place in 0..<graph.occurrences.count {
-                let one: graph.occurrences.read(at: place)
+                let one: graph.occurrences[place]
                 one.source != there.source | one.offset != there.offset | one.word != .hash -> continue
-                let name: graph.occurrences.read(at: place + 1).spells
-                name >= 0 -> "'#\(graph.index.spellings.read(at: name))'"
+                let name: graph.occurrences[place + 1].spells
+                name >= 0 -> "'#\(graph.index.spellings[name])'"
             }
             "this list"
         }

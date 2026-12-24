@@ -39,9 +39,9 @@ construct Offers {
 
     function word { let of: Int;  return errors.word(of: of) }
     function held { let holder: Int;  let fact: Fact;  return errors.held(holder: holder, fact: fact) }
-    function fact { let of: Int;  return errors.graph.facts.read(at: of) }
-    function holder { let of: Int;  return errors.graph.holders.read(at: of) }
-    function next { let of: Int;  return errors.graph.nexts.read(at: of) }
+    function fact { let of: Int;  return errors.graph.facts[of] }
+    function holder { let of: Int;  return errors.graph.holders[of] }
+    function next { let of: Int;  return errors.graph.nexts[of] }
 
     function ask {
         let around: holder(of: name)
@@ -88,15 +88,15 @@ construct Offers {
         // Whether it names a place, as a state does.
         let placed: false
         // After a `$` stands what can be written, or be passed on.
-        let led: errors.graph.word(at: errors.graph.things.read(at: name).token - 1) = .dollar
+        let led: errors.graph.word(at: errors.graph.things[name].token - 1) = .dollar
         led & is != .binding & is != .state & !placed -> return
         let spelled: errors.graph.index.position(of: Source(text: writes), start: 0, length: writes.count)
         spelled >= 0 -> {
             rounds.count <= spelled { rounds.append(0) }
-            let before: rounds.read(at: spelled)
+            let before: rounds[spelled]
             before != 0 & before != round -> return
             before = round -> { for one in all { one.label = label -> return } }
-            rounds.write(at: spelled, value: round)
+            rounds[spelled]: round
         }
         all.append(Offer(is: is, label: label, writes: writes, says: says))
     }
@@ -136,7 +136,7 @@ construct Offers {
         }
         let left: errors.graph.follow(thing: of)
         left < 0 -> return
-        let thing: errors.graph.reaches.read(at: left).thing
+        let thing: errors.graph.reaches[left].thing
         let type: errors.statesType(value: of)
         errors.graph.isFaced(reach: left) -> {
             let face: errors.graph.faceOf(reach: left)
@@ -176,7 +176,7 @@ construct Offers {
         let reach: Int
         let inner: errors.graph.unwrapped(reach: reach)
         inner >= 0 -> cases(reach: inner)
-        let thing: errors.graph.reaches.read(at: reach).thing
+        let thing: errors.graph.reaches[reach].thing
         word(of: thing) != .enum -> return
         for line in errors.members(of: thing) { word(of: line) = .case -> offer(line: line, by: reach) }
     }
@@ -209,7 +209,7 @@ construct Offers {
             return all
         }
         let type: errors.graph.follow(thing: face)
-        type >= 0 -> { for line in errors.members(of: errors.graph.reaches.read(at: type).thing) { errors.isNamed(line: line) -> all.append(errors.graph.gives.read(at: line)) } }
+        type >= 0 -> { for line in errors.members(of: errors.graph.reaches[type].thing) { errors.isNamed(line: line) -> all.append(errors.graph.gives[line]) } }
         return all
     }
 
@@ -218,7 +218,7 @@ construct Offers {
         binding to: Array<Int>
         state line: held(holder: of, fact: .line)
         line >= 0 {
-            let spelled: errors.graph.gives.read(at: line)
+            let spelled: errors.graph.gives[line]
             word(of: line) != .extension & errors.isNamed(line: line) -> { !to.contains { one in one = spelled } -> to.append(spelled) }
             line: next(of: line)
         }
@@ -297,7 +297,7 @@ construct Offers {
             state other: held(holder: type, fact: .fills)
             other >= 0 {
                 let place: held(holder: other, fact: .place)
-                other != item & errors.graph.spells(of: place) = errors.graph.gives.read(at: taken) -> given: true
+                other != item & errors.graph.spells(of: place) = errors.graph.gives[taken] -> given: true
                 other: next(of: other)
             }
             !errors.graph.isParameter(thing: taken) & !given -> label(line: taken)
@@ -314,7 +314,7 @@ construct Offers {
         let before: { fact(of: applied) = .applies -> holder(of: applied);  -1 }
         let kind: { before >= 0 -> errors.graph.describing(thing: before);  -1 }
         for whole in nearest() {
-            state line: errors.graph.firsts.read(at: whole)
+            state line: errors.graph.firsts[whole]
             line >= 0 {
                 word(of: line) = .macro & !has(declaration: before, macro_: line, besides: applied) -> {
                     let fits: { before >= 0 -> kind >= 0 & errors.isFor(macro_: line, kind: kind)
@@ -337,7 +337,7 @@ construct Offers {
             [Described.parameter, Described.let, Described.state, Described.block, Described.expression]
         }
         for whole in nearest() {
-            state line: errors.graph.firsts.read(at: whole)
+            state line: errors.graph.firsts[whole]
             line >= 0 {
                 state fits: false
                 word(of: line) = .macro -> { for kind in kinds { errors.isFor(macro_: line, kind: errors.graph.declared(as: kind)) -> fits: true } }
@@ -350,7 +350,7 @@ construct Offers {
     // What a macro can be for: the types of the grammar.
     function grammar {
         for whole in nearest() {
-            state line: errors.graph.firsts.read(at: whole)
+            state line: errors.graph.firsts[whole]
             line >= 0 {
                 word(of: line) = .construct & errors.graph.describes(type: line) -> offer(line: line)
                 line: next(of: line)
@@ -364,7 +364,7 @@ construct Offers {
         let besides: Int
         state at: held(holder: declaration, fact: .applies)
         at >= 0 {
-            fact(of: at) = .applies & at != besides -> { errors.graph.spells(of: errors.graph.applied(at: at)) = errors.graph.gives.read(at: macro_) -> return true }
+            fact(of: at) = .applies & at != besides -> { errors.graph.spells(of: errors.graph.applied(at: at)) = errors.graph.gives[macro_] -> return true }
             at: next(of: at)
         }
         return false
@@ -444,7 +444,7 @@ construct Offers {
             word(of: one).holdsValue() | word(of: one) = .function -> lines.append(one)
             one: next(of: one)
         }
-        for at in 0..<lines.count { offer(line: lines.read(at: lines.count - 1 - at)) }
+        for at in 0..<lines.count { offer(line: lines[lines.count - 1 - at]) }
     }
 
     // The names that a test gives: `size = .present(some)`. After a `$` it
@@ -453,7 +453,7 @@ construct Offers {
         let at: Int
         at < 0 | at >= name | word(of: at) = .openBrace -> return
         word(of: at) = .let -> { offer(line: at, placed: errors.starts(at: errors.graph.holding(part: at)) = .state);  return }
-        state inner: errors.graph.firsts.read(at: at)
+        state inner: errors.graph.firsts[at]
         inner >= 0 {
             tested(at: inner)
             inner: next(of: inner)
@@ -464,7 +464,7 @@ construct Offers {
     // then what an `import Math` lends and the words that mean a case.
     function top {
         for whole in nearest() {
-            state line: errors.graph.firsts.read(at: whole)
+            state line: errors.graph.firsts[whole]
             line >= 0 {
                 let word: word(of: line)
                 word = .construct | word = .enum | !types & (word = .function | word.holdsValue()) -> offer(line: line)
@@ -473,9 +473,9 @@ construct Offers {
         }
         types -> return
         round: round + 1
-        state line: errors.graph.things.read(at: errors.graph.wholes.read(at: errors.graph.occurrence(of: name).source)).first
+        state line: errors.graph.things[errors.graph.wholes[errors.graph.occurrence(of: name).source]].first
         line >= 0 {
-            state lends: { word(of: line) = .import -> errors.graph.firsts.read(at: line);  -1 }
+            state lends: { word(of: line) = .import -> errors.graph.firsts[line];  -1 }
             lends >= 0 {
                 let space: errors.graph.top(name: lends)
                 errors.isType(thing: space) -> members(of: space, by: -1, type: true)
@@ -485,7 +485,7 @@ construct Offers {
         }
         let unit: errors.graph.unitAt(source: errors.graph.occurrence(of: name).source)
         unit < errors.graph.units.count -> {
-            for lends in errors.graph.units.read(at: unit).imports {
+            for lends in errors.graph.units[unit].imports {
                 let space: errors.graph.top(name: lends)
                 errors.isType(thing: space) -> members(of: space, by: -1, type: true)
             }
@@ -502,11 +502,11 @@ construct Offers {
     // of their paths are the same.
     function nearest {
         let own: errors.graph.occurrence(of: name).source
-        let path: errors.graph.paths.read(at: own)
+        let path: errors.graph.paths[own]
         state shared: Array<Int>()
         state most: 0
         for at in 0..<errors.graph.wholes.count {
-            let other: errors.graph.paths.read(at: at)
+            let other: errors.graph.paths[at]
             state same: 0
             state byte: 0
             byte < path.count & byte < other.count {
@@ -520,7 +520,7 @@ construct Offers {
         }
         state all: Array<Int>()
         for less in 0..<most + 1 {
-            for at in 0..<shared.count { shared.read(at: at) = most - less -> all.append(errors.graph.wholes.read(at: at)) }
+            for at in 0..<shared.count { shared[at] = most - less -> all.append(errors.graph.wholes[at]) }
         }
         return all
     }

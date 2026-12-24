@@ -43,7 +43,7 @@ construct Shades {
             roles.append(item.adapt(other: night.role(name: item.name), on: light, amount: amount))
         }
         for index in 0..<day.declared.count {
-            declared.append(day.declared.read(at: index).adapt(other: night.declaration(depth: index), on: light, amount: amount))
+            declared.append(day.declared[index].adapt(other: night.declaration(depth: index), on: light, amount: amount))
         }
         return SyntaxPalette(roles: roles, declared: declared,
             ink: AdaptiveColor(light: day.ink, dark: night.ink).interpolate(on: light, amount: amount),
@@ -77,7 +77,7 @@ construct SyntaxPalette {
     function declaration {
         let depth: Int
         declared.isEmpty() -> return role(name: "type")
-        return declared.read(at: { depth < declared.count -> depth;  declared.count - 1 })
+        return declared[{ depth < declared.count -> depth;  declared.count - 1 }]
     }
 }
 

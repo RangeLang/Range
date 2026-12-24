@@ -67,19 +67,19 @@ function spanOf {
     marker = "" -> return Span(from: 0, to: lines.count, indent: 0)
     state at: -1
     for index in 0..<lines.count {
-        starts(text: lines.read(at: index), with: marker) -> { at: index; break }
+        starts(text: lines[index], with: marker) -> { at: index; break }
     }
     at < 0 -> return Span(from: 0, to: 0, indent: 0)
     state from: at
     from > 0 {
-        let before: trimmed(text: lines.read(at: from - 1))
+        let before: trimmed(text: lines[from - 1])
         !(starts(text: before, with: "//") | starts(text: before, with: "@")) -> break
         from: from - 1
     }
     state depth: 0
     state to: at
     to < lines.count {
-        let line: lines.read(at: to)
+        let line: lines[to]
         for place in 0..<line.count {
             line.byte(at: place) = "{" -> depth: depth + 1
             line.byte(at: place) = "}" -> depth: depth - 1
@@ -87,7 +87,7 @@ function spanOf {
         to: to + 1
         depth <= 0 -> break
     }
-    let first: lines.read(at: at)
+    let first: lines[at]
     state indent: 0
     indent < first.count {
         first.byte(at: indent) != " " -> break
@@ -141,9 +141,9 @@ function iconSources {
     state cards: Array<@view>()
     cards.append(gapOf(height: 4.0))
     for index in 0..<sources.parts.count {
-        let part: sources.parts.read(at: index)
-        cards.append(iconPart(part: part, index: index, span: sources.spans.read(at: index),
-            file: sources.files.read(at: part.file), style: style, width: width))
+        let part: sources.parts[index]
+        cards.append(iconPart(part: part, index: index, span: sources.spans[index],
+            file: sources.files[part.file], style: style, width: width))
     }
     cards.append(gapOf(height: 4.0))
     return Stack(gap: 20.0, width: .fixed(points: width), cards)
@@ -169,7 +169,7 @@ construct IconRows {
         binding result: Array<Placed>
         let origin: frame.position + shift
         let local: ScrollTrace(frame: clip, lens: Lens(focus: clip.position - origin))
-        let span: sources.spans.read(at: index)
+        let span: sources.spans[index]
         let sight: local.rows(count: span.to - span.from, height: codeHeight())
         let width: frame.size.width
         let shown: rowBelow(value: (width - codeGutter()) / style.fonts.code.width(letter: 0, size: 13.0))
@@ -177,10 +177,10 @@ construct IconRows {
         for row in sight {
             let old: row - first
             state line: Array<Placed>()
-            old >= 0 & old < lines.count -> line: lines.read(at: old)
+            old >= 0 & old < lines.count -> line: lines[old]
             line.isEmpty() -> {
-                let part: sources.parts.read(at: index)
-                let root: codeLine(file: sources.files.read(at: part.file), style: style, shades: syntax,
+                let part: sources.parts[index]
+                let root: codeLine(file: sources.files[part.file], style: style, shades: syntax,
                     index: span.from + row, skipped: span.indent, shown: shown)
                 line: layout(root: root, size: Size(width: width, height: codeHeight()), looks: Array<Look>(), within: within)
             }
@@ -215,7 +215,7 @@ construct IconSources {
             files.append(openFile(folder: root, path: path, highlighter: highlighter))
         }
         for part in parts {
-            spans.append(spanOf(lines: files.read(at: part.file).lines, marker: part.marker))
+            spans.append(spanOf(lines: files[part.file].lines, marker: part.marker))
         }
     }
 
@@ -224,10 +224,10 @@ construct IconSources {
     function follow {
         state came: false
         for index in 0..<files.count {
-            state file: files.read(at: index)
+            state file: files[index]
             file.roles != .present(_) -> continue
             file.follow() -> {
-                files.write(at: index, value: file)
+                files[index]: file
                 came: true
             }
         }
@@ -250,7 +250,7 @@ extension Progress {
         // leave the icon 224 points at least.
         state pane: Length(0.0)
         !icons.files.isEmpty() & contentWidth() >= 720.0 ->
-            pane: smaller(iconSourceWidth(file: icons.files.read(at: 0), style: style), contentWidth() - 376.0)
+            pane: smaller(iconSourceWidth(file: icons.files[0], style: style), contentWidth() - 376.0)
         // 20 points on either side, and 16 more that the lens keeps for its bar.
         let beside: { pane > 0.0 -> pane + 56.0; Length(0.0) }
         let roomForIcon: smaller(contentWidth() - beside - 96.0, height - controls.height - 144.0)

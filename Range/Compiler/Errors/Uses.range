@@ -37,7 +37,7 @@ extension Errors {
         // `f(1)(2)`, `{ n > 1 -> 1;  2 }(3)`: what a call gives is no function.
         let made: word = .openParen | word = .openBrace | word.binds() >= 0
         made | graph.isLiteral(value: of) | word = .openBracket -> {
-            sayAt(token: { made -> graph.things.read(at: call).token;  graph.things.read(at: call).from }, thing: call, category: "type", message: "call target is not a function")
+            sayAt(token: { made -> graph.things[call].token;  graph.things[call].from }, thing: call, category: "type", message: "call target is not a function")
             return
         }
         !word.isName() -> return
@@ -50,7 +50,7 @@ extension Errors {
         let itself: isIn(thing: call, line: meant)
         let reach: { itself -> -1;  graph.follow(thing: meant) }
         reach < 0 & !itself -> return
-        reach >= 0 -> { word(of: graph.reaches.read(at: reach).thing) = .arrow -> return }
+        reach >= 0 -> { word(of: graph.reaches[reach].thing) = .arrow -> return }
         say(at: call, message: "'\(text(of: of))' is not a function")
     }
 
@@ -73,7 +73,7 @@ extension Errors {
         wanted < 0 -> wanted: exits(from: return_)
         wanted < 0 -> return
         graph.isNothing(reach: wanted) -> return
-        let type: graph.reaches.read(at: wanted).thing
+        let type: graph.reaches[wanted].thing
         // A Void, which holds nothing, needs no value.
         word(of: type) = .construct & !members(of: type).contains { one in word(of: one).holdsValue() } -> return
         let asked: graph.typeShown(reach: wanted)

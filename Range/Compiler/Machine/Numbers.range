@@ -22,7 +22,7 @@ extension Maker {
         let float: floatOf(size: row.to)
         float > 0 -> {
             let a: fetchFloat(word: row.a, spare: 30, wide: float = 64)
-            let nothing_: { row.b < 0 -> numbers.read(at: -1 - row.b) = 0;  false }
+            let nothing_: { row.b < 0 -> numbers[-1 - row.b] = 0;  false }
             nothing_ -> code.compareNothing(a: a, wide: float = 64)
             !nothing_ -> code.compareFloat(a: a, b: fetchFloat(word: row.b, spare: 31, wide: float = 64), wide: float = 64)
         }
@@ -36,23 +36,23 @@ extension Maker {
         state test: {
             float > 0 & row.does = .isLess -> Test.under
             float > 0 & row.does = .isAtMost -> Test.notAbove
-            asked(does: row.does, signed: { row.to < 0 | float > 0 -> true;  settler.plan.sizes.read(at: row.to).signed })
+            asked(does: row.does, signed: { row.to < 0 | float > 0 -> true;  settler.plan.sizes[row.to].signed })
         }
         state after: at + 1
         state word: row.makes
-        state left: reads.read(at: row.makes)
+        state left: reads[row.makes]
         // `!(a < b)` turns it round first.
         after < rows.count {
-            let next: rows.read(at: after)
-            next.does != .turns | next.a != word | landings.read(at: after) | left != { next.makes = word -> 2;  1 } -> break
+            let next: rows[after]
+            next.does != .turns | next.a != word | landings[after] | left != { next.makes = word -> 2;  1 } -> break
             test: test.opposite()
-            left: { next.makes = word -> 1;  reads.read(at: next.makes) }
+            left: { next.makes = word -> 1;  reads[next.makes] }
             word: next.makes
             after: after + 1
         }
         after < rows.count & left = 1 -> {
-            let next: rows.read(at: after)
-            isTest(does: next.does) & next.a = word & !landings.read(at: after) -> {
+            let next: rows[after]
+            isTest(does: next.does) & next.a = word & !landings[after] -> {
                 jumps.append(Bound(from: code.words.count, to: next.b))
                 code.goWhen(test: { next.does = .unless -> test.opposite();  test }, target: 0)
                 return after - at
@@ -67,7 +67,7 @@ extension Maker {
 
     function works {
         let row: Row
-        let size: settler.plan.sizes.read(at: row.to)
+        let size: settler.plan.sizes[row.to]
         let does: row.does
         does = .converts -> { converts(row: row, from: size);  return }
         size.float -> { worksFloat(row: row, wide: size.bits = 64);  return }
@@ -106,7 +106,7 @@ extension Maker {
         }
         let a: fetch(word: row.a, spare: 14)
         does = .inverts -> { code.invert(into: 16, from: a);  narrowed(into: made, size: size);  keep(word: row.makes);  return }
-        let known: { row.b < 0 -> numbers.read(at: -1 - row.b);  0 }
+        let known: { row.b < 0 -> numbers[-1 - row.b];  0 }
         let b: fetch(word: row.b, spare: 15)
         does = .multiplies -> {
             code.multiply(into: 16, a: a, b: b)
@@ -232,7 +232,7 @@ extension Maker {
         let b: fetchFloat(word: row.b, spare: 31, wide: wide)
         let name: settler.plan.text(of: row.thing)
         does = .divides -> {
-            let is: { row.b < 0 -> numbers.read(at: -1 - row.b);  0 }
+            let is: { row.b < 0 -> numbers[-1 - row.b];  0 }
             is.shiftedLeft(by: { wide -> 1;  33 }) = 0 -> {
                 code.compareNothing(a: b, wide: wide)
                 code.goWhen(test: Test.same, target: 0)
@@ -278,7 +278,7 @@ extension Maker {
     function converts {
         let row: Row
         let from: Width
-        let to: settler.plan.sizes.read(at: row.b)
+        let to: settler.plan.sizes[row.b]
         to.float | from.float -> { convertsFloat(row: row, from: from, to: to);  return }
         let a: fetch(word: row.a, spare: 14)
         let what: "the value does not fit \(settler.plan.sizeNamed(size: row.b))"

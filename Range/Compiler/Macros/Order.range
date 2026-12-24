@@ -71,13 +71,13 @@ extension Lander {
         let as: Question
         let within: Int
         binding to: Array<Added>
-        let holder: graph.holders.read(at: of)
-        let fact: graph.facts.read(at: of)
+        let holder: graph.holders[of]
+        let fact: graph.facts[of]
         let word: graph.word(of: holder)
         // `let methods: #Construct.functions` is asked where it is named.
         fact = .value & word.holdsValue() -> {
             for name in lowest(of: within)..<highest(of: within) + 1 {
-                graph.spells(of: name) != graph.gives.read(at: holder) | graph.word(of: name) != .name | graph.facts.read(at: name) = .name -> continue
+                graph.spells(of: name) != graph.gives[holder] | graph.word(of: name) != .name | graph.facts[name] = .name -> continue
                 graph.means(thing: name) = holder -> asked(of: name, as: as, within: within, to: $to)
             }
             return
@@ -92,8 +92,8 @@ extension Lander {
             for kind in everyKind() { to.append(Added(kind: kind, name: -1)) }
             return
         }
-        let call: graph.holders.read(at: holder)
-        let picks: (field = "contains" | field = "first" | field = "filter") & graph.facts.read(at: holder) = .of
+        let call: graph.holders[holder]
+        let picks: (field = "contains" | field = "first" | field = "filter") & graph.facts[holder] = .of
         let closure: { picks -> graph.held(holder: call, fact: .with);  -1 }
         let takes: { closure >= 0 -> graph.held(holder: closure, fact: .takes);  -1 }
         state names: Array<Int>()
@@ -127,9 +127,9 @@ extension Lander {
         word != .equal | graph.word(of: left) != .dot | graph.word(of: right) != .string -> return false
         let whose: graph.held(holder: left, fact: .of)
         let one: graph.held(holder: left, fact: .name)
-        let text: graph.firsts.read(at: right)
+        let text: graph.firsts[right]
         whose < 0 | one < 0 | text < 0 -> return false
-        graph.text(of: one) != "name" | graph.spells(of: whose) != graph.spells(of: of) | graph.nexts.read(at: text) >= 0 -> return false
+        graph.text(of: one) != "name" | graph.spells(of: whose) != graph.spells(of: of) | graph.nexts[text] >= 0 -> return false
         graph.value(of: text) = .text(let said) -> {
             to.append(graph.index.spelling(text: said))
             graph.spellings()
@@ -152,19 +152,19 @@ extension Lander {
             let block: graph.held(holder: quote, fact: .block)
             let lands: hasLanded(block: block)
             for line in heldBy(thing: block) {
-                graph.facts.read(at: line) != .line -> continue
+                graph.facts[line] != .line -> continue
                 graph.word(of: line) != .extension -> { given(line: line, type: -1, lands: lands, to: $to);  continue }
                 let of: graph.held(holder: line, fact: .of)
                 of < 0 -> continue
                 let type: { graph.isSpliced(of: of) -> -1;  graph.seen(name: of) }
                 for inner in heldBy(thing: line) {
-                    graph.facts.read(at: inner) = .line -> given(line: inner, type: type, lands: lands, to: $to)
-                    graph.facts.read(at: inner) != .applies -> continue
+                    graph.facts[inner] = .line -> given(line: inner, type: type, lands: lands, to: $to)
+                    graph.facts[inner] != .applies -> continue
                     let name: graph.seen(name: graph.applied(at: inner), ofMacro: true)
                     to.append(Added(kind: .macros, name: name, type: type, lands: lands))
                     // What that one gives is given when it runs.
                     state more: Array<Added>()
-                    for other in macros { graph.gives.read(at: other) = name -> given(macro_: other, to: $more, seen: $seen) }
+                    for other in macros { graph.gives[other] = name -> given(macro_: other, to: $more, seen: $seen) }
                     for one in more { to.append(Added(kind: one.kind, name: one.name, type: { one.type >= 0 -> one.type;  type })) }
                 }
             }
@@ -186,7 +186,7 @@ extension Lander {
         let spliced: graph.isSpliced(of: graph.held(holder: line, fact: .name))
         // What stands before a state gives no name that was not there.
         spliced & word = .binding & graph.held(holder: line, fact: .value) >= 0 -> return
-        to.append(Added(kind: kind, name: { spliced -> -1;  graph.gives.read(at: line) }, type: type, lands: lands))
+        to.append(Added(kind: kind, name: { spliced -> -1;  graph.gives[line] }, type: type, lands: lands))
     }
 
     function kindOf {
@@ -228,10 +228,10 @@ extension Lander {
         let asks: weigh(macro_: macro_).asks
         asks.count = 0 -> return all
         for other in heldBy(thing: target) {
-            graph.facts.read(at: other) = .applies & other != application -> addWait(for_: other, target: target, asks: asks, of: target, settled: settled, to: $all)
+            graph.facts[other] = .applies & other != application -> addWait(for_: other, target: target, asks: asks, of: target, settled: settled, to: $all)
         }
         for other in outward {
-            let its: graph.holders.read(at: other)
+            let its: graph.holders[other]
             its >= 0 & its != target -> addWait(for_: other, target: its, asks: asks, of: target, settled: settled, to: $all)
         }
         return all
@@ -250,7 +250,7 @@ extension Lander {
         for give in weigh(macro_: macro_).gives {
             // What landed at first is there already.
             give.lands & for_ < settled -> continue
-            let on: { give.type >= 0 -> graph.tops.read(at: give.type);  target }
+            let on: { give.type >= 0 -> graph.tops[give.type];  target }
             on != of -> continue
             for ask in asks {
                 ask.kind != give.kind | ask.name >= 0 & give.name >= 0 & ask.name != give.name -> continue
@@ -279,7 +279,7 @@ extension Lander {
     function findsOutward {
         let from: Int
         for at in from..<graph.things.count {
-            graph.facts.read(at: at) != .applies -> continue
+            graph.facts[at] != .applies -> continue
             graph.quoted(thing: at) & !graph.isGivenBy(thing: at) -> continue
             let first: graph.macroAt(applied: at)
             first >= 0 -> { weigh(macro_: first).gives.contains { one in one.type >= 0 } -> outward.append(at) }
@@ -307,16 +307,16 @@ extension Lander {
         !path.contains { one in one = at } {
             path.append(at)
             state next: -1
-            for which in 0..<all.count { all.read(at: which).application = sure.read(at: at).for_ -> next: which }
+            for which in 0..<all.count { all[which].application = sure[at].for_ -> next: which }
             // What it waits for never has its turn.
-            next < 0 -> { loose.append(all.read(at: at).application);  return }
+            next < 0 -> { loose.append(all[at].application);  return }
             at: next
         }
         state ring: Array<Int>()
         for one in path { ring.count > 0 | one = at -> ring.append(one) }
         state last: -1
         for one in ring {
-            let application: all.read(at: one).application
+            let application: all[one].application
             tried.append(application)
             graph.stopped.append(application)
             application > last -> last: application
@@ -328,16 +328,16 @@ extension Lander {
         let ring: Array<Int>
         let all: Array<Began>
         let sure: Array<Wait>
-        let one: ring.read(at: 0)
-        let two: ring.read(at: ring.count - 1)
-        let what: sure.read(at: one).asks
-        ring.count = 2 & what.name >= 0 & sure.read(at: two).asks = what ->
-            return "@\(called(application: all.read(at: one).application)) gives \(told(one: what)) where it finds none, and so does "
-                + "@\(called(application: all.read(at: two).application)): which of them runs first would decide"
+        let one: ring[0]
+        let two: ring[ring.count - 1]
+        let what: sure[one].asks
+        ring.count = 2 & what.name >= 0 & sure[two].asks = what ->
+            return "@\(called(application: all[one].application)) gives \(told(one: what)) where it finds none, and so does "
+                + "@\(called(application: all[two].application)): which of them runs first would decide"
         state text: ""
         for each in ring {
-            let wait: sure.read(at: each)
-            text: text + { text = "" -> "";  ", " } + "@\(called(application: all.read(at: each).application)) asks for \(told(one: wait.asks)), "
+            let wait: sure[each]
+            text: text + { text = "" -> "";  ", " } + "@\(called(application: all[each].application)) asks for \(told(one: wait.asks)), "
                 + "which @\(called(application: wait.for_)) can give"
         }
         return text + ": none of them can run first"
@@ -381,14 +381,14 @@ extension Lander {
         let asks: Array<Added>
         let target: Int
         for at in landed.first..<landed.past {
-            graph.facts.read(at: at) != .line | graph.gives.read(at: at) < 0 -> continue
-            let holder: graph.holders.read(at: at)
+            graph.facts[at] != .line | graph.gives[at] < 0 -> continue
+            let holder: graph.holders[at]
             holder < 0 -> continue
             let on: { graph.word(of: holder) = .extension -> graph.named(thing: graph.held(holder: holder, fact: .of));  holder }
             on != target -> continue
             let kind: kindOf(line: at)
             for ask in asks {
-                ask.kind = kind & (ask.name < 0 | ask.name = graph.gives.read(at: at)) -> return Added?.present(Added(kind: kind, name: graph.gives.read(at: at)))
+                ask.kind = kind & (ask.name < 0 | ask.name = graph.gives[at]) -> return Added?.present(Added(kind: kind, name: graph.gives[at]))
             }
         }
         return Added?.absent

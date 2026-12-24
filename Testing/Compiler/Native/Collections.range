@@ -13,16 +13,16 @@ construct Message {
     xs.append(1)
     xs.append(6)
     let big: xs.filter { x in x > 4 }
-    big.count != 2 | big.read(at: 1) != 6 -> return 1
+    big.count != 2 | big[1] != 6 -> return 1
     let none: xs.filter { x in x > 100 }.isEmpty()
     !none -> return 2
     xs.first { x in x > 5 } != .present(8) -> return 3
     xs.first { x in x > 50 } != .absent -> return 4
     !(xs.contains { x in x = 6 }) -> return 5
     let doubled: xs.map { x in x * 2 }
-    doubled.read(at: 1) != 16 -> return 6
+    doubled[1] != 16 -> return 6
     let flags: xs.map { x in x > 2 }
-    flags.read(at: 2) -> return 7
+    flags[2] -> return 7
     let sum: xs.reduce(initial: 0) { total, x in total + x }
     sum != 18 -> return 8
     let largest: xs.reduce(initial: 0) { best, x in { x > best -> x;  best } }
@@ -41,8 +41,8 @@ construct Message {
     let bytes: unread.reduce(initial: 0) { total, m in total + m.size }
     bytes != 40 -> return 11
     let subjects: mail.map { m in m.subject }
-    subjects.read(at: 2) != "news" -> return 12
+    subjects[2] != "news" -> return 12
     let labels: mail.map { m in { m.unread -> "new";  "read" } }
-    print("\(labels.read(at: 0)) \(labels.read(at: 1)) \(subjects.count)")
+    print("\(labels[0]) \(labels[1]) \(subjects.count)")
     return 42
 }

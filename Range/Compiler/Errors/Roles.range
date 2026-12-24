@@ -20,10 +20,10 @@ extension Errors {
         let yields: { iteration >= 0 -> graph.follow(thing: iteration);  -1 }
         iteration >= 0 -> {
             let takes: taking(run: iteration)
-            let given: { takes.lines.count = 1 -> graph.follow(thing: takes.lines.read(at: 0));  -1 }
+            let given: { takes.lines.count = 1 -> graph.follow(thing: takes.lines[0]);  -1 }
             // A position is a number.
-            let counts: given < 0 | isLiteralType(declaration: { given >= 0 -> graph.reaches.read(at: given).thing;  0 })
-            let whole: yields < 0 | graph.isParameter(thing: { yields >= 0 -> graph.reaches.read(at: yields).thing;  0 }) | graph.unwrapped(reach: yields) >= 0
+            let counts: given < 0 | isLiteralType(declaration: { given >= 0 -> graph.reaches[given].thing;  0 })
+            let whole: yields < 0 | graph.isParameter(thing: { yields >= 0 -> graph.reaches[yields].thing;  0 }) | graph.unwrapped(reach: yields) >= 0
             !takes.quiet & (takes.lines.count != 1 | !counts | !whole) -> say(at: seenAt(declaration: iteration),
                 message: "@iteration function '\(name(of: iteration))' of '\(name(of: type))' must take one Int position and return an optional, as in function next { let at: Int;  … return Element?.absent }")
         }
@@ -31,7 +31,7 @@ extension Errors {
         let takes: taking(run: insertion)
         takes.quiet -> return
         let element: { yields >= 0 -> graph.unwrapped(reach: yields);  -1 }
-        let given: { takes.lines.count = 1 -> graph.follow(thing: takes.lines.read(at: 0));  -1 }
+        let given: { takes.lines.count = 1 -> graph.follow(thing: takes.lines[0]);  -1 }
         takes.lines.count = 1 -> { element < 0 | given < 0 -> return;  !differs(a: element, b: given, at: insertion) -> return }
         let said: { element >= 0 -> graph.typeShown(reach: element);  "" }
         let what: { said = "" -> "one element";  "one \(said), the element its @iteration function yields" }
@@ -45,7 +45,7 @@ extension Errors {
         sequence < 0 -> return
         let is_: typeOf(value: sequence)
         is_ < 0 -> return
-        let type: graph.reaches.read(at: is_).thing
+        let type: graph.reaches[is_].thing
         !isType(thing: type) | lacks(type: type) -> return
         for line in members(of: type) { word(of: line) = .function & graph.applies(declaration: line, macro_: .iteration) -> return }
         let found: graph.typeShown(reach: is_)
@@ -99,7 +99,7 @@ extension Errors {
         let other: graph.opened(declaration: function_)
         let takes: { other >= 0 -> graph.follow(thing: other);  -1 }
         takes >= 0 -> {
-            let its: graph.reaches.read(at: takes).thing
+            let its: graph.reaches[takes].thing
             let found: { isType(thing: its) & its != type -> graph.typeShown(reach: takes);  "" }
             found != "" -> say(at: other, message: "\(name(of: type))'s '=' must take \(name(of: type)); '\(name(of: other))' is \(found)")
         }
@@ -112,7 +112,7 @@ extension Errors {
             values.count = 0 & written -> say(at: seenAt(declaration: function_), message: "\(name(of: type))'s '=' must return \(name(of: holder(of: truth))); it returns no value")
             return
         }
-        let thing: graph.reaches.read(at: gives).thing
+        let thing: graph.reaches[gives].thing
         thing = holder(of: truth) | !isType(thing: thing) -> return
         let found: graph.typeShown(reach: gives)
         found != "" -> say(at: function_, message: "\(name(of: type))'s '=' must return \(name(of: holder(of: truth))); it returns \(found)")

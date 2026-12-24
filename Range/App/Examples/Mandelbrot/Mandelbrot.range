@@ -244,11 +244,11 @@ construct Mandelbrot {
     function edgeAt {
         let grid: Array<Int>
         let index: Int
-        let count: grid.read(at: index)
+        let count: grid[index]
         count <= 0 | count >= limit -> return false
         for row in 0..<3 {
             let start: index + (row - 1) * 49 - 1
-            for col in 0..<3 { grid.read(at: start + col) = limit -> return true }
+            for col in 0..<3 { grid[start + col] = limit -> return true }
         }
         return false
     }
@@ -277,13 +277,13 @@ construct Mandelbrot {
                         edgeAt(grid: grid, index: y * stride + x) -> density: density + 1
                     }
                 }
-                let middle: grid.read(at: index)
+                let middle: grid[index]
                 state shades: 0
                 state distinct: 0
                 state gradient: 0
                 for dy in 0..<3 {
                     for dx in 0..<3 {
-                        let value: grid.read(at: index + (dy - 1) * stride + dx - 1)
+                        let value: grid[index + (dy - 1) * stride + dx - 1]
                         dx = 1 | dy = 1 -> gradient: gradient + absolute(value - middle)
                         let delta: value - fewest
                         let bit: { value = limit -> 32; delta > 20 -> 16; delta > 10 -> 8; delta > 6 -> 4; delta > 3 -> 2; 1 }
@@ -344,7 +344,7 @@ construct Mandelbrot {
         let start: center - size.vector.scaled(by: step * 0.5)
         // The scan keeps its integer cutoff; the shader follows every frame.
         state samples: orbit
-        !samples.isEmpty() -> samples.write(at: 0, value: Vector(x: samples.read(at: 0).x, y: detail()))
+        !samples.isEmpty() -> samples[0]: Vector(x: samples[0].x, y: detail())
         return Fragment(shader: { orbit.isEmpty() -> "mandelbrotPixel"; "deepPixel" }, samples: samples,
             coordinates: Ramp(x: step, y: step, u: start.x, v: start.y))
     }

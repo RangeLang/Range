@@ -86,7 +86,7 @@ function stretched {
     state left: 0
     state leftRole: ""
     for index in 0..<lines.count {
-        let line: lines.read(at: index)
+        let line: lines[index]
         state row: Array<Stretch>()
         state here: 0
         left > 0 -> {
@@ -96,12 +96,12 @@ function stretched {
             left: { left > line.count -> left - line.count - 1;  0 }
         }
         next < words.count {
-            let parts: split(text: words.read(at: next), by: " ")
+            let parts: split(text: words[next], by: " ")
             parts.count < 4 -> { next: next + 1;  continue }
-            numberOf(text: parts.read(at: 0)) != index + 1 -> break
+            numberOf(text: parts[0]) != index + 1 -> break
             next: next + 1
-            let from: numberOf(text: parts.read(at: 1)) - 1
-            let length: numberOf(text: parts.read(at: 2))
+            let from: numberOf(text: parts[1]) - 1
+            let length: numberOf(text: parts[2])
             // The words are of the file as it was read for them: a place that
             // is inside a character now is one of another file.
             from < here | from > line.count | line.characterStart(at: from) != from -> continue
@@ -109,12 +109,12 @@ function stretched {
             row: gap.row
             comment: gap.comment
             let to: line.characterStart(at: from + length)
-            let depth: { parts.count > 5 -> numberOf(text: parts.read(at: 5));  -> -1 }
-            row.append(Stretch(from: from, to: to, role: parts.read(at: 3), depth: depth))
+            let depth: { parts.count > 5 -> numberOf(text: parts[5]);  -> -1 }
+            row.append(Stretch(from: from, to: to, role: parts[3], depth: depth))
             here: to
             from + length > line.count -> {
                 left: from + length - line.count - 1
-                leftRole: parts.read(at: 3)
+                leftRole: parts[3]
             }
         }
         let gap: gapped(line: line, from: here, to: line.count, comment: comment, row: row)

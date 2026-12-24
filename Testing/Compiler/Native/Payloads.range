@@ -46,8 +46,8 @@ function make {
     lexer.push(token: make(n: 9))
     lexer.push(token: Token.word(text: "x", count: 2))
     weigh(t: lexer.last) != 2 -> return 7
-    weigh(t: lexer.seen.read(at: 0)) != 9 -> return 8
-    let seen: { lexer.seen.read(at: 0) = .value(let n) -> n;  -> return 10 }
+    weigh(t: lexer.seen[0]) != 9 -> return 8
+    let seen: { lexer.seen[0] = .value(let n) -> n;  -> return 10 }
     seen != 9 -> return 9
     t = .end -> return 11;  t != .value(number: 7) -> return 12
     return 42

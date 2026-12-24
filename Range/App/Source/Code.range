@@ -65,9 +65,9 @@ construct Code {
         let high: { lineHeight > 0.0 -> lineHeight; (font.ascent + font.descent) * size }
         state rows: Array<@view>()
         for index in 0..<lines.count {
-            let line: lines.read(at: index)
+            let line: lines[index]
             let spans: {
-                index < tokens.count -> tokens.read(at: index)
+                index < tokens.count -> tokens[index]
                 [Stretch(from: 0, to: line.count, role: "", depth: -1)]
             }
             // Intersect, rather than re-lex, each visual row. A string or
@@ -77,7 +77,7 @@ construct Code {
             for piece in pieces {
                 state parts: Array<@view>()
                 for at in first..<spans.count {
-                    let span: spans.read(at: at)
+                    let span: spans[at]
                     span.from >= piece.to -> break
                     span.to <= piece.to -> first: at + 1
                     let from: { span.from > piece.from -> span.from; piece.from }

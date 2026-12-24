@@ -35,7 +35,7 @@ construct Listener {
             state number: Array<Int<bits: 32>>()
             number.append(-1)
             // 0x80: without waiting.
-            receiveNumber(descriptor: descriptor, number: number, count: 4, flags: 0x80) = 4 -> client: number.read(at: 0)
+            receiveNumber(descriptor: descriptor, number: number, count: 4, flags: 0x80) = 4 -> client: number[0]
         }
         client < 0 -> return client
         // poll says a socket has room when a whole portion fits, so sending
@@ -75,7 +75,7 @@ function listenLocally {
     state size: Array<Int<bits: 32>>()
     size.append(16)
     socketAddress(descriptor: descriptor, address: address, size: size)
-    let given: Int(address.read(at: 2)) * 256 + Int(address.read(at: 3))
+    let given: Int(address[2]) * 256 + Int(address[3])
     return Result<Listener, String>.done(Listener(descriptor: descriptor, port: Int<bits: 32>(given), secure: false))
 }
 

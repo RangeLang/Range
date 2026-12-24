@@ -125,12 +125,12 @@ extension Plan {
         let count: Int
         let is_: kindOf(place: on)
         !isSettled(kind: is_) -> {
-            let face: { isFace(kind: is_) -> kinds.read(at: is_).of;  -1 }
+            let face: { isFace(kind: is_) -> kinds[is_].of;  -1 }
             face >= 0 -> return faceFunction(face: face, spelled: graph.index.spelling(of: word), call: at)
             return -1
         }
         isPlainKind(kind: is_) -> return -1
-        return operatorFor(declaration: kinds.read(at: is_).of, word: word, at: at, count: count)
+        return operatorFor(declaration: kinds[is_].of, word: word, at: at, count: count)
     }
 
     // The operator `word` that `declaration` writes for `count` other values,
@@ -176,7 +176,7 @@ extension Plan {
         let is_: kindOf(place: a)
         let settled: isSettled(kind: is_)
         settled -> {
-            let of: kinds.read(at: is_).of
+            let of: kinds[is_].of
             let own: { isPlainKind(kind: is_) -> -1;  equality(declaration: of) }
             own >= 0 -> { openLines(function_: own).count = 1 -> { operates(function_: own, a: a, b: b, given: given, makes: makes, thing: thing);  return } }
         }
@@ -194,9 +194,9 @@ extension Plan {
         asksCase(form: form) & word(of: form) = .openParen & isValue(form: form) -> {
             // `.on(3)` is a value, which an enum's own `=` is given.
             let written: held(holder: form, fact: .of)
-            let left: graph.holders.read(at: form)
+            let left: graph.holders[form]
             let reach: graph.follow(thing: held(holder: left, fact: .left))
-            let enum_: { reach >= 0 -> graph.reaches.read(at: reach).thing;  -1 }
+            let enum_: { reach >= 0 -> graph.reaches[reach].thing;  -1 }
             let case_: { graph.ledBy(thing: enum_, word: .enum) -> graph.caseNamed(enum_: enum_, spelled: spells(of: held(holder: written, fact: .name)));  -1 }
             graph.ledBy(thing: case_, word: .case) -> { equality(declaration: enum_) >= 0 -> {
                 let built: take(count: 1)
@@ -227,7 +227,7 @@ extension Plan {
                 let bound: word(of: inner) = .let
                 bound | text(of: inner) != "_" -> {
                     let first: { bound -> firstNamed(form: inner);  -1 }
-                    let into: { bound & first != inner & isPlaced(thing: first) -> placed.read(at: first);  take(count: 1) }
+                    let into: { bound & first != inner & isPlaced(thing: first) -> placed[first];  take(count: 1) }
                     step(does: Does.part, a: of, b: place, makes: into, thing: inner, to: case_)
                     bound -> put(thing: first, place: into)
                     !bound -> {
@@ -246,20 +246,20 @@ extension Plan {
         // before what the call is given is worked out, all of it copied.
         let meant: meaning(of: form)
         let filled: { graph.isOneOf(name: meant) -> kindAsWritten(thing: form);  -1 }
-        let type: { isSettled(kind: filled) -> kinds.read(at: filled).of;  typeNamed(type: form) }
+        let type: { isSettled(kind: filled) -> kinds[filled].of;  typeNamed(type: form) }
         type >= 0 -> {
             let is_: kindOf(place: of)
             // Of a @fruit that a Box<Int> and a Box<String> may be.
             let asked: { filled >= 0 -> filled;  held(holder: type, fact: .takes) >= 0 -> kindAsWritten(thing: form);  -1 }
-            let names: asked >= 0 & kinds.read(at: { asked >= 0 -> asked;  0 }).given.count > 0
+            let names: asked >= 0 & kinds[{ asked >= 0 -> asked;  0 }].given.count > 0
             // What is held says no Vector<2> from a Vector<3>.
             names & toldKind(kind: asked) < 0 & !isSettled(kind: is_) -> return refuse(at: form, what: "'\(text(of: form))' of one that takes values")
-            let held: { isSettled(kind: is_) -> kinds.read(at: is_).of;  -1 }
+            let held: { isSettled(kind: is_) -> kinds[is_].of;  -1 }
             // `member.type = Optional<Int>`: what is held is a type itself.
-            let ofTypes: { held = optional & type = optional -> { kinds.read(at: is_).given.count = 1 -> holdsTypes(kind: kinds.read(at: is_).given.read(at: 0));  false };  false }
+            let ofTypes: { held = optional & type = optional -> { kinds[is_].given.count = 1 -> holdsTypes(kind: kinds[is_].given[0]);  false };  false }
             // A T is one type in each call, and only a @fruit is asked.
             held >= 0 & !ofTypes & (held != optional | type = optional) -> {
-                let whole: held = type & kinds.read(at: is_).given.count > 0 & held(holder: form, fact: .fills) >= 0
+                let whole: held = type & kinds[is_].given.count > 0 & held(holder: form, fact: .fills) >= 0
                 let said: { whole | type = optional -> kindAsWritten(thing: form);  is_ }
                 said < 0 -> return refuse(at: form, what: "'\(text(of: form))', which is not known here")
                 let holds: held = type & said = is_
@@ -275,7 +275,7 @@ extension Plan {
     }
 
     // Whether a value of `kind` is a type of the program, as a macro reads it.
-    function holdsTypes { let kind: Int;  return isFace(kind: kind) & !graph.holdsValues(macro_: kinds.read(at: kind).of) }
+    function holdsTypes { let kind: Int;  return isFace(kind: kind) & !graph.holdsValues(macro_: kinds[kind].of) }
 
     // Whether what is in `of` is the case `written` names, `.red`; gives that
     // case, or -1 where it is refused.
@@ -291,11 +291,11 @@ extension Plan {
             step(does: Does.isThat, a: of, b: one, makes: makes, thing: written, to: -2)
             return one
         }
-        let enum_: { isSettled(kind: is_) -> kinds.read(at: is_).of;  -1 }
+        let enum_: { isSettled(kind: is_) -> kinds[is_].of;  -1 }
         enum_ < 0 -> { refuse(at: form, what: "comparing these");  return -1 }
         let asked: caseOf(written: written)
         let case_: { asked >= 0 -> asked;  graph.caseNamed(enum_: enum_, spelled: spells(of: held(holder: written, fact: .name))) }
-        let known: { graph.ledBy(thing: case_, word: .case) -> graph.holders.read(at: case_) = enum_;  false }
+        let known: { graph.ledBy(thing: case_, word: .case) -> graph.holders[case_] = enum_;  false }
         !known -> { refuse(at: form, what: "comparing these");  return -1 }
         word(of: form) = .openParen -> { isValue(form: form) & equality(declaration: enum_) != -1 -> { refuse(at: form, what: "a type's own '='");  return -1 } }
         step(does: Does.isThat, a: of, b: case_, makes: makes, thing: form)
@@ -316,7 +316,7 @@ extension Plan {
     function isValue {
         let form: Int
         word(of: form) = .let | text(of: form) = "_" -> return false
-        state at: graph.firsts.read(at: form)
+        state at: graph.firsts[form]
         at >= 0 {
             !isValue(form: at) -> return false
             at: next(of: at)
@@ -330,12 +330,12 @@ extension Plan {
         let form: Int
         state at: form
         at >= 0 {
-            graph.facts.read(at: at) = .condition -> {
-                let first: graph.tested(condition: at, spelled: graph.gives.read(at: form), until: graph.things.count)
+            graph.facts[at] = .condition -> {
+                let first: graph.tested(condition: at, spelled: graph.gives[form], until: graph.things.count)
                 first >= 0 -> return first
                 return form
             }
-            at: graph.holders.read(at: at)
+            at: graph.holders[at]
         }
         return form
     }
@@ -348,7 +348,7 @@ extension Plan {
         let case_: graph.ledBy(thing: of, word: .case)
         let all: { standsOn >= 0 & !case_ -> kindsOfFields(kind: standsOn);  Array<Int>() }
         for place in 0..<count / 2 {
-            let is_: { all.count > place -> all.read(at: place);  case_ -> kindInCase(case_: of, place: place, of: standsOn);  -1 }
+            let is_: { all.count > place -> all[place];  case_ -> kindInCase(case_: of, place: place, of: standsOn);  -1 }
             holds(place: place, kind: is_)
             holds(place: count / 2 + place, kind: is_)
         }

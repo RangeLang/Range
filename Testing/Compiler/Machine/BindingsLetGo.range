@@ -12,14 +12,14 @@ function deep { binding who: Person;  let left: Int;  left = 0 -> return who.not
     state ada: Person(name: "Ada Lovelace of the long name")
     state ben: Person(name: "Ben")
     for n in 0..<4 { ada.both(other: $ben);  ben.both(other: $ada) }
-    print("\(ada.notes.count) \(ben.notes.count) \(ada.notes.read(at: 3)) \(ben.notes.read(at: 5))")
+    print("\(ada.notes.count) \(ben.notes.count) \(ada.notes[3]) \(ben.notes[5])")
     state club: Club(head: Person(name: "Head", friend: $ada))
     club.greet()
     club.swap(with: $ben);  club.greet();  club.greet()
     print("\(club.people.count) \(club.head.notes.count) \(ben.notes.count)")
     club.guest: $club.head
     club.greet()
-    print("\(club.people.count) \(club.people.read(at: 1).name) \({ club.guest = .absent -> "none";  "some" })")
+    print("\(club.people.count) \(club.people[1].name) \({ club.guest = .absent -> "none";  "some" })")
     print("\(deep(who: $ada, left: 5)) \(deep(who: $club.head, left: 3))")
     ada: Person(name: "New", friend: $ben)
     ada.friend = .present(let f) -> { state copy: f;  copy.name: "Benny";  ada.friend: .present(copy) }

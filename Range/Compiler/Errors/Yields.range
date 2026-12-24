@@ -62,8 +62,8 @@ extension Errors {
         let inner: graph.unwrapped(reach: a)
         let its: graph.unwrapped(reach: b)
         inner >= 0 & its >= 0 -> return shares(a: inner, b: its, at: at)
-        let one: graph.reaches.read(at: a).thing
-        let other: graph.reaches.read(at: b).thing
+        let one: graph.reaches[a].thing
+        let other: graph.reaches[b].thing
         lacks(type: one) | lacks(type: other) -> return true
         isLiteralType(declaration: one) & isLiteralType(declaration: other) -> return false
         // Of two macros that both apply neither is chosen, and one like
@@ -72,7 +72,7 @@ extension Errors {
         state applied: held(holder: one, fact: .applies)
         applied >= 0 {
             let macro_: { fact(of: applied) = .applies -> graph.macroAt(applied: applied);  -1 }
-            let spelled: { macro_ >= 0 & !graph.applies(declaration: macro_, macro_: .builtin) -> graph.gives.read(at: macro_);  -1 }
+            let spelled: { macro_ >= 0 & !graph.applies(declaration: macro_, macro_: .builtin) -> graph.gives[macro_];  -1 }
             spelled >= 0 & spelled != shared & appliesBy(declaration: other, spelled: spelled) -> {
                 shared >= 0 -> return false
                 shared: spelled
@@ -124,7 +124,7 @@ extension Errors {
         let wanted: Int
         let takes: held(holder: closure, fact: .takes)
         wanted < 0 | takes < 0 -> return
-        let type: graph.reaches.read(at: wanted).thing
+        let type: graph.reaches[wanted].thing
         word(of: type) != .arrow -> return
         let count: count(of: closure, fact: .takes)
         let asked: count(of: type, fact: .takes)
@@ -153,7 +153,7 @@ extension Errors {
         let closure: Int
         let gives: Int
         gives < 0 -> return
-        !graph.isParameter(thing: graph.reaches.read(at: gives).thing) -> return
+        !graph.isParameter(thing: graph.reaches[gives].thing) -> return
         state values: Array<Int>()
         graph.gather(block: closure, values: $values)
         values.count > 0 -> return
@@ -216,7 +216,7 @@ extension Errors {
     function asksTarget {
         let in_: Int
         word(of: in_) = .hash -> return true
-        state at: graph.firsts.read(at: in_)
+        state at: graph.firsts[in_]
         at >= 0 {
             asksTarget(in_: at) -> return true
             at: next(of: at)
@@ -252,7 +252,7 @@ extension Errors {
         bound(in_: held(holder: either, fact: .left), to: $left)
         for one in left {
             for other in right {
-                graph.gives.read(at: one) != graph.gives.read(at: other) -> continue
+                graph.gives[one] != graph.gives[other] -> continue
                 let first: graph.follow(thing: one)
                 let second: graph.follow(thing: other)
                 first < 0 | second < 0 -> continue
@@ -270,8 +270,8 @@ extension Errors {
         let in_: Int
         binding to: Array<Int>
         in_ < 0 -> return
-        word(of: in_) = .let & graph.gives.read(at: in_) >= 0 -> { to.append(in_);  return }
-        state at: graph.firsts.read(at: in_)
+        word(of: in_) = .let & graph.gives[in_] >= 0 -> { to.append(in_);  return }
+        state at: graph.firsts[in_]
         at >= 0 {
             word(of: at) != .openBrace -> bound(in_: at, to: $to)
             at: next(of: at)

@@ -4,6 +4,6 @@ import View
 @main {
     let arguments: Array<String>
     loadSystem()
-    let window: PreviewFiles().open(file: arguments.read(at: 1))
+    let window: PreviewFiles().open(file: arguments[1])
     return presentWindows(windows: [window])
 }

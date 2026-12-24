@@ -131,7 +131,7 @@ construct TextEditor {
         state end: lines.count
         first + 1 < end {
             let middle: (first + end) / 2
-            lines.read(at: middle).from > caret -> { end: middle; continue }
+            lines[middle].from > caret -> { end: middle; continue }
             first: middle
         }
         return first
@@ -141,7 +141,7 @@ construct TextEditor {
         let text: String
         let row: Int
         let to: Int
-        state at: lines.read(at: row).from
+        state at: lines[row].from
         state x: Length(0.0)
         at < to {
             x: x + advance(text: text, at: at, typeface: typeface, size: size)
@@ -154,7 +154,7 @@ construct TextEditor {
         let text: String
         let row: Int
         let x: Length
-        let line: lines.read(at: row)
+        let line: lines[row]
         state at: line.from
         state along: Length(0.0)
         at < line.to {
@@ -217,7 +217,7 @@ construct TextEditor {
         state widest: width
         axis != .y -> {
             for index in 0..<lines.count {
-                widest: larger(widest, distance(text: text, row: index, to: lines.read(at: index).to) + 2.0)
+                widest: larger(widest, distance(text: text, row: index, to: lines[index].to) + 2.0)
             }
         }
         let frame: Frame(position: scroll.frame.position, size: Size(width: width, height: height))

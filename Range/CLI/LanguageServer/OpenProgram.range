@@ -50,7 +50,7 @@ construct Made {
     function holds {
         let other: Made
         folder != other.folder | beside != other.beside | roots.count < other.roots.count -> return false
-        for at in 0..<other.roots.count { roots.read(at: at) != other.roots.read(at: at) -> return false }
+        for at in 0..<other.roots.count { roots[at] != other.roots[at] -> return false }
         return true
     }
 
@@ -177,7 +177,7 @@ construct OpenProgram {
         let open: Array<OpenText>
         let sources: Sources(open: open.map { one in one.source })
         for at in 0..<texts.count {
-            let text: texts.read(at: at).source
+            let text: texts[at].source
             text.path != file.source.path | text.text != file.source.text -> continue
             state its: Made()
             its.find(path: text.path, sources: sources)
@@ -235,13 +235,13 @@ construct OpenProgram {
             path = file.source.path -> continue
             // Both rows are in the order of their paths.
             state kept: -1
-            for at in next..<texts.count { texts.read(at: at).source.path = path -> { kept: at;  break } }
+            for at in next..<texts.count { texts[at].source.path = path -> { kept: at;  break } }
             state typed: false
             for one in open {
                 one.source.path != path -> continue
                 typed: true
                 // The text it was read with stands, whoever has it open.
-                kept >= 0 -> { texts.read(at: kept).source.text = one.source.text -> { now.append(texts.read(at: kept));  break } }
+                kept >= 0 -> { texts[kept].source.text = one.source.text -> { now.append(texts[kept]);  break } }
                 now.append(KeptText(source: one.source, changed: 0.0, size: 0, version: one.version, project: { projectIn(source: one.source) = .present(let name) -> name;  "" }))
             }
             typed -> continue
@@ -250,7 +250,7 @@ construct OpenProgram {
             FileSystem.facts(at: path) = .done(let facts) -> { changed: facts.changed;  size: facts.size }
             size < 0 -> continue
             kept >= 0 -> {
-                let before: texts.read(at: kept)
+                let before: texts[kept]
                 next: kept + 1
                 before.changed = changed & before.size = size & before.version = 0 -> { now.append(before);  continue }
             }
@@ -274,8 +274,8 @@ construct OpenProgram {
         let b: Array<KeptText>
         a.count != b.count -> return false
         for at in 0..<a.count {
-            let one: a.read(at: at)
-            let other: b.read(at: at)
+            let one: a[at]
+            let other: b[at]
             one.source.path != other.source.path | one.changed != other.changed | one.size != other.size | one.version != other.version -> return false
         }
         return true
@@ -308,7 +308,7 @@ construct OpenProgram {
         let offset: Int
         let name: whole.nameAt(offset: offset)
         name < 0 -> return -1
-        let holder: whole.graph.holders.read(at: name)
+        let holder: whole.graph.holders[name]
         whole.graph.givenBy(thing: name) = name -> return name
         holder >= 0 -> { whole.graph.givenBy(thing: holder) = name -> return holder }
         return whole.graph.meansLanded(thing: name)
@@ -334,17 +334,17 @@ construct OpenProgram {
         state applied: whole.graph.held(holder: line, fact: .applies)
         applied >= 0 {
             let one: whole.graph.occurrence(of: applied)
-            whole.graph.facts.read(at: applied) = .applies & one.source = there.source & one.line < first -> first: one.line
-            applied: whole.graph.nexts.read(at: applied)
+            whole.graph.facts[applied] = .applies & one.source = there.source & one.line < first -> first: one.line
+            applied: whole.graph.nexts[applied]
         }
-        let said: commentAbove(text: { own -> written;  texts.read(at: there.source).source }, line: first)
+        let said: commentAbove(text: { own -> written;  texts[there.source].source }, line: first)
         said != "" -> text: "\(text)\n\n\(said)"
         let landing: whole.graph.landing(of: line)
-        let giver: { landing >= 0 -> whole.graph.landings.read(at: landing).application;  -1 }
+        let giver: { landing >= 0 -> whole.graph.landings[landing].application;  -1 }
         giver >= 0 -> text: "\(text)\n\nGiven by `@\(whole.graph.text(of: whole.graph.applied(at: giver)))`"
         // `Files/Folder.range`, from the file's folder or the one beside the
         // language.
-        !own -> text: "\(text)\n\n\(pathShown(path: whole.graph.paths.read(at: there.source), folders: [folderOf(path: writing), made.beside]))"
+        !own -> text: "\(text)\n\n\(pathShown(path: whole.graph.paths[there.source], folders: [folderOf(path: writing), made.beside]))"
         return text
     }
 
@@ -386,7 +386,7 @@ function offersIn {
     let applies: Bool
     state errors: Errors(graph: $program.graph)
     let name: program.nameAt(offset: offset)
-    state offers: Offers(errors: $errors, name: { name < 0 -> program.graph.wholes.read(at: program.last);  name })
+    state offers: Offers(errors: $errors, name: { name < 0 -> program.graph.wholes[program.last];  name })
     name >= 0 -> offers.ask()
     name < 0 & applies & program.reads(word: .at, offset: offset - 1) -> offers.macros(in: program.around(offset: offset))
     return offers.all
@@ -411,7 +411,7 @@ function commentAbove {
         from: from - 1
     }
     state all: ""
-    for at in 0..<lines.count { all: all + { at = 0 -> "";  "\n" } + lines.read(at: lines.count - 1 - at) }
+    for at in 0..<lines.count { all: all + { at = 0 -> "";  "\n" } + lines[lines.count - 1 - at] }
     return all
 }
 
@@ -421,7 +421,7 @@ extension Program {
     function nameAt {
         let offset: Int
         state before: -1
-        for thing in graph.wholes.read(at: last)..<graph.things.count {
+        for thing in graph.wholes[last]..<graph.things.count {
             !graph.isWritten(thing: thing) -> break
             let one: graph.occurrence(of: thing)
             !one.word.isName() | one.offset > offset | one.offset + one.length < offset -> continue
@@ -445,12 +445,12 @@ extension Program {
     function around {
         let offset: Int
         state found: -1
-        for thing in graph.wholes.read(at: last)..<graph.things.count {
+        for thing in graph.wholes[last]..<graph.things.count {
             !graph.isWritten(thing: thing) -> break
-            let one: graph.things.read(at: thing)
-            one.body < 0 | graph.occurrences.read(at: { one.body < 0 -> 0;  one.body }).offset >= offset -> continue
-            let end: graph.occurrences.read(at: graph.closing(at: one.body)).offset
-            end >= offset -> { found < 0 -> found: thing;  graph.things.read(at: found).body < one.body -> found: thing }
+            let one: graph.things[thing]
+            one.body < 0 | graph.occurrences[{ one.body < 0 -> 0;  one.body }].offset >= offset -> continue
+            let end: graph.occurrences[graph.closing(at: one.body)].offset
+            end >= offset -> { found < 0 -> found: thing;  graph.things[found].body < one.body -> found: thing }
         }
         return found
     }

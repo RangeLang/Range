@@ -13,6 +13,6 @@ function down { binding value: Int;  let n: Int;  n = 0 -> return value;  value:
     twice(value: $cart.count)
     swap(a: $cart.count, b: $cart.other)
     for i in 0..<3 { add(names: $cart.names, name: "n\(i)") }
-    print("\(n) \(cart.count) \(cart.other) \(cart.names.count) \(cart.names.read(at: 2)) \(down(value: $n, n: 4)) \(n)")
+    print("\(n) \(cart.count) \(cart.other) \(cart.names.count) \(cart.names[2]) \(down(value: $n, n: 4)) \(n)")
     return 0
 }

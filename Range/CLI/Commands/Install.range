@@ -2,7 +2,7 @@
 // which the Range macOS package holds.
 function install {
     let arguments: Array<String>
-    arguments.count != 3 | arguments.read(at: 2) != "app" -> { usage();  return 64 }
+    arguments.count != 3 | arguments[2] != "app" -> { usage();  return 64 }
     let language: compilerLanguage()
     let installer: "\(language)/../install-app"
     language.count = 0 | language.byte(at: 0) != "/" | access(path: installer, mode: 1) != 0 -> {

@@ -99,14 +99,14 @@ macro sums: Construct {
 
 @main {
     let cart: Cart(owner: "Ada", apples: 2, pears: 3)
-    print("\(cart.sum) \(cart.three) \(cart.more.count) \(cart.more.read(at: 2)) \(cart.size())")
+    print("\(cart.sum) \(cart.three) \(cart.more.count) \(cart.more[2]) \(cart.size())")
     let basket: Basket(2, 3, 4)
-    print("\(basket.sum) \(basket.some) \(basket.all.count) \(basket.less.count) \(basket.twice.count) \(basket.twice.read(at: 2)) \(basket.none()) \(basket.same().sum)")
+    print("\(basket.sum) \(basket.some) \(basket.all.count) \(basket.less.count) \(basket.twice.count) \(basket.twice[2]) \(basket.none()) \(basket.same().sum)")
     print("\(Way.cases.count) \(Way.again.count)")
     let lengths: Texts(a: "abc", b: "de").lengths()
-    print("\(lengths.read(at: 0)) \(lengths.read(at: 1))")
+    print("\(lengths[0]) \(lengths[1])")
     let people: People(a: Named(name: "Ada"), b: Named(name: "Ben"))
-    print("\(people.names().read(at: 1)) \(people.firstOne().name) \(people.howMany())")
+    print("\(people.names()[1]) \(people.firstOne().name) \(people.howMany())")
     let crate: Crate(owner: "Ada", apples: 2)
     print("\(crate.sum) \(crate.through) \(Barrel(owner: "Ben", apples: 3).sum)")
     return 42

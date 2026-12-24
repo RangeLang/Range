@@ -70,7 +70,7 @@ construct TerminalZoom {
         for row in 0..<28 {
             state bytes: Array<Byte>()
             for column in 0..<72 {
-                let steps: grid.read(at: row * 72 + column)
+                let steps: grid[row * 72 + column]
                 let n: steps - fewest
                 let shade: { steps = camera.limit | n >= 60 -> 5; n > 20 -> 4; n > 10 -> 3; n > 6 -> 2; n > 3 -> 1; 0 }
                 bytes.append(palette.byte(at: shade))
@@ -175,7 +175,7 @@ extension Introduction {
                 for row in code.codeRows(lineHeight: leading) { rows.append(row) }
             }
             program & index > 0 & index < lines.count - 1 -> continue
-            let line: lines.read(at: index)
+            let line: lines[index]
             for piece in wrapped(text: line, typeface: style.fonts.geistMono, size: size, width: span - 32.0) {
                 rows.append(Stack(height: .fixed(points: leading)) {
                     words(value: line.slice(at: piece.from..<piece.to), style: style,
@@ -195,11 +195,11 @@ extension Introduction {
         for index in 0..<commands.count {
             steps.append(Stack(gap: 6.0) {
                 Stack(axis: .x, alignment: .center, width: .fixed(points: span)) {
-                    words(value: titles.read(at: index), style: style, color: ink.ink, size: 13.0, face: .geist)
+                    words(value: titles[index], style: style, color: ink.ink, size: 13.0, face: .geist)
                     room()
                     CopyCommand(style: style)
                 }
-                terminalText(text: commands.read(at: index), span: span, program: index = 2)
+                terminalText(text: commands[index], span: span, program: index = 2)
             })
         }
         let columns: style.fonts.geistMono.line(value: "@", size: 1.0).width * 72.0
@@ -237,12 +237,12 @@ extension Progress {
             viewport.terminalVisible: true
             terminalZoom.update(still: reducedMotion)
             let size: frame.size.height / 28.0 / 1.25
-            let bounds: fonts.geistMono.line(value: terminalZoom.rows.read(at: 0), size: size)
+            let bounds: fonts.geistMono.line(value: terminalZoom.rows[0], size: size)
             for row in 0..<28 {
                 let start: frame.position + Position(x: 0.0, y: Length(row) * size * 1.25 + (size * 1.25 - bounds.height) * 0.5)
                 result.append(Placed(id: faceId(face: .geistMono), frame: Frame(position: start, size: bounds),
                     color: light.ink, corners: rounded(radius: 0.0), z: 0.0, clip: clip, lens: Looking?.absent,
-                    words: terminalZoom.rows.read(at: row), letters: size))
+                    words: terminalZoom.rows[row], letters: size))
             }
         }
     }
@@ -256,7 +256,7 @@ extension Progress {
             state index: 0
             for item in viewport.sliding {
                 item.path.kind != "CopyCommand" -> continue
-                item.path.slots = hit.path.slots & index < commands.count -> return String?.present(commands.read(at: index))
+                item.path.slots = hit.path.slots & index < commands.count -> return String?.present(commands[index])
                 index: index + 1
             }
         }
