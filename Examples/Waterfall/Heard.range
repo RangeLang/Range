@@ -23,9 +23,9 @@ function soundings {
     binding found: Array<Sounding>
     view = Heard -> $found.append(Sounding(slots: path.slots, sound: view.sound))
     view = Rectangle | view = Text -> return
-    let children: { view = Stack -> view.children;  view = Lens -> view.children;  Array<@view>() }
+    let children: { view = Stack -> view.children;  view = Lens -> view.children;  view = Space -> view.held;  Array<@view>() }
     [0..<children.count].each { index in soundings(in: children[index], path: path.child(index: index, name: ""), found: $found) }
-    view != Stack & view != Lens -> soundings(in: view.content(), path: path, found: $found)
+    view != Stack & view != Lens & view != Space -> soundings(in: view.content(), path: path, found: $found)
 }
 
 // What is heard of a page: each of its sounds as loud as much is seen of its

@@ -1,0 +1,203 @@
+import Math
+
+// What can be seen or touched stands in a space, and what is said of the space
+// comes after it, with a dot:
+//
+//     Space {
+//         Text("The walk up").font(size: 40)
+//         Hills()
+//     }.layout(Column(gap: 28)).padding(40)
+//
+// It is as large as what it holds. Without a layout each thing stands at its
+// top left, moved by its own position, one on top of another. A space that has
+// less room than it takes can be scrolled as far as what it holds reaches.
+//
+// A block with names gives each point of the space a color instead, measured in
+// points from its top left. Such a space takes the room there is, and the
+// graphics chip runs the block, for all points at once:
+//
+//     Space { point, size in Color(red: Float<bits: 32>(point.x / size.width), green: 0.0, blue: 0.0) }
+@view
+construct Space {
+    let _ things: Array<@view>()
+    let color: (@gpu (Position, Size) -> Color)?
+    let padding: Length(0.0)
+    // As large as what is in it, which also grows where something in it does.
+    let width: Sizing.fit
+    let height: Sizing.fit
+    // Whether what has no room is only cut off.
+    let cut: false
+    derived body: Space(things)
+    // What stands in it: its things, or the one that has a color at each point.
+    derived held: {
+        color = .present(paint) -> [aView(of: Fragment(shader: "spaceFragment", samples: bytes(of: [paint]), coordinates: Ramp(x: 1.0, y: 1.0)))]
+        things
+    }
+
+    // Where its things go: Row, Column, Grid, Wrap, FirstFit, or a @layout of
+    // your own.
+    function layout { let _ rule: @layout;  return made(rule: .present(rule)) }
+    // Room between its edge and what is in it, which scrolls with that.
+    function padding { let _ room: Length;  return made(padding: room) }
+    function clipped { return made(cut: true) }
+    function frame { let width: Length;  return made(width: .fixed(points: width)) }
+    function frame { let height: Length;  return made(height: .fixed(points: height)) }
+    function resized { let requested: Size;  return made(width: .fixed(points: requested.width), height: .fixed(points: requested.height)) }
+    // It takes what is left where it stands, or its share of that.
+    function grows { let weight: Float<bits: 32>(1.0);  return made(width: .fill(weight: weight), height: .fill(weight: weight)) }
+    function grows {
+        let _ axis: Axis
+        let weight: Float<bits: 32>(1.0)
+        axis = .x -> return made(width: .fill(weight: weight))
+        return made(height: .fill(weight: weight))
+    }
+    function made {
+        let padding room: padding
+        let width across: width
+        let height down: height
+        let cut cuts: cut
+        let rule: placement
+        return Space(things, color: color, padding: room, width: across, height: down, cut: cuts, placement: rule, boundary: boundary, clips: clips,
+            coating: coating, translation: translation, magnification: magnification, worn: worn)
+    }
+}
+
+extension Space {
+    function beneath { let above: Above;  return above.beneath(value: StackDirection(axis: above.direction(axis: .z))) }
+
+    // What stands in it by `rule`, in the room inside its padding.
+    function space { let rule: @layout;  let of parts: Array<Fitted>;  let room: Size;  return rule.selectedChildren(space: LayoutSpace(gap: 0.0, alignment: .start, children: parts, room: room)) }
+
+    // How far it reaches with its things in `frames`, each moved by its own
+    // position: at least to `size`.
+    function reach {
+        let of parts: Array<Fitted>
+        let frames: Array<Frame>
+        let size: Size
+        state far: size
+        frames.each { frame, at in
+            far: Size(width: larger(far.width, frame.position.x + frame.size.width + Length(parts[at].moved.x)),
+                height: larger(far.height, frame.position.y + frame.size.height + Length(parts[at].moved.y)))
+        }
+        return Size(width: far.width + padding * 2.0, height: far.height + padding * 2.0)
+    }
+
+    // How it is sized along an axis: it grows as the thing in it does that
+    // grows the most.
+    function sizing {
+        let own: Sizing
+        let x: Bool
+        let of parts: Array<Fitted>
+        state most: Float<bits: 32>(0.0)
+        own = .fit -> parts.each { one in one.sizing(x: x) = .fill(share) -> most: larger(most, share) }
+        most > 0.0 -> return Sizing.fill(weight: most)
+        return own
+    }
+
+    function ownFits {
+        let above: Above
+        let own: viewWears(above: above)
+        let room: roomInside(room: own.held(size: own.room, across: width, down: height), padding: padding)
+        let parts: fitChildren(of: held, path: own.path, below: beneath(above: own), room: room)
+        let rule: own.distribution(axis: .z)
+        let space: space(rule: rule, of: parts, room: room)
+        let size: rule.measured(space: space)
+        let moved: space.children.contains { one in one.moved.x > 0.0 | one.moved.y > 0.0 }
+        let frames: { moved -> rule.distributed(space: space, inside: Frame(position: Position(x: 0.0, y: 0.0), size: size));  Array<Frame>() }
+        return own.fitted(size: reach(of: space.children, frames: frames, size: size),
+            across: sizing(own: width, x: true, of: space.children), down: sizing(own: height, x: false, of: space.children), children: parts)
+    }
+
+    function ownPlaces {
+        binding into: Placing
+        let above: Above
+        let at here: Place
+        let own: viewWears(above: above)
+        let room: roomInside(room: here.frame.size, padding: padding)
+        let rule: own.distribution(axis: .z)
+        let below: beneath(above: own)
+        state space: space(rule: rule, of: here.children, room: room)
+        state all: rule.measured(space: space)
+        // It can get less than the room its things were measured in: lines break anew.
+        exceeds(all.width, room: room.width) -> {
+            space: space(rule: rule, of: fitChildren(of: held, path: own.path, below: below, room: room), room: room)
+            all: rule.measured(space: space)
+        }
+        // What grows takes what is left. Only when the others alone have too
+        // little room is each thing as large as it fits.
+        let least: {
+            exceeds(all.width, room: room.width) | exceeds(all.height, room: room.height) -> rule.measured(space: space.with(children: space.children.map { one in
+                one.with(size: Size(width: { one.across = .fill(_) -> Length(0.0);  one.size.width }, height: { one.down = .fill(_) -> Length(0.0);  one.size.height }))
+            }))
+            all
+        }
+        let wide: !cut & exceeds(least.width, room: room.width)
+        let high: !cut & exceeds(least.height, room: room.height)
+        let size: Size(width: { wide -> all.width;  room.width }, height: { high -> all.height;  room.height })
+        let parts: {
+            wide | high -> space.children.map { one in one.with(across: { wide -> Sizing.fit;  one.across }, down: { high -> Sizing.fit;  one.down }) }
+            space.children
+        }
+        let frames: rule.distributed(space: space.with(children: parts), inside: Frame(position: Position(x: 0.0, y: 0.0), size: size))
+        frames.count != parts.count -> diagnostic("A layout must give one frame per child")
+        let reach: reach(of: parts, frames: frames, size: size)
+        // Where it looks, along what is really larger.
+        let axes: Axes(x: !cut & exceeds(reach.width, room: here.frame.size.width), y: !cut & exceeds(reach.height, room: here.frame.size.height))
+        let scrolls: axes.x | axes.y
+        let look: {
+            scrolls -> Looking?.present(own.looking(axes: axes).stopping(reach: Position(x: reach.width, y: reach.height), size: here.frame.size))
+            Looking?.absent
+        }
+        scrolls -> { !own.looks().isEmpty() -> $into.kept.append(own.looks()) }
+        let edge: own.edge(at: here)
+        let inside: { scrolls | cut | own.clips -> here.clip.intersect(edge: edge);  here.clip }
+        $into.placed.append(own.quad(at: here, edge: edge, color: Colors.clear(), lens: look))
+        let outer: { look = .present(now) -> here.outer.looking(at: now);  here.outer }
+        let views: held
+        let corner: here.frame.position + Position(x: padding, y: padding)
+        frames.each { frame, at in
+            let one: parts[at]
+            place(into: $into, view: views[one.path.slots[one.path.slots.count - 1]], fitted: one, above: below,
+                at: Place(frame: Frame(position: corner + frame.position, size: frame.size), outer: outer, depth: here.depth, clip: inside, inLens: here.inLens | scrolls))
+        }
+    }
+
+    function ownTaps {
+        let target: Array<Int>
+        let above: Above
+        let laid: Placing
+        binding states: Array<Kept>
+        return tapChild(of: held, target: target, path: above.path, below: beneath(above: viewWears(above: above)), laid: laid, states: $states)
+    }
+}
+
+// Whether a length really is more than there is room for: half a point is only
+// what adding up leaves.
+function exceeds { let _ length: Length;  let room: Length;  return length > room + 0.5 }
+
+// Colors one pixel of a space.
+@fragment
+function spaceFragment {
+    let corner: Corner
+    @buffer(index: 0) let masks: Array<Cut>
+    @buffer(index: 2) let face: Array<Vector<dimensions: 4>>
+    @buffer(index: 3) let shapes: Array<Vector<dimensions: 4>>
+    @buffer(index: 1) let held: Array<@gpu (Position, Size) -> Color>
+    let paint: held[0]
+    let size: corner.halfSize.scaled(by: 2.0)
+    let color: paint(Position(x: Length(corner.coordinates.x), y: Length(corner.coordinates.y)), Size(width: Length(size.x), height: Length(size.y)))
+    let alpha: color.alpha * quadCoverage(corner: corner, masks: masks, face: face, shapes: shapes)
+    return Vector<dimensions: 4>(x: color.red * alpha, y: color.green * alpha, z: color.blue * alpha, w: alpha)
+}
+
+// `of` as it lies in memory, as a @buffer takes it.
+function bytes<T> {
+    let of: Array<T>
+    state all: Array<Vector>()
+    all.count * 8 < stride(of: of) { all.append(Vector(x: 0.0, y: 0.0)) }
+    copyHeld(to: all, from: of, count: stride(of: of))
+    return all
+}
+
+// How many bytes an element of a list takes, in the list as in a @buffer.
+@pure @builtin function stride<T> { let of: Array<T>;  return Int }

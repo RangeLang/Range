@@ -110,7 +110,20 @@ construct Metal {
         return all
     }
 
-    function isMarked { let line: Int;  return word(of: line) = .function & (isStage(function_: line) | has(declaration: line, macro_: .gpu)) }
+    function isMarked { let line: Int;  return word(of: line) = .function & (isStage(function_: line) & !isIdle(stage: line) | has(declaration: line, macro_: .gpu)) }
+    // Whether it runs closures that it is handed, and the program has none.
+    function isIdle {
+        let stage: Int
+        maker.settler.plan.openLines(function_: stage).each { line in
+            let type: held(holder: held(holder: line, fact: .value), fact: .fills)
+            type >= 0 -> { maker.settler.plan.graph.isKeeper(type: type) -> {
+                let macro_: maker.settler.plan.graph.macroAt(applied: type)
+                let all: maker.settler.plan.graph.applications
+                return all.count > 0 & !all.contains { one in maker.settler.plan.graph.macroAt(applied: one) = macro_ }
+            } }
+        }
+        return false
+    }
     function isStage { let function_: Int;  return has(declaration: function_, macro_: .vertex) | has(declaration: function_, macro_: .fragment) }
 
     // Whether a declaration has names between < >: one that is made for

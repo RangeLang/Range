@@ -11,6 +11,8 @@ construct Counter {
     function each { let names: Array<String>;  return names.map { name in Button(title: name) { count: count + name.count } } }
 }
 construct Curve { let at: (Float) -> Float }
+// A list or a closure: what names nothing fills the one, `{ n in … }` the other.
+construct Either { let _ all: Array<Int>();  let run: ((Int) -> Int)? }
 construct Rule { let _ holds: (Int) -> Bool }
 construct Step { let to: (Int, String) -> Int? }
 enum Way { case left, right }
@@ -77,5 +79,8 @@ function twice { let _ run: () -> Void;  run();  run() }
     state editor: Editor(name: $name)
     editor.shout.action()
     print(name)
+
+    let either: Either { n in n * least }
+    either.run = .present(run) -> print("\(either.all.count) \(run(5)) \(Either { 1; 2 }.all.count)")
     return 42
 }

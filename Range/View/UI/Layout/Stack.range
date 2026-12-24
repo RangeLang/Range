@@ -58,11 +58,8 @@ extension Stack {
     // nearest enclosing stack.
     function beneath {
         let above: Above
-        let along: { above.rule = .present(rule) & rule = AlongAxis -> rule.axis; axis }
-        return above.beneath(color: { stroke = .absent -> now(above: above).color; Colors.clear() }, value: StackDirection(axis: along))
+        return above.beneath(color: { stroke = .absent -> now(above: above).color; Colors.clear() }, value: StackDirection(axis: above.direction(axis: axis)))
     }
-
-    function distribution { let own: Above;  own.rule = .present(chosen) -> return chosen;  return aLayout(of: AlongAxis(axis: axis)) }
 
     // A stack gives its children the room it has, less its padding.
     function ownFits {
@@ -70,7 +67,7 @@ extension Stack {
         let own: viewWears(above: above)
         let inner: roomInside(room: own.held(size: own.room, across: width, down: height), padding: padding)
         let parts: fitChildren(of: children, path: own.path, below: beneath(above: own), room: inner)
-        let size: distribution(own: own).measured(space: LayoutSpace(gap: gap, alignment: alignment, children: parts, room: inner))
+        let size: own.distribution(axis: axis).measured(space: LayoutSpace(gap: gap, alignment: alignment, children: parts, room: inner))
         let now: now(above: own)
         return own.fitted(size: Size(width: size.width + padding * 2.0, height: size.height + padding * 2.0), across: width, down: height,
             moved: Position<points: 3>(x: now.x, y: now.y, z: z), children: parts)
@@ -91,7 +88,7 @@ extension Stack {
         let below: beneath(above: own)
         // The room to measure them in need not be what they get at last, so a
         // rule chooses among them again: a child is known by its slot.
-        let rule: distribution(own: own)
+        let rule: own.distribution(axis: axis)
         let chosen: rule.selectedChildren(space: LayoutSpace(gap: gap, alignment: alignment, children: here.children, room: inner.size))
         let frames: rule.distributed(space: chosen, inside: inner)
         frames.count != chosen.children.count -> diagnostic("A layout must give one frame per child")

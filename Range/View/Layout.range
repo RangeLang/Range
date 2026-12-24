@@ -127,6 +127,13 @@ construct Transform {
     let parentOrigin: Position(x: 0.0, y: 0.0)
     let viewport: Frame?
 
+    // It for what is seen through a look, along the axes that has.
+    function looking {
+        let at: Looking
+        return Transform(scale: scale, parentOrigin: parentOrigin, viewport: viewport,
+            shift: Vector(x: shift.x - { at.axes.x -> scale.x * Float<bits: 32>(at.focus.x);  0.0 }, y: shift.y - { at.axes.y -> scale.y * Float<bits: 32>(at.focus.y);  0.0 }))
+    }
+
     // The frame mapped by this transform.
     function applied {
         let to: Frame
@@ -322,6 +329,22 @@ construct Above {
         return Cut(frame: painted, corners: scaledCorners(corners: insetCorners(corners: corners, by: inset), by: least), eased: eased)
     }
 
+    // The rule its children stand by, unless one was asked for one on top of
+    // another or along `axis`, and which way that goes.
+    function distribution { let axis: Axis;  rule = .present(chosen) -> return chosen;  return aLayout(of: AlongAxis(axis: axis)) }
+    function direction { let axis: Axis;  rule = .present(chosen) & chosen = AlongAxis -> return chosen.axis;  return axis }
+
+    // How it looks into what it holds: as it is kept, or else as it is written.
+    function looking {
+        let axes: Axes
+        let zoom: Zoom()
+        let focus: Position(x: 0.0, y: 0.0)
+        let magnification: Float<bits: 32>(1.0)
+        let look: looks().value(name: "look", at: 0, own: Look(focus: focus, magnification: magnification))
+        return Looking(bodies: bodies, axes: axes, zoom: zoom, focus: look.focus, magnification: look.magnification)
+    }
+    function looks { return kept(like: KindOf<Looking>(), view: "Looking") }
+
     function ink { let color: Color;  paint = .present(fill) -> return fill.from;  return color }
     function ramp { let size: Size;  paint = .present(fill) -> return fill.ramp(size: size);  return Ramp() }
 
@@ -332,10 +355,11 @@ construct Above {
         let color: Color
         let linkURL: ""
         let arrives: Float<bits: 32>(0.0)
+        let lens: Looking?.absent
         return Placed(path: path, takes: takes, linkURL: linkURL, frame: edge.frame, color: ink(color: color), ramp: ramp(size: edge.frame.size),
             shader: { paint = .present(fill) -> fill.shader; "" }, samples: { paint = .present(fill) -> fill.samples; Array<Vector>() },
             corners: edge.corners, eased: edge.eased, contour: edge.contour, z: at.depth, clip: at.clip.frame, cuts: at.clip.cuts,
-            arrives: arrives, lens: Looking?.absent, inLens: at.inLens)
+            arrives: arrives, lens: lens, inLens: at.inLens)
     }
 }
 
@@ -355,6 +379,13 @@ construct Fitted {
     let reads: Bool
     let children: Array<Fitted>
     function sizing { let x: Bool;  x -> return across;  return down }
+    // It with another size, or sized in another way.
+    function with {
+        let size own: size
+        let across wide: across
+        let down high: down
+        return Fitted(path: path, size: own, room: room, across: wide, down: high, asked: asked, moved: moved, growth: growth, reads: reads, children: children)
+    }
 }
 
 // The size that holds each of `of`, one on top of another.

@@ -340,10 +340,11 @@ function lensAt {
 }
 
 // `view` as a window shows it: in the middle, as large as it is, or as large
-// as the window across or down where it fills.
+// as the window across or down where it fills. One that is larger can be
+// scrolled, as in any Space.
 function windowRoot {
     let view: @view
-    return Stack(axis: .z, alignment: .center, width: .fill(weight: 1.0), height: .fill(weight: 1.0)) { view }
+    return Space { view }.layout(AlongAxis(axis: .z, alignment: .center)).grows()
 }
 
 // Geometry and glyphs share the same ordered list of quads.

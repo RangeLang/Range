@@ -101,7 +101,7 @@ construct Stage<S: @view> {
         lensAt(placed: placed, point: at) = .present(on) & on.lens = .present(from) -> {
             let look: to(from)
             look.focus = from.focus & look.magnification = from.magnification -> return false
-            Kept(slots: on.path.slots, bodies: from.bodies, kind: KindOf<Lens>(), view: "Lens", states: [Held(name: "look", value: look)]).keep(among: $kept)
+            Kept(slots: on.path.slots, bodies: from.bodies, kind: KindOf<Looking>(), view: "Looking", states: [Held(name: "look", value: look)]).keep(among: $kept)
             return true
         }
         return false

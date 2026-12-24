@@ -296,7 +296,8 @@ extension Graph {
             return slot
         }
         let trailing: things[item].trailing
-        let closure: held(holder: item, fact: .takes) >= 0
+        // One that is a construct by now stands there as the call that makes it.
+        let closure: held(holder: item, fact: .takes) >= 0 | word(of: item) = .openParen
         trailing -> return trailed(declaration: declaration, closure: closure, call: holders[item])
         let hidden: unlabelled(declaration: declaration)
         let place: unlabelledBefore(item: item)

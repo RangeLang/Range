@@ -1,0 +1,117 @@
+// A Space holds things: how large it is, where they stand in it, and what
+// happens when it has less room than it takes. Each line says where the things
+// with a color stand: across, down, width and height.
+import View
+
+@view construct Tile {
+    let _ width: Length
+    let _ height: Length
+    derived body: Rectangle(width: .fixed(points: width), height: .fixed(points: height), color: Colors.red())
+}
+@view construct Mark {
+    let name: String
+    state on: false
+    derived body: Space { Text(name) }.frame(width: 100, height: 40).fill(color: { on -> Colors.red();  Colors.clear() })
+    function click { on: !on }
+}
+// A head that stays, and under it a list that takes what is left.
+@view construct List {
+    state rows: 10
+    derived body: Space {
+        Tile(100, 20)
+        Space([0..<rows].map { n in aView(of: Mark(name: "\(n)")) }).layout(Column()).grows()
+    }.layout(Column())
+}
+// Three words of 40, a line of which breaks.
+@view construct Words { derived body: Space { Tile(40, 20);  Tile(40, 20);  Tile(40, 20) }.layout(Wrap(gap: 10, lineGap: 5)) }
+
+function stage<S: @view> { let _ view: S;  let width: Length(100);  let height: Length(100);  return Stage<S>(view: view, size: Size(width: width, height: height)) }
+function scroll<S: @view> {
+    binding stage: Stage<S>
+    let x: Length(0)
+    let y: Length(0)
+    let at: Length(50)
+    return $stage.answer(input: .scroll(at: Position(x: 50, y: at), by: Position(x: -x, y: -y)))
+}
+function click<S: @view> { binding stage: Stage<S>;  let y: Length;  return $stage.answer(input: .click(at: Position(x: 5, y: y))) }
+
+function seen<S: @view> {
+    let _ stage: Stage<S>
+    state all: ""
+    stage.placed.each { one in one.words = "" & one.visible -> all: all + "\(one.frame.position.x) \(one.frame.position.y) \(one.frame.size.width) \(one.frame.size.height)  " }
+    return all
+}
+// How large a space is, and where its things stand in it.
+function sized<S: @view> {
+    let _ view: S
+    let room: Size(width: 100, height: 100)
+    let size: view.viewFits(above: Above(room: room)).size
+    return "\(size.width) \(size.height): \(seen(stage(view, width: size.width, height: size.height)))"
+}
+
+@main {
+    // 1. As large as what it holds, each thing at the top left or where its own position moves it.
+    print(sized(Space { Tile(20, 10);  Tile(10, 30);  Tile(5, 5).position(x: 40, y: 2) }))
+    print(sized(Space { }))
+
+    // 2. A layout, with a gap and an alignment of its own.
+    print(sized(Space { Tile(20, 10);  Tile(10, 30) }.layout(Row(gap: 5, alignment: .center))))
+    print(sized(Space { Tile(20, 10);  Tile(10, 30) }.layout(Column(gap: 5, alignment: .end))))
+    print(sized(Space { Tile(20, 10);  Tile(10, 30);  Tile(5, 5) }.layout(Grid(columns: 2, gap: 4, alignment: .center))))
+    print(sized(Words()))
+    print(sized(Space { Tile(40, 10);  Tile(50, 20) }.layout(Wrap(gap: 10, inLine: .end))))
+    print(sized(Space { Tile(120, 10);  Tile(50, 20) }.layout(FirstFit())))
+
+    // 3. Room inside its edge.
+    print(sized(Space { Tile(20, 10) }.padding(7)))
+
+    // 4. Less room than it takes: it scrolls, along that axis, to its ends, and
+    // its padding with it.
+    state long: stage(Space { Tile(100, 90);  Tile(20, 60) }.layout(Column(gap: 10)).padding(5).frame(width: 110, height: 50), width: 200)
+    print("\(seen(long))")
+    print("\(scroll(stage: $long, y: 30)) \(seen(long))")
+    print("\(scroll(stage: $long, y: 900)) \(seen(long))")
+    print("\(scroll(stage: $long, y: 1)) \(scroll(stage: $long, x: 10)) \(scroll(stage: $long, y: -900)) \(seen(long))")
+    // Across, and as far as something is moved.
+    state wide: stage(Space { Tile(30, 10);  Tile(30, 10).position(x: 150, y: 0) }.frame(width: 60))
+    print("\(scroll(stage: $wide, x: 900)) \(seen(wide)) \(scroll(stage: $wide, y: 5))")
+    // Half a point is no more than what adding up leaves, and what is clipped only cut.
+    state close: stage(Space { Tile(100, 100.5) }.frame(side: 100))
+    state cut: stage(Space { Tile(300, 300) }.frame(side: 100).clipped())
+    print("\(scroll(stage: $close, y: 9)) \(scroll(stage: $cut, y: 9)) \(cut.placed[cut.placed.count - 1].clip.size = Size(width: 100, height: 100))")
+    // Its lines still break in the room it was offered.
+    state lines: stage(Words(), height: 30)
+    print("\(scroll(stage: $lines, y: 900, at: 20)) \(seen(lines))")
+    // Also in what is left of it beside another.
+    print(seen(stage(Space { Tile(10, 10);  Space { Words() }.grows() }.layout(Row()))))
+
+    // 5. A size along one axis, and what is left along one.
+    print(sized(Space { Tile(20, 10) }.frame(width: 60).fill(color: Colors.blue())))
+    print(sized(Space { Tile(20, 10) }.frame(height: 60).frame(width: 50).fill(color: Colors.blue())))
+    let ink: Colors.blue()
+    print(seen(stage(Space { Tile(20, 10);  Space { }.grows().fill(color: ink);  Space { }.grows(.x, weight: 3).fill(color: ink);  Space { }.grows(.y).fill(color: ink) }.layout(Row()))))
+    // What holds something that grows does so too, unless its size is said.
+    print(seen(stage(Space { Tile(20, 10);  Space { Rectangle() } }.layout(Column()))))
+    print(seen(stage(Space { Tile(20, 10);  Space { Rectangle() }.frame(height: 30) }.layout(Column()))))
+
+    // 6. In a window one that is smaller stands in the middle, and one that is
+    // larger scrolls.
+    state small: stage(Tile(20, 10))
+    print("\(seen(small)) \(scroll(stage: $small, y: 5))")
+    state page: stage(Space { Tile(20, 150);  Space { Rectangle() } }.layout(Column()))
+    print("\(seen(page)) \(scroll(stage: $page, y: 900)) \(seen(page))")
+
+    // The head stays, the list scrolls, and a mark is there when it is back.
+    state list: stage(List())
+    print("\(click(stage: $list, y: 65)) \(seen(list))")
+    print("\(scroll(stage: $list, y: 900)) \(seen(list)) \(click(stage: $list, y: 95)) \(seen(list))")
+    print("\(scroll(stage: $list, y: -330)) \(seen(list)) \(list.kept.count)")
+    // With fewer rows there is nothing to scroll, and all stand at the top.
+    list.view.rows: 2
+    print("\(seen(list)) \(scroll(stage: $list, y: 5))")
+
+    // 7. What lies behind it, and its corners, which also cut what scrolls.
+    state card: stage(Space { Tile(50, 90) }.padding(10).frame(height: 60).fill(color: ink).shape(as: RoundedRectangle(radius: 8)))
+    print("\(seen(card)) \(scroll(stage: $card, y: 900)) \(seen(card)) \(card.placed[card.placed.count - 1].cuts.count)")
+    return 42
+}

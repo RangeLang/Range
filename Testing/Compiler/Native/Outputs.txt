@@ -365,6 +365,7 @@ held|221
 held|7
 held|1123
 held|Ada!
+held|0 15 2
 inclusive-index=134
 inclusive-index!inclusive-index.range:1:72: byte index is outside the bytes
 index-first=42
@@ -630,6 +631,36 @@ slice-outside=134
 slice-outside!Language/Macros/Collection.range: no element at 1: count is 1
 slot-bounds=134
 slot-bounds!slot-bounds.range:1:56: no element at 1: count is 1
+space-of-things=42
+space-of-things|45.0 30.0: 0.0 0.0 20.0 10.0  0.0 0.0 10.0 30.0  40.0 2.0 5.0 5.0  
+space-of-things|0.0 0.0: 
+space-of-things|35.0 30.0: 0.0 10.0 20.0 10.0  25.0 0.0 10.0 30.0  
+space-of-things|20.0 45.0: 0.0 0.0 20.0 10.0  10.0 15.0 10.0 30.0  
+space-of-things|44.0 64.0: 0.0 10.0 20.0 10.0  29.0 0.0 10.0 30.0  7.5 46.5 5.0 5.0  
+space-of-things|90.0 45.0: 0.0 0.0 40.0 20.0  50.0 0.0 40.0 20.0  0.0 25.0 40.0 20.0  
+space-of-things|100.0 20.0: 0.0 10.0 40.0 10.0  50.0 0.0 50.0 20.0  
+space-of-things|50.0 20.0: 0.0 0.0 50.0 20.0  
+space-of-things|34.0 24.0: 7.0 7.0 20.0 10.0  
+space-of-things|50.0 30.0 100.0 90.0  50.0 130.0 20.0 60.0  
+space-of-things|true 50.0 0.0 100.0 90.0  50.0 100.0 20.0 60.0  
+space-of-things|true 50.0 -90.0 100.0 90.0  50.0 10.0 20.0 60.0  
+space-of-things|false false true 50.0 30.0 100.0 90.0  50.0 130.0 20.0 60.0  
+space-of-things|true -100.0 45.0 30.0 10.0  50.0 45.0 30.0 10.0   false
+space-of-things|false false true
+space-of-things|true 5.0 -15.0 40.0 20.0  55.0 -15.0 40.0 20.0  5.0 10.0 40.0 20.0  
+space-of-things|0.0 0.0 10.0 10.0  10.0 0.0 40.0 20.0  60.0 0.0 40.0 20.0  10.0 25.0 40.0 20.0  
+space-of-things|60.0 10.0: 0.0 0.0 60.0 10.0  0.0 0.0 20.0 10.0  
+space-of-things|50.0 60.0: 0.0 0.0 50.0 60.0  0.0 0.0 20.0 10.0  
+space-of-things|0.0 0.0 20.0 10.0  20.0 0.0 20.0 100.0  40.0 0.0 60.0 0.0  100.0 0.0 0.0 100.0  
+space-of-things|0.0 0.0 20.0 10.0  0.0 10.0 100.0 90.0  
+space-of-things|0.0 30.0 20.0 10.0  0.0 40.0 100.0 30.0  
+space-of-things|40.0 45.0 20.0 10.0   false
+space-of-things|0.0 0.0 20.0 150.0  0.0 150.0 100.0 0.0   true 0.0 -50.0 20.0 150.0  0.0 100.0 100.0 0.0  
+space-of-things|true 0.0 0.0 100.0 20.0  0.0 60.0 100.0 40.0  
+space-of-things|true 0.0 0.0 100.0 20.0  0.0 -260.0 100.0 40.0   true 0.0 0.0 100.0 20.0  0.0 -260.0 100.0 40.0  0.0 60.0 100.0 40.0  
+space-of-things|true 0.0 0.0 100.0 20.0  0.0 60.0 100.0 40.0  0.0 380.0 100.0 40.0   3
+space-of-things|0.0 0.0 100.0 20.0  0.0 60.0 100.0 40.0   false
+space-of-things|15.0 20.0 70.0 60.0  25.0 30.0 50.0 90.0   true 15.0 20.0 70.0 60.0  25.0 -20.0 50.0 90.0   1
 spans=42
 spans|[ 1 2 3 ]
 spans|[ 0 5 6 7 20 ]

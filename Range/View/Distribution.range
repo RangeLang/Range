@@ -6,6 +6,8 @@ import Math
 // space offered during measurement.
 @layout
 construct FirstFit {
+    let alignment: Alignment?
+
     function selectChildren {
         let space: LayoutSpace
         space.children.each { child, index in
@@ -15,8 +17,8 @@ construct FirstFit {
         return space
     }
 
-    function measure { let space: LayoutSpace; return AlongAxis(axis: .z).measure(space: space) }
-    function frames { let space: LayoutSpace; let inside: Frame; return AlongAxis(axis: .z).frames(space: space, inside: inside) }
+    function measure { let space: LayoutSpace; return AlongAxis(axis: .z, alignment: alignment).measure(space: space) }
+    function frames { let space: LayoutSpace; let inside: Frame; return AlongAxis(axis: .z, alignment: alignment).frames(space: space, inside: inside) }
 }
 
 function aLayout { let of: @layout; return of }
@@ -29,6 +31,15 @@ construct LayoutSpace {
     // nothing bounds it.
     let room: Size(width: 1000000.0, height: 1000000.0)
 
+    // It with the gap and the alignment that a rule has of its own, or with
+    // others in it.
+    function with {
+        let gap own: Length?.absent
+        let alignment one: Alignment?.absent
+        let children all: children
+        return LayoutSpace(gap: { own = .present(asked) -> asked; gap }, alignment: { one = .present(asked) -> asked; alignment }, children: all, room: room)
+    }
+
     function alignedChild {
         let child: Fitted
         let cell: Frame
@@ -40,12 +51,22 @@ construct LayoutSpace {
     }
 }
 
+// Beside each other, and one under another:
+//
+//     Space { … }.layout(Row(gap: 16, alignment: .center))
+function Row { let gap: Length(0.0);  let alignment: Alignment.start;  return AlongAxis(axis: .x, gap: gap, alignment: alignment) }
+function Column { let gap: Length(0.0);  let alignment: Alignment.start;  return AlongAxis(axis: .y, gap: gap, alignment: alignment) }
+
+// A rule's own gap and alignment go before those of its stack.
 @layout
 construct AlongAxis {
     let axis: Axis
+    let gap: Length?
+    let alignment: Alignment?
 
     function measure {
-        let space: LayoutSpace
+        let space given: LayoutSpace
+        state space: given.with(gap: gap, alignment: alignment)
         state along: Length(0.0)
         state across: Length(0.0)
         space.children.each { one in
@@ -61,7 +82,8 @@ construct AlongAxis {
     }
 
     function frames {
-        let space: LayoutSpace
+        let space given: LayoutSpace
+        state space: given.with(gap: gap, alignment: alignment)
         let inside: Frame
         state result: Array<Frame>()
         axis = .z -> {
@@ -111,6 +133,8 @@ construct AlongAxis {
 construct Grid {
     let columns: Int
     let minimum: Length(0.0)
+    let gap: Length?
+    let alignment: Alignment?
     derived across: { columns > 0 -> columns; 1 }
 
     function rows { let count: Int; return down(count: count, across: across) }
@@ -133,7 +157,8 @@ construct Grid {
     }
 
     function measure {
-        let space: LayoutSpace
+        let space given: LayoutSpace
+        state space: given.with(gap: gap, alignment: alignment)
         space.children.isEmpty() -> return Size(width: 0.0, height: 0.0)
         state width: Length(0.0)
         state height: Length(0.0)
@@ -148,8 +173,9 @@ construct Grid {
     }
 
     function frames {
-        let space: LayoutSpace
+        let space given: LayoutSpace
         let inside: Frame
+        state space: given.with(gap: gap, alignment: alignment)
         state result: Array<Frame>()
         let wide: columnsIn(width: inside.size.width, gap: space.gap)
         let lines: down(count: space.children.count, across: wide)
@@ -172,12 +198,14 @@ enum FlowAlignment { case leading, center, trailing, justified }
 // the spare width between children, including on the last line.
 //
 //     Stack(gap: 12.0) { toolbar items }.layout(by: Wrap())
-//     Stack(gap: 4.0, width: .fixed(points: 400.0), words)
-//         .layout(by: Wrap(lineGap: 6.0, alignment: .justified))
+//     Space(words).layout(Wrap(gap: 4.0, lineGap: 6.0, alignment: .justified)).frame(width: 400.0)
 @layout
 construct Wrap {
     let lineGap: Length(-1.0)
     let alignment: FlowAlignment.leading
+    let gap: Length?
+    // Where the children of a line stand in its height.
+    let inLine: Alignment?
 
     // Like the website's textBox, choose breaks for the whole paragraph.
     // Price a line by how far each gap must open. Work from the end so
@@ -213,9 +241,10 @@ construct Wrap {
 
     // The frames from the top left, in a width.
     function lines {
-        let space: LayoutSpace
+        let space given: LayoutSpace
         let width: Length
         let placing: Bool
+        state space: given.with(gap: gap, alignment: inLine)
         let between: { lineGap < 0.0 -> space.gap; lineGap }
         let count: space.children.count
         let justify: alignment = .justified & bounded(length: width)
@@ -238,18 +267,18 @@ construct Wrap {
             }
             let free: larger(width - used, Length(0.0))
             let gaps: end - start - 1
-            state gap: space.gap
+            state apart: space.gap
             state x: Length(0.0)
             placing -> {
                 alignment = .center | (justify & gaps = 0) -> x: free * 0.5
                 alignment = .trailing -> x: free
-                justify & gaps > 0 -> gap: gap + free / Length(gaps)
+                justify & gaps > 0 -> apart: apart + free / Length(gaps)
             }
             [start..<end].each { index in
                 let size: space.children[index].size
                 let top: y + aligned(alignment: space.alignment, length: high, size: size.height)
                 result.append(Frame(position: Position(x: x, y: top), size: size))
-                x: x + size.width + gap
+                x: x + size.width + apart
             }
             y: y + high + between
             start: end

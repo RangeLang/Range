@@ -3,7 +3,7 @@
 // them, by where the view stands and of what type it is, and hands them down
 // the tree. As long as nothing was clicked in it, it has the states that it was
 // written with. One that is not placed any more is forgotten, and begins anew
-// when it comes back. Where a lens looks is kept the same way (Lens.now).
+// when it comes back. Where a lens looks is kept the same way (Above.looking).
 //
 // They are left to the program that takes this one's place while it runs
 // (Range/Next), by the names of the view and the state.
