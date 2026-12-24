@@ -1343,6 +1343,28 @@ run names 42 "" Testing/Compiler/Native/Names.range
 [[ "$(cat "$work_root/stdout")" == "S N W" ]] || fail "names printed: $(cat "$work_root/stdout")"
 reject case-is-a-word "case-is-a-word.range:1:19: a case is one of an enum's names, as in enum Direction { case north }" \
     $'construct Light { case red, green }\n@main { return 0 }'
+# It may be worked out, be made or be a list; what has a type is asked.
+run fixed-values-worked-out 42 "" "$(case_file fixed-values-worked-out 'construct Side { let of: Int;  derived twice: of * 2 }
+enum Weight { case heavy: 10 + 1, light: 2 * 3 - 1;  function more { let own: Weight.light;  return own.value() + 1 } }
+enum Shape { case box: [1, 2], line: Array<Int>() }
+enum Edge { case one: Side(of: 2), two: Side(of: 5) }
+enum Said { case a: "x" + "y", b: "n\(1 + 1)" }
+enum Tiny { case a: Byte(3), b: Byte(4) }
+enum Held { case number: Int, words: Array<String>, side: Side, none }
+@main {
+    let w: Weight.heavy;  let s: Shape.box;  let h: Held.number(3)
+    print("\(w.value()) \(Weight.light.more()) \(s.value().count) \(Shape.line.value().count) \(Edge.two.value().twice) \(Said.a.value()) \(Said.b.value()) \(Tiny.b.value())")
+    h = .number(let n) -> return n + 39
+    return 1
+}')"
+[[ "$(cat "$work_root/stdout")" == "11 6 2 0 10 xy n2 4" ]] || fail "fixed values worked out printed: $(cat "$work_root/stdout")"
+"$compiler" --now "${core[@]}" "$work_root/fixed-values-worked-out.range" > "$work_root/now" 2>&1 || true
+cmp -s "$work_root/now" "$work_root/stdout" || fail "--now of fixed values worked out printed: $(cat "$work_root/now")"
+reject fixed-values-one-type-worked-out "the values of an enum's cases are of one type; this one is String, an earlier one Int" \
+    '@main { return 0 }
+enum Light { case on: 1 + 1, off: "a" }'
+reject fixed-values-unknown "no declaration for 'missing' in the loaded sources" 'enum Light { case on: missing(value: 1), off: 2 }
+@main { return 0 }'
 reject fixed-values-one-type "fixed-values-one-type.range:1:34: error[type]: the values of an enum's cases are of one type; this one is String, an earlier one Int" \
     $'enum Light { case red: 1, green: "G" }\n@main { return 0 }'
 reject fixed-values-all "fixed-values-all.range:1:19: every name of Light has a fixed value, or none does" \

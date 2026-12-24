@@ -176,9 +176,6 @@ Refused, and should work:
 - `"\(problem)"` for a case without a payload, where another case has one.
 - A generic argument is not found from the expected result by `return nothing()`
   or in a list, `[1, nothing()]`; as an argument or an input it is.
-- A case's fixed value that is worked out, `case heavy: 10 + 1`, compiles while
-  nothing reads it; `value()` is then "not compiled yet: the fixed value of
-  'heavy'", and for a list "Weight has no function 'value'".
 - Between < >, a text, a list or a sum: `Grid<name: "a">()` of a
   `Grid<name: "b">`, and `Grid<width: 1 + 2>`. Numbers, true and false
   are compiled.

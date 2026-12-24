@@ -698,15 +698,24 @@ extension Graph {
         return functionOf(type: declaration, spelled: spelled) < 0 & fixedValues(enum_: declaration).count > 0
     }
 
-    // What the cases of `enum_` say that is a value, `10` in `heavy: 10`,
-    // and not a type, `square: Int`.
+    // Whether what a case says is a value, `10` in `heavy: 10` or `2 * 5`,
+    // and not a type, `square: Int`, or a block of slots.
+    function isFixed {
+        let value: Int
+        value < 0 -> return false
+        let word: word(of: value)
+        word.isName() | word = .openBrace & held(holder: value, fact: .of) < 0 -> return isWord(thing: value)
+        return !isType(value: value)
+    }
+
+    // What the cases of `enum_` say that is a value.
     function fixedValues {
         let enum_: Int
         state all: Array<Int>()
         state line: held(holder: enum_, fact: .line)
         line >= 0 {
             let says: { word(of: line) = .case -> held(holder: line, fact: .value);  -1 }
-            says >= 0 -> { isLiteral(value: says) -> all.append(says) }
+            isFixed(value: says) -> all.append(says)
             line: nexts.read(at: line)
         }
         return all

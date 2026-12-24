@@ -102,7 +102,8 @@ extension Graph {
             return slot(item: at)
         }
         fact = .value -> {
-            word.holdsValue() -> return -2
+            // The 10 of `case heavy: 10` is what it is by itself, too.
+            word.holdsValue() | word = .case -> return -2
             word = .return -> return wantedOf(return_: holder)
             word != .colon -> return -1
             facts.read(at: holder) = .with & isMadeOf(item: holder) -> return asksNumber(at: at, call: holders.read(at: holder))

@@ -143,7 +143,7 @@ extension Errors {
         value < 0 -> return 0
         word(of: value) != .openBrace -> {
             // `case north: 1` is a case with a fixed value, and holds none.
-            isValue(thing: value) -> return 0
+            graph.isFixed(value: value) -> return 0
             return 1
         }
         return count(of: value, fact: .line)

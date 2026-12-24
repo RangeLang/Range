@@ -337,8 +337,7 @@ extension Plan {
     // Whether what `case_` says is a value: `heavy: 10`, not `square: Int`.
     function isFixed {
         let case_: Int
-        let says: held(holder: case_, fact: .value)
-        return says >= 0 & graph.isLiteral(value: says)
+        return graph.isFixed(value: held(holder: case_, fact: .value))
     }
 
     // The value of the case of `left`, each asked in turn.
@@ -357,9 +356,15 @@ extension Plan {
                 step(does: Does.isThat, a: of, b: line, makes: is_, thing: line)
                 let past: step(does: Does.unless, a: is_, thing: line)
                 let says: held(holder: line, fact: .value)
-                let held: { says >= 0 -> writtenHeld(of: says);  Held.nothing }
-                held = .nothing -> return refuse(at: line, what: "the fixed value of '\(nameOf(declaration: line))'")
-                bring(from: constant(held: held), into: makes, thing: line)
+                !graph.isFixed(value: says) -> return refuse(at: line, what: "the fixed value of '\(nameOf(declaration: line))'")
+                let held: writtenHeld(of: says)
+                held = .nothing -> {
+                    for one in inside { one = line -> return refuse(at: line, what: "a value that needs itself") }
+                    inside.append(line)
+                    value(of: says, into: makes)
+                    inside: kept(all: inside, count: inside.count - 1)
+                }
+                held != .nothing -> bring(from: constant(held: held), into: makes, thing: line)
                 ends.append(step(does: Does.goes, thing: line))
                 land(from: past)
             }
