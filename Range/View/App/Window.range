@@ -5,6 +5,11 @@ construct Window {
     let _ title: String
     let width: Length(520.0)
     let height: Length(360.0)
+    // Without it the page goes from edge to edge, and of the bar only the
+    // three buttons are seen, over the page.
+    let titleBar: true
+    // How small it can be made by hand.
+    let smallest: Size(width: 0.0, height: 0.0)
     let _ views: Array<@view>
 
     function stage {
@@ -23,15 +28,40 @@ construct Window {
         let window: before.window
         let app: tell(to: classNamed(name: "NSApplication"), message: "sharedApplication")
         sendAddress(to: window, message: selector(name: "setTitle:"), value: text(value: title))
-        let own: Extent(width: Float(Float<bits: 32>(width)), height: Float(Float<bits: 32>(height)))
-        size() != before.size -> sendSize(to: window, message: selector(name: "setContentSize:"), size: own)
+        shape(window: window)
+        size() != before.size -> sendSize(to: window, message: selector(name: "setContentSize:"), size: extent(of: size()))
         return NativeWindow(window: window, app: app)
     }
 
     function open {
         let index: Int
-        return openWindow(title: title, width: Float(Float<bits: 32>(width)), height: Float(Float<bits: 32>(height)), index: index)
+        let native: openWindow(title: title, width: Float(Float<bits: 32>(width)), height: Float(Float<bits: 32>(height)), index: index)
+        shape(window: native.window)
+        // The Mac keeps where the window of an app was, for the next start. A
+        // program that is no .app leaves nothing in the preferences.
+        let place: tell(to: tell(to: classNamed(name: "NSBundle"), message: "mainBundle"), message: "bundlePath")
+        askOf(to: place, message: selector(name: "hasSuffix:"), value: text(value: ".app")) != 0 ->
+            sendAddress(to: native.window, message: selector(name: "setFrameAutosaveName:"), value: text(value: title))
+        return native
     }
+
+    // Gives a window the title bar and the smallest size said here. Its page
+    // stays as large as it is.
+    function shape {
+        let window: Address
+        sendSize(to: window, message: selector(name: "setContentMinSize:"), size: extent(of: smallest))
+        // Bit 15: the page lies under the title bar too.
+        let style: askInteger(to: window, message: selector(name: "styleMask"))
+        (style / 32768 % 2 = 0) = titleBar -> return
+        let page: askRect(to: tell(to: window, message: "contentView"), message: selector(name: "bounds"))
+        sendInteger(to: window, message: selector(name: "setStyleMask:"), value: { titleBar -> style - 32768;  style + 32768 })
+        ["setTitleVisibility:", "setTitlebarAppearsTransparent:", "setTitlebarSeparatorStyle:"].each { name in
+            sendInteger(to: window, message: selector(name: name), value: { titleBar -> 0;  1 })
+        }
+        sendSize(to: window, message: selector(name: "setContentSize:"), size: Extent(width: page.width, height: page.height))
+    }
+
+    function extent { let of: Size;  return Extent(width: Float(Float<bits: 32>(of.width)), height: Float(Float<bits: 32>(of.height))) }
 }
 
 // The windows of an app, whose body is one or a list of them.

@@ -1,0 +1,26 @@
+// The Mac's clipboard, as text: `copy("range run Counter")` puts one there, and
+// `pasted()` is the one that is there, or absent. A program that only draws a
+// picture leaves it alone and finds nothing.
+
+function copy {
+    let _ text: String
+    let to board: clipboard()
+    tell(to: board, message: "clearContents")
+    sendTwo(to: board, message: selector(name: "setString:forType:"), first: text(value: text), second: plainText())
+}
+
+function pasted {
+    let from board: clipboard()
+    let found: sendAddress(to: board, message: selector(name: "stringForType:"), value: plainText())
+    found.value = 0 -> return String?.absent
+    return String?.present(askText(to: found, message: selector(name: "UTF8String")))
+}
+
+// None, which takes every message and does nothing, for a picture.
+function clipboard {
+    environmentText(name: "RANGE_PICTURE") = .present -> return Address(value: 0)
+    loadSystem()
+    return tell(to: classNamed(name: "NSPasteboard"), message: "generalPasteboard")
+}
+
+function plainText { return text(value: "public.utf8-plain-text") }

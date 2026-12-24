@@ -70,26 +70,54 @@ construct NativeWindow {
         return inputFor(event: windowEvent(app: app, wait: wait))
     }
 
+    // Without `sent`, AppKit does not get it.
     function inputFor {
         let event: Address
+        let sent: true
         event.value = 0 -> return Input.none
         let kind: askInteger(to: event, message: sel_registerName(name: "type"))
         // A key goes to the view alone: AppKit beeps at one no control of
         // its own takes. With Command held (bit 20) it is the system's.
         kind = 10 & askInteger(to: event, message: sel_registerName(name: "modifierFlags")) / 1048576 % 2 = 0 -> return Input.key(pressed: keyOf(event: event))
-        let location: askPoint(to: event, message: sel_registerName(name: "locationInWindow"))
-        let height: askRect(to: send(to: window, message: sel_registerName(name: "contentView")), message: sel_registerName(name: "bounds")).height
-        let at: Position(x: Length(nearestSingle(of: location.x)), y: Length(nearestSingle(of: height - location.y)))
+        let at: pointOf(event: event)
         state input: Input.none
         kind = 1 -> input: Input.click(at: at)
         kind = 6 -> input: Input.drag(at: at)
         kind = 22 -> input: Input.scroll(at: at, by: Position(x: Length(nearestSingle(of: askFloat(to: event, message: sel_registerName(name: "scrollingDeltaX")))),
             y: Length(nearestSingle(of: askFloat(to: event, message: sel_registerName(name: "scrollingDeltaY"))))))
         kind = 30 -> input: Input.pinch(at: at, by: nearestSingle(of: askFloat(to: event, message: sel_registerName(name: "magnification"))))
-        sendAddress(to: app, message: sel_registerName(name: "sendEvent:"), value: event)
+        sent -> forward(event: event)
         return input
     }
+
+    function forward { let event: Address;  sendAddress(to: app, message: selector(name: "sendEvent:"), value: event) }
+
+    // Where an event happened, in points from the window's top left.
+    function pointOf {
+        let event: Address
+        let location: askPoint(to: event, message: selector(name: "locationInWindow"))
+        let height: askRect(to: tell(to: window, message: "contentView"), message: selector(name: "bounds")).height
+        return Position(x: Length(nearestSingle(of: location.x)), y: Length(nearestSingle(of: height - location.y)))
+    }
+
+    // What a click is on, where the page lies under the title bar. A window
+    // that fills the screen (bit 14) has none.
+    function partAt {
+        let event: Address
+        askInteger(to: event, message: selector(name: "type")) != 1 |
+            askInteger(to: window, message: selector(name: "styleMask")) / 16384 % 2 = 1 -> return WindowPart.page
+        let at: pointOf(event: event)
+        state bar: Length(0.0)
+        trafficLights().each { button in
+            button.holds(point: at) -> return WindowPart.button
+            bar: button.position.y * 2.0 + button.size.height
+        }
+        at.y < bar -> return WindowPart.bar
+        return WindowPart.page
+    }
 }
+
+enum WindowPart { case page, bar, button }
 
 // AppKit owns one queue for the whole application. Only a key without
 // an explicit window falls back to the current key window.
@@ -101,8 +129,10 @@ function eventWindow {
     return target
 }
 
+// What a key held with Command types, and "q" for a click on Quit.
 function windowCommand {
     let event: Address
+    isOwn(event: event, number: 1) -> return "q"
     askInteger(to: event, message: selector(name: "type")) != 10 -> return ""
     askInteger(to: event, message: selector(name: "modifierFlags")) / 1048576 % 2 = 0 -> return ""
     keyOf(event: event) = .text(letter) -> return letter
@@ -213,4 +243,84 @@ extension NativeWindow {
         }
         return frames
     }
+}
+
+// A line of a menu: what it says, the message it sends, and the key that does
+// the same with Command held, and with what else `with` says: Option is
+// 524288, Control 262144. One that says nothing parts the others.
+construct MenuLine {
+    let _ title: ""
+    let _ action: ""
+    let _ key: ""
+    let with: 0
+}
+
+// The menu every app has. What has no target goes to the window in front or
+// else to the app. It goes by the name the bar shows. Quit posts an event, for `terminate:` would end the process
+// where it is, and nothing after the windows would be done.
+function mainMenu {
+    let app: Address
+    let given: sendAddress(to: tell(to: classNamed(name: "NSBundle"), message: "mainBundle"), message: selector(name: "objectForInfoDictionaryKey:"), value: text(value: "CFBundleName"))
+    let shown: { given.value != 0 -> given;  tell(to: tell(to: classNamed(name: "NSProcessInfo"), message: "processInfo"), message: "processName") }
+    let name: askText(to: shown, message: selector(name: "UTF8String"))
+    let bar: tell(to: allocate(name: "NSMenu"), message: "init")
+    let own: addMenu(to: bar, title: name, lines: [
+        MenuLine("About \(name)", "orderFrontStandardAboutPanel:"),
+        MenuLine(),
+        MenuLine("Hide \(name)", "hide:", "h"),
+        MenuLine("Hide Others", "hideOtherApplications:", "h", with: 524288),
+        MenuLine("Show All", "unhideAllApplications:"),
+        MenuLine(),
+        MenuLine("Quit \(name)", "invoke", "q")
+    ])
+    let quit: sendInteger(to: own, message: selector(name: "itemAtIndex:"), value: 6)
+    sendAddress(to: quit, message: selector(name: "setTarget:"), value: posting(app: app, number: 1))
+    addMenu(to: bar, title: "Window", lines: [
+        MenuLine("Close", "performClose:", "w"),
+        MenuLine("Minimize", "performMiniaturize:", "m"),
+        MenuLine("Zoom", "performZoom:"),
+        MenuLine("Enter Full Screen", "toggleFullScreen:", "f", with: 262144)
+    ])
+    return bar
+}
+
+function addMenu {
+    let to bar: Address
+    let title: String
+    let lines: Array<MenuLine>
+    let add: selector(name: "addItemWithTitle:action:keyEquivalent:")
+    let menu: sendAddress(to: allocate(name: "NSMenu"), message: selector(name: "initWithTitle:"), value: text(value: title))
+    let item: sendThree(to: bar, message: add, first: text(value: title), second: Address(value: 0), third: text(value: ""))
+    sendAddress(to: item, message: selector(name: "setSubmenu:"), value: menu)
+    lines.each { line in
+        line.title = "" -> { sendAddress(to: menu, message: selector(name: "addItem:"), value: tell(to: classNamed(name: "NSMenuItem"), message: "separatorItem"));  continue }
+        let one: sendThree(to: menu, message: add, first: text(value: line.title), second: selector(name: line.action), third: text(value: line.key))
+        sendInteger(to: one, message: selector(name: "setKeyEquivalentModifierMask:"), value: 1048576 + line.with)
+    }
+    tell(to: menu, message: "release")
+    return menu
+}
+
+// A call kept as a value, which posts an event of the app's own kind (type 15)
+// with this number: Range has no function that AppKit could call. A menu does
+// not hold on to it, so it is never let go.
+function posting {
+    let app: Address
+    let number: Int
+    let event: tell(to: sendOwnEvent(to: classNamed(name: "NSEvent"), message: selector(name: "otherEventWithType:location:modifierFlags:timestamp:windowNumber:context:subtype:data1:data2:"),
+        type: 15, location: Point(x: 0.0, y: 0.0), flags: 0, time: 0.0, window: 0, context: Address(value: 0), subtype: 0, number: number), message: "retain")
+    let post: selector(name: "postEvent:atStart:")
+    let shape: sendAddress(to: classNamed(name: "NSApplication"), message: selector(name: "instanceMethodSignatureForSelector:"), value: post)
+    let call: tell(to: sendAddress(to: classNamed(name: "NSInvocation"), message: selector(name: "invocationWithMethodSignature:"), value: shape), message: "retain")
+    sendAddress(to: call, message: selector(name: "setTarget:"), value: app)
+    sendAddress(to: call, message: selector(name: "setSelector:"), value: post)
+    // The first two arguments are the app and the message.
+    setArgument(to: call, message: selector(name: "setArgument:atIndex:"), value: [event], index: 2)
+    return call
+}
+
+function isOwn {
+    let event: Address
+    let number: Int
+    return askInteger(to: event, message: selector(name: "type")) = 15 & askInteger(to: event, message: selector(name: "data1")) = number
 }

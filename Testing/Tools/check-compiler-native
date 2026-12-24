@@ -5119,6 +5119,7 @@ run shape-modifiers 0 "" Range/{Core,Gpu} Range/App/Testing/Shapes.range
 run cameras 0 "" Range/{Core,Gpu} Range/App/Testing/Scroll.range
 run text-field 0 "" Range/{Core,Gpu} Range/App/Testing/TextField.range
 run app-windows 42 "" Range/{Core,Gpu} Testing/Compiler/Native/AppWindows.range
+run window-menu 42 "" Range/{Core,Gpu} Testing/Compiler/Native/WindowMenu.range
 reject app-without-body "Empty is an @app, so it declares one derived body: a Window or an Array<Window>" \
     '@app construct Empty {}' Range/{Core,Gpu,View}
 reject app-and-main "@main is applied to 2 blocks; a program has one" \

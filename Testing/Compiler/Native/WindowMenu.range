@@ -1,0 +1,31 @@
+import View
+
+// The menu of a program with a window, which is made and not shown, and the
+// clipboard, for which one of the test's own stands in.
+function said { let of: Address;  let what: String;  return askText(to: tell(to: of, message: what), message: selector(name: "UTF8String")) }
+
+@main {
+    loadSystem()
+    let board: tell(to: classNamed(name: "NSPasteboard"), message: "pasteboardWithUniqueName")
+    let empty: pasted(from: board) = .absent
+    copy("first", to: board)
+    copy("range run — ü", to: board)
+    let found: { pasted(from: board) = .present(text) -> text;  "" }
+    tell(to: board, message: "releaseGlobally")
+    !empty | found != "range run — ü" -> return 1
+
+    let bar: mainMenu(app: Address(value: 0))
+    state keys: ""
+    state quits: false
+    [0..<askInteger(to: bar, message: selector(name: "numberOfItems"))].each { at in
+        let menu: tell(to: sendInteger(to: bar, message: selector(name: "itemAtIndex:"), value: at), message: "submenu")
+        [0..<askInteger(to: menu, message: selector(name: "numberOfItems"))].each { line in
+            let item: sendInteger(to: menu, message: selector(name: "itemAtIndex:"), value: line)
+            keys: keys + said(of: item, what: "keyEquivalent")
+            said(of: item, what: "keyEquivalent") = "q" -> quits: tell(to: item, message: "target").value != 0
+        }
+    }
+    keys != "hhqwmf" -> return 2
+    !quits -> return 3
+    return 42
+}

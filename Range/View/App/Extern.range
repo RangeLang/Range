@@ -48,6 +48,15 @@ function sendWindow { let to: Address;  let message: Address;  let rect: Rect;  
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
 function sendNextEvent { let to: Address;  let message: Address;  let mask: Int<bits: 64>;  let until: Address;  let mode: Address;  let dequeue: Int<bits: 64>;  return Address }
 
+// An event of the app's own: what comes after eight numbers, data2:, is left
+// out, and nobody reads it. And setArgument:atIndex:, whose argument is read
+// from memory.
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function sendOwnEvent { let to: Address;  let message: Address;  let type: Int<bits: 64>;  let location: Point;  let flags: Int<bits: 64>;  let time: Float;  let window: Int<bits: 64>;  let context: Address;  let subtype: Int<bits: 64>;  let number: Int<bits: 64>;  return Address }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function setArgument { let to: Address;  let message: Address;  let value: Array<Address>;  let index: Int<bits: 64>;  return Address }
+
 // Metal's messages with integers: newBufferWithLength:options:, and
 // texture2DDescriptorWithPixelFormat:width:height:mipmapped:.
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")

@@ -60,6 +60,7 @@ function shows {
         }
         let native: { before.window.value != 0 -> spec.goesOn(before: before);  spec.open(index: open.count) }
         let pane: paneOf(window: native.window, device: renderer.device)
+        before.window.value = 0 & open.isEmpty() -> sendAddress(to: native.app, message: selector(name: "setMainMenu:"), value: mainMenu(app: native.app))
         before.window.value = 0 -> native.reveal(first: open.isEmpty())
         open.append(OpenWindow(native: native, size: spec.size(), pane: pane, began: before.began, stage: stage))
     }
@@ -85,16 +86,17 @@ function shows {
         event.value != 0 -> {
             let target: eventWindow(event: event, app: app)
             let command: windowCommand(event: event)
-            state handled: false
+            let quits: command = "q"
+            quits -> open.each { each in tell(to: each.native.window, message: "close") }
+            state handled: quits
             [0..<open.count].each { index in
-                open[index].native.window.value != target.value -> continue
+                quits | open[index].native.window.value != target.value -> continue
                 handled: true
-                command = "q" -> { open.each { each in tell(to: each.native.window, message: "close") }; break }
                 command = "w" -> { tell(to: target, message: "close"); break }
                 // A view may lend its states to what its click calls, and
                 // what stands in a list cannot.
                 state item: open[index]
-                item.stage.answer(input: item.native.inputFor(event: event)) -> item.behind: true
+                item.answer(event: event)
                 open[index]: item
                 break
             }
@@ -141,6 +143,16 @@ construct OpenWindow {
     // pixels a point had when it was drawn.
     state behind: true
     state density: 0.0
+
+    // Hands the view what happened. A click under the title bar that no view
+    // takes moves the window, and one on its buttons is not the view's.
+    function answer {
+        let event: Address
+        let part: native.partAt(event: event)
+        part = .button -> { native.forward(event: event);  return }
+        stage.answer(input: native.inputFor(event: event, sent: part = .page)) -> { behind: true;  return }
+        part = .bar -> native.forward(event: event)
+    }
 
     // Draws what has changed, with views on their way taken as far as they
     // are now, and gives whether there is more to draw without an event.
