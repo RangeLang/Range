@@ -28,6 +28,22 @@ construct Stage<S: @view> {
     derived placed: laid.placed
     function around { return layered(values: [Looks(states: kept), motions], over: within()) }
 
+    // What the next program finds of it (Kept.range), and takes. The states of
+    // the view that is shown are its own.
+    function left {
+        state all: [Kept(slots: [0], bodies: 0, kind: KindBefore(), view: view.viewKind(), states: view.viewStates()).left()]
+        kept.each { one in all.append(one.left()) }
+        return all
+    }
+    function take {
+        let _ all: Array<KeptBefore>
+        all.each { one in
+            let was: Kept(slots: one.slots, bodies: one.bodies, kind: KindBefore(), view: one.view, before: one.states)
+            one.slots.count = 1 & one.bodies = 0 -> { let _: view.viewRestored(states: was);  continue }
+            kept.append(was)
+        }
+    }
+
     // Hands the view what happened, and gives whether anything may have
     // been written. A click opens the link it is on, or else goes to the
     // view it is on that has a `click`, a key to the shown view's `key`, and
@@ -85,7 +101,7 @@ construct Stage<S: @view> {
         lensAt(placed: placed, point: at) = .present(on) & on.lens = .present(from) -> {
             let look: to(from)
             look.focus = from.focus & look.magnification = from.magnification -> return false
-            Kept(slots: on.path.slots, bodies: from.bodies, kind: KindOf<Lens>(), states: [Held(value: look)]).keep(among: $kept)
+            Kept(slots: on.path.slots, bodies: from.bodies, kind: KindOf<Lens>(), view: "Lens", states: [Held(name: "look", value: look)]).keep(among: $kept)
             return true
         }
         return false

@@ -4,12 +4,21 @@
 // the tree. As long as nothing was clicked in it, it has the states that it was
 // written with. One that is not placed any more is forgotten, and begins anew
 // when it comes back. Where a lens looks is kept the same way (Lens.now).
+//
+// They are left to the program that takes this one's place while it runs
+// (Range/Next), by the names of the view and the state.
 
-// A value of any type, kept beside others.
-macro held: Construct {}
-@held construct Held<T> { let value: T }
-// Which view it is, `Row<Int>` or `Row<String>`, with nothing of it.
-@held construct KindOf<View> {}
+import Next
+
+// A state of any type, kept beside others.
+macro held: Construct { #graph { extension #Construct.name { function left { return leaving(name: name, value: value) } } } }
+@held construct Held<T> { let name: String;  let value: T }
+function manyHeld { let all: Array<@held>;  return all }
+// Which view it is, `Row<Int>` or `Row<String>`, with nothing of it; or one of
+// the program before.
+macro viewKind: Construct {}
+@viewKind construct KindOf<View> {}
+@viewKind construct KindBefore {}
 
 // The states of one view, in the order of its `state` lines. The view itself
 // is not kept: it can hold a binding to its parent, which is made again.
@@ -17,15 +26,29 @@ construct Kept {
     let slots: Array<Int>
     // How many bodies down from there it is: a view can be the body of another.
     let bodies: Int
-    let kind: @held
+    let kind: @viewKind
+    let view: String
     let states: Array<@held>()
+    // What the program before left of it, until it has states of its own.
+    let before: Array<Left>()
 
-    // Its state at `at`, or `own` when none is kept.
+    function isEmpty { return states.isEmpty() & before.isEmpty() }
+
+    // Its state `name`, the one at `at`, or `own` when none is kept.
     function value<T> {
+        let name: String
         let at: Int
         let own: T
         at < states.count -> { let one: states[at];  one = Held<T> -> return one.value }
+        before.each { one in one.name = name -> return one.value(own: own) }
         return own
+    }
+
+    // It as the next program finds it.
+    function left {
+        state all: before
+        states.each { one in all.append(one.left()) }
+        return KeptBefore(slots: slots, bodies: bodies, view: view, states: all)
     }
 
     // Keeps these states in place of what was kept there. The window's own
@@ -34,6 +57,11 @@ construct Kept {
         binding among: Array<Kept>
         slots.count = 1 & bodies = 0 -> return
         $among: among.filter { one in one.slots != slots | one.bodies != bodies }
-        $among.append(Kept(slots: slots, bodies: bodies, kind: kind, states: states))
+        $among.append(Kept(slots: slots, bodies: bodies, kind: kind, view: view, states: states))
     }
 }
+
+// The states of one view, left by the program before, and a window with those
+// of all that are in it.
+construct KeptBefore { let slots: Array<Int>;  let bodies: Int;  let view: String;  let states: Array<Left> }
+construct WindowBefore { let window: Address;  let size: Size;  let arrived: Array<ViewPath>;  let kept: Array<KeptBefore> }

@@ -64,20 +64,27 @@ macro view: Construct {
     // (Kept.range) into itself first, in each of the three, and after a click in
     // it they are kept there.
     let states: stored.filter { member in member = State }
+    let kind: "\(#Construct.name)"
     let restored: {
         states.isEmpty() -> #graph { }
         #graph {
-            let viewKept: viewAbove.kept(like: KindOf<#Construct.name>())
-            !viewKept.states.isEmpty() -> {
-                #states.map { member, at in #graph { #member: viewKept.value(at: #at, own: #member) } }
-            }
+            let viewKept: viewAbove.kept(like: KindOf<#Construct.name>(), view: #kind)
+            !viewKept.isEmpty() -> takesOwn(states: viewKept)
         }
     }
-    let stands: { states.isEmpty() -> #graph { };  #graph { !viewKept.states.isEmpty() -> $viewInto.kept.append(viewKept) } }
-    let values: states.map { member in #graph { Held(value: #member) } }
+    let stands: { states.isEmpty() -> #graph { };  #graph { !viewKept.isEmpty() -> $viewInto.kept.append(viewKept) } }
     let keeps: {
         states.isEmpty() -> #graph { }
-        #graph { viewAbove.kept(as: KindOf<#Construct.name>(), states: [#values]).keep(among: $viewStates) }
+        #graph { viewAbove.kept(as: KindOf<#Construct.name>(), view: #kind, states: ownStates()).keep(among: $viewStates) }
+    }
+    let values: states.map { member in let name: "\(member.name)";  #graph { Held(name: #name, value: #member) } }
+    let takes: states.map { member, at in let name: "\(member.name)";  #graph { #member: states.value(name: #name, at: #at, own: #member) } }
+    states.isEmpty() -> #graph { extension #Construct.name { function ownStates { return Array<@held>() };  function takesOwn { let states: Kept } } }
+    !states.isEmpty() -> #graph {
+        extension #Construct.name {
+            function ownStates { return manyHeld(all: [#values]) }
+            function takesOwn { let states: Kept;  #takes }
+        }
     }
     // A view that reads is worked out as a copy of itself, and what a click
     // changes in the copy goes back into the view. What stands here is named
@@ -92,7 +99,6 @@ macro view: Construct {
     let clicked: { reads -> #graph { viewAgain.viewClicked() };  #graph { viewClicked() } }
     let changed: states.filter { member in reads }
     let provided: providedCode(members: provides)
-    let kind: "\(#Construct.name)"
     bodies.count = 1 & !primitive -> #graph {
         extension #Construct.name {
             function ownFits {
@@ -208,6 +214,9 @@ macro view: Construct {
             function viewFits { let above: Above;  return ownFits(above: above) }
             function viewPlaces { binding into: Placing;  let above: Above;  let at: Place;  ownPlaces(into: $into, above: above, at: at) }
             function viewTaps { let target: Array<Int>;  let above: Above;  let laid: Placing;  binding states: Array<Kept>;  return ownTaps(target: target, above: above, laid: laid, states: $states) }
+            // Its states, for the next program, and those of the one before.
+            function viewStates { return ownStates() }
+            function viewRestored { let states: Kept;  states.view != declaredKind() -> return false;  takesOwn(states: states);  return true }
             function viewKind { return declaredKind() }
             function providing { let into: Array<@environment>;  return provided(over: into) }
         }

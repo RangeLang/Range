@@ -1,0 +1,16 @@
+// What a program asks of libSystem to go on with the next one (Next.range).
+
+@extern function getppid { return Int<bits: 32> }
+@extern(symbol: "rename") function moveFile { let from: String;  let to: String;  return Int<bits: 32> }
+@extern(symbol: "setenv") function setEnvironment { let name: String;  let value: String;  let over: Int<bits: 32> }
+@extern(symbol: "unsetenv") function clearEnvironment { let name: String }
+@extern(symbol: "open") function openFile { let path: String;  let how: Int<bits: 32>;  return Int<bits: 32> }
+@extern(symbol: "lseek") function goInFile { let file: Int<bits: 32>;  let by: Int;  let from: Int<bits: 32>;  return Int }
+@extern(symbol: "pread") function readFile { let file: Int<bits: 32>;  let into: Array<Int>;  let count: Int;  let from: Int }
+@extern(symbol: "pread") function readFile { let file: Int<bits: 32>;  let into: Address;  let count: Int;  let from: Int }
+@extern(symbol: "close") function closeFile { let file: Int<bits: 32> }
+@extern(symbol: "unlink") function removeFile { let path: String }
+@extern(symbol: "bsearch") function askAbout { let key: Address;  let list: Address;  let elements: Int;  let width: Int;  let program: Address }
+@extern(symbol: "mmap") function mapMemory { let at: Address;  let size: Int;  let may: Int<bits: 32>;  let how: Int<bits: 32>;  let file: Int<bits: 32>;  let from: Int;  return Address }
+@extern(symbol: "mprotect") function protectMemory { let at: Address;  let size: Int;  let may: Int<bits: 32> }
+@extern(symbol: "sys_icache_invalidate") function freshCode { let at: Address;  let size: Int }

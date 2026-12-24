@@ -55,6 +55,8 @@ extension Maker {
         let whole: settler.kinds[kind]
         let first: spotsOf(kind: kind)
         $so: so + "\(settler.named(kind: kind)):\(strides[kind])("
+        // The code of a closure and the state of a binding are of one program.
+        whole.of >= 0 -> { whole.of = settler.plan.bound | settler.plan.word(of: whole.of) = .arrow -> $so: so + "#\(running_.age)" }
         [0..<whole.parts.count].each { at in
             let spot: spots[first + at]
             $so: so + "\(spot.offset),\(spot.bytes),\(spot.signed),\(spot.float);"

@@ -79,7 +79,10 @@ extension Maker {
     // Where `kind` is in the table of what blocks are of.
     function description {
         let kind: Int
+        // The table begins as that of the program before (Next.range).
+        described.count < running_.shapes.count { described.append(-1) }
         described.each { one, at in one = kind -> return at }
+        [0..<running_.shapes.count].each { at in described[at] < 0 & running_.shapes[at] = shapeOf(kind: kind) -> { described[at]: kind;  return at } }
         described.append(kind)
         // A block has 16 bits for it.
         return code.field(described.count - 1, bits: 16, of: "what a block says it is of")
@@ -90,15 +93,29 @@ extension Maker {
         let start: code.words.count
         tableAt.each { at in code.landAddress(from: at, target: start) }
         described.each { kind in code.put(0) }
-        described.each { kind, at in
-            let first: spotsOf(kind: kind)
+        let all: shapes()
+        [0..<all.count].each { at in
             code.words[start + at]: 4 * (code.words.count - start)
-            code.put(strides[kind])
-            state inner: Array<Int>()
-            [0..<parts(kind: kind).count].each { which in spots[first + which].element >= 0 -> inner.append(spots[first + which].offset) }
-            code.put(inner.count)
-            inner.each { offset in code.put(offset) }
+            code.put(all[at][0])
+            code.put(all[at].count - 1)
+            [1..<all[at].count].each { which in code.put(all[at][which]) }
         }
+    }
+
+    // What the table says of a kind: how many bytes an element has, and where
+    // in it the words are that are blocks.
+    function shapeOf {
+        let kind: Int
+        let first: spotsOf(kind: kind)
+        state shape: [strides[kind]]
+        [0..<parts(kind: kind).count].each { which in spots[first + which].element >= 0 -> shape.append(spots[first + which].offset) }
+        return shape
+    }
+
+    function shapes {
+        state all: Array<Array<Int>>()
+        [0..<described.count].each { at in all.append({ described[at] < 0 -> running_.shapes[at];  shapeOf(kind: described[at]) }) }
+        return all
     }
 
     // ---- rows on blocks

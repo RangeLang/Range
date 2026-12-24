@@ -11,7 +11,7 @@ construct Window {
         let typeface: Typeface()
         views.count != 1 -> diagnostic("a Window shows one view")
         width <= 0.0 | height <= 0.0 -> diagnostic("a Window needs positive width and height")
-        return Stage<@view>(view: views[0], size: Size(width: width, height: height), typeface: typeface)
+        return Stage<@view>(view: views[0], size: size(), typeface: typeface)
     }
 
     // A single window and a list of windows share the same iteration rule.
@@ -20,6 +20,20 @@ construct Window {
         let at: Int
         at = 0 -> return Window(title, width: width, height: height, views)
         return Window?.absent
+    }
+
+    function size { return Size(width: width, height: height) }
+
+    // The window the program before had open, as this one says it is. One that
+    // was made larger by hand stays so, unless this one says another size.
+    function goesOn {
+        let before: WindowBefore
+        let window: before.window
+        let app: tell(to: classNamed(name: "NSApplication"), message: "sharedApplication")
+        sendAddress(to: window, message: selector(name: "setTitle:"), value: text(value: title))
+        let own: Extent(width: Float(Float<bits: 32>(width)), height: Float(Float<bits: 32>(height)))
+        size() != before.size -> sendSize(to: window, message: selector(name: "setContentSize:"), size: own)
+        return NativeWindow(window: window, app: app)
     }
 
     function open {

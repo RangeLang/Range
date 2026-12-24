@@ -67,7 +67,8 @@ extension Maker {
         let of: Int
         let kind: Int
         let thing: Int
-        settler.live < 0 | settler.kinds[kind].size != -2 | of != settler.plan.present -> return known(of: settler.number(of: of, kind: kind))
+        settler.kinds[kind].size != -2 | of != settler.plan.present -> return known(of: settler.number(of: of, kind: kind))
+        settler.live < 0 -> return known(of: running_.age)
         numbers.append(0)
         literals.append(-2)
         let one: new()

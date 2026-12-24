@@ -19,7 +19,8 @@ function doctor {
             return 66
         }
     }
-    let status: compileSources(request: Compilation(mode: CompilerMode.check, quiet: 1), inputs: folders, first: 0)
+    state running: Running()
+    let status: compileSources(request: Compilation(mode: CompilerMode.check, quiet: 1), inputs: folders, first: 0, running: $running)
     status != 0 -> {
         reportError(message: "Toolchain check failed. Check that the compiler, Language and View came from the same build.")
         return status

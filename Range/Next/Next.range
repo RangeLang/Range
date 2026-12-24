@@ -1,0 +1,86 @@
+// A program that `range run` changes while it runs. The next one is made from
+// the sources as they were saved and takes this one's place in its process,
+// where it begins at its `@main`; what has to stay is left to it by name:
+//
+//     isFollowed() -> { leave(name: "count", value: count);  return goOn() }
+//
+//     state count: left(name: "count", own: 0)
+//
+// A value is found by the next one when it has the same type there, with all
+// that is in it (Compiler/Machine/Next.range). A program that was built
+// is never followed.
+
+// A number for the type of a value and all that is in it; a value put where it
+// stays when the program ends; and that, as one of the type of `like`.
+@pure @builtin function typeNumber<T> { let of: T;  return Int }
+@builtin function leaveValue<T> { let value: T;  return Address }
+@pure @builtin function leftValue<T> { let at: Address;  let like: T;  return T }
+
+// Where the next program will be, for one that `range run` started: it says
+// so to its own programs alone, not to those that they start.
+function nextProgram { return environmentText(name: "RANGE_NEXT_\(getppid())") }
+
+// Whether the next program is there, which is then the one to go on with: a
+// loop asks at each turn, and wakes a few times a second for it.
+function isFollowed {
+    nextProgram() = .present(next) -> return moveFile(from: next, to: "\(next).now") = 0
+    return false
+}
+
+// What one program leaves to the next, by its name.
+construct Left {
+    let name: String
+    let type: Int
+    let at: Address
+
+    // It, if it has the type of `own`, or else `own`.
+    function value<T> { let own: T;  type = typeNumber(of: own) -> return leftValue(at: at, like: own);  return own }
+}
+
+function leaving<T> { let name: String;  let value: T;  return Left(name: name, type: typeNumber(of: value), at: leaveValue(value: value)) }
+
+// The environment is where one program finds what another put there.
+function leave<T> {
+    let name: String
+    let value: T
+    setEnvironment(name: "RANGE_LEFT_\(name)", value: "\(typeNumber(of: value)) \(leaveValue(value: value).value)", over: 1)
+}
+
+function left<T> {
+    let name: String
+    let own: T
+    let there: "RANGE_LEFT_\(name)"
+    environmentText(name: there) = .present(text) -> {
+        clearEnvironment(name: there)
+        // Two numbers, one after the other.
+        state numbers: [0]
+        [0..<text.count].each { at in
+            let digit: Int(text.byte(at: at)) - 48
+            digit < 0 -> { numbers.append(0);  continue }
+            numbers[numbers.count - 1]: numbers[numbers.count - 1] * 10 + digit
+        }
+        return Left(name: name, type: numbers[0], at: Address(value: Int<bits: 64, signed: false>(numbers[1]))).value(own: own)
+    }
+    return own
+}
+
+// Goes on with the next program, which ends this process as it ends itself.
+function goOn {
+    let next: { nextProgram() = .present(path) -> "\(path).now";  "" }
+    let file: openFile(path: next, how: 0)
+    // Its last 8 bytes say where in it it is entered.
+    let size: goInFile(file: file, by: -8, from: 2)
+    let way: [0]
+    size < 0 -> { diagnostic("the changed program is not there") }
+    readFile(file: file, into: way, count: 8, from: size)
+    let block: mapMemory(at: Address(value: 0), size: size, may: 3, how: 0x1002, file: -1, from: 0)
+    readFile(file: file, into: block, count: size, from: 0)
+    closeFile(file: file)
+    removeFile(path: next)
+    protectMemory(at: block, size: size, may: 5)
+    freshCode(at: block, size: size)
+    // Range has no word for a call of an address: this one of C asks the
+    // function it is given about the one element it is given.
+    askAbout(key: block, list: block, elements: 1, width: 1, program: Address(value: block.value + Int<bits: 64, signed: false>(way[0])))
+    return 0
+}

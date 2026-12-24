@@ -74,6 +74,7 @@ extension Maker {
         let of: Settled
         let thing: step.thing
         let name: settler.plan.nameOf(declaration: step.to)
+        hands(step: step, of: of, name: name) -> return
         state words_: Array<Int>()
         state takes: Array<Int>()
         state gives_: Array<Int>()

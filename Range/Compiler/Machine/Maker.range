@@ -165,6 +165,8 @@ construct Maker {
     // Whether it is to be run from memory, and where it is entered there
     // (Loaded.range): 0 where it was written.
     let loads: false
+    // Which program it is of one that is changed while it runs (Next.range).
+    state running_: Running()
     // Whether it is kept, and not only run here, and what it calls the sources
     // (fileNamed).
     let stays: true
@@ -569,7 +571,9 @@ construct Maker {
         }
         let machine: whole()
         settler.failed -> return 70
-        loads & !object & !opensWindow() -> { enteredAt: loaded(machine: machine);  enteredAt.value != 0 -> return 0 }
+        running_.shapes: shapes()
+        running_.age > 1 -> return follows(machine: machine)
+        loads & !object & !opensWindow() & !running_.isFollowed -> { enteredAt: loaded(machine: machine);  enteredAt.value != 0 -> return 0 }
         let failure: { object -> writeObjectFile(machine: machine, path: path, exports: exports, offsets: offsets);  writeExecutable(entry: 0, machine: machine, path: path) }
         failure != 0 -> return 70
         return 0

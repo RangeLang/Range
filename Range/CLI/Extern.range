@@ -4,3 +4,8 @@
 // libSystem, for becoming another program.
 @extern function execv { let path: String; let words: Array<Address>; return Int<bits: 32> }
 @extern function perror { let path: String }
+
+// For a program that is changed while it runs.
+@extern function setenv { let name: String;  let value: String;  let over: Int<bits: 32> }
+@extern function unlink { let path: String;  return Int<bits: 32> }
+@extern function usleep { let time: Int<bits: 32, signed: false> }

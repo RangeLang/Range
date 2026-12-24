@@ -21,10 +21,19 @@ function build {
 function compile {
     let source: String
     let request: Compilation
+    state running: Running()
+    return compile(source: source, request: request, running: $running)
+}
+
+// The same, for `range run`, which may go on with it (Compiler/Machine/Next.range).
+function compile {
+    let source: String
+    let request: Compilation
+    binding running: Running
     let language: compilerLanguage()
     state inputs: toolchainFolders(language: language)
     inputs.append(source)
     state whole: request
     whole.folders: platformFolder(language: language)
-    return compileSources(request: whole, inputs: inputs, first: 0)
+    return compileSources(request: whole, inputs: inputs, first: 0, running: $running)
 }

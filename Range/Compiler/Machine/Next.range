@@ -1,0 +1,88 @@
+// A program that leaves something to the next, as one with a window does, is
+// changed while it runs: `range run` goes on, reads
+// its sources again when one was saved, and makes the next program, which
+// takes the place of this one in its process (Language/Functions/Next.range).
+// What the one leaves to the next is taken as it stands in memory, so
+//
+//     what its blocks are of  has the same place in the table of the next:
+//                             that begins with all that the one before had
+//     what its values are of  is asked by a number for the type and all that
+//                             is in it: another number, and it begins anew
+//     the texts of its source and the code of its closures stay in memory
+//
+// What a derived kept was worked out by the program before. Which program that
+// was stands beside it, so the next one works it out again.
+construct Running {
+    // Which of the programs is made, from 1 on.
+    state age: 1
+    state shapes: Array<Array<Int>>()
+    // The files it was read from.
+    state sources: Array<String>()
+    // Whether it leaves something to a program that follows it.
+    state isFollowed: false
+    // Where it is entered in this process, or 0; and one that takes the place
+    // of another, as it stands in memory and then where it is entered there.
+    state entry: Address(value: 0)
+    state image: Array<Byte>()
+
+    function takes {
+        let from maker: Maker
+        shapes: maker.running_.shapes
+        image: maker.running_.image
+        isFollowed: maker.running_.isFollowed
+        entry: maker.enteredAt
+    }
+}
+
+extension Maker {
+    // Lays out the program that takes the place of another.
+    function follows {
+        let machine: Machine
+        state image: Image()
+        lays(machine: machine, image: $image) = 0 -> { reportError(message: "something this program calls is not there");  return 70 }
+        image.put64(value: wayIn(machine: machine))
+        running_.image: image.bytes
+        return 0
+    }
+
+    // Writes what a program leaves to the next, or finds it. False when it is
+    // none of these three.
+    function hands {
+        let step: Step
+        let of: Settled
+        let name: String
+        let thing: step.thing
+        name != "typeNumber" & name != "leaveValue" & name != "leftValue" | !settler.plan.graph.isBuiltinLine(line: step.to) -> return false
+        let kind: kindAt(place: { name = "leftValue" -> step.b + 1;  step.b }, of: of, thing: thing)
+        kind < 0 -> { refuse(at: thing, what: "this value given to '\(name)'");  return true }
+        name = "typeNumber" -> { row(does: Does.copies, a: known(of: numberOf(kind: kind)), makes: word(place: step.makes), thing: thing);  return true }
+        name = "leftValue" -> {
+            let block: new()
+            row(does: Does.copies, a: word(place: step.b), makes: block, thing: thing)
+            loads(block: block, at: known(of: 0), kind: kind, place: step.makes, thing: thing)
+            return true
+        }
+        running_.isFollowed: true
+        // A block of its own, which is held once more than anything lets go.
+        let block: new(element: kind)
+        let from: lists.count
+        lists.append(known(of: 0))
+        lists.append(known(of: 1))
+        row(does: Does.resizes, a: from, b: 2, makes: block, thing: thing, to: kind)
+        saves(block: block, at: known(of: 0), kind: kind, place: step.b, thing: thing)
+        row(does: Does.holds, a: block, thing: thing)
+        row(does: Does.narrows, a: block, b: known(of: 0), makes: word(place: step.makes), thing: thing)
+        return true
+    }
+
+    // A number for how a value of `kind` stands in memory, and all it holds.
+    function numberOf {
+        let kind: Int
+        state seen: Array<Int>()
+        state so: ""
+        layout(kind: kind, seen: $seen, so: $so)
+        state sum: so.count
+        [0..<so.count].each { at in sum: sum.rotatedLeft(by: 7).xor(sum.shiftedRight(by: 25)).xor(Int(so.byte(at: at))) }
+        return sum.and(0x3FFFFFFFFFFFFFFF)
+    }
+}

@@ -62,5 +62,8 @@ function primitiveCalled {
     name = "withPattern" -> return Primitive(on: .float, takes: 1, does: .takesPattern)
     name = "volatileLoad" -> return Primitive(on: .address, takes: 1, does: .outside)
     name = "volatileStore" -> return Primitive(on: .address, takes: 2, does: .outside)
+    name = "typeNumber" -> return Primitive(on: .address, takes: 1, does: .outside)
+    name = "leaveValue" -> return Primitive(on: .address, takes: 1, does: .outside)
+    name = "leftValue" -> return Primitive(on: .address, takes: 2, does: .outside)
     return Primitive?.absent
 }

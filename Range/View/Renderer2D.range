@@ -395,6 +395,13 @@ construct Renderer2D {
     state sheets: Array<Address>
     state fragments: Array<FragmentPipeline>()
 
+    // Gives back what Metal has made for it.
+    function release {
+        [device, queue, library, quadPipeline].each { one in tell(to: one, message: "release") }
+        sheets.each { one in tell(to: one, message: "release") }
+        fragments.each { one in tell(to: one.handle, message: "release") }
+    }
+
     function pipelineFor {
         let shader: String
         shader = "" -> return Address(value: 0)
@@ -573,8 +580,9 @@ function drawingPipeline {
     let vertex: String
     let fragment: String
     let described: tell(to: allocate(name: "MTLRenderPipelineDescriptor"), message: "init")
-    sendAddress(to: described, message: selector(name: "setVertexFunction:"), value: sendAddress(to: library, message: selector(name: "newFunctionWithName:"), value: text(value: vertex)))
-    sendAddress(to: described, message: selector(name: "setFragmentFunction:"), value: sendAddress(to: library, message: selector(name: "newFunctionWithName:"), value: text(value: fragment)))
+    let stages: [vertex, fragment].map { name in sendAddress(to: library, message: selector(name: "newFunctionWithName:"), value: text(value: name)) }
+    sendAddress(to: described, message: selector(name: "setVertexFunction:"), value: stages[0])
+    sendAddress(to: described, message: selector(name: "setFragmentFunction:"), value: stages[1])
     let color: sendInteger(to: tell(to: described, message: "colorAttachments"), message: selector(name: "objectAtIndexedSubscript:"), value: 0)
     sendInteger(to: color, message: selector(name: "setPixelFormat:"), value: 80)
     sendInteger(to: color, message: selector(name: "setBlendingEnabled:"), value: 1)
@@ -585,6 +593,7 @@ function drawingPipeline {
     sendInteger(to: color, message: selector(name: "setDestinationAlphaBlendFactor:"), value: 5)
     let made: sendTwo(to: device, message: selector(name: "newRenderPipelineStateWithDescriptor:error:"), first: described, second: Address(value: 0))
     made.value = 0 -> diagnostic("the pipeline of \(vertex) could not be made")
+    [stages[0], stages[1], described].each { one in tell(to: one, message: "release") }
     return made
 }
 

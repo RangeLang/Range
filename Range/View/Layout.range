@@ -276,12 +276,13 @@ construct Above {
     // says, and else none.
     function kept<View> {
         let like: KindOf<View>
+        let view: String
         nearest(within: within, like: Looks()).states.each { one in
-            one.slots = path.slots & one.bodies = bodies & one.kind = KindOf<View> -> return one
+            one.slots = path.slots & one.bodies = bodies & (one.kind = KindOf<View> | one.kind = KindBefore & one.view = view) -> return one
         }
-        return kept(as: like, states: Array<@held>())
+        return kept(as: like, view: view, states: Array<@held>())
     }
-    function kept { let as: @held;  let states: Array<@held>;  return Kept(slots: path.slots, bodies: bodies, kind: as, states: states) }
+    function kept { let as: @viewKind;  let view: String;  let states: Array<@held>;  return Kept(slots: path.slots, bodies: bodies, kind: as, view: view, states: states) }
 
     // What a view that reads `layout` is told of it.
     function geometry { box = .present(known) -> return known;  return LocalLayout(proposal: room) }

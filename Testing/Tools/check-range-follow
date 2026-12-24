@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+# `range run` of a program that is changed while it runs (Range/Next): each save
+# makes the next program, which begins in the same process and finds what the
+# one before left. No window opens: a view is clicked on its stage. With a path,
+# that `range` is asked instead of one built here.
+set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd -P)"
+export LC_ALL=C
+work="$(mktemp -d "${TMPDIR:-/tmp}/range-follow.XXXXXX")"
+work="$(cd "$work" && pwd -P)"
+running=""
+trap '[[ -z "$running" ]] || kill $(pgrep -P "$running") "$running" 2> /dev/null; rm -rf "$work"' EXIT
+fail() { echo "range follow: $*" >&2; cat "$work/errors" >&2; exit 1; }
+[[ "$(uname -sm)" == "Darwin arm64" ]] || { echo "range follow: skipped (needs Apple silicon)"; exit 0; }
+range="${1:-$work/range}"
+[[ $# -gt 0 ]] || "$REPO_ROOT/Range/Compiler/Tools/build-range" "$range" > /dev/null
+[[ "$range" == /* ]] || range="$PWD/$range"
+mkdir "$work/temporary"
+export TMPDIR="$work/temporary"
+
+cat > "$work/follows.range" <<'PROGRAM'
+import Next
+import View
+@extern(symbol: "usleep") function rests { let time: Int<bits: 32> }
+@extern(symbol: "getpid") function process { return Int<bits: 32> }
+
+construct Person { let name: String;  state age: 1;  derived says: "\(name) is \(age)" }
+enum Fruit { case apple, plum: String }
+
+@view construct Counter {
+    state count: 0
+    derived body: Stack {
+        Text("\(count)")
+        Button { count: count + 1 } label: { Text("+") }
+        Row(name: "a")
+        Row(name: "b")
+    }
+}
+@view construct Row {
+    let name: String
+    state times: 0
+    state all: ["none"]
+    derived body: Button { times: times + 1;  all.append("\(name)\(times)") } label: { Text("\(name) \(times) \(all[all.count - 1])") }
+}
+
+function clicks {
+    binding stage: Stage<@view>
+    let word: String
+    for one in stage.placed { one.words = word -> { $stage.answer(input: .click(at: one.frame.position + Position(x: 1.0, y: 1.0)));  return } }
+}
+
+@main {
+    let turn: left(name: "turn", own: 0)
+    let first: left(name: "process", own: process())
+    state ann: left(name: "ann", own: Person(name: "Ann"))
+    state fruits: left(name: "fruits", own: [Fruit.apple])
+    state stage: Stage<@view>(view: Counter(), size: Size(width: 520, height: 460))
+    stage.take(left(name: "stage", own: Array<KeptBefore>()))
+    ann.age: ann.age + 1
+    fruits.append(.plum("p\(turn)"))
+    clicks(stage: $stage, word: "+")
+    turn = 0 -> { clicks(stage: $stage, word: "b 0 none");  clicks(stage: $stage, word: "b 1 b1") }
+    state so: "\(turn) \(first = process()) \(ann.says) \(fruits.count)"
+    for one in fruits { one = .plum(found) -> so: so + found }
+    for one in stage.placed { one.words != "" -> so: so + " [\(one.words)]" }
+    print(so)
+    state waits: 0
+    waits < 2000 {
+        isFollowed() -> {
+            leave(name: "turn", value: turn + 1)
+            leave(name: "process", value: first)
+            leave(name: "ann", value: ann)
+            leave(name: "fruits", value: fruits)
+            leave(name: "stage", value: stage.left())
+            return goOn()
+        }
+        rests(time: 10000)
+        waits: waits + 1
+    }
+    return 3
+}
+PROGRAM
+
+"$range" run "$work/follows.range" > "$work/says" 2> "$work/errors" &
+running=$!
+
+# says FILE COUNT LINE: line COUNT of what was said is LINE, within 20 seconds.
+says() {
+    for _ in $(seq 400); do
+        [[ "$(wc -l < "$work/$1")" -lt "$2" ]] || break
+        sleep 0.05
+    done
+    local got; got="$(sed -n "$2p" "$work/$1")"
+    [[ "$got" == $3 ]] || fail "line $2 is '$got' and not '$3'"
+}
+change() { perl -0pi -e "$1" "$work/follows.range"; }
+
+says says 1 '0 true Ann is 2 2p0 \[1\] \[+\] \[a 0 none\] \[b 2 b2\]'
+# Another step, and a derived whose value was kept says it anew.
+change 's/count: count \+ 1/count: count + 10/;  s/is \\\(age\)/has \\(age)/'
+says says 2 '1 true Ann has 3 3p0p1 \[11\] \[+\] \[a 0 none\] \[b 2 b2\]'
+# A state more in the view, before the others.
+change 's/state count: 0/state name: "";  state count: 0/'
+says says 3 '2 true Ann has 4 4p0p1p2 \[21\] \[+\] \[a 0 none\] \[b 2 b2\]'
+# What does not compile is said, and the program goes on.
+change 's/count \+ 10/cont + 10/'
+says errors 1 "*error*no declaration for 'cont'*"
+change 's/cont \+ 10/count + 10/'
+says says 4 '3 true Ann has 5 5p0p1p2p3 \[31\] \[+\] \[a 0 none\] \[b 2 b2\]'
+# A type that is another one begins anew, and alone.
+change 's/state age: 1/state age: 1;  state tall: true/;  s/state times: 0/state times: 0.5/;  s/times \+ 1/times + 1.0/;  s/case apple, plum/case plum/;  s/Fruit.apple/Fruit.plum("q")/'
+says says 5 '4 true Ann has 2 2qp4 \[41\] \[+\] \[a 0.5 none\] \[b 0.5 b2\]'
+# A mistake stops the program; it begins again with the next save.
+change 's/print\(so\)/print([so][turn])/'
+says errors 3 '*the program has stopped*'
+change 's/\[so\]\[turn\]/so/'
+says says 6 '0 true Ann has 2 2qp0 \[10\] \[+\] \[a 0.5 none\] \[b 0.5 none\]'
+# It ends as the program does, and leaves nothing behind.
+change 's/return 3/return 4/;  s/waits < 2000/waits < 1/'
+status=0;  wait "$running" || status=$?;  running=""
+[[ $status == 4 ]] || fail "it ended with $status and not 4"
+echo "range follow: passed"

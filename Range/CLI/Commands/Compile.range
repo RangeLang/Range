@@ -8,7 +8,8 @@ function compileArguments {
     state request: Compilation()
     let first: request.options(words: arguments)
     request.mode.isWhole() -> request.folders: platformFolder(language: compilerLanguage())
-    first = .done(at) -> return compileSources(request: request, inputs: arguments, first: at)
+    state running: Running()
+    first = .done(at) -> return compileSources(request: request, inputs: arguments, first: at, running: $running)
     first = .failed(why) -> reportError(message: why)
     return 64
 }
@@ -72,6 +73,7 @@ function compileSources {
     let request: Compilation
     let inputs: Array<String>
     let first: Int
+    binding running: Running
     state sources: Sources()
     state whole: request
     let platform: sources.known(path: request.folders)
@@ -86,5 +88,5 @@ function compileSources {
     }
     let paths: sources.ordered()
     paths.count = 0 -> { reportError(message: "no Range sources found"); return 66 }
-    return compileRequest(request: whole, paths: paths)
+    return compileRequest(request: whole, paths: paths, running: $running)
 }

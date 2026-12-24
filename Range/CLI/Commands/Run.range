@@ -2,7 +2,9 @@
 // does, in memory, and becomes the program (Compiler/Machine/Loaded.range):
 // the program gets the words after the source, and its exit status is the
 // command's. One with a window, or where macOS allows no code in memory, is
-// built into the temporary folder and started there.
+// built into the temporary folder and started there. One that a next program
+// can follow (Range/Next) is changed while it runs, whenever one of the files it
+// was read from is saved.
 //
 // `range run --now` runs the same program without building it: Range's own
 // runner does what it says (Compiler/Run/Run.range), and no machine code is
@@ -25,9 +27,81 @@ function run {
     let separator: { temporary.byte(at: temporary.count - 1) = "/" -> ""; "/" }
     let program: "\(temporary)\(separator)range-\(programName(path: source))"
     let words: programWords(program: program, arguments: arguments)
-    let status: compile(source: source, request: Compilation(quiet: 1, output: program, becomes: true, words: words))
+    let request: Compilation(quiet: 1, output: program, becomes: true, words: words)
+    state running: Running()
+    let status: compile(source: source, request: request, running: $running)
     status != 0 -> return status
+    running.isFollowed -> return follow(source: source, request: request, arguments: arguments, running: running)
     return execute(program: program, arguments: arguments)
+}
+
+// Starts the program in a process of its own, and makes the next one at each
+// change: one that runs goes on with it, and one that a mistake has stopped is
+// started again. It ends when the program does.
+function follow {
+    let source: String
+    let request: Compilation
+    let arguments: Array<String>
+    let running made: Running
+    let program: request.output
+    let next: "\(program)-\(testProcess())"
+    setenv(name: "RANGE_NEXT_\(testProcess())", value: next, over: 1)
+    state running: made
+    state child: start(program: program, arguments: arguments)
+    state seen: stamp(sources: running.sources)
+    true {
+        usleep(time: 50000)
+        let ended: [Int<bits: 32>(0)]
+        child > 0 & testWaits(child: child, status: ended, options: 1) = child -> {
+            let status: Int(ended[0])
+            let signal: status.and(127)
+            // 134 is how a program ends that its own mistake stops.
+            signal = 0 & status != 34304 | signal = 2 | signal = 15 -> {
+                unlink(path: next)
+                signal = 0 -> return status / 256
+                return 128 + signal
+            }
+            reportError(message: "the program has stopped, and starts again when a file is saved")
+            child: 0
+        }
+        let now: stamp(sources: running.sources)
+        now = seen -> continue
+        // Once they stay as they are: an editor may be writing yet.
+        usleep(time: 10000)
+        now != stamp(sources: running.sources) -> continue
+        seen: now
+        // One that is not to follow any is a first one.
+        state tried: running
+        tried.age: { child > 0 -> running.age + 1;  1 }
+        child = 0 -> tried.shapes: Array<Array<Int>>()
+        let status: compile(source: source, request: request, running: $tried)
+        // Even one that is refused may have been read from others.
+        tried.sources != running.sources -> { running.sources: tried.sources;  seen: stamp(sources: tried.sources) }
+        status != 0 -> continue
+        running: tried
+        child = 0 -> { child: start(program: program, arguments: arguments);  continue }
+        FileSystem.write(text: byteStorage(bytes: tried.image, length: tried.image.count), at: next) = .failed(problem) ->
+            reportError(message: "cannot write \(next): \(problem.message())")
+    }
+}
+
+function start {
+    let program: String
+    let arguments: Array<String>
+    testFlush(file: Address(value: 0))
+    let child: testFork()
+    child = 0 -> testEnds(status: Int<bits: 32>(execute(program: program, arguments: arguments)))
+    return child
+}
+
+// A number that is another one when one of the files is.
+function stamp {
+    let sources: Array<String>
+    state sum: 0
+    sources.each { path in
+        FileSystem.facts(at: path) = .done(facts) -> sum: sum.rotatedLeft(by: 9).xor(Int(facts.changed.pattern())).xor(Int(facts.size))
+    }
+    return sum
 }
 
 // The program's own name in place of `range run source`. The other words are

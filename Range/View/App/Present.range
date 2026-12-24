@@ -12,17 +12,33 @@
 // An @app does this with its body; a program with a @main of its own says
 //
 //     @main { return present(Window("Counter") { Counter() }) }
+//
+// Under `range run` a changed program takes this one's place (Range/Next): it
+// finds the windows open, with the states of their views.
+
+import Next
 
 function present { let _ window: Window;  return present([window]) }
 
-// Shows `windows` until each is closed.
+// Shows `windows` until each is closed, and goes on with the program that
+// takes this one's place, if there is one, once all of this one is let go.
 function present {
     let _ windows: Array<Window>
+    shows(windows: windows) -> return goOn()
+    return 0
+}
+
+// Gives whether such a program is there: then the windows stay open.
+function shows {
+    let windows: Array<Window>
     windows.isEmpty() -> diagnostic("an app needs at least one window")
     state renderer: renderer2D()
     state open: Array<OpenWindow>()
     windows.each { spec in
         state stage: spec.stage(typeface: renderer.typeface)
+        let before: windowBefore(index: open.count)
+        stage.take(before.kept)
+        stage.motions: Motions(tracked: true, arrived: before.arrived)
         open.isEmpty() -> {
             startingClick() = .present(point) -> stage.answer(input: Input.click(at: point))
             startingScroll() = .present(down) -> stage.answer(input: Input.scroll(
@@ -31,21 +47,32 @@ function present {
                 let pool: objc_autoreleasePoolPush()
                 let saved: savePicture(renderer: $renderer, placed: stage.placed, size: stage.size, path: path)
                 objc_autoreleasePoolPop(pool: pool)
-                saved -> return 0
+                saved -> return false
                 diagnostic("the picture could not be written at \(path)")
             }
         }
-        let native: spec.open(index: open.count)
+        let native: { before.window.value != 0 -> spec.goesOn(before: before);  spec.open(index: open.count) }
         let pane: paneOf(window: native.window, device: renderer.device)
-        native.reveal(first: open.isEmpty())
-        open.append(OpenWindow(native: native, pane: pane, stage: stage))
+        before.window.value = 0 -> native.reveal(first: open.isEmpty())
+        open.append(OpenWindow(native: native, size: spec.size(), pane: pane, stage: stage))
     }
+    // The next program shows fewer.
+    state more: windowBefore(index: open.count)
+    more.window.value != 0 { tell(to: more.window, message: "close");  more: windowBefore(index: open.count) }
     !open.isEmpty() {
+        isFollowed() -> {
+            open.each { one, at in
+                let all: WindowBefore(window: one.native.window, size: one.size, arrived: one.stage.motions.arrived, kept: one.stage.left())
+                leave(name: "window\(at)", value: all)
+            }
+            renderer.release()
+            return true
+        }
         let pool: objc_autoreleasePoolPush()
         state waiting: false
         [0..<open.count].each { index in open[index].draw(renderer: $renderer) -> waiting: true }
         let app: open[0].native.app
-        let event: windowEvent(app: app, wait: { waiting -> 0.016; -1.0 })
+        let event: windowEvent(app: app, wait: { waiting -> 0.016; nextProgram() = .present -> 0.1; -1.0 })
         event.value != 0 -> {
             let target: eventWindow(event: event, app: app)
             let command: windowCommand(event: event)
@@ -74,11 +101,20 @@ function present {
         }
         objc_autoreleasePoolPop(pool: pool)
     }
-    return 0
+    return false
+}
+
+// What the program before left of its window `index`, or nothing.
+function windowBefore {
+    let index: Int
+    let none: WindowBefore(window: Address(value: 0), size: Size(width: 0.0, height: 0.0), arrived: Array<ViewPath>(), kept: Array<KeptBefore>())
+    return left(name: "window\(index)", own: none)
 }
 
 construct OpenWindow {
     let native: NativeWindow
+    // As the program says it, however large it was made since.
+    let size: Size
     state pane: Pane
     state stage: Stage<@view>
     // Whether the window shows something older than its view, and the
