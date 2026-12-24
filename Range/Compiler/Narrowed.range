@@ -47,7 +47,7 @@ extension Graph {
     function narrows {
         let path: Int
         state around: holders.read(at: path)
-        around >= 0 & word(of: around) != .function { around: holders.read(at: around) }
+        around >= 0 & word(of: around) != .function { around: holders.read(at: outermost(of: around)) }
         around < 0 -> return false
         state line: held(holder: around, fact: .line)
         line >= 0 {

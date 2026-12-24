@@ -26,6 +26,9 @@ enum Fact {
     case text, part                    // of `"a\(n)"`
 }
 
+// What a value is made of: numbers alone, literals alone, or more than that.
+enum Written { case unasked, numbers, literals, more }
+
 // One token where it is written, and what it spells: a spelling's position,
 // or -1 for a source's end. `inside` is where the first \( ) of a string is, as
 // its token says, and `value` where what a number or a piece of a string says is
@@ -180,6 +183,12 @@ construct Graph {
     state names: Array<Int>()
     state calls: Array<Int>()
     state wished: Array<Int>()
+    // What each operator and block is made of (Follow.range), and what those
+    // of literals alone are on their own, once asked.
+    state writtens: Array<Written>()
+    state plains: Array<Int>()
+    // The outermost operator each is a side of a side of (Means.range).
+    state outers: Array<Int>()
     // What is asked for where a call of `made<T>` stands, which says its T.
     state sought: Array<Int>()
     state unlabelledAt: Array<Int>()
@@ -507,13 +516,19 @@ construct Graph {
 
     function place { let of: Int;  of < 0 -> "the program";  return place(at: things.read(at: of).token) }
 
-    // The first thing `holder` holds by `fact`, or -1.
+    // The first thing `holder` holds by `fact`, or -1. Its lines are the last
+    // it holds, with the macros on them: nothing else is looked for in them.
     function held {
         let holder: Int
         let fact: Fact
         holder < 0 -> return -1
         state at: firsts.read(at: holder)
-        at >= 0 & facts.read(at: at) != fact { at: nexts.read(at: at) }
-        return at
+        at >= 0 {
+            let one: facts.read(at: at)
+            one = fact -> return at
+            one = .line & fact != .applies -> return -1
+            at: nexts.read(at: at)
+        }
+        return -1
     }
 }

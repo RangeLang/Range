@@ -756,16 +756,25 @@ extension Errors {
             let asked: graph.wanted(at: list)
             let whole: within(reach: asked)
             whole >= 0 -> { graph.reaches.read(at: whole).thing != graph.listed() -> return }
+            // They are gone over once, with the first of them.
+            let all: graph.wanted(at: first) < 0
+            all & item != first -> return
             // The first that is more than a literal says what they are.
             state says: first
             says >= 0 & isLight(value: says) { says: next(of: says) }
             says < 0 -> says: first
-            item != says -> likeOthers(item: item, list: list, wanted: typeOf(value: says))
+            let type: typeOf(value: says)
+            state other: item
+            other >= 0 {
+                other != says & graph.wanted(at: other) < 0 -> likeOthers(item: other, list: list, wanted: type)
+                other: { all -> next(of: other);  -1 }
+            }
             return
         }
         // `@project(imports: [Shapes])`: a macro is given the types themselves.
         graph.asksType(value: item) & statesType(value: item) -> return
-        given(value: item, wanted: wanted, what: "value \(placeIn(list: list, item: item)) of this list")
+        valueless(call: item) | fits(wanted: wanted, value: item) -> return
+        fitted(value: item, wanted: wanted, what: "value \(placeIn(list: list, item: item)) of this list")
     }
 
     // Which `item` is of what `list`, a list or a call, is given.

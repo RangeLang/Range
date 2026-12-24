@@ -144,6 +144,9 @@ extension Graph {
         names: Array<Int>()
         calls: Array<Int>()
         wished: Array<Int>()
+        writtens: Array<Written>()
+        outers: Array<Int>()
+        plains: Array<Int>()
         sought: Array<Int>()
         unlabelledAt: Array<Int>()
         unlabelledKept: Array<Array<Int>>()
@@ -482,6 +485,8 @@ extension Graph {
         state inner: from
         state holder: holders.read(at: from)
         holder >= 0 {
+            // An operator has no names.
+            isSide(thing: inner) -> { inner: outermost(of: inner);  holder: holders.read(at: inner);  continue }
             // A file's top level belongs to the same scope as every
             // other file's. Use the shared declaration for a type name.
             holders.read(at: holder) < 0 & ledBy(thing: tops.read(at: given), word: .construct) ->
@@ -1190,6 +1195,7 @@ extension Graph {
         thing < 0 -> return false
         state at: holders.read(at: thing)
         at >= 0 {
+            at: outermost(of: at)
             facts.read(at: at) = .block & word(of: holders.read(at: at)) = .hash -> return true
             // `#members.map { one in … }` is the macro's own.
             isReckoned(call: at) -> return false
@@ -1197,6 +1203,27 @@ extension Graph {
         }
         return false
     }
+
+    // The operator that `of` is a side of, and that one of, and so on: the
+    // whole `1 + 2 + 3` for its 1, or `of` itself.
+    function outermost {
+        let of thing: Int
+        !isSide(thing: thing) -> return thing
+        state whole: holders.read(at: thing)
+        !isSide(thing: whole) -> return whole
+        let first: whole
+        !still -> { isSide(thing: whole) { whole: holders.read(at: whole) };  return whole }
+        outers.count < things.count { outers.append(-1) }
+        isSide(thing: whole) & outers.read(at: whole) < 0 { whole: holders.read(at: whole) }
+        isSide(thing: whole) -> whole: outers.read(at: whole)
+        // Kept for each on the way, so that none goes it again.
+        state at: first
+        at != whole & outers.read(at: at) < 0 { outers.write(at: at, value: whole);  at: holders.read(at: at) }
+        return whole
+    }
+
+    // Whether an operator holds `thing`: one that was put apart has no holder.
+    function isSide { let thing: Int;  return (facts.read(at: thing) = .left | facts.read(at: thing) = .right) & holders.read(at: thing) >= 0 }
 
     // Whether `thing`, which nothing answers yet, stands where a type or a
     // macro that is still to be run has to say it: after a value, `p.x`, as a

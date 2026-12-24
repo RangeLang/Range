@@ -246,9 +246,10 @@ extension Errors {
         let either: Int
         state left: Array<Int>()
         state right: Array<Int>()
-        bound(in_: held(holder: either, fact: .left), to: $left)
-        left.count = 0 -> return
+        // The right side is one test, and the left all those before it.
         bound(in_: held(holder: either, fact: .right), to: $right)
+        right.count = 0 -> return
+        bound(in_: held(holder: either, fact: .left), to: $left)
         for one in left {
             for other in right {
                 graph.gives.read(at: one) != graph.gives.read(at: other) -> continue

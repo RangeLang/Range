@@ -1229,8 +1229,8 @@ construct Errors {
         state around: holder(of: at)
         around >= 0 & around != block {
             word(of: around) = .function -> return false
-            inner: around
-            around: holder(of: around)
+            inner: graph.outermost(of: around)
+            around: holder(of: inner)
         }
         around != block -> return false
         return graph.things.read(at: inner).from <= graph.things.read(at: meant).from

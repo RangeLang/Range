@@ -19,9 +19,15 @@ construct Ruled {
     state reads: Array<Applied>()
     // What the others say of the type, whatever literal is written for it.
     state always: Array<Broken>()
-    // The words a literal was written by, and what was said of each.
-    state words: Array<Int>()
-    state said: Array<Array<Broken>>()
+}
+
+// What was said of a literal, by the word it was written by and the type.
+construct LiteralSaid {
+    let which: Int
+    let word: Int
+    let all: Array<Broken>
+    // The one before it of the same spelling, or -1.
+    let next: Int
 }
 
 // What a macro says is wrong: `why`, after `what` and the token of the line
@@ -58,6 +64,9 @@ construct Laws {
     // Of each spelling, the declaration it was last written for, where nothing
     // was wrong with it.
     state fitting: Array<Int>()
+    // What was said, and the last of each spelling.
+    state said: Array<LiteralSaid>()
+    state lastSaid: Array<Int>()
     // Which of `ruled` a type is, by its place in graph.reaches: -2 before it
     // is asked.
     state places: Array<Int>()
@@ -65,7 +74,7 @@ construct Laws {
     state open: Array<OpenLiteral>()
 
     function ask {
-        for spelling in runner.plan.graph.index.spellings { fitting.append(-1) }
+        for spelling in runner.plan.graph.index.spellings { fitting.append(-1);  lastSaid.append(-1) }
         for thing in from..<runner.plan.graph.things.count {
             let word: runner.plan.word(of: thing)
             word = .integer | word = .float | word = .string | word = .minus -> literal(at: thing)
@@ -192,22 +201,26 @@ construct Laws {
         let reach: Int
         let known: ruled.read(at: which)
         known.reads.count = 0 -> return Array<Broken>()
-        for place in 0..<known.words.count { known.words.read(at: place) = word -> return known.said.read(at: place) }
+        let spelled: { word < 0 -> -1 - word;  word }
+        state before: lastSaid.read(at: spelled)
+        before >= 0 {
+            let one: said.read(at: before)
+            one.which = which & one.word = word -> return one.all
+            before: one.next
+        }
         state rule: Rule(type: reach)
         rule.literal: runner.plan.writtenHeld(of: literal)
         rule.line: lineFor(literal: literal, of: runner.plan.graph.reaches.read(at: reach).thing)
-        state said: Array<Broken>()
+        state all: Array<Broken>()
         rule.literal != .nothing & rule.line >= 0 -> {
             for one in known.reads {
                 let what: runs(one: one, rule: rule)
-                what.why != "" -> said.append(what)
+                what.why != "" -> all.append(what)
             }
         }
-        state whole: known
-        whole.words.append(word)
-        whole.said.append(said)
-        ruled.write(at: which, value: whole)
-        return said
+        said.append(LiteralSaid(which: which, word: word, all: all, next: lastSaid.read(at: spelled)))
+        lastSaid.write(at: spelled, value: said.count - 1)
+        return all
     }
 
     // The one line of `of` that is written with a literal of the same kind; -1

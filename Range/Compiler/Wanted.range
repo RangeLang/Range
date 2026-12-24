@@ -149,12 +149,33 @@ extension Graph {
         let list: Int
         let said: wantedOf(list: list, item: at)
         said >= 0 | word(of: list) != .openBracket -> return said
-        state other: held(holder: list, fact: .with)
-        other >= 0 & (other = at | isLight(value: other)) { other: nexts.read(at: other) }
-        other >= 0 -> return element(list: list)
+        // The first that say what they are, two at most: `at` may be one.
+        state one: heavy(from: held(holder: list, fact: .with))
+        let other: { one >= 0 -> heavy(from: nexts.read(at: one));  -1 }
+        let lone: one = at & other < 0
         // `[1]` alone on a line is a list of what a 1 is by itself.
-        asks(at: list) = -2 | facts.read(at: list) = .line -> return -2
-        return -1
+        let found: {
+            one >= 0 & !lone -> element(list: list)
+            asks(at: list) = -2 | facts.read(at: list) = .line -> -2
+            -> -1
+        }
+        // The same is asked of all but one that is alone to say it, and is
+        // found for all of them at once.
+        !still | lone | leaned < notLeaned | wanted(at: list) >= 0 -> return found
+        state each: held(holder: list, fact: .with)
+        each >= 0 {
+            each != one | other >= 0 -> wished.write(at: each, value: found)
+            each: nexts.read(at: each)
+        }
+        return found
+    }
+
+    // The first item from `from` on that says what it is, or -1.
+    function heavy {
+        let from: Int
+        state item: from
+        item >= 0 & isLight(value: item) { item: nexts.read(at: item) }
+        return item
     }
 
     // What a number is made of: the `0.1 + 0.2` of `Float<bits: 32>(0.1 + 0.2)`

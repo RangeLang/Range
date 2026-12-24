@@ -352,8 +352,8 @@ extension Errors {
     // `<T: Int | Float>`.
     function isLimit {
         let thing: Int
-        state at: thing
-        fact(of: at) = .left | fact(of: at) = .right | fact(of: at) = .value { at: holder(of: at) }
+        state at: graph.outermost(of: thing)
+        fact(of: at) = .value { at: graph.outermost(of: holder(of: at)) }
         return fact(of: at) = .takes & word(of: holder(of: at)) != .arrow
     }
 

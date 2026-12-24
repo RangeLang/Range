@@ -193,6 +193,13 @@ extension Graph {
         }
         // `Int`, with nothing to fill, is the same from everywhere.
         it.written >= 0 & word(of: it.written).isName() -> { held(holder: it.written, fact: .fills) < 0 -> return one }
+        // The `Int` that Int's own `+` gives is the one it was asked of: a sum
+        // of a thousand is what its first is, and no chain of a thousand.
+        it.written < 0 & it.inner < 0 -> {
+            let from: reaches.read(at: outer)
+            from.thing = it.thing -> return outer
+            word(of: from.thing) = .function & from.asked >= 0 -> { reaches.read(at: from.asked).thing = it.thing -> return from.asked }
+        }
         reaches.append(Reach(thing: it.thing, written: -1, inner: one, outer: outer))
         return reaches.count - 1
     }
@@ -417,19 +424,40 @@ extension Graph {
         let value: Int
         // Whether only numbers count.
         let numbers: false
-        value < 0 -> return false
-        isNumber(value: value) | !numbers & isLiteral(value: value) -> return true
+        let made: writtenOf(value: value)
+        return made = .numbers | !numbers & made = .literals
+    }
+
+    // What `value` is made of. That of `1 + 1 + 1` is kept for each `+`, as
+    // the next one asks it again.
+    function writtenOf {
+        let value: Int
+        value < 0 -> return Written.more
+        isNumber(value: value) -> return .numbers
+        isLiteral(value: value) -> return .literals
         let word: word(of: value)
-        word = .openBrace -> {
-            held(holder: value, fact: .of) >= 0 | held(holder: value, fact: .takes) >= 0 -> return false
-            let values: valuesOf(block: value)
-            for one in values { !isWritten(value: one, numbers: numbers) -> return false }
-            return values.count > 0
+        word.binds() < 4 & word != .openBrace -> return .more
+        !still -> return writtenParts(of: value)
+        writtens.count < things.count { writtens.append(.unasked) }
+        let known: writtens.read(at: value)
+        known != .unasked -> return known
+        let made: writtenParts(of: value)
+        writtens.write(at: value, value: made)
+        return made
+    }
+
+    function writtenParts {
+        let of whole: Int
+        let block: word(of: whole) = .openBrace
+        block & (held(holder: whole, fact: .of) >= 0 | held(holder: whole, fact: .takes) >= 0) -> return Written.more
+        let parts: partsOf(value: whole)
+        state made: { parts.count > 0 -> Written.numbers;  .more }
+        for part in parts {
+            let one: writtenOf(value: part)
+            one = .more -> return .more
+            one = .literals -> made: one
         }
-        word.binds() < 4 -> return false
-        let left: held(holder: value, fact: .left)
-        left >= 0 & !isWritten(value: left, numbers: numbers) -> return false
-        return isWritten(value: held(holder: value, fact: .right), numbers: numbers)
+        return made
     }
 
     // What a literal, or a list, is on its own, whatever is asked for where
@@ -437,14 +465,13 @@ extension Graph {
     function plain {
         let value: Int
         !isLiteral(value: value) & word(of: value) != .openBracket -> {
-            state found: -1
-            for one in partsOf(value: value) {
-                let is_: plain(value: one)
-                is_ < 0 -> return -1
-                found < 0 -> found: is_
-                !same(a: found, b: is_) -> return -1
-            }
-            return found
+            !still -> return plainParts(of: value)
+            plains.count < things.count { plains.append(-3) }
+            let known: plains.read(at: value)
+            known != -3 -> return known
+            let made: plainParts(of: value)
+            plains.write(at: value, value: made)
+            return made
         }
         word(of: value) = .openBracket -> {
             let list: listed()
@@ -455,6 +482,18 @@ extension Graph {
         let digits: { negative -> held(holder: value, fact: .right);  value }
         let word: word(of: digits)
         return literal(thing: digits)
+    }
+
+    function plainParts {
+        let of whole: Int
+        state found: -1
+        for one in partsOf(value: whole) {
+            let is_: plain(value: one)
+            is_ < 0 -> return -1
+            found < 0 -> found: is_
+            !same(a: found, b: is_) -> return -1
+        }
+        return found
     }
 
     // The 2 and the 3 of `2 * 3`, and what the branches of a block give.
