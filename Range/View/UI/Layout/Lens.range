@@ -8,18 +8,19 @@ import Math
 // that fills across is as wide as the lens and as tall as its cards. A
 // scroll over it moves its focus along `axes`, and a pinch changes its
 // magnification within `zoom`; the renderer keeps both, by `id`, while the
-// body is built again. A scene with no lens is shown through one the size
-// of the window.
+// body is built again. One that `stops` looks no further than its children
+// reach. A scene with no lens is shown through one the size of the window.
 @view
 construct Lens {
     let id: 0
     let axes: Axes()
     let zoom: Zoom()
     let focus: Position(x: 0.0, y: 0.0)
+    let stops: false
     let width: Sizing.fill(weight: 1.0)
     let height: Sizing.fill(weight: 1.0)
     let _ children: Array<@view>()
-    derived body: Stack { Lens(coating: coating, id: id, axes: axes, zoom: zoom, focus: focus, width: width, height: height, children,
+    derived body: Stack { Lens(coating: coating, id: id, axes: axes, zoom: zoom, focus: focus, stops: stops, width: width, height: height, children,
         translation: translation, magnification: magnification) }
 
     // How much larger the space is drawn: its magnification across. For a
@@ -43,9 +44,9 @@ construct Lens {
     function looking {
         let looks: Array<Look>
         lookFor(id: id, looks: looks) = .present(let look) ->
-            return Lens(frameSize: frameSize, coating: coating, boundary: boundary, clips: clips, id: id, axes: axes, zoom: zoom, focus: look.focus, width: width, height: height, children,
+            return Lens(frameSize: frameSize, coating: coating, boundary: boundary, clips: clips, id: id, axes: axes, zoom: zoom, focus: look.focus, stops: stops, width: width, height: height, children,
                 translation: translation, magnification: uniform(by: look.magnification))
-        return Lens(frameSize: frameSize, coating: coating, boundary: boundary, clips: clips, id: id, axes: axes, zoom: zoom, focus: focus, width: width, height: height, children,
+        return Lens(frameSize: frameSize, coating: coating, boundary: boundary, clips: clips, id: id, axes: axes, zoom: zoom, focus: focus, stops: stops, width: width, height: height, children,
             translation: translation, magnification: magnification)
     }
 
@@ -64,6 +65,17 @@ construct Looking {
     let zoom: Zoom()
     let focus: Position(x: 0.0, y: 0.0)
     let magnification: Float<bits: 32>(1.0)
+    // The furthest its focus goes, if it stops: layout says how far.
+    let last: Position?
+
+    // It with its focus between its ends, through a lens of `size` onto
+    // what goes from the origin to `reach`.
+    function stopping {
+        let reach: Position
+        let size: Size
+        let last: Position(x: larger(reach.x - size.width / Length(magnification), 0.0), y: larger(reach.y - size.height / Length(magnification), 0.0))
+        return Looking(id: id, axes: axes, zoom: zoom, focus: held(focus: focus, last: last), magnification: magnification, last: last)
+    }
 
     // Its look after a scroll of `by` points, along the axes it allows:
     // what was under the pointer follows it.
@@ -74,7 +86,7 @@ construct Looking {
         axes.z & !axes.x & !axes.y -> return pinched(by: Float<bits: 32>(by.y) * 0.01)
         let x: { axes.x -> focus.x - by.x / Length(magnification);  focus.x }
         let y: { axes.y -> focus.y - by.y / Length(magnification);  focus.y }
-        return Look(id: id, focus: Position(x: x, y: y), magnification: magnification)
+        return Look(id: id, focus: held(focus: Position(x: x, y: y), last: last), magnification: magnification)
     }
 
     // Its look after a pinch of `by`, 0.1 for ten percent closer, kept
@@ -83,4 +95,12 @@ construct Looking {
         let by: Float<bits: 32>
         return Look(id: id, focus: focus, magnification: clamp(magnification * (1.0 + by), low: zoom.lower, high: zoom.upper))
     }
+}
+
+// `focus`, no further than from the origin to `last`, if there is one.
+function held {
+    let focus: Position
+    let last: Position?
+    last = .present(let end) -> return Position(x: clamp(focus.x, low: Length(0.0), high: end.x), y: clamp(focus.y, low: Length(0.0), high: end.y))
+    return focus
 }

@@ -476,23 +476,12 @@ function place {
     leaf = Lens -> {
         state across: Length(0.0)
         state down: Length(0.0)
-        for child in fitted.children {
-            across: larger(across, child.size.width)
-            down: larger(down, child.size.height)
-        }
-        let behind: nearest(within: found.childEnvironment(), like: LocalLight()).background
-        result.append(Placed(path: fitted.path, id: leaf.id, backdrop: behind, frame: shown, color: color, ramp: ramp, corners: edge.corners,
-            eased: edge.eased, contour: edge.contour, z: z, clip: clip.frame, cuts: clip.cuts,
-            lens: Looking?.present(leaf.look), owner: owner, extent: Size(width: across, height: down)))
-        // Its space, as it looks: a point p of the space goes to the
-        // frame's corner plus leaf.shown(at: p), along the axes it scrolls.
-        let origin: leaf.shown(at: Position(x: 0.0, y: 0.0))
-        let corner: frame.position
-        let looking: Transform(scale: Vector(x: transform.scale.x * leaf.zoomed, y: transform.scale.y * leaf.zoomed),
-            viewport: { outer.viewport = .present(let bounds) -> bounds.overlap(with: shown); shown },
-            shift: Vector(x: transform.scale.x * Float<bits: 32>(corner.x + { leaf.axes.x -> origin.x;  Length(0.0) }) + transform.shift.x,
-                y: transform.scale.y * Float<bits: 32>(corner.y + { leaf.axes.y -> origin.y;  Length(0.0) }) + transform.shift.y))
+        // How large each child is, and how far they reach where they stand.
+        state sizes: Array<Size>()
+        state reach: Position(x: 0.0, y: 0.0)
         for one in fitted.children {
+            across: larger(across, one.size.width)
+            down: larger(down, one.size.height)
             state width: one.size.width
             state height: one.size.height
             // Along an axis it scrolls, a child is as large as it fits;
@@ -500,7 +489,26 @@ function place {
             // fixed size stays fixed.
             sizing(leaf: one.found.leaf, x: true) = .fill(_) | (!leaf.axes.x & sizing(leaf: one.found.leaf, x: true) = .fit) -> width: frame.size.width
             sizing(leaf: one.found.leaf, x: false) = .fill(_) | (!leaf.axes.y & sizing(leaf: one.found.leaf, x: false) = .fit) -> height: frame.size.height
-            result: place(fitted: one, given: Frame(position: Position(x: 0.0, y: 0.0), size: Size(width: width, height: height)), outer: looking,
+            sizes.append(Size(width: width, height: height))
+            reach: Position(x: larger(reach.x, Length(one.found.moved.x) + larger(width, one.size.width)),
+                y: larger(reach.y, Length(one.found.moved.y) + larger(height, one.size.height)))
+        }
+        let look: { leaf.stops -> leaf.look.stopping(reach: reach, size: frame.size); leaf.look }
+        let behind: nearest(within: found.childEnvironment(), like: LocalLight()).background
+        result.append(Placed(path: fitted.path, id: leaf.id, backdrop: behind, frame: shown, color: color, ramp: ramp, corners: edge.corners,
+            eased: edge.eased, contour: edge.contour, z: z, clip: clip.frame, cuts: clip.cuts,
+            lens: Looking?.present(look), owner: owner, extent: Size(width: across, height: down)))
+        // Its space, as it looks: a point p of the space goes to the
+        // frame's corner plus leaf.shown(at: p), along the axes it scrolls,
+        // less what it was to look past its ends.
+        let origin: leaf.shown(at: leaf.focus - look.focus)
+        let corner: frame.position
+        let looking: Transform(scale: Vector(x: transform.scale.x * leaf.zoomed, y: transform.scale.y * leaf.zoomed),
+            viewport: { outer.viewport = .present(let bounds) -> bounds.overlap(with: shown); shown },
+            shift: Vector(x: transform.scale.x * Float<bits: 32>(corner.x + { leaf.axes.x -> origin.x;  Length(0.0) }) + transform.shift.x,
+                y: transform.scale.y * Float<bits: 32>(corner.y + { leaf.axes.y -> origin.y;  Length(0.0) }) + transform.shift.y))
+        for index in 0..<fitted.children.count {
+            result: place(fitted: fitted.children.read(at: index), given: Frame(position: Position(x: 0.0, y: 0.0), size: sizes.read(at: index)), outer: looking,
                 depth: z, clip: Clip(frame: inside.frame.overlap(with: shown), cuts: inside.cuts), placed: result, owner: leaf.id)
         }
         return result

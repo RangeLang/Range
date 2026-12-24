@@ -1,4 +1,5 @@
-// The stage keeps this camera's look between evaluations of the body.
+// The stage keeps this camera's look between evaluations of the body. It
+// stops at its ends: the first thing at the top, the last at the bottom.
 @view
 construct Scroll {
     let id: 0
@@ -9,7 +10,7 @@ construct Scroll {
     let height: Sizing.fill(weight: 1.0)
     let _ children: Array<@view>()
     derived camera: ScrollCamera(id: id, axis: axis, axes: axes, zoom: zoom)
-    derived body: camera.lens(width: width, height: height, children: children)
+    derived body: camera.lens(width: width, height: height, stops: true, children: children)
 }
 
 function Scroll<axis: Axis> {

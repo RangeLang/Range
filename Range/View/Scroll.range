@@ -65,8 +65,9 @@ construct ScrollCamera {
         let width: Sizing.fill(weight: 1.0)
         let height: Sizing.fill(weight: 1.0)
         let focus: Position(x: 0.0, y: 0.0)
+        let stops: false
         let children: Array<@view>()
-        return Lens(id: id, axes: directions, zoom: { directions.z -> zoom; Zoom() }, focus: focus,
+        return Lens(id: id, axes: directions, zoom: { directions.z -> zoom; Zoom() }, focus: focus, stops: stops,
             width: width, height: height, children)
     }
 
