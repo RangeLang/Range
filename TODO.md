@@ -228,9 +228,6 @@ Decided by George on 2026-12-23, being built:
 ## Language and compiler
 
 Wrong results or silence:
-- A compiled program loses a list that a closure in the same body writes,
-  `Stack { Press { views.append(Text("v")) };  Stack(views) }`: "no element at 0: count is
-  0", where `--now` is right. Being repaired.
 - `Array<Int>(count: 3)` compiles and says that it holds 3, with nothing in it;
   so does `list.count: 9`. The first read stops: "no element at 0: count is 0".
 - A body that holds a binding to its own view is not refused where the program has a
@@ -336,7 +333,6 @@ Lifetimes of values holding bindings:
 Integer bit functions:
 - No wrapping add, subtract or multiply; Compiler/Machine/Sha256.range adds in
   an `Int` and masks, and holds a 32-bit word in an `Int`.
-- Not in GPU code: "GPU code is not generic yet; 'and' is".
 
 ## What the compiler still holds
 
@@ -344,7 +340,6 @@ Integer bit functions:
   sizes of numbers and in `a..<b`. The macros it asks for are
   Compiler/Graph/LanguageMacro.range, what it does itself is
   Compiler/Steps/Primitive.range.
-- A message still says "GPU code holds Bool" (Compiler/Machine/Metal.range).
 - Floats are read and written through strtod and snprintf of the system.
 - Two files of C are left, each built by clang: Server/Native/SecureListener.c,
   which speaks TLS for the server through the system's Network framework, and
@@ -390,8 +385,6 @@ Integer bit functions:
 - A second block after a call says by its label what it is for, `f { … } by: { … }`.
   Zed colours the label only once the language server answers (RangeZed,
   src/scanner.c 326: `labels` is true only after `(`, `<` or a comma).
-- A name in code for the graphics chip that is a word of Metal, `let signed`, `half`,
-  stops the program only when it starts: "the shaders did not compile".
 - As a value, a call's block that names no input cannot `return`:
   `p.go { return 1 }` is read, `let r: p.go { return 1 }` is refused with
   "values on one line are separated by ';'".
@@ -465,12 +458,14 @@ Still in shell, in this order:
 
 ## GPU
 
-- Not in GPU code: for loops, `let`, `state` and assignments in a block given
-  as a value, derived locals, enums other than Bool, case tests, optionals;
-  derived members only on `@metal` types.
-- Metal's words are not checked (a local named `half` breaks the shaders),
-  and Metal's error is not reported.
-- Stages and Fragment shaders are named by text.
+- A stage has its own name in the text for Metal, so one that is called as a word of
+  Metal is, `half`, would still break it when the program starts. Read in the source, not
+  tried. Metal's own error is not reported.
+- A buffer does not say how many it holds, so `points.each { … }` is refused there.
+- Stages and Fragment shaders are named by text. For a closure as a stage,
+  `Points { n, time in Dot(…) }` or a color for each point of a space, is missing: a stage
+  made for each closure where it is written; what it reads around it, given as a buffer
+  that is filled at each draw; and the pipeline chosen by the closure and not by a name.
 - A number as it is written is of 64 bits, which a GPU does not have:
   `state edge: 1.0` has to be `state edge: Float<bits: 32>(1.0)`.
 - Mandelbrot navigation samples on the CPU for lack of a GPU output buffer.
