@@ -10,7 +10,6 @@
     distortionAmount = 0,
     fieldBrightness = 0.92,
     starOpacity = 1,
-    orbitDuration = 35,
     fullBleed = true,
     viewportLayer = false,
     viewportMask = false,
@@ -30,7 +29,6 @@
     distortionAmount?: number;
     fieldBrightness?: number;
     starOpacity?: number;
-    orbitDuration?: number;
     fullBleed?: boolean;
     viewportLayer?: boolean;
     viewportMask?: boolean;
@@ -59,7 +57,6 @@
     void distortionAmount;
     void fieldBrightness;
     void starOpacity;
-    void orbitDuration;
     void fullBleed;
     void viewportLayer;
     void viewportMask;
@@ -88,7 +85,6 @@
     uniform vec2 u_viewport_resolution;
     uniform vec2 u_field_origin;
     uniform float u_time;
-    uniform float u_orbit_duration;
     uniform float u_concreteness;
     uniform float u_fisheye_amount;
     uniform float u_distortion_amount;
@@ -218,30 +214,22 @@
             * (0.45 + clamp(u_distortion_amount, 0.0, 1.0) * 0.48)
             * fisheyeScale
             * lensVisible;
-        // Trace a slow circle through the field, as though the pointer were
-        // orbiting the viewport center. Direction changes continuously without
-        // accumulating a one-way translation.
-        float directionAngle = u_time * (
-          6.2831853 / max(u_orbit_duration, 0.001)
-        );
-        vec2 orbitDirection = vec2(cos(directionAngle), sin(directionAngle));
-        vec2 directedPoint = underPoint + orbitDirection * 0.028;
-        float grain = valueNoise(directedPoint * 4.5);
+        float grain = valueNoise(underPoint * 4.5);
         float coarseGlitter = glitter(
-          directedPoint * 1.2,
+          underPoint * 1.2,
           14.0,
           mix(0.78, 0.67, concreteness)
         );
         float fineGlitter = glitter(
-          directedPoint * 2.0,
+          underPoint * 2.0,
           28.0,
           mix(0.91, 0.82, concreteness)
         );
         float coarsePhase = hash12(
-          floor(directedPoint * 16.8) + vec2(7.3, 2.1)
+          floor(underPoint * 16.8) + vec2(7.3, 2.1)
         ) * 6.2831;
         float finePhase = hash12(
-          floor(directedPoint * 56.0) + vec2(19.7, 4.6)
+          floor(underPoint * 56.0) + vec2(19.7, 4.6)
         ) * 6.2831;
         float coarseWave = 0.5 + 0.5 * sin(u_time * 1.65 + coarsePhase);
         float fineWave = 0.5 + 0.5 * sin(u_time * 2.35 + finePhase);
@@ -404,10 +392,6 @@
     );
     const fieldOriginLocation = context.getUniformLocation(program, "u_field_origin");
     const timeLocation = context.getUniformLocation(program, "u_time");
-    const orbitDurationLocation = context.getUniformLocation(
-      program,
-      "u_orbit_duration",
-    );
     const concretenessLocation = context.getUniformLocation(
       program,
       "u_concreteness",
@@ -453,7 +437,7 @@
     let visible = true;
     // Ambient sky behavior belongs here rather than in each consumer. Callers
     // can fade the stars as part of a transition, but their density, shimmer,
-    // drift, and clock remain one shared visual language.
+    // and clock remain one shared visual language.
     const startedAt = performance.now();
     const glitterIntensity = 1.15;
     const twinkleIntensity = 1;
@@ -518,7 +502,6 @@
       context.uniform2f(viewportResolutionLocation, viewportWidth, viewportHeight);
       context.uniform2f(fieldOriginLocation, fieldOriginX, fieldOriginY);
       context.uniform1f(timeLocation, time);
-      context.uniform1f(orbitDurationLocation, Math.max(orbitDuration, 0.001));
       context.uniform1f(concretenessLocation, concreteness);
       // The interaction timeline already owns the continuous breathing curve.
       // Read the live values directly so the lens cannot trail the sphere by a

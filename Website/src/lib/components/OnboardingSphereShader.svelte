@@ -4,9 +4,8 @@
 
   let {
     fullBleed = false,
-    orbitDuration = 28,
     ...props
   }: ComponentProps<typeof SkyShader> = $props();
 </script>
 
-<SkyShader {fullBleed} {orbitDuration} {...props} />
+<SkyShader {fullBleed} {...props} />

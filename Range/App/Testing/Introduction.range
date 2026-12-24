@@ -204,7 +204,7 @@ function checkHeadingMask {
     for item in shown {
         !item.inLens | item.letters <= 36.0 -> continue
         let ball: SpaceBall(center: item.frame.position, radius: 24.0, viewport: clip,
-            time: 0.0, drift: Vector(x: 0.0, y: 0.0))
+            time: 0.0)
         for palette in [samples.paper, samples.sky] {
             let glyph: Placed(id: item.id, frame: item.frame, color: palette.ink, corners: item.corners,
                 z: item.z, clip: clip, lens: Looking?.absent, inLens: true, words: item.words, letters: item.letters)

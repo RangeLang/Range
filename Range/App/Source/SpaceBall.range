@@ -62,7 +62,7 @@ function spacePixel {
     let point: Vector(x: local.x, y: -local.y).scaled(by: sky[3].x)
     let radius: larger(point.length(), 0.0001)
     let lens: arcTangent(y: radius * 3.15, x: 1.0) / arcTangent(y: Float<bits: 32>(3.15), x: 1.0)
-    let field: point.scaled(by: 0.55 + 0.45 * lens / radius) + sky[4]
+    let field: point.scaled(by: 0.55 + 0.45 * lens / radius)
     let grain: skyGrain(point: field.scaled(by: 4.5))
     let coarse: starLight(point: field.scaled(by: 16.8), time: clock.y * 1.65, cutoff: 0.78,
         phase: Vector(x: 7.3, y: 2.1)) * 1.14 * 1.15
@@ -80,7 +80,6 @@ construct SpaceBall {
     let radius: Length
     let viewport: Frame
     let time: Float<bits: 32>
-    let drift: Vector
     // A point around it, as it covers a little of the pixels it touches.
     derived around: circle().frame.inset(by: Position(x: -1.0, y: -1.0))
     derived body: Fragment(shader: "spacePixel", samples: field()).frame(side: around.size.width)
@@ -89,7 +88,7 @@ construct SpaceBall {
     function field {
         let mid: viewport.position + Position(x: viewport.size.width * 0.5, y: viewport.size.height * 0.5)
         return [center.vector, Vector(x: Float<bits: 32>(radius), y: time), mid.vector,
-            Vector(x: Float<bits: 32>(2.0 / larger(Length(1.0), viewport.size.height)), y: 0.0), drift]
+            Vector(x: Float<bits: 32>(2.0 / larger(Length(1.0), viewport.size.height)), y: 0.0)]
     }
 
     function circle {
@@ -406,9 +405,7 @@ construct BallMotion {
         previous: down
         held: wish.hold
         let time: Float<bits: 32>(elapsed) / 1000.0
-        let turn: time * 6.2831853 / 35.0
-        let drift: Vector(x: cosine(turn) * 0.028, y: sine(turn) * 0.028)
         return SpaceBall(center: trace.frame.position + Position(x: x, y: y),
-            radius: Length(power(2.0, exponent: Float<bits: 32>(size))), viewport: trace.frame, time: time, drift: drift)
+            radius: Length(power(2.0, exponent: Float<bits: 32>(size))), viewport: trace.frame, time: time)
     }
 }

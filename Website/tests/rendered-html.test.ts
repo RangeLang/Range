@@ -365,15 +365,7 @@ describe("SvelteKit routes", () => {
     expect(sky).toContain("float fineSpark = pow(fineWave, 5.0)");
     expect(sky).toContain("u_time * 1.65 + coarsePhase");
     expect(sky).toContain("u_time * 2.35 + finePhase");
-    expect(sky).toContain("orbitDuration = 35");
-    expect(sky).toContain("uniform float u_orbit_duration");
-    expect(sky).toContain("6.2831853 / max(u_orbit_duration, 0.001)");
-    expect(sky).toContain(
-      "vec2 orbitDirection = vec2(cos(directionAngle), sin(directionAngle))",
-    );
-    expect(sky).toContain(
-      "vec2 directedPoint = underPoint + orbitDirection * 0.028",
-    );
+    expect(sky).not.toContain("orbit");
     expect(sky).not.toContain("pointermove");
     expect(sky).not.toContain("u_direction");
     expect(sky).not.toContain("directionFollow");
@@ -383,9 +375,8 @@ describe("SvelteKit routes", () => {
       'import SkyShader from "$lib/components/SkyShader.svelte"',
     );
     expect(onboardingShader).toContain("fullBleed = false");
-    expect(onboardingShader).toContain("orbitDuration = 28");
     expect(onboardingShader).toContain(
-      "<SkyShader {fullBleed} {orbitDuration} {...props} />",
+      "<SkyShader {fullBleed} {...props} />",
     );
     expect(intro).toContain(
       'import SkyShader from "$lib/components/SkyShader.svelte"',
