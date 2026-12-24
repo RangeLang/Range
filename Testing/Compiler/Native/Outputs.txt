@@ -49,8 +49,6 @@ call-receivers|given 102 102 102
 call-receivers|later 122 122 122
 call-receivers|through 1108 1108 1108
 call-receivers|within 306 306 306
-constant-division=134
-constant-division!constant-division.range:1:18: division by zero in '/'
 constant-overflow=134
 constant-overflow!constant-overflow.range:1:36: result of '+' does not fit Int
 conversion-float-narrow=134
@@ -113,7 +111,7 @@ float-quotient!float-quotient.range:3:33: result of '/' is not a number in Float
 float-subtract=134
 float-subtract!float-subtract.range:3:33: result of '-' is not a number in Float
 float-tree-divide=134
-float-tree-divide!float-tree-divide.range:3:34: division by zero in '/'
+float-tree-divide!float-tree-divide.range:3:51: division by zero in '/'
 float-tree-first=134
 float-tree-first!float-tree-first.range:3:34: result of '-' is not a number in Float
 float-tree-right=134

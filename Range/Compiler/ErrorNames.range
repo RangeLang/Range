@@ -1152,6 +1152,7 @@ extension Errors {
         let right: held(holder: at, fact: .right)
         right < 0 -> return
         isLimit(thing: at) -> return
+        divided(at: at, left: left, by: right)
         // `2 * width` asks what a width is.
         let turned: { left >= 0 -> graph.isLiteral(value: left) & !graph.isLiteral(value: right);  true }
         let side: { turned -> right;  left }
@@ -1188,6 +1189,38 @@ extension Errors {
         }
         let type: graph.typeShown(reach: of)
         type != "" -> say(at: at, message: "'\(text(of: at))' is not declared on \(type)")
+    }
+
+    // `15 / zero`, where zero is a 0 for certain. A macro is run, and says it.
+    function divided {
+        let at: Int
+        let left: Int
+        let by: Int
+        inMacro | word(of: at) != .over & word(of: at) != .percent | left < 0 | !isZero(value: by) | graph.isGivenToMacro(value: at) -> return
+        let of: graph.follow(thing: left)
+        of < 0 -> return
+        let type: graph.reaches.read(at: of).thing
+        !graph.applies(declaration: type, macro_: .integer) & !graph.applies(declaration: type, macro_: .float) -> return
+        say(at: at, category: "law", message: "division by zero in '\(text(of: at))'")
+    }
+
+    // Whether `value` is a 0 that is written there, or a `let` of one. One at
+    // the top of a function is no more than what a call leaves unsaid.
+    function isZero {
+        let value: Int
+        isNone(value: value) -> return true
+        !word(of: value).isName() -> return false
+        let line: named(thing: value)
+        word(of: line) != .let | word(of: holder(of: line)) = .function | owner(line: line) >= 0 -> return false
+        let says: held(holder: line, fact: .value)
+        return says >= 0 & isNone(value: says)
+    }
+
+    // `0`, `0x0` and `0.0`.
+    function isNone {
+        let value: Int
+        word(of: value) = .float -> return strtod(text: text(of: value), end: Address(value: 0)) = 0.0
+        return graph.value(of: value) = .number(0)
     }
 
     // Whether `type` has only the `-` of `v - w` where `at` is `-v`, or the
