@@ -104,9 +104,6 @@ before that date is in git history.
   and Metal. The app's project and the construct with `@app` are two, each
   with a name of its own; whether one construct is both is open, and whether
   `range build` makes the `.app`.
-  The language's and the libraries' own files are checked for mistakes in each
-  compile. Left out, `print("hello")` takes 19 ms in place of 23 and the Counter
-  139 in place of 159: not worth a rule with exceptions (2026-12-24).
 - Asking a type what it holds (George, 2026-12-23: to be weighed). Only a macro
   can, and what a program needs of it a macro writes in, for the types that
   apply it. Proposed by Claude: to stay with that; later perhaps ordinary code
@@ -145,10 +142,7 @@ Decided by George on 2026-12-23, being built:
   declaration it is applied to; what it asks of another, `of.members`, is
   answered with what is there when its turn comes: `@counts(of: B)`
   on A does not see what a `@counts(of: C)` on B, after it, gives to B.
-- `return` stays for now. Bits of an integer keep their functions,
-  `flags.and(4)`, for `flags & 4 = 4` would read as `flags & (4 = 4)`; a shift
-  by a negative number stops the program.
-- To settle with `return`: the last line of a block given as a value gives it,
+- `return` stays for now. To settle with it: the last line of a block given as a value gives it,
   `let a: { let b: 2;  b * 3 }`, where a function's needs `return b * 3`. And a
   call in a branch is only run in a function, `function f { let n: Int;
   n > 3 -> double(n: n);  return n }`, where in a block given as a value it is
@@ -228,7 +222,6 @@ Lifetimes of values holding bindings:
   is told by the first field: `shop.cart.name: "b"` has shop work out again
   what reads `cart.count`. A type that an `@extern` or the GPU reads keeps
   none.
-- Arrays, run-time strings and recursive enum fields are reference-counted.
 
 Integer bit functions:
 - No wrapping add, subtract or multiply; Sha256.range adds in an `Int` and
@@ -240,9 +233,7 @@ Integer bit functions:
 - Names of the language as texts: `bits`, `signed`, `lower`, `upper`, in the
   sizes of numbers and in `a..<b`. The macros it asks for are LanguageMacro.range,
   what it does itself is Primitive.range.
-- Types known by their names: none. `check-compiler-run` holds it to that with a
-  language whose types have other names. A message still
-  says "GPU code holds Bool" (Metal.range).
+- A message still says "GPU code holds Bool" (Metal.range).
 - Floats are read and written through strtod and snprintf of the system.
 - Two files of C are left, each built by clang: Server/Native/SecureListener.c,
   which speaks TLS for the server through the system's Network framework, and
@@ -257,10 +248,6 @@ Integer bit functions:
 
 ## The compiler in Range
 
-- Range goes the whole way itself: from the graph to what names refer to, to
-  steps, to a run (`--now`) and to machine instructions, with macros run by the
-  same runner. No C is left in it. The last `range` with C in it is that of the
-  commit before the one that took it out.
 - `range run` runs a program from memory, but for one with a window, which is
   still written and started as a file and waits about 200 ms for macOS the
   first time. To try with George there: the same way for those. What may
@@ -273,13 +260,7 @@ Integer bit functions:
   `m.value = .present(1)` is not asked yet.
 - A linked program has no names of its functions and no unwind tables, so `sample` and a crash report show numbers. An object
   made by Range names each function.
-- Decided: a name is its spelling, where it is written and what holds it
-  there. One graph says so (`Graph.range`), kept for the whole compile;
-  there is no second one. In `macro m: Construct`, `#Construct` refers to
-  the enclosing macro's target; each application supplies the declaration
-  it stands for.
-- `Means.range` says what each name means, asked of the graph. `Follow.range` follows what stands before
-  a dot. Names that still wait: what a macro gives only
+- Names that still wait to be given a meaning (`Means.range`): what a macro gives only
   when its body is run, `Vector(x: 1)`, and labels of an extern's slots.
   `arguments` in an `@app` means the function it hides for the same reason.
   Functions that call each other and give what holds itself,
@@ -287,22 +268,18 @@ Integer bit functions:
   named or left to wait by which is asked first (13 of 18,000 made-up
   programs); no such value can be built. The
   text a macro builds is read into a graph of its own, which ends with it.
-- The pair and separator checks skip `<` `>`, what follows a closer, and
-  tokens inside `\( )`; reading refuses those.
 - As a value, a call's block that names no input cannot `return`:
   `p.go { return 1 }` is read, `let r: p.go { return 1 }` is refused with
   "values on one line are separated by ';'".
-- The three token checks still read tokens.
 - A binding to the value a function is called on, `up(what: $Counter)` in a
   function of Counter, is "not compiled yet: a binding to this", and `--now`
   refuses it too.
 - What a macro works out by a `derived`, `derived doubled: by * 2`, is "not run
   yet: '#doubled' here" where it writes `#doubled`; a `let` is written.
   `return macro` in a macro's function: "this function returns no value".
-- `value()` of an enum whose cases have fixed values, `case north: "N"`, is
-  declared nowhere; the steps write it. The graph says
-  what it gives (`fixedEnum`, `fixed`), and `--means` that `value` waits, for
-  there is no line it could mean.
+- `value()` of an enum whose cases have fixed values, called by its name alone
+  in a function of the enum, `function more { return value() + 1 }`, is "not
+  compiled yet: calling 'value'"; `w.value()` works.
 - `wide(v: Vec<n: 3>(a: 4))` does not find the n of `function wide<n: Int> {
   let v: Vec<n: n> … }`: "'wide' requires generic n"; `wide<n: 3>(…)` works. In
   it, `Crate(of: v)` of an `Int<bits: n>` is "not compiled yet: a value whose type is not found".

@@ -319,6 +319,10 @@ construct Errors {
             word(of: at) = .extension & fact(of: holder(of: at)) = .block -> { word(of: holder(of: holder(of: at))) = .hash -> quotedExtensions.append(at) }
         }
         let from: first()
+        // The language's and the libraries' own files are checked in each compile
+        // as the program is. Left out, `print("hello")` takes 19 ms in place of
+        // 23 and the Counter 139 in place of 159 (2026-12-24): not worth a rule
+        // with exceptions.
         for whole in graph.wholes {
             whole < from -> { starts(in_: whole);  continue }
             lines(of: whole)
