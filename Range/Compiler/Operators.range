@@ -66,9 +66,10 @@ extension Plan {
         word = .equal | word = .unequal -> {
             let makes: space(into: into)
             beside: { graph.isNumber(value: right) -> kindOf(place: a);  -1 }
-            tests(of: a, form: right, makes: makes)
+            let b: tests(of: a, form: right, makes: makes)
             beside: -1
             word = .unequal -> step(does: Does.turns, a: makes, makes: makes, thing: of)
+            notes(of: of, a: a, b: b, makes: makes)
             return makes
         }
         let does: operation(word: word)
@@ -81,7 +82,21 @@ extension Plan {
         written >= 0 -> operates(function_: written, a: a, b: b, given: right, makes: makes, thing: of)
         let open: holdsWritten(place: a) | holdsWritten(place: b)
         written < 0 -> step(does: does, a: a, b: b, makes: makes, thing: of, to: { open -> -2;  -1 })
+        notes(of: of, a: a, b: b, makes: makes)
         return makes
+    }
+
+    // Keeps the two that `of` compared where a @expect does not hold by it.
+    function notes {
+        let of: Int
+        let a: Int
+        let b: Int
+        let makes: Int
+        graph.hoped(of: of) = .present(let so) -> {
+            let past: step(does: { so -> Does.whenever;  Does.unless }, a: makes, thing: of)
+            step(does: Does.notes, a: a, b: b, thing: of)
+            land(from: past)
+        }
     }
 
     // The written number `at`, which is in `from`, as one of the size of what
@@ -168,7 +183,7 @@ extension Plan {
 
     // Whether what is at `of` is what is written at `form`: the same value,
     // the case it names, whose `let`s then hold the payload, or the type it
-    // names.
+    // names. Gives the place of that value, or nothing for the others.
     function tests {
         let of: Int
         let form: Int
@@ -186,20 +201,21 @@ extension Plan {
                 let is_: kindOf(place: of)
                 step(does: Does.builds, a: first, b: givenCount(call: form), makes: built, thing: case_, kind: { isSettled(kind: is_) -> is_;  -1 }, to: toldKind(kind: is_))
                 same(a: of, b: built, given: form, makes: makes, thing: form)
-                return
+                return built
             } }
         }
         // `lit = .on` of a Light? asks whether it is `.present(.on)`, and a
         // @fruit is a `Flag.on` as it is a Box(n: 1).
         asksCase(form: form) & isValue(form: form) & (isHeldCase(form: form) | isFace(kind: kindOf(place: of))) -> {
-            same(a: of, b: value(of: form), given: form, makes: makes, thing: form)
-            return
+            let b: value(of: form)
+            same(a: of, b: b, given: form, makes: makes, thing: form)
+            return b
         }
         asksCase(form: form) -> {
             let call: word(of: form) = .openParen
             let case_: testsCase(of: of, written: { call -> held(holder: form, fact: .of);  form }, makes: makes, form: form)
             state with: { call -> held(holder: form, fact: .with);  -1 }
-            with < 0 -> return
+            with < 0 -> return nothing
             state fails: Array<Int>()
             fails.append(step(does: Does.unless, a: makes, thing: form))
             state place: 0
@@ -220,7 +236,7 @@ extension Plan {
                 with: next(of: with)
             }
             for fail in fails { land(from: fail) }
-            return
+            return nothing
         }
         // `each = T` in a function whose T is one type in each call.
         // What it means is asked first: a call on `graph` has it as it is
@@ -234,7 +250,7 @@ extension Plan {
             let asked: { filled >= 0 -> filled;  held(holder: type, fact: .takes) >= 0 -> kindAsWritten(thing: form);  -1 }
             let names: asked >= 0 & kinds.read(at: { asked >= 0 -> asked;  0 }).given.count > 0
             // What is held says no Vector<2> from a Vector<3>.
-            names & toldKind(kind: asked) < 0 & !isSettled(kind: is_) -> { refuse(at: form, what: "'\(text(of: form))' of one that takes values");  return }
+            names & toldKind(kind: asked) < 0 & !isSettled(kind: is_) -> return refuse(at: form, what: "'\(text(of: form))' of one that takes values")
             let held: { isSettled(kind: is_) -> kinds.read(at: is_).of;  -1 }
             // `member.type = Optional<Int>`: what is held is a type itself.
             let ofTypes: { held = optional & type = optional -> { kinds.read(at: is_).given.count = 1 -> holdsTypes(kind: kinds.read(at: is_).given.read(at: 0));  false };  false }
@@ -242,15 +258,17 @@ extension Plan {
             held >= 0 & !ofTypes & (held != optional | type = optional) -> {
                 let whole: held = type & kinds.read(at: is_).given.count > 0 & held(holder: form, fact: .fills) >= 0
                 let said: { whole | type = optional -> kindAsWritten(thing: form);  is_ }
-                said < 0 -> { refuse(at: form, what: "'\(text(of: form))', which is not known here");  return }
+                said < 0 -> return refuse(at: form, what: "'\(text(of: form))', which is not known here")
                 let holds: held = type & said = is_
                 step(does: Does.copies, a: { holds -> yes;  no }, makes: makes, thing: form, kind: kindOfTruths())
-                return
+                return nothing
             }
             step(does: Does.isOf, a: of, b: type, makes: makes, thing: form, to: toldKind(kind: asked))
-            return
+            return nothing
         }
-        same(a: of, b: likened(from: value(of: form), like: of, at: form), given: form, makes: makes, thing: form)
+        let b: likened(from: value(of: form), like: of, at: form)
+        same(a: of, b: b, given: form, makes: makes, thing: form)
+        return b
     }
 
     // Whether a value of `kind` is a type of the program, as a macro reads it.

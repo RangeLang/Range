@@ -98,7 +98,7 @@ Ends/Ends.range:4:58: warning[loop]: this loop never ends: its block changes not
 fails neverEnds
     Ends/Ends.range:1:46: it does not end: stopped after 20,000,000 steps
 fails callsItself
-    Ends/Ends.range:3:63: calls go too deep: 666666 are open
+    Ends/Ends.range:3:63: calls go too deep: 666667 are open
 fails makesTooMuch
     Ends/Ends.range:4:76: it makes a text of more than 250 MB
 fails stops

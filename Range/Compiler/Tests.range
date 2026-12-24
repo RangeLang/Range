@@ -63,13 +63,9 @@ construct Testing {
     let sources: Array<Source>
     let asked: Asked
     state misses: Array<Miss>()
-    // The values of the comparison that a @expect came to last, whether it
-    // held, and where that is said, once its next step runs.
+    // The two that a @expect compared last and that were not as it hopes.
     state left: ""
     state right: ""
-    state holds: false
-    state pending: -1
-    state pendingIn: 0
     // How much memory there was when the tests began.
     state before: 0
 
@@ -229,31 +225,21 @@ construct Testing {
     // Runs `test` to its end, and says whether it came there.
     function goes {
         let test: Int
-        let owner: runner.plan.ownerOf(function_: test)
-        owner < 0 -> return steps(of: runner.lay(function_: test, given: Array<Int>(), declaration: -1), on: Held.nothing)
-        !steps(of: runner.plan.layFresh(declaration: owner, test: test), on: Held.nothing) -> return false
-        let value: runner.now.read(at: 0)
-        return steps(of: runner.lay(function_: test, given: Array<Int>(), declaration: owner), on: value)
-    }
-
-    // Runs a layout from its beginning, on the value `on`.
-    function steps {
-        let of: Int
-        let on: Held
         runner.begins()
-        pending: -1
         left: ""
+        let of: runner.plan.layTest(test: test)
         runner.enter(to: of, from: 1, next: -1, into: 0, owner: -1)
-        let laid: runner.plan.laid.read(at: of)
-        laid.fields > 0 -> runner.fillFrom(held: on, at: runner.own, count: laid.fields)
         before = 0 -> before: memoryUsed()
-        state at: laid.first
-        state turns: 0
+        state at: runner.plan.laid.read(at: of).first
+        // The call of the test is no step of it.
+        state turns: -1
         at >= 0 & !runner.stopped {
             let step: runner.plan.steps.read(at: at)
-            pending >= 0 & runner.depth <= pendingIn -> {
-                runner.now.read(at: pending) = .choice(let case_, _) -> holds: case_ = runner.plan.true_
-                pending: -1
+            step.does = .notes -> {
+                left: written(place: step.a)
+                right: { step.b = runner.plan.nothing -> text(of: runner.plan.held(holder: step.thing, fact: .right));  written(place: step.b) }
+                at: at + 1
+                continue
             }
             step.does = .expects -> {
                 !runner.holds(held: runner.read(place: step.a), at: step.thing) & !runner.stopped -> missed(line: step.thing)
@@ -261,7 +247,6 @@ construct Testing {
                 at: at + 1
                 continue
             }
-            step.does = .isSame | step.does = .isThat | step.does = .asks | runner.isCompared(does: step.does) -> compared(step: step)
             at: runner.step(at: at)
             turns: turns + 1
             turns % 512 = 0 | runner.heavy -> {
@@ -271,45 +256,6 @@ construct Testing {
             }
         }
         return !runner.stopped
-    }
-
-    // Keeps the two values of a comparison that says whether a @expect
-    // holds: it is all of it, or a side of its `&` or `|`.
-    function compared {
-        let step: Step
-        let plan: runner.plan
-        step.thing < 0 -> return
-        // What is on the right says some, and the comparison others.
-        let test: { isComparison(thing: step.thing) -> step.thing;  plan.graph.holders.read(at: step.thing) }
-        !isComparison(thing: test) | !leads(thing: test) -> return
-        left: written(place: step.a)
-        right: { step.does = .isThat -> text(of: plan.held(holder: test, fact: .right));  written(place: step.b) }
-        holds: false
-        pending: runner.at(of: step.makes)
-        pendingIn: runner.depth
-    }
-
-    function isComparison {
-        let thing: Int
-        thing < 0 -> return false
-        let word: runner.plan.word(of: thing)
-        return word = .equal | word = .unequal | word = .less | word = .more | word = .atMost | word = .atLeast
-    }
-
-    // Whether what `thing` says is what a @expect holds by.
-    function leads {
-        let thing: Int
-        let graph: runner.plan.graph
-        state at: thing
-        at >= 0 {
-            graph.facts.read(at: at) = .line -> return graph.isAside(line: at)
-            let around: graph.holders.read(at: at)
-            around < 0 -> return false
-            let word: graph.word(of: around)
-            word != .and & word != .or & word != .not -> return false
-            at: around
-        }
-        return false
     }
 
     // A @expect that did not hold.
@@ -324,8 +270,7 @@ construct Testing {
             }
         }
         state said: [oneLine(text: text(of: line))]
-        let whole: isComparison(thing: line) | runner.plan.word(of: line) = .not
-        left != "" & (whole | !holds) -> {
+        left != "" -> {
             // Two long ones are shown from where they part.
             let from: parts(a: left, b: right)
             said.append("left:  \(cut(text: left, from: from, to: 160))")
@@ -434,10 +379,9 @@ extension Runner {
 }
 
 extension Plan {
-    // The layout that makes a value of `declaration` and gives it: what the
-    // functions with @test in it run on.
-    function layFresh {
-        let declaration: Int
+    // The layout that runs `test`: on a value made for it alone, where it
+    // stands in a construct.
+    function layTest {
         let test: Int
         owns: -1
         standsOn: -1
@@ -450,8 +394,13 @@ extension Plan {
         loops: 0
         here: Array<KeptHere>()
         let start: steps.count
-        let value: made(declaration: declaration, call: -1, at: held(holder: declaration, fact: .name), into: -1, kind: kindPlain(of: declaration))
-        leave(from: value, thing: declaration)
+        let owner: ownerOf(function_: test)
+        owner < 0 -> step(does: Does.calls, a: laying, b: top, makes: take(count: 1), thing: test)
+        owner >= 0 -> {
+            let on: made(declaration: owner, call: -1, at: held(holder: owner, fact: .name), into: -1, kind: kindPlain(of: owner))
+            runs(function_: test, does: Does.asks, owner: on, given: Array<Int>(), first: top, makes: take(count: 1), thing: test)
+        }
+        leave(from: nothing, thing: test)
         laid.append(Laid(function_: test, given: Array<Int>(), of: -1, on: -1, fields: 0, first: start, places: most, writes: false, gives: -1, kinds: Array<Int>()))
         return laid.count - 1
     }

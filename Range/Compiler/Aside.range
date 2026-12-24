@@ -17,4 +17,22 @@ extension Graph {
         word.holdsValue() | word.holdsMembers() | word = .function | word = .macro | word = .case | word = .import -> return false
         return held(holder: line, fact: .applies) >= 0
     }
+
+    // How `of` has to come out for a @expect to hold by it, as all of what
+    // that is about or a side of its `&` or `|`:
+    //
+    //     @expect a = 1 & !(b = 2)      a = 1 is hoped to hold, b = 2 not to
+    function hoped {
+        let of: Int
+        state so: true
+        state at: of
+        true {
+            facts.read(at: at) = .line -> { isAside(line: at) -> return so;  break }
+            at: holders.read(at: at)
+            let around: word(of: at)
+            around = .not -> so: !so
+            around != .and & around != .or & around != .not -> break
+        }
+        return Bool?.absent
+    }
 }

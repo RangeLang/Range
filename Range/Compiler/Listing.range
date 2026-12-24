@@ -92,7 +92,7 @@ extension Plan {
         let one_: does = .inserts | does = .elements | does = .slotReads | does = .byteAt | does = .resizes | does = .tellsWord
         let done: one_ | does = .slotWrites | does = .joins | does = .cuts | does = .warns | does = .stops | does = .prints
         let two: does = .adds | does = .subtracts | does = .multiplies | does = .divides | does = .remains | does = .isLess
-            | does = .isMore | does = .isAtMost | does = .isAtLeast | does = .isSame | does = .changes | does = .puts | does = .stores | does = .restores | does = .likes | does = .fills
+            | does = .isMore | does = .isAtMost | does = .isAtLeast | does = .isSame | does = .changes | does = .puts | does = .stores | does = .restores | does = .likes | does = .fills | does = .notes
         let count: { lists -> step.b;  gives -> givenTo(step: step);  one_ -> 1;  does = .slotWrites | does = .joins -> 2;  does = .cuts -> 3;  0 }
         let first: { lists -> step.a;  step.b }
         state all: ""
@@ -105,7 +105,7 @@ extension Plan {
         !alone -> moment: after(place: step.a, moment: moment)
         two -> moment: after(place: step.b, moment: moment)
         // What ends the stretch happens when the rest of it has.
-        let ends: does = .goes | does = .unless | does = .whenever | does = .leaves | does = .refuses | does = .expects | does = .yields | does = .stores | does = .restores | does = .borrows | does = .follows | gives | done & does != .slotReads & does != .byteAt
+        let ends: does = .goes | does = .unless | does = .whenever | does = .leaves | does = .refuses | does = .notes | does = .expects | does = .yields | does = .stores | does = .restores | does = .borrows | does = .follows | gives | done & does != .slotReads & does != .byteAt
         ends & latest + 1 > moment -> moment: latest + 1
         let writes: { does = .changes | does = .puts | does = .slotWrites | does = .resizes | does = .inserts -> step.a;  step.makes }
         writes >= 0 -> {
@@ -167,6 +167,7 @@ extension Plan {
             does = .asks | bits -> "\(calledBy(call: step.thing)) of \(one)(\(all))"
             does = .prints -> "print \(one)"
             does = .leaves | does = .yields -> "gives \(one)"
+            does = .notes -> "keep \(one) and \(placeNamed(place: step.b))"
             does = .expects -> "\(one) is expected"
             does = .refuses -> "not run yet: \(refusals.read(at: step.a))"
             does = .negates -> "-\(one)"
