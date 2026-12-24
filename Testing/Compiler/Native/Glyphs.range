@@ -95,5 +95,14 @@ import View
     trimFold(rail: $rail, point: Vector(x: 1.0, y: 1.0), spine: Vector(x: 1.0, y: 0.0), reversal: $reversal)
     trimFold(rail: $rail, point: Vector(x: 1.0, y: -1.0), spine: Vector(x: 0.0, y: -1.0), reversal: $reversal)
     rail.count != 3 | rail.read(at: 1) != Vector(x: 1.0, y: 0.0) -> return 31
+    // The system's font has no double low line: a question mark, not the
+    // letter that has its number in another font.
+    loadSystem()
+    let font: SystemFont.made()
+    let glyphs: SystemFont.glyphs(font: font)
+    let question: glyphs.read(at: Letters.places(of: "?").read(at: 0))
+    glyphs.read(at: Letters.places(of: "‗").read(at: 0)) != question -> return 32
+    glyphs.read(at: Letters.places(of: "é").read(at: 0)) = question -> return 33
+    tell(to: font, message: "release")
     return 42
 }

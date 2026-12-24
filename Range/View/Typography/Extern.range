@@ -1,5 +1,5 @@
 // What text needs from the system: AppKit supplies the installed face,
-// character-to-glyph mapping, metrics and control points, and CoreText a
+// metrics and control points, and CoreText the glyph of a character and a
 // font read from a file.
 
 // CoreText: a font from a file's bytes, with its axes set.
@@ -12,14 +12,12 @@ function CTFontDescriptorCreateCopyWithVariation { let descriptor: Address; let 
 @extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
 function CTFontCreateWithFontDescriptor { let descriptor: Address; let size: Float; let matrix: Address; return Address }
 
-// The shapes of objc_msgSend that ask AppKit for characters, their glyphs,
-// and each glyph's advance and outline.
-@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function sendCharacters { let to: Address; let message: Address; let characters: Array<Int<bits: 16, signed: false>>; let length: Int<bits: 64>; return Address }
+// The glyph of each character, 0 for one the font does not have.
+@extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
+function CTFontGetGlyphsForCharacters { let font: Address; let characters: Array<Int<bits: 16, signed: false>>; let glyphs: Array<Int<bits: 16, signed: false>>; let count: Int<bits: 64> }
 
-@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function glyphAt { let to: Address; let message: Address; let index: Int<bits: 64>; let valid: Address; return Int<bits: 16, signed: false> }
-
+// The shapes of objc_msgSend that ask AppKit for a glyph's advance and
+// outline.
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
 function glyphAdvance { let to: Address; let message: Address; let glyph: Int<bits: 16, signed: false>; return Extent }
 

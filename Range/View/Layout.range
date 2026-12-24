@@ -102,7 +102,7 @@ construct Cut {
             loadSystem()
             let pool: objc_autoreleasePoolPush()
             let font: SystemFont.made()
-            let glyph: SystemFont.outline(glyph: SystemFont.index(letter: letter, font: font), font: font)
+            let glyph: SystemFont.outline(glyph: SystemFont.glyphs(font: font).read(at: letter), font: font)
             tell(to: font, message: "release")
             objc_autoreleasePoolPop(pool: pool)
             return glyph.holds(point: offset / frame.size.vector)
