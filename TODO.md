@@ -8,10 +8,13 @@ before that date is in git history.
 
 ## Being decided
 
-- A view inside of another keeps its states by its place, as in SwiftUI: being built.
-  Two `Counter()` beside each other forget what was clicked, for only the view a window
-  shows is kept. After that the numbers go by which a click was known, `id:`,
-  `click { let id: Int }` and `respond(id:)`: `Button { count: count + 1 }` needs none.
+- The numbers go by which a click was known, `id:`, `click { let id: Int }` and
+  `respond(id:)`: `Button { count: count + 1 }` needs none. The app's Set Up still reads
+  them. After that a Lens keeps where it looks by its place, as a view keeps its states
+  (View/Kept.range), and `Scroll(id: 1)` is `Scroll`.
+- A row of a list keeps its states by its place, so when the list is put in another
+  order the states stay where they were. SwiftUI asks for an `id` there; Range has no word
+  for it yet.
 - Of a closure that is held, missing: one that takes or gives a `T` of the type it
   stands in, `construct Row<T> { let row: (T) -> Int }`; and what a condition around
   it found, `p.f = .present { … }`, is not known in it. A block after a call is by
@@ -188,7 +191,7 @@ before that date is in git history.
   colour is, `Icons.plus`, `Icons.plus.weight(.bold)`, and one of a program's own is
   `extension Icons { derived menu: Icon { Line(5, 7).to(19, 7);  … } }`. The order of a line
   is that of the pen, for one that draws itself later, which he wants, and more than
-  one colour. Text takes its weight as a number and is to take a `Weight` too.
+  one colour. A Text is to take a `Weight` too.
   A colour one can see through is brighter where two strokes cross, as in every Path
   of more than one segment. The app has an `Icon` of its own, its artwork. What View
   drew before went with the file browser (3f15e29c has it) and is to be made anew as
@@ -226,6 +229,12 @@ Decided by George on 2026-12-23, being built:
 ## Language and compiler
 
 Wrong results or silence:
+- A compiled program loses a list that a closure in the same body writes,
+  `Stack { Press { views.append(Text("v")) };  Stack(views) }`: "no element at 0: count is
+  0", where `--now` is right. Being repaired.
+- `state act: () -> Void` in a view that stands in another is kept after a click, and
+  what it binds is gone by then: it writes where nothing is, and nothing is said. With
+  `let act`, the usual way, it is right. Being repaired.
 - `Array<Int>(count: 3)` compiles and says that it holds 3, with nothing in it;
   so does `list.count: 9`. The first read stops: "no element at 0: count is 0".
 - A body that holds a binding to its own view is not refused where the program has a
