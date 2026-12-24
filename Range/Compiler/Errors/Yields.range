@@ -159,8 +159,8 @@ extension Errors {
         !graph.isParameter(thing: graph.reaches[gives].thing) -> return
         graph.valuesOf(block: closure).each { value in !$graph.isOnlyRun(value: value) -> return }
         state line: held(holder: closure, fact: .line)
-        next(of: line) >= 0 { line: next(of: line) }
-        graph.isValue(outcome: line) -> {
+        line >= 0 & next(of: line) >= 0 { line: next(of: line) }
+        line >= 0 & graph.isValue(outcome: line) -> {
             valueless(call: line)
             return
         }
