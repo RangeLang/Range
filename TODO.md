@@ -148,6 +148,9 @@ before that date is in git history.
   show in the window's own view, which keeps what it has, and of two windows one that
   was closed opens again. Of the 0.37 s from saving to the new program nearly all is
   the compile, which makes everything anew; the program grows by 0.7 MB with each save.
+  Measured: to keep what was read of the library would save a fifth of a compile, the
+  checks in a process beside the one that makes the program another fifth, and a window
+  looks for the next program ten times a second only.
 - Sound (George, 2026-12-24): a modifier of the view it belongs to, louder as
   that scrolls into the window, with something that sets it off and maths of
   one's own; then a place in the app where a changed line changes what is
@@ -318,9 +321,9 @@ Messages:
 - The unused-call warning misses a call of a function that fills a list of its
   own, `[1, 2].map { n in n }`.
 - `[1, 2].map(twice)` stays refused (George, 2026-12-24: two ways for one thing, and the
-  label of `twice(n: 1)` would be lost without a word). It says two things, "requires a
-  closure; found Int" and "'twice' is a function; call it", and should say one: to write
-  `{ n in twice(n: n) }`.
+  label of `twice(n: 1)` would be lost without a word), and says what to write. For a function
+  of a type it is still wrong: `list.map(Ann.greets)` says two things and offers
+  `Ann.greets(who: who)`, which is refused.
 
 Macros:
 - `#graph` in a macro applied to a function lands in the program, not the
@@ -489,10 +492,17 @@ Still in shell, in this order:
 
 ## View and app
 
-- How a text looks is said with a dot, as in SwiftUI (George, 2026-12-24), next:
+- How a text looks is said with a dot, as in SwiftUI (George, 2026-12-24):
   `Text("Range").font(Font.geist, size: 96).bold()`, on a Stack for every Text in it that
-  says nothing else. A Text's `size:`, `color:` and its `id`, which says its face for the
-  app alone, go. `.geist` without `Font` names only the case of an enum today.
+  says nothing else. To come: `.font(.geist)`, for `.geist` without `Font` names only the
+  case of an enum (asked of George, as is `.white` for a color); an Icon, which has a size, a
+  weight and a color of its own and takes none of what is around it; `editable`, which sees
+  only what is said on the Text itself. `.color(blue)` on a Stack is the letters in it, and
+  what lies behind them is its `color:` or `.fill(color:)`. A new word of this kind is a line
+  in Macros/View.range.
+- A text that is measured and then not placed, the wide one of a FirstFit, does not have its
+  font read, so it is measured as if each letter were half as wide as high. Each thing that is placed carries its
+  font, which is 0.1 to 0.2 ms of a frame while the introduction moves.
 - A Text's line is higher than its letters: a large number over two buttons stands 12
   points low by eye, as in SwiftUI.
 - Nobody uses `fitWithBars`, `tracksEnd` and `following` in View/Scroll.range; only a test
@@ -505,9 +515,8 @@ Still in shell, in this order:
   wanted. `aView(of:)` remains at four places in View and its macros,
   where one concrete type must be read as `@view`: Range has no way to write
   a value's type beside it.
-- The app passes `style` by hand (39 `style: style`): text does not read
-  its font from the environment. Spacing is `gapOf`, a clear rectangle;
-  there is no padding modifier.
+- The app passes its colors by hand (`ink:`, `style:`). Spacing is `gapOf`, a clear
+  rectangle; there is no padding modifier.
 - About 30 `send…`/`ask…` helpers name one Objective-C message call per
   argument shape; overloads by argument type can make them one name.
 - No rotation, no min or max sizes.
