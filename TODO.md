@@ -206,7 +206,8 @@ Refused, and should work:
   `let payload: 3 + 4`, "not run yet: what 'payload' holds".
 
 Messages:
-- The unused-call warning misses calls that take a closure.
+- The unused-call warning misses a call of a function that fills a list of its
+  own, `[1, 2].map { n in n }`.
 
 Macros:
 - `#graph` in a macro applied to a function lands in the program, not the

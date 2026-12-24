@@ -726,6 +726,8 @@ for program, warnings_ in [
     ("function name { let n: Int;  n + 1 }", ["1:32: warning[unused]: this value is used by nothing; to give it, write return n + 1"]),
     ('function name { let n: Int;  print("a");  "n is \\(n)" }', ['1:43: warning[unused]: this value is used by nothing; to give it, write return "n is \\(n)"']),
     ("construct Cat { let legs: Int }\nfunction cat { Cat(legs: 4) }", ["2:19: warning[unused]: nothing uses what 'Cat' gives, and the call changes nothing: it writes no state and performs no effect; to give it, write return Cat(legs: 4)"]),
+    # One that takes a closure, where the closure does nothing either.
+    ("function twice { let _ f: (Int) -> Int;  return f(f(3)) }\nfunction own { let _ f: (Int) -> Int;  f(3);  twice(f);  twice { n in f(n) };  return 1 }\nfunction f { state all: 0;  twice { n in n };  twice { n in all: all + n;  return n };  twice { n in print(\"a\");  return n };  return all }", ["3:35: warning[unused]: nothing uses what 'twice' gives, and the call changes nothing: it writes no state and performs no effect"]),
     ("function empty { }\nfunction other { empty() }", ["2:23: warning[unused]: nothing uses what 'empty' gives, and the call changes nothing: it writes no state and performs no effect"]),
     ("function three { return 3 }\n@test function counts { let n: 3;  @expect n > 1;  @expect three() = n }", []),
     ("function three { return 3 }\nfunction f { let n: Int;  three();  n > 0 -> three();  return three() }",

@@ -328,7 +328,11 @@ extension Errors {
         let word: word(of: in_)
         word = .function | word = .construct | word = .enum -> return false
         word = .at | word = .hash | own & (word = .dollar | isAssignment(thing: in_)) -> return true
-        flows.isCall(thing: in_) -> {
+        // What a closure does is asked where it is written. Of one that is
+        // given to the function the line stands in, nothing is known.
+        own & isClosure(name: in_) -> return true
+        let closure: { word = .openParen -> isClosure(name: held(holder: in_, fact: .of));  false }
+        flows.isCall(thing: in_) & !closure -> {
             let run: graph.called(call: in_)
             run < 0 -> return true
             let makes: isType(thing: run) | word(of: run) = .case
@@ -344,6 +348,14 @@ extension Errors {
             at: next(of: at)
         }
         return false
+    }
+
+    // Whether `name` is what a function is given as a closure.
+    function isClosure {
+        let name: Int
+        !word(of: name).isName() -> return false
+        let line: named(thing: name)
+        return word(of: line) = .let & word(of: held(holder: line, fact: .value)) = .arrow
     }
 
     function acts {
