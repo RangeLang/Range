@@ -197,8 +197,15 @@ Refused, and should work:
 - `first(named:)` on `#Construct.members`.
 - `list[0]`; arrays joined with `+`; changing one
   member of an element in place (`xs.read(at: 0).x: 5` is refused).
-- Not run at macro time: `.value` of a line that holds a calculation,
-  `let payload: 3 + 4`, "not run yet: what 'payload' holds".
+- What a line holds has no type in a macro that asks for it: `for each in
+  member.value`, `member.value.read(at: 0)` and `member.value.isEmpty()` are "not
+  run yet". Given to a function that says the type it works, `first(all:
+  member.value)`; one of another type is then said where it is used, not where
+  it is given.
+- A line that calls a function of its own type, `let b: twice()`, has no `.value`
+  for a macro: "not run yet: calling 'twice' of a type".
+- A macro cannot write a case, a list or a construct it was given into its code:
+  `@told(way: .left)` and `#way` say "cannot splice a compile-time enum value".
 
 Messages:
 - The unused-call warning misses a call of a function that fills a list of its
