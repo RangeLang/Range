@@ -1,0 +1,30 @@
+// What goes on beside the windows as long as they are open. In View that is
+// nothing. Another library puts it here, as Sound does (Sound/Heard.range):
+//
+//     extension Beside { state ears: Ears() }
+//
+// Its `goes` is run at each turn, before anything is drawn, and gives whether it
+// has to be run again soon; its `leaves` where the next program takes this
+// one's place. A program without such a library has none of it.
+@beside construct Beside {}
+
+macro beside: Construct {
+    let first: #graph { state more: false }
+    let goes: #Construct.members.map { member in #graph { #member.goes(with: $open) -> more: true } }
+    let leaves: #Construct.members.map { member in #graph { #member.leaves() } }
+    #graph {
+        extension #Construct.name {
+            function goes {
+                binding with open: Array<OpenWindow>
+                #first
+                #goes
+                return more
+            }
+            function leaves { #leaves;  return true }
+        }
+    }
+}
+
+// When a sound of a view is heard: as long as the view is seen, or each time a
+// click reaches it.
+enum Moment { case seen, press }

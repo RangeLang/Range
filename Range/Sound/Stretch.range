@@ -39,7 +39,7 @@ construct Worked {
     function next {
         let _ sound: @sound
         state new: silence(from: from, count: count + fade)
-        sound.adds(to: $new, at: Place())
+        sound.adds(to: $new, at: Spot())
         let stretch: Stretch(from: from, count: count, left: faded(from: old.left, into: new.left), right: faded(from: old.right, into: new.right))
         old: new
         at: at + count

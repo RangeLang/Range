@@ -34,22 +34,22 @@ macro sound: Construct {
     #graph {
         extension #Construct.name {
             // Adds what is heard of it to a stretch of time.
-            function adds { binding to: Stretch;  let at: Place;  #adding }
+            function adds { binding to: Stretch;  let at: Spot;  #adding }
 
-            function at { let _ seconds: Float;  return placed(at: [Place(at: seconds)]) }
-            function loud { let _ much: Float;  return placed(at: [Place(loud: much)]) }
+            function at { let _ seconds: Float;  return placed(at: [Spot(at: seconds)]) }
+            function loud { let _ much: Float;  return placed(at: [Spot(loud: much)]) }
             // -1 is left, 1 is right.
-            function side { let _ far: Float;  return placed(at: [Place(side: far)]) }
+            function side { let _ far: Float;  return placed(at: [Spot(side: far)]) }
             // An echo is a sound again and again, each time softer.
             function again {
                 let every: Float
                 let times: Int
                 let softer: 1.0
-                state places: [Place()]
-                [1..<times].each { time in places.append(Place(at: every, loud: softer).inside(of: places[time - 1])) }
+                state places: [Spot()]
+                [1..<times].each { time in places.append(Spot(at: every, loud: softer).inside(of: places[time - 1])) }
                 return placed(at: places)
             }
-            function placed { let at: Array<Place>;  return Elsewhere(sound: #Construct.name(#same), places: at) }
+            function placed { let at: Array<Spot>;  return Elsewhere(sound: #Construct.name(#same), places: at) }
         }
     }
 }
@@ -79,23 +79,23 @@ function rising { let _ far: Float;  return Math.clamp(far, low: 0.0, high: 1.0)
 
 // Where a sound is: when it begins, how loud it is and on which side. A place
 // inside another adds up, as a view's does.
-construct Place {
+construct Spot {
     let at: 0.0
     let loud: 1.0
     let side: 0.0
-    function inside { let of: Place;  return Place(at: of.at + at, loud: of.loud * loud, side: of.side + side) }
+    function inside { let of: Spot;  return Spot(at: of.at + at, loud: of.loud * loud, side: of.side + side) }
 }
 
 @sound construct Elsewhere {
     let sound: @sound
-    let places: Array<Place>
-    function fills { binding to: Stretch;  let at: Place;  places.each { place in sound.adds(to: $to, at: place.inside(of: at)) } }
+    let places: Array<Spot>
+    function fills { binding to: Stretch;  let at: Spot;  places.each { place in sound.adds(to: $to, at: place.inside(of: at)) } }
 }
 
 // Sounds at once.
 @sound construct Together {
     let _ sounds: Array<@sound>
-    function fills { binding to: Stretch;  let at: Place;  sounds.each { sound in sound.adds(to: $to, at: at) } }
+    function fills { binding to: Stretch;  let at: Spot;  sounds.each { sound in sound.adds(to: $to, at: at) } }
 }
 
 // Sounds one after another, each on its beat: `Beats(every: 0.9) { a;  b;  Rest() }`.
@@ -104,8 +104,8 @@ construct Place {
     let _ sounds: Array<@sound>
     function fills {
         binding to: Stretch
-        let at: Place
-        [0..<sounds.count].each { index in sounds[index].adds(to: $to, at: Place(at: every * Float(index)).inside(of: at)) }
+        let at: Spot
+        [0..<sounds.count].each { index in sounds[index].adds(to: $to, at: Spot(at: every * Float(index)).inside(of: at)) }
     }
 }
 

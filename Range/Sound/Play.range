@@ -55,6 +55,8 @@ function worked {
 // sound for each twentieth of a second. Those run into one another, so what
 // changes in jumps is heard as if it had slid.
 construct Live {
+    // When its second 0 is, by the clock in milliseconds; else as it begins.
+    let zero: Float?
     state work: Worked(count: 2400, fade: 2400)
     state speaker: Speaker()
     state plays: false
@@ -67,24 +69,43 @@ construct Live {
         let from: Float
         speaker.begins(by: at, with: from)
         work.at: Math.nearestWhole(from * 48000.0)
-        from > 0.0 -> work.old: silence(from: from, count: 4800)
+        from > 0.0 -> work.old: silence(from: from - 0.05, count: 4800)
         plays: true
         began: true
     }
 
-    // To be called often: works out what is missing up to a tenth of a second
-    // from now, and after a pause goes on with what is due by then. Gives
-    // whether anything was missing.
-    function goes {
-        let _ sound: (Float) -> @sound
+    // Sees to it that the next stretch is one that is still to be heard: the
+    // first, or after a pause what is due by then, out of silence.
+    function readies {
         !began -> {
             let there: speaker.starts()
-            begins(at: Float(milliseconds()) + 50.0, from: 0.0)
+            let soon: Float(milliseconds()) + 50.0
+            begins(at: soon, from: { zero = .present(start) -> (soon - start) / 1000.0;  0.0 })
             plays: there
         }
-        let pool: pool()
         let now: speaker.now()
-        work.from < now -> work.at: Math.nearestWhole(now * 48000.0)
+        work.from < now -> {
+            work.at: Math.nearestWhole(now * 48000.0)
+            work.old: silence(from: now - 0.05, count: 4800)
+        }
+        return now
+    }
+
+    // Begins a sound with the next stretch, and gives when that is. It is put
+    // into what that is faded from too, so its beginning is as hard as it is.
+    function rings {
+        let _ sound: @sound
+        readies()
+        sound.adds(to: $work.old, at: Spot(at: work.from))
+        return work.from
+    }
+
+    // To be called often: works out what is missing up to a tenth of a second
+    // from now. Gives whether anything was missing.
+    function goes {
+        let _ sound: (Float) -> @sound
+        let pool: pool()
+        let now: readies()
         let missing: work.from < now + 0.1
         work.from < now + 0.1 {
             let stretch: work.next(sound(work.from))

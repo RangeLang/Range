@@ -9,13 +9,13 @@
     let _ sounds: Array<@sound>
     function fills {
         binding to: Stretch
-        let at: Place
+        let at: Spot
         let from: to.from - at.at
         // The first step that may still ring: (from - rings) / every where that is
         // whole, and else the next whole number up.
         state number: Math.larger(0, -Math.nearestWhole(Math.floor((rings - from) / every)))
         every * Float(number) < from + Float(to.count) / 48000.0 {
-            sounds[number % sounds.count].adds(to: $to, at: Place(at: every * Float(number)).inside(of: at))
+            sounds[number % sounds.count].adds(to: $to, at: Spot(at: every * Float(number)).inside(of: at))
             number: number + 1
         }
     }

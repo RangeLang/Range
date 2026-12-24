@@ -1,0 +1,214 @@
+import View, Next
+
+// The sound of a view: `Waterfall().sound(Water())` is as loud as much of the
+// waterfall is seen, and `Button("Ring") { }.sound(Bell(), on: .press)` rings at
+// each click. What stands here is read where View and Sound are both imported.
+
+// It is where the view is and as large, and tells who shows it where that is.
+@view construct Heard {
+    let _ view: @view
+    let sound: @sound
+    let on: Moment
+    derived body: view
+
+    // As viewWears, but that a click on it is asked for where it rings at one.
+    function wears {
+        let _ above: Above
+        return above.wearing(within: viewWithin(above: above), coating: coating, translation: translation, magnification: magnification,
+            placement: placement, boundary: boundary, clips: clips, frameSize: frameSize, takes: on = .press, reads: false)
+    }
+    function ownFits { let above: Above;  state inner: view;  return inner.viewFits(above: wears(above)) }
+    function ownPlaces {
+        binding into: Placing
+        let above: Above
+        let at: Place
+        $into.sounds.append(Sounding(slots: above.path.slots, bodies: above.bodies, sound: sound, on: on, frame: at.shown(), clip: at.clip.frame))
+        state inner: view
+        inner.viewPlaces(into: $into, above: wears(above), at: at)
+    }
+    function ownTaps {
+        let target: Array<Int>
+        let above: Above
+        let laid: Placing
+        let scrolled: Array<Scrolled>
+        binding states: Array<Kept>
+        state inner: view
+        let took: inner.viewTaps(target: target, above: wears(above), laid: laid, scrolled: scrolled, states: $states)
+        // It rings, also where nothing in it took the click.
+        on = .press & scrolled.isEmpty() -> $states.append(above.kept(as: KindOf<Heard>(), view: "", states: [Held<@sound>(name: "", value: sound)]))
+        return took
+    }
+}
+
+extension Elsewhere {
+    function heard {
+        let of view: @view
+        let on: Moment
+        let translation: Position<points: 3>
+        return Heard(view, sound: Elsewhere(sound: sound, places: places), on: on, translation: translation)
+    }
+}
+
+// The sound of a view that is placed, and where in its window that is.
+construct Sounding {
+    let slots: Array<Int>
+    let bodies: Int
+    let sound: @sound
+    let on: Moment
+    let frame: Frame
+    let clip: Frame
+}
+extension Placing { state sounds: Array<Sounding>() }
+
+extension Beside { state ears: earsBefore() }
+
+// What is heard of a sound: how loud and from where, without the sound.
+construct Playing {
+    let window: Address
+    let slots: Array<Int>
+    let bodies: Int
+    // Whether a click set it off.
+    let rings: Bool
+    // The second it began.
+    let at: Float
+    // How much of the view is seen, how loud that is by now, and the side.
+    state seen: 0.0
+    state loud: 0.0
+    state side: 0.0
+    // When one that rings was heard last.
+    state last: 0.0
+
+    function isOf {
+        let _ one: Sounding
+        let window in_: Address
+        return slots = one.slots & bodies = one.bodies & rings = (one.on = .press) & window.value = in_.value
+    }
+}
+construct Played { state its: Playing;  let sound: @sound }
+construct EarsBefore { let live: Live;  let began: Int<bits: 64>;  let playing: Array<Playing> }
+function earsBefore {
+    let before: left(name: "ears", own: EarsBefore(live: Live(), began: 0, playing: Array<Playing>()))
+    return Ears(live: before.live, began: before.began, before: before.playing)
+}
+
+// What is heard of all windows. A second of it is one since `began`, when the
+// first window opened, so each sound goes by the time of its window.
+construct Ears {
+    state live: Live()
+    state began: Int<bits: 64>(0)
+    state playing: Array<Played>()
+    // What the program before was playing, until its views are found.
+    state before: Array<Playing>()
+    // Whether the last stretch was a silent one.
+    state rests: false
+
+    function goes {
+        binding with open: Array<OpenWindow>
+        began = 0 -> began: open[0].began
+        forgets()
+        // One that has another size by now is drawn in it next, and heard after.
+        state resized: false
+        open.each { one in
+            sees(stage: one.stage, window: one.native.window, began: one.began)
+            one.pane.size() != one.stage.size -> resized: true
+        }
+        return plays() | resized
+    }
+
+    // What plays goes on playing: the next program has the player, and fades
+    // what was heard into what it makes of it.
+    function leaves { leave(name: "ears", value: EarsBefore(live: live, began: began, playing: playing.map { one in one.its })) }
+
+    // To be asked of each window anew: what is not there any more fades away.
+    function forgets { [0..<playing.count].each { at in playing[at].its.seen: 0.0 } }
+
+    function sees {
+        let stage: Stage<@view>
+        let window: Address
+        let began opened: Int<bits: 64>
+        let whole: Frame(position: Position(), size: stage.size)
+        stage.laid.sounds.each { one in
+            before.each { was in was.isOf(one, window: window) -> playing.append(Played(its: was, sound: one.sound)) }
+            one.on = .press -> continue
+            let seen: one.frame.overlap(with: one.clip).overlap(with: whole)
+            let much: area(seen.size) / Math.larger(1.0, Math.smaller(area(one.frame.size), area(whole.size)))
+            state at: playing.count
+            playing.each { other, index in other.its.isOf(one, window: window) -> { at: index;  break } }
+            at = playing.count -> {
+                much = 0.0 -> continue
+                playing.append(Played(its: Playing(window: window, slots: one.slots, bodies: one.bodies, rings: false, at: Float(opened - began) / 1000.0), sound: one.sound))
+            }
+            state its: playing[at].its
+            its.seen: much
+            much > 0.0 -> its.side: 0.5 * (points(seen.center().x) / points(whole.size.width) * 2.0 - 1.0)
+            playing[at]: Played(its: its, sound: one.sound)
+        }
+        // What a click set off just now.
+        stage.kept.each { one in
+            one.kind = KindOf<Heard> & one.states.count = 1 -> {
+                let held: one.states[0]
+                held = Held<@sound> -> {
+                    live.zero = .absent -> live: Live(zero: .present(Float(began)))
+                    let at: live.rings(held.value)
+                    playing.append(Played(its: Playing(window: window, slots: one.slots, bodies: one.bodies, rings: true, at: at, last: at), sound: held.value))
+                }
+            }
+        }
+    }
+
+    // Forgets what is over: a ring that was not heard for a second, and a view
+    // that is neither seen nor heard any more.
+    function settles {
+        before: Array<Playing>()
+        playing: playing.filter { one in { one.its.rings -> live.work.from - one.its.last < 1.0;  one.its.seen > 0.0 | one.its.loud > 0.0 } }
+    }
+
+    // Works out what is heard next, and gives whether to ask again soon.
+    function plays {
+        settles()
+        playing.isEmpty() & (!live.began | rests) -> {
+            // The player ends with the last of it, and the program sleeps.
+            !live.began -> return false
+            live.speaker.now() < live.work.from -> return true
+            live.speaker.stops()
+            live: Live()
+            return false
+        }
+        live.zero = .absent -> live: Live(zero: .present(Float(began)))
+        live.goes { from in next(from: from) }
+        return true
+    }
+
+    // All of it for the stretch that begins at `from`, a twentieth of a second.
+    // How loud a view is follows how much of it is seen, a quarter of the way
+    // each time, so a jump is heard as a swell.
+    function next {
+        let from: Float
+        state all: Array<@sound>()
+        [0..<playing.count].each { at in
+            let sound: playing[at].sound
+            state its: playing[at].its
+            its.rings -> {
+                state alone: silence(from: from, count: 4800)
+                sound.adds(to: $alone, at: Spot(at: its.at))
+                alone.isHeard() -> its.last: from
+                all.append(sound.at(its.at))
+            }
+            !its.rings -> {
+                let next: its.loud + 0.25 * (its.seen - its.loud)
+                its.loud: { its.seen = 0.0 & next < 0.001 -> 0.0;  next }
+                all.append(sound.at(its.at).side(its.side).loud(its.loud))
+            }
+            playing[at].its: its
+        }
+        rests: all.isEmpty()
+        return Together(all)
+    }
+}
+
+extension Stretch {
+    function isHeard { return left.contains { one in Math.absolute(one) > 0.0001 } | right.contains { one in Math.absolute(one) > 0.0001 } }
+}
+
+function points { let _ length: Length;  return Float(Float<bits: 32>(length)) }
+function area { let _ size: Size;  return points(size.width) * points(size.height) }

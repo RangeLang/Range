@@ -352,6 +352,33 @@ grad-late-parameter=134
 grad-late-parameter!Grad/Grad.range: a parameter is made before anything is recorded; clear the graph first
 grad-unrecorded=134
 grad-unrecorded!Grad/Grad.range: this value is not recorded; record(value:) gives the one to ask about
+heard=42
+heard|0 0 0
+heard|125: 500
+heard|25: 1000
+heard|50: 1000
+heard|50: 500
+heard|300: 0
+heard|300: 1000
+heard|250 250
+heard|437 437
+heard|578 578
+heard|684 684
+heard|763 763
+heard|572 572
+heard|429 429
+heard|322 322
+heard|0 0 0 true
+heard|1000 750
+heard|8100 8100
+heard|10: true 500 500 500 500 500 1 0
+heard|30: false 500 500 500 500 500 1 0
+heard|50: true 500 500 500 500 500 1 0
+heard|70: false 1000 1000 1000 1000 1000 2 0
+heard|90: false 0 0 0 0 0 0 0
+heard|true
+heard|1000 2
+heard| 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 1 1 1 0 0
 held=42
 held|6
 held|39

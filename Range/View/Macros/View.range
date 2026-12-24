@@ -227,6 +227,13 @@ macro view: Construct {
                 return restyled(coating: coating, placement: placement, boundary: boundary, clips: clips,
                     translation: Position<points: 3>(x: 0.0, y: 0.0, z: 0.0), frameSize: asked)
             }
+            // What it sounds like. How that is heard says the library of sounds
+            // (Sound/Heard.range), and a view that nothing is said of has none of it.
+            function sound<S> {
+                let _ sound: S
+                let on: Moment.seen
+                return sound.loud(Float(1)).heard(of: still(), on: on, translation: translation)
+            }
             function link {
                 let navigation: String
                 return Stack(axis: .z, linkURL: navigation, boundary: boundary, translation: translation, [still()])

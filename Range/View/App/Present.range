@@ -63,6 +63,7 @@ function shows {
         before.window.value = 0 -> native.reveal(first: open.isEmpty())
         open.append(OpenWindow(native: native, size: spec.size(), pane: pane, began: before.began, stage: stage))
     }
+    state beside: Beside()
     // The next program shows fewer.
     state more: windowBefore(index: open.count)
     more.window.value != 0 { tell(to: more.window, message: "close");  more: windowBefore(index: open.count) }
@@ -72,11 +73,12 @@ function shows {
                 let all: WindowBefore(window: one.native.window, size: one.size, began: one.began, arrived: one.stage.motions.arrived, kept: one.stage.left())
                 leave(name: "window\(at)", value: all)
             }
+            let _: beside.leaves()
             renderer.release()
             return true
         }
         let pool: objc_autoreleasePoolPush()
-        state waiting: false
+        state waiting: beside.goes(with: $open)
         [0..<open.count].each { index in open[index].draw(renderer: $renderer) -> waiting: true }
         let app: open[0].native.app
         let event: windowEvent(app: app, wait: { waiting -> 0.016; nextProgram() = .present -> 0.1; -1.0 })

@@ -1,0 +1,123 @@
+// The sounds of views: how loud each is by what is seen of its view, on which
+// side, by which time, and what a click sets off. Each is asked for by its
+// numbers, and no loudspeaker is begun.
+import View, Sound
+
+// As loud as it says, for ever.
+@sound construct Hum { let _ height: Float;  function wave { let time: Float;  return height } }
+// The time it is given.
+@sound construct Hour { function wave { let time: Float;  return time } }
+// Loud at once, and over after a tenth of a second.
+@sound construct Knock { function wave { let time: Float;  time < 0.1 -> return 0.5;  return 0.0 } }
+
+@view construct Block { let high: Length;  let wide: Length(100);  derived body: Rectangle(color: Colors.red()).frame(width: wide, height: high) }
+// Nothing, 100 of something, and far more than a window.
+@view construct Page { derived body: Space { Block(high: 200);  Block(high: 50).sound(Hum(1.0));  Block(high: 400).sound(Hum(0.5)) }.layout(Column()) }
+@view construct Sides { derived body: Space { Block(high: 100, wide: 50).sound(Hum(1.0));  Block(high: 100, wide: 50) }.layout(Row()) }
+@view construct Hours { derived body: Space { Block(high: 50).sound(Hour());  Block(high: 50).sound(Hour()) }.layout(Column()) }
+// A click goes to the button, to the words, to what is behind both, and one
+// takes its button away.
+@view construct Presses {
+    state count: 0
+    state there: true
+    derived body: Space({ there -> all();  [aView(of: Text("gone"))] }).layout(Column())
+    function all {
+        return [
+            aView(of: Space { Button("a") { count: count + 1 }.frame(width: 100, height: 20) }.sound(Knock(), on: .press)),
+            aView(of: Block(high: 20).sound(Knock(), on: .press)),
+            aView(of: Button("b") { there: false }.frame(width: 100, height: 20).sound(Knock(), on: .press)),
+            aView(of: Space { Block(high: 20).sound(Knock(), on: .press) }.sound(Knock(), on: .press)),
+            aView(of: Block(high: 300))
+        ]
+    }
+}
+@view construct Outer {
+    state count: 0
+    derived body: Block(high: 100).sound(Knock(), on: .press)
+    function click { count: count + 1 }
+}
+@view construct Lines { state lines: 1;  derived body: Space { Text("one").sound(Hum(Float(lines)), on: .seen).frame(width: 100, height: 100) } }
+
+function stage<S: @view> { let _ view: S;  return Stage<@view>(view: view, size: Size(width: 100, height: 100)) }
+function scroll { binding _ stage: Stage<@view>;  let y: Length;  $stage.answer(input: .scroll(at: Position(x: 50, y: 50), by: Position(x: 0, y: -y))) }
+function click { binding _ stage: Stage<@view>;  let y: Length;  return $stage.answer(input: .click(at: Position(x: 50, y: y))) }
+
+// Ears whose player never begins, at a time that never comes.
+function deaf { return Ears(live: Live(zero: .present(1000.0), speaker: Speaker(at: Float(milliseconds()) + 1000000000.0), began: true), began: 1000) }
+
+// The next twentieth of a second of a window, the second it opened after the
+// first.
+function hears {
+    binding ears: Ears
+    let _ stage: Stage<@view>
+    let after: 0
+    $ears.forgets()
+    $ears.sees(stage: stage, window: Address(value: 7), began: 1000 + Int<bits: 64>(after) * 1000)
+    $ears.settles()
+    let sound: $ears.next(from: ears.live.work.from)
+    return $ears.live.work.next(sound)
+}
+// The last number of it, for each ear, in thousandths.
+function ends { let _ one: Stretch;  return "\(thousandths(one.left[2399])) \(thousandths(one.right[2399]))" }
+function thousandths { let _ one: Float;  return Math.nearestWhole(one * 1000.0) }
+
+@main {
+    // 1. Out of sight nothing; a half of what is small; all of it, or a window full.
+    state ears: deaf()
+    state page: stage(Page())
+    print("\(ends(hears(ears: $ears, page))) \(ears.playing.count)")
+    [125, 25, 50, 300].each { by in
+        scroll($page, y: Length(by))
+        hears(ears: $ears, page)
+        ears.playing.each { one in print("\(by): \(thousandths(one.its.seen))") }
+    }
+    // A jump is a swell, a quarter of the way each time, up and down.
+    state swell: deaf()
+    state words: stage(Lines())
+    [0..<5].each { _ in print(ends(hears(ears: $swell, words))) }
+    words.size: Size(width: 100, height: 0)
+    [0..<3].each { _ in print(ends(hears(ears: $swell, words))) }
+    [0..<40].each { _ in hears(ears: $swell, words) }
+    print("\(ends(hears(ears: $swell, words))) \(swell.playing.count) \(swell.rests)")
+
+    // 2. From the side it stands on.
+    state side: deaf()
+    state sides: stage(Sides())
+    [0..<80].each { _ in hears(ears: $side, sides) }
+    print("\(ends(hears(ears: $side, sides)))")
+
+    // 3. Two are in step, and go by the time of their window: 6 seconds after
+    // the first opened, one that opened 2 later is at 4.
+    state step: deaf()
+    step.live.work.at: 6 * 48000 - 80 * 2400
+    let hours: stage(Hours())
+    [0..<80].each { _ in hears(ears: $step, hours, after: 2) }
+    print("\(ends(hears(ears: $step, hours, after: 2)))")
+
+    // 4. A click: on the button, whose action runs too, on a view that takes
+    // none, on one that is gone after it, on two in each other.
+    [10, 30, 50, 70, 90].each { y in
+        state rings: deaf()
+        state presses: stage(Presses())
+        let took: click($presses, y: Length(y))
+        let first: hears(ears: $rings, presses)
+        presses.forget()
+        let next: hears(ears: $rings, presses)
+        print("\(y): \(took) \(thousandths(first.left[0])) \(ends(first)) \(ends(next)) \(rings.playing.count) \(presses.kept.count)")
+    }
+    // The view around it has its click all the same.
+    state outer: stage(Outer())
+    print("\(click($outer, y: 5))")
+    // Again on top of what rings, and over a second after nothing is heard.
+    state again: deaf()
+    state presses: stage(Presses())
+    click($presses, y: 30)
+    hears(ears: $again, presses)
+    click($presses, y: 30)
+    print("\(thousandths(hears(ears: $again, presses).left[0])) \(again.playing.count)")
+    presses.forget()
+    state counts: ""
+    [0..<24].each { _ in hears(ears: $again, presses);  counts: counts + " \(again.playing.count)" }
+    print(counts)
+    return 42
+}

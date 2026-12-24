@@ -5480,6 +5480,8 @@ programs=$((programs + 3))
 rejections=$((rejections + 2))
 # Sound: what it works out, with View beside it and no loudspeaker.
 run sound 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Sound.range
+# The sounds of views, by a stage and numbers: no window, no loudspeaker.
+run heard 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Heard.range
 # Server: what it makes of bytes, whole and broken, with no socket.
 run server 42 "" Range/Server Testing/Compiler/Native/Server.range
 printf '%s\n' "POST /a%20b x=1&y=2 3" "[two words]" "hello" | cmp -s - "$work_root/stdout" || fail "server printed: $(cat "$work_root/stdout")"

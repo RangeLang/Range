@@ -17,6 +17,7 @@ construct Speaker {
     function starts {
         // 9: written at the end, as several programs do at once.
         environmentText(name: "SOUND_HEARD") = .present(file) -> { heard: opens(path: file, how: 9);  return heard >= 0 }
+        !hasLoudspeaker() -> return false
         dlopen(path: "/System/Library/Frameworks/AVFAudio.framework/AVFAudio", mode: 2)
         engine: made("AVAudioEngine").asked("init")
         player: made("AVAudioPlayerNode").asked("init")
@@ -68,6 +69,14 @@ construct Speaker {
     }
 
     function stops { player.asked("stop");  engine.asked("stop");  [player, engine, form].each { one in one.asked("release") } }
+}
+
+// Whether the Mac has one now: without, the engine ends the program. It is
+// asked of the system, 1, by the letters of its property, "dOut" for all, "glob",
+// and gives the number of a device, 0 for none.
+function hasLoudspeaker {
+    let device: [Int<bits: 32>(0)]
+    return asksSystem(object: 1, property: [0x644F7574, 0x676C6F62, 0], given: 0, by: Address(value: 0), size: [Int<bits: 32>(4)], into: device) = 0 & device[0] != 0
 }
 
 function made { let _ class_: String;  return classNamed(name: class_).asked("alloc") }
