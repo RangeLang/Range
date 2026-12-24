@@ -24,12 +24,6 @@ construct Stack {
     let transition: Transition()
     let color: Colors.clear()
     let _ children: Array<@view>()
-    // Children can read the direction of their nearest enclosing stack.
-    derived direction: StackDirection(axis: childAxis())
-    function childAxis {
-        placement = .present(rule) & rule = AlongAxis -> return rule.axis
-        return axis
-    }
     // The local translation is added to the position common to all views.
     derived origin: translation + Position<points: 3>(x: x, y: y, z: z)
     // Stack also exposes the chosen dimensions as its layout policies.
@@ -38,7 +32,7 @@ construct Stack {
         return configured(horizontal: .fixed(points: requested.width), vertical: .fixed(points: requested.height),
             requested: requested, items: children)
     }
-    derived body: configured(horizontal: width, vertical: height, requested: frameSize, items: children)
+    derived body: Stack(children)
 }
 
 extension Stack {
@@ -60,6 +54,61 @@ extension Stack {
         state items: Array<@view>()
         for child in children { items.append(transform(child)) }
         return configured(horizontal: width, vertical: height, requested: frameSize, items: items)
+    }
+
+    // What comes down to its children, who can read the direction of their
+    // nearest enclosing stack.
+    function beneath {
+        let above: Above
+        let along: { above.rule = .present(rule) & rule = AlongAxis -> rule.axis; axis }
+        return above.beneath(color: { stroke = .absent -> now(above: above).color; Colors.clear() }, value: StackDirection(axis: along))
+    }
+
+    function distribution { let own: Above;  own.rule = .present(chosen) -> return chosen;  return aLayout(of: AlongAxis(axis: axis)) }
+
+    // A stack gives its children the room it has, less its padding.
+    function ownFits {
+        let above: Above
+        let own: viewWears(above: above)
+        let inner: roomInside(room: own.held(size: own.room, across: width, down: height), padding: padding)
+        let parts: fitChildren(of: children, path: own.path, below: beneath(above: own), room: inner)
+        let size: distribution(own: own).measured(space: LayoutSpace(gap: gap, alignment: alignment, children: parts, room: inner))
+        let now: now(above: own)
+        return own.fitted(size: Size(width: size.width + padding * 2.0, height: size.height + padding * 2.0), across: width, down: height,
+            moved: Position<points: 3>(x: now.x, y: now.y, z: z), children: parts)
+    }
+
+    function ownPlaces {
+        binding into: Placing
+        let above: Above
+        let at here: Place
+        let own: viewWears(above: above)
+        let now: now(above: own)
+        let edge: own.edge(at: here, inset: now.inset)
+        let inside: { own.clips -> here.clip.intersect(edge: edge); here.clip }
+        let quad: own.quad(at: here, edge: edge, id: id, color: now.color, linkURL: linkURL, arrives: transition.duration)
+        stroke = .absent -> $into.placed.append(quad)
+        stroke = .present(line) -> strokePath(line: line, at: here, clip: inside, quad: quad, placed: $into.placed)
+        let inner: Frame(position: here.frame.position + Position(x: padding, y: padding), size: roomInside(room: here.frame.size, padding: padding))
+        let below: beneath(above: own)
+        // The room to measure them in need not be what they get at last, so a
+        // rule chooses among them again: a child is known by its slot.
+        let rule: distribution(own: own)
+        let chosen: rule.selectedChildren(space: LayoutSpace(gap: gap, alignment: alignment, children: here.children, room: inner.size))
+        let frames: rule.distributed(space: chosen, inside: inner)
+        frames.count != chosen.children.count -> diagnostic("A layout must give one frame per child")
+        for index in 0..<frames.count {
+            let one: chosen.children[index]
+            place(into: $into, view: children[one.path.slots[one.path.slots.count - 1]], fitted: one, above: below,
+                at: Place(frame: frames[index], outer: here.outer, depth: here.depth, clip: inside, owner: here.owner, flatten: flatten))
+        }
+    }
+
+    function ownTaps {
+        let target: Array<Int>
+        let above: Above
+        let laid: Placing
+        return tapChild(of: children, target: target, path: above.path, below: beneath(above: viewWears(above: above)), laid: laid)
     }
 
     function inset { let by: Length; return drawn(across: x, down: y, inside: by, ink: color, moving: transition) }

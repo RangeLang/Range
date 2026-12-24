@@ -24,7 +24,7 @@ import View
         }
     }
     let title: RangeFont(width: 0.5, tracking: 0.1).text(value: "ABC", size: 20.0)
-    fit(view: title, within: nothingProvided()).size.width != 34.0 -> return 9
+    title.viewFits(above: Above()).size.width != 34.0 -> return 9
     let a: Vector(x: 0.5, y: -1.0)
     let b: Vector(x: 0.5, y: 2.0)
     edgeArea(from: a, to: b) != 0.5 | edgeArea(from: b, to: a) != -0.5 -> return 10

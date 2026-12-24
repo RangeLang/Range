@@ -11,5 +11,23 @@ construct Rectangle {
     // How far inside its frame it is drawn; outside it when negative.
     let inset: Length(0.0)
     let color: Colors.white()
-    derived body: Stack { Rectangle(id: id, width: width, height: height, corners: corners, eased: eased, inset: inset, color: color, coating: coating, translation: translation, magnification: magnification) }
+    derived body: Stack()
+
+    // It fits in nothing.
+    function ownFits {
+        let above: Above
+        let own: viewWears(above: above)
+        return own.fitted(size: Size(width: 0.0, height: 0.0), across: width, down: height)
+    }
+
+    function ownPlaces {
+        binding into: Placing
+        let above: Above
+        let at: Place
+        let own: viewWears(above: above)
+        $into.placed.append(own.quad(at: at, edge: own.edge(at: at, inset: inset, corners: corners, eased: eased), id: id, color: color,
+            backdrop: { id != 0 -> nearest(within: own.within, like: LocalLight()).background; Colors.clear() }))
+    }
+
+    function ownTaps { let target: Array<Int>;  let above: Above;  let laid: Placing;  return false }
 }

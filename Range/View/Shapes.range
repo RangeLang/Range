@@ -1,5 +1,5 @@
-// Layout reads Stack, Rectangle, Text and Lens directly. Only a composite
-// view needs its body expanded to place it.
+// Stack, Rectangle, Text and Lens lay themselves out, each in its own file.
+// Any other view is laid out as its body.
 
 import Math
 

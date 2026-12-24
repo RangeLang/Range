@@ -20,8 +20,7 @@ construct Lens {
     let width: Sizing.fill(weight: 1.0)
     let height: Sizing.fill(weight: 1.0)
     let _ children: Array<@view>()
-    derived body: Stack { Lens(coating: coating, id: id, axes: axes, zoom: zoom, focus: focus, stops: stops, width: width, height: height, children,
-        translation: translation, magnification: magnification) }
+    derived body: Stack(children)
 
     // How much larger the space is drawn: its magnification across. For a
     // lens, magnification enlarges what it shows, not the lens.
@@ -40,19 +39,80 @@ construct Lens {
         return Position(x: at.x / Length(zoomed) + focus.x, y: at.y / Length(zoomed) + focus.y)
     }
 
-    // The lens with the look kept for it, if any.
-    function looking {
-        let looks: Array<Look>
-        lookFor(id: id, looks: looks) = .present(kept) ->
-            return Lens(frameSize: frameSize, coating: coating, boundary: boundary, clips: clips, id: id, axes: axes, zoom: zoom, focus: kept.focus, stops: stops, width: width, height: height, children,
-                translation: translation, magnification: uniform(by: kept.magnification))
-        return Lens(frameSize: frameSize, coating: coating, boundary: boundary, clips: clips, id: id, axes: axes, zoom: zoom, focus: focus, stops: stops, width: width, height: height, children,
-            translation: translation, magnification: magnification)
+    // How it looks, without its children: as present keeps it, or as it is
+    // written. It is what a scroll or a pinch over it changes, and what it
+    // provides to them.
+    function now {
+        let above: Above
+        lookFor(id: id, looks: nearest(within: above.within, like: Looks()).kept) = .present(kept) ->
+            return Looking(id: id, axes: axes, zoom: zoom, focus: kept.focus, magnification: kept.magnification)
+        return Looking(id: id, axes: axes, zoom: zoom, focus: focus, magnification: zoomed)
     }
 
-    // How it looks, without its children: what a scroll or a pinch over
-    // it changes, and what it provides to them.
-    derived look: Looking(id: id, axes: axes, zoom: zoom, focus: focus, magnification: zoomed)
+    // It gives its children no bound along what it scrolls.
+    function ownFits {
+        let above: Above
+        let own: viewWears(above: above)
+        let bound: own.held(size: own.room, across: width, down: height)
+        let seen: Size(width: { axes.x -> unbounded().width; bound.width }, height: { axes.y -> unbounded().height; bound.height })
+        let parts: fitChildren(of: children, path: own.path, below: own.beneath(value: now(above: own)), room: seen)
+        // Its magnification enlarges what it shows, not the lens.
+        return own.fitted(size: largest(of: parts), across: width, down: height, growth: above.growth, children: parts)
+    }
+
+    function ownPlaces {
+        binding into: Placing
+        let above: Above
+        let at here: Place
+        let own: viewWears(above: above)
+        let frame: here.frame
+        let window: here.shown()
+        let edge: own.edge(at: here)
+        let inside: { own.clips -> here.clip.intersect(edge: edge); here.clip }
+        // How large each child is, and how far they reach where they stand.
+        state sizes: Array<Size>()
+        state reach: Position(x: 0.0, y: 0.0)
+        for one in here.children {
+            state wide: one.size.width
+            state high: one.size.height
+            // Along an axis it scrolls, a child is as large as it fits;
+            // along any other, and wherever it fills, the lens's size. A
+            // fixed size stays fixed.
+            one.across = .fill(_) | (!axes.x & one.across = .fit) -> wide: frame.size.width
+            one.down = .fill(_) | (!axes.y & one.down = .fit) -> high: frame.size.height
+            sizes.append(Size(width: wide, height: high))
+            reach: Position(x: larger(reach.x, Length(one.moved.x) + larger(wide, one.size.width)),
+                y: larger(reach.y, Length(one.moved.y) + larger(high, one.size.height)))
+        }
+        let now: now(above: own)
+        let look: { stops -> now.stopping(reach: reach, size: frame.size); now }
+        let below: own.beneath(value: now)
+        $into.placed.append(Placed(path: own.path, takes: own.takes, id: id, backdrop: nearest(within: below.within, like: LocalLight()).background, frame: window,
+            color: own.ink(color: Colors.clear()), ramp: own.ramp(size: window.size), corners: edge.corners, eased: edge.eased, contour: edge.contour,
+            z: here.depth, clip: here.clip.frame, cuts: here.clip.cuts, lens: Looking?.present(look), owner: here.owner, extent: largest(of: here.children)))
+        // Its space, as it looks: a point p of the space goes to the
+        // frame's corner plus p from the focus, as large as it is shown,
+        // along the axes it scrolls, less what it was to look past its ends.
+        let origin: (now.focus - look.focus - now.focus).scaled(by: Length(now.magnification))
+        let outer: here.outer
+        let looking: Transform(scale: Vector(x: outer.scale.x * now.magnification, y: outer.scale.y * now.magnification),
+            viewport: { outer.viewport = .present(bounds) -> bounds.overlap(with: window); window },
+            shift: Vector(x: outer.scale.x * Float<bits: 32>(frame.position.x + { axes.x -> origin.x;  Length(0.0) }) + outer.shift.x,
+                y: outer.scale.y * Float<bits: 32>(frame.position.y + { axes.y -> origin.y;  Length(0.0) }) + outer.shift.y))
+        for index in 0..<children.count {
+            place(into: $into, view: children[index], fitted: here.children[index], above: below, at: Place(
+                frame: Frame(position: Position(x: 0.0, y: 0.0), size: sizes[index]), outer: looking, depth: here.depth,
+                clip: Clip(frame: inside.frame.overlap(with: window), cuts: inside.cuts), owner: id))
+        }
+    }
+
+    function ownTaps {
+        let target: Array<Int>
+        let above: Above
+        let laid: Placing
+        let own: viewWears(above: above)
+        return tapChild(of: children, target: target, path: own.path, below: own.beneath(value: now(above: own)), laid: laid)
+    }
 }
 
 // A lens as it looks, without what it shows: what layout keeps of each lens

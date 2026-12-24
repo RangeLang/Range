@@ -5071,6 +5071,7 @@ printf '%s\n' "1:1.0 " "1:5.0 2:9.0 3:3.0 4:9.0 5:5.0 6:10.0 " "0.0 40.0 40.0" "
 run region-drawing 42 "" Range/{Core,Gpu} Testing/Compiler/Native/RegionDrawing.range
 run damage 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Damage.range
 run glyphs 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Glyphs.range
+run taps 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Taps.range
 # What the program was started with: argumentCount and argument(at:) read it
 # from the system, and arguments, written in Range, gives every word in
 # order. A position outside them stops the program.

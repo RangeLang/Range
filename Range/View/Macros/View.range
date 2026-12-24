@@ -20,23 +20,30 @@
 // A view declares one derived body. @view gives every view `position`, a
 // Position<points: 3> moved from where its stack places it, x and y in
 // points across and down and z as depth toward the viewer, at zero unless
-// given; `magnification`, 1 unless given; `content(within:)`, its body as a
-// @view, each member it reads filled from the environment, which is how
-// layout reads a view whatever its type; and `providing(into:)`, what is
-// provided to its body and children (Environment.range). Only stored inputs
+// given; `magnification`, 1 unless given; and what layout asks of it
+// (Layout.range): `viewFits`, how large it is, `viewPlaces`, where it and what
+// is in it stand, and `viewTaps`, a click on its way to a view in it. A view
+// does all three through its body, with each member it reads filled from the
+// environment, and the primitives, which declare `ownFits`, `ownPlaces` and
+// `ownTaps`, in their own way. Only stored inputs
 // are copied when applying a modifier or filling the environment. For now z orders
 // drawing and clicks: a higher z draws on top and is hit first. Each passes
 // down the tree: a view's position, z and magnification carry its
 // children.
 macro view: Construct {
     // What a view does with a click or a key when it is the one a window
-    // shows, and whether it takes them at all.
+    // shows, and whether it takes them at all. A click without an input is one
+    // on the view itself, wherever it stands.
     let methods: #Construct.functions
-    let clicks: methods.contains { method in method.name = "click" }
+    let clicks: methods.contains { method in method.name = "click" & !method.parameters.isEmpty() }
+    let taken: methods.contains { method in method.name = "click" & method.parameters.isEmpty() }
     let keys: methods.contains { method in method.name = "key" }
     let ownFrame: methods.contains { method in method.name = "resized" }
+    let primitive: methods.contains { method in method.name = "ownFits" }
     clicks -> #graph { extension #Construct.name { function clicked { let id: Int; click(id: id); return true } } }
     !clicks -> #graph { extension #Construct.name { function clicked { let id: Int; return false } } }
+    taken -> #graph { extension #Construct.name { function viewClicked { click(); return true };  function viewTakes { return true } } }
+    !taken -> #graph { extension #Construct.name { function viewClicked { return false };  function viewTakes { return false } } }
     keys -> #graph { extension #Construct.name { function typed { let key: Key; key(pressed: key); return true } } }
     !keys -> #graph { extension #Construct.name { function typed { let key: Key; return false } } }
     let bodies: #Construct.members.filter { member in member = Derived & member.name = "body" }
@@ -50,26 +57,59 @@ macro view: Construct {
     // Only a body that mentions layout needs a placement pass. A view
     // with a field of its own by that name retains its ordinary meaning.
     let local: #Construct.readNames.contains { name in name = "layout" } & !#Construct.members.contains { member in member.name = "layout" }
-    local -> #graph { extension #Construct.name { let layout: LocalLayout() } }
+    local -> #graph { extension #Construct.name { let layout: LocalLayout();  function viewReads { return true } } }
+    !local -> #graph { extension #Construct.name { function viewReads { return false } } }
     let same: stored.map { member in givenAs(member: member, value: passedOn(member: member)) }
     let filled: stored.map { member in
         member.environment = .absent -> givenAs(member: member, value: passedOn(member: member))
-        givenAs(member: member, value: #graph { nearest(within: within, like: #member) })
+        givenAs(member: member, value: #graph { nearest(within: viewAbove.within, like: #member) })
     }
+    // A view that reads is worked out as a copy of itself, and what a click
+    // changes in the copy goes back into the view. What stands here is named
+    // as no member of a view is by chance.
+    let reads: local | reading
     let again: {
-        local -> #graph { #Construct.name(#filled, layout: geometry).body }
-        reading -> #graph { #Construct.name(#filled).body }
-        #graph { body }
+        local -> #graph { state viewAgain: #Construct.name(#filled, layout: viewAbove.geometry()) }
+        reading -> #graph { state viewAgain: #Construct.name(#filled) }
+        #graph { }
     }
+    let inner: { reads -> #graph { viewAgain.body };  #graph { body } }
+    let clicked: { reads -> #graph { viewAgain.viewClicked() };  #graph { viewClicked() } }
+    let states: stored.filter { member in member = State & reads }
     let provided: providedCode(members: provides)
     let kind: "\(#Construct.name)"
-    local -> #graph { extension #Construct.name { function usesBox { return true } } }
-    !local -> #graph { extension #Construct.name { function usesBox { return false } } }
+    bodies.count = 1 & !primitive -> #graph {
+        extension #Construct.name {
+            function ownFits {
+                let above viewAbove: Above
+                #again
+                state viewInner: aView(of: #inner)
+                return viewInner.viewFits(above: viewWears(above: viewAbove))
+            }
+            function ownPlaces {
+                binding into viewInto: Placing
+                let above viewAbove: Above
+                let at viewAt: Place
+                #again
+                state viewInner: aView(of: #inner)
+                viewInner.viewPlaces(into: $viewInto, above: viewWears(above: viewAbove), at: viewAt)
+            }
+            function ownTaps {
+                let target viewTarget: Array<Int>
+                let above viewAbove: Above
+                let laid viewLaid: Placing
+                #again
+                state viewInner: aView(of: #inner)
+                let viewTook: viewInner.viewTaps(target: viewTarget, above: viewWears(above: viewAbove), laid: viewLaid) | #clicked
+                #states.map { member in #graph { viewTook -> #member: viewAgain.#member } }
+                return viewTook
+            }
+        }
+    }
     bodies.count = 1 -> #graph {
         extension #Construct.name {
             function declaredKind { return #kind }
             function provided { let over: Array<@environment>; return #provided }
-            function filledBody { let within: Array<@environment>; let geometry: LocalLayout; return #again }
             // The members of @view are given; all others are its own.
             function restyled {
                 let coating: @fill?
@@ -136,26 +176,22 @@ macro view: Construct {
                     translation: translation, frameSize: frameSize)
                 return StyledButtons(style: with, contentViews: [original])
             }
-            function inheriting {
-                let rule: @layout?
-                let edge: @shape?
-                let cut: Bool
-                let requested: Size?
-                return aView(of: restyled(coating: coating, placement: { rule = .present -> rule; placement },
-                    boundary: { edge = .present -> edge; boundary }, clips: { edge = .present -> cut; clips }, translation: translation,
-                    frameSize: { requested = .present -> requested; frameSize }))
-            }
             function respond { let id: Int; return clicked(id: id) }
             function press { let key: Key; return typed(key: key) }
-            function readsLayout { return usesBox() }
-            function content {
-                let within: Array<@environment>
-                let geometry: LocalLayout()
-                let base: aView(of: filledBody(within: within, geometry: geometry))
-                placement = .absent & boundary = .absent & frameSize = .absent -> return base
-                return base.inheriting(rule: placement, edge: boundary, cut: clips, requested: frameSize)
+            // Its body, for what looks through a tree of views, with nothing
+            // filled from the environment.
+            function content { return aView(of: body) }
+            // What comes down to its body.
+            function viewWears {
+                let above viewAbove: Above
+                return viewAbove.wearing(within: providing(into: viewAbove.within), coating: coating, translation: translation, magnification: magnification,
+                    placement: placement, boundary: boundary, clips: clips, frameSize: frameSize, takes: viewTakes(), reads: viewReads())
             }
-            function viewPaint { return fillPaint(value: coating) }
+            // What its parent calls: one name for every view, which the branches
+            // above write or a primitive has.
+            function viewFits { let above: Above;  return ownFits(above: above) }
+            function viewPlaces { binding into: Placing;  let above: Above;  let at: Place;  ownPlaces(into: $into, above: above, at: at) }
+            function viewTaps { let target: Array<Int>;  let above: Above;  let laid: Placing;  return ownTaps(target: target, above: above, laid: laid) }
             function viewKind { return declaredKind() }
             function providing { let into: Array<@environment>;  return provided(over: into) }
         }

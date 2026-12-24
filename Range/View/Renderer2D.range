@@ -283,6 +283,7 @@ function quads {
 // temporary array or depth sort is needed.
 construct HitTarget {
     let id: 0
+    let takes: false
     let linkURL: ""
     let path: ViewPath()
 }
@@ -299,10 +300,10 @@ function targetAt {
     state found: false
     for each in placed {
         kind != "" & each.path.kind != kind -> continue
-        kind = "" & each.linkURL = "" & (each.id = 0 | (positiveOnly & each.id < 0)) -> continue
+        kind = "" & each.linkURL = "" & !each.takes & (each.id = 0 | (positiveOnly & each.id < 0)) -> continue
         found & each.z < depth -> continue
         each.admits(point: point) -> {
-            winner: HitTarget(id: each.id, linkURL: each.linkURL, path: each.path)
+            winner: HitTarget(id: each.id, takes: each.takes, linkURL: each.linkURL, path: each.path)
             depth: each.z
             found: true
         }

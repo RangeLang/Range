@@ -609,6 +609,19 @@ step-overflow=134
 step-overflow!step-overflow.range:1:70: result of '+' does not fit Int
 step-underflow=134
 step-underflow!step-underflow.range:1:85: result of '-' does not fit Int
+taps=42
+taps|- 0 +  true true 2
+taps|true false true - 2 + 
+taps|false
+taps|true 1 0
+taps|true 1 1
+taps|true 1  1 of 1 1
+taps|true 0 - 0 + 
+taps|+  true true 2
+taps|false
+taps|true true 2
+taps|true 1
+taps|true false - 1 + 
 text-inside=134
 text-inside!Language/Types/String.range: byte 1 is inside a character
 text-outside=134

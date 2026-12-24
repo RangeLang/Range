@@ -20,7 +20,29 @@ construct Text {
     let onDark: Color?.absent
     // What a click on it reports; 0 for text that takes no clicks.
     let id: 0
-    derived body: Stack { Text(value, size: size, color: color, onDark: onDark, coating: coating, id: id, translation: translation, magnification: magnification) }
+    derived body: Stack()
+
+    // It fits its line, as wide as the nearest Typeface says.
+    function ownFits {
+        let above: Above
+        let own: viewWears(above: above)
+        let line: { own.frameSize = .present(fixed) -> fixed; nearest(within: own.within, like: Typeface()).line(value: value, size: size) }
+        return own.fitted(size: line)
+    }
+
+    function ownPlaces {
+        binding into: Placing
+        let above: Above
+        let at here: Place
+        let own: viewWears(above: above)
+        let frame: here.shown()
+        let inside: { own.clips -> here.clip.intersect(edge: own.edge(at: here)); here.clip }
+        $into.placed.append(Placed(path: own.path, takes: own.takes, id: id, frame: frame, color: own.ink(color: color), ramp: own.ramp(size: frame.size),
+            corners: rounded(radius: 0.0), z: here.depth, clip: inside.frame, cuts: inside.cuts, lens: Looking?.absent, owner: here.owner, words: value, onDark: onDark,
+            letters: size * Length(smaller(here.outer.scale.x, here.outer.scale.y))))
+    }
+
+    function ownTaps { let target: Array<Int>;  let above: Above;  let laid: Placing;  return false }
 
     // The text as something to edit: its lines in a lens as wide as `width`
     // and up to `most` lines high, with the selection and, when `focused`,

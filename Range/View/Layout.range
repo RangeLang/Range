@@ -1,15 +1,17 @@
 // Layout, the 2D way views get their places: where each view goes, in two
-// passes over the views. The first, `fit`, works out, bottom up, what each
-// view comes down to and how large it is when it fits its children.
-// The second, `place`, places, top down, each view in
-// the frame its parent gives it, sharing the space left along a stack's axis
-// among the children that fill it by their weights, and aligning them across
-// it. Then each view's position moves it, its magnification grows it about its
-// center, and both carry its children; z adds up. A Lens shows its
-// children as it looks into its space, cut to its frame. The result is in
-// window points. A view other than a primitive is laid out as its body.
-// What a view provides to the environment goes down with it, to its body
-// and its children (Environment.range).
+// passes over the views, each made by the views themselves (View.range in
+// Macros). In the first, `viewFits`, a view says, bottom up, how large it is
+// when it fits its children. In the second, `viewPlaces`, it stands, top
+// down, in the frame its parent gives it, sharing the space left along a
+// stack's axis among the children that fill it by their weights, and aligning
+// them across it. Then each view's position moves it, its magnification grows
+// it about its center, and both carry its children; z adds up. A Lens shows
+// its children as it looks into its space, cut to its frame. The result is in
+// window points. A view other than a primitive is laid out as its body, which
+// it works out for each pass and never gives away: a body can hold closures
+// on the view's own state. A third, `viewTaps`, takes a click down to the view
+// it belongs to. What a view provides to the environment goes down with it, to
+// its body and its children (Environment.range).
 
 import Math
 
@@ -155,6 +157,8 @@ construct Placed {
     // Virtual content is drawn later, outside its original environment.
     let backdrop: Colors.clear()
     let path: ViewPath()
+    // Whether one of the views it stands in takes a click on it.
+    let takes: false
     let linkURL: ""
     let shader: ""
     let samples: Array<Vector>()
@@ -203,148 +207,151 @@ construct Placed {
 @environment
 construct Looks { let kept: Array<Look>() }
 
-// What a view comes down to, where `within` is provided above it.
-construct Resolved {
-    // The primitive: the view itself if it is one, otherwise its body's; a
-    // lens looks as present keeps it, by its id, or as it is written.
-    let leaf: @view
+// What comes down to a view: what is provided above it, where it stands in the
+// tree, and what the views whose body it is ask of it. The outermost of those
+// says the paint, the rule, the shape and the frame; how far they are moved
+// adds up, and how much they are grown multiplies.
+construct Above {
+    let within: nothingProvided()
+    let path: ViewPath()
+    // The most it may take.
+    let room: unbounded()
     let paint: Paint?
-    // How far the view is moved from where its stack places it, and how much
-    // it is grown: its own and its body's, down to the primitive.
-    let moved: Position<points: 3>
-    let growth: Magnification
-    // What is provided to the primitive's children.
-    let within: Array<@environment>
-    let reader: LayoutReader?
+    let moved: Position<points: 3>(x: 0.0, y: 0.0, z: 0.0)
+    let growth: Magnification()
+    let rule: @layout?
+    let boundary: @shape?
+    let clips: false
+    let frameSize: Size?
+    // Whether one of the views it stands in takes clicks.
+    let takes: false
+    // Whether a view whose body it is reads `layout`, and the box of the
+    // outermost, once that has its place.
+    let reads: false
+    let box: LocalLayout?
 
-    function childEnvironment {
+    // What comes down to the body of a view that has this above it.
+    function wearing {
+        let within provided: Array<@environment>
+        let coating: @fill?
+        let translation: Position<points: 3>
+        let magnification: Magnification
+        let placement: @layout?
+        let boundary edge: @shape?
+        let clips cut: Bool
+        let frameSize requested: Size?
+        let takes click: Bool
+        let reads local: Bool
+        return Above(within: provided, path: path, room: room, paint: { paint = .present -> paint; fillPaint(value: coating) }, moved: moved + translation,
+            growth: Magnification(x: growth.x * magnification.x, y: growth.y * magnification.y, z: growth.z * magnification.z),
+            rule: { rule = .present -> rule; placement }, boundary: { boundary = .present -> boundary; edge },
+            clips: { boundary = .present -> clips; cut }, frameSize: { frameSize = .present -> frameSize; requested },
+            takes: takes | click, reads: reads | local, box: box)
+    }
+
+    // What comes down to the children of a stack or a lens of `color`, before
+    // each has its path; `value` is what it provides to them.
+    function beneath {
+        let color: Colors.clear()
+        let value: @environment
+        let over: layered(values: [value], over: within)
         let surface: {
             paint = .present(brush) -> {
                 brush.shader != "" | brush.from.red != brush.to.red | brush.from.green != brush.to.green |
                     brush.from.blue != brush.to.blue | brush.from.alpha != brush.to.alpha -> Colors.clear()
                 brush.from
             }
-            leaf = Stack & leaf.stroke = .absent -> leaf.color
-            Colors.clear()
+            color
         }
-        surface.alpha = 0.0 -> return within
-        let light: nearest(within: within, like: LocalLight()).covered(by: surface)
-        return layered(values: [light], over: within)
+        surface.alpha = 0.0 -> return Above(within: over, takes: takes)
+        let light: nearest(within: over, like: LocalLight()).covered(by: surface)
+        return Above(within: layered(values: [light], over: over), takes: takes)
+    }
+
+    function under { let path: ViewPath;  let room: unbounded();  let box: LocalLayout?.absent;  return Above(within: within, path: path, room: room, takes: takes, box: box) }
+
+    // What a view that reads `layout` is told of it.
+    function geometry { box = .present(known) -> return known;  return LocalLayout(proposal: room) }
+
+    // `size`, but as large as it is fixed.
+    function held {
+        let size: Size
+        let across: Sizing
+        let down: Sizing
+        frameSize = .present(fixed) -> return fixed
+        return Size(width: { across = .fixed(points) -> points; size.width }, height: { down = .fixed(points) -> points; size.height })
+    }
+
+    function fitted {
+        let size: Size
+        let across: Sizing.fit
+        let down: Sizing.fit
+        let moved by: Position<points: 3>(x: 0.0, y: 0.0, z: 0.0)
+        let growth grown: growth
+        let children: Array<Fitted>()
+        return Fitted(path: path, size: held(size: size, across: across, down: down), room: room,
+            across: { frameSize = .present(fixed) -> Sizing.fixed(points: fixed.width); across },
+            down: { frameSize = .present(fixed) -> Sizing.fixed(points: fixed.height); down }, asked: frameSize,
+            moved: moved + by, growth: grown, reads: reads, children: children)
+    }
+
+    // The shape of a primitive that stands at `at`, drawn `inset` inside its
+    // frame.
+    function edge {
+        let at: Place
+        let inset: Length(0.0)
+        let corners: rounded(radius: 0.0)
+        let eased: Float<bits: 32>(0.0)
+        let scale: at.outer.scale
+        let least: smaller(scale.x, scale.y)
+        let painted: at.shown().inset(by: Position(x: inset * Length(scale.x), y: inset * Length(scale.y)))
+        boundary = .present(form) -> return form.outline(space: ShapeSpace(frame: painted, inset: inset, scale: Length(least)))
+        return Cut(frame: painted, corners: scaledCorners(corners: insetCorners(corners: corners, by: inset), by: least), eased: eased)
+    }
+
+    function ink { let color: Color;  paint = .present(fill) -> return fill.from;  return color }
+    function ramp { let size: Size;  paint = .present(fill) -> return fill.ramp(size: size);  return Ramp() }
+
+    // A stack's or a rectangle's own quad.
+    function quad {
+        let at: Place
+        let edge: Cut
+        let id: Int
+        let color: Color
+        let backdrop: Colors.clear()
+        let linkURL: ""
+        let arrives: Float<bits: 32>(0.0)
+        return Placed(path: path, takes: takes, id: id, backdrop: backdrop, linkURL: linkURL, frame: edge.frame, color: ink(color: color), ramp: ramp(size: edge.frame.size),
+            shader: { paint = .present(fill) -> fill.shader; "" }, samples: { paint = .present(fill) -> fill.samples; Array<Vector>() },
+            corners: edge.corners, eased: edge.eased, contour: edge.contour, z: at.depth, clip: at.clip.frame, cuts: at.clip.cuts,
+            arrives: arrives, lens: Looking?.absent, owner: at.owner)
     }
 }
 
-// Retain the entrance before expanding its body, only for geometry readers.
-construct LayoutReader {
-    let source: @view
-    let within: Array<@environment>
-    let proposal: Size
-}
-
-function resolve {
-    let view: @view
-    let within: Array<@environment>
-    let path: ViewPath()
-    let geometry: LocalLayout()
-    let ink: view.viewPaint()
-    view = Lens -> {
-        let lens: view.looking(looks: nearest(within: within, like: Looks()).kept)
-        // A lens's magnification enlarges what it shows, not the lens.
-        return Resolved(leaf: lens, paint: ink, moved: lens.translation, growth: Magnification(), within: lens.providing(into: within))
-    }
-    let below: view.providing(into: within)
-    // A stack with a transition is as far along as its motion is.
-    view = Stack & view.transition.duration > 0.0 -> {
-        let shown: view.arriving(by: nearest(within: within, like: Motions()).progress(id: view.id, path: path))
-        return Resolved(leaf: shown, paint: ink, moved: shown.origin, growth: shown.magnification, within: below)
-    }
-    view = Stack -> return Resolved(leaf: view, paint: ink, moved: view.origin, growth: view.magnification, within: below)
-    view = Rectangle | view = Text -> return Resolved(leaf: view, paint: ink, moved: view.translation, growth: view.magnification, within: below)
-    let inner: resolve(view: view.content(within: within, geometry: geometry), within: below, path: path, geometry: geometry)
-    state reader: LayoutReader?.absent
-    !geometry.placed & (inner.reader = .present | view.readsLayout()) ->
-        reader: LayoutReader?.present(LayoutReader(source: view, within: within, proposal: geometry.proposal))
-    let own: view.magnification
-    return Resolved(leaf: inner.leaf, paint: { ink = .present -> ink; inner.paint }, moved: view.translation + inner.moved,
-        growth: Magnification(x: own.x * inner.growth.x, y: own.y * inner.growth.y, z: own.z * inner.growth.z), within: inner.within, reader: reader)
-}
-
-// How a primitive is sized across (x) and down (y).
-function sizing {
-    let leaf: @view
-    let x: Bool
-    leaf.frameSize = .present(fixed) -> return Sizing.fixed(points: { x -> fixed.width; fixed.height })
-    leaf = Stack -> { x -> leaf.width; return leaf.height }
-    leaf = Rectangle -> { x -> leaf.width; return leaf.height }
-    leaf = Lens -> { x -> leaf.width; return leaf.height }
-    return Sizing.fit
-}
-
-// A view worked out before it has a place: what it comes down to, how large
-// it is when it fits its children and padding, or as its fixed sizing says,
-// and its children worked out the same way.
+// A view worked out before it has a place: how large it is when it fits its
+// children and padding, or as its fixed sizing says, in the room it was given,
+// how it is sized and moved, and its children worked out the same way.
 construct Fitted {
-    let path: ViewPath()
-    let found: Resolved
+    let path: ViewPath
     let size: Size
+    let room: Size
+    let across: Sizing
+    let down: Sizing
+    // The frame that was asked of it, whatever its parent has for it.
+    let asked: Size?
+    let moved: Position<points: 3>
+    let growth: Magnification
+    let reads: Bool
     let children: Array<Fitted>
+    function sizing { let x: Bool;  x -> return across;  return down }
 }
 
-// Works out `view`, where `within` is provided to it. One that fills is
-// measured as if it fit: that is the least it needs. A rectangle fits in
-// nothing, and text in its line, as wide as the nearest Typeface says.
-function fit {
-    let view: @view
-    let within: Array<@environment>
-    let path: ViewPath()
-    // The room it is given: the most it may take. A stack gives its
-    // children its own, less its padding; a lens, none along what it scrolls.
-    let room: unbounded()
-    let allocation: LocalLayout()
-    let geometry: { allocation.placed -> allocation; LocalLayout(proposal: room) }
-    let found: resolve(view: view, within: within, path: path, geometry: geometry)
-    let leaf: found.leaf
-    state children: Array<Fitted>()
-    leaf = Text -> {
-        leaf.frameSize = .present(fixed) -> return Fitted(path: path, found: found, size: fixed, children: children)
-        return Fitted(path: path, found: found, size: nearest(within: found.within, like: Typeface()).line(value: leaf.value, size: leaf.size), children: children)
-    }
-    // A fixed size is the room, whatever was offered.
-    state own: room
-    sizing(leaf: leaf, x: true) = .fixed(points) -> own: Size(width: points, height: own.height)
-    sizing(leaf: leaf, x: false) = .fixed(points) -> own: Size(width: own.width, height: points)
-    let inner: { leaf = Stack -> roomInside(room: own, padding: leaf.padding); own }
-    leaf = Stack & !leaf.children.isEmpty() -> {
-        let below: found.childEnvironment()
-        for child in leaf.children {
-            let address: path.child(index: children.count, name: child.viewKind())
-            children.append(fit(view: child, within: below, path: address, room: inner))
-        }
-    }
-    leaf = Lens -> {
-        let below: found.childEnvironment()
-        let seen: Size(width: { leaf.axes.x -> unbounded().width; own.width }, height: { leaf.axes.y -> unbounded().height; own.height })
-        for child in leaf.children {
-            let address: path.child(index: children.count, name: child.viewKind())
-            children.append(fit(view: child, within: below, path: address, room: seen))
-        }
-    }
-    state width: Length(0.0)
-    state height: Length(0.0)
-    leaf = Stack -> {
-        let computation: LayoutComputation(rule: leaf.distribution(), gap: leaf.gap, alignment: leaf.alignment, children: children)
-        let size: computation.measure(proposal: inner)
-        width: size.width + leaf.padding * 2.0
-        height: size.height + leaf.padding * 2.0
-    }
-    leaf = Lens -> {
-        for one in children {
-            width: larger(width, one.size.width)
-            height: larger(height, one.size.height)
-        }
-    }
-    sizing(leaf: leaf, x: true) = .fixed(points) -> width: points
-    sizing(leaf: leaf, x: false) = .fixed(points) -> height: points
-    return Fitted(path: path, found: found, size: Size(width: width, height: height), children: children)
+// The size that holds each of `of`, one on top of another.
+function largest {
+    let of: Array<Fitted>
+    state size: Size(width: 0.0, height: 0.0)
+    for one in of { size: Size(width: larger(size.width, one.size.width), height: larger(size.height, one.size.height)) }
+    return size
 }
 
 // The room of one that is given no bound.
@@ -394,138 +401,125 @@ function scaledCorners {
     return Corners(topLeft: corners.topLeft * scale, topRight: corners.topRight * scale, bottomRight: corners.bottomRight * scale, bottomLeft: corners.bottomLeft * scale)
 }
 
-// The views a view comes down to, placed in `given`, the frame its stack
-// gives it, then moved by its offset and grown by its magnification about its
-// center, all through `outer`, its stacks' transform, at `depth` plus its
-// own z, cut to `clip`, after `placed`: each stack and lens, then its
-// children's in order, and each rectangle and line of text. `fitted` is the
-// view as `fit` worked it out.
-function place {
-    let fitted: Fitted
-    let given: Frame
+// Where a view is to stand: in `frame`, which its stack gives it, all through
+// `outer`, its stacks' transform, at `depth`, cut to `clip`.
+construct Place {
+    let frame: Frame
     let outer: Transform
-    let depth: Length
+    let depth: Length(0.0)
     let clip: Clip
-    let placed: Array<Placed>
     let owner: 0
     let flatten: false
-    state result: placed
-    let found: fitted.found
-    let moved: { flatten -> Position<points: 3>(x: 0.0, y: 0.0, z: 0.0); found.moved }
-    let growth: found.growth
-    let frame: Frame(position: given.position + Position(x: moved.x, y: moved.y), size: given.size)
-    // Grown about the frame's center: p goes to center + (p - center) * scale.
-    let center: frame.position.vector + frame.size.scaled(by: 0.5).vector
-    let local: Vector(x: center.x - center.x * growth.x, y: center.y - center.y * growth.y)
-    let transform: Transform(scale: Vector(x: outer.scale.x * growth.x, y: outer.scale.y * growth.y),
-        parentOrigin: frame.position, viewport: outer.viewport,
-        shift: Vector(x: outer.scale.x * local.x + outer.shift.x, y: outer.scale.y * local.y + outer.shift.y))
-    let z: depth + moved.z
-    let leaf: found.leaf
-    let shown: transform.applied(to: frame)
+    // How what is in it fits, once it is where the view itself is.
+    let children: Array<Fitted>()
+
+    // Where the view itself is: moved by its offset and grown by its
+    // magnification about its center, with its own z.
+    function moved {
+        let by: Fitted
+        let moved: { flatten -> Position<points: 3>(x: 0.0, y: 0.0, z: 0.0); by.moved }
+        let growth: by.growth
+        let own: Frame(position: frame.position + Position(x: moved.x, y: moved.y), size: frame.size)
+        // Grown about the frame's center: p goes to center + (p - center) * scale.
+        let center: own.position.vector + own.size.scaled(by: 0.5).vector
+        let local: Vector(x: center.x - center.x * growth.x, y: center.y - center.y * growth.y)
+        return Place(frame: own, depth: depth + moved.z, clip: clip, owner: owner, children: by.children,
+            outer: Transform(scale: Vector(x: outer.scale.x * growth.x, y: outer.scale.y * growth.y),
+                parentOrigin: own.position, viewport: outer.viewport,
+                shift: Vector(x: outer.scale.x * local.x + outer.shift.x, y: outer.scale.y * local.y + outer.shift.y)))
+    }
+
+    // Its frame in the window.
+    function shown { return outer.applied(to: frame) }
+}
+
+// The box a view that reads `layout` got, by its path.
+construct Boxed { let slots: Array<Int>;  let box: LocalLayout }
+
+// What was placed: each stack and lens, then its children's in order, and each
+// rectangle and line of text.
+construct Placing {
+    state placed: Array<Placed>()
+    state boxes: Array<Boxed>()
+
+    // The box of the view at `path`, if it reads `layout`.
+    function box {
+        let of path: ViewPath
+        for one in boxes { one.slots = path.slots -> return LocalLayout?.present(one.box) }
+        return LocalLayout?.absent
+    }
+}
+
+// Places `view`, which fits as `fitted` says, after what is in `into`.
+function place {
+    binding into: Placing
+    let view: @view
+    let fitted: Fitted
+    let above: Above
+    let at: Place
+    state shown: view
+    let own: at.moved(by: fitted)
+    !fitted.reads -> { shown.viewPlaces(into: $into, above: above.under(path: fitted.path), at: own);  return }
     // A reader gets one final evaluation in its assigned box. Its new
     // contents are measured inside that box, not fed back into its parent.
-    found.reader = .present(reader) -> {
-        let viewport: { outer.viewport = .present(bounds) -> bounds.overlap(with: clip.frame); clip.frame }
-        let localFrame: Frame(position: frame.position - outer.parentOrigin, size: frame.size)
-        let box: LocalLayout(proposal: reader.proposal, placed: true, intrinsic: fitted.size,
-            frame: localFrame, window: shown, viewport: viewport)
-        let content: fit(view: reader.source, within: reader.within, path: fitted.path, room: frame.size, allocation: box)
-        return place(fitted: content, given: given, outer: outer, depth: depth, clip: clip,
-            placed: result, owner: owner, flatten: flatten)
-    }
-    // A stack's or a rectangle's shape is drawn `inset` inside its frame.
-    let inset: { leaf = Stack -> leaf.inset; leaf = Rectangle -> leaf.inset; Length(0.0) }
-    let painted: shown.inset(by: Position(x: inset * Length(transform.scale.x), y: inset * Length(transform.scale.y)))
-    let ramp: { found.paint = .present(fill) -> fill.ramp(size: painted.size); Ramp() }
-    let shader: { found.paint = .present(fill) -> fill.shader; "" }
-    let samples: { found.paint = .present(fill) -> fill.samples; Array<Vector>() }
-    let color: {
-        found.paint = .present(fill) -> fill.from
-        leaf = Stack -> leaf.color
-        leaf = Rectangle -> leaf.color
-        leaf = Text -> leaf.color
-        Colors.clear()
-    }
-    let scale: smaller(transform.scale.x, transform.scale.y)
-    let edge: {
-        leaf.boundary = .present(form) -> form.outline(space: ShapeSpace(frame: painted, inset: inset, scale: Length(scale)))
-        leaf = Rectangle -> Cut(frame: painted, corners: scaledCorners(corners: insetCorners(corners: leaf.corners, by: inset), by: scale), eased: leaf.eased)
-        Cut(frame: painted)
-    }
-    let inside: { leaf.clips -> clip.intersect(edge: edge); clip }
-    leaf = Rectangle -> {
-        let behind: { leaf.id != 0 -> nearest(within: found.within, like: LocalLight()).background; Colors.clear() }
-        result.append(Placed(path: fitted.path, id: leaf.id, backdrop: behind, frame: edge.frame, color: color, ramp: ramp, shader: shader, samples: samples, corners: edge.corners,
-            eased: edge.eased, contour: edge.contour, z: z, clip: clip.frame, cuts: clip.cuts, lens: Looking?.absent, owner: owner))
-        return result
-    }
-    leaf = Text -> {
-        result.append(Placed(path: fitted.path, id: leaf.id, frame: shown, color: color, ramp: ramp, corners: rounded(radius: 0.0), z: z, clip: inside.frame, cuts: inside.cuts,
-            lens: Looking?.absent, owner: owner, words: leaf.value, onDark: leaf.onDark,
-            letters: leaf.size * Length(smaller(transform.scale.x, transform.scale.y))))
-        return result
-    }
-    leaf = Lens -> {
-        state across: Length(0.0)
-        state down: Length(0.0)
-        // How large each child is, and how far they reach where they stand.
-        state sizes: Array<Size>()
-        state reach: Position(x: 0.0, y: 0.0)
-        for one in fitted.children {
-            across: larger(across, one.size.width)
-            down: larger(down, one.size.height)
-            state width: one.size.width
-            state height: one.size.height
-            // Along an axis it scrolls, a child is as large as it fits;
-            // along any other, and wherever it fills, the lens's size. A
-            // fixed size stays fixed.
-            sizing(leaf: one.found.leaf, x: true) = .fill(_) | (!leaf.axes.x & sizing(leaf: one.found.leaf, x: true) = .fit) -> width: frame.size.width
-            sizing(leaf: one.found.leaf, x: false) = .fill(_) | (!leaf.axes.y & sizing(leaf: one.found.leaf, x: false) = .fit) -> height: frame.size.height
-            sizes.append(Size(width: width, height: height))
-            reach: Position(x: larger(reach.x, Length(one.found.moved.x) + larger(width, one.size.width)),
-                y: larger(reach.y, Length(one.found.moved.y) + larger(height, one.size.height)))
-        }
-        let look: { leaf.stops -> leaf.look.stopping(reach: reach, size: frame.size); leaf.look }
-        let behind: nearest(within: found.childEnvironment(), like: LocalLight()).background
-        result.append(Placed(path: fitted.path, id: leaf.id, backdrop: behind, frame: shown, color: color, ramp: ramp, corners: edge.corners,
-            eased: edge.eased, contour: edge.contour, z: z, clip: clip.frame, cuts: clip.cuts,
-            lens: Looking?.present(look), owner: owner, extent: Size(width: across, height: down)))
-        // Its space, as it looks: a point p of the space goes to the
-        // frame's corner plus leaf.shown(at: p), along the axes it scrolls,
-        // less what it was to look past its ends.
-        let origin: leaf.shown(at: leaf.focus - look.focus)
-        let corner: frame.position
-        let looking: Transform(scale: Vector(x: transform.scale.x * leaf.zoomed, y: transform.scale.y * leaf.zoomed),
-            viewport: { outer.viewport = .present(bounds) -> bounds.overlap(with: shown); shown },
-            shift: Vector(x: transform.scale.x * Float<bits: 32>(corner.x + { leaf.axes.x -> origin.x;  Length(0.0) }) + transform.shift.x,
-                y: transform.scale.y * Float<bits: 32>(corner.y + { leaf.axes.y -> origin.y;  Length(0.0) }) + transform.shift.y))
-        for index in 0..<fitted.children.count {
-            result: place(fitted: fitted.children[index], given: Frame(position: Position(x: 0.0, y: 0.0), size: sizes[index]), outer: looking,
-                depth: z, clip: Clip(frame: inside.frame.overlap(with: shown), cuts: inside.cuts), placed: result, owner: leaf.id)
-        }
-        return result
-    }
-    leaf != Stack -> return result
-    leaf.stroke = .present -> {
-        let path: Placed(path: fitted.path, id: leaf.id, frame: shown, color: color, ramp: ramp, corners: rounded(radius: 0.0),
-            z: z, clip: inside.frame, cuts: inside.cuts, owner: owner, lens: Looking?.absent)
-        result: strokePath(origin: frame.position, transform: transform, stack: leaf, path: path, placed: result)
-    }
-    leaf.stroke = .absent -> {
-        result.append(Placed(path: fitted.path, id: leaf.id, linkURL: leaf.linkURL, frame: edge.frame, color: color, ramp: ramp, shader: shader, samples: samples, corners: edge.corners,
-            eased: edge.eased, contour: edge.contour, z: z, clip: clip.frame, cuts: clip.cuts,
-            arrives: leaf.transition.duration, lens: Looking?.absent, owner: owner))
-    }
-    let inner: Frame(position: frame.position + Position(x: leaf.padding, y: leaf.padding),
-        size: Size(width: larger(frame.size.width - leaf.padding * 2.0, 0.0), height: larger(frame.size.height - leaf.padding * 2.0, 0.0)))
+    let box: LocalLayout(proposal: fitted.room, placed: true, intrinsic: fitted.size,
+        frame: Frame(position: own.frame.position - at.outer.parentOrigin, size: own.frame.size), window: own.shown(),
+        viewport: { at.outer.viewport = .present(bounds) -> bounds.overlap(with: at.clip.frame); at.clip.frame })
+    $into.boxes.append(Boxed(slots: fitted.path.slots, box: box))
+    let boxed: above.under(path: fitted.path, room: own.frame.size, box: LocalLayout?.present(box))
+    let again: shown.viewFits(above: boxed)
+    shown.viewPlaces(into: $into, above: boxed, at: at.moved(by: again))
+}
 
-    let computation: LayoutComputation(rule: leaf.distribution(), gap: leaf.gap, alignment: leaf.alignment, children: fitted.children)
-    let distributed: computation.distribute(inside: inner)
-    for index in 0..<distributed.children.count {
-        result: place(fitted: distributed.children[index], given: distributed.frames[index], outer: transform,
-            depth: z, clip: inside, placed: result, owner: owner, flatten: leaf.flatten)
+// What each child of a stack or a lens at `path` fits in `room`.
+function fitChildren {
+    let of children: Array<@view>
+    let path: ViewPath
+    let below: Above
+    let room: Size
+    state result: Array<Fitted>()
+    for one in children {
+        state child: one
+        result.append(child.viewFits(above: below.under(path: path.child(index: result.count, name: child.viewKind()), room: room)))
     }
+    return result
+}
+
+// Takes a click down to the child of a stack or a lens at `path` that it is on
+// its way to, and gives whether a view took it.
+function tapChild {
+    let of children: Array<@view>
+    let target: Array<Int>
+    let path: ViewPath
+    let below: Above
+    let laid: Placing
+    let depth: path.slots.count
+    depth >= target.count -> return false
+    state child: children[target[depth]]
+    let own: path.child(index: target[depth], name: child.viewKind())
+    return child.viewTaps(target: target, above: below.under(path: own, box: laid.box(of: own)), laid: laid)
+}
+
+// `view` placed in a frame of its own, after what is `after`, where `within` is
+// provided to it.
+function placing {
+    let view: @view
+    let in frame: Frame
+    let path: ViewPath(kind: view.viewKind())
+    let within: nothingProvided()
+    let clip: Clip(frame: unclipped())
+    let depth: Length(0.0)
+    let owner: 0
+    let after: Array<Placed>()
+    let above: Above(within: within, path: path, room: frame.size)
+    state shown: view
+    let fitted: shown.viewFits(above: above)
+    state result: Placing(placed: after)
+    // With no parent stack to place it, it takes the frame unless it
+    // explicitly requested its own.
+    place(into: $result, view: shown, fitted: fitted, above: above, at: Place(
+        frame: Frame(position: frame.position, size: { fitted.asked = .present(fixed) -> fixed; frame.size }),
+        outer: Transform(viewport: frame), depth: depth, clip: clip, owner: owner))
     return result
 }
 
@@ -539,14 +533,8 @@ function layout {
     let within: Array<@environment>
     // How far each arriving view is; a plain layout has them all arrived.
     let motions: Motions()
-    let fitted: fit(view: root, within: layered(values: [Looks(kept: looks), motions], over: within),
-        path: ViewPath(kind: root.viewKind()), room: size)
-    // With no parent stack to place it, the root takes the window unless
-    // the view explicitly requested its own frame.
-    let extent: { fitted.found.leaf.frameSize = .present(fixed) -> fixed; size }
-    return place(fitted: fitted, given: Frame(position: Position(x: 0.0, y: 0.0), size: extent),
-        outer: Transform(viewport: Frame(position: Position(x: 0.0, y: 0.0), size: size)),
-        depth: 0.0, clip: Clip(frame: unclipped()), placed: Array<Placed>())
+    return placing(view: root, in: Frame(position: Position(x: 0.0, y: 0.0), size: size),
+        within: layered(values: [Looks(kept: looks), motions], over: within)).placed
 }
 
 // The placed views ordered by z, lowest first, keeping placing order among

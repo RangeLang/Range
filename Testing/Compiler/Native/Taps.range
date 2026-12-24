@@ -1,0 +1,123 @@
+// A click finds the view it is on by its place: the innermost view there with
+// a `click` that has no input takes it, and what a closure in a body changes is
+// the state of the view that wrote it.
+import View
+
+@view construct Press {
+    let title: ""
+    let action: () -> Void
+    derived body: Stack(padding: 10.0) { Text(title) }
+    function click { action() }
+}
+
+@view construct Counter {
+    state count: 0
+    derived body: Stack(axis: .x) {
+        Press(title: "-") { count: count - 1 }
+        Text("\(count)")
+        Press(title: "+") { count: count + 1 }
+    }
+}
+
+// Takes a click wherever nothing inside of it does.
+@view construct Card {
+    state inner: 0
+    state outer: 0
+    derived body: Stack(padding: 20.0) { Press(title: "in") { inner: inner + 1 } }
+    function click { outer: outer + 1 }
+}
+
+@environment construct Step { let by: 1 }
+
+// Reads what is above it, also in its closure. Its names are ones that the code
+// of @view could have.
+@view construct Reader {
+    @environment step: Step
+    let above: 0
+    state target: 0
+    state room: "none"
+    derived body: Press(title: "\(target)") { target: target + step.by;  room: "\(target) of \(step.by)" }
+}
+
+@view construct Given {
+    let step: Step(by: 5)
+    let views: Array<@view>
+    derived body: Stack(views)
+}
+
+// Its button stands right of the middle of the box it is given.
+@view construct Boxed {
+    state count: 0
+    derived body: Stack(axis: .x, width: .fill(weight: 1.0), height: .fill(weight: 1.0)) {
+        Stack(width: .fixed(points: layout.width * 0.5))
+        Press(title: "+") { count: count + 1 }
+    }
+}
+
+@view construct Deep {
+    state count: 0
+    derived body: Lens(id: 4, stops: true) {
+        Stack(height: .fixed(points: 300.0))
+        Press(title: "low") { count: count + 1 }.position(x: 0.0, y: 300.0)
+    }
+}
+
+// A picture over a button takes nothing, so the button below has the click.
+@view construct Covered {
+    state count: 0
+    derived body: Stack(axis: .z) { Press(title: "wide") { count: count + 1 };  Rectangle(color: Colors.red()) }
+}
+
+function stage<S: @view> { let of: S;  return Stage<S>(view: of, size: Size(width: 200.0, height: 200.0)) }
+
+// The words a stage shows, from left to right.
+function words<S: @view> {
+    let on: Stage<S>
+    state all: ""
+    for one in on.placed { one.words != "" -> all: all + one.words + " " }
+    return all
+}
+
+// Clicks `x` and `y` from the top left of where `word` is shown.
+function clicks<S: @view> {
+    binding stage: Stage<S>
+    let word: String
+    let x: Length(1.0)
+    let y: Length(1.0)
+    for one in stage.placed { one.words = word -> return $stage.answer(input: .click(at: one.frame.position + Position(x: x, y: y))) }
+    return false
+}
+
+@main {
+    state counter: stage(of: Counter())
+    print("\(words(on: counter)) \(clicks(stage: $counter, word: "+")) \(clicks(stage: $counter, word: "+")) \(counter.view.count)")
+    // Its empty corner, and the text between the two.
+    print("\(clicks(stage: $counter, word: "+", x: -9.0, y: -9.0)) \(clicks(stage: $counter, word: "3")) \(clicks(stage: $counter, word: "-")) \(words(on: counter))")
+    print("\(counter.answer(input: .click(at: Position(x: 1.0, y: 1.0))))")
+
+    state card: stage(of: Card())
+    print("\(clicks(stage: $card, word: "in")) \(card.view.inner) \(card.view.outer)")
+    print("\(clicks(stage: $card, word: "in", x: -15.0)) \(card.view.inner) \(card.view.outer)")
+
+    state reader: stage(of: Reader())
+    print("\(clicks(stage: $reader, word: "0")) \(words(on: reader)) \(reader.view.room) \(reader.view.step.by)")
+
+    // What is inside of a view is made again each time, with its states.
+    state given: stage(of: Given(views: [Reader(), Counter()]))
+    print("\(clicks(stage: $given, word: "+")) \(words(on: given))")
+
+    state boxed: stage(of: Boxed())
+    print("\(words(on: boxed)) \(clicks(stage: $boxed, word: "+")) \(clicks(stage: $boxed, word: "+")) \(boxed.view.count)")
+
+    state deep: stage(of: Deep())
+    print("\(deep.answer(input: .click(at: Position(x: 5.0, y: 190.0))))")
+    deep.answer(input: .scroll(at: Position(x: 5.0, y: 50.0), by: Position(x: 0.0, y: -1000.0)))
+    print("\(deep.answer(input: .click(at: Position(x: 5.0, y: 190.0)))) \(clicks(stage: $deep, word: "low")) \(deep.view.count)")
+
+    state covered: stage(of: Covered())
+    print("\(clicks(stage: $covered, word: "wide")) \(covered.view.count)")
+
+    state open: Stage<@view>(view: Counter(), size: Size(width: 200.0, height: 200.0))
+    print("\(clicks(stage: $open, word: "+")) \(clicks(stage: $open, word: "0")) \(words(on: open))")
+    return 42
+}

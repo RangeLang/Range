@@ -22,39 +22,6 @@ construct FirstFit {
 
 function aLayout { let of: @layout; return of }
 
-// One stack's layout computation. The fitted children already contain
-// their subtrees. The proposal used to measure them need not be the room
-// finally allocated, so select again when distributing the actual frame.
-construct LayoutComputation {
-    let rule: @layout
-    let gap: Length
-    let alignment: Alignment
-    let children: Array<Fitted>
-
-    function space {
-        let room: Size
-        return LayoutSpace(gap: gap, alignment: alignment, children: children, room: room)
-    }
-
-    function measure {
-        let proposal: Size
-        return rule.measured(space: space(room: proposal))
-    }
-
-    function distribute {
-        let inside: Frame
-        let selected: rule.selectedChildren(space: space(room: inside.size))
-        let frames: rule.distributed(space: selected, inside: inside)
-        frames.count != selected.children.count -> diagnostic("A layout must give one frame per child")
-        return LayoutAllocation(children: selected.children, frames: frames)
-    }
-}
-
-construct LayoutAllocation {
-    let children: Array<Fitted>
-    let frames: Array<Frame>
-}
-
 construct LayoutSpace {
     let gap: Length
     let alignment: Alignment
@@ -68,8 +35,8 @@ construct LayoutSpace {
         let cell: Frame
         state width: child.size.width
         state height: child.size.height
-        sizing(leaf: child.found.leaf, x: true) = .fill(_) -> width: cell.size.width
-        sizing(leaf: child.found.leaf, x: false) = .fill(_) -> height: cell.size.height
+        child.across = .fill(_) -> width: cell.size.width
+        child.down = .fill(_) -> height: cell.size.height
         return cell.aligning(child: Size(width: width, height: height), horizontal: alignment, vertical: alignment)
     }
 }
@@ -111,7 +78,7 @@ construct AlongAxis {
         state weights: Float<bits: 32>(0.0)
         for one in space.children {
             state weight: Float<bits: 32>(0.0)
-            sizing(leaf: one.found.leaf, x: row) = .fill(share) -> weight: share
+            one.sizing(x: row) = .fill(share) -> weight: share
             weights: weights + weight
             weight = 0.0 -> used: used + { row -> one.size.width;  one.size.height }
         }
@@ -122,8 +89,8 @@ construct AlongAxis {
         for one in space.children {
             state along: { row -> one.size.width;  one.size.height }
             state across: { row -> one.size.height;  one.size.width }
-            sizing(leaf: one.found.leaf, x: row) = .fill(share) & weights > 0.0 -> along: left * Length(share) / Length(weights)
-            sizing(leaf: one.found.leaf, x: !row) = .fill(_) -> across: breadth
+            one.sizing(x: row) = .fill(share) & weights > 0.0 -> along: left * Length(share) / Length(weights)
+            one.sizing(x: !row) = .fill(_) -> across: breadth
             let offset: aligned(alignment: space.alignment, length: breadth, size: across)
             let placedFrame: {
                 row -> Frame(position: Position(x: at, y: inside.position.y + offset), size: Size(width: along, height: across))
@@ -310,12 +277,5 @@ construct Wrap {
             result.append(Frame(position: inside.position + frame.position, size: frame.size))
         }
         return result
-    }
-}
-
-extension Stack {
-    function distribution {
-        placement = .present(selected) -> return selected
-        return aLayout(of: AlongAxis(axis: axis))
     }
 }

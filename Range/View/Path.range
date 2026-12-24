@@ -21,31 +21,29 @@ construct Path {
 // Map endpoints before measuring the bounds, including when the two axes
 // scale differently. A round stroke uses the smaller scale for its width.
 function strokePath {
-    let origin: Position
-    let transform: Transform
-    let stack: Stack
-    let path: Placed
-    let placed: Array<Placed>
-    state result: placed
-    stack.stroke = .present(line) -> {
-        let points: line.points
-        let stroke: line.weight * Length(smaller(transform.scale.x, transform.scale.y))
-        stroke <= 0.0 | points.count < 2 -> return result
-        for index in 1..<points.count {
-            let a: transform.applied(to: Frame(position: origin + points[index - 1], size: Size(width: 0.0, height: 0.0))).position
-            let b: transform.applied(to: Frame(position: origin + points[index], size: Size(width: 0.0, height: 0.0))).position
-            a = b -> continue
-            let delta: (b.vector - a.vector).absolute()
-            let radius: stroke * 0.5
-            let start: Position(x: smaller(a.x, b.x) - radius, y: smaller(a.y, b.y) - radius)
-            let frame: Frame(position: start, size: Size(width: Length(delta.x) + stroke, height: Length(delta.y) + stroke))
-            let falling: (b.x - a.x) * (b.y - a.y) >= 0.0
-            result.append(Placed(path: path.path, id: stack.id, frame: frame, color: path.color,
-                ramp: path.ramp.starting(at: start, relativeTo: path.frame.position), corners: rounded(radius: radius),
-                contour: { falling -> 3.0; 4.0 }, z: path.z, clip: path.clip, cuts: path.cuts, lens: Looking?.absent, owner: path.owner))
-        }
+    let line: Stroke
+    let at: Place
+    let clip: Clip
+    // The stack's own, which is not drawn.
+    let quad: Placed
+    binding placed: Array<Placed>
+    let points: line.points
+    let origin: at.frame.position
+    let stroke: line.weight * Length(smaller(at.outer.scale.x, at.outer.scale.y))
+    stroke <= 0.0 | points.count < 2 -> return
+    for index in 1..<points.count {
+        let a: at.outer.applied(to: Frame(position: origin + points[index - 1], size: Size(width: 0.0, height: 0.0))).position
+        let b: at.outer.applied(to: Frame(position: origin + points[index], size: Size(width: 0.0, height: 0.0))).position
+        a = b -> continue
+        let delta: (b.vector - a.vector).absolute()
+        let radius: stroke * 0.5
+        let start: Position(x: smaller(a.x, b.x) - radius, y: smaller(a.y, b.y) - radius)
+        let frame: Frame(position: start, size: Size(width: Length(delta.x) + stroke, height: Length(delta.y) + stroke))
+        let falling: (b.x - a.x) * (b.y - a.y) >= 0.0
+        $placed.append(Placed(path: quad.path, takes: quad.takes, id: quad.id, frame: frame, color: quad.color,
+            ramp: quad.ramp.starting(at: start, relativeTo: at.shown().position), corners: rounded(radius: radius),
+            contour: { falling -> 3.0; 4.0 }, z: quad.z, clip: clip.frame, cuts: clip.cuts, lens: Looking?.absent, owner: quad.owner))
     }
-    return result
 }
 
 // Measure a polyline once. Unevenly spaced vertices then take time

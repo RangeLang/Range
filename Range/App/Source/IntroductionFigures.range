@@ -60,9 +60,7 @@ extension Page {
             edge: saturate(Float<bits: 32>(p * 2.0 - 1.0)))
         let bounds: Size(width: size * 3.6 + 48.0, height: 36.0)
         let start: Position(x: (clip.size.width - bounds.width) * 0.5, y: larger(Length(14.0), y - 18.0))
-        let fitted: fit(view: chip, within: nothingProvided(), path: viewport.chipPath, room: bounds)
-        $result: place(fitted: fitted, given: Frame(position: clip.position + start, size: bounds), outer: Transform(),
-            depth: 1.0, clip: Clip(frame: clip), placed: result)
+        $result: placing(view: chip, in: Frame(position: clip.position + start, size: bounds), path: viewport.chipPath, clip: Clip(frame: clip), depth: 1.0, after: result).placed
     }
 }
 
@@ -241,9 +239,7 @@ extension Page {
             }
             sweep.draw(points: points, size: frame.size, accent: accent, still: reducedMotion, parts: $parts)
             let drawing: Stack(axis: .z, parts)
-            let fitted: fit(view: drawing, within: nothingProvided(), path: stage.path, room: frame.size)
-            $result: place(fitted: fitted, given: frame, outer: Transform(), depth: 0.0,
-                clip: Clip(frame: clip), placed: result, owner: articleLens())
+            $result: placing(view: drawing, in: frame, path: stage.path, clip: Clip(frame: clip), owner: articleLens(), after: result).placed
         }
     }
 }
@@ -334,9 +330,7 @@ extension Page {
                 })
             }
             let drawing: Stack(axis: .z, parts)
-            let fitted: fit(view: drawing, within: nothingProvided(), path: viewport.macroPath, room: clip.size)
-            $result: place(fitted: fitted, given: Frame(position: Position(x: 0.0, y: 0.0), size: clip.size),
-                outer: Transform(), depth: 0.0, clip: Clip(frame: clip), placed: result)
+            $result: placing(view: drawing, in: Frame(position: Position(x: 0.0, y: 0.0), size: clip.size), path: viewport.macroPath, clip: Clip(frame: clip), after: result).placed
         }
     }
 }

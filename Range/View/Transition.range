@@ -142,12 +142,14 @@ extension Stack {
             moving: Transition(duration: taking, x: there.origin.x - translation.x, y: there.origin.y - translation.y, inset: there.inset, color: there.color))
     }
 
-    // The stack `by` of the way from away to how it is written.
-    function arriving {
-        let by: Float<bits: 32>
-        let t: easedProgress(of: by)
+    // How the stack is drawn now: as it is written, or so far on its way
+    // there as its motion is.
+    function now {
+        let above: Above
+        transition.duration <= 0.0 -> return Transition(x: x, y: y, inset: inset, color: color)
+        let t: easedProgress(of: nearest(within: above.within, like: Motions()).progress(id: id, path: above.path))
         let part: Length(t)
-        return drawn(across: transition.x + (x - transition.x) * part, down: transition.y + (y - transition.y) * part,
-            inside: transition.inset + (inset - transition.inset) * part, ink: between(from: transition.color, to: color, at: t), moving: transition)
+        return Transition(x: transition.x + (x - transition.x) * part, y: transition.y + (y - transition.y) * part,
+            inset: transition.inset + (inset - transition.inset) * part, color: between(from: transition.color, to: color, at: t))
     }
 }

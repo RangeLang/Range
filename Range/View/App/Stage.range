@@ -22,7 +22,9 @@ construct Stage<S: @view> {
     // What is provided to the view: the font.
     function within { return layered(values: [typeface], over: nothingProvided()) }
 
-    derived placed: layout(root: windowRoot(view: view), size: size, looks: looks, within: within(), motions: motions)
+    derived laid: placing(view: windowRoot(view: view), in: Frame(position: Position(x: 0.0, y: 0.0), size: size), within: around())
+    derived placed: laid.placed
+    function around { return layered(values: [Looks(kept: looks), motions], over: within()) }
 
     // Hands the view what happened, and gives whether anything may have
     // been written. A click goes to the view's `click`, a key to its `key`,
@@ -35,12 +37,24 @@ construct Stage<S: @view> {
             let target: targetAt(placed: placed, point: at)
             target.linkURL != "" -> { openWebLink(navigation: target.linkURL); return true }
             let id: target.id
-            return id != 0 & view.respond(id: id)
+            id != 0 & view.respond(id: id) -> return true
+            return target.takes & tap(at: target.path)
         }
         input = .key(pressed) -> return view.press(key: pressed)
         input = .scroll(at, by) & lensAt(placed: placed, point: at) = .present(lens) -> return look(to: lens.scrolled(by: by), from: lens)
         input = .pinch(at, by) & lensAt(placed: placed, point: at) = .present(lens) -> return look(to: lens.pinched(by: by), from: lens)
         return false
+    }
+
+    // Hands a click to the view it is on, by its place in the tree. It goes to
+    // the view itself, not to its copy in the window's root, whose path is one
+    // slot shorter.
+    function tap {
+        let at path: ViewPath
+        let root: windowRoot(view: view)
+        let below: root.beneath(above: root.viewWears(above: Above(within: around())))
+        let own: ViewPath(slots: [0], kind: view.viewKind())
+        return view.viewTaps(target: path.slots, above: below.under(path: own, box: laid.box(of: own)), laid: laid)
     }
 
     // Whether a view is still on its way: the window asks for another

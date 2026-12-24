@@ -19,15 +19,13 @@ construct Sounding {
 
 function soundings {
     let in view: @view
-    let within: Array<@environment>
     let path: ViewPath()
     binding found: Array<Sounding>
     view = Heard -> $found.append(Sounding(slots: path.slots, sound: view.sound))
-    let below: view.providing(into: within)
     view = Rectangle | view = Text -> return
     let children: { view = Stack -> view.children;  view = Lens -> view.children;  Array<@view>() }
-    for index in 0..<children.count { soundings(in: children[index], within: below, path: path.child(index: index, name: ""), found: $found) }
-    view != Stack & view != Lens -> soundings(in: view.content(within: within), within: below, path: path, found: $found)
+    for index in 0..<children.count { soundings(in: children[index], path: path.child(index: index, name: ""), found: $found) }
+    view != Stack & view != Lens -> soundings(in: view.content(), path: path, found: $found)
 }
 
 // What is heard of a page: each of its sounds as loud as much is seen of its
@@ -40,7 +38,7 @@ construct Ears {
     function hears<S: @view> {
         let stage: Stage<S>
         state found: Array<Sounding>()
-        soundings(in: windowRoot(view: stage.view), within: stage.within(), found: $found)
+        soundings(in: windowRoot(view: stage.view), found: $found)
         state sounds: Array<@sound>()
         for index in 0..<found.count {
             let one: found[index]
