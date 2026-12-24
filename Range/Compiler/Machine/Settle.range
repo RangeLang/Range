@@ -438,9 +438,9 @@ construct Settler {
     function isFace { let of: Int;  of < 0 -> return false;  return plan.word(of: of) = .macro }
     function isFace { let kind: Int;  kind < 0 -> return false;  return isFace(of: kinds[kind].of) }
 
-    // Which of the types of the @fruit `kind` a value of `from` is, or -1. A
-    // Box<Int> that none was before is one from here on, and all is settled
-    // once more.
+    // Which of the types of the @fruit `kind` a value of `from` is, or -1. One
+    // whose kind none was before is one from here on, and all is settled once
+    // more.
     function typeIn {
         let kind: Int
         let from: Int

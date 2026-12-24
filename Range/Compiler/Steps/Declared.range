@@ -306,6 +306,9 @@ extension Plan {
             land(from: past)
         }
         refuse(at: line, what: "'\(nameOf(declaration: line))' of this value")
+        // Where there is no such value, one that could be says what it gives.
+        let other: { gives_ = -1 -> oneOf(face: face);  -1 }
+        other >= 0 -> gives_: kindReached(reach: graph.follow(thing: { calls_ -> functionAs(line: line, given: given, type: other);  lineOf(declaration: other, spelled: spells(of: held(holder: line, fact: .name))) }))
         return changes
     }
 

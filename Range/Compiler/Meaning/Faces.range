@@ -295,26 +295,37 @@ extension Graph {
 
 // What a value whose type is a macro may be, as the steps ask it.
 extension Plan {
-    // The kinds of the types that apply the macro `face`, in the order they
-    // are written. One with names between < > is as many as are given for a
-    // @fruit, `Box<Int>` and `Box<String>`: these are last, as they are met.
+    // The kinds a value of the macro `face` may be of. For machine code these
+    // are the ones that are given for a @fruit, `Apple` and `Box<Int>`, as they
+    // are met: a type that nothing the program runs makes is none. A run,
+    // which meets them as it goes, and code for the graphics chip, which is
+    // given such values and makes none, begin with those that apply it, in the
+    // order they are written, and a `Box<Int>` is last.
     function typesOf {
         let face: Int
         faces.each { one, at in one = face -> return facesOf[at] }
-        // Each macro of that name, one for constructs and one for enums.
-        let giving: graph.gives[face]
         state all: Array<Int>()
-        types.each { type in
-            !graph.applies(declaration: type, giving: giving) | held(holder: type, fact: .takes) >= 0 -> continue
-            // `@fruit construct #name` in a macro is what others are made of.
-            graph.quoted(thing: type) & !graph.isGivenBy(thing: type) -> continue
+        !apart | gpu | numbered.contains { one in one = face } -> { types.each { type in isPlainOf(type: type, face: face) -> {
             let own: kindPlain(of: type)
             all.append(own)
-        }
+        } } }
         faces.append(face)
         facesOf.append(all)
         return all
     }
+
+    // Whether `type` applies the macro `face`, and has no names between < >.
+    function isPlainOf {
+        let type: Int
+        let face: Int
+        // Each macro of that name, one for constructs and one for enums.
+        !graph.applies(declaration: type, giving: graph.gives[face]) | held(holder: type, fact: .takes) >= 0 -> return false
+        // `@fruit construct #name` in a macro is what others are made of.
+        return !graph.quoted(thing: type) | graph.isGivenBy(thing: type)
+    }
+
+    // One such type, whether it is ever made or not, or -1.
+    function oneOf { let face: Int;  types.each { type in isPlainOf(type: type, face: face) -> return type };  return -1 }
 
     // Whether a value of `declaration`, whose names are filled, says so: a
     // Box<Int>, which a @fruit may be as a Box<String> may. What the language
@@ -349,8 +360,8 @@ extension Plan {
         return -1
     }
 
-    // The same of a value that is given for a @fruit, which a Box<Int> may be
-    // for the first time. What is laid out for a @fruit does not know it: a
+    // The same of a value that is given for a @fruit, which one of its kind may
+    // be for the first time. What is laid out for a @fruit does not know it: a
     // run lays that out once more, and machine code is made of another plan,
     // which knows it from the beginning.
     function typeGiven {
@@ -359,7 +370,7 @@ extension Plan {
         let there: typeIn(face: face, kind: kind)
         there >= 0 | !isSettled(kind: kind) -> return there
         let it: kinds[kind]
-        it.given.count = 0 | it.open | isEndless(kind: kind) | !graph.applies(declaration: it.of, giving: graph.gives[face]) -> return -1
+        it.open | isEndless(kind: kind) | !graph.applies(declaration: it.of, giving: graph.gives[face]) -> return -1
         state all: typesOf(face: face)
         all.append(kind)
         faces.each { one, at in one = face -> facesOf[at]: all }

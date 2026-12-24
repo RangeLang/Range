@@ -435,6 +435,9 @@ construct Plan {
     state moments: Array<Int>()
     // What metalSource() gives (Machine/Metal.range).
     let metal: ""
+    // The macros of which that text has values: it says by number of what kind
+    // one is, so both begin with the same.
+    let numbered: Array<Int>()
 
     // Gives false, and says why, when no source says what a condition is.
     function begin {
@@ -460,8 +463,21 @@ construct Plan {
     function again {
         state none: Array<Array<Int>>()
         kinds.each { _ in none.append(Array<Int>()) }
-        return Plan(graph: graph, records: records, listed: listed, keeping: keeping, doubts: doubts, traces: traces, apart: apart, gpu: gpu, metal: metal,
-            sizes: sizes, between: between, kinds: kinds, lastKind: lastKind, lastValue: lastValue, fieldKinds: none, arrow: arrow, faces: faces, facesOf: facesOf)
+        // In the order they are written, however the program comes to them, and
+        // a Box<Int> last: one that follows it while it runs has the same then.
+        let ordered: facesOf.map { all in
+            state sorted: Array<Int>()
+            all.each { one in
+                sorted.append(one)
+                state at: sorted.count - 1
+                kinds[one].given.count > 0 -> continue
+                at > 0 & { at > 0 -> kinds[sorted[at - 1]].given.count > 0 | kinds[sorted[at - 1]].of > kinds[one].of;  false } { sorted[at]: sorted[at - 1];  at: at - 1 }
+                sorted[at]: one
+            }
+            sorted
+        }
+        return Plan(graph: graph, records: records, listed: listed, keeping: keeping, doubts: doubts, traces: traces, apart: apart, gpu: gpu, metal: metal, numbered: numbered,
+            sizes: sizes, between: between, kinds: kinds, lastKind: lastKind, lastValue: lastValue, fieldKinds: none, arrow: arrow, faces: faces, facesOf: ordered)
     }
 
     // Makes room for what is known of each thing.

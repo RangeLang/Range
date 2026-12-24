@@ -635,6 +635,16 @@ made-by|y1@90.625 | x0@81.25 y1@100.0 | y1@90.625 | x0@81.25 y1@100.0
 made-by|same1@81.25 same0@100.0 | -@71.875 same1@90.625 same0@109.375 | same1@81.25 same0@100.0 | -@71.875 same1@90.625 same0@109.375 
 made-by|p0@71.875 q1@90.625 r1@109.375 | -@62.5 p0@81.25 q1@100.0 r1@118.75 | p0@71.875 q1@90.625 r1@109.375 | -@62.5 p0@81.25 q1@100.0 r1@118.75 
 made-by|-@65.625 low0@84.375 
+made-types=42
+made-types|100
+made-types|1014
+made-types|5
+made-types|30
+made-types|8
+made-types|12
+made-types|2
+made-types|150 902 0
+made-types|0 0
 main-ends=0
 main-ends|a
 main-ends-loops=0

@@ -134,11 +134,14 @@ construct Testing {
                 codes[at]: -1
                 unmade.contains { one in one.test = test } -> continue
                 let code: maker.settler.settle(laid: maker.settler.plan.layTest(test: test))
-                !maker.settler.failed & !maker.settler.plan.met -> maker.makes(all: [code])
-                codes[at]: code
-                // A @fruit was given a Box<Int>, which none was before.
+                // Where a @fruit was given what none was before, the others are
+                // asked what they give, and all are made anew.
                 again: maker.settler.failed | maker.settler.plan.met
-                again & !maker.settler.plan.met -> unmade.append(Unmade(test: test, what: maker.settler.why, at: maker.settler.whyAt))
+                !again -> maker.makes(all: [code])
+                codes[at]: code
+                // What is refused may be what is not known yet.
+                maker.settler.plan.met & !maker.settler.failed -> continue
+                maker.settler.failed & !maker.settler.plan.met -> unmade.append(Unmade(test: test, what: maker.settler.why, at: maker.settler.whyAt))
                 again -> break
             }
             again -> { maker: maker(plan: maker.settler.plan.again());  maker.settler.plan.begin() }
@@ -704,7 +707,7 @@ function testProgram {
     macros.problems.contains { one in one.severity = .notRun } -> return 65
     let metal: { asked.now -> Metal(maker: maker(plan: Plan(graph: Graph(), records: false, listed: false)));  writeMetal(graph: $graph) }
     refused(problems: metal.problems, graph: graph) > 0 -> return 65
-    state testing: Testing(maker: maker(plan: Plan(graph: graph, records: false, listed: false, apart: true, metal: metal.text)), sources: sources, asked: asked)
+    state testing: Testing(maker: maker(plan: Plan(graph: graph, records: false, listed: false, apart: true, metal: metal.text, numbered: metal.maker.settler.plan.faces)), sources: sources, asked: asked)
     graph: Graph()
     !testing.maker.settler.plan.begin() -> { reportError(message: "the language's own sources are not all there");  return 65 }
     let tests: testing.tests()

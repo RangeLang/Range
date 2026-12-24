@@ -444,7 +444,7 @@ extension Plan {
     }
 
     // Whether `kind` is a macro that some type applies.
-    function isApplied { let kind: Int;  return isFace(kind: kind) & typesOf(face: kinds[kind].of).count > 0 }
+    function isApplied { let kind: Int;  return isFace(kind: kind) & (typesOf(face: kinds[kind].of).count > 0 | oneOf(face: kinds[kind].of) >= 0) }
 
     // The kind of what the call `to` of `wanted` gives, written at `call`.
     function kindGiven {

@@ -1,0 +1,80 @@
+// A @fruit is only what is given for one where the program runs: a type that
+// nothing it runs makes is none, and neither it nor its text is in the program.
+macro fruit: Construct { #graph { extension #Construct.name { function heavier { let by: Int;  return weight() + by } } } }
+macro fruit: Enum { #graph { extension #Enum.name { function heavier { let by: Int;  return weight() + by } } } }
+
+function never { let _ name: String;  return "never made: \(name)".count }
+function any { let _ fruit: @fruit;  return fruit }
+
+// Made where the program begins.
+@fruit construct Apple { let grams: Int;  function weight { return grams } }
+// By no one.
+@fruit construct Fig { let grams: Int;  let a: 1;  let b: 2;  let c: 3;  function weight { return never("Fig") } }
+// By a function no one calls.
+@fruit construct Lemon { function weight { return never("Lemon") } }
+function basket { let list: Array<@fruit>;  let one: any(Lemon());  return one.heavier(by: 1) }
+// By the function of another fruit, which is itself found that way.
+@fruit construct Crate {
+    function weight { return inside().heavier(by: 1000) }
+    function inside { let one: any(Box(turns: 2));  return one }
+}
+@fruit construct Box { let turns: Int;  function weight { let one: any(Pear());  return one.heavier(by: 0) * turns } }
+@fruit construct Pear { function weight { return 7 } }
+// By a closure that is held.
+construct Tree { let grows: () -> @fruit }
+@fruit construct Cherry { function weight { return 5 } }
+// By one that is held in a function no one calls.
+@fruit construct Olive { function weight { return never("Olive") } }
+function grove { return Tree { Olive() } }
+// By what a macro writes.
+macro gives: Construct { #graph { extension #Construct.name { function given { let one: any(Plum());  return one } } } }
+@fruit construct Plum { function weight { return 30 } }
+@gives construct Garden { let n: 0 }
+// By what an input is without a value, a derived line, and a field.
+@fruit construct Peach { function weight { return 150 } }
+function eats { let fruit: any(Peach());  return fruit.heavier(by: 0) }
+@fruit construct Melon { function weight { return 900 } }
+@fruit construct Quince { function weight { return never("Quince") } }
+construct Shop {
+    let n: Int
+    derived best: hangs(fruit: Melon())
+    derived worst: hangs(fruit: Quince())
+}
+function hangs { let fruit: @fruit;  return fruit.heavier(by: 2) }
+@fruit construct Date { function weight { return 8 } }
+construct Shelf { let holds: any(Date()) }
+// Two that make each other, and no one makes either.
+@fruit construct Hen { function weight { let one: any(Egg());  return one.heavier(by: never("Hen")) } }
+@fruit construct Egg { function weight { let one: any(Hen());  return one.heavier(by: never("Egg")) } }
+// Enums.
+@fruit enum Berry {
+    case red: Int, blue
+    function weight { Berry = .red(n) -> return n;  return 2 }
+}
+@fruit enum Nut { case hazel, wall;  function weight { return never("Nut") } }
+// Only asked for.
+@fruit construct Grape { function weight { return 6 } }
+
+// None of these is ever made.
+macro sound: Construct { #graph { extension #Construct.name { function ring { return strike() } } } }
+@sound construct Bell { function strike { return never("Bell") } }
+construct Room { state sounds: Array<@sound>();  let last: @sound? }
+
+@main {
+    state all: Array<@fruit>()
+    all.append(Apple(grams: 100))
+    all.append(Crate())
+    all.append(Tree { Cherry() }.grows())
+    all.append(Garden().given())
+    all.append(Shelf().holds)
+    all.append(Berry.red(12))
+    all.append(Berry.blue)
+    all.each { one in print("\(one.heavier(by: 0))") }
+    print("\(eats()) \(Shop(n: 1).best) \(all.filter { one in one = Grape }.count)")
+    let room: Room(last: .absent)
+    state rings: 0
+    room.sounds.each { one in rings: rings + one.ring() }
+    room.last = .present(one) -> rings: one.ring()
+    print("\(rings) \(room.sounds.count)")
+    return 42
+}

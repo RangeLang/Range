@@ -185,7 +185,7 @@ function compilePaths {
         say(problems: metal.problems, graph: graph)
         metal.problems.count > 0 -> return 65
         mode = .check -> return 0
-        state plan: Plan(graph: graph, records: mode = .record, listed: mode = .steps, apart: mode = .machine, metal: metal.text,
+        state plan: Plan(graph: graph, records: mode = .record, listed: mode = .steps, apart: mode = .machine, metal: metal.text, numbered: metal.maker.settler.plan.faces,
             doubts: request.checking != 0, traces: request.tracing != 0)
         graph: Graph()
         mode = .steps -> {

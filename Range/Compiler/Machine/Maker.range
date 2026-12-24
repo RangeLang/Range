@@ -556,7 +556,7 @@ construct Maker {
         // blocks are of has the same place in the table of both.
         let tick: { replaces >= 0 -> settler.settle(laid: replaces);  -1 }
         let entered: { object & tick < 0 & !settler.failed -> exported();  Array<Int>() }
-        // A @fruit was given a Box<Int>, which none was before.
+        // A @fruit was given what none was before.
         settler.plan.met -> {
             settler: Settler(plan: settler.plan.again(), checks: settler.checks)
             return program(path: path, object: object, live: live)
