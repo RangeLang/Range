@@ -17,8 +17,12 @@ before that date is in git history.
   the thing out of its list by what was lent; the list that a test found; a list in a place that
   may change as the loop runs, `rows[i].each { $one in … }`. A row that changes its thing still
   has to be handed a closure where the list is kept in a file, as in Examples/Todo.
-- A long list costs all its rows at each click, 0.13 s for 1,000 of them, and more with a
-  spring on each: only those near the window are to be worked out.
+- Of a list of more than 50 rows only those near the window are laid out (View/Lists.range). All
+  are still made: a click among 10,000 takes 38 ms, and what is known of each takes memory,
+  227 MB in all for so many. What says whether a view is still the same is a function for each
+  type, 24 KB of a small program and 115 of the introduction; one for all, with a table for each
+  type, would be smaller. What a `@layout` of one's own puts more than 100 points outside of its
+  row is not seen while the row is out of sight.
 - Range on Linux, for a server and for what others run (Convex runs WebAssembly or a Linux
   program): the file form ELF and some fourteen small things a program asks of the Mac are
   missing. Later, says George (2026-12-25), once what one writes is settled; and then a Raspberry
@@ -120,8 +124,11 @@ before that date is in git history.
   as far as it is used, but of View any `Text` or `Stack` still brings half:
   `Layout.range` names the drawing of letters, `Cut.holds`, and that the fonts
   and Metal. The app's project and the construct with `@app` are two, each
-  with a name of its own; whether one construct is both is open. Any project is to become an app
-  of the Mac, `range build Examples/FontMaker -o FontMaker.app` (George, 2026-12-25: being built).
+  with a name of its own; whether one construct is both is open. An app of the Mac made of a
+  project, `range build Notes -o Notes.app`, that lies in the project's own folder brings along
+  what links lead to, and the next build looks for sources there. That Range.app was built without
+  the command in Examples/RangeApp/Toolchain is told by nobody. A project and a type in it cannot
+  have the same name.
 - Asking a type what it holds (George, 2026-12-23: to be weighed). Only a macro
   can, and what a program needs of it a macro writes in, for the types that
   apply it. Proposed: to stay with that; later perhaps ordinary code
@@ -325,6 +332,8 @@ Refused, and should work:
   when the type holds nothing, as Math does.
 - A Float that is not a number still comes in through a list C writes into, `memcpy(to: floats, …)`, and out of GPU code.
 - `Int<signed: Bool.true>` is "not compiled yet: making Int"; `Int<signed: true>` works.
+- Two `Box<Raw>` compared by the `<` of Box, which compares what is in them, where Raw has no
+  `<`: that compiles and gives false. A function called by its name is refused there.
 - `return g.second()` is refused where another line of the same value binds a state that ends,
   though what is given binds none; `return g.b` is not.
 - A list as it is written, given where a `@collection` is asked, `many(a: [1, 2])`:
@@ -376,8 +385,9 @@ Macros:
   `let made: #graph { construct Draft { … } }` says "a block that runs declares
   functions", and `#graph { Int? }` "declarations on one line are separated by
   ';'". Written in the macro's own `#graph`, both work.
-- `equatable` is written twice, for Construct and Enum: a macro cannot name
-  two targets.
+- `equatable` and `comparable` are written twice, for Construct and Enum: a macro cannot name
+  two targets. What a case holds a macro does not see (`EnumCase` in Grammar), so an enum with
+  such a case writes its own `<`.
 
 Lifetimes of values holding bindings:
 - `state stepper: Stepper(quantity: $count)` beside `state count` is
@@ -453,7 +463,7 @@ Integer bit functions:
 - `--now` does not know `programFile(at:)`, and is slow where a long list is written one by one,
   as sound is. In a project with `Int<bits: 32>` it gives 0.0 for `0.0.withPattern(p)` and refuses
   `x.pattern() + 1`.
-- `build-range-app <folder> --compiler <range>` stopped once with "division by
+- A build of the app stopped once with "division by
   zero in '%'" (GraphIndex.range, `bucketOf`, with no spelling yet), with a `range`
   that lay in a folder of its own. `build`, `run`, `test` and `highlight` of such a
   one say rightly that the library is not there.
@@ -528,9 +538,8 @@ Still in shell, in this order:
   `written` from a type's fields.
 - Color: conversions as derived members (the externs are `@pure` now); hex
   with alpha and from text; Display P3; `sendColor` takes four floats.
-- A type that says `<` has no `>`, `<=` and `>=` by it, a text neither: a macro is to give
-  them, `@comparable` (George, 2026-12-25: being built). After the next kept
-  copy of the compiler `Files.sorted` and `Files.before` can be `.sort()`.
+- A `<` that gives no Bool is told only where it is used, "condition requires Bool", and not at
+  the `<` as with `=`. `Files.sorted` and `Files.before` can be `.sort()`.
 - OKLCH hue, `sine` and `cosine` take floats, not an Angle. Length × Length
   is a Length, not an Area.
 - What can be said in more than one way, measures, colors, angles, is one design and a discussion
@@ -624,9 +633,11 @@ Still in shell, in this order:
 - A Stack that is all of a window and does not fill it gives a Scroll or a Rectangle
   in it no room, where SwiftUI lets it grow.
 - `Window("…") { … }` takes a list, and stops as it runs unless one view is in it.
-- An app's body is to be a block like any other, a window on each line (George, 2026-12-25:
-  being built); today only the last one opens, and nothing is said. Whether a view's body may be
-  one, `derived body: { Text("One");  Text("Two") }`, was not talked about.
+- An app's body is a block with a window on each line. Whether a view's body may be one too,
+  `derived body: { Text("One");  Text("Two") }`, was not talked about: `@view` could ask for
+  `Array<@view>` as `@app` does for windows, but a body that means one or the other,
+  `a -> One();  Two()`, would then show both. A loop with a condition as the last line of such a
+  block is refused, "a value is needed here; a loop gives none"; before another line it works.
 - An app keeps nothing between two starts but by a file of its own. An idea, not asked yet:
   `@saved state todos: Array<Todo>()`.
 - A view that moves asks for `@environment time: Time`. Examples/Galaxy has a loop of its
@@ -638,8 +649,7 @@ Still in shell, in this order:
 - Went with the old file browser (3f15e29c), to be made anew when a program needs it: a
   segmented picker, a dropdown.
 - What Examples/FileBrowser had to do without: a field that gives up the keys, `.click { … }`
-  on any view, what the mouse is over, a long name cut in its middle, a long list that
-  makes only what is seen.
+  on any view, what the mouse is over, a long name cut in its middle.
 - A `drag` is told where the pointer is, from where its view has got to by then. So one that moves
   itself has to keep where it was gripped, and how far it is since the last time, or that it
   ends, is not told. A `Stack(axis: .x)` round a Slider does not grow with it,
