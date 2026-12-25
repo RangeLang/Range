@@ -368,8 +368,9 @@ extension Errors {
         let asked: $graph.typeShown(reach: wanted)
         asked = "" -> return
         let case_: graph.casesName(value: value)
-        case_ >= 0 -> {
-            word(of: graph.reaches[wanted].thing) = .construct | word(of: graph.reaches[wanted].thing) = .macro | graph.isParameter(thing: graph.reaches[wanted].thing) ->
+        let given: named(thing: case_)
+        case_ >= 0 & (given < 0 | word(of: given) = .case) -> {
+            word(of: graph.reaches[wanted].thing) = .macro | graph.isParameter(thing: graph.reaches[wanted].thing) ->
                 say(at: value, message: "'.\(text(of: case_))' names an enum case, but the context expects \(asked)")
             return
         }

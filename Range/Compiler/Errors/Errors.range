@@ -769,7 +769,7 @@ construct Errors {
         }
         let members: members(of: declaration)
         members.each { member, at in
-            word(of: declaration) = .enum & holder(of: member) != declaration & word(of: member).holdsValue() ->
+            word(of: declaration) = .enum & holder(of: member) != declaration & word(of: member).holdsValue() & word(of: member) != .derived ->
                 say(at: member, category: "resolution", message: "an extension of enum '\(name(of: declaration))' cannot add stored member '\(name(of: member))'")
             givesOnce(member: member) -> repeated(member: member, among: members, before: at, of: declaration)
             word(of: declaration) = .construct & word(of: member).holdsValue() -> neverMade(member: member)

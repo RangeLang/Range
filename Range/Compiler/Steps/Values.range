@@ -401,6 +401,7 @@ extension Plan {
         let left: held(holder: of, fact: .of)
         let case_: caseOf(written: of)
         case_ >= 0 -> return caseAlone(case_: case_, at: of, into: into)
+        left < 0 & meaning(of: name) >= 0 -> return ofType(name: name, left: left, filled: -1, into: into)
         left < 0 -> return refuse(at: of, what: "'.\(text(of: name))', whose enum is not said here")
         isOwn(dot: of) -> return nameValue(of: of, into: into)
         let filled: kindNamedBy(thing: left)
@@ -445,7 +446,7 @@ extension Plan {
         let alone: graph.isComputed(line: meant) & owner >= 0 & { owner >= 0 -> graph.use(function_: meant, type: owner) = .nothing;  false }
         !alone -> return refuse(at: name, what: "'\(text(of: name))' of a type")
         let makes: space(into: into)
-        let on: { filled >= 0 -> filled;  kindAsWritten(thing: left) }
+        let on: { filled >= 0 -> filled;  left < 0 -> kindHere(reach: graph.before(dot: graph.holders[name]));  kindAsWritten(thing: left) }
         let is_: { filled >= 0 -> kindOfLine(line: meant, of: filled);  kindAsWritten(thing: name) }
         let to: want(function_: meant, given: Array<Int>(), of: owner, on: on)
         step(does: Does.calls, a: to, b: top, makes: makes, thing: name, kind: is_, to: -1)

@@ -521,6 +521,8 @@ run value-generics 42 "" Testing/Compiler/Native/ValueGenerics.range
 run found-types 42 "" Testing/Compiler/Native/FoundTypes.range
 run found-calls 42 "" Testing/Compiler/Native/FoundCalls.range
 run leading-dot 42 "" Testing/Compiler/Native/LeadingDot.range
+run leading-type 42 "" Testing/Compiler/Native/LeadingType.range
+[[ "$(cat "$work_root/stdout")" == $'geist 96, a 12, 7 12, system 12, small 12\ngeist, none, mono, geist\nwest, east, by 20, geist\ngeist\nmono\nb\nsystem\ngeist, is geist, false, geist\ngeist, geist, font geist, way west, size 3\n0, 1\n4 4, 255 9, false, 255 50' ]] || fail "what types give themselves printed: $(cat "$work_root/stdout")"
 run enum-derived 42 "" Testing/Compiler/Native/EnumDerived.range
 run itself 42 "" Testing/Compiler/Native/Itself.range
 run macro-optional 42 "" Testing/Compiler/Native/MacroOptional.range
@@ -1417,7 +1419,7 @@ function f { let p: Pair;  p = .one(a) | p = .two(a, b) -> return a;  return 0 }
 reject missing-payload "case 'value' carries a payload; write Token.value(…)" \
     'enum Token { case value: Int, end }
 @main { let t: Token.value; return 0 }'
-reject case-of-integer "'.present' matches an enum case, but the subject is Int" \
+reject case-of-integer "Int has no 'present'" \
     '@main { let n: 3; n = .present(m) -> return m; return 0 }'
 reject break-outside "'break' is only allowed inside a loop" \
     '@main { break; return 0 }'
@@ -1476,7 +1478,7 @@ reject unknown-dot-argument "Light has no case 'missing'" \
     'enum Light { case red, green }
 function f { let l: Light;  return 1 }
 @main { return f(l: .missing) }'
-reject non-enum-argument "'.red' names an enum case, but the context expects Int" \
+reject non-enum-argument "Int has no 'red'" \
     'function f { let n: Int; return n }
 @main { return f(n: .red) }'
 reject list-unlabelled "argument 1 of 'Pair' requires label 'second'" \
@@ -1807,7 +1809,7 @@ reject equality-no-case "Phase has no case 'gone'" \
     "$phase
 function f { let phase: Phase;  return phase = .gone }
 @main { return 0 }"
-reject equality-not-enum "'.gone' matches an enum case, but the subject is Int" \
+reject equality-not-enum "Int has no 'gone'" \
     'function f { let n: Int;  return n = .gone }
 @main { return 0 }'
 reject equality-no-payload "case 'loading' has no payload to match" \

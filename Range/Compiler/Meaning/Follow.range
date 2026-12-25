@@ -527,9 +527,9 @@ extension Graph {
         name < 0 -> return -1
         isCases(thing: dot) -> return reach(thing: casesList(), written: dot)
         isTarget(thing: dot) -> return reach(thing: dot, written: -1)
-        // `.red` is one of what is asked for where it stands.
-        held(holder: dot, fact: .of) < 0 -> return asked(case_: dot)
         let line: named(thing: name)
+        // `.red` is one of what is asked for where it stands.
+        held(holder: dot, fact: .of) < 0 & (line < 0 | word(of: line) = .case) -> return asked(case_: dot)
         line < 0 -> {
             // `member.name`, in a macro.
             let of: follow(thing: held(holder: dot, fact: .of))
@@ -541,7 +541,7 @@ extension Graph {
         }
         let word: word(of: line)
         word = .construct | word = .enum -> return reach(thing: filling(declaration: line, by: name), written: dot)
-        let left: follow(thing: held(holder: dot, fact: .of))
+        let left: before(dot: dot)
         // `Light.red` is a Light, `Int?.absent` an Int?.
         word = .case -> return placed(type: left, at: valueOf(case_: dot))
         left < 0 -> return -1
@@ -737,7 +737,7 @@ extension Graph {
         state asked: -1
         word(of: of) = .dot -> {
             let on: held(holder: of, fact: .of)
-            let left: follow(thing: on)
+            let left: before(dot: of)
             asked: { isType(value: on) -> placed(type: left, at: call);  left }
         }
         state sought_: -1

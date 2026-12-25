@@ -993,10 +993,10 @@ extension Graph {
             let name: held(holder: dot, fact: .name)
             let of: held(holder: dot, fact: .of)
             let says: { name >= 0 -> spells(of: name);  -1 }
-            says < 0 | says >= spelled.count | of < 0 -> continue
+            says < 0 | says >= spelled.count -> continue
             !spelled[says] -> continue
             let type: { word(of: of) = .dot -> held(holder: of, fact: .name);  of }
-            isTypeName(at: type) -> computes(name: name)
+            of < 0 | isTypeName(at: type) -> computes(name: name)
         }
         state at: 0
         at < computed.count {
@@ -1293,10 +1293,9 @@ extension Graph {
             }
             return all
         }
-        let left: held(holder: of, fact: .of)
-        left < 0 -> return all
         let run: called(call: call)
-        let reach: follow(thing: left)
+        held(holder: of, fact: .of) < 0 & !ledBy(thing: run, word: .function) -> return all
+        let reach: before(dot: of)
         let kind: { reach >= 0 -> reaches[reach].thing;  -1 }
         // One that a macro gives is asked of the type that is there.
         let owner: { ledBy(thing: run, word: .function) -> typeAround(thing: run);  -1 }

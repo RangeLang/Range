@@ -440,7 +440,7 @@ extension Plan {
         let first: arguments_(call: call, closures: all, names: names, around: around, told: told)
         let on: {
             filled >= 0 -> filled
-            left >= 0 -> kindCalledOn(left: left, function_: meant, call: call, given: lines_, first: first)
+            left >= 0 | word(of: of) = .dot & !mine -> kindCalledOn(left: left, function_: meant, call: call, given: lines_, first: first)
             owner = owns -> standsOn
             -> -1
         }

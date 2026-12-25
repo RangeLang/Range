@@ -86,7 +86,7 @@ macro assess: Construct { @unknown("bad") let marked: 1 }; @assess construct Par
 says: argument 2 of 'f' requires label 'b'
 function f { let a: Int;  let b: Int;  return a }; macro assess: Construct { let result: f(a: 1, a: 2) }; @assess construct Parcel {}
 
-says: '.true' matches an enum case, but the subject is Int
+says: Int has no 'true'
 macro assess: Construct { let n: 1; n = .true -> {} }; @assess construct Parcel {}
 
 says: big 500

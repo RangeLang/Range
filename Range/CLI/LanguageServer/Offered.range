@@ -131,7 +131,7 @@ construct Offers {
         let dot: Int
         let of: held(holder: dot, fact: .of)
         of < 0 -> {
-            let asked: $errors.graph.wanted(at: errors.graph.valueOf(case_: dot))
+            let asked: $errors.graph.wantedOf(case_: dot)
             asked >= 0 -> cases(reach: asked)
             return
         }
@@ -171,15 +171,19 @@ construct Offers {
         }
     }
 
-    // The cases of the enum that is asked for, and those of an optional one
-    // before the optional's own.
+    // The cases of the enum that is asked for, those of an optional one before
+    // the optional's own, and what a type gives of itself, `.geist`.
     function cases {
         let reach: Int
         let inner: $errors.graph.unwrapped(reach: reach)
         inner >= 0 -> cases(reach: inner)
         let thing: errors.graph.reaches[reach].thing
-        word(of: thing) != .enum -> return
-        errors.members(of: thing).each { line in word(of: line) = .case -> offer(line: line, by: reach) }
+        !errors.isType(thing: thing) -> return
+        errors.members(of: thing).each { line in
+            let word: word(of: line)
+            let own: inner < 0 & (word = .derived | word = .function) & $errors.graph.leading(reach: reach, spelled: errors.graph.gives[line]) >= 0
+            word = .case | own & $errors.graph.use(function_: line, type: thing) = .nothing -> offer(line: line, by: reach)
+        }
     }
 
     // The spellings of what those known by `face` have: `@view`, or

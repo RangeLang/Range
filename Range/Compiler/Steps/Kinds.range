@@ -280,8 +280,7 @@ extension Plan {
         let calls: word = .openParen | word = .openBrace
         let of: { calls | word = .dot -> held(holder: thing, fact: .of);  graph.operand(of: thing) }
         let dot: { word = .dot -> thing;  calls & word(of: of) = .dot -> of;  -1 }
-        let from: { dot >= 0 -> held(holder: dot, fact: .of);  of }
-        let own: kindReached(reach: graph.follow(thing: { from >= 0 -> from;  held(holder: thing, fact: .right) }))
+        let own: kindReached(reach: { dot >= 0 -> graph.before(dot: dot);  graph.follow(thing: { of >= 0 -> of;  held(holder: thing, fact: .right) }) })
         let is_: kindFilled(kind: own, on: on, by: by)
         // A T that is a @fruit: what all that apply it give.
         isFace(kind: is_) -> {

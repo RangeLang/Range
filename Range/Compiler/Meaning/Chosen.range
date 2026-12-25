@@ -262,9 +262,12 @@ extension Graph {
         closure & unwrapped(reach: wanted) >= 0 -> return fitsIn(wanted: unwrapped(reach: wanted), value: value)
         // `Stack { none -> Text("a") }`
         closure -> { things[value].trailing & namesNone(block: value) & roleWithin(declaration: thing, macro_: .insertion) >= 0 -> return 3;  return 0 }
-        let case_: casesName(value: value)
+        // `.white` or `.white.with(alpha: 0.5)`
+        state begins: value
+        casesName(value: begins) < 0 & (word(of: begins) = .dot | word(of: begins) = .openParen) { begins: held(holder: begins, fact: .of) }
+        let case_: casesName(value: begins)
         case_ >= 0 -> {
-            enumOf(reach: wanted, case_: spells(of: case_)) >= 0 -> return 4
+            leading(reach: wanted, spelled: spells(of: case_)) >= 0 -> return 4
             return 0
         }
         let inner: unwrapped(reach: wanted)

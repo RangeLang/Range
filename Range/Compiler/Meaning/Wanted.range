@@ -49,13 +49,22 @@ extension Graph {
         return seen(one: own, outer: from)
     }
 
-    // The enum that `.red` or `.on(3)` is a case of, by what is asked for
+    // The type that `.red`, `.on(3)` or `.geist` is of, by what is asked for
     // where it stands.
     function asked {
         let case_: Int
-        let wanted: wanted(at: valueOf(case_: case_))
+        let wanted: wantedOf(case_: case_)
         wanted < 0 -> return -1
-        return enumOf(reach: wanted, case_: spells(of: held(holder: case_, fact: .name)))
+        return leading(reach: wanted, spelled: spells(of: held(holder: case_, fact: .name)))
+    }
+
+    // What is asked for where it stands, or the chain that it begins:
+    // `.white.with(alpha: 0.5)`.
+    function wantedOf {
+        let case_: Int
+        state at: valueOf(case_: case_)
+        facts[at] = .of & word(of: holders[at]) = .dot { at: valueOf(case_: holders[at]) }
+        return wanted(at: at)
     }
 
     // What is asked for where `at` stands, a value: an Int? for the 5 of
@@ -460,6 +469,35 @@ extension Graph {
         block -> { held(holder: holders[thing], fact: .takes) >= 0 -> return true }
         word(of: holders[thing]) = .function -> return true
         return isStep(thing: holders[thing])
+    }
+
+    // What a leading dot stands for where `reach` is asked: the enum with such
+    // a case, or else the type that gives one of itself by `spelled`,
+    // `Font.geist`, a derived value or a function. -1 for neither.
+    function leading {
+        let reach: Int
+        let spelled: Int
+        let enum_: enumOf(reach: reach, case_: spelled)
+        enum_ >= 0 -> return enum_
+        let type: innermost(reach: reach)
+        let thing: reaches[type].thing
+        word(of: thing) != .construct & word(of: thing) != .enum -> return -1
+        let line: memberNamed(declaration: thing, spelled: spelled)
+        let lines: { ledBy(thing: line, word: .function) -> functionsOf(declaration: thing, spelled: spelled);  ledBy(thing: line, word: .derived) -> [line];  Array<Int>() }
+        lines.each { one in
+            let gives_: follow(thing: one)
+            gives_ < 0 -> return type
+            reaches[innermost(reach: gives_)].thing = thing -> return type
+        }
+        return -1
+    }
+
+    // What stands before `dot`: a value, a type, or the one a leading dot is of.
+    function before {
+        let dot: Int
+        let of: held(holder: dot, fact: .of)
+        of < 0 -> return asked(case_: dot)
+        return follow(thing: of)
     }
 
     // `reach` where it has the case, or what it holds where that does:

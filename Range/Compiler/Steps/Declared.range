@@ -246,7 +246,7 @@ extension Plan {
         let form: Int
         let written: { word(of: form) = .openParen -> held(holder: form, fact: .of);  form }
         word(of: written) != .dot -> return false
-        return held(holder: written, fact: .of) < 0 | caseOf(written: written) >= 0
+        return caseOf(written: written) >= 0 | held(holder: written, fact: .of) < 0 & meaning(of: held(holder: written, fact: .name)) < 0
     }
 
     // The type `at` is, where one is written there or it declares one, as two

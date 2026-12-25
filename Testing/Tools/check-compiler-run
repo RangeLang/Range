@@ -151,6 +151,10 @@ ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/N
 status=0
 ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/LeadingDot.range" 2>&1)" || status=$?
 [[ "$status" = 42 && "$ran" = $'right up 3 right\nright left nothing\nright right right nothing\nright up 4 right right\nright right nothing\nup 5 right left side' ]] || fail "--now of leading dots gave $status: $ran"
+# It is of a construct too, for what that gives itself.
+status=0
+ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/LeadingType.range" 2>&1)" || status=$?
+[[ "$status" = 42 && "$ran" = $'geist 96, a 12, 7 12, system 12, small 12\ngeist, none, mono, geist\nwest, east, by 20, geist\ngeist\nmono\nb\nsystem\ngeist, is geist, false, geist\ngeist, geist, font geist, way west, size 3\n0, 1\n4 4, 255 9, false, 255 50' ]] || fail "--now of what types give themselves gave $status: $ran"
 # A type's name reads a derived value that uses nothing of a value: Way.cases.
 status=0
 ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/EnumDerived.range" 2>&1)" || status=$?

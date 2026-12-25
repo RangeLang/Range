@@ -162,6 +162,11 @@ change "$main" $'@main {\n    let all: [Turn.left, .]\n    let one: { 2 > 1 -> .
 offers 1:26 left right
 offers 2:25 left right
 answered
+# And of a type that is no enum: what that gives itself, and no value's.
+change "$main" $'construct Font { let file: String;  derived mono: Font(file: "m");  derived long: file + file;  derived size: 3 }\nextension Font { function named { let name: String;  return Font(file: name) };  function wide { return Font(file: file) } }\nfunction shows { let font: Font;  return font.file }\n@main {\n    print(shows(font: .mono))\n    print(shows(font: .))\n}'
+offers 5:23 'mono Font' 'named(name:) Font'
+jump 4:25 "$main" 0 44 48
+answered
 # A name alone in a case test is a new one, and beside it a word can stand.
 change "$main" $'@main {\n    let one: Int?.absent\n    one = .present(held) & held > 1 -> return held\n    return 0\n}'
 offers 2:20 'false Bool' 'true Bool'

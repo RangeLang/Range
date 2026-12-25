@@ -396,6 +396,7 @@ if "not run yet" in text or range_ != [
     wrong.append("of lists, Range says %s" % text[:1500])
 # One error each: what a call, an operator, a return or a test is given, what
 # stands between < >, and what is called or assigned and cannot be.
+FONT = "construct Font { let file: String;  derived mono: Font(file: \"m\");  derived size: 3;  derived long: file + file;  function wide { return Font(file: file) };  function named { let name: String;  return Font(file: name) } }\nfunction f { let _ font: Font;  return font.file }\nfunction g { let _ font: Font?;  return \"g\" }\n"
 PERSON = 'construct Person { state name: String;  binding friend: Person? }\nconstruct View { binding current: Person }\n'
 PART = """macro part: Construct { #graph { extension #Construct.name { function content { return button() };  derived both: button() } } }
 function aPart { let of: @part;  return of }
@@ -468,7 +469,14 @@ for program, at, says in [
     ("enum W { case a: 1, b: 2 }\n@main { return W.value }", "2:17", "W has no case 'value'"),
     ("enum W { case a: 1, b: 2 }\n@main { return W.value() }", "2:17", "'value' uses 'W', so it is called on a W, not on 'W' itself"),
     ("enum W { case a: 1, b: 2 }\n@main { let w: W.a;  return w.value }", "2:30", "'W.value' is a function; call it"),
-    ("@main { let n: 1;  return n - .x }", "1:31", "'.x' names an enum case, but the context expects Int"),
+    (FONT + "@main { print(f(.geits)) }", "4:17", "Font has no 'geits'"),
+    (FONT + "@main { print(f(.file)) }", "4:17", "Font has no 'file'"),
+    (FONT + "@main { print(f(.size)) }", "4:17", "'Font.size' gives Int, and Font is asked for"),
+    (FONT + "@main { print(f(.wide())) }", "4:17", "'wide' uses 'file', so it is called on a Font, not on 'Font' itself"),
+    (FONT + "@main { print(f(.named)) }", "4:17", "'.named' is a function; call it"),
+    (FONT + "@main { print(g(.geits)) }", "4:17", "Font? has no case 'geits'"),
+    (FONT + "@main { let font: Font.mono;  font = .geits -> return 1 }", "4:36", "Font has no 'geits'"),
+    ("@main { let n: 1;  return n - .x }", "1:31", "Int has no 'x'"),
     ("@main { let m: -.on;  return 0 }", "1:17", "nothing here says which enum '.on' belongs to; write the enum's name before the dot"),
     ("construct V { let x: Int;  function - { let other: V;  return V(x: x - other.x) } }\n@main { let v: V(x: 1);  return (-v).x }", "2:34", "'-' is not declared on V"),
     ("construct V { let x: Int;  function - { return V(x: -x) } }\n@main { let v: V(x: 1);  return (v - v).x }", "2:36", "'-' is not declared on V"),
@@ -605,7 +613,7 @@ for program, at, says in [
     (PERSON + '@main { state n: 1;  state m: 2;  n: $m }', "3:38", "$m passes a state to a binding input; this is not one"),
     (PERSON + 'function f { binding who: Person?;  binding other: Person;  who: $other }', "3:66", "'who' is bound by the call; a binding that a value holds is turned to another state, as in ada.friend: $other"),
     (PERSON + '@main { state ben: Person(name: "B");  Person(name: "Z").friend: $ben }', "3:64", "'friend' is assigned in a value a call gave, which nothing keeps: assign to a state, or to members from one"),
-    (PERSON + '@main { state ben: Person(name: "B");  state v: View(current: $ben);  $v.current: .absent }', "3:83", "'.absent' names an enum case, but the context expects Person"),
+    (PERSON + '@main { state ben: Person(name: "B");  state v: View(current: $ben);  $v.current: .absent }', "3:83", "Person has no 'absent'"),
     (PERSON + '@main { state v: View() }', "3:18", "View requires input 'current'"),
     # What changes something somewhere else begins with a `$`.
     ('construct Add { binding total: Int;  function run { total: total + 1 } }', "1:53", "'total' is a binding: what changes it begins with $, as in $total: …"),
@@ -655,7 +663,7 @@ for program, at, says in [
     ("construct P { state x: Int }\n@main { derived p: P(x: 1);  p.x: 41;  return 0 }", "2:33", "cannot assign through derived 'p'"),
     ("function narrow { let n: Int;  print(\"a\") }\n@main { return Int(narrow(n: 1)) }", "2:20", "a value is needed here; 'narrow' gives none"),
     ("function f { let n: Int;  n = 0 -> return [1];  return f(n: n - 1) + 10 }\n@main { let n: f(n: 1);  return 0 }", "1:68", "operator '+' requires matching types; found Array<Int> and Int"),
-    ("construct O { function two { return 2 } }\n@main { let o: O();  return o.two() + .two() }", "2:39", "'.two' names an enum case, but the context expects Int"),
+    ("construct O { function two { return 2 } }\n@main { let o: O();  return o.two() + .two() }", "2:39", "Int has no 'two'"),
     ("function shown { @main let b: true;  return b }", "1:19", "no macro 'main' targets Let"),
     ("function sum<T: @integer> { let values: Array<T>;  state total: T();  return total }\n@main { return sum(values: [1]) }", "1:66", "T cannot be constructed: a type parameter stands for any type its constraint admits, and their members differ; in sum<T>"),
     ("@main { @many let p: 3;  return 0 }", "1:10", "no macro 'many' targets Let"),

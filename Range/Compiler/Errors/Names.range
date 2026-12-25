@@ -490,7 +490,13 @@ extension Errors {
         of < 0 -> {
             caseMeant(dot: dot, name: name, whole: whole)
             let case_: named(thing: name)
-            word(of: case_) = .case -> caseHolds(case_: case_, named: dot, whole: whole)
+            word(of: case_) = .case -> { caseHolds(case_: case_, named: dot, whole: whole);  return }
+            // `.geist`, which the Font that is asked for gives itself.
+            case_ < 0 -> return
+            graph.isWritten(thing: name) & !graph.isSeen(declaration: case_, name: name) -> { hasNone(dot: dot, reach: $graph.before(dot: dot), at: dot);  return }
+            word(of: case_) = .function & !called -> { notCalled(at: dot, run: case_, said: ".\(text(of: name))");  return }
+            let reach: $graph.before(dot: dot)
+            ofType(dot: dot, name: name, type: graph.reaches[reach].thing, reach: reach, called: called, whole: whole)
             return
         }
         word(of: of) = .hash -> {
@@ -980,7 +986,7 @@ extension Errors {
         let tests: fact(of: whole) = .right & (word(of: around) = .equal | word(of: around) = .unequal)
         // What is tested is asked as it is read there, `size` an Int where a
         // test before has found it.
-        let wanted: { tests -> $graph.follow(thing: held(holder: around, fact: .left));  $graph.wanted(at: whole) }
+        let wanted: { tests -> $graph.follow(thing: held(holder: around, fact: .left));  $graph.wantedOf(case_: dot) }
         wanted < 0 -> {
             !isDropped(thing: whole) & !isUnsaid(value: whole) -> return
             let enum_: soleEnum(case_: name)
@@ -998,20 +1004,33 @@ extension Errors {
                 return
             }
         }
-        !isType(thing: thing) & word(of: thing) != .macro | $graph.enumOf(reach: wanted, case_: spelled) >= 0 -> return
+        !isType(thing: thing) & word(of: thing) != .macro | $graph.leading(reach: wanted, spelled: spelled) >= 0 -> return
         tests -> {
             let left: held(holder: around, fact: .left)
             followed(value: left) < 0 -> return
         }
+        isType(thing: thing) -> { hasNone(dot: dot, reach: wanted, at: { tests -> around;  dot });  return }
         let type: $graph.typeShown(reach: wanted)
         type = "" -> return
-        word(of: thing) = .enum -> {
-            !mayHave(declaration: thing, spelled: spelled) -> say(at: { tests -> around;  dot }, message: "\(type) has no case '\(text(of: name))'")
-            return
-        }
         let operand: fact(of: whole) = .left | fact(of: whole) = .right
         operand & !tests -> { say(at: dot, message: "'.\(text(of: name))' names an enum case, but the context expects \(type)");  return }
         tests | isPart(form: whole) -> say(at: { tests -> around;  dot }, message: "'.\(text(of: name))' matches an enum case, but the subject is \(type)")
+    }
+
+    // What is asked for there, `reach`, has no case of the name after the
+    // leading `dot`, and gives none itself: `.size` may be of a value, or no Font.
+    function hasNone {
+        let dot: Int
+        let reach: Int
+        let at: Int
+        let thing: graph.reaches[reach].thing
+        let type: $graph.typeShown(reach: reach)
+        let name: held(holder: dot, fact: .name)
+        type = "" | mayHave(declaration: thing, spelled: graph.spells(of: name)) -> return
+        let line: graph.memberNamed(declaration: thing, spelled: graph.spells(of: name))
+        let is_: { word(of: line) = .derived | word(of: line) = .function -> $graph.typeShown(reach: $graph.follow(thing: line));  "" }
+        is_ != "" -> { say(at: at, message: "'\(name(of: thing)).\(text(of: name))' gives \(is_), and \(type) is asked for");  return }
+        say(at: at, message: "\(type) has no \({ word(of: thing) = .enum -> "case ";  "" })'\(text(of: name))'")
     }
 
     // Whether `form` is one of the values a case test asks for.

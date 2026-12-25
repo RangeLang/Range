@@ -50,7 +50,7 @@ extension Graph {
         values.each { value in
             let name: casesName(value: value)
             name < 0 -> continue
-            let known: enumOf(reach: found, case_: spells(of: name))
+            let known: leading(reach: found, spelled: spells(of: name))
             known >= 0 -> continue
             let first: written(values: values)
             optional() < 0 | first < 0 -> return unsaid()

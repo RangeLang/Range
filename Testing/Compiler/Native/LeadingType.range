@@ -1,0 +1,80 @@
+// Where a type is asked, a leading dot stands for it: `.x` is what `Font.x`
+// is, for a type as for an enum, whose cases come first.
+construct Font {
+    let file: String
+    let bold: false
+    derived mono: Font(file: "mono")
+    function thick { return Font(file: file, bold: true) }
+}
+extension Font {
+    derived geist: Font(file: "geist")
+    derived system: Font.named(name: "system")
+    function named { let name: String;  return Font(file: name) }
+    function named { let number: Int;  return Font(file: "\(number)") }
+    function other { let big: Bool;  big -> return .geist;  return Font.named(name: "small") }
+}
+enum Way { case west, east, by: { let steps: Int } }
+extension Way {
+    derived best: Way.west
+    function far { let steps: Int;  return Way.by(steps: steps * 10) }
+}
+construct Box<T> {
+    let items: Array<T>
+    function empty { return Box<T>(items: Array<T>()) }
+    function one { let _ item: T;  return Box<T>(items: [item]) }
+}
+construct Color {
+    let red: Int
+    let alpha: 100
+    derived white: Color(red: 255)
+    function with { let alpha: Int;  return Color(red: red, alpha: alpha) }
+    // Of several of one name, one that gives a Color is enough.
+    function make { let word: String;  return word.count }
+    function make { let red: Int;  return Color(red: red) }
+    derived half: with(alpha: alpha / 2)
+}
+construct Text {
+    state shown: Font.mono
+    let own: Font?.absent
+    function font { let _ font: Font;  return "font \(font.file)" }
+    function font { let _ way: Way;  return "way \(told(way: way))" }
+    function font { let size: Int;  return "size \(size)" }
+    function color { let _ color: Color;  return shown(color: color) }
+    function color { let _ size: Int;  return "size" }
+}
+
+function shown { let color: Color;  return "\(color.red) \(color.alpha)" }
+function name { let of: Font;  let size: 12;  return "\(of.file)\({ of.bold -> "!";  "" }) \(size)" }
+function perhaps { let of: Font?;  of = .present(font) -> return font.file;  return "none" }
+function told {
+    let way: Way
+    way = .by(steps) -> return "by \(steps)"
+    way = .west -> return "west"
+    return "east"
+}
+function given { let big: Bool;  big -> return .geist;  return Font.mono }
+function maybe { let big: Bool;  big -> return Font?.absent;  return .geist }
+function made { let f: (Bool) -> Font;  return f(true).file }
+function count { let of: Box<Int>;  return of.items.count }
+
+@main {
+    let big: 2 > 1
+    print("\(name(of: .geist, size: 96)), \(name(of: .named(name: "a"))), \(name(of: .named(number: 7))), \(name(of: .system)), \(name(of: .other(big: false)))")
+    print("\(perhaps(of: .geist)), \(perhaps(of: .absent)), \(perhaps(of: .present(.mono))), \(perhaps(of: maybe(big: false)))")
+    print("\(told(way: .best)), \(told(way: .east)), \(told(way: .far(steps: 2))), \(given(big: big).file)")
+    let fonts: [.geist, Font.mono, .named(name: "b")]
+    state all: fonts
+    all.append(.system)
+    all.each { font in print(font.file) }
+    let font: { !big -> Font.mono;  .geist }
+    let same: { font = .geist -> "is geist";  font = .mono -> "is mono";  "is neither" }
+    print("\(font.file), \(same), \(font != .geist), \(made(f: { on in on -> .geist;  .mono }))")
+    state text: Text(own: .geist)
+    text.shown: .geist
+    print("\(text.shown.file), \(perhaps(of: text.own)), \(text.font(.geist)), \(text.font(.best)), \(text.font(size: 3))")
+    print("\(count(of: .empty())), \(count(of: .one(3)))")
+    // A chain begins with what is asked of the whole.
+    let color: { !big -> Color.white;  .white.with(alpha: 9) }
+    print("\(shown(color: .make(red: 4).with(alpha: 8).half)), \(shown(color: color)), \(color = .white.half), \(text.color(.white.half))")
+    return 42
+}

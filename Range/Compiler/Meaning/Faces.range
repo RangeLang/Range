@@ -259,9 +259,7 @@ extension Graph {
         let dot: Int
         let spelled: Int
         let of: held(holder: dot, fact: .of)
-        state left: -1
-        of < 0 -> left: asked(case_: dot)
-        of >= 0 -> left: follow(thing: of)
+        let left: before(dot: dot)
         left < 0 -> return -1
         let thing: reaches[left].thing
         let word: word(of: thing)
@@ -284,7 +282,7 @@ extension Graph {
     function functionReached {
         let dot: Int
         let spelled: Int
-        let left: follow(thing: held(holder: dot, fact: .of))
+        let left: before(dot: dot)
         left < 0 -> return -1
         let type: reaches[left].thing
         let all: functionsOf(declaration: type, spelled: member(type: type, spelled: spelled, from: held(holder: dot, fact: .name)))
