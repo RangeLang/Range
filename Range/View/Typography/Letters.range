@@ -55,7 +55,7 @@ construct GlyphOutline {
         let heights: ascending(edges.map { edge in Float(edge.from.y) })
         state bands: InkBands(edges: edges, last: edges.map { _ in -1 })
         [1..<heights.count].each { i in heights[i - 1] < heights[i] -> bands.band(top: heights[i - 1], bottom: heights[i]) }
-        return GlyphOutline(edges: { bands.covered -> bands.ink();  edges }, low: low, high: high)
+        return GlyphOutline(edges: { bands.covered | (bands.right & bands.left) -> bands.ink();  edges }, low: low, high: high)
     }
 
     function normalized {
@@ -64,6 +64,13 @@ construct GlyphOutline {
         let a: (edge.from - low) / size
         let b: (edge.to - low) / size
         return Vector<dimensions: 4>(x: a.x, y: a.y, z: b.x, w: b.y)
+    }
+
+    // It as it stands in the sheet, after so many others: its head, and its edges.
+    function sheet {
+        let after: Int
+        let head: Vector<dimensions: 4>(x: Float<bits: 32>(after + 1), y: Float<bits: 32>(after + 1 + edges.count), z: 0.0, w: 0.0)
+        return [head] + edges.map { edge in normalized(edge: edge) }
     }
 
     function holds {
@@ -86,9 +93,10 @@ function ascending {
     return sorted
 }
 
-// A part of an edge, by its heights.
+// A part of an edge, by its heights, and whether the ink begins at it.
 construct EdgePart {
     let edge: Int
+    let begins: Bool
     let top: Float
     let bottom: Float
 }
@@ -101,6 +109,10 @@ construct InkBands {
     // The last part of each edge, or -1.
     state last: Array<Int>()
     state covered: false
+    // Whether a loop runs to the right, and one to the left. Where both meet in a
+    // pixel, their areas would take from each other.
+    state right: false
+    state left: false
 
     function across {
         let edge: Int
@@ -146,10 +158,12 @@ construct InkBands {
             let before: winding
             winding: winding + { edges[edge].from.y < edges[edge].to.y -> 1;  -1 }
             before != 0 & winding != 0 -> { covered: true;  continue }
+            winding > 0 -> right: true
+            winding < 0 -> left: true
             let part: last[edge]
-            part >= 0 & parts[part].bottom = top -> { parts[part]: EdgePart(edge: edge, top: parts[part].top, bottom: bottom);  continue }
+            part >= 0 & parts[part].bottom = top & parts[part].begins = (before = 0) -> { parts[part]: EdgePart(edge: edge, begins: before = 0, top: parts[part].top, bottom: bottom);  continue }
             last[edge]: parts.count
-            parts.append(EdgePart(edge: edge, top: top, bottom: bottom))
+            parts.append(EdgePart(edge: edge, begins: before = 0, top: top, bottom: bottom))
         }
     }
 
@@ -163,7 +177,7 @@ construct InkBands {
         return parts.map { part in
             let top: point(edge: part.edge, y: part.top)
             let bottom: point(edge: part.edge, y: part.bottom)
-            { edges[part.edge].from.y < edges[part.edge].to.y -> GlyphEdge(from: top, to: bottom);  GlyphEdge(from: bottom, to: top) }
+            { part.begins -> GlyphEdge(from: top, to: bottom);  GlyphEdge(from: bottom, to: top) }
         }
     }
 }
@@ -219,6 +233,8 @@ construct OutlineSheet {
     state buffer: Address(value: 0)
     state room: 0
     state used: 0
+    // How many there were before it.
+    let before: 0
 
     // Writes `data` and gives where it begins.
     function add {
@@ -240,9 +256,5 @@ construct OutlineSheet {
     }
 
     // Writes `outline`, and gives it without its edges.
-    function add {
-        let outline: GlyphOutline
-        let head: Vector<dimensions: 4>(x: Float<bits: 32>(used + 1), y: Float<bits: 32>(used + 1 + outline.edges.count), z: 0.0, w: 0.0)
-        return GlyphOutline(low: outline.low, high: outline.high, at: add([head] + outline.edges.map { edge in outline.normalized(edge: edge) }))
-    }
+    function add { let outline: GlyphOutline;  return GlyphOutline(low: outline.low, high: outline.high, at: add(outline.sheet(after: used))) }
 }

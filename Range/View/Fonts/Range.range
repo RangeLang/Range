@@ -65,11 +65,13 @@ construct RangeSheet {
 }
 
 // What draws the letters of a design, held by it: only a program that makes
-// a design has the code. It is the same for all of them.
+// a design has the code. It is the same for all of them. An Outline is
+// drawn by one of its own, whose number says which: those of letters are smaller.
 construct LetterShapes {
+    let number: 4611686018427387904
     let sheet: (Int) -> Array<Vector<dimensions: 4>>
     let holds: (Cut, Vector) -> Bool
-    function = { let other: LetterShapes;  return true }
+    function = { let other: LetterShapes;  return number = other.number }
 }
 
 // Fallbacks for letters not yet drawn as curves. Pairs are (x,y) on a six by eight grid;

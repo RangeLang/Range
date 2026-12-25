@@ -84,7 +84,7 @@ construct Cut {
     let corners: Corners(topLeft: 0.0, topRight: 0.0, bottomRight: 0.0, bottomLeft: 0.0)
     let eased: Float<bits: 32>(0.0)
     let contour: Float<bits: 32>(0.0)
-    // What draws it, if it is a letter of a design.
+    // What draws it, if it is a letter of a design or an Outline.
     let shapes: LetterShapes?
 
     // Its contour is `drawn` in a drawing (Renderer2D.found).

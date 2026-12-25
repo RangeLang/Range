@@ -1,0 +1,63 @@
+import Math, View
+
+// Shapes that a program cuts along lines and curves of its own.
+
+function square { let at: Length;  let side: Length;  let around: true
+    let end: at + side
+    around -> return [OutlineStep.move(at, at), .line(end, at), .line(end, end), .line(at, end), .close]
+    return [OutlineStep.move(at, at), .line(at, end), .line(end, end), .line(end, at), .close]
+}
+function ring { return Outline(box: Size(width: 10, height: 10), square(at: 0, side: 10) + square(at: 3, side: 4, around: false)) }
+// A half of an ellipse, `by` wide. It is not closed.
+function half { let by: Length;  return Outline(box: Size(width: 10, height: 10), [.move(0, 0), .curve(by, 0, by, 10, 0, 10)]) }
+
+@main {
+    let size: Size(width: 200.0, height: 100.0)
+    let space: ShapeSpace(frame: Frame(position: Position(x: 0.0, y: 0.0), size: size), inset: 0.0, scale: 1.0)
+    function on { let shape: Outline;  let x: Length;  let y: Length;  return shape.geometry(inside: space).holds(point: Position(x: x, y: y)) }
+    // Stretched to its frame, with a hole where a loop runs the other way round,
+    // and none where it runs the same way.
+    !on(shape: ring(), x: 10, y: 50) | !on(shape: ring(), x: 150, y: 50) | on(shape: ring(), x: 100, y: 50) | on(shape: ring(), x: 70, y: 50) -> return 1
+    !on(shape: Outline(box: Size(width: 10, height: 10), square(at: 0, side: 10) + square(at: 3, side: 4)), x: 100, y: 50) -> return 2
+    // The curve comes to three quarters of its handles.
+    !on(shape: half(by: 8), x: 118, y: 50) | on(shape: half(by: 8), x: 122, y: 50) | on(shape: half(by: 8), x: 118, y: 5) -> return 3
+    on(shape: Outline(box: Size(width: 10, height: 10), Array<OutlineStep>()), x: 5, y: 5) | on(shape: Outline(box: Size(width: 0, height: 0), square(at: 0, side: 10)), x: 5, y: 5) -> return 4
+
+    // Two halves that run against each other cover a pixel they share together.
+    let bow: Outline(box: Size(width: 10, height: 10), [.move(0, 0), .line(10, 10), .line(10, 0), .line(0, 10)]).ink().solid()
+    let origin: Vector(x: 1.9, y: 1.5)
+    state area: Float<bits: 32>(0.0)
+    bow.edges.each { edge in area: area + edgeArea(from: edge.from - origin, to: edge.to - origin) }
+    absolute(absolute(area) - 0.66) > 0.001 -> return 11
+
+    // What it cuts is clicked where it is, and it is a view of its own.
+    let cut: layout(root: Stack { Rectangle() }.frame(width: 200, height: 100).shape(as: ring()), size: size, within: nothingProvided())
+    !cut[1].admits(point: Position(x: 10, y: 50)) | cut[1].admits(point: Position(x: 100, y: 50)) -> return 5
+    let alone: layout(root: ring().frame(width: 200, height: 100).color(Colors.red()), size: size, within: nothingProvided())
+    let last: alone[alone.count - 1]
+    last.color != Colors.red() | last.admits(point: Position(x: 100, y: 50)) | !last.admits(point: Position(x: 10, y: 50)) -> return 6
+
+    // It is known by what it is.
+    let same: ring().geometry(inside: space)
+    same != ring().geometry(inside: space) | half(by: 8).geometry(inside: space) = half(by: 8.001).geometry(inside: space) -> return 7
+
+    // A computer without a graphics chip draws nothing.
+    MTLCreateSystemDefaultDevice().value = 0 -> return 42
+    state renderer: renderer2D()
+    function placed { let by: Length;  return layout(root: Stack { ring().frame(side: 20);  half(by: by).frame(side: 20) }, size: size, within: nothingProvided()) }
+    let first: renderer.drawing(placed: placed(by: 8), scale: 1.0)
+    let used: renderer.sheet.used
+    let again: renderer.drawing(placed: placed(by: 8), scale: 1.0)
+    renderer.sheet.used != used | again.damage(previous: first, size: size) != Damage() -> return 8
+    // One that is another in each picture is written each time, and the sheet
+    // is made anew before it is large.
+    [0..<6000].each { i in
+        let pool: objc_autoreleasePoolPush()
+        renderer.drawing(placed: placed(by: 4 + Length(i) * 0.001), scale: 1.0)
+        objc_autoreleasePoolPop(pool: pool)
+    }
+    renderer.sheet.before < 1 | renderer.sheet.room > 200000 -> return 9
+    let later: renderer.drawing(placed: placed(by: 8), scale: 1.0)
+    later.damage(previous: first, size: size) != Damage(right: 200, bottom: 100) -> return 10
+    return 42
+}

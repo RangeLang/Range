@@ -60,8 +60,9 @@ extension Drawing {
         let size: Size
         let full: Damage(right: size.width, bottom: size.height)
         // Reordering, new masks and changing instance counts can affect
-        // compositing even when the individual primitives are unchanged.
-        cuts != previous.cuts | runs != previous.runs -> return full
+        // compositing even when the individual primitives are unchanged. In
+        // another sheet the same place is another outline's.
+        sheet != previous.sheet | cuts != previous.cuts | runs != previous.runs -> return full
         quads.count != previous.quads.count -> return full
         state changed: Damage()
         quads.each { b, index in

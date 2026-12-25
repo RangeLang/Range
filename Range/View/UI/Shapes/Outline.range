@@ -1,0 +1,75 @@
+import Math
+
+// A shape cut along lines and curves, in a box of its own units that is stretched
+// to the frame it is given:
+//
+//     Outline(box: Size(width: 10, height: 10), [.move(0, 0), .line(10, 0), .curve(10, 5, 5, 10, 0, 10), .close])
+//
+// The numbers are those of an SVG path with absolute places (M, L, C and Z), a curve's
+// two handles before its end. A loop that is not closed is closed all the same. As
+// in letters, one that runs the other way round inside of another is a hole.
+// What lies outside of the box is not seen.
+enum OutlineStep {
+    case move: { let _: Length;  let _: Length }
+    case line: { let _: Length;  let _: Length }
+    case curve: { let _: Length;  let _: Length;  let _: Length;  let _: Length;  let _: Length;  let _: Length }
+    case close
+}
+
+@shape
+construct Outline {
+    let box: Size
+    let _ steps: Array<OutlineStep>
+
+    function geometry {
+        let inside: ShapeSpace
+        return Cut(frame: inside.frame, contour: Float<bits: 32>(5 + Letters.count()), shapes: LetterShapes(number: number(),
+            sheet: { after in ink().solid().sheet(after: after) },
+            holds: { cut, offset in ink().holds(point: offset / cut.frame.size.vector) }))
+    }
+
+    // Its edges. Four ems to the box, for it is often drawn larger than a letter.
+    function ink {
+        box.width <= 0.0 | box.height <= 0.0 -> return GlyphOutline()
+        let whole: Vector(x: 4.0, y: 4.0)
+        function at { let x: Length;  let y: Length;  return Position(x: x, y: y).vector / box.vector * whole }
+        state all: GlyphOutline()
+        state start: Vector(x: 0.0, y: 0.0)
+        state here: start
+        steps.each { step in
+            step = .move(x, y) -> { all.line(from: here, to: start);  start: at(x: x, y: y);  here: start }
+            step = .line(x, y) -> { let to: at(x: x, y: y);  all.line(from: here, to: to);  here: to }
+            step = .curve(a, b, c, d, x, y) -> {
+                let to: at(x: x, y: y)
+                all.curve(from: here, first: at(x: a, y: b), second: at(x: c, y: d), to: to, depth: 0)
+                here: to
+            }
+            step = .close -> { all.line(from: here, to: start);  here: start }
+        }
+        all.line(from: here, to: start)
+        return GlyphOutline(edges: all.edges, low: Vector(x: 0.0, y: 0.0), high: whole)
+    }
+
+    // The number it is known by, made of all of its own: of two remainders, each
+    // by a prime.
+    function number {
+        state one: 1
+        state other: 1
+        function takes {
+            let _ all: Array<Length>
+            all.each { each in
+                let bits: Float<bits: 32>(each).pattern()
+                one: (one * 1103515245 + bits) % 2147483647
+                other: (other * 987654321 + bits) % 2147483629
+            }
+        }
+        takes([box.width, box.height])
+        steps.each { step in
+            step = .move(x, y) -> takes([1.0, x, y])
+            step = .line(x, y) -> takes([2.0, x, y])
+            step = .curve(a, b, c, d, x, y) -> takes([3.0, a, b, c, d, x, y])
+            step = .close -> takes([4.0])
+        }
+        return 4611686018427387905 + one * 2147483648 + other
+    }
+}

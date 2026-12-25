@@ -373,6 +373,8 @@ construct Drawing {
     state cuts: Array<Mask>()
     state quads: Array<Quad>()
     state runs: Array<DrawingRun>()
+    // Which sheet its contours are places in, by how many there were before.
+    let sheet: 0
 
     // Adds `run`, as one with the last when that draws from the same list
     // and stage: its quads or letters follow the last's.
@@ -423,11 +425,13 @@ construct Renderer2D {
     let quadPipeline: Address
     state typefaces: Typefaces()
     state sheet: OutlineSheet
-    // Which letters it holds, each by its face and its place there, and their ink.
+    // Which letters it holds, each by its face and its place there, and their ink,
+    // and which shapes of a program's own, by their numbers (LetterShapes).
     state drawn: Places()
     state inks: Array<GlyphOutline>()
-    // Where the letters of a design begin in it, or -1.
-    state designed: -1
+    // How much of it those shapes take, and may take before it is made anew.
+    state taken: 0
+    state most: 65536
     state fragments: Array<FragmentPipeline>()
 
     // Gives back what Metal has made for it.
@@ -488,17 +492,22 @@ construct Renderer2D {
     }
 
     // The contour of a quad or a cut as the shader knows it: that of a letter says
-    // where in the sheet its outline is. `shapes` draws one of a design; the
-    // others are the system's font's.
+    // where in the sheet its outline is. `shapes` draws one of a design, or of the
+    // program itself; the others are the system's font's.
     function found {
         let contour: Float<bits: 32>
         let shapes: LetterShapes?
         contour < 5.0 -> return contour
         let letter: Int(nearestWhole(contour)) - 5
         shapes = .present(own) -> {
-            // They are the same for all designs.
-            designed < 0 -> designed: sheet.add(own.sheet(sheet.used))
-            return Float<bits: 32>(5 + designed + letter - Letters.count())
+            let known: drawn.place(of: own.number)
+            let at: { known >= 0 -> inks[known].at;  sheet.add(own.sheet(sheet.used)) }
+            known < 0 -> {
+                drawn.add(own.number)
+                inks.append(GlyphOutline(at: at))
+                taken: taken + sheet.used - at
+            }
+            return Float<bits: 32>(5 + at + letter - Letters.count())
         }
         return Float<bits: 32>(5 + ink(at: place(of: letter, in: 0), in: 0).at)
     }
@@ -545,7 +554,17 @@ construct Renderer2D {
     function drawing {
         let placed: Array<Placed>
         let scale: Float<bits: 32>
-        state result: Drawing()
+        // An outline that changes leaves one behind in each picture.
+        let full: taken > most
+        full -> {
+            tell(to: sheet.buffer, message: "release")
+            sheet: OutlineSheet(device: device, before: sheet.before + 1)
+            sheet.add(Array<Vector<dimensions: 4>>())
+            drawn: Places()
+            inks: Array<GlyphOutline>()
+            taken: 0
+        }
+        state result: Drawing(sheet: sheet.before)
         byDepth(placed: placed).each { each in
             !each.visible -> continue
             let start: result.cuts.count
@@ -609,6 +628,7 @@ construct Renderer2D {
             }
             result.add(run: DrawingRun(first: first, count: result.quads.count - first))
         }
+        full -> most: larger(most, taken * 2)
         return result
     }
 

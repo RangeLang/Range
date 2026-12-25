@@ -5405,6 +5405,7 @@ run region-drawing 42 "" Range/{Core,Gpu} Testing/Compiler/Native/RegionDrawing.
 run edges 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Edges.range
 run damage 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Damage.range
 run glyphs 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Glyphs.range
+run outlines 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Outlines.range
 run taps 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Taps.range
 # A view inside of another keeps its states at its place, also with --now.
 run nested 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Nested.range
