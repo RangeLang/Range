@@ -12,43 +12,43 @@ enum Weight {
     // the stem of a capital I in San Francisco.
     function line {
         let size: Length
-        Weight = .points(given) -> return given
+        #Weight = .points(given) -> return given
         return size * {
-            Weight = .ultralight -> 0.025
-            Weight = .thin -> 0.038
-            Weight = .light -> 0.066
-            Weight = .medium -> 0.11
-            Weight = .semibold -> 0.126
-            Weight = .bold -> 0.148
-            Weight = .heavy -> 0.179
-            Weight = .black -> 0.207
+            #Weight = .ultralight -> 0.025
+            #Weight = .thin -> 0.038
+            #Weight = .light -> 0.066
+            #Weight = .medium -> 0.11
+            #Weight = .semibold -> 0.126
+            #Weight = .bold -> 0.148
+            #Weight = .heavy -> 0.179
+            #Weight = .black -> 0.207
             0.0875
         }
     }
 
     // It as the axis `wght` of a font from a file has it.
     function axis {
-        Weight = .ultralight -> return 100.0
-        Weight = .thin -> return 200.0
-        Weight = .light -> return 300.0
-        Weight = .medium -> return 500.0
-        Weight = .semibold -> return 600.0
-        Weight = .bold -> return 700.0
-        Weight = .heavy -> return 800.0
-        Weight = .black -> return 900.0
+        #Weight = .ultralight -> return 100.0
+        #Weight = .thin -> return 200.0
+        #Weight = .light -> return 300.0
+        #Weight = .medium -> return 500.0
+        #Weight = .semibold -> return 600.0
+        #Weight = .bold -> return 700.0
+        #Weight = .heavy -> return 800.0
+        #Weight = .black -> return 900.0
         return 400.0
     }
 
     // It as the system's font has it, NSFontWeight.
     function system {
-        Weight = .ultralight -> return -0.8
-        Weight = .thin -> return -0.6
-        Weight = .light -> return -0.4
-        Weight = .medium -> return 0.23
-        Weight = .semibold -> return 0.3
-        Weight = .bold -> return 0.4
-        Weight = .heavy -> return 0.56
-        Weight = .black -> return 0.62
+        #Weight = .ultralight -> return -0.8
+        #Weight = .thin -> return -0.6
+        #Weight = .light -> return -0.4
+        #Weight = .medium -> return 0.23
+        #Weight = .semibold -> return 0.3
+        #Weight = .bold -> return 0.4
+        #Weight = .heavy -> return 0.56
+        #Weight = .black -> return 0.62
         return 0.0
     }
 }

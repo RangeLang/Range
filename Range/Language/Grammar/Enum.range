@@ -2,8 +2,8 @@
 // enums, and functions (methods) are listed among the cases but are not
 // cases; its generics have no field here yet. holds is the
 // Int of an Int?, absent for any other enum. Inside the
-// enum's own functions, its bare name on the left of `=` or `!=` tests the
-// current value: `Direction = .north -> …`. Its cases
+// enum's own functions the value at hand is its name behind a `#`, and
+// is tested so: `#Direction = .north -> …`. Its cases
 // and its functions are read differently, so they may share a name.
 @nominal
 construct Enum {

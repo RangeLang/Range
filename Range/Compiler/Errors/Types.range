@@ -344,8 +344,7 @@ extension Errors {
     // (Names.range).
     function namesOnly {
         let value: Int
-        !word(of: value).isName() | !statesType(value: value) -> return false
-        return !isOwnRead(name: value, type: named(thing: value))
+        return word(of: value).isName() & statesType(value: value)
     }
 
     function fitted {

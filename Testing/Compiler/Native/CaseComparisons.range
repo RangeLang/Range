@@ -133,19 +133,19 @@ enum Message {
     case empty
 
     function length {
-        Message = .text(s) -> return s.count
-        Message = .pair(a, b) -> return a.count + b.count
+        #Message = .text(s) -> return s.count
+        #Message = .pair(a, b) -> return a.count + b.count
         return 0
     }
 
-    function blank { return Message = .empty }
-    function filled { return Message != .empty }
-    function hello { return Message = .text("hello") }
+    function blank { return #Message = .empty }
+    function filled { return #Message != .empty }
+    function hello { return #Message = .text("hello") }
 }
 
 extension Message {
     function wordy {
-        Message = .text | Message = .pair -> return true
+        #Message = .text | #Message = .pair -> return true
         return false
     }
 }
@@ -157,16 +157,16 @@ enum Either<Left, Right> {
 }
 
 extension Either {
-    function isLeft { return Either = .left }
+    function isLeft { return #Either = .left }
     function leftOr {
         let fallback: Left
-        let value: { Either = .left(value) -> value;  -> return fallback }
+        let value: { #Either = .left(value) -> value;  -> return fallback }
         return value
     }
 }
 
 extension Optional {
-    function isPresent { return Optional = .present }
+    function isPresent { return #Optional = .present }
 }
 
 // A value on the left stays a value: `Direction.north` makes one.

@@ -408,14 +408,7 @@ extension Errors {
         let as: fact(of: name)
         let around: holder(of: name)
         let word: word(of: around)
-        // An enum's own functions read their value by its name.
-        let own: isOwnRead(name: name, type: type)
-        as = .left & (word = .equal | word = .unequal) -> {
-            !own & word(of: type) = .enum -> say(at: name, message: "'\(text(of: name))' names a type; its receiver is available only in its own functions")
-            !own & word(of: type) = .construct & !inMacro -> noValue(name: name)
-            return
-        }
-        own -> return
+        as = .left & (word = .equal | word = .unequal) -> { !inMacro | word(of: type) = .enum -> noValue(name: name);  return }
         as = .right & (word = .equal | word = .unequal) -> {
             // `fruit = Banana` asks what a @fruit is.
             let left: held(holder: around, fact: .left)
@@ -429,6 +422,7 @@ extension Errors {
                 isType(thing: type) & !applies(type: type, macro_: is_) & !lacks(type: type) -> say(at: name, message: "\(text(of: name)) does not apply @\(name(of: is_)), so a @\(name(of: is_)) value never holds one")
                 return
             }
+            !inMacro & isAtHand(type: type, thing: name) -> { noValue(name: name);  return }
             let said: { isType(thing: is_) -> $graph.typeShown(reach: of);  "" }
             said != "" -> say(at: name, message: "'\(text(of: name))' names a type; '=' tests which type a value holds only on a value of a macro type, and this one is \(said)")
             return
@@ -442,7 +436,9 @@ extension Errors {
         // `n: Int`, `"\(Int)"`, and `{ n > 0 -> Int;  5 }`.
         let assigned: as = .value & isAssignment(thing: around) | as = .part
         let yielded: as = .outcome & !isProvided(function_: holder(of: around)) | as = .line & $graph.isYielded(thing: name)
-        returned | given | held_ | assigned | yielded | as = .left | as = .right | as = .condition & isRunning(thing: name) -> noValue(name: name)
+        // `changes(way: $Way)`.
+        let lent: word(of: around) = .dollar
+        returned | given | held_ | assigned | yielded | lent | as = .left | as = .right | as = .condition & isRunning(thing: name) -> noValue(name: name)
     }
 
     // What is written at `at` stands where a type does, and names a value.
@@ -454,10 +450,18 @@ extension Errors {
     }
 
     // `name` stands where a value does, and names a type.
-    function noValue { let name: Int;  say(at: name, message: "'\(text(of: name))' names a type, not a value") }
+    // In a function of Way, where one is at hand, it is said how that is written.
+    function noValue {
+        let name: Int
+        !isAtHand(type: named(thing: name), thing: name) -> { say(at: name, message: "'\(text(of: name))' names a type, not a value");  return }
+        // In what a macro gives the type it is applied to it is `#Enum`.
+        let gives: graph.giver(of: name)
+        let target: { gives >= 0 & holder(of: gives) = graph.atHand(thing: name) -> held(holder: graph.macroAt(applied: gives), fact: .target);  -1 }
+        say(at: name, message: "'\(text(of: name))' is the type; the one at hand is #\(text(of: { target >= 0 -> target;  name }))")
+    }
 
-    // Whether `name`, a type, is read as the value its own function is asked of.
-    function isOwnRead { let name: Int;  let type: Int;  return word(of: type) = .enum & isWithin(thing: name, type: type) }
+    // Whether `thing` stands in a function of `type`, where one is at hand.
+    function isAtHand { let type: Int;  let thing: Int;  return isType(thing: type) & graph.atHand(thing: thing) = type }
 
     // Whether what is given at `call` is given to a macro.
     function isMacro { let call: Int;  return word(of: call) = .at | word(of: held(holder: call, fact: .of)) = .at }
@@ -804,7 +808,7 @@ extension Errors {
             return
         }
         found < 0 & called & $graph.readsFixed(declaration: type, spelled: graph.spells(of: name)) -> {
-            say(at: dot, message: "'\(text(of: name))' uses '\(name(of: type))', so it is called on \({ startsWithVowel(name: name(of: type)) -> "an";  "a" }) \(name(of: type)), not on '\(name(of: type))' itself")
+            say(at: dot, message: "'\(text(of: name))' uses the value it is called on, so it is called on \({ startsWithVowel(name: name(of: type)) -> "an";  "a" }) \(name(of: type)), not on '\(name(of: type))' itself")
             return
         }
         found < 0 & !$graph.readsFixed(declaration: type, spelled: graph.spells(of: name)) & mayHave(declaration: type, spelled: graph.spells(of: name)) -> return
@@ -845,7 +849,6 @@ extension Errors {
             one.root = -1 & !found & !nothing -> {
                 found: true
                 one.path.count > 0 -> used: "'\(name(of: one.path[0]))'"
-                one.path.count = 0 & word(of: type) = .enum -> used: "'\(name(of: type))'"
             }
         }
         word(of: run) = .derived -> return "'\(name(of: run))' uses \(used), so it is read of \(a) \(name(of: type)), not of '\(name(of: type))' itself"

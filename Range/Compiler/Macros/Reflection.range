@@ -27,8 +27,8 @@ enum Question {
     case none
 
     function isList {
-        return Question = .functions | Question = .members | Question = .nested | Question = .cases | Question = .generics
-             | Question = .macros | Question = .parameters | Question = .readNames | Question = .graph
+        return #Question = .functions | #Question = .members | #Question = .nested | #Question = .cases | #Question = .generics
+             | #Question = .macros | #Question = .parameters | #Question = .readNames | #Question = .graph
     }
 }
 
@@ -70,19 +70,19 @@ enum Described {
     case none
 
     function name {
-        Described = .construct -> return "Construct"
-        Described = .enum -> return "Enum"
-        Described = .enumCase -> return "EnumCase"
-        Described = .function -> return "Function"
-        Described = .macro -> return "Macro"
-        Described = .block -> return "Block"
-        Described = .let -> return "Let"
-        Described = .state -> return "State"
-        Described = .derived -> return "Derived"
-        Described = .binding -> return "Binding"
-        Described = .typeParameter -> return "TypeParameter"
-        Described = .parameter -> return "Parameter"
-        Described = .expression -> return "Expression"
+        #Described = .construct -> return "Construct"
+        #Described = .enum -> return "Enum"
+        #Described = .enumCase -> return "EnumCase"
+        #Described = .function -> return "Function"
+        #Described = .macro -> return "Macro"
+        #Described = .block -> return "Block"
+        #Described = .let -> return "Let"
+        #Described = .state -> return "State"
+        #Described = .derived -> return "Derived"
+        #Described = .binding -> return "Binding"
+        #Described = .typeParameter -> return "TypeParameter"
+        #Described = .parameter -> return "Parameter"
+        #Described = .expression -> return "Expression"
         return ""
     }
 }

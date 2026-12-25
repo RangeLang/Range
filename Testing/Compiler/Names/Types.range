@@ -6,7 +6,7 @@ extension Point { function twice { return sum() * 2 } }
 construct Color<T> { let one: T }
 construct Button { let size: Int }
 enum Shape { case dot: Point;  case none }
-enum Alignment { case left, right;  function n { Alignment = .left -> return 1;  return 2 } }
+enum Alignment { case left, right;  function n { #Alignment = .left -> return 1;  return 2 } }
 enum Key { case number: Int }
 @main {
     let shape: Shape.dot(Point(x: 5, y: 5))

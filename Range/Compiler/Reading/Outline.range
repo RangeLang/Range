@@ -64,9 +64,9 @@ enum Within {
 
     // What ends a list; a block's lines have none, `.end`.
     function closer {
-        Within = .genericMembers | Within = .genericArguments -> return Word.more
-        Within = .arguments | Within = .parameterTypes | Within = .parentheses -> return Word.closeParen
-        Within = .list | Within = .place -> return Word.closeBracket
+        #Within = .genericMembers | #Within = .genericArguments -> return Word.more
+        #Within = .arguments | #Within = .parameterTypes | #Within = .parentheses -> return Word.closeParen
+        #Within = .list | #Within = .place -> return Word.closeBracket
         return Word.end
     }
 }

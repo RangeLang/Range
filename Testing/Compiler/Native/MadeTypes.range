@@ -49,7 +49,7 @@ construct Shelf { let holds: any(Date()) }
 // Enums.
 @fruit enum Berry {
     case red: Int, blue
-    function weight { Berry = .red(n) -> return n;  return 2 }
+    function weight { #Berry = .red(n) -> return n;  return 2 }
 }
 @fruit enum Nut { case hazel, wall;  function weight { return never("Nut") } }
 // Only asked for.

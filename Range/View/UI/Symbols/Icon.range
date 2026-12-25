@@ -13,13 +13,13 @@ enum IconName {
 
     // Each stroke is the points it goes through: across, down, across, down, …
     function strokes {
-        IconName = .plus -> return [[5, 12, 19, 12], [12, 5, 12, 19]]
-        IconName = .minus -> return [[5, 12, 19, 12]]
-        IconName = .check -> return [[5, 12.5, 9.5, 17, 19, 7]]
-        IconName = .cross -> return [[6.5, 6.5, 17.5, 17.5], [17.5, 6.5, 6.5, 17.5]]
-        IconName = .down -> return turned(IconName.right.strokes())
-        IconName = .left -> return turned(IconName.down.strokes())
-        IconName = .up -> return turned(IconName.left.strokes())
+        #IconName = .plus -> return [[5, 12, 19, 12], [12, 5, 12, 19]]
+        #IconName = .minus -> return [[5, 12, 19, 12]]
+        #IconName = .check -> return [[5, 12.5, 9.5, 17, 19, 7]]
+        #IconName = .cross -> return [[6.5, 6.5, 17.5, 17.5], [17.5, 6.5, 6.5, 17.5]]
+        #IconName = .down -> return turned(IconName.right.strokes())
+        #IconName = .left -> return turned(IconName.down.strokes())
+        #IconName = .up -> return turned(IconName.left.strokes())
         return [[9, 6, 15, 12, 9, 18]]
     }
 

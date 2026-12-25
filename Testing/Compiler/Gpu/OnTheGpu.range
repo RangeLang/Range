@@ -37,7 +37,7 @@ enum Shape {
     case nothing
     case circle: Float<bits: 32>
     case box: { let width: Float<bits: 32>;  let height: Float<bits: 32> }
-    derived area: Float<bits: 32>({ Shape = .circle(radius) -> 3.0 * radius * radius;  Shape = .box(width, height) -> width * height;  0.0 })
+    derived area: Float<bits: 32>({ #Shape = .circle(radius) -> 3.0 * radius * radius;  #Shape = .box(width, height) -> width * height;  0.0 })
 }
 function shapeOf { let _ n: Float<bits: 32>;  n < 2.0 -> return Shape.nothing;  n < 5.0 -> return Shape.circle(n);  return Shape.box(width: n, height: 0.5) }
 @gpu function cases {

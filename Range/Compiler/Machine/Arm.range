@@ -12,36 +12,36 @@ enum Test {
     case under, notUnder
 
     function bits {
-        Test = .same -> return 0
-        Test = .other -> return 1
-        Test = .notBelow -> return 2
-        Test = .below -> return 3
-        Test = .under -> return 4
-        Test = .notUnder -> return 5
-        Test = .overflow -> return 6
-        Test = .noOverflow -> return 7
-        Test = .above -> return 8
-        Test = .notAbove -> return 9
-        Test = .atLeast -> return 10
-        Test = .less -> return 11
-        Test = .more -> return 12
+        #Test = .same -> return 0
+        #Test = .other -> return 1
+        #Test = .notBelow -> return 2
+        #Test = .below -> return 3
+        #Test = .under -> return 4
+        #Test = .notUnder -> return 5
+        #Test = .overflow -> return 6
+        #Test = .noOverflow -> return 7
+        #Test = .above -> return 8
+        #Test = .notAbove -> return 9
+        #Test = .atLeast -> return 10
+        #Test = .less -> return 11
+        #Test = .more -> return 12
         return 13
     }
 
     function opposite {
-        Test = .same -> return Test.other
-        Test = .other -> return Test.same
-        Test = .less -> return Test.atLeast
-        Test = .atLeast -> return Test.less
-        Test = .more -> return Test.atMost
-        Test = .overflow -> return Test.noOverflow
-        Test = .noOverflow -> return Test.overflow
-        Test = .atMost -> return Test.more
-        Test = .below -> return Test.notBelow
-        Test = .notBelow -> return Test.below
-        Test = .above -> return Test.notAbove
-        Test = .under -> return Test.notUnder
-        Test = .notUnder -> return Test.under
+        #Test = .same -> return Test.other
+        #Test = .other -> return Test.same
+        #Test = .less -> return Test.atLeast
+        #Test = .atLeast -> return Test.less
+        #Test = .more -> return Test.atMost
+        #Test = .overflow -> return Test.noOverflow
+        #Test = .noOverflow -> return Test.overflow
+        #Test = .atMost -> return Test.more
+        #Test = .below -> return Test.notBelow
+        #Test = .notBelow -> return Test.below
+        #Test = .above -> return Test.notAbove
+        #Test = .under -> return Test.notUnder
+        #Test = .notUnder -> return Test.under
         return Test.above
     }
 }

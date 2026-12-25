@@ -12,8 +12,8 @@ enum Severity {
     case notRun
 
     function word {
-        Severity = .warning -> return "warning"
-        Severity = .note -> return "note"
+        #Severity = .warning -> return "warning"
+        #Severity = .note -> return "note"
         return "error"
     }
 }

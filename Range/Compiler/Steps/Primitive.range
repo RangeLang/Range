@@ -25,7 +25,7 @@ enum PrimitiveOn {
     // has.
     case address
 
-    function isOfType { return PrimitiveOn = .slots | PrimitiveOn = .text | PrimitiveOn = .number | PrimitiveOn = .float }
+    function isOfType { return #PrimitiveOn = .slots | #PrimitiveOn = .text | #PrimitiveOn = .number | #PrimitiveOn = .float }
 }
 
 function primitiveCalled {

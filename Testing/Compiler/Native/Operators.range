@@ -17,11 +17,11 @@ enum Level {
 
     function < {
         let other: Level
-        Level = .low -> return other = .high
+        #Level = .low -> return other = .high
         return false
     }
     function ! {
-        Level = .low -> return Level.high
+        #Level = .low -> return Level.high
         return Level.low
     }
 }

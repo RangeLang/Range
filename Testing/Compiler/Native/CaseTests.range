@@ -87,12 +87,12 @@ enum Message {
     case empty
 
     function length {
-        Message = .text(s) -> return s.count
-        Message = .pair(a, b) -> return a.count + b.count
+        #Message = .text(s) -> return s.count
+        #Message = .pair(a, b) -> return a.count + b.count
         return 0
     }
 
-    function blank { return Message = .empty }
+    function blank { return #Message = .empty }
 }
 
 @main {

@@ -1119,7 +1119,7 @@ construct Moved<by: Int, times: 2> { let value: 3;  function here { return (valu
 function scaled<k: Int> { let n: Int;  return n * k }
 enum E { case a, b: Int
     function = { let other: E;  return true }
-    function size { E = .b(n) -> return n;  return 0 } }
+    function size { #E = .b(n) -> return n;  return 0 } }
 extension V { function sum { return x + y } }
 @main {
     let v: V(x: 1, y: 2) + V(x: 3, y: 4) - V(x: 1, y: 1)
@@ -1566,7 +1566,7 @@ function up { binding x: Int;  let _ f: () -> Int;  $x: f();  return x }
 function two { binding x: Int;  binding y: Int;  $x: 1;  $y: 2;  return x }
 function wide { binding x: Bag;  binding y: Int;  $y: x.count }
 function read { binding x: Int;  return x }
-enum Turn { case a, b;  function other { Turn = .a -> return Turn.b;  return Turn.a };  function none { return 1 } }
+enum Turn { case a, b;  function other { #Turn = .a -> return Turn.b;  return Turn.a };  function none { return 1 } }
 macro shape: Construct {
     #graph { extension #Construct.name { function scaled { let by: Int;  return area() * by } } }
 }
@@ -1620,7 +1620,7 @@ uses="$("$compiler" --uses "${language_sources[@]}" "$work_root/uses.range" | se
 23:1 wide nothing, writes y
 24:1 read nothing
 25:25 other reads
-25:89 none nothing
+25:90 none nothing
 29:43 area reads
 30:40 size reads
 31:5 lend changes

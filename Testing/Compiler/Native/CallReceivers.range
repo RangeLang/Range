@@ -35,7 +35,7 @@ construct Small { state x: 1;  state y: 2
     function look { let by: Int;  return x + by }
 }
 enum Way { case north;  case south
-    function after { let _ change: (Int) -> Int;  state gave: 0;  gave: change(1);  Way = .north -> return 1;  return 2 }
+    function after { let _ change: (Int) -> Int;  state gave: 0;  gave: change(1);  #Way = .north -> return 1;  return 2 }
 }
 function one { let x: Array<Int>;  let _ change: (Int) -> Int;  state gave: 0;  gave: change(1);  return x.count }
 function pass { let x: Int;  let _ change: (Int) -> Int;  return change(x) }

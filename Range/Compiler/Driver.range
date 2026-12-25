@@ -49,10 +49,10 @@ enum CompilerMode {
 
     // Whether it asks for a run, by Range's own runner, for what it is made
     // of, for its machine code, made from that, or whether it could be asked.
-    function runs { return CompilerMode = .check | CompilerMode = .now | CompilerMode = .record | CompilerMode = .steps | CompilerMode = .kinds | CompilerMode = .machine }
+    function runs { return #CompilerMode = .check | #CompilerMode = .now | #CompilerMode = .record | #CompilerMode = .steps | #CompilerMode = .kinds | #CompilerMode = .machine }
 
     // Whether it asks for a program, not for each source alone.
-    function isWhole { return runs() | CompilerMode = .means | CompilerMode = .uses }
+    function isWhole { return runs() | #CompilerMode = .means | #CompilerMode = .uses }
 }
 
 construct Compilation {

@@ -252,13 +252,13 @@ enum Way {
     case left, right
     function turned {
         let by: Int
-        function other { Way = .left -> return Way.right;  return Way.left }
+        function other { #Way = .left -> return Way.right;  return Way.left }
         by % 2 = 1 -> return other()
-        return Way
+        return #Way
     }
 }
 
-extension Way { function shown { function word { Way = .left -> return "left";  return "right" };  return "<\(word())>" } }
+extension Way { function shown { function word { #Way = .left -> return "left";  return "right" };  return "<\(word())>" } }
 
 function same {
     let these: Array<Int>

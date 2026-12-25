@@ -361,20 +361,20 @@ construct FileSystem {
 extension FileProblem {
     // The number macOS gives the problem, 0 for one that is not the system's.
     function number {
-        FileProblem = .missing -> return 2
-        FileProblem = .notAllowed -> return 13
-        FileProblem = .alreadyThere -> return 17
-        FileProblem = .isFile -> return 20
-        FileProblem = .isFolder -> return 21
-        FileProblem = .full -> return 28
-        FileProblem = .notEmpty -> return 66
-        FileProblem = .other(number) -> return number
+        #FileProblem = .missing -> return 2
+        #FileProblem = .notAllowed -> return 13
+        #FileProblem = .alreadyThere -> return 17
+        #FileProblem = .isFile -> return 20
+        #FileProblem = .isFolder -> return 21
+        #FileProblem = .full -> return 28
+        #FileProblem = .notEmpty -> return 66
+        #FileProblem = .other(number) -> return number
         return 0
     }
 
     // In the system's own words: "No such file or directory".
     function message {
-        FileProblem = .malformed -> return "It does not hold what was asked for"
+        #FileProblem = .malformed -> return "It does not hold what was asked for"
         return systemWords(number: Int<bits: 32>(number()))
     }
 }

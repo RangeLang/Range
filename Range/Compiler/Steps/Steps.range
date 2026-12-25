@@ -145,8 +145,8 @@ enum Does {
     // (Unseen.range).
     case ticks, ticked
 
-    function changesSlots { return Does = .slotWrites | Does = .slotLifts | Does = .resizes }
-    function isOfSlots { return Does = .slotReads | changesSlots() }
+    function changesSlots { return #Does = .slotWrites | #Does = .slotLifts | #Does = .resizes }
+    function isOfSlots { return #Does = .slotReads | changesSlots() }
 }
 
 construct Step {

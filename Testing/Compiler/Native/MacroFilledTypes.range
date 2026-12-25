@@ -33,7 +33,7 @@ macro fruit: Enum {
 @fruit enum Maybe<T> {
     case some: T, none
     function own { return 5 }
-    function said { Maybe = .none -> return "none";  return "some" }
+    function said { #Maybe = .none -> return "none";  return "some" }
 }
 @fruit construct Pair<A, B> {
     let a: A

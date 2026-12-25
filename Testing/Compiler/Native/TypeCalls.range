@@ -49,7 +49,7 @@ enum Way {
     construct Mark { let at: Int }
     function start { return Way.north }
     function turned { let by: Int;  return Way.turn(by) }
-    function isStart { Way = .north -> return true;  return false }
+    function isStart { #Way = .north -> return true;  return false }
 }
 
 construct Outer {

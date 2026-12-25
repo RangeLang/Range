@@ -10,9 +10,9 @@ enum Direction {
     west: "W"
 
     function turned {
-        Direction = .north -> return Direction.east
-        Direction = .east -> return Direction.south
-        Direction = .south -> return Direction.west
+        #Direction = .north -> return Direction.east
+        #Direction = .east -> return Direction.south
+        #Direction = .south -> return Direction.west
         return Direction.north
     }
 }

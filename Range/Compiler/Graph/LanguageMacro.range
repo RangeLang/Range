@@ -16,6 +16,6 @@ enum LanguageMacro {
     case boolean: "boolean", integer: "integer", float: "float", character: "character", string: "string", project: "project", bound: "bound"
 
     function isWritten {
-        return LanguageMacro = .boolean | LanguageMacro = .integer | LanguageMacro = .float | LanguageMacro = .character | LanguageMacro = .string | LanguageMacro = .project | LanguageMacro = .bound
+        return #LanguageMacro = .boolean | #LanguageMacro = .integer | #LanguageMacro = .float | #LanguageMacro = .character | #LanguageMacro = .string | #LanguageMacro = .project | #LanguageMacro = .bound
     }
 }

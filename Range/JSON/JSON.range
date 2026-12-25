@@ -17,7 +17,7 @@ enum JSON {
     // any value and never fails.
     function at {
         let name: String
-        JSON = .object(slots) -> {
+        #JSON = .object(slots) -> {
             slots.each { slot in slot.name = name -> return slot.value }
         }
         return JSON.nothing
@@ -28,7 +28,7 @@ enum JSON {
         let name: String
         let value: JSON
         state slots: Array<JSONSlot>()
-        JSON = .object(held) -> slots: held
+        #JSON = .object(held) -> slots: held
         [0..<slots.count].each { at in
             slots[at].name = name -> { slots[at]: JSONSlot(name: name, value: value);  return JSON.object(slots) }
         }
@@ -38,13 +38,13 @@ enum JSON {
 
     // A text's words; "" for any other value.
     function words {
-        JSON = .text(written) -> return written
+        #JSON = .text(written) -> return written
         return ""
     }
 
     // A list's values; none for any other value.
     function values {
-        JSON = .list(held) -> return held
+        #JSON = .list(held) -> return held
         state none: Array<JSON>()
         return none
     }
@@ -52,7 +52,7 @@ enum JSON {
     // A number without a fraction; -1 for any other value, and for one too
     // long to be held.
     function whole {
-        JSON = .number(written) -> {
+        #JSON = .number(written) -> {
             let below: written.byte(at: 0) = "-"
             state value: Int<bits: 64>(0)
             let first: { below -> 1;  0 }
@@ -68,12 +68,12 @@ enum JSON {
     }
 
     function isTrue {
-        JSON = .truth(held) -> return held
+        #JSON = .truth(held) -> return held
         return false
     }
 
     function isText {
-        JSON = .text(_) -> return true
+        #JSON = .text(_) -> return true
         return false
     }
 }

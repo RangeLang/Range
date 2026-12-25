@@ -892,13 +892,11 @@ extension Graph {
         word != .name -> return nowhere()
         let line: line(of: at, type: type)
         line < 0 -> return nowhere()
-        // A type's own name is the value its functions are called on: Counter
-        // in `up(what: $Counter)`, but not in `Counter(n: 1)`, which makes one.
-        let made_: facts[at] = .of & word(of: holders[at]) = .openParen
-        line = type & (word(of: line) = .enum | word(of: line) = .construct & !made_) -> return Spot(root: -1, path: Array<Int>(), known: true, derived_: -1, within: -1, through: false)
+        // `#Counter` in `up(what: $#Counter)`.
+        line = type & isItself(name: at) -> return Spot(root: -1, path: Array<Int>(), known: true, derived_: -1, within: -1, through: false)
         let led: word(of: line)
         let holds: led.holdsValue() | led = .colon | facts[line] = .takes
-        !holds | led = .construct | led = .enum -> return nowhere()
+        !holds -> return nowhere()
         let derived_: { led = .derived -> line;  -1 }
         isMember(line: line) -> {
             state path: Array<Int>()
@@ -911,8 +909,7 @@ extension Graph {
         return Spot(root: line, path: Array<Int>(), known: true, derived_: derived_, within: type, through: false)
     }
 
-    // Whether what stands before a dot is a type, as in `Way.north`: there an
-    // enum's name is not its value.
+    // Whether what stands before a dot is a type, as in `Way.north`.
     function isTypeName {
         let at: Int
         at < 0 -> return false

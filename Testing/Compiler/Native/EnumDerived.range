@@ -5,7 +5,7 @@ enum Way { case left;  case right }
 
 @caseIterable
 enum Size { case small: 1;  case big: 20
-    derived isBig: Size = .big
+    derived isBig: #Size = .big
     derived half: { isBig -> 10;  0 }
     derived most: cases.count
     function count { let mine: cases;  return mine.count + cases.count }

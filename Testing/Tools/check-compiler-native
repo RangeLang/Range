@@ -1079,7 +1079,7 @@ folder='construct Folder {
     function counted { return Folder.run { n in path.count + n } }
 }
 construct Pair<A> { let a: A;  function one { return 1 };  function first { return a } }
-enum Word { case let;  case var;  function isLet { Word = .let -> return true;  return false } }
+enum Word { case let;  case var;  function isLet { #Word = .let -> return true;  return false } }
 function sized<T: Folder | Tree> { let of: T;  return T.size() }
 construct Tree { function size { return 1 } }
 '
@@ -1093,7 +1093,7 @@ reject type-call-closure "'counted' uses 'path', $of_folder" "$folder@main { ret
 reject type-call-parameter "'size' uses 'path', so it is called on a Folder, not on 'Folder' itself; in sized<T: Folder>, specialized at 17:21" "$folder@main { return sized(of: Folder(path: \"a\")) }"
 reject type-call-generic "'first' uses 'a', so it is called on a Pair, not on 'Pair' itself" "$folder@main { return Pair<Int>.first() }"
 reject type-call-unspecialized "'Pair' needs its generic arguments here; the context does not supply them" "$folder@main { return Pair.one() }"
-reject type-call-enum "'isLet' uses 'Word', so it is called on a Word, not on 'Word' itself" \
+reject type-call-enum "'isLet' uses the value it is called on, so it is called on a Word, not on 'Word' itself" \
     "$folder@main { let l: Word.isLet();  return 0 }"
 reject type-call-primitive "'and' uses the value it is called on, so it is called on an Int, not on 'Int' itself" \
     '@main { return Int.and(3) }'
@@ -1839,7 +1839,7 @@ reject no-branch-yields "no branch of this block given as a value yields a value
 @main { return f(b: true) }'
 # A case test's `let` binds only where a branch receives the name. A function may share a case's name: `.` reads
 # the function, and `=` tests the case.
-run case-member-names 42 "" "$(case_file case-member-names 'enum Power { case on, off;  function on { return Power = .on } }
+run case-member-names 42 "" "$(case_file case-member-names 'enum Power { case on, off;  function on { return #Power = .on } }
 @main { let p: Power.on; p.on() & p = .on & !Power.off.on() -> return 42;  return 1 }')"
 reject binding-outside "'x' binds a name only in the condition of a branch" \
     'function f { let o: Int?;  let b: o = .present(x); return b }
@@ -1982,7 +1982,7 @@ function f { let a: Coded;  a = .pair(.failed(reason: r, code: 0), _) -> return 
 @main { return 0 }"
 reject form-mixed-receiver "a case form binds or compares, not both: give 'code' a name and test that with &" \
     'enum Coded { case failed: { let reason: String;  let code: Int }, done
-    function f { Coded = .failed(reason: r, code: 0) -> return r.count;  return 0 } }
+    function f { #Coded = .failed(reason: r, code: 0) -> return r.count;  return 0 } }
 @main { return 0 }'
 # A literal of an enum is the case with the same text: it tests and covers as
 # the case does, and elsewhere is an ordinary value of its own enum.
@@ -2041,27 +2041,27 @@ reject literal-not-a-type "no declaration for 'true' in the loaded sources" \
 reject literal-not-extended "extension of undeclared 'true'" \
     'extension true { function f { return 1 } }
 @main { return 0 }'
-# The receiver is the enum's name, in the enum's own functions only.
-reject receiver-outside "'Phase' names a type; its receiver is available only in its own functions" \
+# The name of an enum is no value of it.
+reject receiver-outside "'Phase' names a type, not a value" \
     "$phase
 function f { return Phase = .loading }
 @main { return 0 }"
-reject receiver-other-enum "'Other' names a type; its receiver is available only in its own functions" \
+reject receiver-other-enum "'Other' names a type, not a value" \
     "enum Other { case loading }
 enum Phase { case loading;  function f { return Other = .loading } }
 @main { return 0 }"
-reject receiver-construct "'Phase' names a type; its receiver is available only in its own functions" \
+reject receiver-construct "'Phase' names a type, not a value" \
     "$phase
 construct Holder { function f { return Phase != Phase.loading } }
 @main { return 0 }"
 reject receiver-unreachable "this condition is already handled by earlier branches" \
-    'enum Phase { case loading, loaded: Int;  function f { Phase = .loaded -> 1;  Phase = .loaded(n) -> n;  return 0 } }
+    'enum Phase { case loading, loaded: Int;  function f { #Phase = .loaded -> 1;  #Phase = .loaded(n) -> n;  return 0 } }
 @main { return 0 }'
-# Emitted functions are the enum's own, with its name written or spliced.
+# Emitted functions are the enum's own, and '#Enum' is the one at hand there.
 run receiver-emitted 3 "" "$(case_file receiver-emitted 'macro emits: Enum {
     #graph { extension #Enum.name {
-        function isOn { return Light = .on }
-        function count { #Enum.name = .on -> return 3;  return 2 }
+        function isOn { return #Enum = .on }
+        function count { #Enum = .on -> return 3;  return 2 }
     } }
 }
 @emits
@@ -2564,8 +2564,8 @@ reject cases-of-values "@listed cannot list the cases of 'Side': 'box' holds a v
     'macro listed: Enum { #graph { extension #Enum.name { derived cases: #Enum.cases } } }
 @listed enum Side { case left;  case box: { let side: Int } }
 @main { Side.cases.each { one in print("\(one)") };  return 0 }'
-reject enum-derived-of-value "'isLeft' uses 'Side', so it is read of a Side, not of 'Side' itself" \
-    'enum Side { case left;  case right;  derived isLeft: Side = .left }
+reject enum-derived-of-value "'isLeft' uses the value it is called on, so it is read of a Side, not of 'Side' itself" \
+    'enum Side { case left;  case right;  derived isLeft: #Side = .left }
 @main { let a: Side.isLeft;  return 0 }'
 reject graph-lands-enum "@stored gives enum 'Side' the stored member 'n'; an enum's values are its cases" \
     'macro stored: Enum { #graph { state n: 0 } }

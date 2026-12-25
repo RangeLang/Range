@@ -1486,6 +1486,7 @@ construct Errors {
         !word(of: target).isName() -> return
         let meant: named(thing: target)
         meant < 0 | graph.isItself(name: target) -> return
+        isType(thing: meant) -> { noValue(name: target);  return }
         let written: text(of: target)
         $graph.found(place: target) >= 0 -> { through(place: target, at: at, target: target);  return }
         starts(at: target) = .found -> { needsDollar(at: target, written: "\(written): …");  return }

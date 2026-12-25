@@ -6,9 +6,9 @@ enum Direction {
     case north, east, south, west
 
     function turned {
-        Direction = .north -> return Direction.east
-        Direction = .east -> return Direction.south
-        Direction = .south -> return Direction.west
+        #Direction = .north -> return Direction.east
+        #Direction = .east -> return Direction.south
+        #Direction = .south -> return Direction.west
         return Direction.north
     }
 
@@ -19,13 +19,13 @@ enum Direction {
 
 extension Direction {
     function vertical {
-        Direction = .north | Direction = .south -> return true
+        #Direction = .north | #Direction = .south -> return true
         return false
     }
 
     // Direction.north makes a value, which `=` tests in turn.
     function isStart {
-        Direction = .north -> return Direction.north = .north
+        #Direction = .north -> return Direction.north = .north
         return false
     }
 }
@@ -35,8 +35,8 @@ enum Tree {
     case node: { let left: Tree;  let right: Tree }
 
     function sum {
-        Tree = .leaf(value) -> return value
-        Tree = .node(left, right) -> return left.sum() + right.sum()
+        #Tree = .leaf(value) -> return value
+        #Tree = .node(left, right) -> return left.sum() + right.sum()
     }
 }
 
@@ -48,20 +48,20 @@ enum Either<Left, Right> {
 
 extension Either {
     function isLeft {
-        Either = .left(_) -> return true
+        #Either = .left(_) -> return true
         return false
     }
 
     function leftOr {
         let fallback: Left
-        let value: { Either = .left(value) -> value;  -> return fallback }
+        let value: { #Either = .left(value) -> value;  -> return fallback }
         return value
     }
 }
 
 extension Optional {
     function isPresent {
-        Optional = .present(_) -> return true
+        #Optional = .present(_) -> return true
         return false
     }
 }
@@ -74,13 +74,13 @@ enum Light {
         case red, green
 
         function swapped {
-            Color = .red -> return Color.green
+            #Color = .red -> return Color.green
             return Color.red
         }
     }
 
     function color {
-        Light = .on(c) -> return c
+        #Light = .on(c) -> return c
         return Color.red
     }
 }
