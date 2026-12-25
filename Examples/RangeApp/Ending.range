@@ -122,7 +122,8 @@ import Math, RangeIcon, Sound, View
         [0..<(samples.mandelbrot.count + 9) / 10].each { at in
             Lines(from: at * 10, strength: soft(read, from: 0.12, to: 0.87))
         }
-    }.layout(Column())
+    // What stands between two lines (Code) stands between two tens as well.
+    }.layout(Column(gap: look.programCode * 0.16))
 }
 
 // Ten lines of it, which are worked out or not.
