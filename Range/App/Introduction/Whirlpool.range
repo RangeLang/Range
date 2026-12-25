@@ -1,0 +1,185 @@
+import Math, View
+
+// Three strips of code that wind in for ever and never arrive, and what is said
+// in the empty space after them. The strips run on past the whirlpool's own
+// frame, under what stands above and below it, and get lighter there.
+@view construct Whirlpool {
+    let strips: Array<Array<StripLetter>>
+    @environment look: Look
+    @environment score: Score
+    // They are drawn as long as one of them reaches into the window.
+    derived near: layout.placed & absolute(layout.window.center().y - look.window.height / 2) < spiral.window.height * 2.4
+    derived spiral: Spiral(window: Size(width: look.window.width, height: larger(look.window.height, 560)))
+    derived letters: { near -> seen();  Array<Seen>() }
+
+    derived body: Stack(axis: .z, alignment: .center) {
+        Strewn(letters.filter { one in !one.bold }.map { one in one.glyph })
+        Strewn(letters.filter { one in one.bold }.map { one in one.glyph }).fontWeight(.bold)
+    }.font(Font.geistMono).frame(width: look.column, height: spiral.window.height)
+
+    // The letters in the window now, from the outside in. Five in a second go by.
+    function seen {
+        state result: Array<Seen>()
+        state angle: spiral.onward(from: spiral.start, letters: score.sinceLetter)
+        state back: 0
+        spiral.size(at: angle) > 2 {
+            strips.each { strip, arm in
+                let letter: strip[((score.letters - back) % strip.count + strip.count) % strip.count]
+                letter.place = 0 -> continue
+                let glyph: spiral.glyph(of: letter, at: angle, arm: arm)
+                let inWindow: layout.window.center() + glyph.center
+                inWindow.x < -glyph.size | inWindow.x > look.window.width + glyph.size | inWindow.y < -glyph.size | inWindow.y > look.window.height + glyph.size -> continue
+                result.append(Seen(glyph: glyph, bold: letter.bold))
+            }
+            angle: spiral.onward(from: angle, letters: 1)
+            back: back + 1
+        }
+        return result
+    }
+}
+
+construct Seen { let glyph: PositionedGlyph;  let bold: Bool }
+
+// The way in. It is told by an angle, which grows as a strip goes round and in:
+// the strip's distance from the middle falls by the same share all the way, so
+// it never gets there. It also sways towards the eye and away, once a turn.
+construct Spiral {
+    let window: Size
+    // The strips' distance from the middle where the angle is 0.
+    derived radius: Float<bits: 32>(smaller(window.width * 0.5, window.height * 0.8))
+    // The largest letters.
+    derived letter: Float<bits: 32>(clamp(window.width * 0.02, low: 11, high: 22))
+    // Where they begin: so far out that nothing is seen of them yet.
+    derived start: naturalLog(1.85 * 1.25 * Float<bits: 32>(window.height) / radius) / -0.38
+
+    function distance { let at angle: Float<bits: 32>;  return exponential(-0.38 * angle) }
+    // Above 1 the strip is nearer to the eye and larger, below 1 further away.
+    function nearness { let at angle: Float<bits: 32>;  return 1 / (1 + 0.25 * cosine(angle)) }
+    function size {
+        let at angle: Float<bits: 32>
+        let far: distance(at: angle)
+        return letter * far / (far + 0.12) * nearness(at: angle)
+    }
+
+    // The angle that many letters further in: each takes 0.6 of its size.
+    function onward {
+        let from angle: Float<bits: 32>
+        let letters: Float<bits: 32>
+        return angle + letters * turn(at: angle + letters * turn(at: angle) / 2)
+    }
+    // How far round one letter goes there.
+    function turn {
+        let at angle: Float<bits: 32>
+        let near: nearness(at: angle)
+        let inward: 0.25 * sine(angle) * near - 0.38
+        return 0.6 * size(at: angle) / (radius * distance(at: angle) * near * squareRoot(1 + inward * inward))
+    }
+
+    // A place on one of the three strips, from the middle, on a page that leans
+    // back a little; z is how much larger things are there for that.
+    function place {
+        let at angle: Float<bits: 32>
+        let arm: Int
+        let round: 3.4906585 + Float<bits: 32>(arm) * 2.0943951 - angle
+        let far: distance(at: angle) * nearness(at: angle)
+        let lean: 3 / (3 + 0.2079 * far * sine(round))
+        return Vector<dimensions: 3>(x: far * cosine(round) * lean * radius, y: far * sine(round) * 0.9781 * lean * radius, z: lean)
+    }
+
+    // A letter as it stands there, its foot on the way. It is read outwards, so
+    // that the code comes in with its beginning first.
+    function glyph {
+        let of letter: StripLetter
+        let at angle: Float<bits: 32>
+        let arm: Int
+        let here: place(at: angle, arm: arm)
+        let before: place(at: angle - 0.01, arm: arm)
+        let way: Vector(x: before.x - here.x, y: before.y - here.y)
+        let along: way.scaled(by: 1 / way.length())
+        let size: size(at: angle) * here.z
+        // Far from the middle it fades, where the strip is far from the eye, and
+        // where it is small.
+        let away: Vector(x: here.x, y: here.y).length() / Float<bits: 32>(window.height)
+        let light: saturate((1.85 - away) / 1.1) * (1 - 0.65 * (0.5 + 0.5 * cosine(angle))) * saturate(size / 16)
+        return PositionedGlyph(letter: letter.place, axis: along, size: Length(size), color: letter.color.with(alpha: light),
+            center: Position(x: Length(here.x + size * (0.3 * along.x + 0.355 * along.y)), y: Length(here.y + size * (0.3 * along.y - 0.355 * along.x))))
+    }
+}
+
+// Letters that each have a place, a size, a turn and a color of their own, from
+// the middle of the view. It takes no room. This is what View has no view for.
+@view construct Strewn {
+    let _ letters: Array<PositionedGlyph>
+    derived body: Space()
+
+    function ownFits { let above: Above;  return viewWears(above: above).fitted(size: Size(width: 0, height: 0)) }
+    function ownPlaces {
+        binding into: Placing
+        let above: Above
+        let at: Place
+        let own: viewWears(above: above)
+        letters.isEmpty() -> return
+        $into.placed.append(Placed(path: own.path, face: faceWorn(within: own.within), frame: at.shown(), color: Colors.white(),
+            corners: rounded(radius: 0), z: at.depth, clip: at.clip.frame, cuts: at.clip.cuts, lens: Looking?.absent, inLens: at.inLens, glyphs: letters))
+    }
+    function ownTaps { let happened: Happened;  let above: Above;  let laid: Placing;  binding states: Array<Kept>;  return false }
+}
+
+// A letter of a strip. A space is at place 0 among View's letters.
+construct StripLetter { let place: Int;  let color: Color;  let bold: Bool }
+
+// The three strips, once for the whole page.
+function strips { let of samples: Samples;  return [samples.math, samples.ml, samples.view].map { lines in strip(of: lines) } }
+
+// All lines of code in one, whose end is its beginning. What declares something
+// stands two spaces from what is before it, with the macro above it.
+function strip {
+    let of lines: Array<CodeLine>
+    let space: StripLetter(place: 0, color: Colors.clear(), bold: false)
+    state letters: Array<StripLetter>()
+    state macro: false
+    lines.each { line in
+        line.words.isEmpty() -> continue
+        let declares: line.words[0].text != "}" & line.words.contains { word in word.shade.declares }
+        let before: macro
+        macro: line.words.count <= 2 & line.words[0].text.byte(at: 0) = "@"
+        letters.append(space)
+        !before & (macro | declares) -> letters.append(space)
+        line.words.each { word in
+            Letters.places(of: word.text).each { place in letters.append(StripLetter(place: place, color: word.shade.color, bold: word.shade.weight = Weight.bold)) }
+        }
+    }
+    return letters
+}
+
+// The kinds of a name where it is declared are called by how deep it stands.
+extension Shade { derived declares: name = "0" | name = "1" | name = "2" }
+
+// How many letters of a strip have gone by, and how far the next one is.
+extension Score {
+    derived letters: Int(milliseconds / 200)
+    derived sinceLetter: Float<bits: 32>(milliseconds % 200) / 200
+}
+
+// What is said in the empty space after it. In some windows a strip goes by
+// there, and the paper around the words covers it, softly at its edge.
+@view construct Understand {
+    @environment look: Look
+    derived edge: Length(46)
+
+    derived body: Stack(axis: .z, alignment: .center) {
+        cover(paper: look.paper, edge: Float<bits: 32>(edge)).frame(width: look.text * 13 + edge * 2, height: look.leading + edge * 2)
+        Passage(Text("This is how you understand.").multilineTextAlignment(.center))
+    }.padding(y: look.window.height * 0.45 - edge)
+
+    function cover {
+        let paper: Color
+        let edge: Float<bits: 32>
+        return Space { point, size in
+            let x: absolute(Float<bits: 32>(point.x - size.width / 2)) - Float<bits: 32>(size.width / 2) + edge
+            let y: absolute(Float<bits: 32>(point.y - size.height / 2)) - Float<bits: 32>(size.height / 2) + edge
+            let outside: Vector(x: larger(x, 0), y: larger(y, 0)).length()
+            paper.with(alpha: 0.93 * soft(1 - outside / edge))
+        }
+    }
+}
