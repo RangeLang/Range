@@ -10,9 +10,6 @@ construct Made {
     state folder: ""
     // Where the folders stand that an `import` brings in.
     state beside: ""
-    // Whether what the file is compiled with is known: of some files of
-    // Range's own, as Range/Embedded/Memory.range, it is not.
-    state known: true
 
     // The language and what is beside it, and the nearest folder above the
     // file that is a project, or else the file alone. For a file of Range's
@@ -43,7 +40,6 @@ construct Made {
         beside: platformFolder(language: language)
         toolchainFolders(language: language).each { one in add(root: one) }
         own.each { one in add(root: one) }
-        ranges -> known: roots.contains { one in one = path | path.count > one.count & byteRegion(text: path, from: 0, to: one.count + 1) = "\(one)/" }
     }
 
     // Whether what `other` is made of is all here, at the same place.
@@ -158,7 +154,7 @@ construct OpenProgram {
             more -> { read(file: file, open: open);  return }
         }
         // A compile asks for no folder once a source is refused.
-        unknown: { made.known & whole.problems.count = 0 -> imports.problems;  Array<Problem>() }
+        unknown: { whole.problems.count = 0 -> imports.problems;  Array<Problem>() }
         unknown.each { one in whole.problems.append(one) }
         roots: imports.roots(graph: $whole.graph)
         separate(program: $whole)

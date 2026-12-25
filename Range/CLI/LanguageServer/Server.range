@@ -153,7 +153,7 @@ construct LanguageServer {
         program.finish()
         !messages.rests(milliseconds: 0) -> return
         settle(address: address)
-        tell(at: at, problems: program.whole.ofLast(whole: program.made.known, folders: [program.made.folder, program.made.beside]))
+        tell(at: at, problems: program.whole.ofLast(folders: [program.made.folder, program.made.beside]))
     }
 
     function answer {

@@ -100,11 +100,11 @@ run main-widths 7 "" "$(case_file main-widths '@main { let k: 5;  k > 3 -> retur
 run width-literal 42 "" "$(case_file width-literal 'function f { let k: Int;  k > 3 -> return Int<bits: 32>(k);  return 4 }
 @main { return Int(f(k: 38)) + Int(f(k: 1)) }')"
 run aggregates 42 "" Testing/Compiler/Native/Aggregates.range
-run registers 42 "" Range/Embedded Testing/Compiler/Native/Registers.range
+run registers 42 "" Examples/Embedded Testing/Compiler/Native/Registers.range
 # The read is observable even if nobody uses its result.
-run volatile-unused 134 "misaligned volatile access" Range/Embedded \
+run volatile-unused 134 "misaligned volatile access" Examples/Embedded \
     "$(case_file volatile-unused '@main { let r: Register<Int<bits: 32>>(address: 1); let unused: r.read(); return 0 }')"
-run volatile-store 134 "misaligned volatile access" Range/Embedded \
+run volatile-store 134 "misaligned volatile access" Examples/Embedded \
     "$(case_file volatile-store '@main { let r: OutputRegister<Int<bits: 16>>(address: 1); r.write(value: 0) }')"
 
 # Array's emitted methods over @many storage.
@@ -1206,9 +1206,9 @@ reject words-two "'on' is a value of Power and of Breaker, and nothing here says
 @power enum Breaker { case on;  case off }
 @main { let a: on;  return 0 }'
 reject register-read-only "InputRegister<Byte> has no function 'write'" \
-    '@main { let r: InputRegister<Byte>(address: 0); r.write(value: 1) }' Range/Embedded
+    '@main { let r: InputRegister<Byte>(address: 0); r.write(value: 1) }' Examples/Embedded
 reject register-write-only "OutputRegister<Byte> has no function 'read'" \
-    '@main { let r: OutputRegister<Byte>(address: 0); return Int(r.read()) }' Range/Embedded
+    '@main { let r: OutputRegister<Byte>(address: 0); return Int(r.read()) }' Examples/Embedded
 alone register-width 42 '@extern function malloc { let size: Int; return Address }
 @main {
     let block: malloc(size: 64)
@@ -1218,9 +1218,9 @@ alone register-width 42 '@extern function malloc { let size: Int; return Address
     r.write(value: 41)
     Int(r.read()) != 41 | word.read() != 41 -> return 1
     return 42
-}' Range/Embedded
+}' Examples/Embedded
 reject register-derived "'result' is derived; it cannot call 'read', which reaches 'volatileLoad'" \
-    'construct Bad { let r: Register<Byte>; derived result: r.read() }; @main { return 0 }' Range/Embedded
+    'construct Bad { let r: Register<Byte>; derived result: r.read() }; @main { return 0 }' Examples/Embedded
 # A `///` comment left open refuses the source, at the `///` that opens it.
 reject comment-open "comment-open.range:2:1: this '///' opens a comment, and no '///' closes it" $'@main { return 0 }\n/// never closed\nlet x: 1\n'
 reject import-undeclared "no declaration for 'Nowhere' to import, and no module is called so in the project, beside it or beside the language" $'import Nowhere\n@main { return 0 }'

@@ -1,0 +1,3 @@
+// Registers of a chip, for a program that lies beside this folder and says
+// `import Embedded`.
+@project construct Embedded {}
