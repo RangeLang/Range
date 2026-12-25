@@ -51,7 +51,7 @@ import Math, View
         let at x: Length
         let text: places.metaprogramming
         let code: places.caseIterable
-        state found: [Stretch(top: text.position.y - 7, bottom: text.position.y + text.size.height + 7)]
+        state found: [Strip(top: text.position.y - 7, bottom: text.position.y + text.size.height + 7)]
         state top: code.position.y
         samples.caseIterable.each { line in
             let size: look.macroCode
@@ -60,8 +60,8 @@ import Math, View
             code.position.x + size * (1.02 * Length(line.steps) + 0.53 * Length(letters)) > x - 8 & letters > 0 -> {
                 let last: found[found.count - 1]
                 let near: found.count > 1 & top - last.bottom < 73
-                near -> found[found.count - 1]: Stretch(top: last.top, bottom: top + height + 7)
-                !near -> found.append(Stretch(top: top - 7, bottom: top + height + 7))
+                near -> found[found.count - 1]: Strip(top: last.top, bottom: top + height + 7)
+                !near -> found.append(Strip(top: top - 7, bottom: top + height + 7))
             }
             // Between two lines there is a little more.
             top: top + height + size * 0.16
@@ -71,7 +71,7 @@ import Math, View
 }
 
 // A piece of a line down the page.
-construct Stretch { let top: Length;  let bottom: Length }
+construct Strip { let top: Length;  let bottom: Length }
 
 // How strong a trail is so far below its beginning.
 construct Stop { let y: Length;  let strength: Float<bits: 32> }

@@ -1,0 +1,235 @@
+import Math, Sound
+
+// The half of the song that is held: the quiet behind the page, the hum of
+// Color, and the choir that sings at Mandelbrot's picture. Nothing is struck
+// here. Each sound is always there and only changes, slowly, by the page's clock.
+//
+//     GraphWord(places: $places).sound(Quiet())
+//     ColorFigure().sound(Hum())
+//     MandelbrotPicture().sound(Choir())
+
+// The quiet of headphones that keep the world out: a faint, smooth hiss, a
+// trace of the room outside, and deep lows that push one ear while they pull
+// the other, which is felt more than heard. It has no pitch anywhere. Far away
+// it is softer, and duller too.
+@sound construct Quiet {
+    let far: false
+    derived hiss: Air(1).above(800.0).below(5800.0, sharp: 1.0).loud(0.0037)
+    derived body: Together {
+        { far -> hiss.below(1500.0);  hiss }
+        Air(3).above(110.0, sharp: 0.5).below(260.0, sharp: 0.5).loud(0.0095)
+        Air(5, pushes: true).above(22.0).below(45.0).loud(0.385)
+    }.loud({ far -> 0.2;  1.0 })
+}
+
+// Another rush for each ear, or the same with one pushing as the other pulls.
+@sound construct Air {
+    let _ number: Int
+    let pushes: false
+    derived body: Together {
+        Rush(number, drift: 29.0).side(-1.0)
+        { pushes -> Rush(number, drift: 37.0).loud(-1.0);  Rush(number + 1, drift: 37.0) }.side(1.0)
+    }
+}
+
+// As air does, it comes and goes a little, once in `drift` seconds.
+@sound construct Rush {
+    let _ number: Int
+    let drift: Float
+    function wave { let time: Float;  return (1.0 + 0.16 * tone(time / drift) + 0.1 * tone(time / drift / 1.63)) * noise(48000.0 * time + 1.0e7 * Float(number)) }
+}
+
+// Color hums: a chord of four notes over a low one. With each swell in which its
+// members light up it opens, and lets more of its high tones through. Behind
+// Thing the notes drift apart and come together again.
+@sound construct Hum {
+    let drifts: false
+    derived body: Together {
+        note(-31, tones: 1).loud(2.1)
+        note(0, drift: -4.0).side(-0.2)
+        note(8, drift: 7.0).side(-0.07)
+        note(18, drift: -7.0).side(0.07)
+        note(26, drift: 4.0).side(0.2)
+    }.loud(0.00145).room(0.13)
+
+    function note {
+        let _ step: Int
+        let tones: 20
+        let drift: 0.0
+        let much: { drifts -> drift;  0.0 }
+        return Sung(pitch: pitch(step), tones: tones, ahead: { time in bent(at: time) + wavers(much, every: 4.8, at: time - 1.2) }) { pitch, time in
+            // Above 1200, in a swell 1650, a tone is hardly heard.
+            let high: pitch / 1200.0 / Math.power(2.0, exponent: 0.46 * swelling(at: time))
+            let dull: pitch * pitch / 518400.0
+            (1.0 + 0.63 * dull) / (1.0 + dull) / ((1.0 - high * high) * (1.0 - high * high) + 0.86 * high * high)
+        }
+    }
+
+    // In each swell the pitch dips, rises by a twelfth of a half step, and is back.
+    function bent {
+        let at time: Float
+        let into: since(time, every: 3.6) / 3.0
+        into >= 1.0 -> return 0.0
+        let way: Math.power(into, exponent: 0.63)
+        let swing: tone(way / 2.0)
+        return -0.0022 * strength(at: time) * swing * swing * tone(way)
+    }
+}
+
+// Every 3.6 seconds all of Color swells for 0.6 and falls for 2.4, every second
+// time less.
+function swelling {
+    let at time: Float
+    let beat: since(time, every: 3.6) / 0.6
+    beat >= 5.0 -> return 0.0
+    let swing: tone({ beat < 1.0 -> beat;  (beat + 3.0) / 4.0 } / 4.0)
+    return strength(at: time) * swing * swing
+}
+function strength { let at time: Float;  since(time, every: 7.2) < 3.6 -> return 1.0;  return 0.68 }
+
+// The time since something last began that begins again and again.
+function since { let _ time: Float;  let every: Float;  return time - every * Math.floor(time / every) }
+
+// Six voices sing at the picture, each with a breath of its own, and all meet
+// again after 24 seconds. Two deep strings under them take turns.
+@sound construct Choir {
+    derived body: Together {
+        LowString(pitch: 82.5, turn: 0.0).side(-0.19)
+        LowString(pitch: 55.0, turn: 12.0).side(0.19)
+        Singer(from: -31, to: -31, crest: 1.0, breaths: 1.0).loud(0.0144)
+        Singer(from: 0, to: 0, crest: 8.0, breaths: 3.0, shakes: 113.0, far: true).loud(0.006).side(-0.3)
+        Singer(from: 8, to: 13, crest: 13.0, breaths: 2.0, shakes: 124.0).loud(0.0045).side(0.36)
+        Singer(from: 18, to: 18, crest: 0.0, breaths: 4.0, shakes: 119.0, far: true).loud(0.0028).side(0.14)
+        Singer(from: 26, to: 31, crest: 17.0, breaths: 3.0, shakes: 105.0).loud(0.0024).side(-0.43)
+        Singer(from: 36, to: 44, crest: 19.0, breaths: 2.0, shakes: 109.0).loud(0.002).side(0.28)
+    }.loud(5.2)
+}
+
+@sound construct LowString {
+    let pitch: Float
+    let turn: Float
+    function wave {
+        let time: Float
+        let swing: tone((time + turn + 6.0) / 48.0)
+        let power: swing * swing * swing * swing
+        let rest: (1.0 - swing * swing) * (1.0 - swing * swing)
+        return 0.026 * Math.squareRoot(power / (power + rest)) * tone(pitch * time)
+    }
+}
+
+// One voice, which slides between two notes, and what the room makes of its
+// lowest tones: from far behind, as if they were many. The deepest only holds
+// its note.
+@sound construct Singer {
+    // In steps, as `pitch` counts them.
+    let from: Int
+    let to: Int
+    // When it is loudest, and how many breaths and how many shakes it takes in 24
+    // seconds.
+    let crest: Float
+    let breaths: Float
+    let shakes: 0.0
+    let far: false
+
+    derived body: {
+        shakes = 0.0 -> Sung(pitch: pitch(from), tones: 1, ahead: { time in 0.0 }) { pitch, time in breath(at: time) }
+        Together {
+            Sung(pitch: pitch(from), tones: 20, ahead: { time in slid(at: time) }) { pitch, time in breath(at: time) * mouth(pitch, open: slow(breaths, at: time - crest - 0.4)) }
+            // Only the room is to be heard of it.
+            Sung(pitch: pitch(from), tones: 8, ahead: { time in slid(at: time) }) { pitch, time in breath(at: time) / Math.squareRoot(1.0 + Math.power(pitch / 350.0, exponent: 4.0)) }
+                .loud(0.01).room({ far -> 72.0;  65.0 })
+        }
+    }
+
+    // About half way between its notes, now nearer to one and now to the other,
+    // and shaking a little.
+    function slid {
+        let at time: Float
+        let half: 0.5 * time + 0.19 * (1.0 - slow(2.0, at: time)) + 0.13 * (1.0 - slow(3.0, at: time))
+        return (pitch(to) / pitch(from) - 1.0) * half + wavers(3.5, every: 24.0 / shakes, at: time - crest) + wavers(2.0, every: 24.0 / (breaths + 1.0), at: time - crest)
+    }
+
+    function breath { let at time: Float;  return 0.68 + 0.32 * slow(breaths, at: time - crest) }
+    // From 1 to -1 and back, so many times in 24 seconds.
+    function slow { let _ times: Float;  let at time: Float;  return tone(times * time / 24.0 + 0.25) }
+}
+
+// How much of a tone a mouth lets through. It rings at three pitches, which go
+// up as it opens from "oo" to "oh". A tone above such a pitch comes out late and
+// one below it early, so between two of them it is partly lost.
+function mouth {
+    let _ pitch: Float
+    let open: Float
+    state straight: 0.0
+    state turned: 0.0
+    function rings {
+        let at own: Float
+        let sharp: Float
+        let loud: Float
+        let off: sharp * (own / pitch - pitch / own)
+        straight: straight + loud / (1.0 + off * off)
+        turned: turned + loud * off / (1.0 + off * off)
+    }
+    rings(at: 490.0 + 160.0 * open, sharp: 5.0, loud: 1.65)
+    rings(at: 1060.0 + 250.0 * open, sharp: 7.0, loud: 1.25)
+    rings(at: 2030.0 + 70.0 * open, sharp: 9.0, loud: 0.68)
+    return Math.squareRoot(straight * straight + turned * turned)
+}
+
+// The pitch so many steps above 220, 31 of which are an octave: they are nearer
+// to pure thirds than the twelve of a piano.
+function pitch { let _ step: Int;  return 220.0 * Math.power(2.0, exponent: Float(step) / 31.0) }
+
+// By how many seconds a note is ahead whose pitch goes up and down by so many
+// hundredths of a half step.
+function wavers { let _ cents: Float;  let every: Float;  let at time: Float;  return cents * 0.0000919 * every * tone(time / every) }
+
+// A note that is held, with the tones above it: twice as fast, three times, each
+// a little softer. `shape` says how much of a tone of some pitch is let through at
+// a time, and `ahead` by how many seconds the note runs ahead: where that grows
+// it is higher. Both change slowly, so they are asked a hundred times a second,
+// and in between it goes straight from one to the next.
+@sound construct Sung {
+    let pitch: Float
+    let tones: Int
+    let ahead: (Float) -> Float
+    let _ shape: (Float, Float) -> Float
+
+    function fills {
+        binding to: Stretch
+        let at: Spot
+        state place: 0
+        place < to.count {
+            let count: Math.smaller(480, to.count - place)
+            let from: to.time(of: place) - at.at
+            let until: from + Float(count) / 48000.0
+            let swings: pitch * (from + ahead(from))
+            let turns: (pitch * (until + ahead(until)) - swings) / Float(count)
+            state all: [0..<count].map { _ in 0.0 }
+            [1..<tones + 1].each { number in
+                let high: pitch * Float(number)
+                let soft: at.loud * Math.power(Float(number), exponent: -1.18)
+                state loud: soft * shape(high, from)
+                let last: soft * shape(high, until)
+                // What nobody can hear is not worked out.
+                loud + last < 0.000002 -> continue
+                let more: (last - loud) / Float(count)
+                // A tone is a hand that goes round, and is as loud as the hand is
+                // high. To turn it a little further costs less than to ask for a sine.
+                state up: tone(Float(number) * swings)
+                state across: tone(Float(number) * swings + 0.25)
+                let far: tone(Float(number) * turns + 0.25)
+                let step: tone(Float(number) * turns)
+                [0..<count].each { index in
+                    all[index]: all[index] + loud * up
+                    loud: loud + more
+                    let before: up
+                    up: before * far + across * step
+                    across: across * far - before * step
+                }
+            }
+            [0..<count].each { index in $to.add(at: place + index, value: all[index], side: at.side) }
+            place: place + count
+        }
+    }
+}

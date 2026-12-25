@@ -1,0 +1,138 @@
+import Math, Sound
+
+// What the figures sound like, each its own voice. A figure is as loud as much
+// of it is seen: `LineFigure().sound(Bass())`. All go by the clock that lights
+// them, Score, whose step is 0.15 seconds and whose round is twelve steps.
+// `loud` makes each as loud, alone in the window, as it is on the website.
+
+// A note as all of them play it: up within `rise` seconds, and down to a third
+// in each `fades` after that. `over` is how loud its octave is with it.
+@sound construct Note {
+    let _ pitch: Float
+    let rise: 0.012
+    let fades: Float
+    let over: 0.0
+    function wave {
+        let time: Float
+        return (tone(pitch * time) + over * tone(2.0 * pitch * time)) * rising(time / rise) * Math.exponential(-time / fades)
+    }
+}
+
+// The bass of the line. Its light is at Identity, a round later at Value.
+@sound construct Bass { derived body: Loop(every: 1.8, rings: 1.0) { Identity();  Value() }.room(0.2) }
+
+// A low note is there more softly, and with its octave, for small loudspeakers.
+function low { let _ pitch: Float;  let fades: 0.13;  return Note(pitch, rise: 0.05, fades: fades, over: 0.26).loud(0.74) }
+
+// The two ends of the line: E on the left, and A below it on the right.
+@sound construct Identity {
+    // At the ear it leaves it fades sooner, so it is heard to go over to Value.
+    derived body: Together {
+        low(82.5, fades: 0.12).side(-1.0)
+        low(82.5, fades: 0.17).side(1.0).loud(0.43)
+    }
+}
+@sound construct Value { derived body: low(55.0).side(0.55) }
+
+// The line as it returns after Thing: Identity opens a pair, and Value closes
+// it. Identity goes over only where Value is next, and comes a second time softer.
+@sound construct Pairs {
+    derived body: Loop(every: 0.9, rings: 1.0) { Identity();  Value();  Rest();  low(82.5).side(-0.55);  Identity().loud(0.6);  Value();  Rest();  Rest() }.room(0.2)
+}
+
+// Wood that is struck: a short burst of noise, of which only what is near a
+// pitch is let through. The sharper that is, the longer it rings.
+@sound construct Wood {
+    let _ pitch: Float
+    let sharp: Float
+    let fades: Float
+    let of: 0.0
+    derived body: Burst(fades: fades, of: of).above(pitch, sharp: sharp).below(pitch, sharp: sharp)
+}
+@sound construct Burst {
+    let rise: 0.0005
+    let fades: Float
+    // Which second of the noise it is: at another it sounds a little other.
+    let of: 0.0
+    function wave { let time: Float;  return noise(48000.0 * (time + of)) * rising(time / rise) * Math.exponential(-time / fades) }
+}
+
+// The triangle's strokes, one at each corner: the first the strongest, the
+// second a little higher. They go from left to right and back in 24 strokes.
+@sound construct Strokes {
+    derived body: Loop(every: 0.6, rings: 0.1) {
+        [0..<24].each { at in stroke(corner: at % 3).side(-0.8 * Math.cosine(6.283185 * Float(at) / 24.0)) }
+    }.loud(1.65).room(0.06)
+    function stroke {
+        let corner: Int
+        corner = 0 -> return Knock(330.0)
+        corner = 1 -> return Knock(352.0).loud(0.6)
+        return Knock(330.0).loud(0.45)
+    }
+}
+@sound construct Knock {
+    let _ pitch: Float
+    derived body: Together { Wood(pitch, sharp: 2.7, fades: 0.003, of: 14.43);  Wood(792.0, sharp: 3.0, fades: 0.003, of: 14.43).loud(0.36) }
+}
+
+// The square's: a "tss" at each corner, four in a round, those of its left
+// side a little to the left.
+@sound construct Hisses {
+    derived body: Loop(every: 0.45, rings: 0.3) { hiss.side(-0.17);  hiss.loud(0.6).side(0.17);  hiss.loud(0.78).side(0.17);  hiss.loud(0.55).side(-0.17) }.room(0.06)
+    derived hiss: Burst(rise: 0.006, fades: 0.042).above(2500.0).below(2500.0)
+}
+
+// Direction's bell, every second round, first after one: C a few times, then
+// E a few times. Each rings from another side.
+@sound construct Bells {
+    derived body: Loop(every: 3.6, rings: 0.8) {
+        [0..<16].each { at in
+            Note({ at < 3 | at > 6 & at < 12 -> 264.0;  330.0 }, rise: 0.06, fades: 0.061).side(0.88 * scattered(9973 * at)).loud(1.05)
+        }
+    }.at(1.8).room(0.2)
+}
+
+// clamp as it is run, three calls in turn. Each question it asks is a high B,
+// left open, and what it gives lands on A and E.
+@sound construct Clamp {
+    derived body: Loop(every: 7.2, rings: 1.4) { [0..<3].each { at in Run(Score().calling(Int<bits: 64>(at), since: 0)) } }.room(0.2)
+}
+@sound construct Run {
+    let _ call: ClampCall
+    derived body: Together {
+        Beats(every: 0.3) { [0..<call.ends].each { at in Note(990.0, fades: 0.02).loud(0.3).side(0.17 * Float(at)) } }
+        Together { Note(440.0, fades: 0.027);  Note(660.0, fades: 0.027) }.at(0.3 * Float(call.ends)).loud(0.42).side(0.15)
+    }
+}
+
+// The macro's: a low A and an E below it, for what it asks of a declaration
+// and what it is told, in every second round. Between them small hits.
+@sound construct Reading {
+    derived body: Together {
+        Loop(every: 0.6, rings: 0.6) { Note(220.0, fades: 0.029, over: 0.3);  Note(165.0, fades: 0.065, over: 0.3);  Rest();  Rest();  Rest();  Rest() }.loud(0.41)
+        Loop(every: 0.15, rings: 0.1) { [0..<48].each { step in hit(at: step) } }
+    }.room(0.2)
+    derived click: Wood(3400.0, sharp: 3.2, fades: 0.0015).loud(0.6)
+    derived clack: Wood(1250.0, sharp: 4.5, fades: 0.002).loud(0.13)
+    derived drop: Note(2640.0, rise: 0.0006, fades: 0.005).loud(0.018)
+
+    // None falls where the notes are.
+    function hit {
+        let at: Int
+        at = 3 -> return click.loud(0.7).side(-0.6)
+        at = 8 -> return clack.side(0.4)
+        at = 9 -> return click.loud(0.5).side(0.7)
+        at = 17 -> return drop.side(0.3)
+        at = 21 -> return click.loud(0.8).side(-0.25)
+        at = 26 -> return clack.loud(0.7).side(-0.7)
+        at = 33 -> return click.loud(0.6).side(0.6)
+        at = 34 -> return click.loud(0.9).side(0.1)
+        at = 39 -> return clack.loud(0.8).side(0.5)
+        at = 43 -> return drop.loud(0.7).side(-0.3)
+        at = 45 -> return click.loud(0.5).side(-0.5)
+        return Rest()
+    }
+}
+
+// Under the three dots there is only this, so low that it is felt more than heard.
+@sound construct Depth { function wave { let time: Float;  return 0.0042 * tone(38.0 * time) } }
