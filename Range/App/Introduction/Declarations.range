@@ -1,0 +1,204 @@
+import Math, View
+
+// An enum, a construct and a function, each as a program holds it: Direction,
+// whose cases light up one after another, Color, whose members glimmer, and
+// clamp, which is run.
+@view construct Declarations {
+    @environment look: Look
+
+    // What it holds may be wider than the column of the page: a Stack lets it
+    // stand out on both sides, where a Space would cut it.
+    derived body: Stack(axis: .z, alignment: .center) {
+        Space {
+            DirectionFigure().frame(height: look.window.height)
+            ColorFigure()
+            ClampFigure().padding(top: (look.window.height - look.code * 7.7) / 2)
+        }.layout(Column(gap: look.gap + look.window.height * 0.1, alignment: .center)).frame(width: look.codeRoom)
+    }.frame(width: smaller(look.column, look.codeRoom))
+}
+
+// A bell rings, and one case has its colors, until they fade to grey again.
+@view construct DirectionFigure {
+    @environment look: Look
+    @environment score: Score
+    @environment samples: Samples
+
+    derived body: Stack(axis: .z, alignment: .center) {
+        Code(samples.direction.map { line, at in { at > 0 & at < 5 -> line.lit(score.bell(for: at - 1));  line } }, size: look.code)
+    }
+}
+
+// Its members are never quite grey. They swell together, and each has a moment
+// of its own.
+@view construct ColorFigure {
+    @environment look: Look
+    @environment score: Score
+    @environment samples: Samples
+
+    derived body: Code(samples.color.map { line, at in { at > 0 & at < 5 -> line.lit(score.glimmer(of: at - 1));  line } }, size: look.code)
+}
+
+// clamp is run with three values in turn. What it has asked and what it did is
+// lit, what it has not reached is grey, and the line it is at stands out.
+@view construct ClampFigure {
+    @environment look: Look
+    @environment score: Score
+    @environment samples: Samples
+    derived call: score.call
+
+    derived body: Space {
+        CallLine(call: call, before: score.before, size: larger(look.code * 0.36, 11))
+        Code(samples.clamp.map { line, at in
+            // The four lines after its name and what it is given are run.
+            at < 4 | at > 7 -> line
+            let arrow: place(of: " ->", in: line.words)
+            // The last has no arrow, and is lit whole.
+            line.with(moved: call.out(line: at - 4)).lit { word in
+                word = arrow -> Float<bits: 32>(0)
+                call.lit(line: at - 4, outcome: word > arrow)
+            }
+        }, size: look.code)
+    }.layout(Column()).frame(width: look.codeRoom)
+
+    // How many words there are before this one: all, if it is not there.
+    function place {
+        let of text: String
+        let in words: Array<CodeWord>
+        words.each { one, at in one.text = text -> return at }
+        return words.count
+    }
+}
+
+// The call itself, small above the code, and what comes out of it.
+@view construct CallLine {
+    let call: ClampCall
+    // The one that ran before it.
+    let before: ClampCall
+    let size: Length
+    @environment look: Look
+    // The last result goes when the call begins, and the new one comes when it is there.
+    derived shown: arriving(call.landed / 300) + 1 - arriving(call.since / 300)
+
+    derived body: Space {
+        Text("clamp<T: Int>(")
+        Rolling(from: before.value, to: call.value, since: call.since, size: size)
+        Text(", low: \(call.low), high: \(call.high))")
+        Rolling(from: before.result, to: call.result, since: call.landed, size: size)
+            .padding(left: size * 1.2).color(look.range).opacity(shown)
+    }.layout(Row(alignment: .center)).font(Font.geistMono, size: size).color(look.ink.with(alpha: 0.65))
+        .frame(height: size * 1.5).padding(bottom: size * 0.7)
+}
+
+// A number of two digits that rolls to the next, as in an odometer. A sign or a
+// digit that it does not need takes no room.
+@view construct Rolling {
+    let from: Int
+    let to: Int
+    // In milliseconds, from when it begins.
+    let since: Float<bits: 32>
+    let size: Length
+    derived turned: arriving(since / 560)
+    derived opened: arriving(since / 300)
+
+    derived body: Space {
+        slot(open: between(share(from < 0), share(to < 0), at: opened)) { Line("-", height: size) }
+        slot(open: between(share(absolute(from) > 9), share(absolute(to) > 9), at: opened)) { strip(of: 10) }
+        slot(open: 1) { strip(of: 1) }
+    }.layout(Row())
+
+    // Room for one letter, as far open as it is needed.
+    function slot {
+        let open: Float<bits: 32>
+        let _ held: Array<@view>
+        return Space(held).frame(width: size * 0.6 * Length(open), height: size).clipped().opacity(open)
+    }
+
+    // The digit that is going, and below it the one that comes: tens or ones.
+    function strip {
+        let of place: Int
+        let at: between(Float<bits: 32>(absolute(from) / place % 10), Float<bits: 32>(absolute(to) / place % 10), at: turned)
+        let digit: nearestWhole(Math.floor(at))
+        return Space {
+            Line("\(digit)", height: size)
+            Line("\(digit + 1)", height: size)
+        }.layout(Column()).position(y: size * -Length(at - Math.floor(at)))
+    }
+}
+
+function share { let _ holds: Bool;  holds -> return Float<bits: 32>(1);  return Float<bits: 32>(0) }
+function between { let _ from: Float<bits: 32>;  let _ to: Float<bits: 32>;  let at: Float<bits: 32>;  return from + (to - from) * at }
+
+// From 0 to 1: fast at first, and then ever slower.
+function arriving { let _ share: Float<bits: 32>;  return 1 - power(1 - saturate(share), exponent: 5) }
+// From 1 to 0 in the same way, and 0 before it begins.
+function fading { let _ share: Float<bits: 32>;  share < 0 -> return Float<bits: 32>(0);  let left: 1 - saturate(share);  return left * left }
+
+// One run of clamp, `since` milliseconds after it was called. It asks one
+// question after the other, 300 milliseconds each, until one holds.
+construct ClampCall {
+    let value: Int
+    let low: 0
+    let high: 10
+    let since: Float<bits: 32>(0)
+    derived result: clamp(value, low: low, high: high)
+
+    // The line it returns in, of the four it runs.
+    derived returns: { value < low -> 1;  value > high -> 2;  3 }
+    // The last one asks nothing, and returns at once.
+    derived ends: smaller(returns + 1, 3)
+    // How long ago the result was there, and the call over.
+    derived landed: since - Float<bits: 32>(ends * 300)
+    derived over: landed - 300
+
+    // How far a line is lit: what it asks, before the arrow, or what it does.
+    function lit {
+        let line: Int
+        let outcome: Bool
+        line > returns | outcome & line < returns -> return Float<bits: 32>(0)
+        since < Float<bits: 32>({ outcome -> ends;  line } * 300) -> return Float<bits: 32>(0)
+        over < 0 -> return Float<bits: 32>(1)
+        return fading(over / 3000)
+    }
+
+    // From 0 to 1: how far the line stands out, while it is run.
+    function out {
+        let line: Int
+        line > returns -> return Float<bits: 32>(0)
+        let done: { line = returns -> ends;  line } + 1
+        return arriving((since - Float<bits: 32>(line * 300)) / 160) - arriving((since - Float<bits: 32>(done * 300)) / 160)
+    }
+}
+
+// Four rounds of the page's clock are one phrase, and a call of clamp.
+extension Score {
+    // Direction's bell rings every second round, first after one. The case it
+    // rang for is lit then, and fades.
+    function bell {
+        let for member: Int
+        let rung: milliseconds - 1800 - Int<bits: 64>(member * 3600)
+        rung < 0 -> return Float<bits: 32>(0)
+        return fading(Float<bits: 32>(rung % 14400) / 2880)
+    }
+
+    // All of Color's members swell for 0.6 seconds and fall for 2.4, every second
+    // time less. In between each is brightest once, one after another.
+    function glimmer {
+        let of member: Int
+        let quarter: Float<bits: 32>(1.5707964)
+        let time: Float<bits: 32>(milliseconds % 7200) / 600
+        let second: time >= 6
+        let into: { second -> time - 6;  time }
+        let swell: { into >= 5 -> Float<bits: 32>(0);  into < 1 -> sine(into * quarter);  sine((into + 3) / 4 * quarter) }
+        let bright: power(cosine(((time - 1) / 6 - Float<bits: 32>(member) / 4) * quarter * 2), exponent: 8)
+        return 0.48 + { second -> 0.136;  0.2 } * swell * swell + 0.32 * bright
+    }
+
+    derived call: calling(milliseconds / 7200, since: Float<bits: 32>(milliseconds % 7200))
+    // What the numbers above the code roll from.
+    derived before: calling(milliseconds / 7200 + 2, since: 7200)
+    function calling {
+        let _ count: Int<bits: 64>
+        let since: Float<bits: 32>
+        return ClampCall(value: { count % 3 = 0 -> -3;  count % 3 = 1 -> 7;  12 }, since: since)
+    }
+}
