@@ -178,10 +178,8 @@ before that date is in git history.
   own, `.echo(every: 0.3)`, `.chorus(0.5)` and `.drive(0.5)` are there, all worked out in Range
   (George, 2026-12-25). An amount that changes stands around the sound, `Filtered(Pad()) { time
   in … }` and `Bent(Pad()) { value, time, ear in … }`. An echo costs the whole sound once more
-  for each time it comes back; a drive makes a quiet sound louder and a loud one softer. The
-  introduction's song has its rooms, and beside the website's it is softer just before the three
-  dots and the macro's small clicks are brighter; a room that takes only the low tones, or that
-  swells, cannot be said. Missing: `Ball().sound(Rolling()) {
+  for each time it comes back; a drive makes a quiet sound louder and a loud one softer. A room
+  that takes only the low tones, or that swells, cannot be said. Missing: `Ball().sound(Rolling()) {
   ball in ball.speed / 10.0 }`; `Space { … }.reverb(0.3)`; how a modifier is written outside of View, not as
   `extension @view { function sound { … } }`, says George, who thinks of another system
   for modifiers and will tell it. The player ends where nothing is heard, so the first
@@ -684,9 +682,15 @@ Still in shell, in this order:
 - A Loop cuts a sound that still rings through a sharp filter where the next stretch begins.
   Where a sound comes from and how high it is cannot move while it sounds, and the room cannot be heard
   without what sounds in it. `[0..<n].map { … }` of sounds is no list of `@sound`; a loop in the block is.
-- The introduction's prose is written twice, in the app and on the website. Color's hum is 8 dB
-  louder in the app than on the website, where it is hardly heard: George is to say whether it is
-  right. Behind the whirlpool and at the macro it is 2 dB louder than the website's.
+- The introduction is to be the same in the app and on the website (George, 2026-12-25), and its
+  prose is written twice. What still differs in the app: Color's hum is 8 dB louder, on the website
+  it is hardly heard, and George is to say whether it is right; the song is 2 to 3 dB louder at
+  `#graph` and just before the whirlpool and as much softer at it, without the strokes there and the
+  choir's two faintest notes, the hum does not bend before the macro, and the rhythm does not thin
+  out for who stays at the whirlpool; the dive at the end turns back where 64 bits end, with 20
+  pictures a second and not 30, and stands 5 points lower; nothing answers the pointer. On the
+  website all of the introduction stands 28 points lower in a window 641 to 760 wide, by a rule
+  that is meant for other pages.
 
 ## Tooling, site and release
 
