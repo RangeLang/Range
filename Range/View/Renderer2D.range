@@ -365,7 +365,7 @@ function lensesAround {
 // scrolled, as in any Space.
 function windowRoot {
     let view: @view
-    return Space { view }.layout(AlongAxis(axis: .z, alignment: .center)).grows()
+    return Space { view }.layout(Layers(alignment: .center)).grows()
 }
 
 // Geometry and glyphs share the same ordered list of quads.

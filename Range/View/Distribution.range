@@ -51,11 +51,12 @@ construct LayoutSpace {
     }
 }
 
-// Beside each other, and one under another:
+// Beside each other, one under another, and one over another:
 //
 //     Space { … }.layout(Row(gap: 16, alignment: .center))
 function Row { let gap: Length(0.0);  let alignment: Alignment.start;  return AlongAxis(axis: .x, gap: gap, alignment: alignment) }
 function Column { let gap: Length(0.0);  let alignment: Alignment.start;  return AlongAxis(axis: .y, gap: gap, alignment: alignment) }
+function Layers { let alignment: Alignment.start;  return AlongAxis(axis: .z, alignment: alignment) }
 
 // A rule's own gap and alignment go before those of its stack.
 @layout
