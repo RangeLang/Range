@@ -17,7 +17,7 @@ construct Rectangle {
     function ownFits {
         let above: Above
         let own: viewWears(above: above)
-        return own.fitted(size: Size(width: 0.0, height: 0.0), across: width, down: height)
+        return own.fitted(size: Size(width: 0.0, height: 0.0), across: width, down: height, plain: true)
     }
 
     function ownPlaces {

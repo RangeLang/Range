@@ -23,6 +23,8 @@ construct Stage<S: @view> {
     // The rows of the picture in which any of that was last kept (Rows.range). It is
     // written with that and never alone: any write here has all laid out again.
     state rows: LastRows()
+    // How the rows of long lists stood in it (Lists.range).
+    state lists: Array<Listing>()
     // How far each view with a transition is (Transition.range).
     state motions: Motions(tracked: true)
     // The view that the button went down on, if that has a `drag` (Drag.range).
@@ -42,7 +44,7 @@ construct Stage<S: @view> {
     derived laid: { last = .present(one) -> one;  worked }
     derived worked: placing(view: windowRoot(view: view), in: Frame(position: Position(x: 0.0, y: 0.0), size: size), within: around())
     derived placed: laid.placed
-    function around { return layered(values: [Looks(states: kept, rows: [rows]), motions], over: within()) }
+    function around { return layered(values: [Looks(states: kept, rows: [rows], lists: lists), motions], over: within()) }
 
     // What the next program finds of it (Kept.range), and takes. The states of
     // the view that is shown are its own.
@@ -170,6 +172,7 @@ construct Stage<S: @view> {
         last: .absent
         // The window's own view has its states itself.
         rows: lastRows(laid.rows)
+        lists: laid.lists
         kept: after.filter { one in !(one.slots = own.slots & one.bodies = 0 & view.viewRestored(states: one)) }
         return took
     }
@@ -195,7 +198,7 @@ construct Stage<S: @view> {
     // how far those on their way are (Spring.range).
     function forget {
         let now: laid
-        now.moves | now.kept.count != kept.count -> { kept: now.kept;  rows: lastRows(now.rows) }
+        now.moves | now.kept.count != kept.count -> { kept: now.kept;  rows: lastRows(now.rows);  lists: now.lists }
     }
 
     // Whether a view is still on its way, or one that is seen asks for the

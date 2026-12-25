@@ -71,6 +71,7 @@ construct Way {
     let going: false
     derived rests: since = never()
 }
+function wayTo { let _ frame: Frame;  return Vector<dimensions: 4>(x: Float<bits: 32>(frame.position.x), y: Float<bits: 32>(frame.position.y), z: Float<bits: 32>(frame.size.width), w: Float<bits: 32>(frame.size.height)) }
 function never { return Int<bits: 64>(9223372036854775807) }
 
 // The view in it, on its way: as large as that is, for what it stands in. As it
@@ -112,17 +113,23 @@ function never { return Int<bits: 64>(9223372036854775807) }
         return Drawn(view, width: Length(0.0), coating: coating, placement: placement, boundary: boundary, clips: clips, frameSize: frameSize, worn: worn, madeBy: view.viewMadeBy())
     }
 
-    function ownFits { let above: Above;  let inner: view;  return viewFits(inner, above: viewWears(above: above, madeBy: view.viewMadeBy().number)) }
+    function ownFits {
+        let above: Above
+        let inner: view
+        state fits: viewFits(inner, above: viewWears(above: above, madeBy: view.viewMadeBy().number))
+        above.long & !way(above: above, or: Way(to: wayTo(Frame()))).rests -> fits.plain: false
+        return fits
+    }
+    function way { let above: Above;  let or own: Way;  return above.kept(like: KindOf<Sprung<S>>(), view: "Sprung").value(name: "way", at: 0, own: own) }
     function ownPlaces {
         binding into: Placing
         let above: Above
         let at: Place
         // It reads its box, so it is told where it stands in what it is in.
         let layout: above.geometry()
-        let to: Vector<dimensions: 4>(x: Float<bits: 32>(layout.frame.position.x), y: Float<bits: 32>(layout.frame.position.y),
-            z: Float<bits: 32>(layout.width), w: Float<bits: 32>(layout.height))
+        let to: wayTo(layout.frame)
         let kept: above.kept(like: KindOf<Sprung<S>>(), view: "Sprung")
-        let was: kept.value(name: "way", at: 0, own: Way(to: to))
+        let was: kept.value(name: "way", at: 0, own: Way(to: { at.before = .present(was) -> wayTo(was);  to }))
         let way: spring.taking(was, to: to, at: nearest(within: above.within, like: Time()).milliseconds)
         $into.kept.append(above.kept(as: KindOf<Sprung<S>>(), view: "Sprung", states: [Held(name: "way", value: way)]))
         // At rest it is laid out once more, for that to be kept.
@@ -158,7 +165,7 @@ extension Above {
     function inside {
         let box: LocalLayout
         return Above(within: within, path: path, room: box.size, paint: paint, moved: moved, growth: growth, rule: rule, boundary: boundary, clips: clips,
-            frameSize: Asked(width: .fixed(points: box.width), height: .fixed(points: box.height)), takes: takes, reads: reads, box: [box])
+            frameSize: Asked(width: .fixed(points: box.width), height: .fixed(points: box.height)), takes: takes, long: long, reads: reads, box: [box])
     }
 }
 

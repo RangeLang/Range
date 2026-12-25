@@ -20,7 +20,7 @@ extension Graph {
         word(of: call) != .openParen -> return false
         let run: called(call: call)
         ledBy(thing: run, word: .function) & isBuiltinLine(line: run) -> {
-            primitiveCalled(name: text(of: held(holder: run, fact: .name))) = .present(one) -> return one.does = .whence
+            primitiveCalled(name: text(of: held(holder: run, fact: .name))) = .present(one) -> return one.does = .whence & one.takes = 0
         }
         return false
     }

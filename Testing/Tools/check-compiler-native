@@ -5749,6 +5749,8 @@ printf '%s\n' 'sorted: Ann 30, *, Ben 20, Cleo 40 | Ben 20, Ann 30, *, Cleo 40 |
     | cmp -s - "$work_root/stdout" || fail "rows printed: $(cat "$work_root/stdout")"
 # What a window keeps of its picture is what working it out gives.
 run long-lists 42 "" Range/{Core,Gpu} Testing/Compiler/Native/LongLists.range
+# Rows out of sight are not worked out, and what is seen is as if they were.
+run rows-unseen 42 "" Range/{Core,Gpu} Testing/Compiler/Native/RowsUnseen.range
 # Any view less strong, and with a line along its shape: what is placed and clicked.
 run drawn 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Drawn.range
 # Any view larger or smaller: what is placed, and what a click and a scroll hit.

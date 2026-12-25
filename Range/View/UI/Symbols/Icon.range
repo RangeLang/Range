@@ -47,7 +47,7 @@ construct Icon {
         let above: Above
         let own: viewWears(above: above)
         let side: side(within: own.within)
-        return own.fitted(size: Size(width: side, height: side))
+        return own.fitted(size: Size(width: side, height: side), plain: true)
     }
 
     // A bar begins on a whole point of the window, so that it covers whole

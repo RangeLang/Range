@@ -4,6 +4,12 @@
 // and each text to a function of what `thisCall()` gives, by its type alone
 // (Language/Functions/ThisCall.range). Closures, bindings, views and what is a
 // @fruit are passed over.
+//
+// `tell(value, to: mark)` tells all that a value is to one with a function that takes
+// nothing: that is called for each closure and binding. Of a list it tells the whole, and
+// of a @fruit which type it is and what is in it. A closure for `() -> Void` is what is
+// done with a value, not what it is, and passed over; a type with a function that takes a
+// mark says itself what is told of it.
 
 extension Plan {
     // What `thisCall()` at `line` is for `call`: its number, and what is told of
@@ -35,18 +41,38 @@ extension Plan {
         let so: Int
         let thing: Int
         let kind: kindOf(place: of)
-        kind < 0 | kind = kindOf(place: so) -> return so
+        let other: otherOf(kind: kindOf(place: so))
+        kind < 0 | kind = kindOf(place: so) -> return toldOther(other: other, so: so, thing: thing)
         let it: kinds[kind]
         it.size >= 0 & it.of >= 0 | it.of = texts -> return toldPlain(of: of, so: so, thing: thing)
-        !isSettled(kind: kind) -> return so
+        isFace(kind: kind) & other >= 0 -> {
+            graph.faceLines(face: it.of, spelled: graph.runs).each { run in held(holder: run, fact: .gives) < 0 -> return so;  return toldOther(other: other, so: so, thing: thing) }
+        }
+        !isSettled(kind: kind) & !(isFace(kind: kind) & other >= 0) -> return toldOther(other: other, so: so, thing: thing)
         // A view is known by its own call.
-        graph.linesOf(declaration: it.of).each { line in isField(line: line) & graph.asksCall(line: line) -> return so }
+        other < 0 -> graph.linesOf(declaration: it.of).each { line in isField(line: line) & graph.asksCall(line: line) -> return so }
         let first: take(count: 2)
         bring(from: of, into: first, thing: thing)
         bring(from: so, into: first + 1, thing: thing)
         let makes: take(count: 1)
         let own: kindOf(place: so)
         step(does: Does.calls, a: want(function_: it.of, given: [-2, -2], of: -1, on: kind, own: [own]), b: first, makes: makes, thing: thing, kind: own)
+        return makes
+    }
+
+    // The function of `kind` that takes nothing, or -1.
+    function otherOf {
+        let kind: Int
+        graph.linesOf(declaration: kinds[kind].of).each { line in graph.ledBy(thing: line, word: .function) -> { openLines(function_: line).count = 0 -> return line } }
+        return -1
+    }
+    function toldOther {
+        let other: Int
+        let so: Int
+        let thing: Int
+        other < 0 -> return so
+        let makes: take(count: 1)
+        runs(function_: other, does: Does.asks, owner: so, given: Array<Int>(), first: so, makes: makes, thing: thing)
         return makes
     }
 
@@ -108,6 +134,32 @@ extension Plan {
         let so: take(count: 1)
         step(does: Does.copies, a: 1, makes: so, thing: thing)
         let type: kinds[kind].of
+        // A @fruit by the type it is of.
+        isFace(kind: kind) -> {
+            state ends: Array<Int>()
+            let mark: top
+            typesOf(face: type).each { one in
+                frees(from: mark)
+                let is_: take(count: 1)
+                step(does: Does.isOf, a: 0, b: kinds[one].of, makes: is_, thing: thing, to: toldKind(kind: one))
+                let past: step(does: Does.unless, a: is_, thing: thing)
+                let typed: take(count: 1)
+                step(does: Does.copies, a: 0, makes: typed, thing: thing, kind: one)
+                bring(from: tells(of: typed, so: 1, thing: thing), into: so, thing: thing)
+                ends.append(step(does: Does.goes, thing: thing))
+                land(from: past)
+            }
+            landAll(all: ends, from: 0)
+            return so
+        }
+        let other: otherOf(kind: own)
+        other >= 0 -> graph.linesOf(declaration: type).each { line in
+            let lines_: { graph.ledBy(thing: line, word: .function) -> openLines(function_: line);  Array<Int>() }
+            lines_.count != 1 -> continue
+            kindReached(reach: graph.follow(thing: lines_[0])) != own -> continue
+            runs(function_: line, does: Does.asks, owner: 0, given: lines_, first: 1, makes: so, thing: thing)
+            return so
+        }
         // A case by its number, and what it holds.
         graph.ledBy(thing: type, word: .enum) -> {
             state ends: Array<Int>()
@@ -134,7 +186,7 @@ extension Plan {
         function field { let at: Int;  let makes: take(count: 1);  step(does: Does.member, a: 0, makes: makes, thing: thing, kind: fields[at], to: at);  return makes }
         // A list by how many it has, and the first of them.
         shape.many >= 0 -> {
-            shape.filled < 0 -> return so
+            shape.filled < 0 -> return toldOther(other: other, so: so, thing: thing)
             let count: field(at: shape.filled)
             bring(from: toldPlain(of: count, so: so, thing: thing), into: so, thing: thing)
             // Eight numbers and texts in all are enough to know it by, of one thing at least.
@@ -143,7 +195,7 @@ extension Plan {
             bring(from: zero, into: at, thing: thing)
             let start: steps.count
             settle()
-            let ends: [count, constant(held: Held.number({ each_ > 8 -> 1;  8 / each_ }))].map { end in
+            let ends: { other >= 0 -> [count];  [count, constant(held: Held.number({ each_ > 8 -> 1;  8 / each_ }))] }.map { end in
                 let more: take(count: 1)
                 step(does: Does.isLess, a: at, b: end, makes: more, thing: thing)
                 step(does: Does.unless, a: more, thing: thing)
@@ -156,8 +208,10 @@ extension Plan {
             landAll(all: ends, from: 0)
             return so
         }
-        state now: so
-        shape.lines.slice(at: 0..<shape.stored).each { line, at in !graph.ledBy(thing: line, word: .binding) -> now: tells(of: field(at: at), so: now, thing: thing) }
+        state now: { other >= 0 -> toldPlain(of: constant(held: Held.number(type)), so: so, thing: thing);  so }
+        shape.lines.slice(at: 0..<shape.stored).each { line, at in
+            now: { graph.ledBy(thing: line, word: .binding) -> toldOther(other: other, so: now, thing: thing);  tells(of: field(at: at), so: now, thing: thing) }
+        }
         return now
     }
 }

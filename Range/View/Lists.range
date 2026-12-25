@@ -1,0 +1,112 @@
+// A long list is as quick as a short one: of its rows only those are worked out that are
+// seen, or cross what is seen on their way (Spring.range). How large each of the others
+// is it says as in the last picture, as long as it is the same view in the same room, with
+// the same around it. One in which something is kept, that asks for the
+// time or that says more than what it draws is always worked out (Fitted.plain).
+
+import Math
+
+// Of a shorter one all are placed: to know them again costs more than that.
+function isLong { let _ rows: Array<@view>;  return rows.count > 50 & loops(rows) }
+
+// A row of the last picture: the frame it had in its list, and, of one that was not
+// placed, how it fit.
+construct Listed {
+    let number: Int
+    let frame: Frame
+    let fitted: Fitted?
+}
+
+// The rows of one list, by their numbers (Rows.range), and what was provided to them.
+construct Listing {
+    let place: Int<bits: 64>(0)
+    let within: Int<bits: 64>(0)
+    let rows: Array<Listed>()
+    let numbers: Array<Int<bits: 64>>()
+    let spots: Array<Int>()
+
+    function row {
+        let _ number: Int
+        rows.isEmpty() -> return Listed?.absent
+        let at: spots[spot(spotted(number), of: numbers, in: spots)]
+        at < 0 -> return Listed?.absent
+        return .present(rows[at])
+    }
+}
+// So that numbers that follow each other have places that do (Rows.range).
+function spotted { let _ number: Int;  return Int<bits: 64>(number).shiftedLeft(by: 1) }
+function listing {
+    let place: Int<bits: 64>
+    let within: Int<bits: 64>
+    let rows: Array<Listed>
+    let numbers: rows.map { one in spotted(one.number) }
+    state spots: many(rows.count * 2, -1)
+    numbers.each { one, at in spots[spot(one, of: numbers, in: spots)]: at }
+    return Listing(place: place, within: within, rows: rows, numbers: numbers, spots: spots)
+}
+
+// What a view is, as a number that two have only where they look the same, but for what is
+// done with them, `tick: () -> Void`. It is 0 for one that holds a binding or a closure that
+// gives something, of which nobody can say it.
+construct Mark {
+    let number: Int<bits: 64>(0)
+    let known: true
+    function with { let number told: Int<bits: 64>;  !known -> return #Mark;  return Mark(number: mixed(number, told)) }
+    function with {
+        let text: String
+        state so: mixed(number, Int<bits: 64>(text.count))
+        state eight: Int<bits: 64>(0)
+        [0..<text.count].each { at in
+            eight: eight.rotatedLeft(by: 8).xor(Int<bits: 64>(text.byte(at: at)))
+            at % 8 = 7 -> { so: mixed(so, eight);  eight: 0 }
+        }
+        return Mark(number: mixed(so, eight), known: known)
+    }
+    function other { return Mark(known: false) }
+}
+@pure @builtin function tell<T, Own> { let _ value: T;  let to: Own;  return Own }
+function told { let _ view: @view;  let mark: tell(view, to: Mark());  mark.known -> return mark.number;  return Int<bits: 64>(0) }
+
+// The same of what is provided to views. What asks for the time or for what is kept is
+// worked out each time, and what a font was asked once is so for good.
+extension Looks { function told { let so: Mark;  return so } }
+extension Time { function told { let so: Mark;  return so } }
+extension Motions { function told { let so: Mark;  return so } }
+extension Typefaces { function told { let so: Mark;  return so } }
+function around { let _ within: Array<@environment>;  let mark: tell(within, to: Mark());  mark.known -> return mark.number;  return Int<bits: 64>(0) }
+
+extension Above {
+    // The list that stood here in the last picture.
+    function list {
+        let at path: ViewPath
+        let lists: nearest(within: within, like: Looks()).lists
+        lists.isEmpty() -> return Listing()
+        let place: path.place()
+        lists.each { one in one.place = place -> return one }
+        return Listing()
+    }
+}
+
+extension Fitted {
+    // It without what is in it, as it is kept until the next picture.
+    function light {
+        let view: @view
+        state one: #Fitted
+        one.children: Array<Fitted>()
+        mark = 0 -> one.mark: told(view)
+        return one
+    }
+}
+
+extension Place {
+    // Whether something of it may be seen, also what reaches out of it a little, there or on
+    // its way from where it was, past where it goes and back.
+    function meets {
+        let was: { before = .present(own) -> Frame(position: outer.parentOrigin + own.position, size: own.size);  frame }
+        let past: frame.position + (frame.position - was.position)
+        let first: Position(x: smaller(was.position.x, past.x) - 100, y: smaller(was.position.y, past.y) - 100)
+        let wide: larger(was.position.x, past.x) + larger(was.size.width, frame.size.width) + 100
+        let high: larger(was.position.y, past.y) + larger(was.size.height, frame.size.height) + 100
+        return clip.frame.meets(outer.applied(to: Frame(position: first, size: Size(width: wide - first.x, height: high - first.y))))
+    }
+}

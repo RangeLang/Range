@@ -17,7 +17,7 @@
     let _ view: @view
     binding at: Frame
     derived body: view
-    function ownFits { let above: Above;  let inner: view;  return viewFits(inner, above: viewWears(above: above, madeBy: inner.viewMadeBy().number)) }
+    function ownFits { let above: Above;  let inner: view;  state fits: viewFits(inner, above: viewWears(above: above, madeBy: inner.viewMadeBy().number));  fits.plain: false;  return fits }
     function ownPlaces {
         binding into: Placing
         let above: Above

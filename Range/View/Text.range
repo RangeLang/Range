@@ -153,6 +153,24 @@ construct Text {
         return at
     }
 
+    // Whether its fonts were asked for all that is in it: one that is not placed is not read
+    // (Renderer2D.reads).
+    function knows {
+        let text: SetText
+        let runs: Array<TextRun>
+        let looks: Array<TextLook>
+        text.lines.each { line in
+            line.parts.each { part in
+                let within: looks[part.run].wears.within
+                let face: faceWorn(within: within)
+                // Of one that is cut off all of it is read.
+                let words: { text.broken -> value + "\n" + part.words;  part.words }
+                !nearest(within: within, like: Typefaces()).read.contains { one in one.face = face & one.knows(words: words, size: runs[part.run].size) } -> return false
+            }
+        }
+        return true
+    }
+
     function ownFits {
         let above: Above
         let own: viewWears(above: above)
@@ -160,7 +178,7 @@ construct Text {
         state looks: Array<TextLook>()
         runs(above: own, into: $runs, looks: $looks)
         let text: set(runs: runs, within: own.within, width: own.held(size: own.room, across: .fit, down: .fit).width)
-        return own.fitted(size: text.size, bends: true, broken: text.broken)
+        return own.fitted(size: text.size, bends: true, broken: text.broken, plain: own.long & own.held(size: text.size, across: .fit, down: .fit).height >= text.size.height & knows(text: text, runs: runs, looks: looks))
     }
 
     function ownPlaces {

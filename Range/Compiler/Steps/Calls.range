@@ -384,6 +384,10 @@ extension Plan {
             let does: { graph.isBuiltinLine(line: meant) -> primitive(line: meant);  apart -> Does.outside;  Does.refuses }
             // metalSource() is there before the program runs.
             does = .copies -> return bring(from: constant(held: Held.text(metal)), into: into, thing: call)
+            does = .whence & lines_.count = 2 -> {
+                let first: arguments_(call: call, closures: closures(call: call))
+                return bring(from: tells(of: first, so: first + 1, thing: call), into: into, thing: call)
+            }
             does = .whence -> return refuse(at: call, what: "'\(nameOf(declaration: meant))' anywhere but as the value of an input that a call leaves out", into: into)
             does = .refuses | owner >= 0 & onBits(does: does) -> {
                 let whose: { graph.isBuiltinLine(line: meant) -> "Range does not do yet";  "C does" }

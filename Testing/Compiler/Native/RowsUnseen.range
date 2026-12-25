@@ -1,0 +1,138 @@
+// Rows out of sight are not worked out (View/Lists.range), and all that is seen is as if
+// they were: two stages show the same, in one of which each row stands in a view that is
+// always worked out.
+import View
+
+construct Item { let name: String;  state lines: 1;  state done: false }
+@view construct Always {
+    let _ view: @view
+    derived body: view
+    function ownFits { let above: Above;  let inner: view;  state fits: viewFits(inner, above: viewWears(above: above, madeBy: inner.viewMadeBy().number));  fits.plain: false;  return fits }
+    function ownPlaces { binding into: Placing;  let above: Above;  let at: Place;  let inner: view;  viewPlaces(inner, into: $into, above: viewWears(above: above, madeBy: inner.viewMadeBy().number), at: at) }
+    function ownTaps {
+        let happened: Happened
+        let above: Above
+        let laid: Placing
+        binding states: Array<Kept>
+        let inner: view
+        return viewTaps(inner, happened: happened, above: viewWears(above: above, madeBy: inner.viewMadeBy().number), laid: laid, states: $states)
+    }
+}
+@environment construct Tall { let more: 0.0 }
+@view construct Rows {
+    let always: Bool
+    state all: [0..<60].map { at in Item(name: "Item \(at)", lines: 1 + at * 7 % 4, done: at % 5 = 3) }
+    state typed: ""
+    state tall: Tall()
+    state wide: 1
+    derived body: Space {
+        Space {
+            all.each { item, at in
+                let row: ItemRow(item: item, at: at, wide: wide, tick: { ticks(at: at) }).animation(Spring(stiffness: 220, damping: 26))
+                { always -> aView(of: Always(row, madeBy: row.viewMadeBy()));  aView(of: row) }
+            }
+            // A list in a list.
+            [0..<3].each { group in
+                Space {
+                    [0..<{ group = 1 -> 60;  12 }].each { at in
+                        let row: Text("\(group) and \(at)").frame(height: 20 + Length(at % 3) + Length(wide))
+                        { always -> aView(of: Always(row, madeBy: row.viewMadeBy()));  aView(of: row) }
+                    }
+                }.layout(Column())
+            }
+        }.layout(Column()).grows()
+        Text("\(all.count)")
+    }.layout(Column(gap: 4)).grows()
+    function ticks { let at: Int;  state one: all.remove(at: at);  one.done: !one.done;  all: { one.done -> all + [one];  [one] + all } }
+}
+@view construct ItemRow {
+    let item: Item
+    let at: Int
+    let wide: Int
+    let tick: () -> Void
+    @environment tall: Tall
+    state clicks: 0
+    state note: ""
+    derived body: Space {
+        Text(item.name).frame(width: 60, height: Length(12 * item.lines + clicks * 5 + wide) + Length(tall.more) + { at = 45 -> 7;  0 })
+        item.done -> Text("done").opacity(0.5)
+        at % 9 = 5 -> Text("so many words that they take more lines in less room")
+        at % 25 = 2 -> TextField("Note", text: $note).frame(width: 80)
+    }.layout(Row(gap: 8)).padding(y: 4)
+    function click { clicks: clicks + 1;  item.name != "Item 4" -> tick() }
+}
+
+// What is seen, and how far each space can be scrolled.
+function says {
+    let _ stage: Stage<Rows>
+    state all: ""
+    stage.placed.each { one in
+        !one.clip.meets(one.frame) | (one.color.alpha = 0 & one.lens = .absent) -> continue
+        one.lens = .present(lens) & lens.last = .present(last) -> all: all + "\nseen from \(lens.focus.y) of \(last.y)"
+        all: all + "\n\(one.words) \(one.frame.position.x) \(one.frame.position.y) \(one.frame.size.width) \(one.frame.size.height) \(one.color.alpha) \(one.z)"
+    }
+    return all
+}
+function shown {
+    let always: Bool
+    state stage: Stage<Rows>(view: Rows(always: always), size: Size(width: 200, height: 300))
+    stage.typefaces: Typefaces(read: [ReadFace(face: Face(), typeface: Typeface())])
+    return stage
+}
+
+@main {
+    state few: shown(always: false)
+    state every: shown(always: true)
+    let row: Position(x: 20, y: 60)
+    state time: Int<bits: 64>(0)
+    state least: 100000
+    [0..<26].each { turn in
+        let input: {
+            turn = 1 | turn = 4 | turn = 14 | turn = 20 -> Input.click(at: row)
+            turn = 2 | turn = 9 | turn = 15 -> .scroll(at: row, by: Position(x: 0, y: -260))
+            turn = 5 | turn = 13 -> .scroll(at: row, by: Position(x: 0, y: -100000))
+            turn = 7 | turn = 22 -> .scroll(at: row, by: Position(x: 0, y: 100000))
+            // The field of the third row, which goes on having the keys out of sight.
+            turn = 23 -> .click(at: Position(x: 140, y: 100))
+            turn = 24 -> .scroll(at: row, by: Position(x: 0, y: -900))
+            turn = 25 -> .key(pressed: .text(typed: "a"))
+            -> Input.none
+        }
+        function goes {
+            binding stage: Stage<Rows>
+            // Far outside of the window: one that grows, all of them, one that goes and those that are sorted.
+            turn = 3 -> $stage.view.all[40].lines: 9
+            turn = 6 -> $stage.view.all[1].lines: 6
+            turn = 8 -> $stage.view.wide: 5
+            turn = 10 -> $stage.view.all.remove(at: 50)
+            turn = 11 -> $stage.view.tall: Tall(more: 3.0)
+            turn = 12 -> $stage.view.all: stage.view.all.sort(by: { one in one.lines })
+            turn = 16 -> $stage.view.all: stage.view.all.sort(by: { one in one.name })
+            turn = 17 -> $stage.view.all: [Item(name: "new", lines: 3)] + stage.view.all
+            turn = 18 -> $stage.size: Size(width: 120, height: 200)
+            turn = 19 -> $stage.size: Size(width: 200, height: 300)
+            $stage.answer(input: input, with: Modifiers(time: time))
+        }
+        goes(stage: $few)
+        goes(stage: $every)
+        [0..<6].each { picture in
+            time: time + 240
+            few.advance(to: time)
+            every.advance(to: time)
+            few.settle()
+            every.settle()
+            few.lays()
+            every.lays()
+            few.placed.count < least -> least: few.placed.count
+            let one: says(few)
+            let other: says(every)
+            one != other -> {
+                print("after \(turn), picture \(picture):\n\(one)\nand not\n\(other)")
+                return 1
+            }
+        }
+    }
+    let typed: few.placed.contains { one in one.words = "a" }
+    print("\(few.view.all.count) rows, \(typed), less than 100 placed: \(least < 100)")
+    return 42
+}

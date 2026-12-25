@@ -145,7 +145,7 @@ macro view: Construct {
                 let at viewAt: Place
                 let stands viewStands: Bool
                 #keptBefore
-                viewStands -> { #stands;  #asks;  #told;  #grip }
+                viewStands | viewAbove.long -> { #stands;  #asks;  #told;  #grip }
                 #again
                 let viewInner: #inner
                 viewInner.viewLays(into: $viewInto, above: #wears, at: viewAt, stands: viewStands)

@@ -912,7 +912,9 @@ construct Plan {
         standsOn: one.on
         laying: at
         fields: fieldsOf(declaration: declaration)
-        let each: isFace(kind: standsOn)
+        // Given a value and what is told of it: all that is in it (Told.range).
+        let tells_: { given.count = 2 -> given[0] = -2;  false }
+        let each: isFace(kind: standsOn) & !tells_
         let runs_: !each & (word(of: function_) = .function | word(of: function_) = .derived)
         let use: { runs_ -> graph.use(function_: function_, type: declaration);  Use.nothing }
         let keeps_: { runs_ -> keepsIn(function_: function_, type: declaration);  false }
@@ -980,8 +982,6 @@ construct Plan {
             step(does: Does.shows, a: 0, makes: makes, thing: function_, to: -3)
             leave(from: makes, thing: function_)
         }
-        // And given a value and what is told of it: all that is in it (Told.range).
-        let tells_: { given.count = 2 -> given[0] = -2;  false }
         tells_ -> leave(from: toldAll(kind: standsOn, own: one.own[0], thing: function_), thing: function_)
         compares & !writes_ & !tells_ -> comparison(of: function_, count: given.count)
         !each & !compares & !writes_ & !tells_ & !applied & !holding & word(of: function_) != .derived -> {

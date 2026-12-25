@@ -137,7 +137,7 @@ extension Space {
         let moved: space.children.contains { one in one.moved.x > 0.0 | one.moved.y > 0.0 }
         let frames: { moved -> rule.distributed(space: space, inside: Frame(position: Position(x: 0.0, y: 0.0), size: size));  Array<Frame>() }
         return own.fitted(size: reach(of: space.children, frames: frames, size: size),
-            across: sizing(own: width, x: true, of: space.children), down: sizing(own: height, x: false, of: space.children), children: parts)
+            across: sizing(own: width, x: true, of: space.children), down: sizing(own: height, x: false, of: space.children), children: parts, plain: own.long & own.looks().isEmpty() & !parts.contains { one in !one.isPlain() })
     }
 
     function ownPlaces {
@@ -192,11 +192,26 @@ extension Space {
         let views: held
         keepRows(of: views, fitted: here.children, at: own.path, rows: $into.rows)
         let corner: here.frame.position + Position(x: padding.left, y: padding.top)
+        // Those that are not seen are not worked out (Lists.range).
+        let long: isLong(views)
+        let list: { long -> below.list(at: own.path);  Listing() }
+        state rows: Array<Listed>()
+        state unseen: false
         frames.each { frame, at in
-            let one: parts[at]
-            place(into: $into, view: views[one.place], fitted: one, above: below,
-                at: Place(frame: Frame(position: corner + frame.position, size: frame.size), outer: outer, depth: here.depth, clip: inside, inLens: here.inLens | scrolls))
+            // As it fit, not as it is sized where this scrolls.
+            state one: space.children[at]
+            let view: views[one.place]
+            let number: one.path.slots[own.path.slots.count]
+            let last: list.row(number)
+            let there: Place(frame: Frame(position: corner + frame.position, size: frame.size), outer: outer, depth: here.depth, clip: inside, inLens: here.inLens | scrolls,
+                before: { last = .present(row) -> .present(row.frame);  Frame?.absent })
+            let away: long & one.isPlain() & !there.meets()
+            long -> rows.append(Listed(number: number, frame: Frame(position: there.frame.position - outer.parentOrigin, size: frame.size), fitted: { away -> .present(one.light(view: view));  Fitted?.absent }))
+            away -> { unseen: true;  continue }
+            last = .present(row) & row.fitted != .absent -> one: viewFits(view, above: below.under(path: one.path, room: one.room, long: true))
+            place(into: $into, view: view, fitted: one, above: below, at: there)
         }
+        unseen -> $into.lists.append(listing(place: own.path.place(), within: around(below.within), rows: rows))
     }
 
     function ownTaps {
