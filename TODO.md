@@ -21,12 +21,22 @@ before that date is in git history.
   spring on each: only those near the window are to be worked out.
 - Range on Linux, for a server and for what others run (Convex runs WebAssembly or a Linux
   program): the file form ELF and some fourteen small things a program asks of the Mac are
-  missing. Asked of George, whether right after the introduction.
+  missing. Later, says George (2026-12-25), once what one writes is settled; and then a Raspberry
+  Pi Pico 2, whose chip is a RISC-V, to play with.
+- Before anything deeper George reads the compiler, to see how it fits what Range is
+  (2026-12-25). To be talked over then: things are numbers in it, `word(of: held(holder: line,
+  fact: .value))` some 1,600 times, where `line.value.word` could stand; the 404 loops written by
+  hand and the four lists of the graph, below; that two types are the same is asked in about
+  seven ways; words known by their letters, `"bits"`, `"upper"`; what a program does is said
+  three times, for the machine, for macros and tests, and for the graphics chip.
 - Of a closure that is held, missing: one that takes or gives a `T` of the type it
   stands in, `construct Row<T> { let row: (T) -> Int }`; and what a condition around
   it found, `p.f = .present { … }`, is not known in it. `Rule { true }` for a
   `let _ run: (Int) -> Bool` says "Rule has no other input without a label". A `derived` that
-  calls a kept closure is refused as soon as any closure that the type holds writes a state.
+  calls a kept closure is worked out at each read once a closure of that kind writes a state, and
+  one that comes out of a type with names between < >, `r.give().act()`, is not refused in it.
+  `construct R { state n: 0;  let p: Press(act: { n: n + 1 }) }` compiles, and `p.act()` changes
+  nothing; with `binding n: Int` and `$n: n + 1` the program breaks off (status 138).
   A function may keep a closure it is given, but View and Sound do not say
   `TextField(…).onSubmit { … }`, `.click { … }` on any view and `Pad().below { time in … }`
   yet. After `.map(.name)` nothing may be called: `.map(.twice())` is refused
@@ -81,10 +91,8 @@ before that date is in git history.
   - A binding a function is given, `binding who: Person?`, is not turned, nor
     let go: `who: .absent` is refused where `who` was given a Person.
   - A list of friends.
-- `#Person` is the value a function of Person is called on, and in an enum too (George,
-  2026-12-25). To come: `Way = .west` in an enum's own functions becomes `#Way = .west`,
-  about 240 places, by a script that is written, and `Way` alone is refused there;
-  `read(at: 0)` in Array is `#Array[0]`. Missing:
+- `#Person` is the value a function of Person is called on, and `#Way` in an enum (George,
+  2026-12-25). To come: `read(at: 0)` in Array is `#Array[0]`. Missing:
   all of `#Person` in a closure that is held, which says to name it before the closure;
   `$#Person` given to what keeps the binding, `return Dial(value: $#Person)`; `#Int.twice()`
   in an extension of Int, "not compiled yet", as `b.twice()` is; and a `$` that is not
@@ -112,16 +120,15 @@ before that date is in git history.
   as far as it is used, but of View any `Text` or `Stack` still brings half:
   `Layout.range` names the drawing of letters, `Cut.holds`, and that the fonts
   and Metal. The app's project and the construct with `@app` are two, each
-  with a name of its own; whether one construct is both is open, and whether
-  `range build` makes the `.app`.
+  with a name of its own; whether one construct is both is open. Any project is to become an app
+  of the Mac, `range build Examples/FontMaker -o FontMaker.app` (George, 2026-12-25: being built).
 - Asking a type what it holds (George, 2026-12-23: to be weighed). Only a macro
   can, and what a program needs of it a macro writes in, for the types that
   apply it. Proposed: to stay with that; later perhaps ordinary code
   too, `#Color.members.each { member in … }`, which the compiler would write out, a
   `#` keeping it apart from the type's own names; never a program that carries
   the names of all its types.
-- When the app's own file code, `Files.range`, moves to `Range/Files`. George reviews
-  the library in depth then.
+- George reviews `Range/Files` in depth when it is used more.
 - The compiler, 35,262 lines of code, was read as a whole on 2026-12-24.
   Proposed, each tried on a copy that gave the same output: 233 loops
   written by hand become `graph.items(of: call, .with).each { item in … }`, 448 lines
@@ -197,9 +204,10 @@ before that date is in git history.
   stands in a Lens stops at the Space. Where all fits again, the place one was scrolled to is
   forgotten. A view of
   a program's own called `Row`, `Column`, `Layers`, `Grid` or `Wrap` hides the layout of that
-  name. Asked of George: one `Stack(.x, gap: 16) { … }`, whose axis may change as it runs, in
-  place of `Space { … }.layout(Row(gap: 16))`, and `Field { point in … }` for a colour at each
-  point; he likes `Field`. A thing moved by its own position makes its Space larger, so one that
+  name. Decided (George, 2026-12-25), being built: one `Stack(.x, gap: 16) { … }`, whose axis
+  may change as it runs, in place of `Space { … }.layout(Row(gap: 16))`, `Row`, `Column`, `Layers`
+  and today's `Stack`, `Scroll` and `Lens`; `Space` for things with places of their own; and
+  `Field { point in … }` for a colour at each point. A thing moved by its own position makes its Space larger, so one that
   the eye itself moves, `Sky().position(y: eye.y * 0.5)`, moves the end too, and
   `eye: Position(y: 100000)` shows nearly empty space. `.layout` after a fill or a room
   is said of the Space around, which holds one thing, and nothing tells one.
@@ -234,8 +242,8 @@ before that date is in git history.
 - Range is only its introduction, all of it in Range (George, 2026-12-24), over the
   whole window, with its icon, About and Set Up. A file browser and an app that makes
   fonts are programs of their own among the examples. The font maker's line to type in is cut
-  at the edge, for a field is one line, and View draws a font file's curves as short straight
-  pieces, whose corners show from 300 points on. The app is Range/App/Introduction, with About
+  at the edge, for a field is one line. Range's own letters wait until George opens the font maker,
+  who knows what they are to look like (2026-12-25). The app is Examples/RangeApp, with About
   Range and Set Up Range in the menu and Set Up at the page's end (George, 2026-12-25). Set Up
   does not open by itself the first time, Escape closes no window, a picture is only of a
   program's first one, and a `range` link to an app that was moved away says "Could not create
@@ -268,19 +276,12 @@ Decided by George on 2026-12-23, being built:
 ## Language and compiler
 
 Wrong results or silence:
-- `construct G<T> { let v: T;  function got { return v } }` with a type that holds a binding
-  lets the binding outlive its state.
 - `at: .absent` in a closure, where `at` is a `binding at: Int?` of the type it stands in,
   lets go only of the closure's own. If what holds the closure cannot change it is refused, with
   a sentence that leads astray, and otherwise it does nothing.
 - `Array<Int>(count: 3)` compiles and says that it holds 3, with nothing in it;
-  so does `list.count: 9`. The first read stops: "no element at 0: count is 0". Asked of
-  George, whether to write `count` is refused.
-- A body that holds a binding to its own view is not refused where the program has a
-  view with a type between < >, `Row<Content: @view>`.
-- `derived d: f()` changes a state where `f` runs a closure that it made itself,
-  `let one: Press { n: 1 };  one.act();  return 3`. It is refused only when a derived line of
-  that type holds a binding or a closure.
+  so does `list.count: 9`. The first read stops: "no element at 0: count is 0". `count` becomes a
+  derived of Array itself (George, 2026-12-25: being built).
 - In a program linked with C (`--object`), a function
   outside a type that is named as one of the C library's, such as `close`, is
   run in its place by all that C, and nothing is said.
@@ -324,6 +325,8 @@ Refused, and should work:
   when the type holds nothing, as Math does.
 - A Float that is not a number still comes in through a list C writes into, `memcpy(to: floats, …)`, and out of GPU code.
 - `Int<signed: Bool.true>` is "not compiled yet: making Int"; `Int<signed: true>` works.
+- `return g.second()` is refused where another line of the same value binds a state that ends,
+  though what is given binds none; `return g.b` is not.
 - A list as it is written, given where a `@collection` is asked, `many(a: [1, 2])`:
   "a list where another type is asked for". One that has a name works as machine
   code, and `--now` says "not run yet: 'count' of this value": there a list does
@@ -397,7 +400,9 @@ Integer bit functions:
   sizes of numbers and in `a..<b`. The macros it asks for are
   Compiler/Graph/LanguageMacro.range, what it does itself is
   Compiler/Steps/Primitive.range.
-- Floats are read and written through strtod and snprintf of the system.
+- A very large or a very small Float takes long to write, 1e200 5 µs, for it is done with numbers
+  of as many digits as it has. An ordinary one takes 0.2. A macro that is given a Float of 64 bits
+  and writes it as one of 32 rounds twice.
 - One file of C is left, built by clang: Server/Native/SecureListener.c,
   which speaks TLS for the server through the system's Network framework.
   For it Range needs a function of its own that the system may call:
@@ -446,7 +451,8 @@ Integer bit functions:
   `derived twice: size() * 2`, and the like at 1,880 places of the tests, nearly all of them
   in View's Layout. The programs run right.
 - `--now` does not know `programFile(at:)`, and is slow where a long list is written one by one,
-  as sound is.
+  as sound is. In a project with `Int<bits: 32>` it gives 0.0 for `0.0.withPattern(p)` and refuses
+  `x.pattern() + 1`.
 - `build-range-app <folder> --compiler <range>` stopped once with "division by
   zero in '%'" (GraphIndex.range, `bucketOf`, with no spelling yet), with a `range`
   that lay in a folder of its own. `build`, `run`, `test` and `highlight` of such a
@@ -514,19 +520,22 @@ Still in shell, in this order:
 - Files (`Range/Files`): `move(to:)` to another disk answers
   `.other(18)`, "Cross-device link", where it should copy and then remove.
   `changed` is seconds since 1970, and the file browser says the day and the hour in UTC, for
-  Range has no dates. George wants them "first class" (2026-12-25), to be talked over:
-  proposed are a day, a time of the day and a moment as three things, `Hours(2)` and
-  `Minutes(15)` as measures, `Months(1)` as a step in the calendar, and a moment said in a
-  place, `concert.in(.tokyo)`. No FileSystem in memory
+  Range has no dates. George wants them "first class": a day, a time of the day and a
+  moment are three things (2026-12-25: "looks much better"), and a moment is said in a place,
+  `concert.in(.tokyo)`. They wait for the measures, for `Hours(2)` and `Minutes(15)` are such;
+  `Months(1)` is a step in the calendar. No FileSystem in memory
   for tests, and none for Linux. `@document` does not yet write `made` and
   `written` from a type's fields.
 - Color: conversions as derived members (the externs are `@pure` now); hex
   with alpha and from text; Display P3; `sendColor` takes four floats.
-- A type that says `<` has no `>`, `<=` and `>=` by it, a text neither. After the next kept
+- A type that says `<` has no `>`, `<=` and `>=` by it, a text neither: a macro is to give
+  them, `@comparable` (George, 2026-12-25: being built). After the next kept
   copy of the compiler `Files.sorted` and `Files.before` can be `.sort()`.
 - OKLCH hue, `sine` and `cosine` take floats, not an Angle. Length × Length
   is a Length, not an Area.
-- Colors and measures are one design (George, 2026-12-25: to be talked over): each way to say
+- What can be said in more than one way, measures, colors, angles, is one design and a discussion
+  of its own (George, 2026-12-25: later): how such a thing says its ways, which of them it is
+  kept in and what follows from that. Proposed: each way to say
   a color is a type of its own, and `RGB(sky)` turns one into another as `Fahrenheit(outside)`
   does a temperature; the standard one is EvenLCH, whose lightness alone says the contrast
   (it is there, and `mixed` goes through EvenLab). One color that is two, for light and for dark, is a construct,
@@ -598,7 +607,7 @@ Still in shell, in this order:
   argument shape; overloads by argument type can make them one name.
 - No rotation, no min or max sizes, no Path of several colors, no gradient of several stops,
   no outline round letters, and `.border` of an `Outline` goes round its box. Letters that each have a
-  place of their own the introduction draws by itself (`Strewn`, App/Introduction/Whirlpool.range).
+  place of their own the introduction draws by itself (`Strewn`, Examples/RangeApp/Whirlpool.range).
 - A window is light or dark as the Mac is set. Not tried: a switch of the Mac while one is
   open. The ground of `LocalLight` is white in a dark window too. A switcher of its own for a
   program comes later (George, 2026-12-25).
@@ -615,6 +624,11 @@ Still in shell, in this order:
 - A Stack that is all of a window and does not fill it gives a Scroll or a Rectangle
   in it no room, where SwiftUI lets it grow.
 - `Window("…") { … }` takes a list, and stops as it runs unless one view is in it.
+- An app's body is to be a block like any other, a window on each line (George, 2026-12-25:
+  being built); today only the last one opens, and nothing is said. Whether a view's body may be
+  one, `derived body: { Text("One");  Text("Two") }`, was not talked about.
+- An app keeps nothing between two starts but by a file of its own. An idea, not asked yet:
+  `@saved state todos: Array<Todo>()`.
 - A view that moves asks for `@environment time: Time`. Examples/Galaxy has a loop of its
   own and does not yet. At most about 60 pictures a second are drawn, also on a screen that
   shows 120, and a covered window goes on drawing.
@@ -634,6 +648,9 @@ Still in shell, in this order:
   has a size: after the window shrank it has the old focus until the next scroll.
 - 20 `Rectangle(` remain where a stack can be the shape. Conversions that a number no longer
   needs, `Float<bits: 32>(x)`, still stand in Sound, the app and Examples/FontMaker.
+- The chip goes through all edges of a letter for each of its pixels, where only those at the
+  pixel's height count: "Sag" at 800 points takes it 8 ms. A large `Outline` shows small corners,
+  for only the letters of a font file are made finer as they grow.
 - Letters with many edges are read slowly, Chalkduster's 95 in 1.3 seconds, 3,000 Chinese ones
   in 1.4, two thirds of it in `solid()` (Typography/Letters.range), which asks every edge at
   every height. CoreGraphics can do the same (`CGPathCreateCopyByNormalizing`): not tried.
@@ -708,4 +725,4 @@ Still in shell, in this order:
   whether each pair sits on its notes is George's to judge.
 - A downloaded `range` is signed ad hoc, not notarized. The repository has
   no README (George's decision). The release on GitHub is an older Range.
-- Pico 2 firmware: RV32 lowering, target-width addresses, startup, UF2.
+- For a program on the Pico 2: RV32 lowering, target-width addresses, startup, UF2.
