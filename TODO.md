@@ -215,28 +215,32 @@ before that date is in git history.
   `eye: Position(y: 100000)` shows nearly empty space. `.layout` after a fill or a room
   is said of the Space around, which holds one thing, and nothing tells one.
 - `Space`, `Stack` and `Field` as three words have to end, says George (2026-12-26): one word, `Space`, and
-  the axes as a list, `[.x, .y]`. How a space can have a gap has to make sense, he says, and whether it has a
-  viewport of its own. Proposed: a space is where things are, with no end, no size and no gap. In the brackets stands
-  its layout, whose the gap is, `Space(.x, gap: 8) { … }`, short for `Space(Along(.x, gap: 8)) { … }`, or any other rule,
-  `Space(Grid(columns: 3)) { … }`; it goes along its first axis and, where there is no room left, takes a step along
-  the next, so `[.x, .y]` are lines and `[.x, .y, .z]` pages behind one another; without one each thing stands where
-  its position says. In the block stands what is in it, or `point in …`, a color for each point. After the dot stands
-  how one sees it: its frame is its viewport, `.seen(from: $eye)` says from where. `Stack`, `Field`, `Wrap` and
-  `.layout(…)` go. Today a construct hides a function of its own name, so the compiler has to let one word take either.
-  The code of an old View in the introduction's whirlpool, `@space(dimensions: "xy") construct Plane {}`
+  the axes as a list, `[.x, .y]`. A layout is not part of a space, so it is said of it with a dot and not in its brackets.
+  Proposed: `Space { … }.layout(.x, gap: 8).frame(width: 400).seen(from: $eye)`, which is where things stand, and the
+  gap is the layout's; how much of it is seen; and from where. `.layout([.x, .y], gap: 8)` takes a step along y where
+  there is no room left, and `.layout(Grid(columns: 3, gap: 8))` or a rule of one's own stands in the same place. In the
+  block stands what is in it, or `point in …`, a color for each point. `Stack`, `Field` and `Wrap` go. Asked: whether
+  things that nothing lays out stand at the same place, one over the other. Today a construct hides a function of its
+  own name. The code of an old View in the introduction's whirlpool, `@space(dimensions: "xy") construct Plane {}`
   (Examples/RangeApp/Samples/HoleView.range), is wrong too, says George, and becomes code of today then.
 - One thing where a list is asked, `.x` for `[.x]` (George, 2026-12-26, asks whether it should be so). Proposed: in every
   call, as a block of one line is a list of one already; not where the thing is a list itself.
 - Vector, says George (2026-12-26), is a disaster as it is: names that stand in texts and are matched, no way to three
-  dimensions as game engines have them, and of what it is made, Int or Float, is to be said too. Position, Size and Frame are to
-  have dimensions as well, and what each means there is to be clear. Proposed: a thing with dimensions has one value for each axis, and
-  the axes are the cases of `enum Axis`. `@vector(Axis) construct Position<dimensions: 2, Number: Length> {}`, and so Vector, Size
-  and Scale: how many and of what, as in his Vector of May 2026; the macro goes over the cases and writes a member for each, the
-  operators and `[ ]`, so that `size[axis]` is the width or the height. The labels say how many, `Position(x: 1, y: 2, z: 3)`,
-  and an axis that nobody says is 0, for a Scale 1, so that a page stands in a room as it is. A Size stays a
-  measure in a room and a Scale a number; a rotation is an angle for each pair of axes. Color goes over its channels
-  and Corners over the corners in the same way, and the compiler hands them to the chip as themselves. It takes: a macro that is given an
-  enum, a type in < > with a usual one, labels that say how many. Asked: whether a Size keeps `width` and `height`.
+  dimensions as game engines have them, nor to more, and of what it is made, Int or Float, is to be said too. A Size has a width
+  and a height and never an x; names that are only other names for one type are not nice; and things in a room are wanted
+  ready to use, as SwiftUI has shapes. Proposed: each type is written out once, with its own words, and a macro gives what
+  holds for all its lines, however many there are:
+  `@vector construct Size { let width: Length;  let height: Length;  let depth: Length(0) }`, so `size * 2`, `a + b`,
+  `a.distance(to: b)`, and `size.along(.x)` for a layout. What is not said is 0, so that a page stands in a room as it is. A
+  Frame says where a thing is and how much room it takes, and nobody sees it; a scale is a number, or one for each axis, and no
+  type; a rotation is an angle for each pair of axes. A shape is one rule in every dimension: `Box`, a rectangle and a
+  cube, and `Ball`, a circle and a sphere. Color goes over its channels and Corners over the corners in the same way,
+  and the compiler hands them to the chip as themselves. It takes a type in < > with a usual one, `Size<Number: Length>`.
+  Asked: whether the words stand with the type or where it is used, `Vector<width, height>`, as George thought aloud; and
+  whether `Box` and `Ball` take the place of `Rectangle` and `Circle` on a page too.
+- A set of colors of Range's own, as SwiftUI has one (George, 2026-12-26): red, orange, yellow, green, mint, teal, cyan,
+  blue, indigo, purple, pink, brown, gray, and those of a text, each for light and for dark windows, in EvenLCH. The
+  values are being made; George gets a picture of them first.
 - `Rect`, `Point` (View/App/AppKit.range) and `Extent`, `Scissor` (View/Metal.range) go (George, 2026-12-26): `Frame<Float>`,
   `Position<Float>`, `Size<Float>` and `Frame<Int>`, once a Position is made as above.
 - How far `@builtin` can go, and whether it can go altogether (George, 2026-12-26: later): 38 functions and members in
@@ -578,6 +582,14 @@ Still in shell, in this order:
   lead there, the last of 32 bits only. Proposed: `Int(nearest: f)`,
   `Int(down: f)`, `Int(up: f)` and `Float<bits: 32>(nearest: x)`, which say how
   they round.
+- What is made for the processor is to use its wide registers and all its cores by itself, and to be able to run on the
+  graphics chip (George, 2026-12-26: this is the compiler's back half, and does not wait for his look at the rest). Today
+  `list.each { $one in $one: one * 0.5 + by }` over floats takes 35 times what C takes, and the largest of a list 8 times. In this
+  order: a loop that changes its list goes through the list, and not through a list of positions made first; a choice
+  between two things that are there is one instruction, not a jump; what a loop asks and nothing in it changes is asked
+  once, before it; four numbers at once where no round needs another; all cores for a long list whose block changes
+  nothing outside of it, for which more than one thread has to be able to hold a block; the same rows for the chip. What a
+  program gives stays the same to the last digit. Above 4 MB a list that grows by `realloc` leaves its old blocks to macOS.
 - Math takes longer than C: a sine 8 nanoseconds where that takes 3, a power 51
   where it takes 7. The compiler asks after each step whether it gave a number,
   makes each constant in a register, and knows no multiply-and-add in one.
