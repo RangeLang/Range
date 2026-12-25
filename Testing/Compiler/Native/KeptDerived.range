@@ -53,7 +53,7 @@ construct Outer {
 function move { binding inner: Inner;  $inner.count: inner.count + 10 }
 
 // A state given to a binding member can be written where the graph does not
-// follow it, so a result read from it is not kept.
+// follow it: a result read from it is kept until any such write.
 construct Stepper {
     binding quantity: Int
     function bump { $quantity: quantity + 1 }

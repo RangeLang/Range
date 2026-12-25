@@ -220,6 +220,14 @@ extension Maker {
         }
         does = .frees -> { code.move(into: 16, from: fetch(word: row.a, spare: 16));  run(routine: Routine.frees);  return true }
         does = .counts -> { run(routine: Routine.counts);  settles(from: 16, word: row.makes);  return true }
+        does = .ticks | does = .ticked -> {
+            // Its address in x16, which is no 0 and as good as 1 to add.
+            uses(symbol: -1)
+            does = .ticks -> { code.put(0xF830021F);  return true }
+            code.put(0xF9400210)
+            settles(from: 16, word: row.makes)
+            return true
+        }
         does = .tellsWord -> {
             let at: fetch(word: row.a, spare: 16)
             code.compare(a: at, b: fetch(word: row.b, spare: 17))

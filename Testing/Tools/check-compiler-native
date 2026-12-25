@@ -260,18 +260,17 @@ printf '%s\n' "count 2 double 4" "area 12 double 24 report 36 twice 24 initial 7
 # "File.range:line:column: computed name" to standard error; without it
 # nothing is written, which run checks. The program's lines and the trace
 # interleave in $work_root/traced, as each is written as it happens, so the
-# lines before a result are the computations its reads ran. A result that is
-# not kept, as Held's is, is computed where it is read and writes no line.
+# lines before a result are the computations its reads ran.
 run kept-derived 42 "" Testing/Compiler/Native/KeptDerived.range
 trace kept-derived Testing/Compiler/Native/KeptDerived.range
-doubled="KeptDerived.range:27:5: computed doubled" fourfold="KeptDerived.range:31:5: computed fourfold" label="KeptDerived.range:32:5: computed label" half="KeptDerived.range:42:5: computed half" total="KeptDerived.range:48:5: computed total" size="KeptDerived.range:68:5: computed size" evens="KeptDerived.range:77:5: computed evens" double="KeptDerived.range:85:5: computed double"
+doubled="KeptDerived.range:27:5: computed doubled" fourfold="KeptDerived.range:31:5: computed fourfold" label="KeptDerived.range:32:5: computed label" half="KeptDerived.range:42:5: computed half" total="KeptDerived.range:48:5: computed total" size="KeptDerived.range:68:5: computed size" evens="KeptDerived.range:77:5: computed evens" double="KeptDerived.range:85:5: computed double" lent="KeptDerived.range:63:5: computed doubled"
 printf '%s\n' "${doubled}" "0 0 first" "${doubled}" "2 2 next 2 added" "2 touched" "${doubled}" "${fourfold}" \
     "20 fourfold 40 40 assigned" "${doubled}" "22 own" "${doubled}" "24 bumped" "${doubled}" "28 twice" \
     "14 28 read" "${doubled}" "34 each" "${doubled}" "36 both" "${label}" "cart!" "cart!" "${label}" "basket!" \
     "${doubled}" "36 cart 38 copy" "${doubled}" "0 warm" "equal" "${doubled}" "0 replaced" "${half}" "${total}" \
     "2 2 half 0 outer" "${half}" "${total}" "18 half 8 written" "${half}" "${total}" "22 bumped" "${half}" \
     "${total}" "26 stepped" "${half}" "${total}" "66 moved" "${half}" "${total}" "70 through" "${total}" \
-    "72 half 34 titled" "${half}" "${total}" "4 reset" "0 0 held" "2 held" "${size}" "0 0 box" "${size}" \
+    "72 half 34 titled" "${half}" "${total}" "4 reset" "${lent}" "0 0 held" "${lent}" "2 held" "${size}" "0 0 box" "${size}" \
     "2 2 box" "${evens}" "1 1 evens" "${evens}" "2 evens" "${double}" "2 2 2 early" "36 sum" \
     | cmp -s - "$work_root/traced" || fail "kept derived traced: $(cat "$work_root/traced")"
 run kept-derived-paths 42 "" Testing/Compiler/Native/KeptDerivedPaths.range
@@ -286,19 +285,27 @@ printf '%s\n' "${word}" "small" "${twice}" "${sum}" "${top}" "${kind}" "grow top
     | cmp -s - <(sed -n '/^start top /,/^grow top /p' "$work_root/traced" | sed 1d) \
     || fail "kept derived paths traced: $(cat "$work_root/traced")"
 # A local derived value that calls a function keeps its result in the frame
-# when every write to what it reads is seen in the body that declares it.
-# One that reads a state a binding member holds is computed on each read and
-# writes no line.
+# until what it reads is written, a state a binding member holds too.
 run kept-locals 42 "" Testing/Compiler/Native/KeptLocals.range
 trace kept-locals Testing/Compiler/Native/KeptLocals.range
-total="KeptLocals.range:70:5: computed total" further="KeptLocals.range:72:5: computed further" doubled="KeptLocals.range:46:5: computed doubled" shown="KeptLocals.range:93:5: computed shown" both="KeptLocals.range:50:9: computed both" product="KeptLocals.range:57:9: computed product" label="KeptLocals.range:108:5: computed label" evens="KeptLocals.range:109:5: computed evens" stepped="KeptLocals.range:125:9: computed stepped"
+total="KeptLocals.range:70:5: computed total" further="KeptLocals.range:72:5: computed further" doubled="KeptLocals.range:46:5: computed doubled" shown="KeptLocals.range:93:5: computed shown" both="KeptLocals.range:50:9: computed both" product="KeptLocals.range:57:9: computed product" label="KeptLocals.range:108:5: computed label" evens="KeptLocals.range:109:5: computed evens" stepped="KeptLocals.range:125:9: computed stepped" lent="KeptLocals.range:138:5: computed twice"
 printf '%s\n' "${total}" "${further}" "2 2 6 6 first" "${total}" "${further}" "10 22 assigned" "${total}" \
     "${further}" "12 26 bumped" "6 12 read" "${total}" "${total}" "14 14 closure" "${total}" "35 70 each" \
     "${doubled}" "${shown}" "200 200 cart" "${doubled}" "${shown}" "204 add" "${doubled}" "${shown}" "228 count" \
     "${doubled}" "${shown}" "232 through" "${doubled}" "${shown}" "200 replaced" "${both}" "${product}" "${product}" \
     "0 20 methods" "${label}" "a!" "a!" "${label}" "b!" "${evens}" "1 1 evens" "${evens}" "2 evens" "${stepped}" \
-    "${stepped}" "${stepped}" "${stepped}" "${stepped}" "164 loop" "0 0 held" "2 held" \
+    "${stepped}" "${stepped}" "${stepped}" "${stepped}" "164 loop" "${lent}" "0 0 held" "${lent}" "2 held" \
     | cmp -s - "$work_root/traced" || fail "kept locals traced: $(cat "$work_root/traced")"
+# What reads a binding, or what one holds, is kept until any such write.
+run kept-unseen 42 "" Testing/Compiler/Native/KeptUnseen.range
+printf '%s\n' "dial 2 2" "turned 4 4" "written 10" "handed on 14" "given 16" "between 18 20 20" "plus 20 22" "each 24" "each 26" \
+    "copy 28 28" "alone 0" "ben 4 4" "renamed 8" "cleo 6" "found 14" "alone 0" "dan 16" "renamed 18" "eve 2" \
+    "another 12" "shelf 3 3" "put 7" "appended 15" "at 0 14" "bowl 0 0" "turned 2 2" "another 6 6" \
+    "fills 10 12 12 12" "table 0 0" "turned 1" "cleared 0 0" "page 0 20 20 22 40 0 0" "gauge 16 16" \
+    "written 32 8" "lamp 2 2 6 6" "written 4 10" "turned 6 14" "loop 8 18" "loop 10 22" \
+    | cmp -s - "$work_root/stdout" || fail "kept unseen printed: $(cat "$work_root/stdout")"
+trace kept-unseen Testing/Compiler/Native/KeptUnseen.range
+[[ "$(grep -c ': computed ' "$work_root/traced")" == 67 ]] || fail "kept unseen traced: $(cat "$work_root/traced")"
 # An argument, a left operand and a read-only receiver are their values
 # where they are written, whatever a later argument writes.
 run argument-order 42 "" Testing/Compiler/Native/ArgumentOrder.range

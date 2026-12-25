@@ -1518,7 +1518,8 @@ function landMacros {
     unsettled.count = 0 & lander.anyWaits() & $graph.canRun() -> {
         // The graph is the runner's while the bodies run: held twice, all of
         // it would be copied at the first thing that lands.
-        state runner: Runner(plan: Plan(graph: graph, records: false, listed: false), quiet: true)
+        // It counts no writes: what a derived reads is not known before all landed.
+        state runner: Runner(plan: Plan(graph: graph, records: false, listed: false, counting: 0), quiet: true)
         $graph: Graph()
         state bodies: Lander(graph: $runner.plan.graph, quotes: lander.quotes, macros: lander.macros, known: lander.known, waiting: lander.waiting, bodies: lander.bodies)
         runner.rest: kept.things

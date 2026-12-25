@@ -141,6 +141,9 @@ enum Does {
     case stays, holds, letsGo, owns, loads, saves, within, matches, gathers, frees, lends, takesText, packs, unpacks, keeps, coded
     // Writes the text in `a` to the errors, for --trace-derived.
     case traces
+    // One more write that no derived can be told of, and how many there were
+    // (Unseen.range).
+    case ticks, ticked
 
     function changesSlots { return Does = .slotWrites | Does = .slotLifts | Does = .resizes }
     function isOfSlots { return Does = .slotReads | changesSlots() }
@@ -287,9 +290,10 @@ construct Plan {
     // working them out gives, and said when they are worked out. Those there
     // are; by the thing, which of them a line is, -2 before it is asked, and
     // whether something is made with a `$` of it, for the things before
-    // `lentTo`; by the kind, whether it holds a binding; which types another
-    // language reads; which functions put what they work out in what they are
-    // called on; and those among the lines of the function being laid out.
+    // `lentTo`; by the kind, whether it holds a binding, and a state that is
+    // lent; which types another language reads; which functions put what they
+    // work out in what they are called on; and those among the lines of the
+    // function being laid out.
     let keeping: true
     let doubts: false
     let traces: false
@@ -303,6 +307,17 @@ construct Plan {
     state keepers: Array<Array<Int>>()
     state here: Array<KeptHere>()
     state noneKept: 0
+    // By the thing (Unseen.range): whether a binding may be given what is
+    // written unseen, whether a value of a type may stand where one leads,
+    // whether a derived may be kept beside the number of such writes, and
+    // whether a function may ask for one; the functions that are operators, and
+    // whether there is such a derived.
+    state toldOf: Array<Bool>()
+    state exposed: Array<Bool>()
+    state counted: Array<Int>()
+    state askers: Array<Int>()
+    state operators: Array<Int>()
+    state counting: -1
     // The states around the function that is laid out, which it is given
     // (Around.range).
     state statesAround: Array<Int>()
@@ -914,7 +929,7 @@ construct Plan {
                 let target: { word(of: line) = .macro -> meaning(of: held(holder: line, fact: .target));  -1 }
                 holds(place: place, kind: {
                     target >= 0 -> kindPlain(of: target)
-                    graph.ledBy(thing: line, word: .derived) -> kindKept(kind: kindAsWritten(thing: line))
+                    graph.ledBy(thing: line, word: .derived) -> kindKept(line: line)
                     -> kindBound(line: line, kind: kindAsWritten(thing: line))
                 })
             }
@@ -940,7 +955,7 @@ construct Plan {
         let holding: !each & declaration < 0 & isHolding(line: function_)
         holding -> leave(from: heldBy(line: function_), thing: function_)
         !each & !holding & word(of: function_) = .derived -> {
-            let kept_: declaration >= 0 & graph.isMember(line: function_) & isKept(which: keptAt(line: function_), on: standsOn)
+            let kept_: declaration >= 0 & graph.isMember(line: function_) & way(which: keptAt(line: function_), on: standsOn) != .not
             kept_ -> {
                 changes: true
                 leave(from: keptValue(line: function_, at: field + placeKept(line: function_, of: declaration), into: -1, thing: function_), thing: function_)

@@ -218,7 +218,7 @@ extension Plan {
             isPlaced(thing: line) -> return keptValue(line: line, at: take(count: 1), into: into, thing: at, through: placed[line])
         }
         isFace(kind: standsOn) | member & ownerOf(function_: line) != owns -> return derived(line: line, into: into)
-        !readsDerived(line: line) & !(member & isKept(which: keptAt(line: line), on: standsOn)) -> return derived(line: line, into: into)
+        !readsDerived(line: line) & !(member & way(which: keptAt(line: line), on: standsOn) != .not) -> return derived(line: line, into: into)
         return callsDerived(line: line, at: at, into: into)
     }
 

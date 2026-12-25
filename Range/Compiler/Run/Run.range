@@ -66,6 +66,8 @@ construct Runner {
     state now: Array<Held>()
     state calls: Array<Called>()
     state depth: 0
+    // How many writes no derived could be told of (Steps/Unseen.range).
+    state unseen: 0
     // Where the places of the run begin, where the fields of what it is
     // called on do, and the first place past those of every open run.
     state base: 0
@@ -1771,6 +1773,8 @@ construct Runner {
             return at
         }
         does = .refuses -> { refuse(at: step.thing, what: plan.refusals[step.a]);  return at }
+        does = .ticks -> { unseen: unseen + 1;  return at + 1 }
+        does = .ticked -> { now[at(of: step.makes)]: Held.number(unseen);  return at + 1 }
         does = .traces -> {
             read(place: step.a) = .text(text) & !quiet -> writeOut(text: text)
             return at + 1

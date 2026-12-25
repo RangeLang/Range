@@ -1,0 +1,180 @@
+// A derived value that reads what may be written unseen: a binding, a state
+// that something was made with a `$` of, a value that holds one of these. It
+// is kept beside the number of such writes there were, and taken while that is
+// still the number (Compiler/Steps/Unseen.range). Each read here is written
+// down with --trace-derived when it works its value out, and stops the program
+// with --check-derived when what is kept is not what working it out gives.
+function slow { let n: Int;  return n * 2 }
+function sum { let of: Array<Int>;  state all: 0;  of.each { one in all: all + one };  return all }
+
+construct Dial {
+    binding weight: Int
+    derived shown: slow(n: weight)
+    function turn { $weight: weight + 1 }
+    // It hands its binding on.
+    function twice { adds(to: $weight);  adds(to: $weight) }
+    // Asked for by an operator.
+    function + { let other: Int;  return shown + other }
+}
+function adds { binding to: Int;  $to: to + 1 }
+
+// Asks between two writes to what it is given, which the dial is bound to.
+function between {
+    binding to: Int
+    let dial: Dial
+    $to: to + 1
+    let first: dial.shown + dial.shown
+    adds(to: $to)
+    return "\(first / 2) \(dial.shown)"
+}
+function plus { binding to: Int;  let dial: Dial;  let was: dial + 0;  $to: to + 1;  return "\(was) \(dial + 0)" }
+// The same, where a closure asks.
+function each {
+    binding to: Int
+    let _ step: () -> Void
+    [0..<2].each { _ in $to: to + 1;  step() }
+}
+// What it is given is bound to for longer than it runs.
+construct Person {
+    state name: 1
+    binding friend: Person?
+    derived theirs: named(friend)
+    function befriends { binding other: Person;  friend: $other }
+}
+function named { let _ who: Person?;  who = .present(one) -> return slow(n: one.name);  return 0 }
+function meet { binding one: Person;  binding other: Person;  $one.friend: $other }
+
+construct Shelf {
+    binding all: Array<Int>
+    derived total: sum(of: all)
+    function puts { let _ n: Int;  $all.append(n) }
+}
+
+// Bound to by what its own function gives, which no `$bowl` says.
+construct Bowl {
+    state weight: 0
+    state other: 0
+    derived heavy: slow(n: weight)
+    function dial { return Dial(weight: $weight) }
+    function fills { let dial: Dial;  weight: 5;  let was: dial.shown;  weight: 6;  return "\(was) \(dial.shown) \(heavy)" }
+}
+function whole { let of: Bowl;  return of.weight + of.other }
+construct Table { state bowl: Bowl();  derived all: whole(of: bowl);  function clears { bowl: Bowl() } }
+
+// A closure that is held writes a state, and so does the function it is in.
+construct Button { let action: () -> Void;  let label: 0;  derived wide: slow(n: label) }
+construct Page {
+    state count: 0
+    derived shown: slow(n: count)
+    function presses {
+        let button: Button { count: count + 1 }
+        state all: "\(shown)"
+        count: 10
+        all: all + " \(shown) \(shown)"
+        button.action()
+        all: all + " \(shown)"
+        count: 20
+        return all + " \(shown) \(button.wide) \(button.wide)"
+    }
+}
+// One kept inside another, and a value with a T.
+construct Gauge<T> {
+    let dial: Dial
+    let mark: T
+    derived inner: slow(n: dial.shown)
+    derived outer: slow(n: inner + inner)
+}
+
+@main {
+    state weight: 1
+    let dial: Dial(weight: $weight)
+    print("dial \(dial.shown) \(dial.shown)")
+    dial.turn()
+    print("turned \(dial.shown) \(dial.shown)")
+    weight: 5
+    print("written \(dial.shown)")
+    dial.twice()
+    print("handed on \(dial.shown)")
+    adds(to: $weight)
+    print("given \(dial.shown)")
+    print("between \(between(to: $weight, dial: dial)) \(dial.shown)")
+    print("plus \(plus(to: $weight, dial: dial))")
+    each(to: $weight) { print("each \(dial.shown)") }
+    // A copy keeps what it had, and is bound to the same.
+    state copy: dial
+    copy.turn()
+    print("copy \(copy.shown) \(dial.shown)")
+
+    state ada: Person()
+    state ben: Person(name: 2)
+    state cleo: Person(name: 3)
+    print("alone \(ada.theirs)")
+    ada.friend: $ben
+    print("ben \(ada.theirs) \(ada.theirs)")
+    ben.name: 4
+    print("renamed \(ada.theirs)")
+    ada.friend: $cleo
+    print("cleo \(ada.theirs)")
+    ada.friend = .present(friend) -> $friend.name: 7
+    print("found \(ada.theirs)")
+    ada.friend: .absent
+    print("alone \(ada.theirs)")
+    state dan: Person(name: 8)
+    meet(one: $ada, other: $dan)
+    print("dan \(ada.theirs)")
+    dan.name: 9
+    print("renamed \(ada.theirs)")
+    state eve: Person(name: 1)
+    ada.befriends(other: $eve)
+    print("eve \(ada.theirs)")
+    eve: Person(name: 6)
+    print("another \(ada.theirs)")
+
+    state list: [1, 2]
+    state shelf: Shelf(all: $list)
+    print("shelf \(shelf.total) \(shelf.total)")
+    shelf.puts(4)
+    print("put \(shelf.total)")
+    list.append(8)
+    print("appended \(shelf.total)")
+    list[0]: 0
+    print("at 0 \(shelf.total)")
+
+    state bowl: Bowl()
+    let own: bowl.dial()
+    print("bowl \(own.shown) \(bowl.heavy)")
+    own.turn()
+    print("turned \(own.shown) \(bowl.heavy)")
+    bowl: Bowl(weight: 3)
+    print("another \(own.shown) \(bowl.heavy)")
+    print("fills \(bowl.fills(dial: own)) \(own.shown)")
+    state table: Table()
+    let far: table.bowl.dial()
+    print("table \(table.all) \(table.all)")
+    far.turn()
+    print("turned \(table.all)")
+    table.clears()
+    print("cleared \(table.all) \(far.shown)")
+
+    state page: Page()
+    print("page \(page.presses())")
+
+    state n: 1
+    state gauge: Gauge<String>(dial: Dial(weight: $n), mark: "a")
+    print("gauge \(gauge.outer) \(gauge.outer)")
+    n: 2
+    print("written \(gauge.outer) \(gauge.inner)")
+
+    // Among the lines of a function: of a state that is lent, and of a dial.
+    state lit: 1
+    let lamp: Dial(weight: $lit)
+    derived bright: slow(n: lit)
+    derived both: slow(n: lamp.shown + 1)
+    print("lamp \(bright) \(bright) \(both) \(both)")
+    lit: 2
+    print("written \(bright) \(both)")
+    lamp.turn()
+    print("turned \(bright) \(both)")
+    [0..<2].each { _ in lit: lit + 1;  print("loop \(bright) \(both)") }
+    return 42
+}

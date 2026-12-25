@@ -416,6 +416,7 @@ extension Plan {
                 filled >= 0 -> step(does: Does.fills, a: { read -> was + 1;  field + filled }, b: first, thing: call)
             }
             step(does: does, a: on, b: first, makes: makes, thing: call)
+            does.changesSlots() -> ticksOwn()
             return makes
         }
         told.each { line in lines_.append(line) }
@@ -547,6 +548,7 @@ extension Plan {
         // What it gives may lead to where the element is only now.
         written & graph.isWithinElement(place: left) -> { let is_: kindOf(place: makes);  is_ >= 0 -> { holdsBinding(kind: is_) -> return refuse(at: name, what: "a binding to what stands in an element") } }
         changes -> putBack(place: left, from: owner, clears: written)
+        written -> ticks(place: left)
         return makes
     }
 

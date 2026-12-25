@@ -84,13 +84,20 @@ extension Maker {
         state which: -1
         symbols.each { symbol, at in symbol = name & libraries[at] = library -> which: at }
         which < 0 -> { symbols.append(name);  libraries.append(library);  which: symbols.count - 1 }
+        uses(symbol: which)
+        code.callAt(register: 16)
+    }
+
+    // Puts the address of that symbol in x16, or with -1 that of the program's
+    // own number (Steps/Unseen.range).
+    function uses {
+        let symbol: Int
         useAt.append(4 * code.words.count)
-        useSymbol.append(which)
+        useSymbol.append(symbol)
         // adrp x16 and ldr x16: MachO.range, or a linker, writes in both where
         // it is.
         code.put(0x90000010)
         code.put(0xF9400210)
-        code.callAt(register: 16)
     }
 
     // ---- writing

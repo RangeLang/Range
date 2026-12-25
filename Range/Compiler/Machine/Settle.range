@@ -427,6 +427,8 @@ construct Settler {
         state case_: plan.graph.things[of].first
         case_ >= 0 {
             [0..<plan.heldBy(case_: case_)].each { place in all.append(plan.kindInCase(case_: case_, place: place, of: by)) }
+            // Beside what is kept of a derived may stand a number.
+            case_ = plan.present & plan.kinds[by].size = -2 & plan.kinds[by].given.count = 2 -> all.append(plan.kinds[by].given[1])
             case_: plan.next(of: case_)
         }
         return all

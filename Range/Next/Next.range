@@ -77,7 +77,9 @@ function goOn {
     readFile(file: file, into: block, count: size, from: 0)
     closeFile(file: file)
     removeFile(path: next)
-    protectMemory(at: block, size: size, may: 5)
+    // The pages up to there and those 24 bytes are run (Compiler/Machine/Loaded.range);
+    // behind them stands what it writes.
+    protectMemory(at: block, size: (way[0] + 24 + 16383) / 16384 * 16384, may: 5)
     freshCode(at: block, size: size)
     // Range has no word for a call of an address: this one of C asks the
     // function it is given about the one element it is given.

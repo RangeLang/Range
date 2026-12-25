@@ -135,6 +135,8 @@ extension Plan {
             does = .converts | does = .fits -> "\(one) as \(sizeNamed(size: step.b))"
             does = .likes -> "\(one), of the size of \(placeNamed(place: step.b))"
             does = .becomes | does = .copies -> one
+            does = .ticks -> "one more write unseen"
+            does = .ticked -> "how many writes were unseen"
             does = .counts -> "how many words started the program"
             does = .tellsWord -> "word \(all) of those that started the program"
             does = .inserts -> "add \(all) to \(one)"

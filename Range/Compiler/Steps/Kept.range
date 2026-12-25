@@ -18,10 +18,12 @@
 // more. A derived among a function's lines is kept the same way, in a place
 // of the function.
 //
-// Not kept is what may be written where these steps do not see it: one that
-// reads a binding, a state that something was made with a `$` of, or a value
-// that holds a binding or a closure. Nor is one of a type that another
-// language reads, whose values are its fields and nothing else.
+// Where it may be written unseen by these steps, a number stands beside what
+// is kept, that of such writes (Unseen.range): of one that reads a binding, a
+// state that something was made with a `$` of, or a value that holds a binding
+// or a closure. Not kept is one that gives what holds a binding, that reads one
+// a function takes, and one of a type that another language reads, whose
+// values are its fields and nothing else.
 
 // A derived line that is kept, and the fields it reads, itself or through
 // what it calls; `all` where that may be any of them.
@@ -29,13 +31,22 @@ construct Kept {
     let line: Int
     let reads: Array<Int>
     let all: Bool
-    // On which kinds it is kept, and on which it is not: a T may hold a
+    // Whether one of them may be written unseen.
+    let unseen: Bool
+    // By the kinds it was asked of, how it is kept there: a T may hold a
     // binding.
     state on: Array<Int>()
-    state off: Array<Int>()
+    state ways: Array<Keeps>()
 
     function has { let line: Int;  return all | reads.contains { one in one = line } }
 }
+
+// Not at all, until a write clears it, or beside the number as well.
+enum Keeps { case not, cleared, counted }
+
+// Whether every write to what is touched is seen where it stands, or not; and
+// whether it is one nobody can tell of.
+enum Seen { case always, not, never }
 
 // One among the lines of the function being laid out: where it stands, the
 // lines of that function it reads, and what it reads of the fields.
@@ -98,57 +109,39 @@ extension Plan {
         }
         state reads: Array<Int>()
         state all: false
+        state unseen: false
         graph.touched(by: line, type: owner).each { touch in
-            !isSeen(touch: touch) -> return -1
+            let seen: seen(touch: touch)
+            seen = .never -> return -1
+            seen = .not -> unseen: true
             touch.root >= 0 -> continue
             touch.path.count = 0 -> all: true
             touch.path.count > 0 -> reads.append(touch.path[0])
         }
-        all -> { graph.linesOf(declaration: owner).each { one in isField(line: one) & isUnseen(line: one) -> return -1 } }
-        kept.append(Kept(line: line, reads: reads, all: all))
+        all -> { graph.linesOf(declaration: owner).each { one in
+            !isField(line: one) -> continue
+            applies(declaration: one, macro_: .many) -> return -1
+            isUnseen(line: one) -> unseen: true
+        } }
+        unseen -> {
+            !graph.still -> return -1
+            // It would take room in each value, and never be there.
+            let gives: kindReached(reach: graph.follow(thing: line))
+            gives >= 0 & holdsBinding(kind: gives) & { gives >= 0 -> !kinds[gives].open;  false } -> return -1
+        }
+        kept.append(Kept(line: line, reads: reads, all: all, unseen: unseen))
         keeps[line]: kept.count - 1
         return kept.count - 1
     }
 
-    // Whether every write to what is touched there is seen where it stands.
-    function isSeen {
+    function seen {
         let touch: Touch
-        touch.writes | touch.beyond | touch.lent -> return false
-        touch.root >= 0 -> { isUnseen(line: touch.root) -> return false }
-        touch.path.each { one in isUnseen(line: one) -> return false }
-        return true
-    }
-
-    // Whether `line` may be written where only a binding says so.
-    function isUnseen {
-        let line: Int
-        return graph.ledBy(thing: line, word: .binding) | applies(declaration: line, macro_: .many) | isLent(line: line)
-    }
-
-    // Whether something is made with a `$` of `line`, `Stepper(quantity:
-    // $count)`, which may write it from then on. A function is given it only
-    // while it runs.
-    function isLent {
-        let line: Int
-        lentTo < graph.things.count -> {
-            [lentTo..<graph.things.count].each { thing in
-                lent.append(false)
-                word(of: thing) = .dollar & !isGivenToFunction(dollar: thing) -> loans.append(thing)
-            }
-            lentTo: graph.things.count
-            loans.each { loan in
-                state at: held(holder: loan, fact: .of)
-                word(of: at) = .dot {
-                    let field: meaning(of: held(holder: at, fact: .name))
-                    field >= 0 -> lent[field]: true
-                    at: held(holder: at, fact: .of)
-                }
-                let root: { word(of: at).isName() -> meaning(of: at);  -1 }
-                root >= 0 -> lent[root]: true
-            }
-            loans: Array<Int>()
-        }
-        return lent[line]
+        touch.writes | touch.beyond | touch.lent -> return Seen.never
+        touch.root >= 0 & graph.ledBy(thing: touch.root, word: .binding) -> return Seen.never
+        touch.path.each { one in applies(declaration: one, macro_: .many) -> return Seen.never }
+        touch.root >= 0 -> { isLent(line: touch.root) -> return Seen.not }
+        touch.path.each { one in isUnseen(line: one) -> return Seen.not }
+        return Seen.always
     }
 
     // Whether the `$` at `dollar` is given to a function that keeps no
@@ -164,23 +157,26 @@ extension Plan {
         return gives < 0 | !holdsBinding(kind: kindReached(reach: gives))
     }
 
-    // Whether the kept derived at `which` is kept on a value of the kind
-    // `on`: not where what it reads or gives holds a binding.
-    function isKept {
+    // How the kept derived at `which` is kept on a value of the kind `on`: not
+    // where what it gives holds a binding.
+    function way {
         let which: Int
         let on: Int
-        which < 0 | on < 0 -> return false
+        which < 0 | on < 0 -> return Keeps.not
         state one: kept[which]
-        one.on.contains { kind in kind = on } -> return true
-        one.off.contains { kind in kind = on } -> return false
-        let declaration: kinds[on].of
-        state good: isKeepable(kind: kindOfLine(line: one.line, of: on))
-        let lines_: { one.all -> shape(of: declaration).lines;  one.reads }
-        lines_.each { line in good & isField(line: line) & holdsBinding(kind: kindOfLine(line: line, of: on)) -> good: false }
-        good -> one.on.append(on)
-        !good -> one.off.append(on)
+        one.on.each { kind, at in kind = on -> return one.ways[at] }
+        let counts_: one.unseen | fieldsRead(by: which).contains { line in isUnseen(kind: kindOfLine(line: line, of: on)) }
+        let way: { !isKeepable(kind: kindOfLine(line: one.line, of: on)) | counts_ & !mayCount(line: one.line) -> Keeps.not;  counts_ -> Keeps.counted;  Keeps.cleared }
+        one.on.append(on)
+        one.ways.append(way)
         kept[which]: one
-        return good
+        return way
+    }
+
+    function fieldsRead {
+        let by which: Int
+        let one: kept[which]
+        return { one.all -> graph.linesOf(declaration: ownerOf(function_: one.line));  one.reads }.filter { line in isField(line: line) }
     }
 
     function isKeepable { let kind: Int;  return kind >= 0 & (isSettled(kind: kind) | isFace(kind: kind)) & !holdsBinding(kind: kind) }
@@ -188,51 +184,62 @@ extension Plan {
     // ---- what holds a binding
 
     // Whether a value of `kind` may hold a binding or a closure, itself or in
-    // a field; a @view may where one that applies it does.
+    // a field; a @view may where one that applies it does. With `lent`, a
+    // state that something was made with a `$` of.
     function holdsBinding {
         let kind: Int
+        let lent: false
         kind < 0 -> return true
-        binds.count <= kind { binds.append(-1) }
-        binds[kind] < 0 -> {
-            state seen: Array<Int>()
-            let found: findsBinding(kind: kind, seen: $seen)
-            binds[kind]: { found -> 1;  0 }
+        let at: 2 * kind + { lent -> 1;  0 }
+        binds.count <= at { binds.append(-1) }
+        binds[at] < 0 -> {
+            let found: kindsIn(kind: kind).contains { one in
+                let of: { one >= 0 -> kinds[one].of;  -1 }
+                one < 0 | of >= 0 & word(of: of) = .arrow | graph.ledBy(thing: of, word: .construct) & {
+                    of >= 0 -> graph.linesOf(declaration: of).contains { line in !graph.isBuiltinLine(line: line) & { lent -> isField(line: line) & isLent(line: line);  graph.ledBy(thing: line, word: .binding) } }
+                    false
+                }
+            }
+            binds[at]: { found -> 1;  0 }
         }
-        return binds[kind] = 1
+        return binds[at] = 1
     }
 
-    function findsBinding {
+    // The kinds of all that stands in a value of `kind`, itself the first; -1
+    // for what may be anything.
+    function kindsIn { let kind: Int;  state all: Array<Int>();  finds(kind: kind, all: $all);  return all }
+
+    function finds {
         let kind: Int
-        binding seen: Array<Int>
-        kind < 0 -> return true
-        seen.contains { one in one = kind } -> return false
-        $seen.append(kind)
+        binding all: Array<Int>
+        all.contains { one in one = kind } -> return
+        $all.append(kind)
+        kind < 0 -> return
         let it: kinds[kind]
-        it.size >= 0 | it.of < 0 -> return false
-        word(of: it.of) = .arrow -> return true
+        it.size >= 0 | it.of < 0 -> return
+        word(of: it.of) = .arrow -> return
         isFace(kind: kind) -> {
+            // For machine code those are known that are given for one, a
+            // Box<Int> and no Box of anything: with another it is made anew.
+            apart -> { typesOf(face: it.of).each { one in finds(kind: one, all: $all) };  return }
             let giving: graph.gives[it.of]
-            types.each { type in
-                graph.applies(declaration: type, giving: giving) -> { findsBinding(kind: kindPlain(of: type), seen: $seen) -> return true }
-            }
-            return false
+            types.each { type in graph.applies(declaration: type, giving: giving) -> finds(kind: kindPlain(of: type), all: $all) }
+            return
         }
         // A T that nothing fills may be anything.
-        graph.isOpen(thing: it.of) & !graph.ledBy(thing: it.of, word: .construct) & !graph.ledBy(thing: it.of, word: .enum) -> return true
-        it.given.each { one in one >= 0 & findsBinding(kind: one, seen: $seen) -> return true }
+        graph.isOpen(thing: it.of) & !graph.ledBy(thing: it.of, word: .construct) & !graph.ledBy(thing: it.of, word: .enum) -> { finds(kind: -1, all: $all);  return }
+        it.given.each { one in one >= 0 -> finds(kind: one, all: $all) }
         graph.linesOf(declaration: it.of).each { line in
-            graph.isBuiltinLine(line: line) -> continue
-            graph.ledBy(thing: line, word: .binding) -> return true
-            isField(line: line) -> { findsBinding(kind: kindOfLine(line: line, of: kind), seen: $seen) -> return true }
+            graph.isBuiltinLine(line: line) | graph.ledBy(thing: line, word: .binding) -> continue
+            isField(line: line) -> finds(kind: kindOfLine(line: line, of: kind), all: $all)
             graph.ledBy(thing: line, word: .case) -> {
                 state place: 0
                 held(holder: line, fact: .value) >= 0 & (place = 0 | holdsAt(case_: line, place: place)) {
-                    findsBinding(kind: kindInCase(case_: line, place: place, of: kind), seen: $seen) -> return true
+                    finds(kind: kindInCase(case_: line, place: place, of: kind), all: $all)
                     place: place + 1
                 }
             }
         }
-        return false
     }
 
     // Whether `case at: { let place: Int;  let path: Int }` has a value at
@@ -288,7 +295,10 @@ extension Plan {
     // The kind of the place `kind` is kept in: a `T?` of its own, told by its
     // size of -2 from those that are written, so that a large T may stand
     // elsewhere there.
-    function kindKept { let kind: Int;  return kindMade(of: optional, size: -2, given: [kind]) }
+    // Beside it the number stands of the writes that nobody saw.
+    function kindKept { let kind: Int;  let counted: false;  return kindMade(of: optional, size: -2, given: { counted -> [kind, kindSized(size: words)];  [kind] }) }
+    // Of a derived among a function's lines.
+    function kindKept { let line: Int;  return kindKept(kind: kindAsWritten(thing: line), counted: mayCount(line: line)) }
 
     // The place among the fields of the one that keeps the derived `line`.
     function placeKept { let line: Int;  let of: Int;  return placeOf(line: line, shape: shape(of: of)) }
@@ -303,14 +313,23 @@ extension Plan {
         let thing: Int
         let through: -1
         let kind: kindOfLineHere(line: line)
-        let is_: kindKept(kind: kind)
+        let counted: { graph.isMember(line: line) -> way(which: keptAt(line: line), on: standsOn) = .counted;  mayCount(line: line) }
+        let is_: kindKept(kind: kind, counted: counted)
         let makes: space(into: into)
         through >= 0 -> step(does: Does.follows, a: through, makes: at, thing: thing, kind: is_)
         let there: take(count: 1)
         step(does: Does.isThat, a: at, b: present, makes: there, thing: thing)
+        counted -> {
+            let none: step(does: Does.unless, a: there, thing: thing)
+            let then: take(count: 2)
+            step(does: Does.part, a: at, b: 1, makes: then, thing: thing, kind: kindSized(size: words), to: present)
+            step(does: Does.ticked, a: nothing, b: nothing, makes: then + 1, thing: thing, kind: kindSized(size: words))
+            step(does: Does.isSame, a: then, b: then + 1, makes: there, thing: thing)
+            land(from: none)
+        }
         // Checked, each read works it out, and what is kept has to be that.
         let past: { doubts -> -1;  step(does: Does.whenever, a: there, thing: thing) }
-        let first: take(count: 1)
+        let first: take(count: { counted -> 2;  1 })
         let calls_: !graph.isMember(line: line) & readsDerived(line: line)
         calls_ -> callsDerived(line: line, at: thing, into: first)
         !calls_ -> bring(from: derived(line: line, into: first), into: first, thing: thing)
@@ -326,7 +345,8 @@ extension Plan {
             land(from: old)
             land(from: right)
         }
-        step(does: Does.builds, a: first, b: 1, makes: at, thing: present, kind: is_)
+        counted -> step(does: Does.ticked, a: nothing, b: nothing, makes: first + 1, thing: thing, kind: kindSized(size: words))
+        step(does: Does.builds, a: first, b: { counted -> 2;  1 }, makes: at, thing: present, kind: is_)
         through >= 0 -> step(does: Does.stores, a: through, b: at, thing: thing)
         past >= 0 -> land(from: past)
         step(does: Does.part, a: at, b: 0, makes: makes, thing: thing, kind: kind, to: present)
@@ -359,14 +379,16 @@ extension Plan {
         state reads: Array<Int>()
         state all: false
         state own: false
+        let counted: mayCount(line: line)
         graph.touched(by: line, type: owns).each { touch in
-            !isSeen(touch: touch) -> return
+            let seen: seen(touch: touch)
+            seen = .never | seen = .not & !counted -> return
             // What another derived reads is among these too.
             touch.root >= 0 & graph.ledBy(thing: touch.root, word: .derived) -> continue
             touch.root >= 0 -> {
                 // A state around this function is changed where it stands.
                 !isPlaced(thing: touch.root) | isGivenPlace(line: touch.root) -> return
-                holdsBinding(kind: kindOf(place: placed[touch.root])) -> return
+                !counted & isUnseen(kind: kindOf(place: placed[touch.root])) -> return
                 roots.append(touch.root)
                 continue
             }
@@ -374,15 +396,15 @@ extension Plan {
             touch.path.count = 0 -> all: true
             touch.path.count > 0 -> {
                 let field: touch.path[0]
-                isField(line: field) -> { holdsBinding(kind: kindOfLine(line: field, of: standsOn)) -> return }
+                !counted & isField(line: field) -> { isUnseen(kind: kindOfLine(line: field, of: standsOn)) -> return }
                 reads.append(field)
             }
         }
         all -> return
         let place: take(count: 1)
         listed -> title(place: place, name: text(of: held(holder: line, fact: .name)))
-        empties(place: place, kind: kindKept(kind: kindAsWritten(thing: line)))
-        here.append(KeptHere(line: line, place: place, roots: roots, of: Kept(line: line, reads: reads, all: all), own: own))
+        empties(place: place, kind: kindKept(line: line))
+        here.append(KeptHere(line: line, place: place, roots: roots, of: Kept(line: line, reads: reads, all: all, unseen: counted), own: own))
     }
 
     // Where the derived `line` is kept in this function, or -1.
@@ -417,18 +439,21 @@ extension Plan {
         owns >= 0 & standsOn >= 0 & !isFace(kind: standsOn) -> {
             keptIn(declaration: owns, reading: line).each { one in empties(place: field + one, kind: kindsOfFields(kind: standsOn)[one]) }
         }
-        here.each { one in one.own -> { one.of.has(line: line) -> empties(place: one.place, kind: kindKept(kind: kindAsWritten(thing: one.line))) } }
+        here.each { one in one.own -> { one.of.has(line: line) -> empties(place: one.place, kind: kindKept(line: one.line)) } }
     }
 
     // A function that changes this one's own value has run: it cleared what
     // the value keeps.
-    function clearsAfter { here.each { one in one.own -> empties(place: one.place, kind: kindKept(kind: kindAsWritten(thing: one.line))) } }
+    function clearsAfter {
+        ticksOwn()
+        here.each { one in one.own -> empties(place: one.place, kind: kindKept(line: one.line)) }
+    }
 
     // The name `line` of this function was written, or a field of it.
     function clearsName {
         let line: Int
         graph.isMember(line: line) -> { clearsOwn(line: line);  return }
-        here.each { one in one.roots.contains { root in root = line } -> empties(place: one.place, kind: kindKept(kind: kindAsWritten(thing: one.line))) }
+        here.each { one in one.roots.contains { root in root = line } -> empties(place: one.place, kind: kindKept(line: one.line)) }
     }
 
     // The field `name` of what is at `place` was written.
@@ -475,10 +500,12 @@ extension Plan {
     // A call was given `$place` and may have written it.
     function clearsLent {
         let place: Int
+        let whole: true
+        whole -> ticks(place: place)
         let part: graph.found(place: place)
         part >= 0 -> {
             isRead(part: part) -> putBack(place: place, from: lifted(place: place, into: lifts(place: place)), clears: false)
-            clearsLent(place: graph.holding(part: part))
+            clearsLent(place: graph.holding(part: part), whole: false)
             return
         }
         isNamed(thing: place) -> { !isBound(name: place) -> clearsName(line: meaning(of: place));  return }
@@ -490,7 +517,7 @@ extension Plan {
             putBack(place: left, from: from, clears: false)
             frees(from: mark)
         }
-        clearsLent(place: held(holder: place, fact: .of))
+        clearsLent(place: held(holder: place, fact: .of), whole: false)
     }
 
     // Whether what holds the last field of `place` keeps something that reads it.

@@ -14,6 +14,9 @@ construct Machine {
     // Per symbol: the library that provides it, or "" for libSystem.
     let libraries: Array<String>
 
+    // Whether it has a number of its own (Steps/Unseen.range).
+    function counts { return useSymbol.contains { one in one < 0 } }
+
     // The libraries beyond libSystem the imports name, in first-use order.
     function others {
         state found: Array<String>()
@@ -131,17 +134,21 @@ construct Image {
     // Binds each adrp/ldr pair of the code, which is at `code`, to the slot of
     // what it loads, the first of which is at `slots`: adrp x16 (0x90000010)
     // by pages, ldr x16 (0xF9400210) by the slot's offset in its page, in
-    // 8-byte steps. The image itself starts at a page, wherever that is.
+    // 8-byte steps. The image itself starts at a page, wherever that is. Of the
+    // program's own number, at `number`, the address is made: add x16
+    // (0x91000210).
     function binds {
         let machine: Machine
         let code: Int
         let slots: Int
+        let number: Int
         machine.useAt.each { use, index in
             let at: code + use
-            let slot: slots + 8 * machine.useSymbol[index]
+            let own: machine.useSymbol[index] < 0
+            let slot: { own -> number;  slots + 8 * machine.useSymbol[index] }
             let pages: slot / 4096 - at / 4096
             patch32(at: at, value: 2415919120 + pages % 4 * 536870912 + pages / 4 % 524288 * 32)
-            patch32(at: at + 4, value: 4181721616 + slot % 4096 / 8 * 1024)
+            patch32(at: at + 4, value: { own -> 2432696848 + slot % 4096 * 1024;  4181721616 + slot % 4096 / 8 * 1024 })
         }
     }
 
@@ -219,7 +226,8 @@ function roundUp {
 
 // The executable's layout, all page-aligned (16 KB):
 //   __PAGEZERO | __TEXT: header, load commands, __text | __DATA_CONST: __got
-//   | __LINKEDIT: chained fixups, code signature
+//   | __DATA: its number, where it has one | __LINKEDIT: chained fixups,
+//   code signature
 // dyld binds each GOT slot to its symbol; code reaches a slot with adrp/ldr.
 // The signature is ad-hoc and linker-style: one CodeDirectory with a SHA-256
 // hash per 4 KB page, so no signing tool is involved.
@@ -230,6 +238,7 @@ construct Layout {
     function signaturePage { return 4096 }
     function base { return 4294967296 }
     function imports { return machine.symbols.count != 0 }
+    function counted { machine.counts() -> return page();  return 0 }
 
     // The load commands; offsets that depend on the final layout are
     // parameters, and none of them changes the commands' size.
@@ -255,12 +264,14 @@ construct Layout {
             out.segment(name: "__DATA_CONST", address: base() + textSegment, memorySize: page(), file: Extent(offset: textSegment, size: page()), protection: 3, flags: 16, sections: 1)
             out.section(name: "__got", segmentName: "__DATA_CONST", address: base() + textSegment, size: 8 * machine.symbols.count, offset: textSegment, alignment: 3, flags: 6)
         }
+        // 0 as the program begins, and nothing in the file.
+        machine.counts() -> out.segment(name: "__DATA", address: base() + textSegment + dataSegment, memorySize: page(), file: Extent(offset: 0, size: 0), protection: 3, flags: 0, sections: 0)
         let linkeditSize: signatureOffset + signatureSize - fixupsOffset
         let linkeditPages: {
             linkeditSize = 0 -> roundUp(value: 1, to: page())
             roundUp(value: linkeditSize, to: page())
         }
-        out.segment(name: "__LINKEDIT", address: base() + textSegment + dataSegment, memorySize: linkeditPages, file: Extent(offset: fixupsOffset, size: linkeditSize), protection: 1, flags: 0, sections: 0)
+        out.segment(name: "__LINKEDIT", address: base() + textSegment + dataSegment + counted(), memorySize: linkeditPages, file: Extent(offset: fixupsOffset, size: linkeditSize), protection: 1, flags: 0, sections: 0)
         // LC_DYLD_CHAINED_FIXUPS, 0x80000034.
         out.put32(value: 2147483700)
         out.put32(value: 16)
@@ -306,7 +317,7 @@ construct Layout {
             imports() -> 1
             0
         }
-        return 9 + data + machine.others().count
+        return 9 + data + counted() / page() + machine.others().count
     }
 
     // Chained fixups: every import is a bind in the GOT, chained 8 bytes
@@ -317,7 +328,7 @@ construct Layout {
         let segments: {
             imports() -> 4
             3
-        }
+        } + counted() / page()
         state names: Image()
         names.put8(value: 0)
         state nameOffsets: Array<Int>()
@@ -436,7 +447,7 @@ function writeExecutable {
     image.putBytes(more: commands.bytes)
     image.fill(to: codeOffset)
     image.putBytes(more: machine.code)
-    image.binds(machine: machine, code: codeOffset, slots: textSegment)
+    image.binds(machine: machine, code: codeOffset, slots: textSegment, number: textSegment + dataSegment)
     image.fill(to: textSegment)
     layout.imports() -> {
         // Each slot: a bind to import `index`, the next slot 8 bytes on
@@ -517,7 +528,8 @@ function writeObjectFile {
     let relocationOffset: roundUp(value: textOffset + codeSize, to: 8)
     let relocationCount: 2 * machine.useAt.count
     let symbolOffset: relocationOffset + 8 * relocationCount
-    let symbolCount: exports.count + machine.symbols.count
+    let counts: { machine.counts() -> 1;  0 }
+    let symbolCount: exports.count + machine.symbols.count + counts
     let stringOffset: symbolOffset + 16 * symbolCount
     state strings: Image()
     strings.put8(value: 0)
@@ -530,6 +542,7 @@ function writeObjectFile {
         names.append(strings.size())
         strings.putText(text: name)
     }
+    counts > 0 -> { names.append(strings.size());  strings.putText(text: "_rangeUnseen") }
     strings.pad(alignment: 8)
 
     state image: Image()
@@ -594,7 +607,7 @@ function writeObjectFile {
     image.put32(value: 0)
     image.put32(value: exports.count)
     image.put32(value: exports.count)
-    image.put32(value: machine.symbols.count)
+    image.put32(value: machine.symbols.count + counts)
     [0..<12].each { field in image.put32(value: 0) }
     image.fill(to: textOffset)
     image.putBytes(more: machine.code)
@@ -607,7 +620,8 @@ function writeObjectFile {
     index > 0 {
         index: index - 1
         let at: machine.useAt[index]
-        let symbol: exports.count + machine.useSymbol[index]
+        let used: machine.useSymbol[index]
+        let symbol: exports.count + { used < 0 -> machine.symbols.count;  used }
         image.put32(value: at + 4)
         image.put32(value: symbol + 2 * 33554432 + 134217728 + 6 * 268435456)
         image.put32(value: at)
@@ -632,8 +646,11 @@ function writeObjectFile {
         }
         image.put8(value: kind)
         image.put8(value: section)
-        image.put16(value: 0)
-        image.put64(value: value)
+        // The program's number, the last, has 8 bytes that the linker makes,
+        // aligned to 2^3.
+        let own: counts > 0 & symbol = symbolCount - 1
+        image.put16(value: { own -> 768;  0 })
+        image.put64(value: { own -> 8;  value })
     }
     image.putBytes(more: strings.bytes)
     return writeFile(image: image, path: path, executable: false)

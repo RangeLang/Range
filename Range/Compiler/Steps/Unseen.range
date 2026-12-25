@@ -1,0 +1,254 @@
+// Writes that no derived value can be told of. What a binding is to is
+// written wherever the binding is, and by whoever has the state:
+//
+//     construct Dial { binding weight: Int;  derived shown: slow(of: weight) }
+//
+//     let dial: Dial(weight: $weight)
+//     weight: 5                            dial keeps what it showed before
+//
+// So a program has one number, how many such writes there were. What is kept
+// of a derived that reads what may be written so stands beside the number as
+// it was once its lines had run (Kept.range), and is taken as long as that is
+// the number. In the runner it is a state, in a program a word of its own
+// (Machine/MachO.range).
+//
+// A write counts once it is done, where the state is written that something
+// was made with a `$` of, and where a binding says the place that is held or
+// that may be given such a state. Nobody can ask in a function that neither
+// asks for such a derived nor runs what may: there one more is counted by
+// the call, `weight` having been given as `$weight`. A program without such a
+// derived counts nothing.
+
+extension Plan {
+    // ---- what something was made with a `$` of
+
+    // Whether something is made with a `$` of `line`, `Stepper(quantity:
+    // $count)`, which may write it from then on. A function is given it only
+    // while it runs, unless it makes or binds something with it itself.
+    function isLent {
+        let line: Int
+        lentTo < graph.things.count -> {
+            [lentTo..<graph.things.count].each { thing in
+                lent.append(false)
+                word(of: thing) = .dollar -> loans.append(thing)
+            }
+            lentTo: graph.things.count
+            state more: true
+            more {
+                more: false
+                state left: Array<Int>()
+                loans.each { loan in
+                    isGivenToFunction(dollar: loan) & !graph.linesGiven(dollar: loan).contains { one in lent[one] } -> { left.append(loan);  continue }
+                    linesTo(place: held(holder: loan, fact: .of)).each { one in lent[one]: true }
+                    more: true
+                }
+                loans: left
+            }
+        }
+        return lent[line]
+    }
+
+    // The lines `place` goes over, `inner` and `count` of `outer.inner.count`,
+    // from its end; the last is where it begins.
+    function linesTo {
+        let place: Int
+        state all: Array<Int>()
+        state at: place
+        at >= 0 {
+            let part: graph.found(place: at)
+            let dot: word(of: at) = .dot & !isOwn(dot: at)
+            let meant: { part >= 0 -> -1;  dot -> meaning(of: held(holder: at, fact: .name));  isNamed(thing: at) -> meaning(of: at);  -1 }
+            meant >= 0 -> all.append(meant)
+            at: { part >= 0 -> graph.holding(part: part);  graph.isElement(call: at) -> graph.indexed(element: at);  dot -> held(holder: at, fact: .of);  -1 }
+        }
+        return all
+    }
+
+    // Whether `line` may be written where only a binding says so; and a value
+    // of `kind`, or something in it.
+    function isUnseen { let line: Int;  return graph.ledBy(thing: line, word: .binding) | isLent(line: line) }
+    function isUnseen { let kind: Int;  return holdsBinding(kind: kind) | holdsBinding(kind: kind, lent: true) }
+
+    // Whether a write to `place` is one, whoever is given it. A binding that
+    // a function takes is not said to be here.
+    function isUnseen {
+        let place: Int
+        let is_: kindAsWritten(thing: place)
+        is_ >= 0 & holdsBinding(kind: is_, lent: true) -> return true
+        return linesTo(place: place).contains { one in isLent(line: one) | graph.ledBy(thing: one, word: .binding) & !isTaken(line: one) }
+    }
+
+    // Whether `line` is a binding that a call fills.
+    function isTaken { let line: Int;  return graph.ledBy(thing: line, word: .binding) & !graph.isMember(line: line) & isOpen(line: line) }
+
+    // Whether the binding `line` that a function takes may be given such a
+    // place, itself or by one that is.
+    function isTold {
+        let line: Int
+        toldOf.count = 0 -> {
+            state left: Array<Int>()
+            graph.things.each { thing in toldOf.append(false) }
+            [0..<toldOf.count].each { thing in word(of: thing) = .dollar -> { graph.linesGiven(dollar: thing).count > 0 -> left.append(thing) } }
+            state more: true
+            more {
+                more: false
+                state others: Array<Int>()
+                left.each { one in
+                    let place: held(holder: one, fact: .of)
+                    !isUnseen(place: place) & !linesTo(place: place).contains { on in toldOf[on] } -> { others.append(one);  continue }
+                    graph.linesGiven(dollar: one).each { on in toldOf[on]: true }
+                    more: true
+                }
+                left: others
+            }
+        }
+        return toldOf[line]
+    }
+
+    // Whether a value of `type` may stand where a binding that is held leads.
+    function isExposed {
+        let type: Int
+        exposed.count = 0 -> {
+            state all: Array<Int>()
+            [0..<graph.things.count].each { thing in
+                exposed.append(false)
+                isLent(line: thing) | graph.ledBy(thing: thing, word: .binding) & graph.isMember(line: thing) -> finds(kind: kindReached(reach: graph.follow(thing: thing)), all: $all)
+            }
+            all.each { one in one >= 0 -> { kinds[one].of >= 0 -> exposed[kinds[one].of]: true } }
+            all.contains { one in one < 0 } -> { [0..<exposed.count].each { at in exposed[at]: true } }
+        }
+        return exposed[type]
+    }
+
+    // ---- who asks
+
+    // Whether the derived `line` may be kept beside the number.
+    function mayCount {
+        let line: Int
+        !graph.still | counting = 0 -> return false
+        counted.count <= line { counted.append(-1) }
+        counted[line] < 0 -> {
+            let may: countsAt(line: line)
+            counted[line]: { may -> 1;  0 }
+        }
+        return counted[line] = 1
+    }
+
+    function countsAt {
+        let line: Int
+        // One a macro writes is asked about where it lands.
+        graph.quoted(thing: line) -> return false
+        graph.isMember(line: line) -> {
+            let which: keptAt(line: line)
+            which < 0 -> return false
+            kept[which].unseen -> return true
+            return fieldsRead(by: which).contains { one in isUnseen(kind: kindReached(reach: graph.follow(thing: one))) }
+        }
+        !costs(line: line) -> return false
+        state so: false
+        graph.touched(by: line, type: graph.typeAround(thing: line)).each { touch in
+            let seen: seen(touch: touch)
+            seen = .never -> return false
+            let first: { touch.root >= 0 -> touch.root;  touch.path.count > 0 -> touch.path[0];  -1 }
+            first < 0 -> continue
+            seen = .not | !graph.ledBy(thing: first, word: .derived) & isUnseen(kind: kindReached(reach: graph.follow(thing: first))) -> so: true
+        }
+        return so
+    }
+
+    // Whether there is one in the program.
+    function isCounting {
+        counting < 0 -> {
+            state any: false
+            keeping & graph.still & optional >= 0 & present >= 0 & absent >= 0 ->
+                { [0..<graph.things.count].each { thing in graph.ledBy(thing: thing, word: .derived) -> { mayCount(line: thing) -> { any: true;  break } } } }
+            counting: { any -> 1;  0 }
+        }
+        return counting = 1
+    }
+
+    // Whether `function_` asks for one, or runs what may: a closure it is
+    // given, too.
+    function mayAsk {
+        let function_: Int
+        askers.count <= function_ { askers.append(-1) }
+        askers[function_] >= 0 -> return askers[function_] = 1
+        state all: [function_]
+        state next: 0
+        state found: false
+        next < all.count & !found {
+            let one: all[next]
+            next: next + 1
+            askers.count <= one { askers.append(-1) }
+            askers[one] = 0 -> continue
+            found: askers[one] = 1 | asks(in_: one, type: graph.typeAround(thing: one), runs: $all)
+        }
+        found -> askers[function_]: 1
+        !found -> all.each { one in askers[one]: 0 }
+        return found
+    }
+
+    // The same of what is written in `in_`; what that runs is added to `runs`.
+    function asks {
+        let in_: Int
+        let type: Int
+        binding runs: Array<Int>
+        let word: word(of: in_)
+        word = .name | word = .dot -> {
+            let meant: { word = .name -> meaning(of: in_);  meaning(of: held(holder: in_, fact: .name)) }
+            graph.ledBy(thing: meant, word: .derived) -> {
+                mayCount(line: meant) | word(of: graph.holders[meant]) = .macro -> return true
+                !runs.contains { one in one = meant } -> $runs.append(meant)
+            }
+        }
+        (word = .openParen | word = .openBrace) & held(holder: in_, fact: .of) >= 0 -> {
+            let all: graph.callees(call: in_, type: type)
+            all.each { one in !runs.contains { other in other = one.function_ } -> $runs.append(one.function_) }
+            let called: graph.called(call: in_)
+            all.count = 0 & !graph.ledBy(thing: called, word: .construct) & !graph.ledBy(thing: called, word: .enum) & !graph.ledBy(thing: called, word: .case) -> return true
+        }
+        word.binds() >= 0 -> writing(word: word, on: { held(holder: in_, fact: .left) >= 0 -> held(holder: in_, fact: .left);  held(holder: in_, fact: .right) }).each { one in
+            !runs.contains { other in other = one } -> $runs.append(one)
+        }
+        state at: graph.firsts[in_]
+        at >= 0 {
+            asks(in_: at, type: type, runs: $runs) -> return true
+            at: next(of: at)
+        }
+        return false
+    }
+
+    // The functions that may work out the operator `word` on `on`: that of its
+    // type; of any type where that is not known, or where its fields are asked.
+    function writing {
+        let word: Word
+        let on: Int
+        let kind: kindReached(reach: graph.follow(thing: on))
+        kind >= 0 -> { isPlainKind(kind: kind) -> return Array<Int>() }
+        let sign: { word = .unequal -> Word.equal;  word }
+        isSettled(kind: kind) & sign != .equal -> return graph.functionsOf(declaration: kinds[kind].of, spelled: graph.index.spelling(of: sign))
+        operators.count = 0 -> operators: [0..<graph.things.count].filter { thing in graph.ledBy(thing: thing, word: .function) & word(of: held(holder: thing, fact: .name)).binds() >= 0 }
+        return operators.filter { one in word(of: held(holder: one, fact: .name)) = sign }
+    }
+
+    // Whether the function that is laid out does.
+    function asksHere { laying < 0 -> return false;  return mayAsk(function_: wanted[laying].function_) }
+
+    // ---- a write
+
+    // `place` was written.
+    function ticks {
+        let place: Int
+        !isCounting() -> return
+        let lines_: linesTo(place: place)
+        lines_.count = 0 -> return
+        let first: lines_[lines_.count - 1]
+        isUnseen(place: place) | isTaken(line: first) & isTold(line: first) & asksHere() -> { ticks();  return }
+        graph.isMember(line: first) -> ticksOwn()
+    }
+
+    // Something of the value whose fields are read here was written.
+    function ticksOwn { isCounting() & owns >= 0 & isExposed(type: owns) & asksHere() -> ticks() }
+
+    function ticks { step(does: Does.ticks, a: nothing, b: nothing) }
+}

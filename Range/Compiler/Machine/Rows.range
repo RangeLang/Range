@@ -309,6 +309,8 @@ extension Maker {
         does = .slotReads -> { reads(step: step);  return }
         does.changesSlots() -> { writes(step: step);  return }
         does = .counts -> { row(does: does, makes: word(place: step.makes), thing: thing);  return }
+        does = .ticks -> { row(does: does, thing: thing);  return }
+        does = .ticked -> { row(does: does, makes: word(place: step.makes), thing: thing);  return }
         does = .coded -> { row(does: does, makes: word(place: step.makes), thing: thing, to: step.to);  return }
         does = .tellsWord -> {
             let many: new()
@@ -1053,7 +1055,7 @@ extension Maker {
         let row: Row
         let does: row.does
         isListed(does: does) -> return row.b
-        does = .goes | does = .stays | does = .closes | does = .counts | does = .refers | does = .coded -> return 0
+        does = .goes | does = .stays | does = .closes | does = .counts | does = .refers | does = .coded | does = .ticks | does = .ticked -> return 0
         does = .copies | does = .negates | does = .turns | does = .inverts | does = .roots | does = .patterns | does = .converts | does = .owns | does = .holds | does = .letsGo | does = .frees | does = .unpacks | does = .keeps | does = .expects | isTest(does: does) -> return 1
         return 2
     }

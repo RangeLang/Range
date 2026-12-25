@@ -235,13 +235,14 @@ extension Plan {
         word = .colon -> {
             let place: held(holder: line, fact: .place)
             let written: held(holder: line, fact: .value)
-            graph.isTurn(at: line) -> { turns(place: place, to: { graph.letsGo(line: line) -> -1;  held(holder: written, fact: .of) });  return }
+            graph.isTurn(at: line) -> { turns(place: place, to: { graph.letsGo(line: line) -> -1;  held(holder: written, fact: .of) });  ticks(place: place);  return }
             isNamed(thing: place) & graph.found(place: place) < 0 & isPlace(thing: place) -> {
                 isPlaced(name: place) & !isBound(name: place) -> {
                     let into: placed[meaning(of: place)]
                     value(of: written, into: into)
                     tell(place: into, thing: place)
                     clearsName(line: meaning(of: place))
+                    ticks(place: place)
                     return
                 }
             }
@@ -250,6 +251,7 @@ extension Plan {
             let first: left >= 0 & graph.isWithinElement(place: left) & isPlace(thing: place) & looseLine(place: place) < 0 & !isWorkedOut(place: place)
             let lifted_: { first -> lifts(place: left);  -1 }
             assign(place: place, from: value(of: written), lifted_: lifted_)
+            ticks(place: place)
             return
         }
         word = .return -> {

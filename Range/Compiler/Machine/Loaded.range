@@ -5,7 +5,8 @@
 // reads:
 //
 //     the code | the way in: calls `@main`, then exit with what it gives
-//     the places of what the system has, one after the other
+//     the places of what the system has, one after the other | its number,
+//     where it has one (Steps/Unseen.range)
 //
 // What cannot be loaded is written and started as a file, as `range build`
 // does it, and nobody is told: macOS allows no such memory to a `range` that
@@ -31,9 +32,9 @@ extension Maker {
         // Where there is none it gives -1, which is no page.
         block.value % 4096 != 0 -> return nowhere
         copyBytes(to: block, from: image.bytes, size: image.size())
-        // To be read and run, and what is behind it only read.
+        // To be read and run, and what is behind it only read, or its number too.
         protectMemory(at: block, size: slots, may: 5) != 0 -> { unmapMemory(at: block, size: size);  return nowhere }
-        size > slots -> protectMemory(at: block.on(by: slots), size: size - slots, may: 1)
+        size > slots & !machine.counts() -> protectMemory(at: block.on(by: slots), size: size - slots, may: 1)
         freshCode(at: block, size: slots)
         loadedAt: block
         return block.on(by: wayIn(machine: machine))
@@ -59,13 +60,14 @@ extension Maker {
         ends = 0 -> return 0
         $image.put64(value: ends)
         let slots: roundUp(value: image.size(), to: 16384)
-        $image.binds(machine: machine, code: 0, slots: slots)
+        $image.binds(machine: machine, code: 0, slots: slots, number: slots + 8 * machine.symbols.count)
         $image.fill(to: slots)
         machine.symbols.each { symbol, which in
             let place: placeOf(symbol: symbol, library: machine.libraries[which])
             place = 0 -> return 0
             $image.put64(value: place)
         }
+        machine.counts() -> $image.put64(value: 0)
         return slots
     }
 

@@ -1,7 +1,7 @@
 // A local derived value whose expression calls a function keeps its result
 // in the frame, under the rule a member does: a write to a local it reads
-// marks the result out of date. It is kept only when every such write is
-// seen in the body that declares it. Compiled with --trace-derived, each
+// marks the result out of date, and so does any write that cannot be seen
+// from the body, where it reads what one may reach. Compiled with --trace-derived, each
 // computation of a kept result writes a line; the lines before a result are
 // the computations its reads ran.
 function slow {
@@ -132,7 +132,7 @@ construct Stepper {
     print("\(sum) loop")
 
     // A state held by a binding member is written where this body does not
-    // see it, so a local reading it is computed on each read.
+    // see it: a local reading it is kept until any such write.
     state held: 0
     let stepper: Stepper(quantity: $held)
     derived twice: slow(n: held)
