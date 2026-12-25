@@ -337,10 +337,10 @@ printf '%s\n' "dial 2 2" "turned 4 4" "written 10" "handed on 14" "given 16" "be
     "copy 28 28" "alone 0" "ben 4 4" "renamed 8" "cleo 6" "found 14" "alone 0" "dan 16" "renamed 18" "eve 2" \
     "another 12" "shelf 3 3" "put 7" "appended 15" "at 0 14" "bowl 0 0" "turned 2 2" "another 6 6" \
     "fills 10 12 12 12" "table 0 0" "turned 1" "cleared 0 0" "page 0 20 20 22 40 0 0" "gauge 16 16" \
-    "written 32 8" "lamp 2 2 6 6" "written 4 10" "turned 6 14" "loop 8 18" "loop 10 22" \
+    "written 32 8" "lamp 2 2 6 6" "written 4 10" "turned 6 14" "loop 8 18" "loop 10 22" "marked 8 8" "beside 21" \
     | cmp -s - "$work_root/stdout" || fail "kept unseen printed: $(cat "$work_root/stdout")"
 trace kept-unseen Testing/Compiler/Native/KeptUnseen.range
-[[ "$(grep -c ': computed ' "$work_root/traced")" == 67 ]] || fail "kept unseen traced: $(cat "$work_root/traced")"
+[[ "$(grep -c ': computed ' "$work_root/traced")" == 68 && "$(grep -c 'computed twice' "$work_root/traced")" == 1 ]] || fail "kept unseen traced: $(cat "$work_root/traced")"
 # An argument, a left operand and a read-only receiver are their values
 # where they are written, whatever a later argument writes.
 run argument-order 42 "" Testing/Compiler/Native/ArgumentOrder.range
@@ -5621,6 +5621,8 @@ printf '%s\n' 'sorted: Ann 30, *, Ben 20, Cleo 40 | Ben 20, Ann 30, *, Cleo 40 |
     'named: ["Ben", "Cleo", "Zoe"] Ben, Cleo, !' \
     'dragged: 2:0, 2:0, 9:5, 2:0, 2:0' \
     | cmp -s - "$work_root/stdout" || fail "rows printed: $(cat "$work_root/stdout")"
+# What a window keeps of its picture is what working it out gives.
+run long-lists 42 "" Range/{Core,Gpu} Testing/Compiler/Native/LongLists.range
 # Any view less strong, and with a line along its shape: what is placed and clicked.
 run drawn 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Drawn.range
 # Any view larger or smaller: what is placed, and what a click and a scroll hit.

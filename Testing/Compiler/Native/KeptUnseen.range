@@ -85,6 +85,18 @@ construct Gauge<T> {
     derived outer: slow(n: inner + inner)
 }
 
+// What only says a type holds no value of it, and a number that is bound to holds
+// nothing: a note that is made leaves the dial as it is.
+construct KindOf<T> {}
+construct Marked { let n: Int;  let kind: KindOf<Dial>;  derived twice: marked(slow(n: n)) }
+construct Marks { let shown: Int;  let kind: KindOf<Dial> }
+function marked { let _ shown: Int;  return Marks(shown: shown, kind: KindOf<Dial>()) }
+construct Turner<Number: Int | @float> { binding value: Number }
+construct Note {
+    state made: 0
+    function beside { let _ dial: Dial;  let was: dial.shown;  made: made + 1;  return was + dial.shown + made }
+}
+
 @main {
     state weight: 1
     let dial: Dial(weight: $weight)
@@ -176,5 +188,9 @@ construct Gauge<T> {
     lamp.turn()
     print("turned \(bright) \(both)")
     [0..<2].each { _ in lit: lit + 1;  print("loop \(bright) \(both)") }
+    let marked: Marked(n: 4, kind: KindOf<Dial>())
+    print("marked \(marked.twice.shown) \(marked.twice.shown)")
+    state note: Note()
+    print("beside \(note.beside(lamp))")
     return 42
 }

@@ -31,14 +31,18 @@ construct Drawn {
         binding into: Placing
         let above: Above
         let at: Place
+        // What is not drawn takes no click and needs no time. What was placed before it is
+        // laid aside meanwhile, for nothing of it to be copied.
+        let unseen: opacity <= 0.0 | at.outer.scale.x <= 0.0
+        let before: { unseen -> into.placed;  Array<Placed>() }
+        unseen -> $into.placed: Array<Placed>()
         let first: into.placed.count
         let moves: into.moves
         let goers: into.goers
         let inner: view
         viewPlaces(inner, into: $into, above: wears(above), at: at)
+        unseen -> { $into.placed: before;  $into.moves: moves;  $into.goers: goers;  return }
         width > 0.0 -> $into.placed.append(edged(at: at, above: above, over: into.placed.slice(at: first..<into.placed.count)))
-        // What is not drawn takes no click and needs no time.
-        opacity <= 0.0 | at.outer.scale.x <= 0.0 -> { $into.placed: into.placed.slice(at: 0..<first);  $into.moves: moves;  $into.goers: goers }
         opacity < 1.0 -> [first..<into.placed.count].each { one in $into.placed[one].fade(by: opacity) }
     }
 

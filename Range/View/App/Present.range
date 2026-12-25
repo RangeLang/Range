@@ -171,10 +171,12 @@ extension Stage {
     // what is told of its place, which can show words in others.
     function read {
         binding renderer: Renderer2D
+        shown: true
         wears(renderer: $renderer)
         settle() -> wears(renderer: $renderer)
+        lays()
     }
-    function wears { binding renderer: Renderer2D;  $renderer.reads(placed: placed, over: typefaces) { typefaces: renderer.typefaces } }
+    function wears { binding renderer: Renderer2D;  lays();  $renderer.reads(placed: placed, over: typefaces) { typefaces: renderer.typefaces;  last: .absent } }
 }
 
 construct OpenWindow {
@@ -227,8 +229,7 @@ construct OpenWindow {
         let or nothing: Float
         !native.isOpen() -> return nothing
         let size: pane.size()
-        size != stage.size -> { stage.size: size; behind: true }
-        native.isDark() != stage.appearance.dark -> { stage.appearance: Appearance(dark: native.isDark());  behind: true }
+        size != stage.size | native.isDark() != stage.appearance.dark -> { stage.fits(size: size, dark: native.isDark());  behind: true }
         stage.advance(to: milliseconds() - began) -> behind: true
         pane.scale() != density -> { density: pane.scale(); behind: true }
         behind -> {

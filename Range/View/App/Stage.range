@@ -9,7 +9,8 @@
 // Where everything is, `placed`, is derived from those and kept. A write to
 // the view, what is kept or the size marks it out of date, where the write is
 // compiled, and the next read works it out again, all of it; reading it when
-// nothing was written does nothing.
+// nothing was written does nothing. Not every such write can be told from others, so
+// what a window has drawn it keeps until it writes something itself (`last`).
 
 import Math
 
@@ -36,7 +37,12 @@ construct Stage<S: @view> {
     // What is provided to the view: the typefaces, the time and the appearance.
     function within { return layered(values: [typefaces, time, appearance], over: nothingProvided()) }
 
-    derived laid: placing(view: windowRoot(view: view), in: Frame(position: Position(x: 0.0, y: 0.0), size: size), within: around())
+    // What a window shows of it, from the picture on until something is written that it
+    // was worked out from. Without a window there is none.
+    state last: Placing?.absent
+    state shown: false
+    derived laid: { last = .present(one) -> one;  worked }
+    derived worked: placing(view: windowRoot(view: view), in: Frame(position: Position(x: 0.0, y: 0.0), size: size), within: around())
     derived placed: laid.placed
     function around { return layered(values: [Looks(states: kept, rows: rows), motions], over: within()) }
 
@@ -70,6 +76,7 @@ construct Stage<S: @view> {
     function answer {
         let input: Input
         let with: Modifiers()
+        lays()
         forget()
         input = .click(at) -> {
             let on: targetAt(placed: placed, point: at)
@@ -79,7 +86,7 @@ construct Stage<S: @view> {
             grabs(at: on.path, in: all)
             let stay: kept.filter { one in !one.typing | one.slots = on.path.slots }
             let lets: stay.count < kept.count
-            lets -> kept: stay
+            lets -> { kept: stay;  last: .absent }
             let took: on.takes & tap(Happened(what: .click(at: at, with: with), to: [on.path]), laid: all)
             return typing() = .absent & pulls(to: at) | took | lets
         }
@@ -134,6 +141,7 @@ construct Stage<S: @view> {
     // Scrolls what the field that has the keys stands in until that is seen.
     function reveal {
         let field: ViewPath
+        lays()
         state all: placed
         lensesAround(placed: all, path: field).each { index in
             let lens: all[index].frame
@@ -160,6 +168,7 @@ construct Stage<S: @view> {
         // Lent as it is, `kept` is refused where no view has a state to write.
         state after: kept
         let took: viewTaps(view, happened: happened, above: below.under(path: own, box: laid.box(of: own)), laid: laid, states: $after)
+        last: .absent
         // The window's own view has its states itself.
         rows: laid.rows
         kept: after.filter { one in !(one.slots = own.slots & one.bodies = 0 & view.viewRestored(states: one)) }
@@ -178,6 +187,11 @@ construct Stage<S: @view> {
         return true
     }
 
+    // Has it laid out, for a window to keep.
+    function lays { shown & last = .absent -> last: .present(worked) }
+    // As a window is now that shows it.
+    function fits { let size now: Size;  let dark: Bool;  size: now;  appearance: Appearance(dark: dark);  last: .absent }
+
     // Forgets what is kept of the views that are not placed any more, and keeps
     // how far those on their way are (Spring.range).
     function forget {
@@ -195,12 +209,13 @@ construct Stage<S: @view> {
     // drawn. Those with a `goes` are told how much time has passed (Time.range).
     function advance {
         let to: Int<bits: 64>
+        lays()
         let before: laid
         let next: motions.advanced(placed: before.placed, to: to)
         forget()
-        next.moved -> motions: next.motions
+        next.moved -> { motions: next.motions;  last: .absent }
         let wakes: before.moves | to >= before.wakes
-        wakes -> time: Time.after(to)
+        wakes -> { time: Time.after(to);  last: .absent }
         let told: passes(to: to, since: before)
         return next.moved | wakes | told
     }
@@ -222,6 +237,7 @@ construct Stage<S: @view> {
         let to: Look
         !changes(from: from, to: to) -> return false
         Kept(slots: on.path.slots, bodies: on.path.bodies, kind: KindOf<Looking>(), view: "Looking", states: [Held(name: "look", value: to)]).keep(among: $kept)
+        last: .absent
         return true
     }
     function changes { let from: Looking;  let to: Look;  return to.focus != from.focus | to.magnification != from.magnification }

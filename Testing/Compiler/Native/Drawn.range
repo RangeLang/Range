@@ -52,6 +52,8 @@ function clicked {
     shows("half", Card().opacity(0.5))
     shows("half of a half", Stack { Card().opacity(0.5) }.fill(color: red).opacity(0.5))
     shows("none", Card().opacity(0))
+    // What stands before it and after it is there.
+    shows("none between", Space { Text("a").opacity(0.5);  Card().opacity(0);  Text("b") })
     shows("more than all", Rectangle().frame(side: 10).opacity(2))
     // The line goes along the shape that is known.
     shows("frame", Text("a").frame(side: 20).border(red))

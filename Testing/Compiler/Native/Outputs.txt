@@ -206,6 +206,9 @@ drawn|  r0.0 c0.0 0.25 to 0.125 at 40.0 50.0 10.0 10.0 z0.0
 drawn|  spaceFragment 0.25 at 40.0 60.0 10.0 10.0 z0.0
 drawn|  r8.0 c0.0 0.25 line 2.0 at 35.0 25.0 30.0 50.0 z0.0
 drawn|none
+drawn|none between
+drawn|  a 0.5 at 35.0 25.0 7.5 18.75 z0.0
+drawn|  b 1.0 at 35.0 25.0 7.5 18.75 z0.0
 drawn|more than all
 drawn|  r0.0 c0.0 1.0 at 45.0 45.0 10.0 10.0 z0.0
 drawn|frame

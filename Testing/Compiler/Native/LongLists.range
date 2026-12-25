@@ -1,0 +1,74 @@
+// What a window keeps of its last picture (Stage.last) is what working everything out
+// would give: two stages are told the same, one of which keeps nothing.
+import View
+
+construct Item { let name: String;  state done: false }
+@view construct Items {
+    state all: [0..<12].map { at in Item(name: "Item \(at)", done: at % 4 = 3) }
+    state typed: ""
+    state eye: Position()
+    derived body: Space {
+        TextField("New", text: $typed) { all: [Item(name: typed)] + all;  typed: "" }
+        Space {
+            all.each { item, at in ItemRow(item: item, tick: { ticks(at: at) }).animation(Spring(stiffness: 220, damping: 26)) }
+        }.layout(Column()).grows()
+        Text("\(all.filter { one in !one.done }.count) left").opacity({ typed = "" -> 1;  0 })
+        Space { Text("far").position(y: 90) }.seen(from: $eye).frame(width: 60, height: 20)
+    }.layout(Column(gap: 4)).grows()
+    function ticks { let at: Int;  state one: all.remove(at: at);  one.done: !one.done;  all: { one.done -> all + [one];  [one] + all } }
+}
+@view construct ItemRow {
+    let item: Item
+    let tick: () -> Void
+    state clicks: 0
+    derived body: Space { Text(item.name).opacity({ item.done -> 0.4;  1 });  item.done -> Text("-----").opacity(0);  Text("\(clicks)") }.layout(Row(gap: 8)).padding(y: 4)
+    function click { clicks: clicks + 1;  tick() }
+}
+
+// All that is placed, and what is kept.
+function says {
+    let _ stage: Stage<Items>
+    state all: "\(stage.moving) \(stage.kept.count)"
+    stage.placed.each { one in
+        all: all + "\n\(one.words) \(one.frame.position.x) \(one.frame.position.y) \(one.frame.size.width) \(one.frame.size.height) \(one.clip.position.y) \(one.clip.size.height) \(one.color.alpha) \(one.z)"
+        one.path.slots.each { slot in all: all + "/\(slot)" }
+    }
+    return all
+}
+
+@main {
+    let size: Size(width: 200, height: 300)
+    state window: Stage<Items>(view: Items(), size: size, shown: true)
+    state plain: Stage<Items>(view: Items(), size: size)
+    let field: Position(x: 20, y: 5)
+    let row: Position(x: 20, y: 60)
+    let far: Position(x: 20, y: 290)
+    let inputs: [
+        Input.click(at: row), .scroll(at: row, by: Position(x: 0, y: -120)), .click(at: row), .click(at: field), .key(pressed: .text(typed: "one more")),
+        .key(pressed: .enter), .scroll(at: far, by: Position(x: 0, y: -30)), .scroll(at: row, by: Position(x: 0, y: -2000)), .click(at: row), .click(at: Position(x: 190, y: 298)),
+        .scroll(at: row, by: Position(x: 0, y: 900)), .click(at: row)
+    ]
+    state time: Int<bits: 64>(0)
+    window.advance(to: 0)
+    plain.advance(to: 0)
+    inputs.each { input, at in
+        window.answer(input: input, with: Modifiers(time: time))
+        plain.answer(input: input, with: Modifiers(time: time))
+        [0..<2].each { picture in
+            time: time + 240
+            let moves: window.advance(to: time)
+            moves != plain.advance(to: time) -> print("\(at) \(picture): only one moves")
+            window.settle()
+            plain.settle()
+            window.lays()
+            says(window) != says(plain) -> { print("after input \(at), picture \(picture):\n\(says(window))\nand not\n\(says(plain))");  return 1 }
+        }
+    }
+    print("\(window.view.all.count) items, \(window.view.all.filter { one in one.done }.count) done, '\(window.view.typed)', seen from \(window.view.eye.y)")
+    window.fits(size: Size(width: 150, height: 200), dark: false)
+    plain.size: window.size
+    plain.appearance: window.appearance
+    window.lays()
+    says(window) != says(plain) -> return 2
+    return 42
+}

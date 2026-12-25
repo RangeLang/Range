@@ -30,6 +30,7 @@ extension Stage {
     // Tells that one where the pointer is, and gives whether there is one.
     function pulls {
         let to: Position
+        grabbed = .absent -> return false
         let now: laid
         grabbed = .present(path) -> now.drags.each { one in
             one.path.slots != path.slots | one.path.bodies != path.bodies | one.scale.x = 0.0 | one.scale.y = 0.0 -> continue

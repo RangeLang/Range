@@ -226,10 +226,13 @@ extension Plan {
             types.each { type in graph.applies(declaration: type, giving: giving) -> finds(kind: kindPlain(of: type), all: $all) }
             return
         }
-        // A T that nothing fills may be anything.
-        graph.isOpen(thing: it.of) & !graph.ledBy(thing: it.of, word: .construct) & !graph.ledBy(thing: it.of, word: .enum) -> { finds(kind: -1, all: $all);  return }
-        it.given.each { one in one >= 0 -> finds(kind: one, all: $all) }
-        graph.linesOf(declaration: it.of).each { line in
+        // A T that nothing fills may be anything, but for one that is a number.
+        graph.isOpen(thing: it.of) & !graph.ledBy(thing: it.of, word: .construct) & !graph.ledBy(thing: it.of, word: .enum) -> { !isNumber(limit: held(holder: it.of, fact: .value)) -> finds(kind: -1, all: $all);  return }
+        // What is given to a type of Range's own stands in it; one that is written holds
+        // what its lines say, a KindOf<Row> no Row.
+        let lines: graph.linesOf(declaration: it.of)
+        lines.contains { line in graph.isBuiltinLine(line: line) } -> it.given.each { one in one >= 0 -> finds(kind: one, all: $all) }
+        lines.each { line in
             graph.isBuiltinLine(line: line) | graph.ledBy(thing: line, word: .binding) -> continue
             isField(line: line) -> finds(kind: kindOfLine(line: line, of: kind), all: $all)
             graph.ledBy(thing: line, word: .case) -> {
@@ -240,6 +243,17 @@ extension Plan {
                 }
             }
         }
+    }
+
+    // Whether `limit` lets only numbers through, `Int | @float`.
+    function isNumber {
+        let limit: Int
+        limit < 0 -> return false
+        let word: word(of: limit)
+        word = .or | word = .and -> return isNumber(limit: held(holder: limit, fact: .left)) & isNumber(limit: held(holder: limit, fact: .right))
+        word = .at -> return graph.isOfLanguage(applied: limit) & (graph.isCalled(applied: limit, macro_: .integer) | graph.isCalled(applied: limit, macro_: .float))
+        let kind: kindReached(reach: graph.follow(thing: limit))
+        return kind >= 0 & { kind >= 0 -> kinds[kind].size >= 0;  false }
     }
 
     // Whether `case at: { let place: Int;  let path: Int }` has a value at
