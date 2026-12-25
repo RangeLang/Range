@@ -9,8 +9,9 @@
 //     }
 //     @sound construct Two { derived body: Together { Bell(pitch: 220.0);  Bell(pitch: 330.0).at(1.5) } }
 //
-// @sound gives each what puts it elsewhere, `at`, `loud`, `side` and `again`,
-// what lets only a part of it through, `below` and `above`, and `room`.
+// @sound gives each what puts it elsewhere, `at`, `loud`, `side` and `echo`,
+// what lets only a part of it through, `below` and `above`, and `reverb`,
+// `chorus` and `drive`.
 macro sound: Construct {
     let waves: #Construct.functions.contains { one in one.name = "wave" }
     let bodies: #Construct.members.contains { member in member.name = "body" }
@@ -35,22 +36,29 @@ macro sound: Construct {
             function loud { let _ much: Float;  return placed(at: [Spot(loud: much)]) }
             // -1 is left, 1 is right.
             function side { let _ far: Float;  return placed(at: [Spot(side: far)]) }
-            // An echo is a sound again and again, each time softer.
-            function again {
+            // An echo is a sound again and again, each time softer, so many times
+            // in all, or until 1/1000 of it is left.
+            function echo {
                 let every: Float
-                let times: Int
-                let softer: 1.0
+                let times: Int?.absent
+                let softer: 0.5
+                let last: { times = .present(own) -> own;  2 + Math.nearestWhole(Math.floor(-6.9 / Math.naturalLog(Math.clamp(softer, low: 0.001, high: 0.98)))) }
                 state places: [Spot()]
-                [1..<times].each { time in places.append(Spot(at: every, loud: softer).inside(of: places[time - 1])) }
+                [1..<last].each { time in places.append(Spot(at: every, loud: softer).inside(of: places[time - 1])) }
                 return placed(at: places)
             }
             // Only what swings less, or more, than `pitch` times a second. At a
             // higher `sharp` what is near that pitch is louder than the rest.
-            function below { let _ pitch: Float;  let sharp: 0.7071;  return Filtered(sound: #Construct, pitch: pitch, sharp: sharp, faster: false) }
-            function above { let _ pitch: Float;  let sharp: 0.7071;  return Filtered(sound: #Construct, pitch: pitch, sharp: sharp, faster: true) }
-            // How much of it goes into the room: 1 is as much as is heard of
-            // it directly (Room.range).
-            function room { let _ much: Float;  return InRoom(sound: #Construct, much: much) }
+            function below { let _ pitch: Float;  let sharp: 0.7071;  return filtered(#Construct, pitch: pitch, sharp: sharp, faster: false) }
+            function above { let _ pitch: Float;  let sharp: 0.7071;  return filtered(#Construct, pitch: pitch, sharp: sharp, faster: true) }
+            // How much of it goes into a room: 1 is as much as is heard of it
+            // directly. With `only` nothing but the room is heard (Room.range).
+            function reverb { let _ much: Float;  let in room: Room?.absent;  return InRoom(sound: #Construct, much: much, room: room) }
+            function reverb { let only: Float;  let in room: Room?.absent;  return InRoom(sound: #Construct, much: only, direct: 0.0, room: room) }
+            // As if several played it, and as an amplifier that is turned up too
+            // far: 0 is as it was, 1 is much (Effects.range).
+            function chorus { let _ much: Float;  return Chorus(sound: #Construct, much: much) }
+            function drive { let _ much: Float;  return driven(#Construct, much: much) }
             function placed { let at: Array<Spot>;  return Elsewhere(sound: #Construct, places: at) }
         }
     }

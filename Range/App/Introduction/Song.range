@@ -19,7 +19,7 @@ import Math, Sound
 }
 
 // The bass of the line. Its light is at Identity, a round later at Value.
-@sound construct Bass { derived body: Loop(every: 1.8, rings: 1.0) { Identity();  Value() }.room(0.2) }
+@sound construct Bass { derived body: Loop(every: 1.8, rings: 1.0) { Identity();  Value() }.reverb(0.2) }
 
 // A low note is there more softly, and with its octave, for small loudspeakers.
 function low { let _ pitch: Float;  let fades: 0.13;  return Note(pitch, rise: 0.05, fades: fades, over: 0.26).loud(0.74) }
@@ -37,7 +37,7 @@ function low { let _ pitch: Float;  let fades: 0.13;  return Note(pitch, rise: 0
 // The line as it returns after Thing: Identity opens a pair, and Value closes
 // it. Identity goes over only where Value is next, and comes a second time softer.
 @sound construct Pairs {
-    derived body: Loop(every: 0.9, rings: 1.0) { Identity();  Value();  Rest();  low(82.5).side(-0.55);  Identity().loud(0.6);  Value();  Rest();  Rest() }.room(0.2)
+    derived body: Loop(every: 0.9, rings: 1.0) { Identity();  Value();  Rest();  low(82.5).side(-0.55);  Identity().loud(0.6);  Value();  Rest();  Rest() }.reverb(0.2)
 }
 
 // Wood that is struck: a short burst of noise, of which only what is near a
@@ -65,7 +65,7 @@ function low { let _ pitch: Float;  let fades: 0.13;  return Note(pitch, rise: 0
 @sound construct Strokes {
     derived body: Loop(every: 0.6, rings: 0.1) {
         [0..<24].each { at in stroke(corner: at % 3).side(-0.8 * Math.cosine(6.283185 * Float(at) / 24.0)) }
-    }.loud(1.65).room(0.06)
+    }.loud(1.65).reverb(0.06)
     function stroke {
         let corner: Int
         corner = 0 -> return Knock(330.0)
@@ -81,7 +81,7 @@ function low { let _ pitch: Float;  let fades: 0.13;  return Note(pitch, rise: 0
 // The square's: a "tss" at each corner, four in a round, those of its left
 // side a little to the left.
 @sound construct Hisses {
-    derived body: Loop(every: 0.45, rings: 0.3) { hiss.side(-0.17);  hiss.loud(0.6).side(0.17);  hiss.loud(0.78).side(0.17);  hiss.loud(0.55).side(-0.17) }.room(0.06)
+    derived body: Loop(every: 0.45, rings: 0.3) { hiss.side(-0.17);  hiss.loud(0.6).side(0.17);  hiss.loud(0.78).side(0.17);  hiss.loud(0.55).side(-0.17) }.reverb(0.06)
     derived hiss: Burst(rise: 0.006, fades: 0.042).above(2500.0).below(2500.0)
 }
 
@@ -92,13 +92,13 @@ function low { let _ pitch: Float;  let fades: 0.13;  return Note(pitch, rise: 0
         [0..<16].each { at in
             Note({ at < 3 | at > 6 & at < 12 -> 264.0;  330.0 }, rise: 0.06, fades: 0.061).side(0.88 * scattered(9973 * at)).loud(1.05)
         }
-    }.at(1.8).room(0.2)
+    }.at(1.8).reverb(0.2)
 }
 
 // clamp as it is run, three calls in turn. Each question it asks is a high B,
 // left open, and what it gives lands on A and E.
 @sound construct Clamp {
-    derived body: Loop(every: 7.2, rings: 1.4) { [0..<3].each { at in Run(Score().calling(Int<bits: 64>(at), since: 0)) } }.room(0.2)
+    derived body: Loop(every: 7.2, rings: 1.4) { [0..<3].each { at in Run(Score().calling(Int<bits: 64>(at), since: 0)) } }.reverb(0.2)
 }
 @sound construct Run {
     let _ call: ClampCall
@@ -114,7 +114,7 @@ function low { let _ pitch: Float;  let fades: 0.13;  return Note(pitch, rise: 0
     derived body: Together {
         Loop(every: 0.6, rings: 0.6) { Note(220.0, fades: 0.029, over: 0.3);  Note(165.0, fades: 0.065, over: 0.3);  Rest();  Rest();  Rest();  Rest() }.loud(0.41)
         Loop(every: 0.15, rings: 0.1) { [0..<48].each { step in hit(at: step) } }
-    }.room(0.2)
+    }.reverb(0.2)
     derived click: Wood(3400.0, sharp: 3.2, fades: 0.0015).loud(0.6)
     derived clack: Wood(1250.0, sharp: 4.5, fades: 0.002).loud(0.13)
     derived drop: Note(2640.0, rise: 0.0006, fades: 0.005).loud(0.018)

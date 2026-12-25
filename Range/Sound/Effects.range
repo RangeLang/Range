@@ -1,0 +1,166 @@
+// What a sound goes through, each a sound again. Those that need the moments
+// before work the sound out from a little earlier on, each time anew: so they
+// stay functions of time, however the stretches lie. What the sound gives into
+// rooms goes through them as well.
+
+// Each number as another, which `way` gives by the number, the sound's own time
+// and the ear, -1 or 1: `Bent(Pad()) { value, time, ear in value * (0.6 + 0.4 * tone(5.0 * time)) }`
+// trembles, and with `value * rising(1.0 + ear * tone(time / 4.0))` it goes from
+// side to side.
+@sound construct Bent {
+    let _ sound: @sound
+    // Whether it is bent as loud as it is by itself, not as loud as it is heard.
+    let alone: false
+    let _ way: (Float, Float, Float) -> Float
+    function fills {
+        binding to: Stretch
+        let at: Spot
+        state all: to.alone()
+        sound.adds(to: $all, at: { alone -> Spot(at: at.at);  at })
+        $to.takes(all) { list, ear in
+            let much: { alone -> at.loud * rising(1.0 + ear * at.side);  1.0 }
+            [0..<list.count].map { index in much * way(list[index], Math.larger(0.0, all.time(of: index) - at.at), ear) }
+        }
+    }
+}
+
+// As an amplifier that is turned up too far: what is as loud as 0.3 stays so,
+// what is louder is held back, and what is softer comes up.
+function driven {
+    let _ sound: @sound
+    let much: Float
+    let up: 256.0 * much * much * much * much
+    return Bent(sound, alone: true) { value, time, ear in value * Math.squareRoot((1.0 + 0.09 * up) / (1.0 + value * value * up)) }
+}
+
+// At one pitch all the time.
+function filtered {
+    let _ sound: @sound
+    let pitch: Float
+    let sharp: Float
+    let faster: Bool
+    return Filtered(sound, sharp: sharp, faster: faster) { _ in pitch }
+}
+
+// Only what swings slower, or faster, than `pitch` is heard of a sound. That may
+// change by the sound's own time: `Filtered(Pad()) { time in 400.0 + 300.0 * tone(time / 8.0) }`.
+@sound construct Filtered {
+    let _ sound: @sound
+    let sharp: 0.7071
+    // Whether it is the faster that is heard.
+    let faster: false
+    let _ pitch: (Float) -> Float
+
+    function fills {
+        binding to: Stretch
+        let at: Spot
+        // Two poles, after Andrew Simper's way to turn an analog filter into
+        // numbers, which stays calm while its pitch moves.
+        let wide: 1.0 / Math.larger(0.01, sharp)
+        state last: -1.0
+        state turn: 0.0
+        // How fast it forgets: by what the logarithm of the past falls in 32 samples.
+        state forgets: 0.0
+        function asks {
+            let at time: Float
+            let now: Math.clamp(pitch(time), low: 0.0, high: 23999.0)
+            now = last -> return turn
+            last: now
+            let half: 3.141592653589793 * now / 48000.0
+            turn: Math.sine(half) / Math.cosine(half)
+            let slower: turn * (wide - Math.squareRoot(Math.larger(0.0, wide * wide - 4.0))) / 2.0
+            let left: { wide > 2.0 -> (1.0 - slower) * (1.0 - slower) / (1.0 + slower) / (1.0 + slower)
+                        (1.0 - wide * turn + turn * turn) / (1.0 + wide * turn + turn * turn) }
+            forgets: -16.0 * Math.naturalLog(Math.larger(0.0001, left))
+            return turn
+        }
+        // It begins where 1/20000 of what was before is left; more than a second is
+        // not worth its cost.
+        let first: Float(Math.nearestWhole(48000.0 * to.from))
+        state early: 0
+        state gone: 0.0
+        gone < 9.9 & early < 48000 {
+            early: early + 32
+            asks(at: Math.larger(0.0, (first - Float(early)) / 48000.0 - at.at))
+            gone: gone + forgets
+        }
+        state all: to.alone(early: early)
+        sound.adds(to: $all, at: at)
+        let turns: slowly(in: all, at: at.at) { time in asks(at: time) }
+        $to.takes(all) { list, _ in
+            state new: Array<Float>()
+            state one: 0.0
+            state two: 0.0
+            list.each { value, index in
+                let turn: turns[index]
+                let middle: (one + turn * (value - two)) / (1.0 + turn * (turn + wide))
+                let low: two + turn * middle
+                one: 2.0 * middle - one
+                two: 2.0 * low - two
+                index >= early -> new.append({ faster -> value - wide * middle - low;  low })
+            }
+            new
+        }
+    }
+}
+
+// As if several played it: to each ear come three more, a little later, whose
+// pitch goes up and down as they come nearer and go away.
+@sound construct Chorus {
+    let sound: @sound
+    let much: Float
+    function fills {
+        binding to: Stretch
+        let at: Spot
+        let early: 1536
+        let count: to.count
+        state all: to.alone(early: early)
+        sound.adds(to: $all, at: at)
+        // As loud together as the sound is alone.
+        let whole: 1.0 / Math.squareRoot(1.0 + much * much)
+        $to.takes(all) { list, ear in
+            state new: [0..<count].map { index in whole * list[early + index] }
+            [0..<3].each { voice in
+                let number: Float(2 * voice) + 0.5 + 0.5 * ear
+                let late: slowly(in: all, at: at.at) { time in 420.0 + 170.0 * number + 90.0 * tone((0.37 + 0.083 * number) * time + 0.381966 * number) }
+                [0..<count].each { index in new[index]: new[index] + 0.57735 * much * whole * between(list, at: Float(early + index) - late[early + index]) }
+            }
+            new
+        }
+    }
+}
+
+// What a sound is between two of its samples, by the four around that place.
+function between {
+    let _ list: Array<Float>
+    let at: Float
+    let whole: Math.nearestWhole(Math.floor(at))
+    let way: at - Float(whole)
+    let a: list[whole - 1]
+    let b: list[whole]
+    let c: list[whole + 1]
+    let d: list[whole + 2]
+    return b + 0.5 * way * (c - a + way * (2.0 * a - 5.0 * b + 4.0 * c - d + way * (3.0 * (b - c) + d - a)))
+}
+
+// An amount for each sample of a stretch, asked for at every 32nd of all time
+// and straight from one to the next. It goes by the time of a sound that begins
+// at `at`.
+function slowly {
+    let in stretch: Stretch
+    let at: Float
+    let _ amount: (Float) -> Float
+    let first: Float(Math.nearestWhole(48000.0 * stretch.from))
+    let into: Math.nearestWhole(first - 32.0 * Math.floor(first / 32.0))
+    function asks { let _ index: Int;  return amount(Math.larger(0.0, (first + Float(index)) / 48000.0 - at)) }
+    state here: asks(-into)
+    state next: here
+    return [0..<stretch.count].map { index in
+        let far: (into + index) % 32
+        index = 0 | far = 0 -> {
+            here: { index = 0 -> here;  next }
+            next: asks(index - far + 32)
+        }
+        here + (next - here) * Float(far) / 32.0
+    }
+}

@@ -1,22 +1,55 @@
-// The room a sound is heard in: `Bell().room(0.3)` gives a part of it into the
-// room, 1 as much as is heard of it directly, and
-// `play(song, …, room: Room(seconds: 4))` says how long a clap is
-// heard there, until it has fallen to 1/1000.
-//
-// Eight delays, each fed with what comes out of all of them (after Jean-Marc
-// Jot, 1991): what goes round comes back at ever more moments, until it is one
-// long tail. The way they feed each other takes nothing away and adds nothing,
-// so how long it lasts is what each delay lets through, less of high tones.
+// The room a sound is heard in: `Bell().reverb(0.3)` gives a part of it into the
+// room of `play(…, room: Room(seconds: 4.0))`, and `in:` into another. Sounds in
+// rooms that are equal share one.
 construct Room {
+    // How long a clap is heard, until it has fallen to 1/1000.
     let seconds: 2.0
-    // The samples in the delays, one delay after another; none while all is
-    // still. Where each delay is, and what came out of it last.
+    // How large it is. Sound goes 343 meters a second, so this says when the
+    // first of it comes back, and how close together what follows lies.
+    let meters: 8.0
+    // How much sooner the high tones are gone than the low ones: 0 is bare walls,
+    // which give both back alike, and 1 is curtains.
+    let soft: 0.5
+}
+
+// What rings in a room. Each ear's sound comes back after a while and goes
+// through six delays that let all tones pass and make many echoes of one (after
+// Manfred Schroeder, 1962, and Jon Dattorro, 1997). Then come sixteen delays, each
+// fed with what comes out of all of them (after Jean-Marc Jot, 1991), until it is
+// one long tail. The way they feed each other takes nothing away and adds
+// nothing, so how long it lasts is what each lets through.
+construct Ringing {
+    let room: Room
+    // The samples in all delays, one delay after another, which move on together:
+    // `place` is where the first begins by now. None while all is still.
     state held: Array<Float>()
-    state places: [0, 0, 0, 0, 0, 0, 0, 0]
-    state last: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    state place: 0
+    // How long each is and where it begins, and what came out of the sixteen last.
+    state long: Array<Int>()
+    state starts: [0]
+    state last: [0..<16].map { _ in 0.0 }
+    // The sixteen swing by a few samples, slowly, so that nothing rings at one
+    // pitch: a hand that goes round.
+    state up: 0.0
+    state across: 1.0
     // For how many samples more it is heard, until 1/100000.
     state rest: 0
     derived rings: rest > 0
+
+    // How long the delays are: one for each ear, the six of each, the sixteen, of
+    // which each is longer than the one before by as many times. No two share a
+    // factor, or their echoes would fall on the same moments.
+    function begins {
+        let first: 48000.0 * Math.larger(1.0, room.meters) / 343.0
+        let most: 3.7 + 2350.0 / first
+        long: [0, 0].map { _ in Math.nearestWhole(0.6 * first) }
+        // Shorter ones where the room is over before they are.
+        let short: Math.clamp(room.seconds, low: 0.05, high: 0.75)
+        [229.0, 173.0, 613.0, 449.0, 97.0, 337.0, 211.0, 181.0, 571.0, 487.0, 113.0, 311.0].each { one in long.append(prime(from: Math.nearestWhole(short * one))) }
+        [0..<16].each { one in long.append(prime(from: 50 + Math.nearestWhole(0.41 * first * Math.power(most, exponent: Float(5 * one % 16) / 15.0)))) }
+        long.each { one in starts.append(starts[starts.count - 1] + one + 1) }
+        held: silence(from: 0.0, count: starts[starts.count - 1]).left
+    }
 
     // Adds what is heard of the room to a stretch, in which this goes into it.
     function fills {
@@ -24,71 +57,117 @@ construct Room {
         let left in_: Array<Float>
         let right on: Array<Float>
         let goesIn: (in_ + on).contains { one in Math.absolute(one) > 0.00001 }
-        goesIn -> rest: Math.nearestWhole(85000.0 * seconds)
+        goesIn -> rest: Math.nearestWhole(85000.0 * room.seconds + 500.0 * room.meters)
         !rings -> return
-        // No two share a factor, or their echoes would fall on the same moments.
-        let long: [887, 1123, 1399, 1693, 2027, 2389, 2777, 3191]
-        held.isEmpty() -> held: silence(from: 0.0, count: 15486).left
-        // What is left of a tone after each delay: a low one lasts a little longer
-        // than the room says, so that a clap, which has all, lasts a little shorter;
-        // the highest is gone in a quarter of that.
-        let low: long.map { one in Math.power(0.001, exponent: Float(one) / 51000.0 / seconds) }
-        let slow: low.map { one in (1.0 - one * one * one) / (1.0 + one * one * one) }
+        held.isEmpty() -> begins()
+        let size: held.count
+        let low: [0..<16].map { one in Math.power(0.001, exponent: Float(long[14 + one]) / 53000.0 / room.seconds) }
+        let sooner: Math.power(16.0, exponent: room.soft)
+        let slow: low.map { one in
+            let high: Math.power(one, exponent: sooner - 1.0)
+            (1.0 - high) / (1.0 + high)
+        }
         // As much comes out as goes in.
-        let loud: 0.5 * Math.squareRoot(1.0 / (low[3] * low[4]) - 1.0)
+        let loud: 0.35355 * Math.squareRoot(1.0 / (low[0] * low[3]) - 1.0)
+        // Once around in a second and a half.
+        let far: tone(1.0 / 72000.0 + 0.25)
+        let step: tone(1.0 / 72000.0)
+        state goes: [0.0, 0.0]
+        state round: last
+        state mixed: last
+        state whole: [0, 0, 0, 0]
+        state parts: last
+        // Where what goes into a delay is by now, and what comes out of it.
+        let fronts: starts
+        let ends: [0..<long.count].map { one in starts[one] + long[one] }
+        state here: place
+        function out { let _ end: Int;  let at: here + end;  return held[{ at >= size -> at - size;  at }] }
+        function into { let _ one: Int;  let value: Float;  let at: here + fronts[one];  held[{ at >= size -> at - size;  at }]: value }
         [0..<to.count].each { at in
+            here: { here = 0 -> size - 1;  here - 1 }
+            [0..<2].each { ear in
+                state value: out(ends[ear])
+                into(ear, value: { ear = 0 -> in_[at];  on[at] })
+                [0..<6].each { one in
+                    let which: 2 + 6 * ear + one
+                    let through: { one < 2 -> 0.75;  one < 4 -> 0.625;  0.7 }
+                    let before: out(ends[which])
+                    let new: value - through * before
+                    into(which, value: new)
+                    value: before + through * new
+                }
+                goes[ear]: loud * value
+            }
+            let was: up
+            up: up * far + across * step
+            across: across * far - was * step
+            // The hand and the three that stand across from it: how many samples each
+            // is ahead, and how much of the four around that place is heard.
+            [0..<4].each { one in
+                let ahead: 22.0 + 20.0 * { one = 0 -> up;  one = 1 -> across;  one = 2 -> -up;  -across }
+                whole[one]: Math.nearestWhole(ahead - 0.5)
+                let way: ahead - Float(whole[one])
+                parts[one]: 0.5 * way * (way * (2.0 - way) - 1.0)
+                parts[4 + one]: 1.0 + 0.5 * way * way * (3.0 * way - 5.0)
+                parts[8 + one]: 0.5 * way * (1.0 + way * (4.0 - 3.0 * way))
+                parts[12 + one]: 0.5 * way * way * (way - 1.0)
+            }
             state left: 0.0
             state right: 0.0
-            state first: 0
-            [0..<8].each { one in
-                last[one]: slow[one] * last[one] + (1.0 - slow[one]) * low[one] * held[first + places[one]]
-                one % 2 = 0 -> left: left + last[one]
-                one % 2 = 1 -> right: right + last[one]
-                first: first + long[one]
+            [0..<16].each { one in
+                let hand: one % 4
+                let end: ends[14 + one] - whole[hand]
+                let came: parts[hand] * out(end + 1) + parts[4 + hand] * out(end) + parts[8 + hand] * out(end - 1) + parts[12 + hand] * out(end - 2)
+                let new: slow[one] * last[one] + (1.0 - slow[one]) * low[one] * came
+                last[one]: new
+                round[one]: new
+                one % 2 = 0 -> left: left + new
+                one % 2 = 1 -> right: right + new
             }
-            state round: last
-            [4, 2, 1].each { far in
+            // Four times each with the next, their sum and their difference: then all
+            // are in each.
+            [0..<2].each { _ in
                 [0..<8].each { one in
-                    one / far % 2 = 0 -> {
-                        let here: round[one]
-                        round[one]: here + round[one + far]
-                        round[one + far]: here - round[one + far]
-                    }
+                    mixed[one]: round[2 * one] + round[2 * one + 1]
+                    mixed[8 + one]: round[2 * one] - round[2 * one + 1]
+                }
+                [0..<8].each { one in
+                    round[one]: mixed[2 * one] + mixed[2 * one + 1]
+                    round[8 + one]: mixed[2 * one] - mixed[2 * one + 1]
                 }
             }
-            first: 0
-            [0..<8].each { one in
-                let goes: { one % 2 = 0 -> in_[at];  on[at] }
-                held[first + places[one]]: 0.3535533905932738 * round[one] + { one % 4 < 2 -> loud * goes;  -loud * goes }
-                places[one]: { places[one] + 1 = long[one] -> 0;  places[one] + 1 }
-                first: first + long[one]
-            }
+            [0..<16].each { one in into(14 + one, value: 0.25 * round[one] + { one % 4 < 2 -> goes[one % 2];  -goes[one % 2] }) }
             $to.left[at]: to.left[at] + left
             $to.right[at]: to.right[at] + right
         }
+        place: here
         rest: rest - to.count
-        !rings -> held: Array<Float>()
     }
 }
 
-// What goes in twice, of a sound and again of what that is in, adds up.
+// The first number from here on that only 1 and itself divide.
+function prime {
+    let from: Int
+    state number: from
+    [2..<number].contains { one in one * one <= number & number % one = 0 } { number: number + 1 }
+    return number
+}
+
+// `direct` is how much of the sound itself is heard, all or nothing.
 @sound construct InRoom {
     let sound: @sound
     let much: Float
+    let direct: 1.0
+    let room: Room?
     function fills {
         binding to: Stretch
         let at: Spot
-        state alone: silence(from: to.from, count: to.count)
-        alone.opens()
+        state alone: to.alone()
         sound.adds(to: $alone, at: at)
-        $to.opens()
-        let count: to.count
-        [0..<count].each { index in
-            $to.left[index]: to.left[index] + alone.left[index]
-            $to.right[index]: to.right[index] + alone.right[index]
-            $to.left[count + index]: to.left[count + index] + alone.left[count + index] + much * alone.left[index]
-            $to.right[count + index]: to.right[count + index] + alone.right[count + index] + much * alone.right[index]
-        }
+        $to.takes(alone.left.map { one in much * one }, alone.right.map { one in much * one }, in: { room = .present(own) -> own;  to.room })
+        alone.left: alone.left.map { one in direct * one }
+        alone.right: alone.right.map { one in direct * one }
+        $to.takes(alone) { list, ear in list }
     }
 }
 

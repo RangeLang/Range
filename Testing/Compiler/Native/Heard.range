@@ -143,10 +143,10 @@ function thousandths { let _ one: Float;  return Math.nearestWhole(one * 1000.0)
 
     // 6. A room goes on when nothing goes into it any more.
     state room: deaf()
-    state rung: stage(Block(high: 100).sound(Knock().room(0.5), on: .press))
+    state rung: stage(Block(high: 100).sound(Knock().reverb(0.5), on: .press))
     click($rung, y: 5)
     [0..<30].each { _ in hears(ears: $room, rung);  rung.forget() }
-    print("\(room.playing.count) \(room.rests) \(room.live.work.room.rings)")
+    print("\(room.playing.count) \(room.rests) \(room.live.work.rings)")
 
     // 7. One that is turned on and off: heard no more a twentieth of a second later.
     state turned: deaf()

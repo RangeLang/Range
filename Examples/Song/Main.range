@@ -49,7 +49,7 @@ enum Note {
     derived line: Beats(every: 0.9) { identity;  value;  Rest();  identity;  identity.loud(0.6);  value;  Rest();  Rest() }
     derived body: Together {
         Strings(pitch: 55.0, lasts: 18.0, depth: $depth)
-        line.again(every: 7.2, times: 2).again(every: 0.3, times: 4, softer: 0.4)
+        line.echo(every: 7.2, times: 2, softer: 1.0).echo(every: 0.3, times: 4, softer: 0.4)
     }
 }
 

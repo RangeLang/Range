@@ -85,10 +85,10 @@ function tail {
     let _ sound: @sound
     let seconds: 0.05
     let count: 480
-    state work: Worked(count: count, fade: 0, room: Room(seconds: seconds))
+    state work: Worked(count: count, fade: 0, room: Room(seconds: seconds, meters: 2.0))
     state left: Array<Float>()
     state right: Array<Float>()
-    work.at < 480 | work.room.rings {
+    work.at < 480 | work.rings {
         let next: work.next({ work.at < 480 -> sound;  Rest() })
         left: left + next.left
         right: right + next.right
@@ -103,7 +103,7 @@ function near { let _ a: Float;  let _ b: Float;  return Math.absolute(a - b) < 
     knocks(Together { Knock(0.25);  Knock(0.375);  Knock(0.125).at(0.002) }) != [0.625, 0.0, 0.125, 0.0, 0.0] -> return 1
     knocks(Beats(every: 0.002) { Knock(0.5);  Rest();  Knock(0.25) }) != [0.5, 0.0, 0.0, 0.0, 0.25] -> return 2
     knocks(Knock(0.5).loud(0.5)) != [0.25, 0.0, 0.0, 0.0, 0.0] -> return 3
-    knocks(Knock(0.5).again(every: 0.002, times: 3, softer: 0.5)) != [0.5, 0.0, 0.25, 0.0, 0.125] -> return 4
+    knocks(Knock(0.5).echo(every: 0.002, times: 3, softer: 0.5)) != [0.5, 0.0, 0.25, 0.0, 0.125] -> return 4
     let right: heard(Hum(0.5).side(1.0))
     right.left[100] != 0.0 | right.right[100] != 0.5 -> return 5
     // Three steps are 0.003 seconds: its hundredth round is over at 0.3.
@@ -139,12 +139,13 @@ function near { let _ a: Float;  let _ b: Float;  return Math.absolute(a - b) < 
     !same(below) | !same(Tones().above(800, sharp: 4)) | !same(below.at(0.03)) -> return 15
     !same(Loop(every: 0.0123, rings: 0.03, [Drum()]).below(800)) -> return 16
     // Past what can be heard all of it is, or nothing.
-    heard(Hum(0.5).above(0)).left[100] != 0.5 | heard(Hum(0.5).below(24000)).left[100] != 0.5 -> return 17
-    heard(Hum(0.5).below(0)).left[100] != 0.0 | heard(Hum(0.5).above(24000)).left[100] != 0.0 -> return 18
+    function hums { let _ sound: @sound;  return Math.nearestWhole(10000.0 * heard(sound).left[100]) }
+    hums(Hum(0.5).above(0)) != 5000 | hums(Hum(0.5).below(24000)) != 5000 -> return 17
+    hums(Hum(0.5).below(0)) != 0 | hums(Hum(0.5).above(24000)) != 0 -> return 18
 
     // A clap falls to 1/1000 in the seconds of the room, not the same for both
     // ears, and what is heard before the first echo is the clap.
-    let clap: Knock(0.5).room(1)
+    let clap: Knock(0.5).reverb(1)
     let all: tail(clap, seconds: 0.2)
     let whole: energy(all.left, after: 0.01)
     energy(all.left, after: 0.18) < 0.000001 * whole | energy(all.left, after: 0.22) > 0.000001 * whole -> return 19
@@ -155,11 +156,30 @@ function near { let _ a: Float;  let _ b: Float;  return Math.absolute(a - b) < 
     [0..<4320].each { at in short.left[at] != long.left[at] | short.right[at] != long.right[at] -> return 21 }
     tail(Knock(0.5)).count != 480 -> return 22
     // What goes in inside and outside adds up, and a filter is over both.
-    tail(Together { Knock(0.5).room(0.5) }.room(0.5)).left != long.left -> return 23
-    tail(Knock(0.5).room(0.25).room(0.75)).left != long.left -> return 27
+    tail(Together { Knock(0.5).reverb(0.5) }.reverb(0.5)).left != long.left -> return 23
+    tail(Knock(0.5).reverb(0.25).reverb(0.75)).left != long.left -> return 27
     let before: tail(clap.below(800))
-    let after: tail(Knock(0.5).below(800).room(1))
+    let after: tail(Knock(0.5).below(800).reverb(1))
     [0..<4320].each { at in Math.absolute(before.left[at] - after.left[at]) > 0.000001 -> return 24 }
+    // Two rooms ring by themselves, equal ones are one, and all are still at the end.
+    state both: Worked(count: 480, fade: 0, room: Room(seconds: 0.05))
+    let small: Room(seconds: 0.1, meters: 2.0)
+    both.next(Together { Knock(0.5).reverb(0.5);  Knock(0.5).reverb(only: 0.5, in: small);  Hum(0.1).reverb(0.1, in: Room(seconds: 0.1, meters: 2.0)) })
+    both.rooms.count != 2 -> return 29
+    both.rings { both.next(Rest()) }
+    let away: tail(Knock(0.5).reverb(only: 1))
+    away.left[0] != 0.0 | Math.absolute(away.left[2000] - long.left[2000]) > 0.000001 -> return 30
+
+    // An echo until 1/1000 is left.
+    Knock(0.5).echo(every: 1.0).places.count != 11 -> return 31
+    // Several that play differ from ear to ear; an amplifier leaves 0.3 as it is,
+    // holds back what is louder, and does so before `loud`.
+    let several: heard(Tones().chorus(1.0), from: 0.1)
+    several.left[100] = several.right[100] | !same(Tones().chorus(1.0)) -> return 32
+    hums(Hum(0.3).drive(1.0).loud(0.5)) != 1500 | hums(Hum(0.8).drive(1.0)) > 3100 | hums(Hum(0.8).drive(0.0)) != 7750 -> return 33
+    // An amount that changes goes by the sound's own time, and may jump.
+    !same(Filtered(Tones(), sharp: 4.0) { time in { time > 0.025 -> 3000.0;  300.0 } }.at(0.003)) -> return 34
+    knocks(Bent(Hum(0.5)) { value, time, ear in { time < 0.001 -> value;  value * rising(1.0 + ear * 0.5) } }.at(0.001)) != [0.0, 0.5, 0.25, 0.25, 0.25] -> return 35
     // Many at once stay below 1.
     let loud: heard(Together { Hum(0.9);  Hum(0.9);  Hum(-5.0).at(0.002) })
     loud.left[50] <= 0.9 | loud.left[50] >= 1.0 | loud.left[200] >= -0.9 | loud.left[200] <= -1.0 | limited(0.7) != 0.7 -> return 25

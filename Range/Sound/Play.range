@@ -29,7 +29,7 @@ function play {
     live.begins(at: turn.at, from: turn.from)
     state ends: seconds
     // Without the one that started it, it does not wait for the room either.
-    live.speaker.now() < ends + 0.1 | ends > 0.0 & live.work.room.rings {
+    live.speaker.now() < ends + 0.1 | ends > 0.0 & live.work.rings {
         live.goes { now in
             now > ends - 0.001 -> Rest()
             before(now)
@@ -52,7 +52,7 @@ function worked {
     state work: Worked(room: room)
     [0..<Math.nearestWhole(seconds * 10.0)].each { _ in before(work.from);  takes(work.next(sound)) }
     takes(work.next(Rest()))
-    work.room.rings { takes(work.next(Rest())) }
+    work.rings { takes(work.next(Rest())) }
 }
 
 // Plays what goes on for as long as somebody asks for it, and may be another
@@ -74,7 +74,7 @@ construct Live {
         let from: Float
         speaker.begins(by: at, with: from)
         work.at: Math.nearestWhole(from * 48000.0)
-        from > 0.0 -> work.old: silence(from: from - 0.05, count: 4800)
+        from > 0.0 -> work.old: silence(from: from - 0.05, count: 4800, room: work.room)
         plays: true
         began: true
     }
@@ -91,7 +91,7 @@ construct Live {
         let now: speaker.now()
         work.from < now -> {
             work.at: Math.nearestWhole(now * 48000.0)
-            work.old: silence(from: now - 0.05, count: 4800)
+            work.old: silence(from: now - 0.05, count: 4800, room: work.room)
         }
         return now
     }

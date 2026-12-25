@@ -14,7 +14,7 @@ import View, Sound
         Lines(["After an hour the trees stand closer.", "Something rushes, far off."])
         Hills()
         Waterfall().sound(Water())
-        Button("Ring") { }.sound(Bell().room(0.4), on: .press)
+        Button("Ring") { }.sound(Bell().reverb(0.4), on: .press)
         Lines(["Behind it the valley is quiet again."])
         Hills()
         Hills()
