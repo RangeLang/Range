@@ -8,6 +8,12 @@ function compileArguments {
     state request: Compilation()
     let first: request.options(words: arguments)
     request.mode.isWhole() -> request.folders: platformFolder(language: compilerLanguage())
+    // A word alone may be a command that is mistyped.
+    first = .done(1) & Files.name(of: arguments[1]) = arguments[1] & Files.ending(of: arguments[1]) != ".range" & !FileSystem.isThere(at: arguments[1]) -> {
+        let commands: ["build", "run", "test", "version", "doctor", "install", "colors", "highlight", "lsp"].filter { one in isNear(typed: arguments[1], name: one) }
+        reportError(message: "range has no command '\(arguments[1])', and there is no file or folder of that name here\(meant(names: commands.map { one in "range \(one)" } + near(path: arguments[1])))")
+        return 66
+    }
     state running: Running()
     first = .done(at) -> return compileSources(request: request, inputs: arguments, first: at, running: $running)
     first = .failed(why) -> reportError(message: why)
@@ -69,7 +75,7 @@ function compileSources {
     let platform: sources.known(path: request.folders)
     [first..<inputs.count].each { at in
         state found: Sources()
-        found.collect(path: inputs[at]) = .failed(why) -> { reportError(message: why);  return 66 }
+        found.collect(path: inputs[at]) = .failed(why) -> { reportError(message: missing(path: inputs[at], why: why));  return 66 }
         let root: found.known(path: inputs[at])
         // The language's own sources have no modules.
         let languages: ["Language", "Core", "Gpu"].contains { one in isIn(folder: "\(platform)/\(one)", path: "\(root)/") }

@@ -139,4 +139,41 @@ done
 named "$work/paths" "in/stops.range:1:1 " --outline in/stops.range
 ln -s nowhere.range "$work/paths/in/Shapes/Gone.range"
 named "$work/paths/in" "cannot load Shapes/Gone.range: " test Shapes
+
+# Where nothing is at a path, the first part that is missing is named, and
+# what is near to it.
+near="$work/near"
+mkdir -p "$near/Shows/RoomApp" "$near/Shows/RoomIcon" "$near/Shows/Four" "$near/Many"
+echo '@main { print("shown") }' > "$near/Shows/RoomApp/Main.range"
+cp "$near/Shows/RoomApp/Main.range" "$near/Shows/Counter.range"
+echo 'Shows/Countre' > "$near/Shows/Counted.txt"
+for name in a1 a2 a3 a4; do cp "$near/Shows/Counter.range" "$near/Many/$name.range"; done
+# unfound STATUS SAYS WORDS...: `range WORDS` in $near says that alone.
+unfound() {
+    local wanted="$1" says="$2" status=0; shift 2
+    (cd "$near" && "$range" "$@" > "$work/out" 2>&1) || status=$?
+    [[ $status == "$wanted" && "$(cat "$work/out")" == "$says" ]] || fail "range $* ends with $status and says: $(cat "$work/out")"
+    cases=$((cases + 1))
+}
+for command in build run "run --now" highlight --outline; do
+    unfound 66 "there is no 'Shows/RoomAp' here; did you mean 'Shows/RoomApp'?" $command Shows/RoomAp
+done
+unfound 66 "there is no 'Shows/RoomAp' here; did you mean 'Shows/RoomApp'?" build Shows/RoomAp/ -o Room.app
+unfound 66 "there is no 'Shwos' here; did you mean 'Shows'?" build Shwos/RoomApp
+unfound 66 "there is no 'Shows/Room' here; did you mean 'Shows/RoomApp' or 'Shows/RoomIcon'?" build Shows/Room
+unfound 66 "there is no 'Shows/romapp' here; did you mean 'Shows/RoomApp'?" build Shows/romapp
+unfound 66 "there is no 'Shows/Counter' here; did you mean 'Shows/Counter.range'?" build Shows/Counter
+unfound 66 "there is no 'Shows/Conuterr.range' here; did you mean 'Shows/Counter.range'?" build Shows/Conuterr.range
+unfound 66 "there is no '$near/Shwos' here; did you mean '$near/Shows'?" build "$near/Shwos/RoomApp"
+unfound 66 "there is no 'Many/a' here; did you mean 'Many/a1.range', 'Many/a2.range' or 'Many/a3.range'?" build Many/a
+unfound 66 "there is no 'Shows/Fuor' here; did you mean 'Shows/Four'?" build Shows/Fuor
+unfound 66 "there is no 'Shows/Fxxr' here" build Shows/Fxxr
+unfound 66 "there is no 'Shows/Zoo' here" build Shows/Zoo
+unfound 66 "range has no command 'bild', and there is no file or folder of that name here; did you mean 'range build'?" bild Shows
+unfound 66 "range has no command 'Shws', and there is no file or folder of that name here; did you mean 'Shows'?" Shws
+unfound 66 "range has no command 'Zoo', and there is no file or folder of that name here" Zoo
+unfound 1 "there is no file and no folder 'Shwos' here, and no test or construct with tests is called so; did you mean 'Shows'?" test Shwos
+unfound 66 "cannot load Shows: Is a directory" highlight Shows
+unfound 66 "cannot load Shows/Counter.range/Main: Not a directory" build Shows/Counter.range/Main
+unfound 0 "shown" run Shows/RoomApp
 echo "range run: $cases cases of a program as it is built and of how files are named, Ctrl-C, a window and the hardened runtime=pass"

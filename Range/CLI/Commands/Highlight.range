@@ -12,5 +12,6 @@ function highlight {
         listRoles(roles: rolesOf(text: text, program: $program.whole, source: program.whole.last))
         return 0
     }
+    read = .failed(problem) -> reportError(message: missing(path: path, why: "cannot load \(path): \(problem.message())"))
     return 66
 }

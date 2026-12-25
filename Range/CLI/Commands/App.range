@@ -11,7 +11,7 @@ function buildApp {
     let source: String
     let output: String
     let resolved: FileSystem.resolved(at: source)
-    resolved = .failed(problem) -> { reportError(message: "cannot load \(source): \(problem.message())");  return 66 }
+    resolved = .failed(problem) -> { reportError(message: missing(path: source, why: "cannot load \(source): \(problem.message())"));  return 66 }
     let folder: { resolved = .done(real) -> real;  "" }
     FileSystem.facts(at: source) = .done(there) & there.kind != .folder -> { reportError(message: "an app is made of the folder of a project, and \(source) is a file");  return 65 }
     let name: programName(path: source)

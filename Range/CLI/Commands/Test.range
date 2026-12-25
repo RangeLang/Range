@@ -58,7 +58,7 @@ function test {
     }
     ends.count() = 0 -> {
         status != 0 -> return status
-        name != "" -> print("there is no file and no folder '\(name)' here, and no test or construct with tests is called so")
+        name != "" -> print("there is no file and no folder '\(name)' here, and no test or construct with tests is called so\(meant(names: near(path: name)))")
         name = "" -> print("no function with @test is in \({ given = "." -> "this folder";  given })")
         return 1
     }

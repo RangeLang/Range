@@ -1,0 +1,74 @@
+// What is said where no file or folder is at a path that was typed.
+
+// `why` it cannot be loaded; where that is because nothing is there, the first
+// part of the path that is missing, and what was probably meant.
+function missing {
+    let path: String
+    let why: String
+    FileSystem.facts(at: path) = .failed(problem) & problem = .missing & path != "" & !FileSystem.isThere(at: path) ->
+        return "there is no '\(missingPart(of: path))' here\(meant(names: near(path: path)))"
+    return why
+}
+
+function missingPart {
+    let of: String
+    state part: of
+    !FileSystem.isThere(at: Files.folder(of: part)) { part: Files.folder(of: part) }
+    return byteRegion(text: part, from: 0, to: Files.lastEnd(of: part))
+}
+
+// The sources and folders beside the missing part whose names are near to it,
+// as one would type them.
+function near {
+    let path: String
+    let part: missingPart(of: path)
+    let before: byteRegion(text: part, from: 0, to: Files.lastStart(of: part))
+    state names: Array<String>()
+    FileSystem.folder(at: Files.folder(of: part)) = .done(held) -> {
+        held.files.each { one in one.ending = ".range" & isNear(typed: part, name: one.name) -> names.append(before + one.name) }
+        held.folders.each { one in isNear(typed: part, name: one.name) -> names.append(before + one.name) }
+    }
+    return Files.sorted(names: names)
+}
+
+// "; did you mean 'a', 'b' or 'c'?", of three at most.
+function meant {
+    let names: Array<String>
+    let count: { names.count > 3 -> 3;  names.count }
+    state said: ""
+    [0..<count].each { at in
+        said: said + { at = 0 -> "; did you mean ";  at = count - 1 -> " or ";  ", " } + "'\(names[at])'"
+    }
+    return said + { count = 0 -> "";  "?" }
+}
+
+// Whether `name` begins with what was typed or is one or two letters away from
+// it, large or small and without what they end in.
+function isNear {
+    let typed: String
+    let name: String
+    let a: smallLetters(of: Files.title(of: typed))
+    let b: smallLetters(of: Files.title(of: name))
+    return (b.count >= a.count & b.slice(at: 0..<a.count) = a) | isNear(a: a, b: b, by: { a.count > 4 -> 2;  1 })
+}
+
+function smallLetters {
+    let of: String
+    return of.scalars.map { one in one + { one >= 65 & one <= 90 -> 32;  0 } }
+}
+
+// Whether at most `by` letters of `a` from `i` on are changed, left out, too
+// many or exchanged with the next, seen from `b` from `j` on.
+function isNear {
+    let a: Array<Int>
+    let b: Array<Int>
+    let i: 0
+    let j: 0
+    let by: Int
+    i = a.count | j = b.count -> return a.count - i + b.count - j <= by
+    a[i] = b[j] -> return isNear(a: a, b: b, i: i + 1, j: j + 1, by: by)
+    by = 0 -> return false
+    i + 1 < a.count & j + 1 < b.count & a[i] = b[j + 1] & a[i + 1] = b[j] & isNear(a: a, b: b, i: i + 2, j: j + 2, by: by - 1) -> return true
+    return isNear(a: a, b: b, i: i + 1, j: j + 1, by: by - 1) | isNear(a: a, b: b, i: i, j: j + 1, by: by - 1)
+        | isNear(a: a, b: b, i: i + 1, j: j, by: by - 1)
+}
