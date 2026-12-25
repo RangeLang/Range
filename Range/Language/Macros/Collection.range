@@ -222,6 +222,59 @@ macro collection: Construct {
                 }
                 return result
             }
+
+            // The elements in the order of what `by` gives for each, the least
+            // first, as an Array: `people.sort(by: { person in person.age })`.
+            // It is asked once for each, for anything that has `<`, and equal
+            // ones stay as they stood. Runs that are in order already are
+            // merged, two and two, until there is one; `order` holds places.
+            function sort<Key> {
+                let by: (Element) -> Key
+                let keys: map(by)
+                state order: Array<Int>()
+                state ends: Array<Int>()
+                keys.each { key, at in
+                    at > 0 & key < keys[at - 1] -> ends.append(at)
+                    order.append(at)
+                }
+                ends.append(count)
+                ends.count > 1 {
+                    state merged: Array<Int>()
+                    state joined: Array<Int>()
+                    state left: 0
+                    state run: 0
+                    run < ends.count {
+                        let middle: ends[run]
+                        let end: { run + 1 < ends.count -> ends[run + 1];  middle }
+                        state right: middle
+                        left < middle | right < end {
+                            left = middle | (right < end & keys[order[right]] < keys[order[left]]) -> {
+                                merged.append(order[right])
+                                right: right + 1
+                                continue
+                            }
+                            merged.append(order[left])
+                            left: left + 1
+                        }
+                        joined.append(end)
+                        left: end
+                        run: run + 2
+                    }
+                    order: merged
+                    ends: joined
+                }
+                return order.map { at in read(at: at) }
+            }
+
+            // The same for elements that have `<` themselves: `scores.sort()`.
+            function sort { return sort(by: { one in one }) }
+
+            // The elements from the last to the first, as an Array.
+            function reversed {
+                state result: Array<Element>()
+                [0..<count].each { at in result.append(read(at: count - 1 - at)) }
+                return result
+            }
         }
     }
 

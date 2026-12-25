@@ -20,6 +20,18 @@ construct String {
         return byteRegion(text: value, from: at.lower, to: at.upper)
     }
 
+    // Whether it stands before `other`: by the numbers its letters have in
+    // Unicode, which is the order of the bytes. So "Z" stands before "a", and
+    // "ä" after "z": what a reader of a language expects is not done here.
+    function < {
+        let other: String
+        [0..<value.count].each { at in
+            at = other.count -> return false
+            value.byte(at: at) != other.byte(at: at) -> return value.byte(at: at) < other.byte(at: at)
+        }
+        return value.count < other.count
+    }
+
     // The place of the character at or before `at`, and of the one after it:
     // places a slice can begin and end at. Each is within the text.
     function characterStart {

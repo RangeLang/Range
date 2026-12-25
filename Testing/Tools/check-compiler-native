@@ -2732,6 +2732,7 @@ asks generic-again "'added' needs the '+' of its T, and Point has none" 'added(P
 asks generic-construction "'more' needs the '+' of its T, and Point has none" 'more(Point(x: 1))'
 asks generic-member "'x' needs the 'x' of its T, and Int" 'x(3)'
 asks generic-construct-operation "'twice' needs the '+' of each Side, and Point has none" 'Pair(a: Point(x: 1), b: Point(x: 2)).twice()'
+asks sort-of-no-order "'sort' needs the '<' of each element, and Point has none" '[Point(x: 1), Point(x: 2)].sort()'
 # What the '*' or the '<' of a T gives is what the type's own gives: a Float here.
 run generic-gives 42 "" "$(case_file generic-gives 'construct Vector {
     let x: Float
@@ -3351,8 +3352,8 @@ reject constraint-type "'twice' requires T: Int | Float; String does not satisfy
 reject constraint-type-width "'twice' requires T: Int | @float; Int<bits: 8> does not satisfy it" \
     'function twice<T: Int | @float> { let a: T;  return a + a }
 @main { let x: twice(a: Int<bits: 8>(2));  return 0 }'
-reject constraint-type-shared "'<' is not declared on T: its constraint Int | String does not give it; in less<T>" \
-    'function less<T: Int | String> { let a: T;  let b: T;  return a < b }
+reject constraint-type-shared "'>' is not declared on T: its constraint Int | String does not give it; in more<T>" \
+    'function more<T: Int | String> { let a: T;  let b: T;  return a > b }
 @main { return 0 }'
 reject constraint-type-member "T has no member 'wings': its constraint Cat | Bird does not give it; in f<T>" \
     'construct Cat { let legs: 4 }

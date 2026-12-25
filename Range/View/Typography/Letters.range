@@ -52,7 +52,7 @@ construct GlyphOutline {
     // reaches zero.
     function solid {
         // Each corner of a closed loop is the beginning of one edge.
-        let heights: ascending(edges.map { edge in Float(edge.from.y) })
+        let heights: edges.map { edge in Float(edge.from.y) }.sort()
         state bands: InkBands(edges: edges, last: edges.map { _ in -1 })
         [1..<heights.count].each { i in heights[i - 1] < heights[i] -> bands.band(top: heights[i - 1], bottom: heights[i]) }
         return GlyphOutline(edges: { bands.covered | (bands.right & bands.left) -> bands.ink();  edges }, low: low, high: high)
@@ -79,18 +79,6 @@ construct GlyphOutline {
         edges.each { edge in winding: winding + crossing(point: point, edge: normalized(edge: edge)) }
         return winding != 0.0
     }
-}
-
-function ascending {
-    let _ values: Array<Float>
-    state sorted: values
-    [1..<sorted.count].each { i in
-        let value: sorted[i]
-        state at: i
-        at > 0 & sorted[at - 1] > value { sorted[at]: sorted[at - 1];  at: at - 1 }
-        sorted[at]: value
-    }
-    return sorted
 }
 
 // A part of an edge, by its heights, and whether the ink begins at it.

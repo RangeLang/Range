@@ -35,16 +35,10 @@ construct Place {
     function listed {
         let paths: Array<String>
         let folder: Bool
-        state names: Array<String>()
-        paths.each { path in
-            let name: Files.name(of: path)
-            name.byte(at: 0) != "." -> names.append("\(lowered(name))/\(path)")
-        }
-        return Files.sorted(names: names).map { both in
-            state at: 0
-            both.byte(at: at) != "/" { at: at + 1 }
-            Thing(path: both.slice(at: at + 1..<both.count), folder: folder, lowered: both.slice(at: 0..<at))
-        }
+        // A "/" ends the name, so "a.txt" stands before "a".
+        return paths.filter { path in Files.name(of: path).byte(at: 0) != "." }
+            .map { path in Thing(path: path, folder: folder, lowered: lowered(Files.name(of: path))) }
+            .sort(by: { thing in thing.lowered + "/" })
     }
 }
 

@@ -1,0 +1,67 @@
+// `sort` gives a list in order: by what a closure gives for each element, or
+// by the elements' own '<'. Equal ones stay as they stood.
+construct Person { let name: String;  let age: Int }
+
+// A type with a '<' of its own.
+construct Version {
+    let major: Int
+    let minor: Int
+    function < { let other: Version;  major != other.major -> return major < other.major;  return minor < other.minor }
+}
+
+function names { let _ people: Array<Person>;  return people.reduce(initial: "") { all, person in all + person.name + " " } }
+
+// Many numbers, some of them the same, that stand in no order.
+function mixed {
+    let count: Int
+    state all: Array<Int>()
+    state x: 7
+    [0..<count].each { _ in x: (x * 75 + 74) % 65537;  all.append(x % 1000) }
+    return all
+}
+
+@test function byWhatIsGiven {
+    let people: [Person(name: "Mia", age: 30), Person(name: "Ada", age: 41), Person(name: "Bo", age: 30), Person(name: "Ad", age: 7)]
+    @expect names(people.sort(by: { person in person.age })) = "Ad Mia Bo Ada "
+    @expect names(people.sort(by: { person in person.name })) = "Ad Ada Bo Mia "
+    @expect names(people.sort(by: { person in -person.age }).reversed()) = "Ad Bo Mia Ada "
+    @expect names(people) = "Mia Ada Bo Ad "
+    // It is asked once for each.
+    state asked: 0
+    let sorted: people.sort(by: { person in asked: asked + 1;  person.age })
+    @expect asked = 4 & sorted.count = 4
+}
+
+@test function byThemselves {
+    @expect [3, 1, 2].sort() = [1, 2, 3]
+    @expect [2.5, -1.0, 0.5].sort() = [-1.0, 0.5, 2.5]
+    @expect Array<Int>().sort() = Array<Int>()
+    @expect [5].sort() = [5]
+    @expect [1, 2, 3].reversed() = [3, 2, 1]
+    @expect Array<Int>().reversed() = Array<Int>()
+    let versions: [Version(major: 2, minor: 0), Version(major: 1, minor: 10), Version(major: 1, minor: 9)].sort()
+    @expect versions.map { one in one.minor } = [9, 10, 0]
+}
+
+@test function manyInOrder {
+    [1, 2, 3, 7, 8, 100, 1023].each { count in
+        let all: mixed(count: count)
+        // The places of equal ones go up.
+        let places: [0..<count].map { at in at }.sort(by: { at in all[at] })
+        @expect places.count = count
+        [1..<count].each { at in
+            let before: places[at - 1]
+            let after: places[at]
+            @expect all[before] < all[after] | (all[before] = all[after] & before < after)
+        }
+    }
+}
+
+// A text's '<' is the order of its bytes.
+@test function textsInOrder {
+    let a: "a"
+    @expect a < "b" & !("b" < a) & !(a < "a")
+    @expect "" < a & a < "ab" & !("ab" < a)
+    @expect "Z" < a & "z" < "ä" & "ä" < "日"
+    @expect ["b", "ä", "", "ab", "Z", "a"].sort() = ["", "Z", "a", "ab", "b", "ä"]
+}

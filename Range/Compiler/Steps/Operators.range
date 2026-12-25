@@ -116,8 +116,8 @@ extension Plan {
     }
 
     // The function that works out the operator `word` at `at` on what is in
-    // the place `on`, as its type writes it: -1 for a number or a text, on
-    // which it is a step, and where the type is not known or writes none.
+    // the place `on`, as its type writes it, a text's '<' too: -1 for a number,
+    // on which it is a step, and where the type is not known or writes none.
     function writtenOperator {
         let on: Int
         let word: Word
@@ -129,7 +129,7 @@ extension Plan {
             face >= 0 -> return faceFunction(face: face, spelled: graph.index.spelling(of: word), call: at)
             return -1
         }
-        isPlainKind(kind: is_) -> return -1
+        kinds[is_].size >= 0 -> return -1
         return operatorFor(declaration: kinds[is_].of, word: word, at: at, count: count)
     }
 

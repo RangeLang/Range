@@ -737,7 +737,7 @@ function layout {
 }
 
 // The placed views ordered by z, lowest first, keeping placing order among
-// equal ones: each is inserted after every one not higher than it.
+// equal ones.
 function byDepth {
     let placed: Array<Placed>
     // Most views are placed in depth order already. Give those back as
@@ -747,20 +747,5 @@ function byDepth {
         placed[index - 1].z > placed[index].z -> { ordered: false; break }
     }
     ordered -> return placed
-    state sorted: Array<Placed>()
-    placed.each { each in
-        state at: sorted.count
-        at > 0 & sorted[at - 1].z > each.z { at: at - 1 }
-        at = sorted.count -> {
-            sorted.append(each)
-            continue
-        }
-        state next: Array<Placed>()
-        sorted.each { other, index in
-            index = at -> next.append(each)
-            next.append(other)
-        }
-        sorted: next
-    }
-    return sorted
+    return placed.sort(by: { each in each.z })
 }
