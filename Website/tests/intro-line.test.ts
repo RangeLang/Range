@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { directionOnset, linePosition, lineRestart, openingLine, returningLine } from "../src/lib/intro/line";
+import { directionOnset, linePosition, openingLine, returningLine } from "../src/lib/intro/line";
 
 test("the opening line crosses both silent beats without stopping or snapping", () => {
   expect(openingLine).toEqual([1, 0, 2, 0]);
@@ -22,7 +22,7 @@ test("the return follows each strike, the Identity echo and the two closing rest
   }
 });
 
-test("Direction stays in the rests after Value across reentry and late arrivals", () => {
+test("Direction stays in the rests after Value wherever the count begins", () => {
   const lineTicks = 6;
   const ticks = Array.from({ length: 144 }, (_, tick) => tick);
   for (let start = 0; start < 48; start++) {
@@ -37,12 +37,20 @@ test("Direction stays in the rests after Value across reentry and late arrivals"
   expect(ticks.slice(37).filter(tick => directionOnset(tick, lineTicks))).toEqual([60, 84, 108, 132]);
 });
 
-test("the phrase comes back on the triangle's cycle wherever it is struck", () => {
-  for (let tick = 0; tick < 48; tick++) {
-    const start = lineRestart(tick, 12);
-    expect(start % 12).toBe(0);
-    // Value, half a cycle in, never crowds the strike or leaves it hanging.
-    expect(start + 6 - tick).toBeGreaterThanOrEqual(3);
-    expect(start + 6 - tick).toBeLessThanOrEqual(14);
+test("the clock begins anew with the line, so its first pair closes before the next opens", async () => {
+  // Counted from the first tick, each 1 opens a pair, its echo does not, and each 2 closes it.
+  const seen = Array.from({ length: 8 }, (_, beat) => beat).filter(beat => returningLine[beat] !== 0)
+    .map(beat => returningLine[beat] === 2 ? "close" : returningLine[beat - 1] === 1 ? "echo" : "open");
+  expect(seen).toEqual(["open", "close", "open", "echo", "close"]);
+
+  const song = await Bun.file(new URL("../src/lib/intro/song.svelte.ts", import.meta.url)).text();
+  // Out of Thing the one clock begins again, for every voice; the line has no start of its own.
+  expect(song).toMatch(/if \(exitingThing && playing && audioEnabled\) beginClock\(\);/);
+  const begin = song.slice(song.indexOf("function beginClock()"), song.indexOf("function startRhythm()"));
+  for (const line of ["clearTimeout(loopTimer)", "step = -1;", "rhythmTick = 0;", "functionStartTick = undefined;", "playStep();"]) {
+    expect(begin).toContain(line);
   }
+  const step = song.slice(song.indexOf("function playStep()"), song.indexOf("function beginClock()"));
+  expect(step).toContain("const lineTick = rhythmTick - 1;");
+  expect(step).toContain("stepMacroTracks(rhythmTick);");
 });

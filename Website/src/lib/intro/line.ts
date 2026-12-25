@@ -3,21 +3,12 @@ export const openingLine = [1, 0, 2, 0] as const;
 export const returningLine = [1, 2, 0, 1, 1, 2, 0, 0] as const;
 
 // Direction rings halfway through each half of the returning phrase,
-// in the rests after Value. Count from the line, even on a late entrance.
+// in the rests after Value.
 export const directionTicks = (lineTicks: number) => returningLine.length * lineTicks / 2;
 
 export function directionOnset(lineTick: number, lineTicks: number) {
   const period = directionTicks(lineTicks);
   return lineTick % period === period / 2;
-}
-
-// Where the returning phrase counts from when it is struck at `tick`: the
-// start of a cycle of the triangle, so the line, the triangle and the macro
-// share their beats. The one just begun if Value is still a while off, or
-// else the next.
-export function lineRestart(tick: number, cycle: number) {
-  const into = tick % cycle;
-  return into <= cycle / 4 ? tick - into : tick - into + cycle;
 }
 
 // A rest extends the trip to the next sounding side, including across
