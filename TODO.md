@@ -729,8 +729,6 @@ Still in shell, in this order:
   lists it as a word). The introduction's come from Examples/RangeApp/Samples. What Range says of
   their words lies beside them as files (`.roles`), written by make-roles; the compiler could give
   it as the app is built.
-- Letters are a little thinner in the app than in the browser at the same weight: 6 to 7 in 100
-  less ink in large bold words, about 10 in most, 12 to 18 in slanted comments.
 - The introduction shows `@cyclic` as plain Range (`macro cyclic: State`
   emitting `binding #State.name: #State.value % period` through `#graph`).
   No macro stands before a member's value yet: the piece is only coloured by
