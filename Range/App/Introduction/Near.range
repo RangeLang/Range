@@ -28,7 +28,7 @@ construct Room { let window: Size(width: 0, height: 0);  let size: window }
     derived known: room.window = window
 
     // What comes down to the view in it.
-    function inner { let above: Above;  let room: Size;  return above.under(path: above.path.child(known: above.path.known([view])[0], name: view.viewKind()), room: room) }
+    function inner { let above: Above;  let room: Size;  return above.under(path: above.path.child(known: above.path.known([view], above: above)[0].number, name: view.viewKind()), room: room) }
 
     function ownFits {
         let above: Above

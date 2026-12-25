@@ -19,6 +19,11 @@ construct Stage<S: @view> {
     // The states of the views inside of it that took a click, and where each
     // lens looks that was scrolled or pinched (Kept.range).
     state kept: Array<Kept>()
+    // The rows of the picture before this one, and those of this one as it was last
+    // looked at (Rows.range): it is written with what is shown, so that nothing is
+    // worked out again for it alone.
+    state rows: LastRows()
+    state now: LastRows()
     // How far each view with a transition is (Transition.range).
     state motions: Motions(tracked: true)
     // The view that the button went down on, if that has a `drag` (Drag.range).
@@ -33,7 +38,7 @@ construct Stage<S: @view> {
 
     derived laid: placing(view: windowRoot(view: view), in: Frame(position: Position(x: 0.0, y: 0.0), size: size), within: around())
     derived placed: laid.placed
-    function around { return layered(values: [Looks(states: kept), motions], over: within()) }
+    function around { return layered(values: [Looks(states: kept, rows: rows), motions], over: within()) }
 
     // What the next program finds of it (Kept.range), and takes. The states of
     // the view that is shown are its own.
@@ -156,6 +161,7 @@ construct Stage<S: @view> {
         state after: kept
         let took: viewTaps(view, happened: happened, above: below.under(path: own, box: laid.box(of: own)), laid: laid, states: $after)
         // The window's own view has its states itself.
+        rows: laid.rows
         kept: after.filter { one in !(one.slots = own.slots & one.bodies = 0 & view.viewRestored(states: one)) }
         return took
     }
@@ -174,7 +180,10 @@ construct Stage<S: @view> {
 
     // Forgets what is kept of the views that are not placed any more, and keeps
     // how far those on their way are (Spring.range).
-    function forget { laid.moves | laid.kept.count != kept.count -> kept: laid.kept }
+    function forget {
+        now: laid.rows
+        laid.moves | laid.kept.count != kept.count -> { kept: laid.kept;  rows: now }
+    }
 
     // Whether a view is still on its way, or one that is seen asks for the
     // time: the window asks for another frame only then.

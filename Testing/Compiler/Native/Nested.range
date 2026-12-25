@@ -128,7 +128,7 @@ function clicks<S: @view> {
     print("\(clicks(stage: $within, word: "b", times: 3)) \(clicks(stage: $within, word: "c")) \(words(on: within))")
 
     // What is given with `let` is always the newest. A row keeps the states of
-    // its place, whichever name comes to stand there.
+    // the name it was made for, wherever that comes to stand (Rows.range).
     state rows: stage(of: Rows(names: ["ada", "bob", "cleo"]))
     clicks(stage: $rows, word: "bob", times: 2)
     clicks(stage: $rows, word: "cleo")

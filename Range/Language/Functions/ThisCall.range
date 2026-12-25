@@ -1,6 +1,55 @@
-// The call that leaves an input out, as a number, for one that keeps what it
-// was told there: the same each time that call is made, and in the program as it
-// is changed, as long as the call is in it (Compiler/Meaning/ThisCall.range).
+// The call that leaves an input out, for one that keeps what it was told
+// there: the same each time that call is made, in a loop for the same element,
+// and in the program as it is changed, as long as the call is in it
+// (Compiler/Meaning/ThisCall.range).
 //
 //     construct Field { let name: String;  let madeBy: thisCall() }
-@pure @builtin function thisCall { return Int<bits: 64> }
+@pure @builtin function thisCall { return Call }
+
+// Which call it is, by a number, and what it was made for, where it stands in the
+// block of a closure that is given something, `people.each { person in Row(person) }`:
+// a number of all that is plain in that, one of its texts alone, and one of the
+// first thing in it. Two that are the same have the same; 0 is for none.
+//
+// The two functions are told each number and each text in it, in their order
+// (Compiler/Steps/Told.range).
+construct Call {
+    let number: Int<bits: 64>
+    let whole: Int<bits: 64>(0)
+    let texts: Int<bits: 64>(0)
+    let first: Int<bits: 64>(0)
+
+    function with {
+        let number told: Int<bits: 64>
+        return Call(number: number, whole: mixed(whole, told), texts: texts, first: { first = 0 -> mixed(0, told);  first })
+    }
+
+    // A long text by its length, its beginning and its end.
+    function with {
+        let text: String
+        let count: text.count
+        state own: mixed(0, Int<bits: 64>(count))
+        // Eight bytes at a time.
+        state eight: Int<bits: 64>(0)
+        state at: 0
+        at < count {
+            at = 56 & count > 64 -> at: count - 8
+            eight: eight.rotatedLeft(by: 8).xor(Int<bits: 64>(text.byte(at: at)))
+            at: at + 1
+            at % 8 = 0 -> { own: mixed(own, eight);  eight: 0 }
+        }
+        own: mixed(own, eight)
+        return Call(number: number, whole: mixed(whole, own), texts: mixed(texts, own), first: { first = 0 -> own;  first })
+    }
+}
+
+// `all` and then `one`, as one number, which is not 0.
+function mixed {
+    let _ all: Int<bits: 64>
+    let _ one: Int<bits: 64>
+    state so: all.rotatedLeft(by: 23).xor(one).xor(0x2545F4914F6CDD1D)
+    so: so.xor(so.shiftedLeft(by: 13))
+    so: so.xor(so.shiftedRight(by: 7))
+    so: so.xor(so.shiftedLeft(by: 17))
+    return so.or(1)
+}

@@ -1,9 +1,10 @@
 // `thisCall()`, as the value of an input, says which call left that out: the
-// same each time that call is made, and another for another call.
+// same each time that call is made, and another for another call. In a loop it
+// is another for another element.
 
 construct Field { let name: String;  let madeBy: thisCall() }
 construct Many<T> { let of: T;  state madeBy: thisCall() }
-construct Holds { let _ gives: () -> Int<bits: 64> }
+construct Holds { let _ gives: () -> Call }
 
 function numbered { let _ n: 0;  let madeBy: thisCall();  return madeBy }
 // The call in here is one, and this one gives its own on.
@@ -17,18 +18,18 @@ macro fruit: Construct {
 @fruit construct Pear { let by: thisCall();  function twice { return [cut(), cut()] } }
 function aFruit { let _ one: @fruit;  return one }
 
-function differ { let _ all: Array<Int<bits: 64>>;  all.each { one, at in all.each { other, there in at != there & one = other -> return false } };  return true }
+function differ { let _ all: Array<Call>;  all.each { one, at in all.each { other, there in at != there & one = other -> return false } };  return true }
 
 @main {
-    state seen: Array<Int<bits: 64>>()
+    state seen: Array<Call>()
     [true, false].each { first in
         first -> seen.append(Field(name: "above").madeBy)
         seen.append(Field(name: "below").madeBy)
     }
-    print("\(seen.count) \(seen[0] = seen[1]) \(seen[1] = seen[2]) \(Field(name: "given", madeBy: 7).madeBy)")
+    print("\(seen.count) \(seen[0].number = seen[1].number) \(seen[1].number = seen[2].number) \(seen[1] = seen[2]) \(Field(name: "given", madeBy: Call(number: 7)).madeBy.number)")
     print("\(differ([numbered(), numbered(), numbered(1), Many(of: 1).madeBy, Many(of: "a").madeBy, onward(), onward()])) \(inside() = inside())")
-    state cuts: Array<Int<bits: 64>>()
-    state made: Array<Int<bits: 64>>()
+    state cuts: Array<Call>()
+    state made: Array<Call>()
     [aFruit(Apple()), aFruit(Pear()), aFruit(Pear())].each { one in cuts.append(one.cut());  cuts.append(one.cut());  made.append(one.made()) }
     print("\(cuts[0] = cuts[2]) \(cuts[0] = cuts[1]) \(differ(made)) \(differ(Pear().twice()))")
     // What a closure that is held calls is the closure's.

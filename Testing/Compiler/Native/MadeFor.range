@@ -1,0 +1,50 @@
+// What a call was made for, as `thisCall()` says it: all that is plain in what the
+// closure around it is given first, its texts, and the first thing in it.
+
+construct Field { let by: thisCall() }
+function field { let by: thisCall();  return by }
+function runs { let _ run: () -> Void;  run() }
+
+enum Kind { case none;  case named: String;  case two: { let a: Int;  let b: Bool } }
+construct Tree { let name: String;  let below: Array<Tree>() }
+macro fruit: Construct {}
+@fruit construct Pear { let n: 1 }
+construct Does { let name: String;  let does: () -> Void;  let by: Field();  let fruit: @fruit }
+construct Person {
+    let name: String
+    let age: 30
+    let kind: Kind.none
+    let high: 1.5
+    let small: Float<bits: 32>(0.5)
+    let all: Array<Int>()
+    let boss: String?
+    let id: Int<bits: 64, signed: false>(7).inverted()
+    let tree: Tree(name: "a")
+}
+
+function says {
+    let _ what: String
+    let _ all: Array<Call>
+    print("\(what): \([1..<all.count].map { at in "\(all[at].number = all[0].number) \(all[at].whole = all[0].whole) \(all[at].texts = all[0].texts) \(all[at].first = all[0].first)" })")
+}
+
+@main {
+    let ann: Person(name: "Ann")
+    says("people", [ann, ann, Person(name: "Ben"), Person(name: "Ann", age: 31), Person(name: "Ann", kind: .named("x")), Person(name: "Ann", kind: .two(a: 1, b: true)), Person(name: "Ann", high: 1.25),
+        Person(name: "Ann", small: Float<bits: 32>(0.25)), Person(name: "Ann", all: [1]), Person(name: "Ann", boss: "Ben"), Person(name: "Ann", tree: Tree(name: "a", below: [Tree(name: "b")]))].map { one, at in field() })
+    says("closures and views are passed over", [Does(name: "a", does: { print("y") }, fruit: Pear()), Does(name: "a", does: { print("x") }, fruit: Pear(n: 2))].map { one in Field().by })
+    says("numbers", [3, 3, 4].map { one in field() })
+    let long: [0..<30].map { _ in "abcd" }.reduce(initial: "") { all, one in all + one }
+    says("texts", [long, long, "b" + long, long + "b", long + "abcd", ""].map { one in field() })
+    says("lists", [[1, 2], [1, 2], [2, 1], [1]].map { one in field() })
+    // Of nothing: its place alone, a block given to a call in between, and none around.
+    state none: Array<Call>()
+    [ann].each { _ in runs { none.append(field()) } }
+    none.append(field())
+    print("\(none.map { one in one.whole = 0 & one.texts = 0 & one.first = 0 }) \([1, 2].map { one in field() }.contains { one in one.whole = 0 | one.texts != 0 })")
+    // In a branch, and as what a line holds.
+    ["a", "b"].each { name in
+        name = "b" -> { let one: Field();  print("\(one.by.whole != 0)") }
+    }
+    return 42
+}

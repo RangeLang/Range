@@ -23,7 +23,7 @@ import Files, Math, View
             Separator(color: Colors.line())
             Space {
                 // Another one for each folder, so that the field does not keep the keys.
-                Header(path: here.path, pinned: pinned(), query: $query, up: { up() }, pin: { pin() }, madeBy: opened)
+                Header(path: here.path, pinned: pinned(), query: $query, up: { up() }, pin: { pin() }, madeBy: Call(number: Int<bits: 64>(opened)))
                 Separator(color: Colors.line())
                 Space {
                     Tiles(things: found(), empty: empty(), chosen: chosen, eye: $eye, room: $room) { path in press(path: path) }

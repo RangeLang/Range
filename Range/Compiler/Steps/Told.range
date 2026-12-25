@@ -1,0 +1,143 @@
+// What a call was made for, as `thisCall()` says it: `person`, where a loop gives
+// each to a closure, `people.each { person in Row(person) }`. A function made for
+// each type goes through all that is plain in a value of it, and tells each number
+// and each text to a function of what `thisCall()` gives, by its type alone
+// (Language/Functions/ThisCall.range). Closures, bindings, views and what is a
+// @fruit are passed over.
+
+extension Plan {
+    // What `thisCall()` at `line` is for `call`: its number, and what is told of
+    // what it was made for.
+    function whence {
+        let call: Int
+        let line: Int
+        let kind: kindReached(reach: graph.follow(thing: line))
+        let fields: kindsOfFields(kind: kind)
+        let first: take(count: fields.count)
+        fields.each { one, at in
+            let number: { at = 0 -> graph.callNumber(of: call);  0 }
+            let size: kinds[one].size
+            bring(from: constant(held: { size = plain -> Held.number(number);  Held.sized(value: number, size: size) }), into: first + at, thing: line)
+        }
+        let so: take(count: 1)
+        step(does: Does.makes, a: first, b: fields.count, makes: so, thing: kinds[kind].of, kind: kind)
+        let thing: graph.madeFor(call: call)
+        !isPlaced(thing: thing) -> return so
+        return tells(of: placed[thing], so: so, thing: call)
+    }
+
+    // `so` with what is at `of`.
+    function tells {
+        let of: Int
+        let so: Int
+        let thing: Int
+        let kind: kindOf(place: of)
+        kind < 0 | kind = kindOf(place: so) -> return so
+        let it: kinds[kind]
+        it.size >= 0 & it.of >= 0 | it.of = texts -> return toldPlain(of: of, so: so, thing: thing)
+        !isSettled(kind: kind) -> return so
+        // A view is known by its own call.
+        graph.linesOf(declaration: it.of).each { line in isField(line: line) & graph.asksCall(line: line) -> return so }
+        let first: take(count: 2)
+        bring(from: of, into: first, thing: thing)
+        bring(from: so, into: first + 1, thing: thing)
+        let makes: take(count: 1)
+        let own: kindOf(place: so)
+        step(does: Does.calls, a: want(function_: it.of, given: [-2, -2], of: -1, on: kind, own: [own]), b: first, makes: makes, thing: thing, kind: own)
+        return makes
+    }
+
+    // `so` with one number or one text.
+    function toldPlain {
+        let of: Int
+        let so: Int
+        let thing: Int
+        let kind: kindOf(place: of)
+        let makes: take(count: 1)
+        graph.linesOf(declaration: kinds[kindOf(place: so)].of).each { line in
+            let lines_: { graph.ledBy(thing: line, word: .function) -> openLines(function_: line);  Array<Int>() }
+            lines_.count != 1 -> continue
+            let takes: kindReached(reach: graph.follow(thing: lines_[0]))
+            (kinds[takes].of = texts) != (kinds[kind].of = texts) -> continue
+            state from: of
+            kinds[kind].size >= 0 -> {
+                let size: sizes[kinds[kind].size]
+                // The bits of a float, and what fits of a number that has no sign.
+                size.float -> from: take(count: 1)
+                size.float -> step(does: Does.patterns, a: of, makes: from, thing: thing)
+                !size.float & !size.signed & size.bits = 64 -> {
+                    from: take(count: 1)
+                    step(does: Does.shiftsRight, a: of, b: one, makes: from, thing: thing)
+                }
+            }
+            let first: take(count: 1)
+            kindOf(place: from) = takes -> bring(from: from, into: first, thing: thing)
+            kindOf(place: from) != takes -> step(does: Does.converts, a: from, b: kinds[takes].size, makes: first, thing: thing)
+            runs(function_: line, does: Does.asks, owner: so, given: lines_, first: first, makes: makes, thing: thing)
+            return makes
+        }
+        return so
+    }
+
+    // What the function of a type does: given a value and what is told so far,
+    // that with all that is in the value.
+    function toldAll {
+        let kind: Int
+        let own: Int
+        let thing: Int
+        holds(place: 0, kind: kind)
+        holds(place: 1, kind: own)
+        let so: take(count: 1)
+        step(does: Does.copies, a: 1, makes: so, thing: thing)
+        let type: kinds[kind].of
+        // A case by its number, and what it holds.
+        graph.ledBy(thing: type, word: .enum) -> {
+            state ends: Array<Int>()
+            graph.linesOf(declaration: type).each { case_ in
+                word(of: case_) != .case -> continue
+                let is_: take(count: 1)
+                step(does: Does.isThat, a: 0, b: case_, makes: is_, thing: thing)
+                let past: step(does: Does.unless, a: is_, thing: thing)
+                state now: toldPlain(of: constant(held: Held.number(ends.count + 1)), so: so, thing: thing)
+                [0..<heldBy(case_: case_)].each { place in
+                    let part: take(count: 1)
+                    step(does: Does.part, a: 0, b: place, makes: part, thing: thing, kind: kindInCase(case_: case_, place: place, of: kind), to: case_)
+                    now: tells(of: part, so: now, thing: thing)
+                }
+                bring(from: now, into: so, thing: thing)
+                ends.append(step(does: Does.goes, thing: thing))
+                land(from: past)
+            }
+            landAll(all: ends, from: 0)
+            return so
+        }
+        let shape: shape(of: type)
+        let fields: kindsOfFields(kind: kind)
+        function field { let at: Int;  let makes: take(count: 1);  step(does: Does.member, a: 0, makes: makes, thing: thing, kind: fields[at], to: at);  return makes }
+        // A list by how many it has, and the first of them.
+        shape.many >= 0 -> {
+            shape.filled < 0 -> return so
+            let count: field(at: shape.filled)
+            bring(from: toldPlain(of: count, so: so, thing: thing), into: so, thing: thing)
+            let at: take(count: 1)
+            bring(from: zero, into: at, thing: thing)
+            let start: steps.count
+            settle()
+            let ends: [count, constant(held: Held.number(8))].map { end in
+                let more: take(count: 1)
+                step(does: Does.isLess, a: at, b: end, makes: more, thing: thing)
+                step(does: Does.unless, a: more, thing: thing)
+            }
+            let one_: take(count: 1)
+            step(does: Does.slotReads, a: 0, b: at, makes: one_, thing: thing, kind: fields[shape.many], to: shape.filled)
+            bring(from: tells(of: one_, so: so, thing: thing), into: so, thing: thing)
+            step(does: Does.adds, a: at, b: one, makes: at, thing: thing, kind: kindOf(place: at))
+            step(does: Does.goes, a: start, thing: thing)
+            landAll(all: ends, from: 0)
+            return so
+        }
+        state now: so
+        shape.lines.slice(at: 0..<shape.stored).each { line, at in !graph.ledBy(thing: line, word: .binding) -> now: tells(of: field(at: at), so: now, thing: thing) }
+        return now
+    }
+}

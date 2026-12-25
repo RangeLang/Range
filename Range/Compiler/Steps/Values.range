@@ -722,7 +722,7 @@ extension Plan {
         // What makes the construct, where that is known.
         let call: -1
         let written: held(holder: line, fact: .value)
-        call >= 0 & graph.asksCall(line: line) -> { bring(from: whence(call: call), into: place, thing: line);  return }
+        call >= 0 & graph.asksCall(line: line) -> { bring(from: whence(call: call, line: line), into: place, thing: line);  return }
         startsAbsent(type: written) -> {
             bring(from: constant(held: Held.choice(case_: absent, payload: Array<Held>())), into: place, thing: line)
             return

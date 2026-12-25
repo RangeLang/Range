@@ -977,8 +977,11 @@ construct Plan {
             step(does: Does.shows, a: 0, makes: makes, thing: function_, to: -3)
             leave(from: makes, thing: function_)
         }
-        compares & !writes_ -> comparison(of: function_, count: given.count)
-        !each & !compares & !writes_ & !applied & !holding & word(of: function_) != .derived -> {
+        // And given a value and what is told of it: all that is in it (Told.range).
+        let tells_: { given.count = 2 -> given[0] = -2;  false }
+        tells_ -> leave(from: toldAll(kind: standsOn, own: one.own[0], thing: function_), thing: function_)
+        compares & !writes_ & !tells_ -> comparison(of: function_, count: given.count)
+        !each & !compares & !writes_ & !tells_ & !applied & !holding & word(of: function_) != .derived -> {
             let outside: applies(declaration: function_, macro_: .extern)
             state line: graph.firsts[function_]
             line >= 0 {
@@ -995,7 +998,7 @@ construct Plan {
             last != .leaves | landed = steps.count -> leave(from: { ends -> constant(held: Held.number(0));  nothing }, thing: function_)
         }
         // What @main gives is said by what it returns alone.
-        let own: { writes_ -> kindPlain(of: texts);  compares -> kindOfTruths();  isApplied(kind: standsOn) | applied | word(of: function_) = .openBrace -> -1;  kindReached(reach: graph.follow(thing: function_)) }
+        let own: { writes_ -> kindPlain(of: texts);  tells_ -> one.own[0];  compares -> kindOfTruths();  isApplied(kind: standsOn) | applied | word(of: function_) = .openBrace -> -1;  kindReached(reach: graph.follow(thing: function_)) }
         let said: kindFilled(kind: own, on: standsOn, by: at)
         checks & said < 0 & gives_ = -2 -> print("\(graph.place(of: function_)): what '\(nameOf(declaration: function_))' gives is not known")
         state held: Array<Int>()

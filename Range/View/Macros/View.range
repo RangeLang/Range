@@ -350,7 +350,7 @@ macro view: Construct {
             // What comes down to its body.
             function viewWears {
                 let above viewAbove: Above
-                let madeBy viewInnerMadeBy: 1
+                let madeBy viewInnerMadeBy: ownCall()
                 return viewAbove.wearing(within: providing(into: viewWithin(above: viewAbove)), coating: coating, translation: translation, magnification: magnification,
                     placement: placement, boundary: boundary, clips: clips, frameSize: frameSize, takes: viewTakesClicks(), reads: viewReads(), madeBy: viewInnerMadeBy)
             }

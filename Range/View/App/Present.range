@@ -59,7 +59,7 @@ function shows {
     true {
         isFollowed() -> {
             leave(name: "windows", value: desk.open.map { one in
-                WindowBefore(window: one.native.window, known: one.known, title: one.title, size: one.size, began: one.began, arrived: one.stage.motions.arrived, kept: one.stage.left())
+                WindowBefore(window: one.native.window, known: one.known, title: one.title, size: one.size, began: one.began, arrived: one.stage.motions.arrived, kept: one.stage.left(), rows: one.stage.laid.rows)
             })
             desk.leave(leaves: leaves)
             let _: beside.leaves()
@@ -76,6 +76,7 @@ function shows {
                 before: before.filter { its in its.window.value != own.window.value }
                 state stage: one.window.stage(typefaces: renderer.typefaces)
                 stage.take(own.kept)
+                stage.rows: own.rows
                 stage.motions: Motions(tracked: true, arrived: own.arrived)
                 stage.read(renderer: $renderer)
                 !opened -> {

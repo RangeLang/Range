@@ -1,0 +1,157 @@
+// A row keeps what belongs to it, a note typed in it, the keys, a spring, wherever it
+// goes in its list: it is known by the thing it was made for.
+import View
+
+construct Person { let name: String;  let age: Int }
+construct Score { let points: Int;  let name: String }
+function p { let _ name: String;  let _ age: Int;  return Person(name: name, age: age) }
+
+// Each row says what it is, with a note that is typed.
+@view construct Noted {
+    let says: String
+    state note: ""
+    derived body: Space { Text(says).frame(width: 60);  TextField("", text: $note).frame(width: 60) }.layout(Row())
+}
+@view construct People { let all: Array<Person>;  derived body: Space { all.each { one in Noted(says: "\(one.name) \(one.age)") } }.layout(Column()) }
+@view construct Scores { let all: Array<Score>;  derived body: Space { all.each { one in Noted(says: "\(one.points) \(one.name)") } }.layout(Column()) }
+@view construct Texts { let all: Array<String>;  derived body: Space { all.each { one in Noted(says: one) } }.layout(Column()) }
+@view construct Placed_ { let all: Array<Person>;  derived body: Space { all.each { one, at in Noted(says: "\(at). \(one.name)") } }.layout(Column()) }
+@view construct Bars { let all: Array<Int>;  derived body: Stack { all.each { one in Noted(says: "\(one)") } } }
+// With something said of each, and written in place.
+@view construct Moving { let all: Array<Person>;  derived body: Space { all.each { one in Noted(says: one.name).animation(Spring(stiffness: 60, damping: 14)) } }.layout(Column()) }
+@view construct Padded { let all: Array<Person>;  derived body: Space { all.each { one in Noted(says: one.name).padding(2) } }.layout(Column()) }
+@view construct InPlace { let all: Array<Person>;  derived body: Space { all.each { one in Space { Text(one.name).frame(width: 20);  Noted(says: "\(one.age)") }.layout(Row()) } }.layout(Column()) }
+// A list in each row of a list.
+construct Team { let name: String;  let all: Array<String> }
+@view construct Teams { let all: Array<Team>;  derived body: Space { all.each { team in Space { Text(team.name);  team.all.each { one in Noted(says: one) } }.layout(Column()) } }.layout(Column()) }
+
+// Names that are written in the rows themselves, in a list that is sorted by them.
+@view construct Named {
+    let name: String
+    let renamed: (String) -> Void
+    state draft: ""
+    derived body: TextField(name, text: $draft) { renamed(draft) }.frame(width: 60)
+}
+@view construct Sorted {
+    state names: ["Ann", "Ben", "Cleo"]
+    derived body: Space { names.each { one, at in Named(name: one, renamed: { next in rename(at: at, to: next) }) } }.layout(Column())
+    function rename {
+        let at: Int
+        let to: String
+        state next: names.filter { one in one != names[at] }
+        let before: next.filter { one in one.byte(at: 0) < to.byte(at: 0) }
+        names: before + [to] + next.filter { one in one.byte(at: 0) >= to.byte(at: 0) }
+    }
+}
+// Five amounts that are the same, which one drags.
+@view construct Amount {
+    let value: Int
+    let moved: (Int) -> Void
+    state pulls: 0
+    derived body: Text("\(value):\(pulls)").frame(width: 60, height: 20)
+    function drag { let at: Position;  pulls: pulls + 1;  moved(Int(Math.nearestWhole(Float(Float<bits: 32>(at.x))))) }
+}
+@view construct Amounts {
+    state all: [2, 2, 2, 2, 2]
+    derived body: Space { all.each { one, at in Amount(value: one, moved: { to in all[at]: to }) } }.layout(Column())
+}
+
+function stage<S: @view> { let _ view: S;  return Stage<S>(view: view, size: Size(width: 200, height: 300)) }
+function words<S: @view> {
+    let _ on: Stage<S>
+    state all: ""
+    on.placed.each { one in one.words != "" -> all: all + { all = "" -> "";  ", " } + one.words }
+    return all
+}
+// A click in the field at `at`, and `note` typed in it.
+function types<S: @view> {
+    binding _ stage: Stage<S>
+    let at: Int
+    let note: "*"
+    let fields: stage.placed.filter { one in one.field }
+    $stage.answer(input: .click(at: fields[at].frame.center()))
+    $stage.answer(input: .key(pressed: .text(typed: note)))
+}
+// A note in the row at `at`, and then each of `next`.
+function goes<S: @view> {
+    let _ what: String
+    let _ first: S
+    let at: Int
+    let to next: Array<S>
+    state it: stage(first)
+    types($it, at: at)
+    state all: words(it)
+    next.each { one in
+        it.advance(to: 0)
+        it.show(one)
+        all: all + " | " + words(it)
+    }
+    // The keys are still there.
+    it.answer(input: .key(pressed: .text(typed: "+")))
+    print("\(what): \(all) | \(words(it))")
+}
+
+@main {
+    let three: [p("Ann", 30), p("Ben", 20), p("Cleo", 40)]
+    goes("sorted", People(all: three), at: 0, to: [People(all: [three[1], three[0], three[2]]), People(all: [three[2], three[1], three[0]])])
+    goes("filtered", People(all: three), at: 2, to: [People(all: [three[2]]), People(all: three)])
+    goes("on top", People(all: three), at: 0, to: [People(all: [p("Dan", 50)] + three)])
+    goes("taken out", People(all: three), at: 2, to: [People(all: [three[0], three[2]]), People(all: [three[2]])])
+    goes("its own taken out", People(all: three), at: 0, to: [People(all: [three[1], three[2]]), People(all: three)])
+    goes("first out, one at the end", People(all: three), at: 1, to: [People(all: [three[1], three[2], p("Dan", 50)])])
+    // The keys are in none here: what Ann had is gone with her.
+    state left: stage(People(all: three))
+    types($left, at: 0)
+    left.answer(input: .click(at: Position(x: 190, y: 290)))
+    left.show(People(all: [three[1], three[2], p("Dan", 50)]))
+    print("first out, its note: \(words(left))")
+    state one: stage(People(all: [three[0]]))
+    types($one, at: 0)
+    one.answer(input: .click(at: Position(x: 190, y: 290)))
+    one.show(People(all: [three[1]]))
+    print("one that is another: \(words(one))")
+    goes("another name", People(all: three), at: 1, to: [People(all: [three[0], p("Bea", 20), three[2]])])
+    goes("texts", Texts(all: ["milk", "tea", "milk"]), at: 2, to: [Texts(all: ["tea", "milk", "milk"]), Texts(all: ["milk", "milk"])])
+    goes("scores", Scores(all: [Score(points: 3, name: "Ann"), Score(points: 2, name: "Ben"), Score(points: 1, name: "Cleo")]), at: 2,
+        to: [Scores(all: [Score(points: 9, name: "Cleo"), Score(points: 4, name: "Ann"), Score(points: 3, name: "Ben")])])
+    goes("name first", People(all: three), at: 2, to: [People(all: [p("Cleo", 42), p("Ann", 41), p("Ben", 21)])])
+    goes("anew", People(all: three), at: 1, to: [People(all: [p("Ann", 30), p("Ben", 20), p("Cleo", 40)])])
+    goes("another page", People(all: three), at: 1, to: [People(all: [p("Dan", 1), p("Eve", 2), p("Fay", 3)]), People(all: three)])
+    goes("bars", Bars(all: [3, 5, 7]), at: 1, to: [Bars(all: [4, 6, 5]), Bars(all: [1, 1, 1])])
+    goes("bars sorted", Bars(all: [5, 3, 7]), at: 1, to: [Bars(all: [3, 5, 7])])
+    goes("one bar", Bars(all: [5]), at: 0, to: [Bars(all: [6])])
+    goes("with its place", Placed_(all: three), at: 1, to: [Placed_(all: [three[1], three[0], three[2]]), Placed_(all: [p("Dan", 1), three[1], three[0]])])
+    goes("padded", Padded(all: three), at: 1, to: [Padded(all: [three[1], three[0], three[2]])])
+    goes("in place", InPlace(all: three), at: 1, to: [InPlace(all: [three[1], three[0], three[2]])])
+    let teams: [Team(name: "A", all: ["x", "y"]), Team(name: "B", all: ["x", "z"])]
+    goes("lists", Teams(all: teams), at: 3, to: [Teams(all: [teams[1], teams[0]]), Teams(all: [Team(name: "B", all: ["z", "x"]), teams[0]])])
+
+    // One with a spring flies there.
+    state flies: stage(Moving(all: three))
+    types($flies, at: 0)
+    [0, 16, 32].each { at in flies.advance(to: Int<bits: 64>(at)) }
+    flies.show(Moving(all: [three[1], three[2], three[0]]))
+    function high { state all: "";  flies.placed.each { one in one.words = "Ann" -> all: "\(Math.nearestWhole(Float(Float<bits: 32>(one.frame.position.y))))" };  return all }
+    state way: high()
+    [100..<300].each { at in
+        flies.advance(to: Int<bits: 64>(at * 16))
+        at = 100 | at = 110 | at = 299 -> way: way + " " + high()
+    }
+    print("Ann goes \(way), still: \(!flies.moving)")
+    print(words(flies))
+
+    // Its name typed in the row, which jumps then.
+    state named: stage(Sorted())
+    types($named, at: 0, note: "Zoe")
+    named.answer(input: .key(pressed: .enter))
+    named.answer(input: .key(pressed: .text(typed: "!")))
+    print("named: \(named.view.names) \(words(named))")
+
+    // The one that is dragged stays the one, whatever it comes to.
+    state amounts: stage(Amounts())
+    let third: amounts.placed.filter { one in one.words != "" }[2].frame.position
+    amounts.answer(input: .click(at: third + Position(x: 1, y: 1)))
+    [5, 7, 2, 9].each { x in amounts.answer(input: .drag(at: third + Position(x: Length(x), y: 200))) }
+    print("dragged: \(words(amounts))")
+    return 42
+}

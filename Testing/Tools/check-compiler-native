@@ -5511,6 +5511,46 @@ run into 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Into.range
 }
 # A view is known by the call that made it, which an input can be told.
 run made-by 42 "" Range/{Core,Gpu} Testing/Compiler/Native/MadeBy.range
+# What a call was made for, in the runner as in a program.
+run made-for 42 "" Testing/Compiler/Native/MadeFor.range
+printf '%s\n' 'people: ["true true true true", "true false false false", "true false true true", "true false false true", "true false true true", "true false true true", "true false true true", "true false true true", "true false false true", "true false false true"]' \
+    'closures and views are passed over: ["true true true true"]' \
+    'numbers: ["true true true true", "true false true false"]' \
+    'texts: ["true true true true", "true false false false", "true false false false", "true false false false", "true false false false"]' \
+    'lists: ["true true true true", "true false true true", "true false true false"]' \
+    '[true, true] false' \
+    'true' \
+    | cmp -s - "$work_root/stdout" || fail "what calls were made for printed: $(cat "$work_root/stdout")"
+"$compiler" --now "${core[@]}" Testing/Compiler/Native/MadeFor.range > "$work_root/now" 2>&1 || true
+cmp -s "$work_root/now" "$work_root/stdout" || fail "--now of what calls were made for printed: $(cat "$work_root/now")"
+# A row in a list keeps what belongs to it, wherever it goes.
+run rows 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Rows.range
+printf '%s\n' 'sorted: Ann 30, *, Ben 20, Cleo 40 | Ben 20, Ann 30, *, Cleo 40 | Cleo 40, Ben 20, Ann 30, * | Cleo 40, Ben 20, Ann 30, *+' \
+    'filtered: Ann 30, Ben 20, Cleo 40, * | Cleo 40, * | Ann 30, Ben 20, Cleo 40, * | Ann 30, Ben 20, Cleo 40, *+' \
+    'on top: Ann 30, *, Ben 20, Cleo 40 | Dan 50, Ann 30, *, Ben 20, Cleo 40 | Dan 50, Ann 30, *+, Ben 20, Cleo 40' \
+    'taken out: Ann 30, Ben 20, Cleo 40, * | Ann 30, Cleo 40, * | Cleo 40, * | Cleo 40, *+' \
+    'its own taken out: Ann 30, *, Ben 20, Cleo 40 | Ben 20, Cleo 40 | Ann 30, Ben 20, Cleo 40 | Ann 30, Ben 20, Cleo 40' \
+    'first out, one at the end: Ann 30, Ben 20, *, Cleo 40 | Ben 20, *, Cleo 40, Dan 50 | Ben 20, *+, Cleo 40, Dan 50' \
+    'first out, its note: Ben 20, Cleo 40, Dan 50' \
+    'one that is another: Ben 20' \
+    'another name: Ann 30, Ben 20, *, Cleo 40 | Ann 30, Bea 20, *, Cleo 40 | Ann 30, Bea 20, *+, Cleo 40' \
+    'texts: milk, tea, milk, * | tea, milk, milk, * | milk, milk, * | milk, milk, *+' \
+    'scores: 3 Ann, 2 Ben, 1 Cleo, * | 9 Cleo, *, 4 Ann, 3 Ben | 9 Cleo, *+, 4 Ann, 3 Ben' \
+    'name first: Ann 30, Ben 20, Cleo 40, * | Cleo 42, *, Ann 41, Ben 21 | Cleo 42, *+, Ann 41, Ben 21' \
+    'anew: Ann 30, Ben 20, *, Cleo 40 | Ann 30, Ben 20, *, Cleo 40 | Ann 30, Ben 20, *+, Cleo 40' \
+    'another page: Ann 30, Ben 20, *, Cleo 40 | Dan 1, Eve 2, Fay 3 | Ann 30, Ben 20, Cleo 40 | Ann 30, Ben 20, Cleo 40' \
+    'bars: 3, 5, *, 7 | 4, 6, *, 5 | 1, 1, *, 1 | 1, 1, *+, 1' \
+    'bars sorted: 5, 3, *, 7 | 3, *, 5, 7 | 3, *+, 5, 7' \
+    'one bar: 5, * | 6, * | 6, *+' \
+    'with its place: 0. Ann, 1. Ben, *, 2. Cleo | 0. Ben, *, 1. Ann, 2. Cleo | 0. Dan, 1. Ben, *, 2. Ann | 0. Dan, 1. Ben, *+, 2. Ann' \
+    'padded: Ann, Ben, *, Cleo | Ben, *, Ann, Cleo | Ben, *+, Ann, Cleo' \
+    'in place: An, n, 30, Be, n, 20, *, Cl, eo, 40 | Be, n, 20, *, An, n, 30, Cl, eo, 40 | Be, n, 20, *+, An, n, 30, Cl, eo, 40' \
+    'lists: A, x, y, B, x, z, * | B, x, z, *, A, x, y | B, z, *, x, A, x, y | B, z, *+, x, A, x, y' \
+    'Ann goes 122 122 136 159, still: true' \
+    'Ben, Cleo, Ann, *' \
+    'named: ["Ben", "Cleo", "Zoe"] Ben, Cleo, !' \
+    'dragged: 2:0, 2:0, 9:5, 2:0, 2:0' \
+    | cmp -s - "$work_root/stdout" || fail "rows printed: $(cat "$work_root/stdout")"
 # Any view less strong, and with a line along its shape: what is placed and clicked.
 run drawn 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Drawn.range
 # Any view larger or smaller: what is placed, and what a click and a scroll hit.

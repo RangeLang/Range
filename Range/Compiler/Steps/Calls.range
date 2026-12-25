@@ -39,19 +39,12 @@ extension Plan {
             place: place + 1
         }
         told.each { line in
-            bring(from: whence(call: call), into: place, thing: line)
+            bring(from: whence(call: call, line: line), into: place, thing: line)
             place: place + 1
         }
         frees(from: place)
         caught(thing: call, from: first, count: count)
         return first
-    }
-
-    // What `thisCall()` is for `call`, 64 bits wide.
-    function whence {
-        let call: Int
-        let number: graph.callNumber(of: call)
-        return constant(held: { words = plain -> Held.number(number);  Held.sized(value: number, size: words) })
     }
 
     // The lines of `function_` that are `thisCall()` and that `given` are not.

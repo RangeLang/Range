@@ -130,13 +130,14 @@ extension Space {
         let own: viewWears(above: above)
         let room: roomInside(room: own.held(size: own.room, across: width, down: height), across: padding.across(), down: padding.down())
         let rule: own.distribution(axis: .z)
-        let parts: fitChildren(of: held, path: own.path, below: beneath(above: own), room: room, by: rule)
+        let known: own.path.known(held, above: above)
+        let parts: fitChildren(of: held, path: own.path, below: beneath(above: own), room: room, by: rule, known: known)
         let space: space(rule: rule, of: parts, room: room)
         let size: rule.measured(space: space)
         let moved: space.children.contains { one in one.moved.x > 0.0 | one.moved.y > 0.0 }
         let frames: { moved -> rule.distributed(space: space, inside: Frame(position: Position(x: 0.0, y: 0.0), size: size));  Array<Frame>() }
         return own.fitted(size: reach(of: space.children, frames: frames, size: size),
-            across: sizing(own: width, x: true, of: space.children), down: sizing(own: height, x: false, of: space.children), children: parts)
+            across: sizing(own: width, x: true, of: space.children), down: sizing(own: height, x: false, of: space.children), children: parts, known: known)
     }
 
     function ownPlaces {
@@ -151,7 +152,7 @@ extension Space {
         state all: rule.measured(space: space)
         // It can get less than the room its things were measured in: lines break anew.
         exceeds(all.width, room: room.width) -> {
-            space: space(rule: rule, of: fitChildren(of: held, path: own.path, below: below, room: room, by: rule), room: room)
+            space: space(rule: rule, of: fitChildren(of: held, path: own.path, below: below, room: room, by: rule, known: here.known), room: room)
             all: rule.measured(space: space)
         }
         // What grows takes what is left. Only when the others alone have too
@@ -189,6 +190,7 @@ extension Space {
         $into.placed.append(own.quad(at: here, edge: edge, color: Colors.clear(), lens: look))
         let outer: { look = .present(now) -> here.outer.looking(at: now);  here.outer }
         let views: held
+        $into.rows.keep(here.known, at: own.path)
         let corner: here.frame.position + Position(x: padding.left, y: padding.top)
         frames.each { frame, at in
             let one: parts[at]

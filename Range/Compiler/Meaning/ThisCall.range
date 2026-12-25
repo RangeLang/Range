@@ -54,6 +54,24 @@ extension Graph {
         return number
     }
 
+    // What the block of a closure that `call` stands in is given first, `person` in
+    // `people.each { person in Row(person) }`, or -1: that of no other block that
+    // is given to a call in between.
+    function madeFor {
+        let call: Int
+        state at: holders[call]
+        at >= 0 {
+            let word: word(of: at)
+            word = .function | word = .construct | word = .extension | word = .macro -> return -1
+            let block: word = .openBrace & held(holder: at, fact: .of) < 0
+            let takes: { block -> held(holder: at, fact: .takes);  -1 }
+            takes >= 0 -> { word(of: takes) != .arrow -> return takes }
+            block & (takes >= 0 | facts[at] = .with | word(of: holders[at]) = .colon & facts[holders[at]] = .with) -> return -1
+            at: holders[at]
+        }
+        return -1
+    }
+
     function isNamed { let thing: Int;  return gives[thing] >= 0 | word(of: thing) = .extension }
 
     // What a declaration is called, or what a call calls.

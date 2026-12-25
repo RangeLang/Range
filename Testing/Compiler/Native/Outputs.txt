@@ -769,8 +769,8 @@ nested|true true a 2 b 1
 nested|false false 2
 nested|true true a 0 b 3 c 1 
 nested|ada 0 bob 2 cleo 1 
-nested|bob 0 ada 2  true 2
-nested|ada 1 bob 2 cleo 0 
+nested|bob 2 ada 0  true 1
+nested|ada 0 bob 3 cleo 0 
 nested|true true in out 12  1
 nested|true true in out 12  2
 nested|true true step 10 box 3 
@@ -1308,7 +1308,7 @@ text-inside!Language/Types/String.range: byte 1 is inside a character
 text-outside=134
 text-outside!Language/Types/String.range: no byte at 8: count is 3
 this-call=42
-this-call|3 false true 7
+this-call|3 false true false 7
 this-call|true true
 this-call|true false true true
 this-call|true false
