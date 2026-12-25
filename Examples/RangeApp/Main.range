@@ -1,4 +1,4 @@
-import Sound, View
+import Math, Sound, View
 
 // The introduction to Range: one page, read from top to bottom.
 //
@@ -35,10 +35,12 @@ import Sound, View
     // Thing goes up past the window's middle.
     state began: Int<bits: 64>(0)
     state passed: false
+    // How far to the side the ball of space is (Score).
+    state side: 0.0
     @environment time: Time
     // The room the page is given is the window, already while it is measured.
     derived look: Look(window: layout.proposal)
-    derived score: Score(time: time.milliseconds, began: began, turned: turned, on: on, passed: passed, distance: places.distance(at: eye.y, look: look))
+    derived score: Score(time: time.milliseconds, began: began, turned: turned, on: on, passed: passed, distance: places.distance(at: eye.y, look: look), side: side)
 
     derived body: Space {
         Whirlpool(strips: strips, middle: places.whirlpool.center() - eye)
@@ -48,7 +50,7 @@ import Sound, View
             turned: time.milliseconds
             began: turned
         }
-        SpaceBall(eye: eye, places: places)
+        SpaceBall(eye: eye, places: places, side: $side)
     }.clipped().fill(color: look.paper).color(look.ink).saying(samples)
 
     // Sound is worked out up to 0.15 seconds ahead, so the first note stands a
@@ -83,6 +85,9 @@ construct Places {
     state caseIterable: Frame()
     // Install Range and all below it, where it stands before it is held.
     state ending: Frame()
+    // How far the choir at the end has come, and what it leaves of the rest.
+    state sung: 0.0
+    derived left: Math.power(1.0 - sung, exponent: 3.0)
 
     // How far the page is scrolled where the hole in space begins to open: the
     // macro's code has just made room for Install Range in the middle of the window.
@@ -118,20 +123,24 @@ construct Rooms {
                 .padding(top: look.gap * 1.5 + look.begin, bottom: 48 + look.word * 5)
         }
         Passage(Quiet(far: true), stays: true, held: true) {
-            Passage(Together { Hum();  Bass() }) {
+            Passage(Hum()) {
                 Near(Paragraph(Text("The world is made of things and the relationships between them. It is a vast space, where context keeps shifting, gradually, in the understanding of whoever is looking. Every program you have ever written was a piece of that space, drawn in a language that kept the lines out of sight."))
                     .tracking(look.text * -0.008).frame(into: $places.opening), room: $rooms.opening)
                 Near(Figures(), room: $rooms.figures)
             }
             Returning(places: $places, rooms: $rooms)
-            // Room for the whirlpool, which lies behind the page.
-            Passage(Together { Clamp();  Hum() }) {
+            // Room for the whirlpool, which lies behind the page. It leaves clamp's
+            // calls and little of the rest, and that comes back shortly before the words.
+            Passage(Together { Clamp().loud(1.1);  Pairs().loud(0.15);  Bells().loud(0.1);  Hum().loud(0.4) }) {
                 Space().frame(width: look.column, height: look.spiral.window.height).frame(into: $places.whirlpool)
                     .padding(top: look.window.height * 0.12)
+            }.padding(bottom: look.window.height * 0.15)
+            // One passage, so that what has come back goes on without a swell.
+            Passage(Returned().loud(places.left)) {
+                Near(Understand().frame(into: $places.understand), room: $rooms.understand).padding(top: look.window.height * -0.15)
+                Near(Macro(places: $places), room: $rooms.risen)
+                Ending(places: $places).frame(into: $places.ending)
             }
-            Passage(Returned()) { Near(Understand().frame(into: $places.understand), room: $rooms.understand) }
-            Near(Macro(places: $places), room: $rooms.risen)
-            Ending(places: places).frame(into: $places.ending)
         }
     }
 }

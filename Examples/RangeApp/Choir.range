@@ -10,11 +10,10 @@ import Math, Sound
 // it is softer, and duller too.
 @sound construct Quiet {
     let far: false
-    derived hiss: Air(1).above(800.0).below(5800.0, sharp: 1.0).loud(0.0037)
     derived body: Together {
-        { far -> hiss.below(1500.0);  hiss }
-        Air(3).above(110.0, sharp: 0.5).below(260.0, sharp: 0.5).loud(0.0095)
-        Air(5, pushes: true).above(22.0).below(45.0).loud(0.385)
+        Air(1).above(800.0).below({ far -> 1500.0;  5800.0 }, sharp: 1.0).loud(0.0028)
+        Air(3).above(110.0, sharp: 0.5).below(260.0, sharp: 0.5).loud(0.0081)
+        Air(5, pushes: true).above(22.0).below(45.0).loud(0.33)
     }.loud({ far -> 0.2;  1.0 })
 }
 
@@ -50,7 +49,8 @@ import Math, Sound
 
     function note {
         let _ step: Int
-        let tones: 20
+        // Those above the eighth are not heard.
+        let tones: 8
         let drift: 0.0
         let much: { drifts -> drift;  0.0 }
         return Sung(pitch: pitch(step), tones: tones, ahead: { time in bent(at: time) + wavers(much, every: 4.8, at: time - 1.2) }) { pitch, time in
@@ -84,7 +84,7 @@ import Math, Sound
         Singer(from: 18, to: 18, crest: 0.0, breaths: 4.0, shakes: 119.0, far: true).loud(0.0028).side(0.14)
         Singer(from: 26, to: 31, crest: 17.0, breaths: 3.0, shakes: 105.0).loud(0.0024).side(-0.43)
         Singer(from: 36, to: 44, crest: 19.0, breaths: 2.0, shakes: 109.0).loud(0.002).side(0.28)
-    }.loud(5.2)
+    }.loud(5.7)
 }
 
 @sound construct LowString {
@@ -118,7 +118,7 @@ import Math, Sound
         Together {
             Sung(pitch: pitch(from), tones: 20, ahead: { time in slid(at: time) }) { pitch, time in breath(at: time) * mouth(pitch, open: slow(breaths, at: time - crest - 0.4)) }
             // Only the room is to be heard of it.
-            Sung(pitch: pitch(from), tones: 8, ahead: { time in slid(at: time) }) { pitch, time in breath(at: time) / Math.squareRoot(1.0 + Math.power(pitch / 350.0, exponent: 4.0)) }
+            Sung(pitch: pitch(from), tones: 4, ahead: { time in slid(at: time) }) { pitch, time in breath(at: time) / Math.squareRoot(1.0 + Math.power(pitch / 350.0, exponent: 4.0)) }
                 .reverb(only: { far -> 0.72;  0.65 }, in: hall())
         }
     }

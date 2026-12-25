@@ -491,10 +491,11 @@ handed-on|2 1
 handed-on|3 2 1
 heard=42
 heard|0 0 0
-heard|125: 500
+heard|110: 352
+heard|15: 1000
 heard|25: 1000
 heard|50: 1000
-heard|50: 500
+heard|50: 1000
 heard|300: 0
 heard|300: 1000
 heard|125 125

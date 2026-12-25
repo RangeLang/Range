@@ -1,8 +1,9 @@
 import View, Next
 
-// The sound of a view: `Waterfall().sound(Water())` is as loud as much of the
-// waterfall is seen, and `Button("Ring") { }.sound(Bell(), on: .press)` rings at
-// each click. What stands here is read where View and Sound are both imported.
+// The sound of a view: `Waterfall().sound(Water())` is heard whole as soon as half
+// of the waterfall is seen, or it fills half of the window, and softer before; and
+// `Button("Ring") { }.sound(Bell(), on: .press)` rings at each click. What stands
+// here is read where View and Sound are both imported.
 
 // It is where the view is and as large, and tells who shows it where that is.
 @view construct Heard {
@@ -138,7 +139,8 @@ construct Ears {
             // One that is only a rest is as one that is not there, and what it was
             // before is over at once.
             let rests: { one.sound = Elsewhere -> one.sound.sound = Rest;  false }
-            let much: { rests -> 0.0;  area(seen.size) / Math.larger(1.0, Math.smaller(area(one.frame.size), area(whole.size))) }
+            let half: { rests -> 0.0;  rising(2.0 * area(seen.size) / Math.larger(1.0, Math.smaller(area(one.frame.size), area(whole.size)))) }
+            let much: half * half * (3.0 - 2.0 * half)
             state at: playing.count
             playing.each { other, index in other.its.isOf(one, window: window) -> { at: index;  break } }
             at = playing.count -> {

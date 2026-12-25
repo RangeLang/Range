@@ -69,11 +69,12 @@ function ends { let _ one: Stretch;  return "\(thousandths(one.left[2399])) \(th
 function thousandths { let _ one: Float;  return Math.nearestWhole(one * 1000.0) }
 
 @main {
-    // 1. Out of sight nothing; a half of what is small; all of it, or a window full.
+    // 1. Out of sight nothing; a fifth of what is small, which is softer; half of
+    // it, all of it, or a window full.
     state ears: deaf()
     state page: stage(Page())
     print("\(ends(hears(ears: $ears, page))) \(ears.playing.count)")
-    [125, 25, 50, 300].each { by in
+    [110, 15, 25, 50, 300].each { by in
         scroll($page, y: Length(by))
         hears(ears: $ears, page)
         ears.playing.each { one in print("\(by): \(thousandths(one.its.seen))") }

@@ -5,12 +5,13 @@ import Math, Sound, View
 @view construct Returning {
     binding places: Places
     binding rooms: Rooms
+    @environment look: Look
     @environment score: Score
 
     // From the dots on the line is there, silent, so its first note is as loud as all others.
     derived body: Passage(Pairs().loud({ score.passed -> 1.0;  0.0 })) {
         // At the dots all falls away but one low tone.
-        Passage(Depth(), held: true) { Near(Dots(middle: $places.dots), room: $rooms.dots) }
+        Passage(Depth(), held: true) { Near(Dots(middle: $places.dots), room: $rooms.dots).padding(top: -look.gap) }
         Passage(Hum(drifts: true).loud(0.28)) { Near(Thing(name: $places.thing), room: $rooms.thing) }
         Declarations(places: $places, rooms: $rooms)
     }

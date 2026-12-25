@@ -11,22 +11,20 @@ import Math, Sound, View
     // How far the window's top is below the top of all this.
     derived scrolled: { layout.placed -> -layout.window.position.y;  Length(0) }
 
-    derived body: Passage(Returned()) {
-        Space {
-            // They fall as fast as the figure goes up, so their ends stay in the window for long.
-            Risen(share: 1, look: look).corners.each { corner, at in
-                Trail(stops: stops(below: corner, named: at = 2), fallen: (scrolled - look.held) * 2).position(x: corner.x - 2, y: look.held + corner.y)
-            }
-            // The passage in it is as wide as the window, and stands out of the column.
-            Stack(.y, gap: look.gap, alignment: .center) {
-                MacroFigure(scrolled: scrolled)
-                Passage(Reading(far: score.distance.far), stays: true) {
-                    Paragraph(Text("Code can read other code. It can look inside a declaration, ask what it holds and write new declarations of its own. This is ") + Text("metaprogramming").color(look.range) + Text("."))
-                        .tracking(look.closer).frame(into: $places.metaprogramming)
-                    Code(samples.caseIterable, size: look.macroCode, room: look.column, height: 1.32, empty: 0.8).frame(into: $places.caseIterable).padding(top: look.gap)
-                }
-            }.padding(x: look.beside).frame(into: $places.risen)
+    derived body: Space {
+        // They fall as fast as the figure goes up, so their ends stay in the window for long.
+        Risen(share: 1, look: look).corners.each { corner, at in
+            Trail(stops: stops(below: corner, named: at = 2), fallen: (scrolled - look.held) * 2).position(x: corner.x - 2, y: look.held + corner.y)
         }
+        // The passage in it is as wide as the window, and stands out of the column.
+        Stack(.y, gap: look.gap, alignment: .center) {
+            MacroFigure(scrolled: scrolled)
+            Passage(Reading(far: score.distance.far), stays: true) {
+                Paragraph(Text("Code can read other code. It can look inside a declaration, ask what it holds and write new declarations of its own. This is ") + Text("metaprogramming").color(look.range) + Text("."))
+                    .tracking(look.closer).frame(into: $places.metaprogramming)
+                Code(samples.caseIterable, size: look.macroCode, room: look.column, height: 1.32, empty: 0.8).frame(into: $places.caseIterable).padding(top: look.gap)
+            }
+        }.padding(x: look.beside).frame(into: $places.risen)
     }
 
     // How strong the trail below a corner is on its way down: quiet behind what

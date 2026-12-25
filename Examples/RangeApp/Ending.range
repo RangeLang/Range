@@ -4,7 +4,7 @@ import Math, RangeIcon, Sound, View
 // the hole in space begins to open until a while after space has gone, then a
 // whole program, and the picture that it draws.
 @view construct Ending {
-    let places: Places
+    binding places: Places
     state install: Extent()
     state picture: Extent()
     @environment look: Look
@@ -20,20 +20,19 @@ import Math, RangeIcon, Sound, View
     // window, to 1, with its picture in the middle.
     derived read: { layout.placed -> saturate(Float<bits: 32>((look.window.height - layout.window.position.y - larger(held, 0) - screen) / (layout.height - hold - screen)));  0 }
 
-    // What was heard goes as the program is read, and the choir comes.
-    derived body: Passage(Returned().loud(1.0 - Float(read)), gap: 0) {
-        Passage(Together { Reading(far: score.distance.far).loud(1.0 - Float(read));  Choir().loud(Float(read)) }, stays: true, gap: 0) {
-            // The program's first lines are held with it, at the window's bottom.
-            Stack(.y, alignment: .center) {
-                Near(InstallRange(), room: $install).frame(height: screen)
-                Program(read: read)
-            }.padding(top: held, bottom: hold - held)
-            Stack(.y, alignment: .center) {
-                Near(MandelbrotPicture(), room: $picture)
-                RunInTerminal().padding(top: 18)
-            }.padding(top: (look.window.height - look.picture * 35 - 14) / 2)
-                .frame(height: look.window.height).padding(top: look.programGap)
-        }
+    // As the program is read the choir comes, slowly at first, and what was heard goes.
+    function goes { let seconds: Float<bits: 32>;  $places.sung: (Math.power(4.0, exponent: Float(read)) - 1.0) / 3.0 }
+    derived body: Passage(Together { Reading(far: score.distance.far).loud(places.left);  Choir().loud(places.sung) }, stays: true, gap: 0) {
+        // The program's first lines are held with it, at the window's bottom.
+        Stack(.y, alignment: .center) {
+            Near(InstallRange(), room: $install).frame(height: screen)
+            Program(read: read)
+        }.padding(top: held, bottom: hold - held)
+        Stack(.y, alignment: .center) {
+            Near(MandelbrotPicture(), room: $picture)
+            RunInTerminal().padding(top: 18)
+        }.padding(top: (look.window.height - look.picture * 35 - 14) / 2)
+            .frame(height: look.window.height).padding(top: look.programGap)
     }
 }
 

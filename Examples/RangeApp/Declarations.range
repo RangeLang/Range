@@ -12,10 +12,10 @@ import Math, Sound, View
 
     // The hum is there from Direction on, and whole at clamp. At Color it is louder
     // than on the website, so that it can be heard.
-    derived body: Passage(Together { Bells();  Hum().loud(0.4) }, gap: gap) {
+    derived body: Passage(Together { Bells();  Hum().loud(0.4) }, follows: true, gap: gap) {
         Near(DirectionFigure().frame(height: look.window.height), room: $rooms.direction)
         Passage(Hum().loud(2.1)) { Near(ColorFigure().frame(into: $places.color), room: $rooms.color) }
-        Passage(Together { Clamp();  Hum().loud(0.6) }) { Near(ClampFigure(name: $places.clamp), room: $rooms.clamp) }.padding(top: (look.window.height - look.code * 7.7) / 2)
+        Passage(Together { Clamp();  Hum().loud(0.6) }, follows: true) { Near(ClampFigure(name: $places.clamp), room: $rooms.clamp) }.padding(top: (look.window.height - look.code * 7.7) / 2)
     }
 }
 

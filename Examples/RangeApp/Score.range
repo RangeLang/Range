@@ -13,6 +13,8 @@ import Math, Sound, View
     // Whether the name Thing is up past the window's middle, and the line is back.
     let passed: false
     let distance: Distance()
+    // How far to the left, -1, or right, 1, the ball of space is.
+    let side: 0.0
 
     derived milliseconds: time - began
     derived seconds: Float<bits: 32>(milliseconds) / 1000
@@ -49,7 +51,7 @@ construct Distance {
         far + dull + behind = 0.0 -> return voice
         let duller: voice.below(16000.0 * Math.power(620.0 / 16000.0, exponent: dull) * Math.power(1450.0 / 16000.0, exponent: behind))
         let smaller: { behind = 0.0 -> duller;  duller.above(95.0 * behind) }
-        return smaller.loud(1.0 - far * (0.38 + 0.36 * dull)).reverb(0.6 * far, in: cave())
+        return smaller.loud(1.0 - far * (0.45 + 0.29 * dull)).reverb(0.6 * far, in: cave())
     }
 }
 
@@ -60,7 +62,8 @@ extension Places {
         let high: look.window.height
         // How far a thing's middle is below the window's.
         function below { let _ thing: Frame;  return Float<bits: 32>((thing.center().y - eye) / high - 0.5) }
-        let word: soft(below(graph), from: 0.5, to: 0.3) * soft(below(graph), from: -0.5, to: -0.3)
+        // It is in the window at all from 0.6 on.
+        let word: soft(below(graph), from: 0.6, to: 0.34) * soft(below(graph), from: -0.6, to: -0.34)
         let dot: soft(below(dots), from: 1.1, to: 0) * soft(below(dots), from: -0.5, to: 0)
         let behind: soft(below(whirlpool), from: 0.8, to: 0) * (1 - Risen(share: saturate(Float<bits: 32>((eye - risen.position.y) / look.held)), look: look).rise)
         let last: ending.position.y
@@ -70,21 +73,22 @@ extension Places {
     }
 }
 
-// Things below one another, and who is heard with them: as loud as much of the
-// window they fill. Where the next passage has the same voice, it goes on there.
+// Things below one another, and who is heard with them: whole as soon as they
+// fill half of the window, and softer before.
 @view construct Passage {
     let _ voice: @sound
-    // Whether it is as near everywhere (Distance), and whether it goes on where
-    // the clock begins anew.
+    // Whether it is as near everywhere (Distance), whether it goes on where the
+    // clock begins anew, and whether it is heard from where the ball of space is.
     let stays: false
     let held: false
+    let follows: false
     let gap: Length?
     let _ things: Array<@view>
     @environment look: Look
     @environment score: Score
 
     derived body: Stack(.y, gap: { gap = .present(own) -> own;  look.gap }, alignment: .center, things).frame(width: look.window.width)
-        .sound(score.plays(voice, stays: stays, held: held))
+        .sound(score.plays(voice, stays: stays, held: held).side({ follows -> score.side;  0.0 }))
 }
 
 // Every 3.6 seconds all of Color swells for 0.6 and falls for 2.4, every second
