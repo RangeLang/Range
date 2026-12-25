@@ -1,0 +1,10 @@
+// exits 42
+// A function of the program's own brings no file of a library that has one
+// called so: Leaky's Unfinished.range would be refused.
+import Leaky
+function plenty { return 30 }
+function lots { let of: Int;  return of + 1 }
+@main {
+    let few: 5
+    return plenty() + lots(of: few) + lots(of: 5)
+}

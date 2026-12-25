@@ -1,0 +1,3 @@
+// It does not compile: whoever reads it is told so.
+function plenty { return notThere() }
+function lots { let of: Int;  return notThere() }

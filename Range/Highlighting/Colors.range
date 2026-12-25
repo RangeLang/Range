@@ -8,7 +8,7 @@
 // Each role comes in two situations: where a name is used, and where it is
 // declared, which stands out further and is set heavier. A declared name
 // also has a colour by its depth, `declared`: the deeper, the fainter. The roles are what
-// `range highlight` writes for each token (Roles.range); `comment` is for
+// `range highlight` writes for each token (Compiler/Meaning/Roles.range); `comment` is for
 // the text between tokens that starts with `//`, and `plain` for anything
 // without a role.
 //

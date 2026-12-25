@@ -414,7 +414,7 @@ refuses word-unjoined "1:12: error[names]: this 'c' follows 'if' with no symbol 
 refuses string-unjoined "1:20: error[names]: this 'a' follows '\"on\"' with no symbol between them" '@main { print("on" a) }\n'
 warns joined "" '@flat construct Box { let n: Int }\n@main { state n: 1;  [0..<3].each { i in n: n + i }\n  return n }\n'
 # The compiler compiles with no source of the command, Range/CLI.
-(cd "$REPO_ROOT" && "$compiler" --quiet --object -o "$work_root/compiler.o" "${language_sources[@]}" Range/{Core,Files,Gpu,Compiler,Highlighting/Roles.range}) > "$work_root/compiled" 2>&1 \
+(cd "$REPO_ROOT" && "$compiler" --quiet --object -o "$work_root/compiler.o" "${language_sources[@]}" Range/{Core,Files,Gpu,Compiler}) > "$work_root/compiled" 2>&1 \
     || fail "the compiler needs something outside its folder: $(cat "$work_root/compiled")"
 ! grep -Eq '(warning|error)\[(pairs|separators|names)\]' "$work_root/compiled" \
     || fail "a token check warned in the language's own sources"

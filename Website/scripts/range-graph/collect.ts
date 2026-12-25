@@ -10,7 +10,7 @@ const root = resolve(import.meta.dir, "../../../Range");
 const out = resolve(process.argv[2]);
 const language = ["Functions", "Grammar", "Macros", "Types"].map((s) => "Language/" + s);
 const targets: Record<string, string[]> = {
-  compiler: ["Compiler", "Files", "Highlighting/Roles.range"],
+  compiler: ["Compiler", "Files"],
   library: ["Core", "Gpu", "View", "Server"],
 };
 const results: string[] = [];

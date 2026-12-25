@@ -135,6 +135,7 @@ construct Said {
         state own: Array<Bool>()
         graph.paths.each { path in own.append(!isIn(folder: language, path: path)) }
         let homes: graph.paths.map { path in modules.folder(of: path) }
+        state aside: graph
         [heard..<graph.things.count].each { thing in
             !graph.word(of: thing).isName() -> continue
             let over: { graph.facts[thing] = .name -> graph.word(of: graph.holders[thing]);  Word.end }
@@ -146,12 +147,17 @@ construct Said {
             over = .dot -> { members[spelled]: true;  continue }
             names[spelled] -> continue
             // A name that something around it has is not a library's, nor is a
-            // type of the module's own; of functions a call says which.
+            // type of the module's own, nor a function of its own, unless a
+            // call gives what that may not take.
             let its: { over = .at -> -1;  $graph.lookup(from: thing, spelled: spelled) }
             its >= 0 -> {
                 graph.holders[graph.holders[its]] >= 0 -> continue
                 let isOwn: homes[graph.occurrence(of: its).source] = homes[graph.occurrence(of: thing).source]
                 isOwn & graph.word(of: its) != .function -> continue
+                let call: { isOwn -> graph.callOf(thing: thing);  -1 }
+                isOwn & call < 0 -> continue
+                // What is found out now is not kept: more is read yet.
+                isOwn -> { aside.fitting(first: its, call: call).contains { one in aside.taking(function_: one, call: call) = 4 } -> continue }
             }
             names[spelled]: true
         }

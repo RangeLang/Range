@@ -324,7 +324,6 @@ function generateRangeGraph(compiler: string | undefined) {
       .replace(/\/(Core|Gpu)\//g, "/Language/$1/")
       .replaceAll("/CLI/", "/Language/Command/")
       .replaceAll("/Compiler/", "/Language/Compiler/Range/")
-      .replaceAll("/Highlighting/Roles.range", "/Language/Compiler/Range/Roles.range")
       .replaceAll("/Highlighting/", "/Language/Command/"));
   }
   const nodes: { file: string; line: number; name: string; parent: number; refs: number[] }[] = [];
