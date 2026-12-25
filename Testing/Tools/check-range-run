@@ -175,5 +175,8 @@ unfound 66 "range has no command 'Zoo', and there is no file or folder of that n
 unfound 1 "there is no file and no folder 'Shwos' here, and no test or construct with tests is called so; did you mean 'Shows'?" test Shwos
 unfound 66 "cannot load Shows: Is a directory" highlight Shows
 unfound 66 "cannot load Shows/Counter.range/Main: Not a directory" build Shows/Counter.range/Main
+unfound 66 "range has no command 'hepl', and there is no file or folder of that name here; did you mean 'range help'?" hepl
 unfound 0 "shown" run Shows/RoomApp
+# Asked for, the list of commands is no mistake.
+for word in help --help -h; do unfound 0 "$("$range" || true)" $word; done
 echo "range run: $cases cases of a program as it is built and of how files are named, Ctrl-C, a window and the hardened runtime=pass"

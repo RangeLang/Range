@@ -40,5 +40,6 @@ function usage {
     command = "colors" -> return colors(arguments: arguments)
     command = "highlight" | command = "--roles" -> return highlight(arguments: arguments)
     command = "lsp" -> return lsp(arguments: arguments)
+    command = "help" | command = "--help" | command = "-h" -> { usage();  return 0 }
     return compileArguments(arguments: arguments)
 }
