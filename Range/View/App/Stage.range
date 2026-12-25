@@ -142,6 +142,16 @@ construct Stage<S: @view> {
         return next.moved | before.moves | told
     }
 
+    // Shows it as it is so many seconds later: where anything moves, after all
+    // the pictures until then, 60 a second.
+    function begin {
+        let at seconds: Float<bits: 32>
+        let last: Int<bits: 64>(Int(Math.nearestWhole(seconds * 1000.0)))
+        !moving -> { time: Time.after(last);  return }
+        [0..<Int(last) * 60 / 1000 + 1].each { at in advance(to: Int<bits: 64>(at * 1000 / 60)) }
+        advance(to: last)
+    }
+
     // Keeps where a lens looks now, if that is somewhere else.
     function look {
         let on: Placed

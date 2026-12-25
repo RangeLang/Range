@@ -9,7 +9,7 @@
 // "x,y", one click at that point, from its top left.
 // With RANGE_PICTURE set to a path, the first window, after those, is drawn
 // into a PNG there and none opens; with RANGE_TIME set to "2.5", as it is
-// after so many seconds.
+// so many seconds after them.
 //
 // An @app does this with its body; a program with a @main of its own says
 //
@@ -43,7 +43,6 @@ function shows {
         stage.motions: Motions(tracked: true, arrived: before.arrived)
         stage.read(renderer: $renderer)
         open.isEmpty() -> {
-            stage.begin(at: startingTime())
             state inputs: Array<Input>()
             startingScroll() = .present(down) -> inputs.append(.scroll(at: Position(x: spec.width * 0.5, y: spec.height * 0.5), by: Position(x: 0.0, y: down)))
             startingClick() = .present(point) -> inputs.append(.click(at: point))
@@ -51,6 +50,9 @@ function shows {
                 stage.answer(input: input)
                 stage.read(renderer: $renderer)
             }
+            // What those set in motion has gone on until then.
+            stage.begin(at: startingTime())
+            stage.read(renderer: $renderer)
             environmentText(name: "RANGE_PICTURE") = .present(path) -> {
                 let pool: objc_autoreleasePoolPush()
                 let saved: savePicture(renderer: $renderer, placed: stage.placed, size: stage.size, path: path)
