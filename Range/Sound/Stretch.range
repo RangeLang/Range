@@ -1,10 +1,12 @@
 // A stretch of time and what is heard in it: 48000 numbers a second for each
-// ear.
+// ear. Behind them in each stands as much again where something goes into the
+// room: that.
 construct Stretch {
     let from: Float
     let count: Int
     state left: Array<Float>()
     state right: Array<Float>()
+    derived sends: left.count > count
 
     function time { let of: Int;  return from + Float(of) / 48000.0 }
 
@@ -14,6 +16,14 @@ construct Stretch {
         let side: Float
         left[at]: left[at] + value * Math.clamp(1.0 - side, low: 0.0, high: 1.0)
         right[at]: right[at] + value * Math.clamp(1.0 + side, low: 0.0, high: 1.0)
+    }
+
+    // Makes place for what goes into the room.
+    function opens {
+        sends -> return
+        let none: silence(from: from, count: count)
+        left: left + none.left
+        right: right + none.left
     }
 }
 
@@ -27,10 +37,12 @@ function silence {
 
 // Works a sound out, one stretch after another; it may be another sound each
 // time. Each stretch goes on a little longer, for `fade`, as things were, and is
-// faded into the next, so no change is heard as a click.
+// faded into the next, so no change is heard as a click. The room comes after
+// that and goes on from one to the next, so it is the same however they lie.
 construct Worked {
     let count: 4800
     let fade: 480
+    state room: Room()
     // Where the next begins, in samples.
     state at: 0
     state old: Stretch(from: 0.0, count: 0)
@@ -40,7 +52,16 @@ construct Worked {
         let _ sound: @sound
         state new: silence(from: from, count: count + fade)
         sound.adds(to: $new, at: Spot())
-        let stretch: Stretch(from: from, count: count, left: faded(from: old.left, into: new.left), right: faded(from: old.right, into: new.right))
+        state stretch: Stretch(from: from, count: count, left: faded(from: old.left, into: new.left), right: faded(from: old.right, into: new.right))
+        new.sends | old.sends | room.rings -> {
+            new.opens()
+            old.opens()
+            let left: faded(from: old.left, into: new.left, after: count + fade)
+            let right: faded(from: old.right, into: new.right, after: count + fade)
+            room.fills(to: $stretch, left: left, right: right)
+        }
+        stretch.left: stretch.left.map { one in limited(one) }
+        stretch.right: stretch.right.map { one in limited(one) }
         old: new
         at: at + count
         return stretch
@@ -49,11 +70,12 @@ construct Worked {
     function faded {
         let from: Array<Float>
         let into: Array<Float>
+        let after: 0
         state all: Array<Float>()
         [0..<count].each { at in
             let much: { from.count > 0 & at < fade -> Float(at) / Float(fade);  1.0 }
-            all.append(much * into[at])
-            much < 1.0 -> all[at]: all[at] + (1.0 - much) * from[count + at]
+            all.append(much * into[after + at])
+            much < 1.0 -> all[at]: all[at] + (1.0 - much) * from[after + count + at]
         }
         return all
     }

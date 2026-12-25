@@ -2,20 +2,21 @@
 // is named. `before` is run before each stretch is worked out, a tenth of a
 // second ahead of what is heard, with the time it begins at: it may change what
 // the sound reads. `tempo`, the beats in a minute, is for a piece that is
-// changed while it plays: at a new tempo it goes on with the same beat.
+// changed while it plays: at a new tempo it goes on with the same beat. `room` is
+// where it is heard, and after its last second that is still to be heard.
 function play {
     let _ sound: @sound
     let seconds: Float
     let into: String?
     let tempo: 60.0
+    let room: Room()
     let _ before: (Float) -> Void
     into = .present(file) -> {
-        state wave: Wave(samples: Math.nearestWhole(seconds * 10.0 + 1.0) * 4800)
-        wave.begins()
-        worked(sound, seconds: seconds, before) { stretch in wave.takes(stretch) }
+        state wave: Wave()
+        worked(sound, seconds: seconds, room: room, before) { stretch in wave.takes(stretch) }
         return wave.ends(at: file)
     }
-    state live: Live()
+    state live: Live(room: room)
     !live.speaker.starts() -> { print("there is no loudspeaker to play on");  return 1 }
     state turn: Turn(tempo: tempo)
     // A mistake that stops the program stops it here, while another is heard.
@@ -27,7 +28,8 @@ function play {
     turn.takes()
     live.begins(at: turn.at, from: turn.from)
     state ends: seconds
-    live.speaker.now() < ends + 0.1 {
+    // Without the one that started it, it does not wait for the room either.
+    live.speaker.now() < ends + 0.1 | ends > 0.0 & live.work.room.rings {
         live.goes { now in
             now > ends - 0.001 -> Rest()
             before(now)
@@ -40,15 +42,17 @@ function play {
     return 0
 }
 
-// All of a sound, which is faded into silence where it ends.
+// All of a sound, which is faded into silence where it ends, and the room then.
 function worked {
     let _ sound: @sound
     let seconds: Float
+    let room: Room()
     let _ before: (Float) -> Void
     let _ takes: (Stretch) -> Void
-    state work: Worked()
+    state work: Worked(room: room)
     [0..<Math.nearestWhole(seconds * 10.0)].each { _ in before(work.from);  takes(work.next(sound)) }
     takes(work.next(Rest()))
+    work.room.rings { takes(work.next(Rest())) }
 }
 
 // Plays what goes on for as long as somebody asks for it, and may be another
@@ -57,7 +61,8 @@ function worked {
 construct Live {
     // When its second 0 is, by the clock in milliseconds; else as it begins.
     let zero: Float?
-    state work: Worked(count: 2400, fade: 2400)
+    let room: Room()
+    state work: Worked(count: 2400, fade: 2400, room: room)
     state speaker: Speaker()
     state plays: false
     state began: false

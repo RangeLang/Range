@@ -1,0 +1,104 @@
+// The room a sound is heard in: `Bell().room(0.3)` gives a part of it into the
+// room, 1 as much as is heard of it directly, and
+// `play(song, …, room: Room(seconds: 4))` says how long a clap is
+// heard there, until it has fallen to 1/1000.
+//
+// Eight delays, each fed with what comes out of all of them (after Jean-Marc
+// Jot, 1991): what goes round comes back at ever more moments, until it is one
+// long tail. The way they feed each other takes nothing away and adds nothing,
+// so how long it lasts is what each delay lets through, less of high tones.
+construct Room {
+    let seconds: 2.0
+    // The samples in the delays, one delay after another; none while all is
+    // still. Where each delay is, and what came out of it last.
+    state held: Array<Float>()
+    state places: [0, 0, 0, 0, 0, 0, 0, 0]
+    state last: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    // For how many samples more it is heard, until 1/100000.
+    state rest: 0
+    derived rings: rest > 0
+
+    // Adds what is heard of the room to a stretch, in which this goes into it.
+    function fills {
+        binding to: Stretch
+        let left in_: Array<Float>
+        let right on: Array<Float>
+        let goesIn: (in_ + on).contains { one in Math.absolute(one) > 0.00001 }
+        goesIn -> rest: Math.nearestWhole(85000.0 * seconds)
+        !rings -> return
+        // No two share a factor, or their echoes would fall on the same moments.
+        let long: [887, 1123, 1399, 1693, 2027, 2389, 2777, 3191]
+        held.isEmpty() -> held: silence(from: 0.0, count: 15486).left
+        // What is left of a tone after each delay: a low one lasts a little longer
+        // than the room says, so that a clap, which has all, lasts a little shorter;
+        // the highest is gone in a quarter of that.
+        let low: long.map { one in Math.power(0.001, exponent: Float(one) / 51000.0 / seconds) }
+        let slow: low.map { one in (1.0 - one * one * one) / (1.0 + one * one * one) }
+        // As much comes out as goes in.
+        let loud: 0.5 * Math.squareRoot(1.0 / (low[3] * low[4]) - 1.0)
+        [0..<to.count].each { at in
+            state left: 0.0
+            state right: 0.0
+            state first: 0
+            [0..<8].each { one in
+                last[one]: slow[one] * last[one] + (1.0 - slow[one]) * low[one] * held[first + places[one]]
+                one % 2 = 0 -> left: left + last[one]
+                one % 2 = 1 -> right: right + last[one]
+                first: first + long[one]
+            }
+            state round: last
+            [4, 2, 1].each { far in
+                [0..<8].each { one in
+                    one / far % 2 = 0 -> {
+                        let here: round[one]
+                        round[one]: here + round[one + far]
+                        round[one + far]: here - round[one + far]
+                    }
+                }
+            }
+            first: 0
+            [0..<8].each { one in
+                let goes: { one % 2 = 0 -> in_[at];  on[at] }
+                held[first + places[one]]: 0.3535533905932738 * round[one] + { one % 4 < 2 -> loud * goes;  -loud * goes }
+                places[one]: { places[one] + 1 = long[one] -> 0;  places[one] + 1 }
+                first: first + long[one]
+            }
+            $to.left[at]: to.left[at] + left
+            $to.right[at]: to.right[at] + right
+        }
+        rest: rest - to.count
+        !rings -> held: Array<Float>()
+    }
+}
+
+// What goes in twice, of a sound and again of what that is in, adds up.
+@sound construct InRoom {
+    let sound: @sound
+    let much: Float
+    function fills {
+        binding to: Stretch
+        let at: Spot
+        state alone: silence(from: to.from, count: to.count)
+        alone.opens()
+        sound.adds(to: $alone, at: at)
+        $to.opens()
+        let count: to.count
+        [0..<count].each { index in
+            $to.left[index]: to.left[index] + alone.left[index]
+            $to.right[index]: to.right[index] + alone.right[index]
+            $to.left[count + index]: to.left[count + index] + alone.left[count + index] + much * alone.left[index]
+            $to.right[count + index]: to.right[count + index] + alone.right[count + index] + much * alone.right[index]
+        }
+    }
+}
+
+// Many sounds at once are never louder than a loudspeaker can be: up to 0.7 a
+// number stays as it is, and what is above comes ever nearer to 1.
+function limited {
+    let _ value: Float
+    let over: Math.absolute(value) - 0.7
+    over <= 0.0 -> return value
+    let much: 0.7 + 0.3 * over / (over + 0.3)
+    value < 0.0 -> return -much
+    return much
+}

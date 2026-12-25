@@ -425,29 +425,30 @@ heard|50: 1000
 heard|50: 500
 heard|300: 0
 heard|300: 1000
-heard|250 250
-heard|437 437
-heard|578 578
-heard|684 684
-heard|763 763
-heard|572 572
-heard|429 429
-heard|322 322
+heard|125 125
+heard|219 219
+heard|289 289
+heard|342 342
+heard|381 381
+heard|286 286
+heard|215 215
+heard|161 161
 heard|0 0 0 true
-heard|1000 750
-heard|8100 8100
-heard|10: true 500 500 500 500 500 1 0
-heard|30: false 500 500 500 500 500 1 0
-heard|50: true 500 500 500 500 500 1 0
-heard|70: false 1000 1000 1000 1000 1000 2 0
+heard|500 375
+heard|405 405
+heard|10: true 300 300 300 300 300 1 0
+heard|30: false 300 300 300 300 300 1 0
+heard|50: true 300 300 300 300 300 1 0
+heard|70: false 600 600 600 600 600 2 0
 heard|90: false 0 0 0 0 0 0 0
 heard|true
-heard|1000 2
+heard|600 2
 heard| 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 1 1 1 0 0
 heard|street1 250 
 heard|spouse0 street1 438 250 
 heard|street1 578 188 
 heard|spouse0 street1 684 391 
+heard|0 true true
 held=42
 held|6
 held|39

@@ -165,7 +165,7 @@ construct Ears {
     // Works out what is heard next, and gives whether to ask again soon.
     function plays {
         settles()
-        playing.isEmpty() & (!live.began | rests) -> {
+        playing.isEmpty() & (!live.began | rests & !live.work.room.rings) -> {
             // The player ends with the last of it, and the program sleeps.
             !live.began -> return false
             live.speaker.now() < live.work.from -> return true

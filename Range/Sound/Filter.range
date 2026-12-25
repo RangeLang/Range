@@ -31,20 +31,26 @@
         let side: Math.absolute(middle) / 2.0
         let once: 2.0 * far / (1.0 + wide)
         let twice: (wide - 1.0) / (1.0 + wide)
+        let count: to.count
         function passes {
             let _ from: Array<Float>
             binding into: Array<Float>
+            let room: 0
             state one: 0.0
             state two: 0.0
-            [0..<from.count].each { index in
-                let in_: from[index]
+            [0..<all.count].each { index in
+                let in_: from[room * all.count + index]
                 let out: side * in_ + one
                 one: middle * in_ + once * out + two
                 two: side * in_ + twice * out
-                index >= early -> $into[index - early]: into[index - early] + out
+                index >= early -> $into[room * count + index - early]: into[room * count + index - early] + out
             }
         }
         passes(all.left, into: $to.left)
         passes(all.right, into: $to.right)
+        !all.sends -> return
+        $to.opens()
+        passes(all.left, into: $to.left, room: 1)
+        passes(all.right, into: $to.right, room: 1)
     }
 }
