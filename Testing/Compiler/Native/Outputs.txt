@@ -618,6 +618,26 @@ leading-dot|right right right nothing
 leading-dot|right up 4 right right
 leading-dot|right right nothing
 leading-dot|up 5 right left side
+lent-parts=0
+lent-parts|4.0 4.0 4.0 0 1
+lent-parts|0.0 2.0 0.0 6 1
+lent-parts|4.0
+lent-parts|6.0 3
+lent-parts|4.0 6.0 10.0 0 1
+lent-parts|5.0 3.0 0.0 3 1
+lent-parts|6.0
+lent-parts|0.0 6.0 3.0 1 1
+lent-parts|4.0 5.0 6.0 6 1
+lent-parts|16.0 0.0 0.0 9 1
+lent-parts|8
+lent-parts|0.0 0.0 0.0 4 5
+lent-parts|5.0 3.0 4.0 0 4
+lent-parts|3.0 5.0 0.0 0 2
+lent-parts|0.0 0.0 0.0 6 2
+lent-parts|3.0
+lent-parts|3.0 0.0 0.0 0 3
+lent-parts|7.0 3.0 15.0
+lent-parts|6.0 3.0 14.0 0 9
 let-call-place=134
 let-call-place!let-call-place.range:3:28: no element at 9: count is 1
 log-invalid-base=134

@@ -752,14 +752,15 @@ construct Settler {
     // That this function takes what is at `place` by its word.
     function byWord {
         let place: Int
-        state one: all[now]
+        let of: now
+        state one: all[of]
         state both: wordsAt[one.laid]
         both.count = 0 -> { [0..<one.lines + one.fields].each { at in both.append(false) } }
         both[place]: true
         wordsAt[one.laid]: both
         place < one.lines -> one.byWord[place]: true
         place >= one.lines -> one.fieldByWord[place - one.lines]: true
-        all[now]: one
+        all[of]: one
     }
 
     function isAny { let of: Array<Bool>;  of.each { one in one -> return true };  return false }
@@ -1468,6 +1469,14 @@ construct Settler {
             let asked_: asked[at]
             is_ != asked_ & (one.whole | asked_ >= 0) & !isAddress(kind: asked_) & !isClosure(kind: asked_) -> refuse(at: thing, what: "\(named(kind: asked_)) given \(named(kind: is_))")
         }
+        let met: meeting(one: one, from: from)
+        met.count > 0 -> {
+            // Settled once more, with words; the calls before keep the other.
+            met.each { place in byWord(place: place, of: which) }
+            one.whole -> { all[which]: one;  settledAt[laid]: -1;  calls(wanted: wanted, on: on, own: own, from: from, makes: makes, thing: thing, adds: adds) }
+            !one.whole -> { early(of: which, is_: true);  makes >= 0 -> places[makes]: one.gives }
+            return
+        }
         makes >= 0 & one.gives >= 0 -> {
             places[makes] < 0 -> places[makes]: one.gives
             places[makes] != one.gives -> refuse(at: thing, what: "\(named(kind: one.gives)) for \(named(kind: places[makes]))")
@@ -1545,6 +1554,39 @@ construct Settler {
         one.takesClosure -> past(from: before, after: after, thing: thing)
         late -> copies(from: gives, makes: makes, thing: thing)
     }
+
+    // What `one`, given what stands from `from` on, has to take by the word,
+    // and does not yet: two bindings of one place, or of it and a part of it. A
+    // function in a function is given `$to.left`, and `$to` as well where it
+    // reads that (Steps/Around.range). As values, the one put back last would
+    // undo what the other wrote.
+    function meeting {
+        let one: Settled
+        let from: Int
+        state all_: Array<Int>()
+        [0..<one.lines].each { at in
+            let bound: boundOf(place: from + at)
+            !one.binds[at] | bound < 0 -> continue
+            [0..<at].each { before in
+                let other: boundOf(place: from + before)
+                !one.binds[before] | other < 0 | one.byWord[at] & one.byWord[before] -> continue
+                mayMeet(one: bounds[bound], other: bounds[other]) -> { all_.append(before);  all_.append(at) }
+            }
+        }
+        return all_
+    }
+
+    // Whether both may be of one place. Two words this function is given are
+    // not known to be of two.
+    function mayMeet {
+        let one: Lent
+        let other: Lent
+        one.of != other.of -> return isGivenWord(place: one.of) & isGivenWord(place: other.of)
+        state same: true
+        one.path.each { field, step in step < other.path.count -> { other.path[step] != field -> same: false } }
+        return same
+    }
+    function isGivenWord { let place: Int;  return isBound(place: place) & cellOf(place: place) = place }
 
     // What the steps from `after` on do once a call has ended is done as well
     // where a closure leaves it among those from `from` on.

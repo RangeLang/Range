@@ -498,6 +498,8 @@ run absent-beside 42 "" Testing/Compiler/Native/AbsentBeside.range
 run given-again 42 "" Testing/Compiler/Native/GivenAgain.range
 run macro-holds 42 "" Testing/Compiler/Native/MacroHolds.range
 run functions-inside 42 "" Testing/Compiler/Native/FunctionsInside.range
+# What such a function reads around it while a part of that is lent to it.
+run lent-parts 0 "" Testing/Compiler/Native/LentParts.range
 run macro-stands 42 "" Testing/Compiler/Native/MacroStands.range
 run macro-cases 42 "" Testing/Compiler/Native/MacroCases.range
 run macro-order 42 "" Testing/Compiler/Native/MacroOrder.range
