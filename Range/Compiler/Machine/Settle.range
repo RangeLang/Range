@@ -310,11 +310,15 @@ construct Settler {
                 fields.append(field)
                 // So is what is kept of a derived where it is large
                 // (Steps/Kept.range): a value whose derived is not worked out
-                // takes no room for it.
-                let most: { it.size = -2 -> 16;  wide_ -> 0;  1000000 }
-                let itself: endless_ | { field >= 0 -> kinds[field].parts.count > most;  false }
+                // takes no room for it. And so is a large case of an enum, which
+                // the others would have room for. One of numbers alone stays, as
+                // the graphics chip and C are given it.
+                let parts_: { field >= 0 -> kinds[field].parts;  Array<Part>() }
+                let holds: enum_ & !bound & parts_.contains { part in part.element >= 0 }
+                let most: { it.size = -2 -> 16;  wide_ -> 0;  holds -> 8;  1000000 }
+                let itself: endless_ | parts_.count > most
                 apart.append(itself)
-                let words: { itself -> [Part(size: -1, element: { wide_ -> at;  field })];  field >= 0 -> kinds[field].parts;  Array<Part>() }
+                let words: { itself -> [Part(size: -1, element: { wide_ -> at;  field })];  parts_ }
                 face -> past: fields.count
                 case_ >= 0 & past < fields.count { past: past + plan.heldBy(case_: case_);  case_: plan.next(of: case_) }
                 let start: { enum_ | face -> room(words: words, of: field, fields: fields, starts: starts, parts: parts, takenBy: takenBy, case_: past);  parts.count }
