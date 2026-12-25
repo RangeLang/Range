@@ -42,7 +42,7 @@ import Math, View
     derived body: Space {
         Text("3 CONCRETE SUBSTRATE FORMS").lineHeight(32).font(Font.geistMono, size: 10).tracking(0.8).color(look.ink.with(alpha: 0.62))
         CornerName("CONSTRUCT", corner: 0, of: 3).padding(top: 30, bottom: 16)
-        Outline(corners: [Position(x: 144.5, y: 0), Position(x: 289, y: 250), Position(x: 0, y: 250)])
+        Edges(corners: [Position(x: 144.5, y: 0), Position(x: 289, y: 250), Position(x: 0, y: 250)])
         Space {
             CornerName("ENUM", corner: 2, of: 3)
             Space().grows(.x)
@@ -59,7 +59,7 @@ import Math, View
             Space().grows(.x)
             CornerName("STATE", corner: 1, of: 4)
         }.layout(Row()).frame(width: 310).padding(top: 31, bottom: 8)
-        Outline(corners: [Position(), Position(x: 262), Position(x: 262, y: 262), Position(y: 262)])
+        Edges(corners: [Position(), Position(x: 262), Position(x: 262, y: 262), Position(y: 262)])
         Space {
             CornerName("DERIVED", corner: 3, of: 4)
             Space().grows(.x)
@@ -82,7 +82,7 @@ import Math, View
 
 // The lines from each corner to the next and back to the first, and the light
 // that goes round on them. Their round ends go two points beyond the corners.
-@view construct Outline {
+@view construct Edges {
     let corners: Array<Position>
     @environment look: Look
     @environment score: Score
