@@ -95,16 +95,16 @@ cases=$((cases + 1))
 # macOS allows no code in memory.
 echo '@main { print("/System/Library/Frameworks/AppKit.framework/AppKit") }' > "$work/window.range"
 "$range" run "$work/window.range" > "$work/run"
-[[ -x "$TMPDIR/range-window" ]] || fail "a program with a window was run from memory"
+[[ -x "$TMPDIR/range/window" ]] || fail "a program with a window was run from memory"
 # Its calls go too deep as well.
 sed 's/@main { /@main { print("\/System\/Library\/Frameworks\/AppKit.framework\/AppKit");  /' "$work/endless.range" > "$work/endless-window.range"
 status=0; "$range" run "$work/endless-window.range" > /dev/null 2> "$work/run.errors" || status=$?
-[[ $status == 134 && -x "$TMPDIR/range-endless-window" ]] && grep -q "calls go too deep, in 'down'$" "$work/run.errors" || fail "endless calls with a window: $status, $(cat "$work/run.errors")"
+[[ $status == 134 && -x "$TMPDIR/range/endless-window" ]] && grep -q "calls go too deep, in 'down'$" "$work/run.errors" || fail "endless calls with a window: $status, $(cat "$work/run.errors")"
 cp "$range" "$work/hardened"
 codesign --force --sign - --options runtime "$work/hardened" 2> /dev/null
 status=0
 "$work/hardened" run "$work/tells.range" 'two words' < /dev/null > "$work/run" 2> "$work/run.errors" || status=$?
-[[ $status == 42 && "$(head -1 "$work/run")" == '[two words]' && ! -s "$work/run.errors" && -x "$TMPDIR/range-tells" ]] \
+[[ $status == 42 && "$(head -1 "$work/run")" == '[two words]' && ! -s "$work/run.errors" && -x "$TMPDIR/range/tells" ]] \
     || fail "with the hardened runtime: $status, $(cat "$work/run" "$work/run.errors")"
 
 # A message names a file from the folder one stands in, and one outside of it,

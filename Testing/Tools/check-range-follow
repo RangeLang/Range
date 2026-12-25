@@ -165,4 +165,48 @@ change 's/, on: .press//;  s/return 3/return 4/;  s/<2000/<1/'
 says hears 3 '2 688 641 7200'
 status=0;  wait "$running" || status=$?;  running=""
 [[ $status == 4 ]] || fail "what sounds ended with $status and not 4"
+# It is called what its source is, and finds the files beside that from any folder,
+# after a change too; a font is one of them. What is not there is where one stands.
+mkdir -p "$work/Notes/Fonts" "$work/elsewhere" "$work/Notes.app/Contents/MacOS" "$work/Notes.app/Contents/Resources"
+cp "$REPO_ROOT/Range/App/Fonts/SourceSerif4-latin-opsz-normal.woff2" "$work/Notes/Fonts/Serif.woff2"
+echo beside > "$work/Notes/says.txt"
+echo brought > "$work/Notes.app/Contents/Resources/says.txt"
+echo here | tee "$work/elsewhere/says.txt" > "$work/elsewhere/here.txt"
+cat > "$work/Notes/Main.range" <<'PROGRAM'
+import Next
+import View, Files
+@extern(symbol: "usleep") function rests { let time: Int<bits: 32> }
+
+function holds { let at: String;  File<String>(path: programFile(at: at)).read() = .done(text) -> return byteRegion(text: text, from: 0, to: text.count - 1);  return "nothing" }
+
+@main {
+    let name: askText(to: tell(to: tell(to: classNamed(name: "NSProcessInfo"), message: "processInfo"), message: "processName"), message: selector(name: "UTF8String"))
+    let font: fontFromFile(path: "Fonts/Serif.woff2").value != 0
+    print("1 \(name) \(holds(at: "says.txt")) \(holds(at: "here.txt")) \(holds(at: "none.txt")) \(font) \(Folder.program().name)")
+    nextProgram() = .absent -> return 0
+    [0..<2000].each { _ in
+        isFollowed() -> { leave(name: "turn", value: 1);  return goOn() }
+        rests(time: 10000)
+    }
+    return 3
+}
+PROGRAM
+cd "$work/elsewhere"
+"$range" run ../Notes > "$work/finds" 2> "$work/errors" &
+running=$!
+says finds 1 '1 Notes beside here nothing true Notes'
+perl -0pi -e 's/print\("1/print("2/;  s/return 3/return 4/;  s/<2000/<1/' "$work/Notes/Main.range"
+says finds 2 '2 Notes beside here nothing true Notes'
+status=0;  wait "$running" || status=$?;  running=""
+[[ $status == 4 ]] || fail "what finds its files ended with $status and not 4"
+[[ "$(ls "$TMPDIR/range")" == $'Notes\nfollows' ]] || fail "it left $(ls "$TMPDIR/range")"
+# A single file too; an app has them in its Resources, and a program alone where one stands.
+status=0;  "$range" run ../Notes/Main.range > "$work/finds" 2> "$work/errors" || status=$?
+[[ $status == 4 ]] || fail "a single file ended with $status and not 4"
+says finds 1 '2 Main beside here nothing true Notes'
+"$range" build ../Notes -o "$work/Notes.app/Contents/MacOS/Notes" 2> "$work/errors" || fail "Notes is not built"
+"$work/Notes.app/Contents/MacOS/Notes" > "$work/finds"
+says finds 1 '2 Notes brought here nothing false Resources'
+cp "$work/Notes.app/Contents/MacOS/Notes" alone;  ./alone > "$work/finds"
+says finds 1 '2 alone here here nothing false elsewhere'
 echo "range follow: passed"

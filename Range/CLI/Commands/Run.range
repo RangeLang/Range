@@ -25,7 +25,11 @@ function run {
     let temporary: { environmentText(name: "TMPDIR") = .present(folder) -> folder;  "" }
     temporary.count = 0 -> { reportError(message: "range run needs TMPDIR"); return 66 }
     let separator: { temporary.byte(at: temporary.count - 1) = "/" -> ""; "/" }
-    let program: "\(temporary)\(separator)range-\(programName(path: source))"
+    // In a folder of its own: the menu bar shows what the file is called.
+    let program: "\(temporary)\(separator)range/\(programName(path: source))"
+    // Where the files are that it brings along (programFile).
+    let isFolder: { FileSystem.facts(at: source) = .done(there) -> there.kind = .folder;  false }
+    FileSystem.resolved(at: { isFolder -> source;  Files.folder(of: source) }) = .done(folder) -> setenv(name: "RANGE_SOURCE", value: folder, over: 1)
     let words: programWords(program: program, arguments: arguments)
     let request: Compilation(quiet: 1, output: program, becomes: true, words: words)
     state running: Running()

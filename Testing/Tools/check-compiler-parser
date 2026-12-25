@@ -21,9 +21,10 @@ cat > "$work_root/words.range" <<'WORDS'
 }
 WORDS
 result=0
-TMPDIR="$work_root" "$compiler" run "$work_root/words.range" 'two words' '' 'ქართული' --tree > "$work_root/words" || result=$?
+mkdir "$work_root/temporary"
+TMPDIR="$work_root/temporary" "$compiler" run "$work_root/words.range" 'two words' '' 'ქართული' --tree > "$work_root/words" || result=$?
 [[ $result == 42 ]] || fail "range run exited $result"
-printf '[%s]\n' "$work_root/range-words" 'two words' '' 'ქართული' --tree | cmp -s - "$work_root/words" \
+printf '[%s]\n' "$work_root/temporary/range/words" 'two words' '' 'ქართული' --tree | cmp -s - "$work_root/words" \
     || fail "range run changed the arguments: $(cat "$work_root/words")"
 # --now runs it without building it: the same words, after the file's name.
 result=0
@@ -41,7 +42,7 @@ echo '@project(imports: [JSON]) construct Notes {}' > "$work_root/Notes/Project.
 echo '@main { print(writeJSON(value: JSON.text("two"))) }' > "$work_root/Notes/Main.range"
 for run in "run" "run --now" "--now $REPO_ROOT/Range/Language $REPO_ROOT/Range/Core $REPO_ROOT/Range/Gpu"; do
     result=0
-    TMPDIR="$work_root" "$compiler" $run "$work_root/Notes" > "$work_root/out" 2>&1 || result=$?
+    TMPDIR="$work_root/temporary" "$compiler" $run "$work_root/Notes" > "$work_root/out" 2>&1 || result=$?
     [[ $result == 0 && "$(cat "$work_root/out")" == '"two"' ]] || fail "range $run of a project exited $result: $(cat "$work_root/out")"
 done
 

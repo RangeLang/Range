@@ -23,6 +23,10 @@ construct Folder {
     function temporary { return File<Folder>(path: FileSystem.temporary()) }
     function current { return File<Folder>(path: FileSystem.current()) }
 
+    // The one of the files that the program brings along: the Resources of its
+    // app, that of its source under `range run`, or else the one it is in.
+    function program { return File<Folder>(path: programFolder()) }
+
     function opened { let at: String;  return FileSystem.folder(at: at) }
 
     // A folder is made (makeFolder) or copied, not written as text is.

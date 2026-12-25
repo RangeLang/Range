@@ -5,3 +5,28 @@ function environmentText {
     environmentPlace(name: name).value = 0 -> return String?.absent
     return environmentValue(name: name)
 }
+
+// Where a file is that the program brings along, by where it is among them. What
+// is not there is at the path as it is.
+function programFile {
+    let at: String
+    let brought: "\(programFolder())/\(at)"
+    mayUse(path: brought, how: 0) = 0 -> return brought
+    return at
+}
+
+// The folder of those files: the Resources of its app, that of its source under
+// `range run`, or else the one the program itself is in.
+function programFolder {
+    state into: Array<Byte>()
+    into.resize(to: 4096)
+    pathOfProcess(ownProcess(), into: into, room: 4096)
+    let path: byteStorage(bytes: into, length: Int(lengthOfText(at: into)))
+    state end: path.count
+    end > 0 & path.byte(at: end - 1) != "/" { end: end - 1 }
+    let inside: "/Contents/MacOS/"
+    end >= inside.count & byteRegion(text: path, from: end - inside.count, to: end) = inside ->
+        return byteRegion(text: path, from: 0, to: end - "MacOS/".count) + "Resources"
+    environmentText(name: "RANGE_SOURCE") = .present(source) -> return source
+    return byteRegion(text: path, from: 0, to: end - 1)
+}

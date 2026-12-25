@@ -18,10 +18,7 @@ construct FontAxes {
 function fontFromFile {
     let path: String
     let axes: Array<FontAxis>()
-    // What the program brings along comes first, then the path as it is.
-    let brought: sendTwo(to: tell(to: classNamed(name: "NSBundle"), message: "mainBundle"), message: selector(name: "pathForResource:ofType:"),
-        first: text(value: path), second: Address(value: 0))
-    let data: sendAddress(to: classNamed(name: "NSData"), message: selector(name: "dataWithContentsOfFile:"), value: { brought.value = 0 -> text(value: path);  brought })
+    let data: sendAddress(to: classNamed(name: "NSData"), message: selector(name: "dataWithContentsOfFile:"), value: text(value: programFile(at: path)))
     data.value = 0 -> return Address(value: 0)
     state descriptor: CTFontManagerCreateFontDescriptorFromData(data: data)
     descriptor.value = 0 -> return descriptor

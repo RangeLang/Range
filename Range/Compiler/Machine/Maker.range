@@ -595,6 +595,7 @@ construct Maker {
         running_.shapes: shapes()
         running_.age > 1 -> return follows(machine: machine)
         loads & !object & !opensWindow() & !running_.isFollowed -> { enteredAt: loaded(machine: machine);  enteredAt.value != 0 -> return 0 }
+        loads -> FileSystem.makeFolder(at: Files.folder(of: path))
         let failure: { object -> writeObjectFile(machine: machine, path: path, exports: exports, offsets: offsets);  writeExecutable(entry: 0, machine: machine, path: path) }
         failure != 0 -> return 70
         return 0

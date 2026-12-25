@@ -3,6 +3,13 @@
 @extern(symbol: "getenv") function environmentPlace { let name: String;  return Address }
 @extern(symbol: "getenv") function environmentValue { let name: String;  return String }
 
+// Where the program of a process is, how long that text is, and whether a path may be used: 0 when it
+// may, which asks only that it is there when `how` is 0.
+@extern(symbol: "getpid") function ownProcess { return Int<bits: 32> }
+@extern(symbol: "proc_pidpath") function pathOfProcess { let _ process: Int<bits: 32>;  let into: Array<Byte>;  let room: Int<bits: 32> }
+@extern(symbol: "strlen") function lengthOfText { let at: Array<Byte>;  return Int<bits: 64> }
+@extern(symbol: "access") function mayUse { let path: String;  let how: Int<bits: 32>;  return Int<bits: 32> }
+
 // The time since the computer started, in nanoseconds; 8 is the clock that
 // only runs forward.
 @extern function clock_gettime_nsec_np { let clock: Int<bits: 32>;  return Int<bits: 64> }
