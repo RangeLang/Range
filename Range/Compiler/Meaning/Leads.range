@@ -158,6 +158,11 @@ construct Flows {
     state one: Flow(of: -1, type: -1, next: -1)
     state deriving: -1
     state grew: false
+    // What values lead to, and where that of each is, by the thing: known from
+    // `fresh` on, which is until anything it is worked out from changes.
+    state answers: Array<Array<Lead>>()
+    state answered: Array<Int>()
+    state fresh: 0
     // The flows asked for what they reach outside the program.
     state searched: Array<Int>()
     // The names that may lead there, by the spelling.
@@ -195,6 +200,7 @@ construct Flows {
             opens.append(false)
             lastPut.append(-1)
             concerned.append(false)
+            answered.append(-1)
         }
         [0..<graph.things.count].each { at in
             let word: word(of: at)
@@ -275,6 +281,7 @@ construct Flows {
         one: flows[flow]
         one.waits: false
         flows[flow]: one
+        changed()
         let size: one.gives.count + one.stores.count + one.writes.count + one.feeds.count
         graph.isBuiltinLine(line: one.of) | graph.applies(declaration: one.of, macro_: .extern) -> provided()
         !(graph.isBuiltinLine(line: one.of) | graph.applies(declaration: one.of, macro_: .extern)) -> {
@@ -301,6 +308,13 @@ construct Flows {
             again(flow: askings[asker].flow)
             asker: askings[asker].before
         }
+    }
+
+    // What a value leads to is worked out anew from here on, and what is being
+    // worked out now is not kept.
+    function changed {
+        answers.append(Array<Lead>())
+        fresh: answers.count
     }
 
     // Finds the steps of the one that is gone over, and what it gives back.
@@ -473,7 +487,7 @@ construct Flows {
         let back: Int
         leads(value: back).each { lead in
             isOwn(lead: lead) | lead.root = -2 -> { outlived(at: back, value: back, lead: lead);  continue }
-            add(lead: lead, to: $one.gives) -> grew: true
+            add(lead: lead, to: $one.gives) -> { grew: true;  changed() }
         }
     }
 
@@ -507,6 +521,7 @@ construct Flows {
         one.stores.each { before in before.into.covers(other: into) & before.what.covers(other: what) -> return }
         one.stores.append(Stored(into: into, what: what))
         grew: true
+        changed()
     }
 
     // What is put into a line of a value, by the line, so that a function that
@@ -526,12 +541,14 @@ construct Flows {
             one.stores.each { before in before.into.root = line & before.what.covers(other: lead) -> return }
             one.stores.append(Stored(into: into, what: lead))
             grew: true
+            changed()
             return
         }
         isPut(line: line, born: lead.born) -> return
         puts.append(Put(into: line, before: lastPut[lead.born]))
         lastPut[lead.born]: puts.count - 1
         putMore: true
+        changed()
     }
 
     function put {
@@ -598,6 +615,7 @@ construct Flows {
         one.holds.append(Stored(into: Lead(root: line, deep: 0, at: -1), what: lead))
         line = -1 & lead.root >= 0 -> one.kept: true
         grew: true
+        changed()
     }
 
     function add {
@@ -710,6 +728,16 @@ construct Flows {
         // In a list, `n > 1 -> Toggle(on: $lit)`.
         word = .arrow -> return leads(value: held(holder: value, fact: .outcome))
         !mayHold(thing: value) -> return Array<Lead>()
+        answered[value] >= fresh -> return answers[answered[value]]
+        let before: fresh
+        let all: read(value: value, word: word)
+        fresh = before -> { answered[value]: answers.count;  answers.append(all) }
+        return all
+    }
+
+    function read {
+        let value: Int
+        let word: Word
         word = .name -> return named(name: value)
         word = .dot -> return member(dot: value)
         isCall(thing: value) -> return made(call: value)
@@ -1172,7 +1200,7 @@ construct Flows {
         $graph.kinds(of: type, into: $kinds)
         state found: false
         kinds.each { kind in
-            opens[kind]: true
+            !opens[kind] -> { opens[kind]: true;  changed() }
             // One of a `Held<T>` may hold anything.
             !found -> found: hasBinding(type: kind) | graph.isParameter(thing: held(holder: kind, fact: .takes))
         }

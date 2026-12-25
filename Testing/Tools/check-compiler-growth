@@ -37,6 +37,23 @@ def value(text):
     return f'@main {{ let n: 5;  let x: {text};  print("\\(x)") }}\n'
 
 
+# Thirty functions, each with a value that holds a binding `n` parts deep, and
+# five calls on each part: what every one of them leads to is asked.
+PARTS = """macro part: Construct {}
+@part construct Lit { binding on: Bool }
+@part construct Box { let inside: Array<@part>;  let over: Array<@part>();  let wide: 0;  let high: 0
+    function sized { let wide across: wide;  let high down: high;  return Box(inside: inside, over: over, wide: across, high: down) }
+    function wider { let by: 1;  return sized(wide: wide + by) }
+    function taller { let by: 1;  return sized(high: high + by) }
+}
+"""
+
+
+def parts(n):
+    one = "Box(inside: [" * n + "Lit(on: $lit)" + "]).wider().taller(by: 2).wider(by: 3).taller().wider()" * n
+    return PARTS + "".join(f"function wide{i} {{ state lit: false;  let all: {one};  return all.wide }}\n" for i in range(30)) + value(" + ".join(f"wide{i}()" for i in range(30)))
+
+
 # Each with the length it is first written in.
 KINDS = {
     "list": (1000, lambda n: table(str(i) for i in range(n))),
@@ -50,6 +67,7 @@ KINDS = {
     "filled": (4000, lambda n: '@main { let n: 5;  print("' + "a\\(n)" * n + '") }\n'),
     "lines": (2000, lambda n: "@main {\n    state x: 0\n" + "".join(f"    x: x + {i % 7}\n" for i in range(n)) + '    print("\\(x)")\n}\n'),
     "maps": (200, lambda n: "@main {\n    let x: [1, 2, 3]\n" + "".join(f"    let y{i}: x.map {{ n in n * {i} }}\n" for i in range(n)) + f'    print("\\(y{n - 1}.count)")\n}}\n'),
+    "parts": (6, parts),
 }
 
 
