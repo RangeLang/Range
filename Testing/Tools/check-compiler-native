@@ -88,6 +88,12 @@ run main-ends-loops 0 "" "$(case_file main-ends-loops '@main {
     [1, 2].each { one in one = 9 -> return 4;  print("\(one)") }
 }')"
 run main-returns 3 "" "$(case_file main-returns '@main { [1, 2].each { one in one = 2 -> return 3;  print("\(one)") } }')"
+# It gives a whole number of any width, whatever stands before or after it.
+run main-width 42 "" "$(case_file main-width '@main { return Int<bits: 32>(42) }')"
+run main-width-after 42 "" "$(case_file main-width-after 'function made { let a: Int<bits: 32>;  return Int(a) }
+@main { return Int<bits: 32>(42) }')"
+run main-width-before 42 "" "$(case_file main-width-before '@main { return Int<bits: 32>(42) }
+function made { let a: Int<bits: 32>;  return Int(a) }')"
 run aggregates 42 "" Testing/Compiler/Native/Aggregates.range
 run registers 42 "" Range/Embedded Testing/Compiler/Native/Registers.range
 # The read is observable even if nobody uses its result.
@@ -1458,6 +1464,12 @@ reject result-through-another-type "result-through-another-type.range:1:48: erro
     'function parity { let n: Int;  n = 0 -> return true;  return other(n: n - 1) }
 function other { let n: Int;  n = 0 -> return 1;  return parity(n: n - 1) }
 @main { return 0 }'
+reject main-gives-text "main-gives-text.range:1:16: error[type]: return requires Int; found String" '@main { return "a" }'
+reject main-gives-float "main-gives-float.range:1:16: error[type]: return requires Int; found Float" '@main { return 1.5 }'
+# That @main may give one makes no Int<bits: 32> an Int elsewhere.
+reject width-after-main "width-after-main.range:2:56: error[type]: assignment to 'b' requires Int; found Int<bits: 32>" \
+    '@main { return Int<bits: 32>(42) }
+function made { let a: Int<bits: 32>;  state b: 5;  b: a;  return b }'
 reject forever-breaks "forever-breaks.range:1:10: error[type]: 'f' returns Int, and its end can be reached without returning" \
     'function f { let n: Int;  state i: 0;  n < 0 -> return 0;  true { i = n -> return i;  i > 100 -> break;  i: i + 1 } }
 @main { return f(n: 3) }'

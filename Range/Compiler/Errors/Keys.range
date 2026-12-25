@@ -8,7 +8,8 @@
 //     Array<Int>          the first place it is written so
 //
 // A type that something else says, the T of a function or the Element of what
-// is asked, has none.
+// is asked, has none. Nor has an Int that nobody says the width of, as what
+// @main gives: an Int<bits: 32> is one, and no Int elsewhere.
 
 // What was found out about two types where one is asked for: whether the
 // other fits it, or with an operator between them that nothing is wrong.
@@ -37,7 +38,7 @@ extension Errors {
     function keyOf {
         let thing: Int
         let written: Int
-        written < 0 -> return keyOf(kind: thing)
+        written < 0 -> return keyOf(unsaid: thing)
         let word: word(of: written)
         word = .integer | word = .float | word = .string | word = .at -> return keyOf(kind: thing)
         let made: word = .openParen | word = .openBrace
@@ -78,6 +79,13 @@ extension Errors {
         return -1
     }
 
+    // A type by its name alone, and not known of which (isOwn, Types.range).
+    function keyOf {
+        let unsaid: Int
+        held(holder: unsaid, fact: .takes) >= 0 -> return -1
+        return keyOf(kind: unsaid)
+    }
+
     // `Size?`, by the Size its `?` stands after.
     function keyOf {
         let optional: Int
@@ -93,6 +101,7 @@ extension Errors {
         let form: Int
         let of: Int
         let first: held(holder: form, fact: .fills)
+        first < 0 & isWithin(thing: form, type: of) -> return keyOf(unsaid: of)
         first < 0 -> return keyOf(kind: of)
         !isClosed(at: first) -> return -1
         forms.each { one in
