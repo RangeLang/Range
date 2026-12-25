@@ -3,11 +3,15 @@ import Math, Sound, View
 // The clock of the page. All that moves on it, but for the ball, is worked out
 // from this, and so is all that is heard, so that any moment can be drawn.
 @environment construct Score {
-    // How long the window has been open, and when the song was turned on or off.
+    // How long the window has been open, and when the clock began.
     let time: Int<bits: 64>(0)
     let began: Int<bits: 64>(0)
+    // When the song was turned on or off. What is held goes by that.
+    let turned: Int<bits: 64>(0)
     // Whether the song is on. Without it the figures run all the same.
     let on: false
+    // Whether the name Thing is up past the window's middle, and the line is back.
+    let passed: false
     let distance: Distance()
 
     derived milliseconds: time - began
@@ -16,12 +20,14 @@ import Math, Sound, View
     derived step: Int(milliseconds / 150)
 
     // A voice by this clock, or none while the song is off. One that stays is
-    // heard the same all over the page.
+    // heard the same all over the page, and one that is held goes on where the
+    // clock begins anew.
     function plays {
         let _ voice: @sound
         let stays: Bool
+        let held: Bool
         !on -> return Rest()
-        let own: voice.at(Float(began) / 1000.0)
+        let own: voice.at(Float({ held -> turned;  began }) / 1000.0)
         stays -> return own
         return distance.heard(own)
     }
@@ -68,15 +74,17 @@ extension Places {
 // window they fill. Where the next passage has the same voice, it goes on there.
 @view construct Passage {
     let _ voice: @sound
-    // Whether it is as near everywhere (Distance).
+    // Whether it is as near everywhere (Distance), and whether it goes on where
+    // the clock begins anew.
     let stays: false
+    let held: false
     let gap: Length?
     let _ things: Array<@view>
     @environment look: Look
     @environment score: Score
 
     derived body: Space(things).layout(Column(gap: { gap = .present(own) -> own;  look.gap }, alignment: .center)).frame(width: look.window.width)
-        .sound(score.plays(voice, stays: stays))
+        .sound(score.plays(voice, stays: stays, held: held))
 }
 
 // Every 3.6 seconds all of Color swells for 0.6 and falls for 2.4, every second

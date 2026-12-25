@@ -28,23 +28,37 @@ import Sound, View
     state rooms: Rooms()
     state samples: samples()
     state strips: strips(of: samples)
-    // The song, and when it was turned on or off, which begins the clock anew.
+    // The song, and when it was turned on or off.
     state on: false
+    state turned: Int<bits: 64>(0)
+    // When the clock began. It begins anew with that, and each time the name
+    // Thing goes up past the window's middle.
     state began: Int<bits: 64>(0)
+    state passed: false
     @environment time: Time
     // The room the page is given is the window, already while it is measured.
     derived look: Look(window: layout.proposal)
-    derived score: Score(time: time.milliseconds, began: began, on: on, distance: places.distance(at: eye.y, look: look))
+    derived score: Score(time: time.milliseconds, began: began, turned: turned, on: on, passed: passed, distance: places.distance(at: eye.y, look: look))
 
     derived body: Space {
         Whirlpool(strips: strips, middle: places.whirlpool.center() - eye)
         Space { Essay(places: $places, rooms: $rooms) }.layout(Column(alignment: .center)).seen(from: $eye).grows()
         GraphChip(eye: eye, places: places) {
             on: !on
-            began: time.milliseconds
+            turned: time.milliseconds
+            began: turned
         }
         SpaceBall(eye: eye, places: places)
     }.clipped().fill(color: look.paper).color(look.ink).saying(samples)
+
+    // Sound is worked out up to 0.15 seconds ahead, so the first note stands a
+    // little after that: it is heard whole, and its pair opens with it.
+    function goes {
+        let seconds: Float<bits: 32>
+        let now: places.thing.center().y - eye.y < look.window.height / 2 - 1
+        now & !passed -> began: time.milliseconds + 190
+        passed: now
+    }
 }
 
 // Where the things stand on the page that something behind it or over it has to know.
@@ -97,20 +111,18 @@ construct Rooms {
     @environment look: Look
 
     derived body: Space {
-        Passage(Quiet(), stays: true) {
+        Passage(Quiet(), stays: true, held: true) {
             Near(Title().frame(height: look.window.height - 236), room: $rooms.title).padding(top: look.top, bottom: 118)
             // Room for #graph, which lies over the page (GraphChip).
             Space().frame(width: look.word * 4, height: 48 + look.word * 3).frame(into: $places.graph)
                 .padding(top: look.gap * 1.5 + look.begin, bottom: 48 + look.word * 5)
         }
-        Passage(Quiet(far: true), stays: true) {
+        Passage(Quiet(far: true), stays: true, held: true) {
             Passage(Together { Hum();  Bass() }) {
                 Near(Paragraph(Text("The world is made of things and the relationships between them. It is a vast space, where context keeps shifting, gradually, in the understanding of whoever is looking. Every program you have ever written was a piece of that space, drawn in a language that kept the lines out of sight."))
                     .tracking(look.closer).frame(into: $places.opening), room: $rooms.opening)
                 Near(Figures(), room: $rooms.figures)
             }
-            // At the dots all falls away but one low tone.
-            Passage(Depth()) { Near(Dots(middle: $places.dots), room: $rooms.dots) }
             Returning(places: $places, rooms: $rooms)
             // Room for the whirlpool, which lies behind the page.
             Passage(Together { Clamp();  Hum() }) {

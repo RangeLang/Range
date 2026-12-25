@@ -42,6 +42,9 @@ rm -r "$work/sources/RangeApp/Toolchain"
 sed -i '' '/^@app/,/^}/d' "$work/sources/RangeApp/Main.range"
 cp ../Testing/RangeApp/Cards.range "$work/sources/RangeApp/"
 ln -s "$PWD/Highlighting" "$work/sources/Highlighting"
+cp ../Testing/RangeApp/Line.range "$work/sources/RangeApp/"
+(cd "$work/sources/RangeApp" && boxed "$range" test Line.range) || fail "after Thing the line does not begin at its beginning"
+rm "$work/sources/RangeApp/Line.range"
 "$range" build "$work/sources/RangeApp" -o "$work/program/Cards"
 RANGE_LIGHT=1 picture about-light "$work/program/Cards" about
 picture about-dark "$work/program/Cards" about

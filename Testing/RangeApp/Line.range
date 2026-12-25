@@ -1,0 +1,76 @@
+import Math, View
+
+// The line after Thing, for check-range-app: whenever the name goes up past the
+// window's middle it begins at its beginning, 1 2, then 1 1 2. No window opens.
+construct Reader {
+    state stage: Stage<@view>(view: Page(), size: Size(width: 1180, height: 820))
+    state now: 0
+    // Each pair that is seen beside the name, once, as it comes.
+    state seen: Array<String>()
+
+    function scrolls { let by: Length;  stage.answer(input: .scroll(at: Position(x: 590, y: 410), by: Position(y: -by)));  waits(20) }
+    // So many milliseconds go by, a picture every 20.
+    function waits {
+        let _ much: Int
+        [0..<much / 20].each { _ in
+            now: now + 20
+            stage.advance(to: Int<bits: 64>(now))
+            stage.settle()
+            let marks: stage.placed.filter { one in absolute(one.frame.center().y - 410 - below()) < 1 & ["{", "}", "<", ">", "(", ")"].contains { mark in mark = one.words } }
+            state pair: ""
+            marks.each { one in pair: pair + one.words }
+            seen.isEmpty() | seen[seen.count - 1] != pair -> seen.append(pair)
+        }
+    }
+    // How far the name's middle is below the window's.
+    function below {
+        stage.placed.each { one in one.words = "Thing" -> return one.frame.center().y - 410 }
+        return 0
+    }
+}
+
+@test function lineBegins {
+    state reader: Reader()
+    reader.stage.settle()
+    // The song is turned on, and the name comes near the middle.
+    reader.scrolls(by: 700)
+    reader.stage.answer(input: .click(at: Position(x: 590, y: 426)))
+    reader.scrolls(by: 3300)
+    reader.scrolls(by: reader.below() - 30)
+    [0, 1300, 3100].each { rest in
+        reader.waits(rest)
+        @expect absolute(reader.below() - 30) < 1
+        reader.seen: Array<String>()
+        reader.scrolls(by: 60)
+        reader.waits(140)
+        @expect reader.seen = [""]
+        reader.waits(5000)
+        @expect reader.seen = ["", "{", "{}", "<", "<>"]
+        // Back above it there is none.
+        reader.scrolls(by: -60)
+        reader.waits(40)
+        @expect reader.seen[reader.seen.count - 1] = ""
+    }
+}
+
+// One jump past it, to the macro's triangle, further down and to the end: the clock is
+// before its beginning there for a moment, while other things are in the window.
+@test function jumpsPast {
+    [9500, 14000, 100000].each { place in
+        state reader: Reader()
+        reader.stage.settle()
+        reader.scrolls(by: 700)
+        reader.stage.answer(input: .click(at: Position(x: 590, y: 426)))
+        reader.scrolls(by: 3000)
+        let far: reader.below()
+        @expect far > 0
+        reader.scrolls(by: Length(place - 3700))
+        reader.waits(400)
+        // From the end it is not known how far up the name is.
+        place = 100000 -> continue
+        reader.scrolls(by: far + 30 - Length(place - 3700))
+        @expect absolute(reader.below() + 30) < 1
+        // The line has begun with the jump.
+        @expect reader.seen[reader.seen.count - 1] = "{"
+    }
+}
