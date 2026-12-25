@@ -10,6 +10,12 @@ construct Disc {
     function holds { let _ point: Position;  return (point - middle).length < radius }
 }
 
+// A derived line that costs something is worked out by whoever reads it, and
+// takes no room beside the fields, wherever such a value stands.
+construct Tone { let on: Bool;  let light: Float<bits: 32>;  let way: Vector;  derived strong: squareRoot(way.x * way.x + way.y * way.y) }
+construct Pair { let up: Bool;  let tone: Tone;  derived both: squareRoot(tone.light) * tone.strong }
+enum Fill { case none;  case tone: Tone }
+
 construct Paint { let _ run: @gpu (Position, Size) -> Color }
 
 construct Paints {
@@ -29,6 +35,12 @@ construct Paints {
             [0..<8].each { at in Float<bits: 32>(at) > point.vector.y -> break;  sum: sum + 0.1 }
             Color(red: sum, green: Float<bits: 32>((point - size.center).length / size.width), blue: 0.5)
         })
+        let tone: Tone(on: true, light: 0.25, way: Vector(x: 0.3, y: -0.4))
+        let pair: Pair(up: true, tone: tone)
+        let fill: Fill.tone(tone)
+        all.append(Paint { point, size in tone.on -> Color(red: tone.light, green: tone.strong, blue: 0.0 - tone.way.y);  Color(red: 0.0, green: 0.0, blue: 0.0) })
+        all.append(Paint { point, size in pair.up & pair.tone.on -> Color(red: pair.both, green: pair.tone.strong, blue: pair.tone.light);  Color(red: 0.0, green: 0.0, blue: 0.0) })
+        all.append(Paint { point, size in fill = .tone(one) -> Color(red: one.light, green: one.strong, blue: one.way.x);  Color(red: 0.0, green: 0.0, blue: 0.0) })
         return all
     }
 }

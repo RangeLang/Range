@@ -277,18 +277,9 @@ extension Plan {
         return declaration < foreign.count & foreign[{ declaration < foreign.count -> declaration;  0 }]
     }
 
-    function goesOut {
-        let kind: Int
-        kind < 0 -> return
-        let it: kinds[kind]
-        it.given.each { one in goesOut(kind: one) }
-        it.of < 0 -> return
-        foreign[it.of] -> return
-        foreign[it.of]: true
-        graph.ledBy(thing: it.of, word: .construct) -> {
-            graph.linesOf(declaration: it.of).each { line in isField(line: line) & !graph.isBuiltinLine(line: line) -> goesOut(kind: kindReached(reach: graph.follow(thing: line))) }
-        }
-    }
+    // Itself and all in it, also what a case holds, and the closures of its
+    // type where it is one for the GPU.
+    function goesOut { let kind: Int;  kindsIn(kind: kind).each { one in one >= 0 -> { kinds[one].of >= 0 -> foreign[kinds[one].of]: true } } }
 
     // ---- a read
 
