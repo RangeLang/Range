@@ -378,28 +378,25 @@ construct Runner {
         return false
     }
 
-    // How a value is written inside a string. Where no source said its type,
-    // `open`, it may be one that is not.
+    // How a value is written inside a string: as in code, but for a number, a
+    // text, and a case where none holds anything.
     function shown {
         let held: Held
         let at: Int
-        let open: false
-        held = .number(n) -> return "\(n)"
-        isNumber(held: held) -> return plan.digits(held: held)
         held = .text(text) -> return text
-        held = .choice(case_, payload) & plan.withoutKind(all: payload).count = 0 -> return plan.nameOf(declaration: case_)
-        held = .thing(thing) -> {
-            let type: { plan.graph.gives[thing] < 0 -> plan.graph.typeShown(reach: plan.graph.follow(thing: thing), whose: false, marked: true);  "" }
-            type != "" -> return type
-            return plan.graph.nameOf(thing: thing, marked: true)
-        }
-        held = .type(reach) -> return plan.graph.typeShown(reach: reach, whose: false, marked: true)
-        open & madeOf(held: held) >= 0 -> {
-            trap(at: at, what: "an interpolated value is an integer, a float, a case without payloads, or a string; this one is of the type \(typeNamed(held: held))")
-            return ""
-        }
-        refuse(at: at, what: "writing this value in a string")
-        return ""
+        held = .choice(case_, _) -> { !plan.casesOf(enum_: plan.graph.holders[case_]).contains { one in plan.heldBy(case_: one) > 0 } -> return plan.nameOf(declaration: case_) }
+        held = .nothing | held = .body -> { refuse(at: at, what: "writing this value in a string");  return "" }
+        return plan.asWritten(held: unbound(held: held))
+    }
+
+    // `held` with what is where each binding in it says.
+    function unbound {
+        let held: Held
+        held = .at -> return unbound(held: target(held: held))
+        held = .made(of, all) -> return Held.made(of: of, fields: all.map { one in unbound(held: one) })
+        held = .choice(case_, all) & all.count > 0 -> return Held.choice(case_: case_, payload: all.map { one in unbound(held: one) })
+        held = .slots(count, all) -> return Held.slots(count: count, held: all.map { one in unbound(held: one) })
+        return held
     }
 
     // ---- numbers of every size
@@ -1697,7 +1694,7 @@ construct Runner {
         !plan.records | !written | plan.graph.isGivenBy(thing: step.thing) | step.does = .inserts -> return
         state all: ""
         laid.given.each { line, at in
-            all: all + { at > 0 -> ", ";  "" } + "\(plan.nameOf(declaration: line)): \(plan.written(held: read(place: step.b + at)))"
+            all: all + { at > 0 -> ", ";  "" } + "\(plan.nameOf(declaration: line)): \(plan.asWritten(held: read(place: step.b + at)))"
         }
         note(what: "\(plan.calledBy(call: step.thing))(\(all))", thing: step.thing)
     }
@@ -1707,7 +1704,7 @@ construct Runner {
         let count: Int
         !plan.records | plan.graph.isGivenBy(thing: step.thing) -> return
         state all: ""
-        [0..<count].each { at in all: all + { at > 0 -> ", ";  "" } + plan.written(held: read(place: step.b + at)) }
+        [0..<count].each { at in all: all + { at > 0 -> ", ";  "" } + plan.asWritten(held: read(place: step.b + at)) }
         note(what: "\(plan.calledBy(call: step.thing))(\(all))", thing: step.thing)
     }
 
@@ -1737,14 +1734,14 @@ construct Runner {
             let gives: read(place: step.a)
             // What a @fruit's own function gave is said there.
             let said: plan.word(of: step.thing) = .function | plan.word(of: step.thing) = .let | plan.word(of: step.thing) = .state
-            plan.records & depth > 1 & !said & !plan.graph.isGivenBy(thing: step.thing) -> { gives != .nothing -> note(what: "gives \(plan.written(held: gives))", thing: step.thing) }
+            plan.records & depth > 1 & !said & !plan.graph.isGivenBy(thing: step.thing) -> { gives != .nothing -> note(what: "gives \(plan.asWritten(held: gives))", thing: step.thing) }
             return leave(gives: gives)
         }
         does = .runs -> return runs(at: at, step: step)
         does = .quits -> return quits(step: step)
         does = .yields -> {
             let gives: read(place: step.a)
-            plan.records & !plan.graph.isGivenBy(thing: step.thing) -> { gives != .nothing -> note(what: "gives \(plan.written(held: gives))", thing: step.thing) }
+            plan.records & !plan.graph.isGivenBy(thing: step.thing) -> { gives != .nothing -> note(what: "gives \(plan.asWritten(held: gives))", thing: step.thing) }
             return yields(gives: gives)
         }
         does = .follows | does = .borrows | does = .stores | does = .restores -> { bound(step: step);  return at + 1 }
@@ -1784,7 +1781,7 @@ construct Runner {
             return at + 1
         }
         does = .tells -> {
-            note(what: "\(plan.nameOf(declaration: told(thing: step.thing))) = \(plan.written(held: read(place: step.a)))", thing: step.thing)
+            note(what: "\(plan.nameOf(declaration: told(thing: step.thing))) = \(plan.asWritten(held: read(place: step.a)))", thing: step.thing)
             return at + 1
         }
         let made: worked(at: at, step: step)
@@ -1867,7 +1864,7 @@ construct Runner {
         let a: read(place: step.a)
         does = .isThat -> return truth(of: isThat(held: a, step: step))
         does = .turns -> return truth(of: !holds(held: a, at: step.thing))
-        does = .shows -> return Held.text(shown(held: a, at: step.thing, open: step.to = -2))
+        does = .shows -> return Held.text(shown(held: a, at: step.thing))
         does = .length -> { a = .text(text) -> {
             !isWide & text.count > 2147483647 -> {
                 trap(at: step.thing, what: "the value does not fit \(plan.sizeNamed(size: plan.plain))")

@@ -60,7 +60,6 @@ extension Errors {
             word = .colon & fact(of: around) = .fills -> ofGeneric(value: thing, pair: around)
             return
         }
-        fact = .part -> { written(value: thing);  return }
         fact = .outcome -> {
             word != .arrow | !graph.isValue(outcome: thing) | leadsNowhere(line: around) -> return
             let closure: $graph.blockAround(line: around)
@@ -638,34 +637,6 @@ extension Errors {
         said = "" | found = "" -> return
         counts & broken -> { say(at: value, message: "\(said) is not made from \(found): how a fraction rounds to an integer is not decided");  return }
         say(at: value, message: "input '\(calledName(line: line))' of \(said) requires \(said); found \(found)")
-    }
-
-    // The n of `"\(n)"`: a number, a text, or a case that holds nothing.
-    function written {
-        let value: Int
-        let is_: typeOf(value: value)
-        is_ < 0 -> return
-        let thing: graph.reaches[is_].thing
-        isAsked(of: thing, at: value) | namesOnly(value: value) -> return
-        let free: graph.isParameter(thing: thing) & held(holder: thing, fact: .value) < 0
-        !free & word(of: thing) != .arrow -> { !isUnwritten(type: thing) -> return }
-        let found: $graph.typeShown(reach: is_)
-        found != "" -> say(at: value, message: "an interpolated value is an integer, a float, a case without payloads, or a string; this one is \(found)")
-    }
-
-    // Whether no text says how a value of `type` is written: a construct, a
-    // case that may hold something, and a @shape, which may be either.
-    function isUnwritten {
-        let type: Int
-        word(of: type) = .macro -> return graph.holdsValues(macro_: type)
-        !isType(thing: type) | lacks(type: type) | isLiteralType(declaration: type) -> return false
-        return word(of: type) != .enum | holdsAny(enum_: type)
-    }
-
-    function holdsAny {
-        let enum_: Int
-        members(of: enum_).each { line in word(of: line) = .case & holds(case_: line) > 0 -> return true }
-        return false
     }
 
     // Whether what is written at `type` names a type that `declaration`

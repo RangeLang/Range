@@ -382,9 +382,15 @@ extension Plan {
 
     function shown {
         let of: Int
-        let from: value(of: of, into: -1)
+        state from: value(of: of, into: -1)
+        // `"\(Int?.absent)"`, which does not say itself what it is.
+        from != nothing & from < 0 & kindOf(place: from) < 0 -> {
+            let typed: take(count: 1)
+            step(does: Does.copies, a: from, makes: typed, thing: of, kind: kindAsWritten(thing: of))
+            from: typed
+        }
         let makes: take(count: 1)
-        step(does: Does.shows, a: from, makes: makes, thing: of, to: { holdsWritten(place: from) -> -2;  -1 })
+        step(does: Does.shows, a: from, makes: makes, thing: of)
         return makes
     }
 

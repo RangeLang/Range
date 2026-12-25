@@ -575,20 +575,28 @@ extension Plan {
     // A value as it is written in Range, about `room` bytes of it at most:
     //
     //     "fig"    [1, 2]    .present(3)    0..<4    Cart(items: ["apple"])
+    //
+    // Machine code writes the same (Machine/InText.range).
     function asWritten {
         let held: Held
-        let room: Int
+        let room: 4611686018427387904
         room <= 0 -> return "…"
         held = .text(text) -> return quoted(text: text, room: room)
-        held = .slots(_, all) -> return "[\(allWritten(all: all, of: -1, names: Array<Int>(), room: room))]"
-        held = .thing(thing) -> return graph.nameOf(thing: thing)
+        held = .closure -> return "{ … }"
+        held = .slots(_, all) -> return "[\(allWritten(all: all, names: Array<Int>(), room: room))]"
+        held = .thing(thing) -> {
+            let type: { graph.gives[thing] < 0 -> graph.typeShown(reach: graph.follow(thing: thing), whose: false, marked: true);  "" }
+            type != "" -> return type
+            return graph.nameOf(thing: thing, marked: true)
+        }
+        held = .type(reach) -> return graph.typeShown(reach: reach, whose: false, marked: true)
         held = .choice(case_, holds) -> {
             let all: withoutKind(all: holds)
-            // `true` is a word of its own.
-            graph.words[graph.gives[case_]] = case_ -> return nameOf(declaration: case_)
-            all.count = 0 -> return ".\(nameOf(declaration: case_))"
-            let slots: held(holder: case_, fact: .value)
-            return ".\(nameOf(declaration: case_))(\(allWritten(all: all, of: -1, names: namesIn(slots: slots), room: room)))"
+            let head: headOf(case_: case_)
+            all.count = 0 -> return head
+            let inside: allWritten(all: all, names: linesHeld(case_: case_, count: all.count), room: room)
+            head = "" -> return inside
+            return "\(head)(\(inside))"
         }
         held = .made(declaration, all) -> {
             let shape: shape(of: declaration)
@@ -598,43 +606,68 @@ extension Plan {
                     let filled: { shape.filled >= 0 -> { all[shape.filled] = .number(n) -> n;  some.count };  some.count }
                     state inside: Array<Held>()
                     some.each { one, at in at < filled -> inside.append(one) }
-                    return "[\(allWritten(all: inside, of: -1, names: Array<Int>(), room: room))]"
+                    return "[\(allWritten(all: inside, names: Array<Int>(), room: room))]"
                 }
             }
             declaration = interval & all.count = 2 -> return "\(asWritten(held: all[0], room: room))..<\(asWritten(held: all[1], room: room))"
-            state names: Array<Int>()
-            [0..<shape.stored].each { at in names.append(shape.lines[at]) }
-            return "\(graph.nameOf(thing: declaration))(\(allWritten(all: all, of: declaration, names: names, room: room)))"
+            // A closure that is held (Macros/Closures.range).
+            nameOf(declaration: declaration) = "{ … }" -> return "{ … }"
+            return "\(nameOf(declaration: declaration))(\(allWritten(all: all.slice(at: 0..<shape.stored), names: shape.lines, room: room)))"
         }
-        return written(held: held)
+        held = .at -> return "a binding"
+        held = .nothing | held = .body | held = .kind -> return "nothing"
+        return digits(held: held)
     }
 
-    // The slots with a name of a case, `.sized(width: 3, height: 4)`.
-    function namesIn {
-        let slots: Int
+    // How a case begins: with its dot, but for `true`, which is a word of its
+    // own. What a loose binding is bound to is the value there (Loose.range).
+    function headOf {
+        let case_: Int
+        graph.words[graph.gives[case_]] = case_ -> return nameOf(declaration: case_)
+        case_ = boundOptional -> return ""
+        return "." + nameOf(declaration: { case_ = boundNothing -> absent;  case_ = boundValue -> present;  case_ })
+    }
+
+    function within {
+        let thing: Int
         state all: Array<Int>()
-        slots < 0 -> return all
-        word(of: slots) != .openBrace -> return all
-        state line: graph.firsts[slots]
-        line >= 0 {
-            held(holder: line, fact: .name) >= 0 -> all.append(line)
-            line: next(of: line)
-        }
+        state line: graph.firsts[thing]
+        line >= 0 { all.append(line);  line: next(of: line) }
         return all
     }
 
+    function casesOf { let enum_: Int;  return within(thing: enum_).filter { line in graph.ledBy(thing: line, word: .case) } }
+
+    // The lines of the `count` values that a case holds, `.sized(width: 3,
+    // height: 4)`, or -1 for the one of `rain: Float`.
+    function linesHeld {
+        let case_: Int
+        let count: Int
+        let slots: held(holder: case_, fact: .value)
+        count = 0 | word(of: slots) != .openBrace -> return [0..<count].map { _ in -1 }
+        return within(thing: slots).filter { line in isField(line: line) }
+    }
+
+    // `width: `, or nothing for a line that is given without a label.
+    function labelled {
+        let line: Int
+        line < 0 -> return ""
+        let label: graph.labelOf(line: line)
+        label < 0 | nameOf(declaration: line) = "_" -> return ""
+        return graph.calledBy(spelled: label) + ": "
+    }
+
+    // `all`, those that stand on a line of `names` with its label.
     function allWritten {
         let all: Array<Held>
-        let of: Int
         let names: Array<Int>
         let room: Int
         state so: ""
-        let count: { of >= 0 -> names.count;  all.count }
-        [0..<count].each { at in
+        all.each { one, at in
             at > 0 -> so: so + ", "
             so.count > room -> return so + "…"
-            names.count = count -> so: so + nameOf(declaration: names[at]) + ": "
-            at < all.count -> so: so + asWritten(held: all[at], room: room - so.count)
+            names.count > at -> so: so + labelled(line: names[at])
+            so: so + asWritten(held: one, room: room - so.count)
         }
         return so
     }
@@ -648,14 +681,18 @@ extension Plan {
         state from: 0
         [0..<end].each { at in
             let byte: text.byte(at: at)
-            let written: { byte = "\n" -> "\\n";  byte = "\t" -> "\\t";  byte = 13 -> "\\r";  byte = "\"" -> "\\\"";  byte = "\\" -> "\\\\";  "" }
-            written = "" -> continue
-            so: so + byteRegion(text: text, from: from, to: at) + written
-            from: at + 1
+            escapes().each { escape in escape.byte = byte -> {
+                so: so + byteRegion(text: text, from: from, to: at) + escape.written
+                from: at + 1
+            } }
         }
         return so + byteRegion(text: text, from: from, to: end) + { end < text.count -> "…";  "\"" }
     }
 }
+
+// What stands otherwise between two ".
+construct Escape { let byte: Byte;  let written: String }
+function escapes { return [Escape(byte: "\n", written: "\\n"), Escape(byte: "\t", written: "\\t"), Escape(byte: 13, written: "\\r"), Escape(byte: "\"", written: "\\\""), Escape(byte: "\\", written: "\\\\")] }
 
 // How much memory `process` has, in bytes, as the system counts it: the
 // tenth word of what it says.

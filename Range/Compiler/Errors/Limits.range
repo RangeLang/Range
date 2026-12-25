@@ -99,7 +99,6 @@ extension Errors {
             let whose: { name(of: one.of) = "Element" -> "each element";  holder(of: one.of) = of -> "its \(name(of: one.of))";  "each \(name(of: one.of))" }
             let what: { one.spelled >= 0 -> graph.calledBy(spelled: one.spelled);  "" }
             say(at: at, message: {
-                one.asks = .written -> "\(named) writes \(whose) in a text, and how a \(without) is written in one is not said"
                 one.asks = .made -> "\(named) begins at \(text(of: one.value)), and \(without) is no number"
                 one.asks = .function -> "\(named) needs '\(what)()' of \(whose), and \(without) has none"
                 -> "\(named) needs the '\(what)' of \(whose), and \(without) has none"
@@ -118,7 +117,6 @@ extension Errors {
         let within: Int
         of < 0 | within > 8 -> return ""
         let thing: graph.reaches[of].thing
-        asks = .written -> { isUnwritten(type: thing) -> return $graph.typeShown(reach: of);  return "" }
         // A @fruit has what the macro gives all that apply it, and no more.
         word(of: thing) = .macro & asks != .made -> {
             $graph.linesOf(macro_: thing, spelled: spelled).count > 0 | writesFor(macro_: thing, spelled: spelled) -> return ""

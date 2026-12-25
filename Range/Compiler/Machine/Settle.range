@@ -1025,6 +1025,8 @@ construct Settler {
         let b: place(of: step.b)
         let makes: { step.makes < 0 -> -1;  place(of: step.makes) }
         cameOf(place: makes) >= 0 -> cameAt[makes]: -1
+        does = .shows & step.to = -3 -> { spells(of: a, makes: makes, thing: thing);  return }
+        does = .shows & !plan.gpu & (known(at: a) != -1 | of(place: a) >= 0 & { of(place: a) >= 0 -> !isPlain(kind: of(place: a));  false }) -> { copies(from: inCode(of: a, thing: thing), makes: makes, thing: thing);  return }
         does = .fills -> { filled: a;  asked: b;  return }
         does = .copies & (isBound(place: a) | isAt(place: a)) -> { binds(place: makes, to: Lent(of: a, path: Array<Int>()));  return }
         does = .copies | does = .becomes -> { copies(from: a, makes: makes, thing: thing);  return }
@@ -1337,10 +1339,7 @@ construct Settler {
         case_ >= 0 {
             let count: plan.heldBy(case_: case_)
             count > 0 -> {
-                let isIt: new(kind: truths())
-                add(does: Does.isThat, a: a, makes: isIt, thing: thing, to: case_)
-                let past: steps.count
-                add(does: Does.unless, a: isIt, thing: thing)
+                let past: asksCase(of: a, number: case_, thing: thing)
                 comparesFields(of: case_, kind: kind, first: first, count: count, sides: [a, b], makes: makes, thing: thing)
                 ends.append(steps.count)
                 add(does: Does.goes, thing: thing)
@@ -1365,10 +1364,7 @@ construct Settler {
         add(does: Does.unless, a: makes, thing: thing)
         let whole: kinds[kind]
         whole.fields.each { is_, field in
-            let isIt: new(kind: truths())
-            add(does: Does.isThat, a: a, makes: isIt, thing: thing, to: field)
-            let past: steps.count
-            add(does: Does.unless, a: isIt, thing: thing)
+            let past: asksCase(of: a, number: field, thing: thing)
             let type: kinds[is_].of
             let left: new(kind: is_)
             let right: new(kind: is_)

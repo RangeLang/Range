@@ -345,6 +345,36 @@ printf '%s\n' "n 10 ratio 2.5 on true light green who you." "n -10 ratio 0.1 on 
     "<10> has 4 bytes, first 60" "-128 255 1.5" "cart holds 10" "cart then cart!" "cart! holds 10" \
     "line 0;line 1;line 2;" "same" \
     | cmp -s - "$work_root/stdout" || fail "interpolation printed: $(cat "$work_root/stdout")"
+# Any other value is written in a text as it is in code, compiled or not.
+cat > "$work_root/any-text.txt" <<'ANY'
+Ann 30 2.5 left true
+Person(name: "Ann", age: 30)
+[1, 2, 3]
+.rain(2.5) .sun .sized(width: 3, height: 4)
+Person(name: "Ann", age: 30)
+Dog("Rex", friend: Person(name: "Ann", age: 30)) Nobody()
+Shelf(books: ["a", "b \"c\"\n\t\\"], open: true)
+[] [Person(name: "Ann", age: 30)] [[1], [2, 3]] [.left, .right] [true, false] ["", "é"]
+0..<3 Move(to: "x", by: 0..<3)
+.present(3) .absent [.present(3), .absent] .absent .present("x")
+Box(value: Person(name: "Ann", age: 30)) Box(value: Box(value: 1.5)) Box(value: .right)
+<1> <a> <Person(name: "Ann", age: 30)> <["Ann"]> <.sun> <left>
+Button(title: "Go", action: { … }) { … }
+Widths(half: 0.5, small: -3, byte: 97, ratio: 1.0)
+[Apple(size: 3), Pear(color: "green", ripe: true)]
+Basket(all: [Apple(size: 3), Pear(color: "green", ripe: true)])
+Apple(size: 3)
+Pear(color: "green", ripe: true)
+Dial(value: 8, name: "dial")
+Friend(name: "Ada", friend: .present(Friend(name: "Benny", friend: .absent)))
+.fork(left: .fork(left: .fork(left: .leaf, right: .leaf), right: .leaf), right: .leaf)
+2 Kept(all: [3, 4]) Kept(all: [3, 4])
+128890
+ANY
+run any-text 0 "" Testing/Compiler/Native/AnyText.range
+cmp -s "$work_root/any-text.txt" "$work_root/stdout" || fail "any value in a text printed: $(cat "$work_root/stdout")"
+"$compiler" --now "${core[@]}" Testing/Compiler/Native/AnyText.range > "$work_root/now" 2>&1 || true
+cmp -s "$work_root/any-text.txt" "$work_root/now" || fail "any value in a text is with --now: $(cat "$work_root/now")"
 # A number made from a value of another number type is that value,
 # converted; a conversion keeps the value or traps, and none rounds.
 run conversions 42 "" Testing/Compiler/Native/Conversions.range
@@ -1609,15 +1639,8 @@ function open { let b: Box<Never>;  return 0 }
 @main { let o: Outcome.done(7); o = .done(v) -> return v;  return 0 }')"
 reject print-label "argument 1 of 'print' takes no label: 'message' is declared with '_' before it" '@main { print(text: "hi"); return 0 }'
 reject print-arguments "'print' takes 1 arguments; 2 supplied" '@main { print("hi", message: "again"); return 0 }'
-reject print-interpolation "an interpolated value is an integer, a float, a case without payloads, or a string; this one is Array<Int>" \
-    '@main { let xs: Array<Int>(); print("\(xs)"); return 0 }'
 shapes='macro shape: Construct { #graph { extension #Construct.name { function area { return side * side } } } }
 @shape construct Square { let side: Int }'
-reject print-open "print-open.range:3:131: error[type]: an interpolated value is an integer, a float, a case without payloads, or a string; this one is @shape" "$shapes
-@main { [Square(side: 2), Square(side: 3)].each { one in state any: Array<@shape>();  any.append(one);  any.each { it in print(\"\\(it)\") } } }"
-reject print-limited "'show' writes its T in a text, and how a Square is written in one is not said" "$shapes
-function show<T: @shape> { let it: T;  print(\"\\(it)\") }
-@main { show(it: Square(side: 2)) }"
 reject print-type "print-type.range:1:18: error[type]: 'Float' names a type, not a value" '@main { print("\(Float)") }'
 reject print-type-own "print-type-own.range:2:18: error[type]: 'Way' names a type, not a value" $'enum Way { case left, right }\n@main { print("\\(Way)") }'
 reject print-derived-nothing "print-derived-nothing.range:2:44: error[type]: a value is needed here; 'clear' gives none" \
@@ -2703,7 +2726,6 @@ return 0 }"; }
 asks generic-operation "'larger' needs the '<' of its T, and Point has none" 'larger(Point(x: 1), Point(x: 2))'
 asks generic-through "'largest' needs the '<' of its T, and Point has none" 'largest(Point(x: 1), Point(x: 2), Point(x: 3))'
 asks generic-again "'added' needs the '+' of its T, and Point has none" 'added(Point(x: 1), times: 2)'
-asks generic-text "'told' writes its T in a text, and how a Point is written in one is not said" 'told(Point(x: 1))'
 asks generic-construction "'more' needs the '+' of its T, and Point has none" 'more(Point(x: 1))'
 asks generic-member "'x' needs the 'x' of its T, and Int" 'x(3)'
 asks generic-construct-operation "'twice' needs the '+' of each Side, and Point has none" 'Pair(a: Point(x: 1), b: Point(x: 2)).twice()'
@@ -3087,8 +3109,9 @@ reject value-reads-open "what 'more' holds is known when a Book is made: it read
 @third construct Book { let pages: Int;  derived twice: pages * 2;  let more: twice + 1 }"
 reject value-divides "division by zero in '/'" "$valued
 @told construct Book { let pages: 1 - 1;  let part: 7 / pages }"
-reject value-shown "an interpolated value is an integer, a float, a case without payloads, or a string; this one is of the type Size" "$valued
-@told construct Book { let size: Size(width: 3) }"
+run value-shown 0 "" "$(case_file value-shown "$valued
+@told construct Book { let size: Size(width: 3) }")"
+grep -Fq "warning[macro]: Size(width: 3)" "$work_root/log" || fail "a value that a macro shows gave: $(cat "$work_root/log")"
 reject value-member "Size has no member 'wide'" "$valued
 @asks construct Book { let size: Size(width: 3) }"
 reject value-operator "no '>' between String and Int" "$valued
@@ -3490,8 +3513,6 @@ reject held-continue "'continue' $leaves" "$held
 @main { state n: 0;  [0..<3].each { i in let b: Button { n = i -> continue;  n: 1 };  b.action() };  return n }"
 reject held-compared "'=' cannot compare Button: field 'action' is () -> Void, and a closure is nothing that the structural '=' compares" "$held
 @main { let b: Button { };  let c: Button { };  b = c -> return 1;  return 0 }"
-reject held-in-text "an interpolated value is an integer, a float, a case without payloads, or a string; this one is () -> Void" "$held
-@main { let b: Button { };  print(\"\\(b.action)\");  return 0 }"
 reject held-outlives "this value holds a binding to 'inner' and cannot outlive it" "$held
 @main { state b: Button { };  true -> { state inner: 0;  b: Button { inner: inner + 1 } };  b.action();  return 0 }"
 reject held-returned "this value holds a binding to 'n' and cannot outlive it" "$held

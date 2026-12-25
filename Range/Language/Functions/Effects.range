@@ -1,8 +1,8 @@
 // Write the message and a newline. Called at macro time, it writes to the
-// compiler's output; in a program it writes to standard output. Interpolated
-// parts are written in order: integers of any width in decimal, floats in the
-// fewest digits that read back as the same value, enum values without payloads
-// (booleans among them) as their case names, strings as their bytes.
+// compiler's output; in a program it writes to standard output. In a text stand
+// integers in decimal, floats in the fewest digits that read back as the same
+// value, strings as their bytes, cases of an enum where none holds a value by
+// their name, and all else as in code: `Person(name: "Ann", age: 30)`.
 @builtin
 function print { let _ message: String }
 

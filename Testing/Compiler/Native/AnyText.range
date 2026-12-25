@@ -1,0 +1,67 @@
+// Any value in a text, written as it is in code; what is a number, a text or a
+// case of an enum without values is written as print writes it.
+construct Person { let name: String;  let age: Int }
+construct Dog { let _ name: String;  let friend: Person }
+construct Nobody { }
+construct Shelf { let books: Array<String>;  state open: true;  derived count: books.count }
+construct Box<T> { let value: T }
+construct Move { let to place: String;  let by: 0..<3 }
+construct Button { let title: String;  let action: (Int) -> Void }
+construct Widths { let half: Float<bits: 32>;  let small: Int<bits: 8>;  let byte: Byte;  let ratio: Float }
+construct Dial { binding value: Int;  let name: "dial" }
+construct Friend { state name: String;  binding friend: Friend? }
+enum Weather { case rain: Float;  case sun;  case sized: { let width: Int;  let height: Int } }
+enum Way { case left, right }
+enum Tree { case leaf;  case fork: { let left: Tree;  let right: Tree } }
+
+macro fruit: Construct { }
+@fruit construct Apple { let size: Int }
+@fruit construct Pear { let color: String;  let ripe: Bool }
+@fruit construct Basket { let all: Array<@fruit> }
+
+construct Kept { state all: [3, 4];  derived sum: all.count;  function shown { return "\(#Kept)" } }
+
+function told<T> { let _ value: T;  return "<\(value)>" }
+
+@main {
+    let ann: Person(name: "Ann", age: 30)
+    // As before.
+    print("\(ann.name) \(ann.age) \(2.5) \(Way.left) \(true)")
+    print("\(ann)")
+    print("\([1, 2, 3])")
+    print("\(Weather.rain(2.5)) \(Weather.sun) \(Weather.sized(width: 3, height: 4))")
+    print("\(Person(name: "Ann", age: 30))")
+    print("\(Dog("Rex", friend: ann)) \(Nobody())")
+    print("\(Shelf(books: ["a", "b \"c\"\n\t\\"]))")
+    print("\(Array<Int>()) \([ann]) \([[1], [2, 3]]) \([Way.left, .right]) \([true, false]) \(["", "é"])")
+    print("\(0..<3) \(Move(to: "x"))")
+    let some: Int?.present(3)
+    let none: Int?.absent
+    print("\(some) \(none) \([some, none]) \(Int?.absent) \(String?.present("x"))")
+    print("\(Box(value: ann)) \(Box(value: Box(value: 1.5))) \(Box(value: Way.right))")
+    print("\(told(1)) \(told("a")) \(told(ann)) \(told([ann.name])) \(told(Weather.sun)) \(told(Way.left))")
+    let button: Button(title: "Go") { n in print("\(n)") }
+    print("\(button) \(button.action)")
+    print("\(Widths(half: 0.5, small: -3, byte: "a", ratio: 1.0))")
+    let fruits: [Apple(size: 3), Pear(color: "green", ripe: true)]
+    print("\(fruits)")
+    print("\(Basket(all: fruits))")
+    fruits.each { one in print("\(one)") }
+    state n: 7
+    let dial: Dial(value: $n)
+    n: 8
+    print("\(dial)")
+    state ben: Friend(name: "Ben")
+    let ada: Friend(name: "Ada", friend: $ben)
+    ben.name: "Benny"
+    print("\(ada)")
+    state tree: Tree.leaf
+    [0..<3].each { at in tree: Tree.fork(left: tree, right: .leaf) }
+    print("\(tree)")
+    state kept: Kept()
+    print("\(kept.sum) \(kept) \(kept.shown())")
+    state long: Array<Int>()
+    [0..<20000].each { at in long.append(at) }
+    print("\("\(long)".count)")
+    return 0
+}

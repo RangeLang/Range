@@ -171,6 +171,9 @@ construct Step {
     //     isSame, isThat, member, adds …          -2 for a value whose type
     //                                             no source says, as
     //                                             `member.value` of a macro
+    //     shows                                   -3 for the one step of the
+    //                                             function that writes a type
+    //                                             (Machine/InText.range)
     //     slotReads, slotWrites, slotLifts,       of a value: which field has
     //     resizes                                 @filled
     let to: -1
@@ -966,8 +969,16 @@ construct Plan {
             !kept_ -> leave(from: derived(line: function_, into: -1), thing: function_)
         }
         let compares: graph.ledBy(thing: function_, word: .construct) | graph.ledBy(thing: function_, word: .case)
-        compares -> comparison(of: function_, count: given.count)
-        !each & !compares & !applied & !holding & word(of: function_) != .derived -> {
+        // Given one place, and no line: how a value of a type is written.
+        let writes_: given.count = 1 & (compares | graph.ledBy(thing: function_, word: .enum))
+        writes_ -> {
+            holds(place: 0, kind: standsOn)
+            let makes: take(count: 1)
+            step(does: Does.shows, a: 0, makes: makes, thing: function_, to: -3)
+            leave(from: makes, thing: function_)
+        }
+        compares & !writes_ -> comparison(of: function_, count: given.count)
+        !each & !compares & !writes_ & !applied & !holding & word(of: function_) != .derived -> {
             let outside: applies(declaration: function_, macro_: .extern)
             state line: graph.firsts[function_]
             line >= 0 {
@@ -984,7 +995,7 @@ construct Plan {
             last != .leaves | landed = steps.count -> leave(from: { ends -> constant(held: Held.number(0));  nothing }, thing: function_)
         }
         // What @main gives is said by what it returns alone.
-        let own: { compares -> kindOfTruths();  isApplied(kind: standsOn) | applied | word(of: function_) = .openBrace -> -1;  kindReached(reach: graph.follow(thing: function_)) }
+        let own: { writes_ -> kindPlain(of: texts);  compares -> kindOfTruths();  isApplied(kind: standsOn) | applied | word(of: function_) = .openBrace -> -1;  kindReached(reach: graph.follow(thing: function_)) }
         let said: kindFilled(kind: own, on: standsOn, by: at)
         checks & said < 0 & gives_ = -2 -> print("\(graph.place(of: function_)): what '\(nameOf(declaration: function_))' gives is not known")
         state held: Array<Int>()

@@ -1,0 +1,199 @@
+// How a value that is no number and no text stands in one, `"\(ann)"`: as in
+// code, `Person(name: "Ann", age: 30)`, and all that is in it so too. What the
+// runner holds is written the same by asWritten (Run/Tests.range).
+//
+// Each type has a function for that, made where a program asks: a layout of
+// the type given one place, the value (Plan.layWanted). Its steps stand here.
+
+// A loop: where its number is, and the step that asks whether it goes on.
+construct Round { let at: Int;  let first: Int }
+
+extension Settler {
+    // Whether what is of `kind` stands in a text as print writes it: a number,
+    // a text, and a case where none holds anything, by its name.
+    function isPlain {
+        let kind: Int
+        isTagged(kind: kind) -> return plan.applies(declaration: kinds[kind].of, macro_: .string)
+        return kinds[kind].size >= 0 | kinds[kind].of = plan.texts | isNamed(kind: kind)
+    }
+
+    function isNamed { let kind: Int;  return kinds[kind].fields.count = 0 & plan.graph.ledBy(thing: kinds[kind].of, word: .enum) }
+
+    // Whether a closure is of `kind`. Of one that is held the type is a macro
+    // that applies to nothing a program writes (Macros/Closures.range).
+    function isCode { let kind: Int;  return isClosure(kind: kind) | isHanded(kind: kind) | isFace(kind: kind) & { isFace(kind: kind) -> plan.held(holder: kinds[kind].of, fact: .target) < 0;  false } }
+
+    function said { let text: String;  return plan.constant(held: Held.text(text)) }
+
+    // `a` and then `b`, at a place of its own: read once, it is only made with
+    // all that it is a part of.
+    function joined { let a: Int;  let b: Int;  let thing: Int;  let made: new(kind: textKind());  add(does: Does.adds, a: a, b: b, makes: made, thing: thing);  return made }
+
+    // The jump past what is done where the value at `of` is the case `number`.
+    function asksCase {
+        let of: Int
+        let number: Int
+        let thing: Int
+        let isIt: new(kind: truths())
+        add(does: Does.isThat, a: of, makes: isIt, thing: thing, to: number)
+        add(does: Does.unless, a: isIt, thing: thing)
+        return steps.count - 1
+    }
+
+    // Where the text is that says the value at `of` as code does.
+    function inCode {
+        let of: Int
+        let thing: Int
+        let kind: of(place: of)
+        known(at: of) != -1 | isCode(kind: kind) -> return said(text: "{ … }")
+        let made: new(kind: textKind())
+        kind < 0 -> { refuse(at: thing, what: "writing a value whose type is not found");  return made }
+        let is_: kinds[kind]
+        is_.size >= 0 | isNamed(kind: kind) -> {
+            add(does: Does.shows, a: of, b: plan.nothing, makes: made, thing: thing)
+            is_.size < 0 & is_.is != plan.kindOfTruths() -> return joined(a: said(text: "."), b: made, thing: thing)
+            return made
+        }
+        // One of a @fruit is written as the one it is.
+        isFace(of: is_.of) -> {
+            copies(from: plan.blank, makes: made, thing: thing)
+            is_.fields.each { inner, field in
+                let past: asksCase(of: of, number: field, thing: thing)
+                let one: new(kind: inner)
+                member(of: of, field: field, makes: one, thing: thing)
+                copies(from: inCode(of: one, thing: thing), makes: made, thing: thing)
+                lands(jump: past)
+            }
+            return made
+        }
+        state from: of
+        from < 0 -> { from: new(kind: kind);  copies(from: of, makes: from, thing: thing) }
+        calls(wanted: plan.want(function_: is_.of, given: [-1], of: -1, on: is_.is), on: -1, own: false, from: from, makes: made, thing: thing)
+        return made
+    }
+
+    // What the function of a type does: puts at `makes` what the value at `of`
+    // is in code.
+    function spells {
+        let of: Int
+        let makes: Int
+        let thing: Int
+        let is_: kinds[of(place: of)]
+        is_.of = plan.texts -> { quotes(text: of, makes: makes, thing: thing);  return }
+        is_.many >= 0 -> { lists(of: of, makes: makes, thing: thing);  return }
+        plan.graph.ledBy(thing: is_.of, word: .enum) -> {
+            copies(from: plan.blank, makes: makes, thing: thing)
+            plan.casesOf(enum_: is_.of).each { case_ in
+                let past: asksCase(of: of, number: case_, thing: thing)
+                let lines_: plan.linesHeld(case_: case_, count: plan.heldBy(case_: case_))
+                copies(from: fields(of: of, first: plan.firstHeld(case_: case_), lines: lines_, head: plan.headOf(case_: case_), bare: lines_.count = 0, thing: thing), makes: makes, thing: thing)
+                lands(jump: past)
+            }
+            return
+        }
+        let range: is_.of = plan.interval
+        let shape: plan.shape(of: is_.of)
+        copies(from: fields(of: of, first: 0, lines: { range -> [-1, -1];  shape.lines.slice(at: 0..<shape.stored) }, head: { range -> "";  plan.nameOf(declaration: is_.of) }, between: { range -> "..<";  ", " }, thing: thing), makes: makes, thing: thing)
+    }
+
+    // `head`, and between ( ) a field for each of `lines`, with its label.
+    function fields {
+        let of: Int
+        let first: Int
+        let lines: Array<Int>
+        let head: String
+        let bare: false
+        let between: ", "
+        let thing: Int
+        let closes: !bare & head != ""
+        state so: said(text: { closes -> head + "(";  head })
+        lines.each { line, at in
+            so: joined(a: so, b: said(text: { at > 0 -> between;  "" } + plan.labelled(line: line)), thing: thing)
+            let kind: valueOf(kind: of(place: of), field: first + at)
+            let one: new(kind: { knownOf(kind: kind) < 0 -> kindPlainOf(known: kind);  kind })
+            !isCode(kind: kind) -> member(of: of, field: first + at, makes: one, thing: thing)
+            so: joined(a: so, b: inCode(of: one, thing: thing), thing: thing)
+        }
+        closes -> return joined(a: so, b: said(text: ")"), thing: thing)
+        return so
+    }
+
+    // `[1, 2, 3]`, of whatever holds many.
+    function lists {
+        let of: Int
+        let makes: Int
+        let thing: Int
+        let is_: kinds[of(place: of)]
+        is_.filled < 0 -> { refuse(at: thing, what: "writing slots that nothing says are filled");  return }
+        let slots: new(kind: is_.fields[is_.many])
+        let count: new(kind: is_.fields[is_.filled])
+        member(of: of, field: is_.many, makes: slots, thing: thing)
+        member(of: of, field: is_.filled, makes: count, thing: thing)
+        let between: new(kind: textKind())
+        copies(from: said(text: "["), makes: makes, thing: thing)
+        copies(from: plan.blank, makes: between, thing: thing)
+        let round: begins(count: count, thing: thing)
+        let one: new(kind: kinds[is_.fields[is_.many]].parts[0].element)
+        add(does: Does.slotReads, a: slots, b: round.at, makes: one, thing: thing, to: count)
+        let so: joined(a: makes, b: between, thing: thing)
+        add(does: Does.adds, a: so, b: inCode(of: one, thing: thing), makes: makes, thing: thing)
+        copies(from: said(text: ", "), makes: between, thing: thing)
+        goesOn(round: round, thing: thing)
+        add(does: Does.adds, a: makes, b: said(text: "]"), makes: makes, thing: thing)
+    }
+
+    // `"two \"words\"\n"`, byte after byte.
+    function quotes {
+        let text: Int
+        let makes: Int
+        let thing: Int
+        let number: of(place: plan.zero)
+        let count: new(kind: number)
+        // Side by side, what a part of a text is cut by.
+        let part: new(kind: textKind())
+        let from: new(kind: number)
+        let past: new(kind: number)
+        let mark: new(kind: textKind())
+        let byte: new(kind: numberKind(size: plan.bytes))
+        let same: new(kind: truths())
+        add(does: Does.length, a: text, makes: count, thing: thing)
+        copies(from: text, makes: part, thing: thing)
+        copies(from: said(text: "\""), makes: makes, thing: thing)
+        let round: begins(count: count, thing: thing)
+        copies(from: round.at, makes: from, thing: thing)
+        add(does: Does.adds, a: from, b: plan.one, makes: past, thing: thing)
+        add(does: Does.cuts, b: part, makes: mark, thing: thing)
+        add(does: Does.byteAt, a: text, b: from, makes: byte, thing: thing)
+        escapes().each { escape in
+            add(does: Does.isSame, a: byte, b: plan.constant(held: Held.sized(value: Int(escape.byte), size: plan.bytes)), makes: same, thing: thing)
+            let other: steps.count
+            add(does: Does.unless, a: same, thing: thing)
+            copies(from: said(text: escape.written), makes: mark, thing: thing)
+            lands(jump: other)
+        }
+        add(does: Does.adds, a: makes, b: mark, makes: makes, thing: thing)
+        goesOn(round: round, thing: thing)
+        add(does: Does.adds, a: makes, b: said(text: "\""), makes: makes, thing: thing)
+    }
+
+    // What follows is done again and again, up to goesOn, for each number below
+    // the one at `count`.
+    function begins {
+        let count: Int
+        let thing: Int
+        let at: new(kind: of(place: count))
+        let less: new(kind: truths())
+        copies(from: plan.zero, makes: at, thing: thing)
+        add(does: Does.isLess, a: at, b: count, makes: less, thing: thing)
+        add(does: Does.unless, a: less, thing: thing)
+        return Round(at: at, first: steps.count - 2)
+    }
+
+    function goesOn {
+        let round: Round
+        let thing: Int
+        add(does: Does.adds, a: round.at, b: plan.one, makes: round.at, thing: thing)
+        add(does: Does.goes, a: round.first, thing: thing)
+        lands(jump: round.first + 1)
+    }
+}
