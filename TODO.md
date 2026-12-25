@@ -11,12 +11,13 @@ before that date is in git history.
 - A row of a list is known by the thing the loop was given it for, and the loop asks for no
   key (George, 2026-12-25). Still by their place: rows that a function or a held closure
   makes, things without a text in them, and what stands behind a `@fruit` in a thing is not
-  looked into. It costs 5 to 7 in 100 of a layout and 19 KB in each program with a window.
-- A row that changes its thing, `todos.each { $todo in TodoRow(todo: $todo) }` and in the
-  row `$todo.done: !todo.done` (George, 2026-12-25), where Examples/Todo has to hand down
-  closures with the place in the list. First a `$` leads to one element of a list,
-  `$todos[2]`; it holds after `filter` and `sort` too.
-- A long list costs all its rows at each click, 0.25 s for 1,000 of them, and more with a
+  looked into. It costs 2 in 100 of a layout and 19 KB in each program with a window.
+- A loop lends the elements of its list, `todos.each { $todo in TodoRow(todo: $todo) }`
+  (George, 2026-12-25), after `filter`, `sort`, `reversed` and `slice` too. Missing: to take
+  the thing out of its list by what was lent; the list that a test found; a list in a place that
+  may change as the loop runs, `rows[i].each { $one in … }`. A row that changes its thing still
+  has to be handed a closure where the list is kept in a file, as in Examples/Todo.
+- A long list costs all its rows at each click, 0.13 s for 1,000 of them, and more with a
   spring on each: only those near the window are to be worked out.
 - Range on Linux, for a server and for what others run (Convex runs WebAssembly or a Linux
   program): the file form ELF and some fourteen small things a program asks of the Mac are
@@ -24,10 +25,11 @@ before that date is in git history.
 - Of a closure that is held, missing: one that takes or gives a `T` of the type it
   stands in, `construct Row<T> { let row: (T) -> Int }`; and what a condition around
   it found, `p.f = .present { … }`, is not known in it. `Rule { true }` for a
-  `let _ run: (Int) -> Bool` says "Rule has no other input without a label". A function may
-  not keep a closure it is given, so `TextField(…).onSubmit { … }` and
-  `Pad().below { time in … }` cannot be written, and a held closure in the code of a macro is
-  not compiled yet. After `.map(.name)` nothing may be called: `.map(.twice())` is refused
+  `let _ run: (Int) -> Bool` says "Rule has no other input without a label". A `derived` that
+  calls a kept closure is refused as soon as any closure that the type holds writes a state.
+  A function may keep a closure it is given, but View and Sound do not say
+  `TextField(…).onSubmit { … }`, `.click { … }` on any view and `Pad().below { time in … }`
+  yet. After `.map(.name)` nothing may be called: `.map(.twice())` is refused
   with how it is written, and `.contains(.age > 3)` with "nothing here says which enum".
 - Accepted, not built: holding is one fact read from both ends. A construct
   lists its `members`; a member has no way to name what holds it. `parent`
@@ -58,7 +60,7 @@ before that date is in git history.
   a plain `state`: given, turned with `ada.friend: $cleo`, let go with
   `.absent` (Compiler/Steps/Loose.range). It is the place, as every binding is:
   `ben: Person(name: "Zoe")` gives Ada another friend. Open:
-  - People in a list. A list moves them, so `$people[1]` is not written yet.
+  - People in a list. A list moves them, so `$people[1]` is refused for a friend.
     Proposed: it is the person who is second now, by a mark that
     moves along with each, as a construct had an identity in Neat
     (Construct.Identity.md at 5979ef76), and only in a list that somebody binds
@@ -74,8 +76,8 @@ before that date is in git history.
     one who is reached through a binding: `who.friend: .absent` is refused, and
     a function of Person does it, `$who.leaves()`.
   - What a test found in an element of a list is not handed on, `rows[0] =
-    .circle(n) -> grow(n: $n)`, as `$rows[0]` is not, nor written in a function
-    that stands in the branch: "not compiled yet: writing 'n'".
+    .circle(n) -> grow(n: $n)`, nor written in a function that stands in the branch:
+    "not compiled yet: writing 'n'".
   - A binding a function is given, `binding who: Person?`, is not turned, nor
     let go: `who: .absent` is refused where `who` was given a Person.
   - A list of friends.
@@ -126,8 +128,7 @@ before that date is in git history.
   fewer, and a check takes 3.5 in 100 longer once a function with @iteration of
   up to 60 steps is put in place of its call (`isShort`,
   Compiler/Machine/Settle.range); `facts`, `holders`, `firsts` and `nexts` of
-  the graph go, 15 MB less; a list begins with room for 4, and a build takes 3
-  in 100 less. Not worth it: macros as machine code, for a small program would
+  the graph go, 15 MB less. Not worth it: macros as machine code, for a small program would
   take longer and tests need the runner; the routines of the machine code
   written in Range, five times slower.
 - `fruits.each { fruit in … }` is the loop, and `for` is gone (George, 2026-12-24). What
@@ -161,9 +162,10 @@ before that date is in git history.
   own, `.echo(every: 0.3)`, `.chorus(0.5)` and `.drive(0.5)` are there, all worked out in Range
   (George, 2026-12-25). An amount that changes stands around the sound, `Filtered(Pad()) { time
   in … }` and `Bent(Pad()) { value, time, ear in … }`. An echo costs the whole sound once more
-  for each time it comes back; a drive makes a quiet sound louder and a loud one softer. Being
-  built: the introduction's song gets what the website's has, a small room for the strokes, a
-  dark one of seven seconds behind the whirlpool and a small loudspeaker there. Missing: `Ball().sound(Rolling()) {
+  for each time it comes back; a drive makes a quiet sound louder and a loud one softer. The
+  introduction's song has its rooms, and beside the website's it is softer just before the three
+  dots and the macro's small clicks are brighter; a room that takes only the low tones, or that
+  swells, cannot be said. Missing: `Ball().sound(Rolling()) {
   ball in ball.speed / 10.0 }`; `Space { … }.reverb(0.3)`; how a modifier is written outside of View, not as
   `extension @view { function sound { … } }`, says George, who thinks of another system
   for modifiers and will tell it. The player ends where nothing is heard, so the first
@@ -268,7 +270,6 @@ Decided by George on 2026-12-23, being built:
 Wrong results or silence:
 - `construct G<T> { let v: T;  function got { return v } }` with a type that holds a binding
   lets the binding outlive its state.
-- In a function of a value a state that a closure wrote meanwhile reads as before.
 - `at: .absent` in a closure, where `at` is a `binding at: Int?` of the type it stands in,
   lets go only of the closure's own. If what holds the closure cannot change it is refused, with
   a sentence that leads astray, and otherwise it does nothing.
@@ -341,8 +342,9 @@ Refused, and should work:
 - A constraint of declared types does not share their generic functions
   (`xs.map` on `T: Array<Int> | Array<Float>`).
 - `first(named:)` on `#Construct.members`.
-- `$fruits[0]`, an element handed on as a binding: "$ binds to a state; this is an
-  expression". `fruits[]` says only "unexpected ']' in expression".
+- `fruits[]` says only "unexpected ']' in expression".
+- A list that is written out has room for more than it holds, and one of bytes begins with room
+  for four, where it could begin with more.
 - `all: all + [n]` in a loop copies the list each time, where `append` does not.
 - What a line holds has no type in a macro that asks for it: `member.value.each { one
   in … }`, `member.value.read(at: 0)` and `member.value.isEmpty()` are "not
@@ -630,7 +632,8 @@ Still in shell, in this order:
   `Space { … }.layout(Row())` does.
 - A view that reads `@environment lens: Looking` is built before the lens
   has a size: after the window shrank it has the old focus until the next scroll.
-- 20 `Rectangle(` remain where a stack can be the shape.
+- 20 `Rectangle(` remain where a stack can be the shape. Conversions that a number no longer
+  needs, `Float<bits: 32>(x)`, still stand in Sound, the app and Examples/FontMaker.
 - Letters with many edges are read slowly, Chalkduster's 95 in 1.3 seconds, 3,000 Chinese ones
   in 1.4, two thirds of it in `solid()` (Typography/Letters.range), which asks every edge at
   every height. CoreGraphics can do the same (`CGPathCreateCopyByNormalizing`): not tried.
@@ -643,7 +646,6 @@ Still in shell, in this order:
 - A `TextField` is one line. Dead keys, a key held for its accents and the ways to write Chinese
   or Japanese need a class made as the program runs, with functions that C can call. The
   caret blinks on in a window behind others; no pointer of its own, no Control-A or -E.
-  Nor can a field for `$texts[0]`.
 - An opacity fades each thing in a view by itself, so two strokes that cross are brighter
   there. A view faded as one would need a picture of its own first. A spring moves and
   resizes; a color, an opacity or a scale it does not reach, and how stiff it is cannot change
@@ -651,8 +653,6 @@ Still in shell, in this order:
 - Quit in the Dock ends the process where it is. `isOpen` is ignored in `present(Window(…))`.
   A line of the menu that changes no state brings every window with `isOpen` forward. After an
   edit a window that was closed by hand can come back.
-- `$frames[at]`, a row of a list that is told where it stands, waits for a binding to an
-  element.
 - A text breaks at spaces only, not after a hyphen. Rows in rows that lack room are
   measured twice at each level. The rows after the first cannot be indented, a justified line is
   not made tighter, no pair stands closer across two texts put together, and a weight between
