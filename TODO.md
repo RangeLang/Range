@@ -239,7 +239,6 @@ before that date is in git history.
   enum, a type in < > with a usual one, labels that say how many. Asked: whether a Size keeps `width` and `height`.
 - `Rect`, `Point` (View/App/AppKit.range) and `Extent`, `Scissor` (View/Metal.range) go (George, 2026-12-26): `Frame<Float>`,
   `Position<Float>`, `Size<Float>` and `Frame<Int>`, once a Position is made as above.
-- `@pure` goes (George, 2026-12-26), being built: the compiler knows of its own functions which are seen outside.
 - How far `@builtin` can go, and whether it can go altogether (George, 2026-12-26: later): 38 functions and members in
   Steps/Primitive.range, the operators of numbers, texts and conditions, and 26 macros that are only words the compiler asks for.
 - How UI is written: a discussion of its own, says George (2026-12-22). Until
@@ -347,6 +346,8 @@ Refused, and should work:
 - A value that holds a binding, `let s: Stepper(quantity: $a.count)`, reads
   and writes `a` wherever it is used, so a call on `a` that is given `s`
   while it changes `a` is not refused; nor is `a.grow(by: Stepper(quantity: $a.count))`.
+- A member with a usual value says nothing of a type: with `let all: Array<T>()`, `Held(name: "a", all: [1, 2])`
+  says "cannot infer type parameter T of 'Held'"; with `let all: Array<T>` it works.
 - `[]` where a type is asked for, `all = []` and `[] + all`: "'[ ]' holds no value to take a
   type from". An enum's cases on both sides, `[.low] = [.high]`, are only "not compiled yet".
 - GPU code calls a function through its type's name, `Folder.home()`, only
@@ -559,7 +560,7 @@ Still in shell, in this order:
   `Months(1)` is a step in the calendar. No FileSystem in memory
   for tests, and none for Linux. `@document` does not yet write `made` and
   `written` from a type's fields.
-- Color: conversions as derived members (the externs are `@pure` now); hex
+- Color: conversions as derived members; hex
   with alpha and from text; Display P3; `sendColor` takes four floats.
 - A `<` that gives no Bool is told only where it is used, "condition requires Bool", and not at
   the `<` as with `=`. `Files.sorted` and `Files.before` can be `.sort()`.
@@ -582,6 +583,9 @@ Still in shell, in this order:
   makes each constant in a register, and knows no multiply-and-add in one.
 - A value generic cannot hold names
   (`Space<axes: x, y>`), so spaces spell dimensions as text.
+- An `@extern` function written in a type is given its inputs alone and not the value it is called on, and
+  nothing says so: `extension Array { @extern(symbol: "memcpy") function filled … }`, `$a.filled(from: b, count: 16)`
+  ends the program.
 - `@extern` cannot return `String?` or a construct over 16 bytes, and a
   `binding` of one cannot be to a construct with a Bool in it, which takes 2
   bytes in Range and 1 in C. A provided function missing from libSystem fails
