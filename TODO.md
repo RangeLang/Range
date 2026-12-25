@@ -92,6 +92,8 @@ before that date is in git history.
   - What a test found in an element of a list is not handed on, `rows[0] =
     .circle(n) -> grow(n: $n)`, nor written in a function that stands in the branch:
     "not compiled yet: writing 'n'".
+  - `$all.count: 7` where `all` is a `T` that turns out to be a list says "not compiled yet:
+    writing 'count' of this value", and not that a list's count is derived.
   - A binding a function is given, `binding who: Person?`, is not turned, nor
     let go: `who: .absent` is refused where `who` was given a Person.
   - A list of friends.
@@ -247,16 +249,15 @@ before that date is in git history.
   icons: a chevron, a magnifying glass, a ring, a folder, a page, a chat bubble; a
   circle as a stroke and round corners are missing.
 - Range is only its introduction, all of it in Range (George, 2026-12-24), over the
-  whole window, with its icon, About and Set Up. A file browser and an app that makes
+  whole window, with its icon, About and Install Range. A file browser and an app that makes
   fonts are programs of their own among the examples. The font maker's line to type in is cut
   at the edge, for a field is one line. Range's own letters wait until George opens the font maker,
   who knows what they are to look like (2026-12-25). The app is Examples/RangeApp, with About
-  Range and Set Up Range in the menu and Set Up at the page's end (George, 2026-12-25). Set Up
-  does not open by itself the first time, Escape closes no window, a picture is only of a
-  program's first one, and a `range` link to an app that was moved away says "Could not create
-  the link". Since
-  the cut only pictures of the app were looked at, not its window. Nothing goes out before
-  he says so.
+  Range and Install Range in the menu and Install at the page's end (George, 2026-12-25).
+  Escape closes no window, and a picture is only of a program's first one. Installing was tried
+  in homes made for it, not in a Range.app that was downloaded: macOS runs one that was not moved
+  yet from a temporary place, and there the button asks for it to be moved. Nothing goes out
+  before he says so.
 - The Mandelbrot dives for a minute, 281 trillion times, as each doubling asks for 16
   steps more at each point. Taking many steps at once, where a point is still close
   to the one followed exactly (bilinear approximation), would let it go far deeper.
@@ -286,9 +287,8 @@ Wrong results or silence:
 - `at: .absent` in a closure, where `at` is a `binding at: Int?` of the type it stands in,
   lets go only of the closure's own. If what holds the closure cannot change it is refused, with
   a sentence that leads astray, and otherwise it does nothing.
-- `Array<Int>(count: 3)` compiles and says that it holds 3, with nothing in it;
-  so does `list.count: 9`. The first read stops: "no element at 0: count is 0". `count` becomes a
-  derived of Array itself (George, 2026-12-25: being built).
+- `@builtin derived count: String` beside `@many` slots is not refused, though only a whole number
+  can say how many there are; another name says only "no primitive is implemented".
 - In a program linked with C (`--object`), a function
   outside a type that is named as one of the C library's, such as `close`, is
   run in its place by all that C, and nothing is said.
@@ -434,6 +434,8 @@ Integer bit functions:
   its lists of `Int` as it runs.
 - `function one { return [ … ] }` with 8,000 numbers takes more than 2.5 GB to
   build, `let all: [ … ];  return all` next to nothing.
+- To take the last element away from a list, `list.remove(at: list.count - 1)`, gives its slots
+  back and makes them again, so of a list of a million numbers each one is very slow.
 
 ## The compiler in Range
 
@@ -682,8 +684,10 @@ Still in shell, in this order:
   edit a window that was closed by hand can come back.
 - A text breaks at spaces only, not after a hyphen. Rows in rows that lack room are
   measured twice at each level. The rows after the first cannot be indented, a justified line is
-  not made tighter, no pair stands closer across two texts put together, and a weight between
-  the named ones cannot be asked for.
+  not made tighter, and no pair stands closer across two texts put together.
+- A weight between two names is one of twenty steps, and each is read from the font once, in 1.6
+  ms: a word that gets lighter for the first time may hold up a picture. Faces of a font file are
+  never let go.
 - `import Charts, View`, both with a macro @view: `Stage(view: Card(), …)` says "Card does
   not apply @view". A member of a view that is called as a modifier, `let font: …`, has
   `.font(size: 40)` refused with "a number whose width is not known here". A function a
@@ -694,7 +698,9 @@ Still in shell, in this order:
 - A Loop cuts a sound that still rings through a sharp filter where the next stretch begins.
   Where a sound comes from and how high it is cannot move while it sounds, and the room cannot be heard
   without what sounds in it. `[0..<n].map { … }` of sounds is no list of `@sound`; a loop in the block is.
-- The introduction's prose is written twice, in the app and on the website.
+- The introduction's prose is written twice, in the app and on the website. Color's hum is 8 dB
+  louder in the app than on the website, where it is hardly heard: George is to say whether it is
+  right. Behind the whirlpool and at the macro it is 2 dB louder than the website's.
 
 ## Tooling, site and release
 
