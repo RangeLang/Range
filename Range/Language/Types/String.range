@@ -52,11 +52,11 @@ construct String {
 
 // Storage operations only: these check the byte extent, not the encoding.
 // UTF8.decode and String.slice are the checked text interfaces.
-@pure @builtin function byteStorage { let bytes: Array<Byte>; let length: Int; return String }
+@builtin function byteStorage { let bytes: Array<Byte>; let length: Int; return String }
 // So many bytes that are all 0, for another language to write in; `resize`
 // leaves the first of them.
-@pure @builtin function emptyBytes { let count: Int; return Array<Byte> }
-@pure @builtin function byteRegion { let text: String; let from: Int; let to: Int; return String }
+@builtin function emptyBytes { let count: Int; return Array<Byte> }
+@builtin function byteRegion { let text: String; let from: Int; let to: Int; return String }
 
 // A read-only view. Its text retains the underlying storage; slicing a
 // view changes only the offset and count, and indexes start at zero again.

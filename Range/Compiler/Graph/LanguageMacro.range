@@ -5,7 +5,7 @@
 @caseIterable
 enum LanguageMacro {
     // Declared @builtin and without a body: what they do, the compiler does.
-    case builtin: "builtin", extern: "extern", pure: "pure", main: "main", environment: "environment"
+    case builtin: "builtin", extern: "extern", main: "main", environment: "environment"
     case literal: "literal", default: "default", specializes: "specializes", narrows: "narrows", places: "places"
     case many: "many", insertion: "insertion", optional: "optional", interval: "interval"
     case test: "test", expect: "expect", digits: "digits"

@@ -4,7 +4,7 @@
 // (Compiler/Meaning/ThisCall.range).
 //
 //     construct Field { let name: String;  let madeBy: thisCall() }
-@pure @builtin function thisCall { return Call }
+@builtin function thisCall { return Call }
 
 // Which call it is, by a number, and what it was made for, where it stands in the
 // block of a closure that is given something, `people.each { person in Row(person) }`:
