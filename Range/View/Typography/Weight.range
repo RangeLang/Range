@@ -1,54 +1,60 @@
-// How heavy strokes are, by the names a font has for it, or a line of
-// one's own choice.
+import Math
+
+// How heavy strokes are, by the names a font has for it, between two of them,
+// or a line of one's own choice.
 //
 //     Text("Range").fontWeight(.semibold)
+//     Text("Range").fontWeight(Weight.regular.mixed(with: .medium, amount: 0.3))
 //     Icon(.plus, weight: .bold)
 //     Icon(.plus, weight: .points(3))
 enum Weight {
     case ultralight, thin, light, regular, medium, semibold, bold, heavy, black
     case points: Length
+    // As the axis `wght` of a font counts, where `regular` is 400.
+    case number: Float
+
+    // The names, of the numbers 100, 200, … 900.
+    function names { return [Weight.ultralight, .thin, .light, .regular, .medium, .semibold, .bold, .heavy, .black] }
+
+    // The weight `amount` of the way to `with`, from 0 (this one) to 1 (`with`).
+    // Each is a face that is read, so it is one of twenty steps between two
+    // names, or a tenth of a point: from one to the next no edge is seen to move.
+    function mixed {
+        let with: Weight
+        let amount: Float<bits: 32>
+        amount = 0.0 -> return #Weight
+        amount = 1.0 -> return with
+        #Weight = .points(from) & with = .points(to) -> return .points(Length(nearestWhole(Float<bits: 32>(from + (to - from) * Length(amount)) * 10)) / 10)
+        let number: nearestWhole((axis() + (with.axis() - axis()) * Float(amount)) / 5) * 5
+        number % 100 = 0 & number >= 100 & number <= 900 -> return names()[number / 100 - 1]
+        return .number(Float(number))
+    }
+
+    // What it has of `all`, which has one for each name.
+    function share {
+        let of all: Array<Float>
+        let at: larger(smaller(axis() / 100 - 1, 8.0), 0.0)
+        let low: smaller(Int(truncated(at)), 7)
+        return all[low] + (all[low + 1] - all[low]) * (at - Float(low))
+    }
 
     // How thick a line is beside letters of `size`: a share of it, that of
     // the stem of a capital I in San Francisco.
     function line {
         let size: Length
         #Weight = .points(given) -> return given
-        return size * {
-            #Weight = .ultralight -> 0.025
-            #Weight = .thin -> 0.038
-            #Weight = .light -> 0.066
-            #Weight = .medium -> 0.11
-            #Weight = .semibold -> 0.126
-            #Weight = .bold -> 0.148
-            #Weight = .heavy -> 0.179
-            #Weight = .black -> 0.207
-            0.0875
-        }
+        return size * Length(share(of: [0.025, 0.038, 0.066, 0.0875, 0.11, 0.126, 0.148, 0.179, 0.207]))
     }
 
     // It as the axis `wght` of a font from a file has it.
     function axis {
-        #Weight = .ultralight -> return 100.0
-        #Weight = .thin -> return 200.0
-        #Weight = .light -> return 300.0
-        #Weight = .medium -> return 500.0
-        #Weight = .semibold -> return 600.0
-        #Weight = .bold -> return 700.0
-        #Weight = .heavy -> return 800.0
-        #Weight = .black -> return 900.0
+        #Weight = .number(given) -> return given
+        names().each { name, at in #Weight = name -> return Float(at + 1) * 100 }
         return 400.0
     }
 
-    // It as the system's font has it, NSFontWeight.
-    function system {
-        #Weight = .ultralight -> return -0.8
-        #Weight = .thin -> return -0.6
-        #Weight = .light -> return -0.4
-        #Weight = .medium -> return 0.23
-        #Weight = .semibold -> return 0.3
-        #Weight = .bold -> return 0.4
-        #Weight = .heavy -> return 0.56
-        #Weight = .black -> return 0.62
-        return 0.0
-    }
+    // It as the system's font has it, NSFontWeight, and as the axis `wght` of that
+    // font has it, which NSFont gives at its names only.
+    function system { return share(of: [-0.8, -0.6, -0.4, 0.0, 0.23, 0.3, 0.4, 0.56, 0.62]) }
+    function systemAxis { return share(of: [30.925, 110.725, 274.315, 400.0, 510.0, 590.0, 700.0, 860.0, 1000.0]) }
 }

@@ -13,6 +13,14 @@ construct FontAxes {
     function opticalSize { let value: Float; return FontAxis(tag: 0x6F70737A, value: value) } // opsz
 }
 
+// What describes the same font with `setting`. The caller owns it.
+function withAxis {
+    let _ setting: FontAxis
+    let of descriptor: Address
+    let axis: sendInteger(to: classNamed(name: "NSNumber"), message: selector(name: "numberWithInteger:"), value: Int<bits: 64>(setting.tag))
+    return CTFontDescriptorCreateCopyWithVariation(descriptor: descriptor, axis: axis, value: setting.value)
+}
+
 // A private font, not installed or registered on the Mac. Both layout and
 // the outlines use this same instance. The caller owns the returned font.
 function fontFromFile {
@@ -23,8 +31,7 @@ function fontFromFile {
     state descriptor: CTFontManagerCreateFontDescriptorFromData(data: data)
     descriptor.value = 0 -> return descriptor
     axes.each { setting in
-        let axis: sendInteger(to: classNamed(name: "NSNumber"), message: selector(name: "numberWithInteger:"), value: Int<bits: 64>(setting.tag))
-        let varied: CTFontDescriptorCreateCopyWithVariation(descriptor: descriptor, axis: axis, value: setting.value)
+        let varied: withAxis(setting, of: descriptor)
         CFRelease(object: descriptor)
         varied.value = 0 -> return varied
         descriptor: varied

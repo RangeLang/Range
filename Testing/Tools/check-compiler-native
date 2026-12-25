@@ -5561,6 +5561,8 @@ printf '%s\n' \
     "true" "a/ b c/* d " "a b/ c " \
     "a true" \
     "b false" \
+    "400.0 true false" "400.0 true false" "430.0 false false" "450.0 false false" "500.0 false true" \
+    "true true" \
     | cmp -s - "$work_root/stdout" || fail "fonts wrote $(cat "$work_root/stdout")"
 # What has no color, size or weight of its own takes what is said nearest around it.
 run inks 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Inks.range

@@ -54,5 +54,11 @@ function slants {
     let red: Colors.red()
     let colored: Stage<@view>(view: Stack { Text("a");  Text("b").color(Colors.black()) }.color(red), size: Size(width: 90, height: 90))
     colored.placed.each { one in one.words != "" -> print("\(one.words) \(one.color = red)") }
+    // A weight between two, in steps, and at a name that name.
+    [0, 0.01, 0.31, 0.5, 1].each { amount in
+        let weight: Weight.regular.mixed(with: .medium, amount: amount)
+        print("\(weight.axis()) \(weight = .regular) \(weight = .medium)")
+    }
+    print("\(Weight.light.mixed(with: .bold, amount: 0.5) = .medium) \(Weight.points(1).mixed(with: .points(3), amount: 0.5) = .points(2))")
     return 42
 }

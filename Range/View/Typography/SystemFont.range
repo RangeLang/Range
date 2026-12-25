@@ -10,14 +10,26 @@ construct SystemFont {
         let oneWidth: false
         let weight: Weight.regular
         let italic: false
-        let upright: tell(to: sendTwoFloats(to: classNamed(name: "NSFont"), message: selector(name: { oneWidth -> "monospacedSystemFontOfSize:weight:";  "systemFontOfSize:weight:" }),
+        let named: tell(to: sendTwoFloats(to: classNamed(name: "NSFont"), message: selector(name: { oneWidth -> "monospacedSystemFontOfSize:weight:";  "systemFontOfSize:weight:" }),
             first: Float(points()), second: weight.system()), message: "retain")
+        let upright: { weight = .number & !oneWidth -> varied(font: named, weight: weight.systemAxis());  named }
         !italic -> return upright
         // kCTFontTraitItalic, its slanted face.
         let slanted: CTFontCreateCopyWithSymbolicTraits(font: upright, size: 0.0, matrix: Address(value: 0), traits: 1, mask: 1)
         slanted.value = 0 -> return upright
         CFRelease(object: upright)
         return slanted
+    }
+
+    // `font`, which it lets go, at a weight between two that NSFont has.
+    function varied {
+        let font: Address
+        let weight: Float
+        let descriptor: withAxis(FontAxes.weight(value: weight), of: tell(to: font, message: "fontDescriptor"))
+        let varied: CTFontCreateWithFontDescriptor(descriptor: descriptor, size: Float(points()), matrix: Address(value: 0))
+        CFRelease(object: descriptor)
+        CFRelease(object: font)
+        return varied
     }
 
     // What a line of text in `font` wears, without ligatures: one would change the
