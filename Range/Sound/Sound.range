@@ -16,12 +16,6 @@ macro sound: Construct {
     let bodies: #Construct.members.contains { member in member.name = "body" }
     let fills: #Construct.functions.contains { one in one.name = "fills" }
     !waves & !bodies & !fills -> diagnostic("\(#Construct.name) is a @sound, so it declares a function wave, the number at a time, or a derived body, the sounds it is made of")
-    // What one value of the type gives to another.
-    let same: #Construct.members.filter { member in member != Derived }.map { member in
-        let value: { member = Binding -> #graph { $#member };  #graph { #member } }
-        member.label = .present(label) -> #graph { #label: #value }
-        value
-    }
     let adding: {
         waves -> #graph {
             [0..<to.count].each { index in
@@ -52,12 +46,12 @@ macro sound: Construct {
             }
             // Only what swings less, or more, than `pitch` times a second. At a
             // higher `sharp` what is near that pitch is louder than the rest.
-            function below { let _ pitch: Float;  let sharp: 0.7071;  return Filtered(sound: #Construct.name(#same), pitch: pitch, sharp: sharp, faster: false) }
-            function above { let _ pitch: Float;  let sharp: 0.7071;  return Filtered(sound: #Construct.name(#same), pitch: pitch, sharp: sharp, faster: true) }
+            function below { let _ pitch: Float;  let sharp: 0.7071;  return Filtered(sound: #Construct, pitch: pitch, sharp: sharp, faster: false) }
+            function above { let _ pitch: Float;  let sharp: 0.7071;  return Filtered(sound: #Construct, pitch: pitch, sharp: sharp, faster: true) }
             // How much of it goes into the room: 1 is as much as is heard of
             // it directly (Room.range).
-            function room { let _ much: Float;  return InRoom(sound: #Construct.name(#same), much: much) }
-            function placed { let at: Array<Spot>;  return Elsewhere(sound: #Construct.name(#same), places: at) }
+            function room { let _ much: Float;  return InRoom(sound: #Construct, much: much) }
+            function placed { let at: Array<Spot>;  return Elsewhere(sound: #Construct, places: at) }
         }
     }
 }
@@ -72,7 +66,9 @@ function noise {
     let _ at: Float
     let before: Math.nearestWhole(Math.floor(at))
     let way: at - Float(before)
-    return scattered(before) + (scattered(before + 1) - scattered(before)) * way * way * (3.0 - 2.0 * way)
+    // Near 0 the numbers still follow one another.
+    let from: scattered(before + 48000)
+    return from + (scattered(before + 48001) - from) * way * way * (3.0 - 2.0 * way)
 }
 
 function scattered {
