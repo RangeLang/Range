@@ -1,0 +1,63 @@
+import View
+
+// range run Examples/Todo: a list of things to do, there again at the next start.
+@app construct TodoApp { derived body: Window("To do", width: 440, height: 560, smallest: Size(width: 340, height: 300)) { TodoList() } }
+
+enum Showing { case all, open, done }
+
+@view construct TodoList {
+    state todos: Saved.read()
+    state typed: ""
+    state showing: Showing.all
+
+    derived body: Space {
+        Text("To do").font(size: 30).bold()
+        TextField("What needs doing?", text: $typed) { add() }
+            .padding(x: 16, y: 12).fill(color: Colors.gray().with(alpha: 0.14)).shape(as: RoundedRectangle(radius: 10))
+        Space {
+            todos.each { todo, at in
+                showing = .all | todo.done = (showing = .done) ->
+                    TodoRow(todo: todo, tick: { tick(at: at) }, remove: { remove(at: at) }).animation(Spring(stiffness: 220, damping: 26))
+            }
+        }.layout(Column()).grows()
+        Space {
+            Text("\(left(in: todos)) left").opacity(0.5).grows(.x)
+            choice("All", shows: .all)
+            choice("Open", shows: .open)
+            choice("Done", shows: .done)
+        }.layout(Row(gap: 6, alignment: .center)).font(size: 13)
+    }.layout(Column(gap: 16)).padding(24).grows()
+    function choice { let _ name: String;  let shows: Showing;  return Button(name) { showing: shows }.opacity({ showing = shows -> 1;  0.45 }) }
+
+    function add { tidy(typed) != "" -> change(to: todos + [Todo(title: tidy(typed))]);  typed: "" }
+    function tick { let at: Int;  state next: todos;  next[at].done: !next[at].done;  change(to: next) }
+    function remove { let at: Int;  state next: todos;  next.remove(at: at);  change(to: next) }
+    function change { let to: Array<Todo>;  todos: openFirst(to);  Saved.write(todos) }
+}
+
+// A click anywhere on it ticks it, but for the cross.
+@view construct TodoRow {
+    let todo: Todo
+    let tick: () -> Void
+    let remove: () -> Void
+    let green: Colors.hex(value: 0x34A853)
+
+    derived body: Space {
+        Space { todo.done -> Icon(.check, weight: .bold, color: Colors.white()) }.layout(Layers(alignment: .center)).frame(side: 22)
+            .fill(color: { todo.done -> green;  Colors.clear() }).shape(as: Circle()).border({ todo.done -> green;  Colors.gray().with(alpha: 0.6) }, width: 1.5)
+        Space {
+            Text(todo.title).opacity({ todo.done -> 0.4;  1 })
+            // The line through it, as wide as its words.
+            todo.done -> Space { Text(todo.title).opacity(0) }.frame(height: 1).clipped().fill(color: Colors.gray())
+        }.layout(Layers(alignment: .center)).lineLimit(1)
+        Space { }.grows(.x)
+        Cross { remove() }
+    }.layout(Row(gap: 12, alignment: .center)).padding(y: 7)
+    function click { tick() }
+}
+
+@view construct Cross {
+    let _ action: () -> Void
+    derived body: Icon(.cross).color(Colors.gray()).padding(4)
+    function click { action() }
+}
