@@ -116,10 +116,12 @@ construct SystemFont {
 
     // The ink of `letter`, as CoreText's line has it. Pictures in color have none.
     // An `italic` one leans by itself where the font it comes from does not.
+    // `fine` is that of its curves (GlyphOutline.curve).
     function outline {
         let letter: Int
         let font: Address
         let italic: false
+        let fine: Float<bits: 32>(0.001)
         state lean: { italic -> slant();  0.0 }
         state shape: GlyphOutline()
         let path: tell(to: classNamed(name: "NSBezierPath"), message: "bezierPath")
@@ -162,14 +164,14 @@ construct SystemFont {
             kind = 2 -> {
                 let b: em(point: controls[1], size: size, lean: lean)
                 let c: em(point: controls[2], size: size, lean: lean)
-                shape.curve(from: here, first: a, second: b, to: c, depth: 0)
+                shape.curve(from: here, first: a, second: b, to: c, depth: 0, fine: fine)
                 here: c
             }
             kind = 3 -> { shape.line(from: here, to: start); here: start }
             kind = 4 -> {
                 let b: em(point: controls[1], size: size, lean: lean)
                 shape.curve(from: here, first: here + (a - here).scaled(by: 0.66666667),
-                    second: b + (a - b).scaled(by: 0.66666667), to: b, depth: 0)
+                    second: b + (a - b).scaled(by: 0.66666667), to: b, depth: 0, fine: fine)
                 here: b
             }
         }

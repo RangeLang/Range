@@ -31,18 +31,19 @@ construct GlyphOutline {
         let second: Vector
         let to: Vector
         let depth: Int
+        let fine: Float<bits: 32>(0.001)
         let a: (from + first).scaled(by: 0.5)
         let b: (first + second).scaled(by: 0.5)
         let c: (second + to).scaled(by: 0.5)
-        depth >= 8 | ((a + b - first.scaled(by: 2.0)).length() < 0.001 & (b + c - second.scaled(by: 2.0)).length() < 0.001) -> {
+        depth >= 8 | ((a + b - first.scaled(by: 2.0)).length() < fine & (b + c - second.scaled(by: 2.0)).length() < fine) -> {
             line(from: from, to: to)
             return
         }
         let left: (a + b).scaled(by: 0.5)
         let right: (b + c).scaled(by: 0.5)
         let middle: (left + right).scaled(by: 0.5)
-        curve(from: from, first: a, second: left, to: middle, depth: depth + 1)
-        curve(from: middle, first: right, second: c, to: to, depth: depth + 1)
+        curve(from: from, first: a, second: left, to: middle, depth: depth + 1, fine: fine)
+        curve(from: middle, first: right, second: c, to: to, depth: depth + 1, fine: fine)
     }
 
     // The outline of the ink alone. Strokes may lie over each other, or over

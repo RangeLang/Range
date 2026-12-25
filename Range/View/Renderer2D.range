@@ -465,13 +465,19 @@ construct Renderer2D {
 
     // The ink of the letter at `place` of the typeface at `face`, which is in the
     // sheet from now on. Large letters have shapes of their own where a font
-    // differs by size.
+    // differs by size, and those whose em is drawn over more than 64 `pixels` have
+    // finer ones: another each time that doubles, half as far from its curves, so
+    // that none is off by more than a tenth of a pixel.
     function ink {
         let at place: Int
         let in face: Int
         let large: false
+        let pixels: Float<bits: 32>(0.0)
+        state step: 0
+        state fine: Float<bits: 32>(0.001)
+        step < 8 & pixels * fine > 0.064 { step: step + 1;  fine: fine * 0.5 }
         let read: typefaces.read[face]
-        let number: read.number * 8388608 + place * 2 + { large -> 1;  0 }
+        let number: read.number * 8388608 + place * 32 + step * 2 + { large -> 1;  0 }
         let known: drawn.place(of: number)
         known >= 0 -> return inks[known]
         let letter: { place < 95 -> place + 32;  read.typeface.more.all[place - 95] }
@@ -484,7 +490,7 @@ construct Renderer2D {
         let before: sheet.used
         let pool: objc_autoreleasePoolPush()
         let font: CTFontCreateCopyWithAttributes(font: read.native, size: { large -> 28.0;  Float(SystemFont.points()) }, matrix: Address(value: 0), attributes: Address(value: 0))
-        let made: sheet.add(outline: SystemFont.outline(letter: letter, font: font, italic: read.face.italic).solid())
+        let made: sheet.add(outline: SystemFont.outline(letter: letter, font: font, italic: read.face.italic, fine: fine).solid())
         CFRelease(object: font)
         objc_autoreleasePoolPop(pool: pool)
         read.typeface.design = .present -> taken: taken + sheet.used - before
@@ -495,10 +501,11 @@ construct Renderer2D {
 
     // The contour of a quad or a cut as the shader knows it: that of a letter says
     // where in the sheet its outline is. `shapes` draws one of a design, or of the
-    // program itself; the others are the system's font's.
+    // program itself; the others are the system's font's, drawn over `pixels`.
     function found {
         let contour: Float<bits: 32>
         let shapes: LetterShapes?
+        let pixels: Vector(x: 0.0, y: 0.0)
         contour < 5.0 -> return contour
         let letter: nearestWhole(contour) - 5
         shapes = .present(own) -> {
@@ -511,7 +518,10 @@ construct Renderer2D {
             }
             return Float<bits: 32>(5 + at + letter - Letters.count())
         }
-        return Float<bits: 32>(5 + ink(at: place(of: letter, in: 0), in: 0).at)
+        let place: place(of: letter, in: 0)
+        let known: ink(at: place, in: 0)
+        let em: pixels / (known.high - known.low)
+        return Float<bits: 32>(5 + ink(at: place, in: 0, pixels: larger(em.x, em.y)).at)
     }
 
     // The place of `letter` in the typeface at `face`, which has it from now on.
@@ -581,12 +591,12 @@ construct Renderer2D {
             !each.visible -> continue
             let start: result.cuts.count
             each.cuts.each { edge in
-                result.cuts.append(edge.mask(contour: found(contour: edge.contour, shapes: edge.shapes)))
+                result.cuts.append(edge.mask(contour: found(contour: edge.contour, shapes: edge.shapes, pixels: edge.frame.size.vector.scaled(by: scale))))
             }
             let span: CutSpan(first: Int<bits: 32>(start), end: Int<bits: 32>(result.cuts.count))
             each.face = .absent -> {
                 let first: result.quads.count
-                result.quads.append(each.quad(span: span, contour: found(contour: each.contour, shapes: each.shapes)))
+                result.quads.append(each.quad(span: span, contour: found(contour: each.contour, shapes: each.shapes, pixels: each.frame.size.vector.scaled(by: scale))))
                 result.add(run: DrawingRun(first: first, count: 1, pipeline: pipelineFor(shader: each.shader), samples: each.samples))
                 continue
             }
@@ -599,7 +609,7 @@ construct Renderer2D {
                 let places: each.glyphs.map { glyph in place(of: glyph.letter, in: face) }
                 let typeface: typefaces.read[face].typeface
                 each.glyphs.each { glyph, at in
-                    let outline: ink(at: places[at], in: face)
+                    let outline: ink(at: places[at], in: face, pixels: Float<bits: 32>(glyph.size) * scale)
                     outline.high.x <= outline.low.x -> continue
                     let size: Float<bits: 32>(glyph.size)
                     let ink: (outline.high - outline.low).scaled(by: size)
@@ -625,7 +635,7 @@ construct Renderer2D {
             state at: each.frame.position.x
             state last: -1
             letters.each { letter in
-                let glyph: ink(at: letter, in: face, large: each.set >= 22.0)
+                let glyph: ink(at: letter, in: face, large: each.set >= 22.0, pixels: size * scale)
                 let wide: typeface.step(after: -1, to: letter, at: sized)
                 at: at + (typeface.step(after: last, to: letter, at: sized) - wide) * each.letters
                 last: letter

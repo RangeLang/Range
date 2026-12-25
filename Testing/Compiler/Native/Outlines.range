@@ -76,5 +76,28 @@ function half { let by: Length;  return Outline(box: Size(width: 10, height: 10)
         objc_autoreleasePoolPop(pool: pool)
     }
     before.count != 3 | written("aéw", weight: 0.05) != before | renderer.typefaces.read.count > 33 -> return 12
+
+    // A letter that is drawn larger has finer curves, by its size or by a scale, and
+    // one that grows from picture to picture only a few shapes.
+    function edges {
+        let _ view: @view
+        state stage: Stage<@view>(view: view, size: size)
+        stage.read(renderer: $renderer)
+        let quads: renderer.drawing(placed: stage.placed, scale: 1.0).quads
+        let at: Float(quads[quads.count - 1].contour) - 5.0
+        renderer.inks.each { one, i in Float(one.at) = at -> return { i + 1 < renderer.inks.count -> renderer.inks[i + 1].at;  renderer.sheet.used } - one.at - 1 }
+        return 0
+    }
+    let small: edges(Text("S").font(size: 30))
+    let large: edges(Text("S").font(size: 480))
+    small < 20 | edges(Text("S").font(size: 60)) != small | large < small * 2 | large > small * 5 -> return 13
+    edges(Text("S").font(size: 30).scale(16)) != large | edges(Glyph(value: "S").frame(width: 280, height: 360)) < small * 2 -> return 14
+    let shapes: renderer.inks.count
+    [30..<2000].each { i in
+        let pool: objc_autoreleasePoolPush()
+        edges(Text("S").font(size: Length(i)))
+        objc_autoreleasePoolPop(pool: pool)
+    }
+    renderer.inks.count - shapes > 5 -> return 15
     return 42
 }
