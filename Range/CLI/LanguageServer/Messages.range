@@ -13,9 +13,9 @@ construct Messages {
     // Whether nothing came in within that time.
     function rests {
         let milliseconds: Int
-        // 1 in the upper half is POLLIN; the lower half is standard input.
-        state asked: 4294967296
-        return waitToRead(at: $asked, count: 1, milliseconds: Int<bits: 32>(milliseconds)) = 0
+        state asked: 1
+        state time: [milliseconds / 1000, (milliseconds - milliseconds / 1000 * 1000) * 1000]
+        return waitToRead(files: 1, reads: $asked, writes: Address(value: 0), others: Address(value: 0), time: $time) = 0
     }
 
     // The next message, or absence when none comes or it is no JSON.

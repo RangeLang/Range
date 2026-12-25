@@ -404,6 +404,60 @@ END
 exec 3>&-
 wait "$server" || true
 
+# The file it was started from, through a link, is another program: one that
+# does not run is let be, and as one that does it goes on, the same process.
+# It tells the errors of every open file anew, and nothing sent while it
+# changes is lost. The next program is this one with another word in it.
+mkdir "$work/turn"
+cp "$range" "$work/turn/real"
+ln -s real "$work/turn/range"
+perl -pe 's/ in the loaded sources/ in the newest sources/g' "$range" > "$work/turn/next"
+chmod 755 "$work/turn/next"
+codesign -f -s - "$work/turn/next" 2> /dev/null
+mkdir "$work/turn/left"
+TMPDIR="$work/turn/left" "$work/turn/range" lsp < "$work/in" > "$work/out" & server=$!
+exec 3> "$work/in" 4< "$work/out"
+in="file://$work/One.range"
+: > "$work/said"
+open "$in" '@main { return one }'
+open "file://$work/Two.range" '@main { return two }'
+cat "$work/said" >&3
+text="two files with errors"
+for _ in 1 2; do hear; [[ "$heard" == *"' in the loaded sources"* ]] || fail "of $text an editor is told: $heard"; done
+echo 'no program' > "$work/turn/broken"
+chmod 755 "$work/turn/broken"
+mv -f "$work/turn/broken" "$work/turn/real"
+sleep 2.5
+mv -f "$work/turn/next" "$work/turn/real"
+text="the open files once the program is another"
+for _ in 1 2; do hear; [[ "$heard" == *"' in the newest sources"* ]] || fail "of $text an editor is told: $heard"; done
+# Back to the first, while an editor writes and asks.
+cp "$range" "$work/turn/again"
+mv -f "$work/turn/again" "$work/turn/real"
+first=$((asked + 1))
+for count in {1..30}; do
+    : > "$work/said"
+    change "$in" "@main { let held: $count;  return none$count }"
+    shows 0:13
+    cat "$work/said" >&3
+    sleep 0.05
+done
+text="what is written while the program changes"
+answers=0 last="" two=""
+while [[ $answers -lt 30 || "$last" != *"'none30' in the loaded sources"* || "$two" != *"'two' in the loaded sources"* ]]; do
+    hear
+    case "$heard" in
+        *"\"id\":$((first + answers)),"*"let held: Int"* | *"\"id\":$((first + answers)),"*"the text has changed"*) answers=$((answers + 1)) ;;
+        *'"id":'*) fail "of $text it answers $heard" ;;
+        *One.range*) last="$heard" ;;
+        *) two="$heard" ;;
+    esac
+done
+kill -0 "$server" 2> /dev/null || fail "it is another process once the program is another"
+[[ -z "$(ls "$work/turn/left")" ]] || fail "it leaves $(ls "$work/turn/left") behind"
+exec 3>&-
+wait "$server" || true
+
 # Its input ends without a word.
 status=0
 "$range" lsp < /dev/null || status=$?

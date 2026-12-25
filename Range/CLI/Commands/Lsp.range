@@ -1,5 +1,6 @@
 // `range lsp` is what an editor starts: it answers the Language Server
 // Protocol on standard input and output (LanguageServer/Server.range).
+// When the file it was started from is another program, it goes on as that one.
 function lsp {
     let arguments: Array<String>
     arguments.count != 2 -> { usage();  return 64 }
@@ -9,5 +10,6 @@ function lsp {
     environmentText(name: "MallocLargeCache") = .absent & changeEnvironment(name: "MallocLargeCache", value: "0", replacing: 1) = 0 ->
         execute(program: compilerProgram(), arguments: ["range", "lsp", "", "lsp"])
     state server: LanguageServer()
+    server.finds()
     return server.run()
 }

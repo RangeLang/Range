@@ -2,11 +2,15 @@
 
 @extern(symbol: "read") function readBytes { let file: Int<bits: 32>;  binding into: Array<Byte>;  let count: Int;  return Int }
 
-// Waits until there is something to read. `at` holds C's struct pollfd as
-// one number: the file in its lower half, then what is waited for.
-@extern(symbol: "poll") function waitToRead { binding at: Int;  let count: Int<bits: 32>;  let milliseconds: Int<bits: 32>;  return Int<bits: 32> }
+// Waits until there is something to read, or nothing more will come: poll does
+// not say the latter of a named pipe. `reads` has a bit for each file below
+// `files`, and `time` is in seconds and microseconds.
+@extern(symbol: "select") function waitToRead { let files: Int<bits: 32>;  binding reads: Int;  let writes: Address;  let others: Address;  binding time: Array<Int>;  return Int<bits: 32> }
 
 // The same as write, but it says how much was written.
 @extern(symbol: "write") function sendBytes { let file: Int<bits: 32>;  let text: String;  let count: Int;  return Int }
 
 @extern(symbol: "setenv") function changeEnvironment { let name: String;  let value: String;  let replacing: Int<bits: 32>;  return Int<bits: 32> }
+
+// The system ends this process then, also when it is another program by then.
+@extern(symbol: "alarm") function endsAfter { let seconds: Int<bits: 32> }

@@ -36,21 +36,28 @@ construct LanguageServer {
     state program: OpenProgram()
     // Every text gets a number of its own.
     state versions: 0
-    // The address of the file last written in, until its errors are told,
-    // which is done while nothing else is asked.
-    state ahead: ""
+    // The addresses of the files whose errors are to be told, which is done
+    // while nothing else is asked: the one last written in is the last.
+    state ahead: Array<String>()
     state stopping: false
     // What came in and is not answered; absent for what is no JSON.
     state waiting: Array<JSON?>()
+    // The kinds of names as the editor was told them, maybe by the program
+    // before this one.
+    state types: tokenTypes()
+    // The file this program was started from, and as what it was last seen.
+    let file: compilerProgram()
+    state seen: stamp(sources: [compilerProgram()])
 
     // Answers until the editor says it is done, and gives the status. All
     // that came in is taken before the first of it is worked on, so what a
     // later message makes needless is not done.
     function run {
         true {
-            waiting.count = 0 & ahead != "" -> {
-                messages.rests(milliseconds: 150) -> {
-                    rest()
+            waiting.count = 0 -> {
+                goesOn()
+                messages.rests(milliseconds: { ahead.count > 0 -> 150;  2000 }) -> {
+                    ahead.count > 0 -> rest()
                     continue
                 }
             }
@@ -68,6 +75,35 @@ construct LanguageServer {
         }
         stopping -> return 0
         return 1
+    }
+
+    // Where another program stands in the file this one was started from, goes
+    // on as that one: the same process, with the same editor, which is told
+    // nothing of it. What it asks meanwhile stays in the pipe for the new one.
+    // One that does not run is left alone until it is another again.
+    function goesOn {
+        let now: stamp(sources: [file])
+        stopping | now = 0 | now = seen -> return
+        seen: now
+        !runs(program: file) -> return
+        let left: "\(FileSystem.temporary())/range-lsp-\(testProcess()).left"
+        let texts: open.map { one in JSON.object([JSONSlot(name: "uri", value: JSON.text(one.address)), JSONSlot(name: "text", value: JSON.text(one.source.text)), JSONSlot(name: "version", value: one.counted)]) }
+        let all: JSON.object([JSONSlot(name: "types", value: listJSON(names: types)), JSONSlot(name: "open", value: JSON.list(texts))])
+        FileSystem.write(text: writeJSON(value: all), at: left) = .done & changeEnvironment(name: "RANGE_LSP_LEFT", value: left, replacing: 1) = 0 ->
+            execute(program: file, arguments: ["range", "lsp", "", "lsp"])
+        unlink(path: left)
+    }
+
+    // What the program before this one left, if it did. The errors of every
+    // file are told anew, also that there are none any more.
+    function finds {
+        environmentText(name: "RANGE_LSP_LEFT") = .present(left) & FileSystem.bytes(at: left) = .done(text) -> {
+            unlink(path: left)
+            readJSON(text: text) = .present(all) -> {
+                types: all.at(name: "types").values().map { one in one.words() }
+                all.at(name: "open").values().each { one in keep(address: one.at(name: "uri").words(), text: one.at(name: "text"), counted: one.at(name: "version"), marked: true) }
+            }
+        }
     }
 
     // Which of what waits is next. What can be written at a place comes before
@@ -111,12 +147,12 @@ construct LanguageServer {
     // Nothing was asked for a moment: the program is read, and if still
     // nothing is, the editor is told what is wrong with the file.
     function rest {
-        let at: opened(address: ahead)
-        at < 0 -> { ahead: "";  return }
+        let address: ahead[ahead.count - 1]
+        let at: opened(address: address)
         program.read(file: open[at], open: open)
         program.finish()
         !messages.rests(milliseconds: 0) -> return
-        ahead: ""
+        settle(address: address)
         tell(at: at, problems: program.whole.ofLast(whole: program.made.known, folders: [program.made.folder, program.made.beside]))
     }
 
@@ -184,16 +220,21 @@ construct LanguageServer {
         let address: String
         let text: JSON
         let counted: JSON
+        let marked: false
         address = "" | !text.isText() -> return
         let at: opened(address: address)
         // A file is known by one path, whatever links lead to it.
         let path: { at >= 0 -> open[at].source.path;  Sources.known(path: pathOf(address: address)) }
         versions: versions + 1
-        let kept: OpenText(address: address, source: Source(text: text.words(), path: path), version: versions, counted: counted, marked: { at >= 0 -> open[at].marked;  false })
+        let kept: OpenText(address: address, source: Source(text: text.words(), path: path), version: versions, counted: counted, marked: { at >= 0 -> open[at].marked;  marked })
         at >= 0 -> open[at]: kept
         at < 0 -> open.append(kept)
-        ahead: address
+        settle(address: address)
+        ahead.append(address)
     }
+
+    // The errors of that file are not to be told, or not yet.
+    function settle { let address: String;  ahead: ahead.filter { one in one != address } }
 
     function close {
         let address: String
@@ -202,7 +243,7 @@ construct LanguageServer {
             tell(at: at, problems: Array<Problem>())
             let _: open.remove(at: at)
         }
-        ahead = address -> ahead: ""
+        settle(address: address)
     }
 
     // The text at an address: the editor's, or what the disk has.
@@ -259,7 +300,6 @@ construct LanguageServer {
         let text: text(address: address)
         at < 0 -> program.look(text: text)
         let source: { at >= 0 -> program.place(file: open[at], open: open);  program.whole.last }
-        let types: tokenTypes()
         state data: Array<JSON>()
         // Where the last one was, and a byte of its line with its unit.
         state line: 1
@@ -353,4 +393,19 @@ construct LanguageServer {
         }
         return JSON.list(list)
     }
+}
+
+// Whether a program runs: it says its version, to nobody, within 5 seconds.
+function runs {
+    let program: String
+    let child: testFork()
+    child = 0 -> {
+        let nowhere: systemOpen(path: "/dev/null", flags: 2)
+        [0..<3].each { at in testPuts(file: nowhere, over: Int<bits: 32>(at)) }
+        endsAfter(seconds: 5)
+        execv(path: program, words: wordsForC(words: ["range", "version"]))
+        testEnds(status: 127)
+    }
+    state status: Int<bits: 32>(1)
+    return child > 0 & testWaits(child: child, status: $status, options: 0) = child & status = 0
 }
