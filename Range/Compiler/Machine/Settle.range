@@ -1098,7 +1098,7 @@ construct Settler {
             changes(of: a, field: step.to, value: b, thing: thing, took: does = .puts)
             return
         }
-        does.isOfSlots() -> { slots(does: does, a: a, b: b, makes: makes, thing: thing);  return }
+        does.isOfSlots() -> { slots(does: { does = .empties -> .resizes;  does }, a: a, b: b, makes: makes, thing: thing);  return }
         does = .asks | does = .inserts -> {
             step.to < 0 -> { refuse(at: thing, what: "a call on a value whose type is not found");  return }
             calls(wanted: step.to, on: a, own: false, from: b, makes: makes, thing: thing, adds: does = .inserts)
@@ -1242,6 +1242,7 @@ construct Settler {
         field < 0 | of(place: of) < 0 -> { refuse(at: thing, what: "a field of a value whose type is not found");  return }
         let kind_: fieldOf(kind: of(place: of), field: field)
         knownOf(kind: kind_) < 0 -> { copies(from: knownOf(kind: kind_), makes: makes, thing: thing);  return }
+        isSlots(kind: kind_) -> places[makes]: kind_
         // One that is a binding is what is where it says.
         isAddress(kind: kind_) -> {
             let word: new(kind: kind_)

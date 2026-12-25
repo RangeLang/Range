@@ -11,7 +11,7 @@ construct Primitive {
     let does: Does
 
     // Whether it is read, `name.count`, and not called.
-    function isMember { return does = .length }
+    function isMember { return does = .length | does = .slotRoom }
 }
 
 enum PrimitiveOn {
@@ -21,11 +21,13 @@ enum PrimitiveOn {
     case slots
     // Of a type that applies @string, @integer or @float.
     case text, number, float
+    // How many there are, of a text or of what has slots.
+    case counted
     // Of no type, on what is at an address, which only a program that is made
     // has.
     case address
 
-    function isOfType { return #PrimitiveOn = .slots | #PrimitiveOn = .text | #PrimitiveOn = .number | #PrimitiveOn = .float }
+    function isOfType { return #PrimitiveOn = .slots | #PrimitiveOn = .text | #PrimitiveOn = .counted | #PrimitiveOn = .number | #PrimitiveOn = .float }
 }
 
 function primitiveCalled {
@@ -38,6 +40,7 @@ function primitiveCalled {
     name = "argumentCount" -> return Primitive(on: .nothing, takes: 0, does: .counts)
     name = "argument" -> return Primitive(on: .nothing, takes: 1, does: .tellsWord)
     name = "byteStorage" -> return Primitive(on: .nothing, takes: 2, does: .joins)
+    name = "emptyBytes" -> return Primitive(on: .nothing, takes: 1, does: .empties)
     name = "byteRegion" -> return Primitive(on: .nothing, takes: 3, does: .cuts)
     // The value of an input that a call leaves out (Meaning/ThisCall.range).
     name = "thisCall" -> return Primitive(on: .nothing, takes: 0, does: .whence)
@@ -48,9 +51,11 @@ function primitiveCalled {
     name = "resize" -> return Primitive(on: .slots, takes: 1, does: .resizes)
     name = "read" -> return Primitive(on: .slots, takes: 1, does: .slotReads)
     name = "write" -> return Primitive(on: .slots, takes: 2, does: .slotWrites)
+    name = "fillNext" -> return Primitive(on: .slots, takes: 1, does: .slotAdds)
     name = "[]" & given = 2 -> return Primitive(on: .slots, takes: 2, does: .slotWrites)
     name = "[]" -> return Primitive(on: .slots, takes: 1, does: .slotReads)
-    name = "count" -> return Primitive(on: .text, takes: 0, does: .length)
+    name = "count" -> return Primitive(on: .counted, takes: 0, does: .length)
+    name = "capacity" -> return Primitive(on: .slots, takes: 0, does: .slotRoom)
     name = "byte" -> return Primitive(on: .text, takes: 1, does: .byteAt)
     name = "and" -> return Primitive(on: .number, takes: 1, does: .ands)
     name = "or" -> return Primitive(on: .number, takes: 1, does: .ors)

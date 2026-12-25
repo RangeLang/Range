@@ -645,7 +645,7 @@ construct Errors {
         let states: statesType(value: value)
         let around: holder(of: line)
         let owner: owner(line: line)
-        word = .derived & states -> say(at: line, message: "derived '\(name(of: line))' needs the expression it is computed from")
+        word = .derived & states & !graph.isBuiltinLine(line: line) -> say(at: line, message: "derived '\(name(of: line))' needs the expression it is computed from")
         owner >= 0 -> {
             word = .binding & value >= 0 & isValue(thing: value) ->
                 say(at: line, message: "binding '\(name(of: line))' has no initial value; it is given a state at construction, written $ before the state's name")

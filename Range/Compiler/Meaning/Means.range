@@ -433,6 +433,18 @@ extension Graph {
         return thing >= 0 & gives[thing] >= 0 & wordsAt[thing] = word
     }
 
+    // Whether `line` is worked out from the value it holds. How many a list
+    // has is derived too, and stands in the list: its @builtin line says so.
+    function derives { let line: Int;  return ledBy(thing: line, word: .derived) & !isBuiltinLine(line: line) }
+
+    // Whether `line` says how many elements a list has.
+    function counts {
+        let line: Int
+        !ledBy(thing: line, word: .derived) | !isBuiltinLine(line: line) -> return false
+        primitiveCalled(name: text(of: held(holder: line, fact: .name))) = .present(one) -> return one.does = .length
+        return false
+    }
+
     // The thing that gives `spelled` among what `holder` holds for all it
     // holds: its `< >`, a closure's names, and its lines.
     function among {

@@ -116,11 +116,13 @@ enum Does {
     case notes, expects
     // What the language declares @builtin, on `a`, given the places from `b`.
     case prints, warns, stops, counts, tellsWord
-    // No step: what is written there says it.
-    case whence
+    // No step: what is written there says it, and `slotAdds` and `slotRoom`
+    // are done by others on what a list holds (Calls.range, recounts).
+    case whence, slotAdds, slotRoom
     // `slotLifts` takes the one at `b` out of its slot, which has none while it
     // is changed, to the place after `b`, from where slotWrites puts it back.
-    case resizes, slotReads, slotWrites, slotLifts
+    // `empties` leaves `b` slots, each the byte 0.
+    case resizes, slotReads, slotWrites, slotLifts, empties
     // Goes on only where the position in `b` is below the count in `a`.
     case fills
     case length, byteAt, joins, cuts
@@ -145,7 +147,7 @@ enum Does {
     // (Unseen.range).
     case ticks, ticked
 
-    function changesSlots { return #Does = .slotWrites | #Does = .slotLifts | #Does = .resizes }
+    function changesSlots { return #Does = .slotWrites | #Does = .slotLifts | #Does = .resizes | #Does = .slotAdds | #Does = .empties }
     function isOfSlots { return #Does = .slotReads | changesSlots() }
 }
 
@@ -210,10 +212,12 @@ construct Shape {
     // value of (Kept.range).
     let lines: Array<Int>
     let stored: Int
-    // Which of them applies @many, and which @filled, that says how many of
-    // the slots hold something; or -1.
+    // Which of them applies @many, which says how many of the slots hold
+    // something, by @filled or as the `count`, and which how many there are,
+    // the `capacity`; or -1.
     let many: Int
     let filled: Int
+    let room: Int
 }
 
 // A call the source settles: the function, the lines it is given, the
@@ -639,6 +643,7 @@ construct Plan {
         let name: Int
         let word: Word
         let meant: meaning(of: name)
+        word = .derived -> return graph.derives(line: meant)
         return graph.ledBy(thing: meant, word: word)
     }
 

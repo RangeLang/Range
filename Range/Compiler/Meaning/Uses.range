@@ -775,12 +775,12 @@ extension Graph {
     }
 
     // A @builtin function of a type reads its value, and one that gives
-    // nothing changes it: `write` and `resize` of Array.
+    // nothing changes it: `write` and `resize` of Array; its `count` does not.
     function builtin {
         let line: Int
         binding into: Array<Touch>
         !isMember(line: line) -> return
-        state gives_: false
+        state gives_: word(of: line) = .derived
         state at: held(holder: line, fact: .line)
         at >= 0 {
             word(of: at) = .return -> gives_: true
@@ -872,8 +872,9 @@ extension Graph {
             led != .let & led != .state & led != .derived & led != .binding & led != .colon -> return nowhere()
             state path: left.path
             path.append(line)
-            let reach: { led = .derived -> follow(thing: of);  -1 }
-            return Spot(root: left.root, path: path, known: true, derived_: { led = .derived -> line;  -1 },
+            let derived_: { derives(line: line) -> line;  -1 }
+            let reach: { derived_ >= 0 -> follow(thing: of);  -1 }
+            return Spot(root: left.root, path: path, known: true, derived_: derived_,
                         within: { reach >= 0 -> reaches[reach].thing;  -1 }, through: led = .binding)
         }
         isElement(call: at) -> {
@@ -897,7 +898,7 @@ extension Graph {
         let led: word(of: line)
         let holds: led.holdsValue() | led = .colon | facts[line] = .takes
         !holds -> return nowhere()
-        let derived_: { led = .derived -> line;  -1 }
+        let derived_: { derives(line: line) -> line;  -1 }
         isMember(line: line) -> {
             state path: Array<Int>()
             path.append(line)
@@ -965,7 +966,7 @@ extension Graph {
     // A macro's `derived cases: #Enum.cases` is one before it lands too.
     function isComputed {
         let line: Int
-        !ledBy(thing: line, word: .derived) -> return false
+        !derives(line: line) -> return false
         isCases(thing: held(holder: line, fact: .value)) -> return true
         !isMember(line: line) -> return false
         let type: typeAround(thing: line)
@@ -1007,7 +1008,7 @@ extension Graph {
     function computes {
         let name: Int
         let line: means(thing: name)
-        !ledBy(thing: line, word: .derived) -> return
+        !derives(line: line) -> return
         !isMember(line: line) | computed.contains { one in one = line } -> return
         computed.append(line)
     }

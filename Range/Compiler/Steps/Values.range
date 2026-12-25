@@ -184,7 +184,7 @@ extension Plan {
         meant = true_ -> return bring(from: yes, into: into, thing: of)
         meant = false_ -> return bring(from: no, into: into, thing: of)
         graph.ledBy(thing: meant, word: .case) -> return caseAlone(case_: meant, at: of, into: into)
-        graph.ledBy(thing: meant, word: .derived) -> return derivedRead(line: meant, at: of, into: into)
+        graph.derives(line: meant) -> return derivedRead(line: meant, at: of, into: into)
         graph.ledBy(thing: meant, word: .function) -> return refuse(at: of, what: "a function given as a value")
         !isPlaced(thing: meant) -> return refuse(at: of, what: "'\(text(of: of))', which is not in this function")
         graph.isLoose(line: meant) -> return unbound(from: placed[meant], line: meant, into: into, thing: of)
@@ -424,7 +424,7 @@ extension Plan {
         // What it keeps goes back to where the value stands, and what it binds
         // is there: `page.counter.more`, of a `derived more: Stepper(n: $count)`.
         let line: meaning(of: name)
-        let derived_: graph.ledBy(thing: line, word: .derived)
+        let derived_: graph.derives(line: line)
         let keeps_: { derived_ -> keptAt(line: line) >= 0;  false }
         let lends: { derived_ -> graph.use(function_: line, type: ownerOf(function_: line)) = .changes;  false }
         lends & isPastCall(place: left) -> return refuse(at: name, what: "a binding to what a value that a call gave binds")
@@ -648,7 +648,7 @@ extension Plan {
             let written: written(with: with)
             isClosure(thing: written) -> return refuse(at: written, what: "a closure a construct holds")
             let place: placeOf(line: graph.lineFilled(declaration: declaration, item: with), shape: shape)
-            place < 0 -> return refuse(at: with, what: "this value, whose line is not found")
+            place < 0 | place = shape.many -> return refuse(at: with, what: "this value, whose line is not found")
             given(written: written, into: first + place, line: shape.lines[place])
             filled.append(place)
             with: next(of: with)
@@ -692,7 +692,8 @@ extension Plan {
             !given & !between -> {
                 place = shape.many -> bring(from: constant(held: Held.slots(count: 0, held: Array<Held>())), into: first + place, thing: at)
                 place >= shape.stored -> empties(place: first + place, on: is_, field: place)
-                place != shape.many & place < shape.stored -> {
+                graph.isBuiltinLine(line: line) -> bring(from: zero, into: first + place, thing: line)
+                place != shape.many & place < shape.stored & !graph.isBuiltinLine(line: line) -> {
                     standsOn: is_
                     laying: -1
                     graph.isLoose(line: line) -> unbinds(line: line, into: first + place, kind: kindBound(line: line, kind: kindOfLine(line: line, of: is_)), thing: at)

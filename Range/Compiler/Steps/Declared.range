@@ -154,22 +154,29 @@ extension Plan {
         let face: word(of: declaration) = .macro
         let whole: face | word(of: declaration) = .enum | isPlain(declaration: declaration)
         face | word(of: declaration) = .enum -> lines_.append(declaration)
+        let slots: graph.linesOf(declaration: declaration).contains { line in applies(declaration: line, macro_: .many) }
         // `by` of `construct Moved<by: Int>` is a value its functions read.
         !whole -> { valueNames(of: declaration).each { name in lines_.append(name) } }
         graph.linesOf(declaration: declaration).each { line in
-            // The `count` of a text is asked, not held.
+            // The `count` of a text is asked, not held; that of a list is held.
             // What a macro's body keeps for itself no value has.
-            !face & isField(line: line) & !graph.isBuiltinLine(line: line) -> lines_.append(line)
+            !face & { graph.isBuiltinLine(line: line) -> slots & graph.ledBy(thing: line, word: .derived);  isField(line: line) } -> lines_.append(line)
         }
         let stored: lines_.count
-        !whole -> { graph.linesOf(declaration: declaration).each { line in graph.ledBy(thing: line, word: .derived) -> { keptAt(line: line) >= 0 -> lines_.append(line) } } }
+        !whole -> { graph.linesOf(declaration: declaration).each { line in graph.derives(line: line) -> { keptAt(line: line) >= 0 -> lines_.append(line) } } }
         state many: -1
         state filled: -1
+        state room: -1
         lines_.each { line, place in
             applies(declaration: line, macro_: .many) -> many: place
             applies(declaration: line, macro_: .filled) -> filled: place
+            slots & graph.isBuiltinLine(line: line) -> {
+                let does: primitive(line: line)
+                does = .length -> filled: place
+                does = .slotRoom -> room: place
+            }
         }
-        shapes.append(Shape(of: declaration, whole: whole, lines: lines_, stored: stored, many: many, filled: filled))
+        shapes.append(Shape(of: declaration, whole: whole, lines: lines_, stored: stored, many: many, filled: filled, room: room))
         shaped[declaration]: shapes.count - 1
         return shapes.count - 1
     }

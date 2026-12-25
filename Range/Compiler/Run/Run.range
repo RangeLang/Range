@@ -1519,8 +1519,8 @@ construct Runner {
         let thing: Int
         let meant: plan.meaning(of: nameIn(call: thing))
         let owner: { meant >= 0 -> plan.ownerOf(function_: meant);  -1 }
-        let says: owner >= 0 & plan.shape(of: owner).filled >= 0
-        trap(at: thing, what: { says -> "no element at \(at): count is \(count)";  "slot index is outside the @many storage" })
+        let says: owner >= 0 & plan.shape(of: owner).filled >= 0 & { owner >= 0 -> plan.primitive(line: meant) != .slotAdds;  false }
+        trap(at: thing, what: { says -> "no element at \(at): count is \(count)";  "there is no slot there: 'resize' makes more" })
     }
 
     // Whether the position `at` is one of those the count says are filled: the
@@ -1557,11 +1557,12 @@ construct Runner {
         let thing: Int
         let count: slotCount(at: at)
         read(place: from) = .number(which) -> {
-            does = .resizes -> {
+            does = .resizes | does = .empties -> {
                 which < 0 -> { trap(at: thing, what: "resize to a negative slot count");  return }
                 state held: takenSlots(at: at)
                 held.count > which & held.count - which < 4 { held.remove(at: held.count - 1) }
                 held.count > which -> held: held.slice(at: 0..<which)
+                does = .empties -> { [0..<which].each { _ in held.append(Held.sized(value: 0, size: plan.bytes)) } }
                 now[at]: Held.slots(count: which, held: held)
                 return
             }

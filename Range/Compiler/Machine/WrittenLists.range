@@ -177,7 +177,7 @@ extension Maker {
                 continue
             }
             literals[-1 - a] != -1 | literals[-1 - b] != -1 | x.or(y) < 0 | x.or(y) > 0x7FFFFF -> return -1
-            let made: { does = .adds -> x + y;  does = .subtracts -> x - y;  does = .multiplies -> x * y;  does = .isSame -> { x = y -> 1;  0 };  -1 }
+            let made: { does = .adds -> x + y;  does = .subtracts -> x - y;  does = .multiplies -> x * y;  does = .isSame -> { x = y -> 1;  0 };  does = .isLess -> { x < y -> 1;  0 };  -1 }
             made < 0 | step.makes < 0 -> return -1
             let size: parts(kind: to.kinds[step.makes])[0].size
             // One that does not fit stops the program as it runs.

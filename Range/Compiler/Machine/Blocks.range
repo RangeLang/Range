@@ -397,7 +397,7 @@ extension Maker {
         code.load(into: 16, at: b, offset: 8)
         code.compare(a: a, b: 16)
         code.goWhen(test: { how = 3 -> Test.above;  Test.notBelow }, target: 0)
-        stop(thing: row.thing, what: { how = 3 -> "byte region is outside the storage";  "slot index is outside the @many storage" })
+        stop(thing: row.thing, what: { how = 3 -> "byte region is outside the storage";  "there is no slot there: 'resize' makes more" })
     }
 
     function noElement {

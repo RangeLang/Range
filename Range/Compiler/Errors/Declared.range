@@ -48,6 +48,8 @@ extension Errors {
         let given: slots(function_: line, unknown: $unknown).count
         primitiveCalled(name: name, given: given) = .present(one) -> {
             !one.isMember() & one.on.isOfType() = (type >= 0) & isOn(type: type, primitive: one) -> {
+                one.does = .slotAdds & !graph.linesOf(declaration: type).contains { line in graph.counts(line: line) } ->
+                    say(at: at, category: "builtin", message: "builtin function '\(name)' fills the slot after the last element, and \(name(of: type)) has no @builtin derived count")
                 given != one.takes ->
                     say(at: at, category: "builtin", message: "builtin function '\(name)' takes \(one.takes) \({ one.takes = 1 -> "value";  "values" })")
                 return
@@ -73,6 +75,7 @@ extension Errors {
         let type: Int
         let primitive: Primitive
         primitive.on = .slots -> return slotted(type: type, macro_: .many).count > 0
+        primitive.on = .counted -> return slotted(type: type, macro_: .many).count > 0 | graph.applies(declaration: type, macro_: .string)
         primitive.on = .text -> return graph.applies(declaration: type, macro_: .string)
         primitive.on = .number -> return graph.applies(declaration: type, macro_: .integer)
         primitive.on = .float -> return graph.applies(declaration: type, macro_: .float)

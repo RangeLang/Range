@@ -394,9 +394,21 @@ extension Plan {
                 return refuse(at: call, what: "'\(nameOf(declaration: meant))', which \(whose)", into: into)
             }
             let makes: space(into: into)
+            does = .empties -> {
+                let kind: kindAsWritten(thing: call)
+                let first: arguments_(call: call, closures: closures(call: call))
+                made(declaration: kinds[kind].of, call: -1, at: call, into: makes, kind: kind)
+                recounts(does: does, shape: shape(of: kinds[kind].of), on: makes, first: first, thing: call)
+                return makes
+            }
             does = .outside -> {
                 let first: arguments_(call: call, closures: closures(call: call))
                 step(does: does, b: first, makes: makes, thing: call, kind: kindAsWritten(thing: call), to: meant)
+                return makes
+            }
+            owner = owns & isRecount(does: does, of: owner) -> {
+                recounts(does: does, shape: shape(of: owner), on: nothing, first: arguments_(call: call, closures: closures(call: call)), thing: call)
+                ticksOwn()
                 return makes
             }
             let read: does = .slotReads & graph.isChanged(before: call) & !graph.isElement(call: call) & owner >= 0 & owner = owns & shape(of: owner).many >= 0
@@ -633,12 +645,66 @@ extension Plan {
             let done: primitive(line: function_)
             done = .refuses -> { refuse(at: thing, what: "'\(nameOf(declaration: function_))', which Range does not do yet");  return }
             let slots: done.isOfSlots()
+            isRecount(does: done, of: kinds[is_].of) -> { recounts(does: done, shape: shape(of: kinds[is_].of), on: owner, first: first, thing: thing);  return }
             step(does: { does = .slotLifts -> does;  done }, a: owner, b: first, makes: makes, thing: thing, kind: kindOfLine(line: function_, of: is_),
                  to: { slots -> shape(of: kinds[is_].of).filled;  -1 })
             return
         }
         let to: wantedOn(function_: function_, given: given, on: is_, call: thing, first: first)
         step(does: does, a: owner, b: first, makes: makes, thing: thing, kind: kindGiven(to: to, call: thing), to: to)
+    }
+
+    // Whether `does` changes how many elements or slots there are, of a type that
+    // says it.
+    function isRecount {
+        let does: Does
+        let of: Int
+        does != .resizes & does != .slotAdds -> return false
+        let shape: shape(of: of)
+        shape.filled < 0 -> return shape.room >= 0
+        return graph.isBuiltinLine(line: shape.lines[shape.filled])
+    }
+
+    // `resize`, `fillNext` and `emptyBytes`, given the place `first`, of the list at
+    // `on`, which is taken apart meanwhile, or of the one whose fields are read
+    // here: its count and its capacity always say what the slots are.
+    function recounts {
+        let does: Does
+        let shape: Shape
+        let on: Int
+        let first: Int
+        let thing: Int
+        // Only a step that can stop has the call's place: what the call gives is
+        // another thing than the numbers and the slots that are brought here.
+        let places: [shape.many, shape.filled, shape.room].map { at in
+            at < 0 | on = nothing -> field + at
+            let makes: take(count: 1)
+            step(does: { at = shape.many -> Does.lifts;  Does.member }, a: on, makes: makes, thing: absent, kind: kindsOfFields(kind: kindOf(place: on))[at], to: at)
+            makes
+        }
+        let count: places[1]
+        does = .empties -> bring(from: first, into: count, thing: absent)
+        does != .slotAdds -> {
+            step(does: does, a: places[0], b: first, thing: thing)
+            shape.room >= 0 -> bring(from: first, into: places[2], thing: absent)
+            shape.filled >= 0 -> {
+                let less: take(count: 1)
+                step(does: Does.isLess, a: first, b: count, makes: less, thing: absent)
+                let past: step(does: Does.unless, a: less, thing: absent)
+                bring(from: first, into: count, thing: absent)
+                land(from: past)
+            }
+        }
+        does = .slotAdds -> {
+            let given: take(count: 2)
+            bring(from: count, into: given, thing: absent)
+            bring(from: first, into: given + 1, thing: absent)
+            step(does: Does.slotWrites, a: places[0], b: given, thing: thing)
+            step(does: Does.adds, a: count, b: one, makes: count, thing: absent, kind: kindOf(place: count))
+        }
+        on != nothing -> [shape.many, shape.filled, shape.room].each { field, at in
+            field >= 0 -> step(does: { at = 0 -> Does.puts;  Does.changes }, a: on, b: places[at], thing: absent, to: field)
+        }
     }
 
     // The function called `spelled` that a macro gives all it is applied to,
@@ -753,8 +819,9 @@ extension Plan {
         let is_: kindOf(place: of)
         let declaration: { isSettled(kind: is_) -> kinds[is_].of;  -1 }
         let place: { declaration >= 0 -> fieldOf(declaration: declaration, name: name);  -1 }
-        let whole: { declaration >= 0 -> shape(of: declaration).whole;  false }
-        place < 0 | whole -> {
+        // What a list keeps itself is not written, whatever a T is.
+        let kept_: { place >= 0 -> shape(of: declaration).whole | place = shape(of: declaration).many | graph.isBuiltinLine(line: shape(of: declaration).lines[place]);  true }
+        kept_ -> {
             refuse(at: name, what: { does = .narrows -> "a binding to this";  "writing '\(text(of: name))' of this value" })
             return
         }

@@ -498,8 +498,8 @@ extension Plan {
         lines_.each { line in
             let one: kindBound(line: line, kind: kindOfLine(line: line, of: kind))
             // One that is not kept here takes little room.
-            let keeps_: { graph.ledBy(thing: line, word: .derived) -> way(which: keptAt(line: line), on: kind);  Keeps.not }
-            all.append({ !graph.ledBy(thing: line, word: .derived) -> one;  keeps_ != .not -> kindKept(kind: one, counted: keeps_ = .counted);  kindKept(kind: kindOfTruths()) })
+            let keeps_: { graph.derives(line: line) -> way(which: keptAt(line: line), on: kind);  Keeps.not }
+            all.append({ !graph.derives(line: line) -> one;  keeps_ != .not -> kindKept(kind: one, counted: keeps_ = .counted);  kindKept(kind: kindOfTruths()) })
         }
         fieldKinds[kind]: all
         return all
