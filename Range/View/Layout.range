@@ -188,11 +188,6 @@ construct ViewPath {
     }
 }
 
-// The call that leaves an input out, as a number: the same each time that
-// call is made, and in the program as it is changed, as long as the call is in
-// it (Compiler/Meaning/ThisCall.range).
-@pure @builtin function thisCall { return Int<bits: 64> }
-
 // A primitive view where layout put it in the window, with what drawing and
 // clicks need of it.
 construct Placed {

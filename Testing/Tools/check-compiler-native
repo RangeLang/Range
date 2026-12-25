@@ -5256,8 +5256,7 @@ run made-by 42 "" Range/{Core,Gpu} Testing/Compiler/Native/MadeBy.range
 run drawn 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Drawn.range
 run this-call 42 "" Testing/Compiler/Native/ThisCall.range
 reject this-call-alone "'thisCall()' is the call that leaves an input out: it is written as the whole value of one, as in let madeBy: thisCall()" \
-    '@pure @builtin function thisCall { return Int<bits: 64> }
-construct Field { let madeBy: thisCall() + 1 }
+    'construct Field { let madeBy: thisCall() + 1 }
 @main { print("\(Field().madeBy)") }'
 reject nested-keeps "nested-keeps.range:3:65: error[type]: this value holds a binding to 'n' and cannot outlive it, as 'act' does, a state of Odd: write 'let act' where it need not be kept" 'import View
 @view construct Odd { state act: () -> Void;  derived body: Text("own");  function click { act() } }

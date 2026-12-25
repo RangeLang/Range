@@ -1,6 +1,5 @@
 // `thisCall()`, as the value of an input, says which call left that out: the
 // same each time that call is made, and another for another call.
-@pure @builtin function thisCall { return Int<bits: 64> }
 
 construct Field { let name: String;  let madeBy: thisCall() }
 construct Many<T> { let of: T;  state madeBy: thisCall() }

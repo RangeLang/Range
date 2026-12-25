@@ -1,0 +1,6 @@
+// The call that leaves an input out, as a number, for one that keeps what it
+// was told there: the same each time that call is made, and in the program as it
+// is changed, as long as the call is in it (Compiler/Meaning/ThisCall.range).
+//
+//     construct Field { let name: String;  let madeBy: thisCall() }
+@pure @builtin function thisCall { return Int<bits: 64> }
