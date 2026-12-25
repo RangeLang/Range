@@ -1,0 +1,73 @@
+// Examples/FontMaker without a window, on a home folder of its own: its sliders
+// are pulled, letters clicked, and what it is called typed and written. It
+// takes nothing away, so what an earlier run wrote may be there.
+import Files, View
+
+function shown {
+    let of page: FontPage
+    let now: page.settings
+    let numbers: [now.weight, now.width, now.slant, now.crossbar, now.contrast, Length(now.roundness), now.tracking]
+    return numbers.reduce(initial: "\(page.from) \(page.letter)") { all, one in all + " " + thousandths(Float(one)) }
+}
+function click { binding _ stage: Stage<FontPage>;  let at: Position;  $stage.answer(input: .click(at: at));  $stage.settle() }
+function press {
+    binding _ stage: Stage<FontPage>
+    let _ words: String
+    state at: Position()
+    stage.placed.each { one in one.words = words -> at: one.frame.center() }
+    click($stage, at: at)
+}
+// Writes it, and gives whether it went where nothing was.
+function saves {
+    binding _ stage: Stage<FontPage>
+    let as plain: String
+    let folder: Folder.home().path + "/Downloads"
+    let free: freeName(plain, in: folder)
+    press($stage, "Save to Downloads")
+    return stage.view.said = "\(free) is in Downloads" & free != freeName(plain, in: folder) & FileSystem().file<String>(at: folder + "/" + free).exists()
+}
+
+@main {
+    FileSystem().makeFolder(at: Folder.home().path + "/Downloads")
+    state stage: Stage<FontPage>(view: FontPage(), size: Size(width: 1180, height: 760))
+    print(shown(of: stage.view))
+
+    // Each slider to its left end, to its right end, and to its middle.
+    let knobs: stage.placed.filter { one in one.contour = 1.0 }.map { one in one.frame.center() }
+    [Length(-2000), 2000, 1050].each { x in
+        knobs.each { knob in
+            click($stage, at: knob)
+            stage.answer(input: .drag(at: Position(x: x, y: knob.y)))
+        }
+        print(shown(of: stage.view))
+    }
+    let middle: Settings(weight: 0.125, width: 0.75, contrast: 0, roundness: 0.5, tracking: 0.15).design
+    print("\(stage.view.settings.design = middle) \(stage.view.settings.design = FontDesign())")
+
+    // Another beginning, turned and put back.
+    press($stage, "Range Serif")
+    print(shown(of: stage.view))
+    click($stage, at: knobs[0])
+    print(shown(of: stage.view))
+    press($stage, "Reset")
+    print("\(shown(of: stage.view)) \(stage.view.settings.design = RangeSerif())")
+
+    // The tiles.
+    let tiles: stage.placed.filter { one in one.frame.size = Size(width: 48, height: 48) }
+    [27, 3].each { at in click($stage, at: tiles[at].frame.center());  print("\(tiles.count) \(stage.view.letter)") }
+
+    // It writes over nothing, and says why where it cannot write.
+    print("\(saves($stage, as: "Walk")) \(saves($stage, as: "Walk"))")
+    press($stage, "Walk")
+    stage.answer(input: .key(pressed: .text(typed: "/")))
+    stage.answer(input: .key(pressed: .text(typed: "é")))
+    print("\(stage.view.name) \(saves($stage, as: stage.view.name)) \(freeName(".a/b", in: "/nowhere"))")
+    ["  ", [0..<300].map { _ in "a" }.reduce(initial: "") { all, one in all + one }].each { name in
+        stage.view.name: name
+        press($stage, "Save to Downloads")
+        let words: stage.view.said.words
+        print("\(words.slice(at: words.count - 3..<words.count))")
+    }
+    print("\(thousandths(0.0854)) \(thousandths(-0.5)) \(thousandths(-0.0001)) \(thousandths(1.15))")
+    return 42
+}

@@ -59,5 +59,22 @@ function half { let by: Length;  return Outline(box: Size(width: 10, height: 10)
     renderer.sheet.before < 1 | renderer.sheet.room > 200000 -> return 9
     let later: renderer.drawing(placed: placed(by: 8), scale: 1.0)
     later.damage(previous: first, size: size) != Damage(right: 200, bottom: 100) -> return 10
+
+    // A font that is another in each picture leaves none behind, and its letters
+    // stay those of the text, also where they are the system's ("é").
+    function written {
+        let _ words: String
+        let weight: Length
+        state stage: Stage<Text>(view: Text(words).font(Font(design: FontDesign(weight: weight)), size: 20), size: size)
+        stage.read(renderer: $renderer)
+        return renderer.drawing(placed: stage.placed, scale: 1.0).quads.map { quad in quad.size }
+    }
+    let before: written("aéw", weight: 0.05)
+    [1..<200].each { i in
+        let pool: objc_autoreleasePoolPush()
+        written({ i % 2 = 0 -> "éw";  "wüé" }, weight: 0.05 + Length(i) * 0.0005)
+        objc_autoreleasePoolPop(pool: pool)
+    }
+    before.count != 3 | written("aéw", weight: 0.05) != before | renderer.typefaces.read.count > 33 -> return 12
     return 42
 }

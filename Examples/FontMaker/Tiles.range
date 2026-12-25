@@ -1,0 +1,32 @@
+import View
+
+function allLetters { return "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,:;!?'\"`&@#$%*+-=/\\|_~^<>()[]{} " }
+
+// The 95 letters, each to be clicked.
+@view construct Tiles {
+    let design: FontDesign
+    let chosen: String
+    let _ pick: (String) -> Void
+    @environment appearance: Appearance
+
+    derived body: Space {
+        [0..<allLetters().count].each { at in
+            let letter: allLetters().slice(at: at..<at + 1)
+            Tile(letter: letter, design: design, chosen: letter = chosen) { pick(letter) }
+        }
+    }.layout(Grid(columns: 4, gap: 6)).padding(12).frame(width: 236).grows(.y).fill(color: appearance.column)
+}
+
+@view construct Tile {
+    let letter: String
+    let design: FontDesign
+    let chosen: Bool
+    let _ action: () -> Void
+    @environment appearance: Appearance
+
+    derived body: Space {
+        letter != " " -> drawn(letter, design: design, size: 28).color({ chosen -> Colors.white();  appearance.words })
+        letter = " " -> Text("space").font(size: 11).color({ chosen -> Colors.white();  appearance.faint })
+    }.layout(Layers(alignment: .center)).frame(side: 48).fill(color: { chosen -> appearance.chosen;  appearance.tile }).shape(as: RoundedRectangle(radius: 8))
+    function click { action() }
+}

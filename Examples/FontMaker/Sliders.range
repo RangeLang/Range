@@ -1,0 +1,49 @@
+import View
+
+// The column on the right: what to start from, and what can be turned.
+@view construct Sliders {
+    binding settings: Settings
+    // Which of the beginnings was chosen.
+    let from: Int
+    let _ start: (Int) -> Void
+    @environment appearance: Appearance
+
+    derived body: Space {
+        Space {
+            beginnings().each { one, at in Pick(one, chosen: at = from) { start(at) } }
+        }.layout(Column(gap: 6)).grows(.x)
+        Turned("Weight", value: $settings.weight, from: 0.01, to: 0.24)
+        Turned("Width", value: $settings.width, from: 0.35, to: 1.15)
+        Turned("Slant", value: $settings.slant, from: -0.5, to: 0.5)
+        Turned("Crossbar", value: $settings.crossbar, from: 0.25, to: 0.75)
+        Turned("Contrast", value: $settings.contrast, from: -0.8, to: 0.8)
+        Turned("Roundness", value: $settings.roundness, from: 0, to: 1)
+        Turned("Tracking", value: $settings.tracking, from: -0.1, to: 0.4)
+        Button("Reset") { start(from) }
+    }.layout(Column(gap: 14)).padding(18).frame(width: 260).grows(.y).fill(color: appearance.column)
+}
+
+// One of the beginnings, its name written in its own letters.
+@view construct Pick {
+    let _ beginning: Beginning
+    let chosen: Bool
+    let _ action: () -> Void
+    @environment appearance: Appearance
+    derived body: Space { Text(beginning.name).font(Font(design: beginning.settings.design), size: 16) }
+        .padding(x: 12, y: 8).grows(.x).fill(color: { chosen -> appearance.chosen;  appearance.tile }).shape(as: RoundedRectangle(radius: 8))
+        .color({ chosen -> Colors.white();  appearance.words })
+    function click { action() }
+}
+
+// A slider with its name and its number.
+@view construct Turned<Number: @float> {
+    let _ name: String
+    binding value: Number
+    let from: Number
+    let to: Number
+    @environment appearance: Appearance
+    derived body: Space {
+        Space { Text(name).grows(.x);  Text(thousandths(Float(value))).font(Font.monospaced).color(appearance.faint) }.layout(Row()).grows(.x)
+        Slider(value: $value, from: from, to: to)
+    }.layout(Column(gap: 4))
+}

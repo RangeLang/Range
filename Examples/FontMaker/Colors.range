@@ -1,0 +1,15 @@
+import View
+
+// Every color of the window, by what it is for, light and dark.
+extension Appearance {
+    derived page: { dark -> Colors.hex(value: 0x1C1C1E);  Colors.white() }
+    derived words: { dark -> Colors.hex(value: 0xF2F2F4);  Colors.hex(value: 0x1D1D1F) }
+    derived faint: { dark -> Colors.hex(value: 0x9A9AA0);  Colors.hex(value: 0x6E6E73) }
+    // The columns at both sides, a tile in one, and a line between two parts.
+    derived column: { dark -> Colors.hex(value: 0x252528);  Colors.hex(value: 0xF3F3F5) }
+    derived tile: { dark -> Colors.hex(value: 0x323236);  Colors.white() }
+    derived line: { dark -> Colors.hex(value: 0x3A3A3E);  Colors.hex(value: 0xDCDCE0) }
+    // What is chosen, and the lines a letter stands between.
+    derived chosen: Colors.hex(value: 0x1670DB)
+    derived guide: { dark -> Colors.hex(value: 0x3D5F8C);  Colors.hex(value: 0xA9C8EE) }
+}

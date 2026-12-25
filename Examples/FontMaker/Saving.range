@@ -1,0 +1,29 @@
+import Files, View
+
+// Writes the font into Downloads, and says in a line what became of it.
+function download {
+    let _ design: FontDesign
+    let name: String
+    name.words.isEmpty() -> return "The font needs a name"
+    let folder: Folder.home().path + "/Downloads"
+    let file: freeName(name, in: folder)
+    design.write(name: name, to: Files.joined(folder: folder, name: file)) = .failed(problem) -> return "\(file) was not written: \(problem.message())"
+    return "\(file) is in Downloads"
+}
+
+// "Walk.ttf", or the first of "Walk 2.ttf", "Walk 3.ttf" and on that is not there.
+function freeName {
+    let _ name: String
+    let in folder: String
+    // A "/" would lead into another folder, and a "." at the beginning hide it.
+    state bytes: Array<Byte>()
+    name.bytes.each { byte, at in bytes.append({ byte = "/" | byte < 32 | (byte = "." & at = 0) -> "-";  byte }) }
+    let plain: byteStorage(bytes: bytes, length: bytes.count)
+    state number: 1
+    state file: plain + ".ttf"
+    FileSystem().file<String>(at: Files.joined(folder: folder, name: file)).exists() {
+        number: number + 1
+        file: "\(plain) \(number).ttf"
+    }
+    return file
+}

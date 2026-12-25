@@ -457,8 +457,8 @@ construct Renderer2D {
         let face: Face
         typefaces.read.each { one, at in one.face = face -> return at }
         let pool: objc_autoreleasePoolPush()
-        typefaces.read.append(face.read())
         typefaces.times: typefaces.times + 1
+        typefaces.read.append(face.read(number: typefaces.times))
         objc_autoreleasePoolPop(pool: pool)
         return typefaces.read.count - 1
     }
@@ -470,24 +470,24 @@ construct Renderer2D {
         let at place: Int
         let in face: Int
         let large: false
-        let number: (place * 2 + { large -> 1;  0 }) * 65536 + face
+        let read: typefaces.read[face]
+        let number: read.number * 8388608 + place * 2 + { large -> 1;  0 }
         let known: drawn.place(of: number)
         known >= 0 -> return inks[known]
-        let read: typefaces.read[face]
         let letter: { place < 95 -> place + 32;  read.typeface.more.all[place - 95] }
-        state made: GlyphOutline()
         read.typeface.design = .present(own) & place < 95 -> {
             let room: own.room(letter: letter)
             let cut: own.cut(letter: letter, inside: Frame())
-            made: GlyphOutline(low: room.low, high: room.high, at: Int(nearestWhole(found(contour: cut.contour, shapes: cut.shapes))) - 5)
+            // Not kept by its face: a design that changes has another in each picture.
+            return GlyphOutline(low: room.low, high: room.high, at: Int(nearestWhole(found(contour: cut.contour, shapes: cut.shapes))) - 5)
         }
-        made.at < 0 -> {
-            let pool: objc_autoreleasePoolPush()
-            let font: CTFontCreateCopyWithAttributes(font: read.native, size: { large -> 28.0;  Float(SystemFont.points()) }, matrix: Address(value: 0), attributes: Address(value: 0))
-            made: sheet.add(outline: SystemFont.outline(letter: letter, font: font, italic: read.face.italic).solid())
-            CFRelease(object: font)
-            objc_autoreleasePoolPop(pool: pool)
-        }
+        let before: sheet.used
+        let pool: objc_autoreleasePoolPush()
+        let font: CTFontCreateCopyWithAttributes(font: read.native, size: { large -> 28.0;  Float(SystemFont.points()) }, matrix: Address(value: 0), attributes: Address(value: 0))
+        let made: sheet.add(outline: SystemFont.outline(letter: letter, font: font, italic: read.face.italic).solid())
+        CFRelease(object: font)
+        objc_autoreleasePoolPop(pool: pool)
+        read.typeface.design = .present -> taken: taken + sheet.used - before
         drawn.add(number)
         inks.append(made)
         return made
@@ -544,6 +544,16 @@ construct Renderer2D {
                 typefaces.read[at].typeface.sizes.count > 64 + placed.count -> typefaces.read[at].typeface.sizes: Array<SizedLetters>()
                 typefaces.read[at].learn(words: all, size: one.set)
                 typefaces.times: typefaces.times + 1
+            }
+        }
+        // A design that changes leaves a face behind in each picture. Those that
+        // are not seen are let go, and read again where another window shows one.
+        typefaces.read.count > 32 -> {
+            let all: typefaces.read
+            typefaces.read: Array<ReadFace>()
+            all.each { read in
+                read.face.font.design = .absent | placed.contains { one in one.face = .present(read.face) } -> { typefaces.read.append(read);  continue }
+                read.native.value != 0 -> CFRelease(object: read.native)
             }
         }
         objc_autoreleasePoolPop(pool: pool)

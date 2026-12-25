@@ -38,12 +38,15 @@ construct Face {
     }
 
     function read {
+        let number: 0
         let native: native()
-        return ReadFace(face: #Face, typeface: { font.design = .present(design) -> design.typeface(weight: weight, italic: italic);  SystemFont.typeface(font: native) }, native: native)
+        return ReadFace(number: number, face: #Face, typeface: { font.design = .present(design) -> design.typeface(weight: weight, italic: italic);  SystemFont.typeface(font: native) }, native: native)
     }
 }
 
 construct ReadFace {
+    // Another for each that was read.
+    let number: 0
     let face: Face
     state typeface: Typeface
     // What is asked for more of it as it is needed (Spacing.range).

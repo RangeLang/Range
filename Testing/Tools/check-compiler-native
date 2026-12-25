@@ -5534,6 +5534,13 @@ run into 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Into.range
     run font-file 42 "" Range/{Core,Gpu,Files} Examples/FontMaker/{FontFile,Outlines}.range Testing/Compiler/Native/FontFile.range
     boxed=""
 }
+# The example that makes fonts, on a home of its own.
+{
+    boxed="$(cd "$work_root" && pwd -P)/designed"
+    mkdir -p "$boxed/home"
+    run font-maker 42 "" Range/{Core,Gpu,Files} Examples/FontMaker/{Colors,FontFile,FontPage,LargeLetter,Outlines,Saving,Settings,Sliders,Tiles}.range Testing/Compiler/Native/FontMaker.range
+    boxed=""
+}
 # A view is known by the call that made it, which an input can be told.
 run made-by 42 "" Range/{Core,Gpu} Testing/Compiler/Native/MadeBy.range
 # What a call was made for, in the runner as in a program.
