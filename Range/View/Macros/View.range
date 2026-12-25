@@ -106,6 +106,9 @@ macro view: Construct {
         #graph { }
     }
     let inner: { reads -> #graph { viewAgain.body };  #graph { body } }
+    // What it gives to all in it may follow what it reads, so it is the copy's.
+    let follows: reads & provides.contains { member in member = Derived }
+    let wears: { follows -> #graph { viewAgain.viewWears(above: viewAbove, madeBy: viewInner.viewMadeBy()) };  #graph { viewWears(above: viewAbove, madeBy: viewInner.viewMadeBy()) } }
     let clicked: { reads -> #graph { viewAgain.viewClicked() };  #graph { viewClicked() } }
     let told: { moving -> #graph { viewAt.isSeen() -> { $viewInto.goers.append(viewAbove.path);  $viewInto.moves: true } };  #graph { } }
     let went: {
@@ -122,7 +125,7 @@ macro view: Construct {
                 #restored
                 #again
                 state viewInner: aView(of: #inner)
-                return viewInner.viewFits(above: viewWears(above: viewAbove, madeBy: viewInner.viewMadeBy()))
+                return viewInner.viewFits(above: #wears)
             }
             function ownPlaces {
                 binding into viewInto: Placing
@@ -134,7 +137,7 @@ macro view: Construct {
                 #told
                 #again
                 state viewInner: aView(of: #inner)
-                viewInner.viewPlaces(into: $viewInto, above: viewWears(above: viewAbove, madeBy: viewInner.viewMadeBy()), at: viewAt)
+                viewInner.viewPlaces(into: $viewInto, above: #wears, at: viewAt)
             }
             function ownTaps {
                 let happened viewHappened: Happened
@@ -144,7 +147,7 @@ macro view: Construct {
                 #restored
                 #again
                 state viewInner: aView(of: #inner)
-                let viewInside: viewInner.viewTaps(happened: viewHappened, above: viewWears(above: viewAbove, madeBy: viewInner.viewMadeBy()), laid: viewLaid, states: $viewStates) | (viewHappened.what = .click & #clicked)
+                let viewInside: viewInner.viewTaps(happened: viewHappened, above: #wears, laid: viewLaid, states: $viewStates) | (viewHappened.what = .click & #clicked)
                 let viewWent: #went
                 let viewTook: viewInside | viewWent
                 viewTook -> {

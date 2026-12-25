@@ -411,6 +411,19 @@ friends-further|nobody gone
 friends-further|Back
 friends-further|New
 friends-further|Benny Benny
+given=42
+given|0: | 300.0 0.0 false | page 300.0 0.0 false
+given|500: | 300.0 0.0 false | page 300.0 0.0 false
+given|0: | 90.0 0.0 false | page 90.0 0.0 false
+given|500: | 90.0 0.0 false | page 90.0 0.0 false
+given|0: | 300.0 0.0 false | framed 300.0 0.0 false
+given|500: | 300.0 0.0 false | framed 300.0 0.0 false
+given|0: | 0.0 0.0 false | playing 0.0 0.0 false
+given|500: | 0.0 0.5 false | playing 0.0 0.5 false
+given|0: | 0.0 0.0 true | 0.0 0.0 false | 0.0 0.0 true, 0.0 0.0 false
+given|500: | 0.0 0.0 true | 0.0 0.0 false | 0.0 0.0 true, 0.0 0.0 false
+given|0: | 120.0 0.0 false
+given|500: | 120.0 0.0 false
 grad-cleared=134
 grad-cleared!Grad/Grad.range: this value was recorded before the graph was cleared
 grad-late-parameter=134

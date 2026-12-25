@@ -1,0 +1,81 @@
+// What a view gives to all in it may follow what it reads itself: its box, the
+// time, and what is given further out. While it is measured it knows the room it
+// has, and its size once it is placed. A click finds the same given as a picture.
+import View
+
+@environment construct Look { let width: Length(0);  derived large: width > 100 }
+@environment construct Score { let seconds: Float<bits: 32>(0) }
+@environment construct Theme { let dark: false }
+
+@view construct Press {
+    @environment look: Look
+    @environment score: Score
+    @environment theme: Theme
+    let action: (String) -> Void
+    derived said: "\(look.width) \(score.seconds) \(theme.dark)"
+    derived body: Text(said).frame(width: 190, height: { look.large -> 40;  20 })
+    function click { action(said) }
+}
+@view construct Page {
+    state heard: ""
+    derived look: Look(width: layout.proposal.width)
+    derived body: Space { Press { said in heard: said };  Text("page \(heard)") }.layout(Column())
+}
+@view construct Framed {
+    state heard: ""
+    derived look: Look(width: layout.width)
+    derived body: Space { Press { said in heard: said };  Text("framed \(heard)") }.layout(Column()).grows()
+}
+@view construct Playing {
+    @environment time: Time
+    state heard: ""
+    derived score: Score(seconds: time.seconds)
+    derived body: Space { Press { said in heard: said };  Text("playing \(heard)") }.layout(Column())
+}
+// Reads what is given to it, and gives the opposite to what is in it.
+@view construct Turned {
+    @environment theme: Theme
+    let inside: Array<@view>
+    derived turned: Theme(dark: !theme.dark)
+    derived body: Space(inside)
+}
+@view construct Twice {
+    state once: ""
+    state heard: ""
+    derived body: Space {
+        Turned(inside: [aView(of: Press { said in once: said })])
+        Turned(inside: [aView(of: Turned(inside: [aView(of: Press { said in heard: said })]))])
+        Text("\(once), \(heard)")
+    }.layout(Column())
+}
+// What is said of it with a dot holds for what is in it too.
+@view construct Worn {
+    @environment size: TextSize
+    derived look: Look(width: size.size * 10)
+    derived body: Press { said in }
+}
+
+// What it shows at first and after half a second, each time once all that is seen was clicked.
+function shows<S: @view> {
+    let _ view: S
+    let width: Length(300)
+    state stage: Stage<S>(view: view, size: Size(width: width, height: 200))
+    [0, 500].each { at in
+        stage.advance(to: Int<bits: 64>(at))
+        let before: stage.placed
+        before.each { one in one.words != "" -> stage.answer(input: .click(at: one.frame.position + Position(x: 1, y: 1))) }
+        state all: "\(at):"
+        stage.placed.each { one in one.words != "" -> all: all + " | \(one.words)" }
+        print(all)
+    }
+}
+
+@main {
+    shows(Page())
+    shows(Page(), width: 90)
+    shows(Framed())
+    shows(Playing())
+    shows(Twice())
+    shows(Worn().font(size: 12).position(x: 7))
+    return 42
+}

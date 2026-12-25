@@ -5185,6 +5185,7 @@ run transition 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Transition.range
 run springs 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Springs.range
 run springs-said 42 "" Range/{Core,Gpu} Testing/Compiler/Native/SpringsSaid.range
 run goes 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Goes.range
+run given 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Given.range
 run gradients 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Gradients.range
 # App sorts before Language: @view must see filter's @narrows
 # signature even when the first application precedes Array in source order.
