@@ -2,7 +2,7 @@
 construct StackDirection { let axis: Axis.y }
 
 // Crosses its parent's axis. For layers and grids, use the stack's axis.
-@view
+@view @menuLine
 construct Separator {
     @environment direction: StackDirection
     @environment ink: Ink

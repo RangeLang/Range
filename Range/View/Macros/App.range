@@ -1,18 +1,61 @@
-// An app declares one Window or an Array<Window>. The ordinary @main
+// An app declares one Window or an Array<Window>. Its states are live, as a view's
+// are, for its windows and for the lines of its `menu` (App/Desk.range). The ordinary @main
 // rules still apply: there is one entry, however many windows it opens.
 // The app can read its arguments. A host with its own event sources
-// supplies launch(windows:) instead of the standard presentation loop.
+// supplies launch(windows:) instead of the standard presentation loop, or, for an
+// app with states, launch(body:menu:changed:leaves:), as present has them. What a
+// line of the menu wrote is read through `body` there, not as a state of its own.
 macro app: Construct {
     let bodies: #Construct.members.filter { member in member = Derived & member.name = "body" }
     bodies.count != 1 -> diagnostic("\(#Construct.name) is an @app, so it declares one derived body: a Window or an Array<Window>")
-    let custom: #Construct.functions.contains { method in method.name = "launch" }
-    !custom -> #graph {
+    let own: #Construct.functions.filter { method in method.name = "launch" }
+    let states: #Construct.members.filter { member in member = State }
+    let menu: #Construct.members.contains { member in member.name = "menu" }
+    let whole: own.contains { method in method.parameters.contains { one in one.name = "changed" } }
+    let live: whole | own.isEmpty() & (menu | !states.isEmpty())
+    own.isEmpty() & !live -> #graph {
         function launch {
             let windows: Array<Window>
             return present(windows)
         }
     }
-    bodies.count = 1 -> #graph {
+    let kind: "\(#Construct.name)"
+    let values: states.map { member in heldCode(member: member) }
+    let takes: states.map { member, at in takenCode(member: member, at: at) }
+    let all: { states.isEmpty() -> #graph { Array<@held>() };  #graph { manyHeld(all: [#values]) } }
+    let changes: states.map { member in #graph { #member != shown.#member -> return true } }
+    live & !menu -> #graph { extension #Construct.name { derived menu: Menu() } }
+    live & own.isEmpty() -> #graph {
+        extension #Construct.name {
+            function launch {
+                let body: () -> Array<Window>
+                let menu: () -> Menu
+                let changed: () -> Bool
+                let leaves: () -> Void
+                return present(body: body, menu: menu, changed: changed, leaves: leaves)
+            }
+        }
+    }
+    bodies.count = 1 & live -> #graph {
+        extension Desk { let live: true }
+        extension #Construct.name {
+            function statesDiffer { let from shown: #Construct.name;  #changes;  return false }
+            // Its states, for the next program, and those of the one before.
+            function statesLeft { return Kept(slots: Array<Int>(), bodies: 0, kind: KindBefore(), view: #kind, states: #all).left() }
+            function takesStates { let states: Kept;  #takes }
+        }
+        let arguments: Array<String>
+        @main {
+            let arguments: Array<String>
+            loadSystem()
+            state application: #Construct.name(arguments: arguments)
+            application.takesStates(states: statesBefore())
+            state shown: application
+            return application.launch(body: { windows(of: application.body) }, menu: { application.menu },
+                changed: { let is: application.statesDiffer(from: shown);  is -> shown: application;  is }, leaves: { leave(name: "app", value: application.statesLeft()) })
+        }
+    }
+    bodies.count = 1 & !live -> #graph {
         let arguments: Array<String>
         @main {
             let arguments: Array<String>

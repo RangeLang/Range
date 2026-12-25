@@ -14,6 +14,9 @@ import Next
 macro held: Construct { #graph { extension #Construct.name { function left { return leaving(name: name, value: value) } } } }
 @held construct Held<T> { let name: String;  let value: T }
 function manyHeld { let all: Array<@held>;  return all }
+// A state of a view or an app as it is held, and taken from `states`.
+function heldCode { let member: @member;  let name: "\(member.name)";  return #graph { Held(name: #name, value: #member) } }
+function takenCode { let member: @member;  let at: Int;  let name: "\(member.name)";  return #graph { #member: states.value(name: #name, at: #at, own: #member) } }
 // Which view it is, `Row<Int>` or `Row<String>`, with nothing of it; or one of
 // the program before.
 macro viewKind: Construct {}
@@ -68,4 +71,4 @@ function fieldKept { return "a field" }
 // The states of one view, left by the program before, and a window with those
 // of all that are in it.
 construct KeptBefore { let slots: Array<Int>;  let bodies: Int;  let view: String;  let states: Array<Left> }
-construct WindowBefore { let window: Address;  let size: Size;  let began: Int<bits: 64>;  let arrived: Array<ViewPath>;  let kept: Array<KeptBefore> }
+construct WindowBefore { let window: Address;  let known: Int;  let title: String;  let size: Size;  let began: Int<bits: 64>;  let arrived: Array<ViewPath>;  let kept: Array<KeptBefore> }

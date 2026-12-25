@@ -1,0 +1,171 @@
+import Next
+
+// Which windows of an app are open, by what its body says, and what a line of its
+// menu does. The views, the closures and `$about` in a body lead to the states of
+// the app itself, which its @main holds (Macros/App.range): whatever is run writes
+// them there, and then body and menu are worked out again. A test does all
+// this without a window.
+
+// What an app has in its own menu, besides Hide and Quit:
+//
+//     derived menu: Menu { Button("About Notes") { about: true };  Separator();  Button("Set Up…") { setup: true } }
+construct Menu {
+    let _ lines: Array<@menuLine>()
+
+    // What each line says; one that parts the others says nothing.
+    function titles { return lines.map { line in { line = Button -> line.title;  "" } } }
+
+    function choose {
+        let line: Int
+        line < 0 | line >= lines.count -> return
+        let chosen: lines[line]
+        chosen = Button -> chosen.click()
+    }
+}
+macro menuLine: Construct {}
+
+// A window that the body of an app says, and which one it is, by the call that
+// made it.
+construct Asking { let window: Window;  let known: Int }
+
+// The windows of an app that are open. Where it has no states and no menu all are there
+// from the start and each is known by its place, and the program has none of the rest.
+// One that has says so here, `extension Desk { let live: true }` (Macros/App.range).
+@desk construct Desk {}
+
+macro desk: Construct {
+    let live: #Construct.members.contains { member in member.name = "live" }
+    !live -> #graph {
+        extension #Construct.name {
+            state open: Array<OpenWindow>()
+            state again: true
+            function changes { let changed: () -> Bool;  let is: again;  again: false;  return is }
+            function looks { let changed: () -> Bool;  return false }
+            function follow { let _ windows: Array<Window>;  return windows.map { one, at in Asking(window: one, known: at) } }
+            function isSame { let _ before: WindowBefore;  let _ one: Asking;  let among: Array<Asking>;  return before.known = one.known }
+            function lasts { let _ one: Asking;  return true }
+            function renew { binding stage: Stage<@view>;  let of: Asking;  let changed: () -> Bool;  let body: () -> Array<Window> }
+            function shows { let menu: () -> Menu }
+            function takes { let event: Address;  let menu: () -> Menu;  let changed: () -> Bool;  return false }
+            function close { let at: Int;  let body: () -> Array<Window>;  let _: open.remove(at: at) }
+            function ends { return open.isEmpty() }
+            function leave { let leaves: () -> Void }
+        }
+    }
+    live -> #graph {
+        extension #Construct.name {
+            state open: Array<OpenWindow>()
+            // Whether body and menu are to be worked out again.
+            state again: true
+            // Those without `isOpen` that were closed by hand, and whether there are any.
+            state closed: left(name: "closed", own: Array<Int>())
+            state lasting: false
+            // The lines that the menu shows.
+            state titles: Array<String>()
+
+            function changes { let changed: () -> Bool;  let is: looks(changed: changed);  again: false;  return is }
+            function looks { let changed: () -> Bool;  changed() -> again: true;  return again }
+
+            function asked {
+                let _ windows: Array<Window>
+                // Of those that one call made, in a list, each is the next number.
+                return windows.map { one, at in Asking(window: one, known: one.madeBy + [0..<at].filter { before in windows[before].madeBy = one.madeBy }.count) }
+            }
+
+            // Has the open windows as the body says them now: each shows its new view with
+            // the states it had, and one that is not to be open closes. Gives those that are
+            // to be opened.
+            function follow {
+                let _ windows: Array<Window>
+                let all: asked(windows)
+                lasting: all.contains { one in one.window.isOpen = .absent }
+                closed: closed.filter { known in all.contains { one in one.known = known } }
+                state stay: Array<OpenWindow>()
+                open.each { one in
+                    state its: one
+                    all.each { asking in
+                        asking.known != its.known | asking.window.isOpen = .present(false) -> continue
+                        its.follow(asking.window)
+                        stay.append(its)
+                        break
+                    }
+                    stay.isEmpty() -> { one.native.close();  continue }
+                    stay[stay.count - 1].known != one.known -> one.native.close()
+                }
+                open: stay
+                return all.filter { one in one.window.isOpen != .present(false) & !closed.contains { known in known = one.known } & !stay.contains { its in its.known = one.known } }
+            }
+
+            // What closing the window at `at` by hand does.
+            function close {
+                let at: Int
+                let body: () -> Array<Window>
+                let gone: open.remove(at: at)
+                gone.lasts -> { closed.append(gone.known);  return }
+                asked(body()).each { one in one.known = gone.known -> one.window.close() }
+            }
+
+            // A window of the program before is known by its title, or, where that is not
+            // there any more, by its call.
+            function isSame {
+                let _ before: WindowBefore
+                let _ one: Asking
+                let among all: Array<Asking>
+                return before.title = one.window.title | before.known = one.known & !all.contains { other in other.window.title = before.title }
+            }
+            function lasts { let _ one: Asking;  return one.window.isOpen = .absent }
+
+            // Has a window that is not open yet show what it is by now.
+            function renew {
+                binding stage: Stage<@view>
+                let of: Asking
+                let changed: () -> Bool
+                let body: () -> Array<Window>
+                looks(changed: changed) -> asked(body()).each { one in one.known = of.known -> $stage.show(one.window.views[0]) }
+            }
+
+            // The menu as it says its lines now.
+            function shows {
+                let menu: () -> Menu
+                open.isEmpty() -> return
+                let lines: menu().titles()
+                lines != titles -> { titles: lines;  addLines(lines, app: open[0].native.app) }
+            }
+
+            // Runs the line of the menu that `event` tells. One that changes nothing asks for
+            // what is open already: that comes to the front.
+            function takes {
+                let event: Address
+                let menu: () -> Menu
+                let changed: () -> Bool
+                let line: ownNumber(event: event) - 2
+                line < 0 -> return false
+                menu().choose(line: line)
+                !looks(changed: changed) -> open.each { one in !one.lasts -> one.native.reveal(first: false) }
+                return true
+            }
+
+            function leave { let leaves: () -> Void;  leaves();  keeps(closed: closed) }
+
+            // A window with `isOpen` does not keep an app that has others.
+            function ends { return !open.contains { one in one.lasts | !lasting } }
+        }
+    }
+}
+
+extension Stage {
+    // Shows its view as it was made anew, with the states it has.
+    function show {
+        let _ next: S
+        let had: Kept(slots: [0], bodies: 0, kind: KindBefore(), view: view.viewKind(), states: view.viewStates())
+        view: next
+        let _: view.viewRestored(states: had)
+    }
+}
+
+// The states of the app in the program before, or none.
+function statesBefore {
+    let before: left(name: "app", own: KeptBefore(slots: Array<Int>(), bodies: 0, view: "", states: Array<Left>()))
+    return Kept(slots: before.slots, bodies: 0, kind: KindBefore(), view: before.view, before: before.states)
+}
+function keeps { let closed: Array<Int>;  leave(name: "closed", value: closed) }

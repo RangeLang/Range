@@ -241,4 +241,56 @@ change 's/typed: "b"/typed: "d"/;  s/return 3/return 4/;  s/<2000/<1/'
 says types 2 '1 abdc'
 status=0;  wait "$running" || status=$?;  running=""
 [[ $status == 4 ]] || fail "what was typed in ended with $status and not 4"
+# The states of an app stay, and which of its windows is which: the lines of its
+# menu write them, and a window whose title and place in the list are others is the same.
+cat > "$work/follows.range" <<'PROGRAM'
+import Next
+import View
+@extern(symbol: "usleep") function rests { let time: Int<bits: 32> }
+
+@app construct Notes {
+    state about: false
+    state edits: 0
+    derived body: [
+        Window("Notes") { Text("a") },
+        Window("About", isOpen: $about) { Text("b") }
+    ]
+    derived menu: Menu { Button("About Notes") { about: true };  Button("Edit") { edits: edits + 1 } }
+
+    function launch {
+        let body: () -> Array<Window>
+        let menu: () -> Menu
+        let changed: () -> Bool
+        let leaves: () -> Void
+        let turn: left(name: "turn", own: 0)
+        turn = 0 -> menu().choose(line: 0)
+        state desk: Desk()
+        let all: desk.asked(body())
+        let before: left(name: "before", own: Array<WindowBefore>())
+        state so: "\(turn)"
+        all.each { one in
+            state at: -1
+            before.each { other, index in desk.isSame(other, one, among: all) -> at: index }
+            so: "\(so) \(one.window.title) \(at) \(one.window.isOpen != .present(false))"
+        }
+        print(so)
+        menu().choose(line: 1)
+        [0..<2000].each { _ in
+            isFollowed() -> { leave(name: "turn", value: turn + 1);  leave(name: "before", value: desk.asked(body()).map { one in WindowBefore(window: Address(value: 0), known: one.known, title: one.window.title, size: one.window.size(), began: 0, arrived: Array<ViewPath>(), kept: Array<KeptBefore>()) });  leaves();  return goOn() }
+            rests(time: 10000)
+        }
+        return 3
+    }
+}
+PROGRAM
+"$range" run "$work/follows.range" > "$work/opens" 2> "$work/errors" &
+running=$!
+says opens 1 '0 Notes -1 true About -1 true'
+# Another title, and then another window before them.
+change 's/Window\("Notes"/Window("Notes \\(edits)"/'
+says opens 2 '1 Notes 1 0 true About 1 true'
+change 's/        Window\("Notes/        Window("New") { Text("c") },\n        Window("Notes/;  s/return 3/return 4/;  s/<2000/<1/'
+says opens 3 '2 New -1 true Notes 2 0 true About 1 true'
+status=0;  wait "$running" || status=$?;  running=""
+[[ $status == 4 ]] || fail "an app ended with $status and not 4"
 echo "range follow: passed"

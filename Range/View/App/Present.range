@@ -23,100 +23,135 @@ import Next
 
 function present { let _ window: Window;  return present([window]) }
 
-// Shows `windows` until each is closed, and goes on with the program that
-// takes this one's place, if there is one, once all of this one is let go.
+// Shows `windows` until each is closed.
 function present {
     let _ windows: Array<Window>
-    shows(windows: windows) -> return goOn()
+    shows(body: { windows }, menu: { Menu() }, changed: { false }, leaves: { }) -> return goOn()
+    return 0
+}
+
+// Shows the windows of an app until it ends, and goes on with the program that
+// takes this one's place, if there is one, once all of this one is let go.
+function present {
+    let body: () -> Array<Window>
+    let menu: () -> Menu
+    // Whether its states are others than when this was asked last.
+    let changed: () -> Bool
+    // Leaves them to the next program (Range/Next).
+    let leaves: () -> Void
+    shows(body: body, menu: menu, changed: changed, leaves: leaves) -> return goOn()
     return 0
 }
 
 // Gives whether such a program is there: then the windows stay open.
 function shows {
-    let windows: Array<Window>
-    windows.isEmpty() -> diagnostic("an app needs at least one window")
+    let body: () -> Array<Window>
+    let menu: () -> Menu
+    let changed: () -> Bool
+    let leaves: () -> Void
     state renderer: renderer2D()
-    state open: Array<OpenWindow>()
-    windows.each { spec in
-        state stage: spec.stage(typefaces: renderer.typefaces)
-        let before: windowBefore(index: open.count)
-        stage.take(before.kept)
-        stage.motions: Motions(tracked: true, arrived: before.arrived)
-        stage.read(renderer: $renderer)
-        open.isEmpty() -> {
-            state inputs: Array<Input>()
-            startingScroll() = .present(down) -> inputs.append(.scroll(at: Position(x: spec.width * 0.5, y: spec.height * 0.5), by: Position(x: 0.0, y: down)))
-            startingClick() = .present(point) -> inputs.append(.click(at: point))
-            inputs.each { input in
-                stage.answer(input: input, with: Modifiers(time: stage.time.milliseconds))
-                stage.read(renderer: $renderer)
-            }
-            // What those set in motion has gone on until then.
-            stage.begin(at: startingTime())
-            stage.read(renderer: $renderer)
-            environmentText(name: "RANGE_PICTURE") = .present(path) -> {
-                let pool: objc_autoreleasePoolPush()
-                let saved: savePicture(renderer: $renderer, placed: stage.placed, size: stage.size, path: path)
-                objc_autoreleasePoolPop(pool: pool)
-                saved -> return false
-                diagnostic("the picture could not be written at \(path)")
-            }
-        }
-        let native: { before.window.value != 0 -> spec.goesOn(before: before);  spec.open(index: open.count) }
-        let pane: paneOf(window: native.window, device: renderer.device)
-        before.window.value = 0 & open.isEmpty() -> sendAddress(to: native.app, message: selector(name: "setMainMenu:"), value: mainMenu(app: native.app))
-        before.window.value = 0 -> native.reveal(first: open.isEmpty())
-        open.append(OpenWindow(native: native, size: spec.size(), pane: pane, began: before.began, stage: stage))
-    }
+    // What the program before left of its windows, until this one has them.
+    state before: left(name: "windows", own: Array<WindowBefore>())
+    state launched: !before.isEmpty()
+    state opened: false
+    state desk: Desk()
     state beside: Beside()
-    // The next program shows fewer.
-    state more: windowBefore(index: open.count)
-    more.window.value != 0 { tell(to: more.window, message: "close");  more: windowBefore(index: open.count) }
-    !open.isEmpty() {
+    true {
         isFollowed() -> {
-            open.each { one, at in
-                let all: WindowBefore(window: one.native.window, size: one.size, began: one.began, arrived: one.stage.motions.arrived, kept: one.stage.left())
-                leave(name: "window\(at)", value: all)
-            }
+            leave(name: "windows", value: desk.open.map { one in
+                WindowBefore(window: one.native.window, known: one.known, title: one.title, size: one.size, began: one.began, arrived: one.stage.motions.arrived, kept: one.stage.left())
+            })
+            desk.leave(leaves: leaves)
             let _: beside.leaves()
             renderer.release()
             return true
         }
         let pool: objc_autoreleasePoolPush()
+        desk.changes(changed: changed) -> {
+            let wanted: desk.follow(body())
+            wanted.isEmpty() & !opened -> diagnostic("an app needs at least one window")
+            wanted.each { one in
+                state own: windowBefore()
+                before.each { its in own.window.value = 0 & desk.isSame(its, one, among: wanted) -> own: its }
+                before: before.filter { its in its.window.value != own.window.value }
+                state stage: one.window.stage(typefaces: renderer.typefaces)
+                stage.take(own.kept)
+                stage.motions: Motions(tracked: true, arrived: own.arrived)
+                stage.read(renderer: $renderer)
+                !opened -> {
+                    // What those write in the app is seen in it at once.
+                    function reads {
+                        desk.renew(stage: $stage, of: one, changed: changed, body: body)
+                        stage.read(renderer: $renderer)
+                    }
+                    state inputs: Array<Input>()
+                    startingScroll() = .present(down) -> inputs.append(.scroll(at: Position(x: one.window.width * 0.5, y: one.window.height * 0.5), by: Position(x: 0.0, y: down)))
+                    startingClick() = .present(point) -> inputs.append(.click(at: point))
+                    inputs.each { input in
+                        stage.answer(input: input, with: Modifiers(time: stage.time.milliseconds))
+                        reads()
+                    }
+                    // What those set in motion has gone on until then.
+                    stage.begin(at: startingTime())
+                    reads()
+                    environmentText(name: "RANGE_PICTURE") = .present(path) -> {
+                        savePicture(renderer: $renderer, placed: stage.placed, size: stage.size, path: path) -> return false
+                        diagnostic("the picture could not be written at \(path)")
+                    }
+                }
+                let native: { own.window.value != 0 -> one.window.goesOn(own.window, from: own.size);  one.window.open(index: desk.open.count) }
+                let pane: paneOf(window: native.window, device: renderer.device)
+                own.window.value = 0 -> {
+                    !launched -> sendAddress(to: native.app, message: selector(name: "setMainMenu:"), value: mainMenu(app: native.app))
+                    native.reveal(first: !launched)
+                    launched: true
+                }
+                opened: true
+                desk.open.append(OpenWindow(native: native, known: one.known, title: one.window.title, lasts: desk.lasts(one), size: one.window.size(), pane: pane, began: own.began, stage: stage))
+            }
+            desk.shows(menu: menu)
+            // The next program shows fewer.
+            before.each { one in tell(to: one.window, message: "close") }
+            before: Array<WindowBefore>()
+        }
+        desk.ends() -> { objc_autoreleasePoolPop(pool: pool);  return false }
         // How long it can sleep, in seconds, if nothing happens: three years.
         let nothing: Float(100000000.0)
-        state waits: { beside.goes(with: $open) -> 0.016;  nextProgram() = .present -> 0.1;  nothing }
+        state waits: { beside.goes(with: $desk.open) -> 0.016;  nextProgram() = .present -> 0.1;  nothing }
         // A view may lend its states to what its click calls, or to what is told
         // of its place, and what stands in a list cannot.
-        [0..<open.count].each { index in
-            state item: open[index]
+        [0..<desk.open.count].each { index in
+            state item: desk.open[index]
             waits: smaller(waits, item.draw(renderer: $renderer, or: nothing))
-            open[index]: item
+            desk.open[index]: item
         }
-        let app: open[0].native.app
+        // What was drawn can have written in the app.
+        desk.looks(changed: changed) -> waits: 0.0
+        let app: desk.open[0].native.app
         let event: windowEvent(app: app, wait: waits)
         event.value != 0 -> {
             let target: eventWindow(event: event, app: app)
             let command: windowCommand(event: event)
             let quits: command = "q"
-            quits -> open.each { each in tell(to: each.native.window, message: "close") }
-            state handled: quits
-            [0..<open.count].each { index in
-                quits | open[index].native.window.value != target.value -> continue
+            quits -> desk.open.each { each in tell(to: each.native.window, message: "close") }
+            state handled: quits | desk.takes(event: event, menu: menu, changed: changed)
+            [0..<desk.open.count].each { index in
+                handled | desk.open[index].native.window.value != target.value -> continue
                 handled: true
                 command = "w" -> { tell(to: target, message: "close"); break }
-                state item: open[index]
+                state item: desk.open[index]
                 item.answer(event: event)
-                open[index]: item
+                desk.open[index]: item
                 break
             }
             !handled -> sendAddress(to: app, message: selector(name: "sendEvent:"), value: event)
-            state remaining: open.count
+            state remaining: desk.open.count
             remaining > 0 {
                 remaining: remaining - 1
-                !open[remaining].native.remains() -> {
-                    let closed: open.remove(at: remaining)
-                    tell(to: closed.native.window, message: "release")
+                let native: desk.open[remaining].native
+                !native.remains() -> {
+                    desk.close(at: remaining, body: body)
+                    tell(to: native.window, message: "release")
                 }
             }
         }
@@ -125,11 +160,9 @@ function shows {
     return false
 }
 
-// What the program before left of its window `index`, or nothing: it opens now.
+// What stands for a window that the program before did not have: it opens now.
 function windowBefore {
-    let index: Int
-    let none: WindowBefore(window: Address(value: 0), size: Size(width: 0.0, height: 0.0), began: milliseconds(), arrived: Array<ViewPath>(), kept: Array<KeptBefore>())
-    return left(name: "window\(index)", own: none)
+    return WindowBefore(window: Address(value: 0), known: 0, title: "", size: Size(width: 0.0, height: 0.0), began: milliseconds(), arrived: Array<ViewPath>(), kept: Array<KeptBefore>())
 }
 
 extension Stage {
@@ -145,8 +178,13 @@ extension Stage {
 
 construct OpenWindow {
     let native: NativeWindow
+    // Which of the app's it is, its title, and whether it is there without a
+    // state that says so (Desk.range).
+    let known: Int
+    state title: ""
+    let lasts: true
     // As the program says it, however large it was made since.
-    let size: Size
+    state size: Size
     state pane: Pane
     // When it opened, in milliseconds: the program that takes this one's place
     // goes on from there.
@@ -156,6 +194,16 @@ construct OpenWindow {
     // pixels a point had when it was drawn.
     state behind: true
     state density: 0.0
+
+    // Shows what the app says of it now.
+    function follow {
+        let _ window: Window
+        title != window.title | size != window.size() -> window.goesOn(native.window, from: size)
+        title: window.title
+        size: window.size()
+        stage.show(window.views[0])
+        behind: true
+    }
 
     // Hands the view what happened. A click under the title bar that no view
     // takes moves the window, and one on its buttons is not the view's. A key

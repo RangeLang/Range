@@ -5247,7 +5247,29 @@ run scroll-ends 42 "" Range/{Core,Gpu} Testing/Compiler/Native/ScrollEnds.range
 run shape-modifiers 0 "" Range/{Core,Gpu} Range/App/Testing/Shapes.range
 run cameras 0 "" Range/{Core,Gpu} Range/App/Testing/Scroll.range
 run app-windows 42 "" Range/{Core,Gpu} Testing/Compiler/Native/AppWindows.range
+run app-states 42 "" Range/{Core,Gpu} Testing/Compiler/Native/AppStates.range
+printf '%s\n' \
+    "start: false 1 [Notes 0: 0 false] false" \
+    "About: true 1 [Notes 0: 0 true] [About Notes: seen 0] false" \
+    "About once more: false 0 [Notes 0: 0 true] [About Notes: seen 0] false" \
+    "click in About: false 0 [Notes 0: 0 true] [About Notes: seen 1] false" \
+    "Edit: true 0 [Notes 1: 0 true] [About Notes: seen 1] false" \
+    "About closed by hand: true 0 [Notes 1: 0 false] false" \
+    "click in Notes: true 1 [Notes 1: 1 true] [About Notes: seen 0] false" \
+    "another: true 0 [Notes 1: 2 false] false" \
+    "two that undo each other: true 0 [Notes 0: 3 false] false" \
+    "no line: false 0 [Notes 0: 3 false] false" \
+    "About: true 1 [Notes 0: 3 true] [About Notes: seen 0] false" \
+    "Notes closed by hand: false 0 [About Notes: seen 0] true" \
+    "Edit: true 0 [About Notes: seen 0] true" \
+    "line About Notes" \
+    "line " \
+    "line Edit" \
+    "line Forget" \
+    | cmp -s - "$work_root/stdout" || fail "app-states printed: $(cat "$work_root/stdout")"
 run window-menu 42 "" Range/{Core,Gpu} Testing/Compiler/Native/WindowMenu.range
+printf '%s\n' "About Notes true,  false, Set Up… true,  false, " "About window-menu false, Set Up… true,  false, Hide window-menu false, " \
+    | cmp -s - "$work_root/stdout" || fail "window-menu printed: $(cat "$work_root/stdout")"
 reject app-without-body "Empty is an @app, so it declares one derived body: a Window or an Array<Window>" \
     '@app construct Empty {}' Range/{Core,Gpu,View}
 reject app-and-main "@main is applied to 2 blocks; a program has one" \

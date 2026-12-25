@@ -10,6 +10,11 @@ construct Window {
     let titleBar: true
     // How small it can be made by hand.
     let smallest: Size(width: 0.0, height: 0.0)
+    // With it the window is there as long as that is true, `isOpen: $about`, and
+    // closing it by hand makes it false. Without it, it is there from the start.
+    binding isOpen: Bool?
+    // The call that made it, which it is known by among the others.
+    let madeBy: thisCall()
     let _ views: Array<@view>
 
     function stage {
@@ -19,17 +24,20 @@ construct Window {
         return Stage<@view>(view: views[0], size: size(), typefaces: typefaces)
     }
 
+    // By hand: its state says so.
+    function close { isOpen = .present -> $isOpen: .present(false) }
+
     function size { return Size(width: width, height: height) }
 
     // The window the program before had open, as this one says it is. One that
     // was made larger by hand stays so, unless this one says another size.
     function goesOn {
-        let before: WindowBefore
-        let window: before.window
+        let _ window: Address
+        let from: Size
         let app: tell(to: classNamed(name: "NSApplication"), message: "sharedApplication")
         sendAddress(to: window, message: selector(name: "setTitle:"), value: text(value: title))
         shape(window: window)
-        size() != before.size -> sendSize(to: window, message: selector(name: "setContentSize:"), size: extent(of: size()))
+        size() != from -> sendSize(to: window, message: selector(name: "setContentSize:"), size: extent(of: size()))
         return NativeWindow(window: window, app: app)
     }
 

@@ -52,6 +52,8 @@ construct NativeWindow {
         first -> send(to: app, message: sel_registerName(name: "finishLaunching"))
     }
 
+    function close { tell(to: window, message: "close");  tell(to: window, message: "release") }
+
     function isOpen { return ask(to: window, message: sel_registerName(name: "isVisible")) != 0 }
 
     function remains {
@@ -132,7 +134,7 @@ function eventWindow {
 // What a key held with Command types, and "q" for a click on Quit.
 function windowCommand {
     let event: Address
-    isOwn(event: event, number: 1) -> return "q"
+    ownNumber(event: event) = 1 -> return "q"
     askInteger(to: event, message: selector(name: "type")) != 10 -> return ""
     askInteger(to: event, message: selector(name: "modifierFlags")) / 1048576 % 2 = 0 -> return ""
     keyOf(event: event) = .text(letter) -> return letter
@@ -304,6 +306,26 @@ function mainMenu {
     return bar
 }
 
+// Puts the `lines` of the app itself in its menu, made anew, where the Mac's About
+// stands, which goes if one of them begins with that word. The first of them posts 2,
+// the next 3.
+function addLines {
+    let _ lines: Array<String>
+    let app: Address
+    let bar: mainMenu(app: app)
+    let own: tell(to: sendInteger(to: bar, message: selector(name: "itemAtIndex:"), value: 0), message: "submenu")
+    let about: lines.contains { title in title.count >= 5 & byteRegion(text: title, from: 0, to: 5) = "About" }
+    about -> sendInteger(to: own, message: selector(name: "removeItemAtIndex:"), value: 0)
+    lines.each { title, at in
+        let line: { title = "" -> tell(to: classNamed(name: "NSMenuItem"), message: "separatorItem")
+            sendThree(to: allocate(name: "NSMenuItem"), message: selector(name: "initWithTitle:action:keyEquivalent:"), first: text(value: title), second: selector(name: "invoke"), third: text(value: "")) }
+        title != "" -> sendAddress(to: line, message: selector(name: "setTarget:"), value: posting(app: app, number: at + 2))
+        sendWithIntegers(to: own, message: selector(name: "insertItem:atIndex:"), object: line, first: at + { about -> 0;  1 }, second: 0)
+    }
+    sendAddress(to: app, message: selector(name: "setMainMenu:"), value: bar)
+    return bar
+}
+
 function addMenu {
     let to bar: Address
     let title: String
@@ -339,8 +361,9 @@ function posting {
     return call
 }
 
-function isOwn {
+// The number of such an event, or 0.
+function ownNumber {
     let event: Address
-    let number: Int
-    return askInteger(to: event, message: selector(name: "type")) = 15 & askInteger(to: event, message: selector(name: "data1")) = number
+    askInteger(to: event, message: selector(name: "type")) != 15 -> return 0
+    return askInteger(to: event, message: selector(name: "data1"))
 }

@@ -102,8 +102,8 @@ macro view: Construct {
         states.isEmpty() -> #graph { }
         #graph { viewAbove.kept(as: KindOf<#Construct.name>(), view: #kind, states: viewAgain.ownStates()).keep(among: $viewTap.states) }
     }
-    let values: states.map { member in let name: "\(member.name)";  #graph { Held(name: #name, value: #member) } }
-    let takes: states.map { member, at in let name: "\(member.name)";  #graph { #member: states.value(name: #name, at: #at, own: #member) } }
+    let values: states.map { member in heldCode(member: member) }
+    let takes: states.map { member, at in takenCode(member: member, at: at) }
     states.isEmpty() -> #graph { extension #Construct.name { function ownStates { return Array<@held>() };  function takesOwn { let states: Kept } } }
     !states.isEmpty() -> #graph {
         extension #Construct.name {

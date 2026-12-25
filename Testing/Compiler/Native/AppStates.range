@@ -1,0 +1,68 @@
+import View
+
+// An app with states, without a window: what stands open by its body, and what a
+// click, a line of its menu and closing by hand do.
+@view construct Page {
+    binding about: Bool
+    state clicks: 0
+    derived body: Button("\(clicks) \(about)") { $about: !about;  clicks: clicks + 1 }
+}
+@view construct About { state seen: 0;  derived body: Button("seen \(seen)") { seen: seen + 1 } }
+
+@app construct Notes {
+    state about: false
+    state edits: 0
+    derived body: [
+        Window("Notes \(edits)") { Page(about: $about) },
+        Window("About Notes", width: 300, height: 360, isOpen: $about) { About() }
+    ]
+    derived menu: Menu {
+        Button("About Notes") { about: true }
+        Separator()
+        Button("Edit") { edits: edits + 1 }
+        Button("Forget") { about: false;  edits: 0 }
+    }
+
+    function launch {
+        let body: () -> Array<Window>
+        let menu: () -> Menu
+        let changed: () -> Bool
+        let leaves: () -> Void
+        state desk: Desk()
+        // The body as it is worked out again, where a state has changed.
+        function turn {
+            let what: String
+            let writes: changed()
+            state opened: 0
+            writes | desk.open.isEmpty() -> desk.follow(body()).each { one in
+                opened: opened + 1
+                desk.open.append(OpenWindow(native: NativeWindow(window: Address(value: 0), app: Address(value: 0)), known: one.known, title: one.window.title,
+                    lasts: one.window.isOpen = .absent, size: one.window.size(), pane: Pane(view: Address(value: 0), layer: Address(value: 0)), began: 0, stage: one.window.stage()))
+            }
+            state all: ""
+            desk.open.each { one in all: "\(all) [\(one.title): \(one.stage.placed.filter { item in item.words != "" }[0].words)]" }
+            print("\(what): \(writes) \(opened)\(all) \(desk.ends())")
+        }
+        function click {
+            let at: Int
+            state one: desk.open[at]
+            one.stage.answer(input: .click(at: Position(x: one.stage.size.width * 0.5, y: one.stage.size.height * 0.5)))
+            desk.open[at]: one
+        }
+        turn(what: "start")
+        menu().choose(line: 0);  turn(what: "About")
+        menu().choose(line: 0);  turn(what: "About once more")
+        click(at: 1);  turn(what: "click in About")
+        menu().choose(line: 2);  turn(what: "Edit")
+        desk.close(at: 1, body: body);  turn(what: "About closed by hand")
+        click(at: 0);  turn(what: "click in Notes")
+        click(at: 0);  turn(what: "another")
+        click(at: 0);  menu().choose(line: 3);  turn(what: "two that undo each other")
+        menu().choose(line: 1);  menu().choose(line: 9);  turn(what: "no line")
+        menu().choose(line: 0);  turn(what: "About")
+        desk.close(at: 0, body: body);  turn(what: "Notes closed by hand")
+        menu().choose(line: 2);  turn(what: "Edit")
+        menu().titles().each { one in print("line \(one)") }
+        return 42
+    }
+}

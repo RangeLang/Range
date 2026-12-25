@@ -27,5 +27,15 @@ function said { let of: Address;  let what: String;  return askText(to: tell(to:
     }
     keys != "hhqwmf" -> return 2
     !quits -> return 3
+    // The lines of the app itself, with an About of its own, and without one.
+    [["About Notes", "", "Set Up…"], ["Set Up…"]].each { lines in
+        let own: tell(to: sendInteger(to: addLines(lines, app: Address(value: 0)), message: selector(name: "itemAtIndex:"), value: 0), message: "submenu")
+        state all: ""
+        [0..<4].each { at in
+            let item: sendInteger(to: own, message: selector(name: "itemAtIndex:"), value: at)
+            all: "\(all)\(said(of: item, what: "title")) \(tell(to: item, message: "target").value != 0), "
+        }
+        print(all)
+    }
     return 42
 }

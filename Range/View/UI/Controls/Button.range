@@ -5,7 +5,7 @@ import Math
 //
 //     Button("Save") { saved: true }
 //     Button { count: count + 1 } label: { Icon(.plus) }
-@view
+@view @menuLine
 construct Button {
     let _ title: ""
     let action: () -> Void
