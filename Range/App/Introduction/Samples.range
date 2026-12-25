@@ -68,7 +68,7 @@ construct CodeWord {
 }
 
 // How words of one kind look.
-construct Shade { let name: "";  let color: Color;  let weight: Weight.regular }
+construct Shade { let name: "";  let color: Color;  let weight: Weight.regular;  let italic: false }
 
 // Range's own colors, worked out for a white page (Range/Highlighting).
 construct Shades {
@@ -89,7 +89,7 @@ construct Shades {
 function shade {
     let role: SyntaxInk
     return Shade(name: role.name, color: paletteInk(role: role, needed: role.contrast, ground: Colors.white()).color(),
-        weight: { role.weight >= 700 -> Weight.bold;  role.weight >= 600 -> Weight.semibold;  Weight.regular })
+        weight: { role.weight >= 700 -> Weight.bold;  role.weight >= 600 -> Weight.semibold;  Weight.regular }, italic: role.italic)
 }
 
 // The lines of a sample.
