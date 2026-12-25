@@ -1,0 +1,224 @@
+import Math, View
+
+// A letter of a design as closed outlines. View draws one with a pen, piece by
+// piece; here the pen's two edges are followed around each stroke. Outlines may
+// lie over each other: all ink goes round clockwise, and only a hole the other way.
+
+// A point of an outline in thousandths of the em, down from the top of the
+// letter's frame. One that is not `on` it bends the line between its neighbours.
+construct OutlinePoint {
+    let at: Vector
+    let on: true
+}
+
+construct LetterOutline {
+    state points: Array<OutlinePoint>()
+
+    // Goes on to `to`, bent by `control`: straight where that is on the way.
+    function bend {
+        let control: Vector
+        let to: Vector
+        let from: points[points.count - 1].at
+        absolute(cross(control - from, to - from)) > (to - from).length() * 0.1 -> points.append(OutlinePoint(at: control, on: false))
+        points.append(OutlinePoint(at: to))
+    }
+
+    // The same past `middle`.
+    function go {
+        let middle: Vector
+        let to: Vector
+        bend(control: middle.scaled(by: 2.0) - (points[points.count - 1].at + to).scaled(by: 0.5), to: to)
+    }
+
+    // Along `path`, a corner where it has one: four steps between are one curve,
+    // which ends in the direction the next begins in.
+    function follow {
+        let path: Array<Vector>
+        points.isEmpty() -> points.append(OutlinePoint(at: path[0]))
+        state start: 0
+        [1..<path.count].each { end in
+            end + 1 < path.count -> { smooth(from: path[end] - path[end - 1], to: path[end + 1] - path[end]) -> continue }
+            let curves: (end - start + 3) / 4
+            [0..<curves].each { i in
+                let from: start + (end - start) * i / curves
+                let to: start + (end - start) * (i + 1) / curves
+                let chord: path[to] - path[from]
+                let leaving: tangent(of: path, at: from, start: start, end: end)
+                let arriving: tangent(of: path, at: to, start: start, end: end)
+                // How far along the first the two meet, and along the second.
+                let turn: cross(leaving, arriving)
+                let first: cross(chord, arriving) * turn
+                let second: cross(leaving, chord) * turn
+                first > 0.0 & second > 0.0 & first * leaving.length() < turn * turn * chord.length() & second * arriving.length() < turn * turn * chord.length() ->
+                    { bend(control: path[from] + leaving.scaled(by: first / (turn * turn)), to: path[to]);  continue }
+                go(middle: (path[(from + to) / 2] + path[(from + to + 1) / 2]).scaled(by: 0.5), to: path[to])
+            }
+            start: end
+        }
+    }
+
+    // The end of a stroke: half of the pen around `center`, from the side that
+    // `side` points to. A square pen has its corners on the diagonals.
+    function cap {
+        let center: Vector
+        let side: Vector
+        let radius: Float<bits: 32>
+        let roundness: Float<bits: 32>
+        let eighth: Float<bits: 32>(0.78539816)
+        let start: arcTangent(y: side.y, x: side.x)
+        let first: floor(start / eighth) + 1.0
+        state from: start
+        [0..<5].each { i in
+            let to: { i = 4 -> start + eighth * 4.0;  (first + Float<bits: 32>(i)) * eighth }
+            to - from < 0.01 -> continue
+            let ends: [(from + to) * 0.5, to].map { angle in
+                let way: Vector(x: cosine(angle), y: sine(angle))
+                center + way.scaled(by: radius / nib(along: way, roundness: roundness))
+            }
+            go(middle: ends[0], to: ends[1])
+            from: to
+        }
+    }
+}
+
+function cross { let _ a: Vector;  let _ b: Vector;  return a.x * b.y - a.y * b.x }
+
+// The way a smooth line from `start` to `end` goes at one of its points.
+function tangent {
+    let of path: Array<Vector>
+    let at: Int
+    let start: Int
+    let end: Int
+    at > start & at < end -> return path[at + 1] - path[at - 1]
+    end - start < 2 -> return path[end] - path[start]
+    at = start -> return (path[at + 1] - path[at]).scaled(by: 4.0) - (path[at + 2] - path[at])
+    return (path[at] - path[at - 1]).scaled(by: 4.0) - (path[at] - path[at - 2])
+}
+
+// How far the pen counts what lies one away, that way: profileDistance's measure.
+function nib {
+    let along: Vector
+    let roundness: Float<bits: 32>
+    let square: larger(absolute(along.x), absolute(along.y))
+    return square + (1.0 - square) * roundness
+}
+
+// Where a pen that goes along a curve touches its edge: the way from the pen's
+// middle that lies farthest along `normal`, at most as far as its corner.
+function touch {
+    let normal: Vector
+    let roundness: Float<bits: 32>
+    let n: normal.absolute()
+    let sine: (1.0 - roundness) / larger(roundness, 0.0001) * smaller(n.x, n.y)
+    let cosine: squareRoot(larger(0.0, 1.0 - sine * sine))
+    let along: larger(n.x, n.y) * cosine - smaller(n.x, n.y) * sine
+    let across: smaller(n.x, n.y) * cosine + larger(n.x, n.y) * sine
+    let way: { sine >= 1.0 | across >= along -> Vector(x: 0.70710678, y: 0.70710678);  n.x > n.y -> Vector(x: along, y: across);  Vector(x: across, y: along) }
+    return Vector(x: { normal.x < 0.0 -> -way.x;  way.x }, y: { normal.y < 0.0 -> -way.y;  way.y })
+}
+
+function direction { let of: Vector;  return of.scaled(by: 1.0 / larger(of.length(), 0.00001)) }
+
+// Whether two steps are of one curve.
+function smooth {
+    let from: Vector
+    let to: Vector
+    let short: smaller(from.length(), to.length())
+    let long: larger(from.length(), to.length())
+    return from.x * to.x + from.y * to.y > 0.0 & absolute(cross(from, to)) < short * long * 0.17 & long < short * 3.0
+}
+
+// Whether the pen goes on from one piece to the next in one outline. It does so
+// on a curve, which is of short pieces, but not where its inner edge turns back.
+function goesOn {
+    let from: ProfileEdge
+    let to: ProfileEdge
+    let radius: Float<bits: 32>
+    let a: from.to - from.from
+    let b: to.to - to.from
+    let long: larger(a.length(), b.length())
+    return from.to = to.from & long < 40.0 & smooth(from: a, to: b) & radius * absolute(cross(a, b)) < long * a.length() * b.length() * 0.8
+}
+
+extension FontDesign {
+    // The outlines of a letter, and nothing for a space.
+    function outlines {
+        let letter: Int
+        letter = 32 -> return Array<LetterOutline>()
+        let size: Vector(x: Float<bits: 32>(advance(letter: letter)) * 1000.0, y: 1000.0)
+        let style: cutRadii(cut: cut(letter: letter, inside: Frame()).mask())
+        let slot: RangeSheet.slot(letter: letter - 32, serifs: serifs)
+        let edges: RangeSheet.edges(slot: slot)
+        RangeSheet.isOutlined(slot: slot) -> {
+            state paths: Array<Array<Vector>>()
+            state last: Vector(x: -1.0, y: -1.0)
+            edges.each { edge in
+                let from: outlinePoint(grid: edge.from, width: edge.heights.xy, size: size, style: style, roundness: roundness)
+                from != last -> paths.append([from])
+                last: outlinePoint(grid: edge.to, width: edge.heights.zw, size: size, style: style, roundness: roundness)
+                paths[paths.count - 1].append(last)
+            }
+            return paths.map { path in
+                state outline: LetterOutline()
+                outline.follow(path: path)
+                outline
+            }
+        }
+        let pieces: edges.map { edge in ProfileEdge(from: rangePoint(grid: edge.from, size: size, style: style),
+            to: rangePoint(grid: edge.to, size: size, style: style), heights: edge.heights) }
+        let radius: clamp(style.x, low: 0.005, high: 0.24) * 500.0
+        let contrast: clamp(style.w, low: -0.8, high: 0.8)
+        state all: Array<LetterOutline>()
+        state run: Array<ProfileEdge>()
+        pieces.each { piece, i in
+            run.append(piece)
+            i + 1 < pieces.count -> { goesOn(from: piece, to: pieces[i + 1], radius: radius) -> continue }
+            all: all + stroke(run: run, radius: radius, contrast: contrast)
+            run: Array<ProfileEdge>()
+        }
+        return all
+    }
+
+    // The outline of the pen along pieces that go on from one another, or the two of a ring.
+    function stroke {
+        let run: Array<ProfileEdge>
+        let radius: Float<bits: 32>
+        let contrast: Float<bits: 32>
+        let last: run.count - 1
+        let closed: last > 0 & goesOn(from: run[last], to: run[0], radius: radius)
+        let round: saturate(roundness)
+        state outer: Array<Vector>()
+        state inner: Array<Vector>()
+        // The pen at both ends.
+        state middles: Array<Vector>()
+        state radii: Array<Float<bits: 32>>()
+        [0..<run.count + 1].each { i in
+            let before: run[{ i > 0 -> i - 1;  closed -> last;  0 }]
+            let after: run[{ i <= last -> i;  closed -> 0;  last }]
+            let way: direction(of: direction(of: before.to - before.from) + direction(of: after.to - after.from))
+            let normal: Vector(x: -way.y, y: way.x)
+            let sides: { i > last -> run[last].heights.zw;  run[i].heights.xy }
+            let point: { i > last -> run[last].to;  run[i].from }
+            let pen: radius * (1.0 - contrast * absolute(way.x))
+            let half: pen * (sides.x + sides.y) * 0.5
+            let middle: point + normal.scaled(by: pen * (sides.x - sides.y) * 0.5)
+            let edge: { last > 0 -> touch(normal: normal, roundness: round);  normal }
+            let reach: edge.scaled(by: half / nib(along: edge, roundness: round))
+            outer.append(middle - reach)
+            inner.append(middle + reach)
+            i = 0 | i > last -> { middles.append(middle);  radii.append(half) }
+        }
+        let back: [0..<inner.count].map { i in inner[inner.count - 1 - i] }
+        state first: LetterOutline()
+        first.follow(path: outer)
+        closed -> {
+            state hole: LetterOutline()
+            hole.follow(path: back)
+            return [first, hole]
+        }
+        first.cap(center: middles[1], side: outer[last + 1] - inner[last + 1], radius: radii[1], roundness: round)
+        first.follow(path: back)
+        first.cap(center: middles[0], side: inner[0] - outer[0], radius: radii[0], roundness: round)
+        return [first]
+    }
+}

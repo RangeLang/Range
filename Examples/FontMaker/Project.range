@@ -1,0 +1,2 @@
+// range run Examples/FontMaker
+@project(imports: [View, Files]) construct FontMaker {}

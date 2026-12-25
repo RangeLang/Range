@@ -1,0 +1,9 @@
+import Files, View
+
+// Writes one font into the folder it is started in.
+@main {
+    let design: FontDesign(weight: 0.11, slant: 0.08, roundness: 0.6)
+    design.write(name: "Walk", to: "Walk.ttf") = .failed(problem) -> { print(problem.message());  return 1 }
+    print("Walk.ttf")
+    return 0
+}

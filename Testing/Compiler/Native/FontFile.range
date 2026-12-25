@@ -1,0 +1,44 @@
+// Designs written as font files (Examples/FontMaker) and read back through the
+// Mac's own reader: how far it is from letter to letter, and where ink is.
+import Files, Math, View
+
+// How many of 900 points the file has ink at and the design not, or the other way around.
+function apart {
+    let letter: Int
+    let design: FontDesign
+    let font: Address
+    let shape: SystemFont.outline(letter: letter, font: font)
+    let size: Size(width: design.advance(letter: letter) * 1000.0, height: 1000.0)
+    let space: ShapeSpace(frame: Frame(position: Position(x: 0.0, y: 0.0), size: size), inset: 0.0, scale: 1.0)
+    let drawn: design.cut(letter: letter, inside: space.frame)
+    state count: 0
+    [0..<900].each { i in
+        let at: Vector(x: Float<bits: 32>(i % 30) + 0.37, y: Float<bits: 32>(i / 30) + 0.37).scaled(by: 0.03333)
+        let em: Vector(x: at.x * Float<bits: 32>(design.advance(letter: letter)), y: at.y - 0.88)
+        let ink: shape.holds(point: (em - shape.low) / (shape.high - shape.low))
+        ink != drawn.holds(point: Position(x: size.width * Length(at.x), y: size.height * Length(at.y))) -> count: count + 1
+    }
+    return count
+}
+
+@main {
+    loadSystem()
+    let designs: [RangeSerif(), FontDesign(weight: 0.12, slant: 0.3, roundness: 0.0)]
+    designs.each { design, i in
+        let path: "\(Folder.home().path)/\(i).ttf"
+        design.write(name: "Walk \(i)", to: path) = .failed(problem) -> { print(problem.message());  return 1 }
+        let font: fontFromFile(path: path)
+        font.value = 0 -> return 2
+        let read: SystemFont.typeface(font: font)
+        let own: design.typeface(weight: .regular)
+        absolute(read.ascent - own.ascent) > 0.001 | absolute(read.descent - own.descent) > 0.001 -> return 3
+        own.widths.each { width, at in absolute(width - read.widths[at]) > 0.001 -> { print("\(at): \(width) \(read.widths[at])");  return 4 } }
+        state most: 0
+        Letters.of("RSg8&").each { letter in most: larger(most, apart(letter: letter, design: design, font: font)) }
+        most > 15 -> { print("\(i): \(most) of 900");  return 5 }
+        !SystemFont.outline(letter: 32, font: font).edges.isEmpty() -> return 6
+        CFRelease(object: font)
+    }
+    FontDesign().write(name: "Walk", to: "\(Folder.home().path)/none/Walk.ttf") != .failed(FileProblem.missing) -> return 7
+    return 42
+}

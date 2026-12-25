@@ -5493,6 +5493,13 @@ run into 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Into.range
     run file-browser 42 "" Range/{Core,Gpu,Files} Examples/FileBrowser/{Browser,Colors,Details,Drawings,Header,Pins,Place,Pressed,Sidebar,Tiles,Way}.range Testing/Compiler/Native/FileBrowser.range
     boxed=""
 }
+# A design of Range's own letters as a font file, read back as the Mac reads it.
+{
+    boxed="$(cd "$work_root" && pwd -P)/lettered"
+    mkdir -p "$boxed/home"
+    run font-file 42 "" Range/{Core,Gpu,Files} Examples/FontMaker/{FontFile,Outlines}.range Testing/Compiler/Native/FontFile.range
+    boxed=""
+}
 # A view is known by the call that made it, which an input can be told.
 run made-by 42 "" Range/{Core,Gpu} Testing/Compiler/Native/MadeBy.range
 # Any view less strong, and with a line along its shape: what is placed and clicked.

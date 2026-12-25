@@ -1,0 +1,206 @@
+import Files, Math, View
+
+// A design as a TrueType file, which every program can use:
+//
+//     let design: FontDesign(weight: 0.11, slant: 0.08, roundness: 0.6)
+//     design.write(name: "Walk", to: "Walk.ttf") = .failed(problem) -> …
+//
+// It has the 95 characters of a keyboard, at 1000 units to the em.
+extension FontDesign {
+    function write {
+        let name: String
+        let to: String
+        let bytes: fontFile(name: name)
+        return FileSystem().file<String>(at: to).write(value: byteStorage(bytes: bytes, length: bytes.count))
+    }
+
+    function fontFile {
+        let name: String
+        let typeface: typeface(weight: .regular)
+        // What stands for a letter that is not there comes first: a question mark.
+        let codes: [63] + [32..<127].map { code in code }
+        let glyphs: codes.map { code in measured(outlines(letter: code)) }
+        let steps: codes.map { code in larger(0, units(typeface.widths[code - 32])) }
+        let inked: glyphs.filter { glyph in !glyph.outlines.isEmpty() }
+        let left: inked.reduce(initial: 9999) { all, one in smaller(all, one.left) }
+        let right: inked.reduce(initial: -9999) { all, one in larger(all, one.right) }
+        let low: inked.reduce(initial: 9999) { all, one in smaller(all, one.low) }
+        let high: inked.reduce(initial: -9999) { all, one in larger(all, one.high) }
+        let widest: steps.reduce(initial: 0) { all, one in larger(all, one) }
+        let ascent: units(typeface.ascent)
+        let descent: units(typeface.descent)
+
+        state glyf: FontBytes()
+        state loca: FontBytes()
+        state hmtx: FontBytes()
+        glyphs.each { glyph, i in
+            loca.add([glyf.all.count], bytes: 4)
+            glyph.write(into: $glyf)
+            hmtx.add([steps[i], glyph.left])
+        }
+        loca.add([glyf.all.count], bytes: 4)
+
+        // Its sum is written into it once the file is whole.
+        state head: FontBytes()
+        head.add([1, 0, 1, 0, 0, 0, 24335, 15605, 3, 1000, 0, 0, 0, 0, 0, 0, 0, 0, left, low, right, high, 0, 8, 2, 1, 0])
+        state hhea: FontBytes()
+        let rightmost: [0..<glyphs.count].map { i in steps[i] - glyphs[i].right }.reduce(initial: 9999) { all, one in smaller(all, one) }
+        hhea.add([1, 0, ascent, -descent, 0, widest, left, rightmost, right, 1, 0, 0, 0, 0, 0, 0, 0, glyphs.count])
+        state maxp: FontBytes()
+        let mostPoints: glyphs.map { glyph in glyph.points() }.reduce(initial: 0) { all, one in larger(all, one) }
+        let mostOutlines: glyphs.map { glyph in glyph.outlines.count }.reduce(initial: 0) { all, one in larger(all, one) }
+        maxp.add([1, 0, glyphs.count, mostPoints, mostOutlines, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0])
+        // How heavy it is (regular), how lines stand, and that it is Latin.
+        state os2: FontBytes()
+        os2.add([4, steps.reduce(initial: 0) { all, one in all + one } / steps.count, 400, 5, 0, 650, 600, 0, 75, 650, 600, 0, 350, 50, 250, 0,
+            0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 8224, 8224, 192, 32, 126, ascent, -descent, 0, larger(ascent, high), larger(descent, -low),
+            0, 1, 0, 0, glyphs[120 - 31].high, glyphs[72 - 31].high, 0, 32, 0])
+        // The characters 32 to 126 are the glyphs from 1 on.
+        state cmap: FontBytes()
+        cmap.add([0, 1, 3, 1, 0, 12, 4, 32, 0, 4, 4, 1, 0, 126, 65535, 0, 32, 65535, -31, 1, 0, 0])
+        state post: FontBytes()
+        post.add([3, 0, 0, 0, -100, 50, 0, { proportional -> 0;  1 }, 0, 0, 0, 0, 0, 0, 0, 0])
+
+        return joined(tables: [FontTable("OS/2", os2), FontTable("cmap", cmap), FontTable("glyf", glyf), FontTable("head", head), FontTable("hhea", hhea),
+            FontTable("hmtx", hmtx), FontTable("loca", loca), FontTable("maxp", maxp), FontTable("name", names(of: name)), FontTable("post", post)])
+    }
+}
+
+function units { let _ ems: Length;  return Int(nearestWhole(Float(ems) * 1000.0)) }
+
+// Numbers one behind the other, their largest byte first.
+construct FontBytes {
+    state all: Array<Byte>()
+
+    function add {
+        let _ numbers: Array<Int>
+        let bytes: 2
+        numbers.each { number in [0..<bytes].each { i in all.append(Byte(number.shiftedRight(by: (bytes - 1 - i) * 8).and(255))) } }
+    }
+
+    // Zeros up to a multiple of four, where the next thing begins.
+    function fill { all.count % 4 != 0 { all.append(0) } }
+
+    // The sum of its numbers of four bytes, which are whole.
+    function sum {
+        state sum: 0
+        all.each { byte, i in sum: sum + Int(byte).shiftedLeft(by: 24 - i % 4 * 8) }
+        return sum.and(4294967295)
+    }
+}
+
+construct FontTable { let _ name: String;  let _ bytes: FontBytes }
+
+// The file: where each table is, and then all of them.
+function joined {
+    let tables: Array<FontTable>
+    state file: FontBytes()
+    file.add([1, 0, tables.count, 128, 3, tables.count * 16 - 128])
+    state body: FontBytes()
+    state sum: 0
+    tables.each { table in
+        let at: 12 + tables.count * 16 + body.all.count
+        table.name = "head" -> sum: at + 8
+        state whole: table.bytes
+        whole.fill()
+        table.name.bytes.each { byte in file.all.append(byte) }
+        file.add([whole.sum(), at, table.bytes.all.count], bytes: 4)
+        body.all: body.all + whole.all
+    }
+    file.all: file.all + body.all
+    state last: FontBytes()
+    last.add([2981146554 - file.sum()], bytes: 4)
+    last.all.each { byte, i in file.all[sum + i]: byte }
+    return file.all
+}
+
+// What the font is called, for Windows and the Mac alike.
+function names {
+    let of name: String
+    // Its PostScript name has only plain letters and figures.
+    state plain: ""
+    name.bytes.each { byte, i in
+        (byte >= "a" & byte <= "z") | (byte >= "A" & byte <= "Z") | (byte >= "0" & byte <= "9") -> plain: plain + byteRegion(text: name, from: i, to: i + 1)
+    }
+    let postscript: { plain = "" -> "Range";  plain } + "-Regular"
+    // Family, style, one of a kind, full name, version, PostScript.
+    let said: [name, "Regular", postscript, name, "Version 1.0", postscript]
+    state table: FontBytes()
+    state words: FontBytes()
+    table.add([0, said.count, 6 + said.count * 12])
+    said.each { text, i in
+        let at: words.all.count
+        text.scalars.each { code in
+            code < 65536 -> words.add([code])
+            code >= 65536 -> words.add([55232 + code / 1024, 56320 + code % 1024])
+        }
+        table.add([3, 1, 1033, i + 1, words.all.count - at, at])
+    }
+    table.all: table.all + words.all
+    return table
+}
+
+// A letter in whole units, up from the line it stands on, and the room it takes.
+construct GlyphPoint {
+    let x: Int
+    let y: Int
+    let on: Bool
+}
+
+function glyphPoints {
+    let of outline: LetterOutline
+    state all: Array<GlyphPoint>()
+    outline.points.each { point in
+        let next: GlyphPoint(x: Int(nearestWhole(point.at.x)), y: 880 - Int(nearestWhole(point.at.y)), on: point.on)
+        all.isEmpty() -> { all.append(next);  continue }
+        let last: all[all.count - 1]
+        next.x != last.x | next.y != last.y -> all.append(next)
+    }
+    // It closes by itself.
+    all.count > 1 & all[all.count - 1] = all[0] -> all.remove(at: all.count - 1)
+    return all
+}
+
+construct FontGlyph {
+    let outlines: Array<Array<GlyphPoint>>
+    let left: 0
+    let low: 0
+    let right: 0
+    let high: 0
+
+    function points { return outlines.map { one in one.count }.reduce(initial: 0) { all, one in all + one } }
+
+    function write {
+        binding into: FontBytes
+        outlines.isEmpty() -> return
+        $into.add([outlines.count, left, low, right, high])
+        state end: -1
+        outlines.each { one in end: end + one.count;  $into.add([end]) }
+        $into.add([0])
+        // Two bytes for each x and y. The first point says that outlines overlap (64).
+        outlines.each { one, i in one.each { point, j in $into.add([{ point.on -> 1;  0 } + { i + j = 0 -> 64;  0 }], bytes: 1) } }
+        state last: 0
+        outlines.each { one in one.each { point in $into.add([point.x - last]);  last: point.x } }
+        last: 0
+        outlines.each { one in one.each { point in $into.add([point.y - last]);  last: point.y } }
+        $into.fill()
+    }
+}
+
+function measured {
+    let _ outlines: Array<LetterOutline>
+    // The thinnest pen may leave nothing in whole units.
+    let whole: outlines.map { one in glyphPoints(of: one) }.filter { one in one.count > 2 }
+    whole.isEmpty() -> return FontGlyph(outlines: whole)
+    state left: 9999
+    state low: 9999
+    state right: -9999
+    state high: -9999
+    whole.each { one in one.each { point in
+        left: smaller(left, point.x)
+        low: smaller(low, point.y)
+        right: larger(right, point.x)
+        high: larger(high, point.y)
+    } }
+    return FontGlyph(outlines: whole, left: left, low: low, right: right, high: high)
+}
