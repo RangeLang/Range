@@ -1,0 +1,21 @@
+// Reads an enum's cases and gives it a list of them.
+macro caseIterable: Enum {
+    #graph {
+        extension #Enum.name { derived cases: #Enum.cases }
+    }
+}
+
+@caseIterable
+enum Direction {
+    case north
+    case east
+    case south
+    case west
+}
+
+// Prints north, east, south and west.
+@main {
+    Direction.cases.each { way in
+        print("\(way)")
+    }
+}

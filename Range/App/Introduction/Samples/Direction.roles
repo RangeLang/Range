@@ -1,0 +1,12 @@
+1 1 4 keyword
+1 6 9 type declaration 0
+1 16 1 punctuation
+2 5 4 keyword
+2 10 5 enumMember declaration 1
+3 5 4 keyword
+3 10 4 enumMember declaration 1
+4 5 4 keyword
+4 10 5 enumMember declaration 1
+5 5 4 keyword
+5 10 4 enumMember declaration 1
+6 1 1 punctuation

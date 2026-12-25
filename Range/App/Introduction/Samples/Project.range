@@ -1,0 +1,3 @@
+// A project of its own, so that these are no part of the introduction's
+// program: it shows them. Each stands by itself.
+@project construct Samples {}

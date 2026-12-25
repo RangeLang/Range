@@ -1,0 +1,100 @@
+import Math, View
+
+// A piece of Range code. It is as wide as its longest line, and as the room it
+// has where that is too narrow for one: such a line goes on below, a step
+// further in.
+//
+//     Code(samples.direction, size: look.code)
+//
+// A line that is shown another way is another line:
+//
+//     Code(samples.direction.map { line, at in { at = lit -> line.with(glow: 1);  line } }, size: look.code)
+@view construct Code {
+    let _ lines: Array<CodeLine>
+    let size: Length
+    // From one row to the next, and what an empty line takes, in sizes.
+    let height: Length(1.15)
+    let empty: Length(0)
+
+    derived body: Stack(gap: size * 0.16, lines.map { line in
+        line.words.isEmpty() -> aView(of: Space().frame(height: size * empty))
+        aView(of: CodeRows(line: line, size: size, height: size * height))
+    }).font(Font.geistMono, size: size).tracking(size * -0.07)
+}
+
+// One line of it, in as many rows as it takes.
+@view construct CodeRows {
+    let line: CodeLine
+    let size: Length
+    let height: Length
+    // Every letter is 0.6 of the size wide, and stands 0.07 closer.
+    derived letter: size * 0.53
+    // A step in is 1.7 letters that do not.
+    derived step: size * 1.02
+    derived indent: step * Length(line.steps)
+    derived rows: broken(words: line.words, letter: letter, room: layout.proposal.width - indent, step: step)
+    // All letters are equally wide, so its size is known without them.
+    derived width: {
+        rows.count > 1 -> layout.proposal.width
+        indent + letter * Length(line.words.reduce(initial: 0) { all, word in all + word.count })
+    }
+
+    // The words come once it stands in the window. A whole program is long, and
+    // most of it is outside.
+    derived body: {
+        layout.placed & layout.visibility > 0 -> aView(of: Stack(rows.map { words, at in
+            aView(of: CodeRow(words, glow: line.glow, indent: indent + { at > 0 -> step;  Length(0) }).frame(height: height))
+        }).position(x: size * 0.5 * Length(larger(line.glow, line.moved))))
+        aView(of: Space().frame(width: width, height: height * Length(rows.count)))
+    }
+}
+
+@view construct CodeRow {
+    let _ words: Array<CodeWord>
+    let glow: Float<bits: 32>
+    let indent: Length
+    @environment look: Look
+
+    derived body: Stack(axis: .x, alignment: .center) {
+        Space().frame(width: indent)
+        Text(words.reduce(initial: "") { all, word in all + word.text }, pieces: words.map { word in text(of: word) })
+    }
+
+    function text {
+        let of word: CodeWord
+        let color: word.shade.color.mixed(with: look.blue, amount: glow)
+        word.light = .present(light) ->
+            return Text(word.text).color(look.unreached.mixed(with: color, amount: light)).fontWeight({ light > 0.5 -> Weight.medium;  Weight.regular })
+        return Text(word.text).color(color).fontWeight(word.shade.weight)
+    }
+}
+
+// `words` in rows no wider than `room`, where all but the first have a step
+// less. A row ends before a space, which is left out. Half a point is only what
+// adding up leaves.
+function broken {
+    let words: Array<CodeWord>
+    let letter: Length
+    let room: Length
+    let step: Length
+    state rows: Array<Array<CodeWord>>()
+    state row: Array<CodeWord>()
+    state used: 0
+    words.each { word, at in
+        // What cannot be parted from it goes with it.
+        state reach: used + word.count
+        state next: at + 1
+        next < words.count { words[next].spaced -> break;  reach: reach + words[next].count;  next: next + 1 }
+        word.spaced & used > 0 & Length(reach) * letter > room + 0.5 - { rows.isEmpty() -> Length(0);  step } -> {
+            rows.append(row)
+            let first: word.saying(word.text.slice(at: 1..<word.text.count))
+            row: [first]
+            used: first.count
+            continue
+        }
+        row.append(word)
+        used: used + word.count
+    }
+    rows.append(row)
+    return rows
+}

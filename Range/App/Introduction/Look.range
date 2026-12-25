@@ -50,6 +50,17 @@ import Math, View
     derived between: leading - text * 1.371
     // The serif's letters are drawn for the size they are read at.
     derived serif: Font(file: "Fonts/SourceSerif4-latin-opsz-normal.woff2", axes: [FontAxes.opticalSize(value: Float(Float<bits: 32>(text)))])
+    // Range code: how large it is, and smaller where a whole program has to
+    // fit the window, or runs on for many of them.
+    derived code: larger(clamp(smaller(window.width * 0.044, window.height * 0.072), low: 24, high: 68) * 0.75, 13)
+    derived macroCode: clamp(smaller(window.width * 0.031, window.height * 0.027), low: 10, high: 26)
+    derived programCode: clamp(window.width * 0.034, low: 12, high: 16)
+    // The room it has: what is not at least as wide goes on in a second row.
+    derived codeRoom: window.width - clamp(window.width * 0.1, low: 28, high: 176) * 2
+    // What is lit, and what is not reached yet.
+    derived blue: OKLCH(lightness: 0.65, chroma: 0.2, hue: 252).color()
+    derived unreached: Colors.hex(value: 0xB4B8BE)
+
     // How far from the window's top and bottom it fades.
     derived edge: window.height * 0.07
 }

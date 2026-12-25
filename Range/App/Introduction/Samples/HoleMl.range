@@ -1,0 +1,28 @@
+construct Neuron {
+    let weights: Array<Float<bits: 32>>
+    let bias: Float<bits: 32>
+}
+function dot {
+    let a: Array<Float<bits: 32>>
+    let b: Array<Float<bits: 32>>
+    state sum: Float<bits: 32>(0.0)
+    [0..<a.count].each { index in sum: sum + a.read(at: index) * b.read(at: index) }
+    return sum
+}
+function relu {
+    let of: Float<bits: 32>
+    return Math.larger(of, 0.0)
+}
+function fire {
+    let neuron: Neuron
+    let inputs: Array<Float<bits: 32>>
+    return relu(of: dot(a: neuron.weights, b: inputs) + neuron.bias)
+}
+function step {
+    let weights: Array<Float<bits: 32>>
+    let gradient: Array<Float<bits: 32>>
+    let rate: Float<bits: 32>
+    state next: Array<Float<bits: 32>>()
+    [0..<weights.count].each { index in next.append(weights.read(at: index) - rate * gradient.read(at: index)) }
+    return next
+}

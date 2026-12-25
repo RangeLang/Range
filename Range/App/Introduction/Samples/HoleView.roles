@@ -1,0 +1,281 @@
+1 1 9 keyword
+1 11 13 type declaration 0
+1 25 1 punctuation
+2 5 3 keyword
+2 9 1 property declaration 1
+2 10 1 punctuation
+2 12 5 type
+2 17 1 punctuation
+2 18 4 label
+2 22 1 punctuation
+2 24 2 number
+2 26 1 punctuation
+2 27 1 punctuation
+2 28 3 number
+2 31 1 punctuation
+3 5 3 keyword
+3 9 1 property declaration 1
+3 10 1 punctuation
+3 12 5 type
+3 17 1 punctuation
+3 18 4 label
+3 22 1 punctuation
+3 24 2 number
+3 26 1 punctuation
+3 27 1 punctuation
+3 28 3 number
+3 31 1 punctuation
+4 5 3 keyword
+4 9 1 property declaration 1
+4 10 1 punctuation
+4 12 5 type
+4 17 1 punctuation
+4 18 4 label
+4 22 1 punctuation
+4 24 2 number
+4 26 1 punctuation
+4 27 1 punctuation
+4 28 3 number
+4 31 1 punctuation
+5 1 1 punctuation
+6 1 8 keyword
+6 10 7 function declaration 0
+6 18 1 punctuation
+7 5 3 keyword
+7 9 2 parameter declaration 1
+7 11 1 punctuation
+7 13 5 type
+7 18 1 punctuation
+7 19 4 label
+7 23 1 punctuation
+7 25 2 number
+7 27 1 punctuation
+8 5 6 keyword
+8 12 13 type
+8 25 1 punctuation
+8 26 1 label
+8 27 1 punctuation
+8 29 2 parameter
+8 31 1 punctuation
+8 33 1 label
+8 34 1 punctuation
+8 36 2 parameter
+8 38 1 punctuation
+8 40 1 label
+8 41 1 punctuation
+8 43 2 parameter
+8 45 1 punctuation
+9 1 1 punctuation
+10 1 5 keyword
+10 7 5 macro declaration 0
+10 12 1 punctuation
+10 14 9 type
+10 24 1 punctuation
+11 5 3 keyword
+11 9 10 parameter declaration 1
+11 19 1 punctuation
+11 21 6 type
+12 5 10 parameter
+12 15 1 punctuation
+12 16 5 property
+12 22 1 operator
+12 24 1 number
+12 26 2 keyword
+12 29 10 function
+12 39 1 punctuation
+12 40 37 string
+12 77 1 punctuation
+13 5 3 keyword
+13 9 5 variable declaration 1
+13 14 1 punctuation
+13 16 10 parameter
+13 26 1 punctuation
+13 27 5 property
+14 5 1 macro
+14 6 5 macro
+14 12 1 punctuation
+15 9 9 keyword
+15 19 1 macro
+15 20 9 macro
+15 29 1 punctuation
+15 30 4 property
+15 35 1 punctuation
+16 13 7 keyword
+16 21 10 property declaration 3
+16 31 1 punctuation
+16 33 1 macro
+16 34 10 macro
+17 13 7 keyword
+17 21 14 property declaration 3
+17 35 1 punctuation
+17 37 1 macro
+17 38 5 macro
+18 9 1 punctuation
+19 5 1 punctuation
+20 1 1 punctuation
+21 1 1 decorator
+21 2 5 decorator
+21 7 1 punctuation
+21 8 10 label
+21 18 1 punctuation
+21 20 4 string
+21 24 1 punctuation
+22 1 9 keyword
+22 11 5 type declaration 0
+22 17 1 punctuation
+22 18 1 punctuation
+23 1 9 keyword
+23 11 4 type declaration 0
+23 16 1 punctuation
+24 5 3 keyword
+24 9 1 property declaration 1
+24 10 1 punctuation
+24 12 4 boolean
+25 5 3 keyword
+25 9 1 property declaration 1
+25 10 1 punctuation
+25 12 4 boolean
+26 1 1 punctuation
+27 1 9 keyword
+27 11 4 type declaration 0
+27 16 1 punctuation
+28 5 3 keyword
+28 9 5 property declaration 1
+28 14 1 punctuation
+28 16 5 type
+28 21 1 punctuation
+28 22 4 label
+28 26 1 punctuation
+28 28 2 number
+28 30 1 punctuation
+28 31 1 punctuation
+28 32 3 number
+28 35 1 punctuation
+29 5 3 keyword
+29 9 5 property declaration 1
+29 14 1 punctuation
+29 16 5 type
+29 21 1 punctuation
+29 22 4 label
+29 26 1 punctuation
+29 28 2 number
+29 30 1 punctuation
+29 31 1 punctuation
+29 32 3 number
+29 35 1 punctuation
+30 1 1 punctuation
+31 1 9 keyword
+31 11 4 type declaration 0
+31 16 1 punctuation
+32 5 3 keyword
+32 9 2 property declaration 1
+32 11 1 punctuation
+32 13 3 type
+33 5 3 keyword
+33 9 5 property declaration 1
+33 14 1 punctuation
+33 16 8 type
+34 5 3 keyword
+34 9 13 property declaration 1
+34 22 1 punctuation
+34 24 5 type
+34 29 1 punctuation
+34 30 4 label
+34 34 1 punctuation
+34 36 2 number
+34 38 1 punctuation
+35 1 1 punctuation
+36 1 8 keyword
+36 10 7 function declaration 0
+36 18 1 punctuation
+37 5 3 keyword
+37 9 2 parameter declaration 1
+37 11 1 punctuation
+37 13 3 type
+38 5 3 keyword
+38 9 5 parameter declaration 1
+38 14 1 punctuation
+38 16 5 type
+38 21 1 punctuation
+38 22 4 type
+38 26 1 punctuation
+39 5 5 parameter
+39 10 1 punctuation
+39 11 4 method
+39 16 1 punctuation
+39 18 4 parameter declaration 2
+39 23 2 keyword
+39 26 4 parameter
+39 30 1 punctuation
+39 31 2 property
+39 34 1 operator
+39 36 2 parameter
+39 39 2 keyword
+39 42 6 keyword
+39 49 4 type
+39 53 1 operator
+39 54 1 punctuation
+39 55 7 enumMember
+39 62 1 punctuation
+39 63 4 parameter
+39 67 1 punctuation
+39 69 1 punctuation
+40 5 6 keyword
+40 12 4 type
+40 16 1 operator
+40 17 1 punctuation
+40 18 6 enumMember
+41 1 1 punctuation
+42 1 8 keyword
+42 10 7 function declaration 0
+42 18 1 punctuation
+43 5 3 keyword
+43 9 4 parameter declaration 1
+43 13 1 punctuation
+43 15 4 type
+44 5 3 keyword
+44 9 5 parameter declaration 1
+44 14 1 punctuation
+44 16 5 type
+44 21 1 punctuation
+44 22 4 type
+44 26 1 punctuation
+45 5 5 keyword
+45 11 6 variable declaration 1
+45 17 1 punctuation
+45 19 5 type
+45 24 1 punctuation
+45 25 4 type
+45 29 1 punctuation
+45 30 1 punctuation
+45 31 1 punctuation
+46 5 5 parameter
+46 10 1 punctuation
+46 11 4 method
+46 16 1 punctuation
+46 18 3 parameter declaration 2
+46 22 2 keyword
+46 25 3 parameter
+46 28 1 punctuation
+46 29 2 property
+46 32 2 operator
+46 35 4 parameter
+46 39 1 punctuation
+46 40 2 property
+46 43 2 keyword
+46 46 6 variable
+46 52 1 punctuation
+46 53 6 method
+46 59 1 punctuation
+46 60 3 parameter
+46 63 1 punctuation
+46 65 1 punctuation
+47 5 6 variable
+47 11 1 punctuation
+47 12 6 method
+47 18 1 punctuation
+47 19 4 parameter
+47 23 1 punctuation
+48 5 6 keyword
+48 12 6 variable
+49 1 1 punctuation

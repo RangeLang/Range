@@ -1,0 +1,149 @@
+import Files, Highlighting, Math, View
+
+// The pieces of Range code that the page shows. Each is a file in Samples, and
+// beside it lies what Range says of its words (Samples/make-roles). They are
+// read once, by the page, and given to all in it:
+//
+//     state samples: samples()
+//     Space { … }.saying(samples)
+@environment construct Samples {
+    let direction: Array<CodeLine>()
+    let color: Array<CodeLine>()
+    let clamp: Array<CodeLine>()
+    let caseIterable: Array<CodeLine>()
+    let mandelbrot: Array<CodeLine>()
+    // The whirlpool's three strips.
+    let math: Array<CodeLine>()
+    let view: Array<CodeLine>()
+    let ml: Array<CodeLine>()
+}
+
+function samples {
+    let shades: Shades()
+    return Samples(
+        direction: sample(of: "Direction", in: shades),
+        color: sample(of: "Color", in: shades),
+        clamp: sample(of: "Clamp", in: shades),
+        caseIterable: sample(of: "CaseIterable", in: shades),
+        mandelbrot: sample(of: "Mandelbrot", in: shades),
+        math: ["HoleMath", "HoleInterval", "Direction", "Color"].reduce(initial: Array<CodeLine>()) { all, name in all + sample(of: name, in: shades) },
+        view: sample(of: "HoleView", in: shades),
+        ml: sample(of: "HoleMl", in: shades))
+}
+
+// A line of code: how many steps it is in, and its words.
+construct CodeLine {
+    let steps: 0
+    let words: Array<CodeWord>()
+    // From 0 to 1: its words turn blue, and it moves to the right.
+    let glow: Float<bits: 32>(0)
+    // From 0 to 1: it only moves.
+    let moved: Float<bits: 32>(0)
+
+    function with {
+        let words all: words
+        let glow now: glow
+        let moved far: moved
+        return CodeLine(steps: steps, words: all, glow: now, moved: far)
+    }
+
+    // All of it as far lit as `much`, or each word as its place in it says.
+    function lit { let _ much: Float<bits: 32>;  return with(words: words.map { word in word.lit(much) }) }
+    function lit { let _ much: (Int) -> Float<bits: 32>;  return with(words: words.map { word, at in word.lit(much(at)) }) }
+}
+
+// A piece of a line in one color, with the space before it. No other space is in
+// it, so that a line can be broken before any word that begins with one.
+construct CodeWord {
+    let text: String
+    let shade: Shade
+    // From 0, the grey of what is not reached yet, to 1, its own color. It is
+    // in neither look where nothing is said.
+    let light: Float<bits: 32>?
+
+    derived spaced: text.count > 0 & text.byte(at: 0) = " "
+    // How many letters it has.
+    let count: text.scalars.count
+
+    function lit { let _ much: Float<bits: 32>;  return CodeWord(text: text, shade: shade, light: .present(saturate(much))) }
+    // Something else in its place, such as a number that changes.
+    function saying { let _ other: String;  return CodeWord(text: other, shade: shade, light: light) }
+}
+
+// How words of one kind look.
+construct Shade { let name: "";  let color: Color;  let weight: Weight.regular }
+
+// Range's own colors, worked out for a white page (Range/Highlighting).
+construct Shades {
+    let used: roles().map { role in shade(role: role) }
+    // Names where they are declared, by how many blocks they are in.
+    let declared: declarations().map { role in shade(role: role) }
+
+    // For a word as `range highlight` says it: line, column, length, role, and
+    // for a declared name "declaration" and its depth.
+    function of {
+        let said: Array<String>
+        said.count > 5 -> return declared[smaller(number(said[5]), declared.count - 1)]
+        return named(said[3])
+    }
+    function named { let _ name: String;  used.each { one in one.name = name -> return one };  return used[0] }
+}
+
+function shade {
+    let role: SyntaxInk
+    return Shade(name: role.name, color: paletteInk(role: role, needed: role.contrast, ground: Colors.white()).color(),
+        weight: { role.weight >= 700 -> Weight.bold;  role.weight >= 600 -> Weight.semibold;  Weight.regular })
+}
+
+// The lines of a sample.
+function sample {
+    let of name: String
+    let in shades: Shades()
+    let said: lines(of: "\(name).roles").map { one in one.words }
+    state next: 0
+    return lines(of: "\(name).range").map { line, at in
+        state indent: 0
+        indent < line.count & line.byte(at: indent) = " " { indent: indent + 1 }
+        state words: Array<CodeWord>()
+        state here: indent
+        next < said.count {
+            let one: said[next]
+            number(one[0]) != at + 1 -> break
+            let to: number(one[1]) - 1 + number(one[2])
+            words: words + cut(of: line.slice(at: here..<to), shade: shades.of(said: one))
+            here: to
+            next: next + 1
+        }
+        // Nothing is said of a comment, and only one can stand behind the last word.
+        CodeLine(steps: indent / 4, words: words + cut(of: line.slice(at: here..<line.count), shade: shades.named("comment")))
+    }
+}
+
+function lines {
+    let of name: String
+    FileSystem().file<String>(at: programFile(at: "Samples/\(name)")).read() = .done(text) -> return text.lines
+    warning("Samples/\(name) is not there")
+    return Array<String>()
+}
+
+// `of`, cut before each space that a letter follows.
+function cut {
+    let of text: String
+    let shade: Shade
+    state result: Array<CodeWord>()
+    state from: 0
+    [1..<text.count].each { at in
+        text.byte(at: at) != " " | text.byte(at: at - 1) = " " -> continue
+        result.append(CodeWord(text: text.slice(at: from..<at), shade: shade))
+        from: at
+    }
+    from < text.count -> result.append(CodeWord(text: text.slice(at: from..<text.count), shade: shade))
+    return result
+}
+
+function number {
+    let _ text: String
+    state value: 0
+    text.bytes.each { digit in value: value * 10 + Int(digit) - 48 }
+    return value
+}

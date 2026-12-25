@@ -1,0 +1,37 @@
+construct Math {
+    function add<T: @integer | @float> {
+        let _ a: T
+        let _ b: T
+        return a + b
+    }
+    @metal(name: "clamp")
+    function clamp<T: @integer | @float> {
+        let _ value: T
+        let low: T
+        let high: T
+        low > high -> diagnostic("clamp: low is above high")
+        value < low -> return low
+        value > high -> return high
+        return value
+    }
+    @metal(name: "abs")
+    function absolute<T: @integer | @float> {
+        let _ of: T
+        of < -of -> return -of
+        return of
+    }
+    @metal(name: "min")
+    function smaller<T: @integer | @float> {
+        let _ a: T
+        let _ b: T
+        b < a -> return b
+        return a
+    }
+    @metal(name: "max")
+    function larger<T: @integer | @float> {
+        let _ a: T
+        let _ b: T
+        b > a -> return b
+        return a
+    }
+}

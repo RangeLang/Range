@@ -1,0 +1,49 @@
+construct Magnification {
+    let x: Float<bits: 32>(1.0)
+    let y: Float<bits: 32>(1.0)
+    let z: Float<bits: 32>(1.0)
+}
+function uniform {
+    let by: Float<bits: 32>
+    return Magnification(x: by, y: by, z: by)
+}
+macro space: Construct {
+    let dimensions: String
+    dimensions.count < 1 -> diagnostic("a @space has at least one dimension")
+    let count: dimensions.count
+    #graph {
+        extension #Construct.name {
+            derived dimensions: #dimensions
+            derived dimensionCount: #count
+        }
+    }
+}
+@space(dimensions: "xy")
+construct Plane {}
+construct Axes {
+    let x: true
+    let y: true
+}
+construct Zoom {
+    let lower: Float<bits: 32>(1.0)
+    let upper: Float<bits: 32>(1.0)
+}
+construct Look {
+    let id: Int
+    let focus: Position
+    let magnification: Float<bits: 32>
+}
+function lookFor {
+    let id: Int
+    let looks: Array<Look>
+    looks.each { look in look.id = id -> return Look?.present(look) }
+    return Look?.absent
+}
+function keeping {
+    let look: Look
+    let looks: Array<Look>
+    state result: Array<Look>()
+    looks.each { one in one.id != look.id -> result.append(one) }
+    result.append(look)
+    return result
+}

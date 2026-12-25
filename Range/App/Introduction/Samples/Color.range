@@ -1,0 +1,6 @@
+construct Color {
+    let red: Float<bits: 32>
+    let green: Float<bits: 32>
+    let blue: Float<bits: 32>
+    let alpha: Float<bits: 32>(1.0)
+}

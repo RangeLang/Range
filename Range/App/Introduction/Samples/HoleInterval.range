@@ -1,0 +1,12 @@
+@interval
+construct Interval {
+    let lower: Int
+    let upper: Int
+
+    @iteration
+    function element {
+        let at: Int
+        lower + at < upper -> return lower + at
+        return Int?.absent
+    }
+}

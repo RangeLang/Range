@@ -420,7 +420,7 @@ warns joined "" '@flat construct Box { let n: Int }\n@main { state n: 1;  [0..<3
     || fail "a token check warned in the language's own sources"
 # What Range asks of C is declared in its folders' Extern.range files alone.
 # Tests and example programs declare their own.
-strays="$(cd "$REPO_ROOT" && find Range -name '.*' -prune -o \( -path Range/App/Testing -o -path Range/App/Examples \) -prune \
+strays="$(cd "$REPO_ROOT" && find Range -name '.*' -prune -o \( -path Range/App/Testing -o -path Range/App/Examples -o -path Range/App/Introduction/Samples \) -prune \
     -o -name '*.range' ! -name Extern.range -exec grep -nHE '^([^/]|/[^/])*@extern' {} +)" || true
 [[ -z "$strays" ]] || fail "an @extern stands outside an Extern.range: $strays"
 

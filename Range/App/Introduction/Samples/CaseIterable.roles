@@ -1,0 +1,59 @@
+2 1 5 keyword
+2 7 12 macro declaration 0
+2 19 1 punctuation
+2 21 4 type
+2 26 1 punctuation
+3 5 1 macro
+3 6 5 macro
+3 12 1 punctuation
+4 9 9 keyword
+4 19 1 macro
+4 20 4 macro
+4 24 1 punctuation
+4 25 4 property
+4 30 1 punctuation
+4 32 7 keyword
+4 40 5 property declaration 3
+4 45 1 punctuation
+4 47 1 macro
+4 48 4 macro
+4 52 1 punctuation
+4 53 5 property
+4 59 1 punctuation
+5 5 1 punctuation
+6 1 1 punctuation
+8 1 1 decorator
+8 2 12 decorator
+9 1 4 keyword
+9 6 9 type declaration 0
+9 16 1 punctuation
+10 5 4 keyword
+10 10 5 enumMember declaration 1
+11 5 4 keyword
+11 10 4 enumMember declaration 1
+12 5 4 keyword
+12 10 5 enumMember declaration 1
+13 5 4 keyword
+13 10 4 enumMember declaration 1
+14 1 1 punctuation
+17 1 1 decorator
+17 2 4 decorator
+17 7 1 punctuation
+18 5 9 type
+18 14 1 punctuation
+18 15 5 property
+18 20 1 punctuation
+18 21 4 method
+18 26 1 punctuation
+18 28 3 parameter declaration 2
+18 32 2 keyword
+19 9 5 function
+19 14 1 punctuation
+19 15 1 string
+19 16 2 punctuation
+19 18 3 parameter
+19 21 1 punctuation
+19 22 1 string
+19 23 1 punctuation
+20 5 1 punctuation
+21 1 1 punctuation

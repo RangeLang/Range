@@ -1,0 +1,46 @@
+1 1 8 keyword
+1 10 5 function declaration 0
+1 15 1 punctuation
+1 16 1 typeParameter declaration 0
+1 17 1 punctuation
+1 19 3 type
+1 23 1 operator
+1 25 5 type
+1 30 1 punctuation
+1 32 1 punctuation
+2 5 3 keyword
+2 9 1 keyword
+2 11 5 parameter declaration 1
+2 16 1 punctuation
+2 18 1 typeParameter
+3 5 3 keyword
+3 9 3 parameter declaration 1
+3 12 1 punctuation
+3 14 1 typeParameter
+4 5 3 keyword
+4 9 4 parameter declaration 1
+4 13 1 punctuation
+4 15 1 typeParameter
+5 5 3 parameter
+5 9 1 operator
+5 11 4 parameter
+5 16 2 keyword
+5 19 10 function
+5 29 1 punctuation
+5 30 26 string
+5 56 1 punctuation
+6 5 5 parameter
+6 11 1 operator
+6 13 3 parameter
+6 17 2 keyword
+6 20 6 keyword
+6 27 3 parameter
+7 5 5 parameter
+7 11 1 operator
+7 13 4 parameter
+7 18 2 keyword
+7 21 6 keyword
+7 28 4 parameter
+8 5 6 keyword
+8 12 5 parameter
+9 1 1 punctuation
