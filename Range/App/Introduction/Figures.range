@@ -4,17 +4,14 @@ import Math, View
 // light runs along each, in time with the page's clock.
 @view construct Figures {
     @environment look: Look
-    // Letters stand a little apart or closer, so that the words fill their lines.
-    derived apart: look.text * 0.025
-    derived closer: look.text * -0.018
 
     derived body: Space {
         LineFigure()
-        Paragraph("The two ends can be laid out apart, here and there, copied or shared. That is where control comes from. But the meaning never splits.").tracking(apart)
-        Passage(Text("Nodes come in three forms. ") + named("Construct") + Text(" gathers values, ") + named("enum") + Text(" chooses between them, ") + named("function") + Text(" moves between them.")).tracking(apart)
+        Paragraph(Text("The two ends can be laid out apart, here and there, copied or shared. That is where control comes from. But the meaning never splits.")).tracking(look.looser)
+        Paragraph(Text("Nodes come in three forms. ") + named("Construct") + Text(" gathers values, ") + named("enum") + Text(" chooses between them, ") + named("function") + Text(" moves between them.")).tracking(look.looser)
         TriangleFigure()
-        Passage(Text("Inside a node, every member is one of four things. ") + named("let") + Text(" is fixed. ") + named("state") + Text(" can change. ") + named("binding") + Text(" is someone else's. ") + named("derived") + Text(" is worked out when asked.")).tracking(closer)
-        Paragraph("Other languages choose once for the whole type. Range lets each member choose.").tracking(apart)
+        Paragraph(Text("Inside a node, every member is one of four things. ") + named("let") + Text(" is fixed. ") + named("state") + Text(" can change. ") + named("binding") + Text(" is someone else's. ") + named("derived") + Text(" is worked out when asked.")).tracking(look.closer)
+        Paragraph(Text("Other languages choose once for the whole type. Range lets each member choose.")).tracking(look.looser)
         SquareFigure()
     }.layout(Column(gap: look.gap, alignment: .center))
 
@@ -34,8 +31,7 @@ import Math, View
             Text(":").lineHeight(letters)
             Text("Value").lineHeight(letters)
         }.layout(Row(gap: letters * 0.34)).font(Font.geistMonoMedium, size: letters).tracking(letters * -0.035).color(look.range)
-        Edge(from: Position(x: 0, y: 0.5), to: Position(x: 1, y: 0.5), light: score.line, reach: 0.24 * swelling(near: score.line))
-            .frame(width: look.column - 50, height: 4)
+        Edge(from: Position(), to: Position(x: look.column - 54), ink: look.range, lit: look.paper, light: score.line, reach: 0.24 * swelling(near: score.line))
     }.layout(Column(gap: 56, alignment: .center))
 }
 
@@ -45,38 +41,30 @@ import Math, View
 
     derived body: Space {
         Text("3 CONCRETE SUBSTRATE FORMS").lineHeight(32).font(Font.geistMono, size: 10).tracking(0.8).color(look.ink.with(alpha: 0.62))
-        Space().frame(height: 30)
-        CornerName("CONSTRUCT", corner: 0, of: 3)
-        Space().frame(height: 16)
-        Outline(corners: [Position(x: 0.5, y: 0), Position(x: 1, y: 1), Position(x: 0, y: 1)]).frame(width: 293, height: 254)
-        Space().frame(height: 11)
+        CornerName("CONSTRUCT", corner: 0, of: 3).padding(top: 30, bottom: 16)
+        Outline(corners: [Position(x: 144.5, y: 0), Position(x: 289, y: 250), Position(x: 0, y: 250)])
         Space {
             CornerName("ENUM", corner: 2, of: 3)
             Space().grows(.x)
             CornerName("FUNCTION", corner: 1, of: 3)
-        }.layout(Row()).frame(width: 347)
-        Space().frame(height: 6)
+        }.layout(Row()).frame(width: 347).padding(top: 11, bottom: 6)
     }.layout(Column(alignment: .center))
 }
 
 // The four things a member of it can be.
 @view construct SquareFigure {
     derived body: Space {
-        Space().frame(height: 31)
         Space {
             CornerName("LET", corner: 0, of: 4)
             Space().grows(.x)
             CornerName("STATE", corner: 1, of: 4)
-        }.layout(Row()).frame(width: 310)
-        Space().frame(height: 8)
-        Outline(corners: [Position(x: 0, y: 0), Position(x: 1, y: 0), Position(x: 1, y: 1), Position(x: 0, y: 1)]).frame(side: 266)
-        Space().frame(height: 15)
+        }.layout(Row()).frame(width: 310).padding(top: 31, bottom: 8)
+        Outline(corners: [Position(), Position(x: 262), Position(x: 262, y: 262), Position(y: 262)])
         Space {
             CornerName("DERIVED", corner: 3, of: 4)
             Space().grows(.x)
             CornerName("BINDING", corner: 2, of: 4)
-        }.layout(Row()).frame(width: 310)
-        Space().frame(height: 3)
+        }.layout(Row()).frame(width: 310).padding(top: 15, bottom: 3)
     }.layout(Column(alignment: .center))
 }
 
@@ -93,70 +81,60 @@ import Math, View
 }
 
 // The lines from each corner to the next and back to the first, and the light
-// that goes round on them. A corner is said in shares of the frame.
+// that goes round on them. Their round ends go two points beyond the corners.
 @view construct Outline {
     let corners: Array<Position>
+    @environment look: Look
     @environment score: Score
-    derived count: Float<bits: 32>(corners.count)
-    derived light: score.round(of: corners.count)
+    derived round: score.round(of: corners.count)
     // At a corner it swells, but never past the two edges that meet there.
-    derived reach: smaller(0.18 * count * swelling(near: light - Math.floor(light)), 1)
+    derived reach: smaller(0.18 * Float<bits: 32>(corners.count) * swelling(near: round - Math.floor(round)), 1)
 
     derived body: Space {
         corners.each { corner, at in
-            Edge(from: corner, to: corners[(at + 1) % corners.count], light: seen(from: Float<bits: 32>(at)), reach: reach)
+            Edge(from: corner, to: corners[(at + 1) % corners.count], ink: look.range, lit: look.paper, light: score.light(on: at, of: corners.count), reach: reach)
         }
-    }
-
-    // Where the light is for the edge that begins at a corner, counted from
-    // there: the shorter way round, seen from the edge's middle.
-    function seen {
-        let from corner: Float<bits: 32>
-        let ahead: light - corner
-        ahead > count / 2 + 0.5 -> return ahead - count
-        ahead < 0.5 - count / 2 -> return ahead + count
-        return ahead
-    }
+    }.padding(left: 2, top: 2)
 }
 
-// A blue line, white where the light is. `light` and `reach` are lengths of the
-// line: 0 is its beginning, and 1 its end.
+// A line from one point to another in `ink`, and `lit` where the light is.
 @view construct Edge {
     let from: Position
     let to: Position
+    let ink: Color
+    let lit: Color
+    let width: Length(3.5)
+    // Where the light is and how far it reaches, in lengths of the line: 0 is
+    // its beginning, and 1 its end.
     let light: Float<bits: 32>
     let reach: Float<bits: 32>
-    @environment look: Look
+    // What there is around the line, for its round ends.
+    derived room: width / 2 + 0.25
+    derived corner: Position(x: smaller(from.x, to.x) - room, y: smaller(from.y, to.y) - room)
 
-    derived body: painted(ink: look.range.oklab(), paper: look.paper.oklab())
+    derived body: painted(from: (from - corner).vector, way: (to - from).vector, half: Float<bits: 32>(width / 2), ink: ink.oklab(), lit: lit.oklab())
+        .frame(width: absolute(to.x - from.x) + room * 2, height: absolute(to.y - from.y) + room * 2).position(x: corner.x, y: corner.y)
 
     // A pixel's function works out no OKLab, so it is given the two colors in it.
     function painted {
+        let from: Vector
+        let way: Vector
+        let half: Float<bits: 32>
         let ink: OKLab
-        let paper: OKLab
+        let lit: OKLab
         return Space { point, size in
-            // Its round ends have their room within the frame.
-            let room: Size(width: size.width - 4, height: size.height - 4)
-            let start: Vector(x: Float<bits: 32>(from.x * room.width) + 2, y: Float<bits: 32>(from.y * room.height) + 2)
-            let way: Vector(x: Float<bits: 32>((to.x - from.x) * room.width), y: Float<bits: 32>((to.y - from.y) * room.height))
-            let here: Vector(x: Float<bits: 32>(point.x), y: Float<bits: 32>(point.y)) - start
+            let here: Vector(x: Float<bits: 32>(point.x), y: Float<bits: 32>(point.y)) - from
             let along: saturate((here.x * way.x + here.y * way.y) / (way.x * way.x + way.y * way.y))
             let away: (here - way.scaled(by: along)).length()
-            let blue: soft(absolute(along - light) / reach)
-            OKLab(lightness: paper.lightness + (ink.lightness - paper.lightness) * blue, a: ink.a * blue, b: ink.b * blue, alpha: saturate((1.75 - away) * 2 + 0.5)).color()
+            let dark: soft(absolute(along - light) / reach)
+            OKLab(lightness: lit.lightness + (ink.lightness - lit.lightness) * dark, a: lit.a + (ink.a - lit.a) * dark, b: lit.b + (ink.b - lit.b) * dark,
+                alpha: saturate((half - away) * 2 + 0.5)).color()
         }
     }
 }
 
-// From 0 to 1, with a soft beginning and a soft end.
-@gpu function soft {
-    let _ share: Float<bits: 32>
-    let t: saturate(share)
-    return t * t * (3 - 2 * t)
-}
-
 // How strong the light is this far from a corner, in edges.
-function glow { let _ away: Float<bits: 32>;  return soft(1 - away / 0.42) }
+function glow { let _ away: Float<bits: 32>;  return soft(away, from: 0.42, to: 0) }
 
 // How large the light is at this share of an edge: it swells towards both ends.
 function swelling { let near share: Float<bits: 32>;  return 0.52 + 1.18 * soft(glow(smaller(share, 1 - share))) }
@@ -174,8 +152,20 @@ extension Score {
     // at each corner, and is there at the beat.
     function round {
         let of corners: Int
-        let edges: (steps / 12 - { steps >= 12 -> Float<bits: 32>(1);  Float<bits: 32>(0) }) * Float<bits: 32>(corners)
+        let edges: (steps / 12 - Math.floor(steps / 12)) * Float<bits: 32>(corners)
         return Math.floor(edges) + soft(edges - Math.floor(edges))
+    }
+
+    // Where that light is for one of the edges, counted from its beginning: the
+    // shorter way round, seen from the edge's middle.
+    function light {
+        let on edge: Int
+        let of corners: Int
+        let count: Float<bits: 32>(corners)
+        let ahead: round(of: corners) - Float<bits: 32>(edge)
+        ahead > count / 2 + 0.5 -> return ahead - count
+        ahead < 0.5 - count / 2 -> return ahead + count
+        return ahead
     }
 
     // How far the name of a corner is lit.

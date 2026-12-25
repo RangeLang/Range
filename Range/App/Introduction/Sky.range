@@ -85,7 +85,7 @@ construct Night {
     let phase: Vector
     let turn: Float<bits: 32>
     let square: Vector(x: floor(point.x), y: floor(point.y))
-    let there: soft((chance(square + Vector(x: 31.2, y: 17.8)) - rarer) / 0.08)
+    let there: soft(chance(square + Vector(x: 31.2, y: 17.8)), from: rarer, to: rarer + 0.08)
     let middle: Vector(x: chance(square + Vector(x: 4.1, y: 8.7)), y: chance(square + Vector(x: 15.3, y: 2.6)))
     let sharp: 26 + 32 * chance(square + Vector(x: 21.4, y: 21.4))
     let wave: 0.5 + 0.5 * sine(turn + chance(square + phase) * 6.2831)

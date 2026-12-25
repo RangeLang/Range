@@ -3,6 +3,8 @@ import Math, View
 // The end of the page: Get Range, held in the middle of the window for a while,
 // then a whole program, and the picture that it draws.
 @view construct Ending {
+    state getRange: Room()
+    state picture: Room()
     @environment look: Look
     // For how much scrolling it is held, and how much of that is behind.
     derived hold: look.window.height * 0.6
@@ -13,12 +15,11 @@ import Math, View
     derived body: Space {
         // The program's first lines are held with it, at the window's bottom.
         Space {
-            GetRange().frame(height: screen)
+            Near(GetRange(), room: $getRange).frame(height: screen)
             Program()
         }.layout(Column(alignment: .center)).padding(top: held, bottom: hold - held)
-        Space().frame(height: look.programGap)
-        Space { MandelbrotPicture() }.layout(Column(alignment: .center)).padding(top: (look.window.height - look.picture * 35 - 14) / 2)
-            .frame(height: look.window.height)
+        Near(MandelbrotPicture(), room: $picture).padding(top: (look.window.height - look.picture * 35 - 14) / 2)
+            .frame(height: look.window.height).padding(top: look.programGap)
     }.layout(Column(alignment: .center)).frame(width: look.column)
 }
 
@@ -88,23 +89,48 @@ import Math, View
 // All of Mandelbrot. Its colors turn as one, the more the further it is read.
 @view construct Program {
     @environment look: Look
-    @environment score: Score
     @environment samples: Samples
     // From 0, where it comes into the window, to 1, with its picture in the middle.
     derived read: { layout.placed -> Float<bits: 32>((look.window.height - layout.window.position.y) / (layout.height + look.programGap + look.window.height));  0 }
-    derived strength: soft((read - 0.12) / 0.75)
 
-    derived body: Code(samples.mandelbrot.map { line in
-        strength > 0 -> line.with(words: line.words.map { word in CodeWord(text: word.text, shade: turned(word.shade), light: word.light) })
-        line
-    }, size: look.programCode, height: 1.32)
+    derived body: Space {
+        [0..<(samples.mandelbrot.count + 9) / 10].each { at in
+            Lines(from: at * 10, strength: soft(read, from: 0.12, to: 0.87))
+        }
+    }.layout(Column())
+}
+
+// Ten lines of it, which are worked out or not.
+@view construct Lines {
+    let from: Int
+    let strength: Float<bits: 32>
+    state room: Room()
+    derived body: Near(Turned(from: from, strength: strength), room: $room)
+}
+
+// The same, with their colors turned as strongly as that.
+@view construct Turned {
+    let from: Int
+    let strength: Float<bits: 32>
+    @environment look: Look
+    @environment score: Score
+    @environment samples: Samples
+
+    derived body: {
+        let lines: samples.mandelbrot.slice(at: from..<smaller(from + 10, samples.mandelbrot.count))
+        let colors: samples.shades.map { shade in turned(shade) }
+        Code(lines.map { line in line.with(words: line.words.map { word in CodeWord(text: word.text, shade: shown(word.shade, in: colors)) }) },
+            size: look.programCode, room: look.column, height: 1.32)
+    }
+
+    function shown { let _ shade: Shade;  let in colors: Array<Shade>;  colors.each { one in one.name = shade.name -> return one };  return shade }
 
     // The grey words stay as they are.
     function turned {
         let _ shade: Shade
         let own: shade.color.oklch()
         let colorful: own.chroma - 0.07
-        colorful <= 0 -> return shade
+        colorful <= 0 | strength <= 0 -> return shade
         return Shade(name: shade.name, weight: shade.weight, color: OKLCH(lightness: own.lightness,
             chroma: own.chroma + strength * smaller(colorful * 2, 0.035),
             hue: own.hue + strength * score.turn * smaller(colorful * 100, 1)).color())

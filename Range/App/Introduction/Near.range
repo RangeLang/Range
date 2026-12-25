@@ -1,0 +1,59 @@
+import View
+
+// A part of the page, which is worked out only while it is seen. How large it is
+// it knows from the first picture on, as long as the window stays as it is, and
+// out of sight it takes that room and nothing else.
+//
+// View has none of this by itself: that is why the second view here answers for
+// itself what a view is asked (ownFits, ownPlaces, ownTaps).
+//
+// What it knows is a state of the page, given to it with a `$`. It would be one
+// of its own if a layout were kept then (Range/Compiler/Steps/Kept.range): it is
+// not, once a view with such a state holds one that writes a state further out.
+@view construct Near<Part: @view> {
+    let _ part: Part
+    binding room: Room
+    @environment look: Look
+    derived body: Seldom(part, room: $room, window: look.window)
+}
+
+// How large something is in a window of that size.
+construct Room { let window: Size(width: 0, height: 0);  let size: window }
+
+@view construct Seldom<Part: @view> {
+    let _ view: Part
+    binding room: Room
+    let window: Size
+    derived body: view
+    derived known: room.window = window
+
+    // What comes down to the view in it.
+    function inner { let above: Above;  let room: Size;  return above.under(path: above.path.child(known: above.path.known([view])[0], name: view.viewKind()), room: room) }
+
+    function ownFits {
+        let above: Above
+        let own: viewWears(above: above)
+        known -> return own.fitted(size: room.size)
+        return own.fitted(size: viewFits(view, above: inner(above: own, room: above.room)).size)
+    }
+    function ownPlaces {
+        binding into: Placing
+        let above: Above
+        let at here: Place
+        // A little of the paper behind a text reaches out of its room.
+        known & !here.clip.frame.inset(by: Position(x: 0, y: -50)).meets(here.shown()) -> return
+        !known -> $into.stands.append(Standing(path: above.path, frame: here.frame))
+        let below: inner(above: viewWears(above: above), room: Size(width: here.frame.size.width, height: unbounded().height))
+        place(into: $into, view: view, fitted: viewFits(view, above: below), above: below, at: here)
+    }
+    function ownTaps {
+        let happened: Happened
+        let above: Above
+        let laid: Placing
+        binding states: Array<Kept>
+        let own: viewWears(above: above)
+        let took: tapChild(of: [view], happened: happened, path: own.path, below: own, laid: laid, states: $states)
+        happened.what = .placed -> laid.stands.each { one in one.path.slots = above.path.slots -> { $room: Room(window: window, size: one.frame.size);  return true } }
+        return took
+    }
+}

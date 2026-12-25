@@ -12,7 +12,7 @@ import Math, View
     derived body: Space {
         Stack(axis: .z, alignment: .center) { Name() }.frame(height: height).frame(into: $name)
             .padding(top: (look.window.height - height) / 2, bottom: below - height / 2)
-        Paragraph("Everything begins with a name. Braces declare. Angle brackets specialize. Parentheses apply.")
+        Paragraph(Text("Everything begins with a name. Braces declare. Angle brackets specialize. Parentheses apply."))
             .padding(bottom: larger(look.window.height / 2 - below - look.leading * 3, 0))
     }.layout(Column(alignment: .center))
 }

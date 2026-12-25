@@ -2,10 +2,7 @@ import Files, Highlighting, Math, View
 
 // The pieces of Range code that the page shows. Each is a file in Samples, and
 // beside it lies what Range says of its words (Samples/make-roles). They are
-// read once, by the page, and given to all in it:
-//
-//     state samples: samples()
-//     Space { … }.saying(samples)
+// read once, by the page (Main.range), which gives them to all in it.
 @environment construct Samples {
     let direction: Array<CodeLine>()
     let color: Array<CodeLine>()
@@ -16,6 +13,8 @@ import Files, Highlighting, Math, View
     let math: Array<CodeLine>()
     let view: Array<CodeLine>()
     let ml: Array<CodeLine>()
+    // How the words of each kind look.
+    let shades: Array<Shade>()
 }
 
 function samples {
@@ -28,23 +27,21 @@ function samples {
         mandelbrot: sample(of: "Mandelbrot", in: shades),
         math: ["HoleMath", "HoleInterval", "Direction", "Color"].reduce(initial: Array<CodeLine>()) { all, name in all + sample(of: name, in: shades) },
         view: sample(of: "HoleView", in: shades),
-        ml: sample(of: "HoleMl", in: shades))
+        ml: sample(of: "HoleMl", in: shades),
+        shades: shades.used + shades.declared)
 }
 
 // A line of code: how many steps it is in, and its words.
 construct CodeLine {
     let steps: 0
     let words: Array<CodeWord>()
-    // From 0 to 1: its words turn blue, and it moves to the right.
-    let glow: Float<bits: 32>(0)
-    // From 0 to 1: it only moves.
+    // How far it has moved to the right, from 0 to 1.
     let moved: Float<bits: 32>(0)
 
     function with {
         let words all: words
-        let glow now: glow
         let moved far: moved
-        return CodeLine(steps: steps, words: all, glow: now, moved: far)
+        return CodeLine(steps: steps, words: all, moved: far)
     }
 
     // All of it as far lit as `much`, or each word as its place in it says.

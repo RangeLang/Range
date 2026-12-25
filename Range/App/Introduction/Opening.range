@@ -13,15 +13,9 @@ import Math, View
     }
 }
 
-// A text to read, all in one color.
-@view construct Paragraph {
-    let _ words: String
-    derived body: Passage(Text(words))
-}
-
-// The same with words in it that look different. Where it leaves the window, at the top and at the bottom, its
+// A text to read. Where it leaves the window, at the top and at the bottom, its
 // lines fade into the paper.
-@view construct Passage {
+@view construct Paragraph {
     let _ words: Text
     @environment look: Look
     derived top: layout.window.position.y
@@ -37,16 +31,6 @@ import Math, View
         layout.placed & bottom > look.window.height - look.edge -> Rectangle().fill(with: Gradient(from: clear, to: look.paper))
             .frame(height: look.edge).position(y: look.window.height - look.edge - top)
     }.clipped()
-}
-
-// Where #graph stands on the page. GraphChip is what is seen there.
-@view construct GraphWord {
-    binding places: Places
-    @environment look: Look
-    derived body: Space {
-        Space().frame(width: look.word * 4, height: 48 + look.word * 3).frame(into: $places.graph)
-        Space().frame(height: 48 + look.word * 5)
-    }.layout(Column())
 }
 
 // #graph, which turns the song on and off: the large word in its place on the
@@ -69,35 +53,31 @@ import Math, View
     // From 0, the word, to 1, the chip. It starts softly, and shrinks to the end
     // by the same share at each step.
     derived changed: along * along * (2 - along)
-    derived scale: Length(power(Float<bits: 32>(look.word / 14), exponent: 1 - changed))
+    derived scale: power(Float<bits: 32>(look.word / 14), exponent: 1 - changed)
 
     // The word is in the middle at first, and at last the chip is.
     derived body: Space {
-        Chip(scale: scale, changed: changed, action: action).position(x: scale * Length(changed - 1) * 7, y: larger(word - eye.y, rest) - scale * 18)
+        Chip(changed: changed, action: action).scale(scale).position(x: Length(scale * (changed - 1)) * 7, y: larger(word - eye.y, rest) - 18)
     }.layout(Column(alignment: .center)).grows(.x)
 }
 
-// It as it looks, `scale` times as large as the small chip.
+// It as it looks, as large as the small chip.
 @view construct Chip {
-    let scale: Length
     let changed: Float<bits: 32>
     let action: () -> Void
     @environment look: Look
     @environment score: Score
     // The edge, and the white within it, come with the second half of the way.
-    derived edge: saturate(changed * 2 - 1)
+    derived edge: share(changed, from: 0.5)
     // Beside the large word the mark is smaller, and closer to it.
     derived mark: Length(4 + 4 * changed)
     derived ink: look.graph(on: score.on, chip: changed)
 
     derived body: Space {
-        Space().frame(width: scale * (31 - mark * 2))
-        Mark(square: score.on, ink: ink).frame(side: scale * mark)
-        Space().frame(width: scale * mark)
-        Text("#graph").font(Font.geistMono, size: scale * 14).fontWeight(.semibold).tracking(scale * -0.49)
-        Space().frame(width: scale * 17)
-    }.layout(Row(alignment: .center)).frame(height: scale * 36).color(ink)
-        .fill(color: look.paper.with(alpha: edge)).shape(as: Capsule()).border(look.line.with(alpha: edge), width: scale)
+        Mark(square: score.on, ink: ink).frame(side: mark).padding(left: 31 - mark * 2, right: mark)
+        Text("#graph").font(Font.geistMono, size: 14).fontWeight(.semibold).tracking(-0.49).padding(right: 17)
+    }.layout(Row(alignment: .center)).frame(height: 36).color(ink)
+        .fill(color: look.paper.with(alpha: edge)).shape(as: Capsule()).border(look.line.with(alpha: edge))
 
     function click { action() }
 }

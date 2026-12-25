@@ -4,15 +4,17 @@ import Math, View
 // whose cases light up one after another, Color, whose members glimmer, and
 // clamp, which is run.
 @view construct Declarations {
+    binding places: Places
+    binding rooms: Rooms
     @environment look: Look
 
     // What it holds may be wider than the column of the page: a Stack lets it
     // stand out on both sides, where a Space would cut it.
     derived body: Stack(axis: .z, alignment: .center) {
         Space {
-            DirectionFigure().frame(height: look.window.height)
-            ColorFigure()
-            ClampFigure().padding(top: (look.window.height - look.code * 7.7) / 2)
+            Near(DirectionFigure().frame(height: look.window.height), room: $rooms.direction)
+            Near(ColorFigure().frame(into: $places.color), room: $rooms.color)
+            Near(ClampFigure(name: $places.clamp), room: $rooms.clamp).padding(top: (look.window.height - look.code * 7.7) / 2)
         }.layout(Column(gap: look.gap + look.window.height * 0.1, alignment: .center)).frame(width: look.codeRoom)
     }.frame(width: smaller(look.column, look.codeRoom))
 }
@@ -24,7 +26,7 @@ import Math, View
     @environment samples: Samples
 
     derived body: Stack(axis: .z, alignment: .center) {
-        Code(samples.direction.map { line, at in { at > 0 & at < 5 -> line.lit(score.bell(for: at - 1));  line } }, size: look.code)
+        Code(samples.direction.map { line, at in { at > 0 & at < 5 -> line.lit(score.bell(for: at - 1));  line } }, size: look.code, room: look.codeRoom)
     }
 }
 
@@ -35,30 +37,38 @@ import Math, View
     @environment score: Score
     @environment samples: Samples
 
-    derived body: Code(samples.color.map { line, at in { at > 0 & at < 5 -> line.lit(score.glimmer(of: at - 1));  line } }, size: look.code)
+    derived body: Code(samples.color.map { line, at in { at > 0 & at < 5 -> line.lit(score.glimmer(of: at - 1));  line } }, size: look.code, room: look.codeRoom)
 }
 
 // clamp is run with three values in turn. What it has asked and what it did is
 // lit, what it has not reached is grey, and the line it is at stands out.
+// The whirlpool reaches up behind it.
 @view construct ClampFigure {
+    // Where the words "function clamp" stand.
+    binding name: Frame
     @environment look: Look
     @environment score: Score
     @environment samples: Samples
     derived call: score.call
 
-    derived body: Space {
-        CallLine(call: call, before: score.before, size: larger(look.code * 0.36, 11))
-        Code(samples.clamp.map { line, at in
-            // The four lines after its name and what it is given are run.
-            at < 4 | at > 7 -> line
-            let arrow: place(of: " ->", in: line.words)
-            // The last has no arrow, and is lit whole.
-            line.with(moved: call.out(line: at - 4)).lit { word in
-                word = arrow -> Float<bits: 32>(0)
-                call.lit(line: at - 4, outcome: word > arrow)
+    derived body: OnPaper {
+        Space {
+            CallLine(call: call, before: score.before, size: larger(look.code * 0.36, 11))
+            Space {
+                Space().frame(width: look.code * 0.53 * 14, height: look.code * 1.15).frame(into: $name)
+                Code(samples.clamp.map { line, at in
+                    // The four lines after its name and what it is given are run.
+                    at < 4 | at > 7 -> line
+                    let arrow: place(of: " ->", in: line.words)
+                    // The last has no arrow, and is lit whole.
+                    line.with(moved: call.out(line: at - 4)).lit { word in
+                        word = arrow -> Float<bits: 32>(0)
+                        call.lit(line: at - 4, outcome: word > arrow)
+                    }
+                }, size: look.code, room: look.codeRoom)
             }
-        }, size: look.code)
-    }.layout(Column()).frame(width: look.codeRoom)
+        }.layout(Column()).frame(width: look.codeRoom)
+    }
 
     // How many words there are before this one: all, if it is not there.
     function place {
@@ -101,11 +111,19 @@ import Math, View
     derived opened: arriving(since / 300)
 
     derived body: Space {
-        slot(open: between(share(from < 0), share(to < 0), at: opened)) { Text("-").lineHeight(size) }
-        slot(open: between(share(absolute(from) > 9), share(absolute(to) > 9), at: opened)) { strip(of: 10) }
+        slot(open: open(before: from < 0, now: to < 0)) { Text("-").lineHeight(size) }
+        slot(open: open(before: absolute(from) > 9, now: absolute(to) > 9)) { strip(of: 10) }
         slot(open: 1) { strip(of: 1) }
     }.layout(Row())
 
+    // How far there is room for what was needed before, or is needed now.
+    function open {
+        let before: Bool
+        let now: Bool
+        before = now -> return Float<bits: 32>({ now -> 1;  0 })
+        now -> return opened
+        return 1 - opened
+    }
     // Room for one letter, as far open as it is needed.
     function slot {
         let open: Float<bits: 32>
@@ -116,7 +134,7 @@ import Math, View
     // The digit that is going, and below it the one that comes: tens or ones.
     function strip {
         let of place: Int
-        let at: between(Float<bits: 32>(absolute(from) / place % 10), Float<bits: 32>(absolute(to) / place % 10), at: turned)
+        let at: mix(Float<bits: 32>(absolute(from) / place % 10), Float<bits: 32>(absolute(to) / place % 10), turned)
         let digit: nearestWhole(Math.floor(at))
         return Space {
             Text("\(digit)").lineHeight(size)
@@ -124,9 +142,6 @@ import Math, View
         }.layout(Column()).position(y: size * -Length(at - Math.floor(at)))
     }
 }
-
-function share { let _ holds: Bool;  holds -> return Float<bits: 32>(1);  return Float<bits: 32>(0) }
-function between { let _ from: Float<bits: 32>;  let _ to: Float<bits: 32>;  let at: Float<bits: 32>;  return from + (to - from) * at }
 
 // From 0 to 1: fast at first, and then ever slower.
 function arriving { let _ share: Float<bits: 32>;  return 1 - power(1 - saturate(share), exponent: 5) }

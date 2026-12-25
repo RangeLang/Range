@@ -2,46 +2,46 @@ import Math, View
 
 // The triangle of the three forms rises to a point, the macro, while it is held
 // in the window. Then it goes on with the page, and a trail falls from each of
-// its corners, behind the text and the code that follow. `scrolled` is how far
-// the window's top is below the top of all this.
+// its corners, behind the text and the code that follow.
 @view construct Macro {
-    let scrolled: Length
+    binding places: Places
     @environment look: Look
     @environment samples: Samples
-    state all: Frame()
-    state text: Frame()
-    state code: Frame()
+    // How far the window's top is below the top of all this.
+    derived scrolled: { layout.placed -> -layout.window.position.y;  Length(0) }
 
     derived body: Space {
         // They fall as fast as the figure goes up, so their ends stay in the window for long.
         Risen(share: 1, look: look).corners.each { corner, at in
-            Trail(stops: stops(below: corner, named: at = 2), length: (scrolled - look.held) * 2).position(x: corner.x - 2, y: look.held + corner.y)
+            Trail(stops: stops(below: corner, named: at = 2), fallen: (scrolled - look.held) * 2).position(x: corner.x - 2, y: look.held + corner.y)
         }
         Space {
             MacroFigure(scrolled: scrolled)
-            Passage(Text("Code can read other code. It can look inside a declaration, ask what it holds and write new declarations of its own. This is ") + Text("metaprogramming").color(look.range) + Text("."))
-                .tracking(look.text * -0.018).frame(into: $text)
-            Space { Code(samples.caseIterable, size: look.macroCode, height: 1.32, empty: 0.8).frame(into: $code) }.padding(top: look.gap)
-        }.layout(Column(gap: look.gap, alignment: .center)).frame(width: look.column).frame(into: $all)
+            Paragraph(Text("Code can read other code. It can look inside a declaration, ask what it holds and write new declarations of its own. This is ") + Text("metaprogramming").color(look.range) + Text("."))
+                .tracking(look.closer).frame(into: $places.metaprogramming)
+            Code(samples.caseIterable, size: look.macroCode, room: look.column, height: 1.32, empty: 0.8).frame(into: $places.caseIterable).padding(top: look.gap)
+        }.layout(Column(gap: look.gap, alignment: .center)).frame(width: look.column).frame(into: $places.risen)
     }
 
     // How strong the trail below a corner is on its way down: quiet behind what
-    // is read, a little stronger in a long gap, and gone just below the code.
+    // is read, a little stronger in a long gap, and gone where the code ends.
     function stops {
         let below corner: Position
         let named: Bool
-        let top: all.position.y + look.held + corner.y
+        let all: places.risen.position
+        let code: places.caseIterable
+        let top: all.y + look.held + corner.y
         state stops: [Stop(y: 0, strength: 0.24)]
         // The name Enum stands on it.
         named -> stops: stops + [Stop(y: look.figure * 9, strength: 0.24), Stop(y: look.figure * 9, strength: 0), Stop(y: look.figure * 30, strength: 0), Stop(y: look.figure * 30, strength: 0.22)]
-        state last: all.position.y + look.held + Risen(share: 1, look: look).foot
-        read(at: all.position.x + corner.x).each { one in
-            one.top > last -> stops.append(Stop(y: (last + one.top) / 2 - top, strength: 0.055 + 0.085 * soft(Float<bits: 32>((one.top - last) / look.figure - 60) / 190)))
+        state last: all.y + look.held + Risen(share: 1, look: look).foot
+        read(at: all.x + corner.x).each { one in
+            one.top > last -> stops.append(Stop(y: (last + one.top) / 2 - top, strength: 0.055 + 0.085 * soft(Float<bits: 32>((one.top - last) / look.figure), from: 60, to: 250)))
             stops.append(Stop(y: one.top - top, strength: 0.055))
             stops.append(Stop(y: one.bottom - top, strength: 0.055))
             last: one.bottom
         }
-        stops.append(Stop(y: code.position.y + code.size.height + 28 - top, strength: 0))
+        stops.append(Stop(y: code.position.y + code.size.height - top, strength: 0))
         return stops
     }
 
@@ -49,6 +49,8 @@ import Math, View
     // rows of the code that reach so far. Rows close to each other are one.
     function read {
         let at x: Length
+        let text: places.metaprogramming
+        let code: places.caseIterable
         state found: [Stretch(top: text.position.y - 7, bottom: text.position.y + text.size.height + 7)]
         state top: code.position.y
         samples.caseIterable.each { line in
@@ -61,7 +63,8 @@ import Math, View
                 near -> found[found.count - 1]: Stretch(top: last.top, bottom: top + height + 7)
                 !near -> found.append(Stretch(top: top - 7, bottom: top + height + 7))
             }
-            top: top + height
+            // Between two lines there is a little more.
+            top: top + height + size * 0.16
         }
         return found
     }
@@ -70,13 +73,14 @@ import Math, View
 // A piece of a line down the page.
 construct Stretch { let top: Length;  let bottom: Length }
 
-// How strong a trail is, so far below its beginning.
+// How strong a trail is so far below its beginning.
 construct Stop { let y: Length;  let strength: Float<bits: 32> }
 
-// A line that falls from a corner, as far down as `length`.
+// A line that falls from a corner, as far down as it has fallen, and no
+// further than its last stop.
 @view construct Trail {
     let stops: Array<Stop>
-    let length: Length
+    let fallen: Length
     @environment look: Look
 
     derived body: Space {
@@ -86,7 +90,7 @@ construct Stop { let y: Length;  let strength: Float<bits: 32> }
             to.y > from.y -> Rectangle().fill(with: Gradient(from: look.risen.with(alpha: from.strength), to: look.risen.with(alpha: to.strength)))
                 .frame(width: 4, height: to.y - from.y).position(y: from.y)
         }
-    }.frame(width: 4, height: larger(length, 0)).clipped()
+    }.frame(width: 4, height: larger(smaller(fallen, stops[stops.count - 1].y), 0)).clipped()
 }
 
 // It stands still in the window for as long as the triangle rises.
@@ -94,23 +98,27 @@ construct Stop { let y: Length;  let strength: Float<bits: 32> }
     let scrolled: Length
     @environment look: Look
     @environment score: Score
+    // On the white page the light is black: the ball of space, which lies over
+    // all this, turns that into white.
+    derived lit: Colors.black()
     derived still: clamp(scrolled, low: 0, high: look.held)
     derived risen: Risen(share: Float<bits: 32>(still / look.held), look: look)
     // The light goes round below, as on the first triangle. It is smaller in the middle of a side.
     derived light: score.round(of: 3)
-    derived reach: Float<bits: 32>(look.figure) * (40 + 39 * soft((absolute(light - Math.floor(light) - 0.5) - 0.08) / 0.42))
+    derived reach: Float<bits: 32>(look.figure) * (40 + 39 * soft(absolute(light - Math.floor(light) - 0.5), from: 0.08, to: 0.5))
 
     derived body: Space {
         Space {
             risen.corners.each { corner, at in
-                Dashes(from: risen.tip, to: corner, strength: risen.dashes, light: away(from: at), reach: reach)
+                Dashes(from: risen.tip, to: corner, lit: lit, strength: risen.dashes, light: away(from: at), reach: reach)
             }
             risen.corners.each { corner, at in
-                Side(from: corner, to: risen.corners[(at + 1) % 3], light: score.light(on: at), reach: reach)
+                let next: risen.corners[(at + 1) % 3]
+                Edge(from: corner, to: next, ink: look.risen, lit: lit, width: 4, light: score.light(on: at, of: 3), reach: reach / (next - corner).vector.length())
             }
-            CornerLabel("CONSTRUCT", at: risen.names[0], color: lit(0))
-            CornerLabel("FUNCTION", at: risen.names[1], color: lit(1))
-            CornerLabel("ENUM", at: risen.names[2], color: lit(2))
+            CornerLabel("CONSTRUCT", at: risen.names[0], color: ink(of: 0))
+            CornerLabel("FUNCTION", at: risen.names[1], color: ink(of: 1))
+            CornerLabel("ENUM", at: risen.names[2], color: ink(of: 2))
             Space {
                 Circle().frame(side: 4).color(look.risen).position(x: risen.tip.x - 2, y: risen.tip.y - 2)
                 CornerLabel("MACRO", at: risen.tip - Position(x: 0, y: look.figure * 17), color: look.risen)
@@ -118,15 +126,16 @@ construct Stop { let y: Length;  let strength: Float<bits: 32> }
         }.frame(width: look.column, height: look.window.height).position(y: still)
     }.frame(width: look.column, height: look.window.height + look.held)
 
-    function lit { let _ corner: Int;  return look.caption.mixed(with: look.risen, amount: score.lit(corner: corner, of: 3)) }
+    // A name turns blue while the light is at its corner.
+    function ink { let of corner: Int;  return look.caption.mixed(with: look.risen, amount: score.lit(corner: corner, of: 3)) }
 
     // How far the light has to go to a corner, if it is on one of its two sides.
     function away {
         let from corner: Int
         let before: (corner + 2) % 3
-        let along: score.light(on: corner)
+        let along: score.light(on: corner, of: 3)
         along >= 0 & along < 1 -> return (risen.corners[(corner + 1) % 3] - risen.corners[corner]).scaled(by: Length(along)).vector.length()
-        let until: 1 - score.light(on: before)
+        let until: 1 - score.light(on: before, of: 3)
         until >= 0 & until < 1 -> return (risen.corners[before] - risen.corners[corner]).scaled(by: Length(until)).vector.length()
         return 100000
     }
@@ -149,6 +158,7 @@ construct Stop { let y: Length;  let strength: Float<bits: 32> }
 @view construct Dashes {
     let from: Position
     let to: Position
+    let lit: Color
     let strength: Float<bits: 32>
     // How far the light is from the corner, and how far it reaches.
     let light: Float<bits: 32>
@@ -161,9 +171,9 @@ construct Stop { let y: Length;  let strength: Float<bits: 32> }
             // Of 220 parts of the way a dash takes 5. The last one goes on to the corner.
             let middle: (start + 2.5) / 220
             let end: { at = 13 -> Float<bits: 32>(1);  (start + 5) / 220 }
-            let lit: 1 - soft((light + way.vector.length() * (1 - middle)) / reach)
+            let near: 1 - soft((light + way.vector.length() * (1 - middle)) / reach)
             Path(size: Size(width: look.column, height: look.window.height), points: [from + way.scaled(by: Length(start / 220)), from + way.scaled(by: Length(end))], stroke: 4,
-                color: struck(look.risen, light: lit).with(alpha: strength * (0.08 + 0.92 * soft(middle))))
+                color: look.risen.mixed(with: lit, amount: near).with(alpha: strength * (0.08 + 0.92 * soft(middle))))
         }
     }
 
@@ -172,40 +182,4 @@ construct Stop { let y: Length;  let strength: Float<bits: 32> }
         [23, 20, 17, 14, 11, 9, 7, 6, 6, 6, 6, 6, 6].each { gap in starts.append(starts[starts.count - 1] + 5 + Float<bits: 32>(gap)) }
         return starts
     }
-}
-
-// A side of the triangle below. `light` is a share of it, and can lie beside it.
-@view construct Side {
-    let from: Position
-    let to: Position
-    let light: Float<bits: 32>
-    let reach: Float<bits: 32>
-    @environment look: Look
-    // The room it is drawn in, with that for its round ends.
-    derived corner: Position(x: smaller(from.x, to.x) - 3, y: smaller(from.y, to.y) - 3)
-    derived size: Size(width: larger(from.x, to.x) + 3 - corner.x, height: larger(from.y, to.y) + 3 - corner.y)
-
-    derived body: line(from: (from - corner).vector, way: (to - from).vector, reach: reach, ink: look.risen)
-        .frame(width: size.width, height: size.height).position(x: corner.x, y: corner.y)
-
-    function line {
-        let from: Vector
-        let way: Vector
-        let reach: Float<bits: 32>
-        let ink: Color
-        return Space { point, size in
-            let here: Vector(x: Float<bits: 32>(point.x), y: Float<bits: 32>(point.y)) - from
-            let along: saturate((here.x * way.x + here.y * way.y) / (way.x * way.x + way.y * way.y))
-            let away: (here - way.scaled(by: along)).length()
-            struck(ink, light: 1 - saturate(absolute(along - light) * way.length() / reach)).with(alpha: saturate((2 - away) * 2 + 0.5))
-        }
-    }
-}
-
-// A color where the light is. On the white page the light is black: the ball of
-// space, which lies over all this, turns that into white.
-@gpu function struck {
-    let _ ink: Color
-    let light: Float<bits: 32>
-    return Color(red: ink.red * (1 - light), green: ink.green * (1 - light), blue: ink.blue * (1 - light), alpha: ink.alpha)
 }

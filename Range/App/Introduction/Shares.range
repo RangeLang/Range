@@ -1,0 +1,23 @@
+import Math
+
+// Shares, from 0 to 1: how far something has come, how strong it is.
+
+// How far a value is on its way from one number to another.
+@gpu function share {
+    let _ value: Float<bits: 32>
+    let from: Float<bits: 32>(0)
+    let to: Float<bits: 32>(1)
+    return saturate((value - from) / (to - from))
+}
+
+// The same, with a soft beginning and a soft end.
+@gpu function soft {
+    let _ value: Float<bits: 32>
+    let from: Float<bits: 32>(0)
+    let to: Float<bits: 32>(1)
+    let along: share(value, from: from, to: to)
+    return along * along * (3 - 2 * along)
+}
+
+// What is a share of the way from one number to another.
+function mix { let _ from: Float<bits: 32>;  let _ to: Float<bits: 32>;  let _ share: Float<bits: 32>;  return from + (to - from) * share }

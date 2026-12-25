@@ -7,11 +7,15 @@ import View
     derived body: Window("Range", width: 1180, height: 820, titleBar: false, smallest: Size(width: 480, height: 380)) { Page() }
 }
 
-// The page, and what lies over it and does not scroll with it.
+// The page, and what lies behind it and over it and does not scroll with it.
+// The look and the clock that it holds are given to all in it.
 @view construct Page {
     // The point of the page at the window's top left. A scroll writes it.
     state eye: Position()
     state places: Places()
+    state rooms: Rooms()
+    state samples: samples()
+    state strips: strips(of: samples)
     // The song, and when it was turned on or off, which begins the clock anew.
     state on: false
     state began: Int<bits: 64>(0)
@@ -20,46 +24,78 @@ import View
     derived look: Look(window: layout.proposal)
     derived score: Score(milliseconds: time.milliseconds - began, on: on)
 
-    // The look and the clock are given to all in it.
     derived body: Space {
-        Space { Essay(places: $places) }.layout(Column(alignment: .center)).seen(from: $eye).grows()
+        Whirlpool(strips: strips, middle: places.whirlpool.center() - eye)
+        Space { Essay(places: $places, rooms: $rooms) }.layout(Column(alignment: .center)).seen(from: $eye).grows()
         GraphChip(eye: eye, places: places) {
             on: !on
             began: time.milliseconds
         }
-    }.clipped().fill(color: look.paper).color(look.ink).saying(look).saying(score)
+        SpaceBall(eye: eye, places: places)
+    }.clipped().fill(color: look.paper).color(look.ink).saying(samples)
 }
 
-// Where the things stand on the page that something over it has to know.
+// Where the things stand on the page that something behind it or over it has to know.
 construct Places {
+    // The word #graph, and the text below it.
     state graph: Frame()
     state opening: Frame()
+    // The middle one of the three dots.
+    state dots: Frame()
+    // The name and the room for the pairs beside it.
+    state thing: Frame()
+    state color: Frame()
+    // The words "function clamp", without what follows them.
+    state clamp: Frame()
+    state whirlpool: Frame()
+    // "This is how you understand."
+    state understand: Frame()
+    // The macro's figure and all that belongs to it, its text, and its code,
+    // which is the last thing in space.
+    state risen: Frame()
+    state metaprogramming: Frame()
+    state caseIterable: Frame()
+    // Get Range and all below it, where it stands before it is held.
+    state getRange: Frame()
+}
+
+// How much room the parts of the page take, which are worked out only while
+// they are seen (Near).
+construct Rooms {
+    state title: Room()
+    state opening: Room()
+    state figures: Room()
+    state dots: Room()
+    state thing: Room()
+    state direction: Room()
+    state color: Room()
+    state clamp: Room()
+    state understand: Room()
+    state risen: Room()
 }
 
 // All that stands on the page, one after the other.
 @view construct Essay {
     binding places: Places
+    binding rooms: Rooms
     @environment look: Look
 
     derived body: Space {
-        Part(above: look.top, below: 118) { Title().frame(height: look.window.height - 236) }
-        Part(above: look.gap * 1.5 + look.begin) { GraphWord(places: $places) }
-        Paragraph("The world is made of things and the relationships between them. It is a vast space, where context keeps shifting, gradually, in the understanding of whoever is looking. Every program you have ever written was a piece of that space, drawn in a language that kept the lines out of sight.")
-            .frame(into: $places.opening)
-        // The next parts stand here. Until then there is room to scroll on.
-        Space().frame(height: look.window.height * 2)
+        Near(Title().frame(height: look.window.height - 236), room: $rooms.title).padding(top: look.top, bottom: 118)
+        // Room for #graph, which lies over the page (GraphChip).
+        Space().frame(width: look.word * 4, height: 48 + look.word * 3).frame(into: $places.graph)
+            .padding(top: look.gap * 1.5 + look.begin, bottom: 48 + look.word * 5)
+        Near(Paragraph(Text("The world is made of things and the relationships between them. It is a vast space, where context keeps shifting, gradually, in the understanding of whoever is looking. Every program you have ever written was a piece of that space, drawn in a language that kept the lines out of sight."))
+            .tracking(look.closer).frame(into: $places.opening), room: $rooms.opening)
+        Near(Figures(), room: $rooms.figures)
+        Near(Dots(middle: $places.dots), room: $rooms.dots)
+        Near(Thing(name: $places.thing), room: $rooms.thing)
+        Declarations(places: $places, rooms: $rooms)
+        // Room for the whirlpool, which lies behind the page.
+        Space().frame(width: look.column, height: look.spiral.window.height).frame(into: $places.whirlpool)
+            .padding(top: look.window.height * 0.12)
+        Near(Understand().frame(into: $places.understand), room: $rooms.understand)
+        Near(Macro(places: $places), room: $rooms.risen)
+        Ending().frame(into: $places.getRange)
     }.layout(Column(gap: look.gap, alignment: .center)).frame(width: look.column)
-}
-
-// One of them, with more room above it or below than the gap there is anyway.
-@view construct Part {
-    let above: Length(0)
-    let below: Length(0)
-    let _ things: Array<@view>
-
-    derived body: Space {
-        Space().frame(height: above)
-        Space(things)
-        Space().frame(height: below)
-    }.layout(Column(alignment: .center))
 }

@@ -27,7 +27,7 @@ construct Dive {
         state steps: Array<Int>()
         [0..<height].each { row in
             [0..<width].each { column in
-                let one: flight(x: x + share(column, of: width) * wide, y: y + share(row, of: height) * tall, most: fewest + 60)
+                let one: flight(x: x + across(column, of: width) * wide, y: y + across(row, of: height) * tall, most: fewest + 60)
                 fewest: smaller(fewest, one)
                 steps.append(one)
             }
@@ -39,8 +39,8 @@ construct Dive {
         // then down another way.
         let turns: back & zoom <= 8.0
         let backs: (back | zoom >= 100000000000.0) & !turns
-        let toX: { found >= 0 -> steerX + (share(found % width, of: width) - steerX) * 0.16;  steerX }
-        let toY: { found >= 0 -> steerY + (share(found / width, of: height) - steerY) * 0.16;  steerY }
+        let toX: { found >= 0 -> steerX + (across(found % width, of: width) - steerX) * 0.16;  steerX }
+        let toY: { found >= 0 -> steerY + (across(found / width, of: height) - steerY) * 0.16;  steerY }
         let moves: { found >= 0 -> 0.11;  0.0 }
         return Dive(x: x + toX * wide * moves, y: y + toY * tall * moves,
             zoom: larger({ backs | found < 0 -> zoom / 1.085;  zoom * 1.045 }, 1.3),
@@ -66,8 +66,8 @@ construct Dive {
                 let edge: seen[5] = 1 & kinds > 1
                 !edge & kinds <= 1 -> continue
                 let change: [1, -1, width, -width].reduce(initial: 0) { all, way in all + absolute(depths[at + way] - depths[at]) }
-                let acrossX: 2.0 * share(column, of: width)
-                let acrossY: 2.0 * share(row, of: height)
+                let acrossX: 2.0 * across(column, of: width)
+                let acrossY: 2.0 * across(row, of: height)
                 let worth: (Float(kinds * 7) + smaller(Float(change) * 0.45, 36.0) + { edge -> 42.0;  0.0 })
                     * (1.0 / (1.0 + 2.4 * (acrossX * acrossX + acrossY * acrossY)))
                     * (1.0 + 0.14 * (acrossX * towardsX + acrossY * towardsY))
@@ -82,7 +82,7 @@ construct Dive {
 }
 
 // From -0.5 at the first to 0.5 past the last.
-function share { let _ place: Int;  let of all: Int;  return Float(place) / Float(all) - 0.5 }
+function across { let _ place: Int;  let of all: Int;  return Float(place) / Float(all) - 0.5 }
 
 function letters { return [".", ":", "*", "#", "@", " "] }
 

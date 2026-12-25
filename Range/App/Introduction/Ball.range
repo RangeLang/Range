@@ -3,24 +3,6 @@ import Math, View
 // The ball of space, which goes along the page with the reader. Where it is to
 // be follows from the scroll and the clock (Ways); it is always on its way there.
 
-// Where the things stand that it passes.
-extension Places {
-    // The middle one of the three dots.
-    state dots: Frame()
-    // The name and the room for the pairs beside it.
-    state thing: Frame()
-    state color: Frame()
-    // The words "function clamp", without what follows them.
-    state clamp: Frame()
-    state whirlpool: Frame()
-    // "This is how you understand."
-    state understand: Frame()
-    // The last thing in space, the macro's code.
-    state caseIterable: Frame()
-    // Get Range's screen, as high as the window, where it stands before it is held.
-    state getRange: Frame()
-}
-
 // It lies over the whole window, and has to stand after the page.
 @view construct SpaceBall {
     let eye: Position
@@ -35,7 +17,7 @@ extension Places {
     state fallen: Float<bits: 32>(0)
 
     derived scroll: Float<bits: 32>(eye.y)
-    derived ways: Ways(window: look.window, places: places, scroll: scroll, seconds: time.seconds)
+    derived ways: Ways(look: look, places: places, scroll: scroll, seconds: time.seconds)
     derived now: { at = .present(ball) -> ball;  ways.ball(fallen: ways.fallen) }
 
     // A spring takes it to where it is to be, without ever going past that.
@@ -61,7 +43,8 @@ extension Places {
         absolute(now.y - ways.dots) < ways.high / 2 -> Circle().color(look.ink).frame(side: 14)
             .position(x: Length(ways.wide / 2 + ways.line - (now.x - ways.wide / 2 + ways.line) * ways.mirror - 7), y: Length(2 * ways.dots - now.y - 7))
         ways.opened < 1 -> Sky(at: Position(x: Length(now.x), y: Length(now.y)), radius: Length(exponential(now.size)), hole: Length(ways.hole), end: Length(ways.empty))
-    }.grows()
+    // A scroll goes past it to the page, however far it reaches out of the window.
+    }.clipped().grows()
 }
 
 // Where it is in the window and how large, as the logarithm of its radius: so
@@ -85,11 +68,12 @@ construct Ball {
 // The ways it has through the page. Each is where it would be if there were no
 // other, and how much it is that one's time, from 0 to 1.
 construct Ways {
-    let window: Size
+    let look: Look
     let places: Places
     let scroll: Float<bits: 32>
     let seconds: Float<bits: 32>
 
+    derived window: look.window
     derived wide: Float<bits: 32>(window.width)
     derived high: Float<bits: 32>(window.height)
     derived least: smaller(wide, high)
@@ -104,12 +88,12 @@ construct Ways {
     function ball {
         let fallen: Float<bits: 32>
         let page: atTheSide
-            .mixed(with: roundThing, amount: ease(thing, from: 1.1 * high, to: 0.65 * high) * ease(thing, from: -0.1 * high, to: 0.35 * high))
-            .mixed(with: asDot, amount: ease(dots, from: 1.45 * high, to: 0.5 * high) * ease(dots, from: 0, to: 0.5 * high))
-            .mixed(with: roundTheTitle, amount: 1 - ease(scroll, from: 0, to: 0.95 * high))
+            .mixed(with: roundThing, amount: soft(thing, from: 1.1 * high, to: 0.65 * high) * soft(thing, from: -0.1 * high, to: 0.35 * high))
+            .mixed(with: asDot, amount: soft(dots, from: 1.45 * high, to: 0.5 * high) * soft(dots, from: 0, to: 0.5 * high))
+            .mixed(with: roundTheTitle, amount: 1 - soft(scroll, from: 0, to: 0.95 * high))
         clamp >= 0.7 * high -> return page
         grown >= 1 -> return everywhere
-        return page.mixed(with: down(fallen: fallen), amount: ease(clamp, from: 0.7 * high, to: 0.52 * high)).mixed(with: everywhere, amount: grown)
+        return page.mixed(with: down(fallen: fallen), amount: soft(clamp, from: 0.7 * high, to: 0.52 * high)).mixed(with: everywhere, amount: grown)
     }
 
     // The title: large, once round it in 70 seconds.
@@ -123,11 +107,11 @@ construct Ways {
     derived margin: larger(small * 0.15, smaller((wide - 820) / 4, small * 1.9))
     derived atTheSide: {
         let swing: cosine(scroll / (2.4 * high) * 3.1415927)
-        let leaving: ease(dots, from: -0.15 * high, to: 0.25 * high)
-        let left: mix(2 / (1 + exponential(-10 * swing)) - 1, -1, ease(dots, from: 2.4 * high, to: 1.7 * high) * leaving)
-        let side: mix(left, 1, ease(below(places.color), from: 1.35 * high, to: 0.9 * high))
+        let leaving: soft(dots, from: -0.15 * high, to: 0.25 * high)
+        let left: mix(2 / (1 + exponential(-10 * swing)) - 1, -1, soft(dots, from: 2.4 * high, to: 1.7 * high) * leaving)
+        let side: mix(left, 1, soft(below(places.color), from: 1.35 * high, to: 0.9 * high))
         Ball(x: wide / 2 + side * (wide / 2 - margin), y: high * (0.5 + 0.17 * sine(turn * 2.3)),
-            size: mix(naturalLog(small), naturalLog(7), ease(dots, from: 2 * high, to: 1.4 * high) * leaving))
+            size: mix(naturalLog(small), naturalLog(7), soft(dots, from: 2 * high, to: 1.4 * high) * leaving))
     }
 
     // The first of three dots, as far from the middle one as the third.
@@ -147,25 +131,27 @@ construct Ways {
         let round: smaller(0.1 * least, Float<bits: 32>(places.clamp.size.vector.length()) * 0.625)
         let thread: nearest(to: name)
         let angle: mix(thread.angle, 10.053, power(larger((fallen - 0.4) / 0.6, 0), exponent: 2.2))
-        let point: thread.at(angle).scaled(by: 1 - ease(fallen, from: 0.8, to: 1))
-        let leaves: ease(fallen, from: 0.28, to: 0.52)
-        let thin: mix(naturalLog(larger(round, 24)), naturalLog(larger(0.045 * least, 20)), ease(fallen, from: 0.36, to: 0.62))
+        let point: look.spiral.place(at: angle, arm: thread.arm).scaled(by: 1 - soft(fallen, from: 0.8, to: 1))
+        let leaves: soft(fallen, from: 0.28, to: 0.52)
+        let thin: mix(naturalLog(larger(round, 24)), naturalLog(larger(0.045 * least, 20)), soft(fallen, from: 0.36, to: 0.62))
         return Ball(x: mix(name.x, wide / 2 + point.x, leaves), y: mix(name.y, whirlpool + point.y, leaves),
-            size: mix(thin, naturalLog(0.15 * least), ease(fallen, from: 0.74, to: 0.96)), held: 1, firm: 160)
+            size: mix(thin, naturalLog(0.15 * least), soft(fallen, from: 0.74, to: 0.96)), held: 1, firm: 160)
     }
 
     // The statement stands in space: it grows past the window, and stays.
-    derived grown: ease(whirlpool, from: 0.42 * high, to: whirlpool - below(places.understand) + 0.8 * high)
+    derived grown: soft(whirlpool, from: 0.42 * high, to: whirlpool - below(places.understand) + 0.8 * high)
     derived everywhere: Ball(x: wide / 2, y: high / 2, size: naturalLog(0.62 * window.vector.length()))
 
-    // The nearest place on one of the threads.
+    // The place on one of the threads that is nearest.
     function nearest {
         let to point: Vector
-        state found: Thread(number: 0, angle: 0, window: window)
+        let spiral: look.spiral
+        state found: Thread(arm: 0, angle: 0)
         state least: Float<bits: 32>(1000000)
         [0..<1050].each { one in
-            let thread: Thread(number: Float<bits: 32>(one % 3), angle: Float<bits: 32>(one / 3) * 0.02 - 5, window: window)
-            let away: (thread.at(thread.angle) + Vector(x: wide / 2, y: whirlpool) - point).length()
+            let thread: Thread(arm: one % 3, angle: Float<bits: 32>(one / 3) * 0.02 - 5)
+            let place: spiral.place(at: thread.angle, arm: thread.arm)
+            let away: Vector(x: place.x + wide / 2 - point.x, y: place.y + whirlpool - point.y).length()
             away < least -> { least: away;  found: thread }
         }
         return found
@@ -180,32 +166,5 @@ construct Ways {
     derived hole: (window.vector.length() / 2 + 2) * power(opened, exponent: 1.2)
 }
 
-// One of the whirlpool's three threads, which wind inward and sway to us and away.
-construct Thread {
-    let number: Float<bits: 32>
-    let angle: Float<bits: 32>
-    let window: Size
-
-    // Where it is, from the whirlpool's middle, once it has turned by so much.
-    function at {
-        let _ angle: Float<bits: 32>
-        let far: exponential(-0.38 * angle) / (1 + 0.25 * cosine(angle))
-        let turn: 3.4906585 + number * 2.0943951 - angle
-        let y: far * sine(turn)
-        // It leans back by 12 degrees, seen from three times as far as it is wide.
-        let near: smaller(Float<bits: 32>(window.width) * 0.5, Float<bits: 32>(window.height) * 0.8) * 3 / (3 + y * 0.2079117)
-        return Vector(x: far * cosine(turn), y: y * 0.9781476).scaled(by: near)
-    }
-}
-
-function mix { let _ from: Float<bits: 32>;  let _ to: Float<bits: 32>;  let _ share: Float<bits: 32>;  return from + (to - from) * share }
-
-// How far a value has come on its way, from 0 to 1, and the same with a soft beginning and end.
-function share { let _ value: Float<bits: 32>;  let from: Float<bits: 32>;  let to: Float<bits: 32>;  return saturate((value - from) / (to - from)) }
-function ease {
-    let _ value: Float<bits: 32>
-    let from: Float<bits: 32>
-    let to: Float<bits: 32>
-    let t: share(value, from: from, to: to)
-    return t * t * t * (t * (t * 6 - 15) + 10)
-}
+// A place on one of the whirlpool's three threads.
+construct Thread { let arm: Int;  let angle: Float<bits: 32> }
