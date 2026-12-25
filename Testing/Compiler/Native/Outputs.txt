@@ -1399,3 +1399,14 @@ inks|12: capitals 50.6  bar 50.5  bar 50.5
 inks|15: capitals 50.75  bar 50.75  bar 49.75
 inks|24: capitals 51.199997  bar 51.0  bar 50.0
 inks|60: capitals 53.0  bar 52.75  bar 49.75
+open-faces=42
+open-faces|200 14 14
+open-faces|200 14
+open-faces|true 4
+open-faces|107 100
+open-faces|99
+open-faces|6
+open-faces|6
+open-faces|99
+open-faces|7
+open-faces|fruit 100, pear 7, other

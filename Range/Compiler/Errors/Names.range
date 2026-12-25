@@ -564,8 +564,8 @@ extension Errors {
         word(of: thing) = .macro -> {
             let type: $graph.typeShown(reach: left)
             let lines: $graph.linesOf(macro_: thing, spelled: spelled)
-            lines.count = 0 & writes(at: thing, spelled: spelled) -> return
             let written: inMacro | isWithPieces(thing: dot)
+            lines.count = 0 & { written -> writes(at: thing, spelled: spelled);  writesFor(macro_: thing, spelled: spelled) } -> return
             lines.count = 0 & written -> { appliersHave(macro_: thing, spelled: spelled) -> return }
             // A `width: 3` it gives is read, and not called.
             lines.count = 0 | runs -> { hasNo(type: type, dot: dot, called: called, why: { written -> "";  givenBy(macro_: thing) });  return }
@@ -1186,6 +1186,25 @@ extension Errors {
             inner: next(of: inner)
         }
         return false
+    }
+
+    // Whether `macro_` may write `spelled` for every type that applies it: not
+    // where one of them has written that itself.
+    function writesFor {
+        let macro_: Int
+        let spelled: Int
+        !writes(at: macro_, spelled: spelled) -> return false
+        graph.wholes.each { whole in
+            state line: held(holder: whole, fact: .line)
+            line >= 0 {
+                isType(thing: line) -> { applies(type: line, macro_: macro_) -> {
+                    let own: graph.within(declaration: line, spelled: spelled)
+                    own >= 0 & !graph.isGivenBy(thing: own) -> return false
+                } }
+                line: next(of: line)
+            }
+        }
+        return true
     }
 
     function declares {

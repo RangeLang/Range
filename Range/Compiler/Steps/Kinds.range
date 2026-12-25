@@ -283,6 +283,12 @@ extension Plan {
         let from: { dot >= 0 -> held(holder: dot, fact: .of);  of }
         let own: kindReached(reach: graph.follow(thing: { from >= 0 -> from;  held(holder: thing, fact: .right) }))
         let is_: kindFilled(kind: own, on: on, by: by)
+        // A T that is a @fruit: what all that apply it give.
+        isFace(kind: is_) -> {
+            let face: kinds[is_].of
+            let spelled: { dot >= 0 -> spells(of: held(holder: dot, fact: .name));  spells(of: thing) }
+            return kindReached(reach: graph.faced(face: face, spelled: spelled, call: { calls | dot < 0 -> thing;  -1 }, by: graph.reach(thing: face, written: -1)))
+        }
         !isSettled(kind: is_) -> return -1
         // `T(0)` is a T.
         calls & dot < 0 -> return is_

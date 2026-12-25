@@ -496,6 +496,7 @@ run itself 42 "" Testing/Compiler/Native/Itself.range
 run macro-optional 42 "" Testing/Compiler/Native/MacroOptional.range
 run macro-made 42 "" Testing/Compiler/Native/MacroMade.range
 run macro-types 42 "" Testing/Compiler/Native/MacroTypes.range
+run open-faces 42 "" Testing/Compiler/Native/OpenFaces.range
 run made-types 42 "" Testing/Compiler/Native/MadeTypes.range
 ! grep -aq "never made" "$work_root/made-types" || fail "a type that nothing makes is in the program"
 run macro-lists 42 "" Testing/Compiler/Native/MacroLists.range

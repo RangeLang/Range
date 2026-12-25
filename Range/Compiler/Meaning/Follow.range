@@ -771,6 +771,8 @@ extension Graph {
         let up: things[call]
         let side: up.fact = .left | up.fact = .right
         side & word(of: up.holder) != .equal & word(of: up.holder) != .unequal -> return
+        // `same(fruit) = Apple` asks which it is, and not for an Apple.
+        side & isType(value: held(holder: up.holder, fact: .right)) -> return
         let gives_: follow(thing: run)
         let before: leaned
         leaned: notLeaned

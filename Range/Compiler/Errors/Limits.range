@@ -119,6 +119,11 @@ extension Errors {
         of < 0 | within > 8 -> return ""
         let thing: graph.reaches[of].thing
         asks = .written -> { isUnwritten(type: thing) -> return $graph.typeShown(reach: of);  return "" }
+        // A @fruit has what the macro gives all that apply it, and no more.
+        word(of: thing) = .macro & asks != .made -> {
+            $graph.linesOf(macro_: thing, spelled: spelled).count > 0 | writesFor(macro_: thing, spelled: spelled) -> return ""
+            return $graph.typeShown(reach: of)
+        }
         !isType(thing: thing) | lacks(type: thing) -> return ""
         let answers: graph.answers(type: thing, asks: asks, spelled: spelled)
         answers >= 0 -> {
@@ -483,7 +488,7 @@ extension Errors {
                 says & graph.mentions(name: name, at: type) -> {
                     let one: $graph.matched(name: name, type: type, value: value)
                     let whole: graph.spells(of: type) = graph.gives[name]
-                    let apart: { first < 0 | one < 0 -> false;  literals -> whole & !takes(type: first, literal: value);  differs(a: first, b: one, at: value) }
+                    let apart: { first < 0 | one < 0 -> false;  literals -> whole & !takes(type: first, literal: value);  isAny(reach: one, besides: first) | differs(a: first, b: one, at: value) }
                     let more: apart & from >= 0 & $graph.couldBe(value: { from >= 0 -> from;  value }, by: one)
                     more -> first: one
                     apart & !more -> {
@@ -509,6 +514,16 @@ extension Errors {
             }
         }
         return false
+    }
+
+    // Whether one is a @fruit, which may be another than the Pear that `besides`
+    // is: a T that is a Pear takes no @fruit.
+    function isAny {
+        let reach: Int
+        let besides: Int
+        let macro_: graph.reaches[reach].thing
+        let other: graph.reaches[besides].thing
+        return word(of: macro_) = .macro & (isType(thing: other) | word(of: other) = .macro) & graph.gives[macro_] != graph.gives[other]
     }
 
     // Whether what `value` is written of leaves open what it is: `1` and `[1]`,

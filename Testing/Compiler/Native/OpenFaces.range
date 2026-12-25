@@ -1,0 +1,59 @@
+// A value of @fruit where the type is open: `S` is then @fruit, and what is
+// called on it is called on whichever type the value is.
+macro fruit: Construct {
+    #graph {
+        extension #Construct.name {
+            function eat { let by: Int;  eaten: eaten + by }
+            function left { let of: Int;  return of * size() - eaten }
+            function twice { return Pair(one: #Construct.name(eaten: eaten), other: #Construct.name(eaten: eaten)) }
+        }
+    }
+}
+@fruit construct Apple { state eaten: 0;  function size { return 100 } }
+@fruit construct Pear { state eaten: 0;  function size { return 7 } }
+construct Pair { let one: @fruit;  let other: @fruit;  function left { return one.left(of: 1) + other.left(of: 1) } }
+
+function either { let high: Bool;  high -> return Apple();  return Pear() }
+function left<S> { let _ one: S;  return one.left(of: Int(2)) }
+function both<S> { let _ one: S;  return one.twice().left() }
+function same<S> { let _ one: S;  return one }
+function eats<S> { let _ one: S;  state it: one;  it.eat(by: Int(3));  return it }
+function all<S> { let _ list: Array<S>;  state sum: 0;  list.each { one in sum: sum + one.left(of: Int(1)) };  return sum }
+function maybe<S> { let _ one: S?;  one = .present(it) -> return it.left(of: Int(1));  return 0 }
+
+construct Box<T> {
+    state it: T
+    function left { return it.left(of: Int(1)) }
+    function bite { it.eat(by: Int(1)) }
+}
+
+macro held: Construct { }
+@held construct Held<T> { let value: T }
+function tells {
+    let _ one: @held
+    one = Held<@fruit> -> return "fruit \(one.value.left(of: 1))"
+    one = Held<Pear> -> return "pear \(one.value.size())"
+    return "other"
+}
+
+@main {
+    state high: true
+    print("\(left(either(high: high))) \(left(either(high: !high))) \(left(Pear()))")
+    print("\(left({ high -> Apple();  Pear() })) \(both(either(high: false)))")
+    print("\(same(either(high: true)) = Apple) \(eats(either(high: false)).left(of: 1))")
+    print("\(all([either(high: true), Pear()])) \(maybe(either(high: true)))")
+
+    state box: Box(it: either(high: high))
+    box.bite()
+    print("\(box.left())")
+    box.it: Pear()
+    box.bite()
+    print("\(box.left())")
+    state boxes: [box, Box<@fruit>(it: Apple())]
+    boxes.append(Box(it: either(high: false)))
+    boxes[1].bite()
+    boxes.each { one in print("\(one.left())") }
+
+    print("\(tells(Held(value: either(high: true)))), \(tells(Held(value: Pear()))), \(tells(Held(value: 1)))")
+    return 42
+}
