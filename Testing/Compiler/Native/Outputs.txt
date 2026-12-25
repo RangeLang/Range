@@ -449,6 +449,9 @@ grad-late-parameter=134
 grad-late-parameter!Grad/Grad.range: a parameter is made before anything is recorded; clear the graph first
 grad-unrecorded=134
 grad-unrecorded!Grad/Grad.range: this value is not recorded; record(value:) gives the one to ask about
+handed-on=42
+handed-on|2 1
+handed-on|3 2 1
 heard=42
 heard|0 0 0
 heard|125: 500

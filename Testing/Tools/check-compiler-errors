@@ -568,6 +568,8 @@ for program, at, says in [
     ('@literal(pattern: "off|idle") macro power: Enum {}\n@power enum Power { case off }\nfunction f { return idle }', "3:21", "Power has no case 'idle'"),
     # A copy of a value that binds its own state would write the first.
     ("construct Stepper { binding quantity: Int }\nconstruct Own { state mine: 0;  state held: Stepper;  function own { held: Stepper(quantity: $mine) } }", "2:74", "this value holds a binding to 'mine' and cannot outlive it"),
+    # And what one line holds is in another that is written as that one.
+    ("construct Stepper { binding n: Int }\nconstruct Two { let a: Stepper;  let b: a }\nfunction f { state n: 0;  let t: Two(a: Stepper(n: $n));  return t.b }", "3:59", "this value holds a binding to 'n' and cannot outlive it"),
     # What a value holds whose type is a macro may be of another type later.
     (PART + '@main { state open: Holder(part: Counter(), n: 0);  let kept: open.part.content();  kept.goes() }', "5:80", OPENS.replace("'open'", "'open.part'")),
     (PART + '@main { state open: aPart(of: Counter());  open.content().goes() }', "5:56", OPENS),

@@ -1,0 +1,44 @@
+// A value that holds a binding, handed on from part to part: what is read from
+// one of its lines leads where that line does, and not where 'into' leads.
+macro part: Construct { #graph { extension #Construct.name { function passes { binding pass: Pass;  handed(pass: $pass) } } } }
+function aPart { let of: @part;  return of }
+construct Shelf { state count: 0;  state seen: Array<@part>() }
+construct Pass { state above: Array<@part>();  binding into: Shelf;  state took: false }
+function ask {
+    binding pass: Pass
+    let of body: @part
+    state inner: body
+    let own: pass.above
+    $pass.above: [body]
+    inner.passes(pass: $pass)
+    $pass.above: own
+}
+@part construct Word { let text: ""
+    function handed { binding pass: Pass;  $pass.into.count: pass.into.count + 1;  $pass.into.seen.append(aPart(of: Word(text: text))) }
+}
+@part construct Pair { let a: @part;  let b: @part
+    function handed { binding pass: Pass;  $pass.into.seen.append(a);  ask(pass: $pass, of: a);  ask(pass: $pass, of: b) }
+}
+@part construct Bound { binding n: Int;  function handed { binding pass: Pass;  $n: n + 1;  $pass.took: true } }
+// Keeps what stands above it, through a binding of its own.
+@part construct Stands { binding at: Shelf;  let one: @part
+    function handed { binding pass: Pass;  $at.seen: pass.above;  ask(pass: $pass, of: one) }
+}
+function count {
+    let _ part: @part
+    state shelf: Shelf()
+    state shown: part
+    state pass: Pass(into: $shelf)
+    shown.passes(pass: $pass)
+    return shelf.count
+}
+
+@main {
+    state n: 0
+    state kept: Shelf()
+    let pair: Pair(a: aPart(of: Word(text: "a")), b: aPart(of: Pair(a: aPart(of: Bound(n: $n)), b: aPart(of: Word(text: "b")))))
+    print("\(count(aPart(of: pair))) \(n)")
+    let stands: Stands(at: $kept, one: aPart(of: Word(text: "c")))
+    print("\(count(aPart(of: Pair(a: aPart(of: pair), b: aPart(of: stands))))) \(n) \(kept.seen.count)")
+    return 42
+}

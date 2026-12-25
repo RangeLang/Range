@@ -32,6 +32,8 @@ construct Lead {
     let born: -1
 
     function same { let other: Lead;  return root = other.root & deep = other.deep & from = other.from & born = other.born }
+    // What is read from no line in particular may be of any.
+    function covers { let other: Lead;  return root = other.root & deep = other.deep & (from < 0 | from = other.from) & born = other.born }
 }
 
 // `what` is put into the place `into`: into what a line of the function was
@@ -128,6 +130,8 @@ construct Flows {
     // asked: 0 before it is, 1 where it may, 2 where not, 3 while it is asked,
     // and 4 for a type that holds none whatever is given between its < >.
     state holding: Array<Int>()
+    // By the type: which of its lines hold what another is given (copied).
+    state copiedOf: Array<Array<Int>?>()
     // Whether a value whose type is a macro may be of a type, by its thing.
     state opens: Array<Bool>()
     // The last line each `$` was put into, -1 for none, and whether there are
@@ -500,7 +504,7 @@ construct Flows {
         // function is called on: a copy of that would go on writing the first.
         into.root = -1 & into.deep = 0 & what.root = -1 & what.deep = 0 & what.at >= 0 -> { outlived(at: at, value: value, lead: what);  return }
         into.deep = 0 -> hold(line: into.root, lead: what)
-        one.stores.each { before in before.into.same(other: into) & before.what.same(other: what) -> return }
+        one.stores.each { before in before.into.covers(other: into) & before.what.covers(other: what) -> return }
         one.stores.append(Stored(into: into, what: what))
         grew: true
     }
@@ -519,7 +523,7 @@ construct Flows {
         lead.born < 0 -> {
             // Who calls the function says what that is.
             let into: Lead(root: line, deep: 0, at: -1)
-            one.stores.each { before in before.into.root = line & before.what.same(other: lead) -> return }
+            one.stores.each { before in before.into.root = line & before.what.covers(other: lead) -> return }
             one.stores.append(Stored(into: into, what: lead))
             grew: true
             return
@@ -552,6 +556,11 @@ construct Flows {
     }
 
     function isLine { let root: Int;  return root = -3 | root >= 0 & graph.isMember(line: root) }
+
+    // Whether `line` is one of a type that an open value may be of.
+    function isOfOpen { let line: Int;  let type: graph.typeAround(thing: line);  type < 0 -> return false;  return opens[type] }
+
+    function isKeeping { let line: Int;  line < 0 -> return false;  return word(of: line) = .state & isOfOpen(line: line) }
 
     // Those of `leads` that may be in the line `from` of a value.
     function only {
@@ -604,6 +613,15 @@ construct Flows {
         let value: Int
         let lead: Lead
         let into: -1
+        // Only of an open value is it said which of its lines holds that: the
+        // state that the `$` was put into, where it was read from another.
+        lead.from >= 0 & !isOfOpen(line: lead.from) -> {
+            state put: { lead.born >= 0 -> lastPut[lead.born];  -1 }
+            put >= 0 & !isKeeping(line: { put >= 0 -> puts[put].into;  -1 }) { put: puts[put].before }
+            let from: { put >= 0 -> puts[put].into;  -1 }
+            outlived(at: at, value: value, lead: Lead(root: lead.root, deep: lead.deep, at: lead.at, from: from, born: lead.born), into: into)
+            return
+        }
         one.outlived.each { before in before.value = value & (lead.from < 0 | before.lead.born = lead.born) -> return }
         one.outlived.append(Outlived(at: at, value: value, lead: lead, into: into))
     }
@@ -643,8 +661,7 @@ construct Flows {
         spot.root = -2 | spot.derived_ >= 0 -> return all
         let place: Lead(root: spot.root, deep: 0, at: at)
         !spot.through -> { all.append(place);  return all }
-        contents(of: place).each { lead in all.append(lead) }
-        return all
+        return only(leads: contents(of: place), from: { spot.path.isEmpty() -> -1;  spot.path[spot.path.count - 1] })
     }
 
     // What the value at the place `of` leads to.
@@ -743,6 +760,16 @@ construct Flows {
         return leads(value: held(holder: at, fact: .left))
     }
 
+    // The line that `pass.states` reads, or -1. What a binding leads to is a
+    // value of its own.
+    function lineRead {
+        let at: Int
+        word(of: at) != .dot -> return -1
+        let line: $graph.line(of: held(holder: at, fact: .name), type: -1)
+        word(of: line) = .binding -> return -1
+        return line
+    }
+
     // `panel.body`
     function member {
         let dot: Int
@@ -755,7 +782,7 @@ construct Flows {
             let type: { reach >= 0 -> graph.reaches[reach].thing;  graph.typeAround(thing: line) }
             return result(function_: line, type: type, call: -1, on: of)
         }
-        let all: leads(value: of)
+        let all: only(leads: leads(value: of), from: line)
         word(of: line) = .binding -> return further(leads: all, deep: 1)
         return all
     }
@@ -783,12 +810,44 @@ construct Flows {
             word(of: run) = .construct & given.count > 0 -> {
                 let line: $graph.lineFilled(declaration: run, item: item)
                 given.each { lead in put(line: { line < 0 -> -3;  line }, lead: lead) }
+                copied(of: run).each { other in given.each { lead in put(line: other, lead: lead) } }
             }
             join(leads: given, to: $all)
             item: next(of: item)
         }
         !makes -> join(leads: leads(value: on(call: call)), to: $all)
         return all
+    }
+
+    // The lines of `type` that hold what another is given, as `let b: a` does.
+    function copied {
+        let of type: Int
+        copiedOf.count <= type { copiedOf.append(Array<Int>?.absent) }
+        copiedOf[type] = .present(known) -> return known
+        state all: Array<Int>()
+        state line: held(holder: type, fact: .line)
+        line >= 0 {
+            word(of: line).holdsValue() & mayHold(thing: line) & readsOwn(in: held(holder: line, fact: .value)) -> all.append(line)
+            line: next(of: line)
+        }
+        copiedOf[type]: Array<Int>?.present(all)
+        return all
+    }
+
+    // Whether what is written at `in` names a line of a value.
+    function readsOwn {
+        let in thing: Int
+        thing < 0 -> return false
+        word(of: thing) = .name & graph.facts[thing] != .name -> {
+            let line: $graph.line(of: thing, type: -1)
+            line >= 0 -> { graph.isMember(line: line) -> return true }
+        }
+        state at: graph.firsts[thing]
+        at >= 0 {
+            readsOwn(in: at) -> return true
+            at: next(of: at)
+        }
+        return false
     }
 
     // What stands before the dot of a call, or -1.
@@ -847,7 +906,7 @@ construct Flows {
         word(of: value) = .dollar -> {
             let its: places(at: held(holder: value, fact: .of))
             lead.deep = 0 -> return began(leads: its, as: lead)
-            return onward(leads: further(leads: its, deep: 1), lead: lead)
+            return onward(leads: only(leads: further(leads: its, deep: 1), from: lineRead(at: held(holder: value, fact: .of))), lead: lead)
         }
         lead.deep = 0 -> return all
         word(of: held(holder: lead.root, fact: .value)) = .arrow & word(of: value) = .openBrace -> {
