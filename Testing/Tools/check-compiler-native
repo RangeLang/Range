@@ -5265,6 +5265,8 @@ run into 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Into.range
 run made-by 42 "" Range/{Core,Gpu} Testing/Compiler/Native/MadeBy.range
 # Any view less strong, and with a line along its shape: what is placed and clicked.
 run drawn 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Drawn.range
+# Any view larger or smaller: what is placed, and what a click and a scroll hit.
+run scaled 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Scaled.range
 run this-call 42 "" Testing/Compiler/Native/ThisCall.range
 reject this-call-alone "'thisCall()' is the call that leaves an input out: it is written as the whole value of one, as in let madeBy: thisCall()" \
     'construct Field { let madeBy: thisCall() + 1 }

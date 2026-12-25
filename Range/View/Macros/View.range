@@ -241,6 +241,9 @@ macro view: Construct {
             // (Drawn.range).
             function opacity { let _ by: Float<bits: 32>;  return Drawn(still(), opacity: by, boundary: boundary, clips: clips, translation: translation, madeBy: madeBy) }
             function border { let _ line: Color;  let width: Length(1.0);  return Drawn(still(), line: line, width: width, boundary: boundary, clips: clips, translation: translation, madeBy: madeBy) }
+            // Drawn so many times as large about its middle, all that is in it, in
+            // the place it has.
+            function scale { let _ by: Float<bits: 32>;  return Drawn(still(), magnification: uniform(by: by), boundary: boundary, clips: clips, translation: translation, madeBy: madeBy) }
             function link {
                 let navigation: String
                 return Stack(axis: .z, linkURL: navigation, boundary: boundary, translation: translation, [still()], madeBy: madeBy)

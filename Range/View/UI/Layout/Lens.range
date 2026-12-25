@@ -83,7 +83,7 @@ construct Lens {
                 y: larger(reach.y, Length(one.moved.y) + larger(high, one.size.height)))
         }
         let now: now(above: own)
-        let look: { stops -> now.stopping(reach: reach, size: frame.size); now }
+        let look: { stops -> now.stopping(reach: reach, size: frame.size); now }.drawn(at: here.outer.scale)
         let below: own.beneath(value: now)
         let kept: own.looks()
         !kept.isEmpty() -> $into.kept.append(kept)
@@ -129,6 +129,9 @@ construct Looking {
     let magnification: Float<bits: 32>(1.0)
     // The furthest its focus goes, if it stops: layout says how far.
     let last: Position?
+    // How many times as large as laid out the lens itself is drawn.
+    let scale: Vector(x: 1.0, y: 1.0)
+    function drawn { let at: Vector;  return Looking(axes: axes, bound: bound, zoom: zoom, focus: focus, magnification: magnification, last: last, scale: at) }
 
     // It with its focus between its ends, through a lens of `size` onto
     // what goes from the origin to `reach`.
@@ -150,7 +153,7 @@ construct Looking {
     }
     function moved {
         let by: Position
-        return Position(x: { axes.x -> focus.x - by.x / Length(magnification);  focus.x }, y: { axes.y -> focus.y - by.y / Length(magnification);  focus.y })
+        return Position(x: { axes.x -> focus.x - by.x / Length(magnification * scale.x);  focus.x }, y: { axes.y -> focus.y - by.y / Length(magnification * scale.y);  focus.y })
     }
 
     // What it cannot take of a scroll: what goes past its ends, or along an
@@ -160,7 +163,7 @@ construct Looking {
         axes.z & !axes.x & !axes.y -> return Position()
         let far: moved(by: by)
         let past: (held(focus: far, last: last) - far).scaled(by: Length(magnification))
-        return Position(x: { axes.x -> past.x;  by.x }, y: { axes.y -> past.y;  by.y })
+        return Position(x: { axes.x -> past.x * Length(scale.x);  by.x }, y: { axes.y -> past.y * Length(scale.y);  by.y })
     }
 
     // Its look after a pinch of `by`, 0.1 for ten percent closer, kept

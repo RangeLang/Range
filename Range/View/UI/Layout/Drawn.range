@@ -3,9 +3,10 @@ import Math
 // How a view is drawn, said with a dot of any of them:
 //
 //     Card().opacity(0.5)
+//     Card().scale(0.98)
 //     Text("#graph").padding(8).shape(as: Capsule()).border(line, width: 1)
 //
-// It is where the view is and as large.
+// It is where the view is and takes as much room.
 @view
 construct Drawn {
     let _ view: @view
@@ -37,7 +38,7 @@ construct Drawn {
         inner.viewPlaces(into: $into, above: wears(above), at: at)
         width > 0.0 -> $into.placed.append(edged(at: at, above: above, over: into.placed.slice(at: first..<into.placed.count)))
         // What is not drawn takes no click and needs no time.
-        opacity <= 0.0 -> { $into.placed: into.placed.slice(at: 0..<first);  $into.moves: moves;  $into.goers: goers }
+        opacity <= 0.0 | at.outer.scale.x <= 0.0 -> { $into.placed: into.placed.slice(at: 0..<first);  $into.moves: moves;  $into.goers: goers }
         opacity < 1.0 -> [first..<into.placed.count].each { one in $into.placed[one].fade(by: opacity) }
     }
 

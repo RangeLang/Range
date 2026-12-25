@@ -1,0 +1,101 @@
+import View
+
+// Any view drawn larger or smaller about its middle, `.scale(1.5)`, in the place
+// it has: what is placed, and what a click and a scroll in it hit.
+@view construct Counts {
+    let name: "n"
+    state count: 0
+    derived body: Text("\(name)\(count)").frame(width: 20, height: 10)
+    function click { count: count + 1 }
+}
+@view construct Hue { derived body: Space { point, size in Color(red: 1, green: 0, blue: 0) }.frame(side: 10) }
+@view construct Card {
+    derived body: Stack(padding: 5) {
+        Counts()
+        Icon(.minus, size: 10, weight: .points(1), color: Colors.red())
+        Path(size: Size(width: 10, height: 10), points: [Position(), Position(x: 10, y: 10)])
+        Hue()
+    }.shape(as: RoundedRectangle(radius: 4)).fill(color: Colors.blue()).border(Colors.green(), width: 2)
+}
+// Six lines of 10 in a room of 20.
+@view construct Rolls { derived body: Space { [0..<6].each { at in Text("\(at)").frame(side: 10) } }.layout(Column(gap: 0)).frame(width: 10, height: 20) }
+@view construct Bound {
+    state eye: Position()
+    state thing: Frame()
+    derived body: Stack(alignment: .center) {
+        Space { Stack { Text("a").frame(side: 10).frame(into: $thing);  Text("b").frame(side: 50) } }.seen(from: $eye).frame(width: 10, height: 20).scale(2)
+        Text("eye \(eye.y) thing \(thing.position.x) \(thing.position.y) \(thing.size.width)")
+    }
+}
+@view construct Ticks { @environment time: Time;  derived body: Text("\(time.seconds)") }
+// One that has something else of that name keeps it.
+@view construct Own { let scale: 7;  derived body: Text("own \(scale)") }
+
+function shows {
+    let _ name: String
+    let _ view: @view
+    print(name)
+    Stage(view: view, size: Size(width: 100, height: 100)).placed.each { one in
+        !one.visible -> continue
+        let what: { one.words != "" -> "\(one.words) \(one.letters)";  one.shader != "" -> "\(one.shader) \(one.ramp.x) \(one.ramp.radial)";  "r\(one.corners.topLeft) c\(one.contour)" }
+        let line: { one.ramp.blend = 0 & one.ramp.plateau > 0 -> " line \(one.ramp.plateau)";  "" }
+        print("  \(what)\(line) at \(one.frame.position.x) \(one.frame.position.y) \(one.frame.size.width) \(one.frame.size.height)")
+    }
+}
+function words { let of: Array<Placed>;  state all: "";  of.each { one in one.words != "" -> all: all + " \(one.words) \(one.frame.position.y)" };  return all }
+function clicked {
+    let _ name: String
+    let x: Length
+    let y: Length
+    let _ view: @view
+    state stage: Stage(view: view, size: Size(width: 100, height: 100))
+    let took: stage.answer(input: .click(at: Position(x: x, y: y)))
+    print("\(name) \(took)" + words(of: stage.placed))
+}
+function scrolled {
+    let _ name: String
+    let y: Length(50)
+    let _ view: @view
+    state stage: Stage(view: view, size: Size(width: 100, height: 100))
+    stage.settle()
+    [Length(-8), -8, -1000, 8].each { by in
+        let took: stage.answer(input: .scroll(at: Position(x: 50, y: y), by: Position(x: 0, y: by)))
+        stage.settle()
+        print("\(name) \(took)" + words(of: stage.placed))
+    }
+}
+
+@main {
+    shows("whole", Card())
+    shows("twice", Card().scale(2))
+    shows("half", Card().scale(0.5))
+    shows("three times", Text("a").frame(side: 10).scale(2).scale(1.5))
+    shows("none", Card().scale(0))
+    shows("less than none", Card().scale(-1))
+    // It takes the room it had, and what is said before and after goes with it.
+    shows("beside", Stack(axis: .x) { Text("a").frame(side: 10).scale(3);  Text("b").frame(side: 10) })
+    shows("room in it", Text("a").frame(side: 10).padding(5).scale(2).border(Colors.red()))
+    shows("room around it", Text("a").frame(side: 10).scale(2).padding(5).border(Colors.red()))
+    shows("moved before", Text("a").frame(side: 10).position(x: 7, y: 9).scale(2))
+    shows("moved after", Text("a").frame(side: 10).scale(2).position(x: 7, y: 9))
+    shows("faint", Rectangle().frame(side: 10).opacity(0.5).scale(2).opacity(0.5))
+    shows("spring before", Text("a").frame(side: 10).position(x: 7, y: 9).animation(Spring(stiffness: 60, damping: 14)).scale(2))
+    shows("spring after", Text("a").frame(side: 10).scale(2).position(x: 7, y: 9).animation(Spring(stiffness: 60, damping: 14)))
+    // A lens grows, and not what it shows alone.
+    shows("lens", Lens(width: .fixed(points: 20), height: .fixed(points: 20), [aView(of: Text("a").frame(side: 10))], magnification: uniform(by: 2)).scale(3))
+    shows("own", Own())
+    // A click hits what is seen there.
+    clicked("outside", x: 50, y: 57, Counts())
+    clicked("inside", x: 50, y: 57, Counts().scale(2))
+    clicked("small", x: 50, y: 54, Counts().scale(0.5))
+    clicked("none", x: 50, y: 50, Counts().scale(0))
+    clicked("below", x: 50, y: 50, Stack(axis: .z) { Counts(name: "low");  Counts(name: "high").scale(0) })
+    // What was under the pointer follows it.
+    scrolled("rolls", Rolls())
+    scrolled("rolls twice", Rolls().scale(2))
+    scrolled("bound", y: 15, Bound())
+    // What a small one inside cannot take goes on to the one around.
+    scrolled("two", y: 20, Space { Rolls().scale(2);  Text("x").frame(width: 10, height: 200) }.layout(Column(gap: 0)))
+    print("moves \(Stage(view: Ticks().scale(2), size: Size(width: 100, height: 100)).moving) \(Stage(view: Ticks().scale(0), size: Size(width: 100, height: 100)).moving)")
+    return 42
+}

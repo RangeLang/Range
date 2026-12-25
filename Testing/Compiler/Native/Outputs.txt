@@ -851,6 +851,77 @@ read-values=134
 read-values!read-values.range:5:30: no element at 1: count is 1
 remove-outside=134
 remove-outside!Language/Macros/Collection.range: no element at 1: count is 1
+scaled=42
+scaled|whole
+scaled|  r4.0 c0.0 at 35.0 25.0 30.0 50.0
+scaled|  n0 15.0 at 40.0 30.0 20.0 10.0
+scaled|  r0.5 c3.0 at 42.083332 45.0 6.833332 1.0
+scaled|  r1.0 c3.0 at 39.0 49.0 12.0 12.0
+scaled|  spaceFragment 1.0 1.0 at 40.0 60.0 10.0 10.0
+scaled|  r4.0 c0.0 line 2.0 at 35.0 25.0 30.0 50.0
+scaled|twice
+scaled|  r8.0 c0.0 at 20.0 0.0 60.0 100.0
+scaled|  n0 30.0 at 30.0 10.0 40.0 20.0
+scaled|  r1.0 c3.0 at 33.166664 39.0 13.666672 2.0
+scaled|  r2.0 c3.0 at 28.0 48.0 24.0 24.0
+scaled|  spaceFragment 0.5 0.5 at 30.0 70.0 20.0 20.0
+scaled|  r8.0 c0.0 line 4.0 at 20.0 0.0 60.0 100.0
+scaled|half
+scaled|  r2.0 c0.0 at 42.5 37.5 15.0 25.0
+scaled|  n0 7.5 at 45.0 40.0 10.0 5.0
+scaled|  r0.25 c3.0 at 45.541664 47.0 3.4166718 0.5
+scaled|  r0.5 c3.0 at 44.5 49.5 6.0 6.0
+scaled|  spaceFragment 2.0 2.0 at 45.0 55.0 5.0 5.0
+scaled|  r2.0 c0.0 line 1.0 at 42.5 37.5 15.0 25.0
+scaled|three times
+scaled|  a 45.0 at 35.0 35.0 30.0 30.0
+scaled|none
+scaled|less than none
+scaled|beside
+scaled|  a 45.0 at 30.0 35.0 30.0 30.0
+scaled|  b 15.0 at 50.0 45.0 10.0 10.0
+scaled|room in it
+scaled|  a 30.0 at 40.0 40.0 20.0 20.0
+scaled|  r0.0 c0.0 line 2.0 at 30.0 30.0 40.0 40.0
+scaled|room around it
+scaled|  a 30.0 at 40.0 40.0 20.0 20.0
+scaled|  r0.0 c0.0 line 1.0 at 40.0 40.0 20.0 20.0
+scaled|moved before
+scaled|  a 30.0 at 47.0 49.0 20.0 20.0
+scaled|moved after
+scaled|  a 30.0 at 47.0 49.0 20.0 20.0
+scaled|faint
+scaled|  r0.0 c0.0 at 40.0 40.0 20.0 20.0
+scaled|spring before
+scaled|  a 30.0 at 47.0 49.0 20.0 20.0
+scaled|spring after
+scaled|  a 30.0 at 47.0 49.0 20.0 20.0
+scaled|lens
+scaled|  a 90.0 at 20.0 20.0 60.0 60.0
+scaled|own
+scaled|  own 7 15.0 at 31.25 40.625 37.5 18.75
+scaled|outside false n0 45.0
+scaled|inside true n1 40.0
+scaled|small false n0 47.5
+scaled|none false
+scaled|below true lo 45.0 w1 63.75
+scaled|rolls true 0 32.0 1 42.0 2 52.0 3 62.0 4 72.0 5 82.0
+scaled|rolls true 0 24.0 1 34.0 2 44.0 3 54.0 4 64.0 5 74.0
+scaled|rolls true 0 0.0 1 10.0 2 20.0 3 30.0 4 40.0 5 50.0
+scaled|rolls true 0 8.0 1 18.0 2 28.0 3 38.0 4 48.0 5 58.0
+scaled|rolls twice true 0 22.0 1 42.0 2 62.0 3 82.0 4 102.0 5 122.0
+scaled|rolls twice true 0 14.0 1 34.0 2 54.0 3 74.0 4 94.0 5 114.0
+scaled|rolls twice true 0 -50.0 1 -30.0 2 -10.0 3 10.0 4 30.0 5 50.0
+scaled|rolls twice true 0 -42.0 1 -22.0 2 -2.0 3 18.0 4 38.0 5 58.0
+scaled|bound true a -6.125 b 13.875 eye 4.0 thing 31.875 40.0 1.875 50.625 20.0 69.375
+scaled|bound true a -14.125 b 5.875 eye 8.0 thing 31.875 40.0 1.875 50.625 20.0 69.375
+scaled|bound true a -78.125 b -58.125 eye 40.0 31.875 thing 40.0 50.625 1.875 20.0 69.375
+scaled|bound true a -70.125 b -50.125 eye 36.0 31.875 thing 40.0 50.625 1.875 20.0 69.375
+scaled|two true 0 -18.0 1 2.0 2 22.0 3 42.0 4 62.0 5 82.0 x 20.0
+scaled|two true 0 -26.0 1 -6.0 2 14.0 3 34.0 4 54.0 5 74.0 x 20.0
+scaled|two true 0 -210.0 1 -190.0 2 -170.0 3 -150.0 4 -130.0 5 -110.0 x -100.0
+scaled|two true 0 -202.0 1 -182.0 2 -162.0 3 -142.0 4 -122.0 5 -102.0 x -92.0
+scaled|moves true false
 scrolls=42
 scrolls|true true a0 70.0  b0 30.0   2
 scrolls|true a0 100.0  b0 70.0  c0 200.0  

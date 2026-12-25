@@ -99,6 +99,7 @@ function never { return Int<bits: 64>(9223372036854775807) }
     function sound<Sound> { let _ sound: Sound;  let on: Moment.seen;  return again(said().sound(sound, on: on)) }
     function opacity { let _ by: Float<bits: 32>;  return again(said().opacity(by)) }
     function border { let _ line: Color;  let width: Length(1.0);  return again(said().border(line, width: width)) }
+    function scale { let _ by: Float<bits: 32>;  return again(said().scale(by)) }
     function frame { binding into stands: Frame;  return again(said().frame(into: $stands)) }
     function again { let _ wrapped: @view;  return Sprung(wrapped, spring: spring, translation: translation, madeBy: madeBy) }
     // A Space has the first three itself, and scrolls by them.

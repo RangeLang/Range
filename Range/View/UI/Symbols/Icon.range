@@ -61,11 +61,16 @@ construct Icon {
         let heavy: { weight = .present(given) -> given;  nearest(within: own.within, like: TextWeight()).weight }
         // To the half point, which is a pixel of a fine screen, and never
         // so thin that a coarse one leaves it out.
-        let line: heavy.line(size: side)
+        let scale: Length(smaller(here.outer.scale.x, here.outer.scale.y))
+        // One of no size is not drawn.
+        scale <= 0.0 -> return
+        let seen: side * scale
+        let line: { heavy = .points(points) -> points * scale;  heavy.line(size: seen) }
         let thick: { heavy = .points -> line; larger(whole(line * 2) * 0.5, 1.0) }
-        let edge: (side - thick) * 0.5
+        let edge: (seen - thick) * 0.5
         let corner: here.shown().position
-        let middle: Position(x: whole(corner.x + edge) - corner.x, y: whole(corner.y + edge + lower(within: own.within) * side) - corner.y) + Position(x: thick * 0.5, y: thick * 0.5)
+        // In the points it is laid out in, `scale` of the window's to each.
+        let middle: (Position(x: whole(corner.x + edge) - corner.x, y: whole(corner.y + edge + lower(within: own.within) * seen) - corner.y) + Position(x: thick * 0.5, y: thick * 0.5)).scaled(by: 1.0 / scale)
         // What is behind it, which a click on it hits.
         let ground: own.edge(at: here)
         state quad: own.quad(at: here, edge: ground, color: Colors.clear())
@@ -79,7 +84,7 @@ construct Icon {
                 points.append(middle + Position(x: stroke[next] - 12, y: stroke[next + 1] - 12).scaled(by: side / 24))
                 next: next + 2
             }
-            strokePath(line: Stroke(points: points, weight: thick), at: here, clip: { own.clips -> here.clip.intersect(edge: ground);  here.clip }, quad: quad, placed: $into.placed)
+            strokePath(line: Stroke(points: points, weight: thick / scale), at: here, clip: { own.clips -> here.clip.intersect(edge: ground);  here.clip }, quad: quad, placed: $into.placed)
         }
     }
 

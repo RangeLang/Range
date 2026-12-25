@@ -42,7 +42,7 @@ construct Space {
     derived body: Space(things)
     // What stands in it: its things, or the one that has a color at each point.
     derived held: {
-        color = .present(paint) -> [aView(of: Fragment(shader: "spaceFragment", samples: bytes(of: [paint]), coordinates: Ramp(x: 1.0, y: 1.0)))]
+        color = .present(paint) -> [aView(of: Fragment(shader: "spaceFragment", samples: bytes(of: [paint]), coordinates: Ramp(x: 1.0, y: 1.0, radial: 1.0)))]
         things
     }
 
@@ -179,7 +179,7 @@ extension Space {
         let look: {
             scrolls -> {
                 let look: { eye = .present(from) -> Looking(axes: axes, focus: from.at, bound: true);  own.looking(axes: axes) }
-                Looking?.present(look.stopping(reach: Position(x: reach.width, y: reach.height), size: here.frame.size))
+                Looking?.present(look.stopping(reach: Position(x: reach.width, y: reach.height), size: here.frame.size).drawn(at: here.outer.scale))
             }
             Looking?.absent
         }
@@ -222,7 +222,8 @@ function spaceFragment {
     @buffer(index: 3) let shapes: Array<Vector<dimensions: 4>>
     @buffer(index: 1) let held: Array<@gpu (Position, Size) -> Color>
     let paint: held[0]
-    let size: corner.halfSize.scaled(by: 2.0)
+    // Its own size, however large it is drawn (Ramp.seen).
+    let size: corner.halfSize.scaled(by: 2.0 * corner.mode.x)
     let color: paint(Position(x: Length(corner.coordinates.x), y: Length(corner.coordinates.y)), Size(width: Length(size.x), height: Length(size.y)))
     let alpha: color.alpha * corner.color.w * quadCoverage(corner: corner, masks: masks, face: face, shapes: shapes)
     return Vector<dimensions: 4>(x: color.red * alpha, y: color.green * alpha, z: color.blue * alpha, w: alpha)
