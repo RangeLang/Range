@@ -232,7 +232,7 @@ construct Settler {
         kind = of -> return true
         kind < 0 -> return false
         let it: plan.kinds[kind]
-        it.size >= 0 | it.of < 0 | it.of = plan.texts | it.of = plan.bound | plan.word(of: it.of) = .arrow -> return false
+        it.size >= 0 | it.of < 0 | it.of = plan.texts | it.of = plan.bound & it.given.count = 1 | plan.word(of: it.of) = .arrow -> return false
         // One that is made has none that is not.
         let place: kindLater(of: kind)
         !open[place] -> return false
@@ -241,6 +241,7 @@ construct Settler {
         let held: kindsHeld(by: kind)
         let fields: !plan.graph.ledBy(thing: it.of, word: .enum) & !isFace(of: it.of)
         held.each { inner, at in
+            it.of = plan.bound & at != plan.firstHeld(case_: plan.boundElement) -> continue
             fields -> { at = plan.shape(of: it.of).many | isAddressed(line: plan.shape(of: it.of).lines[at]) -> continue }
             isIn(of: of, kind: inner, passed: $passed) -> return true
         }
@@ -292,7 +293,7 @@ construct Settler {
                 wide_: count > 8 & !plan.applies(declaration: it.of, macro_: .gpu)
             }
             held.each { own in
-                let bound: { enum_ | face -> it.of = plan.bound;  isAddressed(line: plan.shape(of: it.of).lines[fields.count]) }
+                let bound: { enum_ | face -> it.of = plan.bound & fields.count != plan.firstHeld(case_: plan.boundElement);  isAddressed(line: plan.shape(of: it.of).lines[fields.count]) }
                 // A value that holds itself has no end: what a case holds, or
                 // one of a @fruit, is apart there, and never a field, since
                 // `$one.left` says where that is.
@@ -426,7 +427,9 @@ construct Settler {
         !plan.graph.ledBy(thing: of, word: .enum) -> return plan.kindsOfFields(kind: by)
         state case_: plan.graph.things[of].first
         case_ >= 0 {
-            [0..<plan.heldBy(case_: case_)].each { place in all.append(plan.kindInCase(case_: case_, place: place, of: by)) }
+            // Where no `$` leads to an element, what is bound has no room for one.
+            let none: case_ = plan.boundElement & plan.kinds[by].given.count = 1
+            !none -> { [0..<plan.heldBy(case_: case_)].each { place in all.append(plan.kindInCase(case_: case_, place: place, of: by)) } }
             // Beside what is kept of a derived may stand a number.
             case_ = plan.present & plan.kinds[by].size = -2 & plan.kinds[by].given.count = 2 -> all.append(plan.kinds[by].given[1])
             case_: plan.next(of: case_)

@@ -585,7 +585,7 @@ extension Errors {
     function dollarText {
         let dollar: Int
         let of: held(holder: dollar, fact: .of)
-        word(of: of) != .dot & !word(of: of).isName() -> return "$"
+        word(of: of) != .dot & !word(of: of).isName() & !graph.isElement(call: of) -> return "$"
         return "$" + writtenText(at: of)
     }
 
@@ -639,6 +639,12 @@ extension Errors {
             $graph.around(found: step) >= 0 -> {
                 staysBound(dollar: dollar) -> { say(at: dollar, message: "\(dollarText(dollar: dollar)) is there as long as what holds it is still that case, so nothing can stay bound to it");  return }
                 step: $graph.around(found: step)
+                continue
+            }
+            graph.isElement(call: step) -> {
+                let run: $graph.called(call: step)
+                run >= 0 & $graph.elementWriter(call: step) < 0 -> { say(at: dollar, message: "$ binds to a state; '\(writtenText(at: step))' is only read, as nothing writes an element of this");  return }
+                step: graph.indexed(element: step)
                 continue
             }
             !member & !word(of: step).isName() -> { say(at: dollar, message: "$ binds to a state; this is an expression");  return }

@@ -1,5 +1,6 @@
 // What a binding that may let go is bound to: nothing, a state that is a
-// Wrapped, or one that is a Wrapped?.
+// Wrapped, or one that is a Wrapped?. One that is given `$names[at]` is bound to
+// an Element, which says of which list and where in it.
 //
 //     construct Person { state name: String;  binding friend: Person? }
 //
@@ -10,8 +11,9 @@
 // It holds where that state stands, and not what is in it. A program never
 // writes one.
 @bound
-enum BindingTo<Wrapped> {
+enum BindingTo<Wrapped, Element> {
     case nothing
     case value: Wrapped
     case optional: Wrapped?
+    case element: Element
 }

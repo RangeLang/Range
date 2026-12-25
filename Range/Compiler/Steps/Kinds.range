@@ -727,7 +727,7 @@ extension Plan {
         does = .refers | does = .narrows | does = .borrows | does = .follows | does = .lifts | does = .slotLifts -> return
         // What a loose binding holds is no type of the program's (Loose.range),
         // nor is what is written there where the steps go through it.
-        bound >= 0 & (step.to = boundValue | step.to = boundOptional) | through -> return
+        bound >= 0 & (step.to = boundValue | step.to = boundOptional | step.to = boundElement) | through -> return
         kind >= 0 -> { kinds[kind].of >= 0 & kinds[kind].of = bound -> return }
         // `person.manager` a test found to be there: the next step takes it out.
         does = .member & graph.isThere(path: graph.holders[step.thing]) -> return

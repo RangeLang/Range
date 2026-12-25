@@ -354,6 +354,7 @@ construct Plan {
     state boundNothing: -1
     state boundValue: -1
     state boundOptional: -1
+    state boundElement: -1
     state through: false
     state true_: -1
     state false_: -1
@@ -573,8 +574,10 @@ construct Plan {
                             holds < 0 -> boundNothing: at
                             holds >= 0 -> {
                                 let maybe: held(holder: holds, fact: .optional) >= 0
+                                let element: meaning(of: holds) != held(holder: line, fact: .takes)
                                 maybe -> boundOptional: at
-                                !maybe -> boundValue: at
+                                element -> boundElement: at
+                                !maybe & !element -> boundValue: at
                             }
                         }
                         at: next(of: at)

@@ -78,6 +78,7 @@ extension Plan {
         let from: binder(place: graph.holding(part: part))
         let is_: kindOf(place: from)
         let within_: kindWithin(place: from)
+        holdsElement(place: from) -> { refuse(at: part, what: "writing what this test found, which may stand in a list");  return }
         let to: take(count: 1)
         let there: take(count: 1)
         let first: boundAs(case_: boundValue, from: from, there: there, thing: part)

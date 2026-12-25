@@ -310,6 +310,8 @@ construct Lander {
     state moved: Array<Int>()
     // The `#Person.age` in them.
     state owned: Array<Int>()
+    // The `$` that lead to an element of a list (Elements.range).
+    state spots: Array<Int>()
     // The first thing that `landings` does not say yet who gave.
     state noted: 0
 

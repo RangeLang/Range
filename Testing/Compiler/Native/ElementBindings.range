@@ -1,0 +1,56 @@
+// Bindings to elements of a list, given to functions, held by constructs and by closures.
+construct Todo { state name: String;  state steps: Array<Int>;  derived total: steps.reduce(initial: 0) { a, b in a + b } }
+construct Row { binding step: Int;  function up { $step: step + 100 } }
+construct Book {
+    state todos: Array<Todo>
+    derived all: todos.map { one in one.total }.reduce(initial: 0) { a, b in a + b }
+    function change { let at: Int;  let row: Row(step: $todos[at].steps[1]);  let before: all;  row.up();  return "\(before) \(all) \(row.step)" }
+}
+function set { binding todo: Todo;  let was: todo.total;  $todo.steps[0]: 50;  $todo.steps.append(1);  up(n: $todo.steps[2]);  return "\(was) \(todo.total)" }
+function up { binding n: Int;  $n: n + 1 }
+// A list in a list, with an element of an element; a turned one; an optional; a closure that is held.
+construct Look { binding at: Int;  function look { binding to: Int;  at: $to } }
+construct Holds { let act: () -> Void }
+construct Picks { binding chosen: Int?;  function pick { let n: Int;  $chosen: .present(n) }
+    function shown { chosen = .present(n) -> return n;  return -1 };  function clear { $chosen: .absent } }
+construct Nested { binding todo: Todo;  function inner { return Row(step: $todo.steps[0]) } }
+function flip { binding on: Bool;  $on: !on }
+construct Light { state on: false }
+@main {
+    state counts: [1, 2]
+    state alone: 7
+    state lights: [Light(), Light()]
+    up(n: $counts[1]);  flip(on: $lights[1].on)
+    print("\(counts) \(lights[1].on) \(Row(step: $counts[1])) \(Row(step: $alone))")
+    state book: Book(todos: [Todo(name: "a", steps: [1, 2]), Todo(name: "b", steps: [3, 4])])
+    print("\(book.all)")
+    print(book.change(at: 1))
+    print(set(todo: $book.todos[0]))
+    print("\(book.all)")
+    state ns: [1, 2, 3]
+    state one: 9
+    let look: Look(at: $ns[0])
+    state turned: look
+    turned.look(to: $one);  up(n: $turned.at)
+    turned.at: $ns[2];  up(n: $turned.at)
+    print("\(ns) \(one) \(look.at)")
+    [0..<ns.count].each { at in up(n: $ns[at]) }
+    let acts: [0..<ns.count].map { at in Holds(act: { up(n: $ns[at]) }) }
+    acts.each { one in one.act() }
+    print("\(ns)")
+    state maybe: [Int?.absent, Int?.present(3)]
+    state m: 4
+    let a: Picks(chosen: $maybe[0]);  let b: Picks(chosen: $maybe[1]);  let c: Picks(chosen: $m);  let d: Picks()
+    print("\(a.shown()) \(b.shown()) \(c.shown()) \(d.shown())")
+    a.pick(n: 5);  b.clear();  c.pick(n: 6)
+    print("\(a.shown()) \(b.shown()) \(m) \(maybe)")
+    let nested: Nested(todo: $book.todos[1])
+    nested.inner().up()
+    print("\(book.todos[1].steps) \(book.all)")
+    state at: 0
+    let row: Row(step: $ns[at]);  at: 2;  row.up()
+    let rows: [0..<ns.count].map { at in Row(step: $ns[at]) }
+    rows.each { row in row.up() }
+    print("\(ns)")
+    return 42
+}

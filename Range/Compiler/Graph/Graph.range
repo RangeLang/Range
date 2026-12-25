@@ -132,6 +132,13 @@ construct Graph {
     // other; and what the function of each is called (Macros/Closures.range).
     state told: Array<Int>()
     state runs: -1
+    // By the line, whether it may be bound to an element of a list, none where
+    // no `$` leads to one; the types of those; and what their two functions are
+    // called (Macros/Elements.range).
+    state elements: Array<Bool>()
+    state faced: Array<Faced>()
+    state now: -1
+    state put: -1
 
     // What gives a name, found when names are asked for (Meaning/Means.range).
     // The spelling each thing gives a name for, -1 when it gives none.

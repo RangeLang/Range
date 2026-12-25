@@ -624,7 +624,7 @@ extension Plan {
     function headOf {
         let case_: Int
         graph.words[graph.gives[case_]] = case_ -> return nameOf(declaration: case_)
-        case_ = boundOptional -> return ""
+        case_ = boundOptional | case_ = boundElement -> return ""
         return "." + nameOf(declaration: { case_ = boundNothing -> absent;  case_ = boundValue -> present;  case_ })
     }
 

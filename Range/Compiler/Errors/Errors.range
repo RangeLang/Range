@@ -306,6 +306,7 @@ construct Errors {
         macros()
         things()
         !hasErrors(problems: problems) -> keeps()
+        !hasErrors(problems: problems) -> elements()
         !hasErrors(problems: problems) -> places()
         !hasErrors(problems: problems) -> flows()
         !runs & graph.runs >= 0 -> { $graph: written;  written: Graph() }
@@ -420,6 +421,31 @@ construct Errors {
             word = .dot -> lends(dot: at)
             word = .openParen & held(holder: at, fact: .of) >= 0 -> changed(call: at)
         }
+    }
+
+    // Has each `$names[at]` be written as what leads to an element
+    // (Macros/Elements.range), once it may be given where it is.
+    function elements {
+        state lander: Lander(graph: $graph)
+        lander.findElements()
+        lander.spots.each { dollar in
+            let place: held(holder: dollar, fact: .of)
+            let shown: dollarText(dollar: dollar)
+            let type: $graph.follow(thing: place)
+            let list: $graph.listBefore(place: place)
+            $graph.isFoundPast(place: place, list: list) -> { say(at: dollar, message: "'\(shown)' was found in an element of a list, and nothing can be bound to that yet; write it here, as in \(shown): …, or bind the whole element");  continue }
+            let open: open(reach: type)
+            type < 0 | open >= 0 -> { say(at: dollar, message: "nothing can be bound to '\(shown)' yet: what it is, only a call says");  continue }
+            $graph.linesGiven(dollar: dollar).each { line in
+                let run: holder(of: line)
+                graph.applies(declaration: run, macro_: .extern) | graph.isBuiltinLine(line: run) -> say(at: dollar, message: "'\(name(of: run))' is not written in Range, and an element of a list has no place of its own to give it: give it a state, and write that to \(shown) after")
+                graph.saysOptional(line: line) & $graph.unwrapped(reach: type) < 0 -> say(at: dollar, message: "'\(name(of: line))' may be bound to nothing, and nothing says yet when an element of a list is gone: '\(shown)' cannot be given to it")
+            }
+        }
+        lander.spots.count = 0 | !runs | hasErrors(problems: problems) -> return
+        lander.writeElements()
+        meanings: Array<Int>()
+        graph.things.each { _ in meanings.append(-2) }
     }
 
     // Asks every thing of the sources, and of those before the open one only

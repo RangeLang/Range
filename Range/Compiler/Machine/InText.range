@@ -81,19 +81,50 @@ extension Settler {
         let is_: kinds[of(place: of)]
         is_.of = plan.texts -> { quotes(text: of, makes: makes, thing: thing);  return }
         is_.many >= 0 -> { lists(of: of, makes: makes, thing: thing);  return }
-        plan.graph.ledBy(thing: is_.of, word: .enum) -> {
-            copies(from: plan.blank, makes: makes, thing: thing)
-            plan.casesOf(enum_: is_.of).each { case_ in
-                let past: asksCase(of: of, number: case_, thing: thing)
-                let lines_: plan.linesHeld(case_: case_, count: plan.heldBy(case_: case_))
-                copies(from: fields(of: of, first: plan.firstHeld(case_: case_), lines: lines_, head: plan.headOf(case_: case_), bare: lines_.count = 0, thing: thing), makes: makes, thing: thing)
-                lands(jump: past)
-            }
-            return
-        }
+        plan.graph.ledBy(thing: is_.of, word: .enum) -> { cases(of: of, makes: makes, thing: thing);  return }
         let range: is_.of = plan.interval
         let shape: plan.shape(of: is_.of)
         copies(from: fields(of: of, first: 0, lines: { range -> [-1, -1];  shape.lines.slice(at: 0..<shape.stored) }, head: { range -> "";  plan.nameOf(declaration: is_.of) }, between: { range -> "..<";  ", " }, thing: thing), makes: makes, thing: thing)
+    }
+
+    // What each case is in code. Of a binding that is always bound, `plain`, that is
+    // what is where it says.
+    function cases {
+        let of: Int
+        let plain: false
+        let makes: Int
+        let thing: Int
+        let is_: kinds[of(place: of)]
+        copies(from: plan.blank, makes: makes, thing: thing)
+        plan.casesOf(enum_: is_.of).each { case_ in
+            // An element of a list, which is asked for what it is now.
+            let element: case_ = plan.boundElement
+            element & is_.fields.count <= plan.firstHeld(case_: case_) | plain & !element & case_ != plan.boundValue -> continue
+            let past: asksCase(of: of, number: case_, thing: thing)
+            element -> {
+                copies(from: elementInCode(of: of, field: plan.firstHeld(case_: case_), thing: thing), makes: makes, thing: thing)
+                lands(jump: past)
+                continue
+            }
+            let lines_: plan.linesHeld(case_: case_, count: plan.heldBy(case_: case_))
+            copies(from: fields(of: of, first: plan.firstHeld(case_: case_), lines: lines_, head: { plain -> "";  plan.headOf(case_: case_) }, bare: lines_.count = 0, thing: thing), makes: makes, thing: thing)
+            lands(jump: past)
+        }
+    }
+
+    // The text of the element that the loose binding at `of` is bound to.
+    function elementInCode {
+        let of: Int
+        let field: Int
+        let thing: Int
+        let leads: new(kind: fieldOf(kind: of(place: of), field: field))
+        member(of: of, field: field, makes: leads, thing: thing)
+        let face: kinds[of(place: leads)]
+        let types: plan.graph.faced.filter { one in one.macro_ = face.of }
+        let one: new(kind: kind(of: plan.kindReached(reach: types[0].type)))
+        let now: plan.graph.faceLines(face: face.of, spelled: plan.graph.now)[0]
+        calls(wanted: plan.want(function_: now, given: Array<Int>(), of: face.of, on: face.is), on: leads, own: false, from: 0, makes: one, thing: thing)
+        return inCode(of: one, thing: thing)
     }
 
     // `head`, and between ( ) a field for each of `lines`, with its label.
@@ -112,6 +143,12 @@ extension Settler {
             let kind: valueOf(kind: of(place: of), field: first + at)
             let one: new(kind: { knownOf(kind: kind) < 0 -> kindPlainOf(known: kind);  kind })
             !isCode(kind: kind) -> member(of: of, field: first + at, makes: one, thing: thing)
+            plan.isPlainlyBound(line: line) -> {
+                let bound: new(kind: textKind())
+                cases(of: one, plain: true, makes: bound, thing: thing)
+                so: joined(a: so, b: bound, thing: thing)
+                continue
+            }
             so: joined(a: so, b: inCode(of: one, thing: thing), thing: thing)
         }
         closes -> return joined(a: so, b: said(text: ")"), thing: thing)

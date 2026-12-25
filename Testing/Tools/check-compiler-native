@@ -999,9 +999,35 @@ reject element-at "argument 'at' of '[]' requires Int; found String" \
     '@main { let all: [1, 2];  return all["a"] }'
 reject element-value "argument 'value' of '[]' requires Int; found String" \
     '@main { state all: [1, 2];  all[0]: "a";  return 0 }'
-reject element-bound "\$ binds to a state; this is an expression" \
+# `$all[at]` leads to an element: it asks the list each time, and stops as `all[at]` does.
+run element-bound 42 "" Testing/Compiler/Native/ElementBindings.range
+printf '%s\n' "[1, 3] true Row(step: 3) Row(step: 7)" "10" "10 110 104" "3 54" "161" "[1, 2, 4] 10 1" "[3, 4, 6]" "-1 3 4 -1" "5 -1 6 [.present(5), .absent]" "[103, 104] 261" "[203, 104, 106]" \
+    | cmp -s - "$work_root/stdout" || fail "bindings to elements printed: $(cat "$work_root/stdout")"
+run element-bound-gone 134 ".range:3:25: no element at 1: count is 1" \
+    "$(case_file element-bound-gone 'construct Row { binding n: Int;  function up { $n: n + 1 } }
+@main { state all: [1, 2]
+    let row: Row(n: $all[1]);  row.up();  row.n = 3 -> all.remove(at: 1);  row.up();  return 0 }')"
+reject element-bound-let "\$ binds to a state; 'all' is a let" \
     'function up { binding n: Int;  $n: n + 1 }
-@main { state all: [1, 2];  up(n: $all[0]);  return 0 }'
+@main { let all: [1, 2];  up(n: $all[0]);  return 0 }'
+reject element-bound-twice "'both' changes 'all', so it cannot be given '\$all' twice" \
+    'function both { binding n: Int;  binding all: Array<Int>;  $all.append(1);  $n: n + 1 }
+@main { state all: [1, 2];  both(n: $all[0], all: $all);  return 0 }'
+reject element-bound-outlives "this value holds a binding to 'all[…]' and cannot outlive it" \
+    'construct Row { binding n: Int }
+function make { state all: [1, 2];  return Row(n: $all[0]) }
+@main { return make().n }'
+reject element-bound-found "'\$n' was found in an element of a list, and nothing can be bound to that yet; write it here, as in \$n: …, or bind the whole element" \
+    'enum Shape { case circle: Int;  case none }
+function up { binding n: Int;  $n: n + 1 }
+@main { state rows: [Shape.circle(1)];  rows[0] = .circle(n) -> up(n: $n);  return 0 }'
+reject element-bound-friend "'friend' may be bound to nothing, and nothing says yet when an element of a list is gone: '\$all[…]' cannot be given to it" \
+    'construct Person { state name: String;  binding friend: Person? }
+@main { state all: [Person(name: "Ann")];  let ben: Person(name: "Ben", friend: $all[0]);  print(ben.name);  return 0 }'
+reject element-bound-open "nothing can be bound to '\$all[…]' yet: what it is, only a call says; in some<T>" \
+    'function any<T> { binding one: T;  binding all: Array<T>;  return all.count }
+function some<T> { binding all: Array<T>;  binding other: Array<T>;  return any<T>(one: $all[0], all: $other) }
+@main { state a: [1];  state b: [2];  return some(all: $a, other: $b) }'
 # A function changes the value it is called on through any it calls, also one that calls it back.
 reject changes-in-a-circle "'up' changes its receiver, which must be declared with state" \
     'construct Walk {
@@ -5490,6 +5516,9 @@ reject view-wrong-body "argument 'of' of 'aView' requires @view; found Int; in t
 # The state stays on the parent while the visible order changes.
 run view-binding 42 "" Range/{Core,Gpu} Testing/Compiler/Native/ViewBinding.range
 printf '%s\n' "43.0 43.0 50.0" "63.0 63.0 70.0" "65.0 75.0" "9.0" "2" | cmp -s - "$work_root/stdout" || fail "a view that holds a binding printed: $(cat "$work_root/stdout")"
+# Each row of a view leads to its own element, in a view inside a view too.
+run view-elements 42 "" Range/{Core,Gpu} Testing/Compiler/Native/ViewElements.range
+printf '%s\n' "[2, 11] [true, false]" "20.0 110.0" | cmp -s - "$work_root/stdout" || fail "views of elements printed: $(cat "$work_root/stdout")"
 run view-children 42 "" Range/{Core,Gpu} Testing/Compiler/Native/ViewChildren.range
 printf '%s\n' "state first: Counter" "state second: Counter" \
     | cmp -s - "$work_root/out" || fail "child graph printed: $(cat "$work_root/out")"

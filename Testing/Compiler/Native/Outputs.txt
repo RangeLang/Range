@@ -249,6 +249,8 @@ drawn|kept n1
 drawn|moves true false
 drop-outside=134
 drop-outside!Language/Macros/Collection.range: no element at 1: count is 1
+element-bound-gone=134
+element-bound-gone!element-bound-gone.range:3:25: no element at 1: count is 1
 element-changed-outside=134
 element-changed-outside!element-changed-outside.range:1:36: no element at 2: count is 2
 element-outside=134

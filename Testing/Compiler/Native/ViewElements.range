@@ -1,0 +1,38 @@
+// Rows of a view that lead to the elements of a list its state holds.
+import Math, View
+
+construct Todo { state count: 1;  state done: false }
+
+@view construct Tick {
+    binding on: Bool
+    derived body: Rectangle(width: .fixed(points: { on -> 20.0;  10.0 }), height: .fixed(points: 10.0), color: Colors.white())
+    function click { $on: !on }
+}
+
+@view construct Row {
+    binding todo: Todo
+    derived body: Stack { Tick(on: $todo.done) }
+    function more { $todo.count: todo.count * 2 }
+    function tick { return Tick(on: $todo.done) }
+}
+
+@view construct Bar {
+    binding level: Int
+    derived body: Rectangle(width: .fixed(points: Length(level) * 10.0), height: .fixed(points: 10.0), color: Colors.white())
+}
+
+function widthOf {
+    let view: @view
+    let shown: layout(root: Stack { view }, size: Size(width: 200.0, height: 200.0), within: nothingProvided())
+    return shown[shown.count - 1].frame.size.width
+}
+
+@main {
+    state todos: [Todo(), Todo(count: 11)]
+    let rows: [0..<todos.count].map { at in Row(todo: $todos[at]) }
+    rows[0].more()
+    rows[0].tick().click()
+    print("\(todos.map { one in one.count }) \(todos.map { one in one.done })")
+    print("\(widthOf(view: rows[0])) \(widthOf(view: Bar(level: $todos[1].count)))")
+    return 42
+}

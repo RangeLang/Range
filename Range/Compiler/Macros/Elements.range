@@ -1,0 +1,225 @@
+// A binding to an element of a list:
+//
+//     TextField("Name", text: $names[at])
+//
+// An element has no place of its own that lasts: its list moves it. So what is
+// bound to one holds where the list is and the place in it, worked out once,
+// and asks the list whenever it is read or written. Two closures that are held
+// would not do: they are bound to an `at` that is a state, and follow it. It is a
+// construct that Range writes, and what is made of it stands with the `$`, beside
+// `names[at]`:
+//
+//     macro type: Construct { #graph { function now { return String };  function put { let _ value: String } } }
+//     @type construct Element { binding list: Array<String>;  let at: Int
+//         function now { return list[at] }
+//         function put { let _ value: String;  $list[at]: value }
+//     }
+//     Element(list: $names, at: at)
+//
+// `$todos[at].done` is one whose lines go on to `.done`. Where `todo` may be
+// bound to an element itself, `$todo.done` is one too, whose list is `$todo`.
+//
+// The line it is given to is loose: it says what it is bound to (Steps/Loose.range).
+
+// The type of such an element, by how it is written, and the macro that all
+// apply which lead to one.
+construct Faced {
+    let shown: String
+    let type: Int
+    let macro_: Int
+}
+
+extension Graph {
+    // Whether the binding `line` may be bound to an element.
+    function mayBeElement { let line: Int;  return line >= 0 & line < elements.count & elements[line] }
+
+    // The call that makes what `$place` leads to an element by, or -1.
+    function elementMade {
+        let place: Int
+        let dollar: holders[place]
+        word(of: dollar) != .dollar -> return -1
+        return held(holder: dollar, fact: .value)
+    }
+
+    // What a list or a binding stands before in `place`: `names` of
+    // `names[at].first`, or `todo` of `todo.done`; -1 where a place itself is
+    // bound. That is given with a `$`, and the rest is asked of it.
+    function listBefore {
+        let place: Int
+        state list: -1
+        state at: place
+        at >= 0 {
+            elements.count > 0 & at != place -> {
+                let name: { word(of: at) = .dot -> held(holder: at, fact: .name);  at }
+                word(of: name).isName() -> { mayBeElement(line: means(thing: name)) -> return at }
+            }
+            isElement(call: at) -> list: indexed(element: at)
+            at: stepBefore(place: at)
+        }
+        return list
+    }
+
+    // What `place` is a part of: the list, what holds the field, or what a test
+    // found it in; -1 for a name.
+    function stepBefore {
+        let place: Int
+        let found: around(found: place)
+        found >= 0 -> return found
+        isElement(call: place) -> return indexed(element: place)
+        return held(holder: place, fact: .of)
+    }
+
+    // Whether a test found what `place` is a part of, after `list`.
+    function isFoundPast {
+        let place: Int
+        let list: Int
+        state at: place
+        at >= 0 & at != list { found(place: at) >= 0 -> return true;  at: stepBefore(place: at) }
+        return false
+    }
+}
+
+extension Lander {
+    // Finds each `$` that leads to an element, and the lines that may be given
+    // one: those it is given to, those they give it on to, and what else one call
+    // may give it to.
+    function findElements {
+        !graph.dollars.contains { at in graph.word(of: at) = .dollar & $graph.listBefore(place: graph.held(holder: at, fact: .of)) >= 0 } -> return
+        state all: Array<Int>()
+        [0..<graph.things.count].each { at in
+            graph.word(of: at) = .dollar & graph.isLive(thing: at) -> all.append(at)
+            graph.elements.count <= at -> $graph.elements.append(false)
+        }
+        state more: true
+        more {
+            more: false
+            all.each { dollar in
+                let place: graph.held(holder: dollar, fact: .of)
+                let lines: $graph.linesGiven(dollar: dollar)
+                let leads: $graph.listBefore(place: place) >= 0 | graph.mayBeElement(line: $graph.boundLine(place: place)) | lines.contains { line in graph.mayBeElement(line: line) }
+                !leads -> continue
+                lines.each { line in !graph.mayBeElement(line: line) -> { $graph.elements[line]: true;  more: true } }
+            }
+        }
+        all.each { dollar in $graph.listBefore(place: graph.held(holder: dollar, fact: .of)) >= 0 -> spots.append(dollar) }
+    }
+
+    // Writes what each of them is.
+    function writeElements {
+        let from: graph.things.count
+        graph.now < 0 -> { $graph.now: $graph.index.apart(text: "now");  $graph.put: $graph.index.apart(text: "put") }
+        $graph.spellings()
+        spots.each { dollar in element(dollar: dollar) }
+        $graph.landings.append(Landed(first: from, past: graph.things.count, application: -1, block: -1))
+        [from..<graph.things.count].each { at in $graph.pair(thing: at) }
+        graph.closers.count < graph.occurrences.count { $graph.closers.append(-1) }
+        $graph.rests()
+        findElements()
+    }
+
+    // The macro of the elements of the type at `reach`.
+    function faceOf {
+        let reach: Int
+        let whole: Int
+        let shown: $graph.typeShown(reach: reach, marked: true)
+        graph.faced.each { one in one.shown = shown -> return one.macro_ }
+        let macro_: declared(of: whole, word: .macro, spelled: $graph.index.apart(text: shown))
+        $graph.spellings()
+        $graph.macros[graph.gives[macro_]]: macro_
+        let code: made(of: macro_, fact: .line, text: "#", word: .hash)
+        let name: made(of: code, fact: .name, text: "graph", word: .name)
+        let block: made(of: code, fact: .block, text: "{", word: .openBrace)
+        typed(line: declared(of: block, word: .function, spelled: graph.now), as: .gives, reach: reach)
+        takes(of: declared(of: block, word: .function, spelled: graph.put), type: reach, spelled: $graph.index.apart(text: "value"))
+        $graph.spellings()
+        $graph.faced.append(Faced(shown: shown, type: reach, macro_: macro_))
+        return macro_
+    }
+
+    function element {
+        let dollar: Int
+        let place: graph.held(holder: dollar, fact: .of)
+        let list: $graph.listBefore(place: place)
+        let reach: $graph.follow(thing: place)
+        let whole: graph.wholes[graph.occurrence(of: dollar).source]
+        let face: faceOf(reach: reach, whole: whole)
+        let made_: declared(of: whole, word: .construct, spelled: $graph.index.apart(text: "$"))
+        $graph.spellings()
+        let applied: made(of: made_, fact: .applies, text: "@", word: .at)
+        names(at: made(of: applied, fact: .name, text: "@", word: .name), line: face)
+        let call: made(of: dollar, fact: .value, text: "(", word: .openParen)
+        names(at: made(of: call, fact: .of, text: "$", word: .name), line: made_)
+        // The list, and what stands between each [ ].
+        state fields: Array<Int>()
+        inElement(place: place, list: list).each { one, at in
+            let field: declared(of: made_, word: { at = 0 -> .binding;  .let }, spelled: $graph.index.apart(text: { at = 0 -> "list";  "at" }))
+            $graph.spellings()
+            typed(line: field, reach: $graph.follow(thing: one))
+            let item: made(of: call, fact: .with, text: ":", word: .colon)
+            names(at: made(of: item, fact: .place, text: "_", word: .name), line: field)
+            at > 0 -> append(holder: item, thing: once(more: one), by: .value)
+            at = 0 -> append(holder: made(of: item, fact: .value, text: "$", word: .dollar), thing: once(more: one), by: .of)
+            fields.append(field)
+        }
+        let now: declared(of: made_, word: .function, spelled: graph.now)
+        typed(line: now, as: .gives, reach: reach)
+        within(place: place, list: list, fields: fields, holder: made(of: now, fact: .line, text: "return", word: .return), by: .value)
+        let put: declared(of: made_, word: .function, spelled: graph.put)
+        let value: takes(of: put, type: reach, spelled: $graph.index.apart(text: "value"))
+        $graph.spellings()
+        // `$list[at]: value` is a call that is given one more.
+        let element: graph.isElement(call: place)
+        state write: -1
+        element -> write: within(place: place, list: list, fields: fields, holder: put, by: .line)
+        let sets: made(of: { element -> write;  put }, fact: { element -> .with;  .line }, text: ":", word: .colon)
+        element -> { let label: made(of: sets, fact: .place, text: "value", word: .name) }
+        !element -> { write: sets;  let to: within(place: place, list: list, fields: fields, holder: sets, by: .place) }
+        names(at: made(of: sets, fact: .value, text: "value", word: .name), line: value)
+        state one: graph.things[write]
+        one.dollar: one.token
+        $graph.puts(at: write, thing: one)
+    }
+
+    // `list` and all that stands between a [ ] from there to `place`.
+    function inElement {
+        let place: Int
+        let list: Int
+        state all: [list]
+        state at: place
+        at != list {
+            graph.isElement(call: at) -> heldBy(thing: at).each { item in graph.facts[item] = .with -> all.append(valueOf(item: item)) }
+            at: { graph.isElement(call: at) -> graph.indexed(element: at);  graph.held(holder: at, fact: .of) }
+        }
+        return all
+    }
+
+    // Has `holder` hold `place` once more, with the names of `fields` for what
+    // stands in the construct.
+    function within {
+        let place: Int
+        let list: Int
+        let fields: Array<Int>
+        let holder: Int
+        let by: Fact
+        let made_: once(more: place)
+        append(holder: holder, thing: made_, by: by)
+        state from: place
+        state to: made_
+        from != list {
+            let element: graph.isElement(call: from)
+            from: { element -> graph.indexed(element: from);  graph.held(holder: from, fact: .of) }
+            to: { element -> graph.indexed(element: to);  graph.held(holder: to, fact: .of) }
+        }
+        inElement(place: made_, list: to).each { one, at in
+            holds(holder: one, all: Array<Int>())
+            names(at: one, line: fields[at])
+        }
+        return made_
+    }
+
+    // A copy of `thing` whose names mean what they do there.
+    function once { let more thing: Int;  let made_: again(thing: thing);  tellsAgain(from: thing, to: made_, run: thing, again: made_);  return made_ }
+
+    // Has the thing `at` be the name of `line`.
+    function names { let at: Int;  let line: Int;  turns(thing: at, spells: graph.gives[line], word: .name);  tells(name: at, line: line) }
+}

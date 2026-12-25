@@ -389,14 +389,40 @@ construct Runner {
         return plan.asWritten(held: unbound(held: held))
     }
 
-    // `held` with what is where each binding in it says.
+    // `held` with what is where each binding in it says, and what an element of
+    // a list is now that one leads to (Macros/Elements.range).
     function unbound {
         let held: Held
         held = .at -> return unbound(held: target(held: held))
-        held = .made(of, all) -> return Held.made(of: of, fields: all.map { one in unbound(held: one) })
+        held = .made(of, all) -> {
+            let lines_: plan.shape(of: of).lines
+            return Held.made(of: of, fields: all.map { one, at in
+                let whole: unbound(held: one)
+                at < lines_.count -> { plan.isPlainlyBound(line: lines_[at]) & whole = .choice(plan.boundValue, inside) -> inside[0];  whole }
+                whole
+            })
+        }
+        held = .choice(case_, all) & case_ = plan.boundElement -> return unbound(held: elementNow(of: all[0]))
         held = .choice(case_, all) & all.count > 0 -> return Held.choice(case_: case_, payload: all.map { one in unbound(held: one) })
         held = .slots(count, all) -> return Held.slots(count: count, held: all.map { one in unbound(held: one) })
         return held
+    }
+
+    // Runs `now` of what leads to an element, in the midst of a step.
+    function elementNow {
+        let of: Held
+        of = .made(type, _) -> {
+            let before: depth
+            let into: end
+            now.count <= into { now.append(Held.nothing) }
+            let to: lay(function_: plan.graph.functionsOf(declaration: type, spelled: plan.graph.now)[0], given: Array<Int>(), declaration: type, on: kindIn(held: of))
+            enter(to: to, from: into + 1, next: 0, into: into, owner: -1)
+            fillFrom(held: of, at: own, count: plan.laid[to].fields)
+            state at: plan.laid[to].first
+            depth > before & !stopped { at: step(at: at) }
+            return now[into]
+        }
+        return Held.nothing
     }
 
     // ---- numbers of every size

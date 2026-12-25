@@ -32,7 +32,9 @@ extension Plan {
     function refers {
         let place: Int
         let into: Int
+        graph.isElement(call: place) -> { refuse(at: place, what: "a binding to an element of a list here");  return }
         looseLine(place: place) >= 0 -> {
+            holdsElement(place: binder(place: place)) -> { refuse(at: place, what: "a binding to what may stand in a list here");  return }
             // Only one that is always bound is given on as a plain one.
             step(does: Does.part, a: binder(place: place), b: 0, makes: into, thing: place, to: boundValue)
             return
@@ -190,6 +192,8 @@ extension Plan {
         let into: Int
         looseLine(place: place) >= 0 -> {
             graph.saysOptional(line: looseLine(place: place)) -> return refuse(at: place, what: "changing what may be bound to nothing where it is")
+            // An element is not taken out: a copy of it is changed, and written.
+            holdsElement(place: binder(place: place)) -> { value(of: place, into: into + 1);  return into + 1 }
             step(does: Does.part, a: binder(place: place), b: 0, makes: into, thing: place, to: boundValue)
             step(does: Does.borrows, a: into, makes: into + 1, thing: place)
             return into + 1
@@ -234,6 +238,7 @@ extension Plan {
         let clears: true
         looseLine(place: place) >= 0 -> {
             clears -> tell(place: from, thing: place)
+            holdsElement(place: binder(place: place)) -> { writesBound(place: place, line: looseLine(place: place), from: from);  return }
             step(does: Does.restores, a: from - 1, b: from, thing: place)
             return
         }

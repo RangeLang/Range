@@ -13,6 +13,9 @@
 // read through it is absent for nothing. `$ada.friend: .absent` is written to
 // a Person?, and ends the program where friend is bound to a Person.
 //
+// So is one that is given `$names[at]`, an element of a list, somewhere
+// (Macros/Elements.range): then it may also hold what asks that list.
+//
 // A line that is always given a `$` of just its type, and never turned, is not
 // loose, and stays the one word that says where its state is.
 
@@ -126,8 +129,8 @@ extension Graph {
             isTurn(at: thing) -> turns: true
         }
         state found: Array<Bool>()
-        !maybe & !turns -> return found
-        [0..<things.count].each { thing in found.append(false) }
+        !maybe & !turns & elements.count = 0 -> return found
+        [0..<things.count].each { thing in found.append(mayBeElement(line: thing)) }
         state loans: Array<Loan>()
         [0..<things.count].each { thing in
             let word: word(of: thing)
@@ -209,7 +212,9 @@ extension Plan {
         bound < 0 -> return -1
         let it: kinds[kind]
         let to: { graph.saysOptional(line: line) & it.of = optional & it.given.count = 1 -> it.given[0];  kind }
-        return kindMade(of: bound, size: -1, given: [to])
+        state given: [to]
+        graph.faced.each { one in kindReached(reach: one.type) = kind -> given.append(kindPlain(of: one.macro_)) }
+        return kindMade(of: bound, size: -1, given: given)
     }
 
     // The Person of a loose `binding friend: Person?`, by the place it is at.
@@ -218,8 +223,39 @@ extension Plan {
         let is_: kindOf(place: place)
         is_ < 0 -> return -1
         let it: kinds[is_]
-        it.given.count != 1 -> return -1
+        it.given.count < 1 -> return -1
         return it.given[0]
+    }
+
+    // Whether the loose `line` is always bound: in a text it is what it is bound to,
+    // and no `.present(…)`.
+    function isPlainlyBound { let line: Int;  return graph.isLoose(line: line) & !graph.saysOptional(line: line) }
+
+    // Whether what the loose binding at `place` is bound to may be an element.
+    function holdsElement { let place: Int;  let is_: kindOf(place: place);  is_ < 0 -> return false;  return kinds[is_].given.count = 2 }
+
+    // Where the loose binding at `from` is bound to an element, reads that into
+    // `makes`, or writes what is at `gives` there. Gives the step that then goes
+    // past what is done for any other, or -1.
+    function throughElement {
+        let from: Int
+        let makes: -1
+        let gives: -1
+        let kind: Int
+        let thing: Int
+        !holdsElement(place: from) -> return -1
+        let mark: top
+        let there: take(count: 1)
+        let first: boundAs(case_: boundElement, from: from, there: there, thing: thing)
+        let spelled: { makes >= 0 -> graph.now;  graph.put }
+        let function_: graph.faceLines(face: kinds[kindOf(place: there)].of, spelled: spelled)[0]
+        let given: take(count: 1)
+        makes < 0 -> step(does: Does.copies, a: gives, makes: given, thing: thing, kind: kind)
+        runs(function_: function_, does: Does.asks, owner: there, given: { makes < 0 -> openLines(function_: function_);  Array<Int>() }, first: given, makes: makes, thing: thing)
+        frees(from: mark)
+        let end: step(does: Does.goes, thing: thing)
+        land(from: first)
+        return end
     }
 
     // ---- where it is
@@ -270,10 +306,12 @@ extension Plan {
         let makes: space(into: into)
         let within_: kindWithin(place: from)
         let mark: top
+        let past: throughElement(from: from, makes: makes, kind: -1, thing: thing)
         let there: take(count: 1)
         !graph.saysOptional(line: line) -> {
             step(does: Does.part, a: from, b: 0, makes: there, thing: thing, to: boundValue)
             step(does: Does.follows, a: there, makes: makes, thing: thing)
+            past >= 0 -> land(from: past)
             frees(from: mark)
             return makes
         }
@@ -291,6 +329,7 @@ extension Plan {
         land(from: second)
         step(does: Does.copies, a: constant(held: Held.choice(case_: absent, payload: Array<Held>())), makes: makes, thing: thing, kind: is_)
         ends.each { end in land(from: end) }
+        past >= 0 -> land(from: past)
         frees(from: mark)
         return makes
     }
@@ -317,11 +356,18 @@ extension Plan {
         looseLine(place: place) >= 0 -> { bring(from: binder(place: place), into: into, thing: thing);  return }
         let mark: top
         let there: take(count: 1)
+        let element: graph.elementMade(place: place)
+        element >= 0 -> {
+            value(of: element, into: there)
+            step(does: Does.builds, a: there, b: 1, makes: into, thing: boundElement, kind: kindBound(line: line, kind: kindAsWritten(thing: place)))
+            frees(from: mark)
+            return
+        }
         refers(place: place, into: there)
         let is_: kindOf(place: there)
         let maybe: { is_ >= 0 & graph.saysOptional(line: line) -> kinds[is_].of = optional;  false }
-        let to: { maybe -> kinds[is_].given[0];  is_ }
-        step(does: Does.builds, a: there, b: 1, makes: into, thing: { maybe -> boundOptional;  boundValue }, kind: kindMade(of: bound, size: -1, given: [to]))
+        let whole: { graph.saysOptional(line: line) & !maybe -> kindOptional(kind: is_);  is_ }
+        step(does: Does.builds, a: there, b: 1, makes: into, thing: { maybe -> boundOptional;  boundValue }, kind: kindBound(line: line, kind: whole))
         frees(from: mark)
     }
 
@@ -362,14 +408,16 @@ extension Plan {
         let from: Int
         let mark: top
         let holds: binder(place: place)
+        let within_: kindWithin(place: holds)
+        let past: throughElement(from: holds, gives: from, kind: { graph.saysOptional(line: line) -> kindOptional(kind: within_);  within_ }, thing: place)
         let there: take(count: 1)
         !graph.saysOptional(line: line) -> {
             step(does: Does.part, a: holds, b: 0, makes: there, thing: place, to: boundValue)
             step(does: Does.stores, a: there, b: from, thing: place)
+            past >= 0 -> land(from: past)
             frees(from: mark)
             return
         }
-        let within_: kindWithin(place: holds)
         through: true
         let first: boundAs(case_: boundOptional, from: holds, there: there, thing: place)
         let given: take(count: 1)
@@ -395,6 +443,7 @@ extension Plan {
         step(does: Does.stops, a: constant(held: Held.text("'\(graph.nameOf(thing: line))' is bound to nothing, so there is no place to write to")), thing: place)
         through: false
         ends.each { end in land(from: end) }
+        past >= 0 -> land(from: past)
         frees(from: mark)
     }
 }
