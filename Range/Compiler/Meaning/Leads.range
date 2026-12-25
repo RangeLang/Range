@@ -46,6 +46,7 @@ construct Stored {
 // That a `$` was put into the line `into`, and the one before it, or -1.
 construct Put {
     let into: Int
+    let born: Int
     let before: Int
 }
 
@@ -64,6 +65,7 @@ construct Outlived {
 construct Through {
     let derived_: Int
     let at: Int
+    let place: Lead
 }
 
 // A line or a call that may have to do with a binding, and the derived line
@@ -93,8 +95,9 @@ construct Flow {
     // grows: a place in `askings`, or -1.
     state asker: -1
     // The lines and calls in it to go over, and the values it gives back,
-    // found once.
+    // found once, and once more when it is wanted (lends).
     state gathered: false
+    state gatheredWanted: false
     state steps: Array<Putting>()
     state values: Array<Int>()
     // What the lines of it lead to, by the line.
@@ -130,14 +133,16 @@ construct Flows {
     // asked: 0 before it is, 1 where it may, 2 where not, 3 while it is asked,
     // and 4 for a type that holds none whatever is given between its < >.
     state holding: Array<Int>()
-    // By the type: which of its lines hold what another is given (copied).
-    state copiedOf: Array<Array<Int>?>()
+    // By the type: which of its lines say what they hold (filled).
+    state filledOf: Array<Array<Int>?>()
     // Whether a value whose type is a macro may be of a type, by its thing.
     state opens: Array<Bool>()
     // The last line each `$` was put into, -1 for none, and whether there are
     // new ones.
     state puts: Array<Put>()
     state lastPut: Array<Int>()
+    // The lines whose `$` are in another too, `into` (hands).
+    state handed: Array<Put>()
     state putMore: false
     // How many are being asked, and whether one was met again meanwhile: a
     // `Row { let all: Array<@part> }` that is a @part itself. That those in
@@ -222,8 +227,9 @@ construct Flows {
                     calls.append(at)
                 }
                 // `derived up: kept.bump()` in a function of what holds kept.
-                word = .derived & !graph.isMember(line: at) -> {
+                word = .derived & !graph.isMember(line: at) & !$graph.quoted(thing: at) -> {
                     let type: graph.typeAround(thing: at)
+                    lends(callee: Callee(function_: at, type: type)) -> concerns(thing: at)
                     type >= 0 -> { mayBind(type: type) -> concerns(thing: at) }
                 }
                 !call & graph.gives[at] < 0 | !mayHold(thing: at) -> continue
@@ -263,6 +269,15 @@ construct Flows {
         return mayBind(type: type)
     }
 
+    // Whether running `callee` makes something with the `$` of what stands
+    // around it, `let one: Press { n: 1 }`, itself or by what it calls: that
+    // may write n as it runs. Asked for derived lines, and what they call.
+    function lends {
+        let callee: Callee
+        let at: $graph.worked(of: callee.function_, type: callee.type)
+        return graph.usings[at].touches.contains { one in one.way.lent }
+    }
+
     // Goes over all that is asked, until nothing says more.
     function run {
         done < waiting.count {
@@ -285,8 +300,9 @@ construct Flows {
         let size: one.gives.count + one.stores.count + one.writes.count + one.feeds.count
         graph.isBuiltinLine(line: one.of) | graph.applies(declaration: one.of, macro_: .extern) -> provided()
         !(graph.isBuiltinLine(line: one.of) | graph.applies(declaration: one.of, macro_: .extern)) -> {
-            grew: isConcerned(thing: one.of, type: one.type)
-            grew & !one.gathered -> gather()
+            let wanted: one.wanted | word(of: one.of) = .derived
+            grew: isConcerned(thing: one.of, type: one.type) | wanted & lends(callee: Callee(function_: one.of, type: one.type))
+            grew & (!one.gathered | wanted & !one.gatheredWanted) -> gather()
             grew {
                 grew: false
                 one.steps.each { each in
@@ -320,9 +336,12 @@ construct Flows {
     // Finds the steps of the one that is gone over, and what it gives back.
     function gather {
         one.gathered: true
+        one.steps: Array<Putting>()
+        one.values: Array<Int>()
         let derives: word(of: one.of) = .derived
+        one.gatheredWanted: one.wanted | derives
         deriving: { derives -> one.of;  -1 }
-        derives -> {
+        word(of: one.of).holdsValue() -> {
             let value: held(holder: one.of, fact: .value)
             gather(in: value)
             one.values.append(value)
@@ -536,6 +555,7 @@ construct Flows {
         let lead: Lead
         line = -1 | lead.root = -2 -> return
         lead.born < 0 -> {
+            lead.root = -1 & word(of: one.of) = .derived & graph.isMember(line: one.of) -> hands(from: lead.from, to: line)
             // Who calls the function says what that is.
             let into: Lead(root: line, deep: 0, at: -1)
             one.stores.each { before in before.into.root = line & before.what.covers(other: lead) -> return }
@@ -544,11 +564,28 @@ construct Flows {
             changed()
             return
         }
-        isPut(line: line, born: lead.born) -> return
-        puts.append(Put(into: line, before: lastPut[lead.born]))
-        lastPut[lead.born]: puts.count - 1
+        put(line: line, born: lead.born)
+    }
+
+    function put {
+        let line: Int
+        let born: Int
+        isPut(line: line, born: born) -> return
+        puts.append(Put(into: line, born: born, before: lastPut[born]))
+        lastPut[born]: puts.count - 1
         putMore: true
         changed()
+        handed.each { one in (line = one.before | line = -3) -> put(line: one.into, born: born) }
+    }
+
+    // `derived press: Press { act() }`, which is read and not called: what is
+    // put into `act` is in the line `line` of what that makes too.
+    function hands {
+        let from: Int
+        let to line: Int
+        from < 0 | handed.contains { one in one.before = from & one.into = line } -> return
+        handed.append(Put(into: line, born: -1, before: from))
+        puts.each { one in (one.into = from | one.into = -3) -> put(line: line, born: one.born) }
     }
 
     function put {
@@ -572,6 +609,17 @@ construct Flows {
         return false
     }
 
+    // Whether what the line `held` of a value holds may be what has the line
+    // `line`, where that is one of several types: a closure that writes its
+    // `n` is in `label` only where something with one `$` was put into both.
+    function mayBe {
+        let held line_: Int
+        let line: Int
+        line_ < 0 | !isOfOpen(line: line) -> return true
+        puts.each { put in (put.into = line | put.into = -3) -> { isPut(line: line_, born: put.born) -> return true } }
+        return false
+    }
+
     function isLine { let root: Int;  return root = -3 | root >= 0 & graph.isMember(line: root) }
 
     // Whether `line` is one of a type that an open value may be of.
@@ -588,7 +636,7 @@ construct Flows {
         leads.each { lead in
             let known: lead.born >= 0
             lead.root = -2 -> { all.append(lead);  continue }
-            known -> { !isPut(line: from, born: lead.born) -> { one.leaves: true;  continue } }
+            !{ known -> isPut(line: from, born: lead.born);  mayBe(held: lead.from, line: from) } -> { one.leaves: true;  continue }
             add(lead: Lead(root: lead.root, deep: lead.deep, at: lead.at, from: { known & lead.deep > 0 -> lead.from;  from }, born: lead.born), to: $all)
         }
         return all
@@ -652,7 +700,7 @@ construct Flows {
         deriving >= 0 -> {
             place.root >= 0 & graph.isInside(thing: place.root, holder: deriving) -> return
             through.each { before in before.derived_ = deriving & before.at = at -> return }
-            through.append(Through(derived_: deriving, at: at))
+            through.append(Through(derived_: deriving, at: at, place: place))
         }
         !isOwn(lead: place) & add(lead: place, to: $one.writes) -> grew: true
     }
@@ -771,9 +819,8 @@ construct Flows {
             return contents(of: Lead(root: line, deep: 0, at: -1))
         }
         word(of: line) = .derived -> return result(function_: line, type: one.type, call: -1, on: -1)
-        let from: { one.type >= 0 -> { opens[one.type] -> line;  -1 };  -1 }
         let own: contents(of: Lead(root: -1, deep: 0, at: -1)).map { lead in
-            lead.root = -1 & lead.deep = 1 & lead.born < 0 & lead.from < 0 -> Lead(root: -1, deep: 1, at: -1, from: from)
+            lead.root = -1 & lead.deep = 1 & lead.born < 0 & lead.from < 0 -> Lead(root: -1, deep: 1, at: -1, from: line)
             lead
         }
         word(of: line) = .binding -> return further(leads: own, deep: 1)
@@ -838,44 +885,48 @@ construct Flows {
             word(of: run) = .construct & given.count > 0 -> {
                 let line: $graph.lineFilled(declaration: run, item: item)
                 given.each { lead in put(line: { line < 0 -> -3;  line }, lead: lead) }
-                copied(of: run).each { other in given.each { lead in put(line: other, lead: lead) } }
             }
             join(leads: given, to: $all)
             item: next(of: item)
         }
+        // And what its lines say themselves, of what it is given.
+        word(of: run) = .construct -> { filled(of: run).each { line in
+            let does: doing(function_: line, type: run)
+            does.stores.each { each in isLine(root: each.into.root) -> { within(leads: all, lead: each.what).each { lead in put(line: each.into.root, lead: lead) } } }
+            does.gives.each { lead in within(leads: all, lead: lead).each { each in
+                put(line: line, lead: each)
+                add(lead: each, to: $all)
+            } }
+        } }
         !makes -> join(leads: leads(value: on(call: call)), to: $all)
         return all
     }
 
-    // The lines of `type` that hold what another is given, as `let b: a` does.
-    function copied {
+    // What `lead` of a line's own value is, where the value holds `leads`.
+    function within {
+        let leads: Array<Lead>
+        let lead: Lead
+        lead.root = -1 & lead.deep > 0 -> return onward(leads: leads, lead: lead)
+        return Array<Lead>()
+    }
+
+    // The lines of `type` whose value it says itself and that may hold a
+    // binding: `let b: a`, `let press: Press { $n: 1 }`.
+    function filled {
         let of type: Int
-        copiedOf.count <= type { copiedOf.append(Array<Int>?.absent) }
-        copiedOf[type] = .present(known) -> return known
+        filledOf.count <= type { filledOf.append(Array<Int>?.absent) }
+        filledOf[type] = .present(known) -> return known
         state all: Array<Int>()
         state line: held(holder: type, fact: .line)
         line >= 0 {
-            word(of: line).holdsValue() & mayHold(thing: line) & readsOwn(in: held(holder: line, fact: .value)) -> all.append(line)
+            let value: held(holder: line, fact: .value)
+            word(of: line).holdsValue() & word(of: line) != .derived & value >= 0 -> {
+                word(of: value) != .arrow & !$graph.isType(value: value) & mayHold(thing: line) -> all.append(line)
+            }
             line: next(of: line)
         }
-        copiedOf[type]: Array<Int>?.present(all)
+        filledOf[type]: Array<Int>?.present(all)
         return all
-    }
-
-    // Whether what is written at `in` names a line of a value.
-    function readsOwn {
-        let in thing: Int
-        thing < 0 -> return false
-        word(of: thing) = .name & graph.facts[thing] != .name -> {
-            let line: $graph.line(of: thing, type: -1)
-            line >= 0 -> { graph.isMember(line: line) -> return true }
-        }
-        state at: graph.firsts[thing]
-        at >= 0 {
-            readsOwn(in: at) -> return true
-            at: next(of: at)
-        }
-        return false
     }
 
     // What stands before the dot of a call, or -1.
@@ -968,6 +1019,7 @@ construct Flows {
             mayHold(thing: on) | isInOpen(place: on) & mayHold(thing: call) -> return true
             $graph.spot(at: on, type: one.type).through -> return true
         }
+        deriving >= 0 | one.wanted -> { $graph.callees(call: call, type: one.type).each { callee in lends(callee: callee) -> return true } }
         state item: held(holder: call, fact: .with)
         item >= 0 {
             graph.facts[item] != .with -> return false
@@ -983,7 +1035,8 @@ construct Flows {
     function effects {
         let call: Int
         let run: $graph.called(call: call)
-        word(of: run) = .construct | word(of: run) = .case -> return
+        // What is made, `Row(act: { n: 1 }).shown`, has it put into its lines.
+        word(of: run) = .construct | word(of: run) = .case -> { let given: leads(value: call);  return }
         let on: on(call: call)
         let callees: $graph.callees(call: call, type: one.type)
         callees.count = 0 -> { unknown(call: call, run: run, on: on);  return }
@@ -992,7 +1045,7 @@ construct Flows {
             let wants: deriving >= 0 | one.wanted
             on >= 0 -> bindsOpen(at: call, on: on, callee: callee)
             wants -> passes(call: call, on: on, callee: callee)
-            isKnownIdle(callee: callee) -> continue
+            isKnownIdle(callee: callee) & !(wants & lends(callee: callee)) -> continue
             let does: doing(function_: callee.function_, type: callee.type)
             wants & !does.wanted -> want(callee: callee)
             does.stores.each { each in

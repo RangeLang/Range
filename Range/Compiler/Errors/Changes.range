@@ -406,7 +406,7 @@ extension Errors {
             let type: graph.typeAround(thing: at)
             // What only reads or writes the bindings its type holds is asked
             // where a call reaches it.
-            let asks: { derives -> flows.isConcerned(thing: at, type: type);  flows.concerned[at] }
+            let asks: { derives -> flows.isConcerned(thing: at, type: type) | flows.lends(callee: Callee(function_: at, type: type));  flows.concerned[at] }
             asks -> flows.asked(of: at, type: type)
         }
         flows.run()
@@ -543,7 +543,7 @@ extension Errors {
                 touch.writes & word(of: touch.root) = .state & !graph.isInside(thing: touch.root, holder: line) -> return "write '\(name(of: touch.root))' by calling '\(name)'"
             }
         }
-        isThrough(line: line, at: call, flows: $flows) -> return "call '\(name)', which writes a state through a binding"
+        flows.through.each { one in one.derived_ = line & one.at = call -> return "call '\(name)', which \(writesBy(place: one.place, call: call, puts: flows.puts))" }
         !mayChange(call: call) | !writeAll(callees: all, item: -1) -> return ""
         let of: held(holder: call, fact: .of)
         word(of: of) != .dot -> return "call '\(name)', which changes its receiver"
@@ -552,9 +552,29 @@ extension Errors {
         return "write '\(text(of: root))' by calling '\(name)'"
     }
 
+    // What a call does that writes `place` through a binding: which closure it
+    // runs, where that is one. Its binding is given a `$` where it stands.
+    function writesBy {
+        let place: Lead
+        let call: Int
+        let puts: Array<Put>
+        let closure: { place.from >= 0 -> graph.typeAround(thing: place.from);  -1 }
+        closure >= 0 & graph.runs >= 0 -> { graph.within(declaration: closure, spelled: graph.runs) >= 0 -> { puts.each { put in
+            put.into = place.from -> return "runs the closure at \(standing(thing: put.born, from: call)), and that writes '\(name(of: place.from))'"
+        } } }
+        return "writes a state through a binding"
+    }
+
+    // The name a call is written with: `act` in `act()`, where a value holds
+    // the closure (Macros/Closures.range).
     function calledName {
         let call: Int
         let of: held(holder: call, fact: .of)
+        word(of: of) = .dot & graph.spells(of: held(holder: of, fact: .name)) = graph.runs -> {
+            let held: held(holder: of, fact: .of)
+            word(of: held) = .name -> return held
+            word(of: held) = .dot -> return held(holder: held, fact: .name)
+        }
         word(of: of) = .dot -> return held(holder: of, fact: .name)
         return of
     }

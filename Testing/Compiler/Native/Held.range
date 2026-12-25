@@ -13,6 +13,8 @@ construct Counter {
 construct Curve { let _ at: (Float) -> Float }
 // A list or a closure: what names nothing fills the one, `{ n in … }` the other.
 construct Either { let _ all: Array<Int>();  let _ run: ((Int) -> Int)? }
+// A derived value runs one of two that it holds, and the other changes a state.
+construct Labelled { let label: (Int) -> String;  let more: (Int) -> String;  derived shown: label(3) }
 construct Rule { let _ holds: (Int) -> Bool }
 construct Step { let _ to: (Int, String) -> Int? }
 enum Way { case left, right }
@@ -98,5 +100,9 @@ function twice { let _ run: () -> Void;  run();  run() }
 
     let either: Either { n in n * least }
     either.run = .present(run) -> print("\(either.all.count) \(run(5)) \(Either { 1; 2 }.all.count)")
+    let row: Labelled(label: { n in "\(n + total)" }, more: { n in total: total + n;  "" })
+    let before: total
+    let shown: row.shown + row.more(2)
+    shown = row.shown | total != before + 2 -> return 1
     return 42
 }
