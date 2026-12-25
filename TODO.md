@@ -194,29 +194,25 @@ before that date is in git history.
   has room for scrolls, with nothing to write. What scrolls is the place one
   looks from, `Walk().seen(from: $eye)`, as a camera is; a maze is many things
   with places, and of four dimensions a cut is shown. Decided (George,
-  2026-12-24): a space holds things, and `Space { point in … }` gives each point a
+  2026-12-24): a space holds things, and `Field { point in … }` gives each point a
   colour. He wants one thing behind views, shaders, Blender's nodes and Gaussian
   splats. Settled as the direction (George, 2026-12-24), to be tried on whole
   programs, the file browser and the font app first: everything one sees is a Space, filled
   with things or with a colour for each point, and each thing in it is a Space
   again. Very many points are things in an `each`, `[0..<60000].each { n in
   Dot(star(n)).position(orbit(n)) }`, a splat is a small Space whose colour fades from
-  its middle, a node is a line of code. `Space { point, size in Color(…) }` is there, and
-  its closure runs on the graphics chip. So is a Space that holds things,
-  `Space { … }.layout(Column(gap: 28)).padding(40)`, which scrolls where it has less room
-  than it takes, and is seen from where a state says, `Walk().seen(from: $eye)`. Not yet:
-  what only Stack, Scroll and Lens can say, which is a
-  stroke, an inset, a transition, a depth, zooming and looking in all
-  directions; and those three gone, with the introduction written anew, which has most of
-  their uses. What a space cannot take of a scroll goes on to the one around it at once; it
-  should stay with the one it began in until the fingers leave. A pinch over a Space that
-  stands in a Lens stops at the Space. Where all fits again, the place one was scrolled to is
-  forgotten. A view of
-  a program's own called `Row`, `Column`, `Layers`, `Grid` or `Wrap` hides the layout of that
-  name. Decided (George, 2026-12-25), being built: one `Stack(.x, gap: 16) { … }`, whose axis
-  may change as it runs, in place of `Space { … }.layout(Row(gap: 16))`, `Row`, `Column`, `Layers`
-  and today's `Stack`, `Scroll` and `Lens`; `Space` for things with places of their own; and
-  `Field { point in … }` for a colour at each point. A thing moved by its own position makes its Space larger, so one that
+  its middle, a node is a line of code. What there is (George, 2026-12-25): `Space { … }` for
+  things with places of their own, `Stack(.x, gap: 16) { … }` for things in a line, which is a
+  Space with that rule and whose axis may change as it runs, `Space { … }.layout(Grid(…))` for
+  any other rule, and `Field { point, size in Color(…) }` for a colour at each point, worked
+  out by the graphics chip. A Space scrolls where it has less room than it takes, and is seen
+  from where a state says, `Walk().seen(from: $eye)`. Not yet: a depth, and zooming with two
+  fingers, which went with the old Lens and which nothing used. What a space cannot take of a
+  scroll goes on to the one around it at once; it
+  should stay with the one it began in until the fingers leave. Where all fits again, the place
+  one was scrolled to is forgotten. A view of a program's own called `Grid` or `Wrap` hides the
+  layout of that name. What is wider than its Space's frame scrolls and does not stand out of it;
+  the introduction lets it, with a room less than none (`look.beside`). A thing moved by its own position makes its Space larger, so one that
   the eye itself moves, `Sky().position(y: eye.y * 0.5)`, moves the end too, and
   `eye: Position(y: 100000)` shows nearly empty space. `.layout` after a fill or a room
   is said of the Space around, which holds one thing, and nothing tells one.
@@ -224,9 +220,8 @@ before that date is in git history.
   then View and the app change only where the language does. What he has said
   of it (2026-12-23): View is too big and says the same thing in many ways, and
   corners and color are modifiers of any view, not inputs of `Stack`:
-  `Stack { … }.corners(12.0).color(blue)`. Both ways stand side by side today,
-  `boundary:` and `color:` on `Stack`, `.shape(as:)` and `.fill(color:)` on any
-  view. How modifiers work is to be talked about first: is a member marked, does
+  `Stack { … }.corners(12.0).color(blue)`; today that is `.shape(as:)` and `.fill(color:)`, of
+  any view. How modifiers work is to be talked about first: is a member marked, does
   a macro say how a modifier is handled (George, 2026-12-24)? Proposed:
   a member marked `@modifier` may be given after the dot, and whoever declares it
   handles it, Text its size, a Space the place of what is in it. Put off by George
@@ -572,7 +567,7 @@ Still in shell, in this order:
 - A function in a `@gpu` function that is lent a part of what it reads is refused, in six
   lines. `mixed(with:amount:)` of a Color cannot be used there, for its EvenLab has numbers of
   64 bits.
-- A `Space { point, size in … }` cannot ask what lies behind it, as a `@fragment function`
+- A `Field { point, size in … }` cannot ask what lies behind it, as a `@fragment function`
   with a `@behind` input does; so what needs that is named by a text.
 - A stage has its own name in the text for Metal, so one that is called as a word of
   Metal is, `half`, would still break it when the program starts. Read in the source, not
@@ -585,7 +580,7 @@ Still in shell, in this order:
 - A number as it is written is of 64 bits, which a GPU does not have:
   `state edge: 1.0` has to be `state edge: Float<bits: 32>(1.0)`, and
   `let scale: { far < 1 -> 3.0;  1.0 }` beside only 32-bit ones too. Where a `@gpu` closure
-  reads such a state the mistake is told at the end of the program and in View's Space,
+  reads such a state the mistake is told at the end of the program and in View's Field,
   not at the name.
 - Mandelbrot navigation samples on the CPU for lack of a GPU output buffer.
 
@@ -594,21 +589,17 @@ Still in shell, in this order:
 - How a text looks is said with a dot, as in SwiftUI (George, 2026-12-24):
   `Text("Range").font(Font.geist, size: 96).bold()`, on a Stack for every Text in it that
   says nothing else. `.color(blue)` on a Stack is the letters in it, and
-  what lies behind them is its `color:` or `.fill(color:)`. A new word of this kind is a line
+  what lies behind them is `.fill(color:)`. A new word of this kind is a line
   in Macros/View.range.
 - A text that is measured and then not placed, the wide one of a FirstFit, does not have its
   font read, so it is measured as if each letter were half as wide as high. Each thing that is placed carries its
   font, which is 0.1 to 0.2 ms of a frame while the introduction moves.
 - A Text's line is higher than its letters: a large number over two buttons stands 12
   points low by eye, as in SwiftUI.
-- Nobody uses `fitWithBars`, `tracksEnd` and `following` in View/Scroll.range; only tests use
-  `flatten` and a Stack's `inset`; only a test
-  of the app uses `travel`, `follow` and `row` there, and `scrollPath` and `ScrollPath` in
-  View/Path.range.
 - Differing view types meet as `@view` in a block's branches, a function's
   returns and a list's values. Not yet: a list begun with one type and
   appended with another (`state columns: [preview]`) must be made as
-  `Array<@view>()`, and `Array<Stack>` is not taken where `Array<@view>` is
+  `Array<@view>()`, and `Array<Text>` is not taken where `Array<@view>` is
   wanted. `aView(of:)` remains at four places in View and its macros,
   where one concrete type must be read as `@view`: Range has no way to write
   a value's type beside it.
@@ -632,8 +623,6 @@ Still in shell, in this order:
   near the window, stands in the introduction and could move into View.
 - `.padding(8, top: 4)` says "'padding' takes 0 arguments; 1 supplied".
 - A state's first value is worked out again with each picture, `state dive: Dive().next()`.
-- A Stack that is all of a window and does not fill it gives a Scroll or a Rectangle
-  in it no room, where SwiftUI lets it grow.
 - `Window("…") { … }` takes a list, and stops as it runs unless one view is in it.
 - An app's body is a block with a window on each line. Whether a view's body may be one too,
   `derived body: { Text("One");  Text("Two") }`, was not talked about: `@view` could ask for
@@ -654,10 +643,7 @@ Still in shell, in this order:
   on any view, what the mouse is over, a long name cut in its middle.
 - A `drag` is told where the pointer is, from where its view has got to by then. So one that moves
   itself has to keep where it was gripped, and how far it is since the last time, or that it
-  ends, is not told. A `Stack(axis: .x)` round a Slider does not grow with it,
-  `Space { … }.layout(Row())` does.
-- A view that reads `@environment lens: Looking` is built before the lens
-  has a size: after the window shrank it has the old focus until the next scroll.
+  ends, is not told.
 - 20 `Rectangle(` remain where a stack can be the shape. Conversions that a number no longer
   needs, `Float<bits: 32>(x)`, still stand in Sound, the app and Examples/FontMaker.
 - The chip goes through all edges of a letter for each of its pixels, where only those at the
