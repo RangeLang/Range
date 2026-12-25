@@ -22,7 +22,7 @@
 // points across and down and z as depth toward the viewer, at zero unless
 // given; `magnification`, 1 unless given; and what layout asks of it
 // (Layout.range): `viewLays`, how large it is, or where it and what is in it
-// stand, and `viewTakes`, a click, a key, a scroll or the time that passed on
+// stand, and `viewTakes`, a click, a drag, a key, a scroll or the time that passed on
 // its way to a view in it. The two are apart since only the second may write. A
 // view does both through its body, with each member it reads filled from the
 // environment, and the primitives, which declare `ownFits`, `ownPlaces` and
@@ -34,17 +34,22 @@
 macro view: Construct {
     // What a view does with a click on it, wherever it stands, and with a key
     // when a field in it did not take that or it is the one a window shows, and
-    // whether it takes clicks at all.
+    // whether it takes clicks at all, or a drag.
     let methods: #Construct.functions
     let taken: methods.contains { method in method.name = "click" }
     let keys: methods.contains { method in method.name = "key" }
     // Whether it is told before each picture how many seconds have passed since
     // the one before, as long as it is seen: `function goes { let seconds: Float<bits: 32>;  … }`.
     let moving: methods.contains { method in method.name = "goes" }
+    // Whether it is told where the pointer is, in its own points, when the button goes
+    // down on it and at each move until that is let go: `function drag { let at: Position;  … }`.
+    let pulled: methods.contains { method in method.name = "drag" }
+    taken | pulled -> #graph { extension #Construct.name { function viewTakesClicks { return true } } }
+    !taken & !pulled -> #graph { extension #Construct.name { function viewTakesClicks { return false } } }
     let ownFrame: methods.contains { method in method.name = "resized" }
     let primitive: methods.contains { method in method.name = "ownFits" }
-    taken -> #graph { extension #Construct.name { function viewClicked { click(); return true };  function viewTakesClicks { return true } } }
-    !taken -> #graph { extension #Construct.name { function viewClicked { return false };  function viewTakesClicks { return false } } }
+    taken -> #graph { extension #Construct.name { function viewClicked { click(); return true } } }
+    !taken -> #graph { extension #Construct.name { function viewClicked { return false } } }
     keys -> #graph {
         extension #Construct.name {
             // One with Command held is the Mac's.
@@ -55,6 +60,11 @@ macro view: Construct {
         extension Goers { let #Construct.name: true }
         extension #Construct.name {
             function viewGoes { let after: Float<bits: 32>?;  after = .present(seconds) -> { goes(seconds: seconds);  return true };  return false }
+        }
+    }
+    pulled -> #graph {
+        extension #Construct.name {
+            function viewDragged { let to: Position?;  to = .present(at) -> { drag(at: at);  return true };  return false }
         }
     }
     let bodies: #Construct.members.filter { member in member = Derived & member.name = "body" }
@@ -117,6 +127,12 @@ macro view: Construct {
         copied -> #graph { viewAgain.viewGoes(after: viewTap.happened.seconds(at: viewAbove.path)) }
         #graph { viewGoes(after: viewTap.happened.seconds(at: viewAbove.path)) }
     }
+    let grip: { pulled -> #graph { $viewInto.drags.append(Draggable(path: viewAbove.path, frame: viewAt.shown(), scale: viewAt.outer.scale)) };  #graph { } }
+    let drew: {
+        !pulled -> #graph { false }
+        copied -> #graph { viewAgain.viewDragged(to: viewTap.happened.dragged(at: viewAbove.path)) }
+        #graph { viewDragged(to: viewTap.happened.dragged(at: viewAbove.path)) }
+    }
     let provided: providedCode(members: provides)
     let filling: { local -> #graph { return #Construct.name(#filled, layout: viewAbove.geometry()) };  #graph { return #Construct.name(#filled) } }
     copied & states.isEmpty() -> #graph { extension #Construct.name { function viewFilled { let above viewAbove: Above;  #filling } } }
@@ -129,7 +145,7 @@ macro view: Construct {
                 let at viewAt: Place
                 let stands viewStands: Bool
                 #keptBefore
-                viewStands -> { #stands;  #asks;  #told }
+                viewStands -> { #stands;  #asks;  #told;  #grip }
                 #again
                 let viewInner: #inner
                 viewInner.viewLays(into: $viewInto, above: #wears, at: viewAt, stands: viewStands)
@@ -142,7 +158,7 @@ macro view: Construct {
                 let viewInner: #inner
                 let viewInside: viewInner.viewTakes(tap: $viewTap, above: #wears) | (viewTap.happened.what = .click & #clicked)
                 let viewWent: #went
-                let viewTook: viewInside | viewWent | #typed
+                let viewTook: viewInside | viewWent | #drew | #typed
                 viewTook -> { #keeps }
                 return viewTook
             }

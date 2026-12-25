@@ -1,0 +1,134 @@
+// A view with a `drag` is told where the pointer is, in its own points: when the
+// button goes down on it, and at each move until the next click. A Slider is one.
+import View
+
+@view construct Pad {
+    let _ name: String
+    let side: Length(40)
+    state said: ""
+    function drag { let at: Position;  said: said + " \(at.x),\(at.y)" }
+    derived body: Text("\(name)\(said)").font(size: 0.1).frame(side: side)
+}
+// A button and a field in one, and one in another: the innermost is told.
+@view construct Board {
+    state count: 0
+    state text: ""
+    state said: ""
+    function drag { let at: Position;  said: said + " \(at.x),\(at.y) of \(layout.width)" }
+    derived body: Space {
+        Button("b\(count)") { count: count + 1 }.frame(width: 40, height: 20)
+        TextField(text: $text).frame(width: 40, height: 20).position(y: 20)
+        Pad("in", side: 20).position(y: 40)
+        Text("board\(said)").font(size: 0.1).frame(side: 10).position(x: 90, y: 90)
+    }.frame(side: 100)
+}
+// The body of another is told, and the one around it is not.
+@view construct Around { state said: 0;  function drag { let at: Position;  said: said + 1 };  derived body: Pad("body \(said)") }
+// It takes a click as well, which comes first, and goes away with it.
+@view construct Both {
+    state said: ""
+    let more: () -> Void
+    function click { said: said + " click";  more() }
+    function drag { let at: Position;  said: said + " drag" }
+    derived body: Text("both\(said)").font(size: 0.1).frame(side: 40)
+}
+@view construct Goes { state on: true;  state n: 0;  derived body: Space { on -> Both { n: n + 1;  n = 2 -> on: false };  !on -> Text("gone \(n)") }.frame(side: 40) }
+@view construct Two {
+    state a: 0.5
+    state b: Float<bits: 32>(0.5)
+    derived body: Space { Slider(value: $a, from: 0, to: 1);  Slider(value: $b, from: 0, to: 1) }.layout(Column(gap: 10)).frame(width: 118)
+}
+@view construct One<N: Int | @float> {
+    state value: N
+    let from: N
+    let to: N
+    derived body: Slider(value: $value, from: from, to: to).frame(width: 118)
+}
+@view construct Narrow { state value: 0.5;  derived body: Slider(value: $value, from: 0, to: 1).frame(width: 18) }
+@view construct Rolls {
+    state value: 0.5
+    derived body: Space { Rectangle().frame(width: 10, height: 100);  Slider(value: $value, from: 0, to: 1).frame(width: 118) }.layout(Column()).frame(width: 118, height: 60)
+}
+@view construct Large { let by: Float<bits: 32>;  state value: 0.5;  derived body: Slider(value: $value, from: 0, to: 1).frame(width: 118).scale(by) }
+
+function stage<S: @view> { let _ view: S;  return Stage<S>(view: view, size: Size(width: 200, height: 100)) }
+function down<S: @view> { binding _ on: Stage<S>;  let x: Length;  let y: Length;  return $on.answer(input: .click(at: Position(x: x, y: y))) }
+function move<S: @view> { binding _ on: Stage<S>;  let x: Length;  let y: Length;  return $on.answer(input: .drag(at: Position(x: x, y: y))) }
+function words<S: @view> { let _ on: Stage<S>;  state all: "";  on.placed.each { one in one.words != "" -> all: all + "\(one.words) | " };  return all }
+// Where the knob is, from the left end of the line.
+function knob<S: @view> { let _ on: Stage<S>;  on.placed.each { one in one.contour = 1 -> return one.frame.position.x };  return Length(-1) }
+function pulls<N: Int | @float> {
+    let _ name: String
+    let from value: N
+    let low: N
+    let high: N
+    state one: stage(One<N>(value: value, from: low, to: high))
+    state all: "\(name) \(knob(one))"
+    // The line is from 41 to 159, the middle of the knob from 50 to 150.
+    down($one, x: 75, y: 50)
+    all: all + " | \(one.view.value) \(knob(one))"
+    [Length(50), 101, 149, 5000, -5000].each { x in move($one, x: x, y: 700);  all: all + " | \(one.view.value) \(knob(one))" }
+    print(all)
+}
+
+@main {
+    // 1. Down on it, moved in it and out of it; beside it nothing.
+    state pad: stage(Pad("pad"))
+    print("\(move($pad, x: 100, y: 50)) \(down($pad, x: 85, y: 35)) \(move($pad, x: 90, y: 40)) \(move($pad, x: 0, y: 200)) \(words(pad))")
+    print("\(down($pad, x: 10, y: 10)) \(move($pad, x: 100, y: 50)) \(words(pad))")
+
+    // 2. The button in it is clicked, the field chooses, the inner one is told alone.
+    state board: stage(Board())
+    print("\(down($board, x: 60, y: 10)) \(words(board))")
+    down($board, x: 55, y: 30)
+    board.answer(input: .key(pressed: .text(typed: "x")))
+    print("\(move($board, x: 90, y: 30)) \(words(board))")
+    print("\(down($board, x: 55, y: 45)) \(move($board, x: 149, y: 99)) \(words(board))")
+    print("\(down($board, x: 149, y: 1)) \(move($board, x: 55, y: 45)) \(words(board))")
+    state around: stage(Around())
+    print("\(down($around, x: 100, y: 50)) \(move($around, x: 101, y: 50)) \(words(around))")
+
+    // 3. A click comes first, and one that is gone is told no more.
+    state goes: stage(Goes())
+    print("\(down($goes, x: 100, y: 50)) \(words(goes))")
+    print("\(down($goes, x: 100, y: 50)) \(move($goes, x: 100, y: 50)) \(words(goes))")
+    // One that is not seen is not told, and one below another is not.
+    state hidden: stage(Pad("hidden").opacity(0))
+    print("\(down($hidden, x: 100, y: 50))")
+    state layers: stage(Space { Pad("low");  Pad("high") })
+    print("\(down($layers, x: 100, y: 50)) \(words(layers))")
+
+    // 4. Two sliders: each keeps its own.
+    state two: stage(Two())
+    print("\(down($two, x: 75, y: 36)) \(move($two, x: 60, y: 64)) \(two.view.a) \(two.view.b)")
+    print("\(down($two, x: 150, y: 64)) \(move($two, x: 125, y: 36)) \(two.view.a) \(two.view.b)")
+    print("\(down($two, x: 100, y: 50)) \(move($two, x: 60, y: 36)) \(two.view.a) \(two.view.b)")
+
+    // 5. Any number, either way round, and one outside of its ends.
+    pulls("Float", from: 0.5, low: 0.0, high: 1.0)
+    pulls("Float 32", from: Float<bits: 32>(0.5), low: 0.1, high: 0.9)
+    pulls("Length", from: Length(20), low: 0, high: 40)
+    pulls("Int", from: 3, low: 0, high: 5)
+    pulls("less than none", from: 0, low: -2, high: 3)
+    pulls("back", from: 9, low: 10, high: 0)
+    pulls("above", from: 7.0, low: 0.0, high: 1.0)
+    pulls("below", from: -7.0, low: 0.0, high: 1.0)
+    pulls("no way", from: 2.0, low: 1.0, high: 1.0)
+    // One with no room for a way.
+    state narrow: stage(Narrow())
+    print("\(down($narrow, x: 100, y: 50)) \(narrow.view.value)")
+
+    // 6. In a space that is scrolled, and drawn larger and smaller.
+    state rolls: stage(Rolls())
+    print("\(down($rolls, x: 75, y: 70)) \(rolls.view.value)")
+    rolls.answer(input: .scroll(at: Position(x: 100, y: 50), by: Position(x: 0, y: -1000)))
+    print("\(down($rolls, x: 75, y: 70)) \(move($rolls, x: 60, y: 0)) \(rolls.view.value)")
+    state large: stage(Large(by: 2))
+    down($large, x: 50, y: 34)
+    print("\(large.view.value)")
+    move($large, x: 150, y: 50)
+    print("\(large.view.value)")
+    state small: stage(Large(by: 0.5))
+    print("\(down($small, x: 60, y: 50)) \(down($small, x: 75, y: 50)) \(small.view.value)")
+    return 42
+}

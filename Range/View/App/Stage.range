@@ -21,6 +21,8 @@ construct Stage<S: @view> {
     state kept: Array<Kept>()
     // How far each view with a transition is (Transition.range).
     state motions: Motions(tracked: true)
+    // The view that the button went down on, if that has a `drag` (Drag.range).
+    state grabbed: ViewPath?.absent
     state typefaces: Typefaces()
     // How long it has been shown, as of the last picture that needed it.
     state time: Time()
@@ -53,7 +55,8 @@ construct Stage<S: @view> {
     // view it is on that has a `click`; on a field it gives that the keys, and
     // beside it takes them away. A key goes to that field, and if that does not
     // take it to the view around it that has a `key`; with no such field to the
-    // shown view. A drag goes on with the click in a field. A
+    // shown view. A drag goes on with the click in a field, or else goes to the
+    // view with a `drag` that the click was on (Drag.range), which was told of that. A
     // pinch to the innermost lens under it, and a scroll to that one and, with
     // what it cannot take, to those around it. A click on nothing,
     // a key the view does not take and a scroll over no lens write nothing,
@@ -64,15 +67,19 @@ construct Stage<S: @view> {
         forget()
         input = .click(at) -> {
             let on: targetAt(placed: placed, point: at)
+            grabbed: ViewPath?.absent
             on.linkURL != "" -> { openWebLink(navigation: on.linkURL); return true }
             let all: laid
+            grabs(at: on.path, in: all)
             let stay: kept.filter { one in !one.typing | one.slots = on.path.slots }
             let lets: stay.count < kept.count
             lets -> kept: stay
-            return on.takes & tap(Happened(what: .click(at: at, with: with), to: [on.path]), laid: all) | lets
+            let took: on.takes & tap(Happened(what: .click(at: at, with: with), to: [on.path]), laid: all)
+            return typing() = .absent & pulls(to: at) | took | lets
         }
         input = .drag(at) -> {
             typing() = .present(field) -> return tap(Happened(what: .click(at: at, with: Modifiers(clicks: 0, time: with.time)), to: [field]), laid: laid)
+            return pulls(to: at)
         }
         input = .key(pressed) -> {
             let took: tap(Happened(what: .key(pressed: pressed, with: with), to: { typing() = .present(field) -> [field];  [ViewPath(slots: [0])] }), laid: laid)

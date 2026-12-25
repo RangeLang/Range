@@ -1,0 +1,39 @@
+import Math
+
+// Chooses a number between two, which may stand either way round. An Int goes in
+// whole steps:
+//
+//     state weight: 0.4
+//     Slider(value: $weight, from: 0.1, to: 0.9)
+//
+// It is as wide as it has room. A press anywhere on it brings the knob there.
+@view
+construct Slider<Number: Int | @float> {
+    binding value: Number
+    let from: Number
+    let to: Number
+    @environment ink: Ink
+    // How far the knob is on its way, from 0 to 1.
+    derived share: {
+        from = to -> Float<bits: 32>(0.0)
+        nearestSingle(of: clamp((Float(value) - Float(from)) / (Float(to) - Float(from)), low: 0.0, high: 1.0))
+    }
+    derived body: Stack(axis: .x, alignment: .center, width: .fill(weight: 1.0)) {
+        Rectangle(width: .fill(weight: share), height: .fixed(points: 4), corners: Corners(topLeft: 2, topRight: 0, bottomRight: 0, bottomLeft: 2))
+        Circle().frame(side: 18).fill(color: ink.color)
+        Rectangle(width: .fill(weight: 1.0 - share), height: .fixed(points: 4), corners: Corners(topLeft: 0, topRight: 2, bottomRight: 2, bottomLeft: 0),
+            color: ink.color.with(alpha: ink.color.alpha * 0.2))
+    }
+
+    // The middle of the knob goes there, as far as the line lets it.
+    function drag {
+        let at: Position
+        let way: layout.width - 18
+        way <= 0 -> return
+        let share: clamp(Float(at.x - 9) / Float(way), low: 0.0, high: 1.0)
+        $value: from.nearest(to: Float(from) * (1.0 - share) + Float(to) * share)
+    }
+}
+
+// An Int as every float has it: the whole number nearest to `to`.
+extension Int { function nearest { let to: Float;  return nearestWhole(to) } }

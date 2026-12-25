@@ -1,0 +1,41 @@
+// A view with a `drag` is told where the pointer is while it is dragged, in its own
+// points from its own top left:
+//
+//     @view
+//     construct Knob {
+//         state at: Position()
+//         derived body: Space { Circle().frame(side: 40).position(x: at.x - 20, y: at.y - 20) }.grows()
+//         function drag { let at to: Position;  at: to }
+//     }
+//
+// Once when the button goes down on it, and at each move until that is let go,
+// also outside of it. Of several under the pointer it is the innermost. A view that a
+// drag moves is measured from where it is by then.
+
+// One that is placed: where it is seen, and how many times as large as it is laid out.
+construct Draggable { let path: ViewPath;  let frame: Frame;  let scale: Vector }
+
+extension Stage {
+    // The innermost of those that the view at `path` stands in, or it if it is one, is
+    // the one that is dragged from now on.
+    function grabs {
+        let at path: ViewPath
+        let in laid: Placing
+        laid.drags.each { one in
+            let slots: one.path.slots
+            slots.count <= path.slots.count & slots = path.slots.slice(at: 0..<slots.count) -> grabbed: .present(one.path)
+        }
+    }
+
+    // Tells that one where the pointer is, and gives whether there is one.
+    function pulls {
+        let to: Position
+        let now: laid
+        grabbed = .present(path) -> now.drags.each { one in
+            one.path.slots != path.slots | one.path.bodies != path.bodies | one.scale.x = 0.0 | one.scale.y = 0.0 -> continue
+            let far: to - one.frame.position
+            return tap(Happened(what: .drag(at: Position(x: far.x / Length(one.scale.x), y: far.y / Length(one.scale.y))), to: [path]), laid: now)
+        }
+        return false
+    }
+}

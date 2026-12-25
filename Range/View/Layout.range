@@ -562,6 +562,8 @@ construct Placing {
     state stands: Array<Standing>()
     // Those that are seen and are told how much time has passed.
     state goers: Array<ViewPath>()
+    // Those that can be dragged, each after the one it stands in (Drag.range).
+    state drags: Array<Draggable>()
     // How large the view is that was asked for that alone (viewFits).
     state fitted: Array<Fitted>()
 
@@ -653,9 +655,9 @@ function fitChildren {
 construct Scrolled { let depth: Int;  let focus: Position }
 
 // What is on its way down to the views at `to`: a click, or a drag from there,
-// which is one of no clicks, a key, a scroll with the
-// places it gives, the seconds since the picture before, or where they stand.
-enum Happening { case click: { let at: Position;  let with: Modifiers };  case key: { let pressed: Key;  let with: Modifiers };  case scroll: { let places: Array<Scrolled> };  case time: { let seconds: Float<bits: 32> };  case placed }
+// which is one of no clicks, where the pointer is for one that is dragged, a key, a
+// scroll with the places it gives, the seconds since the picture before, or where they stand.
+enum Happening { case click: { let at: Position;  let with: Modifiers };  case drag: { let at: Position };  case key: { let pressed: Key;  let with: Modifiers };  case scroll: { let places: Array<Scrolled> };  case time: { let seconds: Float<bits: 32> };  case placed }
 construct Happened {
     let what: Happening
     let to: Array<ViewPath>
@@ -665,6 +667,12 @@ construct Happened {
         let at path: ViewPath
         what = .time(seconds) & to.contains { one in one.slots = path.slots & one.bodies = path.bodies } -> return .present(seconds)
         return Float<bits: 32>?.absent
+    }
+    // Where the pointer is, for the view that is dragged.
+    function dragged {
+        let at path: ViewPath
+        what = .drag(at) & to.contains { one in one.slots = path.slots & one.bodies = path.bodies } -> return .present(at)
+        return Position?.absent
     }
 }
 

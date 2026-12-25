@@ -1,0 +1,24 @@
+import View
+
+// A color, mixed of red, green and blue.
+//
+//     range run Examples/Mixer.range
+@app construct Mixer { derived body: Window("Mixer", width: 420, height: 380) { Mix() } }
+
+@view construct Mix {
+    state red: Float<bits: 32>(0.9)
+    state green: Float<bits: 32>(0.45)
+    state blue: Float<bits: 32>(0.3)
+    derived body: Space {
+        Rectangle(color: Color(red: red, green: green, blue: blue))
+        Part("Red", value: $red)
+        Part("Green", value: $green)
+        Part("Blue", value: $blue)
+    }.layout(Column(gap: 24)).padding(32).grows()
+}
+
+@view construct Part {
+    let _ name: String
+    binding value: Float<bits: 32>
+    derived body: Space { Text(name).frame(width: 64);  Slider(value: $value, from: 0, to: 1) }.layout(Row(alignment: .center))
+}
