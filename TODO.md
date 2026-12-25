@@ -259,6 +259,9 @@ Decided by George on 2026-12-23, being built:
 Wrong results or silence:
 - `construct Box<T: @shape> { let v: T;  derived show: "\(v)" }` with a Square, which cannot
   be written in a text, compiles, and `show` is empty.
+- `at: .absent` in a closure, where `at` is a `binding at: Int?` of the type it stands in,
+  lets go only of the closure's own. If what holds the closure cannot change it is refused, with
+  a sentence that leads astray, and otherwise it does nothing.
 - `Array<Int>(count: 3)` compiles and says that it holds 3, with nothing in it;
   so does `list.count: 9`. The first read stops: "no element at 0: count is 0".
 - A body that holds a binding to its own view is not refused where the program has a
@@ -284,6 +287,10 @@ Refused, and should work:
 - Two returns of which one says a width only inside, `return Box(v: 1)` and `return Box(v:
   Int<bits: 32>(k))`: "not compiled yet: a place for Box<Int<bits: 32>> and Box<Int>".
 - An Int cannot be read from a text: `Int("12")` says "requires Int; found String".
+- Two functions of one name, `<N: @integer>` and `<N: @float>`: "not compiled yet: calling".
+- `one.eat(by: 1)` on a value of an open `S`: "a number whose width is not known here", where
+  `Int(1)` works. A macro's function that gives a `#Construct.name`, called on a `@fruit`, says
+  "Apple for Pear" where it is built.
 - A generic argument is not found from the expected result by `return nothing()`
   or in a list, `[1, nothing()]`; as an argument or an input it is.
 - Between < >, a text, a list or a sum: `Grid<name: "a">()` of a
@@ -409,11 +416,11 @@ Integer bit functions:
   more than 16 bytes that C gives back; a ninth input, or a list of texts, given
   to C. As a macro runs,
   `m.value = .present(1)` is not asked yet.
-- What still makes programs large: each kind of view costs one 8 KB, and 3.6 of them only
-  take it out of its block, once for each of the two things it is asked. It stands there as
-  it does in the frame now, so a function could be told where it is: 205 KB of the
-  introduction's 1,224. `$into.one: x` on a large value behind a binding takes all of it out
-  and puts it back. A view holds each large `@environment` value by itself. What a call
+- What still makes programs large: each kind of view costs one 8 KB. A large value that is
+  made in the frame is written one word at a time, 162 KB of the introduction's 1,224, and in
+  129 of them the word is a number that is known. (To take values out of their blocks, which
+  was thought to be the most, is at most 50.) `$into.one: x` on a large value behind a binding
+  takes all of it out and puts it back. A view holds each large `@environment` value by itself. What a call
   gives back in 14 registers is stored and then copied to where it lives. A function of the
   graphics chip gives back several numbers one by one, `thread float &o`, where one struct
   would take a third of the room.
@@ -423,8 +430,8 @@ Integer bit functions:
   has all laid out once more: 100 types that each make the next take 2.6 times as long
   as before, 200 of them 4 times.
 - `--check-holders` says "'twice' is Int, and the graph says twice" of a macro's
-  `derived twice: size() * 2`, and "'(' is Int, and the graph says T3" of made-up programs
-  with large values in one another, which run right.
+  `derived twice: size() * 2`, and the like at 1,880 places of the tests, nearly all of them
+  in View's Layout. The programs run right.
 - `--now` does not know `programFile(at:)`, and is slow where a long list is written one by one,
   as sound is.
 - `build-range-app <folder> --compiler <range>` stopped once with "division by
@@ -495,7 +502,8 @@ Still in shell, in this order:
 - No dictionary.
 - Files (`Range/Files`): `move(to:)` to another disk answers
   `.other(18)`, "Cross-device link", where it should copy and then remove.
-  `changed` is seconds since 1970: Range has no date. No FileSystem in memory
+  `changed` is seconds since 1970: Range has no calendar and no time zones, so the file
+  browser says the day and the hour in UTC. No FileSystem in memory
   for tests, and none for Linux. `@document` does not yet write `made` and
   `written` from a type's fields.
 - Color: conversions as derived members (the externs are `@pure` now); hex
@@ -568,8 +576,8 @@ Still in shell, in this order:
   rectangle. A shape, `Circle()`, is no view: it has no `.padding` and no `.frame(width:)`.
 - About 30 `send…`/`ask…` helpers name one Objective-C message call per
   argument shape; overloads by argument type can make them one name.
-- No rotation, no min or max sizes, no slanted letters, no filled Path nor one of several
-  colors, no gradient of several stops, no outline round letters. Letters that each have a
+- No rotation, no min or max sizes, no Path of several colors, no gradient of several stops,
+  no outline round letters, and `.border` of an `Outline` goes round its box. Letters that each have a
   place of their own the introduction draws by itself (`Strewn`, App/Introduction/Whirlpool.range).
 - Every window is dark, with white letters. Whether it is as the Mac is, light or dark, and how
   a program says otherwise, is asked of George.
@@ -584,8 +592,15 @@ Still in shell, in this order:
 - A second `Field(…)` written above a first one while the program runs takes over what was
   typed there: both are the first `Field` of their body.
 - Two views of one name, each inside another type, that both have a `goes` are refused.
-- Went with the file browser (3f15e29c), to be made anew on the new buttons when a
-  program needs it: a segmented picker, a slider, a sidebar, a dropdown.
+- Went with the old file browser (3f15e29c), to be made anew when a program needs it: a
+  segmented picker, a dropdown.
+- What Examples/FileBrowser had to do without: a field that gives up the keys, `.click { … }`
+  on any view, what the mouse is over, a long name cut in its middle, a long list that
+  makes only what is seen.
+- A `drag` is told where the pointer is, from where its view has got to by then. So one that moves
+  itself has to keep where it was gripped, and how far it is since the last time, or that it
+  ends, is not told. A `Stack(axis: .x)` round a Slider does not grow with it,
+  `Space { … }.layout(Row())` does.
 - A view that reads `@environment lens: Looking` is built before the lens
   has a size: after the window shrank it has the old focus until the next scroll.
 - 20 `Rectangle(` remain where a stack can be the shape.
@@ -619,11 +634,12 @@ Still in shell, in this order:
   not apply @view". A member of a view that is called as a modifier, `let font: …`, has
   `.font(size: 40)` refused with "a number whose width is not known here". A function a
   type writes itself beside a macro's of the same name is "declared twice", so the macro
-  has to ask first. A name of a program brings in the file of a library that has the same: with
-  `import Highlighting` and a function called `pieces`, Highlighting/Roles.range comes, which
-  needs the compiler. `let laid: Placing` without a value is refused where `laid` is lent,
+  has to ask first. Where a program has a type called as one of a library's, there is no way
+  to name the library's. `let laid: Placing` without a value is refused where `laid` is lent,
   "a write to what is only lent", and with `: other` it is not.
 - A Loop cuts a sound that still rings through a sharp filter where the next stretch begins.
+  Where a sound comes from and how high it is cannot move while it sounds, and the room cannot be heard
+  without what sounds in it. `[0..<n].map { … }` of sounds is no list of `@sound`; a loop in the block is.
 - The introduction's graph layout is JavaScript at build time, and its code
   samples are read from `Website/src/lib/code-pieces.ts`, but for the four
   that only the app still shows, in `App/Introduction/code-pieces.ts`. The
