@@ -27,28 +27,18 @@ construct Font {
 construct Face {
     let font: Font()
     let weight: Weight.regular
-    // The shapes the system's font has for large letters. Text is said to wear
-    // the other face; the renderer draws it in this one (Renderer2D.drawing).
-    let large: false
-
-    // The Mac's font, which the caller owns, or 0 for one of Range's own.
+    // The Mac's font, which the caller owns. For one of Range's own it is the
+    // system's, which has the letters that are not drawn there.
     function native {
-        font.design = .present -> return Address(value: 0)
-        let made: { font.file = "" -> SystemFont.made(oneWidth: font.oneWidth, weight: weight);  fontFromFile(path: font.file, axes: [FontAxes.weight(value: weight.axis())] + font.axes) }
+        let made: { font.design = .present | font.file = "" -> SystemFont.made(oneWidth: font.oneWidth, weight: weight);  fontFromFile(path: font.file, axes: [FontAxes.weight(value: weight.axis())] + font.axes) }
         made.value != 0 -> return made
         warning("Could not load \(font.file); using the system font")
         return SystemFont.made(weight: weight)
     }
 
     function read {
-        font.design = .present(design) -> return ReadFace(face: #Face, typeface: design.typeface(weight: weight))
-        state native: native()
-        large -> {
-            let small: native
-            native: CTFontCreateCopyWithAttributes(font: small, size: 28.0, matrix: Address(value: 0), attributes: Address(value: 0))
-            CFRelease(object: small)
-        }
-        return ReadFace(face: #Face, typeface: SystemFont.typeface(font: native), native: native)
+        let native: native()
+        return ReadFace(face: #Face, typeface: { font.design = .present(design) -> design.typeface(weight: weight);  SystemFont.typeface(font: native) }, native: native)
     }
 }
 
@@ -65,9 +55,9 @@ construct ReadFace {
 // (Renderer2D.reads). A test lays text out without any.
 @environment
 construct Typefaces {
-    let read: Array<ReadFace>()
+    state read: Array<ReadFace>()
     // How many times something was read: more, where more is known.
-    let times: 0
+    state times: 0
 
     function of {
         let _ face: Face

@@ -48,7 +48,7 @@ function at { let x: Length;  let y: Length;  return Input.click(at: Position(x:
 @main {
     // A is at 33 among the characters.
     state widths: Array<Length>()
-    [0..<Letters.count()].each { place in widths.append({ place = 33 -> 1.0;  0.5 }) }
+    [0..<95].each { place in widths.append({ place = 33 -> 1.0;  0.5 }) }
     let typeface: Typeface(ascent: 0.75, descent: 0.25, widths: widths)
     state stage: Stage<Counter>(view: Counter(), size: Size(width: 200.0, height: 100.0),
         typefaces: Typefaces(read: [ReadFace(face: Face(), typeface: typeface)]))
@@ -66,11 +66,11 @@ function at { let x: Length;  let y: Length;  return Input.click(at: Position(x:
     state still: Stage<Still>(view: Still(), size: Size(width: 10.0, height: 10.0))
     print("still \(still.answer(input: Input.key(pressed: Key.enter))) \(still.answer(input: at(x: 5.0, y: 5.0)))")
 
-    // Text is bytes; letters are not: e with an accent, a dash and a quote
-    // each take one place, and what View does not draw is a question mark.
-    state places: ""
-    Letters.places(of: "Aé–’😀~").each { place in places: places + "\(place):\(Letters.character(at: place)) " }
-    print(places)
+    // Text is bytes; letters are not: e with an accent, a dash and a quote are
+    // one each, and so is one whose marks stand behind it, up to two of them.
+    state letters: ""
+    Letters.of("Aé–’😀~éỗ́1:1").each { letter in Letters.parts(of: letter).each { part in letters: letters + "\(part) " };  letters: letters + "| " }
+    print(letters)
     print("\(typeface.line(value: "AAb", size: 10.0).width) \(Typeface().line(value: "AAb", size: 10.0).width)")
     // Views made from values, one under another.
     let cards: [1, 2, 3].map { n in aView(of: Text("\(n)").font(size: 10)) }

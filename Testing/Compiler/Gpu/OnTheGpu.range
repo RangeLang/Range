@@ -100,7 +100,7 @@ function all {
     let size: Size(width: 8.0, height: Length(count))
     let texture: pictureTexture(device: renderer.device, width: 8, height: Int<bits: 64>(count), shared: true)
     let drawing: Drawing(quads: [Quad(position: Position(x: 0.0, y: 0.0), size: size, color: Colors.clear())],
-        runs: [DrawingRun(sheet: -1, first: 0, count: 1, pipeline: drawingPipeline(device: renderer.device, library: renderer.library, vertex: "quadVertex", fragment: "probes"))])
+        runs: [DrawingRun(first: 0, count: 1, pipeline: drawingPipeline(device: renderer.device, library: renderer.library, vertex: "quadVertex", fragment: "probes"))])
     let commands: renderer.draw(drawing: drawing, surface: Surface(texture: texture, size: size, scale: 1.0, transparent: true))
     tell(to: commands, message: "commit")
     tell(to: commands, message: "waitUntilCompleted")

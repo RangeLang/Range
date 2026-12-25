@@ -3,7 +3,7 @@
     loadSystem()
     arguments().count = 2 -> return streamMandelbrot()
     state drawn: renderer2D()
-    [Face(font: Font.reading), Face(font: Font.geist), Face.geistMono, Face.strongGeistMono, Face(font: Font.geistMono, weight: .bold)].each { face in drawn.sheet(of: face) }
+    [Face(font: Font.reading), Face(font: Font.geist), Face.geistMono, Face.strongGeistMono, Face(font: Font.geistMono, weight: .bold)].each { face in drawn.reads(face: face) }
     !checkFontAxes() -> return 110
     let code: checkCode(fonts: drawn.typefaces)
     code != 0 -> return code
@@ -273,9 +273,9 @@ function checkIntroduction {
         identityPosition(elapsed: 900) != 1.0 | identityPosition(elapsed: 1350) != 0.5 |
         identityPosition(elapsed: 1800) != 0.0 -> return 101
     let fonts: drawn.typefaces
-    let arrows: Letters.places(of: "←↑→↓")
+    let arrows: Letters.of("←↑→↓")
     [0..<4].each { index in
-        Letters.character(at: arrows[index]) != 8592 + index -> return 92
+        arrows[index] != 8592 + index -> return 92
     }
     // The bundled mono must not silently fall back to the system face.
     let slim: fonts.geistMono.line(value: "iii", size: 17.0)
@@ -304,7 +304,7 @@ function checkIntroduction {
         article.each { item in
             item.face = Face(font: Font.geistMono, weight: .bold) & item.words = "e" & enumX = 0.0 -> enumX: item.frame.position.x
             item.words != "c" | item.color != Colors.hex(value: 0xB4B8BE) -> continue
-            let indent: fonts.geistMono.width(letter: 0, size: item.letters) * 1.7
+            let indent: fonts.geistMono.width(letter: 32, size: item.letters) * 1.7
             Math.absolute(item.frame.position.x - enumX - indent) > 0.1 | item.face != Face.geistMono -> return 111
             cases: cases + 1
         }

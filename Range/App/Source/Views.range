@@ -35,7 +35,7 @@ extension Introduction {
         let font: Font
         let color: Color
         state glyphs: Array<@view>()
-        [0..<Letters.places(of: value).count].each { i in
+        [0..<Letters.of(value).count].each { i in
             glyphs.append(Text(lettersCut(text: value, from: i, to: i + 1)))
         }
         return Stack(axis: .x, gap: size * spacing, glyphs).font(font, size: size).color(color)

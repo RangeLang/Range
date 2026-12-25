@@ -3,7 +3,7 @@
 // as the letters are large, 10, and those of a bold one twice that.
 import View
 
-function read { let weight: Weight;  let width: Length;  return ReadFace(face: Face(weight: weight), typeface: Typeface(ascent: 0.75, descent: 0.25, widths: [0..<Letters.count()].map { _ in width })) }
+function read { let weight: Weight;  let width: Length;  return ReadFace(face: Face(weight: weight), typeface: Typeface(ascent: 0.75, descent: 0.25, widths: [0..<95].map { _ in width })) }
 // How large `view` is in a room as wide as `room`, and where its words stand.
 function set {
     let _ view: @view

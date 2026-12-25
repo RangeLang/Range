@@ -8,7 +8,7 @@ construct Whirlpool {
 
 // The whirlpool and processor share three loops of source: Math, ML, View.
 construct StripLetter {
-    let place: Int
+    let letter: Int
     let syntax: Stretch
     let first: false
 }
@@ -30,14 +30,14 @@ function codeStrips {
                 syntax[index].each { span in
                     let value: line.slice(at: span.from..<span.to)
                     state firstLetter: true
-                    Letters.places(of: value).each { place in
-                        place = 0 & space -> continue
-                        arm.append(StripLetter(place: place, syntax: span, first: firstLetter))
+                    Letters.of(value).each { one in
+                        one = 32 & space -> continue
+                        arm.append(StripLetter(letter: one, syntax: span, first: firstLetter))
                         firstLetter: false
-                        space: place = 0
+                        space: one = 32
                     }
                 }
-                !space -> arm.append(StripLetter(place: 0, syntax: Stretch(from: 0, to: 0, role: "", depth: -1)))
+                !space -> arm.append(StripLetter(letter: 32, syntax: Stretch(from: 0, to: 0, role: "", depth: -1)))
             }
             !arm.isEmpty() -> strips.append(arm)
             first: end + 1
@@ -56,12 +56,12 @@ function processorStrip {
     state raw: Array<StripLetter>()
     state words: Array<StripLetter>()
     letters.each { letter in
-        letter.place = 0 & letter.syntax.role != "string" -> continue
-        letter.first & !words.isEmpty() -> words.append(StripLetter(place: 0, syntax: letter.syntax))
+        letter.letter = 32 & letter.syntax.role != "string" -> continue
+        letter.first & !words.isEmpty() -> words.append(StripLetter(letter: 32, syntax: letter.syntax))
         raw.append(letter)
         words.append(letter)
     }
-    !words.isEmpty() -> words.append(StripLetter(place: 0, syntax: words[0].syntax))
+    !words.isEmpty() -> words.append(StripLetter(letter: 32, syntax: words[0].syntax))
     return ProcessorStrip(raw: raw, words: words)
 }
 
@@ -190,7 +190,7 @@ extension IntroductionSamples {
                 let arm: strips[slot.arm]
                 let index: (2048 + step - slot.index) % arm.count
                 let letter: arm[index]
-                letter.place = 0 -> continue
+                letter.letter = 32 -> continue
                 let next: view.slots[i + 3]
                 let at: start + (next.at - slot.at).scaled(by: fraction)
                 let axis: slot.axis + (next.axis - slot.axis).scaled(by: Float<bits: 32>(fraction))
@@ -202,7 +202,7 @@ extension IntroductionSamples {
                 let amount: easedProgress(of: 0.5 + inside / Float<bits: 32>(size))
                 let tint: between(from: view.stripInk[slot.arm][index],
                     to: view.stripSky[slot.arm][index], at: amount)
-                glyphs.append(PositionedGlyph(letter: letter.place, center: at, axis: axis,
+                glyphs.append(PositionedGlyph(letter: letter.letter, center: at, axis: axis,
                     size: size, color: tint.with(alpha: alpha)))
             }
             !glyphs.isEmpty() -> $result.append(Placed(path: view.whirlpoolPath, face: Face.geistMono,
@@ -270,7 +270,7 @@ extension IntroductionSamples {
                     let column: { raw -> start - n - 1; start + n }
                     let index: (column % letters.count + letters.count) % letters.count
                     let letter: letters[index]
-                    letter.place = 0 -> continue
+                    letter.letter = 32 -> continue
                     let distance: (Length(column) + 0.5 - cursor) * advance * Length(side)
                     let back: (distance - half + closing) / run
                     back >= 3.74 -> break
@@ -291,7 +291,7 @@ extension IntroductionSamples {
                     alpha < 0.005 -> continue
                     let tint: { raw -> sky.soft; between(from: letter.syntax.ink(shades: sky.own()).color,
                         to: letter.syntax.ink(shades: paper.own()).color, at: cover) }
-                    glyphs.append(PositionedGlyph(letter: letter.place, center: center + offset - clip.position,
+                    glyphs.append(PositionedGlyph(letter: letter.letter, center: center + offset - clip.position,
                         axis: axis.scaled(by: 1.0 / axis.length()), color: tint.with(alpha: alpha), size: size * grown))
                 }
             }

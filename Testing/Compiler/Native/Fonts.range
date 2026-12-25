@@ -10,7 +10,7 @@ function read {
     let font: Font
     let weight: Weight
     let width: Length
-    return ReadFace(face: Face(font: font, weight: weight), typeface: Typeface(ascent: 0.75, descent: 0.25, widths: [0..<Letters.count()].map { _ in width }))
+    return ReadFace(face: Face(font: font, weight: weight), typeface: Typeface(ascent: 0.75, descent: 0.25, widths: [0..<95].map { _ in width }))
 }
 
 @view construct Card { derived body: Stack { Text("a") } }

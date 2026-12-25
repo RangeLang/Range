@@ -95,8 +95,8 @@ construct Icon {
     function lower {
         let within: Array<@environment>
         let face: nearest(within: within, like: Typefaces()).of(faceWorn(within: within))
-        nearest(within: within, like: StackDirection()).axis != .x | face.glyphs.isEmpty() -> return Length(0.0)
-        return (face.ascent - face.descent + Length(face.glyphs[Letters.places(of: "H")[0]].low.y)) * 0.5
+        nearest(within: within, like: StackDirection()).axis != .x | face.capitals = 0.0 -> return Length(0.0)
+        return (face.ascent - face.descent - face.capitals) * 0.5
     }
 
     function whole { let _ length: Length; return Length(nearestWhole(Float<bits: 32>(length))) }

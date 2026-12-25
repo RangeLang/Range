@@ -6,9 +6,11 @@ construct Glyph {
     let font: FontDesign?
     function geometry {
         let inside: ShapeSpace
-        let letters: Letters.places(of: value)
+        let letters: Letters.of(value)
         letters.count != 1 -> diagnostic("Glyph needs one character")
-        font = .present(face) -> return face.cut(letter: letters[0], inside: inside.frame)
-        return Cut(frame: inside.frame, contour: Float<bits: 32>(5 + letters[0]))
+        // A shape is known by one number: it has no marks but those of a letter's own.
+        let letter: letters[0] % Letters.next()
+        font = .present(face) & letter < 127 -> return face.cut(letter: letter, inside: inside.frame)
+        return Cut(frame: inside.frame, contour: Float<bits: 32>(5 + letter))
     }
 }

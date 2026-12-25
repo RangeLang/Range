@@ -13,77 +13,85 @@ construct SystemFont {
             first: Float(points()), second: weight.system()), message: "retain")
     }
 
-    // The glyph of each of Letters, one by one and never as a shaped line: a
-    // ligature would change the places of all that follow. A character the
-    // font does not have is shown as a question mark.
-    function glyphs {
+    // What a line of text in `font` wears, without ligatures: one would change the
+    // places of all that follow.
+    function wears {
         let font: Address
-        state characters: Array<Int<bits: 16, signed: false>>()
-        state found: Array<Int<bits: 16, signed: false>>()
-        [0..<Letters.count()].each { letter in
-            characters.append(Int<bits: 16, signed: false>(Letters.character(at: letter)))
-            found.append(0)
-        }
-        CTFontGetGlyphsForCharacters(font: font, characters: characters, glyphs: $found, count: Int<bits: 64>(found.count))
-        [0..<found.count].each { letter in found[letter] = 0 -> found[letter]: found[31] }
-        // The colon between two figures has a glyph of its own in some fonts.
-        let line: line(letters: Letters.places(of: "1:1"), font: font)
-        let runs: CTLineGetGlyphRuns(line: line)
-        askInteger(to: runs, message: selector(name: "count")) = 1 -> {
-            state three: [found[17], found[26], found[17]]
-            CTRunGetGlyphs(run: sendInteger(to: runs, message: selector(name: "objectAtIndex:"), value: 0), first: 0, count: 3, glyphs: $three)
-            found[Letters.middleColon()]: three[1]
-        }
-        CFRelease(object: line)
-        return found
-    }
-
-    // A line of `letters`, without ligatures. The caller owns it.
-    function line {
-        let letters: Array<Int>
-        let font: Address
-        state characters: letters.map { letter in Int<bits: 16, signed: false>({ invisible(letter: letter) -> 32;  Letters.character(at: letter) }) }
-        // CoreText would take what the font does not have from another one.
-        state found: characters.map { _ in Int<bits: 16, signed: false>(0) }
-        CTFontGetGlyphsForCharacters(font: font, characters: characters, glyphs: $found, count: Int<bits: 64>(found.count))
-        found.each { glyph, at in glyph = 0 -> characters[at]: 63 }
-        let words: sendCharacters(to: classNamed(name: "NSString"), message: selector(name: "stringWithCharacters:length:"), characters: characters, length: Int<bits: 64>(characters.count))
+        let apart: false
         let wears: tell(to: classNamed(name: "NSMutableDictionary"), message: "dictionary")
         let set: selector(name: "setObject:forKey:")
         sendTwo(to: wears, message: set, first: font, second: text(value: "NSFont"))
-        sendTwo(to: wears, message: set, first: sendInteger(to: classNamed(name: "NSNumber"), message: selector(name: "numberWithInteger:"), value: 0), second: text(value: "NSLigature"))
+        // Without the second no pair stands closer.
+        ["NSLigature", "NSKern"].each { name in
+            !apart & name = "NSKern" -> break
+            sendTwo(to: wears, message: set, first: sendInteger(to: classNamed(name: "NSNumber"), message: selector(name: "numberWithInteger:"), value: 0), second: text(value: name))
+        }
+        return wears
+    }
+
+    // An NSString of letters by their numbers (NSUTF32LittleEndianStringEncoding),
+    // which the caller owns.
+    function codes {
+        let _ all: Array<Int>
+        return sendCodes(to: allocate(name: "NSString"), message: selector(name: "initWithBytes:length:encoding:"),
+            codes: all.map { code in Int<bits: 32>(code) }, length: Int<bits: 64>(all.count * 4), encoding: 2617245952)
+    }
+
+    // CoreText's line of `letters`, which takes what the font does not have from
+    // another, as any program of the Mac does. The caller owns it. The colon that
+    // stands higher does so only between two figures, so one is put there for it.
+    function line {
+        let letters: Array<Int>
+        let wears: Address
+        state codes: Array<Int>()
+        letters[0] = Letters.middleColon() -> codes.append(49)
+        letters.each { letter in Letters.parts(of: letter).each { code in codes.append(code) } }
+        letters[letters.count - 1] = Letters.middleColon() -> codes.append(49)
+        let words: codes(codes)
         let whole: sendTwo(to: allocate(name: "NSAttributedString"), message: selector(name: "initWithString:attributes:"), first: words, second: wears)
         let made: CTLineCreateWithAttributedString(text: whole)
+        tell(to: words, message: "release")
         tell(to: whole, message: "release")
         return made
     }
 
-    // Where each of `letters` stands in such a line, and where the last ends,
-    // in ems.
-    function stands {
+    // Where `letters` begin and end in that line, as NSString counts.
+    function first { let _ letters: Array<Int>;  letters[0] = Letters.middleColon() -> return 1;  return 0 }
+    function end {
+        let _ letters: Array<Int>
+        state at: first(letters)
+        letters.each { letter in Letters.parts(of: letter).each { code in at: at + { code < 65536 -> 1;  2 } } }
+        return at
+    }
+
+    // How wide a line of `letters` is, in points.
+    function across {
         let letters: Array<Int>
-        let font: Address
-        let size: askFloat(to: font, message: selector(name: "pointSize"))
-        let line: line(letters: letters, font: font)
-        let all: [0..<letters.count + 1].map { at in Length(nearestSingle(of: CTLineGetOffsetForStringIndex(line: line, index: Int<bits: 64>(at), second: Address(value: 0)) / size)) }
+        let wears: Address
+        let line: line(letters: letters, wears: wears)
+        let wide: offset(in: line, at: end(letters)) - offset(in: line, at: first(letters))
         CFRelease(object: line)
-        return all
+        return Length(nearestSingle(of: Math.absolute(wide)))
+    }
+    function offset { let in line: Address;  let at: Int;  return CTLineGetOffsetForStringIndex(line: line, index: Int<bits: 64>(at), second: Address(value: 0)) }
+
+    // Whether its shape goes by its neighbours, or it is written from right to
+    // left, as in Hebrew, Arabic, the scripts of India and pictures of several
+    // parts: each stands alone here, one after the other.
+    function joins {
+        let _ letter: Int
+        let code: letter % Letters.next()
+        return (code >= 1424 & code < 4256) | (code >= 6016 & code < 6320) | code = 8205 | code >= 64285
     }
 
-    function invisible {
-        let letter: Int
-        let code: Letters.character(at: letter)
-        return (code >= 127 & code <= 159) | (code >= 8203 & code <= 8207)
-    }
-
-    // How wide each of Letters is, in ems.
+    // How wide each of the first 95 is, in ems.
     function widths {
         let font: Address
-        let glyphs: Array<Int<bits: 16, signed: false>>
         let size: askFloat(to: font, message: selector(name: "pointSize"))
-        state advances: glyphs.map { _ in Extent(width: 0.0, height: 0.0) }
-        CTFontGetAdvancesForGlyphs(font: font, orientation: 1, glyphs: glyphs, advances: $advances, count: Int<bits: 64>(glyphs.count))
-        return advances.map { each, letter in { invisible(letter: letter) -> Length(0.0);  Length(nearestSingle(of: each.width / size)) } }
+        let line: line(letters: [32..<127].map { code in code }, wears: wears(font: font, apart: true))
+        let all: [0..<95].map { at in Length(nearestSingle(of: (offset(in: line, at: at + 1) - offset(in: line, at: at)) / size)) }
+        CFRelease(object: line)
+        return all
     }
 
     // Convert upward font coordinates to downward ems about the baseline.
@@ -93,14 +101,34 @@ construct SystemFont {
         return Vector(x: nearestSingle(of: point.x / size), y: nearestSingle(of: -point.y / size))
     }
 
+    // The ink of `letter`, as CoreText's line has it. Pictures in color have none.
     function outline {
-        let glyph: Int<bits: 16, signed: false>
+        let letter: Int
         let font: Address
         state shape: GlyphOutline()
-        glyph = 0 | Int<bits: 64>(glyph) >= askInteger(to: font, message: selector(name: "numberOfGlyphs")) -> return shape
         let path: tell(to: classNamed(name: "NSBezierPath"), message: "bezierPath")
-        sendSize(to: path, message: selector(name: "moveToPoint:"), size: Extent(width: 0.0, height: 0.0))
-        appendGlyph(to: path, message: selector(name: "appendBezierPathWithCGGlyph:inFont:"), glyph: glyph, font: font)
+        let line: line(letters: [letter], wears: wears(font: font))
+        let left: smaller(offset(in: line, at: first([letter])), offset(in: line, at: end([letter])))
+        let runs: CTLineGetGlyphRuns(line: line)
+        [0..<Int(askInteger(to: runs, message: selector(name: "count")))].each { at in
+            let run: sendInteger(to: runs, message: selector(name: "objectAtIndex:"), value: Int<bits: 64>(at))
+            let count: Int(CTRunGetGlyphCount(run: run))
+            let worn: sendAddress(to: CTRunGetAttributes(run: run), message: selector(name: "objectForKey:"), value: text(value: "NSFont"))
+            // kCTFontTraitColorGlyphs.
+            Int(CTFontGetSymbolicTraits(font: worn)) / 8192 % 2 = 1 -> continue
+            state glyphs: [0..<count].map { _ in Int<bits: 16, signed: false>(0) }
+            state places: glyphs.map { _ in Point(x: 0.0, y: 0.0) }
+            state from: glyphs.map { _ in Int<bits: 64>(0) }
+            CTRunGetGlyphs(run: run, first: 0, count: 0, glyphs: $glyphs)
+            CTRunGetPositions(run: run, first: 0, count: 0, positions: $places)
+            CTRunGetStringIndices(run: run, first: 0, count: 0, indices: $from)
+            glyphs.each { glyph, one in
+                Int(from[one]) < first([letter]) | Int(from[one]) >= end([letter]) -> continue
+                sendSize(to: path, message: selector(name: "moveToPoint:"), size: Extent(width: places[one].x - left, height: places[one].y))
+                appendGlyph(to: path, message: selector(name: "appendBezierPathWithCGGlyph:inFont:"), glyph: glyph, font: worn)
+            }
+        }
+        CFRelease(object: line)
         let size: askFloat(to: font, message: selector(name: "pointSize"))
         let zero: Point(x: 0.0, y: 0.0)
         state start: Vector(x: 0.0, y: 0.0)
@@ -130,88 +158,11 @@ construct SystemFont {
         return shape
     }
 
-    // The sizes between which the widths of a font run straight, all but its
-    // tracks: where the axis `opsz` of its shapes by size begins, turns and
-    // ends, by its tables `fvar` and `avar`. Those that change nothing are left
-    // out, as all are for one that is set to a place on the axis.
-    function bends {
-        let font: Address
-        let glyph: Int<bits: 16, signed: false>
-        let spaced: Typeface
-        state sizes: Array<Float>()
-        let axes: table(tag: 0x66766172, font: font)
-        let turns: table(tag: 0x61766172, font: font)
-        // Where what is said of the axis begins in `turns`.
-        state map: 4
-        [0..<{ axes.isEmpty() -> 0;  axes[4] }].each { axis in
-            let at: (axes[2] + axis * axes[5]) / 2
-            let count: { turns.isEmpty() -> 0;  turns[map] }
-            axes[at] = 0x6F70 & axes[at + 1] = 0x737A -> {
-                let middle: axes[at + 4]
-                [0..<larger(count, 3)].each { turn in
-                    let share: { count = 0 -> Float(turn - 1);  Float(turns[map + 1 + turn * 2]) / 16384.0 }
-                    sizes.append(Float(middle) + share * Float({ share < 0.0 -> middle - axes[at + 2];  axes[at + 6] - middle }))
-                }
-            }
-            map: map + 1 + count * 2
-        }
-        state advance: [Extent(width: 0.0, height: 0.0)]
-        let wide: sizes.map { size in
-            let sized: CTFontCreateCopyWithAttributes(font: font, size: size, matrix: Address(value: 0), attributes: Address(value: 0))
-            CTFontGetAdvancesForGlyphs(font: sized, orientation: 1, glyphs: [glyph], advances: $advance, count: 1)
-            CFRelease(object: sized)
-            advance[0].width / size - Float(spaced.track(size: Length(nearestSingle(of: size))))
-        }
-        state all: Array<Float>()
-        sizes.each { size, at in
-            (at > 0 & Math.absolute(wide[at] - wide[larger(at - 1, 0)]) > 0.0001) | (at + 1 < wide.count & Math.absolute(wide[at] - wide[smaller(at + 1, wide.count - 1)]) > 0.0001) -> all.append(size)
-        }
-        all.isEmpty() -> all.append(askFloat(to: font, message: selector(name: "pointSize")))
-        return all
-    }
-
-    // A table of the font as numbers of two bytes each, the first the higher,
-    // or none.
-    function table {
-        let tag: Int<bits: 32>
-        let font: Address
-        let table: CTFontCopyTable(font: font, tag: tag, options: 0)
-        table.value = 0 -> return Array<Int>()
-        let length: askInteger(to: table, message: selector(name: "length"))
-        state words: [0..<Int(length) / 2].map { _ in Int<bits: 16, signed: false>(0) }
-        copyBytes(to: table, message: selector(name: "getBytes:length:"), bytes: $words, length: length)
-        CFRelease(object: table)
-        return words.map { word in (Int(word) % 256 * 256 + Int(word) / 256 + 32768) % 65536 - 32768 }
-    }
-
-    // Its table `trak`: past its head, where the one for text across begins.
-    // That says how many tracks and sizes there are and where the sizes are; the
-    // track for 0 is what a font is set in.
-    function tracks {
-        let font: Address
-        let numbers: table(tag: 0x7472616B, font: font)
-        state all: Array<SizeTrack>()
-        numbers.isEmpty() -> return all
-        let head: numbers[3] / 2
-        let sizes: numbers[head + 3] / 2
-        [0..<numbers[head]].each { one in
-            let track: head + 4 + one * 4
-            numbers[track] != 0 | numbers[track + 1] != 0 -> continue
-            let units: numbers[track + 3] / 2
-            [0..<numbers[head + 1]].each { at in all.append(SizeTrack(size: Length(numbers[sizes + at * 2]), units: Length(numbers[units + at]))) }
-        }
-        return all
-    }
-
     function typeface {
         let font: Address
         let size: askFloat(to: font, message: selector(name: "pointSize"))
-        let found: glyphs(font: font)
-        let widths: widths(font: font, glyphs: found)
-        let spaced: Typeface(tracks: tracks(font: font), unitsPerEm: Length(CTFontGetUnitsPerEm(font: font)))
         return Typeface(ascent: Length(nearestSingle(of: askFloat(to: font, message: selector(name: "ascender")) / size)),
-            descent: Length(nearestSingle(of: -askFloat(to: font, message: selector(name: "descender")) / size)), widths: widths,
-            glyphs: found.map { glyph, letter in { letter < 95 -> outline(glyph: glyph, font: font).solid();  GlyphOutline(known: invisible(letter: letter)) } },
-            letters: bends(font: font, glyph: found[Letters.places(of: "n")[0]], spaced: spaced).map { size in SizedLetters(size: Length(nearestSingle(of: size))) }, tracks: spaced.tracks, unitsPerEm: spaced.unitsPerEm)
+            descent: Length(nearestSingle(of: -askFloat(to: font, message: selector(name: "descender")) / size)),
+            capitals: Length(nearestSingle(of: askFloat(to: font, message: selector(name: "capHeight")) / size)), widths: widths(font: font))
     }
 }

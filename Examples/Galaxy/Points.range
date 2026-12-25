@@ -51,7 +51,7 @@ function points {
         let time: Float<bits: 32>;  let size: Size
         let night: Quad(position: Position(x: 0.0, y: 0.0), size: size, color: Color(red: 0.012, green: 0.012, blue: 0.028))
         return Drawing(quads: [night, Quad(position: Position(x: 0.0, y: 0.0), size: size, angle: Angle(radians: time), color: Colors.clear())],
-            runs: [DrawingRun(sheet: -1, first: 0, count: 1), DrawingRun(sheet: -1, first: 0, count: count, pipeline: dots)])
+            runs: [DrawingRun(first: 0, count: 1), DrawingRun(first: 0, count: count, pipeline: dots)])
     }
     environmentText(name: "RANGE_PICTURE") = .present(path) -> {
         let size: Size(width: 1040.0, height: 1040.0)

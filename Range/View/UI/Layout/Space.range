@@ -218,14 +218,13 @@ function exceeds { let _ length: Length;  let room: Length;  return length > roo
 function spaceFragment {
     let corner: Corner
     @buffer(index: 0) let masks: Array<Mask>
-    @buffer(index: 2) let face: Array<Vector<dimensions: 4>>
-    @buffer(index: 3) let shapes: Array<Vector<dimensions: 4>>
+    @buffer(index: 2) let sheet: Array<Vector<dimensions: 4>>
     @buffer(index: 1) let held: Array<@gpu (Position, Size) -> Color>
     let paint: held[0]
     // Its own size, however large it is drawn (Ramp.seen).
     let size: corner.halfSize.scaled(by: 2.0 * corner.mode.x)
     let color: paint(Position(x: Length(corner.coordinates.x), y: Length(corner.coordinates.y)), Size(width: Length(size.x), height: Length(size.y)))
-    let alpha: color.alpha * corner.color.w * quadCoverage(corner: corner, masks: masks, face: face, shapes: shapes)
+    let alpha: color.alpha * corner.color.w * quadCoverage(corner: corner, masks: masks, sheet: sheet)
     return Vector<dimensions: 4>(x: color.red * alpha, y: color.green * alpha, z: color.blue * alpha, w: alpha)
 }
 

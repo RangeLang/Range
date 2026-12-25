@@ -21,7 +21,7 @@ extension Drawing {
         region = .value(color) -> {
             let first: quads.count
             quads.append(Quad(position: frame.position, size: frame.size, color: color))
-            add(run: DrawingRun(sheet: -1, first: first, count: 1))
+            add(run: DrawingRun(first: first, count: 1))
             return
         }
         region = .subdivision(children) -> {

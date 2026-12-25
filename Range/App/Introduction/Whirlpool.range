@@ -25,7 +25,7 @@ import Math, View
         spiral.size(at: angle) > 2 {
             strips.each { strip, arm in
                 let letter: strip[((score.letters - back) % strip.count + strip.count) % strip.count]
-                letter.place = 0 -> continue
+                letter.letter = 32 -> continue
                 let glyph: spiral.glyph(of: letter, at: angle, arm: arm)
                 let inWindow: layout.window.center() + glyph.center
                 inWindow.x < -glyph.size | inWindow.x > look.window.width + glyph.size | inWindow.y < -glyph.size | inWindow.y > look.window.height + glyph.size -> continue
@@ -101,7 +101,7 @@ construct Spiral {
         // where it is small.
         let away: Vector(x: here.x, y: here.y).length() / Float<bits: 32>(window.height)
         let light: saturate((1.85 - away) / 1.1) * (1 - 0.65 * (0.5 + 0.5 * cosine(angle))) * saturate(size / 16)
-        return PositionedGlyph(letter: letter.place, axis: along, size: Length(size), color: letter.color.with(alpha: light),
+        return PositionedGlyph(letter: letter.letter, axis: along, size: Length(size), color: letter.color.with(alpha: light),
             center: Position(x: Length(here.x + size * (0.3 * along.x + 0.355 * along.y)), y: Length(here.y + size * (0.3 * along.y - 0.355 * along.x))))
     }
 }
@@ -125,8 +125,8 @@ construct Spiral {
     function ownTaps { let happened: Happened;  let above: Above;  let laid: Placing;  binding states: Array<Kept>;  return false }
 }
 
-// A letter of a strip. A space is at place 0 among View's letters.
-construct StripLetter { let place: Int;  let color: Color;  let bold: Bool }
+// A letter of a strip, by its number in Unicode: a space is 32.
+construct StripLetter { let letter: Int;  let color: Color;  let bold: Bool }
 
 // The three strips, once for the whole page.
 function strips { let of samples: Samples;  return [samples.math, samples.ml, samples.view].map { lines in strip(of: lines) } }
@@ -135,7 +135,7 @@ function strips { let of samples: Samples;  return [samples.math, samples.ml, sa
 // stands two spaces from what is before it, with the macro above it.
 function strip {
     let of lines: Array<CodeLine>
-    let space: StripLetter(place: 0, color: Colors.clear(), bold: false)
+    let space: StripLetter(letter: 32, color: Colors.clear(), bold: false)
     state letters: Array<StripLetter>()
     state macro: false
     lines.each { line in
@@ -146,7 +146,7 @@ function strip {
         letters.append(space)
         !before & (macro | declares) -> letters.append(space)
         line.words.each { word in
-            Letters.places(of: word.text).each { place in letters.append(StripLetter(place: place, color: word.shade.color, bold: word.shade.weight = Weight.bold)) }
+            Letters.of(word.text).each { one in letters.append(StripLetter(letter: one, color: word.shade.color, bold: word.shade.weight = Weight.bold)) }
         }
     }
     return letters

@@ -11,7 +11,7 @@ construct TextRun {
     let typeface: Typeface
     let size: Length
     let tracking: Length(0.0)
-    let place: typeface.place(size: size)
+    let place: typeface.sized(size)
 
     // How far the end of `letter` is from the end of `last`, the one before
     // it, or -1 where a line begins. It is then the last itself.
@@ -29,23 +29,15 @@ construct TextRun {
         let text: String
         let at: Int
         binding last: Int
-        let byte: text.byte(at: at)
-        byte >= " " & byte < 128 -> return step(letter(of: text, at: at), last: $last)
-        state wide: Length(0.0)
-        let all: { byte = "\t" -> [0, 0, 0, 0];  Letters.places(of: text.slice(at: at..<text.characterAfter(at: at))) }
-        all.each { letter in wide: wide + step(letter, last: $last) }
-        return wide
-    }
-
-    // The letter the character at `at` begins with.
-    function letter {
-        let of text: String
-        let at: Int
-        let byte: text.byte(at: at)
-        byte = "\t" -> return 0
-        byte = ":" -> return Letters.colon(in: text, at: at)
-        byte >= " " & byte < 128 -> return Int(byte) - 32
-        return Letters.places(of: text.slice(at: at..<text.characterAfter(at: at)))[0]
+        text.byte(at: at) = "\t" -> {
+            state wide: Length(0.0)
+            [0..<4].each { _ in wide: wide + step(0, last: $last) }
+            return wide
+        }
+        let letter: Letters.letter(in: text, at: at)
+        // A mark lies over the letter before it.
+        letter < 0 -> return Length(0.0)
+        return step(typeface.place(of: letter), last: $last)
     }
 
     // How much closer the character at `at` stands to the letter `last`.
@@ -54,7 +46,9 @@ construct TextRun {
         let at: Int
         let last: Int
         last < 0 -> return Length(0.0)
-        let letter: letter(of: text, at: at)
+        let named: { text.byte(at: at) = "\t" -> 32;  Letters.letter(in: text, at: at) }
+        named < 0 -> return Length(0.0)
+        let letter: typeface.place(of: named)
         return (typeface.step(after: last, to: letter, at: place) - typeface.step(after: -1, to: letter, at: place)) * size
     }
 

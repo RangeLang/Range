@@ -19,18 +19,17 @@ construct FontDesign {
         let letter: Int
         let em: larger(width, 0.1)
         !proportional -> return em
-        let code: Letters.character(at: letter)
-        code = 32 -> return em * 0.55
-        code = 105 | code = 108 | code = 33 | code = 46 | code = 44 -> return em * 0.45
-        code = 73 | code = 106 | code = 116 | code = 102 | code = 114 -> return em * 0.7
-        code = 77 | code = 87 | code = 109 | code = 119 -> return em * 1.25
+        letter = 32 -> return em * 0.55
+        letter = 105 | letter = 108 | letter = 33 | letter = 46 | letter = 44 -> return em * 0.45
+        letter = 73 | letter = 106 | letter = 116 | letter = 102 | letter = 114 -> return em * 0.7
+        letter = 77 | letter = 87 | letter = 109 | letter = 119 -> return em * 1.25
         return em
     }
 
     function cut {
         let letter: Int
         let inside: Frame
-        let slot: RangeSheet.slot(letter: { letter = Letters.middleColon() -> 26;  letter }, serifs: serifs)
+        let slot: RangeSheet.slot(letter: { letter = Letters.middleColon() -> 58;  letter } - 32, serifs: serifs)
         return Cut(frame: inside, contour: Float<bits: 32>(5 + Letters.count() + slot),
             corners: Corners(topLeft: weight, topRight: slant, bottomRight: crossbar, bottomLeft: contrast),
             eased: roundness, shapes: shapes)
@@ -47,19 +46,19 @@ construct FontDesign {
         return Glyph(value: value, font: instance())
     }
 
+    // The room a letter of it has over the line, in ems. A space has none.
+    function room {
+        let letter: Int
+        letter = 32 -> return GlyphOutline()
+        return GlyphOutline(low: Vector(x: 0.0, y: -0.88), high: Vector(x: Float<bits: 32>(advance(letter: letter)), y: 0.12))
+    }
+
     // How a Text measures and draws in it: a letter's ink is as wide as the
     // letter and as high as the em, of which what is above 0.88 stands on the
     // line. A weight that is asked for makes its own heavier or lighter.
     function typeface {
         let weight asked: Weight
         let own: instance(weight: weight * (asked.line(size: 1.0) / Weight.regular.line(size: 1.0)))
-        state widths: Array<Length>()
-        state glyphs: Array<GlyphOutline>()
-        [0..<Letters.count()].each { letter in
-            let wide: advance(letter: letter)
-            widths.append(wide + tracking)
-            glyphs.append({ letter = 0 -> GlyphOutline();  GlyphOutline(low: Vector(x: 0.0, y: -0.88), high: Vector(x: Float<bits: 32>(wide), y: 0.12)) })
-        }
-        return Typeface(ascent: 0.88, descent: 0.12, widths: widths, glyphs: glyphs, design: own)
+        return Typeface(ascent: 0.88, descent: 0.12, capitals: 0.88, widths: [32..<127].map { letter in advance(letter: letter) + tracking }, design: own)
     }
 }

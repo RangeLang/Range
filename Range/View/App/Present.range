@@ -203,7 +203,7 @@ function show {
     let window: openWindow(title: title, width: width, height: height)
     state pane: paneOf(window: window.window, device: renderer.device)
     window.reveal()
-    let drawing: Drawing(quads: quads, runs: [DrawingRun(sheet: -1, first: 0, count: quads.count)])
+    let drawing: Drawing(quads: quads, runs: [DrawingRun(first: 0, count: quads.count)])
     state shown: Size(width: 0.0, height: 0.0)
     window.isOpen() {
         let pool: objc_autoreleasePoolPush()
@@ -262,7 +262,7 @@ construct Pane {
             objc_setAssociatedObject(object: layer, key: imageKey, value: image.texture, policy: 1)
         }
         state mask: Scissor(x: 0, y: 0, width: 0, height: 0)
-        !resized & image.sheets = renderer.sheets -> {
+        !resized -> {
             let changed: drawing.damage(previous: image.previous, size: points)
             changed.right <= changed.left -> return true
             let area: changed.pixels(scale: scaleNow, width: Int(image.width), height: Int(image.height))
@@ -291,7 +291,6 @@ construct Pane {
         sendAddress(to: commands, message: selector(name: "presentDrawable:"), value: drawable)
         tell(to: commands, message: "commit")
         image.previous: drawing
-        image.sheets: renderer.sheets
         return true
     }
 }

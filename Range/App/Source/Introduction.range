@@ -146,7 +146,7 @@ construct Introduction {
                 word = "first," | word = "second" | word = "third."
             parts.append(Text(word).font(Font.reading, size: size).color({ accent -> ink.blue; ink.ink }))
         }
-        return Stack(gap: font.width(letter: 0, size: size), width: .fixed(points: span), parts).layout(by: flow)
+        return Stack(gap: font.width(letter: 32, size: size), width: .fixed(points: span), parts).layout(by: flow)
     }
 
     function identity {
@@ -209,11 +209,11 @@ construct Introduction {
         let source: samples.direction
         let lines: linesOf(text: source.text)
         let tokens: source.syntax.analyze(lines: lines)
-        let ch: style.fonts.geistMono.width(letter: 0, size: 1.0)
+        let ch: style.fonts.geistMono.width(letter: 32, size: 1.0)
         let advance: ch - 0.07
         let preferred: clamp(smaller(width * 0.044, height * 0.072),
             low: Length(24.0), high: Length(68.0)) * 0.75
-        let columns: Length(Letters.places(of: lines[0]).count)
+        let columns: Length(Letters.of(lines[0]).count)
         let size: smaller(preferred, limit / (advance * columns))
         let span: advance * columns * size
         state rows: Array<@view>()
@@ -231,7 +231,7 @@ construct Introduction {
                     let weight: { !member & role.heavy -> Weight.bold; Weight.regular }
                     let tint: { member -> Colors.hex(value: 0xB4B8BE); role.color }
                     let sky: { member -> samples.sky.soft; token.ink(shades: samples.sky.own()).color }
-                    [0..<Letters.places(of: value).count].each { j in
+                    [0..<Letters.of(value).count].each { j in
                         let letter: lettersCut(text: value, from: j, to: j + 1)
                         parts.append(Text(letter, onDark: Color?.present(sky)).frame(width: advance * size, height: size * 1.15)
                             .fontWeight(weight).color(tint))

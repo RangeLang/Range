@@ -11,9 +11,8 @@ construct GlyphOutline {
     state edges: Array<GlyphEdge>()
     state low: Vector(x: 1000.0, y: 1000.0)
     state high: Vector(x: -1000.0, y: -1000.0)
-    // Whether it was read: accents and signs are as they are first drawn
-    // (Renderer2D.outlines).
-    let known: true
+    // Where it lies in the sheet (OutlineSheet), or -1.
+    let at: -1
 
     function line {
         let from: Vector
@@ -210,20 +209,40 @@ function edgeArea {
 @metal(name: "int")
 function glyphIndex { let value: Float<bits: 32>; return Int<bits: 32>(nearestWhole(value)) }
 
-// One header per character followed by the directed edges of every glyph.
-// A face is uploaded once, not once per point size.
-extension Typeface {
-    function upload {
-        let device: Address
-        let shapes: LetterShapes?
-        state data: Array<Vector<dimensions: 4>>()
-        [0..<Letters.count()].each { _ in data.append(Vector<dimensions: 4>(x: 0.0, y: 0.0, z: 0.0, w: 0.0)) }
-        shapes = .present(own) -> own.sheet(data.count).each { one in data.append(one) }
-        glyphs.each { glyph, i in
-            let start: data.count
-            glyph.edges.each { edge in data.append(glyph.normalized(edge: edge)) }
-            data[i]: Vector<dimensions: 4>(x: Float<bits: 32>(start), y: Float<bits: 32>(data.count), z: 0.0, w: 0.0)
+// The outlines of all letters drawn so far, one behind the other in a buffer the
+// graphics chip reads: of each its head, which says from where to where its edges
+// are, and then those. A letter is written once, behind the last, where nothing
+// that is being drawn looks; only a sheet that is full is made anew, twice as
+// large.
+construct OutlineSheet {
+    let device: Address
+    state buffer: Address(value: 0)
+    state room: 0
+    state used: 0
+
+    // Writes `data` and gives where it begins.
+    function add {
+        let _ data: Array<Vector<dimensions: 4>>
+        let at: used
+        used: used + data.count
+        used > room -> {
+            let before: buffer
+            room: larger(used * 2, 4096)
+            buffer: sendTwoIntegers(to: device, message: selector(name: "newBufferWithLength:options:"), first: Int<bits: 64>(room * 16), second: 0)
+            // What is on its way to the screen holds the one before.
+            before.value != 0 -> {
+                copyBuffer(to: tell(to: buffer, message: "contents"), from: tell(to: before, message: "contents"), size: at * 16)
+                tell(to: before, message: "release")
+            }
         }
-        return uploadEdges(to: device, message: selector(name: "newBufferWithBytes:length:options:"), edges: data, length: Int<bits: 64>(data.count * 16), options: 0)
+        copyEdges(to: Address(value: tell(to: buffer, message: "contents").value + Int<bits: 64, signed: false>(at * 16)), from: data, size: data.count * 16)
+        return at
+    }
+
+    // Writes `outline`, and gives it without its edges.
+    function add {
+        let outline: GlyphOutline
+        let head: Vector<dimensions: 4>(x: Float<bits: 32>(used + 1), y: Float<bits: 32>(used + 1 + outline.edges.count), z: 0.0, w: 0.0)
+        return GlyphOutline(low: outline.low, high: outline.high, at: add([head] + outline.edges.map { edge in outline.normalized(edge: edge) }))
     }
 }

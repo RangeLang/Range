@@ -4,33 +4,46 @@
 
 import View, Math
 
-function words { return "Tomorrow, AV We’re r. y, (To) 1:1 – fi" }
+function lines {
+    return ["Tomorrow, AV We’re r. y, (To) 1:1 A:B – fi …", "გამარჯობა, რესუმე", "Русский: Привет, мир. Ту", "Ελληνικά: Γειά σου", "Čeština, Āda, Đorđe, ñ, ß",
+        "− × ÷ ≤ ≥ ≠ → ← ∞ € £ ¥", "日本語。「漢字」、カタカナ", "한국어, 안녕", "é x̂ が 한", "a🙂b"]
+}
 
-// How far the farthest of words() in `face` is from where CoreText's line has
+// How far the farthest of `words` in `face` is from where CoreText's line has
 // it, in points.
 function farthest {
     let face: Face
     let sizes: Array<Length>
+    let words: String
     state read: face.read()
     state worst: Length(0.0)
     sizes.each { size in
-        !read.typeface.knows(words: words(), size: size) -> read.learn(words: words(), size: size)
+        !read.knows(words: words, size: size) -> read.learn(words: words, size: size)
+        !read.knows(words: words, size: size) -> print("it does not know \(words)")
         // The system's own font of that size, as another program asks for it.
         let named: selector(name: { face.font.oneWidth -> "monospacedSystemFontOfSize:weight:";  "systemFontOfSize:weight:" })
         let font: {
             face.font.file = "" -> tell(to: sendTwoFloats(to: classNamed(name: "NSFont"), message: named, first: Float(size), second: face.weight.system()), message: "retain")
             CTFontCreateCopyWithAttributes(font: read.native, size: Float(size), matrix: Address(value: 0), attributes: Address(value: 0))
         }
-        let stands: SystemFont.stands(letters: Letters.places(of: words()), font: font)
-        CFRelease(object: font)
-        let line: FieldLine(words: words(), run: TextRun(typeface: read.typeface, size: size), alignment: .leading)
+        let line: SystemFont.line(letters: Letters.of(words), wears: SystemFont.wears(font: font))
+        let field: FieldLine(words: words, run: TextRun(typeface: read.typeface, size: size), alignment: .leading)
         state at: 0
-        stands.each { stand in
-            let caret: line.reach(to: at)
-            worst: larger(worst, Math.absolute(caret - stand * size))
-            line.place(at: caret + 0.1, by: 0.5) != at -> print("a click at \(caret) goes elsewhere")
-            at < words().count -> at: words().characterAfter(at: at)
+        state stand: 0
+        at <= words.count {
+            let letter: { at < words.count -> Letters.letter(in: words, at: at);  32 }
+            // CoreText draws two Georgian letters closer than it says: there only the
+            // whole line is compared.
+            letter >= 0 & (letter < 4256 | letter > 4351) -> {
+                let caret: field.reach(to: at)
+                worst: larger(worst, Math.absolute(caret - Length(nearestSingle(of: SystemFont.offset(in: line, at: stand)))))
+                field.place(at: caret + 0.1, by: 0.5) != at -> print("a click at \(caret) goes elsewhere")
+            }
+            letter >= 0 -> stand: stand + SystemFont.end([letter]) - SystemFont.first([letter])
+            at: { at < words.count -> words.characterAfter(at: at);  at + 1 }
         }
+        CFRelease(object: line)
+        CFRelease(object: font)
     }
     CFRelease(object: read.native)
     return worst
@@ -42,8 +55,10 @@ function farthest {
     let serif: "Range/App/Fonts/SourceSerif4-latin-opsz-normal.woff2"
     let fonts: [Font.system, Font.monospaced, Font(file: geist), Font(file: serif, axes: [FontAxes.opticalSize(value: 17.0)]), Font(file: serif)]
     fonts.each { font in [Weight.regular, Weight.bold].each { weight in
-        let off: farthest(face: Face(font: font, weight: weight), sizes: [10.0, 13.0, 13.6, 15.0, 17.0, 18.5, 20.0, 21.0, 25.0, 34.0, 48.0, 72.0, 96.0])
-        off > 0.1 -> print("\(font.file) \(off)")
+        lines().each { words in
+            let off: farthest(face: Face(font: font, weight: weight), sizes: [10.0, 13.6, 17.0, 21.0, 34.0, 96.0], words: words)
+            off > 0.02 -> print("\(font.file) \(off) \(words)")
+        }
     } }
     return 42
 }

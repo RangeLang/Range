@@ -87,7 +87,8 @@ construct Cut {
     // What draws it, if it is a letter of a design.
     let shapes: LetterShapes?
 
-    function mask { return Mask(frame: frame, corners: corners, eased: eased, contour: contour) }
+    // Its contour is `drawn` in a drawing (Renderer2D.found).
+    function mask { let contour drawn: contour;  return Mask(frame: frame, corners: corners, eased: eased, contour: drawn) }
 
     // Whether `point` lies inside the shape.
     function holds {
@@ -100,7 +101,7 @@ construct Cut {
             loadSystem()
             let pool: objc_autoreleasePoolPush()
             let font: SystemFont.made()
-            let glyph: SystemFont.outline(glyph: SystemFont.glyphs(font: font)[letter], font: font)
+            let glyph: SystemFont.outline(letter: letter, font: font)
             tell(to: font, message: "release")
             objc_autoreleasePoolPop(pool: pool)
             return glyph.holds(point: offset / frame.size.vector)
@@ -233,6 +234,8 @@ construct Placed {
     // The line it shows in `color`, if this is text, and how large its
     // letters are.
     let words: ""
+    // What else was measured to set it, and is not seen.
+    let unseen: ""
     let letters: Length(0.0)
     // The size they are set in, which a scale makes larger as it is.
     let set: letters
@@ -244,7 +247,7 @@ construct Placed {
     state glyphs: Array<PositionedGlyph>()
 
     // It as a rectangle to draw.
-    function quad { let span: CutSpan; return Quad(position: frame.position, size: frame.size, corners: corners, eased: eased, contour: contour, color: color, ramp: ramp, clip: clip, span: span) }
+    function quad { let span: CutSpan; let contour drawn: contour; return Quad(position: frame.position, size: frame.size, corners: corners, eased: eased, contour: drawn, color: color, ramp: ramp, clip: clip, span: span) }
 }
 
 // What is kept of the views inside of a window's own (Kept.range), which

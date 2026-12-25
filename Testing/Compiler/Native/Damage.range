@@ -5,7 +5,7 @@ import View
     let small: Size(width: 10.0, height: 5.0)
     let a: Quad(position: Position(x: 8.0, y: 17.0), size: small, color: Colors.red())
     let b: Quad(position: Position(x: 22.0, y: 4.0), size: small, color: Colors.white())
-    let runs: [DrawingRun(sheet: -1, first: 0, count: 1)]
+    let runs: [DrawingRun(first: 0, count: 1)]
     let first: Drawing(quads: [a], runs: runs)
     let next: Drawing(quads: [b], runs: runs)
     let change: next.damage(previous: first, size: size)

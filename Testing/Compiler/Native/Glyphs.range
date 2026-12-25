@@ -100,8 +100,8 @@ function farthest {
     let sans: RangeSans()
     let serif: RangeSerif()
     let mono: RangeMono()
-    let narrow: Letters.places(of: "i")[0]
-    let wide: Letters.places(of: "W")[0]
+    let narrow: Letters.of("i")[0]
+    let wide: Letters.of("W")[0]
     sans.advance(letter: narrow) >= sans.advance(letter: wide) -> return 26
     mono.advance(letter: narrow) != mono.advance(letter: wide) -> return 27
     let serifR: serif.glyph(value: "R").geometry(inside: space)
@@ -118,18 +118,18 @@ function farthest {
     trimFold(rail: $rail, point: Vector(x: 1.0, y: 1.0), spine: Vector(x: 1.0, y: 0.0), reversal: $reversal)
     trimFold(rail: $rail, point: Vector(x: 1.0, y: -1.0), spine: Vector(x: 0.0, y: -1.0), reversal: $reversal)
     rail.count != 3 | rail[1] != Vector(x: 1.0, y: 0.0) -> return 31
-    // The system's font has no double low line: a question mark, not the
-    // letter that has its number in another font.
+    // What the system's font does not have is taken from another. A letter and its
+    // mark are the letter that has it, and a picture in color has no outline.
     loadSystem()
     let font: SystemFont.made()
-    let glyphs: SystemFont.glyphs(font: font)
-    let question: glyphs[Letters.places(of: "?")[0]]
-    glyphs[Letters.places(of: "‗")[0]] != question -> return 32
-    glyphs[Letters.places(of: "é")[0]] = question -> return 33
+    ["გ", "漢", "ي", "‗", "x̂"].each { one in SystemFont.outline(letter: Letters.of(one)[0], font: font).edges.count < 8 -> return 32 }
+    let accents: ["é", "é"].map { one in SystemFont.outline(letter: Letters.of(one)[0], font: font) }
+    accents[0].low != accents[1].low | accents[0].edges.count != accents[1].edges.count -> return 33
+    !SystemFont.outline(letter: Letters.of("🙂")[0], font: font).edges.isEmpty() -> return 37
     // Strokes that lie over each other, or over themselves, count once, and a
     // letter without any stays as it is.
     let heavy: SystemFont.made(weight: .bold)
-    let letters: ["P", "e", "a", "B", "&", "4", "@", "O"].map { one in SystemFont.outline(glyph: glyphs[Letters.places(of: one)[0]], font: heavy) }
+    let letters: ["P", "e", "a", "B", "&", "4", "@", "O"].map { one in SystemFont.outline(letter: Letters.of(one)[0], font: heavy) }
     farthest(shape: letters[0]) < 0.1 | farthest(shape: letters[1]) < 0.1 -> return 34
     letters.each { one in farthest(shape: one.solid()) > 0.07 -> return 35 }
     [5..<8].each { i in letters[i].solid().edges.count != letters[i].edges.count -> return 36 }

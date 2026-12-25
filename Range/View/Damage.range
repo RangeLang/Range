@@ -50,7 +50,6 @@ construct WindowImage {
     state width: Int<bits: 64>(0)
     state height: Int<bits: 64>(0)
     state previous: Drawing()
-    state sheets: Array<Address>()
     state size: Size(width: 0.0, height: 0.0)
     state scale: Float<bits: 32>(0.0)
 }

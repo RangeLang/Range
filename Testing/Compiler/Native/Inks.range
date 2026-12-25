@@ -59,7 +59,7 @@ function shows {
     shows("moved in", Stack { Rectangle().frame(side: 9);  Icon(.minus) }.color(blue).font(size: 48).transition { away in away.opacity(to: 0) })
     // A bar in a row lies at the middle of the capitals of the font there, and
     // alone in the middle of its own square.
-    let tall: Typeface(ascent: 1, descent: 0.2, glyphs: [0..<Letters.count()].map { _ in GlyphOutline(low: Vector(x: 0, y: -0.7), high: Vector(x: 0.5, y: 0)) })
+    let tall: Typeface(ascent: 1, descent: 0.2, capitals: 0.7)
     let faces: Typefaces(read: [ReadFace(face: Face(), typeface: tall)])
     [12, 15, 24, 60].each { size in
         let points: Length(size)

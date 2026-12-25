@@ -21,7 +21,7 @@ import View
     let pool: objc_autoreleasePoolPush()
     let renderer: renderer2D()
     let texture: pictureTexture(device: renderer.device, width: 64, height: 16, shared: true)
-    let commands: renderer.draw(drawing: Drawing(quads: quads, runs: [DrawingRun(sheet: -1, first: 0, count: 3)]),
+    let commands: renderer.draw(drawing: Drawing(quads: quads, runs: [DrawingRun(first: 0, count: 3)]),
         surface: Surface(texture: texture, size: size, scale: 1.0, transparent: true))
     tell(to: commands, message: "commit")
     tell(to: commands, message: "waitUntilCompleted")
