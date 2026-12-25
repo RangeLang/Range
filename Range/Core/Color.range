@@ -4,12 +4,19 @@
 // floats in that order, so an Array<Color>, or a construct holding one, goes
 // to the GPU as it lies in memory, and `vector` is the float4 a shader takes.
 //
-// OKLab and OKLCH are for choosing and mixing colors by eye: equal steps in
-// them look like equal steps. OKLCH gives lightness, chroma (how colorful)
-// and hue (an angle in degrees), as CSS's oklch() does; each converts to a
-// Color and back. A color outside what sRGB shows is clamped into it.
+// EvenLCH is the standard way to choose a color by eye: lightness, chroma
+// (how colorful) and hue (an angle in degrees). Colors of one lightness have
+// the same contrast, whatever their hue: white letters can be read on every
+// color of lightness 0.49 or less (4.5 to 1). A color that sRGB cannot show
+// keeps its lightness and its hue and becomes less colorful. EvenLab is the
+// same with two directions, a and b, for the chroma and hue; colors are mixed
+// in it.
 //
-//     let accent: OKLCH(lightness: 0.7, chroma: 0.17, hue: 45.0).color()
+// OKLCH and OKLab are the web's: the numbers of CSS's oklch() and oklab(). A
+// color outside what sRGB shows is clamped into it. Each of the four
+// converts to a Color and back.
+//
+//     let accent: EvenLCH(lightness: 0.49, chroma: 0.3, hue: 45.0).color()
 //     let card: Colors.hex(value: 0xF2733A)
 //     let hover: card.mixed(with: Colors.white(), amount: 0.2)
 
@@ -24,6 +31,21 @@ construct Color {
     // The color as a shader takes it: red, green, blue and alpha in x, y, z
     // and w.
     derived vector: Vector<dimensions: 4>(x: red, y: green, z: blue, w: alpha)
+
+    // The color in EvenLab and EvenLCH, with the same alpha.
+    function evenlab {
+        let r: Colors.linear(of: red)
+        let g: Colors.linear(of: green)
+        let b: Colors.linear(of: blue)
+        let l: Colors.response(to: 0.4250511451 * r + 0.5237604429 * g + 0.0511884120 * b)
+        let y: Colors.response(to: 0.2126390059 * r + 0.7151686788 * g + 0.0721923154 * b)
+        let s: Colors.response(to: 0.0715536254 * r + 0.2665478040 * g + 0.6618985705 * b)
+        let across: 3.935 * (l - y) - 0.6056 * (y - s)
+        let up: 0.2014 * (l - y) + 1.881 * (y - s)
+        let even: 1.3 / (1.0 + 1.5 * squareRoot(across * across + up * up))
+        return EvenLab(lightness: 1.16 * y - 0.16, a: across * even, b: up * even, alpha: alpha)
+    }
+    function evenlch { return evenlab().evenlch() }
 
     // The color in OKLab and OKLCH, with the same alpha.
     function oklab { return Colors.oklab(red: red, green: green, blue: blue, alpha: alpha) }
@@ -46,13 +68,15 @@ construct Color {
     function with { let alpha: Float<bits: 32>;  return Color(red: red, green: green, blue: blue, alpha: alpha) }
 
     // The color `amount` of the way to `with`, from 0 (this color) to 1
-    // (`with`), mixed in OKLab so that the steps between look even.
+    // (`with`), mixed in EvenLab so that the steps between look even.
     function mixed {
         let with: Color
         let amount: Float<bits: 32>
-        let from: oklab()
-        let to: with.oklab()
-        return OKLab(
+        amount = 0.0 -> return Color(red: red, green: green, blue: blue, alpha: alpha)
+        amount = 1.0 -> return with
+        let from: evenlab()
+        let to: with.evenlab()
+        return EvenLab(
             lightness: from.lightness + (to.lightness - from.lightness) * amount,
             a: from.a + (to.a - from.a) * amount,
             b: from.b + (to.b - from.b) * amount,
@@ -71,6 +95,98 @@ construct Color {
             green: (green * alpha + under.green * below) / total,
             blue: (blue * alpha + under.blue * below) / total,
             alpha: total)
+    }
+}
+
+// A color by lightness from 0 (black) to 1 (white), and a and b: how green
+// (negative a) or red, and how blue (negative b) or yellow, each about -0.5
+// to 0.5.
+construct EvenLab {
+    let lightness: Float<bits: 32>
+    let a: Float<bits: 32>
+    let b: Float<bits: 32>
+    let alpha: Float<bits: 32>(1.0)
+
+    // How far it is from gray.
+    function chroma { return squareRoot(a * a + b * b) }
+
+    // The nearest Color sRGB shows: red, green and blue each held in it.
+    function color {
+        let light: light()
+        return Color(
+            red: Colors.encoded(of: light.x),
+            green: Colors.encoded(of: light.y),
+            blue: Colors.encoded(of: light.z),
+            alpha: clamp(alpha, low: 0.0, high: 1.0))
+    }
+
+    // Its red, green and blue as light, below 0 or above 1 where sRGB does
+    // not show it: Color.evenlab, run backward.
+    function light {
+        let open: 1.0 / larger(1.3 - 1.5 * chroma(), 0.1)
+        let middle: (lightness + 0.16) / 1.16
+        let l: Colors.light(of: middle + (0.2500098741 * a + 0.0804922806 * b) * open)
+        let y: Colors.light(of: middle)
+        let s: Colors.light(of: middle + (0.0267687340 * a - 0.5230137452 * b) * open)
+        return Vector<dimensions: 3>(
+            x: 3.7132950976 * l - 2.7231328360 * y + 0.0098377385 * s,
+            y: -1.1086074284 * l + 2.2705141366 * y - 0.1619067083 * s,
+            z: 0.0450176967 * l - 0.6199598375 * y + 1.5749421408 * s)
+    }
+
+    // Whether sRGB shows it, but for what rounding does.
+    function fits {
+        let light: light()
+        return smaller(light.x, smaller(light.y, light.z)) >= -0.00001 & larger(light.x, larger(light.y, light.z)) <= 1.00001
+    }
+
+    // The same color in EvenLCH. A gray has no hue: it is given 0.
+    function evenlch {
+        let chroma: chroma()
+        chroma < 0.00001 -> return EvenLCH(lightness: lightness, chroma: 0.0, hue: 0.0, alpha: alpha)
+        let angle: arcTangent(y: b, x: a)
+        // Newton's method: the third step is right to 0.0001 degrees.
+        state hue: angle
+        [0..<3].each { step in
+            let seen: Colors.angle(of: hue, lightness: lightness, chroma: chroma)
+            hue: hue - (seen.x - angle) / seen.y
+        }
+        return EvenLCH(lightness: lightness, chroma: chroma, hue: Colors.degrees(of: hue), alpha: alpha)
+    }
+}
+
+// A color by lightness from 0 (black) to 1 (white), chroma from 0 (gray) to
+// about 0.49, and hue in degrees: about 30 is red, 95 yellow, 140 green, 260
+// blue and 310 purple.
+construct EvenLCH {
+    let lightness: Float<bits: 32>
+    let chroma: Float<bits: 32>
+    let hue: Float<bits: 32>
+    let alpha: Float<bits: 32>(1.0)
+
+    // The Color of this lightness and hue, with as much of the chroma as sRGB
+    // shows. It shows none above 0.491, and fourteen halvings of that are
+    // right to a third of a byte.
+    function color {
+        let whole: evenlab()
+        whole.fits() -> return whole.color()
+        state low: Float<bits: 32>(0.0)
+        state high: smaller(chroma, 0.5)
+        [0..<14].each { step in
+            let middle: (low + high) * 0.5
+            EvenLCH(lightness: lightness, chroma: middle, hue: hue).evenlab().fits() -> {
+                low: middle
+                continue
+            }
+            high: middle
+        }
+        return EvenLCH(lightness: lightness, chroma: low, hue: hue, alpha: alpha).evenlab().color()
+    }
+
+    // The same color in EvenLab.
+    function evenlab {
+        let angle: Colors.angle(of: hue * 0.017453292, lightness: lightness, chroma: chroma).x
+        return EvenLab(lightness: lightness, a: chroma * cosine(angle), b: chroma * sine(angle), alpha: alpha)
     }
 }
 
@@ -119,7 +235,8 @@ construct OKLCH {
 }
 
 // Ways to write a color, a few named ones, and the arithmetic between sRGB
-// and OKLab, after Björn Ottosson's definition of OKLab.
+// and EvenLab, after Evenlab 0.1 (see NOTICE), and OKLab, after Björn
+// Ottosson's definition.
 construct Colors {
     // A color from its sRGB bytes written in hexadecimal, as on the web:
     // 0xF2733A is red F2, green 73 and blue 3A. Its alpha is 1.
@@ -155,6 +272,40 @@ construct Colors {
         let light: clamp(of, low: 0.0, high: 1.0)
         light <= 0.0031308 -> return light * 12.92
         return 1.055 * power(light, exponent: 0.41666667) - 0.055
+    }
+
+    // How strongly an eye answers to light: the cube root, and a straight line
+    // where there is little of it.
+    function response {
+        let to: Float<bits: 32>
+        to > 0.008856452 -> return cubeRoot(to)
+        return to * 7.787037 + 0.13793103
+    }
+
+    // The light of an answer: response, run backward.
+    function light {
+        let of: Float<bits: 32>
+        of > 0.20689655 -> return of * of * of
+        return (of - 0.13793103) * 0.12841855
+    }
+
+    // A hue people see as the angle of a and b, both in radians: the angle in
+    // x, and in y how fast it turns with the hue.
+    function angle {
+        let of: Float<bits: 32>
+        let lightness: Float<bits: 32>
+        let chroma: Float<bits: 32>
+        let open: chroma / larger(1.3 - 1.5 * chroma, 0.1)
+        let q: open / (1.0 + open)
+        let w: lightness - 0.5
+        let across: cosine(of)
+        let up: sine(of)
+        let c: -0.1398 * q - 0.0988 * w
+        let s: -0.0754 * q - 0.2376 * w
+        let blue: (-0.5594 * q + 0.1603 * w) * exponential(-4.0 * (1.0 + up))
+        return Vector(
+            x: of + 0.0292 * q - 0.0557 * w - c * across - s * up - blue,
+            y: 1.0 + c * up - (s - 4.0 * blue) * across)
     }
 
     // sRGB in OKLab: its light through the three cone responses, each

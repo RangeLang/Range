@@ -117,22 +117,22 @@ import Math, Sound, View
     derived room: width / 2 + 0.25
     derived corner: Position(x: smaller(from.x, to.x) - room, y: smaller(from.y, to.y) - room)
 
-    derived body: painted(from: (from - corner).vector, way: (to - from).vector, half: Float<bits: 32>(width / 2), ink: ink.oklab(), lit: lit.oklab())
+    derived body: painted(from: (from - corner).vector, way: (to - from).vector, half: Float<bits: 32>(width / 2), ink: ink.evenlab(), lit: lit.evenlab())
         .frame(width: absolute(to.x - from.x) + room * 2, height: absolute(to.y - from.y) + room * 2).position(x: corner.x, y: corner.y)
 
-    // A pixel's function works out no OKLab, so it is given the two colors in it.
+    // A pixel's function works out no EvenLab, so it is given the two colors in it.
     function painted {
         let from: Vector
         let way: Vector
         let half: Float<bits: 32>
-        let ink: OKLab
-        let lit: OKLab
-        return Space { point, size in
+        let ink: EvenLab
+        let lit: EvenLab
+        return Space { point in
             let here: Vector(x: Float<bits: 32>(point.x), y: Float<bits: 32>(point.y)) - from
             let along: saturate((here.x * way.x + here.y * way.y) / (way.x * way.x + way.y * way.y))
             let away: (here - way.scaled(by: along)).length()
             let dark: soft(absolute(along - light) / reach)
-            OKLab(lightness: lit.lightness + (ink.lightness - lit.lightness) * dark, a: lit.a + (ink.a - lit.a) * dark, b: lit.b + (ink.b - lit.b) * dark,
+            EvenLab(lightness: lit.lightness + (ink.lightness - lit.lightness) * dark, a: lit.a + (ink.a - lit.a) * dark, b: lit.b + (ink.b - lit.b) * dark,
                 alpha: saturate((half - away) * 2 + 0.5)).color()
         }
     }

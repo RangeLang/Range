@@ -46,7 +46,7 @@ construct LocalLight {
 }
 
 // Two opaque inks, named for the surfaces they were designed for. Mix
-// perceptually, then move only as far toward black or white as necessary.
+// perceptually, then change the lightness only as far as necessary.
 construct AdaptiveColor {
     let light: Color
     let dark: Color
@@ -54,7 +54,7 @@ construct AdaptiveColor {
 
     function resolve {
         let on: LocalLight
-        return interpolate(on: on, amount: on.background.oklab().lightness)
+        return interpolate(on: on, amount: on.background.evenlab().lightness)
     }
 
     // A palette can share the same interpolation position across its inks.
@@ -68,25 +68,11 @@ construct AdaptiveColor {
         let limit: { darker -> paper / contrast; paper * contrast }
         limit <= 0.05 -> return Colors.black()
         limit >= 1.05 -> return Colors.white()
-        let start: preferred.oklab()
-        state answer: { darker -> Colors.black(); Colors.white() }
-        state low: Float<bits: 32>(0.0)
-        state high: Float<bits: 32>(1.0)
-        [0..<12].each { step in
-            let middle: (low + high) * 0.5
-            let keep: 1.0 - middle
-            let lift: { darker -> Float<bits: 32>(0.0); middle }
-            let mark: OKLab(lightness: start.lightness * keep + lift,
-                a: start.a * keep, b: start.b * keep).color()
-            let value: mark.luminance() + 0.05
-            let enough: { darker -> value <= limit; value >= limit }
-            enough -> {
-                high: middle
-                answer: mark
-                continue
-            }
-            low: middle
-        }
-        return answer
+        // The lightness says the luminance, whatever the hue: aim a little
+        // past the limit, for rounding.
+        let aim: { darker -> limit * 0.9995;  limit * 1.0005 }
+        let gray: Colors.encoded(of: aim - 0.05)
+        let own: preferred.evenlch()
+        return EvenLCH(lightness: Color(red: gray, green: gray, blue: gray).evenlab().lightness, chroma: own.chroma, hue: own.hue).color()
     }
 }
