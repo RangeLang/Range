@@ -1,0 +1,153 @@
+import Math, View
+
+// The end of the page: Get Range, held in the middle of the window for a while,
+// then a whole program, and the picture that it draws.
+@view construct Ending {
+    @environment look: Look
+    // For how much scrolling it is held, and how much of that is behind.
+    derived hold: look.window.height * 0.6
+    derived held: { layout.placed -> clamp(-layout.window.position.y, low: 0, high: hold);  Length(0) }
+    // From the icon's middle to the end of the last line it is 284.
+    derived screen: larger(look.window.height * 0.9, look.window.height / 2 + 320)
+
+    derived body: Space {
+        // The program's first lines are held with it, at the window's bottom.
+        Space {
+            GetRange().frame(height: screen)
+            Program()
+        }.layout(Column(alignment: .center)).padding(top: held, bottom: hold - held)
+        Space().frame(height: look.programGap)
+        Space { MandelbrotPicture() }.layout(Column(alignment: .center)).padding(top: (look.window.height - look.picture * 35 - 14) / 2)
+            .frame(height: look.window.height)
+    }.layout(Column(alignment: .center)).frame(width: look.column)
+}
+
+// The icon stands in the middle of the window, and the rest around it.
+@view construct GetRange {
+    @environment look: Look
+
+    derived body: Space {
+        Line("Get Range", height: look.heading * 1.2).font(look.headingFont, size: look.heading).tracking(look.heading * -0.035)
+        // The artwork has a margin, as every icon on a Mac.
+        Space { RangeIcon(side: 108) }.padding(13).padding(y: 24)
+        Space {
+            GitHubMark()
+            Line("GitHub", height: 20).font(Font.geistLink, size: 15)
+        }.layout(Row(gap: 8, alignment: .center)).padding(x: 22, y: 12).link(navigation: "https://github.com/RangeLang/Range")
+        Commands().padding(top: 4, bottom: 14)
+        Line("macOS 14 or later · Apple silicon", height: 16).font(Font.geist, size: 11).color(look.muted)
+    }.layout(Column(alignment: .center)).padding(top: look.window.height / 2 - 91 - look.heading * 1.2)
+}
+
+// The four lines that get Range, and the button that copies them.
+@view construct Commands {
+    @environment look: Look
+    derived commands: "git clone --depth 1 https://github.com/RangeLang/Range\ncd Range\nRange/Compiler/Tools/build-range\n.build/range run Examples/Galaxy"
+
+    derived body: Space {
+        Space { commands.lines.each { line in Line(line, height: 21.45) } }.layout(Column()).font(Font.geistMono, size: 13).padding(x: 16, y: 14)
+        CopyButton(text: commands).position(x: 409, y: 70)
+    }.fill(color: look.card).shape(as: RoundedRectangle(radius: 10))
+}
+
+// Two sheets, and a tick for a moment after a click.
+@view construct CopyButton {
+    let text: String
+    state ticked: Int<bits: 64>(0)
+    @environment time: Time
+    @environment look: Look
+
+    derived body: Space {
+        time.milliseconds < ticked -> Icon(.check, size: 15)
+        time.milliseconds >= ticked -> Space {
+            Path(size: Size(width: 15, height: 15), points: [Position(x: 2.5, y: 10), Position(x: 1.6, y: 9.6), Position(x: 1.25, y: 8.75), Position(x: 1.25, y: 2.5), Position(x: 1.6, y: 1.6), Position(x: 2.5, y: 1.25), Position(x: 8.75, y: 1.25), Position(x: 9.6, y: 1.6), Position(x: 10, y: 2.5)], stroke: 1.25)
+            Space().frame(side: 10).shape(as: RoundedRectangle(radius: 1.9)).border(look.muted, width: 1.25).position(x: 4.4, y: 4.4)
+        }
+    }.padding(14.5).color(look.muted)
+
+    function click {
+        copy(text)
+        ticked: time.milliseconds + 1600
+    }
+}
+
+// GitHub's cat, cut out of a circle.
+@view construct GitHubMark {
+    @environment look: Look
+
+    derived body: Space {
+        Circle().frame(side: 18).fill(color: look.ink)
+        Path(size: Size(width: 18, height: 18), points: [Position(x: 5.2, y: 4.4), Position(x: 5.2, y: 6)], stroke: 1.6)
+        Path(size: Size(width: 18, height: 18), points: [Position(x: 12.8, y: 4.4), Position(x: 12.8, y: 6)], stroke: 1.6)
+        Space().frame(width: 10.7, height: 8.2).fill(color: look.paper).shape(as: RoundedRectangle(radius: 4.1)).position(x: 3.65, y: 4.6)
+        Space().frame(width: 4.5, height: 6).fill(color: look.paper).position(x: 6.75, y: 12)
+        Path(size: Size(width: 18, height: 18), points: [Position(x: 3.4, y: 12.7), Position(x: 4.3, y: 13.2), Position(x: 5.2, y: 14.6), Position(x: 7, y: 14.7)], stroke: 1)
+    }.color(look.paper)
+}
+
+// All of Mandelbrot. Its colors turn as one, the more the further it is read.
+@view construct Program {
+    @environment look: Look
+    @environment score: Score
+    @environment samples: Samples
+    // From 0, where it comes into the window, to 1, with its picture in the middle.
+    derived read: { layout.placed -> Float<bits: 32>((look.window.height - layout.window.position.y) / (layout.height + look.programGap + look.window.height));  0 }
+    derived strength: soft((read - 0.12) / 0.75)
+
+    derived body: Code(samples.mandelbrot.map { line in
+        strength > 0 -> line.with(words: line.words.map { word in CodeWord(text: word.text, shade: turned(word.shade), light: word.light) })
+        line
+    }, size: look.programCode, height: 1.32)
+
+    // The grey words stay as they are.
+    function turned {
+        let _ shade: Shade
+        let own: shade.color.oklch()
+        let colorful: own.chroma - 0.07
+        colorful <= 0 -> return shade
+        return Shade(name: shade.name, weight: shade.weight, color: OKLCH(lightness: own.lightness,
+            chroma: own.chroma + strength * smaller(colorful * 2, 0.035),
+            hue: own.hue + strength * score.turn * smaller(colorful * 100, 1)).color())
+    }
+}
+
+// What the program prints, as it dives.
+@view construct MandelbrotPicture {
+    @environment look: Look
+    state dive: Dive()
+    // Since the last picture, in seconds. There are twenty in one.
+    state waited: Float<bits: 32>(0)
+
+    // What a state begins with is worked out at each picture of the window, also
+    // while this is outside, so the first of its own is not in there.
+    derived rows: {
+        !dive.rows.isEmpty() -> dive.rows
+        layout.placed & layout.visibility > 0 -> Dive().next().rows
+        Array<String>()
+    }
+
+    // A letter is 0.6 of its size wide.
+    derived body: Space {
+        rows.each { row in Line(row, height: look.picture * 1.25) }
+    }.layout(Column()).frame(width: look.picture * 43.2, height: look.picture * 35).font(Font.geistMono, size: look.picture).padding(x: 9, y: 7)
+        .shape(as: RoundedRectangle(radius: 4)).border(look.line)
+
+    function goes {
+        let seconds: Float<bits: 32>
+        waited: waited + seconds
+        waited < 0.05 -> return
+        waited: 0
+        dive: dive.next()
+    }
+}
+
+extension Look {
+    // The room between the program and its picture.
+    derived programGap: clamp(window.height * 0.14, low: 72, high: 160)
+}
+
+extension Score {
+    // How far the program's colors are turned, in degrees: once round in 18
+    // seconds and then back, so that where they are nearly still none jumps.
+    derived turn: 180 - 360 * absolute(1 - Float<bits: 32>(milliseconds % 36000) / 18000)
+}
