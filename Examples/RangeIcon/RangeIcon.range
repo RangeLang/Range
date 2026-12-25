@@ -26,21 +26,21 @@ construct Artwork {
     .fill(with: rainbow)
 }
 
-// The serif R, centered at (90, 90) in a box of 180.
+// The serif R, centered at (90, 90) in a box of 180. Its bowl is a square block
+// with a round opening, through which one sees what lies behind.
 @view
 construct RangeGlyph {
     let side: Length
     let ink: Color
-    // How far the two handles of a curve reach to its corner: 0.55 of the way is a
-    // circle, all of it a square, and between them are the superellipses.
-    let bend: Length(0.64)
+    // How far the two handles of a curve reach to its corner, for a quarter of a circle.
+    let round: Length(0.5523)
 
     derived body: Outline(box: Size(width: 180, height: 180),
         bar(x: 45.7, y: 41.75, width: 20, height: 6.5, corner: 1.3)
             + bar(x: 57.25, y: 41.75, width: 18, height: 94)
             + bar(x: 44.35, y: 131.75, width: 43.6, height: 6.5, corner: 1.3)
-            + bowl(x: 62, y: 41.75, width: 55.65, height: 48.25, curved: 28)
-            + bowl(x: 66, y: 84.25, width: 37.55, height: -36, curved: 21)
+            + bar(x: 62, y: 41.75, width: 55.65, height: 48.25)
+            + opening(x: 66, y: 48.25, right: 103.55, height: 36)
             + [.move(83.85, 87), .line(101.95, 87), .line(127.1, 132.75), .line(109, 132.75), .close]
             + bar(x: 103.55, y: 131.75, width: 32.1, height: 6.5, corner: 1.3)
     ).color(ink).frame(side: side)
@@ -53,7 +53,7 @@ construct RangeGlyph {
         let corner: Length(0)
         let right: x + width
         let foot: y + height
-        let near: corner * (1 - bend)
+        let near: corner * (1 - round)
         return [
             OutlineStep.move(x + corner, y), .line(right - corner, y), .curve(right - near, y, right, y + near, right, y + corner),
             .line(right, foot - corner), .curve(right, foot - near, right - near, foot, right - corner, foot),
@@ -62,20 +62,20 @@ construct RangeGlyph {
         ]
     }
 
-    // A bar that ends in half a superellipse to the right, `curved` wide. From its
-    // foot to its top it runs the other way round, and is a hole.
-    function bowl {
+    // It runs the other way round than the bars do, and so is a hole in them. To
+    // the right it ends in half a circle, and the stem stands over its left side.
+    function opening {
         let x: Length
         let y: Length
-        let width: Length
+        let right: Length
         let height: Length
-        let curved: Length
-        let right: x + width
-        let from: right - curved
+        let foot: y + height
         let half: height / 2
+        let from: right - half
+        let bend: half * round
         return [
-            OutlineStep.move(x, y), .line(from, y), .curve(from + curved * bend, y, right, y + half - half * bend, right, y + half),
-            .curve(right, y + half + half * bend, from + curved * bend, y + height, from, y + height), .line(x, y + height), .close
+            OutlineStep.move(x, foot), .line(from, foot), .curve(from + bend, foot, right, y + half + bend, right, y + half),
+            .curve(right, y + half - bend, from + bend, y, from, y), .line(x, y), .close
         ]
     }
 }
