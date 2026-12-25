@@ -23,6 +23,12 @@ construct Panel { let ok: Button;  let more: Array<Button>;  state pressed: 0
 construct Field { state changed: (() -> Void)?;  state done: () -> Void }
 enum Event { case tap: () -> Void, key: { let code: Int;  let run: (Int) -> Int }, none }
 construct Editor { binding name: String;  derived shout: Button { $name: name + "!" } }
+// What the closures reach writes the state, an absence too, whether what holds
+// them can be changed or not.
+construct Row { let go: (Int) -> Void;  derived button: Button { go(1) } }
+construct Chooser { state at: Int?;  derived row: Row { path in choose(to: path) }
+    function choose { let to: Int;  at: Int?.absent;  to = 1 -> at: .present(3) }
+}
 function both { let a: Button;  let b: Button;  return Button(title: a.title + b.title) { a.action();  b.action() } }
 function twice { let _ run: () -> Void;  run();  run() }
 
@@ -76,9 +82,19 @@ function twice { let _ run: () -> Void;  run();  run() }
     print("\(total)")
 
     state name: "Ada"
+    state chosen: Int?.present(4)
     state editor: Editor(name: $name)
     editor.shout.action()
     print(name)
+
+    state chooser: Chooser()
+    chooser.row.button.action()
+    print("\(chooser.at = .present(3))")
+    chooser.row.go(2)
+    print("\(chooser.at = .absent)")
+    field.changed: .present({ chosen: .absent })
+    field.changed = .present(run) -> run()
+    print("\(chosen = .absent)")
 
     let either: Either { n in n * least }
     either.run = .present(run) -> print("\(either.all.count) \(run(5)) \(Either { 1; 2 }.all.count)")

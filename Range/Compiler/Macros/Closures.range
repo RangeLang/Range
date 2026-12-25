@@ -586,12 +586,22 @@ extension Lander {
         return -1
     }
 
+    // Has each name in `in_` that means one of `from` mean what `to` has for
+    // it. A state is a binding there: `at: .absent` still writes the state, as
+    // `$at: .absent` does, and does not let go of it.
     function leads {
         let in_: Int
         let from: Array<Int>
         let to: Array<Int>
         let line: { in_ < graph.told.count -> graph.told[in_];  -1 }
-        line >= 0 -> { from.each { one, at in one = line -> $graph.told[in_]: to[at] } }
+        line >= 0 -> { from.each { one, at in one = line -> {
+            $graph.told[in_]: to[at]
+            graph.word(of: one) = .state & graph.word(of: to[at]) = .binding & graph.facts[in_] = .place -> {
+                state write: graph.things[graph.holders[in_]]
+                write.dollar: write.token
+                $graph.puts(at: graph.holders[in_], thing: write)
+            }
+        } } }
         heldBy(thing: in_).each { inner in leads(in_: inner, from: from, to: to) }
     }
 }

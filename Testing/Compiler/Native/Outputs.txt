@@ -494,6 +494,9 @@ held|221
 held|7
 held|1123
 held|Ada!
+held|true
+held|true
+held|true
 held|0 15 2
 inclusive-index=134
 inclusive-index!inclusive-index.range:1:72: byte index is outside the bytes
