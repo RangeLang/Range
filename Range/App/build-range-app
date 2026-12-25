@@ -4,15 +4,15 @@
 # The bundled `range` builds the app and icon unless --compiler <path>
 # supplies a different compiler for this checkout.
 #
-#     Contents/MacOS/Range         the app (App/Source) with View
-#     Resources/Toolchain/range    the command, including syntax highlighting
+#     Contents/MacOS/Range         the app (App/Introduction)
+#     Contents/MacOS/Mandelbrot    the example that it opens in Terminal
+#     Resources/Toolchain/range    the command, with the language and its libraries
+#     Resources/{Fonts,Samples}    what the app reads
 #     what the project says        run here and not kept (App/Icon)
 #
 # The app's name, its identifier and its icon are those of its project,
-# App/Source/Project.range. The command emits both palettes. What the
-# app reads is in Contents/Resources: it needs nothing of this repository
-# once it is built. Bun is used only at build time to read the website's
-# Introduction sources and declaration graph. It is signed ad hoc, for this Mac.
+# App/Introduction/Project.range. It needs nothing of this repository once it is
+# built. It is signed ad hoc, for this Mac.
 set -euo pipefail
 
 SMALLEST_MACOS="14.0"
@@ -22,11 +22,7 @@ PLATFORM="$(cd "$SCRIPT_DIR/.." && pwd -P)"
 LANGUAGE="$PLATFORM/Language"
 CORE=("$LANGUAGE/Functions" "$LANGUAGE/Grammar" "$LANGUAGE/Macros" "$LANGUAGE/Types")
 
-# --live binds a development bundle to this checkout. Only use it with
-# trusted sources. It compiles and evaluates Appearance.range when saved.
-live=false
-if [[ "${1:-}" == --live ]]; then live=true; shift; fi
-usage() { echo "usage: build-range-app [--live] <folder> [--compiler path]" >&2; exit 64; }
+usage() { echo "usage: build-range-app <folder> [--compiler path]" >&2; exit 64; }
 [[ $# -eq 1 || ( $# -eq 3 && "${2:-}" == "--compiler" ) ]] || usage
 mkdir -p "$1"
 folder="$(cd "$1" && pwd -P)"
@@ -40,59 +36,31 @@ mkdir -p "$app/MacOS" "$app/Resources"
 # follows the user's link back here, including after an in-place app update.
 tools="$app/Resources/Toolchain"
 mkdir -p "$tools/Language"
-# A live compiler runs beside the app, outside Toolchain, and must
-# recognize the checkout's Language sources during reloads. A standalone
-# command only knows its bundled sources, never the build machine's path.
-if $live && [[ $# == 1 ]]; then
-    "$PLATFORM/Compiler/Tools/build-range" "$work/range"
-    cp "$work/range" "$tools/range"
-    compiler="$work/range"
-else
-    "$PLATFORM/Compiler/Tools/build-range" "$tools/range" --language Language
-    compiler="${3:-$tools/range}"
-fi
+"$PLATFORM/Compiler/Tools/build-range" "$tools/range" --language Language
+compiler="${3:-$tools/range}"
 codesign --force --sign - "$tools/range"
 VERSION="$("$tools/range" version)"
 VERSION="${VERSION#Range }"
 cp -R "${CORE[@]}" "$tools/Language/"
-cp -R "$PLATFORM"/{Core,Files,Gpu,JSON,Next,View,Server,Sound} "$tools/"
+cp -R "$PLATFORM"/{Core,Files,Gpu,Highlighting,JSON,Next,View,Server,Sound} "$tools/"
 # What "Set Up Range…" has one run first.
 cp -R "$SCRIPT_DIR/Examples/Mandelbrot" "$tools/"
 library="$PLATFORM"
 if [[ "$compiler" == "$tools/range" ]]; then library="$tools"; fi
 VIEW=("$library"/{Core,Gpu,Language/Functions,Language/Grammar,Language/Macros,Language/Types,View,JSON})
-"$compiler" --quiet -o "$work/project" "${VIEW[@]}" "$SCRIPT_DIR"/Source/{Project,Icon,RangeIcon}.range "$SCRIPT_DIR/Icon"
+"$compiler" --quiet -o "$work/project" "${VIEW[@]}" "$SCRIPT_DIR"/Introduction/{Project,RangeIcon}.range "$SCRIPT_DIR/Icon"
 { read -r NAME; read -r IDENTIFIER; } < <("$work/project")
 output="$folder/$NAME.app"
 if [[ -e "$output" && ! -f "$output/Contents/Resources/Toolchain/range" ]]; then
     echo "build-range-app: $output is there and is not this app; it is left as it is" >&2
     exit 73
 fi
-# The Introduction's typefaces, sources with their roles, and its graph.
-cp -R "$SCRIPT_DIR/Fonts" "$app/Resources/"
-cp -R "$PLATFORM/../Website/public/fonts/geist" "$app/Resources/Fonts/"
-bash "$SCRIPT_DIR/Introduction/prepare-introduction" "$compiler" "$app/Resources" "$library/Language"
-mv "$app/Resources/Introduction/Mandelbrot" "$app/MacOS/Mandelbrot"
+"$compiler" build "$SCRIPT_DIR/Introduction" -o "$app/MacOS/$NAME"
+"$compiler" build "$SCRIPT_DIR/Introduction/Samples/Mandelbrot.range" -o "$app/MacOS/Mandelbrot"
 codesign --force --sign - "$app/MacOS/Mandelbrot"
-# The terminal in the article is the example's camera.
-camera=("$SCRIPT_DIR"/Examples/Mandelbrot/{Mandelbrot,Orbit}.range)
-if $live; then
-    sources=()
-    for file in "$SCRIPT_DIR"/Source/*.range; do
-        [[ "$file" == */Static.range ]] || sources+=("$file")
-    done
-    "$compiler" --quiet --object --live-entry rangeTick -o "$work/range.o" "${VIEW[@]}" "${sources[@]}" "${camera[@]}" "$SCRIPT_DIR"/Live/{Reload,Waiting,Extern}.range
-    clang -Wall -Wextra -Werror -Wl,-export_dynamic "$work/range.o" "$SCRIPT_DIR/Live/Module.c" -o "$app/MacOS/$NAME" \
-        -framework Foundation -framework CoreGraphics -framework CoreText -framework ImageIO -framework Metal
-    cp "$compiler" "$app/MacOS/range-compiler"
-    codesign --force --sign - "$app/MacOS/range-compiler"
-    printf %s "$SCRIPT_DIR" > "$app/Resources/live-root"
-else
-    "$compiler" --quiet -o "$app/MacOS/$NAME" "${VIEW[@]}" "$SCRIPT_DIR/Source" "${camera[@]}"
-fi
-
-"$tools/range" colors "#FFFFFF" > "$app/Resources/light.json"
-"$tools/range" colors "#191919" > "$app/Resources/dark.json"
+# Links in the repository, and files here.
+cp -RL "$SCRIPT_DIR"/Introduction/{Fonts,Samples} "$app/Resources/"
+rm "$app/Resources/Samples/make-roles"
 
 mkdir "$work/$NAME.iconset"
 "$work/project" "$work/$NAME.iconset"

@@ -1,9 +1,0 @@
-import View
-
-// The artwork of the icon, laid out once for all its sizes.
-@view
-construct Icon {
-    derived body: Stack(padding: 100.0) {
-        RangeIcon(side: 824.0)
-    }
-}

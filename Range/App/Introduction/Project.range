@@ -1,0 +1,9 @@
+import View
+
+// The app, as a project: Range/App/build-range-app reads its name, its icon
+// and its identifier here.
+@project(imports: [View]) construct Range {
+    // The artwork has a margin, as every icon on a Mac.
+    let icon: Stack(padding: 100) { RangeIcon(side: 824) }
+    let identifier: "org.rangelang.range"
+}

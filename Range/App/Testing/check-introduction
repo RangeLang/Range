@@ -1,21 +1,53 @@
 #!/usr/bin/env bash
-# check-introduction [compiler] measures and draws the article without a window.
+# check-introduction [range] draws the app's page and its small windows, and has
+# it set up the command in a home of its own. No window opens and nothing sounds.
 set -euo pipefail
 if [[ $# != 0 && "$1" != /* ]]; then set -- "$PWD/$1"; fi
 cd "$(dirname "$0")/../.."
 work="$(mktemp -d "${TMPDIR:-/tmp}/range-introduction.XXXXXXXX")"
 trap 'rm -rf "$work"' EXIT
-compiler="${1:-$work/range}"
-if [[ $# == 0 ]]; then Compiler/Tools/build-range "$compiler"; fi
-bash App/Introduction/prepare-introduction "$compiler" "$work"
-sources=()
-for file in App/Source/*.range; do
-    [[ "$file" == */Main.range ]] || sources+=("$file")
-done
-"$compiler" --quiet -o "$work/check" Core Gpu Language/{Functions,Grammar,Macros,Types} View JSON "${sources[@]}" App/Examples/Mandelbrot/{Mandelbrot,Orbit}.range App/Testing/Introduction.range
-cp -R App/Fonts "$work/"
-cp -R ../Website/public/fonts/geist "$work/Fonts/"
-"$compiler" colors "#FFFFFF" > "$work/light.json"
-"$compiler" colors "#191919" > "$work/dark.json"
-"$work/check"
+range="${1:-$work/range}"
+if [[ $# == 0 ]]; then Compiler/Tools/build-range "$range"; fi
+mkdir "$work"/{home,tmp,program}
+export HOME="$work/home" TMPDIR="$work/tmp"
+fail() { echo "FAIL $1" >&2; exit 1; }
+
+# Neither the screen nor the loudspeaker can be reached, and nothing outside is written.
+boxed() {
+    sandbox-exec -D "WORK=$(cd "$work" && pwd -P)" -p '(version 1)(allow default)
+        (deny mach-lookup (global-name-regex #"^com\.apple\.(audio|windowserver)"))
+        (deny file-write*)(allow file-write* (subpath (param "WORK")) (literal "/dev/null"))' "$@"
+}
+boxed "$range" test App/Introduction/SetUp.range || fail "the command is not set up as it should be"
+
+# picture <name> <program> [words] draws it, and it has more than one color.
+picture() {
+    local name="$1"; shift
+    RANGE_PICTURE="$work/$name.png" boxed "$@" || fail "$name is not drawn"
+    sips -s format bmp "$work/$name.png" --out "$work/drawn.bmp" > /dev/null
+    python3 -c 'import sys
+data = open(sys.argv[1], "rb").read()
+pixels = data[int.from_bytes(data[10:14], "little"):]
+deep = data[28] // 8
+sys.exit(len({pixels[at:at + deep] for at in range(0, len(pixels) - deep, deep * 7)}) < 20)' "$work/drawn.bmp" || fail "$name is all of one color"
+}
+"$range" build App/Introduction -o "$work/program/Range"
+cp -RL App/Introduction/{Fonts,Samples} "$work/program/"
+for down in 0 -9000 -1000000; do RANGE_TIME=2 RANGE_SCROLL=$down picture "page$down" "$work/program/Range"; done
+
+# The same sources, with the cards in the place of the app.
+mkdir "$work/sources"
+cp -RL App/Introduction "$work/sources/"
+sed -i '' '/^@app/,/^}/d' "$work/sources/Introduction/Main.range"
+cp App/Testing/Cards.range "$work/sources/Introduction/"
+ln -s "$PWD/Highlighting" "$work/sources/Highlighting"
+"$range" build "$work/sources/Introduction" -o "$work/program/Cards"
+RANGE_LIGHT=1 picture about-light "$work/program/Cards" about
+picture about-dark "$work/program/Cards" about
+RANGE_LIGHT=1 picture setup-light "$work/program/Cards"
+picture setup-dark "$work/program/Cards"
+# In the look of the Mac.
+! cmp -s "$work/about-light.png" "$work/about-dark.png" || fail "About is as light as it is dark"
+! cmp -s "$work/setup-light.png" "$work/setup-dark.png" || fail "Set Up is as light as it is dark"
+if [[ -n "${KEEP_PICTURES:-}" ]]; then cp "$work"/*.png "$KEEP_PICTURES/"; fi
 echo "Range introduction checks passed"

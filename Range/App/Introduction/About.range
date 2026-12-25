@@ -1,0 +1,30 @@
+import View
+
+// What "About Range" in the menu shows.
+@view construct About {
+    let version: appVersion()
+    @environment ink: Ink
+
+    derived body: Stack(axis: .z, alignment: .center) {
+        Space {
+            RangeIcon(side: 180)
+            Text("Range").font(size: 28).fontWeight(.semibold).padding(top: 20)
+            version != "" -> Text("Version \(version)").font(size: 14).color(ink.soft).padding(top: 4)
+            Text("GitHub").font(size: 14).padding(x: 22, y: 10).shape(as: Capsule()).fill(color: ink.faint)
+                .link(navigation: "https://github.com/RangeLang/Range").padding(top: 24)
+        }.layout(Column(alignment: .center))
+    }
+}
+
+// The app's own, or "" where this is no app.
+function appVersion {
+    let bundle: tell(to: classNamed(name: "NSBundle"), message: "mainBundle")
+    let found: sendAddress(to: bundle, message: selector(name: "objectForInfoDictionaryKey:"), value: text(value: "CFBundleShortVersionString"))
+    found.value = 0 -> return ""
+    return askText(to: found, message: selector(name: "UTF8String"))
+}
+
+extension Ink {
+    derived soft: color.with(alpha: color.alpha * 0.6)
+    derived faint: color.with(alpha: color.alpha * 0.07)
+}

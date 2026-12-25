@@ -24,7 +24,10 @@ import Math, Sound, View
                 Near(GetRange(), room: $getRange).frame(height: screen)
                 Program(read: read)
             }.layout(Column(alignment: .center)).padding(top: held, bottom: hold - held)
-            Near(MandelbrotPicture(), room: $picture).padding(top: (look.window.height - look.picture * 35 - 14) / 2)
+            Space {
+                Near(MandelbrotPicture(), room: $picture)
+                RunInTerminal().padding(top: 18)
+            }.layout(Column(alignment: .center)).padding(top: (look.window.height - look.picture * 35 - 14) / 2)
                 .frame(height: look.window.height).padding(top: look.programGap)
         }
     }
@@ -32,6 +35,8 @@ import Math, Sound, View
 
 // The icon stands in the middle of the window, and the rest around it.
 @view construct GetRange {
+    // Whether this is the app, which brings the command.
+    let isApp: RangeTools().available()
     @environment look: Look
 
     derived body: Space {
@@ -42,7 +47,9 @@ import Math, Sound, View
             GitHubMark()
             Text("GitHub").lineHeight(20).font(Font.geistLink, size: 15)
         }.layout(Row(gap: 8, alignment: .center)).padding(x: 22, y: 12).link(navigation: "https://github.com/RangeLang/Range")
-        Commands().padding(top: 4, bottom: 14)
+        // The page is white on every Mac.
+        isApp -> SetUp().saying(Appearance(dark: false)).padding(top: 4, bottom: 14)
+        !isApp -> Commands().padding(top: 4, bottom: 14)
         Text("macOS 14 or later · Apple silicon").lineHeight(16).font(Font.geist, size: 11).color(look.muted)
     }.layout(Column(alignment: .center)).padding(top: look.window.height / 2 - 91 - look.heading * 1.2)
 }

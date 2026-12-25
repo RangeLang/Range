@@ -1,6 +1,0 @@
-@main {
-    let day: accentColor(dark: false)
-    let night: accentColor(dark: true)
-    print("\(day) \(night)")
-    return 0
-}

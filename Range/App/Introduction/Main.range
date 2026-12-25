@@ -3,8 +3,20 @@ import Sound, View
 // The introduction to Range: one page, read from top to bottom.
 //
 //     range run Range/App/Introduction
+//
+// Range/App/build-range-app makes Range.app of it.
 @app construct Introduction {
-    derived body: Window("Range", width: 1180, height: 820, titleBar: false, smallest: Size(width: 480, height: 380)) { Page() }
+    state about: false
+    state setUp: false
+    derived body: [
+        Window("Range", width: 1180, height: 820, titleBar: false, smallest: Size(width: 480, height: 380)) { Page() },
+        Window("About Range", width: 320, height: 400, isOpen: $about) { About() },
+        Window("Set Up Range", width: 500, height: 360, isOpen: $setUp) { SetUpCard() }
+    ]
+    derived menu: Menu {
+        Button("About Range") { about: true }
+        Button("Set Up Range…") { setUp: true }
+    }
 }
 
 // The page, and what lies behind it and over it and does not scroll with it.

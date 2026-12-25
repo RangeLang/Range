@@ -6,8 +6,8 @@ set -euo pipefail
 [[ $# == 1 ]] || { echo "usage: package-macos <path to Range.app>" >&2; exit 64; }
 app=${1%/}
 [[ $(basename "$app") == Range.app && -x "$app/Contents/MacOS/Range" &&
-   -x "$app/Contents/Resources/Toolchain/range" && ! -e "$app/Contents/Resources/live-root" ]] ||
-    { echo "Expected a standalone Range.app with the bundled command" >&2; exit 1; }
+   -x "$app/Contents/Resources/Toolchain/range" ]] ||
+    { echo "Expected a Range.app with the bundled command" >&2; exit 1; }
 codesign --verify --deep --strict "$app"
 for binary in "$app/Contents/MacOS/"* "$app/Contents/Resources/Toolchain/range"; do
     lipo -verify_arch arm64 "$binary"

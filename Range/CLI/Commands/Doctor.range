@@ -12,6 +12,8 @@ function doctor {
     print("View: \(view)")
     state folders: toolchainFolders(language: language)
     givenLibraries().each { one in folders.append("\(platform)/\(one)") }
+    // View goes on under `range run` with it.
+    folders.append("\(platform)/Next")
     folders.append(view)
     folders.each { path in
         access(path: "\(path)/.", mode: 5) != 0 -> {

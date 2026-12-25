@@ -1,6 +1,6 @@
 import View
 
-// What the app's project says of itself (App/Source/Project.range): its name
+// What the app's project says of itself (App/Introduction/Project.range): its name
 // and its identifier, each on a line, or with a folder its icon, there in the
 // sizes of macOS. The artwork is laid out once, and only its scale changes.
 @main {

@@ -1,0 +1,9 @@
+// What the app asks of the system beyond what View and Files declare.
+
+// libSystem: a link. It never replaces what is there, not even a link that
+// leads nowhere.
+@extern function symlink { let target: String;  let path: String;  return Int<bits: 32> }
+
+// openFile:withApplication:
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function openWithApplication { let to: Address;  let message: Address;  let file: Address;  let application: Address;  return Int<bits: 8, signed: false> }

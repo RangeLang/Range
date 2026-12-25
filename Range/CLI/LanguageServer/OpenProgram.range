@@ -64,8 +64,8 @@ construct Made {
 }
 
 // What a source of Range itself is compiled with, beside the language. The
-// app is made of more than its folder, and the command of several, so this
-// says what build-range and build-range-app do.
+// command is made of several folders, as build-range says, and the examples of
+// App of more than their own file.
 function ofRange {
     let platform: String
     let path: String
@@ -73,7 +73,7 @@ function ofRange {
     part = "Compiler" | part = "CLI" | part = "Highlighting" | part = "JSON" ->
         return ["\(platform)/Files", "\(platform)/JSON", "\(platform)/Highlighting", "\(platform)/Compiler", "\(platform)/CLI"]
     part = "App" ->
-        return ["\(platform)/JSON", "\(platform)/App/Source", "\(platform)/App/Examples/Counter.range", "\(platform)/App/Examples/Drift.range",
+        return ["\(platform)/JSON", "\(platform)/App/Introduction/RangeIcon.range", "\(platform)/App/Examples/Counter.range", "\(platform)/App/Examples/Drift.range",
             "\(platform)/App/Examples/Quads.range", "\(platform)/App/Examples/Mandelbrot/Mandelbrot.range",
             "\(platform)/App/Examples/Mandelbrot/Orbit.range", "\(platform)/App/Examples/Mandelbrot/ASCII.range"]
     part = "Files" | part = "Next" | part = "Server" | part = "Sound" | part = "View" -> return ["\(platform)/\(part)"]
