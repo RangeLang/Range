@@ -129,7 +129,12 @@ extension Graph {
         // Literals alone are what is asked for there, a Length for the
         // block of `padding: { compact -> 6.0;  10.0 }`.
         isWritten(value: block) -> return writtenThere(value: block)
-        return agreed(values: valuesOf(block: block))
+        let own: agreed(values: valuesOf(block: block))
+        own < 0 | word(of: { own >= 0 -> reaches[own].thing;  -1 }) != .macro -> return own
+        // `{ far -> n;  byte }` where an Int is asked for: both are an @integer.
+        let asked: wanted(at: block)
+        !becomes(wanted: asked, value: block) -> return own
+        return innermost(reach: asked)
     }
 
     function writtenThere {

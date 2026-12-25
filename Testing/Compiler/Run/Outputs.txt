@@ -366,10 +366,10 @@ width5|0
 width6=134
 width6|18446744073709551615 6148914691236517205 5 true true 9223372036854775808 15 0 true 1.844674407370955e+19
 width6!width6.range:3:12: result of '*' does not fit Int<signed: false>
-width7=134
+width7=0
 width7|0.33333334 0.033333335 0.30000000000000004 -0.1 2.2666666e+38 16777216.0 0.5
 width7|0.8 true true
-width7!width7.range:2:51: the value has no exact Float<bits: 32>
+width7|0.1
 width8=134
 width8|inf -inf 0.0
 width8!width8.range:1:38: result of '-' is not a number in Float

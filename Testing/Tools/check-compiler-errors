@@ -318,7 +318,7 @@ function clear { binding value: Int?;  $value: Int?.absent }
     let right: pick(a: 1, b: small)
     let fits: Two(f: { on -> 1.5;  2.5 }, o: { on -> 1;  Int?.absent })
     let twice: small + small + 1
-    let wide: (small + small) + count
+    let wide: (small + small) + Byte(1)
     let mixed: pick(a: small, b: true)
     let written: id<Bool>(v: count)
     let nothing: none()
@@ -334,7 +334,7 @@ function clear { binding value: Int?;  $value: Int?.absent }
 """)
 range_ = [(error[0].split(".range:")[1], error[2]) for error in errors(run([compiler, "--means"] + language + [limits])[1])]
 if range_ != [("6:46", "'value' is bound to an Int, which cannot be absent"),
-              ("14:31", "operator '+' requires matching types; found %s and %s" % (int_[8], int_[64])),
+              ("14:31", "operator '+' requires matching types; found %s and Byte" % int_[8]),
               ("15:34", "type parameter T of 'pick' is %s from an earlier argument, but argument 'b' is Bool" % (int_[8])),
               ("16:30", "type parameter T of 'id' is Bool from an earlier argument, but argument 'v' is %s" % (int_[64])),
               ("17:18", "cannot infer type parameter T of 'none'; write it, as in none<…>(…)"),
@@ -655,7 +655,7 @@ for program, at, says in [
     ('@default @literal { "["; items.separated(by: ","); "]" } construct Bad<T> { let items: Array<T> }\n@main { let list: [1];  return 0 }', "2:19",
      "a list without an expected collection needs exactly one @default bracket literal; found 2"),
     ("construct Outer { construct Side { let x: 1 } }\nconstruct Other { construct Side { let x: 2 } }\nfunction f { let a: Outer.Side;  return a.x }\n@main { return f(a: Other.Side()) }", "4:31", "argument 'a' of 'f' requires Outer.Side; found Other.Side"),
-    ("function f { let a: Array<Byte?>;  return a.count }\n@main { let n: Int<bits: 64, signed: false>(1);  return f(a: [n]) }", "2:63", "value 1 of this list requires Byte?; found Int<signed: false>"),
+    ("function f { let a: Array<Byte?>;  return a.count }\n@main { let n: Int<bits: 64, signed: false>(1);  return f(a: [n]) }", "2:63", "value 1 of this list requires Byte?; found Int<signed: false>: write Byte(n), which stops the program if it does not fit"),
     ("function first<T> { let or other: T;  true -> return [1];  return other };  @main { let x: first(or: 1);  return 0 }", "1:47", "'first' returns T at 1:60 and Array<Int> at 1:47; the returns of a function give one type; in first<T>"),
     ("function show { let _ value: Int; return 1 }\nfunction show { let _ value: String; return 2 }\n@main { return show(1.5) }", "3:21", "argument 'value' of 'show' requires Int or String; found Float"),
     ("@extern(symbol: \"strtof\") function short { let text: String;  Float<bits: 32> }\n@main { return 0 }", "1:63", "'Float' names a type, not a value"),
@@ -687,7 +687,7 @@ for program, at, says in [
     ("function f { let n: Int;  state i: 1.5;  state k: 0;  i < n { k: k + 1 };  return k }\n@main { return 0 }", "1:57", "operator '<' requires matching types; found Float and Int: write Float(n)"),
     # `1..<4` in a list stands for its numbers (Native/Spans.range).
     ("construct Bag { let all: Array<Bool> }\n@main { let b: Bag(all: [1..<4]);  return 0 }", "2:26", "value 1 of this list requires Bool; found Int"),
-    ("construct Bag { let all: Array<Byte> }\n@main { let n: 5;  let b: Bag(all: [7, 1...n]);  return 0 }", "2:44", "value 2 of this list requires Byte; found Int"),
+    ("construct Bag { let all: Array<Byte> }\n@main { state n: 5;  let b: Bag(all: [7, 1...n]);  return 0 }", "2:46", "value 2 of this list requires Byte; found Int: write Byte(n), which stops the program if it does not fit"),
     ("construct Bag { let all: Array<Byte> }\n@main { let b: Bag(all: [250..<256]);  return 0 }", "2:32", "256 does not fit Byte"),
     ("construct Bag { let all: Array<Float> }\n@main { let b: Bag(all: [1.0...3]);  return 0 }", "2:26", "'...' in a list stands for whole numbers; found Float"),
     ("@main { let all: [\"a\"..<\"c\"];  return 0 }", "1:19", "'..<' in a list stands for whole numbers; found String"),

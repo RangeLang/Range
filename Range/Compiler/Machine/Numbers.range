@@ -310,7 +310,8 @@ extension Maker {
         keep(word: row.makes)
     }
 
-    // `Float(n)`: the same number, or the program stops.
+    // `Float(n)`: the same number, or the program stops. Of a longer Float it
+    // is the nearest.
     function convertsFloat {
         let row: Row
         let from: Width
@@ -340,14 +341,7 @@ extension Maker {
         let a: fetchFloat(word: row.a, spare: 31, wide: from.bits = 64)
         from.bits = to.bits -> code.moveFloat(into: into, from: a)
         from.bits < to.bits -> code.widen(into: into, from: a)
-        from.bits > to.bits -> {
-            code.shorten(into: 29, from: a)
-            code.widen(into: 28, from: 29)
-            code.compareFloat(a: a, b: 28, wide: true)
-            code.goWhen(test: Test.other, target: 0)
-            stop(thing: row.thing, what: what)
-            code.moveFloat(into: into, from: 29)
-        }
+        from.bits > to.bits -> code.shorten(into: into, from: a)
         keepFloat(word: row.makes)
     }
 }

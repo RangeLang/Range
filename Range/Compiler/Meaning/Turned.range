@@ -1,0 +1,119 @@
+// A number that is made one of another type by itself, where that is asked for:
+//
+//     total(byte)              an Int is asked for, and every Byte is one
+//     Color(red: x)            a short Float: the nearest there is to x
+//     let n: 14;  small(n)     a Byte: 14 is known to be one
+//     byte + n                 the shorter of the two is made the longer
+//
+// An Int that may not fit is not, nor is one where a Float is asked for, whose
+// `n / 2` would have been cut. A Length is no Float: two types of floats are
+// two things. The Byte that is asked of an Int is one of two integers of which
+// the other is what a bare 5 is, by its @default.
+
+extension Graph {
+    // What the number type that was reached says, or absent for what is none
+    // or does not say it: the `Int` in Int's own lines.
+    function width {
+        let of: Int
+        of < 0 -> return Width?.absent
+        let type: reaches[of].thing
+        !ledBy(thing: type, word: .construct) | held(holder: type, fact: .takes) < 0 -> return Width?.absent
+        let it: reaches[of]
+        let calls: word(of: it.written) = .openParen | word(of: it.written) = .openBrace
+        let plain: it.inner < 0 & it.written >= 0 & held(holder: { calls -> held(holder: it.written, fact: .of);  it.written }, fact: .fills) < 0
+        plain -> { widths.each { one in one.of = type -> return one } }
+        let float: applies(declaration: type, macro_: .float)
+        !float & !applies(declaration: type, macro_: .integer) -> return Width?.absent
+        state bits: 0
+        state signed: true
+        state name: held(holder: type, fact: .takes)
+        name >= 0 & facts[name] = .takes {
+            let given: valueFilled(name: name, by: of, heads: true)
+            given < -1 -> return Width?.absent
+            let value: { given >= 0 -> given;  headValue(name: name) }
+            numberAt(thing: value) = .present(n) -> bits: n
+            isWord(thing: value) -> signed: isTruth(thing: value, of: true)
+            name: nexts[name]
+        }
+        bits = 0 -> return Width?.absent
+        let found: Width(of: type, bits: bits, signed: signed, float: float)
+        plain -> widths.append(found)
+        return found
+    }
+
+    // The number that `value` is known to be, the n of `let n: 14` in a block;
+    // to a line of a function or a type a call may give another.
+    function known {
+        let value: Int
+        word(of: value) != .name -> return Int?.absent
+        let line: means(thing: value)
+        !ledBy(thing: line, word: .let) | facts[line] != .line -> return Int?.absent
+        word(of: holders[line]) != .openBrace -> return Int?.absent
+        return numberAt(thing: held(holder: line, fact: .value))
+    }
+
+    // Whether the number `value` is made what `wanted` is by itself. With
+    // `rounds` a Float may be made a shorter one.
+    function becomes {
+        let wanted: Int
+        let value: Int
+        let rounds: true
+        wanted < 0 | word(of: value) = .dollar | isWritten(value: value) -> return false
+        let to: width(of: innermost(reach: wanted))
+        to = .absent -> return false
+        // Each branch of `{ far -> n;  byte }` is.
+        word(of: value) = .openBrace & held(holder: value, fact: .of) < 0 -> {
+            valuesOf(block: value).each { one in fitsIn(wanted: wanted, value: one) = 0 -> { !becomes(wanted: wanted, value: one, rounds: rounds) -> return false } }
+            return true
+        }
+        let from: width(of: follow(thing: value))
+        from = .absent | from.float != to.float -> return false
+        from.float -> return from.of = to.of & (rounds | from.bits <= to.bits)
+        from.of != to.of & !applies(declaration: from.of, macro_: .default) & !applies(declaration: to.of, macro_: .default) -> return false
+        from.signed = to.signed & from.bits <= to.bits | !from.signed & from.bits < to.bits -> return true
+        known(value: value) = .present(n) -> return integerValueFits(value: n, bits: to.bits, signed: to.signed)
+        return false
+    }
+
+    // Whether the left side of an operator is made what its right side is.
+    function isShorter {
+        let left: Int
+        let right: Int
+        let one: follow(thing: left)
+        let own: width(of: one)
+        own = .absent -> return false
+        // Nothing is longer than an Int or a Float as they are.
+        own.bits = 64 & own.signed & known(value: left) = .absent -> return false
+        return becomes(wanted: follow(thing: right), value: left, rounds: false) & !becomes(wanted: one, value: right, rounds: false)
+    }
+
+    // What the number at `at` is made where it stands, or -1 where it stays
+    // what it is.
+    function turned {
+        let at: Int
+        word(of: at) = .openBrace & held(holder: at, fact: .of) < 0 | isWritten(value: at) -> return -1
+        let is_: follow(thing: at)
+        let from: width(of: is_)
+        from = .absent -> return -1
+        let to: turnedTo(at: at)
+        to < 0 | to = is_ -> return -1
+        let inner: innermost(reach: to)
+        let whole: width(of: inner)
+        whole = .absent | whole = from -> return -1
+        !becomes(wanted: inner, value: at) -> return -1
+        return inner
+    }
+
+    function turnedTo {
+        let at: Int
+        facts[at] != .left & facts[at] != .right -> return wanted(at: at)
+        let operator: holders[at]
+        let left: held(holder: operator, fact: .left)
+        // The byte of `-byte` is one still.
+        left < 0 -> return -1
+        let other: { left = at -> held(holder: operator, fact: .right);  left }
+        width(of: follow(thing: other)) = .present(_) -> return follow(thing: operand(of: operator))
+        left = at & word(of: operator) != .equal & word(of: operator) != .unequal -> return -1
+        return wanted(at: at)
+    }
+}

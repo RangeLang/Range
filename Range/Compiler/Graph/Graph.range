@@ -257,6 +257,8 @@ construct Graph {
     state rules: Array<LiteralRule>()
     state ruled: false
     state literals: Array<Int>()
+    // What each number type is without its < >, once asked (Meaning/Turned.range).
+    state widths: Array<Width>()
     // What `[1, 2]` makes, -2 before it is asked.
     state list: -2
 

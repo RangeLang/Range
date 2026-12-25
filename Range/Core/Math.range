@@ -527,6 +527,5 @@ construct Long {
     let rest: Float
 }
 
-// The Float<bits: 32> nearest to `of`. Float<bits: 32>(x) traps where x does
-// not fit exactly, and what the system measures in 64 bits need not.
+// The Float<bits: 32> nearest to `of`, as Float<bits: 32>(of) is.
 function nearestSingle { let of: Float;  return Float<bits: 32>(0.0).nearest(to: of) }

@@ -239,7 +239,7 @@ extension Errors {
             takes > best -> { best: takes;  all: Array<Int>() }
             takes > 0 & takes = best -> all.append(function_)
         } }
-        best = 3 | best = 1 -> return
+        best = 3 -> return
         all.count = 0 -> noneTakes(functions: fitting, call: call)
         all.count < 2 -> return
         let one: all[0]

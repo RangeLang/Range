@@ -116,7 +116,7 @@ extension Graph {
     // Whether `function_` takes the values of `call`: 4 when it does, 0 when
     // it does not, and 3 when that is not known. 2 and 1 are the same where a
     // Float is asked for and a 2 is written, which one that asks for an Int
-    // takes first.
+    // takes first, and 1 where the value is made what is asked for (Turned.range).
     function taking {
         let function_: Int
         let call: Int
@@ -243,7 +243,9 @@ extension Graph {
         line < 0 | value < 0 -> return 0
         let wanted: follow(thing: line)
         wanted < 0 -> return 3
-        return fitsIn(wanted: wanted, value: value, fewer: fewer)
+        let fits: fitsIn(wanted: wanted, value: value, fewer: fewer)
+        fits = 0 & becomes(wanted: wanted, value: value) -> return 1
+        return fits
     }
 
     // The `white` of `.white` or `.white.with(alpha: 0.5)`, or -1.
@@ -316,6 +318,9 @@ extension Graph {
             return 0
         }
         is_ != thing -> return 0
+        // An Int<bits: 8> is no Int, and a 5 either.
+        let asks: { written -> Width?.absent;  width(of: wanted) }
+        asks = .present(_) -> { let own: width(of: given);  own = .present(_) & own != asks -> return 0 }
         same(a: wanted, b: given) -> return 4
         return 3
     }

@@ -400,7 +400,8 @@ cmp -s "$work_root/any-text.txt" "$work_root/stdout" || fail "any value in a tex
 "$compiler" --now "${core[@]}" Testing/Compiler/Native/AnyText.range > "$work_root/now" 2>&1 || true
 cmp -s "$work_root/any-text.txt" "$work_root/now" || fail "any value in a text is with --now: $(cat "$work_root/now")"
 # A number made from a value of another number type is that value,
-# converted; a conversion keeps the value or traps, and none rounds.
+# converted; a conversion keeps the value or traps, and none rounds but that
+# of a Float to a shorter one.
 run conversions 42 "" Testing/Compiler/Native/Conversions.range
 printf '%s\n' "narrow 28 -28 127 -128" "widths 255 256 -2" "unsigned 28 27" "real 28.0 -28.0 0.0 9007199254740992.0" \
     "single 28.0 16777216.0 255.0" "lowest -9.223372036854776e+18" "floats 1.5 1.75 -1.5" "known 1.0 100 2.5" "share 7.0" \
@@ -426,8 +427,8 @@ run conversion-largest 134 "the value has no exact Float" "$(case_file conversio
     '@main { state n: 9223372036854775807; let f: Float(n); return 0 }')"
 run conversion-inexact-single 134 "the value has no exact Float<bits: 32>" "$(case_file conversion-inexact-single \
     '@main { state n: 16777217; let f: Float<bits: 32>(n); return 0 }')"
-run conversion-float-narrow 134 "the value has no exact Float<bits: 32>" "$(case_file conversion-float-narrow \
-    '@main { state f: 0.1; let g: Float<bits: 32>(f); return 0 }')"
+run conversion-float-narrow 0 "" "$(case_file conversion-float-narrow \
+    '@main { state f: 0.1;  let g: Float<bits: 32>(f);  f: 1.0e300;  print("\(g) \(Float<bits: 32>(f))");  return 0 }')"
 # A branch is a statement in any block; every branch whose condition holds runs.
 run branches 42 "" Testing/Compiler/Native/Branches.range
 printf '%s\n' "tally 21" "signs -1 0 1 2 0" "apples 2" \
@@ -1156,8 +1157,8 @@ function one { binding x: Int;  let y: Int;  $x: x + y;  return x }
 reject type-call-unknown "'Folder' has no nested type or function 'none'" "$folder@main { return Folder.none() }"
 reject bitwise-float "Float has no function 'and'" \
     '@main { let f: 1.5;  let g: f.and(f);  return 0 }'
-reject bitwise-mixed "argument 'other' of 'xor' requires Int<bits: 8>; found Int" \
-    '@main { let a: Int<bits: 8>(3);  let b: 7;  let c: a.xor(b);  return 0 }'
+reject bitwise-mixed "argument 'other' of 'xor' requires Int<bits: 8>; found Int: write Int<bits: 8>(b), which stops the program if it does not fit" \
+    '@main { let a: Int<bits: 8>(3);  state b: 7;  let c: a.xor(b);  return 0 }'
 # Words that types of the program read as values, as Bool does `true`.
 alone words 42 "$(cat Testing/Compiler/Native/Words.range)"
 reject words-two "'on' is a value of Power and of Breaker, and nothing here says which: write Power.on, or apply @default to the one it is alone" \
@@ -1213,6 +1214,42 @@ sed -E 's/([0-9])  /\1.0/g' Testing/Compiler/Native/WholeFloats.range > "$work_r
 "$compiler" --quiet -o "$work_root/written/whole-floats" "${core[@]}" Range/{Core,Gpu} "$work_root/written/WholeFloats.range" > /dev/null 2> "$work_root/log" \
     || fail "whole-floats with .0 did not compile: $(cat "$work_root/log")"
 cmp "$work_root/whole-floats" "$work_root/written/whole-floats" || fail "whole-floats is another program with .0"
+# A number is made one of another type where that is asked for, but where it
+# may not fit or would lose what it is.
+run turned 42 "" Testing/Compiler/Native/Turned.range
+small='function small { let _ n: Byte;  return n }'
+reject turned-may-not "argument 'n' of 'small' requires Byte; found Int: write Byte(count), which stops the program if it does not fit" \
+    "$small
+@main { state count: 14;  small(count) = 1 -> return 1;  return 0 }"
+reject turned-does-not "argument 'n' of 'small' requires Byte; found Int: write Byte(n), which stops the program if it does not fit" \
+    "$small
+@main { let n: 300;  small(n) = 1 -> return 1;  return 0 }"
+# A call may give another.
+reject turned-given "argument 'n' of 'small' requires Byte; found Int: write Byte(n), which stops the program if it does not fit" \
+    "$small
+function f { let n: 14;  return small(n) }
+@main { f(n: 300) = 1 -> return 1;  return 0 }"
+reject turned-back "assignment to 'b' requires Byte; found Int: write Byte(…), which stops the program if it does not fit" \
+    '@main { state b: Byte(1);  state n: 5;  b: b + n;  return n }'
+reject turned-float "argument 'x' of 'long' requires Float; found Int" \
+    'function long { let _ x: Float;  return x }
+@main { let n: 14;  long(n) = 1 -> return 1;  return 0 }'
+reject turned-list "argument 'list' of 'all' requires Array<Int>; found Array<Byte>" \
+    'function all { let _ list: Array<Int>;  return list.count }
+@main { let bytes: [Byte(1)];  return all(bytes) }'
+reject turned-binding "argument 'n' of 'add' requires Int; found Byte" \
+    'function add { binding _ n: Int;  $n: n + 1 }
+@main { state b: Byte(1);  add($b);  return 0 }'
+reject turned-other "argument 'm' of 'f' requires Metre; found Float" \
+    '@float construct Metre<bits: 64> { let _ value: 0.0 }
+function f { let _ m: Metre;  return m }
+@main { state x: 0.5;  f(x) = 1 -> return 1;  return 0 }'
+reject turned-neither "operator '+' requires matching types; found Int<signed: false> and Int" \
+    '@main { let u: Int<bits: 64, signed: false>(7);  state n: 5;  u + n = 1 -> return 1;  return 0 }'
+reject turned-several "this call fits the 'a' at 1:10 and the one at 2:10, and nothing written says which: make an argument by its type, as in 'Length(8.0)'" \
+    'function a { let _ n: Int<bits: 16>;  return 1 }
+function a { let _ n: Int<bits: 32>;  return 2 }
+@main { return a(Byte(1)) }'
 # "\r" is the byte 13, in a text and as a Byte.
 alone text-return 42 '@main {
     let a: "a\r\nb";  let b: Byte("\r");  let n: 5
@@ -1324,8 +1361,6 @@ run float-narrow-divide 134 "division by zero in '/'" "$(case_file float-narrow-
 # An Int that has a name stays an Int.
 reject float-int-operand "operator '+' requires matching types; found Float and Int: write Float(n)" '@main { let n: 1;  let a: 1.5 + n; return 0 }'
 reject int-float-operand "operator '+' requires matching types; found Int and Float: write Float(n)" '@main { let n: 1;  let a: n + 1.5; return 0 }'
-reject float-widths "operator '+' requires matching types; found Float<bits: 32> and Float" \
-    '@main { let a: Float<bits: 32>(1.5); let b: Float<bits: 64>(1.5); let c: a + b; return 0 }'
 # A Float does not convert to an Int yet, and the value of a conversion has no label.
 reject conversion-float-to-int "Int is not made from Float: how a fraction rounds to an integer is not decided" \
     '@main { state f: 2.5; let n: Int(f); return n }'
@@ -1575,18 +1610,16 @@ reject returns-widths-held "returns-widths-held.range:2:55: error[type]: 'f' ret
     'construct Box<T> { let v: T }
 function f { let k: Int;  k > 3 -> return Box(v: k);  return Box(v: Int<bits: 32>(k)) }
 @main { return 0 }'
-# `Float(k)` is a Float whatever stands beside it.
-reject sides-widths "sides-widths.range:1:36: error[type]: operator '+' requires matching types; found Float and Float<bits: 32>" \
-    '@main { let k: 5;  let a: Float(k) + Float<bits: 32>(2.25);  return 0 }'
-reject given-width "given-width.range:2:35: error[type]: argument 'c' of 'h' requires Int<bits: 32>; found Int" \
+# `Int(k)` is an Int whatever is asked for.
+reject given-width "given-width.range:2:35: error[type]: argument 'c' of 'h' requires Int<bits: 32>; found Int: write Int<bits: 32>(…), which stops the program if it does not fit" \
     'function h { let c: Int<bits: 32>;  return c }
 @main { let k: 5;  let a: h(c: Int(k));  return 0 }'
 reject main-gives-text "main-gives-text.range:1:16: error[type]: return requires Int; found String" '@main { return "a" }'
 reject main-gives-float "main-gives-float.range:1:16: error[type]: return requires Int; found Float" '@main { return 1.5 }'
 # That @main may give one makes no Int<bits: 32> an Int elsewhere.
-reject width-after-main "width-after-main.range:2:56: error[type]: assignment to 'b' requires Int; found Int<bits: 32>" \
+reject width-after-main "width-after-main.range:2:61: error[type]: assignment to 'b' requires Int<bits: 32>; found Int: write Int<bits: 32>(a), which stops the program if it does not fit" \
     '@main { return Int<bits: 32>(42) }
-function made { let a: Int<bits: 32>;  state b: 5;  b: a;  return b }'
+function made { let a: Int;  state b: Int<bits: 32>(5);  b: a;  return b }'
 reject forever-breaks "forever-breaks.range:1:10: error[type]: 'f' returns Int, and its end can be reached without returning" \
     'function f { let n: Int;  state i: 0;  n < 0 -> return 0;  true { i = n -> return i;  i > 100 -> break;  i: i + 1 } }
 @main { return f(n: 3) }'
@@ -2620,8 +2653,8 @@ reject undeclared-relation "'<' is not declared on Point" \
     'construct Point { let x: Int }
 function f { let p: Point;  p < Point(x: 0) -> return 1;  return 0 }
 @main { return f(p: Point(x: 1)) }'
-reject mixed-widths "operator '+' requires matching types; found Int<bits: 8> and Int" \
-    'function f { let a: Int<bits: 8>;  let b: Int;  return a + b }
+reject mixed-widths "operator '+' requires matching types; found Int<bits: 8> and Byte" \
+    'function f { let a: Int<bits: 8>;  let b: Byte;  return a + b }
 @main { return 0 }'
 reject not-equal-declared "operator '!=' cannot be declared: it is the negation of '='" \
     'construct N { let n: Int;  function != { let other: N;  return true } }

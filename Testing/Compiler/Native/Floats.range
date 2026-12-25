@@ -54,7 +54,7 @@ function value {
     let down: overflowed(start: -1.5)
     print("\(up) \(down) \(1.0 / up) \(up + 1.0) \(up > 1000.0) \(down < up) \(up = up)")
 
-    // 32 bits round on their own; mixed widths do not meet.
+    // 32 bits round on their own; beside a longer one they are made that.
     let f: Float<bits: 32>(0.1)
     print("\(f) \(narrow(x: 3.0)) \(f + f + f) \(-f)")
 

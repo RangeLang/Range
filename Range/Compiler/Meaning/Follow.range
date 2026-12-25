@@ -842,14 +842,16 @@ extension Graph {
         return word = .less | word = .atMost | word = .more | word = .atLeast
     }
 
-    // The side of `a + b` whose type says what that is; of `2 * width` it is
-    // what a width is.
+    // The side of `a + b` whose type says what that is: of `2 * width` it is
+    // what a width is, and of `byte + n` an Int.
     function operand {
         let of: Int
         let left: held(holder: of, fact: .left)
         let right: held(holder: of, fact: .right)
         left < 0 -> return right
-        right >= 0 & isWritten(value: left) & { right >= 0 -> !isWritten(value: right);  false } -> return right
+        right < 0 -> return left
+        isWritten(value: left) -> { isWritten(value: right) -> return left;  return right }
+        !isWritten(value: right) & isShorter(left: left, right: right) -> return right
         return left
     }
 

@@ -16,7 +16,8 @@ macro float: Construct {
   // has none, and `/` traps on division by zero. A result too large for the
   // width is infinity, which is larger than every other value. Inside the
   // construct `#Construct.name` is the specialization itself, so Float<bits: 32>
-  // adds only Float<bits: 32> values: mixed widths are rejected.
+  // adds only Float<bits: 32> values: beside a longer one it is made that
+  // first (Compiler/Meaning/Turned.range).
   @builtin #graph {
     function + { let other: #Construct.name;  return #Construct.name }
     function - { let other: #Construct.name;  return #Construct.name }
@@ -28,8 +29,8 @@ macro float: Construct {
     function <= { let other: #Construct.name;  return Bool }
     function >= { let other: #Construct.name;  return Bool }
     // Of these too each is one instruction. `nearest` is `to` as a float of
-    // this one's size, rounded where it does not fit exactly, which
-    // Float<bits: 32>(x) refuses: `Float<bits: 32>(0.0).nearest(to: x)`.
+    // this one's size, rounded where it does not fit exactly, as
+    // Float<bits: 32>(x) is.
     // `pattern` is the bits it is made of, as a number: the sign, how often it
     // is doubled, and the fraction. `withPattern` is the float of this size
     // that has these.

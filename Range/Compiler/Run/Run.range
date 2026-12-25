@@ -498,10 +498,8 @@ construct Runner {
 
     function isInfinite { let x: Float;  return x = infinite | x = -infinite }
 
-    // Whether a Float<bits: 32> has `x`.
-    function isShort { let x: Float;  return Float(rounded(x: x)) = x }
-
-    // `Byte(n)`, `Float(n)`: the same value as a number of `size`, or a trap.
+    // `Byte(n)`, `Float(n)`: the same value as a number of `size`, or a trap; a
+    // Float is rounded.
     function converted {
         let held: Held
         let size: Int
@@ -514,9 +512,7 @@ construct Runner {
         }
         held = .real(x) & to.float -> {
             to.bits = 64 -> return held
-            isShort(x: x) -> return Held.short(value: Float<bits: 32>(x), size: size)
-            trap(at: at, what: "the value has no exact \(name)")
-            return Held.nothing
+            return Held.short(value: rounded(x: x), size: size)
         }
         held = .short(x, _) & to.float -> {
             to.bits = 32 -> return Held.short(value: x, size: size)

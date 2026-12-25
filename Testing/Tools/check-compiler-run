@@ -203,6 +203,9 @@ ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/N
 status=0
 ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/AbsentBeside.range" 2>&1)" || status=$?
 [[ "$status" = 42 && "$ran" = $'0 0 0 0 0 0\n10 10 10 10 10 1\n20 20 20 20 20 2\n20\n20 10 0\n20 3\n100 4\n3' ]] || fail "--now of absent-beside gave $status: $ran"
+# A number that is made one of another type where that is asked for.
+ran="$("$REPO_ROOT/Testing/Tools/measure-run" "$compiler" "$REPO_ROOT/Testing/Compiler/Native/Turned.range")" || fail "turned numbers run in another way: $ran"
+[[ "$ran" == *"1 the same"* ]] || fail "turned numbers did not run: $ran"
 # Optional<Int> is what Int? is, and never without an end.
 status=0
 ran="$("$compiler" --now "${language_sources[@]}" "$REPO_ROOT/Testing/Compiler/Native/MacroOptional.range" 2>&1)" || status=$?

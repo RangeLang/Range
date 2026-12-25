@@ -23,7 +23,8 @@ macro integer: Construct {
   // scalar: each traps when its result does not fit the specialization's bits
   // and signedness, and `/` and `%` trap on division by zero. Inside the
   // construct `#Construct.name` is the specialization itself, so Int<bits: 8> adds only
-  // Int<bits: 8> values: mixed widths are rejected.
+  // Int<bits: 8> values: beside a longer one it is made that first
+  // (Compiler/Meaning/Turned.range).
   //
   // Precedence and associativity are fixed in the compiler
   // (Compiler/Reading/Outline.range), tightest first: prefix `!` and `-`,

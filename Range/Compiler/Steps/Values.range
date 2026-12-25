@@ -28,14 +28,28 @@ extension Plan {
         let reach: graph.asks(at: of)
         reach >= 0 -> {
             depth(reach: reach) > 0 | depthAsked(reach: reach, given: 0) > 0 -> {
-                let from: promoted(of: of, from: plain(of: of), into: into)
+                let from: promoted(of: of, from: turned(of: of), into: into)
                 return bring(from: from, into: into, thing: of)
             }
         }
-        return plain(of: of, into: into)
+        return turned(of: of, into: into)
     }
 
-    // The same, before it is held in the optional that is asked for.
+    // The same, before it is held in the optional that is asked for: a number
+    // as one of the type that is.
+    function turned {
+        let of: Int
+        let into: -1
+        let to: graph.turned(at: of)
+        to < 0 -> return plain(of: of, into: into)
+        let size: sizeOf(reach: to)
+        graph.known(value: of) = .present(n) -> return fitted(from: constant(held: Held.number(n)), held: Held.number(n), size: size, into: into, at: of)
+        let makes: space(into: into)
+        step(does: Does.converts, a: plain(of: of), b: size, makes: makes, thing: of)
+        return makes
+    }
+
+    // The same, as what it is alone.
     function plain {
         let of: Int
         let into: -1

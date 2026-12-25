@@ -1,0 +1,91 @@
+// A number is made one of another type by itself where that is asked for
+// (Compiler/Meaning/Turned.range).
+
+construct Tint { let red: Float<bits: 32>;  state green: Float<bits: 32>(0.0);  state alpha: 1.0 }
+construct Counter { state total: 0;  function add { let by: Int;  total: total + by } }
+construct Scaled { let x: Float<bits: 32>;  function * { let by: Float<bits: 32>;  return Scaled(x: x * by) } }
+enum Told { case number: Int;  case nothing }
+
+function total { let _ n: Int;  return n * 2 }
+function small { let _ n: Byte;  return n }
+function tiny { let _ n: Int<bits: 8>;  return n }
+function middle { let _ n: Int<bits: 32>;  return n + 1 }
+function long { let _ x: Float;  return x }
+function short { let _ x: Float<bits: 32>;  return x }
+function perhaps { let _ n: Int?;  n = .present(m) -> return m;  return -1 }
+function shorts { let _ all: Array<Float<bits: 32>>;  return all }
+function through { let _ n: Byte;  let _ by: (Int) -> Int;  return by(n) }
+function given { let _ n: Byte;  let _ by: (Byte) -> Int;  return by(n) }
+function wide<T: @integer> { let _ n: T;  let all: Array<T>;  return all.count }
+
+// The exact one runs, and else one that is reached.
+function which { let _ n: Int;  return "Int" }
+function which { let _ n: Byte;  return "Byte" }
+function which { let _ x: Float;  return "Float" }
+function other { let _ n: Int<bits: 32>;  return "Int<bits: 32>" }
+function other { let _ x: Float<bits: 32>;  return "Float<bits: 32>" }
+
+construct Box<T> { let item: T;  state all: Array<T>();  function put { let _ one: T;  all.append(one) } }
+function summed { let n: Byte;  n = 0 -> return Int(1);  return n + summed(n: n - 1) }
+macro shows: Construct { let half: Float<bits: 32>(0.5);  let long: 0.25;  let b: Byte(3);  let n: 1400;  half * long != 0.125 | b + n != 1403 -> diagnostic("a macro turns numbers otherwise") }
+@shows construct Shown { let n: Int }
+
+@main {
+    let byte: Byte(200)
+    let low: Int<bits: 8>(-5)
+    let one: Float<bits: 32>(0.1)
+    state x: 0.9
+    state n: 1000
+
+    // An input, a member, a state, an element.
+    print("\(total(byte)) \(total(low)) \(middle(byte)) \(middle(low))")
+    print("\(short(x)) \(long(one)) \(Tint(red: x, green: 0.3))")
+    state tint: Tint(red: x, green: one)
+    tint.green: x
+    tint.alpha: one
+    print("\(tint)")
+    n: byte
+    print("\(n)")
+    state counter: Counter()
+    counter.add(by: byte)
+    counter.total: counter.total + low
+    print("\(counter.total)")
+    state numbers: Array<Int>()
+    numbers.append(byte)
+    numbers.append(low)
+    numbers[0]: low
+    print("\(numbers)")
+    print("\(shorts([x, 0.5, one]))")
+
+    // An optional, a case, a closure.
+    print("\(perhaps(byte)) \(Told.number(byte)) \(through(byte) { n in n + 1 }) \(given(byte) { n in n })")
+    state maybe: Int?.absent
+    maybe: byte
+    print("\(maybe)")
+    print("\(total({ n > 3 -> byte;  n > 2 -> n;  low }))")
+
+    // Known to fit.
+    let many: 14
+    print("\(small(many)) \(tiny(many)) \(middle(many))")
+
+    // The shorter of two is made the longer.
+    n: 1000
+    print("\(byte + n) \(n + byte) \(byte * n - low) \(byte < n) \(n > byte) \(byte + low * n)")
+    print("\(one * x) \(x * one) \(one = x) \(x = one) \(one < x) \(1 + byte)")
+    print("\(byte = n) \(byte != n) \(Int(200) = byte) \(low + middle(low)) \(maybe = byte) \(byte = maybe)")
+    print("\(-low + n) \(byte / 7 * n) \(Scaled(x: 2.0) * x)")
+    print("\([byte..<203]) \(wide(byte, all: [byte]))")
+    (byte..<203).each { at in print("\(at)") }
+    print("\(which(byte)) \(which(low)) \(which(n)) \(which(one)) \(other(byte)) \(other(x))")
+
+    let steep: Int<bits: 64, signed: false>(7)
+    print("\(steep + many) \(many + steep) \(steep = many)")
+    state box: Box<Int>(item: byte)
+    box.put(low)
+    print("\(box) \(summed(n: byte)) \(numbers[Byte(1)])")
+    print("\(through(byte) { at in at > 3 -> low;  at }) \(through(byte) { at in { at > 300 -> at;  low } })")
+
+    // Written out it rounds as well.
+    print("\(Float<bits: 32>(x)) \(Float<bits: 32>(1.0e300 * x)) \(Float(Float<bits: 32>(x)) = x)")
+    return 42
+}

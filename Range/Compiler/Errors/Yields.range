@@ -15,7 +15,7 @@ extension Errors {
         let perhaps: false
         state first: -1
         state literal: -1
-        let wanted: { held(holder: block, fact: .takes) >= 0 -> -1;  within(reach: $graph.wanted(at: block)) }
+        let wanted: { held(holder: block, fact: .takes) >= 0 -> $graph.wantedOf(closure: block);  within(reach: $graph.wanted(at: block)) }
         graph.valuesOf(block: block).each { value in
             !perhaps & holder(of: value) != block & $graph.isOnlyRun(value: value) -> continue
             perhaps & $graph.follow(thing: value) < 0 -> { givesNothing(value: value) != "" -> return }
@@ -23,7 +23,7 @@ extension Errors {
             graph.casesName(value: value) >= 0 -> continue
             // A literal is what is asked for, if it can be, or of the others.
             let light: $graph.isWritten(value: value) | $graph.isGiven(value: value)
-            let suits: { light & wanted >= 0 -> $graph.fitsIn(wanted: wanted, value: value) != 0;  false }
+            let suits: { wanted < 0 -> false;  light -> $graph.fitsIn(wanted: wanted, value: value) != 0;  $graph.becomes(wanted: wanted, value: value) }
             let written: light & !suits
             let one: { suits -> wanted;  written -> $graph.plain(value: value);  $graph.follow(thing: value) }
             one < 0 -> continue

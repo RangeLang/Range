@@ -223,7 +223,8 @@ extension Plan {
     }
 
     // `Byte(n)`, `Float<bits: 32>(x)` and `Int()`: a number of another is its
-    // value, or the program stops; a written one is of that size at once.
+    // value, or the program stops; a Float is rounded, and a written number of
+    // that size at once.
     function sized {
         let declaration: Int
         let call: Int

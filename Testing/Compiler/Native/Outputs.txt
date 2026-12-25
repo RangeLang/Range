@@ -146,8 +146,8 @@ call-receivers|through 1108 1108 1108
 call-receivers|within 306 306 306
 constant-overflow=134
 constant-overflow!constant-overflow.range:1:36: result of '+' does not fit Int
-conversion-float-narrow=134
-conversion-float-narrow!conversion-float-narrow.range:1:23: the value has no exact Float<bits: 32>
+conversion-float-narrow=0
+conversion-float-narrow|0.1 inf
 conversion-inexact=134
 conversion-inexact!conversion-inexact.range:1:36: the value has no exact Float
 conversion-inexact-single=134
@@ -1475,3 +1475,28 @@ open-faces|6
 open-faces|99
 open-faces|7
 open-faces|fruit 100, pear 7, other
+turned=42
+turned|400 -10 201 -4
+turned|0.9 0.10000000149011612 Tint(red: 0.9, green: 0.3, alpha: 1.0)
+turned|Tint(red: 0.9, green: 0.9, alpha: 0.10000000149011612)
+turned|200
+turned|195
+turned|[-5, -5]
+turned|[0.9, 0.5, 0.1]
+turned|200 .number(200) 201 200
+turned|.present(200)
+turned|400
+turned|14 14 15
+turned|1200 1200 200005 true true -4800
+turned|0.09000000134110452 0.09000000134110452 false false true 201
+turned|false true true -9 true true
+turned|1005 28000 Scaled(x: 1.8)
+turned|[200, 201, 202] 1
+turned|200
+turned|201
+turned|202
+turned|Byte Int Int Float Int<bits: 32> Float<bits: 32>
+turned|21 21 false
+turned|Box(item: 200, all: [-5]) 20101 -5
+turned|-5 -5
+turned|0.9 inf false

@@ -376,7 +376,20 @@ extension Errors {
         }
         let found: $graph.typeShown(reach: is_)
         found = "" | found = asked -> return
-        say(at: value, message: { by != "" -> "\(by), but \(what) is \(found)";  "\(what) requires \(asked); found \(found)\(hint)" })
+        say(at: value, message: { by != "" -> "\(by), but \(what) is \(found)";  "\(what) requires \(asked); found \(found)\({ hint = "" -> made(value: value, wanted: wanted);  hint })" })
+    }
+
+    // What to write for an Int that may not fit the Byte that is asked for.
+    function made {
+        let value: Int
+        let wanted: Int
+        let inner: $graph.innermost(reach: wanted)
+        let to: $graph.width(of: inner)
+        let from: $graph.width(of: $graph.follow(thing: value))
+        to = .absent | from = .absent | word(of: value) = .dollar | $graph.isWritten(value: value) -> return ""
+        to.float | from.float | $graph.becomes(wanted: wanted, value: value) -> return ""
+        let named: word(of: value).isName() | word(of: value) = .dot
+        return ": write \($graph.typeShown(reach: inner))(\({ named -> writtenText(at: value);  "…" })), which stops the program if it does not fit"
     }
 
     // How to begin `x`, of `state x: 0` and `x: x + 0.5`, so that it can be
@@ -418,6 +431,14 @@ extension Errors {
     // known may fit, and what fits an Int fits an Int?. Asked before a
     // message is put together, which is seldom needed.
     function fits {
+        let wanted: Int
+        let value: Int
+        // Whether a Float may be made a shorter one, which is not compared.
+        let rounds: true
+        return fitsItself(wanted: wanted, value: value) | $graph.becomes(wanted: wanted, value: value, rounds: rounds)
+    }
+
+    function fitsItself {
         let wanted: Int
         let value: Int
         value < 0 | wanted < 0 -> return true
@@ -884,7 +905,9 @@ extension Errors {
         }
         // `@project(imports: [Shapes])`: a macro is given the types themselves.
         $graph.asksType(value: item) & statesType(value: item) -> return
-        valueless(call: item) | fits(wanted: wanted, value: item) -> return
+        // The two ends of `[b..<n]` are of one type where nothing is asked.
+        let alone: holder(of: item) != list & $graph.wanted(at: list) < 0
+        valueless(call: item) | { alone -> fitsItself(wanted: wanted, value: item);  fits(wanted: wanted, value: item) } -> return
         fitted(value: item, wanted: wanted, what: "value \(placeIn(list: list, item: item)) of this list")
     }
 
@@ -1067,14 +1090,15 @@ extension Errors {
 
     // The number of the type on one side of an operator: one past those of
     // all types for a 5, and two for a 2.5, which more than one type reads.
-    // -1 for what else is written of literals.
+    // -1 for what else is written of literals, and for the n of `let n: 14`,
+    // which fits by what it is.
     function keyBeside {
         let value: Int
         let reach: Int
         let word: word(of: value)
         word = .integer -> return graph.things.count * 3
         word = .float -> return graph.things.count * 3 + 1
-        $graph.isWritten(value: value) | $graph.isGiven(value: value) -> return -1
+        $graph.isWritten(value: value) | $graph.isGiven(value: value) | $graph.known(value: value) != .absent -> return -1
         return keyOf(reach: reach)
     }
 
@@ -1103,13 +1127,13 @@ extension Errors {
         let known: { compares -> one;  $graph.beside(operator: at, left: left) }
         let wanted: { known < 0 -> soleBeside(operator: at, of: one);  known }
         wanted < 0 -> return
-        fits(wanted: wanted, value: right) -> {
+        fits(wanted: wanted, value: right, rounds: !compares) -> {
             compares -> compared(at: at, left: left, type: one)
             return
         }
         lacksOne(reach: one) | lacksOne(reach: other) -> return
         let same: compares | $graph.same(a: wanted, b: one)
-        same & fits(wanted: other, value: left) -> return
+        same & fits(wanted: other, value: left, rounds: false) -> return
         let found: $graph.typeShown(reach: other)
         let asks: $graph.typeShown(reach: { same -> one;  wanted })
         found = "" | asks = "" -> return
@@ -1119,6 +1143,6 @@ extension Errors {
             return
         }
         same -> { say(at: at, message: "operator '\(text(of: at))' requires matching types; found \(asks) and \(found)\(madeFloat(at: at, left: left, right: right, one: one, other: other))");  return }
-        say(at: right, message: "the right operand of '\(text(of: at))' requires \(asks); found \(found)")
+        say(at: right, message: "the right operand of '\(text(of: at))' requires \(asks); found \(found)\(made(value: right, wanted: wanted))")
     }
 }
