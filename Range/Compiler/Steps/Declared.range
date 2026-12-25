@@ -169,7 +169,6 @@ extension Plan {
         state room: -1
         lines_.each { line, place in
             applies(declaration: line, macro_: .many) -> many: place
-            applies(declaration: line, macro_: .filled) -> filled: place
             slots & graph.isBuiltinLine(line: line) -> {
                 let does: primitive(line: line)
                 does = .length -> filled: place

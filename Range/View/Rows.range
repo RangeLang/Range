@@ -93,7 +93,7 @@ extension ViewPath {
     // Each has one more than the last before it of the same call.
     function counted {
         let _ children: Array<@view>
-        state all: Array<Int>(capacity: children.count)
+        state all: Array<Int>()
         all.resize(to: children.count)
         children.each { child, at in
             let call: child.viewMadeBy().number

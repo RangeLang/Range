@@ -20,11 +20,10 @@ construct Stop {
     let from: Int
     let thing: Int
     let what: Int
-    // The registers of a position, of how many there are, and of the block,
-    // where that is what it says.
+    // The registers of a position and of how many there are, where that is
+    // what it says.
     let at: -1
     let count: -1
-    let block: -1
 }
 
 // What is done away from the way that is usual: the branch there, where it

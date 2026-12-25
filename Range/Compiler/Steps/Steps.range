@@ -176,8 +176,8 @@ construct Step {
     //     shows                                   -3 for the one step of the
     //                                             function that writes a type
     //                                             (Machine/InText.range)
-    //     slotReads, slotWrites, slotLifts,       of a value: which field has
-    //     resizes                                 @filled
+    //     slotReads, slotWrites, slotLifts,       of a value: which field is
+    //     resizes                                 the count
     let to: -1
 }
 
@@ -212,9 +212,8 @@ construct Shape {
     // value of (Kept.range).
     let lines: Array<Int>
     let stored: Int
-    // Which of them applies @many, which says how many of the slots hold
-    // something, by @filled or as the `count`, and which how many there are,
-    // the `capacity`; or -1.
+    // Which of them applies @many, which is the count of those slots that
+    // hold something, and which the capacity, how many there are; or -1.
     let many: Int
     let filled: Int
     let room: Int

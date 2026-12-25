@@ -22,7 +22,7 @@ function emptied {
     state list: [1, 2, 3]
     state sum: 0
     list.drop(at: 1)
-    list.count: 2
+    list.count != 2 | list.capacity < 2 -> return 8
     list.each { x in sum: sum * 10 + x }
     sum != 13 -> return 2
     list.slice(at: 0..<2) != [1, 3] | list.slice(at: 2..<2) != Array<Int>() -> return 3
@@ -39,5 +39,24 @@ function emptied {
     fruits.remove(at: 0)
     fruits.append(Apple())
     fruits.count != 2 | fruits[1] != Apple -> return 7
+    // The slots say how many there are: fewer let go of what stood in them, and
+    // more are free ones, which `fillNext` fills.
+    let whole: words
+    words.resize(to: some - 1)
+    words != ["a"] | words.capacity != 1 | whole.count != 3 -> return 9
+    words.resize(to: some)
+    words.count != 1 | words.capacity != 2 -> return 10
+    words.fillNext("z")
+    words != ["a", "z"] -> return 11
+    state shelves: [["a", "b"], ["c"]]
+    shelves[0].resize(to: some - 1)
+    shelves[0].append("d\(some)")
+    shelves != [["a", "d2"], ["c"]] -> return 12
+    // Bytes for another language to write in.
+    state bytes: emptyBytes(count: some + 3)
+    bytes != [0, 0, 0, 0, 0] -> return 13
+    bytes[1]: 65
+    bytes.resize(to: some)
+    bytes != [0, 65] | emptyBytes(count: 0).count != 0 -> return 14
     return 42
 }

@@ -689,17 +689,17 @@ dotted "$work_root/after.range" > "$work_root/out"
 cmp -s - "$work_root/out" <<'MEANT' || fail "after a dot, --means says: $(cat "$work_root/out")"
 after.range:3:53 other means after.range:3:35
 after.range:6:12 near means after.range:1:45
-after.range:6:17 count means Collection.range:23:21
+after.range:6:17 count means Collection.range:23:22
 after.range:8:11 items waits
 after.range:8:17 count waits
 after.range:10:9 item means after.range:2:20
 after.range:10:14 item means after.range:2:20
 after.range:10:19 near means after.range:1:45
-after.range:10:24 count means Collection.range:23:21
+after.range:10:24 count means Collection.range:23:22
 after.range:11:9 more means after.range:2:34
-after.range:11:14 count means Collection.range:23:21
+after.range:11:14 count means Collection.range:23:22
 after.range:11:20 count waits
-after.range:13:10 count means Collection.range:23:21
+after.range:13:10 count means Collection.range:23:22
 after.range:15:10 self means after.range:3:18
 after.range:15:15 count waits
 after.range:16:10 other means after.range:3:35
@@ -964,7 +964,7 @@ asked.range:4:49 first means Collection.range:120:13
 asked.range:5:48 green means asked.range:1:19
 asked.range:5:80 red means asked.range:1:26
 asked.range:5:101 red means asked.range:1:26
-asked.range:6:58 count means Collection.range:23:21
+asked.range:6:58 count means Collection.range:23:22
 asked.range:8:38 red means asked.range:1:26
 asked.range:8:50 green means asked.range:1:19
 asked.range:8:58 red means asked.range:1:26
@@ -979,7 +979,7 @@ asked.range:14:11 x means asked.range:2:19
 asked.range:15:11 shade means asked.range:2:32
 asked.range:15:20 red means asked.range:1:26
 asked.range:15:32 all means asked.range:2:51
-asked.range:15:36 count means Collection.range:23:21
+asked.range:15:36 count means Collection.range:23:22
 asked.range:16:36 red waits
 asked.range:16:54 green means asked.range:1:19
 asked.range:16:63 red means asked.range:1:26
@@ -1305,7 +1305,7 @@ PROGRAM
 dotted "$work_root/perhaps.range" > "$work_root/out"
 cmp -s - "$work_root/out" <<'MEANT' || fail "after a dot, --means says: $(cat "$work_root/out")"
 perhaps.range:4:26 members means Construct.range:4:5
-perhaps.range:4:34 count means Collection.range:23:21
+perhaps.range:4:34 count means Collection.range:23:22
 perhaps.range:5:43 name quoted
 perhaps.range:6:35 name quoted
 perhaps.range:11:33 width means perhaps.range:1:18

@@ -1524,7 +1524,7 @@ construct Runner {
     }
 
     // Whether the position `at` is one of those the count says are filled: the
-    // field `by` of `fields`, which has @filled. Where there is none, it is.
+    // field `by` of `fields`. Where there is none, it is.
     function isFilled {
         let fields: Array<Held>
         let by: Int

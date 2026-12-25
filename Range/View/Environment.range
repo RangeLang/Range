@@ -36,9 +36,8 @@ function layered {
     let values: Array<@environment>
     let over: Array<@environment>
     // Every view asks this in every pass, so there is room for all at once.
-    let all: values.count + over.count
-    state result: Array<@environment>(capacity: all)
-    result.resize(to: all)
+    state result: Array<@environment>()
+    result.resize(to: values.count + over.count)
     values.each { each in result.append(each) }
     over.each { each in result.append(each) }
     return result

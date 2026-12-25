@@ -170,7 +170,7 @@ construct Code {
         let turned: other < offset
         let least: { turned -> other;  offset }
         least > 63 -> return
-        words.count: first
+        words.resize(to: first)
         put(bits + { loads -> 0x400000;  0 } + least * 32768 + { turned -> one;  two }.and(31) * 1024 + { turned -> two;  one }.and(1023))
     }
 

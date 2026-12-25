@@ -16,8 +16,7 @@ construct FileSystem {
         state facts: noFacts()
         state room: 4096
         systemOpenFacts(file: file, into: $facts) = 0 & facts[12] >= Int<bits: 64>(room) -> room: Int(facts[12]) + 1
-        state bytes: Array<Byte>()
-        bytes.resize(to: room)
+        state bytes: emptyBytes(count: room)
         state count: 0
         true {
             count = room -> { room: room * 2;  bytes.resize(to: room) }
@@ -275,8 +274,7 @@ construct FileSystem {
     // cannot be found out. macOS writes it at byte 88 of 2168.
     function diskTop {
         let of: String
-        state room: Array<Byte>()
-        room.resize(to: 2168)
+        state room: emptyBytes(count: 2168)
         systemDisk(path: of, into: $room) != 0 -> return ""
         let name: byteRegion(text: byteStorage(bytes: room, length: 2168), from: 88, to: 88 + 1024)
         return byteRegion(text: name, from: 0, to: Int(systemLength(of: name)))
@@ -319,7 +317,7 @@ construct FileSystem {
     function setting { let name: String;  systemSettingPlace(name: name).value = 0 -> return "";  return systemSetting(name: name) }
 
     // Room for the longest path macOS takes, 1024 bytes, and the text in it.
-    function noText { state room: Array<Byte>();  room.resize(to: 1024);  return room }
+    function noText { return emptyBytes(count: 1024) }
     function textIn { let room: Array<Byte>;  return byteStorage(bytes: room, length: Int(systemLengthIn(of: room))) }
 
     // C ends a path at its first zero byte, which would be another path.

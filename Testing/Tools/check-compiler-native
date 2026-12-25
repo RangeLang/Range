@@ -146,7 +146,7 @@ run slice-outside 134 "no element at 1: count is 1" \
 run slice-backwards 134 "slice(at:) begins at 1, past its end 0" \
     "$(case_file slice-backwards '@main { let xs: [1, 2];  return xs.slice(at: 1..<0).count }')"
 # read and write stop past the last element, not past the last slot, at the
-# line that asks; a count written by hand reaches no further than the slots.
+# line that asks; how many there are is for the slots to say.
 run list-ends 42 "" Testing/Compiler/Native/ListEnds.range
 run read-removed 134 ".range:1:65: no element at 2: count is 2" \
     "$(case_file read-removed '@main { state list: [7, 8, 9];  list.remove(at: 2);  return list[2] }')"
@@ -154,8 +154,8 @@ run write-removed 134 ".range:1:58: no element at 2: count is 2" \
     "$(case_file write-removed '@main { state list: [7, 8, 9];  list.remove(at: 2);  list[2]: 5;  return 0 }')"
 run read-before 134 "no element at -1: count is 3" \
     "$(case_file read-before '@main { let list: [7, 8, 9];  let at: 2 - 3;  return list[at] }')"
-run read-counted 134 "no element at 60: count is " \
-    "$(case_file read-counted '@main { state list: [7, 8, 9];  list.count: 100;  return list[60] }')"
+run list-full 134 ".range:1:67: there is no slot there: 'resize' makes more" \
+    "$(case_file list-full '@main { state list: [7, 8, 9];  list.resize(to: 3);  list.fillNext(1);  return 0 }')"
 # What the test of a loop has answered is not asked again (Machine/Answered.range),
 # and everything else is: of a list that the loop makes shorter, itself, by a
 # function or as another, of a position it goes back with or began below 0, and
@@ -918,6 +918,15 @@ later() {
     grep -Fq "${3:-not compiled yet}" "$work_root/log" || fail "$1 said something else: $(head -c 400 "$work_root/log")"
     rejections=$((rejections + 1))
 }
+# How many a list holds its slots say, and nobody sets it.
+reject list-counted "'count' is derived from other values; it is not assigned" '@main { state list: [7, 8, 9];  list.count: 100;  return list[60] }'
+reject list-emptied "'capacity' is derived from other values; it is not assigned" '@main { state list: [7, 8, 9];  list.capacity: 0;  return list[2] }'
+reject list-made "Array<Int> has no input 'count': it is derived" '@main { let list: Array<Int>(count: 3);  return list[2] }'
+reject list-lent "\$ binds to a state; 'count' is derived" 'function set { binding n: Int;  $n: 90 }
+@main { state list: [7];  set(n: $list.count);  return list[60] }'
+# With a T that is a list it is known once the program is made.
+later list-counted-as-any 'function more<T> { binding all: T;  $all.count: 7 }
+@main { state list: [1, 2];  more(all: $list);  return list[6] }' "not compiled yet: writing 'count' of this value"
 # What a macro gives under a condition is not known through `T: @document`:
 # what is worked out of it is refused, and is no 0.
 later given-under-condition 'macro document: Construct { #Construct.members.count > 0 -> #graph { extension #Construct.name { function made { return 7 } } } }

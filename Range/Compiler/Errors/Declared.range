@@ -100,13 +100,8 @@ extension Errors {
     function slotsOnce {
         let type: Int
         let many: slotted(type: type, macro_: .many)
-        let filled: slotted(type: type, macro_: .filled)
         many.count > 1 -> say(at: seenAt(declaration: many[1]), category: "builtin",
             message: "\(name(of: type)) has two @many members, '\(name(of: many[0]))' and '\(name(of: many[1]))'; a list has one")
-        filled.count > 1 -> say(at: seenAt(declaration: filled[1]), category: "builtin",
-            message: "\(name(of: type)) says twice how many slots are filled: one state applies @filled")
-        filled.count > 0 & many.count = 0 -> say(at: seenAt(declaration: filled[0]), category: "builtin",
-            message: "@filled says how many slots of a @many member are filled, and \(name(of: type)) has none")
     }
 
     // `T?` is the one enum with @optional, and `0..<9` the one construct

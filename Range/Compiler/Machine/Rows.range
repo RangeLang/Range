@@ -723,7 +723,7 @@ extension Maker {
         let step: Step
         let block: Int
         let at: Int
-        step.to >= 0 -> { asksWithin(all: [at, word(place: step.to), block], how: 0, thing: step.thing);  return }
+        step.to >= 0 -> { asksWithin(all: [at, word(place: step.to)], how: 0, thing: step.thing);  return }
         asksWithin(all: [at, block], how: 1, thing: step.thing)
     }
 

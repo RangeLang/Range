@@ -146,7 +146,7 @@ extension Lander {
         let dot: made(of: span, fact: .right, text: ".", word: .dot)
         append(holder: dot, thing: once(more: list), by: .of)
         let name: made(of: dot, fact: .name, text: "_", word: .name)
-        graph.linesOf(declaration: type).each { line in graph.applies(declaration: line, macro_: .filled) -> turns(thing: name, spells: graph.gives[line], word: .name) }
+        graph.linesOf(declaration: type).each { line in graph.counts(line: line) -> turns(thing: name, spells: graph.gives[line], word: .name) }
     }
 
     // Has the ( at `at` be `todos[place]`.

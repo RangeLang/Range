@@ -35,9 +35,7 @@ function points {
     // Equal contents with different capacities: 4 slots against 3.
     state c: Array<Int>()
     c.resize(to: 3)
-    c.capacity: 3
-    c.count: 3
-    c[0]: 1; c[1]: 2; c[2]: 3
+    c.fillNext(1); c.fillNext(2); c.fillNext(3)
     a.capacity = c.capacity | a != c -> return 5
     state d: Array<Int>()
     d.append(1); d.append(2); d.append(9)

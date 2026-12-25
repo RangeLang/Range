@@ -32,7 +32,7 @@ construct Kind_ {
     let starts: Array<Int>
     let parts: Array<Part>
     // Which fields stand in a block of their own; which has @many, and which
-    // @filled, or -1.
+    // is the count, or -1.
     let apart: Array<Bool>
     let many: -1
     let filled: -1

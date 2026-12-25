@@ -80,11 +80,9 @@ function listenLocally {
 // The bytes waiting on a socket, up to a portion; none when the client is done.
 function arrived {
     let descriptor: Int<bits: 32>
-    state bytes: Array<Byte>()
-    bytes.resize(to: portion())
-    bytes.capacity: portion()
+    state bytes: emptyBytes(count: portion())
     let count: Int(receiveBytes(descriptor: descriptor, bytes: $bytes, count: Int<bits: 64>(portion()), flags: 0x80))
-    count > 0 -> bytes.count: count
+    bytes.resize(to: { count > 0 -> count;  0 })
     return bytes
 }
 

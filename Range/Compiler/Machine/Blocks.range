@@ -345,11 +345,11 @@ extension Maker {
     }
 
     // Stops unless a position is one of those there. `row.to` says which
-    // words it reads: 0 the position, how many there are, and the block;
+    // words it reads: 0 the position and how many elements there are, which is
+    // never more than there are slots (Steps/Calls.range, recounts);
     // 1 the position and the block; 2 the position and how many bytes a text
     // has; 3 how many bytes, and the block they are in; 4 from, to and how
-    // many bytes; 5 how many slots there are to be; 6 as 0, where how many
-    // there are is asked already (Answered.range).
+    // many bytes; 5 how many slots there are to be.
     function within {
         let row: Row
         let how: row.to
@@ -377,19 +377,10 @@ extension Maker {
             stop(thing: row.thing, what: "byte region is outside the storage")
             return
         }
-        how = 0 | how = 6 -> {
-            let block: fetch(word: lists[row.a + 2], spare: 17)
-            how = 0 -> {
-                code.compare(a: a, b: b)
-                code.goWhen(test: Test.notBelow, target: 0)
-                noElement(thing: row.thing, at: a, count: b, block: block)
-            }
-            code.goZero(register: block, target: 0)
-            noElement(thing: row.thing, at: a, count: b, block: block)
-            code.load(into: 16, at: block, offset: 8)
-            code.compare(a: a, b: 16)
+        how = 0 -> {
+            code.compare(a: a, b: b)
             code.goWhen(test: Test.notBelow, target: 0)
-            noElement(thing: row.thing, at: a, count: b, block: block)
+            stops.append(Stop(from: code.words.count - 1, thing: row.thing, what: -1, at: a, count: b))
             return
         }
         code.write(into: 16, number: 0)
@@ -398,14 +389,6 @@ extension Maker {
         code.compare(a: a, b: 16)
         code.goWhen(test: { how = 3 -> Test.above;  Test.notBelow }, target: 0)
         stop(thing: row.thing, what: { how = 3 -> "byte region is outside the storage";  "there is no slot there: 'resize' makes more" })
-    }
-
-    function noElement {
-        let thing: Int
-        let at: Int
-        let count: Int
-        let block: Int
-        stops.append(Stop(from: code.words.count - 1, thing: thing, what: -1, at: at, count: count, block: block))
     }
 
     // Finds the element `at` of `block`, and gives the register its address
@@ -1008,16 +991,12 @@ extension Maker {
         code.return_()
     }
 
-    // `no element at 2: count is 2`: the position in x0, the count in x1,
-    // which is never more than the block at x2 has slots; two texts follow.
+    // `no element at 2: count is 2`: the position in x0, the count in x1; two
+    // texts follow.
     function routineNoElement {
         code.move(into: 19, from: 30)
         code.move(into: 20, from: 0)
-        code.write(into: 9, number: 0)
-        code.goZero(register: 2, target: code.words.count + 2)
-        code.load(into: 9, at: 2, offset: 8)
-        code.compare(a: 1, b: 9)
-        code.pick(into: 21, test: Test.below, a: 1, b: 9)
+        code.move(into: 21, from: 1)
         code.write(into: 22, number: 2)
         let again: code.words.count
         code.loadNext(into: 1, at: 19)

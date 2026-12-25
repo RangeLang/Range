@@ -660,9 +660,7 @@ extension Plan {
         let does: Does
         let of: Int
         does != .resizes & does != .slotAdds -> return false
-        let shape: shape(of: of)
-        shape.filled < 0 -> return shape.room >= 0
-        return graph.isBuiltinLine(line: shape.lines[shape.filled])
+        return shape(of: of).filled >= 0 | shape(of: of).room >= 0
     }
 
     // `resize`, `fillNext` and `emptyBytes`, given the place `first`, of the list at

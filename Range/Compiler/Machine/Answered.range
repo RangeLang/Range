@@ -51,10 +51,9 @@ extension Maker {
                 asks -> learns(row: rows[at - 1], holds: row.does = .unless)
             }
         }
-        // Of a position in a list the slots are still to ask, how many there are.
         answers.each { at in
             let row: rows[at]
-            rows[at]: { row.does = .within & row.to != 0 -> nothing;  Row(does: row.does, a: row.a, b: row.b, makes: row.makes, thing: row.thing, to: { row.does = .within -> 6;  row.to }, fits: true) }
+            rows[at]: { row.does = .within -> nothing;  Row(does: row.does, a: row.a, b: row.b, makes: row.makes, thing: row.thing, to: row.to, fits: true) }
         }
     }
 

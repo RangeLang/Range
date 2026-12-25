@@ -296,11 +296,11 @@ construct Point { @builtin let weight: Int }
 says: Twice has two @many members, 'a' and 'b'; a list has one
 construct Twice { @many state a: Int;  @many state b: Int }
 
-says: Twice says twice how many slots are filled: one state applies @filled
-construct Twice { @many state a: Int;  @filled state n: 0;  @filled state m: 0 }
+says: no primitive is implemented for builtin member 'count'
+construct None { @builtin derived count: Int }
 
-says: @filled says how many slots of a @many member are filled, and None has none
-construct None { @filled state n: 0 }
+says: builtin function 'fillNext' fills the slot after the last element, and Bag has no @builtin derived count
+construct Bag { @many state all: Int;  @builtin function fillNext { let _ one: Int } }
 
 says: 'slots' holds @many storage and is not a value
 construct Row { @many state slots: Int;  function all { let every: slots;  return 1 } }

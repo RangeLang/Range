@@ -7,25 +7,30 @@ macro collection: Construct {
     // of a generic target. This macro cannot inspect #Construct.generics first: reflection
     // lists are collections, built with the functions it is emitting.
 
-    // The construct itself holds the header; count and capacity are ordinary
-    // members, and only the element slots use the @many primitive. @filled
-    // says count is how many of them hold an element, so read and write stop
-    // at any other position: "no element at 2: count is 2". The slot
-    // operations belong to the construct too: the compiler does them on its single
-    // @many member. Bare names such as Element resolve in the target once this
-    // code lands there.
+    // The slots of the @many member know how many they are and how many hold
+    // an element, so nobody can say something else. read and write stop at a
+    // position that is not below count: "no element at 2: count is 2". The
+    // compiler does the slot operations on the one @many member. Bare names
+    // such as Element resolve in the target once this code lands there.
     //
     // @equatable on the extension applies to the target as if the target
     // wrote it, so it checks the `=` emitted beside it.
     #graph {
         @equatable
         extension #Construct.name {
-            @filled state count: 0
-            state capacity: 0
+            // How many elements there are, and how many slots: count is never more
+            // than capacity.
+            @builtin derived count: Int
+            @builtin derived capacity: Int
             @many
             state elements: Element
 
+            // Exactly so many slots: the elements past them are let go of, and
+            // new ones are empty.
             @builtin function resize { let to: Int }
+            // Into the next free slot, the one at count, or stops the program
+            // where there is none.
+            @builtin function fillNext { let _ value: Element }
             @builtin function read { let at: Int;  return Element }
             @builtin function write { let at: Int;  let value: Element }
             // `names[0]`, and `names[0]: "Ada"`.
@@ -34,14 +39,14 @@ macro collection: Construct {
 
             // Takes the element at `at` out of the slots: the elements after
             // it move down one, and the slot the last one held is left empty,
-            // by giving the slots back past it and making them again. count
-            // is left to the caller, as remove does.
+            // by giving the slots back past it and making them again.
             function drop {
                 let at: Int
                 at < 0 | at >= count -> diagnostic("no element at \(at): count is \(count)")
                 [at..<count - 1].each { index in write(at: index, value: read(at: index + 1)) }
+                let room: capacity
                 resize(to: count - 1)
-                resize(to: capacity)
+                resize(to: room)
             }
 
             function isEmpty {
@@ -83,13 +88,9 @@ macro collection: Construct {
             @insertion
             function append {
                 let _ value: Element
-                count = capacity -> {
-                    // Four at first: from one, a list of three would move twice.
-                    capacity: { capacity = 0 -> 4;  capacity * 2 }
-                    resize(to: capacity)
-                }
-                count: count + 1
-                write(at: count - 1, value: value)
+                // Four at first: from one, a list of three would move twice.
+                count = capacity -> resize(to: { capacity = 0 -> 4;  capacity * 2 })
+                fillNext(value)
             }
 
             // Removes the element at `at` and returns it; the elements after
@@ -99,7 +100,6 @@ macro collection: Construct {
                 at < 0 | at >= count -> diagnostic("no element at \(at): count is \(count)")
                 let removed: read(at: at)
                 drop(at: at)
-                count: count - 1
                 return removed
             }
 
@@ -303,10 +303,6 @@ macro collection: Construct {
         }
     }
 
-    // capacity is the source of truth for slot count; elements is resized
-    // only to capacity. count never exceeds capacity.
-
-    // Open: restricting writes to count, capacity, and elements to these
-    // operations (a later macro); copy semantics when an Array value is
+    // Open: copy semantics when an Array value is
     // assigned; element lifetime for elements that own storage.
 }

@@ -6,33 +6,27 @@
 @builtin
 macro many: State
 
-// The state that says how many of the @many slots beside it hold an element:
-//
-//   @filled state count: 0
-//
-// read and write stop the program at a position that is not below it, and
-// never reach past the slots there are, whatever it says. Without it they
-// stop past the slots only.
-@builtin
-macro filled: State
-
 // @many has no operations of its own. The construct that owns the member
 // declares the slot primitives as builtin functions, and the compiler does them on
 // that construct's single @many member:
 //
+//   @builtin derived count: Int                 how many slots hold an element
+//   @builtin derived capacity: Int              how many slots there are
 //   @builtin resize { let to: Int }             make exactly n slots available
+//   @builtin fillNext { let _ value: Element }  fill the next free one
 //   @builtin read { let at: Int;  return Element }      the element in slot i
 //   @builtin write { let at: Int;  let value: Element }
 //
+// Where count is declared, read and write stop at a position that is not
+// below it, and otherwise past the slots only.
+//
 // resize to fewer slots releases the elements in the slots it gives back,
 // partitioned storage too; to more, the new slots are empty. Everything
-// else is written in Range over these three: Array's drop moves the later
+// else is written in Range over these: Array's drop moves the later
 // elements down with read and write, then empties the last slot by resizing
 // below it and back.
 //
-// @many does not track count, capacity, or growth policy; the owning macro
-// declares those as ordinary members, and says with @filled which one is the
-// count. The member is not a standalone value.
+// @many has no growth policy: that is the owning macro's. The member is not a standalone value.
 //
 // When the element type is a macro type, as in Array<@fruit>, a slot holds
 // which type its value is of, and that value: reading one and writing one is

@@ -18,8 +18,7 @@ function programFile {
 // The folder of those files: the Resources of its app, that of its source under
 // `range run`, or else the one the program itself is in.
 function programFolder {
-    state into: Array<Byte>()
-    into.resize(to: 4096)
+    state into: emptyBytes(count: 4096)
     pathOfProcess(ownProcess(), into: $into, room: 4096)
     let path: byteStorage(bytes: into, length: Int(lengthOfText(at: into)))
     state end: path.count

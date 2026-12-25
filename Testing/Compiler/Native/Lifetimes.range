@@ -44,10 +44,10 @@ function grid {
         state row: h[5]
         row[0]: 9
         h[5]: row
-        g.resize(to: 2)          // storage shrinks; Array's own count does not
+        g.resize(to: 2)          // the rows past them are let go
         checksum: checksum + sum(xs: a) + sum(xs: filled(n: 3)) + g.count + grid(rows: 3).count
         round: round + 1
     }
-    checksum != 200 * (1226 + 3 + 6 + 3) -> return 1
+    checksum != 200 * (1226 + 3 + 2 + 3) -> return 1
     return 42
 }

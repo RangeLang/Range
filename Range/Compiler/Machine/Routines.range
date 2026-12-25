@@ -22,10 +22,10 @@ extension Maker {
             // Several branches to one stop.
             which + 1 < stops.count -> {
                 let next: stops[which + 1]
-                next.thing = one.thing & next.what = one.what & next.at = one.at & next.count = one.count & next.block = one.block -> continue
+                next.thing = one.thing & next.what = one.what & next.at = one.at & next.count = one.count -> continue
             }
             one.at < 0 -> { says(thing: one.thing, what: one.what);  continue }
-            moves(from: [one.at, one.count, one.block], to: [0, 1, 2])
+            moves(from: [one.at, one.count], to: [0, 1])
             run(routine: Routine.noElement)
             spot(thing: one.thing, then: "no element at ").each { text in distance(to: text) }
         }

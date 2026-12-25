@@ -717,6 +717,8 @@ lent-parts|7.0 3.0 15.0
 lent-parts|6.0 3.0 14.0 0 9
 let-call-place=134
 let-call-place!let-call-place.range:3:28: no element at 9: count is 1
+list-full=134
+list-full!list-full.range:1:67: there is no slot there: 'resize' makes more
 log-invalid-base=134
 log-invalid-base!Core/Math.range: log: the base must be at least 2
 log-invalid-input=134
@@ -950,8 +952,6 @@ neighbours|29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 | 26 27 28 | 29 30 31
 neighbours|29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 | 26 27 28 | 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 | 9 9 47 2 9
 read-before=134
 read-before!read-before.range:1:58: no element at -1: count is 3
-read-counted=134
-read-counted!read-counted.range:1:62: no element at 60: count is 4
 read-removed=134
 read-removed!read-removed.range:1:65: no element at 2: count is 2
 read-text=134

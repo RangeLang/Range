@@ -246,7 +246,7 @@ stops 134 '30: no element at 1: count is 1' '@main { let t: [1];  return t[1] }'
 stops 134 "32: resize to a negative slot count" '@main { state t: [1];  t.resize(to: -1);  return 2 }'
 stops 134 '9: no 3' '@main { diagnostic("no \(3)");  return 2 }'
 stops 134 '38: no element at 3: count is 3' '@main { state t: [1, 2, 3];  return t[3] }'
-stops 70 "51: not run yet: reading a slot that nothing filled" '@main { state t: [1, 2, 3];  t.count: 4;  return t[3] }'
+stops 70 "195: not run yet: reading a slot that nothing filled" 'construct Bag { @many state all: Int;  @builtin function resize { let to: Int };  @builtin function read { let at: Int;  return Int } };  @main { state t: Bag();  t.resize(to: 4);  return t.read(at: 3) }'
 stops 65 "16: a number is written with at most 63 bits: 9223372036854775807 is the largest" '@main { return 9223372036854775808 }'
 # Without the language's sources nothing says what a condition is: said once, and
 # nothing runs.
