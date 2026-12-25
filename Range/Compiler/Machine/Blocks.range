@@ -614,6 +614,13 @@ extension Maker {
             code.goWhen(test: Test.other, target: code.words.count - 3)
             code.return_()
         }
+        // x16 times 32 bytes of q31 to x15, which is behind them then.
+        of = .clears -> {
+            code.put(0xAC817DFF)
+            code.subtractWrittenAsked(into: 16, a: 16, number: 1)
+            code.goWhen(test: Test.other, target: code.words.count - 2)
+            code.return_()
+        }
         of = .resizes -> routineResizes()
         of = .addsText -> routineAddsText()
         of = .matches -> routineMatches()

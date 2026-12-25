@@ -43,7 +43,7 @@ enum Routine {
     // The same to where errors go; and `no element at 2: count is 2`.
     case tells, tellsNumber, tellsUnsigned, tellsText, tellsFloat, tellsShort, aborts, noElement
     // On blocks (Blocks.range).
-    case holds, letsGo, copies, brings, resizes, addsText, addsNumber, addsUnsigned, addsFloat, addsShort, matches
+    case holds, letsGo, copies, brings, clears, resizes, addsText, addsNumber, addsUnsigned, addsFloat, addsShort, matches
     // For what another language provides (Outside.range).
     case lends, takesText, frees, counts, tellsWord
     // For a program that is replaced while it runs (Live.range).
@@ -247,6 +247,7 @@ construct Maker {
     // Makes instructions of the rows.
     function finish {
         settler.failed -> return
+        knownWords()
         // Fewer rows first, in the order they are run; who holds what is
         // asked of those.
         tidy()
@@ -258,6 +259,7 @@ construct Maker {
         tidy()
         shorten()
         loosen()
+        knownFirst()
         own()
         live()
         join()
@@ -319,6 +321,32 @@ construct Maker {
             let a: { row.a >= 0 -> same[row.a];  row.a }
             let b: { row.b >= 0 & readCount(row: row) = 2 -> same[row.b];  row.b }
             rows[at]: Row(does: row.does, a: a, b: b, makes: row.makes, thing: row.thing, to: row.to, fits: row.fits, touches: row.touches)
+        }
+    }
+
+    // A word that is made once, and of a known number, is that number where
+    // it is copied, put into a block or given to a call: it needs no register
+    // until then.
+    function knownWords {
+        state makes: Array<Int>()
+        state knowns: Array<Int>()
+        [0..<words].each { at in makes.append({ at < given | regionOf[at] >= 0 -> 2;  0 });  knowns.append(0) }
+        rows.each { row in
+            row.makes < 0 -> continue
+            !isMany(row: row) -> { makes[row.makes]: makes[row.makes] + 1;  continue }
+            [0..<row.makes].each { which in makes[lists[row.a + row.b + which]]: 2 }
+        }
+        [0..<rows.count].each { at in
+            let row: rows[at]
+            row.does = .calls | row.does = .saves -> { [row.a..<row.a + row.b].each { which in
+                let word: lists[which]
+                word >= 0 -> { knowns[word] < 0 & floats[word] = 0 -> lists[which]: knowns[word] }
+            } }
+            row.does != .copies -> continue
+            let from: { row.a >= 0 -> knowns[row.a];  row.a }
+            from = 0 -> continue
+            makes[row.makes] = 1 -> knowns[row.makes]: from
+            row.a >= 0 -> rows[at]: Row(does: row.does, a: from, b: row.b, makes: row.makes, thing: row.thing, to: row.to)
         }
     }
 
@@ -432,6 +460,8 @@ construct Maker {
         does = .stays -> return 0
         let more: brings(row: row, at: at)
         more > 0 -> return more
+        let filled: fills(row: row, at: at)
+        filled > 0 -> return filled - 1
         does = .closes -> {
             begin()
             settler.checks & running = 0 -> run(routine: Routine.starts)

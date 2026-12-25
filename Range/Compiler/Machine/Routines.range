@@ -69,7 +69,7 @@ extension Maker {
     }
     let every: [
         Routine.stops, Routine.writes, Routine.writesNumber, Routine.writesUnsigned, Routine.writesText, Routine.tells, Routine.tellsNumber, Routine.noElement,
-        Routine.holds, Routine.letsGo, Routine.copies, Routine.brings, Routine.resizes, Routine.addsText, Routine.addsNumber, Routine.addsUnsigned, Routine.matches,
+        Routine.holds, Routine.letsGo, Routine.copies, Routine.brings, Routine.clears, Routine.resizes, Routine.addsText, Routine.addsNumber, Routine.addsUnsigned, Routine.matches,
         Routine.writesFloat, Routine.writesShort, Routine.tellsUnsigned, Routine.tellsText, Routine.tellsFloat, Routine.tellsShort, Routine.aborts,
         Routine.addsFloat, Routine.addsShort, Routine.lends, Routine.takesText, Routine.frees, Routine.counts, Routine.tellsWord,
         Routine.outlives, Routine.asksAge, Routine.hears, Routine.checks, Routine.lost, Routine.starts, Routine.ends, Routine.notes, Routine.misses

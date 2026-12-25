@@ -388,7 +388,8 @@ extension Maker {
     }
 
     // `bytes` bytes from `read` past the register `from` to `written` past
-    // `to`: those of x14 to x17 that are neither are free.
+    // `to`: those of x14 to x17 that are neither are free. With `from` -1
+    // they are the 0 of q31.
     function copy {
         let from: Int
         let read: Int
@@ -396,16 +397,141 @@ extension Maker {
         let written: Int
         let bytes: Int
         let shared: bytes >= 192 & !isLeaf
-        let near: !shared & code.reaches(at: read, bytes: bytes)
+        let near: from < 0 | !shared & code.reaches(at: read, bytes: bytes)
         let there: !shared & code.reaches(at: written, bytes: bytes)
         let a: { near -> from;  14 }
         let b: { there -> to;  shared | a != 15 -> 15;  17 }
         !near -> further(into: a, from: from, by: read)
         !there -> further(into: b, from: to, by: written)
-        shared -> { code.write(into: 16, number: bytes / 32);  run(routine: Routine.brings) }
+        shared -> { code.write(into: 16, number: bytes / 32);  run(routine: { from < 0 -> Routine.clears;  Routine.brings }) }
         let done: { shared -> bytes / 32 * 32;  0 }
         code.copies(from: a, read: { near -> read;  -done }, to: b, written: { there -> written;  -done }, bytes: bytes, done: done)
     }
+
+    // Between two jumps or calls the known numbers of a large value of the
+    // frame go before what else is put into it, so that they are written as
+    // one (`fills`): most of what a view has is what its members begin with.
+    function knownFirst {
+        regions.count = 0 -> return
+        state many: 0
+        rows.each { row in row.does = .copies & row.a < 0 -> { baseOf(word: row.makes) < 0 & regionOf[row.makes] >= 0 -> many: many + 1 } }
+        many < 4 -> return
+        // By the region: the first row that writes to it; by the word: the last
+        // that has to do with it; by the row: before which it goes, or -1.
+        state firsts_: Array<Int>()
+        state lasts: Array<Int>()
+        state to: Array<Int>()
+        state next: Array<Int>()
+        state heads_: Array<Int>()
+        regions.each { one in firsts_.append(-1) }
+        [0..<words].each { word in lasts.append(-1) }
+        state since: 0
+        // Whether one is written to since then: what was read before is nothing to it.
+        state open: false
+        rows.each { row, at in
+            to.append(-1)
+            next.append(-1)
+            heads_.append(-1)
+            landings[at] -> { since: at;  open: false }
+            let word: row.makes
+            let region: { word < 0 -> -1;  isMany(row: row) -> -1;  regionOf[word] }
+            region < 0 & !open -> continue
+            open: true
+            isMany(row: row) | row.touches >= 0 | goesTo(row: row) >= 0 -> { since: at + 1;  open: false;  continue }
+            [0..<readCount(row: row)].each { which in let word: readAt(row: row, at: which);  word >= 0 -> lasts[word]: at }
+            word < 0 -> continue
+            region >= 0 -> {
+                firsts_[region] < since -> firsts_[region]: at
+                row.does = .copies & row.a < 0 & baseOf(word: word) < 0 & lasts[word] < firsts_[region] -> to[at]: firsts_[region]
+            }
+            lasts[word]: at
+        }
+        [0..<rows.count].each { turn in
+            let at: rows.count - 1 - turn
+            to[at] >= 0 -> { next[at]: heads_[to[at]];  heads_[to[at]]: at }
+        }
+        let old: rows
+        rows: Array<Row>()
+        old.each { row, at in
+            state one: heads_[at]
+            one >= 0 { rows.append(old[one]);  one: next[one] }
+            to[at] < 0 -> rows.append(row)
+        }
+    }
+
+    // Writes the rows from `at` on that put known numbers into one value of the
+    // frame: many bytes of 0 at once, over what is written after them too, and
+    // then the others. How many rows that were, or 0.
+    function fills {
+        let row: Row
+        let at: Int
+        row.does != .copies | row.a >= 0 -> return 0
+        let which: regionOf[row.makes]
+        which < 0 -> return 0
+        let region: regions[which]
+        region.base >= 0 | at + 1 = rows.count | landings[at + 1] -> return 0
+        rows[at + 1].does != .copies | rows[at + 1].a >= 0 -> return 0
+        // By the word: 0 for one that stays, 1 for a 0, 2 for another number,
+        // 3 for one that is written before it is read.
+        state so: Array<Int>()
+        [0..<region.count].each { one in so.append(0) }
+        state end: at
+        end < rows.count {
+            let one: rows[end]
+            one.does != .copies | one.a >= 0 | end > at & landings[end] -> break
+            regionOf[one.makes] != which -> break
+            so[one.makes - region.first]: { fetchesNothing(word: one.a) -> 1;  2 }
+            end: end + 1
+        }
+        [end..<{ end + 200 < rows.count -> end + 200;  rows.count }].each { later in
+            let one: rows[later]
+            landings[later] | isMany(row: one) | one.touches >= 0 | one.does = .refers | goesTo(row: one) >= 0 | !goesOn(row: one) -> break
+            [0..<readCount(row: one)].each { each in
+                let word: readAt(row: one, at: each)
+                word >= 0 -> { regionOf[same[word]] = which -> { so[same[word] - region.first] = 0 -> so[same[word] - region.first]: -1 } }
+            }
+            one.makes >= 0 -> { regionOf[one.makes] = which -> { so[one.makes - region.first] = 0 -> so[one.makes - region.first]: 3 } }
+        }
+        // From the first 0 to the last with less than 32 bytes in between.
+        state clear: false
+        state first: 0
+        first < region.count {
+            so[first] != 1 -> { first: first + 1;  continue }
+            let from: cells[region.cell + first].offset
+            state last: first
+            state count: 0
+            state next: first
+            next < region.count {
+                let cell: cells[region.cell + next]
+                so[next] < 1 | cell.offset > cells[region.cell + last].offset + 40 -> break
+                so[next] = 1 -> { last: next;  count: count + 1 }
+                next: next + 1
+            }
+            let bytes: cells[region.cell + last].offset + cells[region.cell + last].bytes - from
+            let start: offset(of: homes[region.first + first])
+            let alone: { start + bytes < 512 -> (count + 1) / 2;  count }
+            let together: { clear -> 0;  1 } + { bytes >= 192 -> 4;  code.reaches(at: start, bytes: bytes) -> (bytes + 31) / 32;  (bytes + 63) / 32 }
+            together < alone -> {
+                !clear -> code.clearFloat()
+                clear: true
+                copy(from: -1, read: 0, to: 31, written: start, bytes: bytes)
+                [first..<last + 1].each { one in so[one] = 1 -> so[one]: 4 }
+            }
+            first: last + 1
+        }
+        // The number that x16 has.
+        state had: 0
+        [at..<end].each { one in
+            let row: rows[one]
+            so[row.makes - region.first] = 4 -> continue
+            let again: { had < 0 -> literals[-1 - had] = -1 & literals[-1 - row.a] = -1 & numbers[-1 - had] = numbers[-1 - row.a];  false }
+            let from: { again -> 16;  fetch(word: row.a, spare: 16) }
+            from = 16 -> had: row.a
+            storeWord(from: from, word: row.makes)
+        }
+        return end - at
+    }
+    function fetchesNothing { let word: Int;  return numbers[-1 - word] = 0 & literals[-1 - word] = -1 }
 
     // Finds the large places that need no words of their own, since they are
     // what others have for as long as they are read:

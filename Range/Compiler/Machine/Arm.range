@@ -98,7 +98,8 @@ construct Code {
     function reaches { let at: Int;  let bytes: Int;  return at + bytes <= 256 & bytes < 48 | at % 16 = 0 & at + bytes <= 1024 | at % 8 = 0 & bytes <= 16 & at < 4080 }
 
     // Copies the bytes from `done` to `bytes`; those before are there already,
-    // so the last ones may be taken with some of them.
+    // so the last ones may be taken with some of them. With `from` -1 they
+    // are 0, as those of q31 are then.
     function copies {
         let from: Int
         let read: Int
@@ -109,11 +110,11 @@ construct Code {
         state done: before
         done < bytes {
             let rest: bytes - done
-            let a: read + done
             let b: written + done
+            let a: { from < 0 -> b;  read + done }
             rest > 31 & a % 16 = 0 & b % 16 = 0 & a >= 0 & b >= 0 & a < 1009 & b < 1009 -> {
-                put(0xAD407C1E + a * 2048 + registerBits(from) * 32)
-                put(0xAD007C1E + b * 2048 + registerBits(to) * 32)
+                from >= 0 -> put(0xAD407C1E + a * 2048 + registerBits(from) * 32)
+                put({ from < 0 -> 0xAD007C1F;  0xAD007C1E } + b * 2048 + registerBits(to) * 32)
                 done: done + 32
                 continue
             }
@@ -125,7 +126,7 @@ construct Code {
                 more <= done & reaches(at: a - more, size: rest + more) & reaches(at: b - more, size: rest + more) -> { by: by + 1;  back: more }
             }
             !reaches(at: a - back, size: 1.shiftedLeft(by: by)) | !reaches(at: b - back, size: 1.shiftedLeft(by: by)) { by: by - 1 }
-            put(sized(by: by, at: a - back) + 0x400000 + registerBits(from) * 32)
+            from >= 0 -> put(sized(by: by, at: a - back) + 0x400000 + registerBits(from) * 32)
             put(sized(by: by, at: b - back) + registerBits(to) * 32)
             done: done - back + 1.shiftedLeft(by: by)
         }
@@ -141,6 +142,9 @@ construct Code {
     }
     // q30 and q31 from or to where `at` is, which is 32 on then.
     function floatsOn { let load: Bool;  let at: Int;  put({ load -> 0xACC17C1E;  0xAC817C1E } + registerBits(at) * 32) }
+
+    // The 16 bytes of q31, 0 each.
+    function clearFloat { put(0x6F00E41F) }
 
     // Two loads or two stores of neighbours are one of both.
     function pairs {
@@ -228,14 +232,16 @@ construct Code {
     function move { let into: Int;  let from: Int;  into != from -> either(into: into, a: 31, b: from) }
 
     // A written number: 16 bits at a time, of its complement when that has
-    // fewer of them, as -1 does.
+    // fewer of them, as -1 does. Those that are 0 at its end are left out.
     function write {
         let into: Int
         let number: Int
         let rest: { number < 0 -> number.inverted();  number }
+        state first: 0
+        rest != 0 & rest.shiftedRight(by: 16 * first).and(65535) = 0 { first: first + 1 }
         // 0x92800000 is of the complement, 0xD2800000 of the number.
-        put({ number < 0 -> 0x92800000;  0xD2800000 } + rest.and(65535) * 32 + registerBits(into))
-        [1..<4].each { part in
+        put({ number < 0 -> 0x92800000;  0xD2800000 } + first * 0x200000 + rest.shiftedRight(by: 16 * first).and(65535) * 32 + registerBits(into))
+        [first + 1..<4].each { part in
             // 0xF2800000 leaves the other bits as they are.
             rest.shiftedRight(by: 16 * part).and(65535) != 0 ->
                 put(0xF2800000 + part * 0x200000 + number.shiftedRight(by: 16 * part).and(65535) * 32 + registerBits(into))

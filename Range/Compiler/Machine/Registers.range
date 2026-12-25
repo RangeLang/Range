@@ -12,7 +12,7 @@ extension Maker {
         let word: Int
         let spare: Int
         word < 0 -> {
-            numbers[-1 - word] = 0 & literals[-1 - word] = -1 -> return 31
+            fetchesNothing(word: word) -> return 31
             writeKnown(into: spare, word: word)
             return spare
         }
