@@ -11,6 +11,13 @@ function loops { let n: Int;  state i: n;  i < 9 { i: i + 1;  -> i };  return 0 
 // A call above it is run, also where it gives a Bool.
 function has { let n: Int;  print("has");  return n > 1 }
 function asks { let n: Int;  has(n: n);  -> 5 }
+// So is a call that ends a block which is itself what is left, however deep,
+// under a condition or in a loop. One with a condition is only run.
+function called { let n: Int;  n > 3 -> return 1;  -> { print("called");  -> twice(n: n) } }
+function beside { let n: Int;  n > 3 -> return 1;  -> { n > 2 -> has(n: n);  n > 1 -> 7;  -> twice(n: n) } }
+function deep { let n: Int;  n > 3 -> 1;  -> { n > 2 -> 9;  -> { n > 1 -> { print("deep");  -> twice(n: n) };  -> twice(n: 10) } } }
+function under { let n: Int;  n > 1 -> { let m: n + 1;  -> twice(n: m) };  return 0 }
+function first { let n: Int;  state i: 0;  i < 9 { i: i + 1;  i > n -> { let m: i;  -> twice(n: m) } };  return 0 }
 
 @main {
     let n: 5
@@ -23,5 +30,12 @@ function asks { let n: Int;  has(n: n);  -> 5 }
     let leaves: { n > 4 -> "x";  -> return 6 }
     leaves != "x" | total(n: 3) != 6 | left(n: 1) != 2 -> return 7
     asks(n: 1) != 5 | truth(n: 1) | loops(n: 1) != 2 -> return 8
+    called(n: 2) != 4 | called(n: 5) != 1 -> return 9
+    beside(n: 1) != 2 | beside(n: 2) != 7 | beside(n: 3) != 7 -> return 10
+    deep(n: 1) != 20 | deep(n: 2) != 4 | deep(n: 3) != 9 -> return 11
+    under(n: 1) != 0 | under(n: 2) != 6 | first(n: 2) != 6 | first(n: 9) != 0 -> return 12
+    [1, 5].map { x in x > 3 -> 1;  -> { print("in");  -> twice(n: x) } } != [2, 1] -> return 13
+    let value: { n > 5 -> 1;  -> { print("value");  -> twice(n: n) } }
+    value != 10 -> return 14
     return 42
 }

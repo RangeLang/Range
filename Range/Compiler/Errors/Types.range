@@ -66,8 +66,7 @@ extension Errors {
             let closure: $graph.blockAround(line: around)
             held(holder: closure, fact: .takes) >= 0 -> { ofResult(value: thing, closure: closure);  return }
             !$graph.isStep(thing: around) -> return
-            // A call there is only run, unless the function ends with it.
-            graph.isRun(value: thing) & (held(holder: around, fact: .condition) >= 0 | next(of: around) >= 0) -> return
+            graph.isDone(branch: around) -> return
             givesNothing(value: thing) = "" & inFunction(thing: around) -> return
             state wanted: $graph.wanted(at: thing)
             wanted < 0 -> wanted: exits(from: around)

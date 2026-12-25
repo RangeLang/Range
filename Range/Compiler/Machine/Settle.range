@@ -123,7 +123,6 @@ construct Settler {
     // What the slots of a list are of; and the constant 0.
     let slotted: -2
     let zero: -4
-    let noText: -6
     let once: -5
     // The word of a binding a construct holds.
     let addressed: -3
@@ -1869,7 +1868,7 @@ construct Settler {
             does = .leaves | does = .yields -> {
                 // The end of one that gives a value on every way: never
                 // reached.
-                kept & asks >= 0 & step.a = plan.nothing -> { add(does: Does.stops, a: noText, thing: step.thing);  continue }
+                kept & asks >= 0 & step.a = plan.nothing -> { add(does: Does.stops, a: plan.ended, thing: step.thing);  continue }
                 kept & step.a != plan.nothing -> copies(from: a, makes: makes, thing: step.thing)
                 jumps.append(steps.count)
                 add(does: Does.goes, a: all.count, thing: step.thing)

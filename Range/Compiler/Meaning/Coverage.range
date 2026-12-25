@@ -65,9 +65,10 @@ extension Graph {
         }
         word = .arrow -> {
             held(holder: thing, fact: .condition) >= 0 -> return Going.on
-            let last: nexts[thing] < 0
-            last -> return Going.leaves
-            return Going.unsure
+            nexts[thing] >= 0 -> return Going.unsure
+            let outcome: held(holder: thing, fact: .outcome)
+            isLines(block: outcome) -> return going(thing: outcome, breaking: breaking, deep: deep)
+            return Going.leaves
         }
         facts[thing] = .outcome -> { isValue(outcome: thing) & !isRun(value: thing) -> return Going.leaves }
         // What a block given as a value gives ends it.

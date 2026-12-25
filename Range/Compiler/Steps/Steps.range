@@ -470,6 +470,7 @@ construct Plan {
         constants.append(Held.number(0))
         constants.append(Held.number(1))
         constants.append(Held.text(""))
+        constants.append(Held.text("the end was reached, and nothing given"))
         return true
     }
 
@@ -581,13 +582,15 @@ construct Plan {
         }
     }
 
-    // The places of nothing, true, false, 0, 1 and "".
+    // The places of nothing, true, false, 0, 1, "" and what is said where a
+    // function that gives a value ends without one.
     derived nothing: -1
     derived yes: -2
     derived no: -3
     derived zero: -4
     derived one: -5
     derived blank: -6
+    derived ended: -7
     // The place of the first field of what a function is called on.
     derived field: 1048576
 

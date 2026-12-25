@@ -289,22 +289,13 @@ extension Plan {
     }
 
     // Whether what stands after the `->` of `line` is what the function
-    // gives, as after return. A call, an assignment or a block is done
-    // instead, but for a call with no condition that ends the function, and
-    // `.on(3)` or `Int?.present(3)`, which call nothing.
+    // gives, as after return. An assignment, a block or a call that is only
+    // run is done instead.
     function leaves {
         let line: Int
         let of: held(holder: line, fact: .outcome)
-        let word: word(of: of)
-        !givesValue(thing: of) | word = .openBrace & held(holder: of, fact: .of) < 0 -> return false
-        word != .openParen & word != .openBrace -> return true
-        let called: held(holder: of, fact: .of)
-        word(of: called) = .dot -> {
-            let left: held(holder: called, fact: .of)
-            left < 0 | held(holder: left, fact: .optional) >= 0 -> return true
-        }
-        return held(holder: line, fact: .condition) < 0 & next(of: line) < 0
-            & word(of: graph.holders[line]) = .function
+        !givesValue(thing: of) | word(of: of) = .openBrace & held(holder: of, fact: .of) < 0 -> return false
+        return !graph.isDone(branch: line)
     }
 
     function outcome {

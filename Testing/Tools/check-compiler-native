@@ -3940,7 +3940,13 @@ run outcomes 42 "" Testing/Compiler/Native/Outcomes.range
 printf '%s\n' "positive" "big" "medium" "small" "full now" "three" "carried on" | cmp -s - "$work_root/stdout" \
     || fail "outcomes printed: $(cat "$work_root/stdout")"
 run left-over 42 "" Testing/Compiler/Native/LeftOver.range
-printf '%s\n' "left" "has" | cmp -s - "$work_root/stdout" || fail "left-over printed: $(cat "$work_root/stdout")"
+printf '%s\n' "left" "has" "called" "has" "deep" "in" "value" | cmp -s - "$work_root/stdout" || fail "left-over printed: $(cat "$work_root/stdout")"
+"$compiler" --now "${core[@]}" Testing/Compiler/Native/LeftOver.range > "$work_root/now" 2>&1 || true
+cmp -s "$work_root/now" "$work_root/stdout" || fail "--now of what is left printed: $(cat "$work_root/now")"
+reject left-over-end "'f' returns Int, and its end can be reached without returning" \
+    'function twice { let n: Int;  return n * 2 }
+function f { let n: Int;  n > 3 -> return 1;  -> { n > 1 -> 7;  n > 0 -> twice(n: n) } }
+@main { return f(n: 1) }'
 run outcome-facts 42 "" Testing/Compiler/Native/OutcomeFacts.range
 printf '%s\n' "action" "single" "left" "right" | cmp -s - "$work_root/stdout" \
     || fail "outcome facts changed effects: $(cat "$work_root/stdout")"

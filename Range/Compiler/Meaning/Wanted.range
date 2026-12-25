@@ -113,8 +113,7 @@ extension Graph {
         }
         fact = .outcome -> {
             // `n > 0 -> rest.append(n)` is run, whatever it gives.
-            let runs: isRun(value: at) & (nexts[holder] >= 0 | held(holder: holder, fact: .condition) >= 0)
-            runs & isStep(thing: holder) -> return -1
+            isDone(branch: holder) & isStep(thing: holder) -> return -1
             return asks(at: holder)
         }
         fact != .line -> return -1

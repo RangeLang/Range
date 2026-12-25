@@ -446,9 +446,8 @@ extension Maker {
         does = .outside -> { settler.plan.gpu -> named(step: step, of: of);  !settler.plan.gpu -> outside(step: step, of: of);  return }
         does = .leaves -> {
             let mine: settler.all[running]
-            // The end of one that gives a value on every way: never reached. A
-            // Void is a value of no words, `(Int) -> Void`.
-            step.a = settler.plan.nothing & parts(kind: mine.gives).count > 0 -> { banded(does: Does.stops, all: [Piece(text: text(of: "\n"), word: -1, kind: -1)], takes: false, thing: thing);  return }
+            // A Void is a value of no words, `(Int) -> Void`.
+            step.a = settler.plan.nothing & parts(kind: mine.gives).count > 0 -> { says(step: Step(does: Does.stops, a: settler.plan.ended, b: 0, makes: -1, thing: thing));  return }
             let away: givesAt >= 0 & kind >= 0
             away -> { [0..<parts(kind: kind).count].each { at in row(does: Does.copies, a: word(place: step.a, at: at), makes: givesAt + at, thing: thing) } }
             let from: lists.count

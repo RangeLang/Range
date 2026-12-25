@@ -292,8 +292,7 @@ extension Graph {
     }
 
     // The values a function that runs `block` gives: what `return` gives, and
-    // what a branch does, `n > 1 -> n`. A call there is only run, unless the
-    // function ends with it.
+    // what a branch does, `n > 1 -> n`, but for a call that is only run.
     function gather {
         let block: Int
         binding values: Array<Int>
@@ -304,8 +303,7 @@ extension Graph {
             let given: held(holder: outcome, fact: .value)
             word(of: outcome) = .return & given >= 0 -> $values.append(given)
             word = .arrow -> {
-                let runs: isRun(value: outcome) & (nexts[line] >= 0 | held(holder: line, fact: .condition) >= 0)
-                isValue(outcome: outcome) & !runs -> $values.append(outcome)
+                isValue(outcome: outcome) & !isDone(branch: line) -> $values.append(outcome)
             }
             word(of: outcome) = .openBrace & held(holder: outcome, fact: .of) < 0 -> gather(block: outcome, values: $values)
             line: nexts[line]
@@ -342,6 +340,14 @@ extension Graph {
         word(of: value) != .openParen & word(of: value) != .openBrace | of < 0 -> return false
         let left: held(holder: of, fact: .of)
         return word(of: of) != .dot | left >= 0 & held(holder: left, fact: .optional) < 0
+    }
+
+    // Whether `branch` does a call and gives nothing: one with a condition,
+    // or with a line after it. `-> twice(n: n)` that ends its block, however
+    // deep in a function, gives what twice does.
+    function isDone {
+        let branch: Int
+        return isRun(value: held(holder: branch, fact: .outcome)) & (nexts[branch] >= 0 | held(holder: branch, fact: .condition) >= 0)
     }
 
     function isLiteral {

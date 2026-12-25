@@ -1730,6 +1730,10 @@ construct Runner {
         does = .goes -> return step.a
         does = .calls | does = .callsOn -> return calls_(at: at, step: step)
         does = .leaves -> {
+            let asked: plan.laid[layout].gives
+            step.a = plan.nothing & asked >= 0 -> {
+                plan.held(holder: plan.kinds[asked].of, fact: .line) >= 0 -> { trap(at: step.thing, what: shown(held: read(place: plan.ended), at: step.thing));  return at }
+            }
             let gives: read(place: step.a)
             // What a @fruit's own function gave is said there.
             let said: plan.word(of: step.thing) = .function | plan.word(of: step.thing) = .let | plan.word(of: step.thing) = .state
