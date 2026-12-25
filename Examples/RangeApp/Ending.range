@@ -1,21 +1,24 @@
 import Math, Sound, View
 
-// The end of the page: Get Range, held in the middle of the window for a while,
-// then a whole program, and the picture that it draws.
+// The end of the page: Get Range, held in the middle of the window from where
+// the hole in space begins to open until a while after space has gone, then a
+// whole program, and the picture that it draws.
 @view construct Ending {
+    let places: Places
     state getRange: Extent()
     state picture: Extent()
     @environment look: Look
     @environment score: Score
-    // For how much scrolling it is held, and how much of that is behind.
+    // For how much scrolling it is held once its own place is the window, and how
+    // much of that is behind. Before, it is below 0: it stands above its place.
     derived hold: look.window.height * 0.6
-    derived held: { layout.placed -> clamp(-layout.window.position.y, low: 0, high: hold);  Length(0) }
+    derived held: { layout.placed -> clamp(-layout.window.position.y, low: smaller(places.opens(in: look.window) - places.getRange.position.y, 0), high: hold);  Length(0) }
     // From the icon's middle to the end of the last line it is 284.
     derived screen: larger(look.window.height * 0.9, look.window.height / 2 + 320)
 
-    // How far the program is read: from 0, where it comes into the window, to 1,
-    // with its picture in the middle.
-    derived read: { layout.placed -> saturate(Float<bits: 32>((look.window.height - layout.window.position.y - held - screen) / (layout.height - hold - screen)));  0 }
+    // How far the program is read: from 0, where its own place comes into the
+    // window, to 1, with its picture in the middle.
+    derived read: { layout.placed -> saturate(Float<bits: 32>((look.window.height - layout.window.position.y - larger(held, 0) - screen) / (layout.height - hold - screen)));  0 }
 
     // What was heard goes as the program is read, and the choir comes.
     derived body: Passage(Returned().loud(1.0 - Float(read)), gap: 0) {

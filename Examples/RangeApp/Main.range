@@ -69,6 +69,10 @@ construct Places {
     state caseIterable: Frame()
     // Get Range and all below it, where it stands before it is held.
     state getRange: Frame()
+
+    // How far the page is scrolled where the hole in space begins to open: the
+    // macro's code has just made room for Get Range in the middle of the window.
+    function opens { let in window: Size;  return caseIterable.position.y + caseIterable.size.height - window.height / 2 + 233 }
 }
 
 // How much room the parts of the page take, which are worked out only while
@@ -115,7 +119,7 @@ construct Rooms {
             }
             Passage(Returned()) { Near(Understand().frame(into: $places.understand), room: $rooms.understand) }
             Near(Macro(places: $places), room: $rooms.risen)
-            Ending().frame(into: $places.getRange)
+            Ending(places: places).frame(into: $places.getRange)
         }
     }.layout(Column(gap: look.gap))
 }
