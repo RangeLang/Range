@@ -526,7 +526,6 @@ extension Maker {
             }
             kind.size < 0 -> { named(word: word, kind: piece.kind, to: -1);  continue }
             code.move(into: 16, from: fetch(word: word, spare: 16))
-            floatOf(size: kind.size) > 0 -> { run(routine: { floatOf(size: kind.size) = 64 -> Routine.addsFloat;  Routine.addsShort });  continue }
             run(routine: { settler.plan.sizes[kind.size].signed -> Routine.addsNumber;  Routine.addsUnsigned })
         }
         text(row: row)
@@ -553,12 +552,6 @@ extension Maker {
         of = .writesNumber -> routineWritesNumber(signed: true, to: 1)
         of = .writesUnsigned -> routineWritesNumber(signed: false, to: 1)
         of = .tellsUnsigned -> routineWritesNumber(signed: false, to: 2)
-        of = .writesFloat -> routineWritesFloat(wide: true, to: 1)
-        of = .writesShort -> routineWritesFloat(wide: false, to: 1)
-        of = .addsFloat -> routineWritesFloat(wide: true, to: -1)
-        of = .addsShort -> routineWritesFloat(wide: false, to: -1)
-        of = .tellsFloat -> routineWritesFloat(wide: true, to: 2)
-        of = .tellsShort -> routineWritesFloat(wide: false, to: 2)
         of = .aborts -> { settler.tests -> code.move(into: 19, from: 30);  aborts() }
         of = .notes -> routineNotes()
         of = .misses -> routineMisses()

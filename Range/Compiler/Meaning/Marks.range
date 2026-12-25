@@ -86,7 +86,13 @@ extension Graph {
         return optional_
     }
 
-    // The one enum or construct among the sources' lines that applies a
+    // The function that says what a Float is in a text.
+    function digits {
+        digits_ = -2 -> digits_: role(macro_: .digits, word: .function)
+        return digits_
+    }
+
+    // The one enum, construct or function among the sources' lines that applies a
     // macro of the language: `T?` is the enum with @optional. -1 when there
     // is none or several.
     function role {

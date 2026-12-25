@@ -34,7 +34,7 @@ extension Plan {
         right < 0 -> return refuse(at: of, what: "'\(text(of: of))'")
         // `-128` is one written number: a Byte's width has no 128.
         left < 0 & word = .minus & word(of: right) = .integer -> { number(of: right) >= 0 -> return literal(of: of, held: Held.number(-number(of: right)), into: into) }
-        left < 0 & word = .minus & word(of: right) = .float -> return literal(of: of, held: Held.real(-strtod(text: text(of: right), end: Address(value: 0))), into: into)
+        left < 0 & word = .minus & word(of: right) = .float -> return literal(of: of, held: Held.real(-floatOfDigits(text(of: right))), into: into)
         left < 0 -> {
             let only: value(of: right)
             let makes: space(into: into)

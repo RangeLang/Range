@@ -431,7 +431,7 @@ extension Maker {
             // The word is kept as it is now: what comes before the text is
             // written may change where it came from.
             parts(kind: kind).count != 1 -> { refuse(at: thing, what: "writing \(settler.named(kind: kind)) in a string");  return }
-            let one: new(float: floatOf(size: size))
+            let one: new()
             row(does: Does.copies, a: word(place: step.a), makes: one, thing: thing)
             says(place: step.makes, all: [Piece(text: -1, word: one, kind: kind)], thing: thing)
             return
@@ -1224,14 +1224,8 @@ extension Maker {
         let word: Int
         let from: froms[word]
         let until: untils[word]
-        // What a routine runs leaves only the floats of d8 to d15 as they were,
-        // and what writes a text reads one float after it wrote another.
-        floats[word] > 0 -> {
-            let last: rows[until].does
-            let several: last = .prints | last = .gathers | last = .stops | last = .warns | last = .traces
-            until <= from -> return false
-            return runsBefore[{ several -> until;  until - 1 }] > runsBefore[from]
-        }
+        // What a routine runs leaves only the floats of d8 to d15 as they were.
+        floats[word] > 0 -> { until <= from -> return false;  return runsBefore[until - 1] > runsBefore[from] }
         until <= from + 1 -> return false
         return callsBefore[until - 1] > callsBefore[from]
     }

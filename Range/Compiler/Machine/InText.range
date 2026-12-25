@@ -17,6 +17,8 @@ extension Settler {
         return kinds[kind].size >= 0 | kinds[kind].of = plan.texts | isNamed(kind: kind)
     }
 
+    function isFloat { let kind: Int;  let size: kinds[kind].size;  size < 0 -> return false;  return plan.sizes[size].float }
+
     function isNamed { let kind: Int;  return kinds[kind].fields.count = 0 & plan.graph.ledBy(thing: kinds[kind].of, word: .enum) }
 
     // Whether a closure is of `kind`. Of one that is held the type is a macro
@@ -40,6 +42,24 @@ extension Settler {
         return steps.count - 1
     }
 
+    // Where the text is that the function with @digits gives of the float at `of`.
+    function inDigits {
+        let of: Int
+        let thing: Int
+        let made: new(kind: textKind())
+        let digits: plan.graph.digits()
+        digits < 0 -> { refuse(at: thing, what: "writing a Float without a function that applies @digits");  return made }
+        // Its bits, and how many of them are the fraction.
+        let lines_: plan.openLines(function_: digits)
+        let given: new(kind: kind(of: plan.kindReached(reach: plan.graph.follow(thing: lines_[0]))))
+        let fraction: new(kind: of(place: plan.zero))
+        add(does: Does.patterns, a: of, makes: given, thing: thing)
+        let short: plan.sizes[kinds[of(place: of)].size].bits = 32
+        copies(from: plan.constant(held: Held.number({ short -> 23;  52 })), makes: fraction, thing: thing)
+        calls(wanted: plan.want(function_: digits, given: lines_, of: -1), on: -1, own: false, from: given, makes: made, thing: thing)
+        return made
+    }
+
     // Where the text is that says the value at `of` as code does.
     function inCode {
         let of: Int
@@ -49,6 +69,7 @@ extension Settler {
         let made: new(kind: textKind())
         kind < 0 -> { refuse(at: thing, what: "writing a value whose type is not found");  return made }
         let is_: kinds[kind]
+        isFloat(kind: kind) -> return inDigits(of: of, thing: thing)
         is_.size >= 0 | isNamed(kind: kind) -> {
             add(does: Does.shows, a: of, b: plan.nothing, makes: made, thing: thing)
             is_.size < 0 & is_.is != plan.kindOfTruths() -> return joined(a: said(text: "."), b: made, thing: thing)

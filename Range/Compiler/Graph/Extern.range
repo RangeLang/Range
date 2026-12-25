@@ -32,10 +32,6 @@
 // libSystem: whether a path can be reached.
 @extern function access { let path: String;  let mode: Int<bits: 32>;  return Int<bits: 32> }
 
-// libSystem: a decimal number as the nearest Float. `end` is where to write
-// where it stopped, or Address(value: 0).
-@extern function strtod { let text: String;  let end: Address;  return Float }
-
 // libSystem: writing bytes to a file descriptor, its count of bytes
 // written left unread. print writes to standard output only, and errors go
 // to standard error.

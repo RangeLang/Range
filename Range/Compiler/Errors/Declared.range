@@ -16,6 +16,8 @@ extension Errors {
             graph.applies(declaration: line, macro_: .default) -> readsAlone(type: line)
         }
         graph.applies(declaration: line, macro_: .builtin) -> provided(line: line)
+        graph.applies(declaration: line, macro_: .digits) & !isOfLanguage(declaration: line) ->
+            say(at: seenAt(declaration: line), category: "builtin", message: "@digits is reserved for the language library, which says how a Float is written")
     }
 
     // ---- what the language does itself

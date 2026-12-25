@@ -39,11 +39,11 @@ construct Turn {
 // What the code shares: how a program stops, and how it writes a text, a
 // number, and one without a sign.
 enum Routine {
-    case stops, writes, writesNumber, writesUnsigned, writesText, writesFloat, writesShort
+    case stops, writes, writesNumber, writesUnsigned, writesText
     // The same to where errors go; and `no element at 2: count is 2`.
-    case tells, tellsNumber, tellsUnsigned, tellsText, tellsFloat, tellsShort, aborts, noElement
+    case tells, tellsNumber, tellsUnsigned, tellsText, aborts, noElement
     // On blocks (Blocks.range).
-    case holds, letsGo, copies, brings, clears, resizes, addsText, addsNumber, addsUnsigned, addsFloat, addsShort, matches
+    case holds, letsGo, copies, brings, clears, resizes, addsText, addsNumber, addsUnsigned, matches
     // For what another language provides (Outside.range).
     case lends, takesText, frees, counts, tellsWord
     // Calls that go too deep (Deep.range).
@@ -177,8 +177,6 @@ construct Maker {
     state stops: Array<Stop>()
     state symbols: Array<String>()
     state libraries: Array<String>()
-    // An address of a text whose end C finds by a 0.
-    state formatsAt: Array<Bound>()
     state useAt: Array<Int>()
     state useSymbol: Array<Int>()
     // The texts whose blocks the function reads, and the shared table that

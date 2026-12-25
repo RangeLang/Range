@@ -70,8 +70,8 @@ extension Maker {
     let every: [
         Routine.stops, Routine.writes, Routine.writesNumber, Routine.writesUnsigned, Routine.writesText, Routine.tells, Routine.tellsNumber, Routine.noElement,
         Routine.holds, Routine.letsGo, Routine.copies, Routine.brings, Routine.clears, Routine.resizes, Routine.addsText, Routine.addsNumber, Routine.addsUnsigned, Routine.matches,
-        Routine.writesFloat, Routine.writesShort, Routine.tellsUnsigned, Routine.tellsText, Routine.tellsFloat, Routine.tellsShort, Routine.aborts,
-        Routine.addsFloat, Routine.addsShort, Routine.lends, Routine.takesText, Routine.frees, Routine.counts, Routine.tellsWord,
+        Routine.tellsUnsigned, Routine.tellsText, Routine.aborts,
+        Routine.lends, Routine.takesText, Routine.frees, Routine.counts, Routine.tellsWord,
         Routine.hears, Routine.checks, Routine.lost, Routine.starts, Routine.ends, Routine.notes, Routine.misses
     ]
 
@@ -127,8 +127,6 @@ extension Maker {
             kind.size >= 0 -> {
                 let size: settler.plan.sizes[kind.size]
                 code.move(into: 16, from: fetch(word: word, spare: 16))
-                size.float & size.bits = 64 -> { run(routine: { out -> Routine.writesFloat;  Routine.tellsFloat });  continue }
-                size.float -> { run(routine: { out -> Routine.writesShort;  Routine.tellsShort });  continue }
                 size.signed -> run(routine: { out -> Routine.writesNumber;  Routine.tellsNumber })
                 !size.signed -> run(routine: { out -> Routine.writesUnsigned;  Routine.tellsUnsigned })
                 continue
@@ -280,89 +278,6 @@ extension Maker {
         wake()
     }
 
-    // Writes the float whose bits are in x16 with the fewest digits that say
-    // exactly it, as C has it: `snprintf` with one digit more each time until
-    // `strtod` reads the same, then with no exponent from -4 up to 16.
-    //
-    //     0 how many digits   8 the value   16 its bits   32 the text
-    function routineWritesFloat {
-        let wide: Bool
-        let to: Int
-        hush()
-        code.subtractWritten(into: 31, a: 31, number: 96)
-        code.store(from: 16, at: 31, offset: 16)
-        wide -> code.store(from: 16, at: 31, offset: 8)
-        !wide -> {
-            code.bitsToFloat(into: 0, from: 16, wide: false)
-            code.widen(into: 0, from: 0)
-            code.storeFloat(from: 0, at: 31, offset: 8, wide: true)
-        }
-        code.store(from: 31, at: 31, offset: 0)
-        let again: code.words.count
-        formats(as: "%.*e")
-        code.addWritten(into: 0, a: 31, number: 32)
-        code.write(into: 1, number: 0)
-        runSystem(name: { wide -> "_strtod";  "_strtof" })
-        code.floatToBits(into: 9, from: 0, wide: wide)
-        code.load(into: 10, at: 31, offset: 16)
-        code.compare(a: 9, b: 10)
-        let found: code.words.count
-        code.goWhen(test: Test.same, target: 0)
-        code.load(into: 9, at: 31, offset: 0)
-        code.addWritten(into: 9, a: 9, number: 1)
-        code.store(from: 9, at: 31, offset: 0)
-        code.go(target: again)
-        code.land(from: found, target: code.words.count)
-        // The largest of all has no exponent: inf.
-        code.addWritten(into: 0, a: 31, number: 32)
-        code.write(into: 1, number: 101)
-        runSystem(name: "_strchr")
-        let none: code.words.count
-        code.goZero(register: 0, target: 0)
-        code.addWritten(into: 0, a: 0, number: 1)
-        runSystem(name: "_atoi")
-        code.lowest(into: 0, from: 0, count: 32, signed: true)
-        code.addWritten(into: 9, a: 0, number: 4)
-        code.compareWritten(a: 9, number: 20)
-        let stays: code.words.count
-        code.goWhen(test: Test.notBelow, target: 0)
-        code.load(into: 9, at: 31, offset: 0)
-        code.subtract(into: 9, a: 9, b: 0)
-        code.write(into: 10, number: 1)
-        code.compare(a: 9, b: 10)
-        code.pick(into: 9, test: Test.atLeast, a: 9, b: 10)
-        code.store(from: 9, at: 31, offset: 0)
-        formats(as: "%.*f")
-        code.land(from: none, target: code.words.count)
-        code.land(from: stays, target: code.words.count)
-        code.addWritten(into: 0, a: 31, number: 32)
-        runSystem(name: "_strlen")
-        code.move(into: 2, from: 0)
-        code.addWritten(into: 1, a: 31, number: 32)
-        to < 0 -> {
-            // Its characters as a block, whose bytes begin 16 further. The x14
-            // and x15 of the text are still those that `hush` keeps.
-            code.loadPair(one: 14, two: 15, at: 31, offset: 208)
-            code.move(into: 16, from: 2)
-            code.subtractWritten(into: 17, a: 1, number: 16)
-            run(routine: Routine.addsText)
-            code.storePair(one: 14, two: 15, at: 31, offset: 208)
-        }
-        to >= 0 -> { code.write(into: 0, number: to);  runSystem(name: "_write") }
-        code.addWritten(into: 31, a: 31, number: 96)
-        wake()
-    }
-
-    // snprintf(text, 64, format, digits, value): the two after the format
-    // stand on the stack.
-    function formats {
-        let as: String
-        code.addWritten(into: 0, a: 31, number: 32)
-        code.write(into: 1, number: 64)
-        formatsAt.append(Bound(from: code.words.count, to: text(of: as + ended())))
-        code.address(into: 2, target: code.words.count)
-        runSystem(name: "_snprintf")
-    }
     function ended { return byteStorage(bytes: [0], length: 1) }
 
     function placeShared {
@@ -387,8 +302,7 @@ extension Maker {
         placeTable()
         placePlaces()
         // The texts that these read and no function has as a block.
-        [formatsAt, textsAt].each { all in all.each { one in placedAt[one.to] < 0 -> places(text: one.to) } }
-        formatsAt.each { one in code.landAddress(from: one.from, target: placedAt[one.to] + 2) }
+        textsAt.each { one in placedAt[one.to] < 0 -> places(text: one.to) }
         textsAt.each { one in code.words[one.from]: (4 * (placedAt[one.to] - one.from)).and(0xFFFFFFFF) }
     }
 }

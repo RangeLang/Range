@@ -106,8 +106,8 @@ extension Plan {
     // `2`, `0.5` or `-0.5` as a float.
     function real {
         let of: Int
-        word(of: of) = .minus -> return Held.real(-strtod(text: text(of: held(holder: of, fact: .right)), end: Address(value: 0)))
-        return Held.real(strtod(text: text(of: of), end: Address(value: 0)))
+        word(of: of) = .minus -> return Held.real(-floatOfDigits(text(of: held(holder: of, fact: .right))))
+        return Held.real(floatOfDigits(text(of: of)))
     }
 
     // Whether it is `5`, `-0.5` or `2 * 3`: written numbers alone.

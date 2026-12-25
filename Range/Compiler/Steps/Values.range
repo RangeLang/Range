@@ -60,7 +60,7 @@ extension Plan {
             return literal(of: of, held: Held.number(value), into: into)
         }
         word = .float -> {
-            let value: strtod(text: text(of: of), end: Address(value: 0))
+            let value: floatOfDigits(text(of: of))
             return literal(of: of, held: Held.real(value), into: into)
         }
         word = .string -> return string(of: of, into: into)

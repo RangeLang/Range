@@ -1,0 +1,108 @@
+// How a Float stands in a text, and how a decimal number is read as one
+// (Range/Language/Functions/Digits.range). The numbers are hard ones: they lie
+// at the edge of what is read as another, or have to be cut exactly.
+
+@test
+function floatsInTheFewestDigits {
+    @expect "\(0.1)" = "0.1"
+    @expect "\(0.1 + 0.2)" = "0.30000000000000004"
+    @expect "\(1.0 / 3.0)" = "0.3333333333333333"
+    @expect "\(-2.5)" = "-2.5"
+    @expect "\(100.0)" = "100.0"
+    @expect "\(123456789012345.6)" = "123456789012345.6"
+    @expect "\(9007199254740993.0)" = "9007199254740992.0"
+    @expect "\(0.0)" = "0.0"
+    @expect "\(-0.0)" = "-0.0"
+}
+
+@test
+function floatsWithAnExponent {
+    @expect "\(0.0001)" = "0.0001"
+    @expect "\(0.00001)" = "1e-05"
+    @expect "\(0.000099999)" = "9.9999e-05"
+    @expect "\(9999999999999998.0)" = "9999999999999998.0"
+    @expect "\(1.0e16)" = "1e+16"
+    @expect "\(1.0e22)" = "1e+22"
+    // Exactly between two floats: the one read is below it.
+    @expect "\(1.0e23)" = "1e+23"
+    @expect "\(9.5e-7)" = "9.5e-07"
+    @expect "\(-1.25e-100)" = "-1.25e-100"
+}
+
+@test
+function floatsAtTheEnds {
+    @expect "\(1.7976931348623157e308)" = "1.7976931348623157e+308"
+    @expect "\(2.2250738585072014e-308)" = "2.2250738585072014e-308"
+    @expect "\(2.225073858507201e-308)" = "2.225073858507201e-308"
+    @expect "\(0.0.withPattern(1))" = "5e-324"
+    @expect "\(0.0.withPattern(2))" = "1e-323"
+    @expect "\(0.0.withPattern(0x7FF0000000000000))" = "inf"
+    @expect "\(-0.0.withPattern(0x7FF0000000000000))" = "-inf"
+}
+
+// Below a power of two the floats lie closer: the number of 16 digits nearest to
+// 2^-44 is read as another, so it has 17, as C writes it.
+@test
+function powersOfTwo {
+    @expect "\(0.0.withPattern(0x3D30000000000000))" = "5.6843418860808015e-14"
+    @expect "\(0.0.withPattern(0x4340000000000000))" = "9007199254740992.0"
+    @expect "\(0.0.withPattern(0x44B0000000000000))" = "7.555786372591432e+22"
+}
+
+@test
+function shortFloats {
+    let short: Float<bits: 32>(0.0)
+    @expect "\(short.nearest(to: 0.1))" = "0.1"
+    @expect "\(short.nearest(to: 1.0 / 3.0))" = "0.33333334"
+    @expect "\(short.nearest(to: 16777217.0))" = "16777216.0"
+    // Whole ones are written as they are.
+    @expect "\(short.nearest(to: 1.0e15))" = "999999986991104.0"
+    @expect "\(short.nearest(to: 1.0e16))" = "1e+16"
+    @expect "\(short.withPattern(0x7F7FFFFF))" = "3.4028235e+38"
+    @expect "\(short.withPattern(1))" = "1e-45"
+    @expect "\(short.withPattern(0xFF800000))" = "-inf"
+}
+
+@test
+function readsTheNearest {
+    @expect floatOfDigits("0.1").pattern() = 0x3FB999999999999A
+    @expect floatOfDigits("125") = 125.0
+    @expect floatOfDigits("00012.50e1") = 125.0
+    @expect floatOfDigits("1E-2") = 0.01
+    @expect floatOfDigits("0.000") = 0.0
+    @expect floatOfDigits("1e23").pattern() = 0x44B52D02C7E14AF6
+    @expect floatOfDigits("123456789012345678901234567890").pattern() = 0x45F8EE90FF6C373E
+}
+
+@test
+function readsWhatLiesBetween {
+    // A half goes to the even one, and a little more than it upwards.
+    @expect floatOfDigits("9007199254740993").pattern() = 0x4340000000000000
+    @expect floatOfDigits("9007199254740993.000000000000000000000000000001").pattern() = 0x4340000000000001
+    @expect floatOfDigits("9007199254740995").pattern() = 0x4340000000000002
+    @expect floatOfDigits("9007199254740994.999999999999999999999999999999").pattern() = 0x4340000000000001
+    @expect floatOfDigits("2.4703282292062327e-324").pattern() = 0
+    @expect floatOfDigits("2.4703282292062328e-324").pattern() = 1
+    @expect floatOfDigits("2.2250738585072011e-308").pattern() = 0x000FFFFFFFFFFFFF
+    @expect floatOfDigits("1.7976931348623158e308").pattern() = 0x7FEFFFFFFFFFFFFF
+    @expect floatOfDigits("1.7976931348623159e308").pattern() = 0x7FF0000000000000
+    @expect floatOfDigits("1e999999999999").pattern() = 0x7FF0000000000000
+    @expect floatOfDigits("1e-999999999999") = 0.0
+}
+
+// Rounded once: over 64 bits the first would be 1.0.
+@test
+function readsShortOnes {
+    @expect floatOfDigits("1.00000005960464477540", short: true) = 1.0000001192092896
+    @expect floatOfDigits("1.000000059604644775390625", short: true) = 1.0
+    @expect floatOfDigits("1e11", short: true) = 99999997952.0
+    @expect floatOfDigits("340282356779733661637539395458142568447", short: true) = 3.4028234663852886e38
+    @expect floatOfDigits("340282356779733661637539395458142568448", short: true).pattern() = 0x7FF0000000000000
+    @expect floatOfDigits("1e-46", short: true) = 0.0
+}
+
+@test
+function readsBackWhatIsWritten {
+    state x: 1.1e-320
+    x < 1.0e300 { @expect floatOfDigits("\(x)") = x;  x: x * 7.3 }
+}

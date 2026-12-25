@@ -1347,7 +1347,7 @@ extension Errors {
     // `0`, `0x0` and `0.0`.
     function isNone {
         let value: Int
-        word(of: value) = .float -> return strtod(text: text(of: value), end: Address(value: 0)) = 0.0
+        word(of: value) = .float -> return floatOfDigits(text(of: value)) = 0.0
         return graph.value(of: value) = .number(0)
     }
 

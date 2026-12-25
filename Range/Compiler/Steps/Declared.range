@@ -411,7 +411,7 @@ extension Plan {
         graph.isTruth(thing: of, of: true) | graph.isTruth(thing: of, of: false) -> return truth(of: graph.isTruth(thing: of, of: true))
         word(of: one) = .integer & number(of: one) >= 0 -> return Held.number({ less -> -number(of: one);  number(of: one) })
         word(of: one) = .float -> {
-            let real: strtod(text: text(of: one), end: Address(value: 0))
+            let real: floatOfDigits(text(of: one))
             return Held.real({ less -> -real;  real })
         }
         let piece: graph.firsts[one]

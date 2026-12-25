@@ -334,6 +334,8 @@ construct Graph {
     state neversFound: false
     // The enum `T?` is, -2 before it is asked.
     state optional_: -2
+    // The function that writes a Float, the same way.
+    state digits_: -2
     state interval_: -2
     // The spans in lists that are being asked whether they are counted.
     state counting: Array<Int>()

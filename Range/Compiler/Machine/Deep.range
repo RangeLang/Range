@@ -166,17 +166,22 @@ extension Maker {
     }
 
     // The functions in the order they stand: how far each begins, its file,
-    // line, column and name; then the routines, with a 0 for all of that, and
-    // a 0 that ends them.
+    // line, column and name, a 0 for all of that where it is a routine, and a 0
+    // that ends them.
     function placePlaces {
         placesAt < 0 -> return
         code.landAddress(from: placesAt, target: code.words.count)
+        let digits: settler.plan.graph.digits()
+        let writes: { digits < 0 -> -1;  settler.plan.graph.occurrence(of: digits).source }
         begun.each { one in
             code.put((4 * (one.from - code.words.count)).and(0xFFFFFFFF))
-            one.to < 0 -> { [0..<5].each { word in code.put(0) };  continue }
+            function unnamed { [0..<5].each { word in code.put(0) } }
+            one.to < 0 -> { unnamed();  continue }
             let made: settler.all[one.to]
             let thing: { made.laid >= 0 -> settler.plan.laid[made.laid].function_;  startOf(steps: made.steps) }
             let at: settler.plan.graph.occurrence(of: { thing < 0 -> 0;  thing })
+            // What writes a Float is told as the function that asked for it.
+            at.source = writes -> { unnamed();  continue }
             distance(to: text(of: fileNamed(source: at.source)))
             code.put(at.line)
             code.put(at.column)

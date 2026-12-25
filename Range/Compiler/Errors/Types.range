@@ -304,11 +304,10 @@ extension Errors {
         let name: held(holder: type, fact: .takes)
         name < 0 -> return
         let short: genericText(at: valueOf(name: name, by: is_)) = "32"
-        let nowhere: Address(value: 0)
-        let real: strtod(text: written, end: nowhere)
+        let real: floatOfDigits(written)
         // Half way past the largest, and half of the smallest.
-        let most: strtod(text: { short -> "0x1.ffffffp127";  "inf" }, end: nowhere)
-        let least: { short -> strtod(text: "0x1p-150", end: nowhere);  0.0 }
+        let most: { short -> 3.4028235677973366e38;  0.0.withPattern(0x7FF0000000000000) }
+        let least: { short -> 7.006492321624085e-46;  0.0 }
         real < most & (real > least | !some) -> return
         say(at: literal, message: "\(written) does not fit \($graph.typeShown(reach: is_))")
     }
