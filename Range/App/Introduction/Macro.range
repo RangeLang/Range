@@ -1,4 +1,4 @@
-import Math, View
+import Math, Sound, View
 
 // The triangle of the three forms rises to a point, the macro, while it is held
 // in the window. Then it goes on with the page, and a trail falls from each of
@@ -10,17 +10,26 @@ import Math, View
     // How far the window's top is below the top of all this.
     derived scrolled: { layout.placed -> -layout.window.position.y;  Length(0) }
 
-    derived body: Space {
-        // They fall as fast as the figure goes up, so their ends stay in the window for long.
-        Risen(share: 1, look: look).corners.each { corner, at in
-            Trail(stops: stops(below: corner, named: at = 2), fallen: (scrolled - look.held) * 2).position(x: corner.x - 2, y: look.held + corner.y)
-        }
+    // How far the macro has risen. The song was far away since the whirlpool, and
+    // comes back with it.
+    derived rise: Risen(share: saturate(Float<bits: 32>(scrolled / look.held)), look: look).rise
+
+    derived body: Passage(Returned().loud(Float(0.4 + 0.6 * rise))) {
         Space {
-            MacroFigure(scrolled: scrolled)
-            Paragraph(Text("Code can read other code. It can look inside a declaration, ask what it holds and write new declarations of its own. This is ") + Text("metaprogramming").color(look.range) + Text("."))
-                .tracking(look.closer).frame(into: $places.metaprogramming)
-            Code(samples.caseIterable, size: look.macroCode, room: look.column, height: 1.32, empty: 0.8).frame(into: $places.caseIterable).padding(top: look.gap)
-        }.layout(Column(gap: look.gap, alignment: .center)).frame(width: look.column).frame(into: $places.risen)
+            // They fall as fast as the figure goes up, so their ends stay in the window for long.
+            Risen(share: 1, look: look).corners.each { corner, at in
+                Trail(stops: stops(below: corner, named: at = 2), fallen: (scrolled - look.held) * 2).position(x: corner.x - 2, y: look.held + corner.y)
+            }
+            // As wide as the text, and what is wider stands out of it.
+            Stack(gap: look.gap, alignment: .center) {
+                MacroFigure(scrolled: scrolled)
+                Passage(Reading()) {
+                    Paragraph(Text("Code can read other code. It can look inside a declaration, ask what it holds and write new declarations of its own. This is ") + Text("metaprogramming").color(look.range) + Text("."))
+                        .tracking(look.closer).frame(into: $places.metaprogramming)
+                    Code(samples.caseIterable, size: look.macroCode, room: look.column, height: 1.32, empty: 0.8).frame(into: $places.caseIterable).padding(top: look.gap)
+                }
+            }.frame(width: look.column).frame(into: $places.risen)
+        }
     }
 
     // How strong the trail below a corner is on its way down: quiet behind what

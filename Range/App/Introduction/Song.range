@@ -1,7 +1,7 @@
 import Math, Sound
 
-// What the figures sound like, each its own voice. A figure is as loud as much
-// of it is seen: `LineFigure().sound(Bass())`. All go by the clock that lights
+// What the figures sound like, each its own voice, heard with its passage of
+// the page: `Passage(Bass()) { LineFigure() }`. All go by the clock that lights
 // them, Score, whose step is 0.15 seconds and whose round is twelve steps.
 // `loud` makes each as loud, alone in the window, as it is on the website.
 
@@ -56,6 +56,9 @@ function low { let _ pitch: Float;  let fades: 0.13;  return Note(pitch, rise: 0
     let of: 0.0
     function wave { let time: Float;  return noise(48000.0 * (time + of)) * rising(time / rise) * Math.exponential(-time / fades) }
 }
+
+// All that has come back after Thing. The strokes are far away by now.
+@sound construct Returned { derived body: Together { Pairs();  Bells();  Hum();  Strokes().below(390.0).loud(0.05) } }
 
 // The triangle's strokes, one at each corner: the first the strongest, the
 // second a little higher. They go from left to right and back in 24 strokes.

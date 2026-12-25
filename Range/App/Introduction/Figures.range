@@ -1,18 +1,23 @@
-import Math, View
+import Math, Sound, View
 
 // The line, the triangle and the square, with what is said between them. A
-// light runs along each, in time with the page's clock.
+// light runs along each, in time with the page's clock. With the text before it
+// each comes to be heard, and stays with those before.
 @view construct Figures {
     @environment look: Look
 
     derived body: Space {
         LineFigure()
         Paragraph(Text("The two ends can be laid out apart, here and there, copied or shared. That is where control comes from. But the meaning never splits.")).tracking(look.looser)
-        Paragraph(Text("Nodes come in three forms. ") + named("Construct") + Text(" gathers values, ") + named("enum") + Text(" chooses between them, ") + named("function") + Text(" moves between them.")).tracking(look.looser)
-        TriangleFigure()
-        Paragraph(Text("Inside a node, every member is one of four things. ") + named("let") + Text(" is fixed. ") + named("state") + Text(" can change. ") + named("binding") + Text(" is someone else's. ") + named("derived") + Text(" is worked out when asked.")).tracking(look.closer)
-        Paragraph(Text("Other languages choose once for the whole type. Range lets each member choose.")).tracking(look.looser)
-        SquareFigure()
+        Passage(Strokes()) {
+            Paragraph(Text("Nodes come in three forms. ") + named("Construct") + Text(" gathers values, ") + named("enum") + Text(" chooses between them, ") + named("function") + Text(" moves between them.")).tracking(look.looser)
+            TriangleFigure()
+            Passage(Hisses()) {
+                Paragraph(Text("Inside a node, every member is one of four things. ") + named("let") + Text(" is fixed. ") + named("state") + Text(" can change. ") + named("binding") + Text(" is someone else's. ") + named("derived") + Text(" is worked out when asked.")).tracking(look.closer)
+                Paragraph(Text("Other languages choose once for the whole type. Range lets each member choose.")).tracking(look.looser)
+                SquareFigure()
+            }
+        }
     }.layout(Column(gap: look.gap, alignment: .center))
 
     // A word of the language, in a sentence.

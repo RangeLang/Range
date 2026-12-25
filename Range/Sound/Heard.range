@@ -34,10 +34,15 @@ import View, Next
         let inner: view
         let took: viewTaps(inner, happened: happened, above: wears(above), laid: laid, states: $states)
         // It rings, also where nothing in it took the click.
-        on = .press & happened.what = .click -> $states.append(above.kept(as: KindOf<Heard>(), view: "", states: [Held<@sound>(name: "", value: sound)]))
+        on = .press & happened.what = .click -> $states.append(above.kept(as: Rung(), view: "", states: [Held<@sound>(name: "", value: sound)]))
         return took
     }
 }
+
+// What a click that rang is kept as until it is heard. As a KindOf<Heard> it
+// would say that what is kept may hold a view, with its closures, and all
+// would be placed once more at each picture.
+@viewKind construct Rung {}
 
 extension Elsewhere {
     function heard {
@@ -130,7 +135,10 @@ construct Ears {
             before.each { was in was.isOf(one, window: window) -> playing.append(Played(its: was, sound: one.sound)) }
             one.on = .press -> continue
             let seen: one.frame.overlap(with: one.clip).overlap(with: whole)
-            let much: area(seen.size) / Math.larger(1.0, Math.smaller(area(one.frame.size), area(whole.size)))
+            // One that is only a rest is as one that is not there, and what it was
+            // before is over at once.
+            let rests: { one.sound = Elsewhere -> one.sound.sound = Rest;  false }
+            let much: { rests -> 0.0;  area(seen.size) / Math.larger(1.0, Math.smaller(area(one.frame.size), area(whole.size))) }
             state at: playing.count
             playing.each { other, index in other.its.isOf(one, window: window) -> { at: index;  break } }
             at = playing.count -> {
@@ -144,7 +152,7 @@ construct Ears {
         }
         // What a click set off just now.
         stage.kept.each { one in
-            one.kind = KindOf<Heard> & one.states.count = 1 -> {
+            one.kind = Rung & one.states.count = 1 -> {
                 let held: one.states[0]
                 held = Held<@sound> -> {
                     live.zero = .absent -> live: Live(zero: .present(Float(began)))

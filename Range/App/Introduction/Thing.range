@@ -1,16 +1,30 @@
-import Math, View
+import Math, Sound, View
+
+// Thing, and what is declared after it. There the song comes back, one voice
+// after the other: first the line, once the name has gone up past the window's middle.
+@view construct Returning {
+    binding places: Places
+    binding rooms: Rooms
+    derived passed: layout.placed & layout.window.position.y < -1
+
+    derived body: Passage({ passed -> Pairs();  Rest() }) {
+        Passage(Hum(drifts: true).loud(0.28)) { Near(Thing(name: $places.thing, passed: passed), room: $rooms.thing) }
+        Declarations(places: $places, rooms: $rooms)
+    }
+}
 
 // A name alone in the middle of the window, and below it what can follow one.
 // The ball of space goes round it, so the page is told where it stands.
 @view construct Thing {
     binding name: Frame
+    let passed: Bool
     @environment look: Look
     derived height: look.code * 1.15
     // From the middle of the name down to the text, clear of the ball.
     derived below: larger(look.window.height * 0.25, 195)
 
     derived body: Space {
-        Stack(axis: .z, alignment: .center) { Name() }.frame(height: height).frame(into: $name)
+        Stack(axis: .z, alignment: .center) { Name(passed: passed) }.frame(height: height).frame(into: $name)
             .padding(top: (look.window.height - height) / 2, bottom: below - height / 2)
         Paragraph(Text("Everything begins with a name. Braces declare. Angle brackets specialize. Parentheses apply."))
             .padding(bottom: larger(look.window.height / 2 - below - look.leading * 3, 0))
@@ -20,14 +34,13 @@ import Math, View
 // The name, and the room for its pair, which is there from the beginning: so
 // nothing moves when a pair comes.
 @view construct Name {
+    let passed: Bool
     @environment look: Look
     @environment score: Score
-    // The line begins again once the name has gone up past the window's middle.
-    derived passed: layout.window.position.y + layout.height / 2 < look.window.height / 2 - 1
 
     derived body: Space {
         Text("Thing").tracking(look.code * -0.07)
-        Space { score.on & passed & layout.placed -> pair(score.pair) }.frame(width: look.code * 2.15)
+        Space { score.on & passed -> pair(score.pair) }.frame(width: look.code * 2.15)
     }.layout(Row()).font(Font.geistMono, size: look.code).fontWeight(.medium)
 
     // Braces stand a space after the name, the others against it.

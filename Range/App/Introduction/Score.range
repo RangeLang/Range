@@ -1,13 +1,46 @@
-import View
+import Math, Sound, View
 
 // The clock of the page. All that moves on it, but for the ball, is worked out
-// from this, so that any moment can be drawn.
+// from this, and so is all that is heard, so that any moment can be drawn.
 @environment construct Score {
-    let milliseconds: Int<bits: 64>(0)
+    // How long the window has been open, and when the song was turned on or off.
+    let time: Int<bits: 64>(0)
+    let began: Int<bits: 64>(0)
     // Whether the song is on. Without it the figures run all the same.
     let on: false
 
+    derived milliseconds: time - began
     derived seconds: Float<bits: 32>(milliseconds) / 1000
     // The step of the rhythm it is, twelve to a round.
     derived step: Int(milliseconds / 150)
+
+    // A voice by this clock, or none while the song is off.
+    function plays { let _ voice: @sound;  on -> return voice.at(Float(began) / 1000.0);  return Rest() }
 }
+
+// Things below one another, and who is heard with them: as loud as much of the
+// window they fill. Where the next passage has the same voice, it goes on there.
+@view construct Passage {
+    let _ voice: @sound
+    let gap: Length?
+    let _ things: Array<@view>
+    @environment look: Look
+    @environment score: Score
+
+    derived body: Space(things).layout(Column(gap: { gap = .present(own) -> own;  look.gap }, alignment: .center)).frame(width: look.window.width)
+        .sound(score.plays(voice))
+}
+
+// Every 3.6 seconds all of Color swells for 0.6 and falls for 2.4, every second
+// time less. It is seen in its members, and heard in its hum.
+function swelling {
+    let at time: Float
+    let beat: since(time, every: 3.6) / 0.6
+    beat >= 5.0 -> return 0.0
+    let swing: tone({ beat < 1.0 -> beat;  (beat + 3.0) / 4.0 } / 4.0)
+    return strength(at: time) * swing * swing
+}
+function strength { let at time: Float;  since(time, every: 7.2) < 3.6 -> return 1.0;  return 0.68 }
+
+// The time since something last began that begins again and again.
+function since { let _ time: Float;  let every: Float;  return Math.larger(0.0, time - every * Math.floor(time / every)) }

@@ -1,4 +1,4 @@
-import View
+import Sound, View
 
 // The introduction to Range: one page, read from top to bottom.
 //
@@ -22,7 +22,7 @@ import View
     @environment time: Time
     // The room the page is given is the window, already while it is measured.
     derived look: Look(window: layout.proposal)
-    derived score: Score(milliseconds: time.milliseconds - began, on: on)
+    derived score: Score(time: time.milliseconds, began: began, on: on)
 
     derived body: Space {
         Whirlpool(strips: strips, middle: places.whirlpool.center() - eye)
@@ -74,28 +74,36 @@ construct Rooms {
     state risen: Room()
 }
 
-// All that stands on the page, one after the other.
+// All that stands on the page, one after the other, and what is heard there.
 @view construct Essay {
     binding places: Places
     binding rooms: Rooms
     @environment look: Look
 
     derived body: Space {
-        Near(Title().frame(height: look.window.height - 236), room: $rooms.title).padding(top: look.top, bottom: 118)
-        // Room for #graph, which lies over the page (GraphChip).
-        Space().frame(width: look.word * 4, height: 48 + look.word * 3).frame(into: $places.graph)
-            .padding(top: look.gap * 1.5 + look.begin, bottom: 48 + look.word * 5)
-        Near(Paragraph(Text("The world is made of things and the relationships between them. It is a vast space, where context keeps shifting, gradually, in the understanding of whoever is looking. Every program you have ever written was a piece of that space, drawn in a language that kept the lines out of sight."))
-            .tracking(look.closer).frame(into: $places.opening), room: $rooms.opening)
-        Near(Figures(), room: $rooms.figures)
-        Near(Dots(middle: $places.dots), room: $rooms.dots)
-        Near(Thing(name: $places.thing), room: $rooms.thing)
-        Declarations(places: $places, rooms: $rooms)
-        // Room for the whirlpool, which lies behind the page.
-        Space().frame(width: look.column, height: look.spiral.window.height).frame(into: $places.whirlpool)
-            .padding(top: look.window.height * 0.12)
-        Near(Understand().frame(into: $places.understand), room: $rooms.understand)
-        Near(Macro(places: $places), room: $rooms.risen)
-        Ending().frame(into: $places.getRange)
-    }.layout(Column(gap: look.gap, alignment: .center)).frame(width: look.column)
+        Passage(Quiet()) {
+            Near(Title().frame(height: look.window.height - 236), room: $rooms.title).padding(top: look.top, bottom: 118)
+            // Room for #graph, which lies over the page (GraphChip).
+            Space().frame(width: look.word * 4, height: 48 + look.word * 3).frame(into: $places.graph)
+                .padding(top: look.gap * 1.5 + look.begin, bottom: 48 + look.word * 5)
+        }
+        Passage(Quiet(far: true)) {
+            Passage(Together { Hum();  Bass() }) {
+                Near(Paragraph(Text("The world is made of things and the relationships between them. It is a vast space, where context keeps shifting, gradually, in the understanding of whoever is looking. Every program you have ever written was a piece of that space, drawn in a language that kept the lines out of sight."))
+                    .tracking(look.closer).frame(into: $places.opening), room: $rooms.opening)
+                Near(Figures(), room: $rooms.figures)
+            }
+            // At the dots all falls away but one low tone.
+            Passage(Depth()) { Near(Dots(middle: $places.dots), room: $rooms.dots) }
+            Returning(places: $places, rooms: $rooms)
+            // Room for the whirlpool, which lies behind the page.
+            Passage(Together { Clamp();  Hum().loud(0.5) }) {
+                Space().frame(width: look.column, height: look.spiral.window.height).frame(into: $places.whirlpool)
+                    .padding(top: look.window.height * 0.12)
+            }
+            Passage(Returned().loud(0.4)) { Near(Understand().frame(into: $places.understand), room: $rooms.understand) }
+            Near(Macro(places: $places), room: $rooms.risen)
+            Ending().frame(into: $places.getRange)
+        }
+    }.layout(Column(gap: look.gap))
 }

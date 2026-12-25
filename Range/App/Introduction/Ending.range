@@ -1,4 +1,4 @@
-import Math, View
+import Math, Sound, View
 
 // The end of the page: Get Range, held in the middle of the window for a while,
 // then a whole program, and the picture that it draws.
@@ -12,15 +12,22 @@ import Math, View
     // From the icon's middle to the end of the last line it is 284.
     derived screen: larger(look.window.height * 0.9, look.window.height / 2 + 320)
 
-    derived body: Space {
-        // The program's first lines are held with it, at the window's bottom.
-        Space {
-            Near(GetRange(), room: $getRange).frame(height: screen)
-            Program()
-        }.layout(Column(alignment: .center)).padding(top: held, bottom: hold - held)
-        Near(MandelbrotPicture(), room: $picture).padding(top: (look.window.height - look.picture * 35 - 14) / 2)
-            .frame(height: look.window.height).padding(top: look.programGap)
-    }.layout(Column(alignment: .center)).frame(width: look.column)
+    // How far the program is read: from 0, where it comes into the window, to 1,
+    // with its picture in the middle.
+    derived read: { layout.placed -> saturate(Float<bits: 32>((look.window.height - layout.window.position.y - held - screen) / (layout.height - hold - screen)));  0 }
+
+    // What was heard goes as the program is read, and the choir comes.
+    derived body: Passage(Together { Returned().loud(0.4);  Reading() }.loud(1.0 - Float(read)), gap: 0) {
+        Passage(Choir().loud(Float(read)), gap: 0) {
+            // The program's first lines are held with it, at the window's bottom.
+            Space {
+                Near(GetRange(), room: $getRange).frame(height: screen)
+                Program(read: read)
+            }.layout(Column(alignment: .center)).padding(top: held, bottom: hold - held)
+            Near(MandelbrotPicture(), room: $picture).padding(top: (look.window.height - look.picture * 35 - 14) / 2)
+                .frame(height: look.window.height).padding(top: look.programGap)
+        }
+    }
 }
 
 // The icon stands in the middle of the window, and the rest around it.
@@ -96,10 +103,9 @@ import Math, View
 
 // All of Mandelbrot. Its colors turn as one, the more the further it is read.
 @view construct Program {
+    let read: Float<bits: 32>
     @environment look: Look
     @environment samples: Samples
-    // From 0, where it comes into the window, to 1, with its picture in the middle.
-    derived read: { layout.placed -> Float<bits: 32>((look.window.height - layout.window.position.y) / (layout.height + look.programGap + look.window.height));  0 }
 
     derived body: Space {
         [0..<(samples.mandelbrot.count + 9) / 10].each { at in

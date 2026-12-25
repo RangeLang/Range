@@ -1,4 +1,4 @@
-import Math, View
+import Math, Sound, View
 
 // An enum, a construct and a function, each as a program holds it: Direction,
 // whose cases light up one after another, Color, whose members glimmer, and
@@ -8,15 +8,15 @@ import Math, View
     binding rooms: Rooms
     @environment look: Look
 
-    // What it holds may be wider than the column of the page: a Stack lets it
-    // stand out on both sides, where a Space would cut it.
-    derived body: Stack(axis: .z, alignment: .center) {
-        Space {
-            Near(DirectionFigure().frame(height: look.window.height), room: $rooms.direction)
+    derived gap: look.gap + look.window.height * 0.1
+
+    derived body: Passage(Bells(), gap: gap) {
+        Near(DirectionFigure().frame(height: look.window.height), room: $rooms.direction)
+        Passage(Hum(), gap: gap) {
             Near(ColorFigure().frame(into: $places.color), room: $rooms.color)
-            Near(ClampFigure(name: $places.clamp), room: $rooms.clamp).padding(top: (look.window.height - look.code * 7.7) / 2)
-        }.layout(Column(gap: look.gap + look.window.height * 0.1, alignment: .center)).frame(width: look.codeRoom)
-    }.frame(width: smaller(look.column, look.codeRoom))
+            Passage(Clamp()) { Near(ClampFigure(name: $places.clamp), room: $rooms.clamp) }.padding(top: (look.window.height - look.code * 7.7) / 2)
+        }
+    }
 }
 
 // A bell rings, and one case has its colors, until they fade to grey again.
@@ -146,7 +146,7 @@ import Math, View
 // From 0 to 1: fast at first, and then ever slower.
 function arriving { let _ share: Float<bits: 32>;  return 1 - power(1 - saturate(share), exponent: 5) }
 // From 1 to 0 in the same way, and 0 before it begins.
-function fading { let _ share: Float<bits: 32>;  share < 0 -> return Float<bits: 32>(0);  let left: 1 - saturate(share);  return left * left }
+function leaving { let _ share: Float<bits: 32>;  share < 0 -> return Float<bits: 32>(0);  let left: 1 - saturate(share);  return left * left }
 
 // One run of clamp, `since` milliseconds after it was called. It asks one
 // question after the other, 300 milliseconds each, until one holds.
@@ -172,7 +172,7 @@ construct ClampCall {
         line > returns | outcome & line < returns -> return Float<bits: 32>(0)
         since < Float<bits: 32>({ outcome -> ends;  line } * 300) -> return Float<bits: 32>(0)
         over < 0 -> return Float<bits: 32>(1)
-        return fading(over / 3000)
+        return leaving(over / 3000)
     }
 
     // From 0 to 1: how far the line stands out, while it is run.
@@ -192,20 +192,16 @@ extension Score {
         let for member: Int
         let rung: milliseconds - 1800 - Int<bits: 64>(member * 3600)
         rung < 0 -> return Float<bits: 32>(0)
-        return fading(Float<bits: 32>(rung % 14400) / 2880)
+        return leaving(Float<bits: 32>(rung % 14400) / 2880)
     }
 
-    // All of Color's members swell for 0.6 seconds and fall for 2.4, every second
-    // time less. In between each is brightest once, one after another.
+    // All of Color's members swell together. In between each is brightest once,
+    // one after another.
     function glimmer {
         let of member: Int
-        let quarter: Float<bits: 32>(1.5707964)
-        let time: Float<bits: 32>(milliseconds % 7200) / 600
-        let second: time >= 6
-        let into: { second -> time - 6;  time }
-        let swell: { into >= 5 -> Float<bits: 32>(0);  into < 1 -> sine(into * quarter);  sine((into + 3) / 4 * quarter) }
-        let bright: power(cosine(((time - 1) / 6 - Float<bits: 32>(member) / 4) * quarter * 2), exponent: 8)
-        return 0.48 + { second -> 0.136;  0.2 } * swell * swell + 0.32 * bright
+        let turn: Float<bits: 32>(milliseconds % 7200 - 600) / 3600 - Float<bits: 32>(member) / 4
+        let swell: Float<bits: 32>(0).nearest(to: swelling(at: Float(milliseconds) / 1000.0))
+        return 0.48 + 0.2 * swell + 0.32 * power(cosine(turn * 3.1415927), exponent: 8)
     }
 
     derived call: calling(milliseconds / 7200, since: Float<bits: 32>(milliseconds % 7200))

@@ -42,6 +42,9 @@ import View, Sound
 @view construct Field { let name: String;  state typed: 0;  derived body: Text("\(name)\(typed)");  function click { typed: typed + 1 } }
 @view construct Married { let on: Bool;  derived body: Space { on -> Field(name: "spouse").sound(Hum(0.5));  Field(name: "street").sound(Hum(1.0)) }.layout(Column()) }
 
+// One whose sound is only a rest is as one that has none.
+@view construct Turned { let on: Bool;  derived body: Block(high: 100).sound({ on -> Hum(0.5);  Rest() }) }
+
 function stage<S: @view> { let _ view: S;  return Stage<@view>(view: view, size: Size(width: 100, height: 100)) }
 function scroll { binding _ stage: Stage<@view>;  let y: Length;  $stage.answer(input: .scroll(at: Position(x: 50, y: 50), by: Position(x: 0, y: -y))) }
 function click { binding _ stage: Stage<@view>;  let y: Length;  return $stage.answer(input: .click(at: Position(x: 50, y: y))) }
@@ -144,5 +147,13 @@ function thousandths { let _ one: Float;  return Math.nearestWhole(one * 1000.0)
     click($rung, y: 5)
     [0..<30].each { _ in hears(ears: $room, rung);  rung.forget() }
     print("\(room.playing.count) \(room.rests) \(room.live.work.room.rings)")
+
+    // 7. One that is turned on and off: heard no more a twentieth of a second later.
+    state turned: deaf()
+    state radio: stage(Turned(on: false))
+    [false, true, true, false, false].each { on in
+        radio.view: Turned(on: on)
+        print("\(ends(hears(ears: $turned, radio))) \(turned.playing.count)")
+    }
     return 42
 }

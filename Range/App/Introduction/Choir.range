@@ -3,10 +3,6 @@ import Math, Sound
 // The half of the song that is held: the quiet behind the page, the hum of
 // Color, and the choir that sings at Mandelbrot's picture. Nothing is struck
 // here. Each sound is always there and only changes, slowly, by the page's clock.
-//
-//     GraphWord(places: $places).sound(Quiet())
-//     ColorFigure().sound(Hum())
-//     MandelbrotPicture().sound(Choir())
 
 // The quiet of headphones that keep the world out: a faint, smooth hiss, a
 // trace of the room outside, and deep lows that push one ear while they pull
@@ -75,20 +71,6 @@ import Math, Sound
         return -0.0022 * strength(at: time) * swing * swing * tone(way)
     }
 }
-
-// Every 3.6 seconds all of Color swells for 0.6 and falls for 2.4, every second
-// time less.
-function swelling {
-    let at time: Float
-    let beat: since(time, every: 3.6) / 0.6
-    beat >= 5.0 -> return 0.0
-    let swing: tone({ beat < 1.0 -> beat;  (beat + 3.0) / 4.0 } / 4.0)
-    return strength(at: time) * swing * swing
-}
-function strength { let at time: Float;  since(time, every: 7.2) < 3.6 -> return 1.0;  return 0.68 }
-
-// The time since something last began that begins again and again.
-function since { let _ time: Float;  let every: Float;  return time - every * Math.floor(time / every) }
 
 // Six voices sing at the picture, each with a breath of its own, and all meet
 // again after 24 seconds. Two deep strings under them take turns.
