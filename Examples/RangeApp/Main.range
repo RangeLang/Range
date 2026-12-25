@@ -2,10 +2,10 @@ import Sound, View
 
 // The introduction to Range: one page, read from top to bottom.
 //
-//     range run Range/App/Introduction
+//     range run Examples/RangeApp
 //
-// Range/App/build-range-app makes Range.app of it.
-@app construct Introduction {
+// Examples/RangeApp/build-range-app makes Range.app of it.
+@app construct RangeApp {
     state about: false
     state setUp: false
     derived body: [

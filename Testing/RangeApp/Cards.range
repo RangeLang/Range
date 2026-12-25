@@ -1,6 +1,6 @@
 import View
 
-// The small windows of the app one at a time, for check-introduction to draw: a
+// The small windows of the app one at a time, for check-range-app to draw: a
 // picture is of the first window only. It stands in the place of the app.
 @app construct Cards {
     derived body: {

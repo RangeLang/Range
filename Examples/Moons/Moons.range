@@ -2,7 +2,7 @@
 // each reaching into the other, which no straight line does. This is the
 // demonstration micrograd comes with, on Grad.
 //
-//     range run Range/App/Examples/Moons
+//     range run Examples/Moons
 
 // A point, and which moon it is on: 1 or -1.
 construct Sample {

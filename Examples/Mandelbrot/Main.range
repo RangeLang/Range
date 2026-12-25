@@ -1,6 +1,6 @@
 import View
 
-// range run Range/App/Examples/Mandelbrot
+// range run Examples/Mandelbrot
 // The Mandelbrot in letters, filling a window.
 @main {
     state renderer: renderer2D()

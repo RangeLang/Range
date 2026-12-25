@@ -128,7 +128,7 @@ ran="$("$work_root/ink" 2>&1)" || fail "a program with @metal stops: $ran"
 view=("${core[@]}" Range/Core Range/Gpu Range/View Range/JSON)
 drawn="ten sizes"
 mkdir "$work_root/icon"
-asked 0 "" --quiet -o "$work_root/icon-program" "${view[@]}" Range/App/Introduction/{Project,RangeIcon}.range Range/App/Icon
+asked 0 "" --quiet -o "$work_root/icon-program" "${view[@]}" Examples/RangeApp/{Project,RangeIcon,Icon/Export}.range
 status=0
 "$work_root/icon-program" "$work_root/icon" > "$work_root/out" 2>&1 || status=$?
 if [[ $status != 0 ]] && grep -Fq "this computer has no Metal device" "$work_root/out"; then drawn="no GPU here"
@@ -174,6 +174,8 @@ for place in here there/below; do
     at="$work_root/$place"
     mkdir -p "$at/Notes/Drawing" "$at/made"
     cp -R Range "$at/Range"
+    cp -R Examples "$at/Examples"
+    cp Testing/Compiler/Native/CounterScene.range "$at/Counter.range"
     cp "$compiler" "$at/Range/range"
     echo '@project(imports: [Shapes]) construct Notes {}' > "$at/Notes/About.range"
     echo '@main { let words: Array<String>;  print("\(side(of: words.count))");  return 1 / (words.count - 1) }' > "$at/Notes/Main.range"
@@ -183,10 +185,10 @@ function side { let of: Int;  of > 1 -> return [1][of];  return of }' > "$at/Not
     echo '@main { let words: Array<String>;  return side(of: words.count) }' >> "$at/alone.range"
     (
         cd "$at"
-        for one in Notes alone.range Range/App/{Introduction,Examples/{Counter.range,Moons,Server,Mandelbrot}}; do Range/range build "$one" -o "made/$(basename "$one" .range)"; done
+        for one in Notes alone.range Counter.range Examples/{RangeApp,Moons,Server,Mandelbrot}; do Range/range build "$one" -o "made/$(basename "$one" .range)"; done
         cd Range
         find Language/{Functions,Grammar,Macros,Types} Core Files Gpu JSON Highlighting Compiler CLI -name '*.range' -print0 | xargs -0 ./range --quiet -o ../made/range
-        ./range --quiet --object -o ../made/Counter.o Core Gpu Language/{Functions,Grammar,Macros,Types} View App/Examples/Counter.range
+        ./range --quiet --object -o ../made/Counter.o Core Gpu Language/{Functions,Grammar,Macros,Types} View ../Counter.range
     ) > "$work_root/out" 2>&1 || fail "$place does not build: $(head -c 600 "$work_root/out")"
 done
 folders=0

@@ -6,7 +6,7 @@
 
 // Plain HTTP:
 //
-//     range build Range/App/Examples/Server && ./Site 8080
+//     range build Examples/Server && ./Site 8080
 //
 // HTTPS, with the C half of the server beside the program:
 //

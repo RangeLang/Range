@@ -1,5 +1,5 @@
 // The program is named Site, and is compiled with the folder Server beside
 // the language's:
 //
-//     range build Range/App/Examples/Server
+//     range build Examples/Server
 @project(imports: [Server]) construct Site {}

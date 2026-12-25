@@ -52,7 +52,7 @@ function farthest {
 @main {
     loadSystem()
     let geist: "Website/public/fonts/geist/Geist-Variable.woff2"
-    let serif: "Range/App/Fonts/SourceSerif4-latin-opsz-normal.woff2"
+    let serif: "Examples/RangeApp/Fonts/SourceSerif4-latin-opsz-normal.woff2"
     let fonts: [Font.system, Font.monospaced, Font(file: geist), Font(file: serif, axes: [FontAxes.opticalSize(value: 17.0)]), Font(file: serif)]
     fonts.each { font in [Weight.regular, Weight.bold].each { weight in
         lines().each { words in

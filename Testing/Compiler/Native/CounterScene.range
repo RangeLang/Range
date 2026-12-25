@@ -1,5 +1,25 @@
-// The example counter, pressed at each of its buttons, minus first, and by a key.
+// A counter, pressed at each of its buttons, minus first, and by a key.
 import View
+
+@preview { Counter() }
+
+@view construct Counter {
+    state count: 0
+
+    derived body: Stack(alignment: .center, gap: 24) {
+        Text("\(count)").font(size: 96)
+        Stack(axis: .x, gap: 16) {
+            Button { count: count - 1 } label: { Icon(.minus) }
+            Button { count: count + 1 } label: { Icon(.plus) }
+        }
+    }
+
+    function key {
+        let pressed: Key
+        pressed = .down -> count: count - 1
+        pressed = .up -> count: count + 1
+    }
+}
 
 @main {
     state stage: Stage<Counter>(view: Counter(), size: Size(width: 520, height: 360))

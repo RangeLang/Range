@@ -168,7 +168,7 @@ status=0;  wait "$running" || status=$?;  running=""
 # It is called what its source is, and finds the files beside that from any folder,
 # after a change too; a font is one of them. What is not there is where one stands.
 mkdir -p "$work/Notes/Fonts" "$work/elsewhere" "$work/Notes.app/Contents/MacOS" "$work/Notes.app/Contents/Resources"
-cp "$REPO_ROOT/Range/App/Fonts/SourceSerif4-latin-opsz-normal.woff2" "$work/Notes/Fonts/Serif.woff2"
+cp "$REPO_ROOT/Examples/RangeApp/Fonts/SourceSerif4-latin-opsz-normal.woff2" "$work/Notes/Fonts/Serif.woff2"
 echo beside > "$work/Notes/says.txt"
 echo brought > "$work/Notes.app/Contents/Resources/says.txt"
 echo here | tee "$work/elsewhere/says.txt" > "$work/elsewhere/here.txt"

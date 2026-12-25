@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Range/App/build-range-app .build/release
-# Range/App/package-macos .build/release/Range.app
+# Examples/RangeApp/build-range-app .build/release
+# Examples/RangeApp/package-macos .build/release/Range.app
 # Then build Website to include the preview download.
 set -euo pipefail
 [[ $# == 1 ]] || { echo "usage: package-macos <path to Range.app>" >&2; exit 64; }

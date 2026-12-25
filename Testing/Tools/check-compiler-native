@@ -1308,7 +1308,7 @@ run random-too-wide 134 "random choice needs" Range/{Core,Gpu} \
     "$(case_file random-too-wide '@main { state r: Random(seed: 7); return r.integer(below: 2147483647) }')"
 run random-zero-seed 134 "seed is from 1" Range/{Core,Gpu} \
     "$(case_file random-zero-seed '@main { state r: Random(seed: 0); return r.integer(below: 10) }')"
-grad=(Range/{Core,Gpu} Range/App/Examples/Moons/Grad)
+grad=(Range/{Core,Gpu} Examples/Moons/Grad)
 run grad 42 "" Testing/Compiler/Native/Grad.range "${grad[@]}"
 run grad-unrecorded 134 "this value is not recorded" "${grad[@]}" \
     "$(case_file grad-unrecorded '@main { state graph: Graph();  let a: graph.parameter(number: 2.0);  graph.backward(from: a * a);  return 0 }')"
@@ -5412,8 +5412,8 @@ printf '%s\n' "r 0.0 0.0 200.0 100.0" "r/0 10.0 10.0 180.0 20.0" "r/1 10.0 40.0 
     "r/0/0/1/0/0 0.0 5.0 40.0 30.0 clip 10.0 30.0" \
     | cmp -s - "$work_root/stdout" || fail "layout printed: $(cat "$work_root/stdout")"
 run scroll-ends 42 "" Range/{Core,Gpu} Testing/Compiler/Native/ScrollEnds.range
-run shape-modifiers 0 "" Range/{Core,Gpu} Range/App/Testing/Shapes.range
-run cameras 0 "" Range/{Core,Gpu} Range/App/Testing/Scroll.range
+run shape-modifiers 0 "" Range/{Core,Gpu} Testing/Compiler/Native/ShapeModifiers.range
+run cameras 0 "" Range/{Core,Gpu} Testing/Compiler/Native/Cameras.range
 run app-windows 42 "" Range/{Core,Gpu} Testing/Compiler/Native/AppWindows.range
 run app-states 42 "" Range/{Core,Gpu} Testing/Compiler/Native/AppStates.range
 printf '%s\n' \
@@ -5575,9 +5575,7 @@ printf '%s\n' "false true true true pad 5.0,5.0 10.0,10.0 -80.0,170.0 | " \
     | cmp -s - "$work_root/stdout" || fail "drags printed: $(cat "$work_root/stdout")"
 run given 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Given.range
 run gradients 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Gradients.range
-# App sorts before Language: @view must see filter's @narrows
-# signature even when the first application precedes Array in source order.
-run counter 42 "" Range/{Core,Gpu} Range/App/Examples/Counter.range Testing/Compiler/Native/CounterScene.range
+run counter 42 "" Range/{Core,Gpu} Testing/Compiler/Native/CounterScene.range
 # What a window hands a view, and what the view shows then, without a window.
 run stage 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Counter.range
 printf '%s\n' \
@@ -5596,7 +5594,7 @@ printf '%s\n' \
     "25.0 15.0" \
     "'1' 0.0 0.0 5.0 12.5  '2' 0.0 12.5 5.0 12.5  '3' 0.0 25.0 5.0 12.5  " \
     | cmp -s - "$work_root/stdout" || fail "stage printed: $(cat "$work_root/stdout")"
-run window-quads 42 "" Range/{Core,Gpu} Range/App/Introduction/RangeIcon.range Range/App/Examples/Quads.range Testing/Compiler/Native/WindowQuads.range
+run window-quads 42 "" Range/{Core,Gpu} Examples/RangeApp/RangeIcon.range Testing/Compiler/Native/WindowQuads.range
 reject view-without-body "Panel is a @view, so it declares one derived body: the view it is made of" \
     '@view
 construct Panel { let width: 10 }
@@ -6014,12 +6012,12 @@ run heard 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Heard.range
 # Server: what it makes of bytes, whole and broken, with no socket.
 run server 42 "" Range/Server Testing/Compiler/Native/Server.range
 printf '%s\n' "POST /a%20b x=1&y=2 3" "[two words]" "hello" | cmp -s - "$work_root/stdout" || fail "server printed: $(cat "$work_root/stdout")"
-# Then Range/App/Examples/Server as a process, on any free port of 127.0.0.1, over
+# Then Examples/Server as a process, on any free port of 127.0.0.1, over
 # HTTP and over HTTPS with a certificate made here and checked by curl. It is
 # stopped by its own process id, also when a check fails.
 site="$work_root/site"
 mkdir "$site"
-"$compiler" -o "$site/Site" "${core[@]}" Range/Server Range/App/Examples/Server > /dev/null 2> "$work_root/log" || fail "server example did not compile: $(grep -v 'warning\[' "$work_root/log")"
+"$compiler" -o "$site/Site" "${core[@]}" Range/Server Examples/Server > /dev/null 2> "$work_root/log" || fail "server example did not compile: $(grep -v 'warning\[' "$work_root/log")"
 Range/Server/Native/build-secure-listener "$site" 2> "$work_root/log" || fail "secure listener did not build: $(cat "$work_root/log")"
 for name in certificate other; do
     /usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -days 2 -keyout "$site/$name.key" -out "$site/$name.pem" \

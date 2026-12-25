@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# check-introduction [range] draws the app's page and its small windows, and has
+# check-range-app [range] draws the app's page and its small windows, and has
 # it set up the command in a home of its own. No window opens and nothing sounds.
 set -euo pipefail
 if [[ $# != 0 && "$1" != /* ]]; then set -- "$PWD/$1"; fi
-cd "$(dirname "$0")/../.."
-work="$(mktemp -d "${TMPDIR:-/tmp}/range-introduction.XXXXXXXX")"
+cd "$(dirname "$0")/../../Range"
+work="$(mktemp -d "${TMPDIR:-/tmp}/range-app.XXXXXXXX")"
 trap 'rm -rf "$work"' EXIT
 range="${1:-$work/range}"
 if [[ $# == 0 ]]; then Compiler/Tools/build-range "$range"; fi
@@ -18,7 +18,7 @@ boxed() {
         (deny mach-lookup (global-name-regex #"^com\.apple\.(audio|windowserver)"))
         (deny file-write*)(allow file-write* (subpath (param "WORK")) (literal "/dev/null"))' "$@"
 }
-boxed "$range" test App/Introduction/SetUp.range || fail "the command is not set up as it should be"
+boxed "$range" test ../Examples/RangeApp/SetUp.range || fail "the command is not set up as it should be"
 
 # picture <name> <program> [words] draws it, and it has more than one color.
 picture() {
@@ -31,17 +31,17 @@ pixels = data[int.from_bytes(data[10:14], "little"):]
 deep = data[28] // 8
 sys.exit(len({pixels[at:at + deep] for at in range(0, len(pixels) - deep, deep * 7)}) < 20)' "$work/drawn.bmp" || fail "$name is all of one color"
 }
-"$range" build App/Introduction -o "$work/program/Range"
-cp -RL App/Introduction/{Fonts,Samples} "$work/program/"
+"$range" build ../Examples/RangeApp -o "$work/program/Range"
+cp -RL ../Examples/RangeApp/{Fonts,Samples} "$work/program/"
 for down in 0 -9000 -1000000; do RANGE_TIME=2 RANGE_SCROLL=$down picture "page$down" "$work/program/Range"; done
 
 # The same sources, with the cards in the place of the app.
 mkdir "$work/sources"
-cp -RL App/Introduction "$work/sources/"
-sed -i '' '/^@app/,/^}/d' "$work/sources/Introduction/Main.range"
-cp App/Testing/Cards.range "$work/sources/Introduction/"
+cp -RL ../Examples/RangeApp "$work/sources/"
+sed -i '' '/^@app/,/^}/d' "$work/sources/RangeApp/Main.range"
+cp ../Testing/RangeApp/Cards.range "$work/sources/RangeApp/"
 ln -s "$PWD/Highlighting" "$work/sources/Highlighting"
-"$range" build "$work/sources/Introduction" -o "$work/program/Cards"
+"$range" build "$work/sources/RangeApp" -o "$work/program/Cards"
 RANGE_LIGHT=1 picture about-light "$work/program/Cards" about
 picture about-dark "$work/program/Cards" about
 RANGE_LIGHT=1 picture setup-light "$work/program/Cards"
@@ -50,4 +50,4 @@ picture setup-dark "$work/program/Cards"
 ! cmp -s "$work/about-light.png" "$work/about-dark.png" || fail "About is as light as it is dark"
 ! cmp -s "$work/setup-light.png" "$work/setup-dark.png" || fail "Set Up is as light as it is dark"
 if [[ -n "${KEEP_PICTURES:-}" ]]; then cp "$work"/*.png "$KEEP_PICTURES/"; fi
-echo "Range introduction checks passed"
+echo "Range app checks passed"
