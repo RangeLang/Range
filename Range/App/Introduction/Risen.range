@@ -1,0 +1,65 @@
+import Math, View
+
+// The triangle on its way to a solid with four corners, `share` of it from 0 to
+// 1. It bends back and turns by a sixth, and the macro comes out of its middle.
+// Its points are places in the window that holds it, as wide as the column.
+construct Risen {
+    let share: Float<bits: 32>
+    let look: Look
+
+    derived macro: part(from: 0.022, to: 0.211)
+    derived dashes: part(from: 0.156, to: 0.533)
+    derived rise: part(from: 0.211, to: 1)
+    derived turn: part(from: 0.133, to: 0.978)
+    // How far it has bent: seventy degrees at last.
+    derived pitch: turn * 1.2217
+
+    // The side is 220 long. From its middle to a corner it is 127, and the macro
+    // stands 179.6 high: all four corners are equally far from each other.
+    derived corners: [0, 1, 2].map { corner in
+        let angle: (Float<bits: 32>(corner) * 2 - turn) * 1.0472
+        point(x: 127 * Math.sine(angle), y: -127 * Math.cosine(angle), z: 0)
+    }
+    derived tip: point(x: 0, y: 0, z: 179.6 * rise)
+
+    // Where the names stand. They go beside the corners as the triangle turns,
+    // Function round its own in a bow.
+    derived names: {
+        let aside: soft((turn - 0.12) / 0.71)
+        [corners[0] + step(x: -21 * aside, y: -17 - 5 * aside),
+            corners[1] + step(x: 21 * aside + 11 * Math.sine(3.1416 * aside), y: 23 - 45 * aside),
+            corners[2] + step(x: 0, y: 23)]
+    }
+    // Just below the name Enum, at last.
+    derived foot: look.window.height / 2 + look.figure * 129.4
+
+    // How far it is on a part of the way.
+    function part { let from: Float<bits: 32>;  let to: Float<bits: 32>;  return soft((share - from) / (to - from)) }
+    function step { let x: Float<bits: 32>;  let y: Float<bits: 32>;  return Position(x: look.figure * Length(x), y: look.figure * Length(y)) }
+    // A point in space, `z` above the triangle, as it is seen.
+    function point {
+        let x: Float<bits: 32>
+        let y: Float<bits: 32>
+        let z: Float<bits: 32>
+        return Position(x: look.column / 2, y: look.window.height / 2) + step(x: x, y: 26 + 37 * rise + y * Math.cosine(pitch) - z * Math.sine(pitch))
+    }
+}
+
+extension Look {
+    // How far the page is scrolled while the macro's figure is held.
+    derived held: window.height * 1.08
+    // How large one of its measures is: it is 320 of them wide.
+    derived figure: smaller(smaller(column * 0.94, 420), window.height * 0.78) / 320
+}
+
+extension Score {
+    // Where the light of a triangle is for one of its sides, counted from its
+    // beginning: the shorter way round.
+    function light {
+        let on side: Int
+        let ahead: round(of: 3) - Float<bits: 32>(side)
+        ahead > 2 -> return ahead - 3
+        ahead < -1 -> return ahead + 3
+        return ahead
+    }
+}

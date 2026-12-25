@@ -62,6 +62,9 @@ import Math, View
     // What is lit, and what is not reached yet.
     derived blue: OKLCH(lightness: 0.65, chroma: 0.2, hue: 252).color()
     derived unreached: Colors.hex(value: 0xB4B8BE)
+    // The macro's figure, and the names at its corners.
+    derived risen: Colors.hex(value: 0x0B9AC2)
+    derived caption: Colors.hex(value: 0x5B6067)
 
     // How far from the window's top and bottom it fades.
     derived edge: window.height * 0.07
