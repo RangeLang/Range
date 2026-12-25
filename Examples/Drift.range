@@ -1,5 +1,15 @@
 import Math, View
 
+// Two lights, a white and a black one, wander past each other.
+//
+//     range run Examples/Drift.range
+@app construct Drift { derived body: Window("Drift", width: 640, height: 640) { Drifting() } }
+
+@view construct Drifting {
+    @environment time: Time
+    derived body: drift(size: Size(width: layout.width, height: layout.height), elapsed: Int(time.milliseconds))
+}
+
 // Light is the white source's share of the total influence.
 @gpu
 function driftInfluence {
@@ -36,7 +46,7 @@ function drift {
     let size: Size
     let elapsed: Int
     let span: size.vector
-    let unit: 1.0 / smaller(span.x, span.y)
+    let unit: 1.0 / larger(smaller(span.x, span.y), 1.0)
     let half: span.scaled(by: unit * 0.5)
     // Start midway through a handoff. Only relocate a source at zero strength.
     let whiteTime: (elapsed + 6000) % 48000
