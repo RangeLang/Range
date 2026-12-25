@@ -56,13 +56,10 @@ construct Stage<S: @view> {
     function answer {
         let input: Input
         forget()
-        state target: ViewPath()
-        state scrolled: Array<Scrolled>()
-        state looked: false
         input = .click(at) -> {
             let on: targetAt(placed: placed, point: at)
             on.linkURL != "" -> { openWebLink(navigation: on.linkURL); return true }
-            on.takes -> target: on.path
+            return on.takes & tap(Happened(what: .click, to: [on.path]), laid: laid)
         }
         input = .key(pressed) -> return view.press(key: pressed)
         input = .pinch(at, by) -> {
@@ -73,6 +70,9 @@ construct Stage<S: @view> {
         // has it writes it, and all others are kept here.
         input = .scroll(at, by) -> {
             state left: by
+            state target: ViewPath()
+            state scrolled: Array<Scrolled>()
+            state looked: false
             let all: placed
             lensesAt(placed: all, point: at).each { index in
                 let on: all[index]
@@ -86,22 +86,25 @@ construct Stage<S: @view> {
                     }
                 }
             }
+            return !scrolled.isEmpty() & tap(Happened(what: .scroll(places: scrolled), to: [target]), laid: laid) | looked
         }
-        target.slots.isEmpty() -> return looked
-        return tap(at: target, scrolled: scrolled) | looked
+        return false
     }
 
-    // Hands a click to the view it is on, or a scroll to the spaces it moves, by its place in the tree. It goes to
-    // the view itself, not to its copy in the window's root, whose path is one
+    // Hands what happened to the views it goes to, by their places in the tree. It
+    // goes to the view itself, not to its copy in the window's root, whose path is one
     // slot shorter.
     function tap {
-        let at path: ViewPath
-        let laid now: laid
-        let scrolled: Array<Scrolled>()
+        let _ happened: Happened
+        let laid: Placing
         let root: windowRoot(view: view)
         let below: root.beneath(above: root.viewWears(above: Above(within: around())))
         let own: ViewPath(slots: [0], kind: view.viewKind())
-        return view.viewTaps(target: path.slots, above: below.under(path: own, box: now.box(of: own)), laid: now, scrolled: scrolled, states: $kept)
+        // Lent as it is, `kept` is refused where no view has a state to write.
+        state after: kept
+        let took: view.viewTaps(happened: happened, above: below.under(path: own, box: laid.box(of: own)), laid: laid, states: $after)
+        kept: after
+        return took
     }
 
     // Writes where the views stand that a state is to say it of (Into.range), and
@@ -111,8 +114,7 @@ construct Stage<S: @view> {
         [0..<3].each { at in
             let now: laid
             now.stands.isEmpty() -> return at > 0
-            // It goes down as a scroll that no space takes: a click it is not.
-            now.stands.each { one in tap(at: one.path, laid: now, scrolled: [Scrolled(depth: 0, focus: Position())]) }
+            tap(Happened(what: .placed, to: now.stands.map { one in one.path }), laid: now)
         }
         return true
     }
@@ -128,15 +130,16 @@ construct Stage<S: @view> {
     // Takes the views with a transition, and those that ask for the time, as far
     // as they are at `to`, in milliseconds since it is shown, and gives whether any
     // moved. When there are none, nothing is written, so nothing is worked out or
-    // drawn.
+    // drawn. Those with a `goes` are told how much time has passed (Time.range).
     function advance {
         let to: Int<bits: 64>
-        let next: motions.advanced(placed: placed, to: to)
-        let moves: laid.moves
+        let before: laid
+        let next: motions.advanced(placed: before.placed, to: to)
         forget()
         next.moved -> motions: next.motions
-        moves -> time: Time(seconds: nearestSingle(of: Float(to) / 1000.0), milliseconds: to)
-        return next.moved | moves
+        before.moves -> time: Time.after(to)
+        let told: passes(to: to, since: before)
+        return next.moved | before.moves | told
     }
 
     // Keeps where a lens looks now, if that is somewhere else.

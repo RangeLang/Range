@@ -9,8 +9,8 @@
 // its children as it looks into its space, cut to its frame. The result is in
 // window points. A view other than a primitive is laid out as its body, which
 // it works out for each pass and never gives away: a body can hold closures
-// on the view's own state. A third, `viewTaps`, takes a click or a scroll
-// down to the view it belongs to. What a view provides to the environment goes down with it, to
+// on the view's own state. A third, `viewTaps`, takes a click, a scroll
+// or the time that passed down to the views it belongs to. What a view provides to the environment goes down with it, to
 // its body and its children (Environment.range).
 
 import Math
@@ -549,6 +549,8 @@ construct Placing {
     state moves: false
     // The views that are to be told where they stand (Into.range).
     state stands: Array<Standing>()
+    // Those that are seen and are told how much time has passed.
+    state goers: Array<ViewPath>()
 
     // The box of the view at `path`, if it reads `layout`.
     function box {
@@ -609,26 +611,43 @@ function fitChildren {
 // `depth` views down on its way.
 construct Scrolled { let depth: Int;  let focus: Position }
 
-// Takes a click, or a scroll where `scrolled` says something, down to the child
-// of a stack or a lens at `path` that it is on its way to, and gives whether a
-// view took it.
+// What is on its way down to the views at `to`: a click, a scroll with the
+// places it gives, the seconds since the picture before, or where they stand.
+enum Happening { case click;  case scroll: { let places: Array<Scrolled> };  case time: { let seconds: Float<bits: 32> };  case placed }
+construct Happened {
+    let what: Happening
+    let to: Array<ViewPath>
+
+    // The time that passed, for a view that is told.
+    function seconds {
+        let at path: ViewPath
+        what = .time(seconds) & to.contains { one in one.slots = path.slots & one.bodies = path.bodies } -> return .present(seconds)
+        return Float<bits: 32>?.absent
+    }
+}
+
+// Takes what happened down to the children of a stack or a lens at `path` that
+// it is on its way to, and gives whether a view took it.
 function tapChild {
     let of children: Array<@view>
-    let target: Array<Int>
+    let happened: Happened
     let path: ViewPath
     let below: Above
     let laid: Placing
-    let scrolled: Array<Scrolled>
     binding states: Array<Kept>
     let depth: path.slots.count
-    depth >= target.count -> return false
+    let to: happened.to.filter { one in one.slots.count > depth }
+    to.isEmpty() -> return false
     let known: path.known(children)
-    state at: 0
-    at < known.count & known[at] != target[depth] { at: at + 1 }
-    at = known.count -> return false
-    state child: children[at]
-    let own: path.child(known: known[at], name: child.viewKind())
-    return child.viewTaps(target: target, above: below.under(path: own, box: laid.box(of: own)), laid: laid, scrolled: scrolled, states: $states)
+    state took: false
+    children.each { one, at in
+        let on: to.filter { path in path.slots[depth] = known[at] }
+        on.isEmpty() -> continue
+        state child: one
+        let own: path.child(known: known[at], name: child.viewKind())
+        child.viewTaps(happened: Happened(what: happened.what, to: on), above: below.under(path: own, box: laid.box(of: own)), laid: laid, states: $states) -> took: true
+    }
+    return took
 }
 
 // `view` placed in a frame of its own, after what is `after`, where `within` is

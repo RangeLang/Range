@@ -22,7 +22,7 @@
 // points across and down and z as depth toward the viewer, at zero unless
 // given; `magnification`, 1 unless given; and what layout asks of it
 // (Layout.range): `viewFits`, how large it is, `viewPlaces`, where it and what
-// is in it stand, and `viewTaps`, a click or a scroll on its way to a view in it. A view
+// is in it stand, and `viewTaps`, a click, a scroll or the time that passed on its way to a view in it. A view
 // does all three through its body, with each member it reads filled from the
 // environment, and the primitives, which declare `ownFits`, `ownPlaces` and
 // `ownTaps`, in their own way. Only stored inputs
@@ -36,12 +36,21 @@ macro view: Construct {
     let methods: #Construct.functions
     let taken: methods.contains { method in method.name = "click" }
     let keys: methods.contains { method in method.name = "key" }
+    // Whether it is told before each picture how many seconds have passed since
+    // the one before, as long as it is seen: `function goes { let seconds: Float<bits: 32>;  … }`.
+    let moving: methods.contains { method in method.name = "goes" }
     let ownFrame: methods.contains { method in method.name = "resized" }
     let primitive: methods.contains { method in method.name = "ownFits" }
     taken -> #graph { extension #Construct.name { function viewClicked { click(); return true };  function viewTakes { return true } } }
     !taken -> #graph { extension #Construct.name { function viewClicked { return false };  function viewTakes { return false } } }
     keys -> #graph { extension #Construct.name { function typed { let key: Key; key(pressed: key); return true } } }
     !keys -> #graph { extension #Construct.name { function typed { let key: Key; return false } } }
+    moving -> #graph {
+        extension Goers { let #Construct.name: true }
+        extension #Construct.name {
+            function viewGoes { let after: Float<bits: 32>?;  after = .present(seconds) -> { goes(seconds: seconds);  return true };  return false }
+        }
+    }
     let bodies: #Construct.members.filter { member in member = Derived & member.name = "body" }
     bodies.count != 1 -> diagnostic("\(#Construct.name) is a @view, so it declares one derived body: the view it is made of")
     // Code of its own, from its members: the values it provides, and its
@@ -98,6 +107,12 @@ macro view: Construct {
     }
     let inner: { reads -> #graph { viewAgain.body };  #graph { body } }
     let clicked: { reads -> #graph { viewAgain.viewClicked() };  #graph { viewClicked() } }
+    let told: { moving -> #graph { viewAt.isSeen() -> { $viewInto.goers.append(viewAbove.path);  $viewInto.moves: true } };  #graph { } }
+    let went: {
+        !moving -> #graph { false }
+        reads -> #graph { viewAgain.viewGoes(after: viewHappened.seconds(at: viewAbove.path)) }
+        #graph { viewGoes(after: viewHappened.seconds(at: viewAbove.path)) }
+    }
     let changed: states.filter { member in reads }
     let provided: providedCode(members: provides)
     bodies.count = 1 & !primitive -> #graph {
@@ -116,20 +131,22 @@ macro view: Construct {
                 #restored
                 #stands
                 #asks
+                #told
                 #again
                 state viewInner: aView(of: #inner)
                 viewInner.viewPlaces(into: $viewInto, above: viewWears(above: viewAbove, madeBy: viewInner.viewMadeBy()), at: viewAt)
             }
             function ownTaps {
-                let target viewTarget: Array<Int>
+                let happened viewHappened: Happened
                 let above viewAbove: Above
                 let laid viewLaid: Placing
-                let scrolled viewScrolled: Array<Scrolled>
                 binding states viewStates: Array<Kept>
                 #restored
                 #again
                 state viewInner: aView(of: #inner)
-                let viewTook: viewInner.viewTaps(target: viewTarget, above: viewWears(above: viewAbove, madeBy: viewInner.viewMadeBy()), laid: viewLaid, scrolled: viewScrolled, states: $viewStates) | (viewScrolled.isEmpty() & #clicked)
+                let viewInside: viewInner.viewTaps(happened: viewHappened, above: viewWears(above: viewAbove, madeBy: viewInner.viewMadeBy()), laid: viewLaid, states: $viewStates) | (viewHappened.what = .click & #clicked)
+                let viewWent: #went
+                let viewTook: viewInside | viewWent
                 viewTook -> {
                     #changed.map { member in #graph { #member: viewAgain.#member } }
                     #keeps
@@ -300,7 +317,7 @@ macro view: Construct {
             // above write or a primitive has.
             function viewFits { let above: Above;  return ownFits(above: above) }
             function viewPlaces { binding into: Placing;  let above: Above;  let at: Place;  ownPlaces(into: $into, above: above, at: at) }
-            function viewTaps { let target: Array<Int>;  let above: Above;  let laid: Placing;  let scrolled: Array<Scrolled>;  binding states: Array<Kept>;  return ownTaps(target: target, above: above, laid: laid, scrolled: scrolled, states: $states) }
+            function viewTaps { let happened: Happened;  let above: Above;  let laid: Placing;  binding states: Array<Kept>;  return ownTaps(happened: happened, above: above, laid: laid, states: $states) }
             // Its states, for the next program, and those of the one before.
             function viewStates { return ownStates() }
             function viewRestored { let states: Kept;  states.view != declaredKind() -> return false;  takesOwn(states: states);  return true }

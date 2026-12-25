@@ -1074,6 +1074,52 @@ springs-said|position 1326 0,750,100,0,1500  3701 0,750,100,0,1500  5885 0,750,1
 springs-said|position again 1326 0,2000,100,0,1500  3701 0,2000,100,0,1500  5885 0,2000,100,0,1500 
 springs-said|grows 1326 500,20000,100,0,1500  3701 500,20000,100,0,1500  5885 500,20000,100,0,1500 
 springs-said|layout 1326 0,1500,0,0,0 1326 0,750,100,0,1500 2076 0,750,100,0,1500  3701 0,1500,0,0,0 3701 0,750,100,0,1500 4451 0,750,100,0,1500  5885 0,1500,0,0,0 5885 0,750,100,0,1500 6635 0,750,100,0,1500 
+goes=42
+goes|0.0 0.0 0.0 true 80.0
+goes|1.2800001 0.102400005 6.4 true 81.28
+goes|2.5600002 0.3072 12.8 true 82.56
+goes|3.8400002 0.6144 19.2 true 83.84
+goes|200.0 1258.3396 999.99963 true
+goes|0: true true | outer 0 | inner 0 0 | moved
+goes|16: true true | outer 1 | inner 1 16 | moved
+goes|32: true true | outer 2 | inner 2 32 | moved
+goes|0: true true | body 0 0 0
+goes|16: true true | body 1 1 | 16
+goes|32: true true | body 2 2 | 32
+goes|5000: true true | pause 0 0
+goes|5016: true true | pause 1 16
+goes|90000: true true | pause 2 | 116
+goes|90000: true true | pause 2 | 116
+goes|90016: true true | pause 3 | 132
+goes|true
+goes|90032: true true | pause 1 16
+goes|0: true true | far 0 0
+goes|16: true true | far 1 16
+goes|32: true true | far 2 32
+goes|48: true false | far 3 48
+goes|64: false false | far 3 48
+goes|80: false false | far 3 48
+goes|9000: true true | far 3 48
+goes|9016: true true | far 4 64
+goes|0: true true | pushes 0 | 0 0
+goes|16: true true | pushes 1 | 1 2
+goes|32: true true | pushes 2 | 2 4
+goes|0: true true | 8
+goes|16: true true | 16 | 30
+goes|32: true true | 16 32 | 53
+goes|0: true true | a 0 0 | b 0 0
+goes|16: true true | a 1 16 | b 1 16
+goes|32: true true | b 2 32
+goes|48: true true | b 3 48 | c 0 0
+goes|64: true true | b 4 64 | c 1 16
+goes|80: true true | b 5 80 | c 2 32
+goes|0: true true | faint 0 0
+goes|16: true true | faint 1 16
+goes|32: true false
+goes|48: false false
+goes|64: false false
+goes|80: true true | faint 2 32
+goes|96: true true | faint 3 48
 step-overflow=134
 step-overflow!step-overflow.range:1:70: result of '+' does not fit Int
 step-underflow=134

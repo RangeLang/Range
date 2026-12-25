@@ -14,9 +14,51 @@ construct Time {
     let seconds: Float<bits: 32>(0.0)
     // The same, exact also after days.
     let milliseconds: Int<bits: 64>(0)
+
+    // It after so many milliseconds.
+    function after { let _ passed: Int<bits: 64>;  return Time(seconds: nearestSingle(of: Float(passed) / 1000.0), milliseconds: passed) }
 }
 
 // What @view says for each member a view reads: whether what is placed `into`
 // depends on the time. Only a view that asks for the time makes it so.
 function viewAsks<T: @environment> { binding into: Placing;  let for: T;  let at: Place }
 function viewAsks { binding into: Placing;  let for: Time;  let at: Place;  at.isSeen() -> $into.moves: true }
+
+// The views with a `goes`, a member for each type that is one (@view). They are
+// told before each picture how many seconds have passed, and only a program that
+// has one has any of what is done for them.
+@goers construct Goers {}
+macro goers: Construct {
+    #Construct.members.isEmpty() -> #graph {
+        extension Stage {
+            function passes { let to: Int<bits: 64>;  let since: Placing;  return false }
+            function begin { let at seconds: Float<bits: 32>;  time: Time.after(Int<bits: 64>(Int(Math.nearestWhole(seconds * 1000.0)))) }
+        }
+    }
+    !#Construct.members.isEmpty() -> #graph {
+        extension Stage {
+            // Those that were seen in the last picture, and when that was, in
+            // milliseconds.
+            state goers: Array<ViewPath>()
+            state pictured: Int<bits: 64>(0)
+            // Tells them how long ago that was, after a pause a tenth of a second,
+            // and gives whether there are any.
+            function passes {
+                let to: Int<bits: 64>
+                let since: Placing
+                let seconds: nearestSingle(of: Math.smaller(Float(to - pictured) / 1000.0, 0.1))
+                let told: !goers.isEmpty() & seconds > 0.0 & tap(Happened(what: .time(seconds: seconds), to: goers), laid: since)
+                goers: laid.goers
+                pictured: to
+                return told
+            }
+            // Shows it as it is after so many seconds: where one is seen, after
+            // all the pictures until then, 60 a second.
+            function begin {
+                let at seconds: Float<bits: 32>
+                laid.goers.isEmpty() -> { time: Time.after(Int<bits: 64>(Int(Math.nearestWhole(seconds * 1000.0))));  return }
+                [0..<Int(Math.nearestWhole(seconds * 60.0)) + 1].each { at in advance(to: Int<bits: 64>(at * 1000 / 60)) }
+            }
+        }
+    }
+}

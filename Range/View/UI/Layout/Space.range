@@ -180,14 +180,13 @@ extension Space {
     }
 
     function ownTaps {
-        let target: Array<Int>
+        let happened: Happened
         let above: Above
         let laid: Placing
-        let scrolled: Array<Scrolled>
         binding states: Array<Kept>
         let own: viewWears(above: above)
-        let took: tapChild(of: held, target: target, path: own.path, below: beneath(above: own), laid: laid, scrolled: scrolled, states: $states)
-        scrolled.each { one in one.depth = above.path.slots.count & eye = .present(from) -> { $from.at: one.focus;  return true } }
+        let took: tapChild(of: held, happened: happened, path: own.path, below: beneath(above: own), laid: laid, states: $states)
+        happened.what = .scroll(all) -> all.each { one in one.depth = above.path.slots.count & eye = .present(from) -> { $from.at: one.focus;  return true } }
         return took
     }
 }

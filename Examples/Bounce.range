@@ -1,0 +1,30 @@
+import View
+
+// Balls that fall and bounce at the walls. A click throws them up.
+//
+//     range run Examples/Bounce.range
+@app construct Bounce { derived body: Window("Bounce", width: 480, height: 360) { Balls() } }
+
+construct Ball { let color: Color;  let at: Position;  let speed: Position }
+
+@view construct Balls {
+    state balls: [
+        Ball(color: Colors.red(), at: Position(x: 40, y: 20), speed: Position(x: 90, y: 0)),
+        Ball(color: Colors.hex(value: 0xF2B134), at: Position(x: 200, y: 90), speed: Position(x: -140, y: 0)),
+        Ball(color: Colors.blue(), at: Position(x: 320, y: 50), speed: Position(x: 60, y: -200))
+    ]
+    function goes { let seconds: Float<bits: 32>;  balls: balls.map { ball in moved(ball, by: Length(seconds)) } }
+    function click { balls: balls.map { ball in Ball(color: ball.color, at: ball.at, speed: ball.speed - Position(x: 0, y: 500)) } }
+
+    // Where it is a moment later. At a wall it turns, a little slower.
+    function moved {
+        let _ ball: Ball
+        let by seconds: Length
+        let to: ball.at + ball.speed.scaled(by: seconds)
+        let x: Math.clamp(to.x, low: 0, high: layout.width - 40)
+        let y: Math.clamp(to.y, low: 0, high: layout.height - 40)
+        let speed: Position(x: { x = to.x -> ball.speed.x;  -ball.speed.x }, y: { y = to.y -> ball.speed.y + 900 * seconds;  -ball.speed.y * 0.85 })
+        return Ball(color: ball.color, at: Position(x: x, y: y), speed: speed)
+    }
+    derived body: Space { balls.each { ball in Circle().frame(side: 40).fill(color: ball.color).position(x: ball.at.x, y: ball.at.y) } }.grows()
+}

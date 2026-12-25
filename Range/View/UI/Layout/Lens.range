@@ -107,13 +107,12 @@ construct Lens {
     }
 
     function ownTaps {
-        let target: Array<Int>
+        let happened: Happened
         let above: Above
         let laid: Placing
-        let scrolled: Array<Scrolled>
         binding states: Array<Kept>
         let own: viewWears(above: above)
-        return tapChild(of: children, target: target, path: own.path, below: own.beneath(value: now(above: own)), laid: laid, scrolled: scrolled, states: $states)
+        return tapChild(of: children, happened: happened, path: own.path, below: own.beneath(value: now(above: own)), laid: laid, states: $states)
     }
 }
 

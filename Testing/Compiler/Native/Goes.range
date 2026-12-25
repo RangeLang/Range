@@ -1,0 +1,119 @@
+// A view with a `goes` is told before each picture how many seconds have passed
+// since the one before, as long as it is seen. Pictures are 16 milliseconds apart.
+import View
+
+@view construct Ball {
+    state at: Position()
+    state speed: Position(x: 80, y: 0)
+    function goes { let seconds: Float<bits: 32>;  speed: speed + Position(x: 0, y: 400 * Length(seconds));  at: at + speed.scaled(by: Length(seconds)) }
+    derived body: Circle().frame(side: 40).position(x: at.x, y: at.y)
+}
+// How often it was told, and how long in all; a click begins anew.
+@view construct Count {
+    let _ name: String
+    state count: 0
+    state all: Float<bits: 32>(0)
+    function goes { let seconds: Float<bits: 32>;  count: count + 1;  all: all + seconds }
+    function click { count: 0;  all: 0 }
+    derived body: Text("\(name) \(count) \(Math.nearestWhole(Float(all) * 1000.0))").frame(width: 80, height: 20)
+}
+// One in another, and one that is only moved by it.
+@view construct Outer {
+    state count: 0
+    function goes { let seconds: Float<bits: 32>;  count: count + 1 }
+    derived body: Space { Text("outer \(count)");  Count("inner");  Text("moved").position(x: Length(count)) }.layout(Column())
+}
+// It changes what is the view's around it.
+@view construct Pushes {
+    binding n: Int
+    let more: () -> Void
+    function goes { let seconds: Float<bits: 32>;  $n: n + 1;  more() }
+    derived body: Text("pushes \(n)")
+}
+@view construct Pushed { state n: 0;  state m: 0;  derived body: Space { Pushes(n: $n) { m: m + 2 };  Text("\(n) \(m)") }.layout(Column()) }
+// The body of another is one of its own.
+@view construct Around { state count: 0;  function goes { let seconds: Float<bits: 32>;  count: count + 1 };  derived body: Count("body \(count)") }
+// It reads the time and its box, and takes itself away.
+@view construct Reads {
+    @environment time: Time
+    state all: ""
+    function goes { let seconds: Float<bits: 32>;  all: all + "\(time.milliseconds) " }
+    derived body: Text("\(all)\(Math.nearestWhole(Float(Float<bits: 32>(layout.width))))")
+}
+@view construct Some {
+    state count: 0
+    function goes { let seconds: Float<bits: 32>;  count: count + 1 }
+    derived body: Space { count < 2 -> Count("a");  Count("b");  count > 2 -> Count("c") }.layout(Column())
+}
+@view construct Hidden { let by: Float<bits: 32>(1);  derived body: Space { Count("faint").opacity(by) } }
+
+function stage<S: @view> { let _ view: S;  return Stage<S>(view: view, size: Size(width: 200, height: 100)) }
+// Takes it on to each of `to`, and prints what it says there.
+function shows<S: @view> {
+    binding _ stage: Stage<S>
+    let _ to: Array<Int>
+    to.each { at in
+        let told: $stage.advance(to: Int<bits: 64>(at))
+        state all: "\(at): \(told) \(stage.moving)"
+        stage.placed.each { one in one.words != "" -> all: all + " | \(one.words)" }
+        print(all)
+    }
+}
+function ball { let _ on: Stage<Ball>;  return "\(on.view.at.x) \(on.view.at.y) \(on.view.speed.y)" }
+
+@main {
+    // 1. A ball falls: not at the first picture, and the same each time.
+    state falls: stage(Ball())
+    state again: stage(Ball())
+    [0, 16, 32, 48].each { at in
+        falls.advance(to: Int<bits: 64>(at))
+        again.advance(to: Int<bits: 64>(at))
+        print("\(ball(falls)) \(ball(falls) = ball(again)) \(falls.placed[falls.placed.count - 1].frame.position.x)")
+    }
+    // As it is after 2.5 seconds is what 150 pictures give.
+    state pictures: stage(Ball())
+    [0..<151].each { at in pictures.advance(to: Int<bits: 64>(at * 1000 / 60)) }
+    state begun: stage(Ball())
+    begun.begin(at: 2.5)
+    print("\(ball(begun)) \(ball(begun) = ball(pictures))")
+
+    // 2. One in another: both, each once; and one that is the body of another.
+    state outer: stage(Outer())
+    shows($outer, [0, 16, 32])
+    state around: stage(Around())
+    shows($around, [0, 16, 32])
+
+    // 3. After a pause it is a tenth of a second, and none for the same picture.
+    state pause: stage(Count("pause"))
+    shows($pause, [5000, 5016, 90000, 90000, 90016])
+    // A click between two pictures.
+    print("\(pause.answer(input: .click(at: Position(x: 100, y: 50))))")
+    shows($pause, [90032])
+
+    // 4. Out of sight it stands still and the program sleeps; back in sight it goes on.
+    state page: stage(Space { Count("far");  Rectangle(color: Colors.red()).frame(width: 40, height: 300) }.layout(Column()).grows())
+    shows($page, [0, 16, 32])
+    page.answer(input: .scroll(at: Position(x: 50, y: 50), by: Position(x: 0, y: -60)))
+    shows($page, [48, 64, 80])
+    page.answer(input: .scroll(at: Position(x: 50, y: 50), by: Position(x: 0, y: 60)))
+    shows($page, [9000, 9016])
+
+    // 5. A state of the view around it, by a binding and by a closure.
+    state pushed: stage(Pushed())
+    shows($pushed, [0, 16, 32])
+
+    // 6. One reads the time of the picture; some come and go meanwhile.
+    state reads: stage(Reads())
+    shows($reads, [0, 16, 32])
+    state some: stage(Some())
+    shows($some, [0, 16, 32, 48, 64, 80])
+
+    // 7. What is not drawn is not told.
+    state hidden: stage(Hidden())
+    shows($hidden, [0, 16])
+    hidden.view: Hidden(by: 0)
+    shows($hidden, [32, 48, 64])
+    hidden.view: Hidden()
+    shows($hidden, [80, 96])
+    return 42
+}
