@@ -6,13 +6,15 @@
 //     construct Notes {
 //         let icon: NotesIcon()
 //         let identifier: "com.example.notes"
+//         let version: "1.2"
 //         let int: Int<bits: 32>
 //     }
 //
 // The program is named Notes (CLI/Project.range), which Notes().name says to
-// the program itself. NotesIcon is a view, and the identifier is what a Mac
-// knows the app by: "range.Notes" where none is written. `int` says how wide an Int is in everything compiled with
-// Notes, 64 bits where it is not written (Compiler/Meaning/ProjectInt.range);
+// the program itself. The icon, a view, the identifier, which a Mac knows an app
+// by, and the version, 1.0 where it is not written, are those of the app that
+// `range build Notes -o Notes.app` makes (CLI/Commands/App.range). `int` says how
+// wide an Int is in everything compiled with Notes, 64 bits where it is not written (Compiler/Meaning/ProjectInt.range);
 // it is no member, so Notes() asks for none. Server is a library beside
 // the language, and Shapes the module whose own project is in a folder below
 // this one's or beside it. Both are compiled with it, as when a file imports
@@ -23,12 +25,8 @@ macro project: Construct {
     let name: "\(#Construct.name)"
     #graph { extension #Construct.name { let name: "\(#name)" } }
     #Construct.members.each { member in
-        member.name = "icon" | member.name = "identifier" -> continue
-        diagnostic("project \(name) declares '\(member.name)'; it says its 'icon', its 'identifier', its 'int' and what it imports, as in '@project(imports: [Files, Server])'")
-    }
-    !#Construct.members.contains { member in member.name = "identifier" } -> {
-        let identifier: "range.\(name)"
-        #graph { extension #Construct.name { let identifier: "\(#identifier)" } }
+        member.name = "icon" | member.name = "identifier" | member.name = "version" -> continue
+        diagnostic("project \(name) declares '\(member.name)'; it says its 'icon', its 'identifier', its 'version', its 'int' and what it imports, as in '@project(imports: [Files, Server])'")
     }
     #Construct.nested.each { nested in
         diagnostic("project \(name) declares '\(nested.name)', which stands in a file of its own")

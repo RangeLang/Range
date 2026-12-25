@@ -3,6 +3,7 @@
 __pycache__/
 .netrc
 .build/
+/Examples/RangeApp/Toolchain/range
 .zed/
 .range/
 Projects/Codex/

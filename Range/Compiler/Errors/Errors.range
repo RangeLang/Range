@@ -33,7 +33,8 @@ construct Errors {
     state inCode: false
     // What is wrong, in the order it is found.
     state problems: Array<Problem>()
-    // The blocks @main is applied to, and the last of them.
+    // The blocks @main is applied to, and the last of them: the program's own,
+    // and where it has none, those of the modules it imports.
     state entries: 0
     state entry: -1
     // Whether a line that runs gives a value the name, by the spelling.
@@ -1055,9 +1056,16 @@ construct Errors {
     function started {
         let block: Int
         !graph.applies(declaration: block, macro_: .main) -> return
+        entry >= 0 & isOwn(block: block) != isOwn(block: entry) -> {
+            isOwn(block: entry) -> return
+            entries: 0
+        }
         entries: entries + 1
         entry: block
     }
+
+    // By the source it stands in: what @app writes is spelled in View.
+    function isOwn { let block: Int;  return graph.unitAt(source: graph.occurrence(of: holder(of: block)).source) = 1 }
 
     function block {
         let at: Int

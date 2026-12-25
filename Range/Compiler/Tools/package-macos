@@ -7,7 +7,8 @@ set -euo pipefail
 [[ "$(uname -sm)" == "Darwin arm64" ]] || { echo "Requires an Apple silicon Mac." >&2; exit 69; }
 tools="$(cd "$(dirname "$0")" && pwd -P)"
 repo="$(cd "$tools/../../.." && pwd -P)"
-[[ -x "$repo/Examples/RangeApp/build-range-app" ]] || { echo "Requires Examples/RangeApp/build-range-app." >&2; exit 66; }
+app="$repo/Examples/RangeApp"
+[[ -d "$app" ]] || { echo "Requires Examples/RangeApp." >&2; exit 66; }
 mkdir -p "$1"
 output="$(cd "$1" && pwd -P)/Range-macOS-arm64.pkg"
 [[ ! -e "$output" ]] || { echo "$output already exists." >&2; exit 73; }
@@ -17,7 +18,8 @@ root="$work/root"
 toolchain="$root/Library/Range"
 mkdir -p "$toolchain/Language" "$root/private/etc/paths.d"
 printf '%s\n' /Library/Range > "$root/private/etc/paths.d/Range"
-"$repo/Examples/RangeApp/build-range-app" "$work"
+"$tools/build-range" "$app/Toolchain/range" --language Language
+"$app/Toolchain/range" build "$app" -o "$work/Range.app"
 bundled="$work/Range.app/Contents/Resources/Toolchain"
 cp -R "$bundled"/{range,Language,Core,Files,Gpu,Highlighting,JSON,Next,View,Server,Sound} "$repo/LICENSE" "$repo/NOTICE" "$toolchain/"
 install -m 755 "$tools/install-app" "$toolchain/install-app"

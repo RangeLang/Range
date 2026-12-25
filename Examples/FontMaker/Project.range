@@ -1,2 +1,2 @@
-// range run Examples/FontMaker
-@project(imports: [View, Files]) construct FontMaker {}
+// range run Examples/FontMaker, or range build Examples/FontMaker -o FontMaker.app
+@project(imports: [View, Files]) construct FontMaker { let identifier: "org.rangelang.fontmaker" }

@@ -2,7 +2,8 @@
 // with the language's own sources and the folders it imports
 // (Compiler/Reading/Imports.range). It writes the program in the current
 // folder, named after the project, or else after the file or folder
-// (Window.range or Window/ makes Window), or where -o says.
+// (Window.range or Window/ makes Window), or where -o says. An output that
+// ends in .app is an app (App.range).
 function build {
     let arguments: Array<String>
     arguments.count != 3 & !(arguments.count = 5 & arguments[3] = "-o") -> {
@@ -11,6 +12,7 @@ function build {
     }
     let source: arguments[2]
     arguments.count = 3 -> return compile(source: source, request: Compilation(quiet: 1, output: programName(path: source)))
+    Files.ending(of: arguments[4]) = ".app" -> return buildApp(source: source, output: arguments[4])
     return compile(source: source, request: Compilation(quiet: 1, output: arguments[4]))
 }
 

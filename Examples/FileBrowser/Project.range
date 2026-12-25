@@ -1,2 +1,2 @@
-// range run Examples/FileBrowser
-@project(imports: [View, Files]) construct FileBrowser {}
+// range run Examples/FileBrowser, or range build Examples/FileBrowser -o FileBrowser.app
+@project(imports: [View, Files]) construct FileBrowser { let identifier: "org.rangelang.filebrowser" }

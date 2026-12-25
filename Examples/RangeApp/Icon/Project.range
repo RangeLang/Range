@@ -1,3 +1,0 @@
-// A project of its own, so that this is no part of the app's program.
-// build-range-app compiles it with the app's Project.range and RangeIcon.range.
-@project(imports: [View]) construct Icon {}

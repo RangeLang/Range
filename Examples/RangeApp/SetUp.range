@@ -82,11 +82,11 @@ construct RangeTools {
     }
 }
 
-// Only the app has it: the program stands beside its own.
+// Only where the app has its command, which runs the sample.
 @view construct RunInTerminal {
     @environment look: Look
-    let program: "\(Folder.program().path)/../MacOS/Mandelbrot"
-    let isThere: mayUse(path: program, how: 1) = 0
+    let program: "\(Folder.program().path)/Samples/Mandelbrot"
+    let isThere: RangeTools().available()
     derived body: Space { isThere -> Button("Run in Terminal") { runs() }.font(.geist, size: 13).color(look.reading) }
 
     function runs {

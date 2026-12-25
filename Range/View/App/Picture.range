@@ -16,6 +16,24 @@ function savePicture {
     return savePNG(renderer: $renderer, drawing: drawing, size: size, scale: scale, transparent: transparent, ground: ground, path: path)
 }
 
+// Writes an app's icon, a view of 1024 points, in the sizes of macOS, as files
+// in `folder` that `iconutil` knows by their names. It is laid out once, and
+// only its scale changes.
+function saveIcon {
+    let _ icon: @view
+    let into folder: String
+    state renderer: renderer2D()
+    let size: Size(width: 1024.0, height: 1024.0)
+    let placed: layout(root: icon, size: size, within: nothingProvided())
+    [16, 32, 128, 256, 512].each { side in
+        [1, 2].each { density in
+            let path: "\(folder)/icon_\(side)x\(side)\({ density = 2 -> "@2x";  "" }).png"
+            !savePicture(renderer: $renderer, placed: placed, size: size, path: path, scale: Float<bits: 32>(side * density) / 1024.0, transparent: true) -> return false
+        }
+    }
+    return true
+}
+
 function savePNG {
     binding renderer: Renderer2D
     let drawing: Drawing

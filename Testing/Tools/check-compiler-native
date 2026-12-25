@@ -5992,7 +5992,7 @@ programs=$((programs + 1))
 printf 'import Fils\n@main { let disk: FileSystem();  return 0 }\n' > "$projects/Wrong.range"
 reject_project Wrong.range "$projects/Wrong.range:1:8: error[undeclared]: no declaration for 'Fils' to import, and no module is called so in the project, beside it or beside the language"
 [[ $(grep -c "error\[" "$work_root/log") == 1 ]] || fail "a wrong import reported more than itself: $(cat "$work_root/log")"
-reject_project Extra "project Extra declares 'version'; it says its 'icon', its 'identifier', its 'int' and what it imports"
+reject_project Extra "project Extra declares 'color'; it says its 'icon', its 'identifier', its 'version', its 'int' and what it imports"
 reject_project Nameless "Nameless/Project.range:2:2: error[resolution]: no macro 'project' targets Block"
 # A release is range beside Language and View, and works wherever it is put:
 # the folder range was built for is gone here, and range is run by a link.

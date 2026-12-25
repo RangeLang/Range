@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Examples/RangeApp/build-range-app .build/release
-# Examples/RangeApp/package-macos .build/release/Range.app
+# Packs Range.app, built as Examples/RangeApp/Project.range says, for the website:
+# Range/Compiler/Tools/package-download .build/release/Range.app
 # Then build Website to include the preview download.
 set -euo pipefail
-[[ $# == 1 ]] || { echo "usage: package-macos <path to Range.app>" >&2; exit 64; }
+[[ $# == 1 ]] || { echo "usage: package-download <path to Range.app>" >&2; exit 64; }
 app=${1%/}
 [[ $(basename "$app") == Range.app && -x "$app/Contents/MacOS/Range" &&
    -x "$app/Contents/Resources/Toolchain/range" ]] ||
@@ -12,7 +12,7 @@ codesign --verify --deep --strict "$app"
 for binary in "$app/Contents/MacOS/"* "$app/Contents/Resources/Toolchain/range"; do
     lipo -verify_arch arm64 "$binary"
 done
-downloads="$(cd "$(dirname "$0")/../../Website" && pwd)/public/downloads"
+downloads="$(cd "$(dirname "$0")/../../../Website" && pwd)/public/downloads"
 mkdir -p "$downloads"
 work=$(mktemp -d "${TMPDIR:-/tmp}/range-zip.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT

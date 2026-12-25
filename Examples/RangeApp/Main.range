@@ -4,7 +4,7 @@ import Sound, View
 //
 //     range run Examples/RangeApp
 //
-// Examples/RangeApp/build-range-app makes Range.app of it.
+// How Range.app is made of it stands in Project.range.
 @app construct RangeApp {
     state about: false
     state setUp: false

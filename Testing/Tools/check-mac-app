@@ -1,0 +1,131 @@
+#!/usr/bin/env bash
+# `range build <project> -o Name.app`: what the app is made of, what it finds of
+# what it brings along, and what is refused and left as it is. Its program only
+# prints. With a path, that `range` is asked instead of one built here.
+set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd -P)"
+export LC_ALL=C
+work="$(mktemp -d "${TMPDIR:-/tmp}/range-mac-app.XXXXXX")"
+work="$(cd "$work" && pwd -P)"
+trap 'rm -rf "$work"' EXIT
+fail() { echo "mac app: $*" >&2; exit 1; }
+[[ "$(uname -sm)" == "Darwin arm64" ]] || { echo "mac app: skipped (needs Apple silicon)"; exit 0; }
+range="${1:-$work/range}"
+[[ $# -gt 0 ]] || "$REPO_ROOT/Range/Compiler/Tools/build-range" "$range" > /dev/null
+[[ "$range" == /* ]] || range="$PWD/$range"
+mkdir -p "$work"/{temporary,made,beside,Notes/{Fonts,Shapes,Other,.hidden}}
+export TMPDIR="$work/temporary"
+cd "$work"
+
+# Its folder is not called as the project is, a module that it imports is a
+# source of it, and one that it does not is none.
+cat > Notes/Project.range <<'PROGRAM'
+@project(imports: [Shapes]) construct Letters {
+    let identifier: "com.example.letters"
+    let version: "1.2"
+}
+PROGRAM
+cat > Notes/Main.range <<'PROGRAM'
+import Files
+@main {
+    let _: side()
+    File<String>(path: programFile(at: "says.txt")).read() = .done(text) -> print(text)
+    !File<String>(path: programFile(at: "Fonts/Serif.woff2")).exists() -> print("no font")
+}
+PROGRAM
+echo '@project construct Shapes {}
+function side { return 2 }' > Notes/Shapes/Shapes.range
+echo '@project construct Other {}' > Notes/Other/Other.range
+printf 'said' > Notes/says.txt
+cp "$REPO_ROOT/Examples/RangeApp/Fonts/SourceSerif4-latin-opsz-normal.woff2" Notes/Fonts/Serif.woff2
+echo hidden > Notes/.hidden/one
+echo linked > beside/linked.txt
+echo 'function linked { return 1 }' > beside/linked.range
+ln -s ../beside Notes/Beside
+printf '#!/bin/sh\necho runs\n' > Notes/runs
+chmod +x Notes/runs
+
+says() { plutil -extract "$1" raw "$app/Contents/Info.plist"; }
+app="$work/made/Any.app"
+"$range" build Notes -o "$app" 2> said || fail "is not built: $(cat said)"
+[[ ! -s said ]] || fail "says something: $(cat said)"
+codesign --verify --deep --strict "$app" || fail "its signature does not verify"
+[[ "$(says CFBundleName) $(says CFBundleExecutable) $(says CFBundleIdentifier) $(says CFBundleShortVersionString) $(says LSMinimumSystemVersion)" == \
+    "Letters Letters com.example.letters 1.2 14.0" ]] || fail "it says of itself: $(cat "$app/Contents/Info.plist")"
+! says CFBundleIconFile > /dev/null 2>&1 || fail "it names an icon that the project does not have"
+[[ "$(cd "$app/Contents/Resources" && find . -type f | sort | tr '\n' ' ')" == \
+    "./Beside/linked.range ./Beside/linked.txt ./Fonts/Serif.woff2 ./Other/Other.range ./runs ./says.txt " ]] || fail "it brings along: $(find "$app/Contents/Resources")"
+[[ -z "$(find "$app" -type l)" && "$("$app/Contents/Resources/runs")" == runs ]] || fail "a file is brought along as another"
+[[ "$(cd / && "$app/Contents/MacOS/Letters")" == said ]] || fail "it does not find its file"
+
+# In the project's own folder too, and again: it does not bring itself along.
+# An icon may ask for a file of the project, and @main stands beside it.
+cat > Notes/Project.range <<'PROGRAM'
+import View
+@project(imports: [Shapes, View]) construct Letters {
+    let icon: Dot(side: { programFile(at: "says.txt") = "says.txt" -> 1.0;  1024.0 })
+    let identifier: "com.example.letters"
+}
+@view construct Dot {
+    let side: Length
+    derived body: Stack().frame(side: side).fill(color: Colors.hex(value: 0xF54078))
+}
+PROGRAM
+app="$work/Notes/Letters.app"
+drawn="an icon in ten sizes"
+if ! (cd Notes && "$range" build . -o Letters.app) > said 2>&1; then
+    grep -Fq "this computer has no Metal device" said || fail "with an icon it is not built: $(cat said)"
+    drawn="no GPU for an icon here"
+else
+    (cd Notes && "$range" build . -o Letters.app/) > said 2>&1 || fail "it is not built again: $(cat said)"
+    [[ "$(says CFBundleIconFile) $(says CFBundleVersion)" == "Letters 1.0" ]] || fail "it does not name its icon and version"
+    [[ -z "$(find "$app/Contents" -name '*.app')" ]] || fail "it brings itself along"
+    iconutil --convert iconset --output icon.iconset "$app/Contents/Resources/Letters.icns"
+    [[ "$(ls icon.iconset | wc -l | tr -d ' ')" == 10 ]] || fail "its icon has the sizes $(ls icon.iconset)"
+    sips -s format bmp icon.iconset/icon_128x128.png --out icon.bmp > /dev/null
+    python3 - icon.bmp <<'PICTURE' || fail "its icon is not drawn, or without the project's files"
+import sys
+data = open(sys.argv[1], 'rb').read()
+start, deep = int.from_bytes(data[10:14], 'little'), data[28] // 8
+sys.exit(not any(data[start:start + deep * 4]))
+PICTURE
+fi
+
+# The @main of a module that is imported is not the program's; two of its own are refused.
+mkdir -p two/Inner
+echo '@project(imports: [Inner]) construct Two {}' > two/Project.range
+echo '@main { return inner() }' > two/Main.range
+echo '@project construct Inner {}
+function inner { return 5 }
+@main { return 1 }' > two/Inner/Inner.range
+for run in run "run --now"; do
+    status=0; "$range" $run two > said 2>&1 || status=$?
+    [[ $status == 5 ]] || fail "$run of a program beside a module's gives $status: $(cat said)"
+done
+
+# refused STATUS WHAT OUTPUT: says why, makes nothing, and leaves nothing behind.
+refused() {
+    local status=0
+    find made beside | sort > before
+    "$range" build "${4:-Notes}" -o "$3" > said 2>&1 || status=$?
+    [[ $status == "$1" ]] && grep -Fq "$2" said || fail "building $3 gives $status: $(cat said)"
+    find made beside | sort | cmp -s - before || fail "building $3 leaves $(find made beside)"
+}
+echo '@project(imports: [Shapes]) construct Letters {}' > Notes/Project.range
+refused 65 "let identifier: \"com.example.Letters\"" made/New.app
+echo '@project(imports: [Shapes]) construct Letters { let identifier: "a<b" }' > Notes/Project.range
+refused 65 "'a<b' is no identifier" made/New.app
+echo '@project(imports: [Shapes]) construct Letters { let identifier: "com.example.another" }' > Notes/Project.range
+refused 73 "made/Any.app is there and is not this app; it is left as it is" made/Any.app
+refused 65 "Notes/Main.range is a file" made/New.app Notes/Main.range
+mkdir made/Folder.app
+refused 73 "made/Folder.app is there and is not this app" made/Folder.app
+echo '@main { return missing }' > Notes/Main.range
+refused 65 "missing" made/New.app
+echo '@main { return 0 }' > Notes/Main.range
+ln -s .. Notes/Back
+refused 66 "Notes/Back leads back to a folder that it is in" made/New.app
+[[ -z "$(ls -A "$TMPDIR")" ]] || fail "it leaves $(ls -A "$TMPDIR")"
+[[ -z "$(ls -A made Notes | grep '^\.range' || true)" ]] || fail "it leaves half an app"
+echo "mac app: a project with its files, $drawn, and what is refused=pass"

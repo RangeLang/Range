@@ -1,0 +1,259 @@
+// `range build Notes -o Notes.app` makes a Mac app of a project:
+//
+//     Contents/Info.plist        what the project says of it (Language/Macros/Project.range)
+//     Contents/MacOS/Notes       the program
+//     Contents/Resources         its icon, and what lies in the project's folder
+//                                and is no source of it (programFile)
+//
+// It is made beside its place, signed for this Mac, and then put there. An app
+// that is there already gives way only when it has the same identifier.
+function buildApp {
+    let source: String
+    let output: String
+    let resolved: FileSystem.resolved(at: source)
+    resolved = .failed(problem) -> { reportError(message: "cannot load \(source): \(problem.message())");  return 66 }
+    let folder: { resolved = .done(real) -> real;  "" }
+    FileSystem.facts(at: source) = .done(there) & there.kind != .folder -> { reportError(message: "an app is made of the folder of a project, and \(source) is a file");  return 65 }
+    let name: programName(path: source)
+    let facts: appFacts(folder: folder)
+    facts.identifier = "" -> {
+        reportError(message: "an app needs an identifier, which its project says in a line, as in '@project construct \(name) { let identifier: \"com.example.\(name)\" }'")
+        return 65
+    }
+    [facts.identifier, facts.version].each { said in
+        !isPlain(text: said) -> { reportError(message: "'\(said)' is no identifier or version of an app: it is written in letters from a to z, digits, '-' and '.'");  return 65 }
+    }
+    FileSystem.isThere(at: output) & identifierIn(app: output) != facts.identifier -> {
+        reportError(message: "\(output) is there and is not this app; it is left as it is")
+        return 73
+    }
+    let place: Files.folder(of: output)
+    let made: Files.joined(folder: place, name: ".range-\(testProcess()).app")
+    !isDone(FileSystem().makeFolder(at: place), at: place) | !isDone(FileSystem.addFolder(at: made), at: made) -> return 73
+    let status: fillApp(source: source, folder: folder, name: name, facts: facts, output: output, contents: "\(made)/Contents")
+    status != 0 -> { FileSystem.remove(at: made, whole: true);  return status }
+    FileSystem.isThere(at: output) -> { !isDone(FileSystem.remove(at: output, whole: true), at: output) -> return 73 }
+    !isDone(FileSystem.move(from: made, to: output), at: output) -> return 73
+    return 0
+}
+
+function fillApp {
+    let source: String
+    let folder: String
+    let name: String
+    let facts: AppFacts
+    let output: String
+    let contents: String
+    let resources: "\(contents)/Resources"
+    ["\(contents)/MacOS", resources].each { one in !isDone(FileSystem().makeFolder(at: one), at: one) -> return 73 }
+    state running: Running()
+    let built: compile(source: source, request: Compilation(quiet: 1, output: "\(contents)/MacOS/\(name)"), running: $running)
+    built != 0 -> return built
+    let place: { FileSystem.resolved(at: Files.folder(of: output)) = .done(real) -> real;  "" }
+    let files: AppFiles(sources: running.sources, output: Files.joined(folder: place, name: Files.name(of: output)))
+    !files.brings(from: folder, to: resources, within: [folder]) -> return 66
+    facts.hasIcon -> {
+        let drawn: drawIcon(folder: folder, name: name, to: "\(resources)/\(name).icns")
+        drawn != 0 -> return drawn
+    }
+    let list: "\(contents)/Info.plist"
+    !isDone(FileSystem.write(text: facts.list(name: name), at: list), at: list) -> return 73
+    // It says a word of the signature that the program has already, so it is
+    // heard only when it fails.
+    let signing: ["/usr/bin/codesign", "--force", "--sign", "-", Files.folder(of: contents)]
+    runs(words: signing, quiet: true) | runs(words: signing) -> return 0
+    return 70
+}
+
+// What a project says of its app.
+construct AppFacts {
+    state identifier: ""
+    state version: "1.0"
+    state hasIcon: false
+
+    function list {
+        let name: String
+        state pairs: [
+            "CFBundleName", name, "CFBundleDisplayName", name, "CFBundleIdentifier", identifier, "CFBundleExecutable", name,
+            "CFBundlePackageType", "APPL", "CFBundleInfoDictionaryVersion", "6.0", "CFBundleShortVersionString", version,
+            "CFBundleVersion", version, "LSMinimumSystemVersion", "14.0"
+        ]
+        hasIcon -> { pairs.append("CFBundleIconFile");  pairs.append(name) }
+        state all: "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n"
+        [0..<pairs.count / 2].each { at in all: all + "    <key>\(pairs[at * 2])</key><string>\(pairs[at * 2 + 1])</string>\n" }
+        return all + "    <key>LSMultipleInstancesProhibited</key><true/>\n    <key>NSHighResolutionCapable</key><true/>\n</dict>\n</plist>\n"
+    }
+}
+
+function appFacts {
+    let folder: String
+    state facts: AppFacts()
+    File<Folder>(path: folder).read() = .done(held) -> {
+        held.files.each { one in
+            one.ending != ".range" -> continue
+            Sources().read(path: one.path) = .done(source) -> {
+                !writes(macro_: "@project", in_: source.text) -> continue
+                state graph: Graph()
+                let _: readSource(graph: $graph, source: source)
+                let project: graph.project(whole: graph.wholes[0])
+                state line: { project < 0 -> -1;  graph.firsts[project] }
+                line >= 0 {
+                    let called: graph.text(of: graph.held(holder: line, fact: .name))
+                    let said: graph.plainText(of: graph.held(holder: line, fact: .value))
+                    called = "identifier" -> facts.identifier: said
+                    called = "version" -> facts.version: said
+                    called = "icon" -> facts.hasIcon: true
+                    line: graph.nexts[line]
+                }
+            }
+        }
+    }
+    return facts
+}
+
+extension Graph {
+    // What a string says that has no \( ) in it, or "".
+    function plainText {
+        let of: Int
+        let piece: held(holder: of, fact: .text)
+        piece >= 0 & value(of: piece) = .text(said) -> { nexts[piece] < 0 -> return said }
+        return ""
+    }
+}
+
+function isPlain {
+    let text: String
+    text.bytes.each { one in
+        !(one >= "a" & one <= "z" | one >= "A" & one <= "Z" | one >= "0" & one <= "9" | one = "-" | one = ".") -> return false
+    }
+    return text != ""
+}
+
+// The identifier of the app that is there, or "".
+function identifierIn {
+    let app: String
+    FileSystem.bytes(at: "\(app)/Contents/Info.plist") = .done(text) -> {
+        let key: end(of: "<key>CFBundleIdentifier</key>", in_: text, from: 0)
+        let from: end(of: "<string>", in_: text, from: key)
+        let to: end(of: "</string>", in_: text, from: from)
+        to < text.count -> return text.slice(at: from..<to - "</string>".count)
+    }
+    return ""
+}
+
+// The place after the first `of` in a text, or its end.
+function end {
+    let of: String
+    let in_ text: String
+    let from: Int
+    [from..<text.count].each { at in
+        at + of.count <= text.count -> { byteRegion(text: text, from: at, to: at + of.count) = of -> return at + of.count }
+    }
+    return text.count
+}
+
+// What an app brings along.
+construct AppFiles {
+    let sources: Array<String>
+    // The app itself may stand in the project's folder.
+    let output: String
+
+    // Links are followed, and what is hidden stays. `within` are the folders on
+    // the way to `from`; past a link to a folder nothing is a source of the
+    // program (Sources.gather).
+    function brings {
+        let from: String
+        let to: String
+        let within: Array<String>
+        let linked: false
+        let read: FileSystem.folder(at: from)
+        read = .failed -> return isDone(read, at: from)
+        read = .done(held) -> {
+            held.files.each { one in
+                one.name.byte(at: 0) = "." -> continue
+                let real: FileSystem.resolved(at: one.path)
+                real = .done(path) & !linked & sources.contains { source in source = path } -> continue
+                let bytes: FileSystem.bytes(at: one.path)
+                !isDone(bytes, at: one.path) -> return false
+                let place: Files.joined(folder: to, name: one.name)
+                bytes = .done(text) -> { !isDone(FileSystem.write(text: text, at: place, runs: mayUse(path: one.path, how: 1) = 0), at: place) -> return false }
+            }
+            state folders: held.folders.map { one in one.path }
+            held.others.each { one in folders.append(one.path) }
+            folders.each { path in
+                Files.name(of: path).byte(at: 0) = "." | path = output -> continue
+                let real: FileSystem.resolved(at: path)
+                !isDone(real, at: path) -> return false
+                let there: { real = .done(found) -> found;  "" }
+                within.contains { one in one = there | isIn(folder: there, path: one) } -> { reportError(message: "\(path) leads back to a folder that it is in");  return false }
+                let place: Files.joined(folder: to, name: Files.name(of: path))
+                !isDone(FileSystem.addFolder(at: place), at: place) -> return false
+                !brings(from: path, to: place, within: within + [there], linked: linked | there != path) -> return false
+            }
+        }
+        return true
+    }
+}
+
+// Whether it was done; if not, says why.
+function isDone<Value> {
+    let _ result: Result<Value, FileProblem>
+    let at: String
+    result = .failed(problem) -> { reportError(message: "\(at): \(problem.message())");  return false }
+    return true
+}
+
+// Draws the project's icon with a little program that imports the project, and
+// which is not kept.
+function drawIcon {
+    let folder: String
+    let name: String
+    let to: String
+    let work: Files.joined(folder: FileSystem.temporary(), name: "range-icon-\(testProcess())")
+    !isDone(FileSystem.addFolder(at: work), at: work) -> return 73
+    let status: iconDrawn(folder: folder, name: name, to: to, work: work)
+    FileSystem.remove(at: work, whole: true)
+    return status
+}
+
+function iconDrawn {
+    let folder: String
+    let name: String
+    let to: String
+    let work: String
+    let sizes: "\(work)/Icon.iconset"
+    let program: "\(work)/Icon.program"
+    !isDone(FileSystem.addFolder(at: sizes), at: sizes) -> return 73
+    // An import finds the module by a folder of its name.
+    symlink(target: folder, path: "\(work)/\(name)") != 0 -> { perror(path: work);  return 73 }
+    // Two files, since View may have something of the project's name.
+    let project: "import \(name)\nfunction drawn { return \(name)().icon }\n"
+    let main: "import View\n@main { let words: Array<String>;  saveIcon(drawn(), into: words[1]) -> return 0;  return 1 }\n"
+    [project, main].each { text, at in
+        let file: "\(work)/\(at).range"
+        !isDone(FileSystem.write(text: text, at: file), at: file) -> return 73
+    }
+    let status: compile(source: work, request: Compilation(quiet: 1, output: program))
+    status != 0 -> return status
+    // It may read what the project brings along.
+    setenv(name: "RANGE_SOURCE", value: folder, over: 1)
+    runs(words: [program, sizes]) & runs(words: ["/usr/bin/iconutil", "--convert", "icns", "--output", to, sizes]) -> return 0
+    reportError(message: "the icon of \(name) could not be drawn")
+    return 70
+}
+
+// Runs a program to its end, and tells whether that was a good one.
+function runs {
+    let words: Array<String>
+    let quiet: false
+    testFlush(file: Address(value: 0))
+    let child: testFork()
+    child = 0 -> {
+        quiet -> testPuts(file: testNumber(file: testFile()), over: 2)
+        execv(path: words[0], words: wordsForC(words: words))
+        perror(path: words[0])
+        testEnds(status: 127)
+    }
+    state ended: Int<bits: 32>(0)
+    return child > 0 & testWaits(child: child, status: $ended, options: 0) = child & ended = 0
+}

@@ -1027,15 +1027,20 @@ construct Plan {
         leave(from: makes, thing: function_)
     }
 
-    // The block of the program that applies @main, or -1.
+    // The block of the program that applies @main, or -1. That of a module it
+    // imports counts only where it has none itself.
     function main_ {
+        state brought: -1
         graph.wholes.each { whole in
             state line: graph.firsts[whole]
             line >= 0 {
-                word(of: line) = .openBrace -> { applies(declaration: line, macro_: .main) -> return line }
+                word(of: line) = .openBrace & applies(declaration: line, macro_: .main) -> {
+                    graph.unitAt(source: graph.occurrence(of: whole).source) = 1 -> return line
+                    brought: line
+                }
                 line: next(of: line)
             }
         }
-        return -1
+        return brought
     }
 }
