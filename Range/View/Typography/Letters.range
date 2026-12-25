@@ -11,6 +11,9 @@ construct GlyphOutline {
     state edges: Array<GlyphEdge>()
     state low: Vector(x: 1000.0, y: 1000.0)
     state high: Vector(x: -1000.0, y: -1000.0)
+    // Whether it was read: accents and signs are as they are first drawn
+    // (Renderer2D.outlines).
+    let known: true
 
     function line {
         let from: Vector

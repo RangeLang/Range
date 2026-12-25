@@ -11,31 +11,68 @@ construct TextRun {
     let typeface: Typeface
     let size: Length
     let tracking: Length(0.0)
+    let place: typeface.place(size: size)
 
-    // How wide the character at `at` is. A tab occupies four spaces in both
+    // How far the end of `letter` is from the end of `last`, the one before
+    // it, or -1 where a line begins. It is then the last itself.
+    function step {
+        let _ letter: Int
+        binding last: Int
+        let wide: typeface.step(after: last, to: letter, at: place)
+        $last: letter
+        return wide * size + tracking
+    }
+
+    // The same for the character at `at`. A tab occupies four spaces in both
     // measurement and drawing.
     function advance {
         let text: String
         let at: Int
+        binding last: Int
         let byte: text.byte(at: at)
-        byte = "\t" -> return (typeface.width(letter: 0, size: size) + tracking) * 4.0
-        byte >= " " & byte < 128 -> return typeface.width(letter: Int(byte) - 32, size: size) + tracking
+        byte >= " " & byte < 128 -> return step(letter(of: text, at: at), last: $last)
         state wide: Length(0.0)
-        Letters.places(of: text.slice(at: at..<text.characterAfter(at: at))).each { letter in wide: wide + typeface.width(letter: letter, size: size) + tracking }
+        let all: { byte = "\t" -> [0, 0, 0, 0];  Letters.places(of: text.slice(at: at..<text.characterAfter(at: at))) }
+        all.each { letter in wide: wide + step(letter, last: $last) }
         return wide
     }
 
-    // How wide the text is from `from` up to `to`.
+    // The letter the character at `at` begins with.
+    function letter {
+        let of text: String
+        let at: Int
+        let byte: text.byte(at: at)
+        byte = "\t" -> return 0
+        byte = ":" -> return Letters.colon(in: text, at: at)
+        byte >= " " & byte < 128 -> return Int(byte) - 32
+        return Letters.places(of: text.slice(at: at..<text.characterAfter(at: at)))[0]
+    }
+
+    // How much closer the character at `at` stands to the letter `last`.
+    function closer {
+        let to text: String
+        let at: Int
+        let last: Int
+        last < 0 -> return Length(0.0)
+        let letter: letter(of: text, at: at)
+        return (typeface.step(after: last, to: letter, at: place) - typeface.step(after: -1, to: letter, at: place)) * size
+    }
+
+    // How wide the text is from `from` up to `to`, or, in a line that goes on
+    // up to `end`, where the character at `to` stands.
     function across {
         let text: String
         let from: Int
         let to: Int
+        let end: to
         state at: from
         state along: Length(0.0)
+        state last: -1
         at < to {
-            along: along + advance(text: text, at: at)
+            along: along + advance(text: text, at: at, last: $last)
             at: text.characterAfter(at: at)
         }
+        to < end -> return along + closer(to: text, at: to, last: last)
         return along
     }
 }
@@ -64,10 +101,12 @@ function wrapped {
     state spaced: false
     state run: 0
     state at: 0
+    state before: -1
     at <= text.count {
         let last: at = text.count | text.byte(at: at) = "\n"
-        at >= runs[run].to & run + 1 < runs.count { run: run + 1 }
-        let wide: { last -> Length(0.0);  runs[run].advance(text: text, at: at) }
+        at >= runs[run].to & run + 1 < runs.count { run: run + 1;  before: -1 }
+        let after: before
+        state wide: { last -> Length(0.0);  runs[run].advance(text: text, at: at, last: $before) }
         let blank: !last & text.byte(at: at) = " "
         blank & hangs -> {
             gap: gap + wide
@@ -76,6 +115,10 @@ function wrapped {
             continue
         }
         last | ((spaced | blank) & at > word) | (along + wide > width & at > word) -> {
+            // It stands closer to what is before it only while that is on its line.
+            let closer: { last -> Length(0.0);  runs[run].closer(to: text, at: at, last: after) }
+            wide: wide - closer
+            spaced | blank -> { hangs -> gap: gap + closer;  !hangs -> along: along + closer }
             starts.append(word)
             widths.append(along)
             gaps.append(gap)
@@ -101,6 +144,7 @@ function wrapped {
         gaps: Array<Length>()
         at: at + 1
         word: at
+        before: -1
     }
     return pieces
 }
@@ -115,5 +159,6 @@ function displayedLine {
         result: result + text.slice(at: start..<at) + "    "
         start: at + 1
     }
+    start = line.from -> return text.slice(at: start..<line.to)
     return result + text.slice(at: start..<line.to)
 }

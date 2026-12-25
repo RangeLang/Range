@@ -141,7 +141,7 @@ construct TextEditor {
         let text: String
         let row: Int
         let to: Int
-        return run().across(text: text, from: lines[row].from, to: to)
+        return run().across(text: text, from: lines[row].from, to: to, end: lines[row].to)
     }
     function run { return TextRun(typeface: typeface, size: size) }
 
@@ -151,12 +151,17 @@ construct TextEditor {
         let x: Length
         let line: lines[row]
         state at: line.from
+        let run: run()
         state along: Length(0.0)
+        state end: along
+        state last: -1
         at < line.to {
-            let step: run().advance(text: text, at: at)
-            x < along + step * 0.5 -> break
-            along: along + step
-            at: text.characterAfter(at: at)
+            let after: text.characterAfter(at: at)
+            end: end + run.advance(text: text, at: at, last: $last)
+            let next: end + { after < line.to -> run.closer(to: text, at: after, last: last);  Length(0.0) }
+            x < (along + next) * 0.5 -> break
+            along: next
+            at: after
         }
         return at
     }

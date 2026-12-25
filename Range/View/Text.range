@@ -68,7 +68,8 @@ construct Text {
         let runs: Array<TextRun>
         let within: Array<@environment>
         let width: Length
-        let evenly: nearest(within: within, like: TextAlignment()).alignment = .justified & bounded(length: width)
+        let justified: nearest(within: within, like: TextAlignment()).alignment = .justified
+        let evenly: justified & bounded(length: width)
         let limit: nearest(within: within, like: LineLimit()).lines
         let spacing: nearest(within: within, like: LineSpacing()).points
         let found: wrapped(text: value, runs: runs, width: width, hangs: true, evenly: evenly)
@@ -98,10 +99,11 @@ construct Text {
                 let last: run.to >= to | index + 1 = runs.count
                 let end: { last -> to;  run.to }
                 end <= start & !last -> continue
-                let words: displayedLine(text: value, line: Piece(from: start, to: end)) + { last & cut -> "…";  "" }
+                let shown: displayedLine(text: value, line: Piece(from: start, to: end))
+                let words: { last & cut -> shown + "…";  shown }
                 let across: run.across(text: words, from: 0, to: words.count)
                 state blanks: 0
-                [0..<words.count].each { byte in words.byte(at: byte) = " " -> blanks: blanks + 1 }
+                justified -> [0..<words.count].each { byte in words.byte(at: byte) = " " -> blanks: blanks + 1 }
                 parts.append(SetPart(run: index, words: words, width: across, spaces: blanks))
                 wide: wide + across
                 spaces: spaces + blanks
@@ -127,9 +129,10 @@ construct Text {
         state at: from
         state along: Length(0.0)
         runs.each { run in
+            state last: -1
             let dots: run.across(text: "…", from: 0, to: 3)
             at < run.to & at < value.count & value.byte(at: at) != "\n" {
-                along: along + run.advance(text: value, at: at)
+                along: along + run.advance(text: value, at: at, last: $last)
                 along + dots > width + 0.01 -> return at
                 at: value.characterAfter(at: at)
             }
@@ -180,7 +183,7 @@ construct Text {
                 $into.placed.append(Placed(path: own.path, takes: own.takes, face: faceWorn(within: look.wears.within), frame: place,
                     color: look.wears.ink(color: nearest(within: look.wears.within, like: Ink()).color), ramp: look.wears.ramp(size: frame.size).starting(at: place.position, relativeTo: frame.position),
                     corners: rounded(radius: 0.0), z: here.depth, clip: inside.frame, cuts: inside.cuts, lens: Looking?.absent, inLens: here.inLens, words: part.words, onDark: look.onDark,
-                    letters: run.size * scale, tracking: run.tracking * scale, spread: spread * scale))
+                    letters: run.size * scale, set: run.size, tracking: run.tracking * scale, spread: spread * scale))
                 x: x + part.width + spread * Length(part.spaces)
             }
             y: y + line.size.height + spacing
@@ -248,8 +251,13 @@ construct Typeface {
     let ascent: Length(1.0)
     let descent: Length(0.25)
     let widths: Array<Length>()
-    let glyphs: Array<GlyphOutline>()
+    state glyphs: Array<GlyphOutline>()
     let design: FontDesign?
+    // What the Mac's font says of them at each size it is asked at, or at any
+    // if there is one, as far as it was asked (Spacing.range).
+    state letters: Array<SizedLetters>()
+    let tracks: Array<SizeTrack>()
+    let unitsPerEm: Length(1000.0)
 
     // What draws the character at `letter`, whose ink is `inside`.
     function cut {
@@ -263,17 +271,14 @@ construct Typeface {
     function width {
         let letter: Int
         let size: Length
-        letter < widths.count -> return widths[letter] * size
-        return size * 0.5
+        return step(after: -1, to: letter, at: place(size: size)) * size
     }
 
     // How large a line of `value` is, at `size`.
     function line {
         let value: String
         let size: Length
-        state along: Length(0.0)
-        Letters.places(of: value).each { letter in along: along + width(letter: letter, size: size) }
-        return Size(width: along, height: (ascent + descent) * size)
+        return Size(width: TextRun(typeface: #Typeface, size: size).across(text: value, from: 0, to: value.count), height: (ascent + descent) * size)
     }
 }
 
@@ -281,14 +286,26 @@ construct Typeface {
 construct Letters {
     // 32 to 383 of Unicode, Latin with its accents, and then 8192 to 8223,
     // its dashes and quotes, followed by the four directional arrows. An
-    // ellipsis is three full stops.
-    function count { return 388 }
+    // ellipsis is three full stops. The last is the colon between two figures
+    // or capitals, which stands higher in the system's font.
+    function count { return 389 }
+    function middleColon { return 388 }
     function character {
         let at: Int
         at < 352 -> return at + 32
         at < 384 -> return at - 352 + 8192
+        at = middleColon() -> return 58
         return at - 384 + 8592
     }
+
+    // Which of the two the colon at `at` is.
+    function colon {
+        let in text: String
+        let at: Int
+        at > 0 & at + 1 < text.count & stands(text.byte(at: at - 1)) & stands(text.byte(at: at + 1)) -> return middleColon()
+        return 26
+    }
+    function stands { let _ byte: Byte;  return (byte >= "0" & byte <= "9") | (byte >= "A" & byte <= "Z") }
 
     // The places of the characters of `of`. Text is bytes, a character from
     // one to four of them in UTF-8. The first says how many, by how large it
@@ -304,7 +321,7 @@ construct Letters {
             state code: { first >= 240 -> first - 240;  first >= 224 -> first - 224;  first >= 192 -> first - 192;  first }
             [1..<more + 1].each { step in at + step < of.count -> code: code * 64 + Int(of.byte(at: at + step)) - 128 }
             state place: 31
-            code >= 32 & code < 384 -> place: code - 32
+            code >= 32 & code < 384 -> place: { code = 58 -> colon(in: of, at: at);  code - 32 }
             code >= 8192 & code < 8224 -> place: code - 8192 + 352
             code >= 8592 & code < 8596 -> place: code - 8592 + 384
             code = 8230 -> { place: 14;  result.append(place);  result.append(place) }

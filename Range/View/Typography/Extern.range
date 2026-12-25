@@ -16,15 +16,47 @@ function CTFontCreateWithFontDescriptor { let descriptor: Address; let size: Flo
 @extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
 function CTFontGetGlyphsForCharacters { let font: Address; let characters: Array<Int<bits: 16, signed: false>>; binding glyphs: Array<Int<bits: 16, signed: false>>; let count: Int<bits: 64> }
 
+// The same font at another size.
+@extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
+function CTFontCreateCopyWithAttributes { let font: Address; let size: Float; let matrix: Address; let attributes: Address; return Address }
+
+// How far each glyph takes the line, for `orientation` 1, across.
+@extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
+function CTFontGetAdvancesForGlyphs { let font: Address; let orientation: Int<bits: 32>; let glyphs: Array<Int<bits: 16, signed: false>>; binding advances: Array<Extent>; let count: Int<bits: 64>; return Float }
+
+@extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
+function CTFontGetUnitsPerEm { let font: Address; return Int<bits: 32> }
+
+// One of a font's tables as an NSData, which the caller owns, or 0.
+@extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
+function CTFontCopyTable { let font: Address; let tag: Int<bits: 32>; let options: Int<bits: 32>; return Address }
+
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function copyBytes { let to: Address; let message: Address; binding bytes: Array<Int<bits: 16, signed: false>>; let length: Int<bits: 64> }
+
+// A line as the Mac sets it, and where in it each character stands.
+@extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
+function CTLineCreateWithAttributedString { let text: Address; return Address }
+
+@extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
+function CTLineGetOffsetForStringIndex { let line: Address; let index: Int<bits: 64>; let second: Address; return Float }
+
+@extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
+function CTLineGetGlyphRuns { let line: Address; return Address }
+
+// `count` glyphs of a run from `first`.
+@extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
+function CTRunGetGlyphs { let run: Address; let first: Int<bits: 64>; let count: Int<bits: 64>; binding glyphs: Array<Int<bits: 16, signed: false>> }
+
+// NSString's stringWithCharacters:length:.
+@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
+function sendCharacters { let to: Address; let message: Address; let characters: Array<Int<bits: 16, signed: false>>; let length: Int<bits: 64>; return Address }
+
 // systemFontOfSize:weight: and monospacedSystemFontOfSize:weight:.
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
 function sendTwoFloats { let to: Address;  let message: Address;  let first: Float;  let second: Float;  return Address }
 
-// The shapes of objc_msgSend that ask AppKit for a glyph's advance and
-// outline.
-@extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function glyphAdvance { let to: Address; let message: Address; let glyph: Int<bits: 16, signed: false>; return Extent }
-
+// The shapes of objc_msgSend that ask AppKit for a glyph's outline.
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
 function appendGlyph { let to: Address; let message: Address; let glyph: Int<bits: 16, signed: false>; let font: Address }
 

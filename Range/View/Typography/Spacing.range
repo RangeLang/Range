@@ -1,0 +1,157 @@
+import Math
+
+// How far it is from a letter to the next. A font says how wide each letter is
+// and how much closer the second of a pair stands, as in "To". The system's
+// says both anew for each size: small letters stand wider, and large ones
+// have other shapes. All of that is asked of CoreText once a text needs it
+// (Renderer2D.reads), and layout, drawing and the caret go by it (TextRun).
+
+// How much further apart a font sets letters of `size`, in its own units: its
+// table `trak`. Between two sizes it runs straight.
+construct SizeTrack {
+    let size: Length
+    let units: Length
+}
+
+// What a font says of its letters at one size, but for its tracks. Nothing is
+// known before it is asked.
+construct SizedLetters {
+    let size: Length
+    // How far the end of a letter is from the end of the one before it, in ems,
+    // a row of all of Letters for each letter before. The first row is that of
+    // a letter at the beginning of a line, which is how wide it is; `rows`
+    // says where the others begin, or -1. 1000 stands where it is not known.
+    state rows: Array<Int>()
+    state steps: Array<Length>()
+
+    function knows {
+        let _ letters: Array<Int>
+        rows.isEmpty() -> return false
+        state row: 0
+        letters.each { letter in
+            row < 0 -> return false
+            steps[row + letter] >= 1000.0 -> return false
+            row: rows[letter + 1]
+        }
+        return true
+    }
+
+    function learn {
+        let _ letters: Array<Int>
+        let from font: Address
+        let track: Length
+        rows.isEmpty() -> {
+            steps: SystemFont.widths(font: font, glyphs: SystemFont.glyphs(font: font)).map { wide in { wide = 0.0 -> wide;  wide - track } }
+            rows: [0] + steps.map { _ in -1 }
+        }
+        let stands: SystemFont.stands(letters: letters, font: font)
+        [1..<letters.count].each { at in
+            let before: letters[at - 1]
+            let letter: letters[at]
+            rows[before + 1] < 0 -> {
+                rows[before + 1]: steps.count
+                [0..<Letters.count()].each { _ in steps.append(1000.0) }
+            }
+            // The pair's part is in the step of the first of the two there.
+            let closer: { steps[before] = 0.0 -> Length(0.0);  stands[at] - stands[at - 1] - steps[before] - track }
+            steps[rows[before + 1] + letter]: steps[letter] + closer
+        }
+    }
+}
+
+// A size between two of those asked at: what `low` says, `share` of the way to
+// what `high` does, and `track` more after each letter, in ems.
+construct SizePlace {
+    let low: 0
+    let high: 0
+    let share: Length(0.0)
+    let track: Length(0.0)
+}
+
+extension Typeface {
+    function place {
+        let size: Length
+        letters.isEmpty() -> return SizePlace()
+        let track: track(size: size)
+        state high: 0
+        high < letters.count - 1 & letters[high].size < size { high: high + 1 }
+        let to: letters[high].size
+        high = 0 | size >= to -> return SizePlace(low: high, high: high, track: track)
+        let from: letters[high - 1].size
+        return SizePlace(low: high - 1, high: high, share: (size - from) / (to - from), track: track)
+    }
+
+    function track {
+        let size: Length
+        tracks.isEmpty() -> return Length(0.0)
+        state at: 0
+        at < tracks.count - 1 & tracks[at].size < size { at: at + 1 }
+        let to: tracks[at]
+        at = 0 | to.size <= size -> return to.units / unitsPerEm
+        let from: tracks[at - 1]
+        // CoreText leaves out what is less than a unit.
+        return Length(truncated(Float(from.units) + Float(to.units - from.units) * Float(size - from.size) / Float(to.size - from.size))) / unitsPerEm
+    }
+
+    // How far the end of `letter` is from the end of `before`, in ems, or from
+    // the beginning of the line where that is -1: then it is as wide as this.
+    function step {
+        let after before: Int
+        let to letter: Int
+        let at: SizePlace
+        letters.isEmpty() -> {
+            letter < widths.count -> return widths[letter]
+            return Length(0.5)
+        }
+        let low: step(after: before, to: letter, in: at.low)
+        low = 0.0 -> return low
+        at.share = 0.0 -> return low + at.track
+        return low + (step(after: before, to: letter, in: at.high) - low) * at.share + at.track
+    }
+
+    function step {
+        let after before: Int
+        let to letter: Int
+        let in sized: Int
+        let all: letters[sized]
+        all.rows.isEmpty() -> return widths[letter]
+        let row: all.rows[before + 1]
+        row < 0 -> return all.steps[letter]
+        let known: all.steps[row + letter]
+        known >= 1000.0 -> return all.steps[letter]
+        return known
+    }
+
+    // Whether all that `words` need at `size` is known, or there is no font to ask.
+    function knows {
+        let words: String
+        let size: Length
+        letters.isEmpty() -> return true
+        let at: place(size: size)
+        let all: Letters.places(of: words)
+        return letters[at.low].knows(all) & (at.high = at.low | letters[at.high].knows(all))
+    }
+}
+
+extension ReadFace {
+    // Asks the font for the outlines of `letters` it has not given yet.
+    function draw {
+        let _ letters: Array<Int>
+        let found: SystemFont.glyphs(font: native)
+        letters.each { one in !typeface.glyphs[one].known -> typeface.glyphs[one]: SystemFont.outline(glyph: found[one], font: native).solid() }
+    }
+
+    // Asks the font for what `words` need at `size`.
+    function learn {
+        let words: String
+        let size: Length
+        let at: typeface.place(size: size)
+        let all: Letters.places(of: words)
+        [at.low..<at.high + 1].each { one in
+            typeface.letters[one].knows(all) -> continue
+            let font: CTFontCreateCopyWithAttributes(font: native, size: Float(typeface.letters[one].size), matrix: Address(value: 0), attributes: Address(value: 0))
+            typeface.letters[one].learn(all, from: font, track: typeface.track(size: typeface.letters[one].size))
+            CFRelease(object: font)
+        }
+    }
+}

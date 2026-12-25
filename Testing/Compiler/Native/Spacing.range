@@ -1,0 +1,50 @@
+// Letters stand where the Mac puts them: as wide, and pairs as close, as in
+// CoreText's line of the same words, for each font and at each size, where the
+// caret stands and where a click goes too.
+
+import View, Math
+
+function words { return "Tomorrow, AV We’re r. y, (To) 1:1 – fi" }
+
+// How far the farthest of words() in `face` is from where CoreText's line has
+// it, in points.
+function farthest {
+    let face: Face
+    let sizes: Array<Length>
+    state read: face.read()
+    state worst: Length(0.0)
+    sizes.each { size in
+        !read.typeface.knows(words: words(), size: size) -> read.learn(words: words(), size: size)
+        // The system's own font of that size, as another program asks for it.
+        let named: selector(name: { face.font.oneWidth -> "monospacedSystemFontOfSize:weight:";  "systemFontOfSize:weight:" })
+        let font: {
+            face.font.file = "" -> tell(to: sendTwoFloats(to: classNamed(name: "NSFont"), message: named, first: Float(size), second: face.weight.system()), message: "retain")
+            CTFontCreateCopyWithAttributes(font: read.native, size: Float(size), matrix: Address(value: 0), attributes: Address(value: 0))
+        }
+        let stands: SystemFont.stands(letters: Letters.places(of: words()), font: font)
+        CFRelease(object: font)
+        state editor: TextEditor()
+        editor.fit(text: words(), across: 9000.0, style: TextStyle(typefaces: Typefaces(read: [read]), face: face, size: size), most: 1, axis: .x, density: 1.0)
+        state at: 0
+        stands.each { stand in
+            let caret: editor.distance(text: words(), row: 0, to: at)
+            worst: larger(worst, Math.absolute(caret - stand * size))
+            editor.index(text: words(), row: 0, x: caret + 0.1) != at -> print("a click at \(caret) goes elsewhere")
+            at < words().count -> at: words().characterAfter(at: at)
+        }
+    }
+    CFRelease(object: read.native)
+    return worst
+}
+
+@main {
+    loadSystem()
+    let geist: "Website/public/fonts/geist/Geist-Variable.woff2"
+    let serif: "Range/App/Fonts/SourceSerif4-latin-opsz-normal.woff2"
+    let fonts: [Font.system, Font.monospaced, Font(file: geist), Font(file: serif, axes: [FontAxes.opticalSize(value: 17.0)]), Font(file: serif)]
+    fonts.each { font in [Weight.regular, Weight.bold].each { weight in
+        let off: farthest(face: Face(font: font, weight: weight), sizes: [10.0, 13.0, 13.6, 15.0, 17.0, 18.5, 20.0, 21.0, 25.0, 34.0, 48.0, 72.0, 96.0])
+        off > 0.1 -> print("\(font.file) \(off)")
+    } }
+    return 42
+}

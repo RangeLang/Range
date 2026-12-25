@@ -231,6 +231,8 @@ construct Placed {
     // letters are.
     let words: ""
     let letters: Length(0.0)
+    // The size they are set in, which a scale makes larger as it is.
+    let set: letters
     // How much more there is after each of them, and after each space.
     let tracking: Length(0.0)
     let spread: Length(0.0)

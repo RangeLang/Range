@@ -30,7 +30,7 @@ construct FontDesign {
     function cut {
         let letter: Int
         let inside: Frame
-        let slot: RangeSheet.slot(letter: letter, serifs: serifs)
+        let slot: RangeSheet.slot(letter: { letter = Letters.middleColon() -> 26;  letter }, serifs: serifs)
         return Cut(frame: inside, contour: Float<bits: 32>(5 + Letters.count() + slot),
             corners: Corners(topLeft: weight, topRight: slant, bottomRight: crossbar, bottomLeft: contrast),
             eased: roundness, shapes: shapes)

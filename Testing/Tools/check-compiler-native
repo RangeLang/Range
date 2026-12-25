@@ -5162,6 +5162,8 @@ run nested-layout 42 "" Range/{Core,Gpu} Testing/Compiler/Native/NestedLayout.ra
 run editable-text 42 "" Range/{Core,Gpu} Testing/Compiler/Native/EditableText.range
 # Where the lines of a text stand, and how wide each is.
 run text-lines 42 "" Range/{Core,Gpu} Testing/Compiler/Native/TextLines.range
+# Letters stand where CoreText puts them.
+run spacing 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Spacing.range
 # What is said of a text with a dot, and what is nearest to it.
 run fonts 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Fonts.range
 printf '%s\n' \
