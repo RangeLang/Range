@@ -1,0 +1,13 @@
+import View
+
+// The clock of the page. All that moves on it, but for the ball, is worked out
+// from this, so that any moment can be drawn.
+@environment construct Score {
+    let milliseconds: Int<bits: 64>(0)
+    // Whether the song is on. Without it the figures run all the same.
+    let on: false
+
+    derived seconds: Float<bits: 32>(milliseconds) / 1000
+    // The step of the rhythm it is, twelve to a round.
+    derived step: Int(milliseconds / 150)
+}

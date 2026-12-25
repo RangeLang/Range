@@ -1,0 +1,61 @@
+import Math, View
+
+// How the page looks: every color, font and size, by name. What follows the
+// window is worked out from its size. A part asks for it:
+//
+//     @environment look: Look
+@environment construct Look {
+    let window: Size(width: 1180, height: 820)
+
+    derived paper: Colors.white()
+    derived ink: OKLCH(lightness: 0.21, chroma: 0.018, hue: 255).color()
+    derived reading: OKLCH(lightness: 0.4, chroma: 0.004, hue: 255).color()
+    derived muted: OKLCH(lightness: 0.58, chroma: 0.015, hue: 255).color()
+    derived line: OKLCH(lightness: 0.9, chroma: 0.003, hue: 255).color()
+
+    // #graph is grey, and purple while the song is on. The small chip is a
+    // little darker than the large word.
+    function graph {
+        let on: Bool
+        let chip: Float<bits: 32>
+        on -> return OKLCH(lightness: 0.7, chroma: 0.16, hue: 295).color().mixed(with: OKLCH(lightness: 0.62, chroma: 0.18, hue: 295).color(), amount: chip)
+        return OKLCH(lightness: 0.72, chroma: 0.01, hue: 255).color().mixed(with: OKLCH(lightness: 0.6, chroma: 0.01, hue: 255).color(), amount: chip)
+    }
+
+    // A phone's width, where the page is set smaller.
+    derived narrow: window.width <= 640
+
+    // The column, and the room between two things in it.
+    derived column: { narrow -> smaller(window.width - 28, 600);  smaller(window.width - 48, 820) }
+    derived gap: clamp(window.width * 0.06, low: 40, high: 64)
+
+    // The title: how far below the window's top its part of the page begins, and
+    // how large its lines are and the room between them.
+    derived top: { narrow -> Length(58);  Length(78) } + clamp(window.width * 0.03, low: 28, high: 40)
+    derived title: clamp(window.width * 0.08, low: 44, high: 82)
+    derived subtitle: clamp(window.width * 0.026, low: 19, high: 25)
+    derived titleGap: { narrow -> Length(20);  Length(24) }
+
+    // What there is between the first screen and the first thing, beside the gaps.
+    derived begin: { narrow -> Length(44);  Length(60) }
+
+    // The word #graph.
+    derived word: (window.width - clamp(window.width * 0.05, low: 28, high: 112) * 2) * 40 / { narrow -> Length(440);  Length(960) }
+
+    // What is read: the letters, from one line to the next, and how wide it is.
+    derived text: { narrow -> Length(15);  Length(17) }
+    derived leading: { narrow -> Length(24);  Length(28) }
+    derived measure: { narrow -> Length(350);  Length(388) }
+    // The room between two lines of it: the serif's letters are 1.371 times as high as large.
+    derived between: leading - text * 1.371
+    // The serif's letters are drawn for the size they are read at.
+    derived serif: Font(file: "Fonts/SourceSerif4-latin-opsz-normal.woff2", axes: [FontAxes.opticalSize(value: Float(Float<bits: 32>(text)))])
+    // How far from the window's top and bottom it fades.
+    derived edge: window.height * 0.07
+}
+
+extension Font {
+    derived geist: Font(file: "Fonts/Geist-Variable.woff2")
+    derived geistTitle: Font(file: "Fonts/Geist-Variable.woff2", axes: [FontAxes.weight(value: 520)])
+    derived geistMono: Font(file: "Fonts/GeistMono-Variable.woff2")
+}

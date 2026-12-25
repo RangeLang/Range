@@ -1,0 +1,119 @@
+import Math, View
+
+// The first screen: the title in the middle of a white window.
+@view construct Title {
+    @environment look: Look
+
+    derived body: Stack(axis: .z, alignment: .center) {
+        Space {
+            Line("INTRODUCTION · JULY 30, 2026", height: 13).font(Font.geistMono, size: 10).tracking(0.8).color(look.muted)
+            Line("Intro to Range", height: look.title * 0.96).font(Font.geistTitle, size: look.title).tracking(look.title * -0.065)
+            Line("From the graph down to one point", height: look.subtitle * 1.38).font(Font.geist, size: look.subtitle).tracking(look.subtitle * -0.025).color(look.muted)
+        }.layout(Column(gap: look.titleGap, alignment: .center))
+    }
+}
+
+// A line of text that takes a height of its own, its letters in the middle.
+@view construct Line {
+    let _ words: String
+    let height: Length
+    derived body: Stack(axis: .z, alignment: .center) { Text(words) }.frame(height: height)
+}
+
+// A text to read. Where it leaves the window, at the top and at the bottom, its
+// lines fade into the paper.
+@view construct Paragraph {
+    let _ words: String
+    @environment look: Look
+    derived top: layout.window.position.y
+    derived bottom: top + layout.height
+    derived clear: look.paper.with(alpha: 0)
+
+    derived body: Space {
+        Text(words).font(look.serif, size: look.text).color(look.reading)
+            .multilineTextAlignment(.justified).lineSpacing(look.between).frame(width: look.measure)
+            .padding(look.between / 2)
+        // The paper lies over it there, stronger towards the edge of the window.
+        layout.placed & top < look.edge -> Rectangle().fill(with: Gradient(from: look.paper, to: clear))
+            .frame(height: look.edge).position(y: -top)
+        layout.placed & bottom > look.window.height - look.edge -> Rectangle().fill(with: Gradient(from: clear, to: look.paper))
+            .frame(height: look.edge).position(y: look.window.height - look.edge - top)
+    }.clipped()
+}
+
+// Where #graph stands on the page. GraphChip is what is seen there.
+@view construct GraphWord {
+    binding places: Places
+    @environment look: Look
+    derived body: Space {
+        Space().frame(width: look.word * 4, height: 48 + look.word * 3).frame(into: $places.graph)
+        Space().frame(height: 48 + look.word * 5)
+    }.layout(Column())
+}
+
+// #graph, which turns the song on and off: the large word in its place on the
+// page, a small chip at the top of the window, and everything in between. Only
+// the scroll moves it, both ways.
+@view construct GraphChip {
+    let eye: Position
+    let places: Places
+    let action: () -> Void
+    @environment look: Look
+
+    // How far below the window's top the middle of the chip stays.
+    derived rest: Length(32)
+    derived word: places.graph.center().y
+    // It begins to change 85 % of a window before it is up there, and is the chip
+    // when the text below it stands in the middle of the window.
+    derived start: larger(word - rest - look.window.height * 0.85, 0)
+    derived end: larger(places.opening.center().y - look.window.height / 2, word - rest)
+    derived along: saturate(Float<bits: 32>((eye.y - start) / larger(end - start, 1)))
+    // From 0, the word, to 1, the chip. It starts softly, and shrinks to the end
+    // by the same share at each step.
+    derived changed: along * along * (2 - along)
+    derived scale: Length(power(Float<bits: 32>(look.word / 14), exponent: 1 - changed))
+
+    // The word is in the middle at first, and at last the chip is.
+    derived body: Space {
+        Chip(scale: scale, changed: changed, action: action).position(x: scale * Length(changed - 1) * 7, y: larger(word - eye.y, rest) - scale * 18)
+    }.layout(Column(alignment: .center)).grows(.x)
+}
+
+// It as it looks, `scale` times as large as the small chip.
+@view construct Chip {
+    let scale: Length
+    let changed: Float<bits: 32>
+    let action: () -> Void
+    @environment look: Look
+    @environment score: Score
+    // The edge, and the white within it, come with the second half of the way.
+    derived edge: saturate(changed * 2 - 1)
+    // Beside the large word the mark is smaller, and closer to it.
+    derived mark: Length(4 + 4 * changed)
+    derived ink: look.graph(on: score.on, chip: changed)
+
+    derived body: Space {
+        Space().frame(width: scale * (31 - mark * 2))
+        Mark(square: score.on, ink: ink).frame(side: scale * mark)
+        Space().frame(width: scale * mark)
+        Text("#graph").font(Font.geistMono, size: scale * 14).fontWeight(.semibold).tracking(scale * -0.49)
+        Space().frame(width: scale * 17)
+    }.layout(Row(alignment: .center)).frame(height: scale * 36).color(ink)
+        .fill(color: look.paper.with(alpha: edge)).shape(as: Capsule()).border(look.line.with(alpha: edge), width: scale)
+
+    function click { action() }
+}
+
+// Beside it a triangle, to play, or a square, to stop.
+@view construct Mark {
+    let square: Bool
+    let ink: Color
+
+    derived body: Space { point, size in
+        let x: Float<bits: 32>(point.x / size.width) * 10
+        let y: absolute(Float<bits: 32>(point.y / size.height) * 10 - 5)
+        // How far outside its edges the point is, in tenths of its size.
+        let outside: { square -> larger(absolute(x - 5), y) - 4;  larger(1 - x, (5 * x + 8.7 * y - 48.5) / 10.03) }
+        ink.with(alpha: ink.alpha * saturate(0.5 - outside * Float<bits: 32>(size.width) / 5))
+    }
+}

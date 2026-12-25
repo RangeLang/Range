@@ -1,0 +1,65 @@
+import View
+
+// The introduction to Range: one page, read from top to bottom.
+//
+//     range run Range/App/Introduction
+@app construct Introduction {
+    derived body: Window("Range", width: 1180, height: 820, titleBar: false, smallest: Size(width: 480, height: 380)) { Page() }
+}
+
+// The page, and what lies over it and does not scroll with it.
+@view construct Page {
+    // The point of the page at the window's top left. A scroll writes it.
+    state eye: Position()
+    state places: Places()
+    // The song, and when it was turned on or off, which begins the clock anew.
+    state on: false
+    state began: Int<bits: 64>(0)
+    @environment time: Time
+    // The room the page is given is the window, already while it is measured.
+    derived look: Look(window: layout.proposal)
+    derived score: Score(milliseconds: time.milliseconds - began, on: on)
+
+    // The look and the clock are given to all in it.
+    derived body: Space {
+        Space { Essay(places: $places) }.layout(Column(alignment: .center)).seen(from: $eye).grows()
+        GraphChip(eye: eye, places: places) {
+            on: !on
+            began: time.milliseconds
+        }
+    }.clipped().fill(color: look.paper).color(look.ink).saying(look).saying(score)
+}
+
+// Where the things stand on the page that something over it has to know.
+construct Places {
+    state graph: Frame()
+    state opening: Frame()
+}
+
+// All that stands on the page, one after the other.
+@view construct Essay {
+    binding places: Places
+    @environment look: Look
+
+    derived body: Space {
+        Part(above: look.top, below: 118) { Title().frame(height: look.window.height - 236) }
+        Part(above: look.gap * 1.5 + look.begin) { GraphWord(places: $places) }
+        Paragraph("The world is made of things and the relationships between them. It is a vast space, where context keeps shifting, gradually, in the understanding of whoever is looking. Every program you have ever written was a piece of that space, drawn in a language that kept the lines out of sight.")
+            .frame(into: $places.opening)
+        // The next parts stand here. Until then there is room to scroll on.
+        Space().frame(height: look.window.height * 2)
+    }.layout(Column(gap: look.gap, alignment: .center)).frame(width: look.column)
+}
+
+// One of them, with more room above it or below than the gap there is anyway.
+@view construct Part {
+    let above: Length(0)
+    let below: Length(0)
+    let _ things: Array<@view>
+
+    derived body: Space {
+        Space().frame(height: above)
+        Space(things)
+        Space().frame(height: below)
+    }.layout(Column(alignment: .center))
+}
