@@ -728,4 +728,5 @@ Still in shell, in this order:
   whether each pair sits on its notes is George's to judge.
 - A downloaded `range` is signed ad hoc, not notarized. The repository has
   no README (George's decision). The release on GitHub is an older Range.
-- For a program on the Pico 2: RV32 lowering, target-width addresses, startup, UF2.
+- For a program on the Pico 2, whose registers are Examples/Embedded: RV32 lowering, target-width
+  addresses, startup, UF2.
