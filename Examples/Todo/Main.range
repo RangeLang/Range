@@ -15,9 +15,9 @@ enum Showing { case all, open, done }
         TextField("What needs doing?", text: $typed) { add() }
             .padding(x: 16, y: 12).fill(color: Colors.gray().with(alpha: 0.14)).shape(as: RoundedRectangle(radius: 10))
         Space {
-            todos.each { todo, at in
+            todos.each { $todo, at in
                 showing = .all | todo.done = (showing = .done) ->
-                    TodoRow(todo: todo, tick: { tick(at: at) }, remove: { remove(at: at) }).animation(Spring(stiffness: 220, damping: 26))
+                    TodoRow(todo: $todo, changed: { keep() }, remove: { remove(at: at) }).animation(Spring(stiffness: 220, damping: 26))
             }
         }.layout(Column()).grows()
         Space {
@@ -29,16 +29,15 @@ enum Showing { case all, open, done }
     }.layout(Column(gap: 16)).padding(24).grows()
     function choice { let _ name: String;  let shows: Showing;  return Button(name) { showing: shows }.opacity({ showing = shows -> 1;  0.45 }) }
 
-    function add { tidy(typed) != "" -> change(to: todos + [Todo(title: tidy(typed))]);  typed: "" }
-    function tick { let at: Int;  state next: todos;  next[at].done: !next[at].done;  change(to: next) }
-    function remove { let at: Int;  state next: todos;  next.remove(at: at);  change(to: next) }
-    function change { let to: Array<Todo>;  todos: openFirst(to);  Saved.write(todos) }
+    function add { tidy(typed) != "" -> { todos.append(Todo(title: tidy(typed)));  keep() };  typed: "" }
+    function remove { let at: Int;  todos.remove(at: at);  keep() }
+    function keep { todos: openFirst(todos);  Saved.write(todos) }
 }
 
 // A click anywhere on it ticks it, but for the cross.
 @view construct TodoRow {
-    let todo: Todo
-    let tick: () -> Void
+    binding todo: Todo
+    let changed: () -> Void
     let remove: () -> Void
     let green: Colors.hex(value: 0x34A853)
 
@@ -53,7 +52,7 @@ enum Showing { case all, open, done }
         Space { }.grows(.x)
         Cross { remove() }
     }.layout(Row(gap: 12, alignment: .center)).padding(y: 7)
-    function click { tick() }
+    function click { $todo.done: !todo.done;  changed() }
 }
 
 @view construct Cross {
