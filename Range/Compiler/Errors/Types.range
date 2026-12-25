@@ -62,7 +62,7 @@ extension Errors {
         }
         fact = .part -> { written(value: thing);  return }
         fact = .outcome -> {
-            word != .arrow | !graph.isValue(outcome: thing) -> return
+            word != .arrow | !graph.isValue(outcome: thing) | leadsNowhere(line: around) -> return
             let closure: $graph.blockAround(line: around)
             held(holder: closure, fact: .takes) >= 0 -> { ofResult(value: thing, closure: closure);  return }
             !$graph.isStep(thing: around) -> return

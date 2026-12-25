@@ -1,0 +1,27 @@
+// A `->` with no condition is what is left, where a block, a closure or a
+// function gives a value.
+
+function apply { let n: Int;  let _ f: (Int) -> String;  return f(n) }
+function maybe { let n: Int;  let _ f: (Int) -> String?;  return f(n) }
+function twice { let n: Int;  -> n * 2 }
+function total { let n: Int;  n > 100 -> 7;  -> twice(n: n) }
+function left { let n: Int;  n > 3 -> return 1;  -> { print("left");  return 2 } }
+function truth { let n: Int;  n > 3 -> true;  -> false }
+function loops { let n: Int;  state i: n;  i < 9 { i: i + 1;  -> i };  return 0 }
+// A call above it is run, also where it gives a Bool.
+function has { let n: Int;  print("has");  return n > 1 }
+function asks { let n: Int;  has(n: n);  -> 5 }
+
+@main {
+    let n: 5
+    apply(n: 1) { x in x > 3 -> "a";  -> "b" } != "b" -> return 1
+    apply(n: 1) { x in x > 3 -> "a";  -> { let y: x;  "\(y)" } } != "1" -> return 2
+    maybe(n: 1) { x in x > 3 -> .absent;  -> .present("b") } != .present("b") -> return 3
+    [1, 2].map { x in x > 1 -> "a";  -> "b" } != ["b", "a"] -> return 4
+    let within: { n > 5 -> "x";  -> { n > 4 -> "y";  -> "z" } }
+    within != "y" -> return 5
+    let leaves: { n > 4 -> "x";  -> return 6 }
+    leaves != "x" | total(n: 3) != 6 | left(n: 1) != 2 -> return 7
+    asks(n: 1) != 5 | truth(n: 1) | loops(n: 1) != 2 -> return 8
+    return 42
+}

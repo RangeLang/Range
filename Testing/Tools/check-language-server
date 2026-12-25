@@ -299,7 +299,7 @@ for text in '@main { return 0' '@main { return 1 ] }' '@main { return (1 } )' '@
     $'@main {\n    let a: "b\n    return 0 }' $'@main {\n    print("a \\(1)\n    return 0 }' $'@main {\n    let a: "b \\(1 + "c")\n    return a }' $'\n@main { let é: 1 }' $'@main {\n    let a: 1 +\n    return a\n}' 'construct { }' $'@main {\n    let a: "b".\n    let c: 1\n    return c\n}' \
     '@main { return { 1 } }' '@main { return "\(1 }" }' 'enum Side { left }' '/// open' $'@main {\n    print("a"\n    return 0\n}' $'@main {\n    let a:\n    let b: 1\n    return b\n}' \
     '@main { return missing }' $'construct Crate { let width: Wide }\n@main { return 0 }' \
-    '@main { let n: 1;  n: 2;  return n }' '@main { break;  return 0 }' '@pretty construct Crate { let width: 1 }' $'construct Crate {}\nconstruct Crate {}' \
+    '@main { let n: 1;  n: 2;  return n }' '@main { let n: 1;  n > 0 -> print("a");  -> print("b") }' '@main { break;  return 0 }' '@pretty construct Crate { let width: 1 }' $'construct Crate {}\nconstruct Crate {}' \
     $'@main {\n    let a: missing\n    return other\n}' '@main { state a: 1;  $a: 2;  return a }' \
     $'macro small: Construct { #Construct.members.count < 2 -> warning("low") }\n@small construct Crate { let width: 1 }\n@main { return 0 }' \
     $'macro small: Construct { diagnostic("no \\(#Construct.name)") }\n@small construct Crate { let width: 1 }\n@main { return 0 }' \

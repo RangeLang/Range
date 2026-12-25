@@ -680,6 +680,9 @@ construct Forms {
         let word: word(at: line)
         graph.isAside(line: line) -> return
         let compares: word = .equal | word = .unequal | word = .less | word = .more | word = .atMost | word = .atLeast
+        let after: thing(at: line).next
+        let parted: after >= 0 & word(at: after) = .arrow & held(by: after, fact: .condition) < 0
+        compares & held(by: line, fact: .left) >= 0 & parted -> { refuse(position: thing(at: after).token, message: partedMessage());  return }
         compares & held(by: line, fact: .left) >= 0 ->
             refuse(position: thing(at: line).token, message: "the result of this comparison is unused; related: assigning a value is written name: value")
         // `{ a = b }` is what its one line is.

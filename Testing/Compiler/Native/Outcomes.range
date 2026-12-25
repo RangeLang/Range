@@ -63,16 +63,15 @@ function report {
     -> return print("small")
 }
 
-// The action that carries on, beside an outcome: an action with no
-// condition is just the action, a block of them included.
+// The action that carries on, beside an outcome.
 function grows {
     state count: 0
     let capacity: 2
     count = capacity -> print("full")
     count = 0 -> count: 2
     count = capacity -> print("full now")
-    -> { count: count + 1;  print("three") }
-    -> print("carried on")
+    count > 1 -> { count: count + 1;  print("three") }
+    print("carried on")
     count = 99 -> 0
     return count
 }

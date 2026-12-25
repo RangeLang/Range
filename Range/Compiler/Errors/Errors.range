@@ -525,7 +525,7 @@ construct Errors {
             block(at: thing)
             endless(loop: thing)
         }
-        word = .arrow -> unusedNames(branch: thing)
+        word = .arrow -> { unusedNames(branch: thing);  line -> alone(line: thing) }
         word = .openBracket -> ofList(list: thing)
         word.isSpan() -> oneInterval(at: thing)
         line & !inMacro -> unusedValue(thing: thing)

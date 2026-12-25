@@ -84,6 +84,63 @@ extension Errors {
         return shared >= 0
     }
 
+    // `-> x` is what is left where a block gives a value. Where one only does
+    // things it would always be done, whatever the lines above it say:
+    //
+    //     n > 3 -> print("a")
+    //     -> print("b")
+    function alone {
+        let line: Int
+        !leadsNowhere(line: line) -> return
+        say(at: line, message: {
+            isParted(line: line) -> partedMessage()
+            "'->' alone says what is left only in a block that gives a value; here it would always run: write its condition before it, as in n > 3 -> print(n)"
+        })
+    }
+
+    // Whether `line` is a `->` that nothing leads to.
+    function leadsNowhere {
+        let line: Int
+        fact(of: line) != .line | held(holder: line, fact: .condition) >= 0 | !graph.isWritten(thing: line) -> return false
+        return isParted(line: line) | !givesLeft(line: line)
+    }
+
+    // Whether the line above is the condition of `line`. A call there may be
+    // one that is run, where `line` can stand alone.
+    function isParted {
+        let line: Int
+        state above: held(holder: holder(of: line), fact: .line)
+        above = line -> return false
+        next(of: above) != line { above: next(of: above) }
+        let word: word(of: above)
+        word = .arrow | word.holdsMembers() | word = .function | !graph.isValue(outcome: above) -> return false
+        let truth: $graph.truth(of: true)
+        let is_: typeOf(value: above)
+        truth < 0 | is_ < 0 -> return false
+        graph.reaches[is_].thing != holder(of: truth) -> return false
+        return !graph.isRun(value: above) | !givesLeft(line: line)
+    }
+
+    // Whether `-> x`, `line`, gives a value to the block, the closure or the
+    // function it is in.
+    function givesLeft {
+        let line: Int
+        let outcome: held(holder: line, fact: .outcome)
+        word(of: outcome) = .return -> return held(holder: outcome, fact: .value) >= 0
+        let last: next(of: line) < 0
+        last & $graph.blockAround(line: line) >= 0 -> return true
+        let closure: graph.closureAround(thing: line)
+        closure >= 0 -> { !$graph.isAsked(closure: closure) -> return false }
+        graph.isValue(outcome: outcome) & !graph.isRun(value: outcome) -> return true
+        !last -> return false
+        // What a call gives, or the function around it does.
+        graph.isValue(outcome: outcome) & !$graph.isOnlyRun(value: outcome) -> return true
+        state values: Array<Int>()
+        let around: { graph.isLines(block: outcome) -> outcome;  graph.functionAround(thing: line) }
+        around >= 0 -> $graph.gather(block: around, values: $values)
+        return values.contains { one in !$graph.isOnlyRun(value: one) }
+    }
+
     // A function whose every return gives what it itself returns gives
     // nothing anyone could know.
     function resultless {
