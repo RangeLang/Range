@@ -161,7 +161,7 @@ construct Testing {
         let before: memoryUsed(process: testProcess())
         next < tests.count {
             state pipe: [Int<bits: 32>(0), Int<bits: 32>(0)]
-            testPipe(into: pipe) != 0 -> { reportError(message: "range test cannot start its tests");  return false }
+            testPipe(into: $pipe) != 0 -> { reportError(message: "range test cannot start its tests");  return false }
             testFlush(file: Address(value: 0))
             let child: testFork()
             Int(child) < 0 -> { reportError(message: "range test cannot start its tests");  return false }
@@ -181,9 +181,11 @@ construct Testing {
             // stop by.
             state since: testClock(clock: 8)
             state told: 0
+            // 1: whether there is something to read.
+            state asked: [pipe[0], 1]
             true {
-                testPolls(files: [pipe[0], 1], count: 1, time: 10) > 0 -> {
-                    let came: testHears(file: pipe[0], into: heard, count: heard.count)
+                testPolls(files: $asked, count: 1, time: 10) > 0 -> {
+                    let came: testHears(file: pipe[0], into: $heard, count: heard.count)
                     came <= 0 -> break
                     [0..<came].each { at in
                         let how: heard[at]
@@ -205,15 +207,15 @@ construct Testing {
                 told != 0 -> { testSignals(child: child, signal: Int<bits: 32>(told));  since: testClock(clock: 8) }
             }
             testClose(file: pipe[0])
-            state status: [Int<bits: 32>(0)]
-            testWaits(child: child, status: status, options: 0)
+            state status: Int<bits: 32>(0)
+            testWaits(child: child, status: $status, options: 0)
             // The one that ran then ended the process.
             next < tests.count -> {
                 misses: Array<Miss>()
                 let test: tests[next]
                 codes[next] >= 0 -> kept(test: test, alive: false)
-                let signal: status[0].and(127)
-                let end: { told != 0 -> why(how: told);  signal != 0 -> "it ended the process it runs in, with signal \(signal)";  "it ended the process it runs in, with status \(status[0].shiftedRight(by: 8).and(255))" }
+                let signal: status.and(127)
+                let end: { told != 0 -> why(how: told);  signal != 0 -> "it ended the process it runs in, with signal \(signal)";  "it ended the process it runs in, with status \(status.shiftedRight(by: 8).and(255))" }
                 codes[next] < 0 | maker.kept(at: 8) = 0 -> misses.append(Miss(thing: test, said: [end]))
                 tells(test: test)
                 $ends.failed: ends.failed + 1
@@ -328,7 +330,7 @@ construct Testing {
         state bytes: Array<Byte>()
         [0..<{ count < 2048 -> count;  2048 }].each { _ in bytes.append(Byte(0)) }
         testGoes(file: said, to: count - bytes.count, from: 0)
-        let came: testHears(file: said, into: bytes, count: bytes.count)
+        let came: testHears(file: said, into: $bytes, count: bytes.count)
         testCuts(file: said, to: 0)
         testGoes(file: said, to: 0, from: 0)
         return byteStorage(bytes: bytes, length: came)
@@ -661,7 +663,7 @@ function memoryUsed {
     let process: Int<bits: 32>
     state facts: Array<Int>()
     [0..<40].each { _ in facts.append(0) }
-    testMemory(child: process, kind: 0, into: facts) != 0 -> return 0
+    testMemory(child: process, kind: 0, into: $facts) != 0 -> return 0
     return facts[9]
 }
 

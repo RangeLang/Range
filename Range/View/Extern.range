@@ -112,4 +112,4 @@ function waitForSound { let microseconds: Int<bits: 32, signed: false>;  return 
 // libSystem: what a closure keeps, for the graphics chip.
 @pure
 @extern(symbol: "memcpy")
-function copyHeld<T> { let to: Array<Vector>;  let from: Array<T>;  let count: Int;  return Address }
+function copyHeld<T> { binding to: Array<Vector>;  let from: Array<T>;  let count: Int;  return Address }

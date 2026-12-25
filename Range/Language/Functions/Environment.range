@@ -20,7 +20,7 @@ function programFile {
 function programFolder {
     state into: Array<Byte>()
     into.resize(to: 4096)
-    pathOfProcess(ownProcess(), into: into, room: 4096)
+    pathOfProcess(ownProcess(), into: $into, room: 4096)
     let path: byteStorage(bytes: into, length: Int(lengthOfText(at: into)))
     state end: path.count
     end > 0 & path.byte(at: end - 1) != "/" { end: end - 1 }

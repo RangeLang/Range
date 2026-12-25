@@ -63,9 +63,9 @@ function follow {
     state seen: stamp(sources: running.sources)
     true {
         usleep(time: 50000)
-        let ended: [Int<bits: 32>(0)]
-        child > 0 & testWaits(child: child, status: ended, options: 1) = child -> {
-            let status: Int(ended[0])
+        state ended: Int<bits: 32>(0)
+        child > 0 & testWaits(child: child, status: $ended, options: 1) = child -> {
+            let status: Int(ended)
             let signal: status.and(127)
             // 134 is how a program ends that its own mistake stops.
             signal = 0 & status != 34304 | signal = 2 | signal = 15 -> {
@@ -88,12 +88,12 @@ function follow {
         let maker: testFork()
         maker < 0 -> { perror(path: "range run");  continue }
         maker = 0 -> testEnds(status: Int<bits: 32>(makes(source: source, request: request, running: running, next: next)))
-        testWaits(child: maker, status: ended, options: 0)
+        testWaits(child: maker, status: $ended, options: 0)
         let sources: running.sources
         // Even one that is refused may have been read from others.
         running.finds(at: "\(next).left")
         running.sources != sources -> seen: stamp(sources: running.sources)
-        ended[0] = 0 & child = 0 -> child: start(program: program, arguments: arguments)
+        ended = 0 & child = 0 -> child: start(program: program, arguments: arguments)
     }
 }
 

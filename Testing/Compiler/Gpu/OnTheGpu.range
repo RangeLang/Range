@@ -92,7 +92,7 @@ function all {
     return Vector<dimensions: 4>(x: Float<bits: 32>(whole % 256), y: Float<bits: 32>(whole / 256 % 256), z: Float<bits: 32>(whole / 65536 % 256), w: Float<bits: 32>(whole / 16777216)).scaled(by: 1.0 / 255.0)
 }
 
-@extern(symbol: "memcpy") function copyBytes { let to: Array<Int<bits: 32, signed: false>>;  let from: Address;  let count: Int<bits: 64>;  return Address }
+@extern(symbol: "memcpy") function copyBytes { binding to: Array<Int<bits: 32, signed: false>>;  let from: Address;  let count: Int<bits: 64>;  return Address }
 
 @main {
     let count: 13
@@ -107,7 +107,7 @@ function all {
     // A row begins at a multiple of 256 bytes.
     state pixels: Array<Int<bits: 32, signed: false>>()
     [0..<64 * count].each { at in pixels.append(0) }
-    copyBytes(to: pixels, from: tell(to: tell(to: texture, message: "buffer"), message: "contents"), count: Int<bits: 64>(256 * count))
+    copyBytes(to: $pixels, from: tell(to: tell(to: texture, message: "buffer"), message: "contents"), count: Int<bits: 64>(256 * count))
     state wrong: 0
     [0..<count].each { which in
         state line: "\(which):"

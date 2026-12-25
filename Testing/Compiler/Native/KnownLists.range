@@ -21,7 +21,7 @@ function sum { let _ all: Array<Int>;  return all.reduce(initial: 0) { so, one i
 function basket { let _ one: Basket<Int>;  return said(one.items) }
 function evens { let _ one: Evens;  return said(one.items) }
 @extern(symbol: "memcmp") function differs { let one: Array<Int<bits: 32>>;  let other: Array<Int<bits: 32>>;  let count: Int;  return Int<bits: 32> }
-@extern(symbol: "memcpy") function copies { let into: Array<Int<bits: 16>>;  let from: Array<Int<bits: 16>>;  let count: Int;  return Address }
+@extern(symbol: "memcpy") function copies { binding into: Array<Int<bits: 16>>;  let from: Array<Int<bits: 16>>;  let count: Int;  return Address }
 @extern(symbol: "memset") function fills { binding into: Array<Byte>;  let with: Int<bits: 32>;  let count: Int;  return Address }
 
 @main {
@@ -87,7 +87,7 @@ function evens { let _ one: Evens;  return said(one.items) }
     print("\(differs(one: numbers, other: [70000, 2], count: 8)) \(differs(one: numbers, other: [70000, 3], count: 8) = 0)")
     [0..<2].each { turn in
         state room: [Int<bits: 16>(0), 0]
-        copies(into: room, from: shorts, count: 4)
+        copies(into: $room, from: shorts, count: 4)
         state filled: [Byte(1), 2, 3]
         fills(into: $filled, with: 7, count: 2)
         print("\(room[0]) \(room[1]) \(filled[0]) \(filled[1]) \(filled[2])")

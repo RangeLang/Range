@@ -5,8 +5,8 @@
 function compilerProgram {
     state into: Array<Byte>()
     [0..<4096].each { each in into.append(0) }
-    state room: [Int<bits: 32>(4096)]
-    programPlace(into: into, room: room) != 0 -> return ""
+    state room: Int<bits: 32>(4096)
+    programPlace(into: $into, room: $room) != 0 -> return ""
     state length: 0
     length < 4096 & into[{ length < 4096 -> length;  0 }] != 0 { length: length + 1 }
     FileSystem.resolved(at: byteStorage(bytes: into, length: length)) = .done(real) -> return real

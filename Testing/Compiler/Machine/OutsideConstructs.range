@@ -25,7 +25,7 @@ construct Rect {
 @extern function strerror { let of: Int<bits: 32>;  return String }
 @extern function strstr { let a: String;  let b: String;  return String }
 @extern function memcmp { let a: Array<Byte>;  let b: Array<Byte>;  let n: Int;  return Int<bits: 32> }
-@extern function memset { let a: Array<Int>;  let b: Int<bits: 32>;  let n: Int }
+@extern function memset { binding a: Array<Int>;  let b: Int<bits: 32>;  let n: Int }
 @extern(symbol: "CGRectInset", library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics") function inset { let r: Rect;  let x: Float;  let y: Float;  return Rect }
 @extern(symbol: "CGRectUnion", library: "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics") function union { let r: Rect;  let s: Rect;  return Rect }
 @extern function toupper { let c: Int<bits: 32>;  return Int<bits: 32> }

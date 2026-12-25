@@ -14,7 +14,7 @@ function CTFontCreateWithFontDescriptor { let descriptor: Address; let size: Flo
 
 // The glyph of each character, 0 for one the font does not have.
 @extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
-function CTFontGetGlyphsForCharacters { let font: Address; let characters: Array<Int<bits: 16, signed: false>>; let glyphs: Array<Int<bits: 16, signed: false>>; let count: Int<bits: 64> }
+function CTFontGetGlyphsForCharacters { let font: Address; let characters: Array<Int<bits: 16, signed: false>>; binding glyphs: Array<Int<bits: 16, signed: false>>; let count: Int<bits: 64> }
 
 // systemFontOfSize:weight: and monospacedSystemFontOfSize:weight:.
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
@@ -29,7 +29,7 @@ function glyphAdvance { let to: Address; let message: Address; let glyph: Int<bi
 function appendGlyph { let to: Address; let message: Address; let glyph: Int<bits: 16, signed: false>; let font: Address }
 
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")
-function pathElement { let to: Address; let message: Address; let at: Int<bits: 64>; let points: Array<Point>; return Int<bits: 64> }
+function pathElement { let to: Address; let message: Address; let at: Int<bits: 64>; binding points: Array<Point>; return Int<bits: 64> }
 
 // Metal's newBufferWithBytes:length:options: with a face's edges.
 @extern(symbol: "objc_msgSend", library: "/usr/lib/libobjc.A.dylib")

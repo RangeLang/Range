@@ -2,7 +2,7 @@
 
 // libSystem: where the running program is; how long that is goes in and out.
 // A program that `range run` puts into memory is told the place of `range`.
-@extern(symbol: "_NSGetExecutablePath") function programPlace { let into: Array<Byte>;  let room: Array<Int<bits: 32>>;  return Int<bits: 32> }
+@extern(symbol: "_NSGetExecutablePath") function programPlace { binding into: Array<Byte>;  binding room: Int<bits: 32>;  return Int<bits: 32> }
 
 // libSystem, for a program that is run from memory (Machine/Loaded.range).
 // Memory of its own: mode 1 is to be read, 2 written, 4 run.
@@ -13,7 +13,7 @@
 @extern(symbol: "mprotect") function protectMemory { let at: Address;  let size: Int;  let may: Int<bits: 32>;  return Int<bits: 32> }
 // How a process is signed: 0 asks for its flags, 0x10000 of them being that
 // it has the hardened runtime.
-@extern(symbol: "csops") function signedAs { let process: Int<bits: 32>;  let asks: Int<bits: 32>;  let into: Array<Int<bits: 32, signed: false>>;  let size: Int;  return Int<bits: 32> }
+@extern(symbol: "csops") function signedAs { let process: Int<bits: 32>;  let asks: Int<bits: 32>;  binding into: Int<bits: 32, signed: false>;  let size: Int;  return Int<bits: 32> }
 @extern(symbol: "munmap") function unmapMemory { let at: Address;  let size: Int }
 @extern(symbol: "calloc") function reserve { let count: Int;  let size: Int;  return Address }
 @extern(symbol: "memcpy") function copyBytes { let to: Address;  let from: Array<Byte>;  let size: Int }
@@ -45,7 +45,7 @@ function writeBytes { let descriptor: Int<bits: 32>;  let text: String;  let cou
 // libSystem, for the tests (Run/Tests.range): a process of their own, which
 // says how each ended through a pipe, how much memory it has, and the time; the
 // file that has what one says; and what stands in memory.
-@extern(symbol: "poll") function testPolls { let files: Array<Int<bits: 32>>;  let count: Int;  let time: Int<bits: 32>;  return Int<bits: 32> }
+@extern(symbol: "poll") function testPolls { binding files: Array<Int<bits: 32>>;  let count: Int;  let time: Int<bits: 32>;  return Int<bits: 32> }
 @extern(symbol: "kill") function testSignals { let child: Int<bits: 32>;  let signal: Int<bits: 32>;  return Int<bits: 32> }
 @extern(symbol: "tmpfile") function testFile { return Address }
 @extern(symbol: "fileno") function testNumber { let file: Address;  return Int<bits: 32> }
@@ -54,18 +54,18 @@ function writeBytes { let descriptor: Int<bits: 32>;  let text: String;  let cou
 @extern(symbol: "lseek") function testGoes { let file: Int<bits: 32>;  let to: Int;  let from: Int<bits: 32>;  return Int }
 @extern(symbol: "ftruncate") function testCuts { let file: Int<bits: 32>;  let to: Int;  return Int<bits: 32> }
 @extern(symbol: "bzero") function clearMemory { let at: Address;  let size: Int }
-@extern(symbol: "memcpy") function readWords { let into: Array<Int>;  let from: Address;  let size: Int }
-@extern(symbol: "memcpy") function readBytes { let into: Array<Byte>;  let from: Address;  let size: Int }
-@extern(symbol: "memcpy") function readFloats { let into: Array<Float>;  let from: Address;  let size: Int }
-@extern(symbol: "memcpy") function readShorts { let into: Array<Float<bits: 32>>;  let from: Address;  let size: Int }
+@extern(symbol: "memcpy") function readWords { binding into: Int;  let from: Address;  let size: Int }
+@extern(symbol: "memcpy") function readBytes { binding into: Array<Byte>;  let from: Address;  let size: Int }
+@extern(symbol: "memcpy") function readFloats { binding into: Float;  let from: Address;  let size: Int }
+@extern(symbol: "memcpy") function readShorts { binding into: Float<bits: 32>;  let from: Address;  let size: Int }
 @extern(symbol: "fork") function testFork { return Int<bits: 32> }
 @extern(symbol: "_exit") function testEnds { let status: Int<bits: 32> }
-@extern(symbol: "pipe") function testPipe { let into: Array<Int<bits: 32>>;  return Int<bits: 32> }
+@extern(symbol: "pipe") function testPipe { binding into: Array<Int<bits: 32>>;  return Int<bits: 32> }
 @extern(symbol: "write") function testTells { let file: Int<bits: 32>;  let text: String;  let count: Int;  return Int }
-@extern(symbol: "read") function testHears { let file: Int<bits: 32>;  let into: Array<Byte>;  let count: Int;  return Int }
+@extern(symbol: "read") function testHears { let file: Int<bits: 32>;  binding into: Array<Byte>;  let count: Int;  return Int }
 @extern(symbol: "close") function testClose { let file: Int<bits: 32>;  return Int<bits: 32> }
-@extern(symbol: "waitpid") function testWaits { let child: Int<bits: 32>;  let status: Array<Int<bits: 32>>;  let options: Int<bits: 32>;  return Int<bits: 32> }
+@extern(symbol: "waitpid") function testWaits { let child: Int<bits: 32>;  binding status: Int<bits: 32>;  let options: Int<bits: 32>;  return Int<bits: 32> }
 @extern(symbol: "fflush") function testFlush { let file: Address;  return Int<bits: 32> }
 @extern(symbol: "getpid") function testProcess { return Int<bits: 32> }
-@extern(symbol: "proc_pid_rusage") function testMemory { let child: Int<bits: 32>;  let kind: Int<bits: 32>;  let into: Array<Int>;  return Int<bits: 32> }
+@extern(symbol: "proc_pid_rusage") function testMemory { let child: Int<bits: 32>;  let kind: Int<bits: 32>;  binding into: Array<Int>;  return Int<bits: 32> }
 @extern(symbol: "clock_gettime_nsec_np") function testClock { let clock: Int<bits: 32>;  return Int }

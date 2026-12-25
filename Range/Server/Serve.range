@@ -102,7 +102,7 @@ function answerClients {
             let left: Int({ client.until > start -> client.until - start;  0 })
             wait < 0 | left < wait -> wait: left
         }
-        pollSockets(watched: watched, count: Int<bits: 64>(watched.count), wait: Int<bits: 32>(wait))
+        pollSockets(watched: $watched, count: Int<bits: 64>(watched.count), wait: Int<bits: 32>(wait))
         resting: false
         let time: now()
 

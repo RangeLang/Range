@@ -1,6 +1,6 @@
 import View
 
-@extern(symbol: "memcpy") function copyOut { let into: Array<Byte>;  let from: Address;  let count: Int<bits: 64> }
+@extern(symbol: "memcpy") function copyOut { binding into: Array<Byte>;  let from: Address;  let count: Int<bits: 64> }
 
 // What ends between pixels covers its share of the last one, whether or not
 // it reaches that pixel's middle. Drawn at one pixel a point into a texture
@@ -28,7 +28,7 @@ import View
     // Row 8, four bytes a pixel, the last its alpha.
     state row: Array<Byte>()
     [0..<256].each { _ in row.append(0) }
-    copyOut(into: row, from: Address(value: tell(to: tell(to: texture, message: "buffer"), message: "contents").value + 2048), count: 256)
+    copyOut(into: $row, from: Address(value: tell(to: tell(to: texture, message: "buffer"), message: "contents").value + 2048), count: 256)
     function near { let x: Int;  let share: Int;  let found: Int(row[x * 4 + 3]);  return found >= share - 3 & found <= share + 3 }
     !near(x: 3, share: 0) | !near(x: 4, share: 191) | !near(x: 9, share: 255) | !near(x: 14, share: 64) | !near(x: 15, share: 0) -> return 1
     !near(x: 19, share: 0) | !near(x: 20, share: 255) | !near(x: 30, share: 102) | !near(x: 31, share: 0) -> return 2

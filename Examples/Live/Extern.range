@@ -3,8 +3,8 @@
 @extern(symbol: "_NSGetEnviron") function settings { return Address }
 @extern function strdup { let _ text: String;  return Address }
 @extern(symbol: "posix_spawnp")
-function begin { let number: Array<Int<bits: 32>>;  let path: String;  let files: Address;  let how: Address;  let words: Array<Address>;  let settings: Address;  return Int<bits: 32> }
-@extern(symbol: "waitpid") function ended { let program: Int<bits: 32>;  let status: Array<Int<bits: 32>>;  let how: Int<bits: 32>;  return Int<bits: 32> }
+function begin { binding number: Int<bits: 32>;  let path: String;  let files: Address;  let how: Address;  let words: Array<Address>;  let settings: Address;  return Int<bits: 32> }
+@extern(symbol: "waitpid") function ended { let program: Int<bits: 32>;  binding status: Int<bits: 32>;  let how: Int<bits: 32>;  return Int<bits: 32> }
 @extern(symbol: "kill") function end { let program: Int<bits: 32>;  let signal: Int<bits: 32>;  return Int<bits: 32> }
 @extern(symbol: "getpid") function thisProgram { return Int<bits: 32> }
 @extern(symbol: "usleep") function waits { let microseconds: Int<bits: 32>;  return Int<bits: 32> }

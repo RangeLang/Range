@@ -12,7 +12,7 @@ import Math, View
     return Vector<dimensions: 4>(x: behind.w - behind.x, y: behind.w - behind.y, z: behind.w - behind.z, w: 1.0).scaled(by: share)
 }
 
-@extern(symbol: "memcpy") function copyPixels { let to: Array<Int<bits: 32, signed: false>>;  let from: Address;  let count: Int<bits: 64>;  return Address }
+@extern(symbol: "memcpy") function copyPixels { binding to: Array<Int<bits: 32, signed: false>>;  let from: Address;  let count: Int<bits: 64>;  return Address }
 
 function page {
     let circles: Int
@@ -36,7 +36,7 @@ function pixels {
     // A row begins at a multiple of 256 bytes, which 64 pixels are.
     state all: Array<Int<bits: 32, signed: false>>()
     [0..<side * side].each { at in all.append(0) }
-    copyPixels(to: all, from: tell(to: tell(to: texture, message: "buffer"), message: "contents"), count: Int<bits: 64>(4 * side * side))
+    copyPixels(to: $all, from: tell(to: tell(to: texture, message: "buffer"), message: "contents"), count: Int<bits: 64>(4 * side * side))
     return all
 }
 

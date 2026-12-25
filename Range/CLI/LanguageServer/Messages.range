@@ -14,8 +14,8 @@ construct Messages {
     function rests {
         let milliseconds: Int
         // 1 in the upper half is POLLIN; the lower half is standard input.
-        state asked: [4294967296]
-        return waitToRead(at: asked, count: 1, milliseconds: Int<bits: 32>(milliseconds)) = 0
+        state asked: 4294967296
+        return waitToRead(at: $asked, count: 1, milliseconds: Int<bits: 32>(milliseconds)) = 0
     }
 
     // The next message, or absence when none comes or it is no JSON.
@@ -38,7 +38,7 @@ construct Messages {
         state bytes: Array<Byte>()
         room.count = 0 -> { [0..<65536].each { at in room.append(Byte(0)) } }
         true {
-            readBytes(file: 0, into: room, count: 1) <= 0 -> { ended: true;  break }
+            readBytes(file: 0, into: $room, count: 1) <= 0 -> { ended: true;  break }
             let byte: room[0]
             byte = "\n" -> break
             byte != 13 & bytes.count < 1000 -> bytes.append(byte)
@@ -71,7 +71,7 @@ construct Messages {
         state bytes: Array<Byte>()
         bytes.count < count {
             let left: count - bytes.count
-            let read: readBytes(file: 0, into: room, count: { left > 65536 -> 65536;  left })
+            let read: readBytes(file: 0, into: $room, count: { left > 65536 -> 65536;  left })
             read <= 0 -> { ended: true;  return "" }
             [0..<read].each { at in bytes.append(room[at]) }
         }

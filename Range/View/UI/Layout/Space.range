@@ -215,7 +215,7 @@ function bytes<T> {
     let of: Array<T>
     state all: Array<Vector>()
     all.count * 8 < stride(of: of) { all.append(Vector(x: 0.0, y: 0.0)) }
-    copyHeld(to: all, from: of, count: stride(of: of))
+    copyHeld(to: $all, from: of, count: stride(of: of))
     return all
 }
 

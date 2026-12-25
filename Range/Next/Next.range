@@ -70,19 +70,19 @@ function goOn {
     let file: openFile(path: next, how: 0)
     // Its last 8 bytes say where in it it is entered.
     let size: goInFile(file: file, by: -8, from: 2)
-    let way: [0]
+    state way: 0
     size < 0 -> { diagnostic("the changed program is not there") }
-    readFile(file: file, into: way, count: 8, from: size)
+    readFile(file: file, into: $way, count: 8, from: size)
     let block: mapMemory(at: Address(value: 0), size: size, may: 3, how: 0x1002, file: -1, from: 0)
     readFile(file: file, into: block, count: size, from: 0)
     closeFile(file: file)
     removeFile(path: next)
     // The pages up to there and those 24 bytes are run (Compiler/Machine/Loaded.range);
     // behind them stands what it writes.
-    protectMemory(at: block, size: (way[0] + 24 + 16383) / 16384 * 16384, may: 5)
+    protectMemory(at: block, size: (way + 24 + 16383) / 16384 * 16384, may: 5)
     freshCode(at: block, size: size)
     // Range has no word for a call of an address: this one of C asks the
     // function it is given about the one element it is given.
-    askAbout(key: block, list: block, elements: 1, width: 1, program: Address(value: block.value + Int<bits: 64, signed: false>(way[0])))
+    askAbout(key: block, list: block, elements: 1, width: 1, program: Address(value: block.value + Int<bits: 64, signed: false>(way)))
     return 0
 }

@@ -137,7 +137,8 @@ construct TerminalPreview {
             worker: Program?.present(job)
         }
         let file: Int<bits: 32>(askInteger(to: reader, message: selector(name: "fileDescriptor")))
-        pollFrame(files: [FramePoll(file: file)], count: 1, timeout: 0) <= 0 -> return
+        state asked: FramePoll(file: file)
+        pollFrame(files: $asked, count: 1, timeout: 0) <= 0 -> return
         let length: 72 * 28
         let buffer: calloc(count: length * 16 + 1, size: 1)
         let count: readFrames(file: file, into: buffer, count: length * 16)

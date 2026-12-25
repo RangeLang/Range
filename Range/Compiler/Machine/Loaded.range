@@ -74,9 +74,9 @@ extension Maker {
     // Whether macOS lets this process run code that it made. It says so
     // only by ending it, when it was signed with the hardened runtime.
     function mayRunMemory {
-        state flags: [Int<bits: 32, signed: false>(0)]
-        signedAs(process: testProcess(), asks: 0, into: flags, size: 4) != 0 -> return false
-        return flags[0].and(0x10000) = 0
+        state flags: Int<bits: 32, signed: false>(0)
+        signedAs(process: testProcess(), asks: 0, into: $flags, size: 4) != 0 -> return false
+        return flags.and(0x10000) = 0
     }
 
     // Where what the program calls is, or 0.

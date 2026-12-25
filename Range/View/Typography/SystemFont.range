@@ -22,7 +22,7 @@ construct SystemFont {
             characters.append(Int<bits: 16, signed: false>(Letters.character(at: letter)))
             found.append(0)
         }
-        CTFontGetGlyphsForCharacters(font: font, characters: characters, glyphs: found, count: Int<bits: 64>(found.count))
+        CTFontGetGlyphsForCharacters(font: font, characters: characters, glyphs: $found, count: Int<bits: 64>(found.count))
         [0..<found.count].each { letter in found[letter] = 0 -> found[letter]: found[31] }
         return found
     }
@@ -48,7 +48,7 @@ construct SystemFont {
         let count: Int(askInteger(to: path, message: selector(name: "elementCount")))
         [0..<count].each { i in
             state controls: [zero, zero, zero]
-            let kind: pathElement(to: path, message: read, at: Int<bits: 64>(i), points: controls)
+            let kind: pathElement(to: path, message: read, at: Int<bits: 64>(i), points: $controls)
             let a: em(point: controls[0])
             kind = 0 -> { start: a; here: a }
             kind = 1 -> { shape.line(from: here, to: a); here: a }

@@ -33,7 +33,7 @@ construct Paints {
     }
 }
 
-@extern(symbol: "memcpy") function copyPixels { let to: Array<Int<bits: 32, signed: false>>;  let from: Address;  let count: Int<bits: 64>;  return Address }
+@extern(symbol: "memcpy") function copyPixels { binding to: Array<Int<bits: 32, signed: false>>;  let from: Address;  let count: Int<bits: 64>;  return Address }
 
 @main {
     state renderer: renderer2D()
@@ -51,7 +51,7 @@ construct Paints {
     // A row begins at a multiple of 256 bytes.
     state pixels: Array<Int<bits: 32, signed: false>>()
     [0..<64 * side].each { at in pixels.append(0) }
-    copyPixels(to: pixels, from: tell(to: tell(to: texture, message: "buffer"), message: "contents"), count: Int<bits: 64>(256 * side))
+    copyPixels(to: $pixels, from: tell(to: tell(to: texture, message: "buffer"), message: "contents"), count: Int<bits: 64>(256 * side))
     state wrong: 0
     [0..<all.count].each { which in [0..<side].each { y in [0..<side].each { x in
         let run: all[which].run

@@ -61,7 +61,7 @@ construct Speaker {
         let sheet: roomy(made("AVAudioPCMBuffer"), message: named(name: "initWithPCMFormat:frameCapacity:"), form: form, count: count)
         counted(sheet, message: named(name: "setFrameLength:"), count: count)
         state ears: [Address(value: 0), Address(value: 0)]
-        copyPlaces(into: ears, from: sheet.asked("floatChannelData"), size: 16)
+        copyPlaces(into: $ears, from: sheet.asked("floatChannelData"), size: 16)
         copyRounded(from: stretch.left, every: 1, into: ears[0], each: 1, count: stretch.count)
         copyRounded(from: stretch.right, every: 1, into: ears[1], each: 1, count: stretch.count)
         player.asked("scheduleBuffer:completionHandler:", sheet)
@@ -75,8 +75,9 @@ construct Speaker {
 // asked of the system, 1, by the letters of its property, "dOut" for all, "glob",
 // and gives the number of a device, 0 for none.
 function hasLoudspeaker {
-    let device: [Int<bits: 32>(0)]
-    return asksSystem(object: 1, property: [0x644F7574, 0x676C6F62, 0], given: 0, by: Address(value: 0), size: [Int<bits: 32>(4)], into: device) = 0 & device[0] != 0
+    state size: Int<bits: 32>(4)
+    state device: Int<bits: 32>(0)
+    return asksSystem(object: 1, property: [0x644F7574, 0x676C6F62, 0], given: 0, by: Address(value: 0), size: $size, into: $device) = 0 & device != 0
 }
 
 function made { let _ class_: String;  return classNamed(name: class_).asked("alloc") }

@@ -1,9 +1,5 @@
 // What the server needs from the system, declared in Range: sockets, waiting
 // for them, and the time, which are libSystem's, and a listener for HTTPS.
-//
-// C reads a collection it is given in place, and recv, poll and getsockname
-// write in it too. That is sound only while nothing else holds the same
-// storage, so each call writes in a collection made for it just before.
 
 // libSystem: sockets.
 @extern(symbol: "socket")
@@ -19,16 +15,16 @@ function bindSocket { let descriptor: Int<bits: 32>;  let address: Array<Byte>; 
 function listenSocket { let descriptor: Int<bits: 32>;  let waiting: Int<bits: 32>;  return Int<bits: 32> }
 
 @extern(symbol: "getsockname")
-function socketAddress { let descriptor: Int<bits: 32>;  let address: Array<Byte>;  let size: Array<Int<bits: 32>>;  return Int<bits: 32> }
+function socketAddress { let descriptor: Int<bits: 32>;  binding address: Array<Byte>;  binding size: Int<bits: 32>;  return Int<bits: 32> }
 
 @extern(symbol: "accept")
 function acceptSocket { let descriptor: Int<bits: 32>;  let address: Address;  let size: Address;  return Int<bits: 32> }
 
 @extern(symbol: "recv")
-function receiveBytes { let descriptor: Int<bits: 32>;  let bytes: Array<Byte>;  let count: Int<bits: 64>;  let flags: Int<bits: 32>;  return Int<bits: 64> }
+function receiveBytes { let descriptor: Int<bits: 32>;  binding bytes: Array<Byte>;  let count: Int<bits: 64>;  let flags: Int<bits: 32>;  return Int<bits: 64> }
 
 @extern(symbol: "recv")
-function receiveNumber { let descriptor: Int<bits: 32>;  let number: Array<Int<bits: 32>>;  let count: Int<bits: 64>;  let flags: Int<bits: 32>;  return Int<bits: 64> }
+function receiveNumber { let descriptor: Int<bits: 32>;  binding number: Int<bits: 32>;  let count: Int<bits: 64>;  let flags: Int<bits: 32>;  return Int<bits: 64> }
 
 @extern(symbol: "send")
 function sendBytes { let descriptor: Int<bits: 32>;  let bytes: Array<Byte>;  let count: Int<bits: 64>;  let flags: Int<bits: 32>;  return Int<bits: 64> }
@@ -41,7 +37,7 @@ function closeSocket { let descriptor: Int<bits: 32>;  return Int<bits: 32> }
 
 // libSystem: waiting for sockets.
 @extern(symbol: "poll")
-function pollSockets { let watched: Array<Watched>;  let count: Int<bits: 64>;  let wait: Int<bits: 32>;  return Int<bits: 32> }
+function pollSockets { binding watched: Array<Watched>;  let count: Int<bits: 64>;  let wait: Int<bits: 32>;  return Int<bits: 32> }
 
 // Action 1 ignores the signal.
 @extern(symbol: "signal")

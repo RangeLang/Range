@@ -15,13 +15,13 @@ construct FileSystem {
         file < 0 -> return Result<String, FileProblem>.failed(lastProblem())
         state facts: noFacts()
         state room: 4096
-        systemOpenFacts(file: file, into: facts) = 0 & facts[12] >= Int<bits: 64>(room) -> room: Int(facts[12]) + 1
+        systemOpenFacts(file: file, into: $facts) = 0 & facts[12] >= Int<bits: 64>(room) -> room: Int(facts[12]) + 1
         state bytes: Array<Byte>()
         bytes.resize(to: room)
         state count: 0
         true {
             count = room -> { room: room * 2;  bytes.resize(to: room) }
-            let place: systemPlace(of: bytes, from: Address(value: 0), count: 0)
+            let place: systemPlace(of: $bytes, from: Address(value: 0), count: 0)
             // One reading takes at most 1 GB.
             let part: Int(systemRead(file: file, into: Address(value: place.value + Int<bits: 64, signed: false>(count)), count: Int<bits: 64>({ room - count > 1073741824 -> 1073741824;  room - count })))
             part < 0 -> {
@@ -49,7 +49,7 @@ construct FileSystem {
         let there: facts(at: at)
         there = .failed(problem) & problem != .missing -> return Result<Void, FileProblem>.failed(problem)
         // A link that leads nowhere is not taken for a free place.
-        there = .failed & systemLinkFacts(path: at, into: noFacts()) = 0 -> return Result<Void, FileProblem>.failed(FileProblem.missing)
+        there = .failed & isThere(at: at) -> return Result<Void, FileProblem>.failed(FileProblem.missing)
         there = .done(found) -> {
             found.kind = .folder -> return Result<Void, FileProblem>.failed(FileProblem.isFolder)
             systemAllows(path: at, use: 2) != 0 -> return Result<Void, FileProblem>.failed(lastProblem())
@@ -58,7 +58,7 @@ construct FileSystem {
             // The file a link leads to is written, and the link stays.
             resolved(at: at) = .done(real) -> place: real
             state facts: noFacts()
-            systemFacts(path: at, into: facts) = 0 -> mode: Int(facts[0].shiftedRight(by: 32).and(4095))
+            systemFacts(path: at, into: $facts) = 0 -> mode: Int(facts[0].shiftedRight(by: 32).and(4095))
         }
         state number: 0
         true {
@@ -105,14 +105,17 @@ construct FileSystem {
         return Result<Void, FileProblem>.done(Void())
     }
 
+    // Whether anything is at a path, be it a link that leads nowhere.
+    function isThere { let at: String;  state facts: noFacts();  return systemLinkFacts(path: at, into: $facts) = 0 }
+
     // What is at a path.
     function facts {
         let at: String
         !spelled(path: at) -> return Result<FileFacts, FileProblem>.failed(FileProblem.missing)
         state facts: noFacts()
-        systemLinkFacts(path: at, into: facts) != 0 -> return Result<FileFacts, FileProblem>.failed(lastProblem())
+        systemLinkFacts(path: at, into: $facts) != 0 -> return Result<FileFacts, FileProblem>.failed(lastProblem())
         let link: kind(facts: facts) = 40960
-        link & systemFacts(path: at, into: facts) != 0 -> return Result<FileFacts, FileProblem>.failed(lastProblem())
+        link & systemFacts(path: at, into: $facts) != 0 -> return Result<FileFacts, FileProblem>.failed(lastProblem())
         let kind: kind(facts: facts)
         return Result<FileFacts, FileProblem>.done(FileFacts(
             kind: { kind = 32768 -> FileKind.file;  kind = 16384 -> FileKind.folder;  FileKind.other },
@@ -196,7 +199,7 @@ construct FileSystem {
         let from: String
         let to: String
         !spelled(path: from) | !spelled(path: to) -> return Result<Void, FileProblem>.failed(FileProblem.missing)
-        systemLinkFacts(path: to, into: noFacts()) = 0 -> return Result<Void, FileProblem>.failed(FileProblem.alreadyThere)
+        isThere(at: to) -> return Result<Void, FileProblem>.failed(FileProblem.alreadyThere)
         // A folder copied into itself would never end.
         around(folder: from, path: Files.folder(of: to)) = .done(itself) & itself -> return Result<Void, FileProblem>.failed(FileProblem.other(22))
         // 15: with its dates and who may use it; 0x8000: all a folder holds;
@@ -221,7 +224,7 @@ construct FileSystem {
         let at: String
         !spelled(path: at) -> return Result<String, FileProblem>.failed(FileProblem.missing)
         state room: noText()
-        systemResolved(path: at, into: room).value = 0 -> return Result<String, FileProblem>.failed(lastProblem())
+        systemResolved(path: at, into: $room).value = 0 -> return Result<String, FileProblem>.failed(lastProblem())
         return Result<String, FileProblem>.done(textIn(room: room))
     }
 
@@ -233,7 +236,7 @@ construct FileSystem {
     function mayGo {
         let at: String
         state facts: noFacts()
-        systemLinkFacts(path: at, into: facts) != 0 -> return Result<Void, FileProblem>.failed(lastProblem())
+        systemLinkFacts(path: at, into: $facts) != 0 -> return Result<Void, FileProblem>.failed(lastProblem())
         // Of a link only the link goes.
         kind(facts: facts) != 16384 -> return Result<Void, FileProblem>.done(Void())
         let top: around(folder: at, path: diskTop(of: at))
@@ -254,12 +257,12 @@ construct FileSystem {
         let folder: String
         let path: String
         state facts: noFacts()
-        systemFacts(path: folder, into: facts) != 0 -> return Result<Bool, FileProblem>.failed(lastProblem())
+        systemFacts(path: folder, into: $facts) != 0 -> return Result<Bool, FileProblem>.failed(lastProblem())
         state place: path
         state below: noFacts()
         true {
             state here: noFacts()
-            systemFacts(path: place, into: here) != 0 -> return Result<Bool, FileProblem>.failed(lastProblem())
+            systemFacts(path: place, into: $here) != 0 -> return Result<Bool, FileProblem>.failed(lastProblem())
             disk(facts: here) = disk(facts: facts) & number(facts: here) = number(facts: facts) -> return Result<Bool, FileProblem>.done(true)
             // Only "/" is in itself.
             disk(facts: here) = disk(facts: below) & number(facts: here) = number(facts: below) -> return Result<Bool, FileProblem>.done(false)
@@ -274,7 +277,7 @@ construct FileSystem {
         let of: String
         state room: Array<Byte>()
         room.resize(to: 2168)
-        systemDisk(path: of, into: room) != 0 -> return ""
+        systemDisk(path: of, into: $room) != 0 -> return ""
         let name: byteRegion(text: byteStorage(bytes: room, length: 2168), from: 88, to: 88 + 1024)
         return byteRegion(text: name, from: 0, to: Int(systemLength(of: name)))
     }
@@ -303,13 +306,13 @@ construct FileSystem {
         let set: setting(name: "TMPDIR")
         set != "" -> return set
         state room: noText()
-        systemPath(name: 65537, into: room, room: 1024) = 0 -> return "/tmp"
+        systemPath(name: 65537, into: $room, room: 1024) = 0 -> return "/tmp"
         return textIn(room: room)
     }
 
     function current {
         state room: noText()
-        systemCurrent(into: room, room: 1024).value = 0 -> return "."
+        systemCurrent(into: $room, room: 1024).value = 0 -> return "."
         return textIn(room: room)
     }
 
@@ -334,7 +337,7 @@ construct FileSystem {
         let size: Int
         state bytes: Array<Byte>()
         [0..<size].each { _ in bytes.append(0) }
-        systemCopyOut(into: bytes, from: Address(value: at.value + Int<bits: 64, signed: false>(from)), count: Int<bits: 64>(size))
+        systemCopyOut(into: $bytes, from: Address(value: at.value + Int<bits: 64, signed: false>(from)), count: Int<bits: 64>(size))
         state number: Int<bits: 64>(0)
         [0..<size].each { back in number: number * 256 + Int<bits: 64>(bytes[size - 1 - back]) }
         return number

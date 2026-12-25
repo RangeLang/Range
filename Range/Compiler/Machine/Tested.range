@@ -216,9 +216,9 @@ extension Maker {
     function kept { let at: Int;  return wordAt(place: Int(shares.value) + at) }
     function wordAt {
         let place: Int
-        state one: [0]
-        readWords(into: one, from: Address(value: Int<bits: 64, signed: false>(place)), size: 8)
-        return one[0]
+        state one: 0
+        readWords(into: $one, from: Address(value: Int<bits: 64, signed: false>(place)), size: 8)
+        return one
     }
 
     // Those that did not hold, in the order they first did not.
@@ -275,7 +275,7 @@ extension Maker {
             let block: wordAt(place: at + spots[first + 1].offset)
             state bytes: Array<Byte>()
             [0..<{ count < 4001 -> count;  4001 }].each { _ in bytes.append(Byte(0)) }
-            readBytes(into: bytes, from: Address(value: Int<bits: 64, signed: false>(block + 16)), size: bytes.count)
+            readBytes(into: $bytes, from: Address(value: Int<bits: 64, signed: false>(block + 16)), size: bytes.count)
             return Held.text(byteStorage(bytes: bytes, length: bytes.count))
         }
         let face: settler.isFace(of: whole.of)
@@ -323,12 +323,12 @@ extension Maker {
         let at: Int
         let spot: Cell
         let from: Address(value: Int<bits: 64, signed: false>(at + spot.offset))
-        spot.float = 64 -> { state one: [0.0];  readFloats(into: one, from: from, size: 8);  return Held.real(one[0]) }
-        spot.float = 32 -> { state one: [Float<bits: 32>(0.0)];  readShorts(into: one, from: from, size: 4);  return Held.short(value: one[0], size: size) }
-        state one: [0]
-        readWords(into: one, from: from, size: spot.bytes)
+        spot.float = 64 -> { state one: 0.0;  readFloats(into: $one, from: from, size: 8);  return Held.real(one) }
+        spot.float = 32 -> { state one: Float<bits: 32>(0.0);  readShorts(into: $one, from: from, size: 4);  return Held.short(value: one, size: size) }
+        state one: 0
+        readWords(into: $one, from: from, size: spot.bytes)
         let free: 64 - 8 * spot.bytes
-        let n: { spot.signed -> one[0].shiftedLeft(by: free).shiftedRight(by: free);  one[0] }
+        let n: { spot.signed -> one.shiftedLeft(by: free).shiftedRight(by: free);  one }
         settler.plan.isPlain(size: size) -> return Held.number(n)
         return Held.sized(value: n, size: size)
     }
