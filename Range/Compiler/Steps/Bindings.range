@@ -175,10 +175,10 @@ extension Plan {
         // A run begins at what it is given, so that stands last.
         let mark: top
         let given: take(count: count + { back -> 1;  0 })
-        [0..<count + { back -> 1;  0 }].each { at in step(does: Does.copies, a: first + at, makes: given + at, thing: place) }
+        copies(from: first, makes: given, count: count + { back -> 1;  0 })
         back -> lines_: linesAs(function_: writer, given: lines_)
         back -> lines_.append(graph.lineNamed(declaration: writer, spelled: graph.index.spelling(text: "value")))
-        runs(function_: { back -> writer;  reader }, does: Does.asks, owner: of, given: lines_, first: given, makes: { back -> take(count: 1);  first + count }, thing: place)
+        runs(function_: { back -> writer;  reader }, does: Does.asks, owner: of, given: lines_, first: given, makes: { back -> -1;  first + count }, thing: place)
         frees(from: mark)
     }
 

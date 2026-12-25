@@ -75,6 +75,19 @@ status=0
 "$work_root/small" || status=$?
 [[ "$status" == 42 ]] || fail "what it writes gives $status"
 
+# A part of an element is written: --check-holders finds nothing there that
+# the graph does not say, neither of its position nor of what writes it back.
+cat > "$work_root/part.range" <<'PROGRAM'
+construct Cup { state size: 1;  state name: "n" }
+@main {
+    state cups: [Cup(), Cup()]
+    cups[1].size: 5
+    return cups[1].size
+}
+PROGRAM
+asked 0 "" --check-holders --quiet -o "$work_root/part" "${core[@]}" "$work_root/part.range"
+[[ -z "$ran" ]] || fail "of a part of an element that is written it says: $ran"
+
 # With no @main an object is a library, whose functions C calls by their names,
 # but not one of two that have the same; and a program is nothing to run.
 cat > "$work_root/library.range" <<'PROGRAM'
