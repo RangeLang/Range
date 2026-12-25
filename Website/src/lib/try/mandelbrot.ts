@@ -1,4 +1,4 @@
-// try/Mandelbrot.range again, line for line, so the page can print what the
+// Examples/RangeApp/Samples/Mandelbrot.range again, line for line, so the page can print what the
 // program would print for other numbers. Change one only together with the
 // other, and check both against the compiler's program.
 export type Picture = { width: number; height: number; centerX: number; centerY: number; zoom: number; detail: number; limit: number };

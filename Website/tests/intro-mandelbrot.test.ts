@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 import colors from "../src/lib/generated/colors.json";
-import roles from "../src/lib/generated/code-roles.json";
-import terminal from "../src/lib/try/Mandelbrot.range?raw";
+import { highlightPiece } from "../src/lib/range-highlight";
 import { createMandelbrotGlide, mandelbrotRise } from "../src/lib/audio/mandelbrot";
 import { advanceHue, hueMix } from "../src/lib/try/mandelbrot";
 
@@ -39,10 +38,7 @@ test("the Mandelbrot music keeps its original fade", () => {
 });
 
 test("the terminal palette groups macro markers with their names and keywords together", () => {
-  const lines = terminal.split("\n");
-  const tokens = roles.mandelbrot.map(([line, col, length, role]) => ({
-    text: lines[Number(line) - 1]!.slice(Number(col) - 1, Number(col) - 1 + Number(length)), role,
-  }));
+  const tokens = highlightPiece("mandelbrot").flatMap((line) => line.tokens);
   expect(tokens.filter(t => t.text === "@" || t.text === "extern" || t.text === "main")
     .map(t => t.role)).toEqual(Array(6).fill("decorator"));
   for (const word of ["let", "state"]) {

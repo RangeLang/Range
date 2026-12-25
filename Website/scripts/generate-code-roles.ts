@@ -1,7 +1,8 @@
-// Asks the Range compiler what every token in the intro's code pieces is
+// Asks the Range compiler what every token in the page's own code pieces is
 // (`compiler --roles`), and what colours they have (`compiler colors`).
 // Writes, both committed so the site builds without the compiler:
 //   src/lib/generated/code-roles.json  per piece: [line, column, length, role, modifier?]
+//   (the app's samples have theirs beside them: Range/Compiler/Tools/make-roles)
 //   src/lib/generated/colors.json      the table as is (zedDark, zedLight, web: { background,
 //                                      roles: role -> { use, declaration, weight,
 //                                      declarationWeight, italic } }), plus _source
@@ -30,7 +31,6 @@ const repo = resolve(website, "..");
 const generated = join(website, "src/lib/generated");
 const rolesOutput = join(generated, "code-roles.json");
 const snippetsOutput = join(generated, "snippet-roles.json");
-const manualFile = join(website, "src/lib/code-roles.manual.json");
 const colorsOutput = join(generated, "colors.json");
 const source = process.env.RANGE_HIGHLIGHT_SOURCE ?? repo;
 
@@ -81,11 +81,12 @@ function generateRoles(compiler: string | undefined): string | undefined {
     return undefined;
   }
   const previous = existsSync(rolesOutput) ? JSON.parse(readFileSync(rolesOutput, "utf8")) : {};
-  const result: Record<string, Role[]> = { ...previous };
+  const result: Record<string, Role[]> = {};
   const scratch = mkdtempSync(join(tmpdir(), "range-code-roles-"));
   try {
     for (const [name, piece] of Object.entries(codePieces)) {
-      if (!piece.compiled) continue;
+      if ("roles" in piece) continue;
+      if (previous[name]) result[name] = previous[name];
       const wrap = "wrap" in piece ? piece.wrap : undefined;
       const body = wrap
         ? `${wrap.before}\n${piece.source.split("\n").map((line) => " ".repeat(wrap.indent) + line).join("\n")}\n${wrap.after}\n`
@@ -135,18 +136,6 @@ function generateRoles(compiler: string | undefined): string | undefined {
   }
   writeFileSync(rolesOutput, `${JSON.stringify(result, null, 1)}\n`);
   console.log(`code roles: wrote ${rolesOutput}`);
-  // An override that matches what the compiler now says is stale: say so.
-  if (existsSync(manualFile)) {
-    const manual = JSON.parse(readFileSync(manualFile, "utf8"));
-    for (const [name, overrides] of Object.entries(manual.overrides ?? {}) as [string, Role[]][]) {
-      for (const override of overrides) {
-        const same = (result[name] ?? []).some((role) =>
-          role[0] === override[0] && role[1] === override[1] && role[2] === override[2]
-          && role[3] === override[3] && (role[4] ?? "") === (override[4] ?? ""));
-        if (same) console.log(`code roles: override ${name} ${override.join(" ")} now matches the compiler; it can be removed.`);
-      }
-    }
-  }
   return compiler;
 }
 
@@ -261,47 +250,6 @@ function generateSnippetRoles(compiler: string | undefined) {
   for (const line of failed) console.log(`  no roles: ${line}`);
 }
 
-// The lexer's tokens of the pieces the lexer section shows
-// (`compiler --lexed`): per piece, [offset, length, kind], kind as the lexer
-// names it (name, integer, float, string, symbol).
-function generateLexed(compiler: string | undefined) {
-  const lexedOutput = join(generated, "lexed.json");
-  if (!compiler) {
-    console.log(`code roles: no compiler; keeping ${lexedOutput}.`);
-    return;
-  }
-  const result: Record<string, [number, number, string][]> = {};
-  const scratch = mkdtempSync(join(tmpdir(), "range-lexed-"));
-  try {
-    for (const name of ["holeMath", "holeInterval", "directionToday", "colorToday", "holeMl", "holeView"] as const) {
-      const piece = (codePieces as Record<string, { source: string }>)[name];
-      if (!piece) continue;
-      const file = join(scratch, `${name}.range`);
-      writeFileSync(file, `${piece.source}\n`);
-      // Its last line names the end of the file; output without it was cut
-      // short (seen once in a build), so it is asked for again.
-      const complete = (stdout: string) => stdout.trim().split("\n").at(-1)?.trim().split(/\s+/)[1] === "end";
-      let run = spawnSync(compiler, ["--lexed", file], { encoding: "utf8" });
-      for (let attempt = 0; attempt < 3 && run.status === 0 && !complete(run.stdout); attempt += 1) {
-        run = spawnSync(compiler, ["--lexed", file], { encoding: "utf8" });
-      }
-      if (run.status !== 0 || !complete(run.stdout)) {
-        console.log(`code roles: ${name} was not lexed; keeping its committed tokens.`);
-        continue;
-      }
-      result[name] = run.stdout.trim().split("\n")
-        .map((line) => line.trim().split(/\s+/))
-        .filter((parts) => parts.length >= 4 && parts[1] !== "end")
-        .map((parts) => [Number(parts[2]), Number(parts[3]), parts[1]] as [number, number, string]);
-    }
-  } finally {
-    rmSync(scratch, { recursive: true, force: true });
-  }
-  const previous = existsSync(lexedOutput) ? JSON.parse(readFileSync(lexedOutput, "utf8")) : {};
-  writeFileSync(lexedOutput, `${JSON.stringify({ ...previous, ...result })}\n`);
-  console.log(`code roles: wrote ${lexedOutput}`);
-}
-
 mkdirSync(generated, { recursive: true });
 // Keep the compiler's source identities, not a join by spelling. A use in
 // a known block links the declaration carrying that block to its referent.
@@ -381,5 +329,4 @@ if (process.argv.includes("--view-only")) {
     writeFileSync(join(generated, "numeric-graph.json"), JSON.stringify(numbers, null, 2) + "\n");
   }
   generateSnippetRoles(compiler);
-  generateLexed(compiler);
 }

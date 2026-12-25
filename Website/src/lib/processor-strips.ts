@@ -1,10 +1,8 @@
 // The processor section's code. Before the processor a strip is only
-// characters. After it, the same code is words (the compiler's tokens,
-// `compiler --lexed`, generated/lexed.json), each in the colour of what it is
+// characters. After it, the same code is words, each in the colour of what it is
 // (the compiler's roles, range-highlight.ts), and then one file of lines.
 
-import lexed from "$lib/generated/lexed.json";
-import { codePieces, type CodePieceName } from "$lib/code-pieces";
+import type { CodePieceName } from "$lib/code-pieces";
 import { highlightPiece } from "$lib/range-highlight";
 import type { CodeLine } from "$lib/components/CodePiece.svelte";
 import type { StripName } from "$lib/black-hole-strip";
@@ -17,30 +15,12 @@ const sources: Record<StripName, CodePieceName[]> = {
   view: ["holeView"],
 };
 
-// A piece's words: the compiler's tokens, each with the role its first
-// character has in the highlighted source.
+// A piece's words, without its spaces and comments.
 function wordsOf(name: CodePieceName): Word[] {
-  const bytes = new TextEncoder().encode(codePieces[name].source);
-  const decoder = new TextDecoder();
-  const looks = highlightPiece(name)
+  return highlightPiece(name)
     .flatMap((line) => line.tokens)
-    .filter((token) => token.role !== "comment")
-    .flatMap((token) => [...token.text].filter((ch) => ch.trim()).map(() => token));
-  let at = 0;
-  let end = 0;
-  const words: Word[] = [];
-  const tokens = (lexed as unknown as Record<string, [number, number, string][]>)[name] ?? [];
-  for (const [offset, length] of tokens) {
-    // --lexed also reports expressions inside interpolated strings. The
-    // enclosing token already contains those bytes and consumed their roles.
-    if (offset < end) continue;
-    end = offset + length;
-    const text = decoder.decode(bytes.subarray(offset, offset + length));
-    const look = looks[at];
-    at += [...text].filter((ch) => ch.trim()).length;
-    words.push({ text, role: look?.role, declaration: look?.declaration, depth: look?.depth });
-  }
-  return words;
+    .filter((token) => token.role !== "comment" && token.text.trim())
+    .map(({ text, role, declaration, depth }) => ({ text, role, declaration, depth }));
 }
 
 export const processorStrips: Record<StripName, Word[]> = {

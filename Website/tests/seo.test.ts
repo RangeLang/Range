@@ -222,7 +222,7 @@ describe("search discovery contract", () => {
 
   test("the Introduction ends with the full terminal Mandelbrot program and its output", async () => {
     const html = await (await request("/introduction")).text();
-    const source = await readFile("src/lib/try/Mandelbrot.range", "utf8");
+    const source = await readFile("../Examples/RangeApp/Samples/Mandelbrot.range", "utf8");
     const ending = html.split('id="download"')[1]!;
     expect(ending).not.toMatch(/commands below|Copy:/);
     const [example, picture] = ending.split('id="mandelbrot-source"')[1]!.split('id="mandelbrot"');

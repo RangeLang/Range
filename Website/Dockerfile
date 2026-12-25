@@ -6,18 +6,9 @@ WORKDIR /app
 
 COPY package.json bun.lock ./
 # `sveltely` is a vendored file dependency. It must exist while Bun resolves
-# the frozen lockfile, before the later stage copies the rest of the Website.
+# the frozen lockfile.
 COPY src/lib/frameworks/sveltely ./src/lib/frameworks/sveltely
 RUN bun install --frozen-lockfile
-
-FROM oven/bun:1.3.14-alpine AS build
-
-WORKDIR /app
-
-COPY --from=dependencies /app/node_modules ./node_modules
-COPY . .
-
-RUN bun run build
 
 FROM oven/bun:1.3.14-alpine AS runtime
 
@@ -27,7 +18,9 @@ ENV HOST=0.0.0.0 \
     NODE_ENV=production \
     PORT=3000
 
-COPY --chown=bun:bun --from=build /app/build ./build
+# Made before, with the whole repository beside it: the pages show the code in
+# Examples/RangeApp/Samples.
+COPY --chown=bun:bun build ./build
 COPY --chown=bun:bun --from=dependencies /app/node_modules ./node_modules
 
 USER bun

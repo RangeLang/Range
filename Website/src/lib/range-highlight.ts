@@ -1,16 +1,14 @@
 // Highlights the intro's code pieces from one source of truth: what the
-// compiler says every token is (`compiler --roles`, in
-// src/lib/generated/code-roles.json, made by scripts/generate-code-roles.ts),
-// corrected where it does not say yet (code-roles.manual.json), with the
-// colours, weights and italics `range colors` gives (in
-// src/lib/generated/colors.json, by the same script, and set on :root by
-// rangeRoleStylesheet in range-render.ts). Comments are not
-// tokens: text between tokens that starts with // is a comment.
+// compiler says every token is (beside the app's samples, and for the page's
+// own pieces in src/lib/generated/code-roles.json, made by
+// scripts/generate-code-roles.ts), with the colours, weights and italics
+// `range colors` gives (in src/lib/generated/colors.json, by the same script,
+// and set on :root by rangeRoleStylesheet in range-render.ts). Comments are
+// not tokens: text between tokens that starts with // is a comment.
 
-import { codePieces, type CodePieceName } from "$lib/code-pieces";
+import { codePieces, type CodePieceName, type CodePieceSource } from "$lib/code-pieces";
 import generated from "$lib/generated/code-roles.json";
 import colors from "$lib/generated/colors.json";
-import manual from "$lib/code-roles.manual.json";
 import type { CodeLine, CodeToken } from "$lib/components/CodePiece.svelte";
 
 type Role = [number, number, number, string, string?, number?];
@@ -23,14 +21,17 @@ export function roleKey(role: string) {
 }
 
 function rolesFor(name: CodePieceName): Role[] {
-  const pieces = manual.pieces as Record<string, Role[]>;
-  const overrides = (manual.overrides as Record<string, Role[]>)[name] ?? [];
-  const base = (pieces[name] ?? (generated as Record<string, Role[]>)[name] ?? []) as Role[];
-  // An override replaces any compiler role it overlaps.
-  const kept = base.filter(([line, column, length]) =>
-    !overrides.some(([oLine, oColumn, oLength]) =>
-      oLine === line && column < oColumn + oLength && oColumn < column + length));
-  return [...kept, ...overrides].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const piece: CodePieceSource = codePieces[name];
+  if (piece.roles === undefined) return (generated as unknown as Record<string, Role[]>)[name] ?? [];
+  const lines = piece.source.split("\n").map((line) => new TextEncoder().encode(line));
+  return piece.roles.trim().split("\n").map((row) => {
+    const [line, column, length, role, modifier, depth] = row.split(" ");
+    // Range counts bytes, the page characters.
+    const characters = (bytes: number) => new TextDecoder().decode(lines[Number(line) - 1]!.subarray(0, bytes)).length;
+    const start = characters(Number(column) - 1);
+    const end = characters(Number(column) - 1 + Number(length));
+    return [Number(line), start + 1, end - start, role!, modifier, Number(depth ?? 0)];
+  });
 }
 
 // One line's tokens, from the roles: each role's span in its colour; the
