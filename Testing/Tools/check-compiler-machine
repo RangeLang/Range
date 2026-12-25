@@ -148,7 +148,7 @@ assert pixels[64 * wide + 64][3] == 255, 'its middle is not drawn'
 assert len(set(pixels)) > 100, 'it has %d colors' % len(set(pixels))
 PICTURE
     # What a function gives there and here, for the same numbers.
-    for program in OnTheGpu Spaces; do
+    for program in OnTheGpu Spaces Behind; do
         asked 0 "" --quiet -o "$work_root/on-the-gpu" "${view[@]}" "Testing/Compiler/Gpu/$program.range"
         "$work_root/on-the-gpu" > "$work_root/out" 2>&1 || fail "the GPU gives something else than the processor: $(cat "$work_root/out")"
     done

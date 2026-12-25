@@ -34,8 +34,8 @@ macro gpu: Function
 macro vertex: Function
 
 // The fragment stage's entry: run once per pixel a shape covers. Alongside
-// buffers it can take one vertex result, blended at that pixel. It
-// returns the pixel's color as a Vector<dimensions: 4>: red, green, blue and alpha.
+// buffers it can take one vertex result, blended at that pixel, and what
+// is @behind it. It returns the pixel's color as a Vector<dimensions: 4>: red, green, blue and alpha.
 @builtin
 macro fragment: Function
 
@@ -53,6 +53,12 @@ macro instanceIndex: Parameter
 // elements are read as they lie in the processor's memory.
 @builtin
 macro buffer: Parameter { let index: Int }
+
+// The color a fragment stage's pixel has so far, from all that was drawn
+// before: a Vector<dimensions: 4>, red, green and blue times alpha, as the
+// stage returns its own.
+@builtin
+macro behind: Parameter
 
 // The member of a vertex stage's result that holds the corner's place in
 // clip space; a Vector<dimensions: 4>.

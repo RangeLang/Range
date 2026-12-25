@@ -5014,6 +5014,31 @@ reject gpu-stage-twice "a fragment stage takes only one vertex result" \
 @fragment
 function shade { let a: SamplePoint; let b: SamplePoint; return a.point }
 @main { return 0 }' Range/{Gpu,Core}
+# What a pixel has behind it is told a fragment stage, once, as the color it is.
+run gpu-behind 0 "" Range/{Gpu,Core} "$(case_file gpu-behind '@fragment
+function shade { @behind let under: Vector<dimensions: 4>;  @buffer(index: 1) let by: Array<Float<bits: 32>>;  return under.scaled(by: by[0]) }
+@main { print(metalSource()) }')"
+grep -Fq 'fragment float4 shade(float4 behind [[color(0)]], constant char *a1 [[buffer(1)]]) {' "$work_root/stdout" || fail "a stage is not told what is behind it: $(cat "$work_root/stdout")"
+reject gpu-behind-corner "only the fragment stage knows what is behind its pixel" \
+    '@vertex
+function place { @behind let under: Vector<dimensions: 4>;  return under }
+@main { return 0 }' Range/{Gpu,Core}
+reject gpu-behind-twice "a fragment stage takes only one @behind" \
+    '@fragment
+function shade { @behind let a: Vector<dimensions: 4>;  @behind let b: Vector<dimensions: 4>;  return a + b }
+@main { return 0 }' Range/{Gpu,Core}
+reject gpu-behind-type "'under' is a Vector<dimensions: 4>" \
+    '@fragment
+function shade { @behind let under: Vector;  return Vector<dimensions: 4>(x: under.x, y: 0.0, z: 0.0, w: 1.0) }
+@main { return 0 }' Range/{Gpu,Core}
+reject gpu-behind-roles "a parameter takes one role" \
+    '@fragment
+function shade { @behind @buffer(index: 1) let under: Array<Float<bits: 32>>;  return Vector<dimensions: 4>(x: under[0], y: 0.0, z: 0.0, w: 1.0) }
+@main { return 0 }' Range/{Gpu,Core}
+reject gpu-behind-helper "only a stage's entry takes 'under' from Metal" \
+    '@gpu
+function shade { @behind let under: Vector<dimensions: 4>;  return under }
+@main { return 0 }' Range/{Gpu,Core}
 # Ordinary helpers, type generics and value generics share their Range bodies.
 # Repeated calls share a specialization, but different bases must not.
 run gpu-shared-log 42 "" Range/{Gpu,Core} "$(case_file gpu-shared-log 'import Math

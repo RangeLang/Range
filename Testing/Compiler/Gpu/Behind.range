@@ -1,0 +1,71 @@
+import Math, View
+
+// A stage that asks what is behind its pixel: a round one over a page turns
+// the page's colors round, and what is drawn after it turns them back. The
+// same page is drawn without it and with it, and each pixel is compared.
+
+@fragment function turned {
+    let corner: Corner
+    @behind let behind: Vector<dimensions: 4>
+    // The share of the pixel that lies in the circle.
+    let share: saturate(corner.halfSize.x - corner.local.length() + 0.5)
+    return Vector<dimensions: 4>(x: behind.w - behind.x, y: behind.w - behind.y, z: behind.w - behind.z, w: 1.0).scaled(by: share)
+}
+
+@extern(symbol: "memcpy") function copyPixels { let to: Array<Int<bits: 32, signed: false>>;  let from: Address;  let count: Int<bits: 64>;  return Address }
+
+function page {
+    let circles: Int
+    let side: Int
+    state all: [aView(of: Rectangle(color: Color(red: 1.0, green: 0.8, blue: 0.2)).frame(side: Length(side))),
+        aView(of: Text("Range").color(Colors.black()).font(size: 24).position(x: 0.0, y: 16.0))]
+    [0..<circles].each { one in all.append(aView(of: Fragment(shader: "turned").frame(side: 40.0).position(x: 12.0, y: 12.0))) }
+    return Space(all)
+}
+
+function pixels {
+    binding renderer: Renderer2D
+    let circles: Int
+    let side: Int
+    let size: Size(width: Length(side), height: Length(side))
+    let stage: Stage<@view>(view: page(circles: circles, side: side), size: size, typefaces: renderer.typefaces)
+    let texture: pictureTexture(device: renderer.device, width: Int<bits: 64>(side), height: Int<bits: 64>(side), shared: true)
+    let commands: renderer.draw(drawing: $renderer.drawing(placed: stage.placed, scale: 1.0), surface: Surface(texture: texture, size: size, scale: 1.0))
+    tell(to: commands, message: "commit")
+    tell(to: commands, message: "waitUntilCompleted")
+    // A row begins at a multiple of 256 bytes, which 64 pixels are.
+    state all: Array<Int<bits: 32, signed: false>>()
+    [0..<side * side].each { at in all.append(0) }
+    copyPixels(to: all, from: tell(to: tell(to: texture, message: "buffer"), message: "contents"), count: Int<bits: 64>(4 * side * side))
+    return all
+}
+
+@main {
+    let side: 64
+    state renderer: renderer2D()
+    let plain: pixels(renderer: $renderer, circles: 0, side: side)
+    let once: pixels(renderer: $renderer, circles: 1, side: side)
+    let twice: pixels(renderer: $renderer, circles: 2, side: side)
+    state wrong: 0
+    state inside: 0
+    state dark: 0
+    [0..<side].each { y in [0..<side].each { x in
+        let away: Vector(x: Float<bits: 32>(x) - 31.5, y: Float<bits: 32>(y) - 31.5).length()
+        let at: y * side + x
+        // On its edge a pixel is a mixture of both.
+        away > 19.0 & away < 21.0 -> continue
+        away < 20.0 -> inside: inside + 1
+        [1, 256, 65536].each { place in
+            let before: Int(plain[at]) / place % 256
+            let after: Int(once[at]) / place % 256
+            let hoped: { away < 20.0 -> 255 - before;  before }
+            away < 20.0 & before < 20 -> dark: dark + 1
+            absolute(after - hoped) > 1 | absolute(Int(twice[at]) / place % 256 - before) > 1 ->
+                { wrong: wrong + 1;  print("\(x), \(y): \(before) became \(after), and not \(hoped)") }
+        }
+    } }
+    print("\(inside) pixels turned round, \(wrong) wrong")
+    // There were letters to turn.
+    dark < 50 | wrong > 0 -> return 1
+    return 0
+}
