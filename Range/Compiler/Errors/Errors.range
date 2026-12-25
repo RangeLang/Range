@@ -966,7 +966,6 @@ construct Errors {
         let operator: word(of: name).namesFunction()
         let owner: owner(line: declaration)
         constrained(declaration: declaration)
-        onlyPure(function_: declaration)
         isWhole(thing: holder(of: declaration)) -> {
             graph.applies(declaration: declaration, macro_: .insertion) -> say(at: name, message: "@insertion function '\(written)' must be a method of the type it adds to")
             word(of: name) = .equal -> {

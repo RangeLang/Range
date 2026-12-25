@@ -64,7 +64,7 @@ construct Mark {
     }
     function other { return Mark(known: false) }
 }
-@pure @builtin function tell<T, Own> { let _ value: T;  let to: Own;  return Own }
+@builtin function tell<T, Own> { let _ value: T;  let to: Own;  return Own }
 function told { let _ view: @view;  let mark: tell(view, to: Mark());  mark.known -> return mark.number;  return Int<bits: 64>(0) }
 
 // The same of what is provided to views. What asks for the time or for what is kept is

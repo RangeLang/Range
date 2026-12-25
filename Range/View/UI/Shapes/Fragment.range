@@ -1,15 +1,17 @@
 // A quad fragment receives a Corner at each pixel. Its coordinates are
 // interpolated from the origin and the two per-point increments in Ramp.
 @view
-construct Fragment {
+construct Fragment<T> {
     let shader: String
-    // Slot zero belongs to View's masks; slot one carries per-view data.
-    let samples: Array<Vector>()
+    // Slot zero belongs to View's masks; slot one carries per-view data,
+    // a list of what the shader takes there.
+    let samples: Array<T>
     let coordinates: Ramp()
     derived body: drawn(scale: Vector(x: 1.0, y: 1.0))
 
     // Its points are its own, however large it is drawn.
-    function drawn { let scale: Vector;  return Rectangle().fill(with: FragmentInk(shader: shader, coordinates: coordinates.seen(scale: scale), samples: samples)) }
+    function drawn { let scale: Vector;  return Rectangle().fill(with: FragmentInk(shader: shader, coordinates: coordinates.seen(scale: scale),
+        samples: { samples.isEmpty() -> .absent;  .present(Carried(all: samples)) })) }
     function ownFits { let above: Above;  let inner: body;  return viewFits(inner, above: viewWears(above: above, madeBy: inner.viewMadeBy().number)) }
     function ownPlaces {
         binding into: Placing
@@ -20,3 +22,17 @@ construct Fragment {
     }
     function ownTaps { let happened: Happened;  let above: Above;  let laid: Placing;  binding states: Array<Kept>;  return false }
 }
+
+// What a fragment carries, a list of any type, beside those of others. It goes
+// to the graphics chip as it lies in memory, when the view is drawn.
+macro carried: Construct {
+    #graph {
+        extension #Construct.name {
+            function sent { let to device: Address;  return sendCarried(to: device, message: selector(name: "newBufferWithBytes:length:options:"), all: all, length: Int<bits: 64>(all.count * stride(of: all)), options: 0) }
+        }
+    }
+}
+@carried construct Carried<T> { let all: Array<T> }
+
+// How many bytes an element of a list takes, in the list as in a @buffer.
+@builtin function stride<T> { let of: Array<T>;  return Int }

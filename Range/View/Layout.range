@@ -180,7 +180,7 @@ construct Placed {
     // Whether it is a field, which can have the keys.
     let field: false
     let shader: ""
-    let samples: Array<Vector>()
+    let samples: @carried?
     // What its letters are drawn in, if it is text.
     let face: Face?
     let frame: Frame
@@ -399,7 +399,7 @@ construct Above {
         let color: Color
         let lens: Looking?.absent
         return Placed(path: path, takes: takes, frame: edge.frame, color: ink(color: color), ramp: ramp(size: edge.frame.size),
-            shader: { paint = .present(fill) -> fill.shader; "" }, samples: { paint = .present(fill) -> fill.samples; Array<Vector>() },
+            shader: { paint = .present(fill) -> fill.shader; "" }, samples: { paint = .present(fill) -> fill.samples; .absent },
             corners: edge.corners, eased: edge.eased, contour: edge.contour, shapes: edge.shapes, z: at.depth, clip: at.clip.frame, cuts: at.clip.cuts,
             lens: lens)
     }

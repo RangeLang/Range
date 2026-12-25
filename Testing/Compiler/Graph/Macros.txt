@@ -125,9 +125,6 @@ says: no primitive is implemented for builtin function 'nothing'
 says: no declaration for 'leaked' in the loaded sources
 macro assess: Construct { let leaked: 7; let first: #Construct.members.first(); first = .present(m) -> { m.value = 7 -> {} } }; @assess construct Parcel { let payload: leaked }
 
-says: @pure is reserved for primitive functions in the language library
-@pure function noisy { print("side effect") }
-
 fine:
 $light; macro probe: Enum { #Enum.cases.count != 3 -> diagnostic("count"); let first: { #Enum.cases.first() = .present(c) & c.name = "red" -> c;  -> diagnostic("first") }; let last: { #Enum.cases.last() = .present(c) & c.name = "blue" -> c;  -> diagnostic("last") }; let green: #Enum.cases.first { c in c.name = "green" }; green = .absent -> diagnostic("missing green");  green.name != "green" -> diagnostic("named"); #Enum.cases.first { c in c.name = "purple" } != .absent -> diagnostic("purple"); #Enum.cases.filter { c in c.name = "blue" }.count != 1 -> diagnostic("filter"); let mapped: { #Enum.cases.map { c in c.name }.last() = .present(n) & n = "blue" -> n;  -> diagnostic("map") } }; @probe extension Light {}
 

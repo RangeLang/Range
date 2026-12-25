@@ -397,7 +397,7 @@ construct Drawing {
         let last: runs.count - 1
         last >= 0 -> {
             let before: runs[last]
-            before.pipeline.value = run.pipeline.value & before.samples.isEmpty() & run.samples.isEmpty() -> {
+            before.pipeline.value = run.pipeline.value & before.samples = .absent & run.samples = .absent -> {
                 runs[last]: DrawingRun(first: before.first, count: before.count + run.count, pipeline: run.pipeline)
                 return
             }
@@ -412,7 +412,7 @@ construct DrawingRun {
     let count: Int
     // A quad run can supply its own fragment stage over the same corners.
     let pipeline: Address(value: 0)
-    let samples: Array<Vector>()
+    let samples: @carried?
 }
 
 // What is drawn into: a Metal texture, how large it is in points, and how
@@ -719,8 +719,8 @@ construct Renderer2D {
             let pipeline: { run.pipeline.value != 0 -> run.pipeline; quadPipeline }
             sendAddress(to: encoder, message: selector(name: "setRenderPipelineState:"), value: pipeline)
             sendVectors(to: encoder, message: selector(name: "setVertexBytes:length:atIndex:"), vectors: { run.pipeline.value != 0 -> theirs; ours }, length: 16, index: 1)
-            !run.samples.isEmpty() -> {
-                let data: sendVectors(to: device, message: selector(name: "newBufferWithBytes:length:options:"), vectors: run.samples, length: Int<bits: 64>(run.samples.count * 8), index: 0)
+            run.samples = .present(carried) -> {
+                let data: carried.sent(to: device)
                 sendWithIntegers(to: encoder, message: bind, object: data, first: 0, second: 1)
                 tell(to: data, message: "release")
             }

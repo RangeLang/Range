@@ -9,6 +9,9 @@ construct Primitive {
     let on: PrimitiveOn
     let takes: Int
     let does: Does
+    // Whether what it does is seen outside the program, or comes from there:
+    // no `derived` may call it (Errors/Outside.range).
+    let outside: false
 
     // Whether it is read, `name.count`, and not called.
     function isMember { return does = .length | does = .slotRoom }
@@ -34,11 +37,11 @@ function primitiveCalled {
     let name: String
     // How many values it is given: `[]` reads with one and writes with two.
     let given: 1
-    name = "print" -> return Primitive(on: .nothing, takes: 1, does: .prints)
-    name = "warning" -> return Primitive(on: .nothing, takes: 1, does: .warns)
+    name = "print" -> return Primitive(on: .nothing, takes: 1, does: .prints, outside: true)
+    name = "warning" -> return Primitive(on: .nothing, takes: 1, does: .warns, outside: true)
     name = "diagnostic" -> return Primitive(on: .nothing, takes: 1, does: .stops)
-    name = "argumentCount" -> return Primitive(on: .nothing, takes: 0, does: .counts)
-    name = "argument" -> return Primitive(on: .nothing, takes: 1, does: .tellsWord)
+    name = "argumentCount" -> return Primitive(on: .nothing, takes: 0, does: .counts, outside: true)
+    name = "argument" -> return Primitive(on: .nothing, takes: 1, does: .tellsWord, outside: true)
     name = "byteStorage" -> return Primitive(on: .nothing, takes: 2, does: .joins)
     name = "emptyBytes" -> return Primitive(on: .nothing, takes: 1, does: .empties)
     name = "byteRegion" -> return Primitive(on: .nothing, takes: 3, does: .cuts)
@@ -47,7 +50,7 @@ function primitiveCalled {
     // What a value is, told to another (Steps/Told.range).
     name = "tell" -> return Primitive(on: .nothing, takes: 2, does: .whence)
     // The text for the GPU, which is known before the program runs.
-    name = "metalSource" -> return Primitive(on: .nothing, takes: 0, does: .copies)
+    name = "metalSource" -> return Primitive(on: .nothing, takes: 0, does: .copies, outside: true)
     name = "resize" -> return Primitive(on: .slots, takes: 1, does: .resizes)
     name = "read" -> return Primitive(on: .slots, takes: 1, does: .slotReads)
     name = "write" -> return Primitive(on: .slots, takes: 2, does: .slotWrites)
@@ -70,10 +73,10 @@ function primitiveCalled {
     name = "pattern" -> return Primitive(on: .float, takes: 0, does: .patterns)
     name = "withPattern" -> return Primitive(on: .float, takes: 1, does: .takesPattern)
     name = "stride" -> return Primitive(on: .address, takes: 1, does: .outside)
-    name = "volatileLoad" -> return Primitive(on: .address, takes: 1, does: .outside)
-    name = "volatileStore" -> return Primitive(on: .address, takes: 2, does: .outside)
+    name = "volatileLoad" -> return Primitive(on: .address, takes: 1, does: .outside, outside: true)
+    name = "volatileStore" -> return Primitive(on: .address, takes: 2, does: .outside, outside: true)
     name = "typeNumber" -> return Primitive(on: .address, takes: 1, does: .outside)
-    name = "leaveValue" -> return Primitive(on: .address, takes: 1, does: .outside)
+    name = "leaveValue" -> return Primitive(on: .address, takes: 1, does: .outside, outside: true)
     name = "leftValue" -> return Primitive(on: .address, takes: 2, does: .outside)
     return Primitive?.absent
 }

@@ -12,9 +12,9 @@
 
 // A number for the type of a value and all that is in it; a value put where it
 // stays when the program ends; and that, as one of the type of `like`.
-@pure @builtin function typeNumber<T> { let of: T;  return Int }
+@builtin function typeNumber<T> { let of: T;  return Int }
 @builtin function leaveValue<T> { let value: T;  return Address }
-@pure @builtin function leftValue<T> { let at: Address;  let like: T;  return T }
+@builtin function leftValue<T> { let at: Address;  let like: T;  return T }
 
 // Where the next program will be, for one that `range run` started: it says
 // so to its own programs alone, not to those that they start.

@@ -16,7 +16,7 @@ import Math, View
     derived night: Night(at: at, radius: radius, hole: hole, end: end, window: look.window, seconds: time.seconds)
 
     // A point larger around, for the edge covers a little of the pixels it touches.
-    derived body: Fragment(shader: "night", samples: bytes(of: [night]))
+    derived body: Fragment(shader: "night", samples: [night])
         .frame(side: radius * 2 + 2).position(x: at.x - radius - 1, y: at.y - radius - 1)
 }
 

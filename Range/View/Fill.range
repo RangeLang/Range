@@ -6,7 +6,7 @@ enum GradientBlend { case linear, spectrum, falloff }
 @fill
 construct FragmentInk {
     let shader: String
-    let samples: Array<Vector>
+    let samples: @carried?
     let coordinates: Ramp
     derived paint: Paint(from: Colors.white(), to: Colors.white(), axis: .x, shader: shader, coordinates: coordinates, samples: samples)
 }
@@ -52,7 +52,7 @@ function fillPaint {
 
 construct Paint {
     let shader: ""
-    let samples: Array<Vector>()
+    let samples: @carried?
     let coordinates: Ramp()
     let from: Color
     let to: Color

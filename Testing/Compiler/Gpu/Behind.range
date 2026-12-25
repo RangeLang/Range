@@ -19,7 +19,7 @@ function page {
     let side: Int
     state all: [aView(of: Rectangle(color: Color(red: 1.0, green: 0.8, blue: 0.2)).frame(side: Length(side))),
         aView(of: Text("Range").color(Colors.black()).font(size: 24).position(x: 0.0, y: 16.0))]
-    [0..<circles].each { one in all.append(aView(of: Fragment(shader: "turned").frame(side: 40.0).position(x: 12.0, y: 12.0))) }
+    [0..<circles].each { one in all.append(aView(of: Fragment(shader: "turned", samples: Array<Vector>()).frame(side: 40.0).position(x: 12.0, y: 12.0))) }
     return Space(all)
 }
 

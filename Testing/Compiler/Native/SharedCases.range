@@ -1,6 +1,6 @@
 // Only one case of an enum is ever there, so the cases share their room: what
 // one holds stands in the words another has for the same sort of thing.
-@pure @builtin function stride<T> { let of: Array<T>;  return Int }
+@builtin function stride<T> { let of: Array<T>;  return Int }
 
 enum Sizing {
     case fit

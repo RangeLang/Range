@@ -575,7 +575,6 @@ for program, at, says in [
     ("@main { state a: [1];  a.append(2);  derived found: a.first();  found = .absent -> return 1;  a: Array<Int>();  return found + 1 }", "1:126",
      "'found' may be absent: '+' is asked of it after a test, as in found = .present(other) -> other + …"),
     ("function helper { #graph { };  return 0 }", "1:19", "#graph is written only in a macro's body"),
-    ('@pure function noisy { print("a") }', "1:1", "@pure is reserved for primitive functions in the language library"),
     ('@literal(pattern: "off|idle") macro power: Enum {}\n@power enum Power { case off }\nfunction f { return idle }', "3:21", "Power has no case 'idle'"),
     # A copy of a value that binds its own state would write the first.
     ("construct Stepper { binding quantity: Int }\nconstruct Own { state mine: 0;  state held: Stepper;  function own { held: Stepper(quantity: $mine) } }", "2:74", "this value holds a binding to 'mine' and cannot outlive it"),
@@ -1021,6 +1020,8 @@ function pass { binding x: Int;  return read(x: $x) }
 construct Pair { let one: Stepper;  let n: Int;  function next { return one.bump() };  function plain { return n } }
 function say { let n: Int;  n > 3 -> return again(n: n - 1);  print("x");  return n }
 function again { let n: Int;  return say(n: n) }
+@extern(symbol: "rand") function chance { return Int<bits: 32> }
+function chances { let n: Int;  return n + Int(chance()) }
 """
 FOLLOWED = [
     ("a: 1;  derived d: pass(x: $a);  return d", ""),
@@ -1031,6 +1032,11 @@ FOLLOWED = [
      "'d' is derived; it cannot call 'bump', which writes a state through a binding"),
     ("a: 1;  derived d: again(n: a);  derived e: say(n: a);  return d + e",
      "'d' is derived; it cannot call 'again', which reaches 'print'; 'e' is derived; it cannot call 'say', which reaches 'print'"),
+    # What has no lines: C is outside, and the language says it of its own.
+    ("a: 1;  derived d: chance();  return d", "'d' is derived; it cannot call 'chance', which writes outside the program"),
+    ("a: 1;  derived d: chances(n: a);  return d", "'d' is derived; it cannot call 'chances', which reaches 'chance'"),
+    ("a: 1;  derived d: argumentCount();  return d", "'d' is derived; it cannot call 'argumentCount', which writes outside the program"),
+    ("a: 1;  derived d: byteRegion(text: \"abc\", from: a, to: 2);  return d.count", ""),
 ]
 OUTLIVES = "this value holds a binding to '%s' and cannot outlive it"
 FOLLOWED += [
