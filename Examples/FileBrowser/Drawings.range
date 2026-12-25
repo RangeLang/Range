@@ -1,0 +1,27 @@
+import Files, View
+
+// A folder: its back with a tab, and its front.
+@view construct FolderDrawing {
+    let side: Length
+    derived body: Space {
+        RoundedRectangle(radius: side * 0.07).frame(width: side * 0.42, height: side * 0.3).color(Colors.back()).position(x: side * 0.04, y: side * 0.12)
+        RoundedRectangle(radius: side * 0.07).frame(width: side * 0.92, height: side * 0.6).color(Colors.back()).position(x: side * 0.04, y: side * 0.2)
+        RoundedRectangle(radius: side * 0.07).frame(width: side * 0.92, height: side * 0.58).color(Colors.front()).position(x: side * 0.04, y: side * 0.3)
+    }.frame(side: side)
+}
+
+// A sheet of paper with a corner folded, and on it what its name ends in.
+@view construct PaperDrawing {
+    let side: Length
+    let name: String
+    derived ending: Files.ending(of: name)
+    derived body: Space {
+        Rectangle().frame(width: side * 0.48, height: side * 0.25).color(Colors.paper()).position(x: side * 0.14, y: side * 0.06)
+        Rectangle().frame(width: side * 0.72, height: side * 0.64).color(Colors.paper()).position(x: side * 0.14, y: side * 0.3)
+        // The half of a diamond is a triangle.
+        Space { Diamond().frame(side: side * 0.48).color(Colors.fold()).position(x: side * -0.24) }
+            .frame(side: side * 0.24).clipped().position(x: side * 0.62, y: side * 0.06)
+        ending.count > 1 & ending.count < 7 -> Space { Text(ending.slice(at: 1..<ending.count)).font(size: side * 0.17).bold().color(Colors.faint()) }
+            .layout(AlongAxis(axis: .z, alignment: .center)).frame(width: side * 0.72, height: side * 0.3).position(x: side * 0.14, y: side * 0.5)
+    }.frame(side: side)
+}

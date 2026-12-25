@@ -1,0 +1,19 @@
+import Files, View
+
+// The name of the folder, the way out of it, and what is looked for in it.
+@view construct Header {
+    let path: String
+    let pinned: Bool
+    binding query: String
+    let up: () -> Void
+    let pin: () -> Void
+
+    derived body: Space {
+        Button { up() } label: { Icon(.left) }
+        Text(Files.name(of: path)).font(size: 24).bold().lineLimit(1)
+        Space { }.grows(.x)
+        Button({ pinned -> "Unpin";  "Pin" }) { pin() }.lineLimit(1)
+        TextField("Find by name", text: $query).padding(x: 12, y: 8).frame(width: 190)
+            .fill(color: Colors.column()).shape(as: Capsule())
+    }.layout(Row(gap: 12, alignment: .center)).padding(x: 20, y: 12)
+}

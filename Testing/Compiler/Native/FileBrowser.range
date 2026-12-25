@@ -1,0 +1,75 @@
+// Examples/FileBrowser without a window, on a home folder of its own: each line
+// says where it is, what is chosen, what is seen and which way the count goes.
+import Files, View
+
+function shown {
+    let of stage: Stage<Browser>
+    let view: stage.view
+    let kind: { view.about = .present(file) -> " (\(file.kind), \(file.size))";  "" }
+    return "\(Files.name(of: view.here.path)): \(Files.name(of: view.chosen))\(kind) in \(view.found().filter { one in view.here.things.count < 9 }.map { one in one.name }.reduce(initial: "") { all, name in all + name + ";" }) \(view.count())"
+}
+// Presses the thing of that name where its words stand.
+function press {
+    binding _ stage: Stage<Browser>
+    let _ words: String
+    let last: false
+    state at: Position()
+    stage.placed.each { one in one.words = words -> { at: one.frame.center();  !last -> break } }
+    $stage.answer(input: .click(at: at))
+    $stage.settle()
+    print("\(words) -> \(shown(of: stage))")
+}
+function key { binding _ stage: Stage<Browser>;  let _ pressed: Key;  $stage.answer(input: .key(pressed: pressed));  $stage.settle() }
+
+@main {
+    let disk: FileSystem()
+    let home: Folder.home().path
+    // Where the pins go is there from the start: it runs several times in the same home.
+    disk.makeFolder(at: home + "/Library")
+    disk.makeFolder(at: home + "/Documents/Letters")
+    disk.makeFolder(at: home + "/Documents/Many")
+    disk.file<String>(at: home + "/Documents/Zebra.txt").write(value: "one\ntwo\n")
+    disk.file<String>(at: home + "/Documents/apple.range").write(value: "@main { }\n")
+    disk.file<String>(at: home + "/Documents/.hidden").write(value: "")
+    [0..<300].each { n in disk.file<String>(at: "\(home)/Documents/Many/\(n + 100)").write(value: "") }
+    state stage: Stage<Browser>(view: Browser(), size: Size(width: 1100, height: 720))
+    stage.settle()
+    print(shown(of: stage))
+
+    // The column on the left, then a tile: once it is chosen, and once more a folder opens.
+    press($stage, "Documents")
+    press($stage, "Zebra.txt")
+    press($stage, "Letters")
+    press($stage, "Letters", last: true)
+    // The way below leads out again, and the arrow does with the one it left chosen.
+    press($stage, "Documents", last: true)
+    key($stage, .right)
+    key($stage, .enter)
+    print(shown(of: stage))
+    stage.view.up()
+    print(shown(of: stage))
+
+    // What is typed is found, and Enter chooses the first and opens it. The arrows
+    // are the tiles' then.
+    press($stage, "Find by name")
+    ["M", "a"].each { letter in key($stage, .text(typed: letter)) }
+    print(shown(of: stage))
+    key($stage, .enter)
+    key($stage, .enter)
+    [0..<60].each { _ in key($stage, .down) }
+    key($stage, .left)
+    // Only those that are seen are made, and the chosen one is.
+    print("\(Files.name(of: stage.view.chosen)) \(stage.placed.contains { one in one.words = "394" }) \(stage.placed.filter { one in one.words != "" }.count < 80)")
+    key($stage, .escape)
+    print("\(stage.view.chosen = "") \(stage.view.count())")
+
+    // A pin is there for the next one, and one that is gone says so.
+    press($stage, "Pin")
+    print("\(Browser().pins.map { path in Files.name(of: path) } = ["Many"])")
+    press($stage, "Unpin")
+    print("\(Browser().pins.isEmpty())")
+    stage.view.open(path: home + "/Nowhere")
+    print("\(stage.view.empty())")
+    print("\(sized(999)) \(sized(1234)) \(sized(84211)) \(sized(3400000)) \(dated(0)), \(dated(951782399)), \(dated(951782400)), \(dated(1798243199)), \(dated(1798761600))")
+    return 42
+}

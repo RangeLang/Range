@@ -1,0 +1,2 @@
+// range run Examples/FileBrowser
+@project(imports: [View, Files]) construct FileBrowser {}

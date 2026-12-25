@@ -1,0 +1,111 @@
+import Files, Math, View
+
+// The whole window: the folder that is open, what is chosen in it and what is
+// looked for. All else is told these, and says what was clicked.
+@view construct Browser {
+    let home: Folder.home().path
+    state here: Place.at(path: Folder.home().path)
+    // How many folders were opened so far.
+    state opened: 0
+    state query: ""
+    // The path of the thing that is chosen, or "".
+    state chosen: ""
+    // What the column on the right says, if it is a file.
+    state about: About?
+    state pins: Pins.read()
+    // Where the tiles are seen from, and the frame they have in the window.
+    state eye: Position()
+    state room: Frame()
+
+    derived body: Space {
+        Space {
+            Sidebar(home: home, open: here.path, pins: pins) { path in open(path: path) }
+            Separator(color: Colors.line())
+            Space {
+                // Another one for each folder, so that the field does not keep the keys.
+                Header(path: here.path, pinned: pinned(), query: $query, up: { up() }, pin: { pin() }, madeBy: opened)
+                Separator(color: Colors.line())
+                Space {
+                    Tiles(things: found(), empty: empty(), chosen: chosen, eye: $eye, room: $room) { path in press(path: path) }
+                    about = .present -> Separator(color: Colors.line())
+                    about = .present(file) -> Details(file: file)
+                }.layout(Row()).grows()
+            }.layout(Column()).grows()
+        }.layout(Row()).grows()
+        Separator(color: Colors.line())
+        Way(path: here.path, count: count()) { path in open(path: path) }
+    }.layout(Column()).grows().fill(color: Colors.white()).color(Colors.words()).font(size: 13)
+
+    function found {
+        query = "" -> return here.things
+        let part: lowered(query)
+        return here.things.filter { thing in holds(thing.lowered, part: part) }
+    }
+    function empty {
+        here.problem != "" -> return here.problem
+        query != "" -> return "Nothing here is called “\(query)”"
+        return "Nothing in this folder"
+    }
+    function count {
+        let all: here.things.count
+        query != "" -> return "\(found().count) of \(all)"
+        all = 1 -> return "1 thing"
+        return "\(all) things"
+    }
+
+    function open {
+        let path: String
+        here: Place.at(path: path)
+        opened: opened + 1
+        query: ""
+        eye: Position()
+        choose(path: "")
+    }
+    // To the folder this one is in, where this one is chosen then.
+    function up {
+        let from: here.path
+        open(path: Files.folder(of: from))
+        choose(path: from)
+    }
+    // A click on the chosen one opens it.
+    function press { let path: String;  path != chosen | path = "" -> { choose(path: path);  return };  enter() }
+    function enter { place(of: chosen) = .present(at) & found()[at].folder -> open(path: chosen) }
+    function place { let of path: String;  found().each { thing, at in thing.path = path -> return at };  return Int?.absent }
+
+    // The column on the right takes room of the tiles, and gives it back: the
+    // chosen one stays in sight.
+    function choose {
+        let path: String
+        let at: place(of: path)
+        let next: { at = .present(one) & !found()[one].folder -> About?.present(About.of(path: path));  About?.absent }
+        let wide: { next = .present -> Details.width() + 1;  0 } - { about = .present -> Details.width() + 1;  0 }
+        chosen: path
+        about: next
+        room: Frame(position: room.position, size: Size(width: room.size.width - wide, height: room.size.height))
+        at = .present(one) -> eye: TileGrid(width: room.size.width).showing(one, from: eye, height: room.size.height)
+    }
+    // To the one so many further on, or to the first when none is chosen.
+    function move {
+        let by: Int
+        let all: found()
+        all.isEmpty() -> return
+        let to: { place(of: chosen) = .present(at) -> at + by;  0 }
+        to >= 0 & to < all.count -> choose(path: all[to].path)
+    }
+
+    function key {
+        let pressed: Key
+        pressed = .left -> move(by: -1)
+        pressed = .right -> move(by: 1)
+        pressed = .up -> move(by: -TileGrid(width: room.size.width).columns)
+        pressed = .down -> move(by: TileGrid(width: room.size.width).columns)
+        pressed = .enter -> { place(of: chosen) = .absent -> { move(by: 0);  return };  enter() }
+        pressed = .escape -> { query: "";  choose(path: "") }
+    }
+
+    function pinned { return pins.contains { one in one = here.path } }
+    function pin {
+        pins: { pinned() -> pins.filter { one in one != here.path };  pins + [here.path] }
+        Pins.write(paths: pins)
+    }
+}

@@ -1,0 +1,18 @@
+import View
+
+// Every color of the window, by what it is for.
+extension Colors {
+    function words { return Colors.hex(value: 0x1D1D1F) }
+    function faint { return Colors.hex(value: 0x6E6E73) }
+    // The columns at both sides, and a line between two parts.
+    function column { return Colors.hex(value: 0xF3F3F5) }
+    function line { return Colors.hex(value: 0xDCDCE0) }
+    // The ground of what is open or chosen, and of the name of that.
+    function open { return Colors.hex(value: 0xDDDDE1) }
+    function chosen { return Colors.hex(value: 0x1670DB) }
+    // A folder, its back and its front, and a sheet of paper.
+    function back { return Colors.hex(value: 0x3F97DE) }
+    function front { return Colors.hex(value: 0x6DB9F2) }
+    function paper { return Colors.hex(value: 0xE9EBEF) }
+    function fold { return Colors.hex(value: 0xC4C9D2) }
+}

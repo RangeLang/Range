@@ -5395,6 +5395,13 @@ printf '%s\n' "0: true true 0.0" "1: true true 1.0" "2: true true 2.0" "0: false
 run seen-from 42 "" Range/{Core,Gpu} Testing/Compiler/Native/SeenFrom.range
 # Where a view stands goes into a state, before it is drawn and whatever is scrolled.
 run into 42 "" Range/{Core,Gpu} Testing/Compiler/Native/Into.range
+# The example that looks through folders, on a home of its own.
+{
+    boxed="$(cd "$work_root" && pwd -P)/browsed"
+    mkdir -p "$boxed/home"
+    run file-browser 42 "" Range/{Core,Gpu,Files} Examples/FileBrowser/{Browser,Colors,Details,Drawings,Header,Pins,Place,Pressed,Sidebar,Tiles,Way}.range Testing/Compiler/Native/FileBrowser.range
+    boxed=""
+}
 # A view is known by the call that made it, which an input can be told.
 run made-by 42 "" Range/{Core,Gpu} Testing/Compiler/Native/MadeBy.range
 # Any view less strong, and with a line along its shape: what is placed and clicked.

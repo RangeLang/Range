@@ -1,0 +1,13 @@
+import Files
+
+// The folders that were pinned, one on each line of a file of this program's
+// own. Nothing else is ever written.
+construct Pins {
+    function file { return Folder.home().file<String>(at: "Library/Application Support/Range File Browser/pins.txt") }
+    function read { file().read() = .done(text) -> return text.lines;  return Array<String>() }
+    function write {
+        let paths: Array<String>
+        FileSystem().makeFolder(at: file().folder().path)
+        file().write(value: paths.reduce(initial: "") { all, path in all + path + "\n" })
+    }
+}

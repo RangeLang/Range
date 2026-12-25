@@ -1,0 +1,66 @@
+import Math, View
+
+// Where the tiles stand in a room so wide.
+construct TileGrid {
+    let width: Length
+    derived edge: Length(16)
+    derived high: Length(124)
+    derived columns: larger(rowBelow(value: (width - edge * 2) / 116), 1)
+    derived wide: (width - edge * 2) / Length(columns)
+
+    function rows { let of count: Int;  return (count + columns - 1) / columns }
+    function height { let of count: Int;  return Length(rows(of: count)) * high + edge * 2 }
+    function place { let _ at: Int;  return Position(x: edge + Length(at % columns) * wide, y: edge + Length(at / columns) * high) }
+    // The nearest point to see it from where the one at `at` is seen whole.
+    function showing {
+        let _ at: Int
+        let from eye: Position
+        let height: Length
+        let top: place(at).y
+        return Position(y: larger(smaller(eye.y, top), top + high - height))
+    }
+}
+
+// What is in the folder. Only the rows that are seen are made, so it does not
+// matter how many there are.
+@view construct Tiles {
+    let things: Array<Thing>
+    // What is said where there is nothing.
+    let empty: String
+    let chosen: String
+    binding eye: Position
+    binding room: Frame
+    let pick: (String) -> Void
+    derived grid: TileGrid(width: room.size.width)
+
+    derived body: Space {
+        things.isEmpty() -> Text(empty).color(Colors.faint()).padding(28)
+        Space {
+            seen().each { at in
+                let thing: things[at]
+                let place: grid.place(at)
+                Pressed(Tile(thing: thing, chosen: thing.path = chosen).frame(width: grid.wide, height: grid.high)) { pick(thing.path) }.position(x: place.x, y: place.y)
+            }
+        }.frame(width: room.size.width, height: grid.height(of: things.count))
+    }.seen(from: $eye).grows().frame(into: $room)
+
+    function seen {
+        let top: clamp(eye.y, low: 0, high: larger(grid.height(of: things.count) - room.size.height, 0)) - grid.edge
+        let first: larger(rowBelow(value: top / grid.high), 0) * grid.columns
+        let end: smaller((rowBelow(value: (top + room.size.height) / grid.high) + 1) * grid.columns, things.count)
+        return [first..<end]
+    }
+    // Beside them all.
+    function click { pick("") }
+}
+
+@view construct Tile {
+    let thing: Thing
+    let chosen: Bool
+    derived body: Space {
+        thing.folder -> FolderDrawing(side: 64)
+        !thing.folder -> PaperDrawing(side: 64, name: thing.name)
+        Text(thing.name).font(size: 12).lineLimit(2).multilineTextAlignment(.center).color({ chosen -> Colors.white();  Colors.words() })
+            .padding(x: 6, y: 2).fill(color: { chosen -> Colors.chosen();  Colors.clear() }).shape(as: RoundedRectangle(radius: 5))
+    }.layout(Column(gap: 4, alignment: .center)).padding(x: 4, y: 4)
+}

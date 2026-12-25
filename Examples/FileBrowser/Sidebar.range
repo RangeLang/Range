@@ -1,0 +1,26 @@
+import Files, View
+
+// The folders one goes to the most, and those that were pinned.
+@view construct Sidebar {
+    let home: String
+    let open: String
+    let pins: Array<String>
+    let go: (String) -> Void
+
+    derived body: Space {
+        row(name: "Home", path: home)
+        ["Desktop", "Documents", "Downloads"].each { name in row(name: name, path: Files.joined(folder: home, name: name)) }
+        !pins.isEmpty() -> Text("Pinned").font(size: 11).bold().color(Colors.faint()).padding(x: 10, top: 16, bottom: 4)
+        pins.each { path in row(name: Files.name(of: path), path: path) }
+    }.layout(Column(gap: 2)).padding(10).frame(width: 190).grows(.y).fill(color: Colors.column())
+
+    function row {
+        let name: String
+        let path: String
+        return Pressed(Space {
+            FolderDrawing(side: 18)
+            Text(name).lineLimit(1)
+        }.layout(Row(gap: 8, alignment: .center)).padding(x: 10, y: 6).grows(.x)
+            .fill(color: { path = open -> Colors.open();  Colors.clear() }).shape(as: RoundedRectangle(radius: 6))) { go(path) }
+    }
+}

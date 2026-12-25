@@ -1,0 +1,91 @@
+import Files, Math, View
+
+// What is known of a file: read once, when it is chosen.
+construct About {
+    let path: String
+    let facts: FileFacts?
+    // The first lines, of a text.
+    let lines: ""
+
+    function of {
+        let path: String
+        let file: File<String>(path: path)
+        file.facts() = .done(known) -> {
+            // All of it has to be read for its first lines, and a pipe would be waited for.
+            known.kind = .file & known.size < 1000000 & file.read() = .done(text) & isText(text) -> return About(path: path, facts: known, lines: beginning(of: text))
+            return About(path: path, facts: known)
+        }
+        return About(path: path)
+    }
+    // Whether what it begins with is written in UTF-8.
+    function isText {
+        let _ text: String
+        state at: 0
+        at < smaller(text.count, 2000) {
+            let step: UTF8.next(text: text, at: at)
+            step.code <= 0 -> return false
+            at: at + step.width
+        }
+        return true
+    }
+    function beginning {
+        let of text: String
+        let lines: text.slice(at: 0..<text.characterStart(at: 2000)).lines
+        return lines.slice(at: 0..<smaller(lines.count, 40)).reduce(initial: "") { all, line in all + line + "\n" }
+    }
+
+    derived kind: {
+        let ending: lowered(Files.ending(of: path))
+        ending = ".range" -> "Range program"
+        [".png", ".jpg", ".jpeg", ".gif", ".heic"].contains { one in one = ending } -> "Picture"
+        lines != "" | ending = ".txt" -> "Text"
+        "File"
+    }
+    derived size: { facts = .present(known) -> sized(Int(known.size));  "Not known" }
+    derived changed: { facts = .present(known) -> dated(Int(nearestWhole(known.changed)));  "Not known" }
+}
+
+// The column on the right.
+@view construct Details {
+    let file: About
+    function width { return Length(270) }
+    derived body: Space {
+        Space { PaperDrawing(side: 112, name: file.path) }.layout(Column(alignment: .center)).grows(.x)
+        Text(Files.name(of: file.path)).font(size: 15).bold().lineLimit(4)
+        fact(name: "Kind", value: file.kind)
+        fact(name: "Size", value: file.size)
+        fact(name: "Changed", value: file.changed)
+        file.lines != "" -> Text(file.lines).font(Font.monospaced, size: 11).padding(10).grows().clipped()
+            .fill(color: Colors.white()).shape(as: RoundedRectangle(radius: 6))
+    }.layout(Column(gap: 10)).padding(16).frame(width: Details.width()).grows(.y).fill(color: Colors.column())
+
+    function fact { let name: String;  let value: String;  return Space { Text(name).color(Colors.faint()).frame(width: 64);  Text(value) }.layout(Row()) }
+}
+
+// 999 bytes, 1.2 KB, 34 MB: by thousands, as the Mac counts.
+function sized {
+    let _ bytes: Int
+    bytes < 1000 -> return "\(bytes) bytes"
+    state unit: 0
+    state tenths: bytes / 100
+    tenths >= 10000 & unit < 3 { tenths: tenths / 1000;  unit: unit + 1 }
+    let name: ["KB", "MB", "GB", "TB"][unit]
+    tenths < 100 -> return "\(tenths / 10).\(tenths % 10) \(name)"
+    return "\(tenths / 10) \(name)"
+}
+
+// The day and the time of so many seconds after 1970 began, in London's winter:
+// the place of the Mac is not asked. A year begins with March here, so that a
+// day more in February is its last.
+function dated {
+    let _ seconds: Int
+    let days: seconds / 86400 + 719468
+    let inEra: days % 146097
+    let year: (inEra - inEra / 1460 + inEra / 36524 - inEra / 146096) / 365
+    let day: inEra - (365 * year + year / 4 - year / 100)
+    let month: (5 * day + 2) / 153
+    let name: ["Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb"][month]
+    let minutes: seconds % 86400 / 60
+    return "\(day - (153 * month + 2) / 5 + 1) \(name) \(days / 146097 * 400 + year + { month > 9 -> 1;  0 }), \(two(minutes / 60)):\(two(minutes % 60)) UTC"
+}
+function two { let _ number: Int;  number < 10 -> return "0\(number)";  return "\(number)" }

@@ -1,0 +1,9 @@
+import View
+
+// Any view, to be clicked: nothing around it is drawn.
+@view construct Pressed {
+    let _ view: @view
+    let action: () -> Void
+    derived body: view
+    function click { action() }
+}

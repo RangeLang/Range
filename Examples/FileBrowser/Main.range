@@ -1,0 +1,6 @@
+import View
+
+// Looks through the folders of this Mac, and changes nothing in them.
+@app construct FileBrowserApp {
+    derived body: Window("Files", width: 1100, height: 720, smallest: Size(width: 760, height: 440)) { Browser() }
+}

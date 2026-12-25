@@ -1,0 +1,68 @@
+import Files
+
+// Something in a folder: a folder itself, or else a file.
+construct Thing {
+    let path: String
+    let folder: Bool
+    derived name: Files.name(of: path)
+    // Its name in small letters, by which it is found.
+    let lowered: String
+}
+
+// A folder that was read: what is in it, folders first, or why that is not known.
+construct Place {
+    let path: String
+    let things: Array<Thing>()
+    let problem: ""
+
+    function at {
+        let path: String
+        let found: File<Folder>(path: path).read()
+        found = .failed(why) -> return Place(path: path, problem: { why = .notAllowed -> "This folder may not be read";  why.message() })
+        found = .done(folder) -> {
+            // A link to a folder is one here, too.
+            let links: folder.others.filter { one in leadsToFolder(one) }
+            let rest: folder.others.filter { one in !links.contains { link in link.path = one.path } }
+            return Place(path: path,
+                things: listed(paths: folder.folders.map { one in one.path } + links.map { one in one.path }, folder: true) +
+                    listed(paths: folder.files.map { one in one.path } + rest.map { one in one.path }, folder: false))
+        }
+    }
+
+    function leadsToFolder { let _ file: File<String>;  file.facts() = .done(there) -> return there.kind = .folder;  return false }
+
+    // By their names, with large and small letters alike, without the hidden ones.
+    function listed {
+        let paths: Array<String>
+        let folder: Bool
+        state names: Array<String>()
+        paths.each { path in
+            let name: Files.name(of: path)
+            name.byte(at: 0) != "." -> names.append("\(lowered(name))/\(path)")
+        }
+        return Files.sorted(names: names).map { both in
+            state at: 0
+            both.byte(at: at) != "/" { at: at + 1 }
+            Thing(path: both.slice(at: at + 1..<both.count), folder: folder, lowered: both.slice(at: 0..<at))
+        }
+    }
+}
+
+// Large letters as small ones, those from A to Z.
+function lowered {
+    let _ text: String
+    state bytes: Array<Byte>()
+    text.bytes.each { byte in bytes.append({ byte >= "A" & byte <= "Z" -> byte + 32;  byte }) }
+    return byteStorage(bytes: bytes, length: bytes.count)
+}
+
+function holds {
+    let _ text: String
+    let part: String
+    [0..<text.count - part.count + 1].each { at in
+        state same: 0
+        same < part.count & text.byte(at: at + same) = part.byte(at: same) { same: same + 1 }
+        same = part.count -> return true
+    }
+    return false
+}

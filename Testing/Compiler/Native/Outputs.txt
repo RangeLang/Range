@@ -258,6 +258,25 @@ enum-derived|left
 enum-derived|right
 enum-derived|2 true false 10 2 4
 enum-derived|3 3 6 6 2 2
+file-browser=42
+file-browser|home:  in Documents;Library; 2 things
+file-browser|Documents -> Documents:  in Letters;Many;apple.range;Zebra.txt; 4 things
+file-browser|Zebra.txt -> Documents: Zebra.txt (Text, 8 bytes) in Letters;Many;apple.range;Zebra.txt; 4 things
+file-browser|Letters -> Documents: Letters in Letters;Many;apple.range;Zebra.txt; 4 things
+file-browser|Letters -> Letters:  in  0 things
+file-browser|Documents -> Documents:  in Letters;Many;apple.range;Zebra.txt; 4 things
+file-browser|Letters:  in  0 things
+file-browser|Documents: Letters in Letters;Many;apple.range;Zebra.txt; 4 things
+file-browser|Find by name -> Documents: Letters in Letters;Many;apple.range;Zebra.txt; 4 things
+file-browser|Documents: Letters in Many; 1 of 4
+file-browser|394 true true
+file-browser|true 300 things
+file-browser|Pin -> Many:  in  300 things
+file-browser|true
+file-browser|Unpin -> Many:  in  300 things
+file-browser|true
+file-browser|No such file or directory
+file-browser|999 bytes 1.2 KB 84 KB 3.4 MB 1 Jan 1970, 00:00 UTC, 28 Feb 2000, 23:59 UTC, 29 Feb 2000, 00:00 UTC, 25 Dec 2026, 23:59 UTC, 1 Jan 2027, 00:00 UTC
 float-add=134
 float-add!float-add.range:3:33: result of '+' is not a number in Float
 float-child-trap=134
