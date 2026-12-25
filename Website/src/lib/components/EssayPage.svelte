@@ -73,6 +73,7 @@
 
   .essayPage {
     width: min(820px, calc(100% - 48px));
+    padding-top: 0;
     padding-bottom: 96px;
   }
 
@@ -175,7 +176,6 @@
   @media (max-width: 640px) {
     .essayPage {
       width: min(100% - 28px, 600px);
-      padding-top: 0;
       padding-bottom: 72px;
     }
 
