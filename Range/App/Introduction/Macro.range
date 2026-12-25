@@ -157,7 +157,7 @@ construct Stop { let y: Length;  let strength: Float<bits: 32> }
     let color: Color
     @environment look: Look
 
-    derived body: Stack(axis: .z, alignment: .center) { Text(name).font(Font.geistMono, size: look.figure * 10).color(color) }
+    derived body: Stack(axis: .z, alignment: .center) { Text(name).font(.geistMono, size: look.figure * 10).color(color) }
         .frame(width: 160, height: 20).position(x: at.x - 80, y: at.y - 10 - look.figure * 3.5)
 }
 

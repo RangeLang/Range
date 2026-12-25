@@ -43,7 +43,7 @@ import View
     let to: Number
     @environment appearance: Appearance
     derived body: Space {
-        Space { Text(name).grows(.x);  Text(thousandths(Float(value))).font(Font.monospaced).color(appearance.faint) }.layout(Row()).grows(.x)
+        Space { Text(name).grows(.x);  Text(thousandths(Float(value))).font(.monospaced).color(appearance.faint) }.layout(Row()).grows(.x)
         Slider(value: $value, from: from, to: to)
     }.layout(Column(gap: 4))
 }

@@ -45,12 +45,12 @@ import Math, Sound, View
         Space { RangeIcon(side: 108) }.padding(13).padding(y: 24)
         Space {
             GitHubMark()
-            Text("GitHub").lineHeight(20).font(Font.geistLink, size: 15)
+            Text("GitHub").lineHeight(20).font(.geistLink, size: 15)
         }.layout(Row(gap: 8, alignment: .center)).padding(x: 22, y: 12).link(navigation: "https://github.com/RangeLang/Range")
         // The page is white on every Mac.
         isApp -> SetUp().saying(Appearance(dark: false)).padding(top: 4, bottom: 14)
         !isApp -> Commands().padding(top: 4, bottom: 14)
-        Text("macOS 14 or later · Apple silicon").lineHeight(16).font(Font.geist, size: 11).color(look.muted)
+        Text("macOS 14 or later · Apple silicon").lineHeight(16).font(.geist, size: 11).color(look.muted)
     }.layout(Column(alignment: .center)).padding(top: look.window.height / 2 - 91 - look.heading * 1.2)
 }
 
@@ -60,7 +60,7 @@ import Math, Sound, View
     derived commands: "git clone --depth 1 https://github.com/RangeLang/Range\ncd Range\nRange/Compiler/Tools/build-range\n.build/range run Examples/Galaxy"
 
     derived body: Space {
-        Space { commands.lines.each { line in Text(line).lineHeight(21.45) } }.layout(Column()).font(Font.geistMono, size: 13).padding(x: 16, y: 14)
+        Space { commands.lines.each { line in Text(line).lineHeight(21.45) } }.layout(Column()).font(.geistMono, size: 13).padding(x: 16, y: 14)
         CopyButton(text: commands).position(x: 409, y: 70)
     }.fill(color: look.card).shape(as: RoundedRectangle(radius: 10))
 }
@@ -176,7 +176,7 @@ import Math, Sound, View
     // A letter is 0.6 of its size wide.
     derived body: Space {
         rows.each { row in Text(row).lineHeight(look.picture * 1.25) }
-    }.layout(Column()).frame(width: look.picture * 43.2, height: look.picture * 35).font(Font.geistMono, size: look.picture).padding(x: 9, y: 7)
+    }.layout(Column()).frame(width: look.picture * 43.2, height: look.picture * 35).font(.geistMono, size: look.picture).padding(x: 9, y: 7)
         .shape(as: RoundedRectangle(radius: 4)).border(look.line)
 
     function goes {

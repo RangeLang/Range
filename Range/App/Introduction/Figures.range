@@ -35,7 +35,7 @@ import Math, Sound, View
             Text("Identity").lineHeight(letters)
             Text(":").lineHeight(letters)
             Text("Value").lineHeight(letters)
-        }.layout(Row(gap: letters * 0.34)).font(Font.geistMonoMedium, size: letters).tracking(letters * -0.035).color(look.range)
+        }.layout(Row(gap: letters * 0.34)).font(.geistMonoMedium, size: letters).tracking(letters * -0.035).color(look.range)
         Edge(from: Position(), to: Position(x: look.column - 54), ink: look.range, lit: look.paper, light: score.line, reach: 0.24 * swelling(near: score.line))
     }.layout(Column(gap: 56, alignment: .center))
 }
@@ -45,7 +45,7 @@ import Math, Sound, View
     @environment look: Look
 
     derived body: Space {
-        Text("3 CONCRETE SUBSTRATE FORMS").lineHeight(32).font(Font.geistMono, size: 10).tracking(0.8).color(look.ink.with(alpha: 0.62))
+        Text("3 CONCRETE SUBSTRATE FORMS").lineHeight(32).font(.geistMono, size: 10).tracking(0.8).color(look.ink.with(alpha: 0.62))
         CornerName("CONSTRUCT", corner: 0, of: 3).padding(top: 30, bottom: 16)
         Edges(corners: [Position(x: 144.5, y: 0), Position(x: 289, y: 250), Position(x: 0, y: 250)])
         Space {
@@ -81,7 +81,7 @@ import Math, Sound, View
     @environment look: Look
     @environment score: Score
 
-    derived body: Text(name).lineHeight(20).font(Font.geistMono, size: 13.125).tracking(0.79)
+    derived body: Text(name).lineHeight(20).font(.geistMono, size: 13.125).tracking(0.79)
         .color(look.ink.with(alpha: 0.52).mixed(with: look.range, amount: score.lit(corner: corner, of: corners)))
 }
 

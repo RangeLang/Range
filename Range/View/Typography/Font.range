@@ -1,7 +1,7 @@
 // What letters are drawn in. A font knows neither its size nor its weight:
 // a Text is told those beside it (Text.range).
 //
-//     Text("Range").font(Font.geist, size: 96).bold()
+//     Text("Range").font(.geist, size: 96).bold()
 //
 // One more font is a line of the program's own:
 //

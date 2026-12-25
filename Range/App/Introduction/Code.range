@@ -24,7 +24,7 @@ import Math, View
     derived body: Stack(gap: size * 0.16, lines.map { line in
         line.words.isEmpty() -> aView(of: Space().frame(height: size * empty))
         aView(of: rows(of: line))
-    }).font(Font.geistMono, size: size).tracking(size * -0.07).lineHeight(size * height)
+    }).font(.geistMono, size: size).tracking(size * -0.07).lineHeight(size * height)
 
     // One line of it, in as many rows as it takes.
     function rows {

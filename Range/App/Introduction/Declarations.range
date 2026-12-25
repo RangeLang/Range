@@ -95,7 +95,7 @@ import Math, Sound, View
         Text(", low: \(call.low), high: \(call.high))")
         Rolling(from: before.result, to: call.result, since: call.landed, size: size)
             .padding(left: size * 1.2).color(look.range).opacity(shown)
-    }.layout(Row(alignment: .center)).font(Font.geistMono, size: size).color(look.ink.with(alpha: 0.65))
+    }.layout(Row(alignment: .center)).font(.geistMono, size: size).color(look.ink.with(alpha: 0.65))
         .frame(height: size * 1.5).padding(bottom: size * 0.7)
 }
 

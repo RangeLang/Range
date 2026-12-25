@@ -54,7 +54,7 @@ import Math, View
         [Weight.regular, Weight.bold].each { weight in
             let some: all.filter { one in one.bold = (weight = Weight.bold) }.map { one in one.glyph }
             some.isEmpty() -> continue
-            $into.placed.append(Placed(path: above.path, face: Face(font: Font.geistMono, weight: weight), frame: Frame(position: middle), color: Colors.white(),
+            $into.placed.append(Placed(path: above.path, face: Face(font: .geistMono, weight: weight), frame: Frame(position: middle), color: Colors.white(),
                 corners: rounded(radius: 0), z: at.depth, clip: at.clip.frame, cuts: at.clip.cuts, lens: Looking?.absent, inLens: at.inLens, glyphs: some))
         }
     }

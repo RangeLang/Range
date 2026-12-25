@@ -55,7 +55,7 @@ construct About {
         fact(name: "Kind", value: file.kind)
         fact(name: "Size", value: file.size)
         fact(name: "Changed", value: file.changed)
-        file.lines != "" -> Text(file.lines).font(Font.monospaced, size: 11).padding(10).grows().clipped()
+        file.lines != "" -> Text(file.lines).font(.monospaced, size: 11).padding(10).grows().clipped()
             .fill(color: Colors.white()).shape(as: RoundedRectangle(radius: 6))
     }.layout(Column(gap: 10)).padding(16).frame(width: Details.width()).grows(.y).fill(color: Colors.column())
 

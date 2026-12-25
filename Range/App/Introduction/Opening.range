@@ -6,9 +6,9 @@ import Math, View
 
     derived body: Stack(axis: .z, alignment: .center) {
         Space {
-            Text("INTRODUCTION · JULY 30, 2026").lineHeight(13).font(Font.geistMono, size: 10).tracking(0.8).color(look.muted)
-            Text("Intro to Range").lineHeight(look.title * 0.96).font(Font.geistTitle, size: look.title).tracking(look.title * -0.065)
-            Text("From the graph down to one point").lineHeight(look.subtitle * 1.38).font(Font.geist, size: look.subtitle).tracking(look.subtitle * -0.025).color(look.muted)
+            Text("INTRODUCTION · JULY 30, 2026").lineHeight(13).font(.geistMono, size: 10).tracking(0.8).color(look.muted)
+            Text("Intro to Range").lineHeight(look.title * 0.96).font(.geistTitle, size: look.title).tracking(look.title * -0.065)
+            Text("From the graph down to one point").lineHeight(look.subtitle * 1.38).font(.geist, size: look.subtitle).tracking(look.subtitle * -0.025).color(look.muted)
         }.layout(Column(gap: look.titleGap, alignment: .center))
     }
 }
@@ -75,7 +75,7 @@ import Math, View
 
     derived body: Space {
         Mark(square: score.on, ink: ink).frame(side: mark).padding(left: 31 - mark * 2, right: mark)
-        Text("#graph").font(Font.geistMono, size: 14).fontWeight(.semibold).tracking(-0.49).padding(right: 17)
+        Text("#graph").font(.geistMono, size: 14).fontWeight(.semibold).tracking(-0.49).padding(right: 17)
     }.layout(Row(alignment: .center)).frame(height: 36).color(ink)
         .fill(color: look.paper.with(alpha: edge)).shape(as: Capsule()).border(look.line.with(alpha: edge))
 

@@ -67,7 +67,7 @@ construct RangeTools {
     let text: String
     @environment ink: Ink
     derived body: Space {
-        Text(text).font(Font.geistMono, size: 11).lineHeight(17).frame(width: 372).padding(left: 14, right: 44, top: 12, bottom: 12)
+        Text(text).font(.geistMono, size: 11).lineHeight(17).frame(width: 372).padding(left: 14, right: 44, top: 12, bottom: 12)
         CopyButton(text: text).position(x: 386, y: 15)
     }.shape(as: RoundedRectangle(radius: 10)).fill(color: ink.faint)
 }
@@ -87,7 +87,7 @@ construct RangeTools {
     @environment look: Look
     let program: "\(Folder.program().path)/../MacOS/Mandelbrot"
     let isThere: mayUse(path: program, how: 1) = 0
-    derived body: Space { isThere -> Button("Run in Terminal") { runs() }.font(Font.geist, size: 13).color(look.reading) }
+    derived body: Space { isThere -> Button("Run in Terminal") { runs() }.font(.geist, size: 13).color(look.reading) }
 
     function runs {
         let workspace: tell(to: classNamed(name: "NSWorkspace"), message: "sharedWorkspace")

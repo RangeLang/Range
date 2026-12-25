@@ -4,7 +4,7 @@
 // takes, for each thing that can be said, what is nearest: its own first.
 //
 //     Stack {
-//         Text("Range").font(Font.monospaced, size: 96).bold()
+//         Text("Range").font(.monospaced, size: 96).bold()
 //         Text("A language of relationships")
 //     }.color(Colors.black())
 //

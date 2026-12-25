@@ -4,7 +4,7 @@ import View
 // The Mandelbrot in letters, filling a window.
 @main {
     state renderer: renderer2D()
-    let face: Face(font: Font.monospaced)
+    let face: Face(font: .monospaced)
     renderer.reads(face: face)
     let size: Size(width: 680.0, height: 540.0)
     environmentText(name: "RANGE_PICTURE") = .present(path) -> {
