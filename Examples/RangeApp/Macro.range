@@ -30,7 +30,7 @@ import Math, Sound, View
     }
 
     // How strong the trail below a corner is on its way down: quiet behind what
-    // is read, a little stronger in a long gap, and gone where the code ends.
+    // is read, a little stronger in a long gap, and gone a little below the code.
     function stops {
         let below corner: Position
         let named: Bool
@@ -47,7 +47,7 @@ import Math, Sound, View
             stops.append(Stop(y: one.bottom - top, strength: 0.055))
             last: one.bottom
         }
-        stops.append(Stop(y: code.position.y + code.size.height - top, strength: 0))
+        stops.append(Stop(y: code.position.y + code.size.height + 28 - top, strength: 0))
         return stops
     }
 
@@ -120,7 +120,7 @@ construct Stop { let y: Length;  let strength: Float<bits: 32> }
             }
             risen.corners.each { corner, at in
                 let next: risen.corners[(at + 1) % 3]
-                Edge(from: corner, to: next, ink: look.risen, lit: lit, width: 4, light: score.light(on: at, of: 3), reach: reach / (next - corner).vector.length())
+                Edge(from: corner, to: next, ink: look.risen, lit: lit, width: 4, light: score.light(on: at, of: 3), reach: reach / (next - corner).vector.length(), even: true)
             }
             CornerLabel("CONSTRUCT", at: risen.names[0], color: ink(of: 0))
             CornerLabel("FUNCTION", at: risen.names[1], color: ink(of: 1))
@@ -147,14 +147,15 @@ construct Stop { let y: Length;  let strength: Float<bits: 32> }
     }
 }
 
-// A name with its middle at a point, and its letters standing on it.
+// A name with its middle at a point, and its letters standing on it. The
+// lines end where its paper begins.
 @view construct CornerLabel {
     let _ name: String
     let at: Position
     let color: Color
     @environment look: Look
 
-    derived body: Stack(.z, alignment: .center) { Text(name).font(.geistMono, size: look.figure * 10).color(color) }
+    derived body: Stack(.z, alignment: .center) { Text(name).lineHeight(look.figure * 11).font(.geistMono, size: look.figure * 10).color(color).padding(x: look.figure * 1.5).fill(color: look.paper) }
         .frame(width: 160, height: 20).position(x: at.x - 80, y: at.y - 10 - look.figure * 3.5)
 }
 
@@ -177,9 +178,9 @@ construct Stop { let y: Length;  let strength: Float<bits: 32> }
             // Of 220 parts of the way a dash takes 5. The last one goes on to the corner.
             let middle: (start + 2.5) / 220
             let end: { at = 13 -> Float<bits: 32>(1);  (start + 5) / 220 }
-            let near: 1 - soft((light + way.vector.length() * (1 - middle)) / reach)
+            let near: 1 - share((light + way.vector.length() * (1 - middle)) / reach)
             Path(size: Size(width: look.column, height: look.window.height), points: [from + way.scaled(by: Length(start / 220)), from + way.scaled(by: Length(end))], stroke: 4,
-                color: look.risen.mixed(with: lit, amount: near).with(alpha: strength * (0.08 + 0.92 * soft(middle))))
+                color: lit.with(alpha: near).over(under: look.risen).with(alpha: strength * (0.08 + 0.92 * soft(middle))))
         }
     }
 

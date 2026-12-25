@@ -28,7 +28,7 @@ import Math, Sound, View
     derived body: Stack(.y, alignment: .center) {
         Stack(.z, alignment: .center) { Name() }.frame(height: height).frame(into: $name)
             .padding(top: (look.window.height - height) / 2, bottom: below - height / 2)
-        Paragraph(Text("Everything begins with a name. Braces declare. Angle brackets specialize. Parentheses apply."))
+        Paragraph(Text("Everything begins with a name. Braces declare. Angle brackets specialize. Parentheses apply.")).tracking(look.text * 0.012)
             .padding(bottom: larger(look.window.height / 2 - below - look.leading * 3, 0))
     }
 }
@@ -42,7 +42,7 @@ import Math, Sound, View
     derived body: Stack(.x) {
         Text("Thing").tracking(look.code * -0.07)
         Space { score.on & score.passed & score.milliseconds >= 0 -> pair(score.pair) }.frame(width: look.code * 2.15)
-    }.font(.geistMono, size: look.code).fontWeight(.medium)
+    }.font(.geistMono, size: look.code).lineHeight(look.code * 1.15)
 
     // Braces stand a space after the name, the others against it.
     function pair {
@@ -58,7 +58,7 @@ import Math, Sound, View
         return Stack(.x, gap: look.code * 0.45) {
             Text(open)
             score.closed -> Text(close)
-        }
+        }.fontWeight(.medium)
     }
 }
 

@@ -40,9 +40,9 @@ import Math, Sound, View
     derived body: Code(samples.color.map { line, at in { at > 0 & at < 5 -> line.lit(score.glimmer(of: at - 1));  line } }, size: look.code, room: look.codeRoom)
 }
 
-// clamp is run with three values in turn. What it has asked and what it did is
-// lit, what it has not reached is grey, and the line it is at stands out.
-// The whirlpool reaches up behind it.
+// clamp is run with three values in turn while the song is on. What it has asked
+// and what it did is lit, what it has not reached is grey, and the line it is at
+// stands out. The whirlpool reaches up behind it.
 @view construct ClampFigure {
     // Where the words "function clamp" stand.
     binding name: Frame
@@ -186,13 +186,14 @@ construct ClampCall {
 
 // Four rounds of the page's clock are one phrase, and a call of clamp.
 extension Score {
-    // Direction's bell rings every second round, first after one. The case it
-    // rang for is lit then, and fades.
+    // Direction's bell rings every second round, first after one. A case is lit
+    // then, and fades: they come in no order, but never one twice.
     function bell {
         let for member: Int
-        let rung: milliseconds - 1800 - Int<bits: 64>(member * 3600)
+        let rung: milliseconds - 1800
         rung < 0 -> return Float<bits: 32>(0)
-        return leaving(Float<bits: 32>(rung % 14400) / 2880)
+        [2, 0, 3, 1, 0, 2, 1, 3, 2, 3, 0, 1][rung / 3600 % 12] = member -> return leaving(Float<bits: 32>(rung % 3600) / 2880)
+        return 0
     }
 
     // All of Color's members swell together. In between each is brightest once,
@@ -210,6 +211,8 @@ extension Score {
     function calling {
         let _ count: Int<bits: 64>
         let since: Float<bits: 32>
+        // Without the song the last call is over, and stands there.
+        !on -> return ClampCall(value: 12, since: 7200)
         return ClampCall(value: { count % 3 = 0 -> -3;  count % 3 = 1 -> 7;  12 }, since: since)
     }
 }

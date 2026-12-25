@@ -52,7 +52,7 @@ import Math, View
     derived measure: { narrow -> Length(342);  Length(382) }
     // Letters stand a little apart or closer, so that the words fill their lines.
     derived looser: text * 0.025
-    derived closer: text * -0.018
+    derived closer: text * -0.016
     // The serif's letters are drawn for the size they are read at.
     derived serif: Font(file: "Fonts/SourceSerif4-latin-opsz-normal.woff2", axes: [FontAxes.opticalSize(value: Float(Float<bits: 32>(text)))])
     // Range code: how large it is, and smaller where a whole program has to
@@ -84,4 +84,16 @@ extension Font {
     derived geistLink: Font(file: "Fonts/Geist-Variable.woff2", axes: [FontAxes.weight(value: 550)])
     derived geistMono: Font(file: "Fonts/GeistMono-Variable.woff2")
     derived geistMonoMedium: Font(file: "Fonts/GeistMono-Variable.woff2", axes: [FontAxes.weight(value: 520)])
+}
+
+extension Color {
+    // A grey, a share of the way to a color. It has the hue of that from the
+    // first, and only becomes lighter or darker and more colorful.
+    function toned {
+        let to end: OKLCH
+        let amount: Float<bits: 32>
+        amount <= 0 -> return #Color
+        let from: oklch()
+        return OKLCH(lightness: mix(from.lightness, end.lightness, amount), chroma: mix(from.chroma, end.chroma, amount), hue: end.hue).color()
+    }
 }

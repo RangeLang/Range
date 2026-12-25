@@ -45,7 +45,7 @@ construct Night {
     share <= 0 -> return Vector<dimensions: 4>(x: 0, y: 0, z: 0, w: 0)
     // The other way up, and 1 at the top and the bottom of the window.
     let from: (point - middle).scaled(by: 1 / middle.y)
-    let sky: sky(at: Vector(x: from.x, y: -from.y), seconds: night.seconds)
+    let sky: sky(at: Vector(x: from.x, y: -from.y), half: middle.y, seconds: night.seconds)
     let page: { point.y < Float<bits: 32>(night.end) -> turned(behind.xyz);  Vector<dimensions: 3>(x: 0, y: 0, z: 0) }
     // Both lights together, never more than white.
     let both: page + sky - page * sky
@@ -59,13 +59,15 @@ construct Night {
     return Vector<dimensions: 3>(x: saturate((light + color.x) * 1.3), y: saturate((light + color.y) * 1.3), z: saturate((light + color.z) * 1.3))
 }
 
-// The sky at a point of the window, seen through a lens that is as large as that.
+// The sky at a point of the window, seen through a lens that goes 140 points
+// past its top and bottom.
 @gpu function sky {
     let at point: Vector
+    let half: Float<bits: 32>
     let seconds: Float<bits: 32>
-    let far: larger(point.length(), 0.0001)
+    let far: larger(point.length() * half / (half + 140), 0.0001)
     let lens: arcTangent(y: far * 3.15, x: 1) / arcTangent(y: Float<bits: 32>(3.15), x: 1)
-    let place: point.scaled(by: 0.55 + 0.45 * lens / far)
+    let place: point.scaled(by: 0.55 + 0.45 * lens / far) + Vector(x: 0, y: 140 / half)
     let haze: haze(place.scaled(by: 4.5))
     let large: star(place.scaled(by: 16.8), rarer: 0.78, phase: Vector(x: 7.3, y: 2.1), turn: seconds * 1.65)
     let small: star(place.scaled(by: 56), rarer: 0.91, phase: Vector(x: 19.7, y: 4.6), turn: seconds * 2.35)

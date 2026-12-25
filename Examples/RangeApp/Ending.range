@@ -80,14 +80,26 @@ import Math, RangeIcon, Sound, View
 // All of Mandelbrot. Its colors turn as one, the more the further it is read.
 @view construct Program {
     let read: Float<bits: 32>
+    // How far they are turned, in degrees.
+    state turn: Float<bits: 32>(0)
     @environment look: Look
     @environment samples: Samples
+    derived strength: soft(read, from: 0.12, to: 0.87)
 
     derived body: Stack(.y, gap: look.programCode * 0.16) {
         [0..<(samples.mandelbrot.count + 9) / 10].each { at in
-            Lines(from: at * 10, strength: soft(read, from: 0.12, to: 0.87))
+            Lines(from: at * 10, strength: strength, turn: turn)
         }
     // What stands between two lines (Code) stands between two tens as well.
+    }
+
+    // Above it they go back to their own, the shorter way.
+    function goes {
+        let seconds: Float<bits: 32>
+        strength <= 0 & turn = 0 -> return
+        let on: turn + 20 * (0.5 + 0.5 * strength) * seconds
+        let back: { turn > 180 -> turn - 360;  turn } * exponential(-14 * seconds)
+        turn: { strength > 0 & on < 360 -> on;  strength > 0 -> on - 360;  absolute(back) < 0.1 -> 0;  back }
     }
 }
 
@@ -95,16 +107,17 @@ import Math, RangeIcon, Sound, View
 @view construct Lines {
     let from: Int
     let strength: Float<bits: 32>
+    let turn: Float<bits: 32>
     state room: Extent()
-    derived body: Near(Turned(from: from, strength: strength), room: $room)
+    derived body: Near(Turned(from: from, strength: strength, turn: turn), room: $room)
 }
 
 // The same, with their colors turned as strongly as that.
 @view construct Turned {
     let from: Int
     let strength: Float<bits: 32>
+    let turn: Float<bits: 32>
     @environment look: Look
-    @environment score: Score
     @environment samples: Samples
 
     derived body: {
@@ -119,12 +132,12 @@ import Math, RangeIcon, Sound, View
     // The grey words stay as they are.
     function turned {
         let _ shade: Shade
-        let own: shade.color.oklch()
+        let own: shade.ink
         let colorful: own.chroma - 0.07
         colorful <= 0 | strength <= 0 -> return shade
-        return Shade(name: shade.name, weight: shade.weight, color: OKLCH(lightness: own.lightness,
+        return Shade(name: shade.name, weight: shade.weight, ink: OKLCH(lightness: own.lightness,
             chroma: own.chroma + strength * smaller(colorful * 2, 0.035),
-            hue: own.hue + strength * score.turn * smaller(colorful * 100, 1)).color())
+            hue: own.hue + turn * smaller(colorful * 100, 1)))
     }
 }
 
@@ -161,10 +174,4 @@ import Math, RangeIcon, Sound, View
 extension Look {
     // The room between the program and its picture.
     derived programGap: clamp(window.height * 0.14, low: 72, high: 160)
-}
-
-extension Score {
-    // How far the program's colors are turned, in degrees: once round in 18
-    // seconds and then back, so that where they are nearly still none jumps.
-    derived turn: 180 - 360 * absolute(1 - Float<bits: 32>(milliseconds % 36000) / 18000)
 }

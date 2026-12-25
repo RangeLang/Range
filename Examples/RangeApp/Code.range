@@ -40,7 +40,7 @@ import Math, View
         let of word: CodeWord
         let text: Text(word.text).italic(word.shade.italic)
         word.light = .present(light) ->
-            return text.color(look.unreached.mixed(with: word.shade.color, amount: light)).fontWeight(Weight.regular.mixed(with: .medium, amount: light))
+            return text.color(look.unreached.toned(to: word.shade.ink, amount: light)).fontWeight(Weight.regular.mixed(with: .medium, amount: light))
         return text.color(word.shade.color).fontWeight(word.shade.weight)
     }
 }

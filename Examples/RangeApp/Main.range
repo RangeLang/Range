@@ -120,7 +120,7 @@ construct Rooms {
         Passage(Quiet(far: true), stays: true, held: true) {
             Passage(Together { Hum();  Bass() }) {
                 Near(Paragraph(Text("The world is made of things and the relationships between them. It is a vast space, where context keeps shifting, gradually, in the understanding of whoever is looking. Every program you have ever written was a piece of that space, drawn in a language that kept the lines out of sight."))
-                    .tracking(look.closer).frame(into: $places.opening), room: $rooms.opening)
+                    .tracking(look.text * -0.008).frame(into: $places.opening), room: $rooms.opening)
                 Near(Figures(), room: $rooms.figures)
             }
             Returning(places: $places, rooms: $rooms)

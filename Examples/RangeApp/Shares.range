@@ -19,5 +19,14 @@ import Math
     return along * along * (3 - 2 * along)
 }
 
+// The same, softer still at both ends.
+function eased {
+    let _ value: Float<bits: 32>
+    let from: Float<bits: 32>
+    let to: Float<bits: 32>
+    let along: share(value, from: from, to: to)
+    return along * along * along * (along * (along * 6 - 15) + 10)
+}
+
 // What is a share of the way from one number to another.
 function mix { let _ from: Float<bits: 32>;  let _ to: Float<bits: 32>;  let _ share: Float<bits: 32>;  return from + (to - from) * share }

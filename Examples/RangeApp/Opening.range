@@ -75,7 +75,7 @@ import Math, View
 
     derived body: Stack(.x, alignment: .center) {
         Mark(square: score.on, ink: ink).frame(side: mark).padding(left: 31 - mark * 2, right: mark)
-        Text("#graph").font(.geistMono, size: 14).fontWeight(.semibold).tracking(-0.49).padding(right: 17)
+        Text("#graph").font(.geistMono, size: 14).fontWeight(.semibold).tracking(-0.49).padding(right: 17, bottom: Length(2.5 * changed))
     }.frame(height: 36).color(ink)
         .fill(color: look.paper.with(alpha: edge)).shape(as: Capsule()).border(look.line.with(alpha: edge))
 

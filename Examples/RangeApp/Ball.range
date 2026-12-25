@@ -88,12 +88,12 @@ construct Ways {
     function ball {
         let fallen: Float<bits: 32>
         let page: atTheSide
-            .mixed(with: roundThing, amount: soft(thing, from: 1.1 * high, to: 0.65 * high) * soft(thing, from: -0.1 * high, to: 0.35 * high))
-            .mixed(with: asDot, amount: soft(dots, from: 1.45 * high, to: 0.5 * high) * soft(dots, from: 0, to: 0.5 * high))
-            .mixed(with: roundTheTitle, amount: 1 - soft(scroll, from: 0, to: 0.95 * high))
+            .mixed(with: roundThing, amount: eased(thing, from: 1.1 * high, to: 0.65 * high) * eased(thing, from: -0.1 * high, to: 0.35 * high))
+            .mixed(with: asDot, amount: eased(dots, from: 1.45 * high, to: 0.5 * high) * eased(dots, from: 0, to: 0.5 * high))
+            .mixed(with: roundTheTitle, amount: 1 - eased(scroll, from: 0, to: 0.95 * high))
         clamp >= 0.7 * high -> return page
         grown >= 1 -> return everywhere
-        return page.mixed(with: down(fallen: fallen), amount: soft(clamp, from: 0.7 * high, to: 0.52 * high)).mixed(with: everywhere, amount: grown)
+        return page.mixed(with: down(fallen: fallen), amount: eased(clamp, from: 0.7 * high, to: 0.52 * high)).mixed(with: everywhere, amount: grown)
     }
 
     // The title: large, once round it in 70 seconds.
@@ -107,11 +107,11 @@ construct Ways {
     derived margin: larger(small * 0.15, smaller((wide - 820) / 4, small * 1.9))
     derived atTheSide: {
         let swing: cosine(scroll / (2.4 * high) * 3.1415927)
-        let leaving: soft(dots, from: -0.15 * high, to: 0.25 * high)
-        let left: mix(2 / (1 + exponential(-10 * swing)) - 1, -1, soft(dots, from: 2.4 * high, to: 1.7 * high) * leaving)
-        let side: mix(left, 1, soft(below(places.color), from: 1.35 * high, to: 0.9 * high))
+        let leaving: eased(dots, from: -0.15 * high, to: 0.25 * high)
+        let left: mix(2 / (1 + exponential(-10 * swing)) - 1, -1, eased(dots, from: 2.4 * high, to: 1.7 * high) * leaving)
+        let side: mix(left, 1, eased(below(places.color), from: 1.35 * high, to: 0.9 * high))
         Ball(x: wide / 2 + side * (wide / 2 - margin), y: high * (0.5 + 0.17 * sine(turn * 2.3)),
-            size: mix(naturalLog(small), naturalLog(7), soft(dots, from: 2 * high, to: 1.4 * high) * leaving))
+            size: mix(naturalLog(small), naturalLog(7), eased(dots, from: 2 * high, to: 1.4 * high) * leaving))
     }
 
     // The first of three dots, as far from the middle one as the third.
@@ -131,15 +131,15 @@ construct Ways {
         let round: smaller(0.1 * least, Float<bits: 32>(places.clamp.size.vector.length()) * 0.625)
         let thread: nearest(to: name)
         let angle: mix(thread.angle, 10.053, power(larger((fallen - 0.4) / 0.6, 0), exponent: 2.2))
-        let point: look.spiral.place(at: angle, arm: thread.arm).scaled(by: 1 - soft(fallen, from: 0.8, to: 1))
-        let leaves: soft(fallen, from: 0.28, to: 0.52)
-        let thin: mix(naturalLog(larger(round, 24)), naturalLog(larger(0.045 * least, 20)), soft(fallen, from: 0.36, to: 0.62))
+        let point: look.spiral.place(at: angle, arm: thread.arm).scaled(by: 1 - eased(fallen, from: 0.8, to: 1))
+        let leaves: eased(fallen, from: 0.28, to: 0.52)
+        let thin: mix(naturalLog(larger(round, 24)), naturalLog(larger(0.045 * least, 20)), eased(fallen, from: 0.36, to: 0.62))
         return Ball(x: mix(name.x, wide / 2 + point.x, leaves), y: mix(name.y, whirlpool + point.y, leaves),
-            size: mix(thin, naturalLog(0.15 * least), soft(fallen, from: 0.74, to: 0.96)), held: 1, firm: 160)
+            size: mix(thin, naturalLog(0.15 * least), eased(fallen, from: 0.74, to: 0.96)), held: 1, firm: 160)
     }
 
     // The statement stands in space: it grows past the window, and stays.
-    derived grown: soft(whirlpool, from: 0.42 * high, to: whirlpool - below(places.understand) + 0.8 * high)
+    derived grown: eased(whirlpool, from: 0.42 * high, to: whirlpool - below(places.understand) + 0.8 * high)
     derived everywhere: Ball(x: wide / 2, y: high / 2, size: naturalLog(0.62 * window.vector.length()))
 
     // The place on one of the threads that is nearest.
