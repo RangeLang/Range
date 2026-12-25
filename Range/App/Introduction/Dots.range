@@ -1,0 +1,38 @@
+import Math, View
+
+// Three dots in the middle of an empty window, a grey band above them and one
+// below, from one side of the window to the other. The ball of space becomes
+// them, so the page is told where the middle one stands.
+@view construct Dots {
+    binding middle: Frame
+    @environment look: Look
+    derived apart: smaller(300, smaller(look.window.width, look.window.height) * 0.4)
+
+    derived body: Stack(axis: .z, alignment: .center) {
+        band(ink: look.ink).frame(width: look.window.width)
+        Space {
+            Dot()
+            Dot().frame(into: $middle)
+            Dot()
+        }.layout(Row(gap: apart - 14))
+    }.frame(width: look.column, height: look.window.height)
+
+    // White round the dots and at both ends, and between them grey: it comes
+    // slowly towards the dots, and quickly towards the ends.
+    function band {
+        let ink: Color
+        return Space { point, size in
+            let away: absolute(Float<bits: 32>(point.y / size.height) - 0.5)
+            ink.with(alpha: 0.035 * soft((away - 0.05) / 0.33) * soft((0.5 - away) / 0.12))
+        }
+    }
+}
+
+// It is small where it comes into the window, and soon whole.
+@view construct Dot {
+    @environment look: Look
+    // How far it is inside the window, from the nearer end, in shares of it.
+    derived inside: 0.5 - absolute(Float<bits: 32>((layout.window.position.y + 7) / look.window.height) - 0.5)
+
+    derived body: Circle().frame(side: 14).scale(0.4 + 0.6 * soft(inside / 0.25))
+}
