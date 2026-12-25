@@ -2,27 +2,33 @@
 
 Open work only. Each line was checked against the compiler and tests on
 2026-12-24, those on the website, the introduction, tooling and the release on
-2026-12-21. Read in the source only, not tried: the 16 MB function, the two files
+2026-12-21. Read in the source only, not tried: the 16 MB function, the file
 of C, the names that wait, what is timed or counted, what a window does. What is built is in the source and tests, not here. The file
 before that date is in git history.
 
 ## Being decided
 
-- A row of a list keeps its states, where it was scrolled to and how far it has come
-  in by its place, so when the list is put in another order they stay where they were.
-  The loop says what a row is known by, not the type (George, 2026-12-24). Proposed by
-  Claude: `people.each { person in Row(person) } by: { person in person.email }` in a
-  body, which takes the place of `Stack(people.map { person in aView(of: Row(person)) })`.
+- A row of a list is known by the thing the loop was given it for, and the loop asks for no
+  key (George, 2026-12-25). Still by their place: rows that a function or a held closure
+  makes, things without a text in them, and what stands behind a `@fruit` in a thing is not
+  looked into. It costs 5 to 7 in 100 of a layout and 19 KB in each program with a window.
+- A row that changes its thing, `todos.each { $todo in TodoRow(todo: $todo) }` and in the
+  row `$todo.done: !todo.done` (George, 2026-12-25), where Examples/Todo has to hand down
+  closures with the place in the list. First a `$` leads to one element of a list,
+  `$todos[2]`; it holds after `filter` and `sort` too.
+- A long list costs all its rows at each click, 0.25 s for 1,000 of them, and more with a
+  spring on each: only those near the window are to be worked out.
+- Range on Linux, for a server and for what others run (Convex runs WebAssembly or a Linux
+  program): the file form ELF and some fourteen small things a program asks of the Mac are
+  missing. Asked of George, whether right after the introduction.
 - Of a closure that is held, missing: one that takes or gives a `T` of the type it
   stands in, `construct Row<T> { let row: (T) -> Int }`; and what a condition around
-  it found, `p.f = .present { … }`, is not known in it. A block after a call is by
-  itself the last closure of a construct, `Rule { … }`, but of a function only where a
-  `_` stands before its name: for a `let act`, `waiting { … }` says "'waiting' is a
-  function; call it", and `list.append { … }` has to be `list.append({ … })`. George
-  (2026-12-24): to leave a label out where no `_` says so is wrong, for `Button { … }`
-  too, and Swift's rules are to be followed. Swift does leave it out there, so which of
-  the two it is, is asked of him. `Rule { true }` for an `(Int) -> Bool` says "Rule has
-  no other input without a label".
+  it found, `p.f = .present { … }`, is not known in it. `Rule { true }` for a
+  `let _ run: (Int) -> Bool` says "Rule has no other input without a label". A function may
+  not keep a closure it is given, so `TextField(…).onSubmit { … }` and
+  `Pad().below { time in … }` cannot be written, and a held closure in the code of a macro is
+  not compiled yet. After `.map(.name)` nothing may be called: `.map(.twice())` is refused
+  with how it is written, and `.contains(.age > 3)` with "nothing here says which enum".
 - Accepted, not built: holding is one fact read from both ends. A construct
   lists its `members`; a member has no way to name what holds it. `parent`
   is `members` read from the other end, on every kind of declaration
@@ -53,18 +59,17 @@ before that date is in git history.
   `.absent` (Compiler/Steps/Loose.range). It is the place, as every binding is:
   `ben: Person(name: "Zoe")` gives Ada another friend. Open:
   - People in a list. A list moves them, so `$people[1]` is not written yet.
-    Proposed by Claude: it is the person who is second now, by a mark that
+    Proposed: it is the person who is second now, by a mark that
     moves along with each, as a construct had an identity in Neat
     (Construct.Identity.md at 5979ef76), and only in a list that somebody binds
     into: 16 bytes for each, and of 100,000 the first is removed in 0.41 ms
     where it takes 0.30. One that is taken out reads as absent, a copy is
     somebody else. Then `$people.each { person in $person.name: "Zoe" }`
     changes them where they are.
-  - `=` of a value with a binding is refused, and a text cannot hold a
-    person: neither may go round for ever between two who are each other's
-    friend. Proposed by Claude: two bindings are equal when they are bound to
-    the same state, and in a text a friend is written one step deep, the
-    friend's own as `$…`.
+  - `=` of a value with a binding is refused, for it may go round for ever between
+    two who are each other's friend; a text of those two does, and stops with "calls
+    go too deep". Proposed: two bindings are equal when they are bound to the same
+    state, and in a text a friend is written one step deep, the friend's own as `$…`.
   - A `$` is written into what a binding leads to, so nothing says the friend of
     one who is reached through a binding: `who.friend: .absent` is refused, and
     a function of Person does it, `$who.leaves()`.
@@ -74,17 +79,17 @@ before that date is in git history.
   - A binding a function is given, `binding who: Person?`, is not turned, nor
     let go: `who: .absent` is refused where `who` was given a Person.
   - A list of friends.
-- `#Person` is the value a function of Person is called on: built, for George to judge in
-  real code (2026-12-24: "we'll have to see"). When he keeps it: `Way = .west` in an
-  enum's own functions becomes `#Way = .west`, about 240 places, by a script that is
-  written, and `Way` alone is refused there; `read(at: 0)` in Array is `#Array[0]`. Missing:
+- `#Person` is the value a function of Person is called on, and in an enum too (George,
+  2026-12-25). To come: `Way = .west` in an enum's own functions becomes `#Way = .west`,
+  about 240 places, by a script that is written, and `Way` alone is refused there;
+  `read(at: 0)` in Array is `#Array[0]`. Missing:
   all of `#Person` in a closure that is held, which says to name it before the closure;
   `$#Person` given to what keeps the binding, `return Dial(value: $#Person)`; `#Int.twice()`
   in an extension of Int, "not compiled yet", as `b.twice()` is; and a `$` that is not
   needed, `$#Person.age: 1`, is not told.
 - What an enum says of a case: `way.name` and `way.value`, for
   `enum Way { case west: "w";  … }`, in place of the `value()` that the compiler makes.
-  Proposed by Claude. The list of the cases is decided, below.
+  Proposed. The list of the cases is decided, below.
 - Modules and projects. Decided by George (2026-12-23), being built: what a
   module is, `@project` and its imports are there. Plain `Int` is the size the
   program's project says, in its libraries too, and a library that needs a size
@@ -100,7 +105,7 @@ before that date is in git history.
       }
 
   What a module shows of itself is a macro, later;
-  modules of others come last. Proposed by Claude, and built so: beside the
+  modules of others come last. Proposed, and built so: beside the
   project only a folder of the module's name is looked into. A library is read
   as far as it is used, but of View any `Text` or `Stack` still brings half:
   `Layout.range` names the drawing of letters, `Cut.holds`, and that the fonts
@@ -109,14 +114,14 @@ before that date is in git history.
   `range build` makes the `.app`.
 - Asking a type what it holds (George, 2026-12-23: to be weighed). Only a macro
   can, and what a program needs of it a macro writes in, for the types that
-  apply it. Proposed by Claude: to stay with that; later perhaps ordinary code
+  apply it. Proposed: to stay with that; later perhaps ordinary code
   too, `#Color.members.each { member in … }`, which the compiler would write out, a
   `#` keeping it apart from the type's own names; never a program that carries
   the names of all its types.
 - When the app's own file code, `Files.range`, moves to `Range/Files`. George reviews
   the library in depth then.
 - The compiler, 35,262 lines of code, was read as a whole on 2026-12-24.
-  Proposed by Claude, each tried on a copy that gave the same output: 233 loops
+  Proposed, each tried on a copy that gave the same output: 233 loops
   written by hand become `graph.items(of: call, .with).each { item in … }`, 448 lines
   fewer, and a check takes 3.5 in 100 longer once a function with @iteration of
   up to 60 steps is put in place of its call (`isShort`,
@@ -135,9 +140,8 @@ before that date is in git history.
   2026-12-24). `range run` does it for one with a window: the next program takes the
   place of the one that runs and finds its windows open and each state with its value,
   by the names of the views and the states (Range/Next); the web waits. The same is
-  still to come for the music, which has a way of its own (Examples/Live), for a
-  server, and for the Range app, whose loop is its own too: with it go App/Live,
-  Machine/Live.range and one of the two files of C. An edited `state count: 5` does not
+  still to come for the music, which has a way of its own (Examples/Live), and for a
+  server. An edited `state count: 5` does not
   show in the window's own view, which keeps what it has, and of two windows one that
   was closed opens again. Of the 0.37 s from saving to the new program nearly all is
   the compile, which makes everything anew; the program grows by 0.7 MB with each save.
@@ -148,13 +152,18 @@ before that date is in git history.
   that scrolls into the window, with something that sets it off and maths of
   one's own; then a place in the app where a changed line changes what is
   playing, as in Strudel; and something around it, such as a scale, for every
-  note. Proposed by Claude, being sketched: a sound is a function of time, as a
+  note. A sound is a function of time, as a
   picture is one of a point, `function wave { let time: Float;  … }`, and larger
   sounds are made of smaller ones, as views are. `Waterfall().sound(Water())`,
   `Button("Save").sound(Click(), on: .press)` are there, `import Sound`, with `Loop`,
-  `Beats`, `tone` and `Scale`; nobody has heard them by ear yet. `.below(900)` and
-  `.above(1800)` take from a sound what is higher or lower, `.room(0.4)` gives a part of it
-  into the room, which is always of 2 seconds in a window. Missing: `Ball().sound(Rolling()) {
+  `Beats`, `tone` and `Scale`. `.below(900)` and
+  `.above(1800)` take from a sound what is higher or lower. `.reverb(0.3)`, with rooms of one's
+  own, `.echo(every: 0.3)`, `.chorus(0.5)` and `.drive(0.5)` are there, all worked out in Range
+  (George, 2026-12-25). An amount that changes stands around the sound, `Filtered(Pad()) { time
+  in … }` and `Bent(Pad()) { value, time, ear in … }`. An echo costs the whole sound once more
+  for each time it comes back; a drive makes a quiet sound louder and a loud one softer. Being
+  built: the introduction's song gets what the website's has, a small room for the strokes, a
+  dark one of seven seconds behind the whirlpool and a small loudspeaker there. Missing: `Ball().sound(Rolling()) {
   ball in ball.speed / 10.0 }`; `Space { … }.reverb(0.3)`; how a modifier is written outside of View, not as
   `extension @view { function sound { … } }`, says George, who thinks of another system
   for modifiers and will tell it. The player ends where nothing is heard, so the first
@@ -163,7 +172,7 @@ before that date is in git history.
   `Scroll` and `Lens`, of three dimensions, in which a page is a plane. What can
   be seen or touched goes inside, what cannot comes after it with a dot: the
   layout, which says where things go and is how a page is flat; a sound;
-  reverb, which is the room. Proposed by Claude: a space that holds more than it
+  reverb, which is the room. A space that holds more than it
   has room for scrolls, with nothing to write. What scrolls is the place one
   looks from, `Walk().seen(from: $eye)`, as a camera is; a maze is many things
   with places, and of four dimensions a cut is shown. Decided (George,
@@ -185,9 +194,10 @@ before that date is in git history.
   should stay with the one it began in until the fingers leave. A pinch over a Space that
   stands in a Lens stops at the Space. Where all fits again, the place one was scrolled to is
   forgotten. A view of
-  a program's own called `Row`, `Column`, `Grid` or `Wrap` hides the layout of that name. One
-  thing in the middle of another is `.layout(AlongAxis(axis: .z, alignment: .center))`, which
-  has no short name. A thing moved by its own position makes its Space larger, so one that
+  a program's own called `Row`, `Column`, `Layers`, `Grid` or `Wrap` hides the layout of that
+  name. Asked of George: one `Stack(.x, gap: 16) { … }`, whose axis may change as it runs, in
+  place of `Space { … }.layout(Row(gap: 16))`, and `Field { point in … }` for a colour at each
+  point; he likes `Field`. A thing moved by its own position makes its Space larger, so one that
   the eye itself moves, `Sky().position(y: eye.y * 0.5)`, moves the end too, and
   `eye: Position(y: 100000)` shows nearly empty space. `.layout` after a fill or a room
   is said of the Space around, which holds one thing, and nothing tells one.
@@ -198,7 +208,7 @@ before that date is in git history.
   `Stack { … }.corners(12.0).color(blue)`. Both ways stand side by side today,
   `boundary:` and `color:` on `Stack`, `.shape(as:)` and `.fill(color:)` on any
   view. How modifiers work is to be talked about first: is a member marked, does
-  a macro say how a modifier is handled (George, 2026-12-24)? Proposed by Claude:
+  a macro say how a modifier is handled (George, 2026-12-24)? Proposed:
   a member marked `@modifier` may be given after the dot, and whoever declares it
   handles it, Text its size, a Space the place of what is in it. Put off by George
   (2026-12-24) until all else is settled.
@@ -221,14 +231,13 @@ before that date is in git history.
   circle as a stroke and round corners are missing.
 - Range is only its introduction, all of it in Range (George, 2026-12-24), over the
   whole window, with its icon, About and Set Up. A file browser and an app that makes
-  fonts are to be programs of their own among the examples, written anew on the new
-  buttons (3f15e29c has what they are written from), after hot reload, one Space for
-  everything and sound on views (George, 2026-12-24), which are there. The website's page
-  has changed since: the app's is older from the macro's code on, and lacks the end and the
-  song. It is being written anew on View's own window, `range run Range/App/Introduction`:
-  every section is there. To come: one page of them, the song, each figure with its own sound,
-  `LineFigure().sound(Bass())`, and a place for About and Set Up in the app's menu. Then it
-  takes the old one's place. Since
+  fonts are programs of their own among the examples. The font maker's line to type in is cut
+  at the edge, for a field is one line, and View draws a font file's curves as short straight
+  pieces, whose corners show from 300 points on. The app is Range/App/Introduction, with About
+  Range and Set Up Range in the menu and Set Up at the page's end (George, 2026-12-25). Set Up
+  does not open by itself the first time, Escape closes no window, a picture is only of a
+  program's first one, and a `range` link to an app that was moved away says "Could not create
+  the link". Since
   the cut only pictures of the app were looked at, not its window. Nothing goes out before
   he says so.
 - The Mandelbrot dives for a minute, 281 trillion times, as each doubling asks for 16
@@ -257,13 +266,15 @@ Decided by George on 2026-12-23, being built:
 ## Language and compiler
 
 Wrong results or silence:
-- `construct Box<T: @shape> { let v: T;  derived show: "\(v)" }` with a Square, which cannot
-  be written in a text, compiles, and `show` is empty.
+- `construct G<T> { let v: T;  function got { return v } }` with a type that holds a binding
+  lets the binding outlive its state.
+- In a function of a value a state that a closure wrote meanwhile reads as before.
 - `at: .absent` in a closure, where `at` is a `binding at: Int?` of the type it stands in,
   lets go only of the closure's own. If what holds the closure cannot change it is refused, with
   a sentence that leads astray, and otherwise it does nothing.
 - `Array<Int>(count: 3)` compiles and says that it holds 3, with nothing in it;
-  so does `list.count: 9`. The first read stops: "no element at 0: count is 0".
+  so does `list.count: 9`. The first read stops: "no element at 0: count is 0". Asked of
+  George, whether to write `count` is refused.
 - A body that holds a binding to its own view is not refused where the program has a
   view with a type between < >, `Row<Content: @view>`.
 - `derived d: f()` changes a state where `f` runs a closure that it made itself,
@@ -283,7 +294,10 @@ Refused, and should work:
 - A function for one type a generic is given, `extension File<Folder> { … }`:
   "extension requires a declaration name". So `write(value: Folder())` on a
   File<Folder> compiles, and answers `.isFolder` when it runs.
-- `"\(problem)"` for a case without a payload, where another case has one.
+- `.next()` where a `Grid<width: 4>` is asked: "not compiled yet". `.none` given to two
+  functions of one name. `let a: .geist` says "which enum", for nothing says the type.
+- A closure given to a construct in the `#graph` of a library's macro: "not compiled yet:
+  calling '{ … }'". A piece of code that reads a name can say "read before its declaration".
 - Two returns of which one says a width only inside, `return Box(v: 1)` and `return Box(v:
   Int<bits: 32>(k))`: "not compiled yet: a place for Box<Int<bits: 32>> and Box<Int>".
 - An Int cannot be read from a text: `Int("12")` says "requires Int; found String".
@@ -382,10 +396,9 @@ Integer bit functions:
   Compiler/Graph/LanguageMacro.range, what it does itself is
   Compiler/Steps/Primitive.range.
 - Floats are read and written through strtod and snprintf of the system.
-- Two files of C are left, each built by clang: Server/Native/SecureListener.c,
-  which speaks TLS for the server through the system's Network framework, and
-  App/Live/Module.c, which hosts the app and takes in its new code (live reload).
-  For the first Range needs a function of its own that the system may call:
+- One file of C is left, built by clang: Server/Native/SecureListener.c,
+  which speaks TLS for the server through the system's Network framework.
+  For it Range needs a function of its own that the system may call:
   Network.framework calls blocks, on a thread of its own, and Range's counts of
   who holds a block of memory are made for one thread. The older TLS of
   Security (SSLHandshake, which Apple calls out of date) asks only for two plain
@@ -416,16 +429,14 @@ Integer bit functions:
   more than 16 bytes that C gives back; a ninth input, or a list of texts, given
   to C. As a macro runs,
   `m.value = .present(1)` is not asked yet.
-- What still makes programs large: each kind of view costs one 8 KB. A large value that is
-  made in the frame is written one word at a time, 162 KB of the introduction's 1,224, and in
-  129 of them the word is a number that is known. (To take values out of their blocks, which
-  was thought to be the most, is at most 50.) `$into.one: x` on a large value behind a binding
-  takes all of it out and puts it back. A view holds each large `@environment` value by itself. What a call
+- What still makes programs large: each kind of view costs one 8 KB. `$into.one: x` on a large
+  value behind a binding takes all of it out and puts it back. A view holds each large
+  `@environment` value by itself. What a call
   gives back in 14 registers is stored and then copied to where it lives. A function of the
   graphics chip gives back several numbers one by one, `thread float &o`, where one struct
   would take a third of the room.
-- `Pass(into: $into)`, a construct that holds a binding, given on by functions that call each
-  other, kept a compile busy for more than 100 seconds without an end.
+- Many kinds of view that each hold several others cost more than the square of their number
+  to compile.
 - What a value of several types may be is met as a program is laid out, and each new one
   has all laid out once more: 100 types that each make the next take 2.6 times as long
   as before, 200 of them 4 times.
@@ -494,24 +505,33 @@ Still in shell, in this order:
   program is refused.
 - Put off (George, 2026-12-23): laws, tests with inputs that Range fills
   with values, and says the smallest that fails.
-- Asked of George: whether `"\(list)"` writes any value as a failing test
-  shows it, `[1, 2]` and `Cart(items: ["apple"])`, in every text or only in `print(list)`.
 
 ## Library
 
 - No dictionary.
 - Files (`Range/Files`): `move(to:)` to another disk answers
   `.other(18)`, "Cross-device link", where it should copy and then remove.
-  `changed` is seconds since 1970: Range has no calendar and no time zones, so the file
-  browser says the day and the hour in UTC. No FileSystem in memory
+  `changed` is seconds since 1970, and the file browser says the day and the hour in UTC, for
+  Range has no dates. George wants them "first class" (2026-12-25), to be talked over:
+  proposed are a day, a time of the day and a moment as three things, `Hours(2)` and
+  `Minutes(15)` as measures, `Months(1)` as a step in the calendar, and a moment said in a
+  place, `concert.in(.tokyo)`. No FileSystem in memory
   for tests, and none for Linux. `@document` does not yet write `made` and
   `written` from a type's fields.
 - Color: conversions as derived members (the externs are `@pure` now); hex
   with alpha and from text; Display P3; `sendColor` takes four floats.
+- A type that says `<` has no `>`, `<=` and `>=` by it, a text neither. After the next kept
+  copy of the compiler `Files.sorted` and `Files.before` can be `.sort()`.
 - OKLCH hue, `sine` and `cosine` take floats, not an Angle. Length × Length
   is a Length, not an Area.
+- Colors and measures are one design (George, 2026-12-25: to be talked over): each way to say
+  a color is a type of its own, and `RGB(sky)` turns one into another as `Fahrenheit(outside)`
+  does a temperature; the standard one is EvenLCH, whose lightness alone says the contrast
+  (it is there, and `mixed` goes through EvenLab). One color that is two, for light and for dark, is a construct,
+  `ColorAppearance(light: …, dark: …)`; an app adds its own to `enum Colors`. Asked of him,
+  whether what is asked as Celsius turns a Fahrenheit by itself.
 - `Int(f)` of a Float is refused: `Math.nearestWhole`, `floor` and `truncated`
-  lead there, the last of 32 bits only. Proposed by Claude: `Int(nearest: f)`,
+  lead there, the last of 32 bits only. Proposed: `Int(nearest: f)`,
   `Int(down: f)`, `Int(up: f)` and `Float<bits: 32>(nearest: x)`, which say how
   they round.
 - Math takes longer than C: a sine 8 nanoseconds where that takes 3, a power 51
@@ -528,7 +548,7 @@ Still in shell, in this order:
 ## GPU
 
 - A function in a `@gpu` function that is lent a part of what it reads is refused, in six
-  lines. `mixed(with:amount:)` of a Color cannot be used there, for its OKLab has numbers of
+  lines. `mixed(with:amount:)` of a Color cannot be used there, for its EvenLab has numbers of
   64 bits.
 - A `Space { point, size in … }` cannot ask what lies behind it, as a `@fragment function`
   with a `@behind` input does; so what needs that is named by a text.
@@ -551,9 +571,7 @@ Still in shell, in this order:
 
 - How a text looks is said with a dot, as in SwiftUI (George, 2026-12-24):
   `Text("Range").font(Font.geist, size: 96).bold()`, on a Stack for every Text in it that
-  says nothing else. To come: `.font(.geist)`, for `.geist` without `Font` names only the
-  case of an enum (asked of George, as is `.white` for a color). `.color(blue)` on a Stack is
-  the letters in it, and
+  says nothing else. `.color(blue)` on a Stack is the letters in it, and
   what lies behind them is its `color:` or `.fill(color:)`. A new word of this kind is a line
   in Macros/View.range.
 - A text that is measured and then not placed, the wide one of a FirstFit, does not have its
@@ -579,8 +597,17 @@ Still in shell, in this order:
 - No rotation, no min or max sizes, no Path of several colors, no gradient of several stops,
   no outline round letters, and `.border` of an `Outline` goes round its box. Letters that each have a
   place of their own the introduction draws by itself (`Strewn`, App/Introduction/Whirlpool.range).
-- Every window is dark, with white letters. Whether it is as the Mac is, light or dark, and how
-  a program says otherwise, is asked of George.
+- A window is light or dark as the Mac is set. Not tried: a switch of the Mac while one is
+  open. The ground of `LocalLight` is white in a dark window too. A switcher of its own for a
+  program comes later (George, 2026-12-25).
+- No line through a text, and no small button without a ground.
+- One picture lays all out about five times. A layout is not kept from one picture to the next
+  where a view with a `$` state of its own holds an `Array<@view>`, or a view bound to a state
+  around it; the compiler believes that `KindOf<View>` holds a view, so one with a state and a
+  closure may be laid out once more. `viewPasses` cannot both place and click in a derived.
+- An `@environment` state whose value comes from a function is not handed on by itself. A child
+  that reaches out of a `.grows()` Space takes the scroll. `Near`, which works out only what is
+  near the window, stands in the introduction and could move into View.
 - `.padding(8, top: 4)` says "'padding' takes 0 arguments; 1 supplied".
 - A state's first value is worked out again with each picture, `state dive: Dive().next()`.
 - A Stack that is all of a window and does not fill it gives a Scroll or a Rectangle
@@ -616,14 +643,14 @@ Still in shell, in this order:
 - A `TextField` is one line. Dead keys, a key held for its accents and the ways to write Chinese
   or Japanese need a class made as the program runs, with functions that C can call. The
   caret blinks on in a window behind others; no pointer of its own, no Control-A or -E.
-  `TextField(…).onSubmit { … }` cannot be written, for a function may not keep a closure it is
-  given, nor a field for `$texts[0]`.
+  Nor can a field for `$texts[0]`.
 - An opacity fades each thing in a view by itself, so two strokes that cross are brighter
   there. A view faded as one would need a picture of its own first. A spring moves and
   resizes; a color, an opacity or a scale it does not reach, and how stiff it is cannot change
   on the way.
-- A program cannot add lines to the menu, and Quit in the Dock ends the process where it
-  is. Of two windows that share a state only the one that was clicked is drawn again.
+- Quit in the Dock ends the process where it is. `isOpen` is ignored in `present(Window(…))`.
+  A line of the menu that changes no state brings every window with `isOpen` forward. After an
+  edit a window that was closed by hand can come back.
 - `$frames[at]`, a row of a list that is told where it stands, waits for a binding to an
   element.
 - A text breaks at spaces only, not after a hyphen. Rows in rows that lack room are
@@ -640,10 +667,7 @@ Still in shell, in this order:
 - A Loop cuts a sound that still rings through a sharp filter where the next stretch begins.
   Where a sound comes from and how high it is cannot move while it sounds, and the room cannot be heard
   without what sounds in it. `[0..<n].map { … }` of sounds is no list of `@sound`; a loop in the block is.
-- The introduction's graph layout is JavaScript at build time, and its code
-  samples are read from `Website/src/lib/code-pieces.ts`, but for the four
-  that only the app still shows, in `App/Introduction/code-pieces.ts`. The
-  article's prose is written twice, in the app and on the website.
+- The introduction's prose is written twice, in the app and on the website.
 
 ## Tooling, site and release
 
@@ -664,7 +688,9 @@ Still in shell, in this order:
   bodies came to is kept (Compiler/Macros/Bodies.range). It offers no keywords,
   and nothing after `import`. Which folders make up Range's own sources
   is written in build-range and again in
-  LanguageServer/OpenProgram.range.
+  LanguageServer/OpenProgram.range. After `Font.` it does not offer the derived values. A
+  server that was started before a new `range` becomes the new one by itself, but what the new
+  one can do beyond the old the editor learns only at its next start.
 - Website samples still show `macro name()`, `<let …>`, bare-name
   declarations and "RangeView", and `for`: black-hole-ml-new.ts, black-hole-view-source.ts and
   routes/posts/intro-to-range-shapes (range-render.ts lists it as a word). Those the app shows
