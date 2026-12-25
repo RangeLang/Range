@@ -1,11 +1,11 @@
 import Math
 
-// The icon large, and below it in the sizes a Mac shows it in, to look at while
-// one changes the artwork (RangeIcon.range):
+// The icon large, and below it in the sizes a Mac shows it in and square, as an
+// iPhone gets it, to look at while one changes the artwork (RangeIcon.range):
 //
 //     range run Examples/RangeIcon
 @app construct IconApp {
-    derived body: Window("Range Icon", width: 720, height: 720, smallest: Size(width: 400, height: 400)) { Sizes() }
+    derived body: Window("Range Icon", width: 720, height: 720, smallest: Size(width: 480, height: 400)) { Sizes() }
 }
 
 @view construct Sizes {
@@ -19,6 +19,7 @@ import Math
                 [128, 64, 32, 16].each { points in
                     Stack(.y, gap: 8, alignment: .center) { Artwork(side: Length(points));  Text("\(points)").font(size: 12) }
                 }
+                Stack(.y, gap: 8, alignment: .center) { Artwork(side: 60, square: true);  Text("iPhone").font(size: 12) }
             }
         }
     }

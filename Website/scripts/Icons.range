@@ -1,0 +1,55 @@
+import Files, RangeIcon, View
+
+// The website's icons, all of the one drawing that the app has too
+// (Examples/RangeIcon), each cut as its place wants it:
+//
+//     range run Website/scripts/Icons.range Website/public
+@main {
+    let words: Array<String>
+    words.count != 2 -> { print("usage: range run Website/scripts/Icons.range <folder>");  return 64 }
+    let folder: words[1]
+    state renderer: renderer2D()
+
+    function draws {
+        let _ icon: @view
+        let pixels: Int
+        let name: String
+        let size: Size(width: 1024, height: 1024)
+        let placed: layout(root: icon, size: size, within: nothingProvided())
+        return savePicture(renderer: $renderer, placed: placed, size: size, path: "\(folder)/\(name)", scale: Float<bits: 32>(pixels) / 1024, transparent: true)
+    }
+
+    // A browser shows it in a tab as it is.
+    let tabs: [16, 32, 48]
+    tabs.each { side in !draws(Artwork(side: 1024), pixels: side, name: "favicon-\(side).png") -> return 1 }
+    // A phone rounds it itself, on the home screen and beside what plays.
+    !draws(Artwork(side: 1024, square: true), pixels: 180, name: "apple-touch-icon.png") -> return 1
+    !draws(Artwork(side: 1024, square: true), pixels: 512, name: "now-playing.png") -> return 1
+    // On the page it has the margin that it has on a Mac.
+    !draws(RangeIcon().icon, pixels: 402, name: "range-app.png") -> return 1
+    return together(sides: tabs, folder: folder)
+}
+
+// favicon.ico, for who asks for that alone: the pictures of the tabs one after
+// another, and before them how large each is and where it begins.
+function together {
+    let sides: Array<Int>
+    let folder: String
+    state head: Array<Byte>()
+    state pictures: ""
+    function short { let _ value: Int;  head.append(Byte(value % 256));  head.append(Byte(value / 256)) }
+    function long { let _ value: Int;  short(value % 65536);  short(value / 65536) }
+    short(0);  short(1);  short(sides.count)
+    sides.each { side in
+        let read: File<String>(path: "\(folder)/favicon-\(side).png").read()
+        let picture: { read = .done(bytes) -> bytes;  return 1 }
+        head.append(Byte(side));  head.append(Byte(side));  short(0)
+        short(1);  short(32);  long(picture.count);  long(6 + 16 * sides.count + pictures.count)
+        pictures: pictures + picture
+    }
+    File<String>(path: "\(folder)/favicon.ico").write(value: byteStorage(bytes: head, length: head.count) + pictures) = .failed(problem) -> {
+        print("cannot write favicon.ico: \(problem.message())")
+        return 1
+    }
+    return 0
+}

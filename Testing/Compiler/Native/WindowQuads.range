@@ -23,7 +23,7 @@ construct Badge {
 
     derived body: Stack(.z, alignment: .center) {
         orange
-        RangeGlyph(side: side, ink: Color(red: 1.0, green: 0.97, blue: 0.92), ground: orange)
+        RangeGlyph(side: side, ink: Color(red: 1.0, green: 0.97, blue: 0.92))
     }.fill(color: Colors.hex(value: 0x698DD6)).frame(side: side).shape(as: ContinuousRectangle(radius: 64.0 * unit))
 }
 

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# The programs in Examples: each builds, and the two that only print say what
-# their own comments say. The others open windows and play sound, so they are
-# never started. With a path, that `range` is asked instead of one built here.
+# The programs in Examples, and the one that draws the website's icons: each
+# builds, and the two that only print say what their own comments say. The others
+# open windows and play sound, so they are never started. With a path, that
+# `range` is asked instead of one built here.
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd -P)"
@@ -22,6 +23,7 @@ files="$(git ls-files Examples 2> /dev/null || true)"
 [[ -n "$files" ]] || files="$(find Examples -type f)"
 examples="$(tr '\n' '\0' <<< "$files" | xargs -0 grep -lsE '^@(main|app) ' | cut -d/ -f1-2 | sort -u || true)"
 [[ -n "$examples" ]] || { echo "examples: there is none" >&2; exit 1; }
+examples+=$'\nWebsite/scripts/Icons.range'
 
 mkdir "$work/built" "$work/wrong"
 tr '\n' '\0' <<< "$examples" | xargs -0 -n 1 -P 4 bash -c 'name="$(basename "$1" .range)"
