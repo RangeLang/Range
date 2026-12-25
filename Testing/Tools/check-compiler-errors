@@ -158,7 +158,7 @@ with ThreadPoolExecutor(workers) as pool:
     base = language + ["Range/Core", "Range/Gpu"]
     compile_ = {
         "the compiler": base + ["Range/Files", "Range/JSON", "Range/Highlighting", "Range/Compiler", "Range/CLI"],
-        "the app": base + ["Range/%s" % part for part in ("Files", "Highlighting", "Next", "Sound", "View")] + ["Examples/RangeApp"],
+        "the app": base + ["Range/%s" % part for part in ("Files", "Highlighting", "Next", "Sound", "View")] + ["Examples/RangeIcon/%s.range" % part for part in ("Project", "RangeIcon")] + ["Examples/RangeApp"],
         "the server": base + ["Range/View", "Range/Server", "Examples/Server"],
     }
     for path in sorted(glob.glob("Testing/Compiler/Native/*.range")):

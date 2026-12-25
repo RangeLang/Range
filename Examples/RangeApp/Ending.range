@@ -1,4 +1,4 @@
-import Math, Sound, View
+import Math, RangeIcon, Sound, View
 
 // The end of the page: Get Range, held in the middle of the window from where
 // the hole in space begins to open until a while after space has gone, then a
@@ -46,7 +46,7 @@ import Math, Sound, View
     derived body: Space {
         Text("Get Range").lineHeight(look.heading * 1.2).font(look.headingFont, size: look.heading).tracking(look.heading * -0.035)
         // The artwork has a margin, as every icon on a Mac.
-        Space { RangeIcon(side: 108) }.padding(13).padding(y: 24)
+        Space { Artwork(side: 108) }.padding(13).padding(y: 24)
         Space {
             GitHubMark()
             Text("GitHub").lineHeight(20).font(.geistLink, size: 15)

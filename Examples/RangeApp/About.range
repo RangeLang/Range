@@ -1,4 +1,4 @@
-import View
+import RangeIcon, View
 
 // What "About Range" in the menu shows.
 @view construct About {
@@ -7,7 +7,7 @@ import View
 
     derived body: Stack(axis: .z, alignment: .center) {
         Space {
-            RangeIcon(side: 180)
+            Artwork(side: 180)
             Text("Range").font(size: 28).fontWeight(.semibold).padding(top: 20)
             version != "" -> Text("Version \(version)").font(size: 14).color(ink.soft).padding(top: 4)
             Text("GitHub").font(size: 14).padding(x: 22, y: 10).shape(as: Capsule()).fill(color: ink.faint)

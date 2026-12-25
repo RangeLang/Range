@@ -129,8 +129,8 @@ view=("${core[@]}" Range/Core Range/Gpu Range/View Range/JSON)
 drawn="ten sizes"
 mkdir "$work_root/icon"
 echo 'import View
-@main { let words: Array<String>;  saveIcon(Range().icon, into: words[1]) -> return 0;  return 1 }' > "$work_root/icon.range"
-asked 0 "" --quiet -o "$work_root/icon-program" "${view[@]}" Examples/RangeApp/{Project,RangeIcon}.range "$work_root/icon.range"
+@main { let words: Array<String>;  saveIcon(RangeIcon().icon, into: words[1]) -> return 0;  return 1 }' > "$work_root/icon.range"
+asked 0 "" --quiet -o "$work_root/icon-program" "${view[@]}" Examples/RangeIcon/{Project,RangeIcon}.range "$work_root/icon.range"
 status=0
 "$work_root/icon-program" "$work_root/icon" > "$work_root/out" 2>&1 || status=$?
 if [[ $status != 0 ]] && grep -Fq "this computer has no Metal device" "$work_root/out"; then drawn="no GPU here"

@@ -2,7 +2,7 @@ import Math, View
 
 // The shader measures distance in the final frame, in points.
 @view
-construct RangeIcon {
+construct Artwork {
     let side: Length
     let rainbow: Gradient(from: Colors.hex(value: 0xBA82FF),
         to: Colors.hex(value: 0xF54078),

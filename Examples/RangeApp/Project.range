@@ -1,4 +1,4 @@
-import View
+import RangeIcon, View
 
 // The app, as a project. In Toolchain lies what it brings along so that it can
 // set up the command (SetUp.range): links to the libraries, and the command, which
@@ -8,7 +8,7 @@ import View
 //     Examples/RangeApp/Toolchain/range build Examples/RangeApp -o Range.app
 @project(imports: [View]) construct Range {
     // The artwork has a margin, as every icon on a Mac.
-    let icon: Stack(padding: 100) { RangeIcon(side: 824) }
+    let icon: Stack(padding: 100) { Artwork(side: 824) }
     let identifier: "org.rangelang.range"
     // That of the command (CLI/Commands/Version.range).
     let version: "0.1"

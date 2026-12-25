@@ -1,0 +1,8 @@
+// The icon as an app of its own, which has it as its icon too:
+//
+//     range build Examples/RangeIcon -o RangeIcon.app
+@project(imports: [View]) construct RangeIcon {
+    // The artwork has a margin, as every icon on a Mac.
+    let icon: Stack(padding: 100) { Artwork(side: 824) }
+    let identifier: "org.rangelang.icon"
+}

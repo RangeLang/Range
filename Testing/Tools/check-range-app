@@ -37,7 +37,7 @@ for down in 0 -9000 -1000000; do RANGE_TIME=2 RANGE_SCROLL=$down picture "page$d
 
 # The same sources, with the cards in the place of the app.
 mkdir "$work/sources"
-cp -RL ../Examples/RangeApp "$work/sources/"
+cp -RL ../Examples/{RangeApp,RangeIcon} "$work/sources/"
 rm -r "$work/sources/RangeApp/Toolchain"
 sed -i '' '/^@app/,/^}/d' "$work/sources/RangeApp/Main.range"
 cp ../Testing/RangeApp/Cards.range "$work/sources/RangeApp/"

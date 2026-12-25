@@ -1,4 +1,4 @@
-import Files, Math, View
+import Files, Math, RangeIcon, View
 
 // The command that the app brings with it, and the link that has a terminal
 // find it. The link leads into the app, so a new app in its place is found too.
@@ -76,7 +76,7 @@ construct RangeTools {
 @view construct SetUpCard {
     derived body: Stack(axis: .z, alignment: .center) {
         Space {
-            RangeIcon(side: 88)
+            Artwork(side: 88)
             SetUp().padding(top: 18)
         }.layout(Column(alignment: .center))
     }
