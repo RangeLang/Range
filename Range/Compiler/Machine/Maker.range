@@ -136,6 +136,11 @@ construct Maker {
     state homes: Array<Int>()
     // The word that has the same value for as long as this one lives.
     state same: Array<Int>()
+    // What is known at the row that is looked at (Answered.range).
+    state facts: Array<Known>()
+    // By the word: -1 where something is asked of it, and -2 where something
+    // may be known of it.
+    state wanted: Array<Int>()
     // How many of x19 to x28 it uses, and how many words of the frame.
     state saved: 0
     state savedFloats: 0
@@ -254,11 +259,11 @@ construct Maker {
         shorten()
         decide()
         live()
-        join()
+        carried()
         rename()
         tidy()
         shorten()
-        loosen()
+        answered()
         knownFirst()
         own()
         live()
@@ -317,16 +322,18 @@ construct Maker {
         [0..<lists.count].each { at in lists[at] >= 0 -> lists[at]: same[lists[at]] }
         [0..<rows.count].each { at in
             let row: rows[at]
-            isListed(does: row.does) | row.does = .goes | row.does = .stays | row.does = .closes -> continue
-            let a: { row.a >= 0 -> same[row.a];  row.a }
-            let b: { row.b >= 0 & readCount(row: row) = 2 -> same[row.b];  row.b }
-            rows[at]: Row(does: row.does, a: a, b: b, makes: row.makes, thing: row.thing, to: row.to, fits: row.fits, touches: row.touches)
+            row.does = .goes | row.does = .stays | row.does = .closes -> continue
+            let on: isListed(does: row.does)
+            let a: { !on & row.a >= 0 -> same[row.a];  row.a }
+            let b: { !on & row.b >= 0 & readCount(row: row) = 2 -> same[row.b];  row.b }
+            let makes: { !isMany(row: row) & row.makes >= 0 -> same[row.makes];  row.makes }
+            rows[at]: Row(does: row.does, a: a, b: b, makes: makes, thing: row.thing, to: row.to, fits: row.fits, touches: row.touches)
         }
     }
 
     // A word that is made once, and of a known number, is that number where
     // it is copied, put into a block or given to a call: it needs no register
-    // until then.
+    // until then. A small one is in the instruction that compares with it.
     function knownWords {
         state makes: Array<Int>()
         state knowns: Array<Int>()
@@ -342,6 +349,10 @@ construct Maker {
                 let word: lists[which]
                 word >= 0 -> { knowns[word] < 0 & floats[word] = 0 -> lists[which]: knowns[word] }
             } }
+            compares(does: row.does) | row.does = .adds | row.does = .subtracts -> {
+                let is_: { row.b >= 0 -> { floats[row.b] = 0 -> knowns[row.b];  0 };  0 }
+                is_ < 0 & small(word: is_) >= 0 & literals[{ is_ < 0 -> -1 - is_;  0 }] = -1 -> rows[at]: Row(does: row.does, a: row.a, b: is_, makes: row.makes, thing: row.thing, to: row.to)
+            }
             row.does != .copies -> continue
             let from: { row.a >= 0 -> knowns[row.a];  row.a }
             from = 0 -> continue
@@ -349,6 +360,34 @@ construct Maker {
             row.a >= 0 -> rows[at]: Row(does: row.does, a: from, b: row.b, makes: row.makes, thing: row.thing, to: row.to)
         }
     }
+
+    // A function that stands in place of its call works on copies of the words
+    // it changes and copies them back, `all.append(1)`: where nothing looks at
+    // the words in between, and no way leads out, both are one.
+    function carried {
+        join()
+        rows.each { row, at in
+            row.does != .copies | row.a < 0 -> continue
+            let from: froms[row.a]
+            from < 0 | untils[row.a] != at | at - from > 64 | same[row.a] != row.a | same[row.makes] != row.makes | regionOf[row.a] >= 0 | regionOf[row.makes] >= 0 -> continue
+            let came: rows[from]
+            came.does != .copies | came.makes != row.a | came.a != row.makes | elements[row.a] != elements[row.makes] | floats[row.a] != floats[row.makes] -> continue
+            state apart: true
+            [from + 1..<at].each { which in
+                let one: rows[which]
+                let to: goesTo(row: one)
+                to >= 0 & (to <= from | to > at) -> apart: false
+                [0..<readCount(row: one)].each { place in stoodFor(word: readAt(row: one, at: place)) = row.makes -> apart: false }
+                [0..<madeCount(row: one)].each { place in stoodFor(word: madeAt(row: one, at: place)) = row.makes -> apart: false }
+                !apart -> break
+            }
+            apart -> { same[row.a]: row.makes;  rows[from]: nothing;  rows[at]: nothing }
+        }
+        [0..<words].each { word in same[word]: stoodFor(word: word) }
+    }
+
+    // The word that stands for `word` and for those that stand for it.
+    function stoodFor { let word: Int;  state one: word;  one >= 0 & { one >= 0 -> same[one] != one;  false } { one: same[one] };  return one }
 
     // Where a word is only copied to one that lives while the first is not
     // written, both are one.

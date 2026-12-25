@@ -1152,39 +1152,6 @@ extension Maker {
         }
     }
 
-    // What a loop counts is below its end each time round, so one more is
-    // still a number: `at < n { …;  at: at + 1 }`. The test stands before the
-    // loop and at its end, and nothing else makes the word in it.
-    function loosen {
-        // How many jumps lead to each row.
-        state enters: Array<Int>()
-        [0..<rows.count + 1].each { at in enters.append(0) }
-        rows.each { row in let to: goesTo(row: row);  to >= 0 -> enters[to]: enters[to] + 1 }
-        [2..<rows.count].each { end in
-            let back: rows[end]
-            back.does != .whenever | back.b > end -> continue
-            let start: back.b
-            let below: rows[end - 1]
-            below.does != .isLess | below.makes != back.a | start < 2 -> continue
-            let first: rows[start - 2]
-            first.does != .isLess | first.a != below.a | rows[start - 1].does != .unless | rows[start - 1].a != first.makes -> continue
-            first.b != below.b & !(first.b < 0 & below.b < 0) -> continue
-            state adds: -1
-            state count: 0
-            [start..<end].each { at in
-                let row: rows[at]
-                isMany(row: row) -> { [0..<row.makes].each { which in lists[row.a + row.b + which] = below.a -> count: 2 } }
-                row.touches >= 0 -> { touchMakes(row: row, word: below.a) -> count: 2 }
-                !isMany(row: row) & row.makes = below.a -> { count: count + 1;  adds: at }
-            }
-            // Only the loop's own end may lead to its start.
-            count != 1 | enters[start] != 1 -> continue
-            let row: rows[adds]
-            row.does = .adds & row.a = below.a & row.b < 0 ->
-                { numbers[-1 - row.b] = 1 -> rows[adds]: Row(does: row.does, a: row.a, b: row.b, makes: row.makes, thing: row.thing, to: row.to, fits: true) }
-        }
-    }
-
     // ---- how long each word lives
 
     function live {

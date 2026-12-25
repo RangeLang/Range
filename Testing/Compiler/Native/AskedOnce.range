@@ -1,0 +1,70 @@
+// What stands in place of a call changes the words of a list where they are,
+// unless something looks at them in between; and one more where something holds
+// is added without a branch.
+function many { let _ n: Int;  state all: Array<Int>();  [0..<n].each { at in all.append(at) };  return all }
+
+function push {
+    binding all: Array<Int>
+    let n: Int
+    let had: all
+    $all.append(n)
+    $all.append(had.count)
+    n = 3 -> $all: had
+    return all.count
+}
+
+// Two lists, and the count of one says nothing of the other.
+function both { let all: Array<Int>;  let more: Array<Int>;  state sum: 0;  more.each { one, at in at < all.count -> sum: sum + all[at] * one };  return sum }
+
+// The larger first.
+function sorted {
+    let of: Array<Int>
+    state all: of
+    [1..<all.count].each { i in
+        state j: i
+        j > 0 & { j > 0 -> all[j - 1] < all[j];  false } {
+            let one: all[j]
+            all[j]: all[j - 1]
+            all[j - 1]: one
+            j: j - 1
+        }
+    }
+    return all
+}
+
+@main {
+    state all: many(3)
+    let old: all
+    all.append(all.count)
+    all.append(all[0])
+    all.append(old.count + old[2])
+    all != [0, 1, 2, 3, 0, 5] | old != [0, 1, 2] -> return 1
+    state pushed: many(2)
+    [0..<5].each { n in push(all: $pushed, n: n) }
+    pushed != [0, 1, 0, 2, 1, 4, 2, 6, 4, 8] -> return 2
+    both(all: many(3), more: many(9)) != 5 | both(all: many(9), more: many(3)) != 5 -> return 3
+    sorted(of: many(9)) != [8, 7, 6, 5, 4, 3, 2, 1, 0] -> return 4
+    // Shorter by one while it is gone through by its count.
+    state left: many(5)
+    state seen: 0
+    [0..<9].each { i in i < left.count -> { i = 2 -> left.remove(at: 4);  seen: seen * 10 + left[i] } }
+    seen != 123 -> return 5
+    state n: 0
+    state m: 100
+    state small: Byte(254)
+    [0..<10].each { i in i = 4 -> n: n + 1;  i > 6 -> n: n + 10;  i != 2 -> m: m - 1;  i = 9 -> small: small + 1 }
+    n != 31 | m != 91 | small != 255 -> return 6
+    // Words that hold a block of their own.
+    state words: ["a", "bb"]
+    let keep: words
+    words.append(words[0] + "!")
+    words.append(keep[1])
+    words.each { word in word = "a!" -> words.remove(at: 0) }
+    words != ["bb", "a!", "bb"] | keep != ["a", "bb"] -> return 7
+    // Down to the first.
+    state i: all.count - 1
+    state back: 0
+    i >= 0 { back: back * 10 + all[i];  i: i - 1 }
+    back != 503210 -> return 8
+    return 42
+}

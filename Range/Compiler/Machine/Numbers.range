@@ -53,6 +53,12 @@ extension Maker {
         after < rows.count & left = 1 -> {
             let next: rows[after]
             isTest(does: next.does) & next.a = word & !landings[after] -> {
+                let past: { next.does = .unless & isBeside(at: after + 1, to: next.b) -> rows[after + 1];  nothing }
+                past.does = .adds & past.makes = past.a -> { steps(by: past) = 1 -> {
+                    code.set(into: 17, test: test)
+                    works(row: past, by: 17)
+                    return after + 1 - at
+                } }
                 jumps.append(Bound(from: code.words.count, to: next.b))
                 code.goWhen(test: { next.does = .unless -> test.opposite();  test }, target: 0)
                 return after - at
@@ -63,10 +69,21 @@ extension Maker {
         return after - at - 1
     }
 
+    // Whether the row `at` is all that stands before the row `to`.
+    function isBeside {
+        let at: Int
+        let to: Int
+        to <= at | landings[at] -> return false
+        [at + 1..<to].each { one in rows[one].does != .stays & (rows[one].does != .goes | rows[one].a != one + 1) -> return false }
+        return true
+    }
+
     // ---- numbers
 
+    // `by` says which register has the number that is added, or -1.
     function works {
         let row: Row
+        let by: -1
         let size: settler.plan.sizes[row.to]
         let does: row.does
         does = .converts -> { converts(row: row, from: size);  return }
@@ -81,7 +98,7 @@ extension Maker {
             let turned: adds & row.a < 0
             let a: { does = .negates -> 31;  fetch(word: { turned -> row.b;  row.a }, spare: 14) }
             let other: { does = .negates -> row.a;  turned -> row.a;  row.b }
-            let number: small(word: other)
+            let number: { by < 0 -> small(word: other);  -1 }
             // The number that a `1..<4` or `1...4` in a list is at is less than its end.
             let asks: !row.fits & settler.plan.word(of: row.thing) != .upTo & settler.plan.word(of: row.thing) != .openBracket
             let onto: { wide -> made;  16 }
@@ -91,7 +108,7 @@ extension Maker {
                 !adds -> code.subtractWrittenAsked(into: onto, a: a, number: number)
             }
             number < 0 | a = 31 -> {
-                let b: fetch(word: other, spare: 15)
+                let b: { by < 0 -> fetch(word: other, spare: 15);  by }
                 adds -> code.addAsked(into: onto, a: a, b: b)
                 !adds -> code.subtractAsked(into: onto, a: a, b: b)
             }

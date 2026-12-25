@@ -165,6 +165,8 @@ conversion-sign!conversion-sign.range:1:52: the value does not fit Int<bits: 8>
 counter=42
 counter|-1
 counter|0
+counts-too-far=134
+counts-too-far!counts-too-far.range:1:99: result of '+' does not fit Int
 diagnostic-branch=134
 diagnostic-branch|2
 diagnostic-branch!diagnostic-branch.range:1:49: n must be positive
@@ -692,6 +694,18 @@ long-guarded|late text 568937
 long-last-trap=134
 long-last-trap|late text 568937
 long-last-trap!long-last-trap.range:3007:21: no element at 10: count is 3
+loop-begins-below=134
+loop-begins-below!loop-begins-below.range:2:113: no element at -1: count is 5
+loop-gives-on=134
+loop-gives-on!loop-gives-on.range:3:79: no element at 2: count is 1
+loop-goes-back=134
+loop-goes-back!loop-goes-back.range:2:62: no element at -1: count is 5
+loop-goes-on=134
+loop-goes-on!loop-goes-on.range:2:73: no element at 6: count is 5
+loop-other-list=134
+loop-other-list!loop-other-list.range:2:100: no element at 4: count is 4
+loop-shortens=134
+loop-shortens!loop-shortens.range:2:73: no element at 3: count is 3
 macro-cases=42
 macro-cases|2 3 3
 macro-cases|22

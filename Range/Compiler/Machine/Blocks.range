@@ -348,7 +348,8 @@ extension Maker {
     // words it reads: 0 the position, how many there are, and the block;
     // 1 the position and the block; 2 the position and how many bytes a text
     // has; 3 how many bytes, and the block they are in; 4 from, to and how
-    // many bytes; 5 how many slots there are to be.
+    // many bytes; 5 how many slots there are to be; 6 as 0, where how many
+    // there are is asked already (Answered.range).
     function within {
         let row: Row
         let how: row.to
@@ -376,11 +377,13 @@ extension Maker {
             stop(thing: row.thing, what: "byte region is outside the storage")
             return
         }
-        how = 0 -> {
+        how = 0 | how = 6 -> {
             let block: fetch(word: lists[row.a + 2], spare: 17)
-            code.compare(a: a, b: b)
-            code.goWhen(test: Test.notBelow, target: 0)
-            noElement(thing: row.thing, at: a, count: b, block: block)
+            how = 0 -> {
+                code.compare(a: a, b: b)
+                code.goWhen(test: Test.notBelow, target: 0)
+                noElement(thing: row.thing, at: a, count: b, block: block)
+            }
             code.goZero(register: block, target: 0)
             noElement(thing: row.thing, at: a, count: b, block: block)
             code.load(into: 16, at: block, offset: 8)
