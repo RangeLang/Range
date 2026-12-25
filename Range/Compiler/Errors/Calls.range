@@ -650,7 +650,8 @@ extension Errors {
             !member & !word(of: step).isName() -> { say(at: dollar, message: "$ binds to a state; this is an expression");  return }
             let line: named(thing: { member -> held(holder: step, fact: .name);  step })
             line < 0 -> return
-            word(of: line) = .binding -> return
+            // What cannot be lent was said at its own $ (Lends.range).
+            word(of: line) = .binding | graph.things[line].dollar >= 0 -> return
             word(of: line) = .function -> { say(at: step, message: "'\(name(of: line))' is a function; call it");  return }
             let stands: graph.whoStands(line: line)
             stands != "" -> {

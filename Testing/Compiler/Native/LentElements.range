@@ -1,0 +1,49 @@
+// A loop that lends the elements of its list, `ns.each { $n in … }`: of a state, a binding and
+// what one has, after a filter, a sort, `reversed` and `slice`, and in another such loop.
+construct Todo { state title: String;  state n: 1;  state done: false }
+function up { binding todo: Todo;  $todo.n: todo.n + 1 }
+construct Cart {
+    state items: Array<Todo>
+    function all { items.each { $one in $one.done: true;  up(todo: $one) } }
+    function shown { return items.map { one in "\(one.title)\(one.n)\({ one.done -> "x";  "" })" } }
+}
+construct Pair<T> { state all: Array<T>;  function set { let to: T;  all.each { $one in $one: to } } }
+construct Act { let act: () -> Void }
+enum Kind { case number: Int, none }
+function fill { binding ns: Array<Int>;  ns.each { $n, at in $n: n + at } }
+function clear { binding ns: Array<Int>;  ns.each { $n in n > 1 -> { $n: 0;  return 5 } };  return 7 }
+@main {
+    state todos: [Todo(title: "c", n: 3), Todo(title: "a", n: 1, done: true), Todo(title: "b", n: 2)]
+    todos.each { $todo in up(todo: $todo) }
+    print("\(todos.map(.n))")
+    todos.filter { todo in !todo.done }.each { $todo in $todo.title: todo.title + "!" }
+    print("\(todos.map(.title))")
+    // `at` counts what is gone through.
+    todos.sort(by: .n).each { $todo, at in $todo.n: at * 10 }
+    print("\(todos.map(.n))")
+    todos.filter(.done).reversed().each { $todo in $todo.done: false }
+    print("\(todos.map(.done))")
+    state ns: [5, 6, 7]
+    fill(ns: $ns)
+    print("\(ns)")
+    ns.sort().slice(at: 1..<3).each { $n in n = 9 -> break;  $n: 0 }
+    print("\(ns) \(clear(ns: $ns)) \(ns)")
+    state cart: Cart(items: todos);  cart.all();  cart.items.each { $one in $one.n: one.n + 1 }
+    print("\(cart.shown())")
+    // An inner loop, whose list has the name that the outer one lends.
+    state grid: [[1, 2], [3]]
+    grid.each { $row in row.each { $cell in $cell: cell * 2 };  $row.append(0);  row.sort().reversed().each { $row, at in at = 0 -> $row: 9 } }
+    print("\(grid)")
+    state pair: Pair<Int>(all: [1, 2]);  pair.set(to: 5)
+    print("\(pair.all)")
+    state kinds: [Kind.number(1), .none, .number(3)]
+    kinds.each { $k in k = .number(v) -> $v: v + 5 }
+    kinds.each { $k in k = .none -> $k: .number(0) }
+    print("\(kinds)")
+    // Kept, it leads to the element still.
+    state acts: Array<Act>()
+    ns.each { $n in acts.append(Act(act: { $n: n + 1 })) }
+    acts.each { one in one.act() };  acts[2].act()
+    print("\(ns)")
+    return 42
+}

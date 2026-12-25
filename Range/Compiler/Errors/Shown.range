@@ -7,9 +7,11 @@
 //     Array<Int<bits: 64, signed: true>>                 Array<Int>
 
 extension Graph {
-    // `ada.friend` as it is written, with nothing that stands in [ ].
+    // `ada.friend` as it is written, with nothing that stands in [ ], and
+    // `todo` for `todos[todo]`, which a loop lends (Macros/Lent.range).
     function writtenText {
         let at: Int
+        isElement(call: at) -> { let place: held(holder: at, fact: .with);  isLending(name: lineTold(name: place)) -> return text(of: place) }
         isElement(call: at) -> return "\(writtenText(at: indexed(element: at)))[…]"
         isItself(name: at) -> return "#" + text(of: at)
         word(of: at) != .dot -> return text(of: at)
@@ -216,8 +218,9 @@ extension Errors {
         let one: graph.things[line]
         one.fact = .takes & word(of: one.holder) = .openBrace -> {
             let kind: $graph.typeShown(reach: $graph.follow(thing: line), whose: false)
-            kind = "" -> return name(of: line)
-            return "\(name(of: line)): \(kind)"
+            let name: { one.dollar >= 0 -> "$";  "" } + name(of: line)
+            kind = "" -> return name
+            return "\(name): \(kind)"
         }
         one.fact = .takes -> { one.until > one.from + 1 -> return asWritten(from: one.from, to: one.until);  return name(of: line) }
         word.holdsValue() | word = .colon -> return lineShown(line: line, within: fills)

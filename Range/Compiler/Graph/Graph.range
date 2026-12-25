@@ -477,18 +477,20 @@ construct Graph {
         return p
     }
 
-    // Whether the `{` at `at` opens a closure, `{ x in` or `{ a, b in`,
+    // Whether the `{` at `at` opens a closure, `{ x in` or `{ $a, b in`,
     // which is part of a value. Any other `{` opens a block.
     function closure {
         let at: Int
-        state p: at + 1
+        state p: pastDollar(at: at + 1)
         isName(at: p) & word(at: p) != .in {
             word(at: p + 1) = .in -> return true
             word(at: p + 1) != .comma -> return false
-            p: p + 2
+            p: pastDollar(at: p + 2)
         }
         return false
     }
+
+    function pastDollar { let at: Int;  word(at: at) = .dollar -> return at + 1;  return at }
 
     // Whether a declaration is written at `at` without its word: `Name { … }`
     // or `Name<T> { … }`, an operator's `+ { … }` where `operators` can be
@@ -596,7 +598,7 @@ construct Graph {
     function isElsewhere {
         let place: Int
         word(of: place) = .dot -> return isThroughBinding(dot: place) | isElsewhere(place: held(holder: place, fact: .of))
-        isElement(call: place) -> return isElsewhere(place: indexed(element: place))
+        isElement(call: place) -> return isLent(element: place) | isElsewhere(place: indexed(element: place))
         return word(of: place).isName() & (ledBy(thing: named(thing: place), word: .binding) | found(place: place) >= 0)
     }
 

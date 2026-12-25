@@ -1,0 +1,162 @@
+// A loop that lends the elements of its list:
+//
+//     todos.filter { todo in !todo.done }.each { $todo in TodoRow(todo: $todo) }
+//
+// `$todo` is a binding to the element, and `todo` the element. The loop is
+// written as one through the places of `todos`, before anything is asked of
+// it, so that all that holds for `$todos[at]` (Elements.range) does here:
+//
+//     todos.each(among: todos.filter(among: [0..<todos.count]) { todo in !todo.done }) { todo in
+//         TodoRow(todo: $todos[todo])
+//     }
+//
+// That goes for each function which has one of its name with @places beside it
+// (Language/Macros/Places.range).
+
+extension Graph {
+    // The names with a `$` that closures take.
+    function lentNames { return dollars.filter { at in facts[at] = .takes & holders[at] >= 0 & isLive(thing: at) } }
+
+    // The line with @places of what goes through places as `call` does through
+    // elements, or -1.
+    function placesLine {
+        let call: Int
+        word(of: held(holder: call, fact: .of)) != .dot -> return -1
+        let run: called(call: call)
+        let type: { ledBy(thing: run, word: .function) -> typeAround(thing: run);  -1 }
+        type < 0 -> return -1
+        placesLine(of: run) >= 0 -> return -1
+        functionsOf(declaration: type, spelled: gives[run]).each { one in placesLine(of: one) >= 0 -> return placesLine(of: one) }
+        return -1
+    }
+
+    // The line of `function_` with @places, or -1.
+    function placesLine {
+        let of function_: Int
+        state line: held(holder: function_, fact: .line)
+        line >= 0 & !applies(declaration: { line >= 0 -> line;  0 }, macro_: .places) { line: nexts[line] }
+        return line
+    }
+
+    // What `call` goes through, `todos` of `todos.each`.
+    function goneThrough { let by call: Int;  return held(holder: held(holder: call, fact: .of), fact: .of) }
+
+    // The list whose elements `list` has: `todos` of `todos.filter(…).reversed()`.
+    function lentBy { let list: Int;  state at: list;  placesLine(call: at) >= 0 { at: goneThrough(by: at) };  return at }
+
+    // Whether `element` is what a loop lends: it stands somewhere else, as what
+    // a binding leads to does.
+    function isLent { let element: Int;  return isElement(call: element) & isLending(name: lineTold(name: held(holder: element, fact: .with))) }
+
+    // Whether a closure takes `name`, and its loop is written so.
+    function isLending { let name: Int;  return name >= 0 & { name >= 0 -> facts[name] = .takes & held(holder: name, fact: .value) >= 0;  false } }
+    function lineTold { let name: Int;  name < 0 | name >= told.count -> return -1;  return told[name] }
+}
+
+extension Lander {
+    // Writes the loop `call`, whose closure takes `name`.
+    function lends {
+        let name: Int
+        let in_ call: Int
+        let from: graph.things.count
+        let list: $graph.lentBy(list: graph.goneThrough(by: call))
+        stays(in_: list)
+        state names: Array<Int>()
+        named(as: name, in_: graph.holders[name], to: $names)
+        goes(call: call, list: list)
+        // The element stands with the name: what a call in the loop was made
+        // for is that, and not its place (Steps/Told.range).
+        let one: made(of: name, fact: .value, text: "(", word: .openParen)
+        element(at: one, list: list, place: name)
+        names.each { read in
+            let write: graph.holders[read]
+            let value: { graph.facts[read] = .place & graph.word(of: write) = .colon -> graph.held(holder: write, fact: .value);  -1 }
+            let at: { value >= 0 -> write;  read }
+            let dollar: graph.things[at].dollar
+            holds(holder: at, all: Array<Int>())
+            turns(thing: at, spells: $graph.index.spelling(of: .openParen), word: .openParen)
+            element(at: at, list: list, place: name)
+            value < 0 -> continue
+            // `$todo: value` is `$todos[at]: value`.
+            state whole: graph.things[at]
+            whole.dollar: dollar
+            $graph.puts(at: at, thing: whole)
+            let item: made(of: at, fact: .with, text: ":", word: .colon)
+            let label: made(of: item, fact: .place, text: "value", word: .name)
+            append(holder: item, thing: value, by: .value)
+        }
+        lands(from: from)
+    }
+
+    // Has what was written from `from` on be there.
+    function lands {
+        let from: Int
+        $graph.landings.append(Landed(first: from, past: graph.things.count, application: -1, block: -1))
+        [from..<graph.things.count].each { at in $graph.pair(thing: at) }
+        graph.closers.count < graph.occurrences.count { $graph.closers.append(-1) }
+        $graph.rests()
+    }
+
+    // Has each name in `in_` mean what it does there wherever it is written
+    // once more.
+    function stays {
+        let in_: Int
+        graph.word(of: in_).isName() & graph.isRead(name: in_) -> { let line: $graph.means(thing: in_);  line >= 0 -> tells(name: in_, line: line) }
+        heldBy(thing: in_).each { inner in stays(in_: inner) }
+    }
+
+    // The names in `in_` that mean `as`.
+    function named {
+        let as: Int
+        let in_: Int
+        binding to: Array<Int>
+        in_ != as & graph.word(of: in_).isName() & graph.isRead(name: in_) -> { $graph.means(thing: in_) = as -> $to.append(in_) }
+        heldBy(thing: in_).each { inner in named(as: as, in_: inner, to: $to) }
+    }
+
+    // Has `call` go through `list` among places: what the one before it gives,
+    // or all of them.
+    function goes {
+        let call: Int
+        let list: Int
+        let line: $graph.placesLine(call: call)
+        let dot: graph.held(holder: call, fact: .of)
+        let before: graph.held(holder: dot, fact: .of)
+        before != list -> goes(call: before, list: list)
+        let all: heldBy(thing: call)
+        let item: made(of: call, fact: .with, text: ":", word: .colon)
+        let label: made(of: item, fact: .place, text: "_", word: .name)
+        turns(thing: label, spells: graph.gives[line], word: .name)
+        before != list -> {
+            let there: once(more: list)
+            holds(holder: dot, all: heldBy(thing: dot).map { one in { one = before -> there;  one } })
+            append(holder: item, thing: before, by: .value)
+        }
+        before = list -> places(of: list, to: item)
+        holds(holder: call, all: [all[0], item] + all.slice(at: 1..<all.count))
+    }
+
+    // `[0..<todos.count]`.
+    function places {
+        let of list: Int
+        let to: Int
+        let type: graph.reaches[$graph.follow(thing: list)].thing
+        let span: made(of: made(of: to, fact: .value, text: "[", word: .openBracket), fact: .with, text: "..<", word: .upTo)
+        inner(of: span, fact: .left, text: "0", word: .integer, value: LiteralValue.number(0))
+        let dot: made(of: span, fact: .right, text: ".", word: .dot)
+        append(holder: dot, thing: once(more: list), by: .of)
+        let name: made(of: dot, fact: .name, text: "_", word: .name)
+        graph.linesOf(declaration: type).each { line in graph.applies(declaration: line, macro_: .filled) -> turns(thing: name, spells: graph.gives[line], word: .name) }
+    }
+
+    // Has the ( at `at` be `todos[place]`.
+    function element {
+        let at: Int
+        let list: Int
+        let place: Int
+        let dot: made(of: at, fact: .of, text: ".", word: .dot)
+        append(holder: dot, thing: once(more: list), by: .of)
+        let name: made(of: dot, fact: .name, text: "[]", word: .name)
+        tells(name: made(of: at, fact: .with, text: graph.nameOf(thing: place), word: .name), line: place)
+    }
+}

@@ -111,6 +111,8 @@ construct Offers {
         !errors.isNamed(line: line) -> return
         let name: errors.name(of: line)
         let word: word(of: line)
+        // What goes through places is for loops that lend (Macros/Lent.range).
+        word = .function & errors.graph.placesLine(of: line) >= 0 -> return
         state labels: ""
         word = .function -> {
             errors.inputs(of: line).each { slot in
@@ -417,7 +419,8 @@ construct Offers {
 
     function taken {
         let name: Int
-        offer(is: word(of: name), label: errors.name(of: name), writes: errors.name(of: name), says: { errors.graph.isParameter(thing: name) -> "";  $errors.graph.typeShown(reach: $errors.graph.follow(thing: name), whose: false) })
+        offer(is: word(of: name), label: errors.name(of: name), writes: errors.name(of: name), says: { errors.graph.isParameter(thing: name) -> "";  $errors.graph.typeShown(reach: $errors.graph.follow(thing: name), whose: false) },
+            placed: errors.graph.things[name].dollar >= 0)
     }
 
     // The types that are written in a type.

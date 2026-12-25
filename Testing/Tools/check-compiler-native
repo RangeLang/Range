@@ -1012,6 +1012,30 @@ run element-bound-gone 134 ".range:3:25: no element at 1: count is 1" \
     "$(case_file element-bound-gone 'construct Row { binding n: Int;  function up { $n: n + 1 } }
 @main { state all: [1, 2]
     let row: Row(n: $all[1]);  row.up();  row.n = 3 -> all.remove(at: 1);  row.up();  return 0 }')"
+# `all.each { $one in … }` lends them, and those of what `filter`, `sort`, `reversed` and `slice` give.
+run element-lent 42 "" Testing/Compiler/Native/LentElements.range
+printf '%s\n' "[4, 2, 3]" '["c!", "a", "b!"]' "[20, 0, 10]" "[false, false, false]" "[5, 7, 9]" "[5, 0, 9] 5 [0, 0, 9]" '["c!22x", "a2x", "b!12x"]' \
+    "[[2, 9, 0], [9, 0]]" "[5, 5]" "[.number(6), .number(0), .number(8)]" "[1, 1, 11]" | cmp -s - "$work_root/stdout" || fail "elements that are lent printed: $(cat "$work_root/stdout")"
+run element-lent-gone 134 ".range:2:91: no element at 1: count is 1" \
+    "$(case_file element-lent-gone '@main { state all: [1, 2]
+    all.each { $one in all.count > 1 -> { all.remove(at: 0);  print("one less") };  $one: one + 1 };  return 0 }')"
+reject element-lent-let "element-lent-let.range:1:39: error[type]: 'all' is a let: its elements cannot be changed" \
+    '@main { let all: [1, 2];  all.each { $one in $one: 3 };  return 0 }'
+reject element-lent-derived "'shown' is derived: its elements cannot be changed" \
+    'construct Box { state all: [1, 2];  derived shown: all.filter { one in one > 1 };  function go { shown.each { $one in $one: 3 } } }
+@main { state box: Box();  box.go();  return 0 }'
+reject element-lent-given "nothing keeps this list, so its elements cannot be changed: give it to a state first" \
+    '@main { state all: [1, 2];  all.map { one in one * 2 }.each { $one in $one: 3 };  return 0 }'
+reject element-lent-map "'map' lends nothing that could be changed: write 'one' without \$" \
+    '@main { state all: [1, 2];  let twice: all.map { $one in one * 2 };  return twice.count }'
+reject element-lent-place "'at' is the place of the element, which cannot be changed: write it without \$" \
+    '@main { state all: [1, 2];  all.each { one, $at in $at: one };  return 0 }'
+reject element-lent-narrowed "'one' is only Int here, and what the list has is Int?: test for that in the loop, as in each { \$one in … }" \
+    '@main { state all: [Int?.present(1)];  all.filter { one in one = .present }.each { $one in $one: 3 };  return 0 }'
+reject element-lent-moving "what stands in the [ ] of this list may change as the loop runs: give it to a let first, as in let at: …" \
+    '@main { state rows: [[1], [2]];  state i: 0;  rows[i].each { $one in $one: 3;  i: 1 };  return 0 }'
+reject element-lent-plainly "'one' is a binding: what changes it begins with \$, as in \$one: …" \
+    '@main { state all: [1, 2];  all.each { $one in one: 3 };  return 0 }'
 reject element-bound-let "\$ binds to a state; 'all' is a let" \
     'function up { binding n: Int;  $n: n + 1 }
 @main { let all: [1, 2];  up(n: $all[0]);  return 0 }'
@@ -5566,6 +5590,10 @@ printf '%s\n' "43.0 43.0 50.0" "63.0 63.0 70.0" "65.0 75.0" "9.0" "2" | cmp -s -
 # Each row of a view leads to its own element, in a view inside a view too.
 run view-elements 42 "" Range/{Core,Gpu} Testing/Compiler/Native/ViewElements.range
 printf '%s\n' "[2, 11] [true, false]" "20.0 110.0" | cmp -s - "$work_root/stdout" || fail "views of elements printed: $(cat "$work_root/stdout")"
+# And each row that a loop lends its thing.
+run lent-rows 42 "" Range/{Core,Gpu} Testing/Compiler/Native/LentRows.range
+printf '%s\n' "a bx cx d " "a bx c dx " "a bx cx d " "a b c d " "    o a     x b     o c  *    o d   " "   o d    x b    o c    o a   " \
+    | cmp -s - "$work_root/stdout" || fail "rows that are lent things printed: $(cat "$work_root/stdout")"
 run view-children 42 "" Range/{Core,Gpu} Testing/Compiler/Native/ViewChildren.range
 printf '%s\n' "state first: Counter" "state second: Counter" \
     | cmp -s - "$work_root/out" || fail "child graph printed: $(cat "$work_root/out")"

@@ -219,6 +219,14 @@ offers 4:31 'one Int?'
 shows 3:32 "${code}let held: Int$over"
 jump 3:32 "$main" 3 19 23
 answered
+# What a loop lends is its element, and stands where the loop names it.
+change "$main" $'@main {\n    state all: [1, 2]\n    all.filter { n in n > 1 }.each { $one, at in $one: one + at;  $ }\n    all.map { $one in one }\n}'
+offers 2:67 'one Int' 'all Array<Int>'
+shows 2:38 "${code}\$one: Int$over"
+shows 2:50 "${code}\$one: Int$over"
+shows 2:55 "${code}\$one: Int$over"
+jump 2:55 "$main" 2 38 41
+answered
 change "$main" $'@ construct Tin { let side: Turn }\n// @\n@main { return "." }'
 offers 1:4
 offers 2:17

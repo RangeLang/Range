@@ -1,0 +1,11 @@
+// Of two functions of a list that have one name, the one
+// with `@places` on a parameter goes through the places it is given there, and
+// not through every place, as the compiler asks it to (Compiler/Macros/Lent.range). A closure it takes is given a place where the
+// other's gives nothing, and it gives places where the other gives elements:
+//
+//     function reversed { … }                                     elements
+//     function reversed { @places let among: Array<Int>;  … }     where they stand
+//
+// So `names.reversed().each { $name in … }` leads to the elements of `names`
+// itself: it is `each` among what `reversed` gives among all places.
+macro places: Parameter { }

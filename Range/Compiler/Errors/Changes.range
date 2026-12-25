@@ -17,7 +17,7 @@ extension Errors {
     function changes {
         let thing: Int
         let word: word(of: thing)
-        graph.things[thing].dollar >= 0 -> needless(at: thing)
+        graph.things[thing].dollar >= 0 & fact(of: thing) != .takes -> needless(at: thing)
         missing(at: thing, word: word)
         word = .dot -> { lends(dot: thing);  return }
         word = .openParen | word = .openBrace -> {
@@ -102,7 +102,7 @@ extension Errors {
             let of: held(holder: here, fact: .of)
             word(of: here) != .dot & word(of: of) = .dot -> {
                 let use: $graph.use(call: here)
-                use = .unsaid | use = .changes & $graph.isElsewhere(place: held(holder: of, fact: .of)) -> return
+                use = .unsaid | use = .changes & (graph.isLent(element: here) | $graph.isElsewhere(place: held(holder: of, fact: .of))) -> return
                 use = .changes -> own: true
                 // Whether a type of a @part changes itself, one that is not
                 // written yet may say.
@@ -143,7 +143,7 @@ extension Errors {
         word != .colon -> {
             let of: { word = .openParen | word = .openBrace -> held(holder: at, fact: .of);  -1 }
             word(of: of) != .dot -> return
-            !$graph.isElsewhere(place: held(holder: of, fact: .of)) | !$graph.changes(call: at) -> return
+            !graph.isLent(element: at) & !$graph.isElsewhere(place: held(holder: of, fact: .of)) | !$graph.changes(call: at) -> return
             // The `$` stands before all of `found.first().name`.
             fact(of: whole) = .of | word(of: holder(of: whole)) = .dot & fact(of: whole) = .name { whole: holder(of: whole) }
             fact(of: whole) = .place -> whole: holder(of: whole)
@@ -173,6 +173,7 @@ extension Errors {
     function boundIn {
         let place: Int
         let of: held(holder: place, fact: .of)
+        graph.isLent(element: place) -> return writtenText(at: place)
         $graph.isElsewhere(place: of) -> return boundIn(place: of)
         word(of: place) = .dot -> return text(of: held(holder: place, fact: .name))
         return text(of: place)

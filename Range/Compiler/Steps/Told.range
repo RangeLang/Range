@@ -22,6 +22,9 @@ extension Plan {
         let so: take(count: 1)
         step(does: Does.makes, a: first, b: fields.count, makes: so, thing: kinds[kind].of, kind: kind)
         let thing: graph.madeFor(call: call)
+        // What a loop lends stands in its list (Macros/Lent.range).
+        let lent: graph.held(holder: thing, fact: .value)
+        lent >= 0 & isPlaced(thing: thing) -> return tells(of: value(of: lent), so: so, thing: call)
         !isPlaced(thing: thing) -> return so
         return tells(of: placed[thing], so: so, thing: call)
     }

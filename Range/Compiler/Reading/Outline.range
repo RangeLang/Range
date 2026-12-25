@@ -997,7 +997,11 @@ construct Outliner {
         names -> {
             at < close & word(at: at) != .in {
                 word(at: at) = .comma -> at: at + 1
-                hold(holder: whole, fact: .takes, held: take())
+                let dollar: { word(at: at) = .dollar -> at;  -1 }
+                at: graph.pastDollar(at: at)
+                let name: take()
+                hold(holder: whole, fact: .takes, held: name)
+                dollar >= 0 -> marks(changes: name, dollar: dollar)
             }
             at: at + 1
         }

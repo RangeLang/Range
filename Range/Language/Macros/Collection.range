@@ -276,6 +276,30 @@ macro collection: Construct {
                 [0..<count].each { at in result.append(read(at: count - 1 - at)) }
                 return result
             }
+
+            // ---- the same through the places in `among`
+            //
+            // How `fruits.sort().each { $fruit in … }` leads to the elements of
+            // `fruits` itself (Macros/Places.range): `each` gives places, and the
+            // others give those of the elements they would give.
+
+            function each {
+                @places let among: Array<Int>
+                let _ run: (Int) -> Void
+                state index: 0
+                index < among.count { run(among[index]);  index: index + 1 }
+            }
+            function each {
+                @places let among: Array<Int>
+                let _ run: (Int, Int) -> Void
+                state index: 0
+                index < among.count { run(among[index], index);  index: index + 1 }
+            }
+            function filter { @places let among: Array<Int>;  let _ where: (Element) -> Bool;  return among.filter { at in where(read(at: at)) } }
+            function sort<Key> { @places let among: Array<Int>;  let by: (Element) -> Key;  return among.sort(by: { at in by(read(at: at)) }) }
+            function sort { @places let among: Array<Int>;  return sort(among: among, by: { one in one }) }
+            function reversed { @places let among: Array<Int>;  return among.reversed() }
+            function slice { @places let among: Array<Int>;  let at: Interval;  return among.slice(at: at) }
         }
     }
 

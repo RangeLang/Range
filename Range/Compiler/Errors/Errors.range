@@ -304,12 +304,13 @@ construct Errors {
     function ask {
         closesBlocks(graph: $graph)
         macros()
+        lends()
         things()
         !hasErrors(problems: problems) -> keeps()
         !hasErrors(problems: problems) -> elements()
         !hasErrors(problems: problems) -> places()
         !hasErrors(problems: problems) -> flows()
-        !runs & graph.runs >= 0 -> { $graph: written;  written: Graph() }
+        !runs & written.things.count > 0 -> { $graph: written;  written: Graph() }
         return problems
     }
 
@@ -406,7 +407,7 @@ construct Errors {
             }
         }
         hasErrors(problems: problems) -> return
-        !runs -> written: graph
+        !runs & written.things.count = 0 -> written: graph
         lander.keeps()
         meanings: Array<Int>()
         [0..<graph.things.count].each { at in
@@ -1497,7 +1498,7 @@ construct Errors {
             return
         }
         let kind: kindOf(meant: meant)
-        kind != "" -> say(at: at, message: "cannot assign to \(kind) '\(written)'")
+        kind != "" & graph.things[meant].dollar < 0 -> say(at: at, message: "cannot assign to \(kind) '\(written)'")
     }
 
     // What `meant` is called where it cannot be changed, and nothing for
@@ -1555,7 +1556,7 @@ construct Errors {
                 needsDollar(at: root, written: "\(writtenText(at: target)): …")
                 return
             }
-            kind != "" -> say(at: at, message: "cannot assign through \(kind) '\(text(of: name))'")
+            kind != "" & graph.things[through].dollar < 0 -> say(at: at, message: "cannot assign through \(kind) '\(text(of: name))'")
             !dotted -> return
             root: held(holder: root, fact: .of)
         }

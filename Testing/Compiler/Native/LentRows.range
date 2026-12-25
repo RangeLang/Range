@@ -1,0 +1,45 @@
+// Rows that are lent what they show: a click in the third changes the third thing, wherever it stands in its list, and
+// what belongs to a row goes with the thing.
+import View
+construct Todo { let title: String;  state done: false;  state rank: 0 }
+@view construct Tick { binding on: Bool;  derived body: Text({ on -> "x";  "o" }).frame(width: 20, height: 20);  function click { $on: !on } }
+@view construct TodoRow {
+    binding todo: Todo
+    state note: ""
+    derived body: Space { Tick(on: $todo.done);  Text(todo.title).frame(width: 60);  TextField("", text: $note).frame(width: 60) }.layout(Row())
+}
+enum Way { case plain, open, sorted, both }
+@view construct Todos {
+    state todos: [Todo(title: "a", rank: 3), Todo(title: "b", done: true, rank: 1), Todo(title: "c", rank: 2), Todo(title: "d", rank: 0)]
+    state way: Way.plain
+    derived body: Space {
+        way = .plain -> todos.each { $todo in TodoRow(todo: $todo).padding(0) }
+        way = .open -> todos.filter { todo in !todo.done }.each { $todo, at in Space { Text("\(at)");  TodoRow(todo: $todo) }.layout(Row()) }
+        way = .sorted -> todos.sort(by: .rank).each { $todo in todo.rank < 9 -> TodoRow(todo: $todo) }
+        way = .both -> todos.filter { todo in todo.rank > 0 }.sort(by: .rank).reversed().each { $todo in TodoRow(todo: $todo);  Tick(on: $todo.done) }
+    }.layout(Column())
+}
+function clicked {
+    let way: Way
+    let third: Int
+    state it: Stage<Todos>(view: Todos(way: way), size: Size(width: 300, height: 400))
+    let ticks: it.placed.filter { one in one.words = "x" | one.words = "o" }
+    it.answer(input: .click(at: ticks[third].frame.position + Position(x: 2, y: 2)))
+    return it.view.todos.reduce(initial: "") { all, one in all + one.title + { one.done -> "x ";  " " } }
+}
+@main {
+    print(clicked(way: .plain, third: 2))
+    print(clicked(way: .open, third: 2))
+    print(clicked(way: .sorted, third: 2))
+    print(clicked(way: .both, third: 4))
+    // The note stays with its thing.
+    state it: Stage<Todos>(view: Todos(way: .plain), size: Size(width: 300, height: 400))
+    let field: it.placed.filter { one in one.words = "c" }[0].frame.position
+    it.answer(input: .click(at: field + Position(x: 75, y: 5)))
+    it.answer(input: .key(pressed: .text(typed: "*")))
+    print(it.placed.reduce(initial: "") { all, one in all + one.words + " " })
+    it.view.way: .sorted
+    it.advance(to: 0)
+    print(it.placed.reduce(initial: "") { all, one in all + one.words + " " })
+    return 42
+}

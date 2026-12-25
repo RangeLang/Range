@@ -1,0 +1,63 @@
+// What a loop may lend (Macros/Lent.range), against the list it goes through
+// (Errors.range):
+//
+//     let ns: [1, 2];  ns.each { $n in … }        'ns' is a let: its elements cannot be changed
+//     ns.map { $n in … }                          'map' lends nothing that could be changed: …
+
+extension Errors {
+    // Has each closure that takes a `$name` be written as a loop through places.
+    function lends {
+        let names: graph.lentNames()
+        names.count > 0 & !runs -> written: graph
+        names.each { name in
+            let closure: holder(of: name)
+            let call: { word(of: holder(of: closure)) = .colon -> holder(of: holder(of: closure));  holder(of: closure) }
+            let why: notLent(name: name, call: call)
+            why != "" -> { say(at: name, message: why);  continue }
+            state lander: Lander(graph: $graph)
+            lander.lends(name: name, in_: call)
+        }
+    }
+
+    // Why the element that `call` gives its closure as `name` cannot be lent,
+    // "" where it can.
+    function notLent {
+        let name: Int
+        let call: Int
+        let it: text(of: name)
+        let run: held(holder: call, fact: .of)
+        $graph.placesLine(call: call) < 0 -> {
+            let who: { word(of: run) = .dot -> "'\(text(of: held(holder: run, fact: .name)))' lends nothing that could be changed";  "nothing is lent here" }
+            return "\(who): write '\(it)' without $"
+        }
+        held(holder: holder(of: name), fact: .takes) != name -> return "'\(it)' is the place of the element, which cannot be changed: write it without $"
+        let list: $graph.lentBy(list: graph.goneThrough(by: call))
+        !isPath(value: list) -> return "nothing keeps this list, so its elements cannot be changed: give it to a state first"
+        movesIn(path: list) -> return "what stands in the [ ] of this list may change as the loop runs: give it to a let first, as in let at: …"
+        let start: starts(at: list)
+        start = .state | start = .unsaid -> {
+            let own: $graph.typeShown(reach: $graph.follow(thing: name))
+            let all: $graph.typeShown(reach: $graph.elementOf(reach: $graph.follow(thing: list)))
+            own = all -> return ""
+            return "'\(it)' is only \(own) here, and what the list has is \(all): test for that in the loop, as in each { $\(it) in … }"
+        }
+        let root: begins(place: list)
+        let is_: { start = .derived(line) -> "'\(name(of: line))' is derived";  start = .found -> "'\(text(of: root))' is what a test found";  "'\(text(of: root))' is a \(kindOf(meant: named(thing: root)))" }
+        return "\(is_): its elements cannot be changed"
+    }
+
+    // Whether `path` goes through a [ ] with more than a number, a let or what
+    // a closure is given: `rows[i].cells` is another list for another i.
+    function movesIn {
+        let path: Int
+        state at: path
+        at >= 0 {
+            let element: graph.isElement(call: at)
+            let place: { element -> held(holder: at, fact: .with);  -1 }
+            let line: { word(of: place).isName() -> named(thing: place);  -1 }
+            element & word(of: place) != .integer & word(of: line) != .let & !(line >= 0 & { line >= 0 -> fact(of: line) = .takes;  false }) -> return true
+            at: { element -> graph.indexed(element: at);  held(holder: at, fact: .of) }
+        }
+        return false
+    }
+}

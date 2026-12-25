@@ -6,7 +6,7 @@
 enum LanguageMacro {
     // Declared @builtin and without a body: what they do, the compiler does.
     case builtin: "builtin", extern: "extern", pure: "pure", main: "main", environment: "environment"
-    case literal: "literal", default: "default", specializes: "specializes", narrows: "narrows"
+    case literal: "literal", default: "default", specializes: "specializes", narrows: "narrows", places: "places"
     case many: "many", filled: "filled", insertion: "insertion", optional: "optional", interval: "interval"
     case test: "test", expect: "expect"
     case gpu: "gpu", vertex: "vertex", fragment: "fragment", vertexIndex: "vertexIndex", instanceIndex: "instanceIndex"

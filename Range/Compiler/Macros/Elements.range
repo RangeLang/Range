@@ -110,10 +110,7 @@ extension Lander {
         graph.now < 0 -> { $graph.now: $graph.index.apart(text: "now");  $graph.put: $graph.index.apart(text: "put") }
         $graph.spellings()
         spots.each { dollar in element(dollar: dollar) }
-        $graph.landings.append(Landed(first: from, past: graph.things.count, application: -1, block: -1))
-        [from..<graph.things.count].each { at in $graph.pair(thing: at) }
-        graph.closers.count < graph.occurrences.count { $graph.closers.append(-1) }
-        $graph.rests()
+        lands(from: from)
         findElements()
     }
 
