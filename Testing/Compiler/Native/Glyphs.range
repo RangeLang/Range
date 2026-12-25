@@ -133,6 +133,23 @@ function farthest {
     farthest(shape: letters[0]) < 0.1 | farthest(shape: letters[1]) < 0.1 -> return 34
     letters.each { one in farthest(shape: one.solid()) > 0.07 -> return 35 }
     [5..<8].each { i in letters[i].solid().edges.count != letters[i].edges.count -> return 36 }
+    // Slanted by the font's own such face, where the "a" is another letter, and else
+    // as it is, about the line: as far at the top as it is high there, times that.
+    let italic: SystemFont.made(italic: true)
+    let own: SystemFont.outline(letter: 97, font: italic, italic: true)
+    own.edges != SystemFont.outline(letter: 97, font: italic).edges | own.edges = SystemFont.outline(letter: 97, font: font).edges -> return 38
+    [font, italic].each { one in
+        let upright: SystemFont.outline(letter: 4306, font: one)
+        let leans: SystemFont.outline(letter: 4306, font: one, italic: true)
+        leans.low.y != upright.low.y | leans.high.y != upright.high.y | leans.high.x <= upright.high.x | leans.low.x >= upright.low.x -> return 39
+    }
+    let bar: SystemFont.outline(letter: 124, font: font)
+    let leant: SystemFont.outline(letter: 124, font: font, italic: true)
+    absolute(leant.high.x - bar.high.x + bar.low.y * 0.25) > 0.0001 | absolute(leant.low.x - bar.low.x + bar.high.y * 0.25) > 0.0001 -> return 40
+    // One of Range's own keeps its width too, and has a wider box.
+    let design: mono.typeface(weight: .regular, italic: true)
+    design.widths != mono.typeface(weight: .regular).widths | design.look(at: 40).corners.topRight <= 0.0 -> return 41
+    tell(to: italic, message: "release")
     tell(to: heavy, message: "release")
     tell(to: font, message: "release")
     return 42

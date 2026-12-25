@@ -16,6 +16,10 @@ function CTFontCreateWithFontDescriptor { let descriptor: Address; let size: Flo
 @extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
 function CTFontCreateCopyWithAttributes { let font: Address; let size: Float; let matrix: Address; let attributes: Address; return Address }
 
+// The one of its family that is so, as the bits below say.
+@extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
+function CTFontCreateCopyWithSymbolicTraits { let font: Address; let size: Float; let matrix: Address; let traits: Int<bits: 32, signed: false>; let mask: Int<bits: 32, signed: false>; return Address }
+
 // What a font is, one bit for each.
 @extern(library: "/System/Library/Frameworks/CoreText.framework/CoreText")
 function CTFontGetSymbolicTraits { let font: Address; return Int<bits: 32, signed: false> }

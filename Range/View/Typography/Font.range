@@ -23,22 +23,23 @@ construct Font {
     derived rangeSerif: Font(design: RangeSerif())
 }
 
-// A font at a weight: what is read from the system once.
+// A font at a weight, upright or slanted: what is read from the system once.
 construct Face {
     let font: Font()
     let weight: Weight.regular
+    let italic: false
     // The Mac's font, which the caller owns. For one of Range's own it is the
     // system's, which has the letters that are not drawn there.
     function native {
-        let made: { font.design = .present | font.file = "" -> SystemFont.made(oneWidth: font.oneWidth, weight: weight);  fontFromFile(path: font.file, axes: [FontAxes.weight(value: weight.axis())] + font.axes) }
+        let made: { font.design = .present | font.file = "" -> SystemFont.made(oneWidth: font.oneWidth, weight: weight, italic: italic);  fontFromFile(path: font.file, axes: [FontAxes.weight(value: weight.axis())] + font.axes) }
         made.value != 0 -> return made
         warning("Could not load \(font.file); using the system font")
-        return SystemFont.made(weight: weight)
+        return SystemFont.made(weight: weight, italic: italic)
     }
 
     function read {
         let native: native()
-        return ReadFace(face: #Face, typeface: { font.design = .present(design) -> design.typeface(weight: weight);  SystemFont.typeface(font: native) }, native: native)
+        return ReadFace(face: #Face, typeface: { font.design = .present(design) -> design.typeface(weight: weight, italic: italic);  SystemFont.typeface(font: native) }, native: native)
     }
 }
 

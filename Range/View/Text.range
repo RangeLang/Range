@@ -14,6 +14,7 @@
 
 @environment construct TextFont { let font: Font() }
 @environment construct TextWeight { let weight: Weight.regular }
+@environment construct TextItalic { let italic: false }
 @environment construct TextSize { let size: Length(15.0) }
 // The color of all that has none of its own: letters, shapes, lines and icons.
 @environment construct Ink { let color: Colors.white();  function unless { let _ own: Color?;  own = .present(given) -> return given;  return color } }
@@ -23,10 +24,11 @@
 @environment construct LineLimit { let lines: 0 }
 @environment construct TextAlignment { let alignment: FlowAlignment.leading }
 
-// The font and the weight of a text below `within`.
+// The font and the weight of a text below `within`, and whether it is slanted.
 function faceWorn {
     let within: Array<@environment>
-    return Face(font: nearest(within: within, like: TextFont()).font, weight: nearest(within: within, like: TextWeight()).weight)
+    return Face(font: nearest(within: within, like: TextFont()).font, weight: nearest(within: within, like: TextWeight()).weight,
+        italic: nearest(within: within, like: TextItalic()).italic)
 }
 
 import Math

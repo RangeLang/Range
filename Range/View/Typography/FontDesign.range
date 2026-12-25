@@ -8,6 +8,8 @@ construct FontDesign {
     let tracking: Length(0.08)
     let weight: Length(0.085)
     let slant: Length(0.0)
+    // How much farther right the top of an italic letter stands than its foot, in ems.
+    let leaning: Length(0.0)
     let crossbar: Length(0.5)
     let contrast: Length(0.0)
     let roundness: Float<bits: 32>(1.0)
@@ -29,15 +31,18 @@ construct FontDesign {
     function cut {
         let letter: Int
         let inside: Frame
+        // The box of one that leans is wider by that (room).
+        let lean: slant + leaning / (advance(letter: letter) + leaning)
         let slot: RangeSheet.slot(letter: { letter = Letters.middleColon() -> 58;  letter } - 32, serifs: serifs)
         return Cut(frame: inside, contour: Float<bits: 32>(5 + Letters.count() + slot),
-            corners: Corners(topLeft: weight, topRight: slant, bottomRight: crossbar, bottomLeft: contrast),
+            corners: Corners(topLeft: weight, topRight: lean, bottomRight: crossbar, bottomLeft: contrast),
             eased: roundness, shapes: shapes)
     }
 
     function instance {
         let weight stroke: weight
-        return FontDesign(width: width, tracking: tracking, weight: stroke, slant: slant, crossbar: crossbar,
+        let leaning far: leaning
+        return FontDesign(width: width, tracking: tracking, weight: stroke, slant: slant, leaning: far, crossbar: crossbar,
             contrast: contrast, roundness: roundness, proportional: proportional, serifs: serifs, shapes: shapes)
     }
 
@@ -50,7 +55,7 @@ construct FontDesign {
     function room {
         let letter: Int
         letter = 32 -> return GlyphOutline()
-        return GlyphOutline(low: Vector(x: 0.0, y: -0.88), high: Vector(x: Float<bits: 32>(advance(letter: letter)), y: 0.12))
+        return GlyphOutline(low: Vector(x: Float<bits: 32>(leaning * -0.12), y: -0.88), high: Vector(x: Float<bits: 32>(advance(letter: letter) + leaning * 0.88), y: 0.12))
     }
 
     // How a Text measures and draws in it: a letter's ink is as wide as the
@@ -58,7 +63,8 @@ construct FontDesign {
     // line. A weight that is asked for makes its own heavier or lighter.
     function typeface {
         let weight asked: Weight
-        let own: instance(weight: weight * (asked.line(size: 1.0) / Weight.regular.line(size: 1.0)))
+        let italic: false
+        let own: instance(weight: weight * (asked.line(size: 1.0) / Weight.regular.line(size: 1.0)), leaning: { italic -> Length(SystemFont.slant());  Length(0.0) })
         return Typeface(ascent: 0.88, descent: 0.12, capitals: 0.88, widths: [32..<127].map { letter in advance(letter: letter) + tracking }, design: own)
     }
 }

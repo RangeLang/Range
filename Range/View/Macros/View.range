@@ -283,6 +283,8 @@ macro view: Construct {
             function font { let _ font: Font;  let size: Length;  return saying(TextFont(font: font)).saying(TextSize(size: size)) }
             function fontWeight { let _ weight: Weight;  return saying(TextWeight(weight: weight)) }
             function bold { return fontWeight(.bold) }
+            // Slanted, by the font's own such face or else as it is.
+            function italic { let _ on: true;  return saying(TextItalic(italic: on)) }
             function color { let _ color: Color;  return saying(Ink(color: color)) }
             // More room after each letter, or less, and between two lines of a text.
             function tracking { let _ points: Length;  return saying(TextTracking(points: points)) }

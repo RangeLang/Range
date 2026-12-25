@@ -9,8 +9,15 @@ construct SystemFont {
     function made {
         let oneWidth: false
         let weight: Weight.regular
-        return tell(to: sendTwoFloats(to: classNamed(name: "NSFont"), message: selector(name: { oneWidth -> "monospacedSystemFontOfSize:weight:";  "systemFontOfSize:weight:" }),
+        let italic: false
+        let upright: tell(to: sendTwoFloats(to: classNamed(name: "NSFont"), message: selector(name: { oneWidth -> "monospacedSystemFontOfSize:weight:";  "systemFontOfSize:weight:" }),
             first: Float(points()), second: weight.system()), message: "retain")
+        !italic -> return upright
+        // kCTFontTraitItalic, its slanted face.
+        let slanted: CTFontCreateCopyWithSymbolicTraits(font: upright, size: 0.0, matrix: Address(value: 0), traits: 1, mask: 1)
+        slanted.value = 0 -> return upright
+        CFRelease(object: upright)
+        return slanted
     }
 
     // What a line of text in `font` wears, without ligatures: one would change the
@@ -94,17 +101,26 @@ construct SystemFont {
         return all
     }
 
-    // Convert upward font coordinates to downward ems about the baseline.
+    // How far a letter leans for each em it is high, where its font has no slanted
+    // one: as much as in Chrome.
+    function slant { return 0.25 }
+
+    // Convert upward font coordinates to downward ems about the baseline, on
+    // which a letter that leans stays where it is.
     function em {
         let point: Point
         let size: Float
-        return Vector(x: nearestSingle(of: point.x / size), y: nearestSingle(of: -point.y / size))
+        let lean: Float
+        return Vector(x: nearestSingle(of: (point.x + point.y * lean) / size), y: nearestSingle(of: -point.y / size))
     }
 
     // The ink of `letter`, as CoreText's line has it. Pictures in color have none.
+    // An `italic` one leans by itself where the font it comes from does not.
     function outline {
         let letter: Int
         let font: Address
+        let italic: false
+        state lean: { italic -> slant();  0.0 }
         state shape: GlyphOutline()
         let path: tell(to: classNamed(name: "NSBezierPath"), message: "bezierPath")
         let line: line(letters: [letter], wears: wears(font: font))
@@ -115,7 +131,9 @@ construct SystemFont {
             let count: Int(CTRunGetGlyphCount(run: run))
             let worn: sendAddress(to: CTRunGetAttributes(run: run), message: selector(name: "objectForKey:"), value: text(value: "NSFont"))
             // kCTFontTraitColorGlyphs.
-            Int(CTFontGetSymbolicTraits(font: worn)) / 8192 % 2 = 1 -> continue
+            let traits: Int(CTFontGetSymbolicTraits(font: worn))
+            traits / 8192 % 2 = 1 -> continue
+            traits % 2 = 1 -> lean: 0.0
             state glyphs: [0..<count].map { _ in Int<bits: 16, signed: false>(0) }
             state places: glyphs.map { _ in Point(x: 0.0, y: 0.0) }
             state from: glyphs.map { _ in Int<bits: 64>(0) }
@@ -138,18 +156,18 @@ construct SystemFont {
         [0..<count].each { i in
             state controls: [zero, zero, zero]
             let kind: pathElement(to: path, message: read, at: Int<bits: 64>(i), points: $controls)
-            let a: em(point: controls[0], size: size)
+            let a: em(point: controls[0], size: size, lean: lean)
             kind = 0 -> { start: a; here: a }
             kind = 1 -> { shape.line(from: here, to: a); here: a }
             kind = 2 -> {
-                let b: em(point: controls[1], size: size)
-                let c: em(point: controls[2], size: size)
+                let b: em(point: controls[1], size: size, lean: lean)
+                let c: em(point: controls[2], size: size, lean: lean)
                 shape.curve(from: here, first: a, second: b, to: c, depth: 0)
                 here: c
             }
             kind = 3 -> { shape.line(from: here, to: start); here: start }
             kind = 4 -> {
-                let b: em(point: controls[1], size: size)
+                let b: em(point: controls[1], size: size, lean: lean)
                 shape.curve(from: here, first: here + (a - here).scaled(by: 0.66666667),
                     second: b + (a - b).scaled(by: 0.66666667), to: b, depth: 0)
                 here: b

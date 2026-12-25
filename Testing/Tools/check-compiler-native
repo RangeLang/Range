@@ -5307,7 +5307,7 @@ printf '%s\n' \
     "a 10.0 10.0 10.0  " \
     "a 60.0 15.0 15.0  " \
     "a 60.0 20.0 20.0  b 30.0 10.0 10.0  " \
-    "true" \
+    "true" "a/ b c/* d " "a b/ c " \
     "a true" \
     "b false" \
     | cmp -s - "$work_root/stdout" || fail "fonts wrote $(cat "$work_root/stdout")"

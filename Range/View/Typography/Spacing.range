@@ -90,10 +90,11 @@ extension Typeface {
         return Length(0.5)
     }
 
-    // How a design's pen goes, which it says as the corners of its letters. An
-    // outline has none.
+    // How a design's pen goes in the letter at `place`, which it says as its
+    // corners. An outline has none.
     function look {
-        design = .present(own) -> return own.cut(letter: 32, inside: Frame())
+        let at place: Int
+        design = .present(own) -> return own.cut(letter: { place < 95 -> place + 32;  32 }, inside: Frame())
         return Cut()
     }
 

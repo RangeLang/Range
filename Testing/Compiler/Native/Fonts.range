@@ -1,5 +1,5 @@
 // How a text looks is said with a dot, on it or on what it is in, and what is
-// nearest wins, for its font, its weight and its size each on its own. No font
+// nearest wins, for its font, its weight, its size and its slant each on its own. No font
 // of the system is read here: each face is given letters of a width of its own.
 
 import View
@@ -26,6 +26,15 @@ function lines {
     return said
 }
 
+// Which of the words of `view` are slanted, and which of those bold.
+function slants {
+    let _ view: @view
+    let stage: Stage<@view>(view: view, size: Size(width: 900, height: 900))
+    state said: ""
+    stage.placed.each { one in one.face = .present(face) -> said: said + one.words + { face.italic -> "/";  "" } + { face.weight = .bold -> "* ";  " " } }
+    return said
+}
+
 @main {
     print(lines(Text("a")))
     print(lines(Text("a").font(Font.wide, size: 10).bold()))
@@ -39,6 +48,9 @@ function lines {
     // One that is not read measures as one without widths does, and says itself.
     let stage: Stage<@view>(view: Text("a").font(Font.wide, size: 10), size: Size(width: 90, height: 90))
     print("\(stage.placed.contains { one in one.face = Face(font: Font.wide) & one.frame.size.width = 5 })")
+    // Slanted, on itself, on what it is in and a piece of a line; upright again.
+    print(slants(Stack { Text("a");  Text("b").italic(false);  Text("c").bold() + Text("d").italic(false) }.italic()))
+    print(slants(Text("a") + Text("b").italic() + Text("c")))
     let red: Colors.red()
     let colored: Stage<@view>(view: Stack { Text("a");  Text("b").color(Colors.black()) }.color(red), size: Size(width: 90, height: 90))
     colored.placed.each { one in one.words != "" -> print("\(one.words) \(one.color = red)") }
