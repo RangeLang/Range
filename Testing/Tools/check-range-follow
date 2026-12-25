@@ -57,7 +57,7 @@ function clicks {
     state fruits: left(name: "fruits", own: [Fruit.apple])
     // This one stands in the program that wrote it, and goes on being there.
     let numbers: left(name: "numbers", own: [5, 60])
-    numbers.capacity != 2 | numbers[0] + numbers[1] != 65 -> print("lost \(numbers.count)")
+    numbers.capacity != 4 | numbers[0] + numbers[1] != 65 -> print("lost \(numbers.count)")
     state stage: Stage<@view>(view: Counter(), size: Size(width: 520, height: 460))
     stage.take(left(name: "stage", own: Array<KeptBefore>()))
     ann.age: ann.age + 1

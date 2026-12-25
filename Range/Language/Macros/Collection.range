@@ -84,7 +84,8 @@ macro collection: Construct {
             function append {
                 let _ value: Element
                 count = capacity -> {
-                    capacity: { capacity = 0 -> 1;  capacity * 2 }
+                    // Four at first: from one, a list of three would move twice.
+                    capacity: { capacity = 0 -> 4;  capacity * 2 }
                     resize(to: capacity)
                 }
                 count: count + 1
