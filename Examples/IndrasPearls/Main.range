@@ -91,4 +91,4 @@ function pearlColor {
         coordinates: Ramp(x: pixel, y: pixel, u: -0.5 * Float<bits: 32>(layout.width) * pixel, v: -0.5))
 }
 
-@app construct IndrasPearlApp { derived body: Window("Indra's pearls", width: 1040, height: 1040) { Pearls() } }
+@app construct IndrasPearlsApp { derived body: Window("Indra's pearls", width: 1040, height: 1040) { Pearls() } }

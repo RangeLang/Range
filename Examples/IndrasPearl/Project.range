@@ -1,2 +1,0 @@
-// range run Examples/IndrasPearl
-@project(imports: [View]) construct IndrasPearl {}
