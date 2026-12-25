@@ -1,0 +1,52 @@
+// A closure may leave out names at the end: `{ a in … }` where it is given two
+// is `{ a, _ in … }`.
+function both { let _ by: (Int, Int) -> Int;  return by(20, 1) }
+function three { let _ run: (Int, Int, Int) -> Void;  run(1, 2, 3);  run(4, 5, 6) }
+
+// The one that gives exactly so many comes first, and then the only one that
+// gives more and takes the other values as well.
+function pick { let _ of: Int;  let _ by: (Int) -> Int;  return by(of) }
+function pick { let _ of: Int;  let _ by: (Int, Int) -> Int;  return by(of, 1) + 100 }
+function pick { let _ of: String;  let _ by: (Int, Int, Int) -> Int;  return by(of.count, 2, 3) }
+function many { let _ of: Int;  let _ by: (Int, Int) -> Int;  return by(of, 7) }
+function many { let _ of: Float;  let _ by: (Int, Int) -> Int;  return by(1, 8) }
+function first<T> { let _ held: T;  let _ by: (T, Int) -> T;  return by(held, 4) }
+
+// Closures that are held, one of them maybe, one after a label.
+construct Rule { let _ holds: (Int, String) -> Bool;  let says: (Int, Int, Int) -> String;  let more: ((Int, Int) -> Int)? }
+
+construct Tally {
+    state count: 0
+    function goes { both { one in count: count + one;  one } }
+}
+
+// In the body of a macro, which runs while the program compiles, in what it
+// gives, and in what another macro's body runs of that.
+macro helped: Construct { #graph { extension #Construct.name { function help { return both { one in one + #Construct.members.count } } } } }
+macro doubled: Construct {
+    let number: both { one in one * 2 } + Cart().help()
+    #graph { extension #Construct.name { function made { return both { one in one + #number } } } }
+}
+@helped construct Cart { let a: 1;  let b: 2 }
+@doubled construct Bag { let a: 1 }
+
+@gpu function twice { let _ n: Float<bits: 32>;  return shaded(n) { x in x * 2.0 } }
+@gpu function shaded { let _ n: Float<bits: 32>;  let _ by: (Float<bits: 32>, Int<bits: 32>) -> Float<bits: 32>;  return by(n, 3) }
+
+@main {
+    three { a in print("\(a)") }
+    three { a, b in print("\(a + b)") }
+    print("\(pick(5) { a in a }) \(pick(5) { a, b in a }) \(pick("four") { a in a }) \(pick("four") { _ in 9 })")
+    // What the inner one is given is known once the outer one is.
+    print("\(many(2) { a in pick("four") { b in a + b } }) \(many(2.5) { a in a }) \(first("abc") { t in t + "d" })")
+    print("\([1, 2, 3].reduce(initial: 0) { all in all + 1 })")
+    let rule: Rule(more: { a in a * 3 }) { n in n > 2 } says: { n in "n \(n)" }
+    print("\(rule.holds(3, "a")) \(rule.says(1, 2, 3))")
+    rule.more = .present(more) -> print("\(more(5, 6))")
+    state each: 0
+    ["fig", "plum"].each { one in each: each + one.count }
+    state tally: Tally()
+    tally.goes()
+    print("\(each) \(tally.count) \(Bag().made()) \(twice(1.5))")
+    return 42
+}

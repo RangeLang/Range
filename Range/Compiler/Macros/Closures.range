@@ -69,7 +69,7 @@ extension Graph {
                 one.fact = .with -> { one.fact: .line;  puts(at: line, thing: one) }
                 line: nexts[line]
             }
-            takesNone(closure: closure)
+            adds(name: .arrow, to: closure)
         }
         rests()
     }
@@ -82,19 +82,78 @@ extension Graph {
         return run >= 0 & lineFilled(declaration: run, item: block) < 0 & labelled(declaration: run) >= 0
     }
 
-    // Has what stands for the names of `closure`, which come first, be there.
-    function takesNone {
+    // Has `{ point in … }`, which is given a size as well, be `{ point, _ in
+    // … }`. What a closure in another is given may be known only then.
+    function namesAll {
+        let from: 0
+        // Whether also in the code that macros give, which lands as it stands.
+        let quoted: true
+        state more: true
+        more {
+            more: false
+            [from..<things.count].each { at in
+                wordsAt[at] != .openBrace | namesNone(block: at) | !quoted & isQuoted(thing: at) -> continue
+                [count(of: at, fact: .takes)..<given(closure: at)].each { _ in more: true;  adds(name: .name, to: at) }
+            }
+            more -> rests()
+        }
+    }
+
+    // Whether `thing` stands in the `{ … }` of a `#graph`.
+    function isQuoted {
+        let thing: Int
+        state at: thing
+        holders[at] >= 0 {
+            facts[at] = .block & word(of: holders[at]) = .hash -> return true
+            at: holders[at]
+        }
+        return false
+    }
+
+    // How many values `closure` is given. Where none of several functions gives
+    // so many as it names, the one that gives more says.
+    function given {
         let closure: Int
+        let type: closureAsked(at: closure)
+        let known: { type >= 0 -> count(of: reaches[type].thing, fact: .takes);  0 }
+        known = count(of: closure, fact: .takes) -> return known
+        let item: { facts[closure] = .value & word(of: holders[closure]) = .colon -> holders[closure];  closure }
+        let of: { facts[item] = .with -> held(holder: holders[item], fact: .of);  -1 }
+        let first: named(thing: { of >= 0 & word(of: of) = .dot -> held(holder: of, fact: .name);  of })
+        !ledBy(thing: first, word: .function) -> return known
+        state choice: Choice()
+        fitting(first: first, call: holders[item]).each { one in choice.count(function_: one, takes: taking(function_: one, call: holders[item], fewer: true)) }
+        choice.best = 0 | choice.many > 1 -> return known
+        let line: follow(thing: lineFilled(declaration: choice.near, item: item))
+        line < 0 -> return known
+        return count(of: reaches[innermost(reach: line)].thing, fact: .takes)
+    }
+
+    // Has `closure` take one more, after those it names: a `_`, or the `->`
+    // that stands for none.
+    function adds {
+        let name: Word
+        let to closure: Int
+        let spells: index.spelling(text: { name = .name -> "_";  name.value() })
         let there: occurrence(of: closure)
-        occurrences.append(Occurrence(source: there.source, word: .arrow, offset: there.offset, length: there.length, line: there.line, column: there.column,
-            spells: index.spelling(of: .arrow), inside: -1, value: -1))
+        occurrences.append(Occurrence(source: there.source, word: name, offset: there.offset, length: there.length, line: there.line, column: there.column,
+            spells: spells, inside: -1, value: -1))
+        spellings()
         state whole: things[closure]
-        adds(thing: Thing(token: occurrences.count - 1, fact: .takes, holder: closure, next: whole.first, from: whole.token, until: whole.token + 1))
-        gives.append(-1)
+        state last: -1
+        state one: whole.first
+        one >= 0 {
+            facts[one] != .takes -> break
+            last: one
+            one: nexts[one]
+        }
+        adds(thing: Thing(token: occurrences.count - 1, fact: .takes, holder: closure, next: one, from: whole.token, until: whole.token + 1))
+        gives.append({ name = .name -> spells;  -1 })
         alike.append(-1)
         closers.count < occurrences.count { closers.append(-1) }
-        whole.first: things.count - 1
-        whole.last < 0 -> whole.last: whole.first
+        last < 0 -> whole.first: things.count - 1
+        last >= 0 -> { state before: things[last];  before.next: things.count - 1;  puts(at: last, thing: before) }
+        whole.last = last -> whole.last: things.count - 1
         puts(at: closure, thing: whole)
     }
 
@@ -158,7 +217,7 @@ extension Graph {
         closure.next: -1
         closure.trailing: true
         puts(at: loop, thing: closure)
-        takesNone(closure: loop)
+        adds(name: .arrow, to: loop)
         // It stands where the loop stood.
         state around: things[holder]
         around.first = loop -> around.first: call
@@ -210,10 +269,10 @@ extension Graph {
         let thing: Int
         state at: thing
         holders[at] >= 0 {
-            word(of: at) = .macro | facts[at] = .block & word(of: holders[at]) = .hash -> return false
+            word(of: at) = .macro -> return false
             at: holders[at]
         }
-        return wholes.contains { one in one = at }
+        return !isQuoted(thing: thing) & wholes.contains { one in one = at }
     }
 }
 

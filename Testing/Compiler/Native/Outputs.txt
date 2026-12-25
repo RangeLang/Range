@@ -258,6 +258,17 @@ enum-derived|left
 enum-derived|right
 enum-derived|2 true false 10 2 4
 enum-derived|3 3 6 6 2 2
+fewer-names=42
+fewer-names|1
+fewer-names|4
+fewer-names|3
+fewer-names|9
+fewer-names|5 105 4 9
+fewer-names|6 1 abcd
+fewer-names|3
+fewer-names|true n 1
+fewer-names|15
+fewer-names|7 20 82 3.0
 file-browser=42
 file-browser|home:  in Documents;Library; 2 things
 file-browser|Documents -> Documents:  in Letters;Many;apple.range;Zebra.txt; 4 things

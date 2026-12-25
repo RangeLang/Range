@@ -48,7 +48,8 @@ typed='@main {
 function reach { let to place: Int;  return reach(to: place) }
 function found { return Crate(held: Crate(held: 4)).held.wider(by: 1) }
 function each { let _ run: (Int) -> Int;  let by: Int;  return run(by) }
-function eight { return each { n in n } by: { 4 } }'
+function eight { return each { n in n } by: { 4 } }
+function nine { let _ run: (Int, String) -> Int;  return nine { n in n } }'
 
 asked=0
 # Sends one message; ask counts its number up.
@@ -106,6 +107,7 @@ jump 8:50 "$main" 8 24 29                 # a label that is not the name inside,
 jump 8:21 "$main" 8 24 29                 # and where it is declared
 jump 9:57 "$box" 7 13 18                  # of the Crate that a Crate is found to hold
 jump 11:40 "$main" 10 46 48                # the name of a second block after a call
+jump 12:69 "$main" 12 64 65                # a name of a closure that leaves out another
 jump 1:12                                 # nothing is declared between two names
 jump 90:0                                 # nor past the end
 in="$box"
@@ -133,9 +135,10 @@ answered
 # What can be written on a line that is not finished, and what a name is said
 # to be: as it is written, with its type where none is, and what gave it.
 code='```range\n' over='\n```'
-change "$main" $'@main {\n    let box: Crate(held: 4)\n    let far: box.wider(by: 3)\n    box.\n    return far\n}'
+change "$main" $'@main {\n    let box: Crate(held: 4)\n    let far: box.wider(by: 3)\n    box.\n    return far\n}\nfunction nine { let _ run: (Int, String) -> Int;  return nine { n in n } }'
 offers 3:8 'held Int' 'width Int' 'twice() Int' 'wider(by:) Int'
 shows 1:9 "${code}let box: Crate<Int>$over"
+shows 6:69 "${code}n: Int$over"
 shows 3:5 "${code}let box: Crate<Int>$over"
 shows 2:9 "${code}let far: Int$over"
 shows 2:18 "${code}function wider { let by: Int;  return Int }$over\\n\\nBox.range"

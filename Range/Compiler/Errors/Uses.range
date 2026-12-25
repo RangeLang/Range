@@ -53,7 +53,7 @@ extension Errors {
             known -> { names: names + { names = "" -> "";  ", " } + own;  left: left - 1 }
             given: given + { given = "" -> "";  ", " } + { label >= 0 -> "\(graph.index.spellings[label]): ";  "" } + own
         }
-        left > 0 { names: names + { names = "" -> "_";  ", _" };  left: left - 1 }
+        left > 0 & names = "" -> names: "_"
         say(at: at, message: "'\(text(of: nameAt(value: at)))' is a function; here it is written { \(names)\({ names = "" -> "";  " in " })\(asWritten(from: one.from, to: one.until))(\(given)) }")
     }
 

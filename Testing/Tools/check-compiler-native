@@ -682,6 +682,8 @@ fi
 # Closures: functions that take them are compiled inline, and so are they.
 run closures 42 "" Testing/Compiler/Native/Closures.range
 [[ "$(cat "$work_root/stdout")" == "calls: 4, pairs: 3" ]] || fail "closures printed: $(cat "$work_root/stdout")"
+# A closure may leave out names at the end.
+run fewer-names 42 "" Testing/Compiler/Native/FewerNames.range
 # What a block may do: its last line, `return`, `continue`, `break`, and `each`.
 run blocks 42 "" Testing/Compiler/Native/Blocks.range
 # A block that fills a list: what a condition, a loop or a closure in it gives.
@@ -3468,6 +3470,13 @@ reject closure-parameters "this closure takes 2 parameters; (Int) -> Bool takes 
 @main { state xs: Array<Int>(); return count(xs: xs, { a, b in a > b }) }"
 reject closure-parameters-each "this closure takes 3 parameters; 'each' takes { fruit in … } or { fruit, at in … }" \
     '@main { ["fig"].each { fruit, at, more in print(fruit) };  return 0 }'
+reject closure-fewer-names-two "closure-fewer-names-two.range:3:20: error[type]: this call fits the 'two' at 1:10 and the one at 2:10, and nothing written says which: make an argument by its type, as in 'Length(8.0)'" \
+    $'function two { let _ by: (Int, Int) -> Int;  return by(1, 2) }
+function two { let _ by: (Int, Int, Int) -> Int;  return by(1, 2, 3) }
+@main { return two { a in a } }'
+reject closure-names-of-none "this closure takes 1 parameter; () -> Int takes 0" \
+    $'function none { let _ by: () -> Int;  return by() }
+@main { return none { a in a } }'
 reject closure-each-number "argument 'run' of 'each' requires (String) -> Void or (String, Int) -> Void; found Int" \
     '@main { ["fig"].each(3);  return 0 }'
 reject closure-parameters-map "this closure takes 3 parameters; 'map' takes { fruit in … } or { fruit, at in … }" \

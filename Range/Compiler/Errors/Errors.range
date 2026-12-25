@@ -1051,7 +1051,7 @@ construct Errors {
         name >= 0 {
             state before: held(holder: at, fact: .takes)
             before != name {
-                graph.spells(of: before) = graph.spells(of: name) -> {
+                graph.spells(of: before) = graph.spells(of: name) & text(of: name) != "_" -> {
                     say(at: name, message: "'\(text(of: name))' names two parameters of this closure")
                     break
                 }

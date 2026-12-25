@@ -625,6 +625,7 @@ construct Lander {
         let anew: graph.moved
         $graph.pairUp(landed: from)
         renames(anew: anew)
+        $graph.namesAll(from: from, quoted: false)
         findsOutward(from: from)
         $runner.grows(target: target)
         // What another declaration is given.
@@ -1516,6 +1517,7 @@ function landMacros {
     state problems: unsettled
     lander.refused.each { one in problems.append(one) }
     unsettled.count = 0 & lander.anyWaits() & $graph.canRun() -> {
+        $graph.namesAll(quoted: false)
         // The graph is the runner's while the bodies run: held twice, all of
         // it would be copied at the first thing that lands.
         // It counts no writes: what a derived reads is not known before all landed.

@@ -120,6 +120,8 @@ extension Graph {
     function taking {
         let function_: Int
         let call: Int
+        // Whether a closure may name fewer than it is given.
+        let fewer: false
         let word: word(of: call)
         word != .openParen & word != .openBrace & word != .at -> {
             // `a + b` gives b, and `-a` nothing.
@@ -134,7 +136,7 @@ extension Graph {
         item >= 0 {
             facts[item] != .with -> break
             let line: lineFilled(declaration: function_, item: item)
-            let one: takes(line: line, value: { word(of: item) = .colon -> held(holder: item, fact: .value);  item })
+            let one: takes(line: line, value: { word(of: item) = .colon -> held(holder: item, fact: .value);  item }, fewer: fewer)
             one < all -> all: one
             item: nexts[item]
         }
@@ -237,15 +239,17 @@ extension Graph {
     function takes {
         let line: Int
         let value: Int
+        let fewer: false
         line < 0 | value < 0 -> return 0
         let wanted: follow(thing: line)
         wanted < 0 -> return 3
-        return fitsIn(wanted: wanted, value: value)
+        return fitsIn(wanted: wanted, value: value, fewer: fewer)
     }
 
     function fitsIn {
         let wanted: Int
         let value: Int
+        let fewer: false
         let thing: reaches[wanted].thing
         isOpen(thing: thing) -> return 3
         let closure: held(holder: value, fact: .takes) >= 0
@@ -256,10 +260,11 @@ extension Graph {
             let given: { closure -> -1;  follow(thing: value) }
             let own: { closure -> value;  given >= 0 -> reaches[given].thing;  -1 }
             !closure & (own < 0 | isOpen(thing: own)) -> return 3
+            closure & fewer & !namesNone(block: value) & count(of: own, fact: .takes) < count(of: thing, fact: .takes) -> return 4
             (closure | word(of: own) = .arrow) & count(of: own, fact: .takes) = count(of: thing, fact: .takes) -> return 4
             return 0
         }
-        closure & unwrapped(reach: wanted) >= 0 -> return fitsIn(wanted: unwrapped(reach: wanted), value: value)
+        closure & unwrapped(reach: wanted) >= 0 -> return fitsIn(wanted: unwrapped(reach: wanted), value: value, fewer: fewer)
         // `Stack { none -> Text("a") }`
         closure -> { things[value].trailing & namesNone(block: value) & roleWithin(declaration: thing, macro_: .insertion) >= 0 -> return 3;  return 0 }
         // `.white` or `.white.with(alpha: 0.5)`
