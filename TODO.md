@@ -688,9 +688,7 @@ Still in shell, in this order:
   `#graph` and just before the whirlpool and as much softer at it, without the strokes there and the
   choir's two faintest notes, the hum does not bend before the macro, and the rhythm does not thin
   out for who stays at the whirlpool; the dive at the end turns back where 64 bits end, with 20
-  pictures a second and not 30, and stands 5 points lower; nothing answers the pointer. On the
-  website all of the introduction stands 28 points lower in a window 641 to 760 wide, by a rule
-  that is meant for other pages.
+  pictures a second and not 30, and stands 5 points lower; nothing answers the pointer.
 
 ## Tooling, site and release
 
